@@ -68,12 +68,12 @@ def presentation(docs, raw, key, companions=None):
         display = _merge_compute_variants(raw, variants[0]) if variants else raw
         data = build_predict_comparison(docs, display)
         data["sources"] = []
-        for source, (receipt, _) in (companions or {}).items():
+        for source, (receipt, path) in (companions or {}).items():
             if source == "family-evidence-v1.json":
                 add_family_evidence(data, receipt)
                 label = "Family receipts"
             elif source == "registry-evidence-v1.json":
-                add_registry_evidence(data, receipt)
+                add_registry_evidence(data, receipt, path.parent)
                 label = "Registry receipts"
             elif source == "compute-variants-evidence-v1.json":
                 label = "CPU build variant receipts"
@@ -157,6 +157,12 @@ def _install_method_evidence(app, views, protocols, renderer):
             label = "Historical benchmark" if key == "archive" else "Candidate qualification"
             scenarios = method["scenarios"]
             blocks.append(f'<p><a href="{link}">{label}</a> · {html.escape(date)} · {len(scenarios)} scenarios</p>')
+            paired_case = next((case for case in scenarios if case.get("thirdPartyPairs")), None)
+            if paired_case:
+                target = "../index.html?" + urlencode({
+                    "method": method["id"], "evidence": key, "scenario": paired_case["id"],
+                })
+                blocks.append(f'<p><a href="{html.escape(target, quote=True)}">Compare third-party implementations</a></p>')
             table = tables.get((key, method["id"]))
             if table:
                 blocks.append(table)

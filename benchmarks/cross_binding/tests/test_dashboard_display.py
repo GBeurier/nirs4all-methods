@@ -59,7 +59,6 @@ def test_served_comparison_browser(published):
             assert "Page 2 of" in pager.inner_text()
             page.get_by_role("searchbox").fill("models.pls.pls_fit_simple")
             card = page.locator('article[data-algo="models.pls.pls_fit_simple"]')
-            button = card.get_by_role("button", name="Open the exact comparison matrix for", exact=False)
             eye = card.get_by_role("button", name="Quick view for")
             eye.click()
             quick = page.get_by_role("dialog")
@@ -70,10 +69,12 @@ def test_served_comparison_browser(published):
             page.keyboard.press("Escape")
             assert quick.count() == 0
             page.wait_for_function("(el) => el === document.activeElement", arg=eye.element_handle())
-            button.focus()
-            page.keyboard.press("Enter")
+            card.get_by_role("link", name="Documentation for").click()
+            assert "/methods/pls.html" in page.url
+            page.goto(f"{published}/?evidence=archive&method=models.pls.pls_fit_simple&metric=time")
+
             matrix = page.locator(".n4-ledger-detail table")
-            assert {"Reference", "Native", "Library", "Binding"} <= set(matrix.locator(".n4-ledger-role").all_text_contents())
+            assert {"Reference", "Native", "Third-party", "Binding"} <= set(matrix.locator(".n4-ledger-role").all_text_contents())
             page.get_by_label("Highlighted metric").select_option("time")
             assert matrix.locator(".n4mc-row-native .n4mc-ms").inner_text() == "1.698 ms"
             picker = page.get_by_label("Comparison scenario")
@@ -89,7 +90,7 @@ def test_served_comparison_browser(published):
             assert matrix.locator(".n4mc-row-native .n4mc-ms").inner_text() == "1.788 ms"
             page.keyboard.press("Escape")
             page.get_by_role("searchbox").fill("multibranch_regressor")
-            page.locator(".n4mc-card-open").first.click()
+            page.locator(".n4mc-card-matrix").first.click()
             assert "No scenario was measured" in page.locator(".n4mc-none").inner_text()
             page.keyboard.press("Escape")
             page.get_by_role("searchbox").fill("unknown_test_method")
@@ -125,6 +126,14 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             assert left["score"]["metric"] in page.locator(".n4-ledger-key").inner_text()
             for key, op in cell["operands"].items():
                 assert page.locator(".n4-ledger-detail [data-implementation]").evaluate_all("(rows, name) => rows.some(r => r.dataset.implementation === name)", op.get("library", key))
+            scenario_select = page.get_by_label("Comparison scenario")
+            registry_option = scenario_select.locator("option").filter(has_text="Registry pls")
+            scenario_select.select_option(registry_option.get_attribute("value"))
+            pairwise = page.locator(".n4-third-party")
+            assert pairwise.evaluate("(element) => element.open")
+            assert "ikpls" in pairwise.inner_text().lower()
+            assert "mixomics" in pairwise.inner_text().lower()
+            assert pairwise.locator("td[aria-label='Pass']").count() == 0
             page.goto(f"{published}/methods/models_pls_pls_regression.html")
             protocols = page.locator("#parity-test-protocols")
             prediction = protocols.locator("details").filter(has=page.locator("summary", has_text="Held-out prediction")).first

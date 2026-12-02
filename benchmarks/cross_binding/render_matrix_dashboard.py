@@ -15,6 +15,7 @@ from jinja2 import Environment
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(DOCS / "_extras"))
 from comparison_site import load_qualification, presentation
 

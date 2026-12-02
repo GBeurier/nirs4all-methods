@@ -7,12 +7,15 @@ from comparison_data import check_outcome, seed_fields
 def _operand(key, data):
     versions = data.get("versions", {})
     native = key == "registry_pls4all"
-    name = "Methods · " + data["build_slot"] if native else versions.get("reference_library") or key.removeprefix("ref_")
-    version = data.get("version") or (versions.get("pls4all") if native else None)
-    if not version and not native:
-        # Some R drivers report the package version under its own name.
-        package = key.removeprefix("ref_r_").removeprefix("ref_python_").lower()
-        version = next((v for k, v in versions.items() if k.lower() == package), None)
+    backend = key.removeprefix("ref_")
+    package_key = backend.removeprefix("r_").removeprefix("python_").lower()
+    package = next((name for name in versions if name.lower() == package_key), None)
+    if native:
+        name = "Methods · " + data["build_slot"]
+        version = versions.get("pls4all") or data.get("version")
+    else:
+        name = versions.get("reference_library") or data.get("library") or package or backend
+        version = data.get("version") or (versions.get(package) if package else None)
     record = {"name": name, "language": data.get("language", "Unrecorded"), "version": version, "status": data["status"]}
     notes = [data.get("reason")]
     if native:
@@ -29,9 +32,25 @@ def _operand(key, data):
     return record
 
 
-def add_registry_evidence(view, evidence):
+def _active_reference(cell, native_key):
+    canonical = cell.get("canonical_reference")
+    candidates = [
+        edge["right"] for edge in cell["comparisons"]
+        if edge["left"] == native_key and edge["right"] is not None
+        and check_outcome(edge["status"]) in {"pass", "fail"}
+        and cell["operands"][edge["right"]]["status"] == "measured"
+    ]
+    if canonical in candidates:
+        return canonical
+    return next(iter(candidates), None)
+
+
+def add_registry_evidence(view, evidence, evidence_dir=None):
     if evidence["schema_version"] != 1:
         raise ValueError("Unsupported registry evidence schema")
+    if evidence_dir is not None:
+        from benchmarks.cross_binding.registry_pairwise import compare_third_party_outputs
+
     methods = {m["id"]: m for m in view["methods"]}
     pages = {m["documentation"].removeprefix("methods/").removesuffix(".html"): m for m in methods.values()}
     for cell in evidence["cells"]:
@@ -47,17 +66,21 @@ def add_registry_evidence(view, evidence):
         case = cell["scenario"]
         measurements = {k: _operand(k, data) for k, data in cell["operands"].items()}
         native_key = "registry_pls4all"
-        canonical = cell.get("canonical_reference")
+        canonical = _active_reference(cell, native_key)
+        former = cell.get("canonical_reference")
+        if former and former != canonical and former in measurements:
+            measurements[former]["note"] += " · Recorded reference is not qualified as a comparison basis for this scenario."
+        native = measurements.get(native_key)
+        if native:
+            native["implementationType"] = "binding"
         for comp in cell["comparisons"]:
             row = measurements[comp["left"]]
-            row["status"] += " · " + comp["status"]
             row["note"] = " · ".join(filter(None, [row["note"], comp.get("reason")]))
-            if comp.get("right") is not None and comp["left"] != comp["right"]:
-                row["nativeCheck" if comp["right"] == native_key else "referenceCheck"] = check_outcome(comp["status"])
-            if comp.get("value") is not None and comp.get("right") is not None:
-                if comp["right"] not in (canonical, native_key):
-                    raise ValueError(f"Unexpected comparison operand in {key}")
-                field = "nativeDelta" if comp["right"] == native_key else "referenceDelta"
+            if not canonical or comp.get("right") != canonical or comp["left"] == canonical:
+                continue
+            row["referenceCheck"] = check_outcome(comp["status"])
+            if comp.get("value") is not None:
+                field = "referenceDelta"
                 metric = comp["metric"]
                 if comp.get("direction") == "higher_is_better":
                     metric += " (higher is better)"
@@ -65,10 +88,23 @@ def add_registry_evidence(view, evidence):
                     "value": comp["value"], "metric": metric, "tolerance": comp.get("tolerance"),
                     "acceptance": "minimum" if comp.get("direction") == "higher_is_better" else "maximum",
                 }
+        pairs = compare_third_party_outputs(evidence_dir, cell) if evidence_dir is not None else []
+        for pair in pairs:
+            row = measurements[pair["left"]]
+            if pair["right"] == canonical and "referenceDelta" not in row:
+                row["referenceDelta"] = pair["difference"]
+                row["referenceCheck"] = "informational"
+        names = {key: record["name"] for key, record in measurements.items()}
+        for operand, name in names.items():
+            if sum(value == name for value in names.values()) > 1:
+                measurements[operand]["name"] = f"{name} ({operand.removeprefix('ref_')})"
         method["scenarios"].append({
             **seed_fields(method, case.get("parameters"), case.get("seed")),
             "id": case["id"], "label": f"Registry {key} · {case['rows']} × {case['features']} · seed {case['seed']} · {cell['status']}",
-            "reference": measurements.get(canonical), "native": measurements.get(native_key),
-            "libraries": [r for k, r in measurements.items() if k not in (canonical, native_key)], "variants": [],
+            "reference": measurements.get(canonical),
+            "libraries": [r for k, r in measurements.items() if k not in (canonical, native_key)], "variants": [native] if native else [],
+            "thirdPartyPairs": [{**pair, "left": measurements[pair["left"]]["name"], "right": measurements[pair["right"]]["name"]}
+                                for pair in pairs],
+            "basisNote": "This registry run used the Methods Python binding." if native else "Methods measurement missing."
         })
     view["scenarioCount"] += len(evidence["cells"])

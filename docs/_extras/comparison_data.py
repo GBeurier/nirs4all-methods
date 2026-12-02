@@ -54,6 +54,8 @@ def _measurement(column, cell, version_metadata):
     gate = "reference_parity" if key in BUILD_NAMES or column["kind"] == "external" else "binding_parity"
     status = cell.get(gate) or cell.get("parity")
     result = {"name": name, "language": lang, "status": OUTCOMES.get(status, status or "Unrecorded")}
+    if not external:
+        result["implementationType"] = "build" if key in BUILD_NAMES else "binding"
     version = (metadata.get("reference_version") if external else None) or metadata.get("libn4m") or metadata.get("pls4all")
     if version:
         result["version"] = f"{version} (column record)"
@@ -85,26 +87,36 @@ def _scenario(row, columns, versions):
                for key, cell in cells.items() if key != "__reference" and key in columns}
     # Select a named build with actual evidence. Never relabel a BLAS measurement as scalar.
     builds = [key for key in BUILD_NAMES if key in records]
-    native = next((key for key in builds if "milliseconds" in records[key] or "referenceDelta" in records[key]), None)
-    if native is None:
-        native = next((key for key in builds if cells[key].get("ok")), None)
+    native = next((key for key in builds if cells[key].get("ok")), None)
+    usable_reference = source in records and ref.get("ok") and (
+        native is None or records[native].get("referenceCheck") != "informational"
+    )
     libraries = []
     variants = []
     for key, measure in records.items():
-        if key in (native, source, "pls4all.registry"):
+        if key == native or key == "pls4all.registry" or (usable_reference and key == source):
             continue
         (libraries if columns[key]["kind"] == "external" else variants).append(measure)
-    for name, lang in [("Rust binding", "Rust"), ("JS / WASM binding", "JavaScript"), ("LAPACKE path", "C++")]:
-        variants.append({"name": name, "language": lang, "status": "No record in archive"})
     n, p, threads = row["n"], row["p"], row["threads"]
     s = {"id": f"{row['algo']}-{n}x{p}-t{threads}",
          "label": f"{row['algo']} · {n} × {p} · {threads} thread" + ("s" if threads != 1 else ""),
          "libraries": libraries, "variants": variants}
     if native:
         s["native"] = records[native]
-    if source and source in columns:
+    if usable_reference:
         merged = {**cells.get(source, {}), **ref}
         s["reference"] = {**_measurement(columns[source], merged, versions.get(source, "")), "status": "Reference"}
+    # Historical binding deltas name only a gate, without preserving its exact build/thread operand.
+    # An archived reference comparison is usable because the exact source column is recorded.
+    if "reference" not in s:
+        for record in [*libraries, *variants]:
+            record.pop("nativeDelta", None)
+            record.pop("nativeCheck", None)
+    if source in records and ref.get("ok"):
+        s["thirdPartyPairs"] = [
+            {"left": record["name"], "right": records[source]["name"], "difference": record["referenceDelta"]}
+            for record in libraries if record is not records[source] and "referenceDelta" in record
+        ]
     return s
 
 
@@ -156,6 +168,8 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
         measurements = {}
         for key, op in cell["operands"].items():
             m = {"name": op.get("library", key), "language": op.get("language", "Unrecorded"), "status": op["status"]}
+            if key != "sklearn" and key != "native_c_abi":
+                m["implementationType"] = "build" if key.startswith(("native_", "variant_")) else "binding"
             if op.get("linkage"):
                 m["name"] += f' ({op["linkage"]})'
             version = op.get("version") or op.get("library_version")
@@ -195,8 +209,6 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
             left["nativeCheck" if field == "nativeDelta" else "referenceCheck"] = check_outcome(cmp["status"])
             if cmp.get("value") is not None:
                 left[field] = {"value": cmp["value"], "metric": cmp["metric"], "tolerance": cmp["tolerance"]}
-            verdict = f"{measurements[cmp['right']]['name']}: {cmp['status']}"
-            left["status"] = f"{left['status']} · {verdict}"
         method = methods[cell["catalog_id"]]
         details = [case["distribution"], f'{case["train_rows"]} × {case["features"]}', f'seed {case["seed"]}']
         if case.get("input_scale", 1) != 1 or case.get("input_offset", 0) != 0:

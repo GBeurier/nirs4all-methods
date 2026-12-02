@@ -40,3 +40,18 @@ When adding a parity test, include its stable catalog ID, operation, checked out
 reference or mathematical expectation, parameters, comparison rule and observed
 outcome in the appropriate evidence producer. The family producer also records test
 names and fixture cases. These records populate the page automatically.
+
+### Comparison basis
+
+Each scenario displays differences to its named comparison basis. A usable
+independent reference takes precedence over a native measurement. When a
+recorded reference is incomparable, a directly qualified alternate can take
+its role. The original implementation remains in the third-party list.
+The Methods native build supplies the basis in scenarios with no usable
+reference and a native measurement. A registry run through Python is
+identified as a binding, including its recorded build profile.
+
+The optional third-party matrix compares raw outputs from the same registry
+scenario. Its row is the left operand, and its column is the right operand.
+These diagnostics do not assign a scientific pass. Historical snapshots show
+only the comparisons with an identifiable recorded operand.

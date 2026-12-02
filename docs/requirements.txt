@@ -4,3 +4,4 @@ myst-parser>=3.0,<5
 sphinx-design>=0.6,<1
 sphinxext-opengraph>=0.9,<1  # social cards (Open Graph meta)
 linkify-it-py>=2.0,<3      # for myst linkify extension
+numpy>=1.26,<3   # diagnostic comparisons of recorded scientific outputs

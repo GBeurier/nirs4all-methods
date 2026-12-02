@@ -172,3 +172,34 @@ def test_method_pages_batch_first_scenarios_for_the_shared_renderer(monkeypatch,
     callbacks["source-read"](app, "methods/empty", missing)
     assert "0 scenarios" in missing[0]
     assert "shared candidate table" not in missing[0]
+
+
+def test_registry_fallback_requires_a_direct_equivalent_comparison():
+    from comparison_registry import _active_reference
+
+    cell = {"canonical_reference": "old", "operands": {
+        "old": {"status": "measured"}, "alternate": {"status": "measured"},
+    }, "comparisons": [
+        {"left": "native", "right": "old", "status": "related_comparison"},
+        {"left": "alternate", "right": "old", "status": "pass"},
+    ]}
+    assert _active_reference(cell, "native") is None
+    cell["comparisons"].append({"left": "native", "right": "alternate", "status": "pass"})
+    assert _active_reference(cell, "native") == "alternate"
+    cell["comparisons"][0]["status"] = "divergence"
+    assert _active_reference(cell, "native") == "old"
+
+
+def test_third_party_matrix_uses_the_right_operand_and_keeps_incompatible_outputs_blank(tmp_path):
+    import numpy as np
+    from benchmarks.cross_binding.qualify_predict import store_array
+    from benchmarks.cross_binding.registry_pairwise import compare_third_party_outputs
+
+    cell = {"operation": "predictions", "operands": {
+        name: {"kind": "external", "status": "measured", "output": store_array(tmp_path, np.array(values))}
+        for name, values in {"a": [1.0, 1.0], "b": [2.0, 2.0], "other_shape": [[1.0, 2.0]]}.items()
+    }}
+    entries = compare_third_party_outputs(tmp_path, cell)
+    assert {(e["left"], e["right"]): e["difference"]["value"] for e in entries} == {
+        ("a", "b"): 0.5, ("b", "a"): 1.0,
+    }
