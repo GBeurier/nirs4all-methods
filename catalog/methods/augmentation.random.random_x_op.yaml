@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "The fixed subtract operation follows elementary pointwise subtraction."
+      scenario: "Subtract operator with both bounds fixed to 0.25."
+      output: "Subtracts exactly 0.25 from all input channels."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_random_x_operator_applies_fixed_nonidentity_scalar"
 bench:
   bench_id: "augmentation.random.random_x_op"
   registry_entry: null

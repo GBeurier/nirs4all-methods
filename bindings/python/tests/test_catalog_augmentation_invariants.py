@@ -11,9 +11,9 @@ def spectra():
     return (5.0 + np.arange(96).reshape(3, 32) / 8).copy(order="F")
 
 
-def _augment(method, spectra):
+def _augment(method, spectra, *, axis=None):
     before = spectra.copy()
-    result = method.augment(spectra)
+    result = method.augment(spectra, axis=axis)
     assert result.shape == before.shape
     assert np.isfinite(result).all()
     np.testing.assert_array_equal(spectra, before)
@@ -171,3 +171,72 @@ def test_wavelength_stretch_unity_and_invalid_range(spectra):
 def test_local_warp_zero_maximum_shift_is_identity(spectra):
     method = roles.LocalWarp(max_shift=0, seed=107)
     np.testing.assert_array_equal(_augment(method, spectra), spectra)
+
+
+def test_fixed_scatter_simulation_applies_affine_spectrum(spectra):
+    method = roles.ScatterSimMSC(a_low=0.25, a_high=0.25, b_low=2, b_high=2, seed=107)
+    np.testing.assert_array_equal(_augment(method, spectra), 2 * spectra + 0.25)
+
+
+@pytest.mark.parametrize("scope", ["sample", "batch"])
+def test_batch_effect_zero_deviations_are_identity(spectra, scope):
+    method = roles.BatchEffect(
+        offset_std=0, slope_std=0, gain_std=0, variation_scope=scope, seed=107
+    )
+    np.testing.assert_array_equal(_augment(method, spectra), spectra)
+
+
+def test_dead_band_zero_event_probability_is_identity(spectra):
+    method = roles.DeadBand(probability=0, noise_std=10, seed=107)
+    np.testing.assert_array_equal(_augment(method, spectra), spectra)
+
+
+def test_emsc_fixed_scale_offset_without_polynomial(spectra):
+    axis = 1000.0 + np.arange(spectra.shape[1])
+    method = roles.EMSCDistort(
+        mult_low=2,
+        mult_high=2,
+        add_low=0.25,
+        add_high=0.25,
+        polynomial_strength=0,
+        seed=107,
+    )
+    np.testing.assert_array_equal(
+        _augment(method, spectra, axis=axis), 2 * spectra + 0.25
+    )
+
+
+def test_particle_size_with_both_effects_disabled_is_identity(spectra):
+    axis = 1000.0 + np.arange(spectra.shape[1])
+    method = roles.ParticleSize(
+        size_effect_strength=0, include_path_length=False, seed=107
+    )
+    np.testing.assert_array_equal(_augment(method, spectra, axis=axis), spectra)
+
+
+def test_temperature_zero_delta_is_identity(spectra):
+    axis = np.linspace(1000.0, 2500.0, spectra.shape[1])
+    method = roles.Temperature(temperature_delta=0, seed=107)
+    np.testing.assert_array_equal(_augment(method, spectra, axis=axis), spectra)
+
+
+def test_moisture_with_both_effects_disabled_is_identity(spectra):
+    axis = np.linspace(1000.0, 2500.0, spectra.shape[1])
+    method = roles.Moisture(enable_shift=False, enable_intensity=False, seed=107)
+    np.testing.assert_array_equal(_augment(method, spectra, axis=axis), spectra)
+
+
+def test_random_x_operator_applies_fixed_nonidentity_scalar(spectra):
+    method = roles.RandomXOp(
+        op_kind="subtract", operator_range_min=0.25, operator_range_max=0.25, seed=107
+    )
+    np.testing.assert_array_equal(_augment(method, spectra), spectra - 0.25)
+
+
+def test_rotate_translate_zero_rotation_preserves_spectral_differences(spectra):
+    method = roles.RotateTranslate(p_range=0, seed=107)
+    actual = _augment(method, spectra)
+    assert np.any(actual != spectra)
+    np.testing.assert_allclose(
+        np.diff(actual, axis=1), np.diff(spectra, axis=1), rtol=0, atol=4e-15
+    )

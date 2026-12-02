@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "With the temperature unchanged there is no induced spectral shift, amplitude change or broadening."
+      scenario: "Physical axis from 1000 to 2500 and fixed zero temperature delta."
+      output: "Returns the original spectra."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_temperature_zero_delta_is_identity"
 bench:
   bench_id: "augmentation.environmental.temperature"
   registry_entry: null

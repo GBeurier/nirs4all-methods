@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "The distortion with a zero polynomial term reduces to fixed gain and offset."
+      scenario: "Regular physical axis, gain 2, offset 0.25, polynomial strength zero."
+      output: "Doubles each input and adds 0.25."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_emsc_fixed_scale_offset_without_polynomial"
 bench:
   bench_id: "augmentation.scattering.emsc_distort"
   registry_entry: null

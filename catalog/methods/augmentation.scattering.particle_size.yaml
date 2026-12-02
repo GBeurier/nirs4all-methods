@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "Disabling size effects and path-length variation suppresses the signal perturbation."
+      scenario: "Regular physical axis, size-effect strength zero, path-length mode off."
+      output: "Returns the original spectra."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_particle_size_with_both_effects_disabled_is_identity"
 bench:
   bench_id: "augmentation.scattering.particle_size"
   registry_entry: null

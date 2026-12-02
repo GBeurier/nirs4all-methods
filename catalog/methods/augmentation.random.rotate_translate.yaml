@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "A vertical translation adds a constant to all values in one spectrum, preserving adjacent differences."
+      scenario: "Zero rotation range with positive default vertical translation and a fixed seed."
+      output: "At least one value changes while all first differences remain the same."
+      metric: "Absolute tolerance 4e-15."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_rotate_translate_zero_rotation_preserves_spectral_differences"
 bench:
   bench_id: "augmentation.random.rotate_translate"
   registry_entry: null

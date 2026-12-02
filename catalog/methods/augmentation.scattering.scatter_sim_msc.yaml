@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "The fixed-gain fixed-offset model is an affine function."
+      scenario: "Gain 2 and offset 0.25, each a point interval, on three distinct spectra."
+      output: "Doubles each input and adds 0.25."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_fixed_scatter_simulation_applies_affine_spectrum"
 bench:
   bench_id: "augmentation.scattering.scatter_sim_msc"
   registry_entry: null
