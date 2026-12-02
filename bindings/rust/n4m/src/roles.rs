@@ -35,7 +35,7 @@ c_enum!(MethodKind { Estimator=1, Procedure=2 });
 c_enum!(InputRequirement { None=0, Optional=1, Required=2 });
 c_enum!(FitInput { Y=0, Labels=1, SampleWeight=2, Groups=3, FeatureGroups=4, Blocks=5, Axis=6, TargetDomain=7, FoldIds=8 });
 c_enum!(ParamType { Int=1, Double=2, Bool=3, Enum=4, IntArray=5, DoubleArray=6 });
-c_enum!(ResultEntryKind { DoubleMatrix=0, IntVector=1, Int64Vector=2, Scalar=3 });
+c_enum!(ResultEntryKind { DoubleMatrix=0, IntVector=1, Int64Vector=2, Scalar=3, StringVector=4 });
 
 /// A parameter value, typed as the manifest declares it.
 #[derive(Debug, Clone, PartialEq)]
@@ -582,6 +582,22 @@ impl Estimator {
             inputs.with_raw(|raw| unsafe { n4m_estimator_fit(ctx.ptr(), self.ptr(), raw) });
         check(status, Some(ctx.ptr()))
     }
+    /// Last fit diagnostics, borrowed until the next fit. Imported state has no diagnostics.
+    pub fn fit_result(&self) -> Result<Option<BorrowedMethodResult<'_>>, Error> {
+        let mut raw = ptr::null();
+        let status = unsafe { n4m_estimator_fit_result(self.ptr(), &mut raw) };
+        if status == 10 {
+            return Ok(None); // N4M_ERR_UNSUPPORTED
+        }
+        check(status, None)?;
+        Ok(Some(BorrowedMethodResult {
+            result: mem::ManuallyDrop::new(MethodResult {
+                raw: NonNull::new(raw.cast_mut()).ok_or_else(|| corrupt("missing fit result"))?,
+                _thread_bound: PhantomData,
+            }),
+            _estimator: PhantomData,
+        }))
+    }
     pub fn is_fitted(&self) -> Result<bool, Error> {
         let mut fitted = 0;
         check(
@@ -837,6 +853,18 @@ pub struct MethodResult {
     raw: NonNull<MethodResultRaw>,
     _thread_bound: PhantomData<*mut ()>,
 }
+/// A read-only view of the diagnostics owned by a fitted estimator.
+pub struct BorrowedMethodResult<'a> {
+    result: mem::ManuallyDrop<MethodResult>,
+    _estimator: PhantomData<&'a Estimator>,
+}
+impl std::ops::Deref for BorrowedMethodResult<'_> {
+    type Target = MethodResult;
+    fn deref(&self) -> &MethodResult {
+        &self.result
+    }
+}
+
 impl MethodResult {
     fn ptr(&self) -> *const MethodResultRaw {
         self.raw.as_ptr()
@@ -908,6 +936,35 @@ impl MethodResult {
             || name.to_owned(),
         )?;
         copy_borrowed(data, native_len(len, name)?, name)
+    }
+    /// Copy the named UTF-8 vector while the native result is alive.
+    pub fn string_vector(&self, name: &str) -> Result<Vec<String>, Error> {
+        let key = cstring(name, "result name")?;
+        let mut count = 0;
+        check_named(
+            unsafe {
+                n4m_method_result_get_string_vector_size(self.ptr(), key.as_ptr(), &mut count)
+            },
+            || name.to_owned(),
+        )?;
+        (0..count)
+            .map(|index| {
+                let (mut text, mut bytes) = (ptr::null(), 0);
+                check_named(
+                    unsafe {
+                        n4m_method_result_get_string_vector_entry(
+                            self.ptr(),
+                            key.as_ptr(),
+                            index,
+                            &mut text,
+                            &mut bytes,
+                        )
+                    },
+                    || name.to_owned(),
+                )?;
+                static_str(text)
+            })
+            .collect()
     }
     pub fn scalar(&self, name: &str) -> Result<f64, Error> {
         let key = cstring(name, "result name")?;

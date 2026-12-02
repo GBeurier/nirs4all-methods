@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from .._errors import check
-from .._ffi import lib, library_path
+from .._ffi import _method_result_string_vector, lib, library_path
 from .._matrix import as_f64_2d, empty_like_f64, empty_like_i32, numpy_to_view
 from .._parameter_validation import _int32_parameter
 from .._rng import PCG64
@@ -6422,7 +6422,7 @@ def aom_sweep_run(
     cuda_pls_parallel_folds: bool | None = None,
     cuda_pls_min_device_features: int | None = None,
     cuda_pls_many_batched: bool | None = None,
-) -> dict[str, np.ndarray | float]:
+) -> dict[str, np.ndarray | float | list[str]]:
     """Run native AOM preprocessing sweep over strict-linear chain banks."""
     X_arr = as_f64_2d(X)
     y_arr = _as_y_matrix(y, X_arr.shape[0])
@@ -6519,7 +6519,10 @@ def aom_sweep_run(
                 "param_offsets",
             ),
             scalars=_AOM_SWEEP_SCALARS,
-        )
+        ) | {
+            name: _method_result_string_vector(result, name.encode())
+            for name in ("chain_names", "operator_names")
+        }
     finally:
         if result.value:
             lib.n4m_method_result_destroy(result)
@@ -6549,7 +6552,7 @@ def aom_chain_sweep_run(
     cuda_pls_parallel_folds: bool | None = None,
     cuda_pls_min_device_features: int | None = None,
     cuda_pls_many_batched: bool | None = None,
-) -> dict[str, np.ndarray | float]:
+) -> dict[str, np.ndarray | float | list[str]]:
     """Run native AOM sweep over caller-provided strict-linear chains."""
     X_arr = as_f64_2d(X)
     y_arr = _as_y_matrix(y, X_arr.shape[0])
@@ -6655,7 +6658,10 @@ def aom_chain_sweep_run(
                 "param_offsets",
             ),
             scalars=_AOM_SWEEP_SCALARS,
-        )
+        ) | {
+            name: _method_result_string_vector(result, name.encode())
+            for name in ("chain_names", "operator_names")
+        }
     finally:
         if result.value:
             lib.n4m_method_result_destroy(result)
@@ -6680,7 +6686,7 @@ def aom_chain_fixed_fit_run(
     cuda_pls_parallel_folds: bool | None = None,
     cuda_pls_min_device_features: int | None = None,
     cuda_pls_many_batched: bool | None = None,
-) -> dict[str, np.ndarray | float]:
+) -> dict[str, np.ndarray | float | list[str]]:
     """Fit one already-selected AOM chain/head/param without running CV.
 
     This is the final model-building endpoint for candidates whose exact CV
@@ -6756,7 +6762,10 @@ def aom_chain_fixed_fit_run(
                 "param_offsets",
             ),
             scalars=_AOM_SWEEP_SCALARS,
-        )
+        ) | {
+            name: _method_result_string_vector(result, name.encode())
+            for name in ("chain_names", "operator_names")
+        }
     finally:
         if result.value:
             lib.n4m_method_result_destroy(result)

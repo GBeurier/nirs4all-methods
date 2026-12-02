@@ -473,6 +473,19 @@ verify_rust_abi_constants() {
 }
 verify_rust_abi_constants
 
+verify_js_abi_constants() {
+    local rel="bindings/js/src/ffi.ts"
+    local abs="${ROOT}/${rel}"
+    local gm gn
+    gm=$(sed -nE 's/^const ABI_MAJOR = ([0-9]+);/\1/p' "${abs}" | head -n1)
+    gn=$(sed -nE 's/^const ABI_MINOR = ([0-9]+);/\1/p' "${abs}" | head -n1)
+    if [[ "${gm}.${gn}" != "${AMAJOR}.${AMINOR}" ]]; then
+        echo "  DRIFT: ${rel} ABI constants ${gm}.${gn} != header ABI ${AMAJOR}.${AMINOR}" >&2
+        DRIFTED+=("${rel}"); EXIT_CODE=1
+    fi
+}
+verify_js_abi_constants
+
 # ---------------------------------------------------------------------------
 # 7. Summary
 # ---------------------------------------------------------------------------

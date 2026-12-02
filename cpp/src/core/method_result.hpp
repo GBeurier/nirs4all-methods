@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -31,6 +32,9 @@ struct MethodResult {
     // > 2^31 are not silently truncated.
     std::unordered_map<std::string, std::vector<std::int64_t>> int64_arrays;
 
+    // Named UTF-8 string vectors. Entries are immutable once published.
+    std::map<std::string, std::vector<std::string>, std::less<>> string_arrays;
+
     // Named scalars (any double-valued metric / counter).
     std::unordered_map<std::string, double> scalars;
 
@@ -47,6 +51,9 @@ struct MethodResult {
     void set_int64_vector(const std::string& name,
                           std::vector<std::int64_t> values) {
         int64_arrays[name] = std::move(values);
+    }
+    void set_string_vector(const std::string& name, std::vector<std::string> values) {
+        string_arrays[name] = std::move(values);
     }
     void set_scalar(const std::string& name, double value) {
         scalars[name] = value;

@@ -37,6 +37,7 @@ import sys
 from pathlib import Path
 
 from . import _ffi_decls
+from ._errors import check
 
 _PKG_DIR = Path(__file__).resolve().parent
 
@@ -44,7 +45,7 @@ _PKG_DIR = Path(__file__).resolve().parent
 # Bumped additively with each minor ABI change; kept in sync with the header
 # (see scripts/bump_version.sh, which fails --check on drift).
 ABI_VERSION_MAJOR = 2
-ABI_VERSION_MINOR = 24
+ABI_VERSION_MINOR = 25
 ABI_VERSION_PATCH = 0
 ABI_VERSION_STRING = f"{ABI_VERSION_MAJOR}.{ABI_VERSION_MINOR}.{ABI_VERSION_PATCH}"
 
@@ -182,6 +183,23 @@ lib: ctypes.CDLL = _load()
 def library_path() -> str:
     """Path of the loaded library (for diagnostics)."""
     return str(_loaded_path) if _loaded_path is not None else ""
+
+
+def _method_result_string_vector(result: ctypes.c_void_p, key: bytes) -> list[str]:
+    name = key.decode()
+    count = ctypes.c_int64()
+    check(lib.n4m_method_result_get_string_vector_size(result, key, ctypes.byref(count)), name)
+    values = []
+    for index in range(count.value):
+        data, size = ctypes.c_char_p(), ctypes.c_int64()
+        check(
+            lib.n4m_method_result_get_string_vector_entry(
+                result, key, index, ctypes.byref(data), ctypes.byref(size)
+            ),
+            name,
+        )
+        values.append(ctypes.string_at(data, size.value).decode("utf-8"))
+    return values
 
 
 __all__ = [

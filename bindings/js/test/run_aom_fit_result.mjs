@@ -34,6 +34,10 @@ function checkChains(result, nChains) {
   const identity = chains.slice(0, -1)
     .filter((start, c) => chains[c + 1] - start === 1 && kinds[start] === 0).length;
   assert.equal(identity, 1);
+  assert.equal(result.operator_names.length, kinds.length);
+  assert.deepEqual(result.chain_names, chains.slice(0, -1).map((start, c) =>
+    result.operator_names.slice(start, chains[c + 1]).join(' › ')));
+  assert.ok(result.operator_names.includes('Gaussian σ2'));
 }
 
 const estimators = [];
@@ -70,6 +74,8 @@ try {
   aom.fit(X, y);
   const a = aom.fitResult();
   assert.equal(a.operator_scores.rows, a.operator_kinds.length);
+  assert.equal(a.operator_names[a.operator_kinds.indexOf(0)], 'identity');
+  assert.equal(a.operator_names.length, a.operator_scores.rows);
   assert.equal(argmin(a.operator_scores.data), a.selected_operator_index);
   assert.equal(a.operator_scores.data[a.selected_operator_index], a.best_score);
   assert.equal(a.rmse_curves.rows, a.operator_kinds.length);

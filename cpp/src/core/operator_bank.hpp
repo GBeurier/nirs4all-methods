@@ -6,12 +6,21 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "n4m/n4m.h"
 #include "core/operator_entry.hpp"
 
 namespace n4m::core {
+
+// Human-readable names for the validated descriptors returned in AOM results.
+std::string operator_name(n4m_operator_kind_t kind, const double* params, std::size_t count);
+std::vector<std::string> operator_names(const std::vector<std::int32_t>& kinds,
+                                        const std::vector<std::int32_t>& offsets,
+                                        const std::vector<double>& params);
+std::vector<std::string> chain_names(const std::vector<std::int32_t>& offsets,
+                                     const std::vector<std::string>& operators);
 
 class OperatorBank {
   public:

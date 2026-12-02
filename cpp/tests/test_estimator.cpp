@@ -883,6 +883,20 @@ struct AomFit {
         CHECK(n4m_method_result_get_int_vector(result, name, &data, &size) == N4M_OK);
         return std::vector<int32_t>(data, data + size);
     }
+    std::vector<std::string> strings(const char* name) const {
+        int64_t count = 0;
+        CHECK(n4m_method_result_get_string_vector_size(result, name, &count) == N4M_OK);
+        std::vector<std::string> names;
+        for (int64_t i = 0; i < count; ++i) {
+            const char* text = nullptr;
+            int64_t bytes = 0;
+            CHECK(n4m_method_result_get_string_vector_entry(result, name, i, &text, &bytes) ==
+                  N4M_OK);
+            CHECK(std::strlen(text) == static_cast<size_t>(bytes));
+            names.emplace_back(text, static_cast<size_t>(bytes));
+        }
+        return names;
+    }
     double scalar(const char* name) const {
         double value = 0.0;
         CHECK(n4m_method_result_get_scalar(result, name, &value) == N4M_OK);
@@ -927,10 +941,23 @@ void check_chain_descriptors(const AomFit& fit, int64_t n_chains) {
     CHECK(std::is_sorted(chains.begin(), chains.end()));
     CHECK(param_offsets.size() == kinds.size() + 1 && param_offsets.front() == 0);
     CHECK(param_offsets.back() == static_cast<int32_t>(values.size()) && cols == 1);
+    const auto names = fit.strings("chain_names");
+    const auto operators = fit.strings("operator_names");
+    CHECK(names.size() + 1 == chains.size());
+    CHECK(operators.size() == kinds.size());
     int identity = 0;
     for (size_t c = 0; c + 1 < chains.size(); ++c) {
         const bool single = chains[c + 1] - chains[c] == 1;
         identity += single && kinds[static_cast<size_t>(chains[c])] == N4M_OP_IDENTITY;
+        std::string expected;
+        for (auto i = chains[c]; i < chains[c + 1]; ++i) {
+            if (i != chains[c]) expected += u8" \u203a ";
+            expected += operators[static_cast<size_t>(i)];
+            if (kinds[static_cast<size_t>(i)] == N4M_OP_IDENTITY) {
+                CHECK(operators[static_cast<size_t>(i)] == "identity");
+            }
+        }
+        CHECK(names[c] == expected);
     }
     CHECK(identity == 1);
 }
@@ -1003,6 +1030,10 @@ void test_aom_fit_diagnostics(n4m_context_t* ctx, Inputs& in) {
         const auto kinds = fit.ints("operator_kinds");
         CHECK((kinds == std::vector<int32_t>{0, 7, 7, 8, 8, 9, 9, 10, 15}));
         CHECK(fit.ints("operator_param_offsets").size() == kinds.size() + 1);
+        CHECK((fit.strings("operator_names") ==
+              std::vector<std::string>{"identity", "detrend d1", "detrend d2", "SG smooth w5 p2",
+                                       "SG smooth w7 p2", "SG d1 w7 p2", "SG d2 w11 p2",
+                                       "NW d1 s5 g5", "diff d1"}));
         int64_t rows = 0, cols = 0;
         const auto scores = fit.matrix("operator_scores", rows, cols);
         CHECK(rows == static_cast<int64_t>(kinds.size()) && cols == 1);

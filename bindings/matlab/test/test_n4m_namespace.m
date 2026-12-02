@@ -40,5 +40,12 @@ if ~strcmp(class(factory_mdl), "n4m.Regression")
     error("n4m_namespace:factory", "n4m.fit returned %s", class(factory_mdl));
 end
 
+diagnostics = n4m.fit_diagnostics("aom_pop.calibration", X, y, ...
+    struct("max_components", 2, "max_depth", 1));
+assert(numel(diagnostics.chain_names) == 10);
+assert(any(strcmp(diagnostics.chain_names, native2unicode(uint8([71 97 117 115 115 105 97 110 32 207 131 50]), "UTF-8"))));
+[~, row] = min(min(diagnostics.cv_scores, [], 2));
+assert(diagnostics.selected_chain_index == mod(row - 1, numel(diagnostics.chain_names)));
+
 fprintf("n4m namespace smoke OK (%s)\n", v);
 end

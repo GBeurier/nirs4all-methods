@@ -34,7 +34,7 @@ else:
     from typing_extensions import Self
 
 from .._errors import N4MError, check
-from .._ffi import lib
+from .._ffi import _method_result_string_vector, lib
 from .._matrix import as_f64_2d, numpy_to_view
 from .._parameter_validation import _validate_snv_role
 from .._types import FitInputsV1, MethodInfoV1, Status
@@ -981,6 +981,10 @@ def _result_entry(result: ctypes.c_void_p, name: bytes, kind: int):
             if n32.value
             else np.empty(0, np.int32)
         )
+    if kind == 4:
+        return _method_result_string_vector(result, name)
+    if kind != 2:
+        raise ValueError(f"Unknown native result kind {kind} for {name.decode()}")
     data64 = ctypes.POINTER(ctypes.c_int64)()
     n64 = ctypes.c_int64()
     check(

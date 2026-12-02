@@ -7,6 +7,17 @@ fx <- estimator_roles_fixture
 replay_tol <- 1e-9
 constructors <- lapply(n4m:::.n4m_method_constructors, get, envir = asNamespace("n4m"))
 
+testthat::test_that("AOM diagnostics preserve UTF-8 names and native candidate IDs", {
+  fit <- n4m_estimator_fit(n4m_aom_calibration(), fx$x_train, fx$y_train)
+  result <- n4m_fit_result(fit)
+  testthat::expect_true("Gaussian \u03c32" %in% result$chain_names)
+  testthat::expect_equal(length(result$chain_names), 10)
+  testthat::expect_equal(nrow(result$cv_scores),
+                         length(result$branches) * length(result$chain_names))
+  best <- which(result$cv_scores == min(result$cv_scores), arr.ind = TRUE)[1, "row"] - 1
+  testthat::expect_equal(result$selected_chain_index, best %% length(result$chain_names))
+})
+
 hex_to_raw <- function(hex) {
   as.raw(strtoi(substring(hex, seq(1, nchar(hex), 2), seq(2, nchar(hex), 2)), 16L))
 }

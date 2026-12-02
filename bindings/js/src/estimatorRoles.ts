@@ -10,6 +10,7 @@
 // (Regressor, Transformer, ...). Parameters, defaults, required inputs,
 // fitting and the portable N4ME state are native; this file marshals only.
 
+import { readResultStrings } from "./methodResult.js";
 import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
 import type { Matrix } from "./types.js";
 
@@ -806,7 +807,7 @@ export interface Fold {
 }
 
 /** A named output: a matrix, an integer vector or a scalar. */
-export type ProcedureOutput = Matrix | number[] | number;
+export type ProcedureOutput = Matrix | number[] | string[] | number;
 
 /** Base of the generated procedures: one native run, no fitted state. */
 export abstract class NativeProcedure extends NativeMethod {
@@ -926,6 +927,8 @@ function readEntry(result: number, name: string, kind: number): ProcedureOutput 
             const base = m.getValue(scratch, "i32");
             return Array.from({ length: m.getValue(scratch + 8, "i32") }, (_, i) => m.getValue(base + 4 * i, "i32"));
         }
+        if (kind === 4) return readResultStrings(result, key.ptr, scratch);
+        if (kind !== 2) throw new RangeError(`Unknown native result kind ${kind} for '${name}'.`);
         checkStatus(m.ccall("n4m_method_result_get_int64_vector", "number",
             ["number", "number", "number", "number"], [result, key.ptr, scratch, scratch + 8]) as number);
         const base = m.getValue(scratch, "i32");

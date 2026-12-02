@@ -143,6 +143,8 @@ infra_abi_symbols:
   - n4m_method_result_get_int_vector
   - n4m_method_result_get_n_folds
   - n4m_method_result_get_scalar
+  - n4m_method_result_get_string_vector_entry
+  - n4m_method_result_get_string_vector_size
   - n4m_model_destroy
   - n4m_model_export_size
   - n4m_model_export_to_buffer

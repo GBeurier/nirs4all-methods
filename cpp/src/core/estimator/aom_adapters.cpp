@@ -434,6 +434,7 @@ n4m_status_t copy_matrix(n4m_method_result_s& out, const char* name, const R* r,
 // (N4M_OP_*), operator_param_offsets and operator_params (one column).
 void set_operators(n4m_method_result_s& out, const std::vector<std::int32_t>& kinds,
                    const std::vector<std::int32_t>& offsets, const std::vector<double>& values) {
+    out.set_string_vector("operator_names", core::operator_names(kinds, offsets, values));
     out.set_int_vector("operator_kinds", kinds);
     out.set_int_vector("operator_param_offsets", offsets);
     out.set_double_matrix("operator_params", values, size_of(values), 1);
@@ -772,6 +773,8 @@ class CalibrationAdapter final : public Adapter {
         result->set_int_vector("branches", branches);
         result->set_int_vector("chain_offsets", offsets);
         set_operators(*result, op_kinds, param_offsets, op_params);
+        result->set_string_vector("chain_names",
+                                  core::chain_names(offsets, result->string_arrays.at("operator_names")));
         result->set_double_matrix("coefficients", fitted.coefficients, p, 1);
         result->set_double_matrix("intercept", {fitted.state[static_cast<std::size_t>(2 * p)]}, 1,
                                   1);

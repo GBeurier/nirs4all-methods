@@ -13,6 +13,7 @@
 #include <R.h>
 #include <Rinternals.h>
 #include <R_ext/Visibility.h>
+#include <limits.h>
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
@@ -301,10 +302,26 @@ static SEXP r_est_entry(const n4m_method_result_t* res, const char* name, int32_
         n4m_method_result_get_int64_vector(res, name, &d, &n);
         out = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
         for (int64_t k = 0; k < n; ++k) REAL(out)[k] = (double)d[k];
-    } else {
+    } else if (kind == N4M_RESULT_STRING_VECTOR) {
+        int64_t n = 0;
+        n4m_status_t st = n4m_method_result_get_string_vector_size(res, name, &n);
+        if (st != N4M_OK) r_est_fail(name, st, NULL, NULL, NULL);
+        if (n > R_XLEN_T_MAX) Rf_error("String vector '%s' exceeds R's length limit", name);
+        out = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
+        for (int64_t i = 0; i < n; ++i) {
+            const char* text = NULL;
+            int64_t bytes = 0;
+            st = n4m_method_result_get_string_vector_entry(res, name, i, &text, &bytes);
+            if (st != N4M_OK) r_est_fail(name, st, NULL, NULL, NULL);
+            if (bytes > INT_MAX) Rf_error("String in '%s' exceeds R's byte limit", name);
+            SET_STRING_ELT(out, (R_xlen_t)i, Rf_mkCharLenCE(text, (int)bytes, CE_UTF8));
+        }
+    } else if (kind == N4M_RESULT_SCALAR) {
         double v = 0.0;
         n4m_method_result_get_scalar(res, name, &v);
         out = PROTECT(Rf_ScalarReal(v));
+    } else {
+        Rf_error("Unknown native result kind %d for '%s'", kind, name);
     }
     UNPROTECT(1);
     return out;
@@ -521,7 +538,9 @@ SEXP r_n4m_estimator_contains_training_rows(SEXP ptr) {
  * NULL when the method keeps none, including after import. */
 SEXP r_n4m_estimator_fit_result(SEXP ptr) {
     const n4m_method_result_t* res = NULL;
-    const n4m_status_t st = n4m_estimator_fit_result(r_est_get(ptr), &res);
+    n4m_status_t st = n4m_check_abi_compatibility(N4M_ABI_VERSION_MAJOR, N4M_ABI_VERSION_MINOR);
+    if (st != N4M_OK) r_est_fail("fit diagnostics ABI", st, NULL, NULL, NULL);
+    st = n4m_estimator_fit_result(r_est_get(ptr), &res);
     if (st == N4M_ERR_UNSUPPORTED) return R_NilValue;
     if (st != N4M_OK) r_est_fail("n4m_estimator_fit_result", st, NULL, NULL, NULL);
     int32_t count = 0;

@@ -6,6 +6,26 @@
 import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
 import { Matrix } from "./types.js";
 
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/** Copy a string result from a borrowed handle and a UTF-8 encoded key. */
+export function readResultStrings(result: number, key: number, scratch: number): string[] {
+    const m = getModule();
+    checkStatus(m.ccall<number>("n4m_method_result_get_string_vector_size", "number",
+        ["number", "number", "number"], [result, key, scratch + 8]));
+    const count = Number(m.getValue(scratch + 8, "i64"));
+    const values: string[] = [];
+    for (let i = 0; i < count; ++i) {
+        checkStatus(m.ccall<number>("n4m_method_result_get_string_vector_entry", "number",
+            ["number", "number", "i64", "number", "number"],
+            [result, key, BigInt(i), scratch, scratch + 8]));
+        const start = m.getValue(scratch, "i32") >>> 0;
+        const bytes = Number(m.getValue(scratch + 8, "i64"));
+        values.push(utf8.decode(m.HEAPU8.subarray(start, start + bytes)));
+    }
+    return values;
+}
+
 export class MethodResult {
     private _ptr: number;
 
@@ -152,6 +172,21 @@ export class MethodResult {
             m._free(namePtr);
             m._free(dataPtrPtr);
             m._free(sizePtr);
+        }
+    }
+
+    /** Read a named UTF-8 vector as JS-owned strings. */
+    vectorString(name: string): string[] {
+        const m = getModule();
+        const keyBytes = m.lengthBytesUTF8(name) + 1;
+        const key = m._malloc(keyBytes);
+        const scratch = m._malloc(16);
+        try {
+            m.stringToUTF8(name, key, keyBytes);
+            return readResultStrings(this._ptr, key, scratch);
+        } finally {
+            m._free(key);
+            m._free(scratch);
         }
     }
 

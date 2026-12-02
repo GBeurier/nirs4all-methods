@@ -347,6 +347,9 @@ void pack_aom_sweep_result(n4m_method_result_s& handle,
     set_optional("y_mean", res.y_mean, 1, q);
     handle.set_int_vector("fold_ids", res.fold_ids);
     handle.set_int_vector("candidate_routes", res.candidate_routes);
+    auto names = n4m::core::operator_names(res.op_kinds, res.param_offsets, res.chain_params);
+    handle.set_string_vector("chain_names", n4m::core::chain_names(res.chain_offsets, names));
+    handle.set_string_vector("operator_names", std::move(names));
     handle.set_int_vector("chain_offsets", res.chain_offsets);
     handle.set_int_vector("op_kinds", res.op_kinds);
     handle.set_int_vector("param_offsets", res.param_offsets);
@@ -620,6 +623,7 @@ std::vector<std::pair<const std::string*, int32_t>> result_entries(const n4m_met
     for (const auto& kv : r.double_arrays) out.emplace_back(&kv.first, N4M_RESULT_DOUBLE_MATRIX);
     for (const auto& kv : r.int_arrays) out.emplace_back(&kv.first, N4M_RESULT_INT_VECTOR);
     for (const auto& kv : r.int64_arrays) out.emplace_back(&kv.first, N4M_RESULT_INT64_VECTOR);
+    for (const auto& kv : r.string_arrays) out.emplace_back(&kv.first, N4M_RESULT_STRING_VECTOR);
     for (const auto& kv : r.scalars) out.emplace_back(&kv.first, N4M_RESULT_SCALAR);
     std::sort(out.begin(), out.end(),
               [](const auto& a, const auto& b) { return *a.first < *b.first; });
@@ -711,6 +715,32 @@ N4M_API n4m_status_t n4m_method_result_get_int64_vector(
     }
 }
 
+N4M_API n4m_status_t n4m_method_result_get_string_vector_size(
+    const n4m_method_result_t* result, const char* name, int64_t* out_size) {
+    if (result == nullptr || name == nullptr || out_size == nullptr) return N4M_ERR_NULL_POINTER;
+    const auto it = result->string_arrays.find(name);
+    if (it == result->string_arrays.end()) return N4M_ERR_INVALID_ARGUMENT;
+    *out_size = static_cast<int64_t>(it->second.size());
+    return N4M_OK;
+}
+
+N4M_API n4m_status_t n4m_method_result_get_string_vector_entry(
+    const n4m_method_result_t* result, const char* name, int64_t index,
+    const char** out_data, int64_t* out_bytes) {
+    if (result == nullptr || name == nullptr || out_data == nullptr || out_bytes == nullptr) {
+        return N4M_ERR_NULL_POINTER;
+    }
+    const auto it = result->string_arrays.find(name);
+    if (it == result->string_arrays.end() || index < 0 ||
+        static_cast<uint64_t>(index) >= it->second.size()) {
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    const auto& value = it->second[static_cast<std::size_t>(index)];
+    *out_data = value.c_str();
+    *out_bytes = static_cast<int64_t>(value.size());
+    return N4M_OK;
+}
+
 N4M_API n4m_status_t n4m_method_result_get_scalar(
     const n4m_method_result_t* result,
     const char* name,
@@ -734,7 +764,8 @@ N4M_API n4m_status_t n4m_method_result_entry_count(const n4m_method_result_t* re
                                                    int32_t* out_count) {
     if (result == nullptr || out_count == nullptr) return N4M_ERR_NULL_POINTER;
     *out_count = static_cast<int32_t>(result->double_arrays.size() + result->int_arrays.size() +
-                                      result->int64_arrays.size() + result->scalars.size());
+                                      result->int64_arrays.size() + result->scalars.size() +
+                                      result->string_arrays.size());
     return N4M_OK;
 }
 

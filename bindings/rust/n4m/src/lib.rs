@@ -18,7 +18,7 @@ use std::{
 compile_error!("n4m requires exactly one runtime feature: `linked` or `dynamic`");
 
 const ABI_MAJOR: u32 = 2;
-const ABI_MINOR: u32 = 24;
+const ABI_MINOR: u32 = 25;
 const OK: i32 = 0;
 const NOT_FITTED: i32 = 6;
 const DTYPE_I64: i32 = 4;
@@ -510,6 +510,18 @@ extern "C" {
         data: *mut *const i64,
         size: *mut i64,
     ) -> i32;
+    fn n4m_method_result_get_string_vector_size(
+        result: *const MethodResultRaw,
+        name: *const c_char,
+        size: *mut i64,
+    ) -> i32;
+    fn n4m_method_result_get_string_vector_entry(
+        result: *const MethodResultRaw,
+        name: *const c_char,
+        index: i64,
+        data: *mut *const c_char,
+        bytes: *mut i64,
+    ) -> i32;
     fn n4m_method_result_get_scalar(
         result: *const MethodResultRaw,
         name: *const c_char,
@@ -619,6 +631,7 @@ extern "C" {
         est: *mut EstimatorRaw,
         inputs: *const FitInputsV1Raw,
     ) -> i32;
+    fn n4m_estimator_fit_result(est: *const EstimatorRaw, out: *mut *const MethodResultRaw) -> i32;
     fn n4m_estimator_is_fitted(est: *const EstimatorRaw, out: *mut i32) -> i32;
     fn n4m_estimator_contains_training_rows(est: *const EstimatorRaw, out: *mut i32) -> i32;
     fn n4m_estimator_info(

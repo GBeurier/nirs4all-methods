@@ -22,6 +22,9 @@ export interface EmModule {
     setValue(ptr: number, value: number, type: string): void;
 }
 
+const ABI_MAJOR = 2;
+const ABI_MINOR = 25;
+
 let _module: EmModule | null = null;
 
 /** Load and cache the Emscripten module. Call once at app startup. */
@@ -33,8 +36,14 @@ export async function loadModule(): Promise<EmModule> {
     // package resolves the loader it bundles.
     const factory = (await import("./n4m.js")).default as
         (opts?: object) => Promise<EmModule>;
-    _module = await factory({});
-    return _module;
+    const module = await factory({});
+    const status = module.ccall<number>("n4m_check_abi_compatibility", "number",
+        ["number", "number"], [ABI_MAJOR, ABI_MINOR]);
+    if (status !== Status.OK) {
+        throw new N4mError(status, `libn4m WASM rejected required ABI ${ABI_MAJOR}.${ABI_MINOR}`);
+    }
+    _module = module;
+    return module;
 }
 
 export function getModule(): EmModule {

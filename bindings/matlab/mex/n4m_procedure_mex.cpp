@@ -10,8 +10,41 @@ struct ResultDeleter {
         n4m_method_result_destroy(value);
     }
 };
+struct EstimatorDeleter {
+    void operator()(n4m_estimator_t* value) const {
+        n4m_estimator_destroy(value);
+    }
+};
+
+mxArray* result_strings(const n4m_method_result_t* result, const char* name, n4m_context_t* ctx) {
+    int64_t count = 0;
+    check(n4m_method_result_get_string_vector_size(result, name, &count), ctx, name);
+    MxOwner output(mxCreateCellMatrix(static_cast<mwSize>(count), 1));
+    for (int64_t i = 0; i < count; ++i) {
+        const char* data = nullptr;
+        int64_t bytes = 0;
+        check(n4m_method_result_get_string_vector_entry(result, name, i, &data, &bytes), ctx, name);
+        mxArray* text = nullptr;
+        if (bytes == 0) {
+            text = mxCreateString("");
+        } else {
+            MxOwner input(mxCreateNumericMatrix(1, static_cast<mwSize>(bytes), mxUINT8_CLASS, mxREAL));
+            MxOwner encoding(mxCreateString("UTF-8"));
+            std::memcpy(mxGetData(input.get()), data, static_cast<std::size_t>(bytes));
+            mxArray* args[] = {input.get(), encoding.get()};
+            MxOwner error(mexCallMATLABWithTrap(1, &text, 2, args, "native2unicode"));
+            if (error) {
+                MxOwner failed_text(text);
+                throw std::runtime_error(std::string("Invalid UTF-8 in native result '") + name + "'");
+            }
+        }
+        mxSetCell(output.get(), static_cast<mwIndex>(i), text);
+    }
+    return output.release();
+}
+
 mxArray*
-result_entry(n4m_method_result_t* result, const char* name, int32_t kind, n4m_context_t* ctx) {
+result_entry(const n4m_method_result_t* result, const char* name, int32_t kind, n4m_context_t* ctx) {
     if (kind == N4M_RESULT_SCALAR) {
         double value = 0;
         check(n4m_method_result_get_scalar(result, name, &value), ctx, "result_scalar");
@@ -50,14 +83,19 @@ result_entry(n4m_method_result_t* result, const char* name, int32_t kind, n4m_co
             std::memcpy(mxGetData(output), value, static_cast<size_t>(n) * sizeof(int64_t));
         return output;
     }
+    if (kind == N4M_RESULT_STRING_VECTOR) return result_strings(result, name, ctx);
     throw std::runtime_error("unknown native result entry type");
 }
 }  // namespace
 
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     try {
-        require(nlhs == 1 && nrhs >= 2 && nrhs <= 4,
-                "procedure(method_id, X, params, optional_X_target) returns one result struct");
+        require(nlhs == 1 && nrhs >= 2 && nrhs <= 5, "expected one result struct");
+        const bool fit = nrhs == 5 && mxIsLogicalScalarTrue(prhs[4]);
+        if (fit) {
+            check(n4m_check_abi_compatibility(N4M_ABI_VERSION_MAJOR, N4M_ABI_VERSION_MINOR),
+                  nullptr, "fit diagnostics ABI");
+        }
         const auto method = text(prhs[0]);
         Entry entry;
         check(n4m_context_create(&entry.context), nullptr, "context_create");
@@ -68,22 +106,43 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
         n4m_method_info_v1_t info{};
         info.struct_size = sizeof(info);
         check(n4m_method_info_v1(index, &info), entry.context, "method_info");
-        require(info.kind == N4M_METHOD_PROCEDURE && info.roles == N4M_ROLE_GENERIC,
-                "method must have the native generic procedure role");
+        require(fit ? info.kind == N4M_METHOD_ESTIMATOR
+                    : info.kind == N4M_METHOD_PROCEDURE && info.roles == N4M_ROLE_GENERIC,
+                fit ? "method must be a native estimator"
+                    : "method must have the native generic procedure role");
         auto X = matrix(prhs[1]);
         n4m_matrix_view_t reference{};
         n4m_fit_inputs_v1_t input{};
         input.struct_size = sizeof(input);
         input.X = &X;
-        if (nrhs == 4 && !mxIsEmpty(prhs[3])) {
+        if (nrhs >= 4 && !mxIsEmpty(prhs[3])) {
             reference = matrix(prhs[3]);
-            input.X_target = &reference;
+            if (fit) input.Y = &reference;
+            else input.X_target = &reference;
         }
-        n4m_method_result_t* raw = nullptr;
-        check(n4m_procedure_run(entry.context, index, params.get(), &input, &raw),
-              entry.context,
-              "procedure_run");
-        std::unique_ptr<n4m_method_result_t, ResultDeleter> result(raw);
+        std::unique_ptr<n4m_estimator_t, EstimatorDeleter> estimator;
+        std::unique_ptr<n4m_method_result_t, ResultDeleter> result;
+        const n4m_method_result_t* raw = nullptr;
+        if (fit) {
+            n4m_estimator_t* created = nullptr;
+            check(n4m_estimator_create(entry.context, method.c_str(), params.get(), &created),
+                  entry.context, "estimator_create");
+            estimator.reset(created);
+            check(n4m_estimator_fit(entry.context, estimator.get(), &input),
+                  entry.context, "estimator_fit");
+            const auto status = n4m_estimator_fit_result(estimator.get(), &raw);
+            if (status == N4M_ERR_UNSUPPORTED) {
+                plhs[0] = mxCreateStructMatrix(1, 1, 0, nullptr);
+                return;
+            }
+            check(status, entry.context, "estimator_fit_result");
+        } else {
+            n4m_method_result_t* owned = nullptr;
+            check(n4m_procedure_run(entry.context, index, params.get(), &input, &owned),
+                  entry.context, "procedure_run");
+            result.reset(owned);
+            raw = owned;
+        }
         MxOwner output(mxCreateStructMatrix(1, 1, 0, nullptr));
         int32_t count = 0;
         check(n4m_method_result_entry_count(raw, &count), entry.context, "result_count");

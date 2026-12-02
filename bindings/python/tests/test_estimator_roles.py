@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ctypes
 import pickle
+from itertools import pairwise
 
 import numpy as np
 import pytest
@@ -934,6 +935,25 @@ def test_aom_regressor_matches_n4m_reference(method_id, data):
         np.testing.assert_allclose(
             est.predict(rows), ref.predict(rows), rtol=1e-12, atol=1e-12
         )
+
+
+def test_aom_fit_result_copies_native_utf8_and_selected_scores(data):
+    X, y, *_ = data
+    est = roles.method_class("aom_pop.calibration")(max_depth=2).fit(X, y)
+    result = est.fit_result_
+    assert result is not None
+    offsets = result["chain_offsets"]
+    names = result["operator_names"]
+    assert "Gaussian σ2" in names
+    assert result["chain_names"] == [
+        " › ".join(names[start:end]) for start, end in pairwise(offsets)
+    ]
+    n_chains = len(result["chain_names"])
+    scores = result["cv_scores"]
+    branch_chain, parameter = np.unravel_index(scores.argmin(), scores.shape)
+    assert result["selected_chain_index"] == branch_chain % n_chains
+    assert result["selected_parameter_index"] == parameter
+    assert result["selected_branch"] == result["branches"][branch_chain // n_chains]
 
 
 def test_aom_preprocessing_matches_n4m_reference(data):

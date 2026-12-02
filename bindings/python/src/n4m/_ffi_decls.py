@@ -424,6 +424,8 @@ SYMBOLS = (
     ("n4m_method_result_get_int_vector", (c_void_p, c_char_p, POINTER(POINTER(c_int32)), POINTER(c_int32)), c_int),
     ("n4m_method_result_get_n_folds", (c_void_p, POINTER(c_int32)), c_int),
     ("n4m_method_result_get_scalar", (c_void_p, c_char_p, POINTER(c_double)), c_int),
+    ("n4m_method_result_get_string_vector_entry", (c_void_p, c_char_p, c_int64, POINTER(c_char_p), POINTER(c_int64)), c_int),
+    ("n4m_method_result_get_string_vector_size", (c_void_p, c_char_p, POINTER(c_int64)), c_int),
     ("n4m_metrics_approximate_press_compute", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_int32, POINTER(c_void_p)), c_int),
     ("n4m_metrics_one_se_rule_compute", (c_void_p, POINTER(c_double), c_int32, c_int32, POINTER(c_void_p)), c_int),
     ("n4m_metrics_pls_diagnostics_compute", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), POINTER(c_void_p)), c_int),

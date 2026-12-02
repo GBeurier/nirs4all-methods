@@ -1150,6 +1150,21 @@ N4M_API n4m_status_t n4m_method_result_get_int64_vector(
     const char* name,
     const int64_t** out_data, int64_t* out_size);
 
+/* Read the count of entries in a named UTF-8 string vector, possibly zero.
+ * A missing name or a name of a different kind returns N4M_ERR_INVALID_ARGUMENT. */
+N4M_API n4m_status_t n4m_method_result_get_string_vector_size(
+    const n4m_method_result_t* result, const char* name, int64_t* out_size);
+
+/* Read the zero-based entry of a named UTF-8 string vector. The borrowed string
+ * is valid until the result is destroyed; do not free it or modify it. The
+ * length counts bytes, excluding the trailing NUL. An empty string has a
+ * non-null pointer and zero length. Strings contain no embedded NUL.
+ * An invalid name or index returns N4M_ERR_INVALID_ARGUMENT. Null arguments
+ * return N4M_ERR_NULL_POINTER. Outputs are assigned only on success. */
+N4M_API n4m_status_t n4m_method_result_get_string_vector_entry(
+    const n4m_method_result_t* result, const char* name, int64_t index,
+    const char** out_data, int64_t* out_bytes);
+
 /* Read a named scalar. Returns N4M_ERR_INVALID_ARGUMENT when the name is absent. */
 N4M_API n4m_status_t n4m_method_result_get_scalar(
     const n4m_method_result_t* result,
@@ -1161,7 +1176,8 @@ typedef enum n4m_method_result_entry_kind_t {
     N4M_RESULT_DOUBLE_MATRIX = 0,
     N4M_RESULT_INT_VECTOR = 1,
     N4M_RESULT_INT64_VECTOR = 2,
-    N4M_RESULT_SCALAR = 3
+    N4M_RESULT_SCALAR = 3,
+    N4M_RESULT_STRING_VECTOR = 4
 } n4m_method_result_entry_kind_t;
 
 /* Enumerate the named entries, sorted by name. `*out_name` is borrowed from

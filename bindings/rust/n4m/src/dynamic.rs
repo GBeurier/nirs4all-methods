@@ -94,6 +94,8 @@ macro_rules! n4m_symbols {
             n4m_method_result_get_double_matrix(result: *const MethodResultRaw, name: *const c_char, data: *mut *const f64, rows: *mut i64, cols: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_method_result_get_int_vector(result: *const MethodResultRaw, name: *const c_char, data: *mut *const i32, size: *mut i32) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_method_result_get_int64_vector(result: *const MethodResultRaw, name: *const c_char, data: *mut *const i64, size: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_method_result_get_string_vector_entry(result: *const MethodResultRaw, name: *const c_char, index: i64, data: *mut *const c_char, bytes: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_method_result_get_string_vector_size(result: *const MethodResultRaw, name: *const c_char, size: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_method_result_get_scalar(result: *const MethodResultRaw, name: *const c_char, value: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_estimators_ridge_fit(ctx: *mut ContextRaw, cfg: *const ConfigRaw, x: *const MatrixView, y: *const MatrixView, lambdas: *const f64, n_lambdas: i64, out_result: *mut *mut MethodResultRaw) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_finetune_estimator(ctx: *mut ContextRaw, estimator: i32, x: *const MatrixView, y: *const MatrixView, plan: *const ValidationPlanRaw, space: *const SearchSpaceRaw, opts: *const OptimizerOptionsRaw, n_trials: i32, out_result: *mut *mut MethodResultRaw) -> i32 => RUNTIME_UNAVAILABLE;
@@ -122,6 +124,7 @@ macro_rules! n4m_symbols {
             n4m_estimator_create(ctx: *mut ContextRaw, method_id: *const c_char, params: *const ParamsRaw, out: *mut *mut EstimatorRaw) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_estimator_destroy(est: *mut EstimatorRaw) -> () => ();
             n4m_estimator_fit(ctx: *mut ContextRaw, est: *mut EstimatorRaw, inputs: *const FitInputsV1Raw) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_estimator_fit_result(est: *const EstimatorRaw, out: *mut *const MethodResultRaw) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_estimator_is_fitted(est: *const EstimatorRaw, out: *mut i32) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_estimator_contains_training_rows(est: *const EstimatorRaw, out: *mut i32) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_estimator_info(est: *const EstimatorRaw, out_method_index: *mut i32, out_capabilities: *mut u64) -> i32 => RUNTIME_UNAVAILABLE;
@@ -190,6 +193,23 @@ macro_rules! define_api {
             unsafe fn load(path: PathBuf) -> Result<Self, Error> {
                 let library = unsafe { Library::new(&path) }
                     .map_err(|error| runtime_error(format!("could not open libn4m at {}: {error}", path.display())))?;
+                let check_abi = unsafe {
+                    library.get::<unsafe extern "C" fn(u32, u32) -> i32>(
+                        b"n4m_check_abi_compatibility\0",
+                    )
+                }.map_err(|error| {
+                    runtime_error(format!("libn4m has no ABI compatibility check: {error}"))
+                })?;
+                let status = unsafe { check_abi(ABI_MAJOR, ABI_MINOR) };
+                if status != OK {
+                    let mut failure = runtime_error(format!(
+                        "libn4m at {} rejected required ABI {ABI_MAJOR}.{ABI_MINOR}",
+                        path.display(),
+                    ));
+                    failure.status = status;
+                    failure.kind = kind(status);
+                    return Err(failure);
+                }
                 Ok(Self {
                     path,
                     $( $name: *unsafe {

@@ -1,5 +1,38 @@
 # ABI — Changes Log
 
+## 2026-12-02 — ABI 2.25.0: UTF-8 method result vectors
+
+Methods 1.6.0 adds `N4M_RESULT_STRING_VECTOR` and two C symbols,
+`n4m_method_result_get_string_vector_size` and `n4m_method_result_get_string_vector_entry`.
+The size is an entry count. Entries are zero-indexed, immutable, NUL-terminated
+UTF-8 with a separate byte count excluding the terminator. An empty vector
+has count zero. An empty string has a non-null address and zero bytes.
+Pointers are borrowed from the result and are valid for its lifetime.
+No caller allocation or release is needed for either getter. Unknown keys,
+wrong kinds and out-of-range indices return `N4M_ERR_INVALID_ARGUMENT`.
+Null arguments return `N4M_ERR_NULL_POINTER`. Output arguments are assigned
+only on success.
+
+AOM calibration returns `chain_names` indexed by chain ID and
+`operator_names` in flattened operator order. Calibration CV and Fast
+screening retain their branch-major score order and respective criteria.
+AOM/POP-PLS returns `operator_names` indexed by operator ID; the existing
+score and selected-index entries keep their shapes and meaning. The native
+AOM sweep and fixed-fit results also return chain and operator names in
+their existing descriptor order. Labels are presentation text. Candidate
+identity continues to use the numeric descriptors and indices.
+
+The C ABI change is additive and fitted-state bytes keep their existing format.
+A client built against ABI 2.25 must check compatibility before using the new
+getters; ABI 2.24 returns `N4M_ERR_VERSION_INCOMPATIBLE`. Existing ABI 2.24
+callers can still read existing named numeric entries. Generic enumeration
+clients need to handle or skip unknown entry kinds when using newer runtimes.
+
+The full Python, JavaScript and R Methods bindings ship the 1.6 series. Rust
+consumers of the new result kind should update their independently versioned
+`n4m` dependency to the 0.6 series. MATLAB/Octave exposes the same diagnostics
+through `n4m.fit_diagnostics`. The PLS subset retains its existing surfaces.
+
 ## 2026-11-26 — ABI unchanged: spectral conversion transformer roles
 
 Project 1.5.2 introduces `preprocessing.signal_conversion.reflectance_from_references`,

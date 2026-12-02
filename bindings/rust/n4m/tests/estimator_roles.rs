@@ -18,6 +18,36 @@ static_assertions::assert_not_impl_any!(Estimator: Send, Sync);
 static_assertions::assert_not_impl_any!(Params: Send, Sync);
 static_assertions::assert_not_impl_any!(roles::MethodResult: Send, Sync);
 
+#[test]
+fn aom_fit_result_has_utf8_names_in_score_row_order() {
+    let ctx = Context::new().unwrap();
+    let fixture = fixture();
+    let x = Dense::new(&fixture["x_train"]);
+    let y = Dense::new(&fixture["y_train"]);
+    let mut est = Estimator::new(&ctx, "aom_pop.calibration", None).unwrap();
+    est.fit(&ctx, &FitInputs::new(x.view()).y(y.view()))
+        .unwrap();
+    let result = est.fit_result().unwrap().unwrap();
+    let names = result.string_vector("chain_names").unwrap();
+    assert!(names.iter().any(|name| name == "Gaussian σ2"));
+    assert!(result.entries().unwrap().iter().any(|entry| {
+        entry.name == "chain_names" && entry.kind == ResultEntryKind::StringVector
+    }));
+    let scores = result.double_matrix("cv_scores").unwrap();
+    let best = scores
+        .data
+        .iter()
+        .enumerate()
+        .min_by(|(_, a), (_, b)| a.total_cmp(b))
+        .unwrap()
+        .0;
+    assert_eq!(
+        result.scalar("selected_chain_index").unwrap() as usize,
+        best / scores.cols % names.len()
+    );
+    assert!(result.string_vector("cv_scores").is_err());
+}
+
 fn fixture() -> Value {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -733,6 +763,7 @@ fn replays_the_cross_language_fixture() {
                         .map(|v| v as f64)
                         .collect(),
                     ResultEntryKind::Scalar => vec![result.scalar(name).unwrap()],
+                    ResultEntryKind::StringVector => panic!("{method_id}.{name} must be numerical"),
                 };
                 close(
                     &got,
@@ -991,6 +1022,16 @@ fn replays_intrinsic_diagnostics_fixture() {
                     &floats(&expected[name]),
                     REPLAY_TOL,
                     &label,
+                ),
+                ResultEntryKind::StringVector => assert_eq!(
+                    result.string_vector(name).unwrap(),
+                    expected[name]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|value| value.as_str().unwrap())
+                        .collect::<Vec<_>>(),
+                    "{label}"
                 ),
             }
         }
