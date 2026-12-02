@@ -240,3 +240,28 @@ python benchmarks/cross_binding/combine_and_render.py \
   --csvs benchmarks/cross_binding/results/full_matrix.csv \
   --out docs/benchmarks/cross_binding.md
 ```
+
+## Held-out prediction qualification
+
+The candidate PLS regression and PCR protocol fits on the training rows and
+predicts an independently identified holdout of at least two rows. All operands
+receive the same features and targets. Each score is RMSE against the held-out
+response in synthetic target units. Pairwise output error and elapsed time are
+separate measurements. Exact arrays, shapes, generation parameters, seeds,
+software versions and timing scopes accompany each run.
+
+The release design crosses **two methods × three training shapes × four input
+distributions × two seeds**. Shapes are 48 × 12, 20 × 20 and 12 × 48
+(samples × features). Inputs are Gaussian, bounded uniform, shifted Student's
+t with four degrees of freedom, and smooth synthetic reflectance. Both seeds
+run for every combination. PLS uses a single response and PCR uses two.
+These 48 comparisons exercise each factor at every level of the others.
+
+Twelve additional cases reuse the tall Gaussian inputs and responses. For each
+method and seed, the input is multiplied by 0.01, multiplied by 100, or shifted
+by 500. The split and target values stay fixed, permitting an input-unit
+sensitivity comparison. Eight fixed cases exercise a minimal matrix, padded
+strides, rank deficiency, a wider spectral grid and an expected refusal.
+The smaller pull-request profile runs five of these fixed cases. The full
+release profile executes 68 cases. Full details are in the
+[versioned scenario generator](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/qualification_scenarios.py).
