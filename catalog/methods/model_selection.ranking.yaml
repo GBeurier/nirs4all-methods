@@ -34,6 +34,23 @@ parity:
       function: "optimize.minimize; stats.friedmanchisquare"
       doi_or_url: "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.friedmanchisquare.html"
   tolerances: []
+  profiles:
+    - id: "frozen_rankers_v1"
+      operation: "rank"
+      kind: "frozen_output"
+      reference: "parity/fixtures/ranking_reference_v1.json, with declared upstream versions and replay policies."
+      scenario: "Single wins, ties and multiple comparisons from the fixture, including partially observed scores."
+      output: "TrueSkill and OpenSkill scores and uncertainty, and Bradley–Terry scores."
+      metric: "Absolute tolerance 2e-8, relative tolerance 2e-9, successful convergence."
+      test: "bindings/python/tests/test_ranking.py:test_independent_reference_parity"
+    - id: "frozen_friedman_v1"
+      operation: "rank"
+      kind: "frozen_output"
+      reference: "Friedman fixture in parity/fixtures/ranking_reference_v1.json."
+      scenario: "Complete score matrix and the same matrix with an incomplete extra block."
+      output: "Friedman statistic and p-value from complete blocks; exact partition of inference from partial rankings."
+      metric: "pytest.approx defaults and exact equality for block availability."
+      test: "bindings/python/tests/test_ranking.py:test_friedman_reference_and_subset"
 bench:
   bench_id: "model_selection.ranking"
   registry_entry: null

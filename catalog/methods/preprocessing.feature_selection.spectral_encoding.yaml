@@ -25,6 +25,23 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "lvse_subspace_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "NumPy SVD in independently standardized nonoverlapping windows."
+      scenario: "Training width 19, three windows of width up to 8, rank two, separate queries."
+      output: "Pairwise encoder inner products and affine replay on held-out data."
+      metric: "Relative tolerance 1e-9, absolute tolerance 1e-10 for sign-invariant Gram comparisons."
+      test: "bindings/python/tests/test_spectral_encoding.py:test_lvse_affine_and_independent_local_subspaces"
+    - id: "gcu_rank_one_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "scikit-learn coordinate-descent NMF on independently shifted and scaled nonnegative arrays, compared at the specified finite iteration cap."
+      scenario: "Rank one, training population and distinct query rows with frozen training basis."
+      output: "Nonnegative held-out codes and first-row invariance when other query rows change."
+      metric: "Relative tolerance 2e-5 and absolute tolerance 2e-6 for code agreement."
+      test: "bindings/python/tests/test_spectral_encoding.py:test_gcu_matches_nmf_rank_one_and_fixed_query_basis"
 bench:
   bench_id: "preprocessing.feature_selection.spectral_encoding"
   registry_entry: null

@@ -15,6 +15,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_diagnostics_v1"
+      operation: "diagnose"
+      kind: "independent_reference"
+      reference: "NumPy training-only singular value decomposition and orthogonal projection."
+      scenario: "Separate 20-row training and five-row query matrices, retaining three components."
+      output: "Reference eigenvalues, query Q and T², and unchanged reference outputs under query changes."
+      metric: "Relative tolerance 1e-10, absolute tolerance 1e-12 for Q, and exact reference invariance."
+      test: "bindings/python/tests/test_intrinsic_diagnostics.py:test_frozen_pca_reference_exports_no_truncated_full_moments"
 bench:
   bench_id: "diagnostics.pca_reference_qc"
   registry_entry: null

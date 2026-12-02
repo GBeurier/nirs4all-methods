@@ -15,6 +15,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_diagnostics_v1"
+      operation: "diagnose"
+      kind: "independent_reference"
+      reference: "scikit-learn LocalOutlierFactor."
+      scenario: "Seven neighbors, separate novelty queries and training scores; identical rows test unavailability."
+      output: "Negated scikit-learn scores with an exact unavailability boundary for identical rows."
+      metric: "Absolute and relative tolerance 1e-9; exact status codes."
+      test: "bindings/python/tests/test_intrinsic_diagnostics.py:test_true_lof_reuses_native_kernel_and_matches_independent_sklearn"
 bench:
   bench_id: "diagnostics.local_density"
   registry_entry: null

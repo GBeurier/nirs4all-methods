@@ -15,6 +15,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_diagnostics_v1"
+      operation: "diagnose"
+      kind: "independent_reference"
+      reference: "Independent NumPy adjacent-band and population event calculations."
+      scenario: "Masked spectra on index and physical axes with synthetic deviations."
+      output: "Band-level event counts and valid support, with row and population aggregates."
+      metric: "Exact discrete outputs and numeric agreement under NumPy assert_allclose."
+      test: "bindings/python/tests/test_intrinsic_diagnostics.py:test_population_events_match_independent_oracle_with_masks"
 bench:
   bench_id: "diagnostics.spectral_population_events_qc"
   registry_entry: null

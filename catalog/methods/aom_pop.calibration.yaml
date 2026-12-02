@@ -28,6 +28,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "raw_ridge_operator_selection_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "Independent operator matrices from NumPy and SciPy, scikit-learn SVD Ridge and KFold."
+      scenario: "Raw branch, three fixed folds, tall and wide training matrices, all one-stage candidates and seven penalties."
+      output: "Fold-mean validation losses, selected chain and penalty, and held-out predictions."
+      metric: "Absolute tolerance 2e-7 and relative tolerance 2e-6; exact selected indices."
+      test: "bindings/python/tests/test_aom_calibration.py:test_native_ridge_matches_materialized_svd_candidates"
 bench:
   bench_id: "aom_pop.calibration"
   registry_entry: "benchmarks/cross_binding/bench_aom_calibration_contract.py"

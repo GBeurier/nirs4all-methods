@@ -16,6 +16,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "three_four_zero_v1"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "Pythagorean triple (3, 4, 5) and the specified zero-vector identity."
+      scenario: "Two rows [3, 4] and [0, 0] in column-major layout; replay fitted state."
+      output: "Unit-normalized first row, unchanged zero row and exact serialized replay."
+      metric: "Absolute tolerance 4e-15, exact equality for replay."
+      test: "bindings/python/tests/test_row_l2_normalize.py:test_row_l2_constructor_and_state"
 bench:
   bench_id: "preprocessing.scaling.row_l2_normalize"
   registry_entry: null

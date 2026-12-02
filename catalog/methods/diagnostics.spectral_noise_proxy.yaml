@@ -15,6 +15,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_diagnostics_v1"
+      operation: "diagnose"
+      kind: "independent_reference"
+      reference: "NumPy second differences and median absolute deviations with an explicit normalization factor."
+      scenario: "Seeded spectra with stochastic additive noise."
+      output: "Per-row noise sigma, global median sigma and signal-to-noise ratios."
+      metric: "Relative tolerance 1e-13."
+      test: "bindings/python/tests/test_intrinsic_diagnostics.py:test_noise_proxy_exact_mad_normalization_and_db"
 bench:
   bench_id: "diagnostics.spectral_noise_proxy"
   registry_entry: null

@@ -15,6 +15,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_diagnostics_v1"
+      operation: "diagnose"
+      kind: "independent_reference"
+      reference: "NumPy finite differences and median absolute deviations."
+      scenario: "Four seeded noisy spectra with an injected spike and step."
+      output: "Exact event counts and pooled rates, with unavailable clipping when sensor limits are absent."
+      metric: "Exact counts and statuses; NumPy default assert_allclose for rates."
+      test: "bindings/python/tests/test_intrinsic_diagnostics.py:test_events_complete_legacy_parity_and_native_pooled_denominators"
 bench:
   bench_id: "diagnostics.spectral_events_qc"
   registry_entry: null

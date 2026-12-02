@@ -15,6 +15,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_diagnostics_v1"
+      operation: "diagnose"
+      kind: "independent_reference"
+      reference: "NumPy least squares and closed-form angle and residual equations."
+      scenario: "Affine offsets, gains and deviations against a supplied spectrum in both memory layouts."
+      output: "Per-row RMS, affine coefficients and angles, and pooled quantiles."
+      metric: "Absolute tolerance 3e-8 for angles and 1e-14 for scalar residuals and coefficients."
+      test: "bindings/python/tests/test_intrinsic_diagnostics.py:test_reference_affine_and_angles_against_independent_ols"
 bench:
   bench_id: "diagnostics.spectral_reference_qc"
   registry_entry: null
