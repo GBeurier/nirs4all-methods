@@ -27,6 +27,7 @@ jobs:
       N4M_LIB_DIR: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src
       N4M_GENERATED_DIR: ${{ github.workspace }}/build/ci-linux-gcc12-release/generated
       LD_LIBRARY_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src
+      R_LIBS_USER: /tmp/methods-r-library
     steps:
       - uses: actions/checkout@v7.0.0
       - uses: actions/setup-python@v6.3.0
@@ -41,15 +42,12 @@ jobs:
         with:
           version: 3.1.74
       - uses: dtolnay/rust-toolchain@stable
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: "4.3.3"
 
       - name: Install build toolchain and Octave
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            gcc-12 g++-12 ninja-build cmake octave octave-dev libuv1-dev libcurl4-openssl-dev \
+            gcc-12 g++-12 ninja-build cmake octave octave-dev r-base-dev libuv1-dev libcurl4-openssl-dev \
             libopenblas-pthread-dev liblapacke-dev
       - name: Build native endpoints and tests
         run: |
@@ -78,6 +76,8 @@ jobs:
         env:
           N4M_R_LINK_PREBUILT: "1"
         run: |
+          mkdir -p "$R_LIBS_USER"
+          Rscript --vanilla -e 'stopifnot(getRversion() == "4.3.3")'
           R CMD INSTALL --preclean --no-multiarch --no-staged-install bindings/r/n4m
           Rscript --vanilla parity/environments/registry-r-v1.R
           Rscript --vanilla -e 'stopifnot(requireNamespace("jsonlite", quietly=TRUE))'
