@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "strided_rectangular_assignment_v1"
+      operation: "assign"
+      kind: "independent_reference"
+      reference: "SciPy 1.11.4 (registry lock) and 1.17.1 scipy.optimize.linear_sum_assignment, BSD-3-Clause."
+      scenario: "A unique optimum on a padded two-by-three strided view for both objective directions, one forbidden edge; then forbid every edge in the first row."
+      output: "Same ordered row/column index pairs and cardinality as SciPy; NUMERICAL_FAILURE for infeasible assignment."
+      metric: "Exact integer equality and exact refusal status."
+      test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_rectangular_assignment_matches_scipy_and_refuses_infeasible_cost"
 bench:
   bench_id: "diagnostics.linear_sum_assignment"
   registry_entry: null

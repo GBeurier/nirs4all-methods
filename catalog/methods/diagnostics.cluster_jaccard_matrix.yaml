@@ -21,6 +21,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "direct_set_overlap_v1"
+      operation: "compare_partitions"
+      kind: "analytic_witness"
+      reference: "Python finite-set intersection and union of sample indices, without using the native contingency output."
+      scenario: "Six elements, three bins on each side including empty bins, and multiple negative unassigned labels. Mutate one label to the first invalid nonnegative bin."
+      output: "Exact intersection counts and margins, Jaccard per cell and NaN for two empty bins; INVALID_ARGUMENT outside declared bins."
+      metric: "Exact integer counts, exact division values including NaN slots and refusal status."
+      test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_cluster_jaccard_matches_set_overlap_with_empty_and_unassigned_labels"
 bench:
   bench_id: "diagnostics.cluster_jaccard_matrix"
   registry_entry: null

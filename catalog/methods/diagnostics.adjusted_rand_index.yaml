@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "labeled_pairs_v1"
+      operation: "compare_partitions"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 (registry lock) and 1.9.1 sklearn.metrics.adjusted_rand_score on dense relabeling of the same partitions; BSD-3-Clause."
+      scenario: "Four observations in two crossing partitions, with -1 as an ordinary class and both signed integer extremes as labels. Also admit one row and refuse a negative count."
+      output: "ARI -0.5, NaN for the one-row Methods convention, and INVALID_ARGUMENT for negative count."
+      metric: "Exact binary64 score, NaN classification and exact refusal status."
+      test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_adjusted_rand_against_sklearn_with_noise_and_extreme_ids"
 bench:
   bench_id: "diagnostics.adjusted_rand_index"
   registry_entry: null

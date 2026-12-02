@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "four_unit_exact_association_v1"
+      operation: "test_association"
+      kind: "analytic_witness"
+      reference: "Closed-form six balanced allocations of four units to two levels. Continuous eta-squared maximum 4/5 and categorical Cramer's V squared maximum one; only two allocations attain either maximum."
+      scenario: "Fixed paired two-level factor, continuous [0,1,2,3] and categorical [0,0,1,1] responses; compare full six arrangements and too-small budget five."
+      output: "Six arrangements, observed and minimal exact p-value 1/3 and maximum statistic; UNSUPPORTED below the required budget."
+      metric: "Absolute tolerance 1e-14 for binary64 fractions and exact refusal status."
+      test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_exact_factor_association_checks_known_permutation_spaces"
 bench:
   bench_id: "diagnostics.factor_association_exact"
   registry_entry: null
