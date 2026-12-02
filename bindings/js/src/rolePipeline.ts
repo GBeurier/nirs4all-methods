@@ -4,7 +4,7 @@
 // classifier). Recipe validation, fit-input routing, the feature-name check
 // and the per-step N4ME states are native (n4m_role_pipeline_*); this file
 // marshals only. Class label tables stay here, as the other bindings do, and
-// follow the shared label contract (docs/abi/estimator_roles_design.md).
+// follow the shared label contract (docs/abi/estimator_roles.md).
 
 import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
 import {

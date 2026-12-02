@@ -8,7 +8,7 @@
  * once through n4m_procedure_run with the same parameters and inputs.
  * Bindings and controllers consume this surface instead of per-method
  * functions.
- * Design: docs/abi/estimator_roles_design.md.
+ * Public role contract: docs/abi/estimator_roles.md.
  *
  * Conventions:
  *   - Descriptor outputs (`*_info_v1_t`) carry `struct_size`, set by the
@@ -422,7 +422,7 @@ N4M_API n4m_status_t n4m_estimator_import_from_buffer(n4m_context_t* ctx, const 
 
 /* A trained linear recipe of estimators, owned natively so every binding
  * shares one implementation of the portable trained pipeline
- * (docs/abi/estimator_roles_design.md, D9). Steps, in order: zero or more
+ * (docs/abi/estimator_roles.md). Steps, in order: zero or more
  * sample filters (fitted and applied to the training rows only; they keep
  * no state), zero or more transformers / selectors, then exactly one
  * regressor or classifier. A method with several roles plays the one its

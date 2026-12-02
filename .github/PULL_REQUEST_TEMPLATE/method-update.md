@@ -42,7 +42,7 @@ Closes #<issue_number>
 - [ ] Stale-badge logic acknowledged (next bench run will refresh the timing column)
 - [ ] If the change affects benchmark scenarios, `benchmarks.yml` re-dispatched and the new numbers committed
 
-### Reviewer checklist — §2.10 invariants
+### Reviewer checklist
 
 - [ ] `catalog_version` bump (if any) is reflected in every YAML
 - [ ] ABI snapshot regen was automatic

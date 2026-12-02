@@ -23,7 +23,7 @@ Python, R, MATLAB / Octave, JavaScript / WebAssembly and Rust.
 
 ARCHITECTURE
 abi/reference
-abi/estimator_roles_design
+abi/estimator_roles
 abi/multimodal_classifier
 abi/multimodal_pipeline
 abi/stability_policy

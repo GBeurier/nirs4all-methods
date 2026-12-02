@@ -1,3 +1,14 @@
-# Memory Model
+# Matrix views and ownership
 
-Placeholder. The canonical content lives in `ARCHITECTURE.md` and the technical-direction spec `Direction_Technique.md`. This file is expanded in subsequent phases as the topic acquires implementation detail (Phase 1 fills in the numerical and serialization sections, Phase 3 expands the error and threading sections).
+A matrix view describes the caller's storage, element type, dimensions and
+strides. Keep the underlying storage alive during a call. Bindings must
+preserve the row/feature orientation and account for non-contiguous views
+when preparing native inputs. Output functions document whether they write
+into a caller-supplied buffer or return an owned handle.
+
+Pair each owned handle with its public destroy function. Copy borrowed values
+before destroying their owner if the host needs them afterwards. For example,
+the UTF-8 bytes returned by `n4m_method_result_get_string_vector_entry` remain
+valid for the lifetime of the method result. For serialized estimator state,
+query the export size and allocate the output buffer in the caller.
+[C ABI reference](../abi/reference.md) · [Estimator roles](../abi/estimator_roles.md)

@@ -26,7 +26,7 @@ NAMESPACE = PKG / "NAMESPACE"
 BEGIN = "# BEGIN generated estimator roles (scripts/generate_r_roles.py)"
 END = "# END generated estimator roles"
 
-# Role interface -> R S3 class with its methods (docs/abi/estimator_roles_design.md, D0b).
+# Role interface -> R S3 class with its methods (docs/abi/estimator_roles.md).
 ROLE_METHODS = {
     "regressor": ["S3method(predict, n4m_regressor)"],
     "classifier": [

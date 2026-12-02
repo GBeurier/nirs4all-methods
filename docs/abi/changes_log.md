@@ -1065,7 +1065,7 @@ No symbol or layout change; behaviour only (findings R03 and R13 of the
 ## 2026-09-27 — ABI 2.14.0: native role pipeline and estimator-role hardening (unreleased)
 
 Additive; fixes findings F01, F02, F04, F08 and F10 of the 2026-09-27
-integration audit. Design notes are in `docs/abi/estimator_roles_design.md`
+integration audit. Design notes are in [historical ABI 2.13 design](https://github.com/GBeurier/nirs4all-methods/blob/v1.5.2/docs/abi/estimator_roles_design.md)
 (D4, D5, D6).
 
 - New symbol `n4m_estimator_contains_training_rows(est, &out)`: 1 when a
@@ -1116,7 +1116,7 @@ integration audit. Design notes are in `docs/abi/estimator_roles_design.md`
 ### Native role pipeline
 
 Additive. Adds `n4m_role_pipeline_t` to `n4m/estimator.h` (design:
-`docs/abi/estimator_roles_design.md`, D9), the single owner of the portable
+[historical ABI 2.13 design](https://github.com/GBeurier/nirs4all-methods/blob/v1.5.2/docs/abi/estimator_roles_design.md), D9), the single owner of the portable
 trained linear recipe (sample filters, transformers / selectors, one
 regressor or classifier) that the bindings and the nirs4all / Core envelope
 readers re-implemented:
@@ -1149,7 +1149,7 @@ readers re-implemented:
 ## 2026-09-27 — ABI 2.13.0: generic estimator roles (unreleased)
 
 Adds one life cycle for catalog methods with reusable fitted state
-(`n4m/estimator.h`, design in `docs/abi/estimator_roles_design.md`):
+(`n4m/estimator.h`, design in [historical ABI 2.13 design](https://github.com/GBeurier/nirs4all-methods/blob/v1.5.2/docs/abi/estimator_roles_design.md)):
 
 - a native manifest compiled from the catalog `estimator` blocks, exposed by
   `n4m_method_count/find/info_v1/param_info_v1/param_default_*`;

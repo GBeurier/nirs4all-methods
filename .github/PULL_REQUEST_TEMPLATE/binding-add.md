@@ -45,7 +45,7 @@ Per [`bindings/SPEC.md`](../../bindings/SPEC.md), the new binding must implement
 - [ ] Native package metadata complete (PyPI / CRAN / npm / Maven / NuGet / crates / ...)
 - [ ] Release workflow row added to `release-bindings.yml`
 
-### Reviewer checklist — §2.10 invariants
+### Reviewer checklist
 
 - [ ] No hand-written per-(method × profile) code — all wrappers from templates
 - [ ] No new symbol exported outside the public C ABI

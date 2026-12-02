@@ -33,7 +33,7 @@ Closes #<issue_number>
 ```
 </details>
 
-### Reviewer checklist — §2.10 invariants
+### Reviewer checklist
 
 - [ ] Subset ships the same `libn4m` binary (no separate compiled artefact)
 - [ ] Re-export module is generated, not hand-written

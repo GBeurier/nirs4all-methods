@@ -32,7 +32,7 @@ Closes #<issue_number>
 - [ ] Spot-check confirms generated examples compile and run
 - [ ] Docs page under `docs/source/bindings/<lang>/<profile_id>.md` (or equivalent) added
 
-### Reviewer checklist — §2.10 invariants
+### Reviewer checklist
 
 - [ ] No hand-written per-(method × profile) code
 - [ ] Profile YAML is the only place per-profile facts live

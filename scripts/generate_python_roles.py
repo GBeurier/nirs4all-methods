@@ -132,7 +132,7 @@ CLASS_NAMES = {
     "models.heads.pls_glm": "PLSGLM",
     "models.heads.pls_cox": "PLSCox",
 }
-# Role interface -> Python role base class (docs/abi/estimator_roles_design.md, D0b).
+# Role interface -> Python role base class (docs/abi/estimator_roles.md).
 ROLE_BASES = {
     "classifier": "NativeClassifier",
     "regressor": "NativeRegressor",

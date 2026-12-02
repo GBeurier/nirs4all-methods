@@ -38,7 +38,7 @@ Closes #<issue_number>
 ```
 </details>
 
-### Reviewer checklist — §2.10 invariants
+### Reviewer checklist
 
 - [ ] No new external symbol introduced outside the catalog YAML
 - [ ] No tolerance loosened without an explicit rationale

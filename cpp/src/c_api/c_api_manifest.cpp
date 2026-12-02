@@ -142,7 +142,7 @@ n4m_status_t render(std::string& o) {
             o += '"';
             first = false;
         }
-        // Role interface -> DAG-ML node kind (docs/abi/estimator_roles_design.md, D0b);
+        // Role interface -> DAG-ML node kind (docs/abi/estimator_roles.md);
         // generic procedures have none.
         o += "],\"node_kinds\":[";
         first = true;

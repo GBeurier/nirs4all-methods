@@ -1,18 +1,9 @@
 # Contributing to nirs4all-methods (`n4m`)
 
-Thanks for considering a contribution. `nirs4all-methods` is a
-research-grade library going to production, so the bar is intentionally
-high — but the rules are simple and the test infrastructure does most
-of the enforcement automatically.
-
-## The extensibility model (read this first)
-
-`n4m` is a **closed library** in the sense that **methods, references,
-bindings, and packaging subsets are extensible only via Pull Request**
-to this repository. There is no plugin API, no user-side method
-registration, no runtime injection of custom operators. This is a
-deliberate choice — see [developer documentation](docs/dev/documentation.md)
-§1.1bis.
+Methods accepts new numerical methods, independent scientific references, language bindings
+and packaging subsets through pull requests. Start with the issue form when proposing
+a public API or a new method. The method catalog, the public C ABI and the
+scientific qualification profiles are maintained together.
 
 User-driven requests go through structured GitHub issue templates so
 the maintainer can triage cleanly. Pick the form that matches your
@@ -31,8 +22,7 @@ change:
 
 Each issue template links its matching PR template via a
 `?template=…` URL so the request → PR flow lands you on the right
-form automatically. Each PR template ends with the §2.10 invariants
-checklist for the reviewer.
+form automatically. Use the reviewer checklist in the selected template.
 
 ## Ground rules
 

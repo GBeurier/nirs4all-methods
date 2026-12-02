@@ -1,0 +1,24 @@
+# Generic estimator roles
+
+A catalog ID identifies the numerical method. The estimator manifest describes
+its available operations, accepted parameters, required inputs and fitted-state
+format. Bindings use those declarations to fit, transform or predict against the
+same native implementation. A direct C procedure can also appear in the catalog.
+
+## Fit and reuse a model
+
+1. Read the estimator manifest to choose a method and check its roles and input requirements.
+2. Create the estimator with `n4m_estimator_create` and fit it with
+   `n4m_estimator_fit`. Supply the required targets and fit only on training rows.
+3. Apply a supported operation to new sample rows. A failed refit preserves the
+   previous fitted state. Call `n4m_estimator_is_fitted` when the caller needs
+   to distinguish fitted and unfitted handles.
+4. For a stateful estimator, request its export size and write N4ME bytes into
+   the caller's buffer. If the fitted state contains training rows, its export
+   requires the explicit `N4M_EXPORT_ALLOW_TRAINING_ROWS` flag.
+
+Use the method's own scientific page for its output convention, observed
+comparison profiles and tolerances. The public header specifies the status,
+ownership and shape contract of each operation.
+[Estimator C header](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h) ·
+[Method index](../methods/index.md) · [Fitted-model wire serialization](../architecture/serialization.md)
