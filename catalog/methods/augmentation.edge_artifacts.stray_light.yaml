@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "With zero stray light and truncation off, in-range values are unperturbed."
+      scenario: "Unit-interval spectral values, zero stray light fraction and peak truncation disabled."
+      output: "All values remain fixed."
+      metric: "Absolute tolerance 1e-15."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_stray_light_zero_fraction_without_truncation"
 bench:
   bench_id: "augmentation.edge_artifacts.stray_light"
   registry_entry: null

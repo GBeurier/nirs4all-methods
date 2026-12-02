@@ -240,3 +240,74 @@ def test_rotate_translate_zero_rotation_preserves_spectral_differences(spectra):
     np.testing.assert_allclose(
         np.diff(actual, axis=1), np.diff(spectra, axis=1), rtol=0, atol=4e-15
     )
+
+
+def test_detector_rolloff_zero_effect_and_noise(spectra):
+    axis = np.linspace(900.0, 2500.0, spectra.shape[1])
+    method = roles.DetectorRolloff(
+        effect_strength=0,
+        noise_amplification=0,
+        include_baseline_distortion=False,
+        seed=107,
+    )
+    np.testing.assert_array_equal(_augment(method, spectra, axis=axis), spectra)
+
+
+def test_combined_edge_artifacts_disabled_components(spectra):
+    axis = np.linspace(900.0, 2500.0, spectra.shape[1])
+    method = roles.EdgeArtifacts(
+        detector_roll_off=False,
+        stray_light=False,
+        edge_curvature=False,
+        truncated_peaks=False,
+        seed=107,
+    )
+    np.testing.assert_array_equal(_augment(method, spectra, axis=axis), spectra)
+
+
+def test_edge_curvature_zero_strength(spectra):
+    axis = np.linspace(900.0, 2500.0, spectra.shape[1])
+    method = roles.EdgeCurvature(curvature_strength=0, seed=107)
+    np.testing.assert_array_equal(_augment(method, spectra, axis=axis), spectra)
+
+
+def test_stray_light_zero_fraction_without_truncation(spectra):
+    spectra /= 32
+    method = roles.StrayLight(
+        stray_light_fraction=0, include_peak_truncation=False, seed=107
+    )
+    np.testing.assert_allclose(_augment(method, spectra), spectra, rtol=0, atol=1e-15)
+
+
+def test_truncated_peaks_zero_probability(spectra):
+    axis = np.linspace(900.0, 2500.0, spectra.shape[1])
+    method = roles.TruncatedPeak(peak_probability=0, seed=107)
+    np.testing.assert_array_equal(_augment(method, spectra, axis=axis), spectra)
+
+
+def test_spline_x_zero_displacement_preserves_affine_spectra(spectra):
+    method = roles.SplineXPerturbations(
+        perturbation_range_min=0, perturbation_range_max=0, seed=107
+    )
+    np.testing.assert_allclose(_augment(method, spectra), spectra, rtol=0, atol=1e-12)
+
+
+def test_spline_y_zero_intensity_preserves_affine_spectra(spectra):
+    method = roles.SplineYPerturbations(perturbation_intensity=0, seed=107)
+    np.testing.assert_allclose(_augment(method, spectra), spectra, rtol=0, atol=1e-12)
+
+
+def test_spline_x_simplification_uniform_knots_reproduce_affine_spectra(spectra):
+    method = roles.SplineXSimplification(spline_points=8, uniform=True, seed=107)
+    np.testing.assert_allclose(_augment(method, spectra), spectra, rtol=0, atol=1e-12)
+
+
+def test_spline_curve_uniform_knots_reproduce_affine_spectra(spectra):
+    method = roles.SplineCurveSimplification(spline_points=8, uniform=True, seed=107)
+    np.testing.assert_allclose(_augment(method, spectra), spectra, rtol=0, atol=1e-12)
+
+
+def test_spline_smoothing_preserves_constant_spectra(spectra):
+    spectra[:] = np.array([4.0, 6.0, 8.0])[:, None]
+    method = roles.SplineSmoothing(seed=107)
+    np.testing.assert_allclose(_augment(method, spectra), spectra, rtol=0, atol=1e-12)

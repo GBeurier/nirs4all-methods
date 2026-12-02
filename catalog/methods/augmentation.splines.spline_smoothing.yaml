@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "Smoothing should retain a constant spectrum at every channel."
+      scenario: "Three constant spectra at distinct levels."
+      output: "All three constant levels stay intact."
+      metric: "Absolute tolerance 1e-12."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_spline_smoothing_preserves_constant_spectra"
 bench:
   bench_id: "augmentation.splines.spline_smoothing"
   registry_entry: null

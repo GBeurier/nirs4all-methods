@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "A disabled rolloff, disabled baseline distortion and zero added noise preserve the spectrum."
+      scenario: "Physical wavelength axis, all optional contributions disabled."
+      output: "Entire spectrum remains fixed."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_detector_rolloff_zero_effect_and_noise"
 bench:
   bench_id: "augmentation.edge_artifacts.detector_rolloff"
   registry_entry: null

@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "The composition of no enabled effects is the identity."
+      scenario: "Physical wavelength axis, four effects disabled individually."
+      output: "Entire spectrum remains fixed."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_combined_edge_artifacts_disabled_components"
 bench:
   bench_id: "augmentation.edge_artifacts.edge_artifacts"
   registry_entry: null

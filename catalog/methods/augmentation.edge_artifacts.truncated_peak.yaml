@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "A zero event probability suppresses peak insertion."
+      scenario: "Physical wavelength axis and zero peak probability."
+      output: "Entire spectrum remains fixed."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_truncated_peaks_zero_probability"
 bench:
   bench_id: "augmentation.edge_artifacts.truncated_peak"
   registry_entry: null
