@@ -247,23 +247,20 @@ class RAdapter(ReferenceAdapter):
         if not pred_path.exists():
             raise RuntimeError(
                 f"{self.library_name} R script did not produce predictions")
-        preds = np.loadtxt(pred_path, delimiter=",")
-        if preds.ndim == 1:
-            preds = preds.reshape(-1, 1)
-        return np.asarray(preds, dtype=np.float64)
+        return self.adapt_output(np.loadtxt(pred_path, delimiter=",", ndmin=2))
+
+    def adapt_output(self, values: np.ndarray) -> np.ndarray:
+        """Preserve the model output axes written by the R adapter."""
+        return np.asarray(values, dtype=np.float64)
 
 
 class _DiagnosticRAdapter(RAdapter):
-    """RAdapter variant returning a (1, n) row vector.
+    """Expose the declared single diagnostic vector as a native row."""
 
-    PLS diagnostics (T² / Q / DModX) ship as row vectors on the pls4all
-    side; the R scripts write a single column, so we transpose after
-    reading.
-    """
-
-    def predict(self, X):
-        arr = super().predict(X)
-        return arr.reshape(1, -1)
+    def adapt_output(self, values: np.ndarray) -> np.ndarray:
+        if values.ndim != 2 or 1 not in values.shape:
+            raise ValueError(f"diagnostic reference needs a single output vector, got {values.shape}")
+        return values if values.shape[0] == 1 else values.T
 
 
 # ---- Python (sklearn-based) external references --------------------------
@@ -3300,9 +3297,18 @@ class _Nirs4allAomPlsReference(ReferenceAdapter):
     def fit(self, X, Y, **kwargs):
         X = np.asarray(X, dtype=np.float64)
         Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
-        mod = _load_intree_module("nirs4all_aom_pls",
-                                   _NIRS4ALL_SKLEARN_DIR / "aom_pls.py")
-        cls = mod.POPPLSRegressor if self._per_component else mod.AOMPLSRegressor
+        import ast
+
+        source = _NIRS4ALL_SKLEARN_DIR / "aom_pls.py"
+        name = "POPPLSRegressor" if self._per_component else "AOMPLSRegressor"
+        tree = ast.parse(source.read_bytes())
+        if any(isinstance(node, ast.ImportFrom)
+               and (node.module or "").partition(".")[0] in {"n4m", "pls4all", "nirs4all_methods"}
+               and any((alias.asname or alias.name) == name for alias in node.names)
+               for node in tree.body):
+            raise RuntimeError("SDK AOM/POP alias calls Methods; an independent oracle is required")
+        mod = _load_intree_module("nirs4all_aom_pls", source)
+        cls = getattr(mod, name)
         if cls.__module__.partition(".")[0] in {"n4m", "pls4all", "nirs4all_methods"}:
             raise RuntimeError("SDK AOM/POP alias calls Methods; an independent oracle is required")
         bank = list(mod.compact_bank(X.shape[1]))[:max(1, self._n_operators)]

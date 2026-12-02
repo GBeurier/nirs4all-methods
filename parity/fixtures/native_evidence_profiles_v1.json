@@ -90,6 +90,12 @@
       "case": null,
       "fixture": null,
       "kind": "analytic_original"
+    },
+    "utilities.finite_column_quantiles": {
+      "suite": "n4m_finite_column_quantiles_tests",
+      "case": null,
+      "fixture": null,
+      "kind": "analytic_original"
     }
   }
 }

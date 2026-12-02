@@ -76,6 +76,15 @@ def align_outputs(pred: np.ndarray, ref: np.ndarray) -> tuple[np.ndarray, np.nda
     return p, r
 
 
+def selection_jaccard(pred: np.ndarray, ref: np.ndarray) -> float:
+    """Compare selected-index sets represented by aligned binary masks."""
+    p, r = align_outputs(pred, ref)
+    if not (np.isin(p, [0.0, 1.0]).all() and np.isin(r, [0.0, 1.0]).all()):
+        raise ValueError("selected-feature masks must be binary")
+    union = np.count_nonzero((p != 0) | (r != 0))
+    return float(np.count_nonzero((p != 0) & (r != 0)) / union) if union else 1.0
+
+
 def rmse(a: np.ndarray, b: np.ndarray) -> float:
     """Element-wise root-mean-squared difference between two arrays."""
     with np.errstate(over="ignore"):

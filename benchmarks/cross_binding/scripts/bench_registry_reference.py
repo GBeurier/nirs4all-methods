@@ -64,8 +64,8 @@ def _stats_from_samples(samples: list[float], *, statistic: str,
 
 def _read_csv_array(path: Path) -> np.ndarray:
     if not path.exists() or path.stat().st_size == 0:
-        return np.empty((0,), dtype=np.float64)
-    arr = np.loadtxt(path, delimiter=",")
+        raise FileNotFoundError("reference emitted no prediction data")
+    arr = np.loadtxt(path, delimiter=",", ndmin=2)
     return np.asarray(arr, dtype=np.float64)
 
 
@@ -338,7 +338,7 @@ def _time_r_reference_batched(reference, method, params, csv_dir, n: int,
             parity_preds = _mask_from_indices(parity_case["idx"],
                                               int(parity_case["p"]))
         else:
-            parity_preds = _read_csv_array(parity_case["pred"])
+            parity_preds = reference.adapt_output(_read_csv_array(parity_case["pred"]))
         stats = _stats_from_samples(
             samples_f,
             statistic=str(meta.get("timing_statistic") or "median"),

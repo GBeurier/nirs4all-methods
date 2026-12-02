@@ -45,10 +45,12 @@ Scenarios are materialised as rows in the cross-binding result CSVs
 
 1. **Binding/reference summary** — `make parity [METHOD=<id>]` runs
    `parity/comparator/run.py`, which reuses the dashboard's verdict
-   classification and writes `parity/results/latest.json` (per-method
-   reference/binding verdict histogram + divergence δ + totals). Exits non-zero
-   on any `error` verdict; `divergent` verdicts are recorded (often expected,
-   allowlisted per method) and reported, not failed.
+   classification and prints the per-method reference and binding verdict
+   totals. Missing evidence fails. The command leaves the repository
+   unchanged unless `--out` is supplied explicitly to the Python script.
+   Use `--strict` to require completed passing comparisons and reject
+   failed or divergent cells. See [scientific qualification](SCIENTIFIC_QUALIFICATION.md)
+   for the release receipts, scenario inventory, and verifier.
 
 2. **Self-consistency** — `make parity-paper-only [METHOD=<id>]` runs
    `parity/comparator/self_consistency.py` for methods with **no external

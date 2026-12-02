@@ -35,7 +35,10 @@ from benchmarks.cross_binding.scripts.bench_registry_common import (  # noqa: E4
     adapted_params,
     benchmark_inputs,
 )
-from benchmarks.parity_timing._comparator import reference_parity  # noqa: E402
+from benchmarks.parity_timing._comparator import (  # noqa: E402
+    reference_parity,
+    selection_jaccard,
+)
 from benchmarks.parity_timing.registry import (  # noqa: E402
     get_method,
     iter_reference_factories,
@@ -129,6 +132,8 @@ def main(argv=None) -> int:
                     help="If set, only run this reference id (e.g. ref_python_scikit_learn)")
     ap.add_argument("--tol", type=float,
                     help="Relative RMSE threshold (default: registry declaration)")
+    ap.add_argument("--min-overlap", type=float, default=1.0,
+                    help="Minimum Jaccard overlap for binary selector masks")
     args = ap.parse_args(argv)
 
     try:
@@ -150,6 +155,8 @@ def main(argv=None) -> int:
     tol = method.rmse_rel_tol if args.tol is None else args.tol
     if not np.isfinite(tol) or tol < 0:
         ap.error("--tol must be finite and nonnegative")
+    if not 0 <= args.min_overlap <= 1:
+        ap.error("--min-overlap must be within [0, 1]")
     try:
         sizes = [tuple(map(int, cell.lower().strip().split("x")))
                  for cell in args.sizes.split(",")]
@@ -176,19 +183,33 @@ def main(argv=None) -> int:
             continue
 
         for ref in refs:
+            ref_id = ref["id"]
             try:
                 if ref["factory"] is None:
                     raise RuntimeError(ref["error"])
                 started = time.perf_counter()
                 expected = call_reference(ref["factory"], x, y, x_eval if held_out else x,
                                           params, extras)
-                compared = reference_parity(preds, expected, tolerance=tol)
-                status = ("PASS" if compared.ok else "INVALID_OUTPUT" if compared.note
-                          else "DIVERGENCE")
-                print(f"  {ref['id']:32s} {status} rmse_rel={compared.rmse_rel:.3e} "
-                      f"rmse_abs={compared.rmse_abs:.3e} ({time.perf_counter() - started:.2f}s) "
-                      f"{compared.note}")
-                overall_pass &= compared.ok
+                if method.prediction_key == "mask":
+                    try:
+                        overlap = selection_jaccard(preds, expected)
+                    except ValueError as exc:
+                        print(f"  {ref_id:32s} INVALID_OUTPUT: {exc}")
+                        overall_pass = False
+                        continue
+                    passed = overlap >= args.min_overlap
+                    status = "PASS" if passed else "DIVERGENCE"
+                    print(f"  {ref_id:32s} {status} jaccard={overlap:.3f} "
+                          f"minimum={args.min_overlap:.3f}")
+                else:
+                    compared = reference_parity(preds, expected, tolerance=tol)
+                    passed = compared.ok
+                    status = ("PASS" if passed else "INVALID_OUTPUT" if compared.note
+                              else "DIVERGENCE")
+                    print(f"  {ref_id:32s} {status} rmse_rel={compared.rmse_rel:.3e} "
+                          f"rmse_abs={compared.rmse_abs:.3e} "
+                          f"({time.perf_counter() - started:.2f}s) {compared.note}")
+                overall_pass &= passed
             except Exception as exc:  # noqa: BLE001
                 overall_pass = False
                 status = "REQUIRED_RUNTIME_MISSING" if isinstance(exc, ImportError) else "ORACLE_ERROR"

@@ -70,9 +70,13 @@ def comparison(row: dict, ref: dict | None) -> str:
         return "reference_withdrawn"
     if row.get("reference_kind") == "paper_only":
         return "native_invariant_required"
-    if not ref:
+    if not ref or ref.get("status") == "unavailable":
         return "missing_reference"
     if ref["status"] != "measured":
+        if "an independent oracle is required" in note:
+            return "non_independent_oracle"
+        if "No module named" in note or "command not found" in note:
+            return "optional_runtime_unavailable"
         return "oracle_error"
     if note.startswith(("cross_check", "selection_divergence_allowed")):
         return "related_comparison"

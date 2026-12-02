@@ -84,14 +84,28 @@ def spectral_results(out: Path) -> list[dict]:
     return records
 
 
-def native_results(preset: str) -> list[dict]:
-    selector = "^(n4m_tests|n4m_hdbscan_tests|n4m_multibranch_gradient_tests)$"
+def additional_replay_links(crosswalk: dict):
+    """Yield discovered fixture replays not already covered by exact native profiles."""
+    profiles = json.loads((REPO / NATIVE_PROFILES).read_bytes())["methods"]
+    recorded = {(method, profile["case"], fixture_metadata(Path(profile["fixture"]))["sha256"])
+                for method, profile in profiles.items() if profile["case"] and profile["fixture"]}
+    for method, entry in crosswalk["methods"].items():
+        for linked in entry["evidence"].get("discovered_frozen_replays", []):
+            identity = (method, linked["case"], linked["fixture_sha256"])
+            if identity not in recorded:
+                recorded.add(identity)
+                yield method, linked
+
+
+def native_results(preset: str, crosswalk: dict) -> list[dict]:
+    profiles = json.loads((REPO / NATIVE_PROFILES).read_bytes())["methods"]
+    suites = sorted({profile["suite"] for profile in profiles.values()})
+    selector = "^(" + "|".join(re.escape(suite) for suite in suites) + ")$"
     result = subprocess.run(
         ["ctest", "--preset", preset, "--no-tests=error", "-V", "-R", selector],
         cwd=REPO, check=False, capture_output=True, text=True, timeout=600,
     )
     receipts = []
-    profiles = json.loads((REPO / NATIVE_PROFILES).read_bytes())["methods"]
     for method, profile in profiles.items():
         if profile["suite"] != "n4m_tests":
             continue
@@ -107,6 +121,21 @@ def native_results(preset: str) -> list[dict]:
             "timing": None,
             "status": ("pass" if re.search(rf"\] {re.escape(test)} \.\.\. ok$", result.stdout,
                                           flags=re.MULTILINE) else "missing_or_failed"),
+        })
+    for method, replayed in additional_replay_links(crosswalk):
+        test = replayed["case"]
+        fixture = fixture_metadata(Path(replayed["fixture"]))
+        passed = (fixture["sha256"] == replayed["fixture_sha256"]
+                  and "n4m_tests" in replayed["ctest_suites"]
+                  and re.search(rf"\] {re.escape(test)} \.\.\. ok$", result.stdout,
+                                flags=re.MULTILINE))
+        receipts.append({
+            "method": method, "operation": "fixture_replay", "source_kind": "frozen_replay",
+            "fixture": fixture, "scenario_ids": replayed["scenario_ids"],
+            "reference": replayed["reference_metadata"], "timing": None,
+            "test": {"suite": "n4m_tests", "case": test, "preset": preset,
+                     "source": replayed["source"]},
+            "status": "pass" if passed else "missing_or_failed",
         })
     hdbscan = FIXTURES / "hdbscan_v1.json"
     cases = json.loads((REPO / hdbscan).read_bytes())
@@ -134,6 +163,18 @@ def native_results(preset: str) -> list[dict]:
                        else "missing_or_failed"),
         },
     ])
+    quantiles = "n4m_finite_column_quantiles_tests"
+    receipts.append({
+        "method": "utilities.finite_column_quantiles", "operation": "quantiles",
+        "source_kind": "analytic_original", "scenario": {"id": "finite_type7_c_v1"},
+        "test": {"suite": quantiles, "preset": preset,
+                 "source": "cpp/tests/test_finite_column_quantiles.c"},
+        "witness": "Type-7 finite-only quantiles, exact counts, output atomicity on refusal",
+        "timing": None,
+        "status": ("native_invariant" if re.search(
+            rf"Test\s+#\d+: {quantiles}\s+\.+\s+Passed", result.stdout)
+                   else "missing_or_failed"),
+    })
     if result.returncode:
         receipts.append({"status": "suite_error", "exit_code": result.returncode})
     return receipts
@@ -178,13 +219,81 @@ def selector_results() -> list[dict]:
     return rows
 
 
+def declared_python_results() -> list[dict]:
+    """Run the exact owner-declared Python scientific witness functions."""
+    import sys
+    import tempfile
+    from xml.etree import ElementTree
+
+    import yaml
+
+    accepted = {"analytic_witness", "analytic_original", "independent_reference", "frozen_output", "self_regression"}
+    declarations = []
+    for path in sorted((REPO / "catalog/methods").glob("*.yaml")):
+        method = yaml.safe_load(path.read_bytes())
+        for profile in method.get("parity", {}).get("profiles", []):
+            test = profile.get("test", "")
+            if test.startswith("bindings/python/tests/") and profile["kind"] in accepted:
+                declarations.append((method["method_id"], profile))
+    if not declarations:
+        return [{"status": "suite_error", "reason": "no declared Python scientific witnesses"}]
+    nodes = sorted({profile["test"].replace(":", "::", 1) for _, profile in declarations})
+    with tempfile.TemporaryDirectory() as work:
+        xml = Path(work) / "declared.xml"
+        result = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-o", "junit_family=xunit1",
+             f"--rootdir={REPO}", f"--junitxml={xml}", *nodes],
+            cwd=REPO, check=False, capture_output=True, text=True, timeout=600,
+        )
+        if not xml.exists():
+            return [{"status": "suite_error", "exit_code": result.returncode}]
+        cases = {}
+        for case in ElementTree.parse(xml).iterfind(".//testcase"):
+            module = case.get("file", "")
+            function = case.get("name", "").split("[", 1)[0]
+            key = f"{module}:{function}"
+            cases.setdefault(key, []).append(not len(case))
+
+    rows = []
+    for method, profile in declarations:
+        tested = cases.get(profile["test"], [])
+        ok = bool(tested) and all(tested)
+        rows.append({
+            "method": method, "operation": profile["operation"],
+            "scenario": {"id": profile["id"], "description": profile["scenario"]},
+            "source_kind": profile["kind"], "test": {"path": profile["test"]},
+            "witness": profile["reference"], "metric": profile["metric"],
+            "expected_output": profile["output"], "timing": None,
+            "status": "missing_or_failed" if not ok else
+            "native_invariant" if profile["kind"] == "self_regression" else "pass",
+        })
+    if result.returncode:
+        rows.append({"status": "suite_error", "exit_code": result.returncode})
+    return rows
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--preset", default="dev-release")
+    parser.add_argument("--crosswalk", type=Path)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    rows = [*spectral_results(args.out), *native_results(args.preset), *selector_results()]
+    if args.crosswalk is None:
+        import sys
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as work:
+            output = Path(work) / "crosswalk.json"
+            subprocess.run(
+                [sys.executable, "catalog/scripts/render_profile_crosswalk.py", "--output", output],
+                cwd=REPO, check=True, capture_output=True, timeout=120,
+            )
+            crosswalk = json.loads(output.read_bytes())
+    else:
+        crosswalk = json.loads(args.crosswalk.read_bytes())
+    rows = [*spectral_results(args.out), *native_results(args.preset, crosswalk),
+            *selector_results(), *declared_python_results()]
     release_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO, text=True))
     payload = {"schema_version": 1, "release_sha": release_sha, "source_dirty": dirty, "cells": rows}

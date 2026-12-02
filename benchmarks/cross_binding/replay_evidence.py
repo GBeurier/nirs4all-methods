@@ -4,18 +4,20 @@ from __future__ import annotations
 import argparse
 import hashlib
 import io
+import math
+import re
 import json
 from pathlib import Path
 
 import numpy as np
 
-from benchmarks.parity_timing._comparator import align_outputs, reference_parity
+from benchmarks.parity_timing._comparator import align_outputs, reference_parity, selection_jaccard
 
 
 def read_output(root: Path, receipt: dict) -> np.ndarray:
     sha = receipt["sha256"]
     relative = f"arrays/{sha}.npy"
-    if receipt["path"] != relative or len(sha) != 64:
+    if receipt["path"] != relative or not re.fullmatch(r"[a-f0-9]{64}", sha):
         raise ValueError("invalid result digest path")
     data = (root / relative).read_bytes()
     if hashlib.sha256(data).hexdigest() != sha:
@@ -45,17 +47,14 @@ def replay(root: Path, cell: dict, edge: dict) -> dict:
         return {**result, "max_absolute_delta": float(diff.max()),
                 "status": "pass" if ok else "divergence"}
     if edge["metric"] == "jaccard_overlap":
-        a, b = align_outputs(a, b)
-        if not (np.isin(a, [0, 1]).all() and np.isin(b, [0, 1]).all()):
-            raise ValueError("expected binary feature masks")
-        union = np.count_nonzero((a != 0) | (b != 0))
-        similarity = np.count_nonzero((a != 0) & (b != 0)) / union if union else 1.0
+        similarity = selection_jaccard(a, b)
         return {**result, "value": similarity,
                 "status": "pass" if similarity >= edge["tolerance"] else "divergence"}
     if edge["metric"] == "rmse_rel" and edge.get("tolerance") is not None:
         measured = reference_parity(a, b, edge["tolerance"])
-        return {**result, "value": measured.rmse_rel, "rmse_abs": measured.rmse_abs,
-                "status": "pass" if measured.ok else "divergence"}
+        return {**result, "value": measured.rmse_rel if math.isfinite(measured.rmse_rel) else None,
+                "rmse_abs": measured.rmse_abs if math.isfinite(measured.rmse_abs) else None,
+                "status": "pass" if measured.ok else "invalid_output" if measured.note else "divergence"}
     raise ValueError(f"unknown comparison policy: {edge['metric']}")
 
 

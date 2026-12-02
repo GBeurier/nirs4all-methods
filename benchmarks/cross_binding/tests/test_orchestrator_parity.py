@@ -133,3 +133,15 @@ def test_failed_live_oracle_cannot_pass_via_old_cache(tmp_path, monkeypatch):
     orchestrator.compute_parity([native, reference])
     assert native["reference_parity_ok"] is False
     assert native["reference_parity_note"] == "reference execution failed: controlled oracle error"
+
+
+def test_named_r_diagnostic_vector_preserves_its_output_axis():
+    import pytest
+    from benchmarks.parity_timing.registry import _DiagnosticRAdapter
+
+    adapter = _DiagnosticRAdapter()
+    row = np.arange(6, dtype=np.float64)[None, :]
+    np.testing.assert_array_equal(adapter.adapt_output(row), row)
+    np.testing.assert_array_equal(adapter.adapt_output(row.T), row)
+    with pytest.raises(ValueError, match="single output vector"):
+        adapter.adapt_output(row.reshape(2, 3))

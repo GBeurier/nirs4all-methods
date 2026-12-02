@@ -42,6 +42,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
+from benchmarks.parity_timing._comparator import selection_jaccard as _selection_jaccard  # noqa: E402
+
 DATA_DIR = HERE / "data"
 PREDS_DIR = HERE / "data" / ".predictions"
 ORACLES_DIR = HERE / "data" / ".reference_oracles"
@@ -598,19 +600,6 @@ SELECTION_DIVERGENCE_ALLOWLIST = {
 }
 
 
-def _selection_jaccard(pred, ref) -> float:
-    """Jaccard overlap of two 0/1 feature masks (selected-index sets).
-
-    The right contract for selection methods: a 0/1 mask compared by relative
-    RMSE is meaningless (it saturates at ~1.41 for disjoint masks). 1.0 = the
-    same features selected; 0.0 = disjoint.
-    """
-    a = set(np.flatnonzero(np.asarray(pred).ravel() != 0).tolist())
-    b = set(np.flatnonzero(np.asarray(ref).ravel() != 0).tolist())
-    union = a | b
-    return 1.0 if not union else len(a & b) / len(union)
-
-
 # Related numerical comparisons scoped to the registry shape, component
 # adaptation and default seed. See parity/SCIENTIFIC_QUALIFICATION.md.
 RELATED_REGISTRY_COMPARISONS = {
@@ -831,7 +820,12 @@ def compute_parity(records: list[dict], *, allow_stored: bool = True,
                     # Selection methods emit a 0/1 feature mask: gate on exact
                     # index overlap (Jaccard), not relative RMSE. Documented
                     # selection-convention divergences vs the donor are allowed.
-                    jac = _selection_jaccard(r_pred, reference_ref_pred)
+                    try:
+                        jac = _selection_jaccard(r_pred, reference_ref_pred)
+                    except ValueError as exc:
+                        r["reference_parity_ok"] = False
+                        r["reference_parity_note"] = str(exc)
+                        continue
                     exact = jac >= 1.0 - 1e-12
                     allowed = algo in SELECTION_DIVERGENCE_ALLOWLIST
                     if exact:
