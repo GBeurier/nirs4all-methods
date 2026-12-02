@@ -26,6 +26,7 @@ def script_json(value):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--local-docs", action="store_true", help="Link to the Sphinx site beside the exported HTML.")
     parser.add_argument("--csv", type=Path, help="Single orchestrator CSV; defaults to the archived dashboard JSON.")
     parser.add_argument("--template", type=Path, default=DOCS / "_templates/comparison.html")
     parser.add_argument("--predict-evidence", type=Path)
@@ -46,7 +47,7 @@ def main():
     if args.predict_evidence:
         raw["predict"], companions = load_qualification(args.predict_evidence, args.family_evidence, args.registry_evidence)
         sets.insert(0, ("predict", "Candidate qualification"))
-    base = "https://methods.nirs4all.org/"
+    base = "./" if args.local_docs else "https://methods.nirs4all.org/"
     data = {key: presentation(DOCS, obj, key, companions) for key, obj in raw.items()}
     raw.update({name: receipt for name, (receipt, _) in companions.items()})
     for dataset in data.values():
@@ -55,6 +56,7 @@ def main():
                 method["documentation"] = base + method["documentation"]
     bundle = args.ui_package / "dist/browser"
     notices = [args.ui_package / "LICENSE", args.ui_package / "LICENSING.md", args.ui_package / "THIRD_PARTY_NOTICES.md",
+               *(args.ui_package / "assets/method-languages").glob("LICENSE.*"),
                *(p for p in (args.ui_package / "LICENSES").rglob("*") if p.is_file())]
     inline = {"styles": (bundle / "browser.css").read_text() + (DOCS / "_static/comparison.css").read_text(),
               "bundle": (bundle / "nirs4all-ui-browser.iife.js").read_text(),

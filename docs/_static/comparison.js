@@ -8,7 +8,7 @@
         view,
         request = 0;
     function urlParams(url) {
-        return url.protocol === "file:" ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
+        return url.protocol === "file:" && url.hash ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
     }
     function selection() {
         const params = urlParams(new URL(location.href));
@@ -30,7 +30,10 @@
             if (v) search.set(k, v);
             else search.delete(k);
         }
-        if (url.protocol === "file:") url.hash = search.toString();
+        if (url.protocol === "file:") {
+            url.hash = search.toString();
+            url.search = "";
+        }
         if (url.href !== location.href) history[push ? "pushState" : "replaceState"](null, "", url);
     }
     function onSelect(next) {
