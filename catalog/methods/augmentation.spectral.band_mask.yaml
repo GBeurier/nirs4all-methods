@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "A single band in zero mode changes a contiguous run of channels."
+      scenario: "One positive-spectrum mask with bandwidth constrained to four or five channels."
+      output: "Exactly one contiguous zero-valued run per row; all other elements are unchanged. Checks also preserve input and output shape."
+      metric: "Exact band length, spacing and unchanged values."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_band_mask_zeros_one_contiguous_band"
 bench:
   bench_id: "augmentation.spectral.band_mask"
   registry_entry: null

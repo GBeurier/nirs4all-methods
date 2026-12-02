@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "Zero path-length variation leaves the nominal positive scale."
+      scenario: "Zero deviation with default minimum path length."
+      output: "Output equals input channel for channel. Checks also preserve input and output shape."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_zero_path_length_variance_is_identity"
 bench:
   bench_id: "augmentation.drift.path_length"
   registry_entry: null

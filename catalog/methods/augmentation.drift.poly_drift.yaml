@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "A polynomial with only its constant term nonzero has no wavelength dependence."
+      scenario: "Fixed constant 0.25 and zero linear and quadratic terms."
+      output: "Adds 0.25 to every channel. Checks also preserve input and output shape."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_polynomial_drift_with_only_fixed_constant"
 bench:
   bench_id: "augmentation.drift.poly_drift"
   registry_entry: null

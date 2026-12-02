@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "Bernoulli keep/drop decisions at probability endpoints are deterministic."
+      scenario: "Zero and unit dropout probabilities with zero-fill mode."
+      output: "Probability zero leaves the input intact and probability one fills output with zeros. Checks also preserve input and output shape."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_channel_dropout_probability_endpoints"
 bench:
   bench_id: "augmentation.spectral.channel_dropout"
   registry_entry: null

@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "Multiplication by one and addition of zero preserve each channel."
+      scenario: "Neutral gains and offsets with randomly placed bands."
+      output: "Output equals input even with variable band locations. Checks also preserve input and output shape."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_band_perturb_identity_when_gain_and_offset_are_neutral"
 bench:
   bench_id: "augmentation.spectral.band_perturb"
   registry_entry: null

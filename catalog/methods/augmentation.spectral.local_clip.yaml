@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "Local clipping of a constant region leaves it at the same constant."
+      scenario: "Constant positive spectra and one randomized local region of width five to six."
+      output: "Every channel retains the original constant value. Checks also preserve input and output shape."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_local_clip_does_not_change_a_constant_signal"
 bench:
   bench_id: "augmentation.spectral.local_clip"
   registry_entry: null

@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "A unit gain at every control point gives unit interpolation between control points."
+      scenario: "Five control points with gains fixed to one."
+      output: "Output equals input throughout the spectrum. Checks also preserve input and output shape."
+      metric: "Absolute tolerance 1e-14."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_constant_unit_magnitude_warp_is_identity"
 bench:
   bench_id: "augmentation.spectral.magnitude_warp"
   registry_entry: null

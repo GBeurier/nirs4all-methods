@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "One fixed-amplitude event gives one exact nonzero residual per spectrum."
+      scenario: "One spike of prescribed amplitude 0.25 per row; the selected location is unconstrained."
+      output: "One and only one channel changes per spectrum, by exactly 0.25. Checks also preserve input and output shape."
+      metric: "Exact residual and support size."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_one_fixed_spike_changes_exactly_one_channel"
 bench:
   bench_id: "augmentation.noise.spike_noise"
   registry_entry: null
