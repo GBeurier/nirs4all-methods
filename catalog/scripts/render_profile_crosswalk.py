@@ -77,12 +77,15 @@ def native_profiles() -> dict[str, dict[str, Any]]:
                 name: value for name, value in data.items() if name.endswith("_version")
             }
         row["producer"] = "benchmarks.cross_binding.family_evidence"
-        row["operation"] = {
-            "frozen_output": "transform",
-            "frozen_indices": "split",
-            "frozen_external": "cluster",
-            "analytic_original": "gradient",
-        }[row["kind"]]
+        row.setdefault(
+            "operation",
+            {
+                "frozen_output": "transform",
+                "frozen_indices": "split",
+                "frozen_external": "cluster",
+                "analytic_original": "gradient",
+            }[row["kind"]],
+        )
     return declarations
 
 

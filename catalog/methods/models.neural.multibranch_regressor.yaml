@@ -19,7 +19,7 @@ parity:
   tolerances: []
   profiles:
     - id: "native_finite_difference_v1"
-      operation: "gradient"
+      operation: "differentiate"
       kind: "analytic_original"
       reference: "Central finite difference of the loss defined in cpp/tests/test_multibranch_gradients.cpp, with and without a hidden head."
       scenario: "Dense, 1D convolution and 2D convolution branches. Seed 719 and noncontiguous minibatch indices 0, 2 and 4."

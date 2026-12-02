@@ -19,6 +19,33 @@ RECEIPTS = (
 OBSERVED_PASS = {"pass", "native_invariant", "expected_refusal"}
 
 
+def profile_id(evidence: dict, row: dict, scenario: dict) -> str | None:
+    candidate = row.get("profile_id") or scenario.get("id")
+    for profile in evidence["profiles"]:
+        if (
+            profile["id"] == candidate
+            and profile["operation"] == row.get("operation")
+            and profile["kind"] == row.get("source_kind")
+        ):
+            return candidate
+
+    native = evidence.get("native_family_profile")
+    test = row.get("test")
+    if not native or not isinstance(test, dict) or not native.get("profile_id"):
+        return None
+    if (native["suite"], native["case"], native["kind"], native["operation"]) != (
+        test.get("suite"),
+        test.get("case"),
+        row.get("source_kind"),
+        row.get("operation"),
+    ):
+        return None
+    fixture = row.get("fixture") or {}
+    if native.get("fixture_sha256") != fixture.get("sha256"):
+        return None
+    return native["profile_id"]
+
+
 def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[str, Any]:
     """Report observed cells and the authoritative release-gate result."""
     catalog = crosswalk["methods"]
@@ -53,18 +80,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                 identifiers.update(registry[method] & set(row.get("catalog_ids", [])))
             scenario = row.get("scenario") or {}
             for identifier in sorted(identifiers):
-                declared = catalog[identifier]["evidence"]["profiles"]
-                profile = row.get("profile_id") or scenario.get("id")
-                profile_match = next(
-                    (
-                        item
-                        for item in declared
-                        if item["id"] == profile
-                        and item["operation"] == row.get("operation")
-                        and item["kind"] == row.get("source_kind")
-                    ),
-                    None,
-                )
+                evidence = catalog[identifier]["evidence"]
                 observations[identifier].append(
                     {
                         "artifact": name,
@@ -72,9 +88,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                         "scenario_id": scenario.get("id"),
                         "scenario_ids": row.get("scenario_ids"),
                         "source_kind": row.get("source_kind"),
-                        "matched_profile_id": profile_match["id"]
-                        if profile_match
-                        else None,
+                        "matched_profile_id": profile_id(evidence, row, scenario),
                         "registry_id": method if name.startswith("registry") else None,
                         "test": row.get("test"),
                         "status": row["status"],

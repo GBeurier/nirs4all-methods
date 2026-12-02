@@ -17,7 +17,7 @@ parity:
   tolerances: []
   profiles:
     - id: "finite_type7_c_v1"
-      operation: "run"
+      operation: "quantiles"
       kind: "analytic_original"
       reference: "Known solutions for the Type-7 interpolation rule combined with the Methods finite-only, count and empty-column policy. See cpp/tests/test_finite_column_quantiles.c."
       scenario: "Four sample by four feature rows with finite values, NaN and signed infinity; probabilities 0.1, 0.5, 0.9, 0, 1, 0.5, plus singleton, empty and extreme endpoints."

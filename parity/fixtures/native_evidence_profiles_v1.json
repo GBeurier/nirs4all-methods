@@ -5,7 +5,9 @@
       "suite": "n4m_tests",
       "case": "pp_snv_parity",
       "fixture": "parity/fixtures/snv_v1.json",
-      "kind": "frozen_output"
+      "kind": "frozen_output",
+      "profile_id": "native_snv_frozen_v1",
+      "operation": "transform"
     },
     "preprocessing.scatter.local_snv": {
       "suite": "n4m_tests",
@@ -83,19 +85,25 @@
       "suite": "n4m_hdbscan_tests",
       "case": null,
       "fixture": "parity/fixtures/hdbscan_v1.json",
-      "kind": "frozen_external"
+      "kind": "frozen_external",
+      "profile_id": "stable_tree_external_v1",
+      "operation": "fit_cluster"
     },
     "models.neural.multibranch_regressor": {
       "suite": "n4m_multibranch_gradient_tests",
       "case": null,
       "fixture": null,
-      "kind": "analytic_original"
+      "kind": "analytic_original",
+      "profile_id": "native_finite_difference_v1",
+      "operation": "differentiate"
     },
     "utilities.finite_column_quantiles": {
       "suite": "n4m_finite_column_quantiles_tests",
       "case": null,
       "fixture": null,
-      "kind": "analytic_original"
+      "kind": "analytic_original",
+      "profile_id": "finite_type7_c_v1",
+      "operation": "quantiles"
     }
   }
 }
