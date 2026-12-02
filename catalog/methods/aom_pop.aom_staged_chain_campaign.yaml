@@ -27,6 +27,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "audit_holdout_invariance_v1"
+      operation: "select"
+      kind: "self_regression"
+      reference: "Training-only selection contract under a separately supplied offline audit partition."
+      scenario: "Fit on the same first 32 rows with and without the separately supplied 12-row audit set."
+      output: "The audit is emitted only when requested and the selected chain, head, parameter and CV score are invariant."
+      metric: "Exact selected chain and hyperparameters; absolute and relative score tolerance 1e-12."
+      test: "bindings/python/tests/test_aom_staged_campaign.py:test_staged_campaign_audit_is_offline_only_and_does_not_drive_selection"
 bench:
   bench_id: "aom_pop.aom_staged_chain_campaign"
   registry_entry: "benchmarks/cross_binding/bench_aom_staged_chain_campaign_timing.py"

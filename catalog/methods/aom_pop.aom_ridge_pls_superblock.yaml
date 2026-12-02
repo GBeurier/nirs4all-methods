@@ -27,6 +27,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "fold_local_identity_pls1_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "scikit-learn unscaled PLS1 in each calibration fold and on the full calibration population."
+      scenario: "Four predetermined folds on a single-output regression problem. One unscaled identity block and one component, with Ridge-PLS penalty fixed to zero."
+      output: "Exact fold assignments, out-of-fold predictions and held-out predictions from the final coefficients."
+      metric: "Absolute and relative tolerance 2e-8."
+      test: "bindings/python/tests/test_catalog_aom_profiles.py:test_ridge_pls_superblock_zero_penalty_matches_pls1_fold_fits"
 bench:
   bench_id: "aom_pop.aom_ridge_pls_superblock"
   registry_entry: "benchmarks/cross_binding/bench_aom_ridge_pls_superblock_timing.py"

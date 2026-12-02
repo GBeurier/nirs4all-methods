@@ -28,6 +28,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "fold_local_identity_ridge_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "scikit-learn SVD Ridge in each calibration fold and on the full calibration population."
+      scenario: "Four predetermined folds, alpha 0.25, an intercept and no feature scaling. Compact preset on a planted raw linear response, where identity wins."
+      output: "Exact fold assignments, out-of-fold predictions, and predictions for distinct queries recovered from the folded input-space coefficient and intercept."
+      metric: "Absolute and relative tolerance 2e-8."
+      test: "bindings/python/tests/test_catalog_aom_profiles.py:test_preset_sweep_selects_identity_for_planted_raw_linear_response"
 bench:
   bench_id: "aom_pop.aom_sweep"
   registry_entry: "benchmarks/cross_binding/bench_aom_sweep_timing.py"
