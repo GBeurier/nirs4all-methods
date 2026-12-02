@@ -54,15 +54,26 @@ def test_served_comparison_browser(published):
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         try:
             page.goto(f"{published}/matrix.html?evidence=archive")
+            pager = page.locator(".n4mc-page-tools")
+            pager.get_by_role("button", name="Next").click()
+            assert "Page 2 of" in pager.inner_text()
             page.get_by_role("searchbox").fill("models.pls.pls_fit_simple")
             card = page.locator('article[data-algo="models.pls.pls_fit_simple"]')
             button = card.get_by_role("button", name="Open the exact comparison matrix for", exact=False)
+            eye = card.get_by_role("button", name="Quick view for")
+            eye.click()
+            quick = page.get_by_role("dialog")
+            assert quick.is_visible()
+            assert quick.locator(".n4-ledger-bar").count() > 0
+            assert quick.locator(".lang-python").count() > 0
+            assert quick.get_by_role("link", name="Documentation").is_visible()
+            page.keyboard.press("Escape")
+            assert quick.count() == 0
+            page.wait_for_function("(el) => el === document.activeElement", arg=eye.element_handle())
             button.focus()
             page.keyboard.press("Enter")
-            matrix = page.locator(".n4mc-matrix")
-            assert set(matrix.locator(".n4mc-role").all_text_contents()) == {
-                "Reference", "Native", "Library", "Variant",
-            }
+            matrix = page.locator(".n4-ledger-detail table")
+            assert {"Reference", "Native", "Library", "Binding"} <= set(matrix.locator(".n4-ledger-role").all_text_contents())
             page.get_by_label("Highlighted metric").select_option("time")
             assert matrix.locator(".n4mc-row-native .n4mc-ms").inner_text() == "1.698 ms"
             picker = page.get_by_label("Comparison scenario")
@@ -109,11 +120,11 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
         try:
             page = browser.new_page()
             page.goto(f"{published}/?evidence=predict&metric=score&method=models.pls.pls_regression&scenario={cell['scenario']['id']}")
-            text = page.locator(".n4mc-row-native td").nth(3).inner_text()
+            text = page.locator(".n4mc-row-native .n4-ledger-num").first.inner_text()
             assert float(text.split()[0].replace(",", "")) == pytest.approx(value, rel=5e-4)
-            assert left["score"]["metric"] in text
+            assert left["score"]["metric"] in page.locator(".n4-ledger-key").inner_text()
             for key, op in cell["operands"].items():
-                assert op.get("library", key) in page.locator(".n4mc-matrix").inner_text()
+                assert page.locator(".n4-ledger-detail [data-implementation]").evaluate_all("(rows, name) => rows.some(r => r.dataset.implementation === name)", op.get("library", key))
             page.goto(f"{published}/methods/models_pls_pls_regression.html")
             protocols = page.locator("#parity-test-protocols")
             prediction = protocols.locator("details").filter(has=page.locator("summary", has_text="Held-out prediction")).first
@@ -124,7 +135,7 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             assert str(cell["scenario"]["seed"]) in scenario.inner_text()
             assert "rmse_rel" in scenario.inner_text()
             assert prediction.get_by_role("link", name="Run record (JSON)").get_attribute("href") == "../_static/predict-evidence-v1.json"
-            table = page.locator("table").filter(has_text="Difference to reference").filter(has_text=left["library"]).first
+            table = page.locator(".n4-ledger-documentation table").filter(has_text=left["library"]).first
             assert f"{value:.5g}" in table.inner_text()
             assert f"{left['timing']['value']:.5g} ms" in table.inner_text()
         finally:
