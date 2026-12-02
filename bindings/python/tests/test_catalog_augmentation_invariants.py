@@ -3,7 +3,7 @@
 
 import numpy as np
 import pytest
-from n4m import roles
+from n4m import N4MError, roles
 
 
 @pytest.fixture
@@ -119,4 +119,55 @@ def test_constant_unit_magnitude_warp_is_identity(spectra):
 
 def test_zero_unsharp_amount_is_identity(spectra):
     method = roles.UnsharpMask(amount_lo=0, amount_hi=0, seed=107)
+    np.testing.assert_array_equal(_augment(method, spectra), spectra)
+
+
+def _check_mixup_uses_one_convex_weight_for_all_features_and_targets(method):
+    spectra = np.array([[0.0, 3.0, -4.0], [1.0, 5.0, 7.0]])
+    targets = np.array([[8.0, 1.0], [-4.0, 3.0]])
+    before_x, before_y = spectra.copy(), targets.copy()
+    mixed_x, mixed_y = method.augment(spectra, targets)
+    assert mixed_x.shape == spectra.shape
+    assert mixed_y.shape == targets.shape
+    weight = mixed_x[:, 0]
+    assert np.all((weight >= 0) & (weight <= 1))
+    assert np.any((weight > 0) & (weight < 1))
+    np.testing.assert_allclose(
+        mixed_x, spectra[0] + weight[:, None] * (spectra[1] - spectra[0]), atol=1e-14
+    )
+    np.testing.assert_allclose(
+        mixed_y, targets[0] + weight[:, None] * (targets[1] - targets[0]), atol=1e-14
+    )
+    np.testing.assert_array_equal(spectra, before_x)
+    np.testing.assert_array_equal(targets, before_y)
+
+
+def test_mixup_shares_convex_weights_between_spectra_and_targets():
+    _check_mixup_uses_one_convex_weight_for_all_features_and_targets(
+        roles.Mixup(alpha=2.0, seed=3)
+    )
+
+
+def test_local_mixup_shares_weights_between_single_neighbors():
+    _check_mixup_uses_one_convex_weight_for_all_features_and_targets(
+        roles.LocalMixup(alpha=2.0, k_neighbors=1, seed=107)
+    )
+
+
+def test_wavelength_shift_zero_and_invalid_range(spectra):
+    method = roles.WavelengthShift(shift_lo=0, shift_hi=0, seed=107)
+    np.testing.assert_array_equal(_augment(method, spectra), spectra)
+    with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
+        roles.WavelengthShift(shift_lo=1, shift_hi=-1, seed=107).augment(spectra)
+
+
+def test_wavelength_stretch_unity_and_invalid_range(spectra):
+    method = roles.WavelengthStretch(stretch_lo=1, stretch_hi=1, seed=107)
+    np.testing.assert_array_equal(_augment(method, spectra), spectra)
+    with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
+        roles.WavelengthStretch(stretch_lo=0, stretch_hi=1, seed=107).augment(spectra)
+
+
+def test_local_warp_zero_maximum_shift_is_identity(spectra):
+    method = roles.LocalWarp(max_shift=0, seed=107)
     np.testing.assert_array_equal(_augment(method, spectra), spectra)

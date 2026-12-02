@@ -4,6 +4,7 @@
 import numpy as np
 import pytest
 from n4m import N4MError, roles
+from scipy.ndimage import gaussian_filter1d
 from sklearn.linear_model import Ridge
 
 
@@ -75,3 +76,15 @@ def test_linear_stack_compression_preserves_composed_affine_predictions():
     )
     with pytest.raises(N4MError, match="SHAPE_MISMATCH|INVALID_ARGUMENT"):
         method.run(base_weights[:, :1])
+
+
+def test_fixed_instrument_broadening_matches_scipy_gaussian_impulse():
+    axis = np.arange(1000.0, 1041.0)
+    spectra = np.zeros((2, axis.size))
+    spectra[0, 20], spectra[1, 21] = 1.0, 2.0
+    fwhm = 4.0
+    sigma = fwhm / (2 * np.sqrt(2 * np.log(2)))
+    expected = gaussian_filter1d(spectra, sigma, axis=1, truncate=4.0)
+    actual = roles.InstrumentBroaden(fwhm=fwhm, seed=107).augment(spectra, axis=axis)
+    np.testing.assert_allclose(actual, expected, rtol=0, atol=2e-15)
+    np.testing.assert_allclose(actual.sum(axis=1), [1.0, 2.0], rtol=0, atol=2e-15)

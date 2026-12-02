@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "A zero wavelength offset retains the original interpolation nodes."
+      scenario: "Zero shift at both bounds and reversed shift bounds."
+      output: "Zero shift leaves output intact; the contradictory interval is refused."
+      metric: "Exact values and INVALID_ARGUMENT status."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_wavelength_shift_zero_and_invalid_range"
 bench:
   bench_id: "augmentation.wavelength.wavelength_shift"
   registry_entry: null

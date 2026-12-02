@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "seeded_structure_v1"
+      operation: "augment"
+      kind: "self_regression"
+      reference: "Zero maximum displacement keeps every interpolation node fixed."
+      scenario: "Zero maximum shift with five control points."
+      output: "Input spectral values are retained."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_local_warp_zero_maximum_shift_is_identity"
 bench:
   bench_id: "augmentation.wavelength.local_warp"
   registry_entry: null

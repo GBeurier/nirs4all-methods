@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "fixed_gaussian_impulse_v1"
+      operation: "augment"
+      kind: "independent_reference"
+      reference: "scipy.ndimage.gaussian_filter1d with standard FWHM-to-sigma conversion and four-sigma truncation."
+      scenario: "Two isolated impulses away from boundaries on a 1 nm regular axis; fixed 4 nm FWHM."
+      output: "Entire broadened responses and conservation of each impulse amplitude integral."
+      metric: "Absolute tolerance 2e-15."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_fixed_instrument_broadening_matches_scipy_gaussian_impulse"
 bench:
   bench_id: "augmentation.scattering.instrument_broaden"
   registry_entry: null
