@@ -14,3 +14,9 @@ target_link_libraries(n4m_donor_bench PRIVATE n4m_c)
 target_include_directories(n4m_donor_bench PRIVATE ${PROJECT_BINARY_DIR}/generated)
 n4m_add_warnings(n4m_donor_bench)
 set_target_properties(n4m_donor_bench PROPERTIES OUTPUT_NAME n4m_donor_bench)
+
+# Standalone public C ABI endpoint for the holdout qualification suite.
+add_executable(n4m_qualify_predict n4m_qualify_predict.cpp)
+target_link_libraries(n4m_qualify_predict PRIVATE n4m_c)
+target_include_directories(n4m_qualify_predict PRIVATE ${PROJECT_BINARY_DIR}/generated)
+n4m_add_warnings(n4m_qualify_predict)
