@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "fit_predict"
+      kind: "analytic_witness"
+      reference: "Exact full-factorial isotropic training data gives a known one-component linear fit. For the Methods smoothing variant, fusion=1 halves the sole interior coefficient each of four passes; very large L1 gives an intercept-only limit."
+      scenario: "All eight sign combinations of three features; y = 3 + 2*x2; held-out row [-3, 4, 7]."
+      output: "Prediction 3.5 with fusion and no L1; prediction 3 with strong L1. This is a closed-form witness for this variant."
+      metric: "Absolute and relative allclose tolerances 1e-14 for floating-point evaluation."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_fused_sparse_pls_three_feature_fusion_has_closed_form"
 bench:
   bench_id: "models.sparse.fused_sparse_pls"
   registry_entry: null

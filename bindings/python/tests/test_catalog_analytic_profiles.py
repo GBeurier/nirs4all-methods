@@ -166,3 +166,98 @@ def test_cow_agrees_with_exhaustive_two_segment_warp():
     )
     with pytest.raises(N4MError, match="SHAPE_MISMATCH"):
         method.transform([shifted[:7]])
+
+
+def test_fused_sparse_pls_three_feature_fusion_has_closed_form():
+    from itertools import product
+
+    train = np.array(list(product((-1.0, 1.0), repeat=3)))
+    target = 3.0 + 2.0 * train[:, 1]
+    heldout = [[-3.0, 4.0, 7.0]]
+    fused = roles.FusedSparsePLS(n_components=1, l1_lambda=0.0, fusion_lambda=1.0)
+    # Isotropic training design gives initial coefficients [0, 2, 0].
+    # Each fusion pass halves the middle coefficient towards its neighbor
+    # mean of zero, with endpoints fixed. Four passes leave 2/16.
+    np.testing.assert_allclose(
+        fused.fit(train, target).predict(heldout), [3.5], rtol=1e-14, atol=1e-14
+    )
+    zero = roles.FusedSparsePLS(n_components=1, l1_lambda=1e6, fusion_lambda=1.0)
+    np.testing.assert_allclose(
+        zero.fit(train, target).predict(heldout), [3.0], rtol=1e-14, atol=1e-14
+    )
+
+
+def test_mir_pls_inverts_one_dimensional_calibration_with_regularization():
+    target = np.arange(4.0)
+    source = (2 * target + 4)[:, None]
+    heldout = np.array([[11.0], [1.0]])
+    # The reverse one-component fit has exact slope two. Its regularized
+    # inverse is 2 / (4 + 1e-6) around the training feature and target means.
+    expect = 1.5 + (heldout[:, 0] - 7) * 2 / (4 + 1e-6)
+    model = roles.MIRPLS(n_components=1).fit(source, target)
+    np.testing.assert_allclose(model.predict(heldout), expect, rtol=1e-14, atol=1e-14)
+
+
+def test_sipls_replays_exhaustive_sklearn_interval_fixture():
+    import json
+    from pathlib import Path
+
+    import pls4all
+
+    fixture = (
+        Path(__file__).resolve().parents[3]
+        / "parity/fixtures/synthetic_sipls_interval_combinations_v1.json"
+    )
+    case = json.loads(fixture.read_text(encoding="utf-8"))
+
+    def matrix(row):
+        return np.array(row["values"], dtype=np.float64).reshape(row["shape"])
+
+    params = case["generator"]["params"]
+    data = case["data"]
+    expected = case["expected"]
+    train = matrix(data["X"])
+    target = matrix(data["Y"])
+    rows = np.arange(len(train))
+    with (
+        pls4all.Context() as context,
+        pls4all.Config() as config,
+        pls4all.ValidationPlan() as plan,
+    ):
+        config.algorithm = pls4all.Algorithm.PLS_REGRESSION
+        config.solver = pls4all.Solver.NIPALS
+        config.n_components = params["n_components"]
+        plan.n_samples = len(train)
+        for validation in np.array_split(rows, params["n_splits"]):
+            plan.add_fold(np.setdiff1d(rows, validation).tolist(), validation.tolist())
+        result = pls4all.sipls_select(
+            context,
+            config,
+            train,
+            target,
+            plan,
+            interval_width=params["interval_width"],
+            combination_size=params["combination_size"],
+        )
+        try:
+            for field in (
+                "intervals",
+                "candidate_interval_indices",
+                "selected_interval_indices",
+                "selected_feature_indices",
+            ):
+                np.testing.assert_array_equal(
+                    result.vector_int64(field), expected[field]["values"]
+                )
+            np.testing.assert_allclose(
+                result.matrix("rmse_by_combination"),
+                matrix(expected["rmse_by_combination"]),
+                rtol=1e-8,
+                atol=1e-8,
+            )
+            assert (
+                result.scalar("best_combination_index")
+                == expected["best_combination_index"]["values"][0]
+            )
+        finally:
+            result.close()

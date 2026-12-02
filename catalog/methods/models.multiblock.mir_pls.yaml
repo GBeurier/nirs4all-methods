@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "fit_predict"
+      kind: "analytic_witness"
+      reference: "The reverse one-variable fit to source=2*y+4 has exact slope two; the Methods regularized inverse coefficient is 2/(4+1e-6)."
+      scenario: "Four scalar training pairs and separate evaluation inputs [11, 1], one component."
+      output: "Evaluate the regularized inverse around the exact training means X=7 and y=1.5."
+      metric: "Absolute and relative allclose tolerances 1e-14 for floating-point evaluation."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_mir_pls_inverts_one_dimensional_calibration_with_regularization"
 bench:
   bench_id: "models.multiblock.mir_pls"
   registry_entry: null

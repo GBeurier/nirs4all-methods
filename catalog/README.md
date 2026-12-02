@@ -50,3 +50,9 @@ comparison or self-regression can supplement an independent reference, frozen
 output or analytic witness. CI requires a passing case in the normal Python
 binding or native CTest suite for qualifying profiles added with new methods. Use `--require-profiles` to enforce the
 full-catalog declaration target, including the 1.5.2 methods.
+
+The `catalog-execution-v1.json` artifact from the qualification workflow
+joins this declaration crosswalk to same-revision execution receipts. It
+reports the observed cases and the release gate's separately validated
+method-level result. Review `by_declaration_kind` to distinguish an
+unexecuted profile from a declaration still needing scientific review.
