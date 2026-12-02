@@ -73,6 +73,7 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
         native = measurements.get(native_key)
         if native:
             native["implementationType"] = "binding"
+            native["primaryBinding"] = True
         for comp in cell["comparisons"]:
             row = measurements[comp["left"]]
             row["note"] = " · ".join(filter(None, [row["note"], comp.get("reason")]))

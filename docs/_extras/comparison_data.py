@@ -195,7 +195,10 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
                 if timing["unit"] != "ms":
                     raise ValueError("Unsupported timing unit")
                 m.update(milliseconds=timing["value"], statistic=timing["statistic"], samples=timing["sample_count"])
-                notes.append(timing["scope"])
+                scope = timing["scope"]
+                notes.append(scope)
+                if scope.endswith(" fit and predict"):
+                    m["timingGroup"] = "fit-predict"
             if op.get("score") and op["score"].get("value") is not None:
                 score = op["score"]
                 m["score"] = {"value": score["value"], "metric": f"{score['metric']} ({score['unit']})"}

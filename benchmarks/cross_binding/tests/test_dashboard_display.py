@@ -116,10 +116,23 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
     cell = next(cell for cell in raw["cells"] if cell["method"] == "pls" and cell["status"] == "pass")
     left = cell["operands"]["native_c_abi"]
     value = left["score"]["value"]
+    gap = left["timing"]["value"] - cell["operands"]["sklearn"]["timing"]["value"]
+    displayed_gap = (f"{gap:+.5g}" if gap else "0").replace("-", "−") + " ms"
     with sync_playwright() as runtime:
         browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
         try:
             page = browser.new_page()
+            page.goto(f"{published}/?evidence=predict")
+            page.get_by_role("searchbox").fill("models.pls.pls_regression")
+            card = page.locator('[data-algo="models.pls.pls_regression"]')
+            assert "scikit-learn" in card.locator(".n4mc-card-reference").inner_text()
+            assert "Native difference" in card.inner_text()
+            assert displayed_gap in card.inner_text()
+            assert card.locator(".n4mc-barcode i").count() > 5
+            card.get_by_role("button", name="Quick view for").click()
+            popup = page.get_by_role("dialog")
+            assert popup.get_by_role("columnheader").filter(has_text="Score").is_visible()
+            assert displayed_gap in popup.locator(".n4mc-row-native").inner_text()
             page.goto(f"{published}/?evidence=predict&metric=score&method=models.pls.pls_regression&scenario={cell['scenario']['id']}")
             text = page.locator(".n4mc-row-native .n4-ledger-num").first.inner_text()
             assert float(text.split()[0].replace(",", "")) == pytest.approx(value, rel=5e-4)
