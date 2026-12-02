@@ -64,7 +64,7 @@ Run these local checks before tagging or publishing:
    `bindings/r/{n4m,pls4all}/DESCRIPTION`,
    `bindings/r/{n4m,pls4all}/cran-comments.md`, `bindings/js/package.json`,
    `bindings/js/package-lock.json`, `CITATION.cff`, `docs/conf.py`, and the
-   README citation block). It also verifies the Python loader ABI constants.
+   README citation block). It also verifies the Python, JavaScript and Rust ABI constants.
    MATLAB/Octave read the version from libn4m at runtime, so they have no
    manifest to sync; archived bindings under `bindings/_archive/` are frozen
    and excluded. **Bump with**
@@ -76,6 +76,40 @@ Run these local checks before tagging or publishing:
 Also confirm the cross-binding parity gate (`cross-binding-parity.yml`) and the
 self-consistency gate (`make parity-paper-only`) are green for the build you
 ship.
+
+## Local source artifact receipt
+
+Build and test bindings in a clean checkout of the reviewed commit. Record the
+full Git SHA, project and ABI versions, tool versions, platform, effective
+backends and exact smoke commands with their results. Keep artifact checksums
+with the receipt. An example for Linux with Git, Syft and coreutils on PATH:
+
+```bash
+set -euo pipefail
+candidate=$(git rev-parse --verify HEAD^{commit})
+version=$(git show "$candidate:cpp/include/n4m/n4m_version.h" |
+  sed -n 's/^#define N4M_PROJECT_VERSION_STRING "\([^"]*\)"/\1/p')
+test -n "$version"
+prefix="nirs4all-methods-$version"
+out=$(mktemp -d)
+git archive --format=tar --prefix="$prefix/" "$candidate" |
+  gzip -9 -n > "$out/$prefix-src.tar.gz"
+TZ=UTC git archive --format=zip --prefix="$prefix/" \
+  --output="$out/$prefix-src.zip" "$candidate"
+tar -xzf "$out/$prefix-src.tar.gz" -C "$out"
+SYFT_CHECK_FOR_APP_UPDATE=false syft "dir:$out/$prefix" -o \
+  "cyclonedx-json=$out/$prefix.cdx.json"
+printf '%s\n' "$candidate" > "$out/SOURCE_SHA"
+(cd "$out" && sha256sum SOURCE_SHA "$prefix-src.tar.gz" "$prefix-src.zip" \
+  "$prefix.cdx.json" > SHA256SUMS && sha256sum --check SHA256SUMS)
+printf 'Source receipt %s (%s)\n' "$candidate" "$out"
+```
+
+Run `scripts/bump_version.sh --check` and
+`python scripts/audit_third_party_licenses.py --check` in the extracted tree.
+Compare the local source artifact evidence to the release workflow's attested
+commit and separately record the hashes and installed smoke results for each
+binding archive.
 
 ## Cross-repository version constraints
 
@@ -114,19 +148,19 @@ only selects which ABI the consumer receives:
 | 1.3.11–1.3.14 | 2.20 | 0.4.1 (requires ABI ≥ 2.20) |
 | 1.3.15–1.3.17 | 2.22 | 0.4.2 (requires ABI ≥ 2.22) |
 | 1.3.18 | 2.23 | — |
-| 1.4.0 | 2.24 | unreleased crate on `main` (requires ABI ≥ 2.24) |
+| 1.4.x–1.5.x | 2.24 | 0.5.0 (requires ABI ≥ 2.24) |
+| 1.6.0 | 2.25 | 0.6.0 coordinated candidate (requires ABI ≥ 2.25) |
 
 Methods 1.x carries ABI major 2. Rows up to 1.3.18 predate this rule and
 released additive ABI minors in project patches. An ABI version change
 (`N4M_ABI_VERSION_*`; a new `n4m_*` symbol, enum value or role header as well
 as a break) is a `Y`: it ships in the next project minor and, because the crate
-is 0.x, in the next `n4m` crate minor. The published `n4m` 0.4.2 requires ABI
-2.22, so the next crate publication is 0.5.0. Consumers move to the series
-carrying a newer ABI explicitly (for example `>=1.4,<1.5`), and the runtime ABI
-check still refuses an older library.
+is 0.x, in the next `n4m` crate minor. Consumers move to the series carrying
+a newer ABI explicitly, for example Methods `>=1.6,<1.7` or Rust `^0.6.0`.
+The runtime ABI check refuses older libraries.
 
 Enforcement in this repository: `scripts/bump_version.sh --check` (version
-lockstep and ABI-constant drift across header, Python and Rust loaders), the
+lockstep and ABI-constant drift across the header and binding loaders), the
 `cpp/abi/expected_symbols_*.txt` snapshots with
 [`docs/abi/changes_log.md`](../abi/changes_log.md), and
 `scripts/check_n4m_crate_release.py` (crate tag, manifest and lockfile
@@ -225,9 +259,6 @@ npm run stage:wasm      # → dist/n4m.js + dist/n4m.wasm
 npm pack --dry-run      # inspect the file list
 npm test                # PLS parity + API/generic/AOM/new-pack smokes — must pass
 
-# 4. Publish manually only for an emergency/local dry-run path.
-#    The release path is release-npm.yml with NPM_TOKEN + provenance.
-npm publish --access public
 ```
 
 Notes: the version is already correct if `bump_version.sh --check` passed (it
@@ -312,29 +343,18 @@ R-universe builds binaries (Windows/macOS/Linux) straight from Git — no review
 no submission. Users then
 `install.packages("n4m", repos = "https://gbeurier.r-universe.dev")`.
 
-- **Registry repo** (done): public
-  **<https://github.com/GBeurier/GBeurier.r-universe.dev>** with `packages.json`
-  listing both packages by `subdir`:
-  ```json
-  [
-    { "package": "n4m",     "url": "https://github.com/GBeurier/nirs4all-methods", "subdir": "bindings/r/n4m" },
-    { "package": "pls4all", "url": "https://github.com/GBeurier/nirs4all-methods", "subdir": "bindings/r/pls4all" }
-  ]
-  ```
-  No `branch` field → it tracks `main` (the R packages + `.prepare` hooks are on
-  `main` post-merge).
-- **GitHub App** (one manual browser step — cannot be scripted): install
-  **<https://github.com/apps/r-universe>** on the `GBeurier` account (grant *All
-  repositories*, or at least `GBeurier.r-universe.dev` + `nirs4all-methods`). It is
-  required — it lets R-universe build the universe and post status. Builds
-  (re)trigger on any commit to the registry repo and auto-rebuild every 30 days.
-- **Self-contained build** (already wired): R-universe clones the whole monorepo
-  and runs `bindings/r/{n4m,pls4all}/.prepare` *before* `R CMD build` (while the
-  top-level `cpp/` is on disk); the hook runs `N4M_R_VENDOR=1 ./configure` to
-  vendor the core into `src/vendor/` → a self-contained ~1 MB tarball (233 TUs,
-  far under R-universe's 100 MB cap).
-- **Verify**: watch <https://gbeurier.r-universe.dev> (it *shows* the `R CMD check`
-  result but, unlike CRAN, does not block on a NOTE/WARNING).
+- The public [registry manifest](https://github.com/GBeurier/GBeurier.r-universe.dev/blob/main/packages.json)
+  pins both bindings to one reviewed Methods commit. After that commit is
+  reachable in the public Methods repository, update the two matching
+  `branch` values together and retain their binding-specific `subdir`.
+- The [R-universe GitHub App](https://github.com/apps/r-universe) builds the
+  registry entries. Each binding's `.prepare` hook vendors the shared source
+  before `R CMD build`, while the repository's `cpp/` directory is available.
+- Read [n4m metadata](https://gbeurier.r-universe.dev/api/packages/n4m) and
+  [pls4all metadata](https://gbeurier.r-universe.dev/api/packages/pls4all).
+  Confirm both `Version` and `_commit.id` match the intended source and
+  `_status` is successful. Install each package from the registry in an empty
+  R library and verify its version and native ABI.
 
 ## R → CRAN (submission)
 

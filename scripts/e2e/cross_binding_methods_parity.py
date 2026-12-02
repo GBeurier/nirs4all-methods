@@ -24,7 +24,6 @@ import numpy as np
 
 
 REPO = Path(__file__).resolve().parents[2]
-DEFAULT_R_ENV = Path("/home/delete/miniconda3/envs/pls4all_r")
 REQUIRED_BACKENDS = ("cpp", "python_tier1", "r_tier1", "ref_python_scikit_learn")
 STRICT_TOLERANCES = {
     "binding_parity_max_diff": 1e-12,
@@ -133,19 +132,13 @@ def _base_env(r_lib: Path | None = None) -> dict[str, str]:
         )
         if part
     )
-    if "N4M_R_ENV" not in env and DEFAULT_R_ENV.exists():
-        env["N4M_R_ENV"] = str(DEFAULT_R_ENV)
     r_env = Path(env["N4M_R_ENV"]) if env.get("N4M_R_ENV") else None
     if r_env is not None and r_env.exists():
         _prepend_env_paths(env, "PATH", [r_env / "bin"])
         _prepend_env_paths(
             env,
             "LD_LIBRARY_PATH",
-            [
-                DEV_RELEASE_LIB_DIR,
-                r_env / "lib",
-                r_env / "lib/octave/10.3.0",
-            ],
+            [r_env / "lib"],
         )
     if r_lib is not None:
         r_lib.mkdir(parents=True, exist_ok=True)
@@ -681,9 +674,8 @@ def _rust_archive_status() -> dict[str, Any]:
         "gate": "not_applicable",
         "manifest": str(manifest),
         "reason": (
-            "Rust lives under bindings/_archive and is not a current release "
-            "target. The archived wrapper still targets the "
-            "removed n4m_pls_fit_simple helper."
+            "This archived wrapper targets the removed n4m_pls_fit_simple helper. "
+            "The supported Rust crate is bindings/rust/n4m and has a separate gate."
         ),
         "legacy_symbol_present": has_legacy_symbol,
     }
