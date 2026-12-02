@@ -234,10 +234,11 @@ def declared_python_results() -> list[dict]:
         for profile in method.get("parity", {}).get("profiles", []):
             test = profile.get("test", "")
             if test.startswith("bindings/python/tests/") and profile["kind"] in accepted:
-                declarations.append((method["method_id"], profile))
+                fixtures = method["parity"].get("fixtures", [])
+                declarations.append((method["method_id"], profile, fixtures))
     if not declarations:
         return [{"status": "suite_error", "reason": "no declared Python scientific witnesses"}]
-    nodes = sorted({profile["test"].replace(":", "::", 1) for _, profile in declarations})
+    nodes = sorted({profile["test"].replace(":", "::", 1) for _, profile, _ in declarations})
     with tempfile.TemporaryDirectory() as work:
         xml = Path(work) / "declared.xml"
         result = subprocess.run(
@@ -255,10 +256,10 @@ def declared_python_results() -> list[dict]:
             cases.setdefault(key, []).append(not len(case))
 
     rows = []
-    for method, profile in declarations:
+    for method, profile, fixtures in declarations:
         tested = cases.get(profile["test"], [])
         ok = bool(tested) and all(tested)
-        rows.append({
+        row = {
             "method": method, "operation": profile["operation"],
             "scenario": {"id": profile["id"], "description": profile["scenario"]},
             "source_kind": profile["kind"], "test": {"path": profile["test"]},
@@ -266,7 +267,12 @@ def declared_python_results() -> list[dict]:
             "expected_output": profile["output"], "timing": None,
             "status": "missing_or_failed" if not ok else
             "native_invariant" if profile["kind"] == "self_regression" else "pass",
-        })
+        }
+        if profile["kind"] == "frozen_output" and fixtures:
+            row["fixtures"] = [fixture_metadata(Path(path)) for path in fixtures]
+            if len(fixtures) == 1:
+                row["fixture"] = row["fixtures"][0]
+        rows.append(row)
     if result.returncode:
         rows.append({"status": "suite_error", "exit_code": result.returncode})
     return rows

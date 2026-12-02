@@ -39,7 +39,7 @@ jobs:
       - name: Install Python binding and pinned reference dependencies
         run: |
           pip install -r parity/environments/env-py-sklearn-1.4/requirements.lock
-          pip install -e bindings/python pytest jsonschema
+          pip install -e bindings/python pytest jsonschema pyyaml
 
       - name: Check verdict and inventory regressions
         env:
@@ -64,6 +64,14 @@ jobs:
           python -m benchmarks.cross_binding.qualify_predict \
             --native build/ci-linux-gcc12-release/bench/cpp/n4m_qualify_predict \
             --out /tmp/ci-predict-evidence
+
+      - name: Run declared scientific witnesses and frozen replays
+        env:
+          N4M_LIB_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
+          PLS4ALL_LIB_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
+        run: |
+          python -m benchmarks.cross_binding.family_evidence \
+            --preset ci-linux-gcc12-release --out /tmp/ci-predict-evidence
 
       - name: Upload qualification evidence
         if: always()
