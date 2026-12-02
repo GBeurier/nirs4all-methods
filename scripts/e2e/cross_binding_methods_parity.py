@@ -682,7 +682,7 @@ def _rust_archive_status() -> dict[str, Any]:
         "manifest": str(manifest),
         "reason": (
             "Rust lives under bindings/_archive and is not a current release "
-            "target in CLAUDE.md. The archived wrapper still targets the "
+            "target. The archived wrapper still targets the "
             "removed n4m_pls_fit_simple helper."
         ),
         "legacy_symbol_present": has_legacy_symbol,

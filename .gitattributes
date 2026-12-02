@@ -53,7 +53,6 @@ CMakeLists.txt text eol=lf
 .editorconfig   export-ignore
 .clang-format   export-ignore
 .clang-tidy     export-ignore
-.mcp.json       export-ignore
 docs/reviews/   export-ignore
 # Regenerable cross-binding benchmark DATA (committed before the .gitignore rule
 # landed; huge — ~700 MB of .x_target/*.csv + .reference_oracles/*.npy). Not

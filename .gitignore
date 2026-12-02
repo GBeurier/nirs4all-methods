@@ -383,6 +383,11 @@ roadmap/phase-A-rename-cleanup.md
 # coverage artefact
 coverage.xml
 
+# Local maintainer instructions and agent configuration.
+/AGENTS.md
+/CLAUDE.md
+/.mcp.json
+
 # Local maintainer archive and Rust compilation cache.
 /.private-dev/
 /target/
