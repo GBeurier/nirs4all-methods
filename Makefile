@@ -38,10 +38,7 @@ help:
 	@printf "                                       Run self-consistency checks for paper_only methods\n\n"
 	@printf "  \033[1mDocs\033[0m\n"
 	@printf "    \033[36mmake docs-refresh\033[0m     Rebuild method/operator pages + benchmark matrix from results/\n\n"
-	@printf "  \033[1mDashboard\033[0m\n"
-	@printf "    \033[36mmake dashboard-data\033[0m   Aggregate parity + bench JSON into dashboard/public/dashboard.json\n"
-	@printf "    \033[36mmake dashboard-serve\033[0m  Local preview (vite dev server)\n"
-	@printf "    \033[36mmake dashboard-build\033[0m  Production build of the SPA\n\n"
+	@printf "    \033[36mmake docs-html\033[0m        Build the Sphinx site into docs/_build/html\n"
 
 # ---------------------------------------------------------------------------
 # Dev shell
@@ -155,42 +152,11 @@ parity-paper-only:
 # ---------------------------------------------------------------------------
 # Docs (Sphinx site — method/operator pages + interactive benchmark matrix)
 # ---------------------------------------------------------------------------
-.PHONY: docs-refresh
+.PHONY: docs-refresh docs-html
 
 docs-refresh:  ## Rebuild all doc artifacts from benchmarks/cross_binding/results
 	scripts/refresh_docs.sh
 
-# ---------------------------------------------------------------------------
-# Dashboard (wired in Phase D — placeholders document the interface)
-# ---------------------------------------------------------------------------
-.PHONY: dashboard-data dashboard-serve dashboard-build
-
-dashboard-data:
-	@if [[ ! -d dashboard ]]; then \
-		echo "dashboard/ not yet bootstrapped (Phase D)."; \
-		exit 0; \
-	fi
-	python dashboard/scripts/aggregate.py
-
-dashboard-serve:
-	@if [[ ! -f dashboard/package.json ]]; then echo "dashboard/ not yet bootstrapped (Phase D)."; exit 0; fi
-	cd dashboard && npm run dev
-
-dashboard-build:
-	@if [[ ! -f dashboard/package.json ]]; then echo "dashboard/ not yet bootstrapped (Phase D)."; exit 0; fi
-	cd dashboard && npm run build
-
-# ---------------------------------------------------------------------------
-# Skeleton generator (wired in Phase F-prep — stub here)
-# ---------------------------------------------------------------------------
-.PHONY: new-binding
-
-LANG ?=
-
-new-binding:
-	@if [[ -z "$(LANG)" ]]; then echo "Usage: make new-binding LANG=<lang>"; exit 1; fi
-	@if [[ ! -x bindings/scripts/new_binding.py ]]; then \
-		echo "binding skeleton generator not yet wired (Phase F-prep). Requested LANG=$(LANG)"; \
-		exit 0; \
-	fi
-	python bindings/scripts/new_binding.py --lang $(LANG)
+docs-html:
+	@if [[ -z "$$N4M_UI_PACKAGE_DIR" ]]; then bash scripts/stage_comparison_ui.sh; fi
+	python -m sphinx -W -b html docs docs/_build/html --keep-going

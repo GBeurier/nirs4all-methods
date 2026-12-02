@@ -123,6 +123,27 @@
           "default": null,
           "description": "If non-null, entry id in parity/divergences.json explaining a known skip or weak-tolerance."
         },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "operation", "kind", "reference", "scenario", "output", "metric", "test"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+              "operation": {"type": "string", "minLength": 1},
+              "kind": {
+                "type": "string",
+                "enum": ["independent_reference", "frozen_output", "related_comparison", "analytic_original", "self_regression"]
+              },
+              "reference": {"type": "string", "minLength": 1},
+              "scenario": {"type": "string", "minLength": 1},
+              "output": {"type": "string", "minLength": 1},
+              "metric": {"type": "string", "minLength": 1},
+              "test": {"type": "string", "minLength": 1}
+            }
+          }
+        },
         "references": {
           "type": "array",
           "items": {

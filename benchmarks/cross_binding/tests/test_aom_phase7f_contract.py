@@ -15,8 +15,8 @@ REPO = Path(__file__).resolve().parents[3]
 MANIFEST = REPO / "docs" / "architecture" / "aom_robust_hpo_integration_manifest.csv"
 CATALOG_READY = REPO / "docs" / "architecture" / "aom_robust_hpo_catalog_ready_manifest.csv"
 DASHBOARD = REPO / "docs" / "architecture" / "aom_robust_hpo_phase7f_dashboard.csv"
-CATALOG = REPO / "catalog" / "methods.yaml"
-PHASE_DOC = REPO / "roadmap" / "phase-7f-aom-robust-hpo-portfolio.md"
+CATALOG = REPO / "catalog" / "methods"
+ROUTING_CONTRACT = REPO / "docs" / "architecture" / "aom_routing.md"
 
 
 def _csv_rows(path: Path) -> list[dict[str, str]]:
@@ -70,11 +70,11 @@ def test_phase7f_python_references_are_exported():
 
 
 def test_pre_abi_methods_are_not_in_canonical_catalog():
-    text = CATALOG.read_text()
-    assert "abi_symbols" in text
+    method_ids = {path.stem for path in CATALOG.glob("*.yaml")}
+    assert method_ids
     for row in _csv_rows(CATALOG_READY):
         assert row["catalog_status"] == "pre_abi_do_not_add_to_catalog"
-        assert row["method_id"] not in text
+        assert row["method_id"] not in method_ids
 
 
 def test_source_lookup_is_never_integrable():
@@ -110,10 +110,10 @@ def test_integrable_rows_have_no_name_selection_gate():
         assert row["status"] != "do_not_integrate"
 
 
-def test_phase_doc_declares_metadata_invariance_gate():
-    text = PHASE_DOC.read_text()
+def test_routing_contract_declares_metadata_invariance_gate():
+    text = ROUTING_CONTRACT.read_text()
     normalized = " ".join(text.split())
     assert "Deployable routing must not depend on dataset name" in text
     assert "Changing them must not change the selected route or predictions" in normalized
     assert "metadata-invariance tests for all routed selectors" in text
-    assert "source-route lookup | do not integrate" in text
+    assert "Source-route lookup is forbidden" in text

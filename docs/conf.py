@@ -22,6 +22,9 @@ import sys as _sys
 from pathlib import Path as _Path
 
 _sys.path.insert(0, str(_Path(__file__).parent / "_extras"))
+_sys.path.insert(0, str(_Path(__file__).parent.parent / "catalog" / "scripts"))
+
+from render_api import abi_version
 
 # ---- project --------------------------------------------------------
 
@@ -30,8 +33,8 @@ author = "G. Beurier and contributors"
 copyright = f"{_dt.datetime.now().year}, {author}"
 
 # Read version from cpp version header when available, else fallback.
-release = "1.5.2"
-version = "1.5"
+release = "1.6.0"
+version = "1.6"
 
 # ---- extensions -----------------------------------------------------
 
@@ -67,6 +70,7 @@ myst_enable_extensions = [
     "dollarmath",           # $...$ inline and $$...$$ block math
     "amsmath",              # \begin{align}...\end{align} environments
 ]
+myst_substitutions = {"n4m_abi_version": abi_version()}
 myst_heading_anchors = 3
 # Some long titles in benchmarks; allow.
 suppress_warnings = ["myst.header"]
@@ -113,7 +117,7 @@ html_favicon = "_static/brand/favicon.ico"
 html_theme_options = {
     "description": "Portable PLS / NIRS engine in C++17 with a stable C ABI "
                     "and thin first-class bindings for Python, R, MATLAB, "
-                    "Octave and JavaScript / WebAssembly. Other bindings are archived prototypes.",
+                    "Octave, JavaScript / WebAssembly and Rust.",
     "github_user": "GBeurier",
     "github_repo": "nirs4all-methods",
     # Alabaster's github_button is a third-party iframe (ghbtns.com) that

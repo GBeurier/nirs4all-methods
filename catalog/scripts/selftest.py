@@ -9,7 +9,7 @@ from copy import deepcopy
 from io import StringIO
 from unittest.mock import patch
 
-from catalog_loader import load_legacy_methods, normalize_method, render_method
+from catalog_loader import load_methods, normalize_method, render_method
 from validate import validate_methods
 from validate_catalog import parse_yaml
 
@@ -70,7 +70,7 @@ def assert_abi_ownership(methods: list[dict]) -> None:
 
 
 def main() -> int:
-    methods = load_legacy_methods()
+    methods = load_methods()
     for method in methods:
         assert_round_trip(method)
 

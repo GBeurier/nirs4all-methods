@@ -1,7 +1,7 @@
 name: Subset request
 description: Request a new packaging subset that re-exports part of n4m
 title: "[Subset] <subset_id>"
-labels: [subset-request, triage]
+labels: [enhancement]
 body:
   - type: markdown
     attributes:
@@ -9,7 +9,7 @@ body:
         Subset packages (e.g. `pls4all`, `nirs4all-preprocessing`, `nirs4all-selection`)
         ship the **same** `libn4m` binary and only re-export a curated slice of the
         catalog in the host language. Lands via
-        [`subset.md`](../../compare/main...HEAD?template=subset.md).
+        [`subset.md`](https://github.com/GBeurier/nirs4all-methods/blob/main/.github/PULL_REQUEST_TEMPLATE/subset.md).
 
   - type: input
     id: subset_id

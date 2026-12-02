@@ -11,7 +11,6 @@ build
 readthedocs
 testing
 documentation
-documentation-restoration
 hdbscan
 cluster_matching_null
 style

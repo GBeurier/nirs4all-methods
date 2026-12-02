@@ -3,7 +3,7 @@
 package: nirs4all-methods
 title: "nirs4all-methods — full umbrella catalog"
 description: |
-  The unified PLS / NIRS engine. Ships every method in catalog/methods.yaml
+  The unified PLS / NIRS engine. Ships every method in catalog/methods/
   across every category. This is the upstream package; pls4all, aompls,
   and the planned subset libraries are slim carvings from the same source
   tree driven by their own subset YAMLs.

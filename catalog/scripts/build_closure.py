@@ -2,7 +2,7 @@
 """Compute the transitive closure of methods + TUs + headers + fixtures
 needed by a given subset YAML.
 
-Reads catalog/methods.yaml and the requested catalog/subsets/<name>.yaml.
+Reads catalog/methods/*.yaml and the requested catalog/subsets/<name>.yaml.
 Emits a JSON manifest describing exactly what the vendored-source
 distribution must ship.
 
@@ -48,7 +48,7 @@ def load_subset(name: str) -> dict:
 
 
 def load_methods() -> tuple[list[dict], dict[str, dict]]:
-    methods: list[dict] = _loader.load_methods(prefer_split=True)
+    methods: list[dict] = _loader.load_methods()
     index = {m["method_id"]: m for m in methods}
     return methods, index
 

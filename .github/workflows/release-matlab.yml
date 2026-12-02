@@ -27,7 +27,17 @@ permissions:
   contents: write   # attach the asset to the Release
 
 jobs:
+  release-preflight:
+    uses: ./.github/workflows/release-preflight.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      candidate: ${{ github.sha }}
+      enforce: ${{ github.event_name == 'push' }}
+
   matlab-package:
+    needs: release-preflight
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7.0.0

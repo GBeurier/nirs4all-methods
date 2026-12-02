@@ -1,28 +1,29 @@
 # Developer documentation
 
-The public developer documentation describes the supported library:
+The [method catalog](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/README.md)
+connects stable IDs, ABI operations, generic roles and evidence declarations.
+The scientific overlays under `docs/_extras/scientific_*.py` provide
+method principles, use cases, limits and implementation provenance.
+Reference notes for the benchmark registry are kept in
+`docs/_extras/method_truth_sources.json`.
 
-- [Architecture](../ARCHITECTURE.md) and [architecture overview](../architecture/overview.md).
-- [Build](build.md), [testing](testing.md), and [release process](release_process.md).
-- [Method documentation restoration and maintenance](documentation-restoration.md).
-- [ABI policy](../abi/stability_policy.md) and [serialization](../architecture/serialization.md).
-- [Contribution workflow](workflow.md) and the repository's `CONTRIBUTING.md`.
+Regenerate the method pages from the repository root:
 
-Private specifications, implementation plans, investigation logs, review transcripts,
-release checklists, and design prototypes belong in the ignored `.private-dev/`
-directory at the repository root. Its `README.md` indexes current work and dated
-archives. It is intentionally absent from the published documentation and source
-distribution. Do not force-add private notes.
+```bash
+python docs/_extras/build_methods.py --strict --no-bench
+python docs/_extras/generate_scientific_reference_index.py
+python -m pytest docs/_extras/test_methods_doc_lint.py docs/_extras/test_method_navigation.py docs/_extras/test_method_scientific_coverage.py -q
+make docs-html
+```
 
-The 2026-09-05 archive preserves original relative paths and contents, including
-the historical phase roadmaps, merge evidence, namespace and dashboard proposals,
-and finetuning plans. These records explain past decisions; released source,
-public contracts, and passing release gates define current behavior.
+The site build uses Node.js and npm to stage its UI package. A local built
+package can be supplied with `N4M_UI_PACKAGE_DIR`.
 
-Some historical files remain public because active tools consume them as
-contracts: `proposals/namespace/_rename_map.tsv` supports generation and ABI
-doc-lint; the three `docs/architecture/aom_robust_hpo_*.csv` manifests and
-`roadmap/phase-7f-aom-robust-hpo-portfolio.md` are inputs to the AOM integration
-contract tests. Their contents remain unchanged from the published baseline.
-They are executable acceptance evidence, not disposable planning notes; archival
-copies are retained privately as well.
+Update an affected scientific overlay alongside the catalog entry. Use the
+header and binding sources for current signatures. The checks exercise page
+coverage, scientific records, public entry points, generated links and
+reproducibility. The [global bibliography](../bibliography.md) links to the
+current scientific reference index and retains the historical citation record.
+
+See the [contribution workflow](workflow.md), [testing guide](testing.md)
+and [release process](release_process.md).

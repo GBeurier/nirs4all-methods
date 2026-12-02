@@ -1,9 +1,9 @@
 # Python binding
 
-`n4m` is the full current ctypes binding over **libn4m (ABI 2.5)**. It exposes
+`n4m` is the full current ctypes binding over **libn4m (ABI {{ n4m_abi_version }})**. It exposes
 ABI introspection, context/config lifecycles, and the method surface through
 role subpackages that mirror the `n4m.<role>` namespace. See
-`bindings/python/README.md` for installation and loader rules, and the
+the [Python package README](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/README.md) for installation and loader rules, and the
 [ABI 2.0 migration guide](../MIGRATION_ABI2.md) for the old→new mapping.
 
 ## Hello-version
@@ -11,7 +11,7 @@ role subpackages that mirror the `n4m.<role>` namespace. See
 ```python
 import n4m
 
-print(n4m.abi_version())          # (2, 5, 0)
+print(n4m.abi_version())
 
 with n4m.Context() as ctx:
     ctx.seed = 42

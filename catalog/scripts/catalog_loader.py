@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared catalog IO helpers for Phase B scripts."""
+"""Shared readers and writers for the per-method catalog."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from validate_catalog import parse_yaml
 REPO = Path(__file__).resolve().parents[2]
 CATALOG = REPO / "catalog"
 METHODS_DIR = CATALOG / "methods"
-LEGACY_METHODS = CATALOG / "methods.yaml"
 CATALOG_VERSION = 1
 
 METHOD_FIELD_ORDER = [
@@ -46,18 +45,6 @@ def load_yaml_file(path: Path) -> Any:
     return parse_yaml(path.read_text(encoding="utf-8"))
 
 
-def load_legacy_methods(path: Path = LEGACY_METHODS) -> list[dict[str, Any]]:
-    doc = load_yaml_file(path)
-    if not isinstance(doc, dict) or not isinstance(doc.get("methods"), list):
-        raise ValueError(f"{path}: expected top-level mapping with methods list")
-    methods = []
-    for method in doc["methods"]:
-        if not isinstance(method, dict):
-            raise ValueError(f"{path}: methods list contains non-mapping entry")
-        methods.append(dict(method))
-    return methods
-
-
 def normalize_method(method: dict[str, Any]) -> dict[str, Any]:
     out = dict(method)
     out.setdefault("catalog_version", CATALOG_VERSION)
@@ -79,21 +66,19 @@ def ordered_method(method: dict[str, Any]) -> dict[str, Any]:
     return ordered
 
 
-def load_method_files(methods_dir: Path = METHODS_DIR) -> list[dict[str, Any]]:
+def load_methods(methods_dir: Path = METHODS_DIR) -> list[dict[str, Any]]:
     files = sorted(methods_dir.glob("*.yaml"))
+    if not files:
+        raise ValueError(f"{methods_dir}: no method declarations")
     methods: list[dict[str, Any]] = []
     for path in files:
         doc = load_yaml_file(path)
         if not isinstance(doc, dict):
             raise ValueError(f"{path}: expected method mapping")
+        if not isinstance(doc.get("method_id"), str) or path.name != method_filename(doc["method_id"]):
+            raise ValueError(f"{path}: filename must match method_id")
         methods.append(ordered_method(doc))
     return methods
-
-
-def load_methods(prefer_split: bool = True) -> list[dict[str, Any]]:
-    if prefer_split and METHODS_DIR.is_dir() and any(METHODS_DIR.glob("*.yaml")):
-        return load_method_files(METHODS_DIR)
-    return [normalize_method(method) for method in load_legacy_methods()]
 
 
 def _quote_string(value: str) -> str:
@@ -143,8 +128,4 @@ def dump_yaml(data: Any, indent: int = 0) -> str:
 
 
 def render_method(method: dict[str, Any]) -> str:
-    header = (
-        "# Auto-generated from catalog/methods.yaml during the Phase B transition.\n"
-        "# Edit catalog/methods.yaml, then rerun split_legacy_methods.py.\n"
-    )
-    return header + dump_yaml(normalize_method(method)) + "\n"
+    return dump_yaml(normalize_method(method)) + "\n"

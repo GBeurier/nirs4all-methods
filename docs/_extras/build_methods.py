@@ -2,7 +2,7 @@
 """Generate the n4m method documentation pages + the catalogue index.
 
 Reads:
-  * `catalog/methods.yaml` — the Phase-B+ method catalog and single source of
+  * `catalog/methods/` — the Phase-B+ method catalog and single source of
     truth for the full 209-method surface. Carries the ABI-2 `namespace` /
     `leaf` / `fq_name` per method; drives the catalogue index total + grouping.
   * `benchmarks/parity_timing/registry.py` (AST-parsed) — the 73 PLS/selection
@@ -75,7 +75,7 @@ CATALOG_YAML = ROOT / "bindings" / "_catalog" / "sklearn_tier2.yaml"
 # `fq_name` fields for all 209 methods. The legacy registry / sklearn_tier2
 # catalog only cover the 73 PLS/selection methods, so the index total and
 # grouping are driven from here instead.
-METHODS_CATALOG_YAML = ROOT / "catalog" / "methods.yaml"
+METHODS_CATALOG_DIR = ROOT / "catalog" / "methods"
 RENAME_MAP_TSV = ROOT / "proposals" / "namespace" / "_rename_map.tsv"
 CSV_PATH = ROOT / "benchmarks" / "cross_binding" / "results" / "full_matrix.csv"
 METHODS_DIR = ROOT / "docs" / "methods"
@@ -2865,7 +2865,7 @@ def render_method_page(spec: dict, cat: dict | None,
 # ---------------------------------------------------------------------------
 # Catalog-driven index (the new `n4m.<role>` namespace)
 #
-# `catalog/methods.yaml` is the single source of truth for the full method
+# `catalog/methods/` is the single source of truth for the full method
 # surface (209 methods, each carrying `namespace` / `leaf` / `fq_name`). The
 # index lists every catalogued method grouped by the 12 top-level namespace
 # roles, links each to its documentation page, and surfaces the fully
@@ -2937,22 +2937,15 @@ _INDEX_PAGE_OVERRIDES: dict[str, str | None] = {
 
 
 def parse_methods_catalog(path: Path) -> list[dict]:
-    """Load every method from `catalog/methods.yaml`.
-
-    Returns the raw list of method dicts (each carries `method_id`,
-    `namespace`, `leaf`, `fq_name`, `c_surface`, `notes`, ...). Empty list
-    if PyYAML or the catalog is unavailable so doc builds degrade rather
-    than crash, but `--strict` callers should treat that as fatal.
-    """
-    if not path.exists():
-        return []
+    """Load per-method declarations in stable ID order."""
+    scripts = ROOT / "catalog" / "scripts"
+    sys.path.insert(0, str(scripts))
     try:
-        import yaml  # type: ignore
-    except Exception:
-        return []
-    doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    methods = doc.get("methods", [])
-    return [m for m in methods if isinstance(m, dict) and m.get("method_id")]
+        from catalog_loader import load_methods
+
+        return load_methods(path)
+    finally:
+        sys.path.remove(str(scripts))
 
 
 def _load_symbol_rename_map(path: Path) -> dict[str, list[str]]:
@@ -3031,7 +3024,7 @@ def load_prefix_old_to_new(
       * `proposals/namespace/_rename_map.tsv` — strip the longest operation
         verb from each `old_symbol` / `new_symbol` pair to get the family
         prefix pair (this is the primary source, it pairs old↔new directly).
-      * `catalog/methods.yaml` `c_surface` / `abi_symbols` — the common prefix
+      * `catalog/methods/` `c_surface` / `abi_symbols` — the common prefix
         of a method's ABI-2 symbols cross-checks the new prefix.
     """
     old_to_new = load_symbol_old_to_new(path)
@@ -4009,7 +4002,7 @@ def main() -> None:
     # ABI-1 family prefix → ABI-2 family prefix (drives the operator-page
     # `<prefix>_*` "C ABI" wildcard rewrite). Derived from the rename map and
     # cross-checked against the catalog ABI-2 surface.
-    catalog_methods = parse_methods_catalog(METHODS_CATALOG_YAML)
+    catalog_methods = parse_methods_catalog(METHODS_CATALOG_DIR)
     prefix_old_to_new = load_prefix_old_to_new(
         RENAME_MAP_TSV, catalog_methods)
     prefix_pattern = _compile_prefix_rename(prefix_old_to_new)
@@ -4138,7 +4131,7 @@ def main() -> None:
     # legacy page get a catalog-sourced stub page so every link resolves.
     if not catalog_methods:
         if args.strict:
-            raise SystemExit(f"missing/empty method catalog: {METHODS_CATALOG_YAML}")
+            raise SystemExit(f"missing/empty method catalog: {METHODS_CATALOG_DIR}")
         # Fall back to the legacy registry-driven index so the build still
         # produces an index page.
         (out_dir / "index.md").write_text(

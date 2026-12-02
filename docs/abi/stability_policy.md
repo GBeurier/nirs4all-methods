@@ -2,7 +2,7 @@
 
 The installed headers under `cpp/include/n4m/` and the exported-symbol
 snapshots under `cpp/abi/` are the normative `libn4m` C ABI. The current ABI is
-`2.5.0`; it is versioned independently from the Methods project and Rust crate.
+**{{ n4m_abi_version }}**. It is versioned independently from the Methods project and Rust crate.
 
 ## Compatibility rules
 
@@ -22,7 +22,8 @@ snapshots under `cpp/abi/` are the normative `libn4m` C ABI. The current ABI is
   parsing logic is not reimplemented in Python, R, MATLAB/Octave, JavaScript or
   Rust.
 
-An intentional public change must update all platform symbol snapshots and the
+An intentional public change must update the affected platform symbol snapshots,
+the public declaration snapshot when signatures change, and the
 [ABI changes log](changes_log.md) in the same change. Header/runtime skew,
 missing symbols and unsupported serialized formats fail closed. The full
 surface and current version are documented in the [ABI reference](reference.md).

@@ -9,10 +9,7 @@
 
 > A portable PLS / NIRS engine in **C++17** with a stable **C ABI**
 > (`libn4m`) and thin first-class bindings for the **current target
-> languages**: **Python, R, MATLAB / Octave**, and **JS / WebAssembly**.
-> Archived PoC bindings (Julia, JNI / Android, Go, Rust, .NET, Ruby,
-> Lua, Nim) live under `bindings/_archive/` and are revived only by an
-> explicit binding request.
+> languages**: **Python, R, MATLAB / Octave, JS / WebAssembly, and Rust**.
 
 The same numerical core powers every active binding: a model trained in
 Python, R, MATLAB / Octave, or the browser is checked against the same
@@ -25,46 +22,25 @@ ecosystem: file readers, datasets, methods, browser modelling, reproducible pipe
 papers, benchmarks, and release dashboards for near-infrared spectroscopy.
 
 > **Status**: V1 release line. See
-> [developer documentation](docs/dev/documentation.md) for current contracts
-> and the private historical archive policy. `pls4all` is now
+> [developer documentation](docs/dev/documentation.md) for current contracts. `pls4all` is now
 > a packaging subset name (slim PLS-only re-export of `n4m`); the
 > underlying binary is always `libn4m`.
 
 ---
 
-## Headline — 100 × 50, 1 thread, median ms
+## Method comparisons
 
-Pulled from the
-[**cross-binding benchmark matrix**](docs/benchmarks/cross_binding.md)
-(generated from the canonical `benchmarks.parity_timing.registry`
-method catalog; committed timing snapshots are regenerated, not hand
-maintained).
-
-| Method | n4m C++ | n4m Python | n4m R | R formula | R `pls` compat | R `mdatools` compat | n4m MATLAB | Reference |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| PLS SIMPLS | **1.03 ms** | 1.11 ms | 2.50 ms | 6.00 ms | 6.63 ms | 4.17 ms | 1.58 ms | sklearn 1.33 ms |
-| AOM-PLS | 2.64 ms | **2.60 ms** | 3.66 ms | 4.92 ms | 5.13 ms | 4.86 ms | 2.78 ms | nirs4all 10.8 ms |
-| POP-PLS | 3.05 ms | **3.03 ms** | 3.78 ms | 4.90 ms | 4.97 ms | 4.92 ms | 3.08 ms | nirs4all 26.1 ms |
-
-PLS external baselines in the same snapshot: `ikpls` 1.08 ms, R `pls`
-5.22 ms, R `mixOmics` 7.77 ms, Octave `plsregress` 2.18 ms. Detailed methodology, parity
-gates and per-algorithm tables are in
-[`docs/benchmarks/`](docs/benchmarks/).
-
----
+Browse the [method comparison table](https://methods.nirs4all.org/) for
+available reference and binding evidence by method and scenario. See the
+[benchmark protocol](docs/benchmarks/methodology.md) for timing scope and
+numerical comparison rules.
 
 ## Quick start
-
-Development ABI 2.6 adds the [versioned AOM/FastAOM calibration facades and
-compressed linear Ridge stack](docs/methods/aom_calibration.md). These additions
-require the current development build; they are not in released 1.0.19 wheels.
 
 ### Python
 
 ```bash
-git clone https://github.com/GBeurier/nirs4all-methods.git && cd nirs4all-methods
-cmake --preset blas-omp && cmake --build --preset blas-omp -j
-pip install -e bindings/python
+python -m pip install nirs4all-methods pls4all
 ```
 
 ```python
@@ -72,13 +48,17 @@ import numpy as np
 from n4m.estimators.regression.latent import PLS
 from pls4all.sklearn import PLSRegression
 
-X = np.random.randn(500, 200)
-y = 2 * X[:, 3] - X[:, 6] + 0.5 * np.random.randn(500)
+rng = np.random.default_rng(42)
+X = rng.normal(size=(100, 8))
+y = 2 * X[:, 3] - X[:, 6]
 
-full = PLS(n_components=5).fit(X, y)              # nirs4all-methods -> import n4m
-slim = PLSRegression(n_components=5).fit(X, y)    # slim PLS-only pls4all package
-print(full.score(X, y), slim.score(X, y))         # sklearn-style estimators
+full = PLS(n_components=3).fit(X[:80], y[:80])
+slim = PLSRegression(n_components=3).fit(X[:80], y[:80])
+print(full.predict(X[80:]).shape, slim.predict(X[80:]).shape)
 ```
+
+See the [Python build and loader guide](bindings/python/README.md) to use a
+checkout's native library.
 
 ### R
 
@@ -89,41 +69,27 @@ install.packages("n4m",     repos = c("https://gbeurier.r-universe.dev", getOpti
 install.packages("pls4all", repos = c("https://gbeurier.r-universe.dev", getOption("repos")))  # slim PLS-only subset
 ```
 
-Or build from this checkout:
-
-```bash
-N4M_INCLUDE_DIR=$PWD/cpp/include \
-  N4M_LIB_DIR=$PWD/build/blas-omp/cpp/src \
-  R CMD INSTALL bindings/r/n4m
-```
+See the [R build instructions](docs/bindings/r.md) to install from source.
 
 ```r
 library(n4m)
 
-# Base R formula+S3
-fit <- pls(y ~ ., data = df, ncomp = 5)
-predict(fit, newdata = df)
-
-# pls package style
-fit <- plsr(y ~ ., data = df, ncomp = 10, method = "simpls", validation = "CV")
-RMSEP(fit)
-selectNcomp(fit)
-
-# mdatools style
-fit <- pls(X, y, ncomp = 10, center = TRUE, scale = FALSE, cv = 10)
-predict(fit, x = Xnew)
+x1 <- seq_len(24)
+x2 <- sin(x1)
+df <- data.frame(x1, x2, y = 2 * x1 - x2)
+fit <- n4m::pls(y ~ ., data = df[1:20, ], ncomp = 2)
+predict(fit, newdata = df[21:24, ])
 ```
 
 ### MATLAB / Octave
 
+Build the MEX module following the [MATLAB / Octave guide](bindings/matlab/README.md)
+and add `bindings/matlab` to the MATLAB or Octave path.
+
 ```matlab
-addpath(genpath('bindings/matlab'))
-mdl = n4m.fit("sparse_simpls", X, y, "NumComponents", 5, "Lambda", 0.05);
-predict(mdl, Xnew)
-% Shared +n4m package for both runtimes.
-% CI runs Octave, while MATLAB
-% release/runtime checks stay manual because GitHub-hosted runners have no license.
-% Runtime divergences must be declared in bindings/matlab/COMPAT.md.
+X = [1 2 3; 4 5 6];
+Xt = n4m.snv_transform(X);
+disp(Xt);
 ```
 
 ---
@@ -136,7 +102,7 @@ predict(mdl, Xnew)
 | **R** (`n4m` package) | **COMPLETE** — 73 registry methods via `n4m_method()` and wrappers | NIRS-first idioms — base R formula+S3 (16 wrappers) · `pls`-compatible `plsr()` / `pcr()` · `mdatools`-compatible matrix `pls(x, y, ...)` |
 | **MATLAB / Octave**  | Shared MEX/dispatcher surface over `libn4m`; CI-gated in Octave | **18 classdefs** + unified `n4m.fit(algo, X, y, ...)` factory; MATLAB release/runtime checked manually |
 | **JS / WebAssembly** | Current target binding; packaged separately from the desktop-language surfaces | Browser / npm-facing wrappers over the same C ABI / WASM core |
-| Archived PoCs (`bindings/_archive/`) | Julia, JNI / Android, Go, Rust, Ruby, .NET, Lua, Nim are on hold | Revived only through an explicit binding request |
+| **Rust** ([`n4m`](bindings/rust/n4m/README.md)) | Linked or dynamic C ABI | Safe entry points for supported native roles and portable fitted state |
 
 Cross-binding parity: every binding's SIMPLS predictions match the
 shared fixture within `rmse_rel < 1e-12` for the committed smoke matrix. See
@@ -232,6 +198,8 @@ implementation.
 ---
 
 ## Documentation
+
+- [Coding agent instructions](AGENT_OPERATIONS.md)
 
 - 🌐 **Sphinx site** : (configurer GitHub Pages — voir
   [`.github/workflows/docs.yml`](.github/workflows/docs.yml))
@@ -349,7 +317,7 @@ choice; CeCILL-2.1 is recognised by French law and GPL-family-compatible) — wi
   title   = {nirs4all-methods: A portable Partial Least Squares engine with a stable C ABI},
   year    = {2026},
   url     = {https://github.com/GBeurier/nirs4all-methods},
-  version = {1.5.2}
+  version = {1.6.0}
 }
 ```
 
@@ -369,15 +337,14 @@ target bindings and their shared parity surface.
 | MATLAB / Octave | keep the shared `+n4m` package precise: Octave in CI, MATLAB manual runtime/release checks |
 | JS / WebAssembly | npm + browser package over the full method catalog |
 
-Archived/on-hold bindings remain under `bindings/_archive/`: Julia, JNI /
-Android, Go, Rust, .NET, Ruby, Lua, and Nim are not current release targets.
+Historical binding prototypes remain under `bindings/_archive/`.
 
 ### Method requests
 
 Users can request a missing method through
 [GitHub Issues](https://github.com/GBeurier/nirs4all-methods/issues). Please include
-the reference implementation or library, the paper / DOI, expected inputs and
-outputs, and any small reproducible dataset that can become a parity fixture.
+the reference and its version or a specification with an analytic witness,
+expected inputs and outputs, and a small reproducible test case.
 
 ---
 

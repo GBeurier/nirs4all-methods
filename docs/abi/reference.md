@@ -1,6 +1,6 @@
 # ABI — Reference
 
-The public C ABI is **libn4m, ABI 2.5.0** (`SONAME libn4m.so.2`). It is
+The public C ABI is **libn4m, ABI {{ n4m_abi_version }}** (`SONAME libn4m.so.2`). It is
 `extern "C"` only — no STL, no Eigen, no smart pointers, no exceptions cross
 the boundary. The single source of truth for the surface is the header tree
 under `cpp/include/n4m/` and the per-platform symbol snapshots in
@@ -56,20 +56,18 @@ Examples:
 | `n4m_metric_rmse` | `n4m_metrics_regression_metrics_rmse` |
 | `n4m_moments_subset_compute` | `n4m_lowlevel_moments_subset_compute` |
 
-The 136 **infra** symbols (context / config / matrix view / RNG / model /
-pipeline / validation plan / method-result / serialization / array / backends)
-keep their ABI-1 names. The 10 Python-only methods (`c_surface: "none"` in the
-catalog) export no C symbol.
+Shared ABI functions (including context, matrix views, numerical capabilities,
+estimator and procedure roles, serialization and result access) are assigned in
+[the infrastructure catalog](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/abi_infra.yaml).
+A method can use a shared entry point or expose a standalone C function.
 
-The full deterministic `old_symbol → new_symbol` table is generated from
-`catalog/methods.yaml` and lives at `proposals/namespace/_rename_map.tsv`
-(566 method symbols, 0 collisions). The migration guide is
-[MIGRATION_ABI2](../MIGRATION_ABI2.md).
+The historical ABI 1.x symbol mapping is available in the
+[ABI 2 migration guide](../MIGRATION_ABI2.md).
 
 ## Versioning
 
 `N4M_ABI_VERSION_{MAJOR,MINOR,PATCH}` in `cpp/include/n4m/n4m_version.h` is
-`2.5.0` and is independent of the project version. `N4M_ABI_VERSION_MAJOR`
+**{{ n4m_abi_version }}** and is independent of the project version. `N4M_ABI_VERSION_MAJOR`
 drives the SONAME (`libn4m.so.2`) and the Linux version-script node (`N4M_2`).
 Bindings detect header/runtime skew with
 `n4m_check_abi_compatibility(header_major, header_minor)`.

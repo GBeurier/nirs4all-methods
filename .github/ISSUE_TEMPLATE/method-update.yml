@@ -1,14 +1,14 @@
 name: Method update
 description: Request a change to an existing method's behaviour, parameters, or numerics
 title: "[Method update] <method_id>"
-labels: [method-update, triage]
+labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
         Use this template to propose a behavioural / signature / numerics change to a
         method already shipped in `catalog/methods/`. Once triaged, the implementation
-        lands via the [`method-update.md`](../../compare/main...HEAD?template=method-update.md)
+        lands via the [`method-update.md`](https://github.com/GBeurier/nirs4all-methods/blob/main/.github/PULL_REQUEST_TEMPLATE/method-update.md)
         PR template.
 
   - type: input

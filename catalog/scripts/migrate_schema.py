@@ -30,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
-    methods = load_methods(prefer_split=True)
+    methods = load_methods()
     if args.write:
         METHODS_DIR.mkdir(parents=True, exist_ok=True)
         for method in methods:

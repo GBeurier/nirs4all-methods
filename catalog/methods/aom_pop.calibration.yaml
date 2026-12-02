@@ -1,5 +1,3 @@
-# Auto-generated from catalog/methods.yaml during the Phase B transition.
-# Edit catalog/methods.yaml, then rerun split_legacy_methods.py.
 catalog_version: 1
 method_id: "aom_pop.calibration"
 family: "aom_pop.aom"

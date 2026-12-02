@@ -554,7 +554,7 @@ def test_clean_catalog_corpus_has_complete_science_and_current_bindings(
 ) -> None:
     out = corpus.first
     page_for = _coverage_pages(out)
-    catalog = parse_methods_catalog(ROOT / "catalog" / "methods.yaml")
+    catalog = parse_methods_catalog(ROOT / "catalog" / "methods")
     assert len(catalog) == CATALOG_SIZE
 
     public = scan_public_api()

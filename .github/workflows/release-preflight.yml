@@ -1,0 +1,44 @@
+name: Release preflight
+
+on:
+  workflow_call:
+    inputs:
+      candidate:
+        description: Ref or SHA used by the package build
+        required: true
+        type: string
+      enforce:
+        description: Publishing workflow or tag push
+        required: true
+        type: boolean
+    outputs:
+      sha:
+        description: Immutable qualified commit
+        value: ${{ jobs.release-checks.outputs.sha }}
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  release-checks:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7.0.0
+        if: inputs.enforce
+      - uses: actions/checkout@v7.0.0
+        if: inputs.enforce
+        with:
+          ref: ${{ inputs.candidate }}
+          path: candidate-source
+      - name: Require exact candidate checks
+        id: check
+        if: inputs.enforce
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git -C candidate-source rev-parse HEAD)
+          python3 scripts/check_release_candidate.py --repo "$GITHUB_REPOSITORY" --sha "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"

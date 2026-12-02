@@ -13,7 +13,11 @@ the original string/provenance. `CITATION.cff` is separately preserved verbatim
 as the software citation. Donor/parity source digests pin the existing public
 `parity/REFERENCES.md` and registry lockfile without duplicating their mapping.
 
-Rebuild and review locally (all commands are offline):
+The v1 import uses a fixed historical revision, recorded in the catalog and
+the generator. The live software citation and parity documentation can evolve
+without changing the historical import. Use a full clone for these offline checks.
+
+Rebuild and review locally:
 
 ```bash
 python3 catalog/scripts/migrate_bibliography.py

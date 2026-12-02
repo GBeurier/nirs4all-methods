@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase B catalog validation gate."""
+"""Per-method catalog validation gate."""
 
 from __future__ import annotations
 
@@ -20,18 +20,8 @@ from validate_catalog import validate_schema
 SCHEMA_DIR = CATALOG / "schema"
 SUBSET_DIR = CATALOG / "subsets"
 
-# Reference-coverage gate (--check-references).
-#
-# The catalog deliberately does NOT record donor/reference data (parity.references
-# is empty by design). The donor for every PLS-family method lives in
-# benchmarks/parity_timing/registry.py (MethodSpec.python_reference / r_reference /
-# extra_references / paper_only) and the donor for every nirs4all-origin method is
-# nirs4all itself (the blanket rule documented in parity/REFERENCES.md). This gate
-# proves every production catalog method has a documented donor by cross-referencing
-# the *committed, host-insensitive* lockfile that registry.py emits — without
-# importing registry.py (which needs numpy/scipy) and without putting reference data
-# in the catalog. The lockfile is kept in sync with registry.py by
-# `python -m benchmarks.parity_timing.lockfile --check` (parity-gate.yml).
+# Historical reference declarations are checked for consistency with the
+# registry lock and reference documentation. Execution is qualified separately.
 LOCKFILE = REPO / "benchmarks" / "parity_timing" / "truth_sources.lock.json"
 REFERENCES_DOC = REPO / "parity" / "REFERENCES.md"
 
@@ -61,12 +51,6 @@ NIRS4ALL_DONOR_CATEGORIES = {
 # parity/fixtures/{hdbscan,permanova,domain_shift,cluster_matching_null}_v1.json.
 # The variance components pin dense-REML, statsmodels and SciPy references
 # in cpp/tests/test_variance_components.cpp.
-# The multibranch neural regressor is an original native Methods composite with
-# no external donor (parity/REFERENCES.md "Multibranch neural regressor"): its
-# witnesses are finite-difference gradients, learning, N4ME replay and strided
-# inputs (cpp/tests/test_multibranch_regressor.cpp,
-# cpp/tests/test_multibranch_gradients.cpp) and the native/WASM prediction
-# checksum (bindings/js/test/run_multimodal_teaching.mjs).
 # The explainability kernels of ABI 2.23 take the nirs4all SDK SHAP analyzer
 # (Python ``shap`` package) as donor: brute-force Shapley oracles are pinned in
 # cpp/tests/test_explain.cpp and shap 0.51 Linear/Tree/Permutation/Exact parity
@@ -93,7 +77,6 @@ NIRS4ALL_DONOR_METHODS = {
     "diagnostics.regression_metrics",
     "diagnostics.variance_components",
     "models.ensembles.moment_stack",
-    "models.neural.multibranch_regressor",
     "models.regularized.ridge",
 }
 
@@ -136,7 +119,7 @@ def load_registry_lockfile() -> dict[str, dict[str, Any]] | None:
     return {entry["name"]: entry for entry in data.get("methods") or []}
 
 
-def _registry_name_for(method_id: str, lock: dict[str, dict[str, Any]]) -> str | None:
+def registry_name_for(method_id: str, lock: dict[str, dict[str, Any]]) -> str | None:
     if method_id in REGISTRY_NAME_ALIASES:
         return REGISTRY_NAME_ALIASES[method_id]
     bare = method_id.split(".")[-1]
@@ -183,7 +166,7 @@ def check_reference_coverage(methods: list[dict[str, Any]]) -> int:
         print(f"  FAIL: donor documentation missing: {REFERENCES_DOC}")
         fail_count += 1
 
-    n_nirs4all = n_registry = n_paper = 0
+    n_nirs4all = n_registry = n_paper = n_profile = 0
     declared_paper_seen: set[str] = set()
     for method in methods:
         method_id = method.get("method_id")
@@ -191,6 +174,11 @@ def check_reference_coverage(methods: list[dict[str, Any]]) -> int:
             continue
         category = method.get("category")
 
+        if (method.get("parity") or {}).get("profiles"):
+            n_profile += 1
+            if method_id in PAPER_ONLY_METHODS:
+                declared_paper_seen.add(method_id)
+            continue
         if method_id in PAPER_ONLY_METHODS:
             declared_paper_seen.add(method_id)
             n_paper += 1
@@ -199,7 +187,7 @@ def check_reference_coverage(methods: list[dict[str, Any]]) -> int:
             n_nirs4all += 1
             continue
 
-        registry_name = _registry_name_for(method_id, lock)
+        registry_name = registry_name_for(method_id, lock)
         entry = lock.get(registry_name) if registry_name else None
         if entry is None:
             print(
@@ -232,9 +220,9 @@ def check_reference_coverage(methods: list[dict[str, Any]]) -> int:
         fail_count += 1
 
     print(
-        f"  reference coverage: {n_nirs4all} nirs4all-donor + {n_registry} registry "
-        f"+ {n_paper} paper_only = {n_nirs4all + n_registry + n_paper}/{len(methods)} "
-        f"production methods"
+        f"  evidence declarations: {n_profile} explicit profiles + {n_nirs4all} historical donor "
+        f"designations + {n_registry} registry designations + {n_paper} paper_only "
+        f"= {n_profile + n_nirs4all + n_registry + n_paper}/{len(methods)} methods"
     )
     return fail_count
 
@@ -362,6 +350,25 @@ def validate_methods(
         for fixture in (method.get("parity") or {}).get("fixtures") or []:
             if not check_existing_path(str(fixture)):
                 print(f"  FAIL: {method_id}: fixture path missing: {fixture}")
+                fail_count += 1
+        parity = method.get("parity") or {}
+        if parity.get("tolerance_row") == "tbd":
+            print(f"  FAIL: {method_id}: omit unspecified tolerance_row")
+            fail_count += 1
+        profile_ids = set()
+        for profile in parity.get("profiles") or []:
+            if not isinstance(profile, dict):
+                continue  # The schema reports invalid profile entries.
+            key = (profile.get("operation"), profile.get("id"))
+            if not all(isinstance(part, str) for part in key):
+                continue
+            if key in profile_ids:
+                print(f"  FAIL: {method_id}: duplicate evidence profile {key}")
+                fail_count += 1
+            profile_ids.add(key)
+            test = profile.get("test")
+            if isinstance(test, str) and not check_existing_path(test, suffix="tu"):
+                print(f"  FAIL: {method_id}: profile test path missing: {test}")
                 fail_count += 1
         registry_entry = (method.get("bench") or {}).get("registry_entry")
         if registry_entry and not check_existing_path(str(registry_entry), suffix="registry"):
@@ -501,7 +508,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"== validate.py ==  repo={REPO}")
     try:
-        methods = load_methods(prefer_split=True)
+        methods = load_methods()
     except Exception as exc:
         print(f"FAIL: cannot load methods: {exc}")
         return 1

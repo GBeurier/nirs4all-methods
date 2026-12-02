@@ -1,43 +1,16 @@
 #!/usr/bin/env python3
-"""Catalog validation gate.
-
-Runs in CI on every PR. Failure modes (in order of severity):
-
-1. methods.yaml or any subset YAML doesn't validate against the JSON schema.
-2. Two methods share the same method_id.
-3. A method's TU path doesn't exist in the working tree.
-4. An ACTIVE subset (status: active) refers to a category that has zero methods
-   in methods.yaml, or to a method_id that doesn't exist, or excludes everything
-   it included.
-5. A PLANNED subset (status: planned) breaks the schema. (Other contents are
-   advisory until the subset activates.)
-
-Exits 0 on success, 1 on failure. Prints a structured report.
-
-Stdlib-only — no PyYAML / jsonschema runtime dependency. The YAML parsing is
-deliberately minimal (matches the conservative emission style of
-discover_methods.py + the hand-written subset YAMLs). If we ever need full
-YAML, swap to `import yaml` here only and document the dep.
-"""
+"""Stdlib-only YAML parser and schema checks for catalog declarations."""
 
 from __future__ import annotations
-import fnmatch
 import json
 import re
-import sys
-from pathlib import Path
 from typing import Any
-
-REPO = Path(__file__).resolve().parents[2]
-CATALOG = REPO / "catalog"
-SCHEMA_DIR = CATALOG / "schema"
-
 
 # ----------- minimal YAML parser -----------
 # Whitespace-significant; no anchors or flow collections.
 # Supports top-level scalar:value, indented blocks, list items, and inline
 # empty {} / [].
-# Sufficient for methods.yaml and the disciplined hand-written subset YAMLs.
+# Sufficient for per-method and subset declarations.
 
 
 def parse_yaml(text: str) -> Any:
@@ -350,153 +323,3 @@ def validate_schema(obj: Any, schema: dict, path: str = "$") -> list[str]:
         for i, item in enumerate(obj):
             errs.extend(validate_schema(item, schema["items"], f"{path}[{i}]"))
     return errs
-
-
-def load_yaml(path: Path) -> Any:
-    return parse_yaml(path.read_text(encoding="utf-8"))
-
-
-def main() -> int:
-    print(f"== validate_catalog.py ==  repo={REPO}")
-    # 1) load schemas
-    try:
-        method_schema = json.loads((SCHEMA_DIR / "method_v1.json").read_text())
-        subset_schema = json.loads((SCHEMA_DIR / "subset_v1.json").read_text())
-    except Exception as e:
-        print(f"FAIL: cannot load schemas: {e}")
-        return 1
-
-    fail_count = 0
-
-    # 2) methods.yaml
-    methods_path = CATALOG / "methods.yaml"
-    if not methods_path.exists():
-        print("FAIL: catalog/methods.yaml is missing")
-        return 1
-    methods_doc = load_yaml(methods_path)
-    if not isinstance(methods_doc, dict) or "methods" not in methods_doc:
-        print(
-            "FAIL: methods.yaml top-level must be a mapping with 'methods'; "
-            f"got {type(methods_doc).__name__}"
-        )
-        return 1
-    methods = methods_doc["methods"]
-    print(f"  methods.yaml — {len(methods)} entries")
-
-    seen_ids: set[str] = set()
-    method_index: dict[str, dict] = {}
-    for i, m in enumerate(methods):
-        if not isinstance(m, dict):
-            print(f"FAIL: methods[{i}] is not a mapping")
-            fail_count += 1
-            continue
-        errs = validate_schema(m, method_schema, f"$methods[{i}]")
-        for e in errs:
-            print(f"  SCHEMA: {e}")
-            fail_count += 1
-        mid = m.get("method_id")
-        if not mid:
-            print(f"  FAIL: methods[{i}] has no method_id")
-            fail_count += 1
-            continue
-        if mid in seen_ids:
-            print(f"  FAIL: duplicate method_id {mid!r} at index {i}")
-            fail_count += 1
-        seen_ids.add(mid)
-        method_index[mid] = m
-        # TU existence
-        for tu in m.get("tu", []):
-            # strip any ":symbol_pattern" suffix
-            tu_path = tu.split(":", 1)[0]
-            if not (REPO / tu_path).exists():
-                print(f"  FAIL: methods[{i}] ({mid}) TU path missing: {tu_path}")
-                fail_count += 1
-
-    if fail_count == 0:
-        print(f"  methods.yaml OK ({len(methods)} entries, {len(seen_ids)} unique ids)")
-
-    # 3) subsets
-    subset_dir = CATALOG / "subsets"
-    subset_files = sorted(subset_dir.glob("*.yaml"))
-    if not subset_files:
-        print("FAIL: catalog/subsets/ contains no YAML")
-        return 1
-    print(f"  subsets — {len(subset_files)} descriptors")
-
-    method_categories: dict[str, set[str]] = {}
-    for m in methods:
-        cat = m.get("category")
-        if cat:
-            method_categories.setdefault(cat, set()).add(m["method_id"])
-
-    for sf in subset_files:
-        s = load_yaml(sf)
-        if not isinstance(s, dict):
-            print(f"  FAIL: {sf.name} top-level is not a mapping")
-            fail_count += 1
-            continue
-        errs = validate_schema(s, subset_schema, f"${sf.name}")
-        for e in errs:
-            print(f"  SCHEMA: {sf.name}: {e}")
-            fail_count += 1
-        status = s.get("status")
-        if status not in {"active", "planned", "deprecated"}:
-            # already caught by schema, but be sure
-            continue
-        if status != "active":
-            print(f"  {sf.name}: status={status} (closure check skipped)")
-            continue
-
-        # Active subset closure check
-        included_ids: set[str] = set()
-        inc = s.get("includes") or {}
-        for cat in inc.get("categories") or []:
-            ids = method_categories.get(cat, set())
-            if not ids:
-                print(
-                    f"  FAIL: {sf.name} active subset includes category "
-                    f"{cat!r} but methods.yaml has 0 entries in it"
-                )
-                fail_count += 1
-            included_ids.update(ids)
-        for mid in inc.get("method_ids") or []:
-            if mid not in method_index:
-                print(
-                    f"  FAIL: {sf.name} active subset includes method_id "
-                    f"{mid!r} not in methods.yaml"
-                )
-                fail_count += 1
-            else:
-                included_ids.add(mid)
-        for pat in inc.get("patterns") or []:
-            matched = [mid for mid in method_index if fnmatch.fnmatch(mid, pat)]
-            included_ids.update(matched)
-
-        exc = s.get("excludes") or {}
-        excluded_ids: set[str] = set()
-        for cat in exc.get("categories") or []:
-            excluded_ids.update(method_categories.get(cat, set()))
-        for mid in exc.get("method_ids") or []:
-            excluded_ids.add(mid)
-        for pat in exc.get("patterns") or []:
-            excluded_ids.update(
-                mid for mid in method_index if fnmatch.fnmatch(mid, pat)
-            )
-
-        final_ids = included_ids - excluded_ids
-        if not final_ids:
-            print(f"  FAIL: {sf.name} active subset closure is EMPTY after excludes")
-            fail_count += 1
-        else:
-            print(f"  {sf.name}: closure OK ({len(final_ids)} methods after excludes)")
-
-    print("--")
-    if fail_count == 0:
-        print("PASS: catalog validation green")
-        return 0
-    print(f"FAIL: {fail_count} catalog validation error(s)")
-    return 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())

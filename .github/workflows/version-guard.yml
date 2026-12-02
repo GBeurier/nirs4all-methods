@@ -1,15 +1,16 @@
 name: version-guard
 
-# Guardrail: the in-repo version must NEVER be ahead of the latest git tag.
+# Guardrail: main must never be ahead of the latest git tag.
+# Release-candidate branches qualify the next version before tagging.
 # Tag ahead of the manifest (a release in flight) is allowed; manifest ahead of
 # the tag (an un-tagged bump) is forbidden — that is the drift this blocks.
 # Part of the nirs4all ecosystem version-sync guardrail.
 
 on:
   push:
-    branches: [main, 'rc/**']
+    branches: [main]
   pull_request:
-    branches: [main, 'rc/**']
+    branches: [main]
 
 permissions:
   contents: read

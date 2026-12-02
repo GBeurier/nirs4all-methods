@@ -1,5 +1,3 @@
-# Auto-generated from catalog/methods.yaml during the Phase B transition.
-# Edit catalog/methods.yaml, then rerun split_legacy_methods.py.
 catalog_version: 1
 method_id: "preprocessing.scaling.block_rms"
 family: "preprocessing.scaling"
@@ -14,10 +12,18 @@ headers:
 carry_along_tu: []
 parity:
   fixtures: []
-  tolerance_row: "tbd"
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "training_rms_scalar_v1"
+      operation: "fit_transform"
+      kind: "analytic_original"
+      reference: "Analytic sqrt(sum(X_train**2) / n_train) with no centering and scale one for an all-zero training block."
+      scenario: "Training rows [[3, 4], [0, 0]], held-out rows measured against sqrt(12.5); replay and zero-block treatment checked separately."
+      output: "Held-out binary64 sample-by-feature values divided by the fitted training scalar."
+      metric: "NumPy assert_allclose against the closed form at rtol 1e-14 and exact state replay in the listed test."
+      test: "bindings/python/tests/test_estimator_roles.py:test_block_rms_uses_training_scalar_and_replays"
 bench:
   bench_id: "preprocessing.scaling.block_rms"
   registry_entry: null

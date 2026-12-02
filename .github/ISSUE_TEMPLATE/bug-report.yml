@@ -1,13 +1,13 @@
 name: Bug report
 description: Report a defect that does not involve numerical parity
 title: "[Bug] <short description>"
-labels: [bug, triage]
+labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
         For numerical-correctness issues (parity discrepancy vs a reference), please
-        use the [parity-discrepancy.yml](./parity-discrepancy.yml) template instead.
+        use the [parity discrepancy form](https://github.com/GBeurier/nirs4all-methods/issues/new?template=parity-discrepancy.yml) template instead.
 
   - type: dropdown
     id: surface

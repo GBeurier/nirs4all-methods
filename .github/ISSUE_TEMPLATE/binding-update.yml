@@ -1,7 +1,7 @@
 name: Binding update
 description: Add an idiomatic profile to an existing binding, or update a wrapper
 title: "[Binding update] <language>: <profile>"
-labels: [binding-update, triage]
+labels: [enhancement]
 body:
   - type: markdown
     attributes:
@@ -9,7 +9,7 @@ body:
         Use this template to propose a new idiomatic wrapper on top of an existing
         binding (e.g. a TensorFlow.js layer on top of the JS binding), or a change
         to an existing wrapper's API. Lands via
-        [`binding-update.md`](../../compare/main...HEAD?template=binding-update.md).
+        [`binding-update.md`](https://github.com/GBeurier/nirs4all-methods/blob/main/.github/PULL_REQUEST_TEMPLATE/binding-update.md).
 
   - type: input
     id: binding

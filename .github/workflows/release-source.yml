@@ -31,7 +31,17 @@ permissions:
   attestations: write   # actions/attest-* records
 
 jobs:
+  release-preflight:
+    uses: ./.github/workflows/release-preflight.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      candidate: ${{ github.sha }}
+      enforce: ${{ github.event_name == 'push' }}
+
   source-release:
+    needs: release-preflight
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7.0.0

@@ -10,7 +10,7 @@
 - Never free across languages: caller buffers or core-owned arrays released by the owner helper. Context error strings are invalidated by the next call. Matrix views carry explicit row/column strides; do not impose a boundary copy.
 - Closed-library model: methods/bindings/references/subsets enter via repository changes, not runtime plugins or bypasses of the public C ABI. `pls4all` is a packaging subset, not a second numerical engine.
 - Python uses ctypes.CDLL, releases the GIL during calls, and needs one Context per thread; do not share model/context handles across threads without the ABI's explicit contract. Avoid workers-times-threads oversubscription.
-- Start with [architecture](docs/ARCHITECTURE.md), [contributing](CONTRIBUTING.md), [testing](docs/dev/testing.md), [workflow](docs/dev/workflow.md) and the owned [operations note](docs/dev/agent_notes.md).
+- Start with [architecture](docs/ARCHITECTURE.md), [contributing](CONTRIBUTING.md), [testing](docs/dev/testing.md), [workflow](docs/dev/workflow.md) and [Coding agent instructions](AGENT_OPERATIONS.md).
 - Sibling links are optional navigation.
 
 - `docs/ARCHITECTURE.md` overrides this file when present, under current user scope and safety limits.

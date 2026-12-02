@@ -12,16 +12,7 @@ on:
       - "CMakeLists.txt"
       - "CMakePresets.json"
   push:
-    branches: [main]
-    paths:
-      - ".github/workflows/rust-binding.yml"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "bindings/rust/n4m/**"
-      - "cpp/include/n4m/**"
-      - "cpp/src/**"
-      - "CMakeLists.txt"
-      - "CMakePresets.json"
+    branches: [main, 'rc/**']
 
 permissions:
   contents: read

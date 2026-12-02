@@ -41,8 +41,21 @@ upload); they are listed here only so the GitHub Release carries every artifact.
 
 ## Pre-release gates (release blockers)
 
-These three CI checks block any release; run them before tagging or publishing
-anything (see `CLAUDE.md` → "Release / ABI gates"):
+Before creating a release tag, run the preflight against the full reviewed
+commit SHA after its push checks on `main` or `rc/*` complete:
+
+```bash
+python scripts/check_release_candidate.py --repo GBeurier/nirs4all-methods --sha "$(git rev-parse HEAD)"
+```
+
+The check requires successful exact-commit catalog, cross-binding, ABI,
+version-sync, parity, documentation, Rust, native CI and sanitizer runs.
+Package publisher workflows repeat the check before building or publishing.
+A missing or failed check blocks the process. Use an `rc/*` branch to run
+the candidate checks before tagging and without deploying public
+documentation. The published-version guard continues to apply to `main`.
+
+Run these local checks before tagging or publishing:
 
 1. **Version sync** — `scripts/bump_version.sh --check`. The canonical version
    lives in `cpp/include/n4m/n4m_version.h`; the script syncs it into every

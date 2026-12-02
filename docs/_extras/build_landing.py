@@ -23,6 +23,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from build_methods import METHODS_CATALOG_DIR, parse_methods_catalog
 from selection_parity_policy import (
     binding_cross_check_reason,
     dependency_unavailable_reason,
@@ -396,20 +397,12 @@ _CATALOG_LEAF_TO_ROLE: dict[str, str] | None = None
 
 def _catalog_leaf_to_role() -> dict[str, str]:
     """Lazily build {leaf / method_id-tail / legacy-tail -> top-level role}
-    from catalog/methods.yaml. Empty (graceful) if PyYAML/catalog missing."""
+    from catalog/methods/. """
     global _CATALOG_LEAF_TO_ROLE
     if _CATALOG_LEAF_TO_ROLE is not None:
         return _CATALOG_LEAF_TO_ROLE
     out: dict[str, str] = {}
-    catalog = Path(__file__).resolve().parents[2] / "catalog" / "methods.yaml"
-    try:
-        import yaml  # type: ignore
-
-        doc = yaml.safe_load(catalog.read_text(encoding="utf-8")) or {}
-    except Exception:
-        _CATALOG_LEAF_TO_ROLE = out
-        return out
-    for m in doc.get("methods", []):
+    for m in parse_methods_catalog(METHODS_CATALOG_DIR):
         if not isinstance(m, dict):
             continue
         ns = m.get("namespace", "")
@@ -1064,26 +1057,17 @@ _CATALOG_NS_INDEX: tuple[dict, dict] | None = None
 
 def _catalog_ns_index() -> tuple[dict, dict]:
     """({legacy-symbol-token -> (leaf, fq_name)}, {leaf -> fq_name}) built from
-    catalog/methods.yaml + proposals/namespace/_rename_map.tsv. Empty (graceful)
-    if PyYAML / the catalog / the rename map are missing."""
+    catalog/methods/ and proposals/namespace/_rename_map.tsv."""
     global _CATALOG_NS_INDEX
     if _CATALOG_NS_INDEX is not None:
         return _CATALOG_NS_INDEX
     tok: dict[str, tuple[str, str]] = {}
     leaf2fq: dict[str, str] = {}
     root = Path(__file__).resolve().parents[2]
-    try:
-        import yaml  # type: ignore
-
-        cat = yaml.safe_load(
-            (root / "catalog" / "methods.yaml").read_text(encoding="utf-8")) or {}
-        rename = (root / "proposals" / "namespace"
-                  / "_rename_map.tsv").read_text(encoding="utf-8")
-    except Exception:
-        _CATALOG_NS_INDEX = (tok, leaf2fq)
-        return _CATALOG_NS_INDEX
+    rename = (root / "proposals" / "namespace"
+              / "_rename_map.tsv").read_text(encoding="utf-8")
     new2info: dict[str, tuple[str, str]] = {}
-    for m in cat.get("methods", []):
+    for m in parse_methods_catalog(METHODS_CATALOG_DIR):
         if not isinstance(m, dict) or not m.get("namespace"):
             continue
         leaf, fq = m.get("leaf", ""), m.get("fq_name", "")

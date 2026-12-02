@@ -103,17 +103,27 @@ permissions:
   contents: read
 
 jobs:
+  release-preflight:
+    uses: ./.github/workflows/release-preflight.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      candidate: ${{ inputs.recovery_publish && inputs.expected_source_sha || github.sha }}
+      enforce: ${{ github.event_name == 'push' || inputs.recovery_publish || inputs.publish_to == 'testpypi' }}
+
   # =========================================================================
   # Build sdist
   # =========================================================================
   sdist:
+    needs: release-preflight
     name: sdist
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7.0.0
         with:
           fetch-depth: 0
-          ref: ${{ inputs.recovery_publish && inputs.expected_source_sha || github.ref }}
+          ref: ${{ needs.release-preflight.outputs.sha || (inputs.recovery_publish && inputs.expected_source_sha) || github.sha }}
 
       - name: Verify immutable recovery source
         if: github.event_name == 'workflow_dispatch' && inputs.recovery_publish
@@ -150,6 +160,7 @@ jobs:
   # Build wheels across the platform matrix
   # =========================================================================
   wheels:
+    needs: release-preflight
     name: wheels / ${{ matrix.cfg.label }}
     runs-on: ${{ matrix.cfg.runs_on }}
     strategy:
@@ -231,7 +242,7 @@ jobs:
       - uses: actions/checkout@v7.0.0
         with:
           fetch-depth: 0
-          ref: ${{ inputs.recovery_publish && inputs.expected_source_sha || github.ref }}
+          ref: ${{ needs.release-preflight.outputs.sha || (inputs.recovery_publish && inputs.expected_source_sha) || github.sha }}
 
       - name: Verify immutable recovery source
         if: github.event_name == 'workflow_dispatch' && inputs.recovery_publish

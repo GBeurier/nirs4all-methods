@@ -22,7 +22,7 @@ and `bindings/matlab/test/test_n4m_namespace.m`.
 MATLAB uses the same source package and is checked manually for release because
 GitHub-hosted runners do not provide a MATLAB license.
 
-See `bindings/matlab/README.md` for build commands and examples.
+See the [MATLAB / Octave package README](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/README.md) for build commands and examples.
 
 Generated method pages name a MATLAB function only after its `.m` signature
 was found under `bindings/matlab/+n4m`; they do not derive a MATLAB route from

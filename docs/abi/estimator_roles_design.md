@@ -132,7 +132,7 @@ that need them (D6), and `n4m_model_*` / `n4m_pipeline_*` keep working.
 
 ### D2 — The catalog is the manifest; the library exposes it
 
-The catalog entry (authored in `catalog/methods.yaml`, split into
+The catalog entry (authored directly in
 `catalog/methods/<id>.yaml`, schema `catalog/schema/method.json`) gains an
 `estimator` block. It is the authoring source; the **compiled table is the only
 runtime authority**: bindings generate their classes from a JSON dump produced

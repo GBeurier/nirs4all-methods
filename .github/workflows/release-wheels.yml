@@ -64,7 +64,17 @@ on:
 # Publish is gated on tag-push (non `-rc`) OR workflow_dispatch + publish=true,
 # and uses PyPI Trusted Publishing (one-time maintainer setup of the publisher).
 jobs:
+  release-preflight:
+    uses: ./.github/workflows/release-preflight.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      candidate: ${{ github.event_name == 'workflow_dispatch' && inputs.version_tag || github.sha }}
+      enforce: ${{ github.event_name == 'push' || inputs.publish }}
+
   matrix:
+    needs: release-preflight
     name: nirs4all-methods / ${{ matrix.os }} / ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
     permissions:
@@ -91,7 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.0
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.version_tag || github.ref }}
+          ref: ${{ needs.release-preflight.outputs.sha || (github.event_name == 'workflow_dispatch' && inputs.version_tag) || github.sha }}
 
       - uses: actions/setup-python@v6.3.0
         with:

@@ -64,7 +64,7 @@ class BibliographyCatalogTest(unittest.TestCase):
         )
 
     def test_migration_reads_the_requested_git_blob_not_the_worktree(self) -> None:
-        revision = catalog.source_revision()
+        revision = catalog.BASELINE_REVISION
         data = catalog.build_catalog(revision=revision)
         legacy_blob = catalog.git_blob_text(revision, catalog.LEGACY_PATH)
         self.assertEqual(data["baseline"]["source_revision"], revision)

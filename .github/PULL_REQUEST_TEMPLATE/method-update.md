@@ -18,7 +18,7 @@ Closes #<issue_number>
 
 - [ ] Tolerances under `parity.tolerances:` re-calibrated where the change shifts numerics
 - [ ] Justification for any tolerance loosening captured in PR description
-- [ ] `parity/scenarios/<method_id>.yaml` updated if new scenarios are needed to characterise the change
+- [ ] Evidence profile and replay test updated if new scenarios are needed to characterise the change
 - [ ] Reference snapshots re-generated where required (`make snapshot`)
 - [ ] `make parity METHOD=<method_id>` green; verdict diff attached below
 

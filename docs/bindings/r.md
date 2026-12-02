@@ -2,10 +2,9 @@
 
 The current R package is
 [`bindings/r/n4m`](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/r/n4m),
-package name `n4m` (version 1.0.19 in this checkout). It builds and calls the
-same ABI-2 `libn4m` engine as the other bindings. The older
-`bindings/r/pls4all` tree is retained for migration history and is not the
-package documented here.
+package name `n4m`. It builds against the same ABI-2 `libn4m` engine
+as the other bindings. The separately released `pls4all` R package is
+the slim PLS compatibility subset.
 
 Install from the package directory, then load the current namespace:
 

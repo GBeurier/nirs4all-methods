@@ -20,12 +20,9 @@ PARITY_PATHS = (
     Path("parity/REFERENCES.md"),
     Path("benchmarks/parity_timing/truth_sources.lock.json"),
 )
-SOURCE_PATHS = (
-    LEGACY_PATH.relative_to(REPO),
-    REVIEWED_BIB_PATH.relative_to(REPO),
-    SOFTWARE_CFF_PATH.relative_to(REPO),
-    *PARITY_PATHS,
-)
+# The v1 migration imports one historical baseline. The live CITATION.cff
+# and parity documentation evolve independently.
+BASELINE_REVISION = "0b098f640ec6848f9d3f4d88cb24122affabba21"
 UNKNOWN_PUBLICATION_FIELDS = (
     "authors",
     "title",
@@ -49,35 +46,6 @@ def sha256_text(text: str) -> str:
 def canonical_json(data: Any) -> str:
     """Serialize data deterministically for both catalog and generated artifacts."""
     return json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-
-
-def source_revision() -> str:
-    """Resolve the last revision that changed an imported baseline source.
-
-    Pinning the source revision, rather than the current checkout revision,
-    keeps ``--check`` stable after unrelated commits and makes the provenance
-    a meaningful rollback target.
-    """
-    result = subprocess.run(
-        [
-            "git",
-            "log",
-            "-1",
-            "--format=%H",
-            "--",
-            *(str(path) for path in SOURCE_PATHS),
-        ],
-        cwd=REPO,
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    revision = result.stdout.strip()
-    if not revision:
-        raise ProvenanceError(
-            "could not resolve a source revision for bibliography inputs"
-        )
-    return resolve_revision(revision)
 
 
 def resolve_revision(revision: str, *, repo: Path = REPO) -> str:
@@ -277,7 +245,7 @@ def build_catalog(*, revision: str | None = None) -> dict[str, Any]:
     represented by ``null`` plus an explicit provenance status; the original
     citation string remains the lossless source for later reviewed enrichment.
     """
-    resolved_revision = resolve_revision(revision or source_revision())
+    resolved_revision = resolve_revision(revision or BASELINE_REVISION)
     legacy_text = git_blob_text(resolved_revision, LEGACY_PATH)
     legacy = extract_legacy_bibliography_text(
         legacy_text,

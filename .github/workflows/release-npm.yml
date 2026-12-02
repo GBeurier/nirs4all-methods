@@ -39,7 +39,17 @@ permissions:
   id-token: write   # npm provenance (OIDC)
 
 jobs:
+  release-preflight:
+    uses: ./.github/workflows/release-preflight.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      candidate: ${{ github.sha }}
+      enforce: ${{ github.event_name == 'push' || inputs.publish }}
+
   build-and-publish:
+    needs: release-preflight
     runs-on: ubuntu-22.04
     env:
       N4M_WASM_PRESET: emscripten-analysis

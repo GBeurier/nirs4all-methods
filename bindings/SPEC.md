@@ -54,34 +54,13 @@ The old metric "0 hand-written idiomatic wrappers" is replaced by:
 ## Raw manifest (advisory) + ABI reconciliation
 
 `render_api.py` projects `catalog/methods/*.yaml` into
-`build/catalog/rendered_api/raw_manifest.json`. **It is a catalog projection,
-not binding truth.** Every per-method `abi_symbols` array now comes from the
-reviewed `catalog/abi_method_map.yaml` + `catalog/abi_missing_methods.yaml`
-(the source of truth, applied by `reconcile_abi.py --write`), so the
-reconciliation is complete:
-
-```jsonc
-{ "abi": "1.9.0", "source": "catalog projection (advisory)",
-  "reconciliation": {
-    "real_abi_symbol_count": 669, "catalog_symbol_count": 548,
-    "catalog_real": 548, "catalog_guessed": 0, "catalog_coverage_pct": 100.0,
-    "unmapped_real_abi_symbols": [...], "unmapped_real_count": 121 },
-  "methods": [ { "method_id": "...", "abi_symbols": [...],
-                 "real_abi_symbols": [...], "guessed_abi_symbols": [...] }, ... ] }
-```
-
-The 121 `unmapped_real_abi_symbols` are the **infra/support surface** —
-context, config, array marshalling, status, version, RNG, matrix view, plus
-the shared model / split-result handles — explicitly tracked in
-`catalog/abi_infra.yaml`. They belong to no operator and so do not appear in
-any method's `abi_symbols`. The actual gate is `union(catalog method symbols,
-infra symbols) == snapshot` (`reconcile_abi.py --check`,
-`validate.py --strict-abi`), both green: **548 + 121 = 669/669**.
-
-The two gates are enforced in `catalog-validate.yml` (`--strict-abi`). Strict
-manifest-driven raw-class generation is no longer gated on reconciliation
-coverage — that debt is paid; the remaining gate is the **behavioral**
-conformance gate below.
+`build/catalog/rendered_api/raw_manifest.json`. Per-method declarations and
+the shared support entries in `catalog/abi_infra.yaml` cover the exported
+functions in the ABI symbol snapshots. Verify the projection with
+`python catalog/scripts/validate.py --strict-abi`. The current C types are
+declared in the installed public headers. Use
+`python catalog/scripts/check_public_declarations.py --check` to validate the
+declaration snapshot.
 
 ## The real (behavioral) conformance gate
 
@@ -139,7 +118,7 @@ infrastructure to scale to 10+ languages: spec → conformance → **profiles** 
 | F-prep-2 conformance suite (≥3 methods/category) | **Live** — the donor raw↔idiomatic + raw≡C++ gates (`benchmarks/cross_binding/tests/test_donor_binding_specs.py`) hard-fail in CI; `cross-binding-parity.yml` runs all four bindings on every push (`harness-and-python-smoke`, `js-wasm`, `octave-mex`, `r-binding`; MATLAB stays manual — no licensed runner). |
 | F-prep-3 framework-profile **schema** | **Obsolete** — idiomatic adapters are hand-written (see "Two layers"); no profile YAML. |
 | F-prep-4 per-`(method × profile)` **template engine** | **Obsolete** — the explicitly-rejected over-engineering at 4-language scale. |
-| F-prep-5 skeleton generator (`make new-binding LANG=`) | **Deferred, low value** — with a closed 4-language target set there is no new binding to scaffold. The `make new-binding` target is a stub that prints "not yet wired (Phase F-prep)". |
+| F-prep-5 skeleton generator | Deferred. Binding contributions follow the supported runtime and packaging contract. |
 | F-prep-6 unified `bindings.yml` CI matrix | **Deferred** — would consolidate the per-language workflows into one matrix. A refactor of existing CI, not new capability. |
 | F-prep-7 `release-bindings.yml` matrix | **Deferred** — single workflow looping the publish matrix; today publication is per-binding (PyPI/CRAN automated; JS/MATLAB/Octave manual — see `docs/dev/release_process.md`). |
 

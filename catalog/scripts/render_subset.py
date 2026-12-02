@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Render the vendored-source distribution for a subset.
 
-Reads the split method catalog, falling back to catalog/methods.yaml when
-needed, plus catalog/subsets/<name>.yaml. Computes the closure via
+Reads the per-method catalog and the selected subset descriptor.
 build_closure.py, then emits a target source tree under build/render/<name>/
 containing:
 

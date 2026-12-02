@@ -6,7 +6,7 @@ Closes #<issue_number>
 
 ### Skeleton
 
-- [ ] Skeleton generated from `make new-binding LANG=<lang>`
+- [ ] Supported profiles and package layout are documented
 - [ ] Project metadata filled (registry name, license, dependency on `libn4m`)
 - [ ] Binding registered in the `bindings.yml` CI matrix
 

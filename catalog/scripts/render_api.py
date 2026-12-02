@@ -34,7 +34,7 @@ def load_jinja():
     )
 
 
-def _abi_version() -> str:
+def abi_version() -> str:
     """Read the current ABI version triple from the canonical header."""
     import re
 
@@ -74,7 +74,7 @@ def render_manifest() -> dict:
     reconciliation reaching ~100 %% (see bindings/SPEC.md); until then the
     manifest is advisory.
     """
-    methods = load_methods(prefer_split=True)
+    methods = load_methods()
     real = _real_abi_symbols()
     out_methods = []
     catalog_syms: set[str] = set()
@@ -96,7 +96,7 @@ def render_manifest() -> dict:
     unmapped = sorted(real - catalog_syms)
     pct = round(100.0 * len(catalog_real) / len(catalog_syms), 1) if catalog_syms else 0.0
     return {
-        "abi": _abi_version(),
+        "abi": abi_version(),
         "source": "catalog projection (advisory) — see bindings/SPEC.md",
         "method_count": len(methods),
         "reconciliation": {
@@ -116,7 +116,7 @@ def render_all() -> dict[str, str]:
     import json
 
     env = load_jinja()
-    methods = load_methods(prefer_split=True)
+    methods = load_methods()
     context = {
         "methods": methods,
         "method_count": len(methods),

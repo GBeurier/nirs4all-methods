@@ -13,7 +13,17 @@ permissions:
   contents: read
 
 jobs:
+  release-preflight:
+    uses: ./.github/workflows/release-preflight.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      candidate: ${{ github.sha }}
+      enforce: ${{ github.event_name == 'push' }}
+
   package:
+    needs: release-preflight
     name: Package and attest n4m crate
     runs-on: ubuntu-22.04
     permissions:

@@ -1,13 +1,13 @@
 name: Binding request
 description: Request a new language binding for n4m
 title: "[Binding] <language>"
-labels: [binding-request, triage]
+labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
         Once accepted, land the new binding via
-        [`binding-add.md`](../../compare/main...HEAD?template=binding-add.md).
+        [`binding-add.md`](https://github.com/GBeurier/nirs4all-methods/blob/main/.github/PULL_REQUEST_TEMPLATE/binding-add.md).
 
   - type: input
     id: language

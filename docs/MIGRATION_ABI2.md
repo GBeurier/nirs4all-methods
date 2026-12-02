@@ -7,9 +7,8 @@ maps the old surface to the new one.
 
 Authoritative sources:
 
-- The public header tree under `cpp/include/n4m/` and `catalog/methods.yaml`
-  describe the current per-method surface. The original namespace planning
-  table is preserved in the [private development archive](dev/documentation.md).
+- The installed header tree under `cpp/include/n4m/` and the
+  [per-method catalog](https://github.com/GBeurier/nirs4all-methods/tree/main/catalog/methods) describe the current surface.
 - `proposals/namespace/_rename_map.tsv` — the deterministic
   `old_symbol → new_symbol` table (566 method symbols, 0 collisions), generated
   from `catalog/methods.yaml`.

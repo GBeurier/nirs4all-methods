@@ -50,10 +50,20 @@ permissions:
   contents: read
 
 jobs:
+  release-preflight:
+    uses: ./.github/workflows/release-preflight.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      candidate: ${{ inputs.expected_source_sha || github.sha }}
+      enforce: ${{ github.event_name == 'push' || inputs.publish_release_asset }}
+
   # =========================================================================
   # R CMD check --as-cran across the same matrix CRAN itself uses.
   # =========================================================================
   check:
+    needs: release-preflight
     name: R CMD check / ${{ matrix.pkg }} / ${{ matrix.cfg.label }}
     runs-on: ${{ matrix.cfg.runs_on }}
     strategy:
@@ -93,7 +103,7 @@ jobs:
       - uses: actions/checkout@v7.0.0
         with:
           fetch-depth: 0
-          ref: ${{ inputs.expected_source_sha || github.ref }}
+          ref: ${{ inputs.expected_source_sha || github.sha }}
 
       - name: Guard R packaging recovery source
         if: github.event_name == 'workflow_dispatch' && inputs.publish_release_asset
@@ -163,7 +173,7 @@ jobs:
       - uses: actions/checkout@v7.0.0
         with:
           fetch-depth: 0
-          ref: ${{ inputs.expected_source_sha || github.ref }}
+          ref: ${{ inputs.expected_source_sha || github.sha }}
 
       - name: Guard R packaging recovery source
         if: github.event_name == 'workflow_dispatch' && inputs.publish_release_asset

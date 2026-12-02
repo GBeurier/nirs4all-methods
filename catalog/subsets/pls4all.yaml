@@ -26,7 +26,7 @@ includes:
     - aom_pop
   # 'transfer' is intentionally omitted at v1.0.0: PDS / DS live inside
   # extra_pls.cpp today and become standalone methods after the M4 split.
-  # The category will be re-added once methods.yaml has transfer.* entries.
+  # The category will be re-added once the catalog has transfer.* entries.
   method_ids:
     # Minimal preprocessing pipeline shipped historically with pls4all
     - preprocessing.scaling.simple_scale

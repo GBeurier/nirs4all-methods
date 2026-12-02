@@ -1,22 +1,22 @@
 # Development workflow
 
-Every roadmap and every implementation PR follows the loop captured in the master plan and `ROADMAP.md`:
+1. Open or find an issue describing the behavior and a small reproducible example.
+   For a new method, agree on the operation, evidence source and acceptance
+   conditions in the issue.
+2. Use a focused topic branch. Implement the operation in the owner and
+   verify the public entry points using the [testing guide](testing.md).
+3. Open a PR linked to the issue using the relevant template. Include exact
+   checks, numerical tolerances and skipped routes. Review the contract and
+   evidence with the maintainer, then merge after the relevant checks pass.
 
-```
-1. Author drafts a private plan under .private-dev/current/ or the PR diff.
-2. Codex reviews it via `codex exec` (or the project-scoped MCP server
-   declared in .mcp.json once Claude has reloaded MCP).
-3. Author applies corrections. If the author disagrees with Codex,
-   they give Codex more context once; if Codex still disagrees,
-   Codex wins.
-4. The corrected roadmap / diff lands on `main`.
-5. Codex transcripts are kept locally under .private-dev/current/reviews/.
-```
+See [Coding agent instructions](https://github.com/GBeurier/nirs4all-methods/blob/main/AGENT_OPERATIONS.md)
+for a fresh-clone example, and the [release process](release_process.md) for
+the pre-tag checks.
 
 ## Building locally
 
 ```bash
-cmake --preset dev-debug    # or dev-release / ci-* / emscripten / android-*
+cmake --preset dev-debug
 cmake --build --preset dev-debug --parallel
 ctest --preset dev-debug --output-on-failure
 ./build/dev-debug/cpp/cli/n4m_cli --selfcheck
@@ -26,19 +26,11 @@ ctest --preset dev-debug --output-on-failure
 
 ```bash
 cd parity/python_generator
-pip install -r requirements-lock.txt -e .
-generate-fixtures --regenerate   # rewrites parity/fixtures/*.json
-generate-fixtures --check        # bit-identity check (also run in CI)
+python -m pip install -r requirements-lock.txt -e .
+generate-fixtures --regenerate
+generate-fixtures --check
 ```
 
-## Codex review (manual invocation)
-
-Until the project-scoped Codex MCP server is wired into Claude Code, reviewers run:
-
-```bash
-codex exec -C $REPO -s read-only --skip-git-repo-check \
-    -c reasoning_effort=medium \
-    -o /tmp/review.md "$(cat review_prompt.txt)"
-```
-
-…then archive `/tmp/review.md` and the prompt under `.private-dev/current/reviews/NNNN-<topic>.md`.
+Generate fixtures in the documented reference environment. Include the
+immutable fixture provenance and compare the affected public operations
+against the generated outputs.
