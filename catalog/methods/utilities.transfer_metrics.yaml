@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "rotated_pca_subspace_v1"
+      operation: "measure"
+      kind: "independent_reference"
+      reference: "NumPy centered SVD and principal angles, plus identities for corresponding isometric scores."
+      scenario: "A 30 by 4 nondegenerate source and its feature-reversed target, two retained components."
+      output: "Grassmann distance and both EVRs match NumPy. Isometric score CKA, RV and trustworthiness equal one and Procrustes disparity is zero."
+      metric: "Absolute tolerance 1e-12."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_transfer_metrics_recover_pca_subspace_rotation_and_variance"
 bench:
   bench_id: "utilities.transfer_metrics"
   registry_entry: null

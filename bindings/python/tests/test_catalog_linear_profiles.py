@@ -88,3 +88,46 @@ def test_fixed_instrument_broadening_matches_scipy_gaussian_impulse():
     actual = roles.InstrumentBroaden(fwhm=fwhm, seed=107).augment(spectra, axis=axis)
     np.testing.assert_allclose(actual, expected, rtol=0, atol=2e-15)
     np.testing.assert_allclose(actual.sum(axis=1), [1.0, 2.0], rtol=0, atol=2e-15)
+
+
+def test_mahalanobis_filter_matches_covariance_ellipsoid():
+    train = np.array([[-2.0, -1.0], [-2.0, 1.0], [2.0, -1.0], [2.0, 1.0]])
+    query = np.array([[0.0, 0.0], [1.0, 0.5], [10.0, 0.0], [0.0, 10.0]])
+    centered = query - train.mean(axis=0)
+    precision = np.linalg.inv(np.cov(train, rowvar=False))
+    expected = np.einsum("ni,ij,nj->n", centered, precision, centered) <= 4.0
+    method = roles.XOutlierFilter(method="mahalanobis", threshold=2.0).fit(train)
+    np.testing.assert_array_equal(method.get_mask(query), expected)
+    with pytest.raises(N4MError, match="SHAPE_MISMATCH"):
+        method.get_mask(query[:, :1])
+
+
+def test_transfer_metrics_recover_pca_subspace_rotation_and_variance():
+    source = np.random.default_rng(42).normal(size=(30, 4)) * [4, 3, 2, 1]
+    target = np.ascontiguousarray(source[:, ::-1])
+    _, singular, source_axes = np.linalg.svd(
+        source - source.mean(0), full_matrices=False
+    )
+    _, target_singular, target_axes = np.linalg.svd(
+        target - target.mean(0), full_matrices=False
+    )
+    cosines = np.linalg.svd(source_axes[:2] @ target_axes[:2].T, compute_uv=False)
+    distance = np.linalg.norm(np.arccos(np.clip(cosines, 0, 1)))
+    method = roles.TransferMetrics(n_components=2, k_neighbors=3, seed=3)
+    result = method.run(source, X_target=target)
+    np.testing.assert_allclose(
+        result["grassmann_distance"], distance, atol=1e-12, rtol=0
+    )
+    for name, spectrum in (("evr_source", singular), ("evr_target", target_singular)):
+        expected = np.sum(spectrum[:2] ** 2) / np.sum(spectrum**2)
+        np.testing.assert_allclose(result[name], expected, atol=1e-12, rtol=0)
+    for key in ("cka_similarity", "rv_coefficient", "trustworthiness"):
+        np.testing.assert_allclose(result[key], 1, atol=1e-12, rtol=0)
+    np.testing.assert_allclose(result["procrustes_disparity"], 0, atol=1e-12, rtol=0)
+
+
+def test_signal_type_heuristic_marks_centered_derivative_unavailable():
+    centered = np.tile([-2.0, -1.0, 0.0, 1.0, 2.0], (2, 1))
+    result = roles.SignalTypeDetector().run(centered)
+    assert result["signal_type"] == 0  # N4M_SIGNAL_UNKNOWN
+    assert 0 < result["confidence"] <= 1

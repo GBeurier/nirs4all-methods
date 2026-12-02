@@ -227,6 +227,39 @@
       "source": "cpp/tests/test_metrics.cpp",
       "success_marker": "\\[nirs4all-methods\\] q_residuals_parity \\.\\.\\. ok",
       "metric": "Per-row Q residuals and Jackson–Mudholkar upper control limit"
+    },
+    "filters.composite": {
+      "suite": "n4m_tests",
+      "case": "filter_composite_parity",
+      "fixture": "parity/fixtures/filter_composite_v1.json",
+      "kind": "frozen_external",
+      "profile_id": "native_composite_v1",
+      "operation": "get_mask",
+      "source": "cpp/tests/test_filters_meta.cpp",
+      "success_marker": "\\[nirs4all-methods\\] filter_composite_parity \\.\\.\\. ok",
+      "metric": "Exact retained-row masks for any/all composition of leverage and spectral-quality filters."
+    },
+    "filters.high_leverage": {
+      "suite": "n4m_tests",
+      "case": "filter_leverage_parity",
+      "fixture": "parity/fixtures/filter_leverage_v1.json",
+      "kind": "frozen_external",
+      "profile_id": "native_high_leverage_v1",
+      "operation": "get_mask",
+      "source": "cpp/tests/test_filters_meta.cpp",
+      "success_marker": "\\[nirs4all-methods\\] filter_leverage_parity \\.\\.\\. ok",
+      "metric": "Exact retained-row masks from independently thresholded centered hat/PCA leverage scores on tall designs."
+    },
+    "filters.y_outlier": {
+      "suite": "n4m_tests",
+      "case": "filter_y_outlier_zscore_parity",
+      "fixture": "parity/fixtures/filter_y_outlier_zscore_v1.json",
+      "kind": "frozen_external",
+      "profile_id": "native_y_outlier_v1",
+      "operation": "get_mask",
+      "source": "cpp/tests/test_filters_y.cpp",
+      "success_marker": "\\[nirs4all-methods\\] filter_y_outlier_zscore_parity \\.\\.\\. ok",
+      "metric": "Exact target keep masks across four z-score threshold choices with seeded data."
     }
   }
 }

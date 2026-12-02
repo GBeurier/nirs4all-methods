@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "centered_spectrum_boundary_v1"
+      operation: "detect"
+      kind: "self_regression"
+      reference: "The documented detector protocol withholds physical units for centered derivative-like data."
+      scenario: "Symmetric negative and positive signals with exact zero mean."
+      output: "Signal type is UNKNOWN and confidence is bounded."
+      metric: "Exact type enum and range check."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_signal_type_heuristic_marks_centered_derivative_unavailable"
 bench:
   bench_id: "utilities.signal_type_detector"
   registry_entry: null
