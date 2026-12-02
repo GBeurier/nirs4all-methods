@@ -11,6 +11,7 @@ fi
 event=push
 workflow=nightly-parity.yml
 artifact=methods-qualification-evidence
+producer=full-registry-sweep
 query_sha=$sha
 selector='.workflow_runs | map(select(.head_branch == "main" or (.head_branch | startswith("rc/")))) | first | .id // empty'
 receipts=(predict-evidence-v1.json family-evidence-v1.json registry-evidence-v1.json compute-variants-evidence-v1.json)
@@ -19,6 +20,7 @@ if [[ -n ${PR_HEAD:-} ]]; then
   event=pull_request
   workflow=cross-binding-parity.yml
   artifact=predict-qualification
+  producer=harness-and-python-smoke
   query_sha=$PR_HEAD
   receipts=(predict-evidence-v1.json)
   # Fork PR workflow runs can have an empty pull_requests array. The receipt
@@ -36,13 +38,19 @@ if [[ -z $run ]]; then
   echo "No $workflow $event run for $query_sha" >&2
   exit 1
 fi
-# Workflow status is available with actions:read, including on fork PRs.
+# Require the job that actually produced the receipts. Other jobs, including
+# scientific release admission, can refuse the candidate based on those receipts.
 while true; do
-  state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion // .status')
+  state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?filter=latest&per_page=100" \
+    --jq ".jobs | map(select(.name == \"$producer\")) | first | .conclusion // .status // empty")
   case "$state" in
     success) break ;;
     requested|pending|queued|in_progress|waiting) sleep 20 ;;
-    *) echo "Qualification run $run ended with $state" >&2; exit 1 ;;
+    "") # The run may have been created before its jobs were scheduled.
+        phase=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .status)
+        [[ $phase != completed ]] || { echo "Missing producer $producer in run $run" >&2; exit 1; }
+        sleep 10 ;;
+    *) echo "$producer in run $run ended with $state" >&2; exit 1 ;;
   esac
 done
 gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$artifact" --dir "$destination"

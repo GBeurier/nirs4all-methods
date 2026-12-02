@@ -129,235 +129,352 @@
     "id": "augmentation.drift.linear_drift",
     "family": "augmentation",
     "page": "aug_linear_drift",
-    "name": "Random affine baseline drift"
+    "name": "Random affine baseline drift",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.drift.path_length",
     "family": "augmentation",
     "page": "aug_path_length",
-    "name": "Multiplicative path-length perturbation"
+    "name": "Multiplicative path-length perturbation",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.drift.poly_drift",
     "family": "augmentation",
     "page": "aug_poly_drift",
-    "name": "Random polynomial baseline drift"
+    "name": "Random polynomial baseline drift",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.edge_artifacts.detector_rolloff",
     "family": "augmentation",
     "page": "aug_detector_rolloff",
-    "name": "Detector sensitivity roll-off artifact"
+    "name": "Detector sensitivity roll-off artifact",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.edge_artifacts.edge_artifacts",
     "family": "augmentation",
     "page": "aug_edge_artifacts",
-    "name": "Configured pipeline of four edge artifacts"
+    "name": "Configured pipeline of four edge artifacts",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.edge_artifacts.edge_curvature",
     "family": "augmentation",
     "page": "aug_edge_curve",
-    "name": "Smooth detector-edge curvature"
+    "name": "Smooth detector-edge curvature",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.edge_artifacts.stray_light",
     "family": "augmentation",
     "page": "aug_stray_light",
-    "name": "Stray-light distortion in transmittance space"
+    "name": "Stray-light distortion in transmittance space",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.edge_artifacts.truncated_peak",
     "family": "augmentation",
     "page": "aug_truncated_peak",
-    "name": "Off-range Gaussian peak tails"
+    "name": "Off-range Gaussian peak tails",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.environmental.moisture",
     "family": "augmentation",
     "page": "aug_moisture",
-    "name": "Water-activity and moisture-band perturbation"
+    "name": "Water-activity and moisture-band perturbation",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.environmental.temperature",
     "family": "augmentation",
     "page": "aug_temperature",
-    "name": "Region-specific temperature perturbation heuristic"
+    "name": "Region-specific temperature perturbation heuristic",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.mixup.local_mixup",
     "family": "augmentation",
     "page": "aug_local_mixup",
-    "name": "Nearest-neighbor constrained mixup"
+    "name": "Nearest-neighbor constrained mixup",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.mixup.mixup",
     "family": "augmentation",
     "page": "aug_mixup",
-    "name": "Within-batch convex mixup of spectra"
+    "name": "Within-batch convex mixup of spectra",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.noise.gaussian_noise",
     "family": "augmentation",
     "page": "aug_gaussian_noise",
-    "name": "Gaussian additive noise scaled to each spectrum"
+    "name": "Gaussian additive noise scaled to each spectrum",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.noise.hetero_noise",
     "family": "augmentation",
     "page": "aug_hetero_noise",
-    "name": "Signal-dependent heteroscedastic noise"
+    "name": "Signal-dependent heteroscedastic noise",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.noise.multiplicative_noise",
     "family": "augmentation",
     "page": "aug_multiplicative_noise",
-    "name": "Per-spectrum multiplicative gain noise"
+    "name": "Per-spectrum multiplicative gain noise",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.noise.spike_noise",
     "family": "augmentation",
     "page": "aug_spike_noise",
-    "name": "Sparse impulsive spike injection"
+    "name": "Sparse impulsive spike injection",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.random.random_x_op",
     "family": "augmentation",
     "page": "aug_random_x_op",
-    "name": "Independent random elementwise arithmetic"
+    "name": "Independent random elementwise arithmetic",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.random.rotate_translate",
     "family": "augmentation",
     "page": "aug_rotate_translate",
-    "name": "Random hinged rotation-and-translation pattern"
+    "name": "Random hinged rotation-and-translation pattern",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.scattering.batch_effect",
     "family": "augmentation",
     "page": "aug_batch_effect",
-    "name": "Offset, slope, and gain batch effects"
+    "name": "Offset, slope, and gain batch effects",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.scattering.dead_band",
     "family": "augmentation",
     "page": "aug_dead_band",
-    "name": "Random noisy detector dead bands"
+    "name": "Random noisy detector dead bands",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.scattering.emsc_distort",
     "family": "augmentation",
     "page": "aug_emsc_distort",
-    "name": "Random EMSC-like affine and polynomial distortion"
+    "name": "Random EMSC-like affine and polynomial distortion",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.scattering.instrument_broaden",
     "family": "augmentation",
     "page": "aug_instrument_broaden",
-    "name": "Gaussian instrumental broadening from FWHM"
+    "name": "Gaussian instrumental broadening from FWHM",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.scattering.particle_size",
     "family": "augmentation",
     "page": "aug_particle_size",
-    "name": "Particle-size and path-length scatter heuristic"
+    "name": "Particle-size and path-length scatter heuristic",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.scattering.scatter_sim_msc",
     "family": "augmentation",
     "page": "aug_scatter_sim",
-    "name": "MSC-style affine scatter simulation"
+    "name": "MSC-style affine scatter simulation",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.spectral.band_mask",
     "family": "augmentation",
     "page": "aug_band_mask",
-    "name": "Random contiguous-band masking"
+    "name": "Random contiguous-band masking",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.spectral.band_perturb",
     "family": "augmentation",
     "page": "aug_band_perturb",
-    "name": "Local band gain-and-offset perturbation"
+    "name": "Local band gain-and-offset perturbation",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.spectral.channel_dropout",
     "family": "augmentation",
     "page": "aug_channel_dropout",
-    "name": "Independent spectral-channel dropout"
+    "name": "Independent spectral-channel dropout",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.spectral.gauss_jitter",
     "family": "augmentation",
     "page": "aug_gauss_jitter",
-    "name": "Random Gaussian smoothing jitter"
+    "name": "Random Gaussian smoothing jitter",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.spectral.local_clip",
     "family": "augmentation",
     "page": "aug_local_clip",
-    "name": "Random local 90th-percentile clipping"
+    "name": "Random local 90th-percentile clipping",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.spectral.magnitude_warp",
     "family": "augmentation",
     "page": "aug_magnitude_warp",
-    "name": "Smooth multiplicative magnitude warp"
+    "name": "Smooth multiplicative magnitude warp",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.spectral.unsharp_mask",
     "family": "augmentation",
     "page": "aug_unsharp_mask",
-    "name": "Unsharp spectral masking"
+    "name": "Unsharp spectral masking",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.splines.spline_curve_simplification",
     "family": "augmentation",
     "page": "aug_spline_curve_simplify",
-    "name": "Curve-control cubic-spline simplification"
+    "name": "Curve-control cubic-spline simplification",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.splines.spline_smoothing",
     "family": "augmentation",
     "page": "aug_spline_smooth",
-    "name": "Deterministic natural-cubic spline smoothing"
+    "name": "Deterministic natural-cubic spline smoothing",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.splines.spline_x_perturbations",
     "family": "augmentation",
     "page": "aug_spline_x_perturb",
-    "name": "Spline-based x-axis perturbation"
+    "name": "Spline-based x-axis perturbation",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.splines.spline_x_simplification",
     "family": "augmentation",
     "page": "aug_spline_x_simplify",
-    "name": "Cubic-spline reconstruction from sparse x controls"
+    "name": "Cubic-spline reconstruction from sparse x controls",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.splines.spline_y_perturbations",
     "family": "augmentation",
     "page": "aug_spline_y_perturb",
-    "name": "Smooth additive spline perturbation"
+    "name": "Smooth additive spline perturbation",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.wavelength.local_warp",
     "family": "augmentation",
     "page": "aug_local_warp",
-    "name": "Piecewise-linear local wavelength warp"
+    "name": "Piecewise-linear local wavelength warp",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.wavelength.wavelength_shift",
     "family": "augmentation",
     "page": "aug_wavelength_shift",
-    "name": "Rigid wavelength-axis shift"
+    "name": "Rigid wavelength-axis shift",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "augmentation.wavelength.wavelength_stretch",
     "family": "augmentation",
     "page": "aug_wavelength_stretch",
-    "name": "Wavelength-axis stretch about its center"
+    "name": "Wavelength-axis stretch about its center",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "diagnostics.adjusted_rand_index",
@@ -573,7 +690,10 @@
     "id": "filters.x_outlier",
     "family": "filters",
     "page": "filter_x_outlier",
-    "name": "Multistrategy X-space outlier filter"
+    "name": "Multistrategy X-space outlier filter",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "filters.y_outlier",
@@ -633,7 +753,10 @@
     "id": "models.ensembles.bagging_pls",
     "family": "models",
     "page": "bagging_pls",
-    "name": "Bagging PLS"
+    "name": "Bagging PLS",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "models.ensembles.boosting_pls",
@@ -651,7 +774,10 @@
     "id": "models.ensembles.random_subspace_pls",
     "family": "models",
     "page": "random_subspace_pls",
-    "name": "Random-subspace PLS"
+    "name": "Random-subspace PLS",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "models.heads.pls_cox",
@@ -711,7 +837,10 @@
     "id": "models.neural.multibranch_regressor",
     "family": "models",
     "page": "models_neural_multibranch_regressor",
-    "name": "multibranch regressor"
+    "name": "multibranch regressor",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "models.pls.cppls",
@@ -1299,7 +1428,10 @@
     "id": "selection.ga",
     "family": "selection",
     "page": "ga_select",
-    "name": "GA-PLS \u2014 Genetic Algorithm variable selection"
+    "name": "GA-PLS \u2014 Genetic Algorithm variable selection",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.interval",
@@ -1317,25 +1449,37 @@
     "id": "selection.irf",
     "family": "selection",
     "page": "irf_select",
-    "name": "Interval Random Frog (IRF) selection"
+    "name": "Interval Random Frog (IRF) selection",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.iriv",
     "family": "selection",
     "page": "iriv_select",
-    "name": "IRIV \u2014 Iteratively Retaining Informative Variables"
+    "name": "IRIV \u2014 Iteratively Retaining Informative Variables",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.pso",
     "family": "selection",
     "page": "pso_select",
-    "name": "PSO-PLS \u2014 Particle Swarm Optimisation"
+    "name": "PSO-PLS \u2014 Particle Swarm Optimisation",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.random_frog",
     "family": "selection",
     "page": "random_frog_select",
-    "name": "Random Frog"
+    "name": "Random Frog",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.randomization",
@@ -1353,7 +1497,10 @@
     "id": "selection.scars",
     "family": "selection",
     "page": "scars_select",
-    "name": "SCARS \u2014 Stability-CARS"
+    "name": "SCARS \u2014 Stability-CARS",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.shaving",
@@ -1413,7 +1560,10 @@
     "id": "selection.vissa",
     "family": "selection",
     "page": "vissa_select",
-    "name": "VISSA \u2014 Variable Iterative Space-Shrinkage"
+    "name": "VISSA \u2014 Variable Iterative Space-Shrinkage",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.wvc",
@@ -1431,13 +1581,19 @@
     "id": "splitters.binned_strat_group_kfold",
     "family": "splitters",
     "page": "split_binned_strat_group_kfold",
-    "name": "Binned, group-preserving round-robin folds"
+    "name": "Binned, group-preserving round-robin folds",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "splitters.kbins_stratified",
     "family": "splitters",
     "page": "split_kbins_stratified",
-    "name": "Continuous-target binned stratified split"
+    "name": "Continuous-target binned stratified split",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "splitters.kennard_stone",
@@ -1449,13 +1605,19 @@
     "id": "splitters.kmeans",
     "family": "splitters",
     "page": "split_kmeans",
-    "name": "K-means++ representative-sample split"
+    "name": "K-means++ representative-sample split",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "splitters.split_splitter",
     "family": "splitters",
     "page": "split_split_splitter",
-    "name": "SPlit sequential data-twinning split"
+    "name": "SPlit sequential data-twinning split",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "splitters.spxy",
@@ -1479,7 +1641,10 @@
     "id": "splitters.systematic_circular",
     "family": "splitters",
     "page": "split_systematic_circular",
-    "name": "Systematic circular sampling over sorted targets"
+    "name": "Systematic circular sampling over sorted targets",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "utilities.finite_column_quantiles",
@@ -1527,6 +1692,9 @@
     "id": "utilities.transfer_metrics",
     "family": "utilities",
     "page": "utilities_transfer_metrics",
-    "name": "transfer metrics"
+    "name": "transfer metrics",
+    "seedParameters": [
+      "seed"
+    ]
   }
 ]

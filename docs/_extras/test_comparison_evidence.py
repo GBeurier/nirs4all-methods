@@ -53,3 +53,33 @@ def test_scientific_replay_keeps_axis_separate():
     assert [r["referenceDelta"]["value"] for r in case["variants"]] == [0, 0.1]
     assert [r["status"] for r in case["variants"]] == ["pass", "divergence"]
     assert "native" not in case
+
+
+def test_compute_profiles_join_only_on_identical_science():
+    from comparison_site import _merge_compute_variants
+
+    operand = {"library": "libn4m", "output": {"sha256": "same"}, "timing": {"value": 2}}
+    common = {"catalog_id": "models.pls.pcr", "operation": "fit_predict",
+              "scenario": {"id": "pcr-square", "components": 2, "inputs": {"X": {"sha256": "x"}}},
+              "status": "pass", "comparisons": []}
+    first = {"cells": [{**common, "operands": {"native_c_abi": operand, "python": operand}}]}
+    second = {"cells": [{**common, "operands": {"native_c_abi": dict(operand, timing={"value": 3}), "native_blas": operand}}]}
+    combined = _merge_compute_variants(first, second)
+    row, = combined["cells"]
+    assert row["operands"]["native_c_abi"]["timing"]["value"] == 2
+    assert row["operands"]["variant_portable"]["timing"]["value"] == 3
+    assert "native_blas" in row["operands"] and "python" in row["operands"]
+    second["cells"][0]["operands"]["native_c_abi"]["output"] = {"sha256": "different"}
+    with pytest.raises(ValueError, match="Different native_c_abi output"):
+        _merge_compute_variants(first, second)
+
+
+def test_dataset_seed_does_not_imply_stochastic_operation_seed():
+    from comparison_data import seed_fields
+
+    random_method = {"seedParameters": ["seed"]}
+    assert seed_fields(random_method, {}, 47) == {"stochastic": True, "seedPolicy": "unrecorded", "seed": 47}
+    assert seed_fields(random_method, {"seed": 0}, 47) == {
+        "stochastic": True, "seedPolicy": "fixed", "seed": 47, "algorithmSeed": 0,
+    }
+    assert seed_fields({}, {}, 47) == {"seed": 47}

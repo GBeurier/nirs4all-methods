@@ -1,6 +1,8 @@
 """Add frozen-reference replays and native test receipts to the qualification view."""
 from pathlib import PurePosixPath
 
+from comparison_data import check_outcome, seed_fields
+
 
 def _reference_version(symbol, versions):
     if "::" in symbol:
@@ -28,6 +30,7 @@ def _replay(cell):
         product = comparison.get("output", "spectrum")
         row = {"name": f"Methods generic roles · {product}", "language": "Python",
                "version": binding.get("version"), "status": comparison["status"],
+               "referenceCheck": check_outcome(comparison["status"]),
                "note": comparison.get("reason") or
                        f"Elementwise allclose · rtol {comparison['rtol']:g} · atol {comparison['atol']:g}"}
         if comparison.get("max_absolute_delta") is not None:
@@ -41,12 +44,12 @@ def _replay(cell):
 
 def _receipt(cell):
     test = cell["test"]
-    witness = test.get("case") or test["suite"]
+    witness = test.get("case") or test.get("suite") or test["path"].split(":")[-1]
     kind = cell["source_kind"]
-    notes = [cell.get("witness"), cell.get("metric"), cell.get("fixture", {}).get("path"),
+    notes = [cell.get("witness"), cell.get("expected_output"), cell.get("metric"), cell.get("fixture", {}).get("path"),
              ", ".join(cell.get("scenario_ids", [])), test.get("path")]
     native_test = "suite" in test
-    row = {"name": test.get("suite") or "Methods generic roles", "language": "C++" if native_test else "Python",
+    row = {"name": test.get("suite") or "Methods Python binding", "language": "C++" if native_test else "Python",
            "status": cell["status"], "note": " · ".join(filter(None, notes))}
     scenario = {"id": f"test/{witness}", "label": f"{cell['operation']} · {witness}", "libraries": [], "variants": []}
     if native_test:
@@ -54,6 +57,8 @@ def _receipt(cell):
     else:
         scenario["variants"].append(row)
     if "fixture" in cell:
+        if cell["status"] in {"pass", "fail", "missing_or_failed"}:
+            row["referenceCheck"] = {"pass": "pass", "fail": "fail", "missing_or_failed": "unavailable"}[cell["status"]]
         scenario["reference"] = {"name": PurePosixPath(cell["fixture"]["path"]).name,
                                  "language": "Fixture", "status": kind.replace("_", " ")}
     return scenario
@@ -68,5 +73,6 @@ def add_family_evidence(view, evidence):
             raise ValueError(f"Unattributed family evidence: {cell['status']}")
         method = methods[cell["method"]]
         scenario = _replay(cell) if "operands" in cell else _receipt(cell)
+        scenario.update(seed_fields(method, cell.get("scenario", {}).get("parameters")))
         method["scenarios"].append(scenario)
     view["scenarioCount"] += len(evidence["cells"])

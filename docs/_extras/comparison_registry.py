@@ -1,6 +1,9 @@
 """Project registry fit-output evidence, keeping each operand's version and timing."""
 
 
+from comparison_data import check_outcome, seed_fields
+
+
 def _operand(key, data):
     versions = data.get("versions", {})
     native = key == "registry_pls4all"
@@ -49,12 +52,18 @@ def add_registry_evidence(view, evidence):
             row = measurements[comp["left"]]
             row["status"] += " · " + comp["status"]
             row["note"] = " · ".join(filter(None, [row["note"], comp.get("reason")]))
+            if comp.get("right") is not None and comp["left"] != comp["right"]:
+                row["nativeCheck" if comp["right"] == native_key else "referenceCheck"] = check_outcome(comp["status"])
             if comp.get("value") is not None and comp.get("right") is not None:
                 if comp["right"] not in (canonical, native_key):
                     raise ValueError(f"Unexpected comparison operand in {key}")
                 field = "nativeDelta" if comp["right"] == native_key else "referenceDelta"
-                row[field] = {"value": comp["value"], "metric": comp["metric"], "tolerance": comp.get("tolerance")}
+                metric = comp["metric"]
+                if comp.get("direction") == "higher_is_better":
+                    metric += " (higher is better)"
+                row[field] = {"value": comp["value"], "metric": metric, "tolerance": comp.get("tolerance")}
         method["scenarios"].append({
+            **seed_fields(method, case.get("parameters"), case.get("seed")),
             "id": case["id"], "label": f"Registry {key} · {case['rows']} × {case['features']} · seed {case['seed']} · {cell['status']}",
             "reference": measurements.get(canonical), "native": measurements.get(native_key),
             "libraries": [r for k, r in measurements.items() if k not in (canonical, native_key)], "variants": [],

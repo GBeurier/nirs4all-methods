@@ -20,6 +20,31 @@ OUTCOMES = {
 }
 
 
+CHECKS = {
+    "pass": "pass", "exact": "pass",
+    "divergence": "fail", "divergent": "fail", "drift": "fail", "invalid_output": "fail",
+    "cross_check": "informational", "related_comparison": "informational",
+}
+
+
+def check_outcome(status):
+    return CHECKS.get(status, "unavailable")
+
+
+def seed_fields(method, params=None, dataset_seed=None):
+    """Distinguish dataset generation from the stochastic operation itself."""
+    result = {"seed": dataset_seed} if isinstance(dataset_seed, int) else {}
+    names = method.get("seedParameters", [])
+    if names:
+        result.update(stochastic=True, seedPolicy="unrecorded")
+        for key in names:
+            value = (params or {}).get(key)
+            if isinstance(value, int) and not isinstance(value, bool):
+                result.update(algorithmSeed=value, seedPolicy="fixed")
+                break
+    return result
+
+
 def _measurement(column, cell, version_metadata):
     key = column["id"]
     metadata = dict(part.strip().split("=", 1) for part in version_metadata.split(";") if "=" in part)
@@ -47,6 +72,8 @@ def _measurement(column, cell, version_metadata):
         if basis == "reference" and cell.get("reference_parity_tolerance") is not None:
             delta["tolerance"] = cell["reference_parity_tolerance"]
         result["nativeDelta" if basis == "binding" else "referenceDelta"] = delta
+        result["nativeCheck" if basis == "binding" else "referenceCheck"] = check_outcome(
+            cell.get("binding_parity" if basis == "binding" else "reference_parity"))
     return result
 
 
@@ -91,7 +118,7 @@ def build_comparison(docs: Path, snapshot: dict) -> dict:
     for entry in index:
         key = entry["id"]
         methods[key] = {"id": key, "name": entry["name"],
-                        "family": entry["family"], "documentation": f"methods/{entry['page']}.html", "scenarios": []}
+                        "family": entry["family"], "seedParameters": entry.get("seedParameters", []), "documentation": f"methods/{entry['page']}.html", "scenarios": []}
     cols = {col["id"]: col for col in snapshot["columns"]}
     for row in snapshot["rows"]:
         algo = row["algo"]
@@ -105,7 +132,9 @@ def build_comparison(docs: Path, snapshot: dict) -> dict:
                                               "evidenceNote": "Historical operation ID. A unique current catalog ID is unconfirmed."})
             if page:
                 method["documentation"] = f"methods/{page}.html"
-        method["scenarios"].append(_scenario(row, cols, snapshot["versions"]))
+        scenario = _scenario(row, cols, snapshot["versions"])
+        scenario.update(seed_fields(method))
+        method["scenarios"].append(scenario)
     # Start with the project's headline PLS comparison, then measured methods and the catalog.
     ordered = sorted(methods.values(), key=lambda m: (m["id"] != "models.pls.pls_fit_simple", not m["scenarios"], m["name"], m["id"]))
     aliases = {s["id"].rsplit("-", 2)[0]: method["id"] for method in ordered for s in method["scenarios"]}
@@ -119,7 +148,7 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
         raise ValueError("Unsupported prediction evidence schema")
     index = json.loads((docs / "methods/comparison-index.json").read_text())
     methods = {m["id"]: {"id": m["id"], "name": m["name"],
-                          "family": m["family"], "documentation": f"methods/{m['page']}.html", "scenarios": []} for m in index}
+                          "family": m["family"], "seedParameters": m.get("seedParameters", []), "documentation": f"methods/{m['page']}.html", "scenarios": []} for m in index}
     if len(methods) != len(index):
         raise ValueError("Prediction evidence requires unique method IDs")
     for cell in evidence["cells"]:
@@ -127,9 +156,26 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
         measurements = {}
         for key, op in cell["operands"].items():
             m = {"name": op.get("library", key), "language": op.get("language", "Unrecorded"), "status": op["status"]}
-            if op.get("version"):
-                m["version"] = op["version"]
+            if op.get("linkage"):
+                m["name"] += f' ({op["linkage"]})'
+            version = op.get("version") or op.get("library_version")
+            if version:
+                m["version"] = version
+            elif op.get("native_version"):
+                m["version"] = f'engine {op["native_version"]}'
             notes = [op.get("predict_symbol"), op.get("reason")]
+            if op.get("native_abi_version"):
+                notes.append(f'ABI {op["native_abi_version"]}')
+            if op.get("language_version"):
+                notes.append(f'{m["language"]} {op["language_version"]}')
+            if "omp_num_threads" in op:
+                notes.append(f'Context threads {op["effective_threads"]}, '
+                             f'OpenMP limit {op["omp_num_threads"]}, BLAS limit {op["blas_num_threads"]}')
+                if op.get("library_revision"):
+                    notes.append(f'Source {op["library_revision"][:12]}')
+            if op.get("kernel_witness"):
+                witness = op["kernel_witness"]
+                notes.append(f'{witness["symbol"]}: {witness["status"]}')
             timing = op.get("timing")
             if timing:
                 if timing["unit"] != "ms":
@@ -146,9 +192,10 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
             if cmp["right"] not in {"native_c_abi", "sklearn"}:
                 raise ValueError(f"Unknown comparison operand {cmp['right']}")
             field = "nativeDelta" if cmp["right"] == "native_c_abi" else "referenceDelta"
+            left["nativeCheck" if field == "nativeDelta" else "referenceCheck"] = check_outcome(cmp["status"])
             if cmp.get("value") is not None:
                 left[field] = {"value": cmp["value"], "metric": cmp["metric"], "tolerance": cmp["tolerance"]}
-            verdict = f"{cmp['right']}: {cmp['status']}"
+            verdict = f"{measurements[cmp['right']]['name']}: {cmp['status']}"
             left["status"] = f"{left['status']} · {verdict}"
         method = methods[cell["catalog_id"]]
         details = [case["distribution"], f'{case["train_rows"]} × {case["features"]}', f'seed {case["seed"]}']
@@ -158,6 +205,7 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
             details.append("row-padded")
         details.extend(["held-out prediction", cell["status"]])
         method["scenarios"].append({
+            **seed_fields(method, case.get("parameters"), case["seed"]),
             "id": case["id"], "label": " · ".join(details),
             "reference": measurements.get("sklearn"), "native": measurements.get("native_c_abi"),
             "libraries": [], "variants": [value for key, value in measurements.items() if key not in {"sklearn", "native_c_abi"}],

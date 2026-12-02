@@ -3241,7 +3241,12 @@ def main() -> None:
         label = title_line.partition(" — ")[2].replace("`", "").strip()
         if not label or label.startswith("n4m."):
             label = mid.rsplit(".", 1)[-1].replace("_", " ")
-        comparison_index.append({"id": mid, "family": m["category"], "page": page, "name": label})
+        entry = {"id": mid, "family": m["category"], "page": page, "name": label}
+        seed_params = [param["name"] for param in (m.get("estimator") or {}).get("params", [])
+                       if param["name"] in {"seed", "random_seed", "random_state"}]
+        if seed_params:
+            entry["seedParameters"] = seed_params
+        comparison_index.append(entry)
     (out_dir / "comparison-index.json").write_text(
         json.dumps(comparison_index, indent=2) + "\n", encoding="utf-8")
     (out_dir / "coverage.md").write_text(

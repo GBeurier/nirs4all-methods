@@ -25,18 +25,56 @@ def _write(path, obj):
     path.write_text(json.dumps(obj, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
 
 
+def _merge_compute_variants(predictions, builds):
+    """Join independently timed runs only when their inputs, configuration and common outputs agree."""
+    cells = list(predictions["cells"])
+    by_id = {(c["catalog_id"], c["scenario"]["id"]): i for i, c in enumerate(cells)}
+    for variant in builds["cells"]:
+        case = variant["scenario"]
+        position = by_id.get((variant["catalog_id"], case["id"]))
+        if position is None:
+            cells.append(variant)
+            continue
+        original = cells[position]
+        base = original["scenario"]
+        if variant["operation"] != original["operation"] or case != base:
+            raise ValueError(f"Different parameters or input arrays for shared scenario {case['id']}")
+        shared = original["operands"].keys() & variant["operands"].keys()
+        if "native_c_abi" not in shared:
+            raise ValueError(f"No common portable operand for {case['id']}")
+        for key in shared:
+            original_output = original["operands"][key].get("output")
+            repeated_output = variant["operands"][key].get("output")
+            if not original_output or original_output != repeated_output:
+                raise ValueError(f"Different {key} output in compute profile for {case['id']}")
+        operands = {**variant["operands"], **original["operands"]}
+        baseline = dict(variant["operands"]["native_c_abi"])
+        baseline["library"] = f'{baseline["library"]} (variant timing run)'
+        operands["variant_portable"] = baseline
+        # Both raw files retain their own baseline timings. Output equality
+        # above permits the same numerical operand for the published deltas.
+        edges = original["comparisons"] + [edge for edge in variant["comparisons"] if edge["left"] not in shared]
+        status = original["status"] if original["status"] == variant["status"] else f'{original["status"]} / {variant["status"]}'
+        cells[position] = {**original, "operands": operands, "comparisons": edges, "status": status}
+    return {**predictions, "cells": cells}
+
+
 def presentation(docs, raw, key, companions=None):
     """Build the same labelled view for standalone export and the Sphinx site."""
     if key == "predict":
-        data = build_predict_comparison(docs, raw)
+        variants = (companions or {}).get("compute-variants-evidence-v1.json")
+        display = _merge_compute_variants(raw, variants[0]) if variants else raw
+        data = build_predict_comparison(docs, display)
         data["sources"] = []
         for source, (receipt, _) in (companions or {}).items():
             if source == "family-evidence-v1.json":
                 add_family_evidence(data, receipt)
                 label = "Family receipts"
-            else:
+            elif source == "registry-evidence-v1.json":
                 add_registry_evidence(data, receipt)
                 label = "Registry receipts"
+            else:
+                label = "CPU build variant receipts"
             data["sources"].append({"name": label, "path": source})
         data["methods"].sort(key=lambda m: (m["id"] != "models.pls.pls_regression", not m["scenarios"], m["name"], m["id"]))
         prefix = "Development preview" if raw["source_dirty"] else f"Source {raw['release_sha'][:12]}"
@@ -126,7 +164,11 @@ def load_qualification(path, families=None, registry=None):
     """Read the prediction manifest and same-revision companion receipts."""
     evidence = json.loads(path.read_text())
     companions = {}
-    for filename, explicit in (("family-evidence-v1.json", families), ("registry-evidence-v1.json", registry)):
+    for filename, explicit in (
+        ("family-evidence-v1.json", families),
+        ("registry-evidence-v1.json", registry),
+        ("compute-variants-evidence-v1.json", None),
+    ):
         source = Path(explicit) if explicit else path.with_name(filename)
         if not explicit and not source.is_file():
             continue
