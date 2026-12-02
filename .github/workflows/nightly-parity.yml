@@ -1,27 +1,18 @@
-# .github/workflows/nightly-parity.yml — full registry parity sweep (non-blocking).
-#
-# PRODUCTION_AUDIT §11 A1: the per-PR gate (cross-binding-parity.yml) proves the
-# C++/binding self surface plus the 7 scikit-learn-canonical methods live. This
-# scheduled job runs the COMPLETE registry sweep (every MethodSpec at its own
-# cell) and uploads full_matrix.csv as an artifact. It is informational only —
-# it never blocks a merge. Only the Python reference layer is provisioned
-# (scikit-learn + the small pure-Python donors); R / Octave / nirs4all donors
-# are out of scope here (heavy toolchains) and surface as honest failed rows in
-# the matrix rather than being silently hidden.
+# The full registry sweep is a diagnostic; required PR cells are checked by
+# Cross-binding parity. Every absent registry method or failed evidence export
+# fails this workflow. Optional reference gaps are visible in the receipts.
 name: Nightly parity sweep
 
 on:
+  push:
+    branches: [main, 'rc/**']
   schedule:
-    # 03:30 UTC daily. Cron is UTC; pick an off-peak hour for the shared runner.
     - cron: "30 3 * * *"
   workflow_dispatch: {}
 
 jobs:
   full-registry-sweep:
-    runs-on: ubuntu-22.04
-    # Generous ceiling: the full registry sweep with cold sklearn/ensemble cells
-    # at 1 thread runs well under an hour locally; cap so a hung cell cannot
-    # pin the runner indefinitely.
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       OPENBLAS_NUM_THREADS: "1"
@@ -30,82 +21,143 @@ jobs:
       NUMEXPR_NUM_THREADS: "1"
       PYTHONHASHSEED: "0"
       N4M_R_ENV_NOWARN: "1"
+      PLS4ALL_LIB_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
+      N4M_LIB_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
+      N4M_LIBRARY_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
+      N4M_LIB_DIR: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src
+      N4M_GENERATED_DIR: ${{ github.workspace }}/build/ci-linux-gcc12-release/generated
+      LD_LIBRARY_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src
     steps:
       - uses: actions/checkout@v7.0.0
-
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v6.3.0
+      - uses: actions/setup-python@v6.3.0
         with:
           python-version: "3.11"
 
-      - name: Install build toolchain
+      - uses: actions/setup-node@v6.4.0
+        with:
+          node-version: "20"
+          package-manager-cache: false
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.3.3"
+
+      - name: Install build toolchain and Octave
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-12 g++-12 ninja-build cmake
-
-      - name: Build libn4m (Linux gcc-12 Release)
+          sudo apt-get install -y --no-install-recommends \
+            gcc-12 g++-12 ninja-build cmake octave octave-dev libuv1-dev libcurl4-openssl-dev
+      - name: Build native endpoints and tests
         run: |
-          cmake --preset ci-linux-gcc12-release
+          cmake --preset ci-linux-gcc12-release -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$GITHUB_SHA"
           cmake --build --preset ci-linux-gcc12-release --parallel
-
-      - name: Install Python binding + reference deps
+      - name: Install locked references and Python binding
         run: |
-          python -m pip install --upgrade pip
-          pip install -e bindings/python
-          # Python reference layer only (no R/Octave/nirs4all). Mirrors the
-          # Python branch of scripts/setup_parity_references.sh (both omit
-          # `auswahl`): that package was withdrawn from PyPI and its upstream repo
-          # deleted, so it is no longer installable on any Python. Listing it in
-          # the same atomic `pip install` aborted the whole resolve and skipped
-          # the sweep.
-          # The four auswahl-backed selectors (vissa_select, random_frog_select,
-          # vip_spa_select, irf_select) import it lazily, so they now surface as
-          # honest not_available rows in the matrix — see
-          # benchmarks/cross_binding/reclassify_composites.py.
-          pip install "scikit-learn" numpy scipy "pyswarms" \
-                      "tensorly" "ikpls" "diPLSlib==2.5.0"
+          python -m pip install -r parity/environments/env-py-registry-v1/requirements.lock
+          python -m pip install -e bindings/python pytest
 
-      - name: Full registry parity sweep (every method, registry cells)
-        # The orchestrator's 'dev-release' build slot is pointed at the CI build
-        # (both plain Release => identical numbers). --algorithms all expands to
-        # the whole MethodSpec catalog; --registry-cells uses each method's own
-        # (n_samples, n_features). main() always exits 0, so this never fails the
-        # job; the matrix CSV carries the verdicts.
+      - name: Build and stage WASM npm binding
         run: |
-          mkdir -p build
+          cmake --preset emscripten -DN4M_BUILD_GIT_REVISION="$GITHUB_SHA"
+          cmake --build --preset emscripten --target n4m_wasm --parallel
+          npm --prefix bindings/js ci
+          npm --prefix bindings/js run build
+          npm --prefix bindings/js run stage:wasm
+
+      - name: Build linked and dynamic Rust binding drivers
+        run: |
+          cargo build --locked -p n4m --example qualify_predict --target-dir /tmp/n4m-rust-linked
+          cargo build --locked -p n4m --no-default-features --features dynamic \
+            --example qualify_predict --target-dir /tmp/n4m-rust-dynamic
+
+      - name: Install R binding and optional donor packages
+        env:
+          N4M_R_LINK_PREBUILT: "1"
+        run: |
+          R CMD INSTALL --preclean --no-multiarch --no-staged-install bindings/r/n4m
+          Rscript --vanilla parity/environments/registry-r-v1.R
+          Rscript --vanilla -e 'stopifnot(requireNamespace("jsonlite", quietly=TRUE))'
+
+      - name: Build the Octave role-pipeline MEX
+        env:
+          N4M_INCLUDE_DIR: ${{ github.workspace }}/cpp/include
+        run: |
+          octave-cli --no-gui --quiet --norc --eval \
+            "addpath('bindings/matlab'); build_mex({'n4m_role_pipeline_mex','n4m_version_mex'});"
+
+      - name: Record family fixture and native-invariant receipts
+        run: |
+          python -m benchmarks.cross_binding.family_evidence \
+            --preset ci-linux-gcc12-release --out /tmp/qualification-evidence
+
+      - name: Record release-sized held-out prediction evidence
+        env:
+          OCTAVE_PATH: ${{ github.workspace }}/bindings/matlab
+        run: |
+          python -m benchmarks.cross_binding.qualify_predict --profile release \
+            --native build/ci-linux-gcc12-release/bench/cpp/n4m_qualify_predict \
+            --bindings python r js_wasm octave rust_linked rust_dynamic \
+            --rust-linked /tmp/n4m-rust-linked/debug/examples/qualify_predict \
+            --rust-dynamic /tmp/n4m-rust-dynamic/debug/examples/qualify_predict \
+            --out /tmp/qualification-evidence
+
+      - name: Execute the complete live registry inventory
+        run: |
           ln -sfn ci-linux-gcc12-release build/dev-release
-          python benchmarks/cross_binding/orchestrator.py \
+          ln -sfn ci-linux-gcc12-release build/blas-omp
+          python -u benchmarks/cross_binding/orchestrator.py \
             --algorithms all --registry-cells --threads 1 \
-            --libn4m-build dev-release \
-            --canonical-pls4all-only \
-            --reference-backends registry \
-            --n-runs 1 --workers 1 --timeout 600 \
-            --flush-each-cell \
-            --out-csv benchmarks/cross_binding/results/nightly_matrix.csv
-
-      - name: Summarise the nightly matrix
-        if: always()
+            --libn4m-build dev-release --canonical-pls4all-only \
+            --reference-backends registry --live-reference-only \
+            --n-runs 1 --workers 1 --timeout 120 --flush-each-cell \
+            --out-csv /tmp/nightly-registry.csv
+      - name: Export release-specific registry receipts
         run: |
-          python - <<'PY'
-          from pathlib import Path
-          from benchmarks.cross_binding.orchestrator import load_existing_records
-          rows = load_existing_records(Path("benchmarks/cross_binding/results/nightly_matrix.csv"))
-          binding = [r for r in rows if r.get("kind") in ("n4m_core", "pls4all_binding")]
-          passed = [r for r in binding if r.get("reference_parity_ok") is True]
-          failed = [r for r in binding if r.get("reference_parity_ok") is False]
-          info   = [r for r in binding if r.get("reference_parity_ok") is None]
-          print(f"n4m methods: {len(binding)}  pass={len(passed)}  fail={len(failed)}  informational={len(info)}")
-          for r in failed:
-              print(f"  DIVERGED {r['algorithm']:24s} rmse_rel={r.get('reference_parity_rmse_rel')}"
-                    f" tol={r.get('reference_parity_tolerance')} {r.get('reference_parity_note','')}")
-          PY
-
-      - name: Upload nightly parity matrix
+          python catalog/scripts/render_profile_crosswalk.py --output /tmp/qualification-crosswalk.json
+          python -m benchmarks.cross_binding.registry_evidence \
+            --csv /tmp/nightly-registry.csv --crosswalk /tmp/qualification-crosswalk.json \
+            --out /tmp/qualification-evidence
+      - name: Report executed catalog coverage
+        run: |
+          python -m benchmarks.cross_binding.verify_release_evidence /tmp/qualification-evidence \
+            --crosswalk /tmp/qualification-crosswalk.json --revision "$GITHUB_SHA" --report-only
+      - name: Upload qualification evidence
         if: always()
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: nightly-parity-matrix
-          path: |
-            benchmarks/cross_binding/results/nightly_matrix.csv
+          name: methods-qualification-evidence
+          path: /tmp/qualification-evidence
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error
+
+  release-evidence-check:
+    if: github.event_name == 'push'
+    needs: full-registry-sweep
+    runs-on: ubuntu-24.04
+    env:
+      N4M_R_ENV_NOWARN: "1"
+    steps:
+      - uses: actions/checkout@v7.0.0
+      - uses: actions/setup-python@v6.3.0
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v8.0.1
+        with:
+          name: methods-qualification-evidence
+          path: /tmp/qualification-evidence
+      - name: Require complete candidate evidence
+        run: |
+          python -m pip install numpy pyyaml
+          python catalog/scripts/render_profile_crosswalk.py --output /tmp/qualification-crosswalk.json
+          python -m benchmarks.cross_binding.verify_release_evidence /tmp/qualification-evidence \
+            --crosswalk /tmp/qualification-crosswalk.json --revision "$GITHUB_SHA"
+      - name: Upload qualification coverage report
+        if: always()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: methods-release-coverage
+          path: /tmp/qualification-evidence/coverage-v1.json
+          if-no-files-found: error

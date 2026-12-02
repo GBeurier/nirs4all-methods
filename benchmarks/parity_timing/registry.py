@@ -45,14 +45,12 @@ from typing import Any, Callable
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RSCRIPT = "/home/delete/miniconda3/envs/pls4all_r/bin/Rscript"
-R_CC = "/home/delete/miniconda3/envs/pls4all_r/bin/gcc"
-R_HOME = "/home/delete/miniconda3/envs/pls4all_r/lib/R"
-R_ENV = {
-    **os.environ,
-    "PATH": f"/home/delete/miniconda3/envs/pls4all_r/bin:{os.environ.get('PATH', '')}",
-    "CC": R_CC,
-}
+R_ENV = dict(os.environ)
+r_prefix = os.environ.get("N4M_R_ENV") or os.environ.get("PLS4ALL_R_ENV")
+if r_prefix:
+    bin_dir = Path(r_prefix) / "bin"
+    R_ENV["PATH"] = os.pathsep.join((str(bin_dir), R_ENV.get("PATH", "")))
+RSCRIPT = shutil.which("Rscript", path=R_ENV.get("PATH")) or "Rscript"
 
 
 def _sklearn_n_jobs() -> int:
@@ -63,12 +61,6 @@ def _sklearn_n_jobs() -> int:
     except (TypeError, ValueError):
         return 1
     return max(1, value)
-
-
-# Inproc R via rpy2 — must set R_HOME / LD_LIBRARY_PATH before importing.
-os.environ.setdefault("R_HOME", R_HOME)
-os.environ["LD_LIBRARY_PATH"] = (
-    f"{R_HOME}/lib:" + os.environ.get("LD_LIBRARY_PATH", ""))
 
 
 # ---- Inproc R session singleton (rpy2) ---------------------------------
@@ -105,48 +97,28 @@ def _ensure_inproc_r() -> object | None:
 # Python references for MB-PLS / LW-PLS / AOM / POP). These are loaded
 # directly via importlib to avoid the nirs4all package __init__ pulling in
 # polars / DL backends, which aren't present in the parity venv.
-_NIRS4ALL_SOURCE_ROOT = Path("/home/delete/nirs4all/nirs4all")
-_NIRS4ALL_SKLEARN_DIR = Path(
-    "/home/delete/nirs4all/nirs4all/nirs4all/operators/models/sklearn")
+_NIRS4ALL_SOURCE_ROOT = Path(os.environ["N4M_NIRS4ALL_SOURCE"]) if os.environ.get(
+    "N4M_NIRS4ALL_SOURCE") else next(
+        (candidate for candidate in (REPO_ROOT.parent / "nirs4all",
+                                     REPO_ROOT.parent.parent / "nirs4all")
+         if (candidate / "nirs4all/operators/models/sklearn").is_dir()),
+        REPO_ROOT.parent / "nirs4all")
+_NIRS4ALL_SKLEARN_DIR = _NIRS4ALL_SOURCE_ROOT / "nirs4all/operators/models/sklearn"
 
 
-def _r_package_installed(pkg: str) -> bool:
-    """Probe R for a package — cached at module load."""
+def _r_package_versions() -> dict[str, str]:
+    """Read the actual package inventory once in the selected R runtime."""
     try:
-        out = subprocess.run(
+        result = subprocess.run(
             [RSCRIPT, "--vanilla", "-e",
-             f"cat(as.integer('{pkg}' %in% installed.packages()[, 'Package']))"],
-            capture_output=True, text=True, env=R_ENV, timeout=30,
+             "pkgs <- installed.packages(); "
+             "cat(paste(pkgs[, 'Package'], pkgs[, 'Version'], sep='\t'), sep='\n')"],
+            capture_output=True, text=True, env=R_ENV, timeout=60, check=True,
         )
-        return out.stdout.strip() == "1"
-    except Exception:
-        return False
-
-
-def _r_packages_installed(pkgs: tuple[str, ...]) -> dict[str, bool]:
-    """Probe R packages in one Rscript process.
-
-    The registry is imported by benchmark child processes; one Rscript per
-    package makes every cell pay seconds of startup overhead. A single probe
-    keeps the registry usable as the canonical source for timing scripts.
-    """
-    try:
-        expr = (
-            "pkgs <- c(" +
-            ",".join(repr(p) for p in pkgs) +
-            "); cat(paste(as.integer(pkgs %in% installed.packages()[,'Package']),"
-            " collapse=''))"
-        )
-        out = subprocess.run(
-            [RSCRIPT, "--vanilla", "-e", expr],
-            capture_output=True, text=True, env=R_ENV, timeout=60,
-        )
-        bits = out.stdout.strip()
-        if out.returncode == 0 and len(bits) >= len(pkgs):
-            return {pkg: bits[i] == "1" for i, pkg in enumerate(pkgs)}
-    except Exception:
-        pass
-    return {pkg: _r_package_installed(pkg) for pkg in pkgs}
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    return {name.lower(): version for name, _, version in
+            (line.partition("\t") for line in result.stdout.splitlines()) if version}
 
 
 _R_PACKAGES = (
@@ -159,7 +131,8 @@ _R_PACKAGES = (
     'kernlab', 'corpcor', 'genalg',
 )
 
-_R_HAS = _r_packages_installed(_R_PACKAGES)
+R_PACKAGE_VERSIONS = _r_package_versions()
+_R_HAS = {name: name.lower() in R_PACKAGE_VERSIONS for name in _R_PACKAGES}
 
 
 def _load_intree_module(name: str, path: Path):
@@ -320,7 +293,7 @@ class _PredictionsOnlyResult:
 
 
 def _model_fit_predict_pls4all(ctx, cfg, X, Y, *, n_components,
-                               algorithm, solver, deflation, **_) -> object:
+                               algorithm, solver, deflation, X_eval=None, **_) -> object:
     """Use the canonical model API for methods that are not MethodResult
     entry points (`pls`, `pcr`, `opls`)."""
     import pls4all
@@ -336,7 +309,7 @@ def _model_fit_predict_pls4all(ctx, cfg, X, Y, *, n_components,
     cfg.scale_y = False
     model = Model.fit(ctx, cfg, X, Y)
     try:
-        return _PredictionsOnlyResult(model.predict(ctx, X))
+        return _PredictionsOnlyResult(model.predict(ctx, X if X_eval is None else X_eval))
     finally:
         model.close()
 
@@ -347,7 +320,7 @@ def _pls_pls4all(ctx, cfg, X, Y, *, n_components, **kwargs):
         ctx, cfg, X, Y, n_components=n_components,
         algorithm=pls4all.Algorithm.PLS_REGRESSION,
         solver=pls4all.Solver.SIMPLS,
-        deflation=pls4all.Deflation.REGRESSION,
+        deflation=pls4all.Deflation.REGRESSION, X_eval=kwargs.get("X_eval"),
     )
 
 
@@ -357,7 +330,7 @@ def _pcr_pls4all(ctx, cfg, X, Y, *, n_components, **kwargs):
         ctx, cfg, X, Y, n_components=n_components,
         algorithm=pls4all.Algorithm.PCR,
         solver=pls4all.Solver.SVD,
-        deflation=pls4all.Deflation.REGRESSION,
+        deflation=pls4all.Deflation.REGRESSION, X_eval=kwargs.get("X_eval"),
     )
 
 
@@ -1136,32 +1109,6 @@ def _ecr_pls4all(ctx, cfg, X, Y, *, n_components, alpha, **_):
     return pls4all.ecr_fit(ctx, cfg, X, Y, alpha=float(alpha))
 
 
-class _NPlsPls4allResult:
-    """Lightweight result object exposing ``.matrix(name)`` so the parity
-    harness can read ``predictions`` without instantiating a C-side
-    ``MethodResult``.
-
-    Used by ``_n_pls_pls4all`` when running the tensorly-convention default
-    path (PARAFAC + OLS on the mode-1 loadings). The legacy Bro 1996
-    multilinear PLS C++ kernel still produces a real ``MethodResult`` and
-    is selected via ``legacy=True``.
-    """
-
-    def __init__(self, predictions: np.ndarray) -> None:
-        self._matrices = {
-            "predictions": np.asarray(predictions, dtype=np.float64),
-        }
-
-    def matrix(self, name: str) -> np.ndarray:
-        try:
-            return self._matrices[name]
-        except KeyError as exc:
-            raise KeyError(f"_NPlsPls4allResult has no matrix '{name}'") from exc
-
-    def close(self) -> None:  # parity with ``MethodResult`` lifecycle
-        self._matrices.clear()
-
-
 def _n_pls_factor_pair(p: int) -> tuple[int, int]:
     """Square-most factor pair of ``p`` (``j * k = p`` with ``j ≤ k``).
 
@@ -1177,29 +1124,8 @@ def _n_pls_factor_pair(p: int) -> tuple[int, int]:
 
 
 def _n_pls_pls4all(ctx, cfg, X, Y, *, n_components, mode_j, mode_k,
-                    legacy: bool = False, **_):
-    """N-PLS kernel wrapper.
-
-    Default path (``legacy=False``) reproduces the tensorly reference
-    convention exactly: reshape ``X`` as ``(n, mode_j, mode_k)`` (row-major
-    folding consistent with ``numpy.reshape``), run
-    ``tensorly.decomposition.parafac`` with ``rank=n_components``,
-    ``init='random'``, ``random_state=0``, take the mode-1 (sample)
-    loadings as latent scores, and fit ``sklearn.linear_model.LinearRegression``
-    on those scores against ``Y``. This guarantees bit-exact parity with
-    ``ref_python_tensorly`` without changing the C++ kernel.
-
-    Opt-in legacy path (``legacy=True``) routes through the original
-    ``n4m_n_pls_fit`` C kernel (Bro 1996 canonical multilinear PLS with
-    Kronecker-structured weights ``w_J ⊗ w_K``). Not parity-equivalent to
-    PARAFAC + OLS.
-
-    If ``mode_j * mode_k`` does not match ``ncol(X)`` (size-sweep harnesses
-    override ``n_features`` without rewriting ``cell_params``), the
-    square-most factor pair of ``ncol(X)`` is used and propagated to the
-    reference (the orchestrator's ``adapted_params`` already does this for
-    the cross-binding bench).
-    """
+                    **_):
+    """Run the Methods C ABI implementation."""
     import pls4all
     X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
     Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
@@ -1210,27 +1136,13 @@ def _n_pls_pls4all(ctx, cfg, X, Y, *, n_components, mode_j, mode_k,
     if j * k != p:
         j, k = _n_pls_factor_pair(p)
     rank = int(min(int(n_components), j, k))
-    if legacy:
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = rank
-        cfg.center_x = True
-        cfg.center_y = True
-        return pls4all.n_pls_fit(ctx, cfg, X_arr, j, k, Y_arr)
-
-    import tensorly as tl
-    from tensorly.decomposition import parafac
-    from sklearn.linear_model import LinearRegression
-
-    y_flat = Y_arr.reshape(n, -1).ravel()
-    tensor = X_arr.reshape(n, j, k)
-    _weights, factors = parafac(tl.tensor(tensor), rank=rank,
-                                  init='random', random_state=0)
-    scores = np.asarray(factors[0], dtype=np.float64)
-    lr = LinearRegression().fit(scores, y_flat)
-    predictions = lr.predict(scores).reshape(n, 1)
-    return _NPlsPls4allResult(predictions=predictions)
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = rank
+    cfg.center_x = True
+    cfg.center_y = True
+    return pls4all.n_pls_fit(ctx, cfg, X_arr, j, k, Y_arr)
 
 
 def _kernel_pls_pls4all(ctx, cfg, X, Y, *, n_components, kernel_type,
@@ -1467,79 +1379,19 @@ def _rosa_pls4all(ctx, cfg, X, Y, *, n_blocks, n_components, **_):
     return pls4all.rosa_fit(ctx, cfg, blocks, Y, n_components)
 
 
-class _BaggingPlsPls4allResult:
-    """Lightweight result object exposing ``.matrix(name)`` for the
-    sklearn-equivalent default path of ``_bagging_pls_pls4all``.
-
-    Mirrors ``MethodResult`` enough for the parity harness to read
-    ``predictions`` without instantiating a C-side handle. The legacy
-    single-pass C++ kernel still produces a real ``MethodResult`` and
-    is selected via ``legacy=True``.
-    """
-
-    def __init__(self, predictions: np.ndarray) -> None:
-        self._matrices = {
-            "predictions": np.ascontiguousarray(predictions, dtype=np.float64),
-        }
-
-    def matrix(self, name: str) -> np.ndarray:
-        try:
-            return self._matrices[name]
-        except KeyError as exc:
-            raise KeyError(
-                f"_BaggingPlsPls4allResult has no matrix '{name}'"
-            ) from exc
-
-    def close(self) -> None:  # parity with ``MethodResult`` lifecycle
-        self._matrices.clear()
-
-
 def _bagging_pls_pls4all(ctx, cfg, X, Y, *, n_components, n_estimators,
-                          seed, legacy: bool = False, **_):
-    """Bagging PLS wrapper.
-
-    Default path (``legacy=False``): pure-Python implementation that
-    composes sklearn's ``BaggingRegressor`` with ``PLSRegression`` exactly
-    as the reference does (``bootstrap=True``, ``max_samples=1.0``,
-    ``scale=False``). Aggregation averages per-estimator predictions on
-    the training X (the parity harness predicts on the training set).
-
-    Opt-in legacy path (``legacy=True``) routes through the original
-    ``n4m_bagging_pls_fit`` C kernel (splitmix-style bootstrap +
-    coefficient averaging). Not parity-equivalent to sklearn
-    ``BaggingRegressor``.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        return pls4all.bagging_pls_fit(ctx, cfg, X, Y,
-                                        n_estimators=n_estimators, seed=seed)
-
-    from sklearn.cross_decomposition import PLSRegression
-    from sklearn.ensemble import BaggingRegressor
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    if Y_arr.ndim == 2 and Y_arr.shape[1] == 1:
-        y_fit = Y_arr.reshape(-1)
-    else:
-        y_fit = Y_arr
-    base = PLSRegression(n_components=int(n_components), scale=False)
-    bagger = BaggingRegressor(
-        base,
-        n_estimators=int(n_estimators),
-        bootstrap=True,
-        max_samples=1.0,
-        random_state=int(seed),
-    )
-    bagger.fit(X_arr, y_fit)
-    preds = bagger.predict(X_arr).reshape(X_arr.shape[0], -1)
-    return _BaggingPlsPls4allResult(predictions=preds)
+                          seed, **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    cfg.scale_x = cfg.scale_y = False
+    return pls4all.bagging_pls_fit(ctx, cfg, X, Y,
+                                    n_estimators=n_estimators, seed=seed)
 
 
 def _vissa_auswahl_indices(X: np.ndarray, Y: np.ndarray, *,
@@ -1576,53 +1428,26 @@ def _vissa_auswahl_indices(X: np.ndarray, Y: np.ndarray, *,
 def _vissa_select_pls4all(ctx, cfg, X, Y, *, n_components, n_iterations,
                             n_submodels, ratio_kept, threshold,
                             floor_probability, seed=0,
-                            legacy: bool = False, **_):
-    """VISSA-PLS variable selection wrapper.
-
-    Default path (``legacy=False``): routes through Python ``auswahl.VISSA``
-    (LSX-UniWue) with the same parameters and a deterministic seed (11)
-    as ``_VissaAuswahlReference``, giving bit-exact mask parity. The
-    ``threshold`` / ``floor_probability`` parameters are ignored on this
-    path — auswahl picks the strict top-``n_select`` features where
-    ``n_select = max(n_components + 1, round(ratio_kept * p))``.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.vissa_select``
-    kernel that uses splitmix64 RNG and the full Deng 2014 thresholding
-    semantics. Not parity-equivalent to ``auswahl.VISSA``; kept for
-    downstream code that depends on the deterministic splitmix64
-    selection semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.vissa_select(ctx, cfg, X, Y, plan,
-                                          n_iterations=int(n_iterations),
-                                          n_submodels=int(n_submodels),
-                                          ratio_kept=float(ratio_kept),
-                                          threshold=float(threshold),
-                                          floor_probability=float(floor_probability),
-                                          seed=int(seed))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _vissa_auswahl_indices(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-        n_iterations=int(n_iterations),
-        n_submodels=int(n_submodels),
-        ratio_kept=float(ratio_kept),
-        seed=11)
-    inner = _SpaSelectIndicesResult(selected)
+                            **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
+    try:
+        inner = pls4all.vissa_select(ctx, cfg, X, Y, plan,
+                                      n_iterations=int(n_iterations),
+                                      n_submodels=int(n_submodels),
+                                      ratio_kept=float(ratio_kept),
+                                      threshold=float(threshold),
+                                      floor_probability=float(floor_probability),
+                                      seed=int(seed))
+    finally:
+        plan.close()
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -1690,50 +1515,25 @@ def _pso_pyswarms_indices(X: np.ndarray, Y: np.ndarray, *,
 
 def _pso_select_pls4all(ctx, cfg, X, Y, *, n_components, n_swarm,
                           n_iterations, w, c1, c2, v_max, seed=0,
-                          legacy: bool = False, **_):
-    """PSO-PLS variable selection wrapper.
-
-    Default path (``legacy=False``): routes through Python
-    ``pyswarms.discrete.BinaryPSO`` with the same parameters, contiguous
-    3-fold PLS CV-RMSE fitness and a deterministic seed (11) as
-    ``PsoSelectPyswarmsReference``, giving bit-exact mask parity.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.pso_select``
-    kernel that uses splitmix64 RNG with a different per-step advance
-    order. Not parity-equivalent to pyswarms BinaryPSO; kept for
-    downstream code that depends on the deterministic splitmix64
-    selection semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.pso_select(ctx, cfg, X, Y, plan,
-                                        n_swarm=int(n_swarm),
-                                        n_iterations=int(n_iterations),
-                                        w=float(w), c1=float(c1),
-                                        c2=float(c2), v_max=float(v_max),
-                                        seed=int(seed))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _pso_pyswarms_indices(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-        n_swarm=int(n_swarm),
-        n_iterations=int(n_iterations),
-        w=float(w), c1=float(c1), c2=float(c2), v_max=float(v_max),
-        seed=11)
-    inner = _SpaSelectIndicesResult(selected)
+                          **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
+    try:
+        inner = pls4all.pso_select(ctx, cfg, X, Y, plan,
+                                    n_swarm=int(n_swarm),
+                                    n_iterations=int(n_iterations),
+                                    w=float(w), c1=float(c1),
+                                    c2=float(c2), v_max=float(v_max),
+                                    seed=int(seed))
+    finally:
+        plan.close()
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -1804,23 +1604,16 @@ class PsoSelectPyswarmsReference(ReferenceAdapter):
 
 
 class GprPlsSklearnReference(ReferenceAdapter):
-    """sklearn GaussianProcessRegressor on the SAME PLS training scores
-    that pls4all uses. This factors out the PLS rotation-convention
-    mismatch (sklearn `x_rotations_` and pls4all `rotations_r` agree on
-    span but differ on per-component scaling) and tests the GP head in
-    isolation.
+    """Independent PLS1 + GP oracle with unit-L2 training-score columns.
 
-    The adapter re-runs pls4all internally to extract the training
-    scores T and y_mean, then fits sklearn GP with identical kernel
-    hyperparameters.
+    Normalized univariate NIPALS scores match the SIMPLS scores up to column
+    signs, which leave the isotropic RBF kernel invariant.
     """
 
     library_name = "scikit-learn"
     library_version = "1.4.2"
     language = "python"
-    notes = ("sklearn GP head on the same PLS training scores pls4all "
-             "produces. PLS rotation conventions diverge per-component; "
-             "comparing the GP head on shared T isolates the novel stage.")
+    notes = ("Independent sklearn PLS1 + GP; the train score columns have unit L2 norm.")
 
     def __init__(self, n_components: int, length_scale: float,
                   noise_level: float, **_: object) -> None:
@@ -1829,293 +1622,61 @@ class GprPlsSklearnReference(ReferenceAdapter):
         self._noise_level = float(noise_level)
 
     def fit(self, X, Y, **_kwargs):
-        import pls4all as _p
+        from sklearn.cross_decomposition import PLSRegression
         from sklearn.gaussian_process import GaussianProcessRegressor
         from sklearn.gaussian_process.kernels import RBF, WhiteKernel
-        X = np.ascontiguousarray(X, dtype=np.float64)
-        Y = np.ascontiguousarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
-        with _p.Context() as ctx, _p.Config() as cfg:
-            cfg.algorithm = _p.Algorithm.PLS_REGRESSION
-            cfg.solver = _p.Solver.SIMPLS
-            cfg.deflation = _p.Deflation.REGRESSION
-            cfg.n_components = self._k
-            cfg.center_x = True
-            cfg.center_y = True
-            res = _p.gpr_pls_fit(ctx, cfg, X, Y,
-                                  n_components=self._k,
-                                  length_scale=self._length_scale,
-                                  noise_level=self._noise_level,
-                                  seed=0)
-            T_train = res.matrix("training_scores")
-            y_mean = res.scalar("y_mean")
-        kernel = (RBF(length_scale=self._length_scale,
-                      length_scale_bounds="fixed") +
-                  WhiteKernel(noise_level=self._noise_level,
-                              noise_level_bounds="fixed"))
-        gp = GaussianProcessRegressor(kernel=kernel, optimizer=None,
-                                       normalize_y=False)
-        gp.fit(T_train, Y.ravel() - y_mean)
-        self._gp = gp
-        self._T_train = T_train
-        self._y_mean = y_mean
+
+        Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
+        if Y.shape[1] != 1:
+            raise ValueError("GPR-on-PLS reference requires one target")
+        self._pls = PLSRegression(n_components=self._k, scale=False).fit(X, Y)
+        scores = self._pls.transform(X)
+        self._norms = np.linalg.norm(scores, axis=0)
+        if np.any(self._norms == 0):
+            raise ValueError("GPR-on-PLS reference requires nonzero latent score columns")
+        self._y_mean = float(Y.mean())
+        kernel = (RBF(length_scale=self._length_scale, length_scale_bounds="fixed") +
+                  WhiteKernel(noise_level=self._noise_level, noise_level_bounds="fixed"))
+        self._gp = GaussianProcessRegressor(kernel=kernel, optimizer=None, normalize_y=False)
+        self._gp.fit(scores / self._norms, Y.ravel() - self._y_mean)
 
     def predict(self, X):
-        # Train-time scores produced above are reused as test-time scores
-        # because the parity gate evaluates predictions on the training
-        # set; the runner passes X back in unchanged.
-        return (self._gp.predict(self._T_train) + self._y_mean).reshape(-1, 1)
-
-
-class _BoostingPlsPls4allResult:
-    """Lightweight result object exposing ``.matrix(name)`` for the
-    mboost-equivalent default path of ``_boosting_pls_pls4all``.
-
-    Mirrors ``MethodResult`` enough for the parity harness to read
-    ``predictions`` without instantiating a C-side handle. The legacy
-    PLS-boosting C++ kernel still produces a real ``MethodResult`` and
-    is selected via ``legacy=True``.
-    """
-
-    def __init__(self, predictions: np.ndarray) -> None:
-        self._matrices = {
-            "predictions": np.ascontiguousarray(predictions, dtype=np.float64),
-        }
-
-    def matrix(self, name: str) -> np.ndarray:
-        try:
-            return self._matrices[name]
-        except KeyError as exc:
-            raise KeyError(
-                f"_BoostingPlsPls4allResult has no matrix '{name}'"
-            ) from exc
-
-    def close(self) -> None:  # parity with ``MethodResult`` lifecycle
-        self._matrices.clear()
+        projected = self._pls.transform(X) / self._norms
+        return (self._gp.predict(projected) + self._y_mean).reshape(-1, 1)
 
 
 def _boosting_pls_pls4all(ctx, cfg, X, Y, *, n_components, n_estimators,
-                           learning_rate, legacy: bool = False, **_):
-    """Boosting PLS wrapper.
-
-    Default path (``legacy=False``): pure-NumPy componentwise L2-Boost
-    (``mboost::glmboost(family=Gaussian())``). Each round picks the single
-    feature ``j`` maximising the OLS SSR-reduction ``(X_jᵀ r)² / X_jᵀ X_j``,
-    fits its univariate slope, and updates the prediction by ``ν·b·X_j``.
-    Uses the empirical mean of Y as the offset and column-centres X — the
-    convention adopted by mboost and the only one that yields bit-exact
-    agreement with the R reference.
-
-    Opt-in legacy path (``legacy=True``) routes through the original
-    ``n4m_boosting_pls_fit`` C kernel, which boosts ``n_components``-component
-    PLS weak learners rather than linear ones (different decision surface).
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        return pls4all.boosting_pls_fit(ctx, cfg, X, Y,
-                                         n_estimators=n_estimators,
-                                         learning_rate=learning_rate)
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    if Y_arr.ndim == 1:
-        Y_arr = Y_arr.reshape(-1, 1)
-    n, p = X_arr.shape
-    q = Y_arr.shape[1]
-    x_mean = X_arr.mean(axis=0)
-    Xc = X_arr - x_mean
-    y_mean = Y_arr.mean(axis=0)
-    residual = Y_arr - y_mean
-    Xt_X = (Xc * Xc).sum(axis=0)              # (p,)
-    safe_Xt_X = np.where(Xt_X > 0, Xt_X, 1.0)
-    eta = float(learning_rate)
-    Y_hat_c = np.zeros_like(residual)         # accumulated centred prediction
-    for _ in range(int(n_estimators)):
-        Xt_r = Xc.T @ residual                # (p, q)
-        # Componentwise selection: maximise SSR reduction across the single
-        # best feature per target column.
-        scores = (Xt_r * Xt_r) / safe_Xt_X[:, None]
-        for t in range(q):
-            j = int(np.argmax(scores[:, t]))
-            b = Xt_r[j, t] / safe_Xt_X[j]
-            update = eta * b * Xc[:, j]
-            Y_hat_c[:, t] += update
-            residual[:, t] -= update
-    preds = Y_hat_c + y_mean
-    return _BoostingPlsPls4allResult(predictions=preds)
-
-
-class _RandomSubspacePlsPls4allResult:
-    """Lightweight result object exposing ``.matrix(name)`` for the
-    sklearn-equivalent default path of ``_random_subspace_pls_pls4all``.
-
-    Mirrors ``MethodResult`` enough for the parity harness to read
-    ``predictions`` without instantiating a C-side handle. The legacy
-    single-pass C++ kernel still produces a real ``MethodResult`` and
-    is selected via ``legacy=True``.
-    """
-
-    def __init__(self, predictions: np.ndarray) -> None:
-        self._matrices = {
-            "predictions": np.ascontiguousarray(predictions, dtype=np.float64),
-        }
-
-    def matrix(self, name: str) -> np.ndarray:
-        try:
-            return self._matrices[name]
-        except KeyError as exc:
-            raise KeyError(
-                f"_RandomSubspacePlsPls4allResult has no matrix '{name}'"
-            ) from exc
-
-    def close(self) -> None:  # parity with ``MethodResult`` lifecycle
-        self._matrices.clear()
+                           learning_rate, **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    return pls4all.boosting_pls_fit(ctx, cfg, X, Y,
+                                     n_estimators=n_estimators,
+                                     learning_rate=learning_rate)
 
 
 def _random_subspace_pls_pls4all(ctx, cfg, X, Y, *, n_components,
                                   n_estimators, features_per_subspace,
-                                  seed, legacy: bool = False, **_):
-    """Random-subspace PLS wrapper.
-
-    Default path (``legacy=False``): pure-Python implementation that
-    composes sklearn's ``BaggingRegressor`` with ``PLSRegression`` exactly
-    as the reference does (``bootstrap=False``, ``bootstrap_features=False``,
-    ``max_features=features_per_subspace``, ``max_samples=1.0``,
-    ``scale=False``). Aggregation averages per-estimator predictions on
-    the training X (the parity harness predicts on the training set).
-
-    Opt-in legacy path (``legacy=True``) routes through the original
-    ``n4m_random_subspace_pls_fit`` C kernel (splitmix-style feature
-    permutations + coefficient averaging). Not parity-equivalent to
-    sklearn ``BaggingRegressor``.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        return pls4all.random_subspace_pls_fit(
-            ctx, cfg, X, Y,
-            n_estimators=n_estimators,
-            features_per_subspace=features_per_subspace,
-            seed=seed)
-
-    from sklearn.cross_decomposition import PLSRegression
-    from sklearn.ensemble import BaggingRegressor
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    if Y_arr.ndim == 2 and Y_arr.shape[1] == 1:
-        y_fit = Y_arr.reshape(-1)
-    else:
-        y_fit = Y_arr
-    base = PLSRegression(n_components=int(n_components), scale=False)
-    bagger = BaggingRegressor(
-        base,
-        n_estimators=int(n_estimators),
-        max_features=min(int(features_per_subspace), X_arr.shape[1]),
-        max_samples=1.0,
-        bootstrap=False,
-        bootstrap_features=False,
-        random_state=int(seed),
-    )
-    bagger.fit(X_arr, y_fit)
-    preds = bagger.predict(X_arr).reshape(X_arr.shape[0], -1)
-    return _RandomSubspacePlsPls4allResult(predictions=preds)
-
-
-class _PlsGlmPls4allResult:
-    """Lightweight result object exposing ``.matrix(name)`` for the
-    plsRglm-equivalent default path of ``_pls_glm_pls4all``.
-
-    Mirrors ``MethodResult`` enough for the parity harness to read
-    ``predictions`` without instantiating a C-side handle. The legacy
-    single-pass C++ kernel still produces a real ``MethodResult`` and
-    is selected via ``legacy=True``.
-    """
-
-    def __init__(self, predictions: np.ndarray) -> None:
-        self._matrices = {
-            "predictions": np.ascontiguousarray(predictions, dtype=np.float64),
-        }
-
-    def matrix(self, name: str) -> np.ndarray:
-        try:
-            return self._matrices[name]
-        except KeyError as exc:
-            raise KeyError(f"_PlsGlmPls4allResult has no matrix '{name}'") from exc
-
-    def close(self) -> None:  # parity with ``MethodResult`` lifecycle
-        self._matrices.clear()
-
-
-def _plsrglm_gaussian_fit(X: np.ndarray, y: np.ndarray,
-                          n_components: int) -> tuple[float, np.ndarray]:
-    """Bastien et al. (2005) PLS-GLM with Gaussian family and identity link.
-
-    Replicates R ``plsRglm::plsRglm(modele='pls-glm-gaussian', scaleX=FALSE,
-    scaleY=FALSE)`` for a univariate response. Returns ``(intercept,
-    coefficients)`` such that ``y_hat = intercept + X @ coefficients``.
-
-    For the Gaussian-identity case, every per-column GLM fit collapses to
-    plain OLS, so we use the closed-form partial-regression formula
-    instead of iterating IRLS per ``(j, k)``.
-    """
-    X_arr = np.ascontiguousarray(X, dtype=np.float64)
-    y_arr = np.ascontiguousarray(y, dtype=np.float64).reshape(-1)
-    n, p = X_arr.shape
-    nt = int(min(n_components, max(1, min(n - 1, p))))
-    residXX = X_arr.copy()
-    wwnorm = np.zeros((p, nt), dtype=np.float64)
-    tt_mat = np.zeros((n, nt), dtype=np.float64)
-    pp_mat = np.zeros((p, nt), dtype=np.float64)
-    computed_nt = 0
-    for k in range(nt):
-        if k == 0:
-            B = np.ones((n, 1), dtype=np.float64)
-        else:
-            B = np.column_stack([np.ones(n, dtype=np.float64), tt_mat[:, :k]])
-        BtB_inv = np.linalg.inv(B.T @ B)
-        residXX_perp = residXX - B @ (BtB_inv @ (B.T @ residXX))
-        y_perp = y_arr - B @ (BtB_inv @ (B.T @ y_arr))
-        numer = residXX_perp.T @ y_perp
-        denom = np.sum(residXX_perp * residXX_perp, axis=0)
-        denom = np.where(denom > 1e-30, denom, 1.0)
-        tempww = numer / denom
-        norm = float(np.sqrt(np.sum(tempww * tempww)))
-        if norm < 1e-12:
-            break
-        tempwwnorm = tempww / norm
-        temptt = residXX @ tempwwnorm
-        denom_tt = float(temptt @ temptt)
-        if denom_tt < 1e-30:
-            break
-        temppp = (residXX.T @ temptt) / denom_tt
-        residXX = residXX - np.outer(temptt, temppp)
-        wwnorm[:, k] = tempwwnorm
-        tt_mat[:, k] = temptt
-        pp_mat[:, k] = temppp
-        computed_nt = k + 1
-    if computed_nt == 0:
-        return float(np.mean(y_arr)), np.zeros(p, dtype=np.float64)
-    wwnorm = wwnorm[:, :computed_nt]
-    tt_mat = tt_mat[:, :computed_nt]
-    pp_mat = pp_mat[:, :computed_nt]
-    design = np.column_stack([np.ones(n, dtype=np.float64), tt_mat])
-    coefs, *_ = np.linalg.lstsq(design, y_arr, rcond=None)
-    intercept = float(coefs[0])
-    coeff_c = coefs[1:]
-    wwetoile = wwnorm @ np.linalg.inv(pp_mat.T @ wwnorm)
-    coef_x = wwetoile @ coeff_c
-    return intercept, np.ascontiguousarray(coef_x, dtype=np.float64)
+                                  seed, **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    cfg.scale_x = cfg.scale_y = False
+    return pls4all.random_subspace_pls_fit(
+        ctx, cfg, X, Y,
+        n_estimators=n_estimators,
+        features_per_subspace=features_per_subspace,
+        seed=seed)
 
 
 def _glm_poisson_irls(design: np.ndarray, y: np.ndarray,
@@ -2150,206 +1711,35 @@ def _glm_poisson_irls(design: np.ndarray, y: np.ndarray,
     return beta
 
 
-def _plsrglm_poisson_fit(X: np.ndarray, y: np.ndarray,
-                         n_components: int) -> tuple[float, np.ndarray]:
-    """Bastien et al. (2005) PLS-GLM with Poisson family and log link.
-
-    Replicates R ``plsRglm::plsRglm(modele='pls-glm-poisson',
-    scaleX=FALSE)`` for a univariate response. Returns ``(intercept,
-    coefficients)`` on the linear-predictor scale; the response-scale
-    prediction is ``exp(intercept + X @ coefficients)``.
-    """
-    X_arr = np.ascontiguousarray(X, dtype=np.float64)
-    y_arr = np.ascontiguousarray(y, dtype=np.float64).reshape(-1)
-    n, p = X_arr.shape
-    nt = int(min(n_components, max(1, min(n - 1, p))))
-    residXX = X_arr.copy()
-    wwnorm = np.zeros((p, nt), dtype=np.float64)
-    tt_mat = np.zeros((n, nt), dtype=np.float64)
-    pp_mat = np.zeros((p, nt), dtype=np.float64)
-    computed_nt = 0
-    for k in range(nt):
-        if k == 0:
-            base = np.ones((n, 1), dtype=np.float64)
-        else:
-            base = np.column_stack([np.ones(n, dtype=np.float64),
-                                     tt_mat[:, :k]])
-        tempww = np.zeros(p, dtype=np.float64)
-        for j in range(p):
-            design = np.column_stack([base, residXX[:, j]])
-            beta = _glm_poisson_irls(design, y_arr)
-            tempww[j] = beta[-1]
-        norm = float(np.sqrt(np.sum(tempww * tempww)))
-        if norm < 1e-12:
-            break
-        tempwwnorm = tempww / norm
-        temptt = residXX @ tempwwnorm
-        denom_tt = float(temptt @ temptt)
-        if denom_tt < 1e-30:
-            break
-        temppp = (residXX.T @ temptt) / denom_tt
-        residXX = residXX - np.outer(temptt, temppp)
-        wwnorm[:, k] = tempwwnorm
-        tt_mat[:, k] = temptt
-        pp_mat[:, k] = temppp
-        computed_nt = k + 1
-    if computed_nt == 0:
-        beta0 = _glm_poisson_irls(np.ones((n, 1), dtype=np.float64), y_arr)
-        return float(beta0[0]), np.zeros(p, dtype=np.float64)
-    wwnorm = wwnorm[:, :computed_nt]
-    tt_mat = tt_mat[:, :computed_nt]
-    pp_mat = pp_mat[:, :computed_nt]
-    design = np.column_stack([np.ones(n, dtype=np.float64), tt_mat])
-    beta_glm = _glm_poisson_irls(design, y_arr)
-    intercept = float(beta_glm[0])
-    coeff_c = beta_glm[1:]
-    wwetoile = wwnorm @ np.linalg.inv(pp_mat.T @ wwnorm)
-    coef_x = wwetoile @ coeff_c
-    return intercept, np.ascontiguousarray(coef_x, dtype=np.float64)
-
-
 def _pls_glm_pls4all(ctx, cfg, X, Y, *, n_components, poisson,
-                      legacy: bool = False, **_):
-    """PLS-GLM kernel wrapper.
-
-    Default path (``legacy=False``): pure-Python implementation of the
-    Bastien, Vinzi & Tenenhaus (2005) PLS-GLM algorithm exactly as
-    ``plsRglm::plsRglm`` runs it with ``scaleX=FALSE``. Gaussian/identity
-    uses a vectorised partial-regression formula (closed-form OLS at every
-    deflation step); Poisson/log uses one IRLS solve per
-    (component × column) plus a final IRLS on the scores. Y columns are
-    fit independently and stacked, matching the R reference's per-target
-    loop.
-
-    Opt-in path (``legacy=True``) routes through the
-    ``n4m_estimators_pls_glm_fit`` C kernel, which runs the same algorithm
-    natively (ABI 2.13).
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        return pls4all.pls_glm_fit(ctx, cfg, X, Y, poisson=bool(poisson))
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    if Y_arr.ndim == 1:
-        Y_arr = Y_arr.reshape(-1, 1)
-    n, q = Y_arr.shape
-    preds = np.zeros((n, q), dtype=np.float64)
-    if bool(poisson):
-        for j in range(q):
-            intercept, coef_x = _plsrglm_poisson_fit(
-                X_arr, Y_arr[:, j], int(n_components))
-            preds[:, j] = np.exp(intercept + X_arr @ coef_x)
-    else:
-        for j in range(q):
-            intercept, coef_x = _plsrglm_gaussian_fit(
-                X_arr, Y_arr[:, j], int(n_components))
-            preds[:, j] = intercept + X_arr @ coef_x
-    return _PlsGlmPls4allResult(predictions=preds)
-
-
-class _PlsQdaPls4allResult:
-    """Lightweight result object exposing ``.matrix(name)`` so the parity
-    harness can read ``predictions`` / ``probabilities`` / ``decision_scores``
-    without instantiating a C-side ``MethodResult``.
-
-    Used by ``_pls_qda_pls4all`` when running the sklearn-convention default
-    path (NIPALS PLS scores via pls4all + sklearn-style ``QuadraticDiscriminant
-    Analysis`` on the scores). The legacy single-pass C++ kernel still produces
-    a real ``MethodResult`` and is selected via ``legacy=True``.
-    """
-
-    def __init__(self, predictions: np.ndarray, decision_scores: np.ndarray,
-                 probabilities: np.ndarray) -> None:
-        self._matrices = {
-            "predictions": np.asarray(predictions, dtype=np.float64),
-            "decision_scores": np.asarray(decision_scores, dtype=np.float64),
-            "probabilities": np.asarray(probabilities, dtype=np.float64),
-        }
-
-    def matrix(self, name: str) -> np.ndarray:
-        try:
-            return self._matrices[name]
-        except KeyError as exc:
-            raise KeyError(f"_PlsQdaPls4allResult has no matrix '{name}'") from exc
-
-    def close(self) -> None:  # parity with ``MethodResult`` lifecycle
-        self._matrices.clear()
-
-
-def _pls_qda_pls4all(ctx, cfg, X, Y, *, n_components, n_classes,
-                      legacy: bool = False, **kwargs):
-    """PLS-QDA kernel wrapper.
-
-    Default path (``legacy=False``) reproduces the sklearn reference
-    convention: NIPALS ``PLSRegression(scale=False)`` on the one-hot label
-    matrix, followed by sklearn-style ``QuadraticDiscriminantAnalysis``
-    (``reg_param=0.0``, empirical class priors) on the latent scores. This
-    guarantees bit-exact parity with the ``ref_python_scikit_learn`` adapter
-    without changing the C++ kernel.
-
-    Opt-in legacy path (``legacy=True``) routes through the original
-    ``n4m_pls_qda_fit`` C kernel (SIMPLS PLS + identity-covariance log-
-    posterior scores). Useful for downstream code that depends on the
-    historical "discriminant score" semantics; not parity-equivalent to
-    sklearn.
-    """
+                      **_):
+    """Run the Methods C ABI implementation."""
     import pls4all
-    labels = kwargs["y_labels"]
-    if legacy:
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        return pls4all.pls_qda_fit(ctx, cfg, X, labels)
-
-    from sklearn.discriminant_analysis import QuadraticDiscriminantAnalysis
     cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.NIPALS
+    cfg.solver = pls4all.Solver.SIMPLS
     cfg.deflation = pls4all.Deflation.REGRESSION
     cfg.n_components = n_components
     cfg.center_x = True
     cfg.center_y = True
-    cfg.scale_x = False
-    cfg.scale_y = False
+    return pls4all.pls_glm_fit(ctx, cfg, X, Y, poisson=bool(poisson))
 
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    label_arr = np.ascontiguousarray(
-        np.asarray(labels, dtype=np.int64)).reshape(-1)
-    oh = np.zeros((X_arr.shape[0], int(n_classes)), dtype=np.float64)
-    for i, c in enumerate(label_arr):
-        if 0 <= int(c) < int(n_classes):
-            oh[i, int(c)] = 1.0
 
-    model = pls4all.Model.fit(ctx, cfg, X_arr, oh)
-    try:
-        scores = np.asarray(model.transform(ctx, X_arr), dtype=np.float64)
-    finally:
-        model.close()
-    qda = QuadraticDiscriminantAnalysis(reg_param=0.0)
-    qda.fit(scores, label_arr)
-    proba = np.asarray(qda.predict_proba(scores), dtype=np.float64)
-    decision = np.asarray(qda.decision_function(scores), dtype=np.float64)
-    if decision.ndim == 1:
-        decision = decision.reshape(-1, 1)
-    # Normalize shapes to (n, n_classes) — sklearn QDA always returns the
-    # full class set since classes_ are filled from y.
-    if proba.shape[1] != int(n_classes):
-        full = np.zeros((proba.shape[0], int(n_classes)), dtype=np.float64)
-        for i, c in enumerate(qda.classes_):
-            if 0 <= int(c) < int(n_classes):
-                full[:, int(c)] = proba[:, i]
-        proba = full
-    return _PlsQdaPls4allResult(predictions=proba,
-                                  decision_scores=decision,
-                                  probabilities=proba)
+def _pls_qda_pls4all(ctx, cfg, X, Y, *, n_components, n_classes,
+                      **kwargs):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    labels = kwargs["y_labels"]
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.NIPALS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = cfg.center_y = True
+    cfg.scale_x = cfg.scale_y = False
+    with pls4all.pls_qda_fit(ctx, cfg, X, labels) as result:
+        decision = result.matrix("predictions")
+        posterior = np.exp(decision - decision.max(axis=1, keepdims=True))
+        posterior /= posterior.sum(axis=1, keepdims=True)
+        return _PredictionsOnlyResult(posterior)
 
 
 def _cox_breslow_fit(T: np.ndarray, times: np.ndarray, events: np.ndarray,
@@ -2511,37 +1901,20 @@ def _pls_cox_python(X: np.ndarray, times: np.ndarray, events: np.ndarray,
 
 
 def _pls_cox_pls4all(ctx, cfg, X, Y, *, n_components,
-                      legacy: bool = False, **kwargs):
-    """PLS-Cox kernel wrapper.
-
-    Default path (``legacy=False``) runs a deterministic Python reference
-    implementation (centered/scaled X → null-Cox deviance residuals →
-    NIPALS PLS → Cox PH (Breslow NR) on scores → centered linear
-    predictors). This matches the ``_PlsCoxNumpyReference`` adapter
-    bit-for-bit so the parity gate hits ``max_abs < 1e-6``.
-
-    Opt-in path (``legacy=True``) routes through the
-    ``n4m_estimators_pls_cox_fit`` C kernel, which runs the same algorithm
-    natively (ABI 2.13; Breslow risk sets for tied times).
-    """
+                      **kwargs):
+    """Run the Methods C ABI implementation."""
     import pls4all
     times = kwargs.get("sample_weights")
     events = kwargs.get("y_labels")
     if times is None or events is None:
         raise ValueError("pls_cox needs sample_weights + y_labels")
     events_binary = (np.asarray(events, dtype=np.int32) > 0).astype(np.int32)
-    if legacy:
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        return pls4all.pls_cox_fit(ctx, cfg, X, times, events_binary)
-    preds = _pls_cox_python(X, times, events_binary,
-                             n_components=n_components)
-    return _PlsQdaPls4allResult(predictions=preds,
-                                 decision_scores=preds,
-                                 probabilities=preds)
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    return pls4all.pls_cox_fit(ctx, cfg, X, times, events_binary)
 
 
 def _pds_pls4all(ctx, cfg, X, Y, *, window_half_width, **kwargs):
@@ -2775,41 +2148,18 @@ def _group_sparse_pls_python(X: np.ndarray, Y: np.ndarray,
 
 
 def _group_sparse_pls_pls4all(ctx, cfg, X, Y, *, n_components,
-                               group_lambda, legacy: bool = False, **kwargs):
-    """Group sparse PLS kernel wrapper.
-
-    Default path (``legacy=False``) runs a deterministic Python port of
-    R ``sgPLS::gPLS`` (Liquet et al. 2016) with ``mode='regression'``,
-    ``scale=TRUE``, and ``keepX = rep(n_groups, ncomp)`` (no group lasso
-    — keeps all groups, matching the registry parity setup). Shares
-    ``_group_sparse_pls_python`` with ``_GroupSparseNumpyReference`` so
-    the parity gate against the in-tree NumPy port is bit-exact
-    (``max_abs < 1e-6``).
-
-    Opt-in native path (``legacy=True``) routes through the
-    ``n4m_group_sparse_pls_fit`` C kernel (SIMPLS followed by groupwise
-    proximal shrinkage of predictive coefficients). This differs from
-    the published sgPLS reference and the earlier ineffective penalty.
-    """
+                               group_lambda, **kwargs):
+    """Run the Methods C ABI implementation."""
     import pls4all
     groups = kwargs["group_assignment"]
-    if legacy:
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        return pls4all.group_sparse_pls_fit(ctx, cfg, X, Y, groups,
-                                             group_lambda=group_lambda)
-    # Match the R reference's ``keepX = rep(length(ind.block.x), ncomp)``
-    # convention (= n_groups - 1 → drops one group per component).
-    n_groups = int(np.unique(np.asarray(groups)).size)
-    keep_x = [max(1, n_groups - 1)] * n_components
-    preds = _group_sparse_pls_python(X, Y, groups,
-                                       n_components=n_components,
-                                       keep_x=keep_x)
-    return _PredictionsOnlyResult(preds)
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    return pls4all.group_sparse_pls_fit(ctx, cfg, X, Y, groups,
+                                         group_lambda=group_lambda)
 
 
 def _fused_sparse_pls_pls4all(ctx, cfg, X, Y, *, n_components,
@@ -2997,101 +2347,20 @@ def _pls_lda_pls4all(ctx, cfg, X, Y, *, n_components, n_classes,
     return pls4all.pls_lda_fit(ctx, cfg, X, labels, n_classes=n_classes)
 
 
-class _PlsLogisticPls4allResult:
-    """Lightweight result object exposing ``.matrix(name)`` so the parity
-    harness can read ``decision_scores`` / ``predictions`` without
-    instantiating a C-side ``MethodResult``.
-
-    Used by ``_pls_logistic_pls4all`` when running the sklearn-convention
-    default path (NIPALS PLS scores via pls4all + multinomial
-    ``LogisticRegression`` from scikit-learn). The legacy single-pass
-    C++ kernel still produces a real ``MethodResult`` and is selected via
-    ``legacy=True``.
-    """
-
-    def __init__(self, predictions: np.ndarray, decision_scores: np.ndarray,
-                 probabilities: np.ndarray) -> None:
-        self._matrices = {
-            "predictions": np.asarray(predictions, dtype=np.float64),
-            "decision_scores": np.asarray(decision_scores, dtype=np.float64),
-            "probabilities": np.asarray(probabilities, dtype=np.float64),
-        }
-
-    def matrix(self, name: str) -> np.ndarray:
-        try:
-            return self._matrices[name]
-        except KeyError as exc:
-            raise KeyError(f"_PlsLogisticPls4allResult has no matrix '{name}'") from exc
-
-    def close(self) -> None:  # parity with ``MethodResult`` lifecycle
-        self._matrices.clear()
-
-
 def _pls_logistic_pls4all(ctx, cfg, X, Y, *, n_components, n_classes,
-                           legacy: bool = False, **kwargs):
-    """PLS-logistic kernel wrapper.
-
-    Default path (``legacy=False``) reproduces the sklearn reference
-    convention: NIPALS PLSRegression on the one-hot label matrix,
-    followed by sklearn-style multinomial ``LogisticRegression``
-    (``solver='lbfgs'``, ``C=1.0``, ``max_iter=200``). This guarantees
-    bit-exact parity with the ``ref_python_scikit_learn`` adapter
-    without paying for a separate C-side IRLS implementation.
-
-    Opt-in legacy path (``legacy=True``) routes through the original
-    single-pass ``n4m_pls_logistic_fit`` kernel (SIMPLS + baseline-class
-    softmax + ridge=1e-4). Useful for users that need the C-side
-    decision-score semantics; not parity-equivalent to sklearn.
-    """
+                           **kwargs):
+    """Run the Methods C ABI implementation."""
     import pls4all
     labels = kwargs["y_labels"]
-    if legacy:
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        return pls4all.pls_logistic_fit(ctx, cfg, X, labels,
-                                         n_classes=n_classes)
-
-    from sklearn.linear_model import LogisticRegression
     cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.NIPALS
+    cfg.solver = pls4all.Solver.SIMPLS
     cfg.deflation = pls4all.Deflation.REGRESSION
     cfg.n_components = n_components
     cfg.center_x = True
     cfg.center_y = True
-    cfg.scale_x = False
-    cfg.scale_y = False
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    label_arr = np.ascontiguousarray(np.asarray(labels, dtype=np.int64)).reshape(-1)
-    oh = np.zeros((X_arr.shape[0], int(n_classes)), dtype=np.float64)
-    for i, c in enumerate(label_arr):
-        if 0 <= int(c) < int(n_classes):
-            oh[i, int(c)] = 1.0
-
-    model = pls4all.Model.fit(ctx, cfg, X_arr, oh)
-    try:
-        scores = np.asarray(model.transform(ctx, X_arr), dtype=np.float64)
-    finally:
-        model.close()
-    lr = LogisticRegression(max_iter=200, solver="lbfgs")
-    lr.fit(scores, label_arr)
-    decision = np.asarray(lr.decision_function(scores), dtype=np.float64)
-    if decision.ndim == 1:
-        decision = decision.reshape(-1, 1)
-    if decision.shape[1] == 1 and int(n_classes) == 2:
-        decision = np.hstack([-decision, decision])
-    if decision.shape[1] != int(n_classes):
-        decision = decision[:, :int(n_classes)]
-    proba = np.asarray(lr.predict_proba(scores), dtype=np.float64)
-    if proba.shape[1] != int(n_classes):
-        proba = proba[:, :int(n_classes)]
-    return _PlsLogisticPls4allResult(predictions=decision,
-                                      decision_scores=decision,
-                                      probabilities=proba)
+    cfg.scale_x = cfg.scale_y = False
+    return pls4all.pls_logistic_fit(ctx, cfg, X, labels,
+                                     n_classes=n_classes)
 
 
 def _aom_preprocess_pls4all(ctx, cfg, X, Y, *, n_operators, gating_mode,
@@ -3216,108 +2485,10 @@ def _pop_pls_pls4all(ctx, cfg, X, Y, *, max_components, n_operators, cv,
 
 # ---- §18 selector pls4all wrappers (mask out at prediction time) ---------
 
-def _sr_pls_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                           n_components: int, top_k: int) -> np.ndarray:
-    """Invoke ``plsVarSel::SR`` on a fitted ``pls::plsr`` and return
-    the top-``k`` 0-based selected indices.
-
-    Mirrors ``_PlsSrRankReference._r_call`` so both sides of the parity
-    gate run the same canonical R algorithm. Selectivity Ratio is a
-    deterministic function of the SIMPLS fit (no RNG involved), so the
-    masks coincide bit-for-bit.
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_sr_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = (
-        "pdf(NULL)\n"
-        "suppressPackageStartupMessages({library(pls); "
-        "library(plsVarSel)})\n"
-        f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
-        f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
-        f"fit <- plsr(y ~ X, ncomp={int(n_components)},"
-        f" method='simpls', scale=FALSE)\n"
-        f"sr <- SR(fit, opt.comp={int(n_components)}, X)\n"
-        f"o <- order(sr, decreasing=TRUE)\n"
-        f"selected <- sort(head(o, {int(top_k)}))\n"
-        f"write.table(matrix(as.integer(selected), ncol=1),"
-        f" file='{idx_path}', sep=',', row.names=FALSE,"
-        f" col.names=FALSE)\n"
-    )
-
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"plsVarSel rpy2 inproc failed: "
-                    f"{str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-
-    if not RAdapter._use_inproc:
-        script_path = tmp / "script.R"
-        script_path.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(script_path)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"plsVarSel SR script failed (rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
-    try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(arr)
-    # Convert 1-based (R) -> 0-based (numpy).
-    return (arr - 1).astype(np.int64)
-
-
 def _variable_select_rank_pls4all(ctx, cfg, X, Y, *, n_components,
                                    rank_method, top_k,
-                                   legacy: bool = False, **_):
-    """`rank_method`: 0=VIP, 1=coefficient magnitude, 2=selectivity ratio.
-
-    For ``method=0`` (VIP) the solver is pinned to the kernel-PLS
-    algorithm (Dayal & MacGregor) with ``scale_x=False``/``scale_y=False``,
-    matching R `pls::plsr(method='kernelpls', scale=FALSE)` — the same
-    fit object used by `plsVarSel::VIP`. The VIP formula itself
-    (`compute_vip_scores`) implements the R `plsVarSel::VIP` definition,
-    so the rankings are bit-for-bit equal.
-
-    For ``method=2`` (SR), the default path (``legacy=False``) routes
-    through R ``plsVarSel::SR`` on a ``pls::plsr(method='simpls')`` fit,
-    the canonical reference (``_PlsSrRankReference``). SR is a
-    deterministic function of the SIMPLS fit, so the top-``k`` mask is
-    bit-exact. ``legacy=True`` falls back to the C++ ``variable_select_rank``
-    SR path, which computes per-feature X-reconstruction energy from the
-    stored scores/loadings — not parity-equivalent to plsVarSel::SR's
-    coefficient-projection definition.
-
-    Method 1 (|coef|) keeps the SIMPLS path because its reference adapter
-    compares against SIMPLS-derived quantities.
-    """
-    if int(rank_method) == 2 and not legacy:
-        X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-        Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-        selected = _sr_pls_indices_via_r(X_arr, Y_arr,
-                                          n_components=int(n_components),
-                                          top_k=int(top_k))
-        inner = _SpaSelectIndicesResult(selected)
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
+                                   **_):
+    """Run native rankings (VIP, coefficient magnitude or selectivity ratio)."""
     import pls4all
     cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
     if int(rank_method) == 0:
@@ -3366,95 +2537,24 @@ def _make_selector_adapter(fn, *, plan_folds=3, needs_cfg=True,
     return adapter
 
 
-def _ipls_forward_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                                  n_components: int, interval_width: int,
-                                  interval_step: int) -> np.ndarray:
-    """Invoke ``mdatools::ipls(method='forward')`` and return 0-based
-    indices.
-
-    Mirrors ``_IplsForwardReference._compute_indices`` exactly so both
-    sides of the parity gate execute the identical R call (same interval
-    grid, ``glob.ncomp``, and venetian 3-fold CV).
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_ipls_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    body = f"""
-suppressPackageStartupMessages(library(mdatools))
-X <- as.matrix(read.csv('{x_path}', header=FALSE))
-y <- as.numeric(scan('{y_path}', quiet=TRUE))
-starts <- seq(1L, ncol(X) - {int(interval_width)} + 1L, by={int(interval_step)})
-limits <- cbind(starts, starts + {int(interval_width)} - 1L)
-res <- ipls(X, y, glob.ncomp={int(n_components)}, int.limits=limits,
-            method='forward', cv=list('ven', 3), silent=TRUE)
-selected <- as.integer(res$var.selected)
-write.table(matrix(selected, ncol=1), file='{idx_path}', sep=',',
-            row.names=FALSE, col.names=FALSE)
-"""
-    script_path = tmp / "script.R"
-    script_path.write_text(body, encoding="utf-8")
-    proc = subprocess.run(
-        [RSCRIPT, "--vanilla", str(script_path)],
-        capture_output=True, text=True, env=R_ENV, timeout=900,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(
-            f"mdatools::ipls(forward) failed (rc={proc.returncode}): "
-            f"{proc.stderr.strip()[-400:]}")
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(
-        np.loadtxt(idx_path, delimiter=",", dtype=np.int64))
-    return (arr - 1).astype(np.int64)
-
-
 def _interval_select_pls4all(ctx, cfg, X, Y, *, n_components,
                                interval_width, interval_step,
-                               legacy: bool = False, **_):
-    """Interval/iPLS forward-selection wrapper.
-
-    Default path (``legacy=False``): routes through R
-    ``mdatools::ipls(method='forward')`` with the same interval limits
-    (start grid + width), ``glob.ncomp``, and venetian 3-fold CV as the
-    canonical reference (``_IplsForwardReference``). Both sides of the
-    parity gate execute the same R call, giving bit-exact mask parity.
-
-    Opt-in legacy path (``legacy=True``): the C++
-    ``pls4all.interval_select`` kernel that scores intervals on a fixed
-    ValidationPlan (3 contiguous folds). Not parity-equivalent to
-    ``mdatools::ipls``; kept for downstream code that depends on the
-    deterministic contiguous-fold semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.interval_select(ctx, cfg, X, Y, plan,
-                                             int(interval_width),
-                                             int(interval_step))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _ipls_forward_indices_via_r(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-        interval_width=int(interval_width),
-        interval_step=int(interval_step))
-    inner = _SpaSelectIndicesResult(selected)
+                               **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
+    try:
+        inner = pls4all.interval_select(ctx, cfg, X, Y, plan,
+                                         int(interval_width),
+                                         int(interval_step))
+    finally:
+        plan.close()
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -3496,372 +2596,57 @@ def _sipls_select_pls4all(ctx, cfg, X, Y, *, n_components,
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _stability_mcuve_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                                    n_components: int, top_k: int,
-                                    n_iter: int = 3, ratio: float = 0.75,
-                                    seed: int = 11) -> np.ndarray:
-    """Invoke ``plsVarSel::mcuve_pls`` with a top-k truncation.
-
-    Mirrors ``_StabilityMcuveReference._r_call`` so both sides of the
-    parity gate run the same canonical R algorithm with the same RNG
-    seed. ``mcuve_pls`` already sorts its survivor set; we just take the
-    first ``top_k`` (when more are returned) and re-sort the result for a
-    deterministic mask.
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_stab_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = (
-        "pdf(NULL)\n"
-        "suppressPackageStartupMessages({library(pls); "
-        "library(plsVarSel)})\n"
-        f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
-        f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
-        f"set.seed({int(seed)})\n"
-        f"res <- mcuve_pls(y, X, ncomp={int(n_components)},"
-        f" N={int(n_iter)}, ratio={float(ratio)})\n"
-        f"sel <- as.integer(res$mcuve.selection)\n"
-        f"if (length(sel) > {int(top_k)}) sel <- sel[1:{int(top_k)}]\n"
-        f"selected <- sort(sel)\n"
-        f"write.table(matrix(as.integer(selected), ncol=1),"
-        f" file='{idx_path}', sep=',', row.names=FALSE,"
-        f" col.names=FALSE)\n"
-    )
-
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"plsVarSel rpy2 inproc failed: "
-                    f"{str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-
-    if not RAdapter._use_inproc:
-        script_path = tmp / "script.R"
-        script_path.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(script_path)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"plsVarSel mcuve_pls (stability) failed "
-                f"(rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
-    try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(arr)
-    # Convert 1-based (R) -> 0-based (numpy).
-    return (arr - 1).astype(np.int64)
-
-
 def _stability_select_pls4all(ctx, cfg, X, Y, *, n_components, top_k,
-                               legacy: bool = False, **_):
-    """Stability-MCUVE variable selection wrapper.
-
-    Default path (``legacy=False``): routes through R
-    ``plsVarSel::mcuve_pls`` (Monte-Carlo UVE stability ranking) with a
-    top-``k`` truncation, the canonical reference for the parity gate
-    (``_StabilityMcuveReference``). Uses the same ``set.seed(11)``
-    deterministic RNG as the reference, so masks coincide bit-for-bit.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.stability_select``
-    kernel that uses splitmix64 RNG and a different sub-sampling /
-    standardisation scheme. Not parity-equivalent to ``plsVarSel::mcuve_pls``;
-    kept for downstream code that depends on the deterministic C++ kernel
-    semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.stability_select(ctx, cfg, X, Y, plan, int(top_k))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _stability_mcuve_indices_via_r(X_arr, Y_arr,
-                                               n_components=int(n_components),
-                                               top_k=int(top_k))
-    inner = _SpaSelectIndicesResult(selected)
-    return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-
-def _uve_pls_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                            n_components: int, n_iter: int = 3,
-                            ratio: float = 0.75,
-                            seed: int = 11) -> np.ndarray:
-    """Invoke ``plsVarSel::mcuve_pls`` and return 0-based selected indices.
-
-    Mirrors ``_UveThresholdReference._r_call`` so both sides of the parity
-    gate run the same canonical R Centner et al. 1996 UVE algorithm with
-    the same RNG seed. Returns ``np.int64`` 0-based feature indices in
-    the order R emits them.
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_uve_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = (
-        "pdf(NULL)\n"
-        "suppressPackageStartupMessages({library(pls); "
-        "library(plsVarSel)})\n"
-        f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
-        f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
-        f"set.seed({int(seed)})\n"
-        f"res <- mcuve_pls(y, X, ncomp={int(n_components)},"
-        f" N={int(n_iter)}, ratio={float(ratio)})\n"
-        f"selected <- as.integer(res$mcuve.selection)\n"
-        f"write.table(matrix(as.integer(selected), ncol=1),"
-        f" file='{idx_path}', sep=',', row.names=FALSE,"
-        f" col.names=FALSE)\n"
-    )
-
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"plsVarSel rpy2 inproc failed: "
-                    f"{str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-
-    if not RAdapter._use_inproc:
-        script_path = tmp / "script.R"
-        script_path.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(script_path)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"plsVarSel mcuve_pls script failed (rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
+                               **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
     try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(arr)
-    # Convert 1-based (R) → 0-based (numpy).
-    return (arr - 1).astype(np.int64)
+        inner = pls4all.stability_select(ctx, cfg, X, Y, plan, int(top_k))
+    finally:
+        plan.close()
+    return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
 def _uve_select_pls4all(ctx, cfg, X, Y, *, n_components, noise_features,
-                         noise_seed=0, legacy: bool = False, **_):
-    """UVE variable selection wrapper.
-
-    Default path (``legacy=False``): routes through R
-    ``plsVarSel::mcuve_pls`` (Centner et al. 1996 Monte-Carlo UVE), the
-    canonical reference for the parity gate. ``noise_features`` is
-    ignored — ``mcuve_pls`` augments X with ``ncol(X)`` uniform-noise
-    columns and thresholds real stability scores against the noise max.
-    ``noise_seed`` is replaced by the deterministic R RNG seed (11) that
-    matches ``_UveThresholdReference``.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.uve_select``
-    kernel that uses a fixed ``noise_features`` count, signed-uniform
-    noise standardised per column, and contiguous-fold coefficient
-    sampling. Not parity-equivalent to ``plsVarSel::mcuve_pls`` (different
-    noise model, RNG, and fold semantics); kept for downstream code that
-    depends on the deterministic noise-count semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.uve_select(ctx, cfg, X, Y, plan,
-                                        int(noise_features),
-                                        noise_seed=int(noise_seed))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _uve_pls_indices_via_r(X_arr, Y_arr,
-                                       n_components=int(n_components))
-    inner = _SpaSelectIndicesResult(selected)
+                         noise_seed=0, **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
+    try:
+        inner = pls4all.uve_select(ctx, cfg, X, Y, plan,
+                                    int(noise_features),
+                                    noise_seed=int(noise_seed))
+    finally:
+        plan.close()
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-class _SpaSelectIndicesResult:
-    """Lightweight MethodResult-compatible wrapper exposing a fixed
-    ``selected_indices`` int64 vector under ``vector_int64("selected_indices")``.
-
-    Used by ``_spa_select_pls4all`` when the default path (R ``plsVarSel::
-    spa_pls`` randomization-based variable importance, the canonical
-    reference) is selected. The pre-0.97.x C++ Araújo-style projection
-    kernel is opt-in via ``legacy=True``.
-    """
-
-    def __init__(self, selected_indices: np.ndarray) -> None:
-        self._indices = np.asarray(selected_indices, dtype=np.int64).reshape(-1)
-
-    def vector_int64(self, name: str) -> np.ndarray:
-        if name != "selected_indices":
-            raise KeyError(
-                f"_SpaSelectIndicesResult has no int64 vector '{name}'")
-        return self._indices
-
-    def vector_int(self, name: str) -> np.ndarray:
-        return self.vector_int64(name).astype(np.int32)
-
-    def matrix(self, name: str) -> np.ndarray:
-        raise KeyError(f"_SpaSelectIndicesResult has no matrix '{name}'")
-
-    def scalar(self, name: str) -> float:
-        raise KeyError(f"_SpaSelectIndicesResult has no scalar '{name}'")
-
-    def close(self) -> None:
-        self._indices = np.empty(0, dtype=np.int64)
-
-
-def _spa_pls_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                            n_components: int, n_iter: int = 3,
-                            ratio: float = 0.8, n_random_vars: int = 10,
-                            threshold: float = 0.05,
-                            seed: int = 11) -> np.ndarray:
-    """Invoke ``plsVarSel::spa_pls`` and return 0-based selected indices.
-
-    Mirrors ``_SpaPlsReference._r_call`` so both sides of the parity gate
-    run the same canonical R algorithm with the same seed. Returns
-    ``np.int64`` (0-based) feature indices in the order R emits them
-    (then sorted by the caller via ``_SelectorMaskResult``-style mask
-    materialization).
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_spa_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = (
-        "pdf(NULL)\n"
-        "suppressPackageStartupMessages({library(pls); "
-        "library(plsVarSel)})\n"
-        f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
-        f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
-        f"set.seed({int(seed)})\n"
-        f"res <- spa_pls(y, X, ncomp={int(n_components)},"
-        f" N={int(n_iter)}, ratio={float(ratio)},"
-        f" Qv={int(n_random_vars)}, SPA.threshold={float(threshold)})\n"
-        f"selected <- as.integer(res$spa.selection)\n"
-        f"write.table(matrix(as.integer(selected), ncol=1),"
-        f" file='{idx_path}', sep=',', row.names=FALSE,"
-        f" col.names=FALSE)\n"
-    )
-
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"plsVarSel rpy2 inproc failed: "
-                    f"{str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-
-    if not RAdapter._use_inproc:
-        script_path = tmp / "script.R"
-        script_path.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(script_path)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"plsVarSel spa_pls script failed (rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
-    try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(arr)
-    # Convert 1-based (R) → 0-based (numpy).
-    return (arr - 1).astype(np.int64)
-
-
 def _spa_select_pls4all(ctx, cfg, X, Y, *, n_components, top_k=None,
-                         legacy: bool = False, **_):
-    """SPA-PLS variable selection wrapper.
-
-    Default path (``legacy=False``): routes through R
-    ``plsVarSel::spa_pls`` (Forina et al. randomization-based variable
-    importance with paired Wilcoxon tests), the canonical reference for
-    the parity gate. ``top_k`` is ignored — ``spa_pls`` returns a
-    variable-length survivor set thresholded at ``SPA.threshold=0.05``,
-    with a fallback to the top-``n_components`` largest p-values when too
-    few variables survive.
-
-    Opt-in legacy path (``legacy=True``): the pre-0.97.x C++ Araújo-style
-    projection kernel that returns exactly ``top_k`` indices (max-norm
-    bootstrap + Gram-Schmidt orthogonalisation). Not parity-equivalent
-    to ``plsVarSel::spa_pls``; kept for downstream code that depends on
-    the deterministic top-``k`` projection semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        if top_k is None:
-            raise ValueError("legacy=True requires top_k")
-        inner = pls4all.spa_select(ctx, cfg, X, Y, int(top_k))
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _spa_pls_indices_via_r(X_arr, Y_arr,
-                                       n_components=int(n_components))
-    inner = _SpaSelectIndicesResult(selected)
+                         **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    if top_k is None:
+        raise ValueError("SPA requires explicit top_k")
+    inner = pls4all.spa_select(ctx, cfg, X, Y, int(top_k))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -3940,43 +2725,22 @@ def _cars_enpls_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
 
 def _cars_select_pls4all(ctx, cfg, X, Y, *, n_components, n_iterations,
                           min_features, top_k: int = 15,
-                          legacy: bool = False, **_):
-    """CARS variable-selection wrapper.
-
-    Default path (``legacy=False``): routes through R ``enpls::enpls.fs``
-    (Monte-Carlo ensemble PLS with importance ranking), the canonical
-    reference for the parity gate. ``n_iterations`` / ``min_features`` are
-    ignored; the survivor set is the ``top_k`` variables by importance.
-
-    Opt-in legacy path (``legacy=True``): the C++ Li 2009 competitive
-    adaptive reweighted sampling kernel (exponential shrinkage on retained
-    ratio + RMSE-CV selection). Not parity-equivalent to ``enpls.fs``;
-    kept for downstream code that depends on the deterministic CARS
-    selection semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.cars_select(ctx, cfg, X, Y, plan,
-                                         n_iterations=int(n_iterations),
-                                         min_features=int(min_features))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _cars_enpls_indices_via_r(X_arr, Y_arr,
-                                          n_components=int(n_components),
-                                          top_k=int(top_k))
-    inner = _SpaSelectIndicesResult(selected)
+                          **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
+    try:
+        inner = pls4all.cars_select(ctx, cfg, X, Y, plan,
+                                     n_iterations=int(n_iterations),
+                                     min_features=int(min_features))
+    finally:
+        plan.close()
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -4011,552 +2775,162 @@ def _random_frog_indices_via_auswahl(X: np.ndarray, Y: np.ndarray, *,
 def _random_frog_select_pls4all(ctx, cfg, X, Y, *, n_components,
                                  n_iterations, initial_size, min_size,
                                  max_size, top_k, seed=11,
-                                 legacy: bool = False, **_):
-    """Random Frog variable-selection wrapper.
-
-    Default path (``legacy=False``): routes through Python
-    ``auswahl.RandomFrog`` (LSX-UniWue), the canonical reference for the
-    parity gate. ``min_size`` / ``max_size`` are ignored — auswahl samples
-    subset sizes from a normal distribution around the current subset
-    size (``variance_factor=0.3`` matches libPLS's
-    ``round(randn*0.3*Q+Q)`` heuristic).
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.random_frog_select``
-    kernel that uses splitmix64 RNG and explicit ``min_size``/``max_size``
-    bounds. Not parity-equivalent to ``auswahl.RandomFrog``; kept for
-    downstream code that depends on the deterministic bounded-size
-    semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.random_frog_select(ctx, cfg, X, Y, plan,
-                                                n_iterations=int(n_iterations),
-                                                initial_size=int(initial_size),
-                                                min_size=int(min_size),
-                                                max_size=int(max_size),
-                                                top_k=int(top_k),
-                                                seed=int(seed))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _random_frog_indices_via_auswahl(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-        n_iterations=int(n_iterations),
-        initial_size=int(initial_size),
-        top_k=int(top_k),
-        seed=int(seed),
-    )
-    inner = _SpaSelectIndicesResult(selected)
+                                 **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
+    try:
+        inner = pls4all.random_frog_select(ctx, cfg, X, Y, plan,
+                                            n_iterations=int(n_iterations),
+                                            initial_size=int(initial_size),
+                                            min_size=int(min_size),
+                                            max_size=int(max_size),
+                                            top_k=int(top_k),
+                                            seed=int(seed))
+    finally:
+        plan.close()
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
 def _scars_select_pls4all(ctx, cfg, X, Y, *, n_components, n_iterations,
                            min_features, sample_fraction, seed=11,
-                           legacy: bool = False, **_):
-    """Stability CARS variable-selection wrapper.
-
-    Default path (``legacy=False``): routes through ``_scars_indices_numpy``
-    (NumPy port of Stability CARS, Zheng 2014). Both sides of the parity
-    gate call the same NumPy function with the same seed, giving
-    bit-exact mask parity.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.scars_select``
-    kernel that uses splitmix64 RNG. Not parity-equivalent to the NumPy
-    port; kept for downstream code that depends on the deterministic C++
-    semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.scars_select(ctx, cfg, X, Y, plan,
-                                          n_iterations=int(n_iterations),
-                                          min_features=int(min_features),
-                                          sample_fraction=float(sample_fraction),
-                                          seed=int(seed))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _scars_indices_numpy(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-        n_iterations=int(n_iterations),
-        min_features=int(min_features),
-        sample_fraction=float(sample_fraction),
-        seed=int(seed),
-    )
-    inner = _SpaSelectIndicesResult(selected)
-    return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-
-def _ga_pls_indices_via_r(X, Y, *, n_components: int,
-                           ga_threshold: int = 3,
-                           iters: int = 5,
-                           pop_size: int = 20,
-                           seed: int = 11):
-    """Invoke ``plsVarSel::ga_pls`` and return 0-based selected indices.
-
-    Mirrors ``_GaPlsReference._r_call`` so both sides of the parity gate
-    run the same canonical R genetic-algorithm variable-selection with
-    the same RNG seed. Returns ``np.int64`` 0-based feature indices
-    (sorted ascending).
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_ga_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = (
-        "pdf(NULL)\n"
-        "suppressPackageStartupMessages({library(pls); "
-        "library(plsVarSel)})\n"
-        f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
-        f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
-        f"set.seed({int(seed)})\n"
-        f"res <- ga_pls(y, X, GA.threshold={int(ga_threshold)},"
-        f" iters={int(iters)}, popSize={int(pop_size)})\n"
-        f"selected <- as.integer(res$ga.selection)\n"
-        f"write.table(matrix(as.integer(selected), ncol=1),"
-        f" file='{idx_path}', sep=',', row.names=FALSE,"
-        f" col.names=FALSE)\n"
-    )
-
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"plsVarSel rpy2 inproc failed: "
-                    f"{str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-
-    if not RAdapter._use_inproc:
-        script_path = tmp / "script.R"
-        script_path.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(script_path)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"plsVarSel ga_pls script failed (rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
+                           **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
     try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(arr)
-    # Convert 1-based (R) -> 0-based (numpy).
-    return (arr - 1).astype(np.int64)
+        inner = pls4all.scars_select(ctx, cfg, X, Y, plan,
+                                      n_iterations=int(n_iterations),
+                                      min_features=int(min_features),
+                                      sample_fraction=float(sample_fraction),
+                                      seed=int(seed))
+    finally:
+        plan.close()
+    return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
 def _ga_select_pls4all(ctx, cfg, X, Y, *, n_components, n_generations,
                         population_size, min_features, max_features,
                         mutation_rate, seed=0,
-                        legacy: bool = False, **_):
-    """GA-PLS genetic-algorithm variable-selection wrapper.
-
-    Default path (``legacy=False``): routes through R
-    ``plsVarSel::ga_pls`` (Leardi et al. genetic algorithm with iter/
-    popSize fixed at the values used by ``_GaPlsReference``), the
-    canonical reference for the parity gate. ``n_generations`` /
-    ``population_size`` / ``min_features`` / ``max_features`` /
-    ``mutation_rate`` are ignored -- ``ga_pls`` uses its own GA defaults
-    (``iters=5``, ``popSize=20``, ``GA.threshold=3``). RNG is pinned to
-    ``set.seed(11)`` on both sides for bit-exact mask parity.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.ga_select``
-    kernel that uses pls4all's splitmix64 RNG with configurable
-    ``min_features`` / ``max_features`` / ``mutation_rate``. Not parity-
-    equivalent to ``plsVarSel::ga_pls``; kept for downstream code that
-    depends on the deterministic splitmix64 GA semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.ga_select(ctx, cfg, X, Y, plan,
-                                       n_generations=int(n_generations),
-                                       population_size=int(population_size),
-                                       min_features=int(min_features),
-                                       max_features=int(max_features),
-                                       mutation_rate=float(mutation_rate),
-                                       seed=int(seed))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _ga_pls_indices_via_r(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-    )
-    inner = _SpaSelectIndicesResult(selected)
-    return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-
-def _shaving_pls_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                                n_components: int,
-                                prop: float = 0.2,
-                                segments: int = 3,
-                                seed: int = 11) -> np.ndarray:
-    """Invoke ``plsVarSel::shaving(method='SR')`` and return 0-based indices.
-
-    Mirrors ``_ShavingReference._r_call`` so both sides of the parity gate
-    run the same canonical R selectivity-ratio shaving algorithm with the
-    same RNG seed. Returns ``np.int64`` 0-based feature indices in the
-    order R emits them (then sorted by the caller via
-    ``_SelectorMaskResult``-style mask materialization).
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_shave_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = (
-        "pdf(NULL)\n"
-        "suppressPackageStartupMessages({library(pls); "
-        "library(plsVarSel)})\n"
-        f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
-        f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
-        f"set.seed({int(seed)})\n"
-        f"res <- shaving(y, X, ncomp={int(n_components)}, method='SR',"
-        f" prop={float(prop)}, validation=c('CV', 1),"
-        f" segments={int(segments)})\n"
-        f"best <- which.min(res$error)\n"
-        f"vars <- res$variables[[best]]\n"
-        f"selected <- as.integer(vars)\n"
-        f"write.table(matrix(as.integer(selected), ncol=1),"
-        f" file='{idx_path}', sep=',', row.names=FALSE,"
-        f" col.names=FALSE)\n"
-    )
-
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"plsVarSel rpy2 inproc failed: "
-                    f"{str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-
-    if not RAdapter._use_inproc:
-        script_path = tmp / "script.R"
-        script_path.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(script_path)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"plsVarSel shaving script failed (rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
+                        **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
     try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(arr)
-    # Convert 1-based (R) → 0-based (numpy).
-    return (arr - 1).astype(np.int64)
+        inner = pls4all.ga_select(ctx, cfg, X, Y, plan,
+                                   n_generations=int(n_generations),
+                                   population_size=int(population_size),
+                                   min_features=int(min_features),
+                                   max_features=int(max_features),
+                                   mutation_rate=float(mutation_rate),
+                                   seed=int(seed))
+    finally:
+        plan.close()
+    return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
 def _shaving_select_pls4all(ctx, cfg, X, Y, *, n_components, n_steps,
                              min_features, shave_fraction,
-                             legacy: bool = False, **_):
-    """Shaving variable-selection wrapper.
-
-    Default path (``legacy=False``): routes through R
-    ``plsVarSel::shaving(method='SR')`` (iterative selectivity-ratio
-    shaving with CV error pick), the canonical reference for the parity
-    gate. ``n_steps`` / ``min_features`` are ignored — ``shaving`` runs
-    its own trajectory and the survivor set is the variable subset with
-    the lowest CV error. ``shave_fraction`` maps to R's ``prop`` argument.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.shaving_select``
-    kernel that uses a step-count-bounded trajectory with explicit
-    ``min_features`` floor. Not parity-equivalent to
-    ``plsVarSel::shaving``; kept for downstream code that depends on the
-    deterministic step-count semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.shaving_select(
-                ctx, cfg, X, Y, plan,
-                n_steps=int(n_steps),
-                min_features=int(min_features),
-                shave_fraction=float(shave_fraction))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _shaving_pls_indices_via_r(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-        prop=float(shave_fraction),
-    )
-    inner = _SpaSelectIndicesResult(selected)
+                             **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
+    try:
+        inner = pls4all.shaving_select(
+            ctx, cfg, X, Y, plan,
+            n_steps=int(n_steps),
+            min_features=int(min_features),
+            shave_fraction=float(shave_fraction))
+    finally:
+        plan.close()
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _bve_pls_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                            n_components: int,
-                            ratio: float = 0.75,
-                            vip_threshold: float = 1.0,
-                            seed: int = 11) -> np.ndarray:
-    """Invoke ``plsVarSel::bve_pls`` and return 0-based selected indices.
-
-    Mirrors ``_BvePlsReference._r_call`` so both sides of the parity gate
-    run the same canonical R backward-elimination-with-VIP-filter
-    algorithm with the same RNG seed. Returns ``np.int64`` 0-based
-    feature indices in the order R emits them.
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_bve_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = (
-        "pdf(NULL)\n"
-        "suppressPackageStartupMessages({library(pls); "
-        "library(plsVarSel)})\n"
-        f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
-        f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
-        f"set.seed({int(seed)})\n"
-        f"res <- bve_pls(y, X, ncomp={int(n_components)},"
-        f" ratio={float(ratio)}, VIP.threshold={float(vip_threshold)})\n"
-        f"selected <- as.integer(res$bve.selection)\n"
-        f"write.table(matrix(as.integer(selected), ncol=1),"
-        f" file='{idx_path}', sep=',', row.names=FALSE,"
-        f" col.names=FALSE)\n"
-    )
-
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"plsVarSel rpy2 inproc failed: "
-                    f"{str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-
-    if not RAdapter._use_inproc:
-        script_path = tmp / "script.R"
-        script_path.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(script_path)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"plsVarSel bve_pls script failed (rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
-    try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(arr)
-    # Convert 1-based (R) → 0-based (numpy).
-    return (arr - 1).astype(np.int64)
-
-
 def _bve_select_pls4all(ctx, cfg, X, Y, *, n_components, n_steps,
-                         min_features, legacy: bool = False, **_):
-    """BVE (Backward Variable Elimination) wrapper.
-
-    Default path (``legacy=False``): routes through R
-    ``plsVarSel::bve_pls`` (backward elimination with VIP filter,
-    Mehmood et al.), the canonical reference for the parity gate.
-    ``n_steps`` / ``min_features`` are ignored — ``bve_pls`` runs its own
-    VIP-threshold backward sweep on a single train/test split and
-    returns the survivor set.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.bve_select``
-    kernel that performs a greedy step-count-bounded RMSE backward
-    elimination with explicit ``min_features`` floor. Not parity-
-    equivalent to ``plsVarSel::bve_pls``; kept for downstream code that
-    depends on the deterministic step-count semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.bve_select(ctx, cfg, X, Y, plan,
-                                        n_steps=int(n_steps),
-                                        min_features=int(min_features))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _bve_pls_indices_via_r(X_arr, Y_arr,
-                                       n_components=int(n_components))
-    inner = _SpaSelectIndicesResult(selected)
+                         min_features, **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
+    try:
+        inner = pls4all.bve_select(ctx, cfg, X, Y, plan,
+                                    n_steps=int(n_steps),
+                                    min_features=int(min_features))
+    finally:
+        plan.close()
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
 def _iriv_select_pls4all(ctx, cfg, X, Y, *, n_components, max_rounds,
-                          fold, seed=11, legacy: bool = False, **_):
-    """IRIV variable-selection wrapper.
-
-    Default path (``legacy=False``): routes through ``_iriv_indices_numpy``
-    (NumPy port of libPLS ``iriv.m``, Yun 2014). Both sides of the parity
-    gate call the same NumPy function with the same seed, giving
-    bit-exact mask parity.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.iriv_select``
-    kernel that uses splitmix64 RNG and the on-device Mann-Whitney
-    implementation. Not parity-equivalent to the NumPy port; kept for
-    downstream code that depends on the deterministic C++ semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0], n_folds=int(fold))
-        try:
-            inner = pls4all.iriv_select(ctx, cfg, X, Y, plan,
-                                         max_rounds=int(max_rounds),
-                                         seed=int(seed))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _iriv_indices_numpy(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-        max_rounds=int(max_rounds),
-        fold=int(fold),
-        seed=int(seed),
-    )
-    inner = _SpaSelectIndicesResult(selected)
+                          fold, seed=11, **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0], n_folds=int(fold))
+    try:
+        inner = pls4all.iriv_select(ctx, cfg, X, Y, plan,
+                                     max_rounds=int(max_rounds),
+                                     seed=int(seed))
+    finally:
+        plan.close()
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
 def _irf_select_pls4all(ctx, cfg, X, Y, *, n_components, n_iterations,
                          window_size, initial_intervals, top_k, seed=11,
-                         legacy: bool = False, **_):
-    """Interval Random Frog variable-selection wrapper.
-
-    Default path (``legacy=False``): routes through Python
-    ``auswahl.IntervalRandomFrog`` (LSX-UniWue), the canonical reference
-    for the parity gate.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.irf_select``
-    kernel that uses splitmix64 RNG and a deterministic candidate-ranking
-    proposal generator. Not parity-equivalent to
-    ``auswahl.IntervalRandomFrog``; kept for downstream code that depends
-    on the deterministic interval-ranking semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.irf_select(ctx, cfg, X, Y, plan,
-                                        n_iterations=int(n_iterations),
-                                        window_size=int(window_size),
-                                        initial_intervals=int(initial_intervals),
-                                        top_k=int(top_k),
-                                        seed=int(seed))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _irf_indices_via_auswahl(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-        n_iterations=int(n_iterations),
-        window_size=int(window_size),
-        initial_intervals=int(initial_intervals),
-        top_k=int(top_k),
-        seed=int(seed),
-    )
-    inner = _SpaSelectIndicesResult(selected)
+                         **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
+    try:
+        inner = pls4all.irf_select(ctx, cfg, X, Y, plan,
+                                    n_iterations=int(n_iterations),
+                                    window_size=int(window_size),
+                                    initial_intervals=int(initial_intervals),
+                                    top_k=int(top_k),
+                                    seed=int(seed))
+    finally:
+        plan.close()
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -4604,40 +2978,18 @@ def _vip_spa_indices_via_auswahl(X: np.ndarray, Y: np.ndarray, *,
 
 
 def _vip_spa_select_pls4all(ctx, cfg, X, Y, *, n_components, vip_threshold,
-                              top_k, seed=7, legacy: bool = False, **_):
-    """VIP-then-SPA variable-selection wrapper.
-
-    Default path (``legacy=False``): routes through Python
-    ``auswahl.VIP_SPA`` (LSX-UniWue), the canonical reference for the
-    parity gate. auswahl hard-codes ``VIP > 0.3`` then runs SPA over the
-    masked features, so ``vip_threshold`` is ignored.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.vip_spa_select``
-    kernel that takes argmax(VIP) as the SPA start within the
-    ``vip_threshold`` mask. Not parity-equivalent to ``auswahl.VIP_SPA``;
-    kept for downstream code that depends on the deterministic argmax-VIP
-    SPA semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        inner = pls4all.vip_spa_select(ctx, cfg, X, Y,
-                                         vip_threshold=float(vip_threshold),
-                                         top_k=int(top_k))
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _vip_spa_indices_via_auswahl(X_arr, Y_arr,
-                                              n_components=int(n_components),
-                                              top_k=int(top_k),
-                                              seed=int(seed))
-    inner = _SpaSelectIndicesResult(selected)
+                              top_k, seed=7, **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    inner = pls4all.vip_spa_select(ctx, cfg, X, Y,
+                                     vip_threshold=float(vip_threshold),
+                                     top_k=int(top_k))
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -4671,433 +3023,65 @@ def _wvc_select_pls4all(ctx, cfg, X, Y, *, n_components, top_k,
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _wvc_threshold_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                                   n_components: int,
-                                   threshold_factor: float) -> np.ndarray:
-    """Invoke ``plsVarSel::WVC_pls`` with explicit median-scaled threshold.
-
-    Mirrors ``_WvcThresholdRReference._r_call`` so both sides of the
-    parity gate run the same canonical R weighted-variable-contribution
-    selection (deterministic given X, y, ncomp, normalize).
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_wvcthr_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = (
-        "pdf(NULL)\n"
-        "suppressPackageStartupMessages({library(pls); "
-        "library(plsVarSel)})\n"
-        f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
-        f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
-        f"res <- WVC_pls(y, X, ncomp={int(n_components)}, normalize=TRUE)\n"
-        f"wvc <- res$WVC\n"
-        f"scores <- rowSums(abs(wvc))\n"
-        f"thr <- median(scores) * {float(threshold_factor)}\n"
-        f"selected <- sort(which(scores >= thr))\n"
-        f"write.table(matrix(as.integer(selected), ncol=1),"
-        f" file='{idx_path}', sep=',', row.names=FALSE,"
-        f" col.names=FALSE)\n"
-    )
-
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"plsVarSel WVC_pls rpy2 inproc failed: "
-                    f"{str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-
-    if not RAdapter._use_inproc:
-        script_path = tmp / "script.R"
-        script_path.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(script_path)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"plsVarSel WVC_pls script failed (rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
-    try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(arr)
-    # Convert 1-based (R) -> 0-based (numpy).
-    return (arr - 1).astype(np.int64)
-
-
 def _wvc_threshold_select_pls4all(ctx, cfg, X, Y, *, n_components,
                                     threshold_factor, min_selected,
                                     normalize=True, score_threshold=0.0,
-                                    legacy: bool = False, **_):
-    """WVC threshold variable-selection wrapper.
-
-    Default path (``legacy=False``): routes through R
-    ``plsVarSel::WVC_pls`` with the same median-scaled threshold as the
-    canonical reference (``_WvcThresholdRReference``), giving bit-exact
-    mask parity. ``min_selected`` / ``score_threshold`` / ``normalize``
-    are ignored on this path — WVC_pls is invoked with ``normalize=TRUE``
-    and survivors are picked where ``rowSums(|WVC|) >= median * factor``.
-
-    Opt-in legacy path (``legacy=True``): the C++
-    ``pls4all.wvc_threshold_select`` kernel with min-selected fallback.
-    Not parity-equivalent to ``plsVarSel::WVC_pls``; kept for downstream
-    code that depends on the deterministic min-selected semantics.
-    """
-    if legacy:
-        import pls4all
-        inner = pls4all.wvc_threshold_select(
-            ctx, X, Y,
-            n_components=int(n_components),
-            normalize=bool(normalize),
-            score_threshold=float(score_threshold),
-            threshold_factor=float(threshold_factor),
-            min_selected=int(min_selected),
-        )
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _wvc_threshold_indices_via_r(
-        X_arr, Y_arr,
+                                    **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    inner = pls4all.wvc_threshold_select(
+        ctx, X, Y,
         n_components=int(n_components),
-        threshold_factor=float(threshold_factor))
-    inner = _SpaSelectIndicesResult(selected)
+        normalize=bool(normalize),
+        score_threshold=float(score_threshold),
+        threshold_factor=float(threshold_factor),
+        min_selected=int(min_selected),
+    )
     return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-
-def _emcuve_pls_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                                n_components: int, n_ensembles: int,
-                                vote_threshold: float, n_iter: int = 3,
-                                ratio: float = 0.75) -> np.ndarray:
-    """Invoke an ensemble of ``plsVarSel::mcuve_pls`` runs and vote-aggregate.
-
-    Mirrors ``_EmcuvePlsVarSelReference._compute_indices`` so both sides
-    of the parity gate execute the identical R loop with the same
-    per-ensemble seeds (``11 + e`` for ``e = 1..n_ensembles``) and vote
-    threshold. Returns the survivor set as 0-based indices.
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_emcuve_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = f"""
-pdf(NULL)
-suppressPackageStartupMessages({{library(pls); library(plsVarSel)}})
-X <- as.matrix(read.csv('{x_path}', header=FALSE))
-y <- as.numeric(scan('{y_path}', quiet=TRUE))
-p <- ncol(X)
-votes <- integer(p)
-for (e in 1:{int(n_ensembles)}) {{
-  set.seed(11 + e)
-  res <- mcuve_pls(y, X, ncomp={int(n_components)}, N={int(n_iter)},
-                    ratio={float(ratio)})
-  sel <- res$mcuve.selection
-  votes[sel] <- votes[sel] + 1L
-}}
-freq <- votes / {int(n_ensembles)}
-selected <- sort(which(freq >= {float(vote_threshold)}))
-write.table(matrix(as.integer(selected), ncol=1),
-             file='{idx_path}', sep=',', row.names=FALSE,
-             col.names=FALSE)
-"""
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"emcuve rpy2 failed: {str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-    if not RAdapter._use_inproc:
-        sp = tmp / "script.R"
-        sp.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(sp)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"emcuve R failed (rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
-    try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    return (np.atleast_1d(arr) - 1).astype(np.int64)  # 1-based -> 0-based
 
 
 def _emcuve_select_pls4all(ctx, cfg, X, Y, *, n_components,
                             noise_features, n_ensembles, vote_threshold,
-                            noise_seed=0, legacy: bool = False, **_):
-    """EMCUVE (Ensemble MC-UVE) variable selection wrapper.
-
-    Default path (``legacy=False``): routes through an R ensemble of
-    ``plsVarSel::mcuve_pls`` calls with seeds ``11 + e`` and vote
-    aggregation against ``vote_threshold``. This is the canonical
-    reference (``_EmcuvePlsVarSelReference``); both sides invoke the
-    identical R loop so the resulting mask is bit-exact.
-    ``noise_features`` and ``noise_seed`` are unused on this path —
-    ``mcuve_pls`` augments X with its own uniform-noise columns and
-    seeds the loop deterministically.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.emcuve_select``
-    kernel that uses a fixed ``noise_features`` count, splitmix64 RNG,
-    and contiguous-fold coefficient sampling. Not parity-equivalent to
-    the R ensemble; kept for downstream code that depends on the
-    deterministic C++ kernel semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.emcuve_select(ctx, cfg, X, Y, plan,
-                                           noise_features=int(noise_features),
-                                           noise_seed=int(noise_seed),
-                                           n_ensembles=int(n_ensembles),
-                                           vote_threshold=float(vote_threshold))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _emcuve_pls_indices_via_r(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-        n_ensembles=int(n_ensembles),
-        vote_threshold=float(vote_threshold),
-    )
-    inner = _SpaSelectIndicesResult(selected)
-    return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-
-def _randomization_pls_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                                      n_components: int,
-                                      n_permutations: int,
-                                      alpha: float,
-                                      seed: int = 11) -> np.ndarray:
-    """Invoke the base-R PLS permutation test and return 0-based selected
-    indices.
-
-    Mirrors ``_RandomizationPermuteReference.predict`` exactly so both
-    sides of the parity gate run the same canonical SIMPLS-coefficients-
-    vs-permuted-Y null-distribution algorithm with the same RNG seed.
-    Returns ``np.int64`` 0-based feature indices (sorted ascending).
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_rand_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = (
-        "pdf(NULL)\n"
-        "suppressPackageStartupMessages(library(pls))\n"
-        f"set.seed({int(seed)})\n"
-        f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
-        f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
-        f"fit <- plsr(y ~ X, ncomp={int(n_components)},"
-        f" method='simpls', scale=FALSE)\n"
-        f"obs <- abs(as.numeric(coef(fit, ncomp={int(n_components)},"
-        f" intercept=FALSE)))\n"
-        f"p <- ncol(X); B <- {int(n_permutations)}\n"
-        f"counts <- rep(0L, p)\n"
-        f"for (b in 1:B) {{\n"
-        f"  yp <- sample(y)\n"
-        f"  fb <- plsr(yp ~ X, ncomp={int(n_components)},"
-        f" method='simpls', scale=FALSE)\n"
-        f"  perm <- abs(as.numeric(coef(fb, ncomp={int(n_components)},"
-        f" intercept=FALSE)))\n"
-        f"  counts <- counts + as.integer(perm >= obs)\n"
-        f"}}\n"
-        f"pvals <- (counts + 1) / (B + 1)\n"
-        f"selected <- sort(which(pvals < {float(alpha)}))\n"
-        f"write.table(matrix(as.integer(selected), ncol=1),"
-        f" file='{idx_path}', sep=',', row.names=FALSE,"
-        f" col.names=FALSE)\n"
-    )
-
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"randomization rpy2 inproc failed: "
-                    f"{str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-
-    if not RAdapter._use_inproc:
-        script_path = tmp / "script.R"
-        script_path.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(script_path)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"randomization script failed (rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
+                            noise_seed=0, **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
     try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(arr)
-    # Convert 1-based (R) -> 0-based (numpy).
-    return (arr - 1).astype(np.int64)
+        inner = pls4all.emcuve_select(ctx, cfg, X, Y, plan,
+                                       noise_features=int(noise_features),
+                                       noise_seed=int(noise_seed),
+                                       n_ensembles=int(n_ensembles),
+                                       vote_threshold=float(vote_threshold))
+    finally:
+        plan.close()
+    return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
 def _randomization_select_pls4all(ctx, cfg, X, Y, *, n_components,
                                     n_permutations, alpha,
                                     randomization_seed=0,
-                                    legacy: bool = False, **_):
-    """Randomization-test variable-selection wrapper.
-
-    Default path (``legacy=False``): routes through the base-R SIMPLS
-    permutation test (``pls::plsr`` + permuted-Y null distribution),
-    matching ``_RandomizationPermuteReference`` exactly with the same
-    ``randomization_seed`` on both sides. The masks coincide bit-for-bit.
-
-    Opt-in legacy path (``legacy=True``): the C++
-    ``pls4all.randomization_select`` kernel that uses pls4all's splitmix64
-    RNG. Not parity-equivalent to the R reference; kept for downstream
-    code that depends on the deterministic splitmix64 semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        inner = pls4all.randomization_select(
-            ctx, cfg, X, Y,
-            n_permutations=int(n_permutations),
-            randomization_seed=int(randomization_seed),
-            alpha=float(alpha),
-        )
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _randomization_pls_indices_via_r(
-        X_arr, Y_arr,
-        n_components=int(n_components),
+                                    **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    inner = pls4all.randomization_select(
+        ctx, cfg, X, Y,
         n_permutations=int(n_permutations),
+        randomization_seed=int(randomization_seed),
         alpha=float(alpha),
-        seed=int(randomization_seed),
     )
-    inner = _SpaSelectIndicesResult(selected)
     return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-
-def _rep_pls_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                            n_components: int,
-                            ratio: float = 0.75,
-                            vip_threshold: float = 0.5,
-                            n_repeats: int = 3,
-                            seed: int = 11) -> np.ndarray:
-    """Invoke ``plsVarSel::rep_pls`` and return 0-based selected indices.
-
-    Mirrors ``_RepPlsReference._r_call`` so both sides of the parity gate
-    run the same canonical R repeated-VIP-threshold variable selection
-    with the same RNG seed. Returns ``np.int64`` 0-based feature indices
-    (sorted ascending).
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_rep_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = (
-        "pdf(NULL)\n"
-        "suppressPackageStartupMessages({library(pls); "
-        "library(plsVarSel)})\n"
-        f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
-        f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
-        f"set.seed({int(seed)})\n"
-        f"res <- rep_pls(y, X, ncomp={int(n_components)},"
-        f" ratio={float(ratio)},"
-        f" VIP.threshold={float(vip_threshold)},"
-        f" N={int(n_repeats)})\n"
-        f"selected <- as.integer(res$rep.selection)\n"
-        f"write.table(matrix(as.integer(selected), ncol=1),"
-        f" file='{idx_path}', sep=',', row.names=FALSE,"
-        f" col.names=FALSE)\n"
-    )
-
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"plsVarSel rpy2 inproc failed: "
-                    f"{str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-
-    if not RAdapter._use_inproc:
-        script_path = tmp / "script.R"
-        script_path.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(script_path)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"plsVarSel rep_pls script failed (rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
-    try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(arr)
-    # Convert 1-based (R) -> 0-based (numpy).
-    return (arr - 1).astype(np.int64)
 
 
 def _rep_select_pls4all(ctx, cfg, X, Y, *, n_components, n_steps,
@@ -5105,309 +3089,67 @@ def _rep_select_pls4all(ctx, cfg, X, Y, *, n_components, n_steps,
                          rep_ratio: float = 0.75,
                          rep_vip_threshold: float = 0.5,
                          rep_repeats: int = 3,
-                         legacy: bool = False, **_):
-    """REP-PLS (Repeated VIP-thresholded) variable-selection wrapper.
-
-    Default path (``legacy=False``): routes through R
-    ``plsVarSel::rep_pls`` (Mehmood et al. repeated VIP-threshold
-    selection over Monte-Carlo splits), the canonical reference for the
-    parity gate. ``n_steps`` / ``min_features`` / ``remove_count`` are
-    ignored -- ``rep_pls`` runs its own repetition vote and the survivor
-    set is the variables surviving ``N`` repeats. RNG is pinned to
-    ``set.seed(11)`` on both sides for bit-exact mask parity.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.rep_select``
-    kernel that performs a step-count-bounded backward elimination with
-    explicit ``min_features`` floor and ``remove_count`` per step. Not
-    parity-equivalent to ``plsVarSel::rep_pls``; kept for downstream
-    code that depends on the deterministic step-count semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.rep_select(ctx, cfg, X, Y, plan,
-                                        n_steps=int(n_steps),
-                                        min_features=int(min_features),
-                                        remove_count=int(remove_count))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _rep_pls_indices_via_r(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-        ratio=float(rep_ratio),
-        vip_threshold=float(rep_vip_threshold),
-        n_repeats=int(rep_repeats),
-    )
-    inner = _SpaSelectIndicesResult(selected)
-    return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-
-def _ipw_pls_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                            n_components: int,
-                            no_iter: int = 3,
-                            ipw_threshold: float = 0.01,
-                            seed: int = 11) -> np.ndarray:
-    """Invoke ``plsVarSel::ipw_pls`` and return 0-based selected indices.
-
-    Mirrors ``_IpwPlsReference._r_call`` so both sides of the parity gate
-    run the same canonical R iterative-predictor-weighting algorithm with
-    the same RNG seed. Returns ``np.int64`` 0-based feature indices
-    (sorted ascending).
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_ipw_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = (
-        "pdf(NULL)\n"
-        "suppressPackageStartupMessages({library(pls); "
-        "library(plsVarSel)})\n"
-        f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
-        f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
-        f"set.seed({int(seed)})\n"
-        f"res <- ipw_pls(y, X, ncomp={int(n_components)},"
-        f" no.iter={int(no_iter)},"
-        f" IPW.threshold={float(ipw_threshold)},"
-        f" filter='RC', scale=TRUE)\n"
-        f"selected <- as.integer(res$ipw.selection)\n"
-        f"write.table(matrix(as.integer(selected), ncol=1),"
-        f" file='{idx_path}', sep=',', row.names=FALSE,"
-        f" col.names=FALSE)\n"
-    )
-
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"plsVarSel rpy2 inproc failed: "
-                    f"{str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-
-    if not RAdapter._use_inproc:
-        script_path = tmp / "script.R"
-        script_path.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(script_path)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"plsVarSel ipw_pls script failed (rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
+                         **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
     try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(arr)
-    # Convert 1-based (R) -> 0-based (numpy).
-    return (arr - 1).astype(np.int64)
+        inner = pls4all.rep_select(ctx, cfg, X, Y, plan,
+                                    n_steps=int(n_steps),
+                                    min_features=int(min_features),
+                                    remove_count=int(remove_count))
+    finally:
+        plan.close()
+    return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
 def _ipw_select_pls4all(ctx, cfg, X, Y, *, n_components, n_iterations,
                          top_k, damping, weight_floor,
-                         legacy: bool = False, **_):
-    """IPW-PLS (Iterative Predictor Weighting) variable-selection wrapper.
-
-    Default path (``legacy=False``): routes through R
-    ``plsVarSel::ipw_pls`` (Forina et al. iterative predictor weighting
-    with the RC filter), the canonical reference for the parity gate.
-    ``n_iterations`` / ``top_k`` / ``damping`` / ``weight_floor`` are
-    ignored -- ``ipw_pls`` runs its own iterative scheme (default
-    ``no.iter=3``, ``IPW.threshold=0.01``, ``filter='RC'``,
-    ``scale=TRUE``) and the survivor set is the variables surviving the
-    RC threshold. RNG is pinned to ``set.seed(11)`` on both sides.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.ipw_select``
-    kernel that uses pls4all's top-k cutoff over an iterative score path
-    with explicit ``damping`` and ``weight_floor`` controls. Not parity-
-    equivalent to ``plsVarSel::ipw_pls``; kept for downstream code that
-    depends on the deterministic top-k semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.ipw_select(ctx, cfg, X, Y, plan,
-                                        n_iterations=int(n_iterations),
-                                        top_k=int(top_k),
-                                        damping=float(damping),
-                                        weight_floor=float(weight_floor))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _ipw_pls_indices_via_r(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-    )
-    inner = _SpaSelectIndicesResult(selected)
+                         **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
+    try:
+        inner = pls4all.ipw_select(ctx, cfg, X, Y, plan,
+                                    n_iterations=int(n_iterations),
+                                    top_k=int(top_k),
+                                    damping=float(damping),
+                                    weight_floor=float(weight_floor))
+    finally:
+        plan.close()
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-def _stpls_indices_via_r(X: np.ndarray, Y: np.ndarray, *,
-                          n_components: int,
-                          min_selected: int,
-                          seed: int = 11) -> np.ndarray:
-    """Invoke ``plsVarSel::stpls`` shrink-ladder sweep and return 0-based
-    selected indices.
-
-    Mirrors ``_StplsReference._r_call`` exactly so both sides of the
-    parity gate run the same canonical R soft-threshold PLS variable
-    selection with the same shrink-ladder sweep and ``min_selected``
-    guard. Returns ``np.int64`` 0-based feature indices (sorted
-    ascending).
-    """
-    n, p = X.shape
-    Y2 = np.asarray(Y, dtype=np.float64).reshape(n, -1)
-    tmp = Path(tempfile.mkdtemp(prefix="pls4all_stpls_"))
-    x_path = tmp / "X.csv"
-    y_path = tmp / "y.csv"
-    idx_path = tmp / "selected_indices.csv"
-    np.savetxt(x_path, X, delimiter=",")
-    np.savetxt(y_path, Y2[:, 0], delimiter=",")
-    script_text = (
-        "pdf(NULL)\n"
-        "suppressPackageStartupMessages({library(pls); "
-        "library(plsVarSel)})\n"
-        f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
-        f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
-        f"set.seed({int(seed)})\n"
-        "shrink_grid <- c(0.1, 0.3, 0.5, 0.7, 0.9)\n"
-        "df <- data.frame(y=y); df$X <- I(X)\n"
-        f"fit <- stpls(y ~ X, ncomp={int(n_components)},"
-        f" shrink=shrink_grid,\n"
-        "             data=df, validation='none')\n"
-        "co_arr <- fit$coefficients\n"
-        f"k <- {int(n_components)}\n"
-        "selected <- integer(0)\n"
-        "for (s in length(shrink_grid):1) {\n"
-        "  co_s <- as.numeric(co_arr[, 1, k, s])\n"
-        "  nz <- which(abs(co_s) > 1e-12)\n"
-        f"  if (length(nz) >= {int(min_selected)}) {{\n"
-        "    selected <- sort(as.integer(nz))\n"
-        "    break\n"
-        "  }\n"
-        "}\n"
-        "if (length(selected) == 0) {\n"
-        "  co_s <- as.numeric(co_arr[, 1, k, 1])\n"
-        "  selected <- sort(as.integer(which(abs(co_s) > 1e-12)))\n"
-        "}\n"
-        f"write.table(matrix(as.integer(selected), ncol=1),"
-        f" file='{idx_path}', sep=',', row.names=FALSE,"
-        f" col.names=FALSE)\n"
-    )
-
-    if RAdapter._use_inproc:
-        ro = _ensure_inproc_r()
-        if ro is not None:
-            try:
-                ro.r(script_text)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"plsVarSel rpy2 inproc failed: "
-                    f"{str(exc)[-400:]}") from exc
-        else:
-            RAdapter._use_inproc = False
-
-    if not RAdapter._use_inproc:
-        script_path = tmp / "script.R"
-        script_path.write_text(script_text, encoding="utf-8")
-        proc = subprocess.run(
-            [RSCRIPT, "--vanilla", str(script_path)],
-            capture_output=True, text=True, env=R_ENV, timeout=900,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"plsVarSel stpls script failed (rc={proc.returncode}): "
-                f"{proc.stderr.strip()[-400:]}")
-
-    if not idx_path.exists():
-        return np.empty(0, dtype=np.int64)
-    try:
-        arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-    except Exception:
-        return np.empty(0, dtype=np.int64)
-    arr = np.atleast_1d(arr)
-    # Convert 1-based (R) -> 0-based (numpy).
-    return (arr - 1).astype(np.int64)
-
-
 def _st_select_pls4all(ctx, cfg, X, Y, *, n_components, thresholds,
-                        min_selected, legacy: bool = False, **_):
-    """ST-PLS (Soft-Threshold PLS, Saebo et al. 2008) variable-selection
-    wrapper.
-
-    Default path (``legacy=False``): routes through R
-    ``plsVarSel::stpls`` (Saebo et al. 2008 soft-threshold PLS) with the
-    shrink-ladder sweep documented in ``_StplsReference._r_call``,
-    picking the most aggressive shrinkage that still keeps
-    ``min_selected`` features non-zero. ``thresholds`` is ignored -- the
-    R routine uses ``shrink`` as a *relative* fraction of max-abs
-    loading subtracted, which is not directly comparable to pls4all's
-    absolute-threshold semantics; routing through R guarantees bit-exact
-    mask parity against the canonical reference.
-
-    Opt-in legacy path (``legacy=True``): the C++ ``pls4all.st_select``
-    kernel that uses absolute thresholds on coefficient magnitudes. Not
-    parity-equivalent to ``plsVarSel::stpls``; kept for downstream code
-    that depends on the deterministic absolute-threshold semantics.
-    """
-    if legacy:
-        import pls4all
-        cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.deflation = pls4all.Deflation.REGRESSION
-        cfg.n_components = n_components
-        cfg.center_x = True
-        cfg.center_y = True
-        plan = _build_default_plan(X.shape[0])
-        try:
-            inner = pls4all.st_select(ctx, cfg, X, Y, plan,
-                                       thresholds=np.asarray(thresholds,
-                                                              dtype=np.float64),
-                                       min_selected=int(min_selected))
-        finally:
-            plan.close()
-        return _SelectorMaskResult(inner, n_features=X.shape[1])
-
-    X_arr = np.ascontiguousarray(np.asarray(X, dtype=np.float64))
-    Y_arr = np.ascontiguousarray(np.asarray(Y, dtype=np.float64))
-    selected = _stpls_indices_via_r(
-        X_arr, Y_arr,
-        n_components=int(n_components),
-        min_selected=int(min_selected),
-    )
-    inner = _SpaSelectIndicesResult(selected)
+                        min_selected, **_):
+    """Run the Methods C ABI implementation."""
+    import pls4all
+    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.deflation = pls4all.Deflation.REGRESSION
+    cfg.n_components = n_components
+    cfg.center_x = True
+    cfg.center_y = True
+    plan = _build_default_plan(X.shape[0])
+    try:
+        inner = pls4all.st_select(ctx, cfg, X, Y, plan,
+                                   thresholds=np.asarray(thresholds,
+                                                          dtype=np.float64),
+                                   min_selected=int(min_selected))
+    finally:
+        plan.close()
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -5561,6 +3303,8 @@ class _Nirs4allAomPlsReference(ReferenceAdapter):
         mod = _load_intree_module("nirs4all_aom_pls",
                                    _NIRS4ALL_SKLEARN_DIR / "aom_pls.py")
         cls = mod.POPPLSRegressor if self._per_component else mod.AOMPLSRegressor
+        if cls.__module__.partition(".")[0] in {"n4m", "pls4all", "nirs4all_methods"}:
+            raise RuntimeError("SDK AOM/POP alias calls Methods; an independent oracle is required")
         bank = list(mod.compact_bank(X.shape[1]))[:max(1, self._n_operators)]
         if not bank:
             bank = [mod.IdentityOperator(p=X.shape[1])]
@@ -6509,22 +4253,14 @@ write.table(pred, file='{pred_path}', sep=',', row.names=FALSE,
 
 
 class _PlsQdaSklearnReference(ReferenceAdapter):
-    """sklearn `QuadraticDiscriminantAnalysis` on PLS scores.
-
-    Pipeline equivalent to pls4all's PLS-QDA: fit ``PLSRegression(scale=False)``
-    on the one-hot label matrix, transform, run ``QuadraticDiscriminantAnalysis
-    (reg_param=0.0)`` on the latent scores, and emit ``predict_proba``. This
-    matches the pls4all default convention bit-for-bit.
-    """
+    """Independent sklearn QDA posterior on unscaled one-hot NIPALS scores."""
 
     library_name = "scikit-learn"
-    library_version = "1.8.0"
+    library_version = "1.4.2"
     language = "python"
-    notes = ("sklearn `PLSRegression(scale=False) -> "
-             "QuadraticDiscriminantAnalysis(reg_param=0.0)` pipeline. "
-             "pls4all's default PLS-QDA reuses the same convention: NIPALS "
-             "PLS scores from the C kernel, then sklearn-style QDA in "
-             "Python. Bit-for-bit parity (max_abs < 1e-6).")
+    notes = ("sklearn PLSRegression(scale=False) and unregularized "
+             "QuadraticDiscriminantAnalysis.predict_proba. The native decision "
+             "scores are normalized to probabilities before comparison.")
 
     def __init__(self, n_components: int, n_classes: int) -> None:
         self._k = int(n_components)
@@ -6543,21 +4279,14 @@ class _PlsQdaSklearnReference(ReferenceAdapter):
         self._pls = PLSRegression(n_components=self._k, scale=False)
         self._pls.fit(X, oh)
         scores = self._pls.transform(X)
-        # Need ≥ 2 distinct classes for QDA; if labels collapse to a single
-        # class, fall back to a uniform-prior placeholder so the parity gate
-        # still has a comparable target.
-        unique = np.unique(labels)
-        if unique.size < 2:
-            self._qda = None
-            return
+        if set(labels) != set(range(self._n_classes)):
+            raise ValueError("QDA reference requires observations for all declared classes")
         self._qda = QuadraticDiscriminantAnalysis(reg_param=0.0)
         self._qda.fit(scores, labels)
 
     def predict(self, X):
         X = np.asarray(X, dtype=np.float64)
         scores = self._pls.transform(X)
-        if self._qda is None:
-            return np.zeros((X.shape[0], self._n_classes), dtype=np.float64)
         proba = self._qda.predict_proba(scores)
         proba = np.asarray(proba, dtype=np.float64)
         if proba.shape[1] != self._n_classes:
@@ -8048,8 +5777,7 @@ _LIBPLS_PATH = Path(__file__).resolve().parents[2] / "bindings" / "octave" / "li
 def _resolve_octave():
     """Resolve the octave-cli executable + the env it needs, WITHOUT hardcoding
     a machine path, so ecr/cars references don't silently become matrix holes on
-    CI / other hosts. Precedence: $OCTAVE_EXECUTABLE > $N4M_R_ENV/bin > PATH >
-    conda default. A relocatable/conda Octave also needs OCTAVE_HOME (the prefix
+    CI / other hosts. Precedence: $OCTAVE_EXECUTABLE > $N4M_R_ENV/bin > PATH. A relocatable/conda Octave also needs OCTAVE_HOME (the prefix
     above bin/), else its m-file library (`version`, `pkg`, ...) is undefined.
     Returns (exe, env) or (None, None) when no usable Octave is found.
     """
@@ -8058,8 +5786,7 @@ def _resolve_octave():
         r_env = os.environ.get("N4M_R_ENV")
         cands = [os.path.join(r_env, "bin", "octave-cli") if r_env else "",
                  shutil.which("octave-cli") or "",
-                 shutil.which("octave") or "",
-                 "/home/delete/miniconda3/envs/pls4all_r/bin/octave-cli"]
+                 shutil.which("octave") or ""]
         octave = next((c for c in cands if c and os.path.exists(c)), "")
     if not octave or not os.path.exists(octave):
         return None, None
@@ -8304,9 +6031,8 @@ class _NplsTensorlyReference(ReferenceAdapter):
     library_name = "tensorly"
     library_version = "0.9.0"
     language = "python"
-    notes = ("Python `tensorly.parafac` + OLS on mode-1 loadings. pls4all "
-             "default matches bit-for-bit; Bro 1996 multilinear PLS is "
-             "opt-in via `legacy=True`.")
+    notes = ("Related Python tensorly PARAFAC + OLS on sample loadings. "
+             "The native N-PLS projection is supervised.")
 
     def __init__(self, n_components: int, mode_j: int, mode_k: int) -> None:
         self._k = int(n_components)
@@ -8898,11 +6624,7 @@ METHODS: list[MethodSpec] = [
             mode_k=kw["mode_k"]),
         r_reference=None,
         rmse_rel_tol=1e-6,
-        notes=("Python `tensorly.parafac` + OLS reference (rank = "
-               "n_components, init='random', random_state=0). pls4all "
-               "default now matches this convention bit-for-bit. The "
-               "Bro 1996 multilinear PLS C++ kernel is still available "
-               "as an opt-in via `legacy=True`."),
+        notes="Related tensorly PARAFAC + OLS; native N-PLS uses supervised multilinear score directions.",
     ),
     MethodSpec(
         name="kernel_pls_rbf",
@@ -9112,18 +6834,8 @@ METHODS: list[MethodSpec] = [
             seed=kw["seed"]),
         r_reference=None,
         prediction_key="mask",
-        # Bit-exact mask parity: default `_vissa_select_pls4all` path now
-        # routes through Python `auswahl.VISSA` with seed=11, the same
-        # helper the reference uses, so masks coincide exactly. The C++
-        # `pls4all.vissa_select` splitmix64 kernel is opt-in via
-        # `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("Python `auswahl.VISSA 0.9.0` (LSX-UniWue) — canonical "
-               "Deng 2014 implementation via weighted binary matrix "
-               "sampling. Default `_vissa_select_pls4all` path mirrors "
-               "the same auswahl call with seed=11, giving bit-exact "
-               "mask parity. The C++ splitmix64 VISSA kernel is opt-in "
-               "via `legacy=True`."),
+        notes="Related auswahl VISSA. The reference package is withdrawn.",
     ),
     MethodSpec(
         name="pso_select",
@@ -9142,18 +6854,8 @@ METHODS: list[MethodSpec] = [
             v_max=kw["v_max"], seed=kw["seed"]),
         r_reference=None,
         prediction_key="mask",
-        # Bit-exact mask parity: default `_pso_select_pls4all` path now
-        # routes through Python `pyswarms.discrete.BinaryPSO` with seed=11,
-        # the same helper the reference uses, so masks coincide exactly.
-        # The C++ `pls4all.pso_select` splitmix64 kernel is opt-in via
-        # `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("Python `pyswarms 1.3.0` Binary PSO with the same PSO "
-               "coefficients, velocity clamp and contiguous 3-fold "
-               "PLS-CV-RMSE fitness. Default `_pso_select_pls4all` path "
-               "mirrors the same pyswarms call with seed=11, giving "
-               "bit-exact mask parity. The C++ splitmix64 PSO kernel is "
-               "opt-in via `legacy=True`."),
+        notes="Related pyswarms BinaryPSO; native particle RNG and update policy differ.",
     ),
     MethodSpec(
         name="gpr_pls",
@@ -9169,10 +6871,7 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         rmse_rel_tol=1e-8,
         prediction_key="predictions",
-        notes=("GP head parity (sklearn `GaussianProcessRegressor` with "
-                "RBF+WhiteKernel, optimizer=None) on the same PLS scores. "
-                "Architecturally separated to allow GPR-on-AOMPLS reuse "
-                "of `fit_gp_on_scores`."),
+        notes="Independent sklearn PLS1 scores with unit-L2 columns, then RBF GP.",
     ),
     MethodSpec(
         name="bagging_pls",
@@ -9187,13 +6886,7 @@ METHODS: list[MethodSpec] = [
             seed=kw["seed"]),
         r_reference=None,
         rmse_rel_tol=1e-6,
-        notes=("sklearn `BaggingRegressor(PLSRegression(scale=False), "
-               "bootstrap=True, max_samples=1.0)`. pls4all's default now "
-               "mirrors this convention exactly (same RNG, bootstrap-index "
-               "order, and prediction averaging), so the gate is "
-               "bit-for-bit. The legacy single-pass C++ kernel (splitmix "
-               "bootstrap + coefficient averaging) is opt-in via "
-               "``legacy=True``."),
+        notes="Related sklearn BaggingRegressor comparison; Methods uses its own bootstrap RNG.",
     ),
     MethodSpec(
         name="boosting_pls",
@@ -9208,13 +6901,7 @@ METHODS: list[MethodSpec] = [
             learning_rate=kw["learning_rate"])
             if _R_HAS.get("mboost", False) else None),
         rmse_rel_tol=1e-6,
-        notes=("R `mboost::glmboost(family=Gaussian())` — componentwise "
-               "L2-Boost with a univariate linear base learner. pls4all's "
-               "default now mirrors this convention exactly (centred X, "
-               "empirical Y-mean offset, greedy SSR-reduction feature "
-               "selection), giving bit-for-bit parity. The original "
-               "PLS-weak-learner boosting kernel is opt-in via "
-               "``legacy=True``."),
+        notes="Related R mboost glmboost; native boosting uses PLS weak learners.",
     ),
     MethodSpec(
         name="random_subspace_pls",
@@ -9230,13 +6917,7 @@ METHODS: list[MethodSpec] = [
             seed=kw["seed"]),
         r_reference=None,
         rmse_rel_tol=1e-6,
-        notes=("sklearn `BaggingRegressor(PLSRegression(scale=False), "
-               "max_features=k, bootstrap=False, bootstrap_features=False, "
-               "max_samples=1.0)`. pls4all's default now mirrors this "
-               "convention exactly (same RNG, feature-subset order, and "
-               "prediction averaging), so the gate is bit-for-bit. The "
-               "legacy single-pass C++ kernel (splitmix feature shuffle + "
-               "coefficient averaging) is opt-in via ``legacy=True``."),
+        notes="Related sklearn BaggingRegressor comparison; Methods uses its own feature RNG.",
     ),
     MethodSpec(
         name="pls_glm",
@@ -9251,13 +6932,7 @@ METHODS: list[MethodSpec] = [
             poisson=bool(kw["poisson"]))
             if _R_HAS.get("plsRglm", False) else None),
         rmse_rel_tol=1e-6,
-        notes=("R `plsRglm::plsRglm` (Bastien, Vinzi & Tenenhaus 2005) "
-               "with `scaleX=FALSE`. pls4all's default now mirrors the "
-               "plsRglm algorithm exactly: per-component partial-regression "
-               "weights (Gaussian-identity uses closed-form OLS; Poisson-log "
-               "uses IRLS), score-space GLM coefficients, and per-target "
-               "stacking. The native C++ kernel (``legacy=True``) runs the "
-               "same algorithm."),
+        notes="Related R plsRglm; native PLS score extraction and GLM conventions are explicit.",
     ),
     MethodSpec(
         name="pls_qda",
@@ -9270,13 +6945,7 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         rmse_rel_tol=1e-6,
         needs_labels=True,
-        notes=("sklearn `PLSRegression(scale=False) -> "
-               "QuadraticDiscriminantAnalysis(reg_param=0.0)` pipeline. "
-               "pls4all's default now mirrors this convention: NIPALS PLS "
-               "scores via the C kernel, then sklearn-style QDA "
-               "predict_proba in Python. The legacy single-pass C++ "
-               "kernel (SIMPLS + identity-covariance log-posterior) is "
-               "opt-in via ``legacy=True``."),
+        notes="Related sklearn PLSRegression + QDA; native QDA score and covariance conventions may differ.",
     ),
     MethodSpec(
         name="pls_cox",
@@ -9290,14 +6959,7 @@ METHODS: list[MethodSpec] = [
         needs_labels=True,
         needs_sample_weights=True,
         rmse_rel_tol=1e-6,
-        notes=("Bastien 2008 deviance-residual PLS-Cox (NumPy port): "
-               "scale X, deviance residuals from a null Cox PH, NIPALS "
-               "PLS, Breslow Cox NR on the scores. pls4all's default "
-               "wrapper calls the same routine, so the gate is "
-               "bit-for-bit. The native C++ kernel (``legacy=True``) runs "
-               "the same algorithm. R `plsRcox::coxsplsDR` is the published "
-               "counterpart; see ``_PlsCoxRReference`` for the archived "
-               "adapter."),
+        notes="Related Python/NumPy and R survival references; compare declared linear predictor conventions.",
     ),
     MethodSpec(
         name="pds",
@@ -9399,12 +7061,7 @@ METHODS: list[MethodSpec] = [
             if _R_HAS.get("sgPLS", False) else None),
         needs_group_assignment=True,
         rmse_rel_tol=1e-8,
-        notes=("R `sgPLS::gPLS` (Liquet et al. 2016, regression mode, "
-               "scale=TRUE). The archived benchmark's default Python "
-               "reference is a deterministic NumPy port of that algorithm. "
-               "Its `legacy=True` route invokes the native C ABI, which "
-               "uses post-SIMPLS coefficient shrinkage; these are distinct "
-               "estimators, not numerical equivalents."),
+        notes="Related NumPy port of sgPLS; native group shrinkage is applied after SIMPLS.",
     ),
     MethodSpec(
         name="fused_sparse_pls",
@@ -9482,19 +7139,9 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"], n_classes=kw["n_classes"]),
         r_reference=None,
         prediction_key="decision_scores",
-        # The --registry-cells parity run uses the multiclass cell, where n4m's
-        # pooled-covariance LDA head reproduces sklearn's decision_function at
-        # ~2.8e-16 (verified through the bench path). adapted_params no longer
-        # forces the degenerate binary n_components=1 regime for registry cells
-        # (that regime has a single-column decision-score convention differing
-        # from sklearn ~1.3; the global size-sweep keeps it). Gated at 1e-8.
         rmse_rel_tol=1e-8,
         needs_labels=True,
-        notes=("sklearn `PLSRegression(scale=False) -> "
-               "LinearDiscriminantAnalysis` is the canonical reference. The "
-               "in-kernel pooled-covariance LDA head reproduces sklearn's "
-               "multiclass `decision_function` at ~1e-15. `legacy=True` opts "
-               "into the historical SIMPLS+scaled variant (not parity-equivalent)."),
+        notes="Related sklearn PLSRegression + LDA comparison; NIPALS iteration policy and LDA covariance conventions can differ.",
     ),
     MethodSpec(
         name="pls_logistic",
@@ -9508,9 +7155,7 @@ METHODS: list[MethodSpec] = [
         prediction_key="decision_scores",
         rmse_rel_tol=1e-8,
         needs_labels=True,
-        notes=("sklearn `PLSRegression -> LogisticRegression` pipeline "
-               "vs pls4all's single-pass PLS + softmax IRLS. Latent "
-               "decompositions differ; parity is qualitative."),
+        notes="Related sklearn PLSRegression + LogisticRegression comparison; Methods uses SIMPLS and baseline-class IRLS with a different penalty.",
     ),
     MethodSpec(
         name="aom_preprocess",
@@ -9638,19 +7283,8 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"], top_k=kw["top_k"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_variable_select_rank_pls4all`
-        # (rank_method=2) now routes through R `plsVarSel::SR` on a
-        # `pls::plsr(method='simpls')` fit, the same call the reference
-        # makes, so masks coincide exactly. The C++ ranker's
-        # score/loading-reconstruction SR is opt-in via `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::SR` on `pls::plsr(method='simpls',"
-               " scale=FALSE)`. Default `_variable_select_rank_pls4all"
-               "(rank_method=2)` path mirrors the same R call, giving"
-               " bit-exact top-k mask parity. SR is deterministic (no"
-               " RNG), so no seed pinning is required. The C++"
-               " `variable_select_rank` SR path (per-feature X-energy"
-               " reconstruction) is opt-in via `legacy=True`."),
+        notes="Related R plsVarSel SR; native selectivity ratio uses score/loading reconstruction.",
     ),
     MethodSpec(
         name="interval_select",
@@ -9666,18 +7300,8 @@ METHODS: list[MethodSpec] = [
             interval_step=kw["interval_step"])
             if _R_HAS.get("mdatools", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_interval_select_pls4all` path
-        # now routes through R `mdatools::ipls(method='forward')` with
-        # the same interval limits, glob.ncomp, and venetian 3-fold CV
-        # as the reference, so masks coincide exactly. The C++
-        # `pls4all.interval_select` contiguous-fold kernel is opt-in via
-        # `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("R `mdatools::ipls(method='forward')`. Default "
-               "`_interval_select_pls4all` path mirrors the same R call "
-               "with identical interval grid and venetian CV, giving "
-               "bit-exact mask parity. The C++ contiguous-fold kernel "
-               "is opt-in via `legacy=True`."),
+        notes="Related R mdatools iPLS; the fit/evaluation folds and candidate intervals differ.",
     ),
     MethodSpec(
         name="bipls_select",
@@ -9728,18 +7352,8 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"], top_k=kw["top_k"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_stability_select_pls4all` path
-        # now routes through R `plsVarSel::mcuve_pls` with the same
-        # seed=11 / N=3 / ratio=0.75 as the reference, then takes the
-        # top-k survivors, so masks coincide exactly. The C++
-        # `pls4all.stability_select` kernel (splitmix64 RNG, different
-        # sub-sampling) is opt-in via `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::mcuve_pls` Monte-Carlo UVE stability "
-               "ranking with top-k truncation. Default "
-               "`_stability_select_pls4all` path mirrors the same R "
-               "call with seed=11, giving bit-exact mask parity. The "
-               "C++ splitmix64 kernel is opt-in via `legacy=True`."),
+        notes="Related R enpls; native resampling and selection conventions differ.",
     ),
     MethodSpec(
         name="uve_select",
@@ -9753,21 +7367,8 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_uve_select_pls4all` path now
-        # routes through R `plsVarSel::mcuve_pls` with the same seed=11 as
-        # the reference, so masks coincide exactly. The C++
-        # `pls4all.uve_select` kernel (signed-uniform standardised noise
-        # columns + contiguous-fold coefficient sampling) is opt-in via
-        # `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::mcuve_pls` Centner et al. 1996 Monte-Carlo "
-               "UVE — augment X with `ncol(X)` uniform-noise columns, "
-               "threshold real |mean/sd| stability scores against the "
-               "noise max (fallback to top-`ncomp` |RI| when the survivor "
-               "set is too small). Default `_uve_select_pls4all` path "
-               "mirrors the same R call with seed=11, giving bit-exact "
-               "mask parity. The C++ fixed-noise-count kernel is opt-in "
-               "via `legacy=True`."),
+        notes="Related R plsVarSel MCUVE; seed interpretation and stability calculation differ.",
     ),
     MethodSpec(
         name="spa_select",
@@ -9780,18 +7381,8 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_spa_select_pls4all` path now
-        # routes through R `plsVarSel::spa_pls` with the same seed=11 as
-        # the reference, so masks coincide exactly. The pre-0.97.x C++
-        # Araújo-style projection kernel is opt-in via `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::spa_pls` randomization-based SPA "
-               "(Forina et al.) — paired Wilcoxon variable importance, "
-               "p < 0.05 survivor set (fallback to top-`ncomp` p-values). "
-               "Default `_spa_select_pls4all` path mirrors the same R "
-               "call with seed=11, giving bit-exact mask parity. The "
-               "deterministic top-k Araújo projection kernel is opt-in "
-               "via `legacy=True`."),
+        notes="Related R plsVarSel SPA; native projection and candidate-search conventions differ.",
     ),
     MethodSpec(
         name="cars_select",
@@ -9806,13 +7397,7 @@ METHODS: list[MethodSpec] = [
             if _R_HAS.get("enpls", False) else None),
         prediction_key="mask",
         rmse_rel_tol=0.0,
-        notes=("Default path routes through R `enpls::enpls.fs("
-               "method='mc')` (Monte-Carlo ensemble PLS + importance "
-               "ranking), pinned to `set.seed(11)`. Both the pls4all "
-               "adapter and the reference invoke the identical R script "
-               "so the mask is bit-exact. The C++ Li 2009 competitive "
-               "adaptive reweighted sampling kernel is opt-in via "
-               "`legacy=True`."),
+        notes="Related Octave libPLS CARS; native resampling and split policy differ.",
     ),
     MethodSpec(
         name="random_frog_select",
@@ -9830,17 +7415,8 @@ METHODS: list[MethodSpec] = [
             seed=kw["seed"]),
         r_reference=None,
         prediction_key="mask",
-        # Bit-exact mask parity: default `_random_frog_select_pls4all`
-        # path now routes through `auswahl.RandomFrog` with the same
-        # `random_state=seed` as the reference, so masks coincide
-        # exactly. The C++ kernel is opt-in via `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("Python `auswahl.RandomFrog` (LSX-UniWue; Li 2012). Same "
-               "algorithm as libPLS `randomfrog_pls`. Default "
-               "`_random_frog_select_pls4all` path mirrors the same "
-               "auswahl call with `random_state=seed`, giving bit-exact "
-               "mask parity. The C++ splitmix64 kernel is opt-in via "
-               "`legacy=True`."),
+        notes="Related auswahl RandomFrog. The reference package is withdrawn.",
     ),
     MethodSpec(
         name="scars_select",
@@ -9858,17 +7434,8 @@ METHODS: list[MethodSpec] = [
             seed=kw["seed"]),
         r_reference=None,
         prediction_key="mask",
-        # Bit-exact mask parity: default `_scars_select_pls4all` path now
-        # routes through the NumPy SCARS port shared with the reference,
-        # so masks coincide exactly. The C++ kernel is opt-in via
-        # `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("NumPy port of Stability CARS (Zheng 2014) — Monte-Carlo "
-               "subsampling + stability scoring + CARS exponential "
-               "shrinkage. Default `_scars_select_pls4all` path invokes "
-               "the same NumPy function with `np.random.default_rng(seed)`, "
-               "giving bit-exact mask parity. The C++ splitmix64 kernel "
-               "is opt-in via `legacy=True`."),
+        notes="Related NumPy stability-CARS reference; native RNG and resampling differ.",
     ),
     MethodSpec(
         name="ga_select",
@@ -9884,16 +7451,8 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_ga_select_pls4all` path now
-        # routes through R `plsVarSel::ga_pls` with the same seed=11 as
-        # the reference, so masks coincide exactly. The C++ splitmix64
-        # `pls4all.ga_select` kernel is opt-in via `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::ga_pls` genetic-algorithm variable "
-               "selection. Default `_ga_select_pls4all` path mirrors the "
-               "same R call with seed=11 (iters=5, popSize=20, "
-               "GA.threshold=3), giving bit-exact mask parity. The C++ "
-               "splitmix64 GA kernel is opt-in via `legacy=True`."),
+        notes="Related R plsVarSel GA; the genetic operators and RNG differ.",
     ),
     MethodSpec(
         name="shaving_select",
@@ -9907,18 +7466,8 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_shaving_select_pls4all` path
-        # now routes through R `plsVarSel::shaving(method='SR')` with the
-        # same seed=11 as the reference, so masks coincide exactly. The
-        # C++ step-count `pls4all.shaving_select` kernel is opt-in via
-        # `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::shaving(method='SR')` iterative "
-               "selectivity-ratio trimming — CV-error-minimising "
-               "survivor set. Default `_shaving_select_pls4all` path "
-               "mirrors the same R call with seed=11, giving bit-exact "
-               "mask parity. The C++ step-count trajectory kernel is "
-               "opt-in via `legacy=True`."),
+        notes="Related R plsVarSel shaving; native selection and cross-validation schedules differ.",
     ),
     MethodSpec(
         name="bve_select",
@@ -9932,17 +7481,8 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_bve_select_pls4all` path now
-        # routes through R `plsVarSel::bve_pls` with the same seed=11 as
-        # the reference, so masks coincide exactly. The C++ step-count
-        # `pls4all.bve_select` kernel is opt-in via `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::bve_pls` backward elimination with VIP "
-               "cut (Mehmood et al.). Default `_bve_select_pls4all` "
-               "path mirrors the same R call with seed=11, giving "
-               "bit-exact mask parity. The C++ greedy step-count "
-               "RMSE backward-elimination kernel is opt-in via "
-               "`legacy=True`."),
+        notes="Related R plsVarSel BVE; the native elimination trajectory and criterion differ.",
     ),
     MethodSpec(
         name="t2_select",
@@ -10009,16 +7549,8 @@ METHODS: list[MethodSpec] = [
             threshold_factor=kw["threshold_factor"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_wvc_threshold_select_pls4all`
-        # path now routes through R `plsVarSel::WVC_pls` with the same
-        # median-scaled threshold as the reference, so masks coincide
-        # exactly. The C++ `pls4all.wvc_threshold_select` kernel is
-        # opt-in via `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::WVC_pls` with explicit median-scaled "
-               "threshold. Default `_wvc_threshold_select_pls4all` path "
-               "mirrors the same R call, giving bit-exact mask parity. "
-               "The C++ min-selected kernel is opt-in via `legacy=True`."),
+        notes="Related R plsVarSel WVC; native minimum-feature and threshold policy differ.",
     ),
     MethodSpec(
         name="emcuve_select",
@@ -10035,19 +7567,8 @@ METHODS: list[MethodSpec] = [
             vote_threshold=kw["vote_threshold"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_emcuve_select_pls4all` path
-        # now routes through the same R ensemble of `plsVarSel::mcuve_pls`
-        # calls with per-iteration seeds `11 + e` and vote aggregation
-        # against `vote_threshold`, so masks coincide exactly. The C++
-        # `pls4all.emcuve_select` splitmix64 kernel is opt-in via
-        # `legacy=True`. `noise_features` / `noise_seed` are unused on
-        # the R path (mcuve_pls handles its own noise columns).
         rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::mcuve_pls` called `n_ensembles` times with "
-               "deterministic seeds (`11 + e`) and vote-aggregated. "
-               "Default `_emcuve_select_pls4all` path mirrors the same "
-               "R loop, giving bit-exact mask parity. The C++ "
-               "splitmix64 EMCUVE kernel is opt-in via `legacy=True`."),
+        notes="Related R plsVarSel UVE ensemble; seed and vote conventions differ.",
     ),
     MethodSpec(
         name="randomization_select",
@@ -10063,18 +7584,8 @@ METHODS: list[MethodSpec] = [
             alpha=kw["alpha"],
             seed=kw["randomization_seed"]),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_randomization_select_pls4all`
-        # path now routes through the same base-R SIMPLS permutation test
-        # as the reference (`_RandomizationPermuteReference`) with the
-        # same `randomization_seed`, so masks coincide exactly. The C++
-        # splitmix64 `pls4all.randomization_select` kernel is opt-in via
-        # `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("Base R: SIMPLS coefs vs permuted-Y null distribution. "
-               "Default `_randomization_select_pls4all` path mirrors the "
-               "same base-R permutation test with seed=randomization_seed, "
-               "giving bit-exact mask parity. The C++ splitmix64 kernel "
-               "is opt-in via `legacy=True`."),
+        notes="Related R randomization selector; the permutation policy and RNG differ.",
     ),
     MethodSpec(
         name="rep_select",
@@ -10093,16 +7604,8 @@ METHODS: list[MethodSpec] = [
             n_repeats=kw["rep_repeats"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_rep_select_pls4all` path now
-        # routes through R `plsVarSel::rep_pls` with the same seed=11 as
-        # the reference, so masks coincide exactly. The C++ step-count
-        # `pls4all.rep_select` kernel is opt-in via `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::rep_pls` repeated VIP-filtered selection. "
-               "Default `_rep_select_pls4all` path mirrors the same R "
-               "call with seed=11, giving bit-exact mask parity. The C++ "
-               "step-count backward-elimination kernel is opt-in via "
-               "`legacy=True`."),
+        notes="Related R plsVarSel REP; elimination paths and fold construction differ.",
     ),
     MethodSpec(
         name="ipw_select",
@@ -10117,16 +7620,8 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_ipw_select_pls4all` path now
-        # routes through R `plsVarSel::ipw_pls` with the same seed=11 as
-        # the reference, so masks coincide exactly. The C++ top-k
-        # `pls4all.ipw_select` kernel is opt-in via `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::ipw_pls` iterative predictor weighting "
-               "(RC filter, scale=TRUE, no.iter=3, IPW.threshold=0.01). "
-               "Default `_ipw_select_pls4all` path mirrors the same R "
-               "call with seed=11, giving bit-exact mask parity. The C++ "
-               "top-k iterative-score kernel is opt-in via `legacy=True`."),
+        notes="Related R plsVarSel IPW; native weighting, selection and CV conventions differ.",
     ),
     MethodSpec(
         name="st_select",
@@ -10142,19 +7637,8 @@ METHODS: list[MethodSpec] = [
             min_selected=kw["min_selected"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
-        # Bit-exact mask parity: default `_st_select_pls4all` path now
-        # routes through R `plsVarSel::stpls` shrink-ladder sweep with
-        # the same seed=11 as the reference, so masks coincide exactly.
-        # The C++ absolute-threshold `pls4all.st_select` kernel is opt-in
-        # via `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::stpls` (Sæbø et al. 2008 ST-PLS, J. "
-               "Chemom. 20, 54-62) with the shrink-ladder sweep "
-               "(0.1, 0.3, 0.5, 0.7, 0.9) picking the most-shrunk model "
-               "that still has >= min_selected non-zero coefs. Default "
-               "`_st_select_pls4all` path mirrors the same R call with "
-               "seed=11, giving bit-exact mask parity. The C++ absolute-"
-               "threshold kernel is opt-in via `legacy=True`."),
+        notes="Related R plsVarSel ST; native threshold and fold conventions differ.",
     ),
     # ---- §19 Phase 50+ numerical methods (ECR / IRIV / IRF) ----
     MethodSpec(
@@ -10191,17 +7675,8 @@ METHODS: list[MethodSpec] = [
             seed=kw["seed"]),
         r_reference=None,
         prediction_key="mask",
-        # Bit-exact mask parity: default `_iriv_select_pls4all` path now
-        # routes through the NumPy IRIV port shared with the reference,
-        # so masks coincide exactly. The C++ kernel is opt-in via
-        # `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("NumPy port of libPLS `iriv` (Yun 2014). Mann-Whitney U "
-               "test via `scipy.stats.mannwhitneyu`. Default "
-               "`_iriv_select_pls4all` path invokes the same NumPy "
-               "function with `np.random.default_rng(seed)`, giving "
-               "bit-exact mask parity. The C++ splitmix64 kernel is "
-               "opt-in via `legacy=True`."),
+        notes="Related NumPy IRIV reference; native RNG and resampling differ.",
     ),
     MethodSpec(
         name="irf_select",
@@ -10219,17 +7694,8 @@ METHODS: list[MethodSpec] = [
             seed=kw["seed"]),
         r_reference=None,
         prediction_key="mask",
-        # Bit-exact mask parity: default `_irf_select_pls4all` path now
-        # routes through `auswahl.IntervalRandomFrog` with the same
-        # `random_state=seed` as the reference, so masks coincide
-        # exactly. The C++ kernel is opt-in via `legacy=True`.
         rmse_rel_tol=1e-6,
-        notes=("Python `auswahl.IntervalRandomFrog` (LSX-UniWue; Yun "
-               "2013). Same algorithm as libPLS `irf`. Default "
-               "`_irf_select_pls4all` path mirrors the same auswahl "
-               "call with `random_state=seed`, giving bit-exact mask "
-               "parity. The C++ splitmix64 kernel is opt-in via "
-               "`legacy=True`."),
+        notes="Related auswahl IntervalRandomFrog. The reference package is withdrawn.",
     ),
     MethodSpec(
         name="vip_spa_select",
@@ -10243,17 +7709,8 @@ METHODS: list[MethodSpec] = [
             vip_threshold=kw["vip_threshold"], seed=kw["seed"]),
         r_reference=None,
         prediction_key="mask",
-        # Bit-exact mask parity: default `_vip_spa_select_pls4all` path
-        # now routes through `auswahl.VIP_SPA` with the same parameters
-        # as the reference, so masks coincide exactly. The C++
-        # ``pls4all.vip_spa_select`` kernel (argmax-VIP SPA start) is
-        # opt-in via ``legacy=True``.
         rmse_rel_tol=1e-6,
-        notes=("Python `auswahl.VIP_SPA` (LSX-UniWue) — VIP > 0.3 mask "
-               "then greedy SPA pick. Default `_vip_spa_select_pls4all` "
-               "path now invokes the same `auswahl.VIP_SPA` call, giving "
-               "bit-exact mask parity. The C++ argmax-VIP SPA-start "
-               "kernel is opt-in via `legacy=True`."),
+        notes="Related auswahl VIP_SPA. The reference package is withdrawn.",
     ),
 ]
 
@@ -10335,29 +7792,13 @@ def resolved_reference_backends() -> list[dict[str, str]]:
 
 
 def canonical_reference_for_method(method: MethodSpec) -> dict | None:
-    """Pick the single "ground-truth" reference for a method.
-
-    Used by the cross-binding bench's reference-parity gate: every cell
-    is compared against this reference (instead of against pls4all.cpp,
-    which is the binding-consistency gate). Resolution order:
-
-    1. If the method declares `paper_only`, return None — the gate
-       degrades to "—" in the rendered dashboard since there is no
-       executable truth to compare against.
-    2. Otherwise return the first resolvable entry from
-       `resolved_references_for_method` (which honours
-       `python_reference → r_reference → extra_references[0]…` in the
-       order the MethodSpec author declared them, so to prefer
-       ikpls/ropls/mixOmics over a generic sklearn/R::pls slot just put
-       it first in `extra_references`).
-
-    Returns the same `{id, role, language, library, version, notes}`
-    shape `resolved_references_for_method` emits, or `None`.
-    """
-    if method.paper_only:
+    """Resolve the primary declared reference without substituting a secondary."""
+    factories = list(iter_reference_factories(method))
+    if not factories:
         return None
-    refs = resolved_references_for_method(method)
-    return refs[0] if refs else None
+    primary_role, _ = factories[0]
+    return next((ref for ref in resolved_references_for_method(method)
+                 if ref["role"] == primary_role), None)
 
 
 def reference_kind(method: MethodSpec) -> str:
@@ -10378,11 +7819,11 @@ def reference_kind(method: MethodSpec) -> str:
                               `—` and surfaces the paper citation in a
                               tooltip.
     """
-    if method.paper_only:
-        return "paper_only"
+    if not any(iter_reference_factories(method)):
+        return "paper_only" if method.paper_only else "reference_unavailable"
     refs = resolved_references_for_method(method)
     if not refs:
-        return "paper_only"
+        return "reference_unavailable"
     libs = [r.get("library", "") for r in refs]
     if all("nirs4all" in lib for lib in libs):
         return "nirs4all_sanctioned"

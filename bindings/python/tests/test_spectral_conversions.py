@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from n4m import roles
-from n4m.roles._base import _REGISTRY
+from parity.spectral_conversions.replay import _unhex, replay
 
 FIXTURE = (
     Path(__file__).resolve().parents[3]
@@ -25,25 +25,9 @@ FIXTURE = (
 CASES = json.loads(FIXTURE.read_text(encoding="utf-8"))["cases"]
 
 
-def _unhex(values):
-    if isinstance(values, list) and values and isinstance(values[0], list):
-        return np.array([[float.fromhex(v) for v in row] for row in values])
-    return np.array([float.fromhex(v) for v in values])
-
-
-def _params(raw):
-    return {
-        key: [float.fromhex(v) for v in value] if isinstance(value, list) else value
-        for key, value in raw.items()
-    }
-
-
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])
 def test_matches_external_reference(case):
-    est = _REGISTRY[case["method_id"]](**_params(case["params"]))
-    X = _unhex(case["X"])
-    fit = {} if case["axis"] is None else {"axis": _unhex(case["axis"])}
-    got = est.fit(X, **fit).transform(X)
+    got, axis = replay(case)
     np.testing.assert_allclose(
         got,
         _unhex(case["expected"]),
@@ -51,8 +35,7 @@ def test_matches_external_reference(case):
         atol=case["atol"],
         err_msg=case["reference"],
     )
-    if "expected_axis" in case:
-        axis = np.asarray(est.fit_result_["axis"]).ravel()
+    if axis is not None:
         np.testing.assert_allclose(
             axis, _unhex(case["expected_axis"]), rtol=case["axis_rtol"]
         )

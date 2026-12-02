@@ -33,12 +33,14 @@ def _factor_pair(p: int) -> tuple[int, int]:
     return 1, p
 
 
-def adapted_params(method, n: int, p: int, n_components: int) -> dict:
+def adapted_params(method, n: int, p: int, n_components: int,
+                   *, registry_cell: bool | None = None) -> dict:
     """Adapt a registry MethodSpec cell to the orchestrator's (n, p)."""
     params = dict(method.cell_params)
     params["n_samples"] = int(n)
     params["n_features"] = int(p)
-    use_registry_components = os.environ.get("BENCH_REGISTRY_CELLS") == "1"
+    use_registry_components = (os.environ.get("BENCH_REGISTRY_CELLS") == "1"
+                               if registry_cell is None else registry_cell)
     if "n_components" in params:
         requested = params["n_components"] if use_registry_components else n_components
         params["n_components"] = _cap_components(requested, n, p)

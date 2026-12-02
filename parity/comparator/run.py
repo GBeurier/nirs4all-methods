@@ -1,30 +1,8 @@
 #!/usr/bin/env python3
-"""Parity comparator — the unified parity-gate summary (Phase C, minimal).
+"""Summarize live parity CSVs. Inspect by default; use --out to save a snapshot.
 
-Reads the cross-binding result CSVs (`benchmarks/cross_binding/results/
-full_matrix.csv` + `dashboard_refresh_*.csv`), REUSES the dashboard's verdict
-classification (`docs/_extras/build_landing.build_payload`, so the gate and the
-dashboard can never disagree), and writes a method-level parity summary to
-`parity/results/latest.json`:
-
-  * **reference parity** — n4m (C++ + bindings) vs each method's canonical
-    external reference (sklearn / R-pls / ropls / mixOmics / ikpls / nirs4all …):
-    verdict histogram + divergence δ.
-  * **binding parity** — each binding tier (python_tier1/2, R, MATLAB, …) vs
-    the C++ core: verdict histogram.
-
-A "scenario" here is `(method, n, p, seed, backend)` — see
-`parity/SCENARIOS_MIN.md`. The full scenario/snapshot/Docker rebuild (plan
-Phase C, C1-C20) is deferred; this gate is CSV-backed and proves the parity
-that the existing orchestrator + donor pipelines already produce.
-
-By default this is a SUMMARY (exit 0): it surfaces the full verdict histogram —
-including the pre-existing `error` cells (method×backend combos that genuinely
-fail, e.g. a method not runnable in a given external library) and `divergent`
-cells (recorded, often-expected implementation differences). The authoritative
-regression gates remain the pytest suites (`test_donor_binding_specs.py`, the
-orchestrator). Pass `--strict` to exit non-zero on any `error` verdict once an
-error-free baseline / per-combo allowlist exists.
+Strict mode requires evidence and rejects recorded errors, missing comparisons,
+and divergences. The CI cell inventory is checked separately by its producer.
 """
 from __future__ import annotations
 
@@ -38,7 +16,6 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "docs" / "_extras"))
 
 DEFAULT_RESULTS = REPO / "benchmarks" / "cross_binding" / "results"
-DEFAULT_OUT = REPO / "parity" / "results" / "latest.json"
 
 
 def build_summary(results_dir: Path) -> dict:
@@ -47,56 +24,66 @@ def build_summary(results_dir: Path) -> dict:
 
     payload = build_payload(results_dir)["payload"]
     methods = payload["method_scores"]
-    ref_tot: Counter = Counter()
-    bind_tot: Counter = Counter()
-    for sc in methods.values():
-        ref_tot.update(sc["reference"])
-        bind_tot.update(sc["binding"])
     return {
         "generated_at": payload["generated_at"],
         "host": payload.get("host", {}),
         "scenario_model": "(method, n, p, seed, backend) — see parity/SCENARIOS_MIN.md",
         "methods": methods,
-        "totals": {
-            "methods": len(methods),
-            "reference": dict(ref_tot),
-            "binding": dict(bind_tot),
-        },
+        "totals": totals(methods),
     }
+
+
+def totals(methods: dict) -> dict:
+    reference: Counter = Counter()
+    binding: Counter = Counter()
+    for scores in methods.values():
+        reference.update(scores["reference"])
+        binding.update(scores["binding"])
+    return {"methods": len(methods), "reference": dict(reference), "binding": dict(binding)}
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--results", type=Path, default=DEFAULT_RESULTS)
-    ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--out", type=Path, help="write the summary to this file")
     ap.add_argument("--method", default="all", help="one dashboard method id, or 'all'")
     ap.add_argument("--strict", action="store_true",
-                    help="exit non-zero on any `error` verdict (off by default)")
+                    help="require a completed comparison and reject failed verdicts")
     args = ap.parse_args(argv)
 
     summary = build_summary(args.results)
-    if args.method and args.method != "all":
+    if args.method != "all":
         if args.method not in summary["methods"]:
-            print(f"unknown method: {args.method}", file=sys.stderr)
+            print(f"no evidence for method: {args.method}", file=sys.stderr)
             return 2
         summary["methods"] = {args.method: summary["methods"][args.method]}
-        summary["totals"]["methods"] = 1
-
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(summary, indent=2))
+        summary["totals"] = totals(summary["methods"])
 
     t = summary["totals"]
-    print(f"parity summary → {args.out}")
     print(f"  methods:            {t['methods']}")
     print(f"  reference verdicts: {dict(sorted(t['reference'].items()))}")
     print(f"  binding verdicts:   {dict(sorted(t['binding'].items()))}")
-    errors = t["reference"].get("error", 0) + t["binding"].get("error", 0)
-    if errors:
-        msg = f"{errors} error verdict(s) (method×backend combos that fail)"
-        if args.strict:
-            print(f"  FAIL (--strict): {msg}", file=sys.stderr)
-            return 1
-        print(f"  note: {msg} — informational (use --strict to gate)")
+    if not summary["methods"] or not any(t["reference"].values()) and not any(t["binding"].values()):
+        print(f"no parity evidence in {args.results}", file=sys.stderr)
+        return 1
+
+    failed_verdicts = {"error", "not_run", "drift", "divergent"}
+    failures = 0
+    for method, scores in summary["methods"].items():
+        verdicts = Counter(scores["reference"])
+        verdicts.update(scores["binding"])
+        failed = {key: count for key, count in verdicts.items() if key in failed_verdicts}
+        if failed or not verdicts.get("exact"):
+            print(f"  {method}: {failed or 'no completed passing comparison'}")
+            failures += 1
+    if args.strict and failures:
+        return 1
+
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(summary, indent=2) + "\n")
+        print(f"parity summary → {args.out}")
+
     return 0
 
 

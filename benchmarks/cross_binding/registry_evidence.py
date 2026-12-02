@@ -1,0 +1,237 @@
+"""Export the full registry's executed fit-output comparisons without local paths."""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import platform
+import re
+import subprocess
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+from benchmarks.cross_binding.orchestrator import DATA_DIR, _selection_jaccard, load_existing_records
+from benchmarks.cross_binding.qualify_predict import CATALOG_IDS, REPO, store_array
+from benchmarks.cross_binding.scripts.bench_registry_common import adapted_params, benchmark_inputs
+from benchmarks.parity_timing.registry import get_method, iter_reference_factories, method_names
+
+WITHDRAWN = {"vissa_select", "random_frog_select", "vip_spa_select", "irf_select"}
+
+
+def safe_text(value: str) -> str:
+    """Remove machine-local paths from diagnostics and version descriptions."""
+    return re.sub(r"(?:[A-Za-z]:\\|/)(?:[^\s'\":]+[/\\])+[^\s'\":]*", "[host path]", value)
+
+
+def finite(value):
+    return value if isinstance(value, (int, float)) and math.isfinite(value) else None
+
+
+def operand(row: dict, out: Path) -> dict:
+    versions = {key: safe_text(value) if isinstance(value, str) else value
+                for key, value in row.get("versions", {}).items()}
+    output = None
+    if row.get("ok") and row.get("predictions_path"):
+        path = Path(row["predictions_path"])
+        if path.exists():
+            values = np.load(path, allow_pickle=False)
+            if values.size and np.isfinite(values).all():
+                output = store_array(out, values)
+                output["absolute_path"] = str(out / output["path"])
+    ms = finite(row.get("reported_ms"))
+    return {
+        "language": row["language"], "backend": row["backend"], "kind": row["kind"],
+        "versions": versions, "version": versions.get("reference_version") or versions.get("libn4m"),
+        "build_slot": row["libp4a_build"], "requested_threads": row["threads"],
+        "scope": "registry fit outputs", "output": output,
+        "status": "measured" if output else "execution_error" if not row.get("ok") else "missing_output",
+        "reason": safe_text(row.get("reason") or "") or None,
+        "timing": None if ms is None or output is None else {
+            "scope": ("loaded fit and prediction inside reference runtime"
+                      if versions.get("timing_driver") == "rscript-batch"
+                      else "dataset read, sidecar construction, fit and output extraction"),
+            "comparability": "backend-specific boundaries",
+            "unit": "ms", "value": ms, "statistic": row["timing_statistic"],
+            "sample_count": row["n_runs"], "warmup_ms": finite(row["warmup_ms"]),
+            "warmup_included": row["warmup_included"], "min_ms": finite(row["min_ms"]),
+            "max_ms": finite(row["max_ms"]),
+        },
+    }
+
+
+def comparison(row: dict, ref: dict | None) -> str:
+    note = row.get("reference_parity_note") or ""
+    if not row.get("ok"):
+        return "native_error"
+    if row["algorithm"] in WITHDRAWN and ref and not ref["output"]:
+        return "reference_withdrawn"
+    if row.get("reference_kind") == "paper_only":
+        return "native_invariant_required"
+    if not ref:
+        return "missing_reference"
+    if ref["status"] != "measured":
+        return "oracle_error"
+    if note.startswith(("cross_check", "selection_divergence_allowed")):
+        return "related_comparison"
+    if row.get("reference_parity_ok") is True:
+        return "pass"
+    if row.get("reference_parity_ok") is False:
+        return "divergence" if finite(row.get("reference_parity_rmse_rel")) is not None else "invalid_output"
+    return "comparison_missing"
+
+
+def comparison_record(row: dict, ref: str | None, compared: dict, status: str, mask: bool) -> dict:
+    note = row.get("reference_parity_note") or ""
+    value = finite(row["reference_parity_rmse_rel"])
+    metric = "rmse_rel"
+    threshold = finite(row["reference_parity_tolerance"])
+    if mask:
+        value = None
+        threshold = 1.0
+        metric = "jaccard_overlap"
+        left = compared.get(row["backend"], {}).get("output")
+        right = compared.get(ref, {}).get("output")
+        if left is not None and right is not None and left["shape"] == right["shape"]:
+            operands = [np.load(item["absolute_path"], allow_pickle=False) for item in (left, right)]
+            if all(np.isin(values, [0, 1]).all() for values in operands):
+                value = _selection_jaccard(*operands)
+    return {
+        "left": row["backend"], "right": ref, "status": status, "metric": metric,
+        "direction": "higher_is_better" if mask else "lower_is_better",
+        "value": value, "tolerance": threshold, "reason": safe_text(note) or None,
+    }
+
+
+def export(rows: list[dict], out: Path, seed: int) -> dict:
+    catalog = {}
+    declared = json.loads((REPO / "docs/_extras/method_truth_sources.json").read_bytes())["methods"]
+    external = {}
+    native = {}
+    for row in rows:
+        key = (row["algorithm"], row["prediction_seed"])
+        if row["backend"] == "registry_pls4all":
+            if key in native:
+                raise ValueError(f"duplicate registry prediction for {key}")
+            native[key] = row
+        elif row["kind"] == "external":
+            external.setdefault(key, []).append(row)
+    for name in method_names():
+        method = get_method(name)
+        key = (name, seed)
+        n, p = (int(method.cell_params[k]) for k in ("n_samples", "n_features"))
+        cell = {
+            "method": name, "operation": method.prediction_key, "status": "missing_native",
+            "scenario": {"id": f"{name}/registry/{n}x{p}/{seed}", "rows": n, "features": p,
+                         "seed": seed, "generator": "registry normal float64 v1, PCG64",
+                         "fit_scope": "same rows for fit and reported output"},
+            "operands": {}, "comparisons": [],
+        }
+        catalog[name] = cell
+        if key not in native:
+            continue
+        row = native[key]
+        if row.get("ok") and row.get("versions", {}).get("registry_cell") is not True:
+            raise ValueError(f"{name}: missing --registry-cells execution receipt")
+        if (row["n"], row["p"]) != (n, p):
+            raise ValueError(f"incompatible registry cell shape for {name}")
+        expected_file = DATA_DIR / f"data_{n}x{p}_seed{seed}.csv"
+        if expected_file.exists():
+            data = np.loadtxt(expected_file, delimiter=",", skiprows=1)
+            params = adapted_params(method, n, p, method.cell_params.get("n_components", 5),
+                                    registry_cell=True)
+            target, extras = benchmark_inputs(method, data[:, :p], data[:, p], params, seed)
+            cell["scenario"]["parameters"] = {
+                name: value.tolist() if isinstance(value, np.ndarray) else value
+                for name, value in params.items()
+            }
+            cell["scenario"]["inputs"] = {
+                name: store_array(out, value) for name, value in
+                {"X": data[:, :p], "Y": target, **extras}.items()
+            }
+        cell["operands"]["registry_pls4all"] = operand(row, out)
+        for ref in external.get(key, ()):
+            if ref.get("ok") and ref.get("versions", {}).get("registry_cell") is not True:
+                raise ValueError(f"{name} {ref['backend']}: missing registry-cell execution receipt")
+            if ref["backend"] in cell["operands"]:
+                raise ValueError(f"duplicate oracle {ref['backend']} for {name}")
+            cell["operands"][ref["backend"]] = operand(ref, out)
+        ref = row.get("reference_parity_ref") or None
+        if ref is None:
+            primary = next(iter_reference_factories(method), (None, None))[0]
+            options = [ref for ref in declared.get(name, {}).values()
+                       if ref["role"] == primary]
+            if len(options) == 1:
+                identity = options[0]
+                ref = "ref_" + identity["id"]
+                cell["operands"].setdefault(ref, {
+                    "language": identity["language"], "library": identity["library"], "versions": {},
+                    "status": "unavailable", "output": None, "timing": None,
+                })
+        cell["canonical_reference"] = ref
+        status = comparison(row, cell["operands"].get(ref))
+        if row["ok"] and not cell["operands"]["registry_pls4all"]["output"]:
+            status = "missing_native_output"
+        cell["status"] = status
+        cell["comparisons"].append(comparison_record(
+            row, ref, cell["operands"], status, method.prediction_key == "mask"))
+        for external_row in external.get(key, ()):
+            if external_row["backend"] == ref:
+                continue
+            status = comparison(external_row, cell["operands"].get(ref))
+            if status == "native_error":
+                status = "oracle_error"
+            cell["comparisons"].append(comparison_record(
+                external_row, ref, cell["operands"], status, method.prediction_key == "mask"))
+        for item in cell["operands"].values():
+            if item.get("output") is not None:
+                item["output"].pop("absolute_path")
+    return catalog
+
+
+def main() -> int:
+    import os
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--csv", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--seed", type=int, default=1234567890)
+    parser.add_argument("--strict", action="store_true")
+    parser.add_argument("--crosswalk", type=Path)
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    rows = export(load_existing_records(args.csv), args.out, args.seed)
+    if args.crosswalk:
+        methods = json.loads(args.crosswalk.read_bytes())["methods"]
+        catalog_ids: dict[str, list[str]] = {}
+        for method_id, method in methods.items():
+            evidence = method["evidence"]
+            registry_ids = evidence.get("registry_ids") or [evidence.get("registry_id")]
+            for registry_id in filter(None, registry_ids):
+                catalog_ids.setdefault(registry_id, []).append(method_id)
+        for registry_id, cell in rows.items():
+            cell["catalog_ids"] = sorted(catalog_ids.get(registry_id, ()))
+            cell["catalog_id"] = CATALOG_IDS.get(registry_id) or (
+                cell["catalog_ids"][0] if len(cell["catalog_ids"]) == 1 else None)
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+    dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO, text=True))
+    payload = {
+        "schema_version": 1, "release_sha": revision, "source_dirty": dirty,
+        "run_id": os.environ.get("GITHUB_RUN_ID"), "generated_at": datetime.now(timezone.utc).isoformat(),
+        "host": {"os": platform.platform(), "architecture": platform.machine(), "device": "CPU"},
+        "profile": "registry-fit-output-diagnostic", "cells": list(rows.values()),
+    }
+    output = args.out / "registry-evidence-v1.json"
+    output.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n")
+    counts = Counter(row["status"] for row in payload["cells"])
+    print(counts)
+    if counts["missing_native"]:
+        return 1
+    acceptable = {"pass", "related_comparison", "native_invariant_required", "reference_withdrawn"}
+    return int(args.strict and not counts.keys() <= acceptable)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

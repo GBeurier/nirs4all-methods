@@ -70,16 +70,14 @@ def _read_csv_array(path: Path) -> np.ndarray:
 
 
 def _mask_from_indices(path: Path, n_features: int) -> np.ndarray:
+    if not path.exists():
+        raise FileNotFoundError("reference emitted no selected-index artifact")
     mask = np.zeros(int(n_features), dtype=np.float64)
-    if path.exists() and path.stat().st_size > 0:
-        try:
-            idx = np.atleast_1d(np.loadtxt(path, delimiter=",",
-                                           dtype=np.int64)) - 1
-        except Exception:
-            idx = np.empty((0,), dtype=np.int64)
-        idx = idx[(idx >= 0) & (idx < n_features)]
-        if idx.size:
-            mask[idx] = 1.0
+    if path.stat().st_size:
+        idx = np.atleast_1d(np.loadtxt(path, delimiter=",", dtype=np.int64)) - 1
+        if np.any((idx < 0) | (idx >= n_features)) or np.unique(idx).size != idx.size:
+            raise ValueError("reference returned invalid 1-based feature indices")
+        mask[idx] = 1.0
     return mask.reshape(1, -1)
 
 
@@ -398,12 +396,19 @@ def main():
         stats, last_preds = time_runs_seeded(fit_predict, runs, seed_base)
     else:
         stats, last_preds = batched
+    from benchmarks.parity_timing.registry import R_PACKAGE_VERSIONS
+
+    reference_version = reference.library_version
+    if ref_id == "python_scikit_learn":
+        reference_version = _safe_version("sklearn")
+    elif reference.language == "R":
+        reference_version = R_PACKAGE_VERSIONS.get(reference.library_name.lower(), reference_version)
     versions = collect_versions(
         "Python" if reference.language == "python" else reference.language,
         numpy=_safe_version("numpy"),
         reference_id=ref_id,
         reference_library=reference.library_name,
-        reference_version=reference.library_version,
+        reference_version=reference_version,
     )
     if batched is not None:
         versions["timing_driver"] = "rscript-batch"

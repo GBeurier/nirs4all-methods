@@ -59,71 +59,62 @@ class ReferenceParityResult:
     note: str = ""
 
 
+def align_outputs(pred: np.ndarray, ref: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Accept matching axes or the single-target vector/column convention."""
+    p = np.asarray(pred, dtype=np.float64)
+    r = np.asarray(ref, dtype=np.float64)
+    if p.size == 0 or r.size == 0:
+        raise ValueError(f"empty outputs ({p.shape} vs {r.shape})")
+    if p.ndim == 1 and r.shape == (p.shape[0], 1):
+        p = p[:, None]
+    if r.ndim == 1 and p.shape == (r.shape[0], 1):
+        r = r[:, None]
+    if p.shape != r.shape:
+        raise ValueError(f"shape mismatch ({p.shape} vs {r.shape})")
+    if not np.all(np.isfinite(p)) or not np.all(np.isfinite(r)):
+        raise ValueError("nonfinite outputs")
+    return p, r
+
+
 def rmse(a: np.ndarray, b: np.ndarray) -> float:
     """Element-wise root-mean-squared difference between two arrays."""
-    diff = np.asarray(a) - np.asarray(b)
-    return float(math.sqrt(float(np.mean(diff * diff))))
+    with np.errstate(over="ignore"):
+        return rms(np.asarray(a) - np.asarray(b))
 
 
 def rms(arr: np.ndarray) -> float:
-    """Root-mean-square magnitude of an array."""
-    a = np.asarray(arr)
-    return float(math.sqrt(float(np.mean(a * a))))
+    """Root-mean-square magnitude with protection against square overflow."""
+    a = np.asarray(arr, dtype=np.float64)
+    scale = float(np.max(np.abs(a)))
+    if scale == 0 or not math.isfinite(scale):
+        return scale
+    return scale * math.sqrt(float(np.mean((a / scale) ** 2)))
 
 
 def binding_parity(pred: np.ndarray, ref: np.ndarray,
-                    tolerance: float = 1e-6) -> BindingParityResult:
-    """Bit-exact comparator: max|pred - ref| ≤ tolerance.
-
-    Used by the cross-binding orchestrator to verify every binding
-    produces the same numbers as the cpp reference. Shape mismatch
-    auto-reshape when sizes match (handles 1-D-vs-2-D quirks); larger
-    mismatches fail with a descriptive note.
-    """
-    p = np.asarray(pred, dtype=np.float64)
-    r = np.asarray(ref, dtype=np.float64)
-    if p.size == 0 or r.size == 0:
-        return BindingParityResult(
-            max_abs_diff=float("nan"), tolerance=tolerance, ok=False,
-            note=f"empty predictions ({p.shape} vs {r.shape})")
-    if p.shape != r.shape:
-        if p.size == r.size:
-            p = p.reshape(r.shape)
-        else:
-            return BindingParityResult(
-                max_abs_diff=float("nan"), tolerance=tolerance, ok=False,
-                note=f"shape mismatch ({p.shape} vs {r.shape})")
-    diff = float(np.max(np.abs(p - r)))
-    return BindingParityResult(
-        max_abs_diff=diff, tolerance=tolerance, ok=diff <= tolerance)
+                   tolerance: float = 1e-6) -> BindingParityResult:
+    """Compare axis-aligned outputs by maximum absolute difference."""
+    try:
+        p, r = align_outputs(pred, ref)
+    except ValueError as exc:
+        return BindingParityResult(math.nan, tolerance, False, str(exc))
+    with np.errstate(over="ignore"):
+        diff = float(np.max(np.abs(p - r)))
+    return BindingParityResult(diff, tolerance, math.isfinite(diff) and diff <= tolerance)
 
 
 def reference_parity(pred: np.ndarray, ref: np.ndarray,
-                      tolerance: float) -> ReferenceParityResult:
-    """Relative-RMSE comparator: ||pred - ref||_RMS / ||ref||_RMS ≤ tol.
-
-    Falls through to ok=True when `rmse_abs ≤ 1e-9` (reference is
-    essentially zero, no useful relative scale). Shape mismatch handling
-    mirrors `binding_parity`.
-    """
-    p = np.asarray(pred, dtype=np.float64)
-    r = np.asarray(ref, dtype=np.float64)
-    if p.size == 0 or r.size == 0:
-        return ReferenceParityResult(
-            rmse_abs=float("nan"), rmse_rel=float("nan"),
-            tolerance=tolerance, ok=False,
-            note=f"empty predictions ({p.shape} vs {r.shape})")
-    if p.shape != r.shape:
-        if p.size == r.size:
-            p = p.reshape(r.shape)
-        else:
-            return ReferenceParityResult(
-                rmse_abs=float("nan"), rmse_rel=float("nan"),
-                tolerance=tolerance, ok=False,
-                note=f"shape mismatch ({p.shape} vs {r.shape})")
+                     tolerance: float) -> ReferenceParityResult:
+    """Compare relative RMSE, with 1e-9 absolute RMSE for near-zero references."""
+    try:
+        p, r = align_outputs(pred, ref)
+    except ValueError as exc:
+        return ReferenceParityResult(math.nan, math.nan, tolerance, False, str(exc))
+    ref_rms = rms(r)
     abs_rmse = rmse(p, r)
-    ref_rms = rms(r) or 1.0
-    rel_rmse = abs_rmse / ref_rms
-    return ReferenceParityResult(
-        rmse_abs=abs_rmse, rmse_rel=rel_rmse, tolerance=tolerance,
-        ok=bool(rel_rmse <= tolerance or abs_rmse <= 1e-9))
+    # Normalize operands before subtraction so a finite relative error can
+    # still be reported when the absolute difference overflows float64.
+    with np.errstate(over="ignore", invalid="ignore"):
+        rel_rmse = rmse(p / ref_rms, r / ref_rms) if ref_rms else abs_rmse
+    ok = (abs_rmse <= 1e-9 if ref_rms <= 1e-9 else rel_rmse <= tolerance)
+    return ReferenceParityResult(abs_rmse, rel_rmse, tolerance, bool(ok))

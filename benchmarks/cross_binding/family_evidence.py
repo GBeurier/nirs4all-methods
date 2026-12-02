@@ -1,0 +1,197 @@
+"""Record external spectral replay and selected native scientific test receipts."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+
+from benchmarks.cross_binding.qualify_predict import REPO, store_array
+from benchmarks.parity_timing._comparator import align_outputs
+from parity.spectral_conversions.replay import _unhex, replay
+
+FIXTURES = Path("parity/fixtures")
+SPECTRAL = FIXTURES / "spectral_conversions_external_v1.json"
+NATIVE_PROFILES = FIXTURES / "native_evidence_profiles_v1.json"
+
+
+def fixture_metadata(path: Path) -> dict:
+    return {"path": str(path), "sha256": hashlib.sha256((REPO / path).read_bytes()).hexdigest()}
+
+
+def allclose_record(output: np.ndarray, expected: np.ndarray, rtol: float, atol: float) -> dict:
+    record = {"metric": "elementwise_allclose", "rtol": rtol, "atol": atol,
+              "left": "python_roles", "right": "frozen_external"}
+    try:
+        # Spectral and axis arrays have a strict shape contract.
+        if output.shape != expected.shape:
+            raise ValueError(f"shape mismatch ({output.shape} vs {expected.shape})")
+        output, expected = align_outputs(output, expected)
+    except ValueError as exc:
+        return {**record, "status": "invalid_output", "reason": str(exc)}
+    diff = np.abs(output - expected)
+    return {**record, "status": "pass" if np.all(diff <= atol + rtol * np.abs(expected))
+            else "divergence", "max_absolute_delta": float(diff.max())}
+
+
+def spectral_results(out: Path) -> list[dict]:
+    import n4m
+
+    from pls4all._ffi import lib
+
+    versions = json.loads((REPO / SPECTRAL).read_bytes())
+    fixture = fixture_metadata(SPECTRAL)
+    records = []
+    for case in versions["cases"]:
+        expected = _unhex(case["expected"])
+        x = _unhex(case["X"])
+        record = {"method": case["method_id"], "operation": "fit_transform",
+                  "scenario": {"id": case["name"], "fixture": fixture,
+                               "parameters": case["params"],
+                               "inputs": {"X": store_array(out, x)}},
+                  "operands": {}, "comparisons": []}
+        if case["axis"] is not None:
+            record["scenario"]["inputs"]["axis"] = store_array(out, _unhex(case["axis"]))
+        records.append(record)
+        record["operands"]["frozen_external"] = {
+            "symbol": case["reference"], "versions": versions["versions"],
+            "timing": None, "output": store_array(out, expected),
+        }
+        try:
+            got, axis = replay(case)
+            record["operands"]["python_roles"] = {
+                "output": store_array(out, got), "language": "Python",
+                "version": n4m.version(), "timing": None,
+                "library_revision": lib.n4m_get_git_revision().decode(),
+            }
+            record["comparisons"].append(allclose_record(got, expected, case["rtol"], case["atol"]))
+            if "expected_axis" in case:
+                expected_axis = _unhex(case["expected_axis"])
+                record["operands"]["frozen_external"]["axis"] = store_array(out, expected_axis)
+                record["operands"]["python_roles"]["axis"] = store_array(out, axis)
+                axis_result = allclose_record(axis, expected_axis, case["axis_rtol"], 0)
+                record["comparisons"].append({**axis_result, "output": "axis"})
+            record["status"] = ("pass" if all(c["status"] == "pass" for c in record["comparisons"])
+                                else "fail")
+        except Exception as exc:  # noqa: BLE001
+            record["status"] = "execution_error"
+            record["reason"] = type(exc).__name__
+    return records
+
+
+def native_results(preset: str) -> list[dict]:
+    selector = "^(n4m_tests|n4m_hdbscan_tests|n4m_multibranch_gradient_tests)$"
+    result = subprocess.run(
+        ["ctest", "--preset", preset, "--no-tests=error", "-V", "-R", selector],
+        cwd=REPO, check=False, capture_output=True, text=True, timeout=600,
+    )
+    receipts = []
+    profiles = json.loads((REPO / NATIVE_PROFILES).read_bytes())["methods"]
+    for method, profile in profiles.items():
+        if profile["suite"] != "n4m_tests":
+            continue
+        test, kind = profile["case"], profile["kind"]
+        path = Path(profile["fixture"])
+        data = json.loads((REPO / path).read_bytes())
+        receipts.append({
+            "method": method, "operation": "split" if kind == "frozen_indices" else "transform",
+            "source_kind": kind,
+            "fixture": fixture_metadata(path),
+            "scenario_ids": [case["name"] for case in data["cases"]],
+            "test": {"suite": "n4m_tests", "case": test, "preset": preset},
+            "timing": None,
+            "status": ("pass" if re.search(rf"\] {re.escape(test)} \.\.\. ok$", result.stdout,
+                                          flags=re.MULTILINE) else "missing_or_failed"),
+        })
+    hdbscan = FIXTURES / "hdbscan_v1.json"
+    cases = json.loads((REPO / hdbscan).read_bytes())
+    hdbscan_rows = re.findall(r"hdbscan gate\s+(\S+)\s+clusters=\d+ ok", result.stdout)
+    receipts.extend([
+        {
+            "method": "diagnostics.hdbscan", "operation": "fit_cluster",
+            "source_kind": "frozen_external", "fixture": fixture_metadata(hdbscan),
+            "reference": cases["reference"], "scenario_ids": [case["name"] for case in cases["cases"]],
+            "test": {"suite": "n4m_hdbscan_tests", "preset": preset},
+            "metric": "label-bijective partition and aligned hierarchy, membership and persistence",
+            "timing": None,
+            "status": ("pass" if {case["name"] for case in cases["cases"]} == set(hdbscan_rows)
+                       else "missing_or_failed"),
+        },
+        {
+            "method": "models.neural.multibranch_regressor", "operation": "differentiate",
+            "source_kind": "analytic_original",
+            "test": {"suite": "n4m_multibranch_gradient_tests", "preset": preset,
+                     "source": "cpp/tests/test_multibranch_gradients.cpp"},
+            "witness": "central finite differences plus joint training updates to both branches",
+            "timing": None,
+            "status": ("native_invariant" if re.search(
+                r"Test\s+#\d+: n4m_multibranch_gradient_tests\s+\.+\s+Passed", result.stdout)
+                       else "missing_or_failed"),
+        },
+    ])
+    if result.returncode:
+        receipts.append({"status": "suite_error", "exit_code": result.returncode})
+    return receipts
+
+
+def selector_results() -> list[dict]:
+    # The existing generic-role tests assert selected indices, deterministic
+    # replay and invalid-domain handling. This is native invariant evidence.
+    test = "bindings/python/tests/test_generic_selector.py"
+    import sys
+    import tempfile
+    from xml.etree import ElementTree
+
+    with tempfile.TemporaryDirectory() as work:
+        xml = Path(work) / "selector.xml"
+        result = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", test, "-k",
+             "native_fit_and_replay or refuses_nonportable_params", f"--junitxml={xml}"],
+            cwd=REPO, check=False, capture_output=True, text=True, timeout=300,
+        )
+        if not xml.exists():
+            return [{"status": "suite_error", "test": test, "exit_code": result.returncode}]
+        cases = ElementTree.parse(xml).iterfind(".//testcase")
+        rows = []
+        for case in cases:
+            name = case.get("name", "")
+            selector = name.partition("[")[2].removesuffix("]").split("-", 1)[0]
+            is_refusal = name.startswith("test_generic_selector_refuses")
+            method = f"selection.{selector.removesuffix('_select')}"
+            if is_refusal and selector == "ridge":
+                # This one case exercises the selector gateway's unknown-method refusal.
+                method = "selection.variable_select"
+            if not (REPO / "catalog/methods" / f"{method}.yaml").exists():
+                raise ValueError(f"unmapped selector test: {name}")
+            status = ("missing_or_failed" if len(case) else
+                      "expected_refusal" if is_refusal else "native_invariant")
+            rows.append({"method": method, "operation": "fit_transform",
+                         "scenario": {"id": name}, "source_kind": "native_invariant",
+                         "test": {"path": test, "case": name}, "status": status, "timing": None})
+    if result.returncode or not rows:
+        rows.append({"status": "suite_error", "test": test, "exit_code": result.returncode})
+    return rows
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--preset", default="dev-release")
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    rows = [*spectral_results(args.out), *native_results(args.preset), *selector_results()]
+    release_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+    dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO, text=True))
+    payload = {"schema_version": 1, "release_sha": release_sha, "source_dirty": dirty, "cells": rows}
+    (args.out / "family-evidence-v1.json").write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n")
+    print(Counter(row["status"] for row in rows))
+    return int(any(row["status"] not in {"pass", "native_invariant", "expected_refusal"} for row in rows))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

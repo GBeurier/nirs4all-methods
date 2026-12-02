@@ -1,44 +1,10 @@
 #!/usr/bin/env python3
-"""Cross-binding parity gate — binding predictions vs the C++ raw core.
+"""Check each requested binding/cell against the native public C ABI runner.
 
-The library's core promise is **one C ABI, identical numbers across every
-shipped binding**. For each `(method, n, p, n_components)` cell this runs the
-C++ raw baseline (`bench_cpp.py`) and each language binding driver, then
-asserts every binding reproduces the baseline to within strict `rmse_rel <=
-1e-12`. Bindings call the *same* libn4m, so agreement is machine-exact; 1e-12
-leaves room only for float formatting / accumulation order, never for an
-implementation divergence.
-
-It reuses the existing machinery wholesale — `orchestrator.gen_dataset_csv`
-(deterministic inputs) + `orchestrator.run_backend` (per-language env,
-Rscript/Octave resolution, param marshalling) + the `_comparator` rmse
-primitives. It introduces **no** parallel runner and **no** new data.
-
-WHAT THIS PROVES DEPENDS ON WHICH LANGUAGES RAN:
-  - The cross-*language* guarantee (R / Octave reproduce the core) is the real
-    value for this Python-driven harness, and needs those toolchains + bindings
-    present. Proven locally / pre-release at rmse_rel <= 2.5e-15.
-  - JS/WASM is a first-class binding, but it is not driven by this harness yet:
-    cross-binding-parity.yml covers it in the separate `js-wasm` job via the npm
-    smoke/parity suite.
-  - The `cpp` baseline and `python_tier1` both route through the SAME
-    `MethodSpec.pls4all_fn` ctypes path (see bench_python_tier1.py header), so a
-    *Python-only* run is NOT a cross-binding proof — it is a harness +
-    Python-self-consistency smoke. CI runs exactly that in the harness job via
-    `--languages python --require python`; R/Octave and JS/WASM coverage live in
-    separate jobs in cross-binding-parity.yml.
-
-Degradation is explicit: a binding whose driver or toolchain is absent is
-reported `SKIP` (visible), never silently `PASS`. A `--require`d language must
-run and every one of its cells must PASS, else the gate fails.
-
-JS/WASM is not wired into this harness: it has neither a `scripts/bench_js.*`
-driver nor a `BINDINGS` entry. The binding is nevertheless covered by the
-workflow's `js-wasm` job, and this harness surfaces the remaining integration
-gap as `unwired` so the boundary stays honest.
-
-Exit code: 0 iff no binding that ran diverged AND every `--require`d language
-ran with all-PASS cells; 1 otherwise.
+Missing optional runtimes are reported explicitly. A missing required runtime,
+invalid output, missing evidence, or diverging comparison fails the gate.
+The separate holdout suite compares native and installed Python results to
+an independent sklearn reference.
 """
 from __future__ import annotations
 
@@ -52,9 +18,6 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-
-# The C++ raw baseline every binding is compared against.
-BASELINE = ("cpp", "bench_cpp.py", "C++", "core")
 
 # (backend, driver script, language label, tier). Raw tier per language: the
 # most fundamental "does this binding call the ABI correctly" check. Python's
@@ -126,7 +89,7 @@ def evaluate_binding(rec: dict, cpp_pred: np.ndarray, tol: float):
     relatively). Pure: no subprocess, no I/O beyond the predictions .npy the
     driver already wrote — so it is unit-testable.
     """
-    from benchmarks.parity_timing._comparator import rms, rmse
+    from benchmarks.parity_timing._comparator import align_outputs, rms, rmse
 
     if not rec.get("ok"):
         reason = str(rec.get("reason", "unknown error"))
@@ -134,13 +97,10 @@ def evaluate_binding(rec: dict, cpp_pred: np.ndarray, tol: float):
     pred_path = rec.get("predictions_path")
     if not pred_path or not Path(pred_path).exists():
         return FAIL, None, "ran but emitted no predictions"
-    pred = np.asarray(np.load(pred_path), dtype=np.float64)
-    ref = np.asarray(cpp_pred, dtype=np.float64)
-    if pred.shape != ref.shape:
-        if pred.size == ref.size:
-            pred = pred.reshape(ref.shape)
-        else:
-            return FAIL, None, f"shape mismatch ({pred.shape} vs {ref.shape})"
+    try:
+        pred, ref = align_outputs(np.load(pred_path, allow_pickle=False), cpp_pred)
+    except (OSError, ValueError) as exc:
+        return FAIL, None, str(exc)
     abs_rmse = rmse(pred, ref)
     ref_rms = rms(ref)
     # Relative when the baseline has scale; fall back to absolute (still strict
@@ -157,7 +117,7 @@ def gate_exit_code(verdicts: list[Verdict], required_langs: list[str]) -> int:
     cells PASS — a single SKIP or FAIL (or total absence) of a required
     language fails the gate. Non-required languages may SKIP freely.
     """
-    if any(v.status == FAIL for v in verdicts):
+    if not verdicts or any(v.status == FAIL for v in verdicts):
         return 1
     by_lang: dict[str, list[str]] = {}
     for v in verdicts:
@@ -169,28 +129,29 @@ def gate_exit_code(verdicts: list[Verdict], required_langs: list[str]) -> int:
     return 0
 
 
-def run_gate(lib_dir: str, build_key: str, tol: float, threads: int,
+def run_gate(lib_dir: str, build_key: str, native_binary: Path, tol: float, threads: int,
              timeout: int, required_langs: list[str],
              languages: list[str] | None = None) -> tuple[list[Verdict], int]:
     from benchmarks.cross_binding import orchestrator
+    from benchmarks.cross_binding.qualify_predict import Scenario, native_run
 
     os.environ.setdefault("N4M_R_ENV_NOWARN", "1")
-    # Point the orchestrator's build map at the CI/build libn4m directory.
     orchestrator.LIBP4A_BUILDS[build_key] = lib_dir
 
     verdicts: list[Verdict] = []
     for algo, n, p, nc in CELLS:
         cell = f"{algo} {n}x{p}"
-        orchestrator.gen_dataset_csv(n, p, SEED_BASE)
-        base = orchestrator.run_backend(
-            *BASELINE, "n4m_core", algo, n, p, nc, 1, threads, build_key,
-            SEED_BASE, timeout)
-        if not base.get("ok") or not base.get("predictions_path"):
-            verdicts.append(Verdict("cpp", "C++", "core", cell, FAIL, None,
-                                    f"baseline failed: {base.get('reason', '?')}"))
-            continue
-        cpp_pred = np.load(base["predictions_path"])
+        csv = orchestrator.gen_dataset_csv(n, p, SEED_BASE)
+        data = np.loadtxt(csv, skiprows=1, delimiter=",")
+        x, y = data[:, :p], data[:, p:]
+        scenario = Scenario(cell, algo, n, p, y.shape[1], nc, "normal", SEED_BASE)
+        cpp_pred, info = native_run(native_binary, scenario,
+                                    {"x_train": x, "y_train": y, "x_eval": x}, 1)
         for name, script, lang, tier in select_bindings(languages):
+            if cpp_pred is None:
+                verdicts.append(Verdict(name, lang, tier, cell, FAIL, None,
+                                        f"native baseline failed: {info['reason']}"))
+                continue
             rec = orchestrator.run_backend(
                 name, script, lang, tier, "pls4all_binding", algo, n, p, nc,
                 1, threads, build_key, SEED_BASE, timeout)
@@ -221,6 +182,8 @@ def main(argv: list[str] | None = None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--lib-dir", required=True,
                     help="directory containing the libn4m.so under test")
+    ap.add_argument("--native", required=True, type=Path,
+                    help="n4m_qualify_predict executable for the build under test")
     ap.add_argument("--build-key", default="ci",
                     help="orchestrator build label to bind --lib-dir to")
     ap.add_argument("--tol", type=float, default=1e-12,
@@ -236,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     lib_dir = str(Path(args.lib_dir).resolve())
-    verdicts, code = run_gate(lib_dir, args.build_key, args.tol, args.threads,
+    verdicts, code = run_gate(lib_dir, args.build_key, args.native.resolve(), args.tol, args.threads,
                               args.timeout, args.require, args.languages)
     print(render(verdicts, args.require, code))
     return code

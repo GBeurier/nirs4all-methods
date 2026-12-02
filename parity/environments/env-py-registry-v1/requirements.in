@@ -1,0 +1,7 @@
+-r ../env-py-sklearn-1.4/requirements.lock
+diPLSlib==2.5.0
+ikpls<3
+pyswarms==1.3.0
+tensorly==0.9.0
+matplotlib==3.10.8
+six==1.17.0

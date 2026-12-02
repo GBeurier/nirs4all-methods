@@ -31,8 +31,11 @@ if "PLS4ALL_LIB_PATH" not in os.environ:
     if default_lib.exists():
         os.environ["PLS4ALL_LIB_PATH"] = str(default_lib)
 
-import pls4all  # noqa: E402
-
+from benchmarks.cross_binding.scripts.bench_registry_common import (  # noqa: E402
+    adapted_params,
+    benchmark_inputs,
+)
+from benchmarks.parity_timing._comparator import reference_parity  # noqa: E402
 from benchmarks.parity_timing.registry import (  # noqa: E402
     get_method,
     iter_reference_factories,
@@ -68,124 +71,51 @@ def _resolved_references_with_factories(method):
     return out
 
 
-def gen_dataset(n: int, p: int, seed: int,
-                n_targets: int = 1) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Match orchestrator.gen_dataset_csv generator exactly.
-
-    For ``n_targets > 1`` we fall back to the runner.py latent-factor
-    generator so methods that require multi-column Y (O2PLS / MB-PLS /
-    canonical / PLS-SVD …) have a usable target matrix.
-    """
-    if n_targets > 1:
-        rng = np.random.default_rng(seed)
-        k = min(5, n - 1, p)
-        T = rng.standard_normal((n, k))
-        W = rng.standard_normal((p, k))
-        X = T @ W.T + 0.05 * rng.standard_normal((n, p))
-        B = rng.standard_normal((k, n_targets))
-        Y = T @ B + 0.02 * rng.standard_normal((n, n_targets))
-        X_target = X.copy()
-        X_target[:, 0] *= 1.1
-        if p > 1:
-            X_target[:, 1] += 0.05
-        return X.astype(np.float64), Y.astype(np.float64), X_target.astype(np.float64)
+def scenario_inputs(method, n: int, p: int, seed: int):
+    """Use the benchmark input/sidecar conventions for the registry cell."""
     rng = np.random.default_rng(seed)
-    X = rng.standard_normal((n, p)).astype(np.float64)
-    y = (2.0 * X[:, min(2, p - 1)]
-          - X[:, min(5, p - 1)]
-          + 0.5 * X[:, min(8, p - 1)]
-          + 0.05 * rng.standard_normal(n)).astype(np.float64)
-    X_target = X + 0.01 * rng.standard_normal(X.shape)
-    return X, y.reshape(-1, 1), X_target
+    x = rng.standard_normal((n, p))
+    y = (2.0 * x[:, min(2, p - 1)] - x[:, min(5, p - 1)]
+         + 0.5 * x[:, min(8, p - 1)] + 0.05 * rng.standard_normal(n))
+    params = adapted_params(method, n, p, int(method.cell_params.get("n_components", 3)),
+                            registry_cell=True)
+    y, extras = benchmark_inputs(method, x, y, params, seed)
+    x_eval = rng.standard_normal((max(2, n // 4), p))
+    return x, y, x_eval, params, extras
 
 
-def gen_labels(y: np.ndarray, n_classes: int, seed: int) -> np.ndarray:
-    """Deterministic class label vector for label-using methods. Mirrors
-    ``benchmarks.parity_timing.runner._make_dataset`` semantics: uses a
-    seeded ``Generator.integers`` call so labels are reproducible and
-    every class has a non-trivial probability of being present."""
-    rng = np.random.default_rng(seed + 7919)
-    n = int(y.shape[0])
-    return rng.integers(0, max(2, int(n_classes)), size=n).astype(np.int32)
+def call_pls4all(method, x, y, x_eval, params, extras) -> tuple[np.ndarray, bool]:
+    import pls4all
+
+    with pls4all.Context() as ctx, pls4all.Config() as cfg:
+        ctx.num_threads = 1
+        cfg.center_x = cfg.center_y = True
+        cfg.scale_x = cfg.scale_y = False
+        held_out = method.name in {"pls", "pcr"}
+        params = dict(params, X_eval=x_eval) if held_out else params
+        result = method.pls4all_fn(ctx, cfg, x, y, **params, **extras)
+        try:
+            if hasattr(result, "matrix"):
+                return np.asarray(result.matrix(method.prediction_key),
+                                  dtype=np.float64).copy(), held_out
+            if isinstance(result, pls4all.Model):
+                return np.asarray(result.predict(ctx, x_eval), dtype=np.float64), True
+            if hasattr(result, "predict"):
+                return np.asarray(result.predict(x_eval), dtype=np.float64), True
+            if hasattr(result, "predictions") and method.prediction_key == "predictions":
+                return np.asarray(result.predictions, dtype=np.float64), False
+            return np.asarray(result, dtype=np.float64), False
+        finally:
+            if hasattr(result, "close"):
+                result.close()
 
 
-def gen_group_assignment(p: int) -> np.ndarray:
-    """Deterministic group assignment matching ``runner._make_dataset``:
-    features in ``n_groups`` consecutive blocks (n_groups = min(5, p // 3))."""
-    n_groups = max(1, min(5, p // 3))
-    group_assignment = (np.arange(p) // max(1, p // n_groups)).astype(np.int32)
-    return np.minimum(group_assignment, n_groups - 1)
-
-
-def call_pls4all(method, n_samples: int, n_features: int, seed: int) -> np.ndarray:
-    n_targets = int(method.cell_params.get("n_targets", 1) or 1)
-    X, y, X_target = gen_dataset(n_samples, n_features, seed, n_targets=n_targets)
-    ctx = pls4all.Context()
-    cfg = pls4all.Config()
-    kwargs = dict(method.cell_params)
-    n_classes = int(kwargs.get("n_classes", 0) or 0)
-    kwargs.pop("n_samples", None)
-    kwargs.pop("n_features", None)
-    if method.needs_x_target:
-        kwargs["X_target"] = X_target
-    if getattr(method, "needs_sample_weights", False):
-        kwargs["sample_weights"] = np.abs(y.reshape(-1)) + 0.5
-    if getattr(method, "needs_labels", False):
-        kwargs["y_labels"] = gen_labels(y, n_classes, seed)
-    if getattr(method, "needs_group_assignment", False):
-        kwargs["group_assignment"] = gen_group_assignment(n_features)
-    res = method.pls4all_fn(ctx, cfg, X, y, **kwargs)
-    prediction_key = getattr(method, "prediction_key", "predictions") or "predictions"
-    # MethodResult-style wrappers expose .matrix(<name>).
-    if hasattr(res, "matrix"):
-        for name in (prediction_key, "predictions"):
-            try:
-                return np.asarray(res.matrix(name), dtype=np.float64)
-            except (KeyError, RuntimeError):
-                continue
-    if hasattr(res, "predictions"):
-        return np.asarray(res.predictions, dtype=np.float64)
-    if hasattr(res, "predict"):
-        return np.asarray(res.predict(X), dtype=np.float64)
-    return np.asarray(res, dtype=np.float64)
-
-
-def call_reference(ref_factory, method, n_samples: int, n_features: int, seed: int) -> np.ndarray:
-    n_targets = int(method.cell_params.get("n_targets", 1) or 1)
-    X, y, X_target = gen_dataset(n_samples, n_features, seed, n_targets=n_targets)
-    kwargs = dict(method.cell_params)
-    n_classes = int(kwargs.get("n_classes", 0) or 0)
-    kwargs.pop("n_samples", None)
-    kwargs.pop("n_features", None)
-    if method.needs_x_target:
-        kwargs["X_target"] = X_target
-    ref = ref_factory(**kwargs)
+def call_reference(ref_factory, x, y, x_output, params, extras) -> np.ndarray:
+    ref = ref_factory(**params)
     if ref is None:
-        return None
-    fit_kwargs = {}
-    if getattr(method, "needs_sample_weights", False):
-        fit_kwargs["sample_weights"] = np.abs(y.reshape(-1)) + 0.5
-    if getattr(method, "needs_labels", False):
-        fit_kwargs["y_labels"] = gen_labels(y, n_classes, seed)
-    if getattr(method, "needs_group_assignment", False):
-        fit_kwargs["group_assignment"] = gen_group_assignment(n_features)
-    if method.needs_x_target:
-        ref.fit(X, y, X_target=X_target, **fit_kwargs)
-    else:
-        ref.fit(X, y, **fit_kwargs)
-    return np.asarray(ref.predict(X), dtype=np.float64)
-
-
-def rmse(a: np.ndarray, b: np.ndarray) -> float:
-    a = np.asarray(a, dtype=np.float64).reshape(-1)
-    b = np.asarray(b, dtype=np.float64).reshape(-1)
-    return float(np.sqrt(np.mean((a - b) ** 2)))
-
-
-def max_abs(a: np.ndarray, b: np.ndarray) -> float:
-    a = np.asarray(a, dtype=np.float64).reshape(-1)
-    b = np.asarray(b, dtype=np.float64).reshape(-1)
-    return float(np.max(np.abs(a - b)))
+        raise RuntimeError("reference factory returned no implementation")
+    ref.fit(x, y, **extras)
+    return np.asarray(ref.predict(x_output), dtype=np.float64)
 
 
 def main(argv=None) -> int:
@@ -197,8 +127,8 @@ def main(argv=None) -> int:
                     help="Dataset seed (default matches orchestrator)")
     ap.add_argument("--reference", default=None,
                     help="If set, only run this reference id (e.g. ref_python_scikit_learn)")
-    ap.add_argument("--tol", type=float, default=1e-6,
-                    help="Failure threshold (default 1e-6)")
+    ap.add_argument("--tol", type=float,
+                    help="Relative RMSE threshold (default: registry declaration)")
     args = ap.parse_args(argv)
 
     try:
@@ -209,7 +139,7 @@ def main(argv=None) -> int:
 
     refs = _resolved_references_with_factories(method)
     if args.reference:
-        wanted = args.reference.replace("ref_", "")
+        wanted = args.reference.removeprefix("ref_")
         refs = [r for r in refs if r["id"] == wanted]
     if not refs:
         all_refs = _resolved_references_with_factories(method)
@@ -217,58 +147,52 @@ def main(argv=None) -> int:
               f"{[r['id'] for r in all_refs]})", file=sys.stderr)
         return 2
 
-    sizes = []
-    for cell in args.sizes.split(","):
-        n_str, p_str = cell.lower().strip().split("x")
-        sizes.append((int(n_str), int(p_str)))
+    tol = method.rmse_rel_tol if args.tol is None else args.tol
+    if not np.isfinite(tol) or tol < 0:
+        ap.error("--tol must be finite and nonnegative")
+    try:
+        sizes = [tuple(map(int, cell.lower().strip().split("x")))
+                 for cell in args.sizes.split(",")]
+        if any(n < 2 or p < 1 for n, p in sizes):
+            raise ValueError
+        if args.seed < 0:
+            raise ValueError
+    except ValueError:
+        ap.error("sizes must be NxP pairs with N >= 2 and P >= 1, and seed must be nonnegative")
 
-    print(f"\n=== {args.method} parity ===")
-    print(f"sizes={sizes}  seed={args.seed}  tol={args.tol:.1e}")
-    print(f"references: {[r['id'] for r in refs]}\n")
-
+    print(f"\n=== {args.method} parity: seed={args.seed} tol={tol:.1e} ===")
     overall_pass = True
-
     for n, p in sizes:
         print(f"--- {n}x{p} ---")
         try:
-            t0 = time.perf_counter()
-            preds_p4a = call_pls4all(method, n, p, args.seed)
-            t_p4a = time.perf_counter() - t0
-            print(f"  pls4all                       : ok ({t_p4a:.2f}s, shape={preds_p4a.shape})")
+            x, y, x_eval, params, extras = scenario_inputs(method, n, p, args.seed)
+            preds, held_out = call_pls4all(method, x, y, x_eval, params, extras)
+            print(f"  output={method.prediction_key} scope="
+                  f"{'held-out' if held_out else 'fit output'} shape={preds.shape}")
         except Exception as exc:  # noqa: BLE001
-            print(f"  pls4all                       : ERROR — {type(exc).__name__}: {exc}")
+            for ref in refs:
+                print(f"  {ref['id']:32s} NATIVE_ERROR: {type(exc).__name__}: {exc}")
             overall_pass = False
             continue
 
         for ref in refs:
-            ref_id = ref["id"]
-            ref_factory = ref["factory"]
             try:
-                t0 = time.perf_counter()
-                preds_ref = call_reference(ref_factory, method, n, p, args.seed)
-                t_ref = time.perf_counter() - t0
+                if ref["factory"] is None:
+                    raise RuntimeError(ref["error"])
+                started = time.perf_counter()
+                expected = call_reference(ref["factory"], x, y, x_eval if held_out else x,
+                                          params, extras)
+                compared = reference_parity(preds, expected, tolerance=tol)
+                status = ("PASS" if compared.ok else "INVALID_OUTPUT" if compared.note
+                          else "DIVERGENCE")
+                print(f"  {ref['id']:32s} {status} rmse_rel={compared.rmse_rel:.3e} "
+                      f"rmse_abs={compared.rmse_abs:.3e} ({time.perf_counter() - started:.2f}s) "
+                      f"{compared.note}")
+                overall_pass &= compared.ok
             except Exception as exc:  # noqa: BLE001
-                print(f"  {ref_id:32s} : ERROR — {type(exc).__name__}: {exc}")
-                continue
-            if preds_ref is None:
-                print(f"  {ref_id:32s} : skipped (factory returned None)")
-                continue
-            if preds_ref.shape != preds_p4a.shape:
-                try:
-                    preds_ref_aligned = preds_ref.reshape(preds_p4a.shape)
-                except ValueError:
-                    print(f"  {ref_id:32s} : SHAPE MISMATCH p4a={preds_p4a.shape} ref={preds_ref.shape}")
-                    overall_pass = False
-                    continue
-            else:
-                preds_ref_aligned = preds_ref
-            d_max = max_abs(preds_p4a, preds_ref_aligned)
-            d_rmse = rmse(preds_p4a, preds_ref_aligned)
-            verdict = "PASS" if d_max < args.tol else "FAIL"
-            if verdict == "FAIL":
                 overall_pass = False
-            print(f"  {ref_id:32s} : max_abs={d_max:.3e}  rmse={d_rmse:.3e}  ({t_ref:.2f}s)  [{verdict}]")
-        print()
+                status = "REQUIRED_RUNTIME_MISSING" if isinstance(exc, ImportError) else "ORACLE_ERROR"
+                print(f"  {ref['id']:32s} {status}: {type(exc).__name__}: {exc}")
 
     return 0 if overall_pass else 1
 

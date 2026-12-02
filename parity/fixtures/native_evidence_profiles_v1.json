@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "methods": {
+    "preprocessing.scatter.snv": {
+      "suite": "n4m_tests",
+      "case": "pp_snv_parity",
+      "fixture": "parity/fixtures/snv_v1.json",
+      "kind": "frozen_output"
+    },
+    "preprocessing.scatter.local_snv": {
+      "suite": "n4m_tests",
+      "case": "pp_lsnv_parity",
+      "fixture": "parity/fixtures/lsnv_v1.json",
+      "kind": "frozen_output"
+    },
+    "preprocessing.scatter.robust_snv": {
+      "suite": "n4m_tests",
+      "case": "pp_rnv_parity",
+      "fixture": "parity/fixtures/rnv_v1.json",
+      "kind": "frozen_output"
+    },
+    "preprocessing.scaling.log_transform": {
+      "suite": "n4m_tests",
+      "case": "pp_log_parity",
+      "fixture": "parity/fixtures/log_transform_v1.json",
+      "kind": "frozen_output"
+    },
+    "splitters.kennard_stone": {
+      "suite": "n4m_tests",
+      "case": "split_kennard_stone_parity",
+      "fixture": "parity/fixtures/split_kennard_stone_v1.json",
+      "kind": "frozen_indices"
+    },
+    "splitters.spxy": {
+      "suite": "n4m_tests",
+      "case": "split_spxy_parity",
+      "fixture": "parity/fixtures/split_spxy_v1.json",
+      "kind": "frozen_indices"
+    },
+    "splitters.spxy_fold": {
+      "suite": "n4m_tests",
+      "case": "split_spxy_fold_parity",
+      "fixture": "parity/fixtures/split_spxy_fold_v1.json",
+      "kind": "frozen_indices"
+    },
+    "splitters.spxy_g_fold": {
+      "suite": "n4m_tests",
+      "case": "split_spxy_g_fold_parity",
+      "fixture": "parity/fixtures/split_spxy_g_fold_v1.json",
+      "kind": "frozen_indices"
+    },
+    "splitters.kmeans": {
+      "suite": "n4m_tests",
+      "case": "split_kmeans_parity",
+      "fixture": "parity/fixtures/split_kmeans_v1.json",
+      "kind": "frozen_indices"
+    },
+    "splitters.kbins_stratified": {
+      "suite": "n4m_tests",
+      "case": "split_kbins_stratified_parity",
+      "fixture": "parity/fixtures/split_kbins_stratified_v1.json",
+      "kind": "frozen_indices"
+    },
+    "splitters.binned_strat_group_kfold": {
+      "suite": "n4m_tests",
+      "case": "split_bsgk_parity",
+      "fixture": "parity/fixtures/split_binned_strat_group_kfold_v1.json",
+      "kind": "frozen_indices"
+    },
+    "splitters.systematic_circular": {
+      "suite": "n4m_tests",
+      "case": "split_systematic_circular_parity",
+      "fixture": "parity/fixtures/split_systematic_circular_v1.json",
+      "kind": "frozen_indices"
+    },
+    "splitters.split_splitter": {
+      "suite": "n4m_tests",
+      "case": "split_split_splitter_parity",
+      "fixture": "parity/fixtures/split_split_splitter_v1.json",
+      "kind": "frozen_indices"
+    },
+    "diagnostics.hdbscan": {
+      "suite": "n4m_hdbscan_tests",
+      "case": null,
+      "fixture": "parity/fixtures/hdbscan_v1.json",
+      "kind": "frozen_external"
+    },
+    "models.neural.multibranch_regressor": {
+      "suite": "n4m_multibranch_gradient_tests",
+      "case": null,
+      "fixture": null,
+      "kind": "analytic_original"
+    }
+  }
+}

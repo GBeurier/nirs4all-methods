@@ -41,7 +41,7 @@ def test_external_rows_are_reference_checked_not_binding_checked(
         _record(tmp_path, "ref_r_pls", "external", ref),
     ]
 
-    orchestrator.compute_parity(records)
+    orchestrator.compute_parity(records, write_oracles=True)
 
     # The canonical donor reference is compared to itself -> "self", ok=True.
     canonical = records[1]
@@ -120,3 +120,16 @@ def test_missing_stored_reference_oracle_is_a_gate_failure(
     assert records[0]["reference_parity_ok"] is False
     assert records[0]["reference_parity_note"].startswith(
         "reference oracle missing")
+
+
+def test_failed_live_oracle_cannot_pass_via_old_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(orchestrator, "ORACLES_DIR", tmp_path / "oracles")
+    orchestrator.ORACLES_DIR.mkdir()
+    ref = np.array([1., 2., 3.])
+    reference = _record(tmp_path, "ref_python_scikit_learn", "external", ref)
+    orchestrator.snapshot_reference_oracle(reference)
+    reference.update(ok=False, reason="controlled oracle error")
+    native = _record(tmp_path, "cpp", "n4m_core", ref)
+    orchestrator.compute_parity([native, reference])
+    assert native["reference_parity_ok"] is False
+    assert native["reference_parity_note"] == "reference execution failed: controlled oracle error"

@@ -53,3 +53,35 @@ def test_generator_runs_if_csvs_present():
     s = comparator.build_summary(RESULTS)
     assert s["totals"]["methods"] == len(s["methods"]) > 0
     assert "reference" in s["totals"] and "binding" in s["totals"]
+
+
+def test_strict_missing_inputs_preserves_snapshot(tmp_path):
+    import subprocess
+
+    output = tmp_path / "existing.json"
+    output.write_text('{"valid": true}\n')
+    result = subprocess.run(
+        [sys.executable, str(REPO / "parity/comparator/run.py"), "--strict",
+         "--results", str(tmp_path), "--out", str(output)],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 1
+    assert "no parity evidence" in result.stderr
+    assert output.read_text() == '{"valid": true}\n'
+
+
+def test_filter_recomputes_totals(monkeypatch, tmp_path):
+    from parity.comparator import run
+
+    methods = {
+        "pls": {"reference": {"exact": 1}, "binding": {"exact": 1}},
+        "pcr": {"reference": {"divergent": 1}, "binding": {"error": 1}},
+    }
+    out = tmp_path / "filtered.json"
+    monkeypatch.setattr(run, "build_summary", lambda _: {
+        "methods": methods, "totals": run.totals(methods),
+    })
+    assert run.main(["--strict", "--method", "pls", "--out", str(out)]) == 0
+    assert json.loads(out.read_text())["totals"] == {
+        "methods": 1, "reference": {"exact": 1}, "binding": {"exact": 1},
+    }

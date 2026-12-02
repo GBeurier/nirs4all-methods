@@ -270,7 +270,7 @@ def emit_record(stats: dict, predictions, predictions_path: Path,
     `out.strip().splitlines()[-1]`).
     """
     predictions_path.parent.mkdir(parents=True, exist_ok=True)
-    arr = np.asarray(predictions, dtype=np.float64).ravel()
+    arr = np.asarray(predictions, dtype=np.float64)
     np.save(predictions_path, arr, allow_pickle=False)
     rec = dict(stats)
     rec["predictions_path"] = str(predictions_path)

@@ -35,7 +35,8 @@ def main():
 
     stats, last_preds = time_runs_seeded(fit_predict, runs, seed_base)
     versions = collect_versions("Python",
-                                  pls4all=getattr(pls4all, "__version__", "?"),
+                                  pls4all=pls4all.__version__, libn4m=pls4all.version(),
+                                  build=pls4all.build_info(),
                                   numpy=_safe_version("numpy"),
                                   registry_method=algo)
     emit_record(stats, last_preds, pred_path, versions)

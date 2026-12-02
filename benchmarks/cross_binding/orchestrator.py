@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -140,25 +141,8 @@ LIBP4A_BUILDS = {
     "cuda-on":     str(REPO / "build/cuda-on/cpp/src"),       # BLAS + CUDA
 }
 
-# Conda env paths (R + Octave live here). Override via env vars so a fresh
-# clone on a different machine does not require editing this file:
-#   N4M_R_ENV=/path/to/miniconda3/envs/<r-env>
-#   N4M_OCTAVE_ENV=/path/to/miniconda3/envs/<octave-env>  (optional)
-# Falls back to the maintainer's historical path if unset (which only works
-# on /home/delete; new contributors MUST set N4M_R_ENV).
-import os as _os
-PLS4ALL_R_ENV = _os.environ.get(
-    "N4M_R_ENV",
-    _os.environ.get("PLS4ALL_R_ENV", "/home/delete/miniconda3/envs/pls4all_r"),
-)
-if not _os.path.isdir(PLS4ALL_R_ENV) and not _os.environ.get("N4M_R_ENV_NOWARN"):
-    import sys as _sys
-    print(
-        f"warning: N4M_R_ENV not set and fallback {PLS4ALL_R_ENV!r} does not "
-        f"exist; R-side benchmarks will be skipped. Set N4M_R_ENV to your "
-        f"conda env path to silence this warning.",
-        file=_sys.stderr,
-    )
+# An optional alternate runtime prefix. With no override, drivers use PATH.
+PLS4ALL_R_ENV = os.environ.get("N4M_R_ENV") or os.environ.get("PLS4ALL_R_ENV")
 
 
 def gen_dataset_csv(n: int, p: int, seed: int) -> Path:
@@ -198,8 +182,8 @@ def gen_x_target_csv(n: int, p: int, seed: int) -> Path:
 
 
 def predictions_path(algo: str, backend: str, n: int, p: int,
-                      threads: int, build: str) -> Path:
-    return PREDS_DIR / f"{algo}_{backend}_{n}x{p}_t{threads}_{build}.npy"
+                      threads: int, build: str, seed: int) -> Path:
+    return PREDS_DIR / f"{algo}_{backend}_{n}x{p}_t{threads}_{build}_seed{seed}.npy"
 
 
 def reference_oracle_path(algo: str, backend: str, n: int, p: int,
@@ -330,8 +314,11 @@ def snapshot_reference_oracle(record: dict) -> None:
 
 def load_prediction_array(path: Path):
     try:
-        return np.load(path), ""
-    except Exception as exc:
+        values = np.load(path, allow_pickle=False)
+        if not values.size or not np.isfinite(values).all():
+            return None, "empty or nonfinite predictions"
+        return values, ""
+    except (OSError, ValueError, TypeError) as exc:
         return None, f"load error: {exc}"
 
 
@@ -339,15 +326,16 @@ def load_reference_oracle(algo: str, canonical_backend: str, n: int, p: int,
                           prediction_seed: int, reference_ref: dict | None):
     """Load the canonical external prediction vector for one dataset seed."""
     if reference_ref is not None:
+        if not reference_ref.get("ok"):
+            return None, "", "reference execution failed: " + str(reference_ref.get("reason", ""))
         ref_seed = record_prediction_seed(reference_ref)
         rref_path = reference_ref.get("predictions_path")
         if ref_seed == prediction_seed and rref_path:
             path = Path(rref_path)
             if path.exists():
                 arr, note = load_prediction_array(path)
-                if arr is not None:
-                    return arr, str(path), "current"
-                return None, str(path), note
+                return arr, str(path), "current" if arr is not None else note
+        return None, "", "reference execution emitted no matching prediction artifact"
 
     path = reference_oracle_path(algo, canonical_backend, n, p,
                                  prediction_seed)
@@ -447,17 +435,14 @@ def run_backend(name: str, script: str, language: str, tier: str,
     _libp4a = os.path.join(lib_dir, "libn4m.so")
     env["PLS4ALL_LIB_PATH"] = _libn4m if os.path.exists(_libn4m) else _libp4a
     env["BENCH_LIBP4A_BUILD"] = libp4a_build
-    env["LD_LIBRARY_PATH"] = ":".join([
-        lib_dir,
-        f"{PLS4ALL_R_ENV}/lib",
-        f"{PLS4ALL_R_ENV}/lib/octave/10.3.0",
-        env.get("LD_LIBRARY_PATH", ""),
-    ])
-    env["PATH"] = ":".join([
-        f"{PLS4ALL_R_ENV}/bin",
-        env.get("PATH", ""),
-    ])
-    env.setdefault("OCTAVE_HOME", PLS4ALL_R_ENV)
+    paths = [lib_dir]
+    if PLS4ALL_R_ENV:
+        paths.append(str(Path(PLS4ALL_R_ENV) / "lib"))
+        env["PATH"] = os.pathsep.join((str(Path(PLS4ALL_R_ENV) / "bin"), env["PATH"]))
+        env.setdefault("OCTAVE_HOME", PLS4ALL_R_ENV)
+    if env.get("LD_LIBRARY_PATH"):
+        paths.append(env["LD_LIBRARY_PATH"])
+    env["LD_LIBRARY_PATH"] = os.pathsep.join(paths)
     env["PYTHONPATH"] = ":".join([
         str(REPO),
         str(REPO / "bindings/python/src"),
@@ -515,7 +500,7 @@ def run_backend(name: str, script: str, language: str, tier: str,
             print(f"WARN: could not build BENCH_R_PARAMS_JSON for "
                   f"{algo}: {exc!r}", flush=True)
 
-    pred_path = predictions_path(algo, name, n, p, threads, libp4a_build)
+    pred_path = predictions_path(algo, name, n, p, threads, libp4a_build, seed_base)
     # Common 8-arg contract used by all scripts (Python + R via positional
     # args; Octave reads BENCH_* env vars instead).
     argv8 = [algo, str(DATA_DIR), str(n), str(p), str(argv_nc),
@@ -535,10 +520,10 @@ def run_backend(name: str, script: str, language: str, tier: str,
         # Resolve against the subprocess PATH (which prepends
         # PLS4ALL_R_ENV/bin) so the configured R env wins over whatever
         # Rscript happens to sit on the orchestrator's own PATH.
-        rscript = shutil.which("Rscript", path=env["PATH"]) or f"{PLS4ALL_R_ENV}/bin/Rscript"
+        rscript = shutil.which("Rscript", path=env["PATH"]) or "Rscript"
         cmd = [rscript, str(script_path), *argv8]
     elif script.endswith(".m"):
-        oct_bin = shutil.which("octave", path=env["PATH"]) or f"{PLS4ALL_R_ENV}/bin/octave"
+        oct_bin = shutil.which("octave", path=env["PATH"]) or "octave"
         env.update({
             "BENCH_ALGO": algo,
             "BENCH_CSV_DIR": str(DATA_DIR),
@@ -585,6 +570,7 @@ def run_backend(name: str, script: str, language: str, tier: str,
     if not isinstance(versions, dict):
         versions = {}
     versions["timing_schema"] = TIMING_SCHEMA
+    versions["registry_cell"] = env.get("BENCH_REGISTRY_CELLS") == "1"
     rec["versions"] = versions
     rec["backend"] = name
     rec["subprocess_s"] = elapsed
@@ -625,7 +611,18 @@ def _selection_jaccard(pred, ref) -> float:
     return 1.0 if not union else len(a & b) / len(union)
 
 
-def compute_parity(records: list[dict]) -> None:
+# Related numerical comparisons scoped to the registry shape, component
+# adaptation and default seed. See parity/SCIENTIFIC_QUALIFICATION.md.
+RELATED_REGISTRY_COMPARISONS = {
+    "pls_lda": ("decision_scores", "certified NIPALS direction and pooled covariance convention"),
+    "pls_logistic": ("decision_scores", "SIMPLS and baseline-class IRLS versus sklearn multinomial L-BFGS"),
+    "bagging_pls": ("predictions", "different bootstrap RNG and sample draw sequence"),
+    "random_subspace_pls": ("predictions", "different feature RNG and subspace draw sequence"),
+}
+
+
+def compute_parity(records: list[dict], *, allow_stored: bool = True,
+                   write_oracles: bool = False) -> None:
     """In-place augment each record with TWO parity gates.
 
     Gate 1 — **binding consistency** (`binding_parity_*` columns):
@@ -659,18 +656,21 @@ def compute_parity(records: list[dict]) -> None:
     from benchmarks.parity_timing.registry import (
         canonical_reference_for_method, get_method, reference_kind)
 
-    for r in records:
-        snapshot_reference_oracle(r)
+    if write_oracles:
+        for r in records:
+            snapshot_reference_oracle(r)
 
-    # Group records by the actual dataset seed. Binding/reference parity only
-    # makes sense when every vector came from the same generated dataset.
-    ok_groups: dict[tuple, list[dict]] = {}
+    # Keep failed rows in their groups so a failed current oracle cannot
+    # silently fall back to a cache from an earlier execution.
+    groups: dict[tuple, list[dict]] = {}
     for r in records:
-        if r.get("ok"):
-            key = (r["algorithm"], r["n"], r["p"], record_prediction_seed(r))
-            ok_groups.setdefault(key, []).append(r)
+        key = (r["algorithm"], r["n"], r["p"], record_prediction_seed(r))
+        groups.setdefault(key, []).append(r)
 
-    for (algo, n, p, _prediction_seed), group in ok_groups.items():
+    for (algo, n, p, _prediction_seed), attempted in groups.items():
+        group = [r for r in attempted if r.get("ok")]
+        if not group:
+            continue
         # ---- Resolve gate-1 reference (cpp @ 1 thread @ blas-omp) ----
         binding_ref = None
         for cand_name in ("cpp", "python_tier1"):
@@ -713,7 +713,7 @@ def compute_parity(records: list[dict]) -> None:
         canonical_backend = ""
         if canonical is not None:
             canonical_backend = f"ref_{canonical['id']}"
-            for r in group:
+            for r in attempted:
                 if r["backend"] == canonical_backend:
                     reference_ref = r
                     break
@@ -783,7 +783,7 @@ def compute_parity(records: list[dict]) -> None:
                 r["reference_parity_rmse_rel"] = float("nan")
                 r["reference_parity_ok"] = None
                 r["reference_parity_note"] = "paper_only"
-            elif r["is_canonical_reference"]:
+            elif r["is_canonical_reference"] and r_pred is not None:
                 # The canonical reference compared to itself — trivially OK.
                 r["reference_parity_rmse_abs"] = 0.0
                 r["reference_parity_rmse_rel"] = 0.0
@@ -797,6 +797,12 @@ def compute_parity(records: list[dict]) -> None:
                     r.get("reference_parity_note", "predictions missing"))
             else:
                 prediction_seed = record_prediction_seed(r)
+                if not allow_stored and reference_ref is None:
+                    r["reference_parity_rmse_abs"] = float("nan")
+                    r["reference_parity_rmse_rel"] = float("nan")
+                    r["reference_parity_ok"] = False
+                    r["reference_parity_note"] = "reference oracle missing from live run"
+                    continue
                 reference_ref_pred, oracle_path, oracle_status = (
                     load_reference_oracle(algo, canonical_backend, n, p,
                                           prediction_seed, reference_ref))
@@ -818,7 +824,10 @@ def compute_parity(records: list[dict]) -> None:
                 r["reference_parity_rmse_rel"] = rres.rmse_rel
                 pred_key = ((getattr(method, "prediction_key", "") or "")
                             if canonical is not None else "")
-                if is_pls4all and pred_key == "mask":
+                if is_pls4all and pred_key == "mask" and rres.note:
+                    r["reference_parity_ok"] = False
+                    r["reference_parity_note"] = rres.note
+                elif is_pls4all and pred_key == "mask":
                     # Selection methods emit a 0/1 feature mask: gate on exact
                     # index overlap (Jaccard), not relative RMSE. Documented
                     # selection-convention divergences vs the donor are allowed.
@@ -843,10 +852,22 @@ def compute_parity(records: list[dict]) -> None:
                         r["reference_parity_note"] = (
                             f"selection_mismatch jaccard={jac:.4f}")
                 elif is_pls4all:
-                    # Correctness gate: the n4m engine/binding vs the donor
-                    # oracle. This is the only pass/fail on Gate 2.
-                    r["reference_parity_ok"] = rres.ok
-                    r["reference_parity_note"] = rres.note
+                    related = RELATED_REGISTRY_COMPARISONS.get(algo)
+                    registry_cell = (
+                        (r.get("versions") or {}).get("registry_cell") is True
+                        and canonical_backend == "ref_python_scikit_learn"
+                        and (n, p, prediction_seed) == (method.cell_params["n_samples"],
+                                                        method.cell_params["n_features"],
+                                                        DEFAULT_SEED_BASE)
+                        and (reference_ref or {}).get("versions", {}).get(
+                            "reference_version") in {"1.4.2", "1.9.1"})
+                    if related and registry_cell and not rres.note and math.isfinite(rres.rmse_rel):
+                        operation, reason = related
+                        r["reference_parity_ok"] = None
+                        r["reference_parity_note"] = f"cross_check {operation}: {reason}"
+                    else:
+                        r["reference_parity_ok"] = rres.ok
+                        r["reference_parity_note"] = rres.note
                 else:
                     # A *secondary* external library scored against the donor
                     # oracle is an INFORMATIONAL cross-check, never a failure:
@@ -1117,6 +1138,10 @@ def main():
              "purely sequential execution.")
     parser.add_argument("--out-csv", default=None,
                          help="Output CSV path (default: results/full_matrix.csv)")
+    parser.add_argument("--write-reference-oracles", action="store_true",
+                        help="Explicitly refresh stored oracle snapshots")
+    parser.add_argument("--live-reference-only", action="store_true",
+                        help="Require a live canonical oracle in the current run")
     parser.add_argument("--resume-existing", action="store_true",
                          help="Load --out-csv when it exists and skip cells "
                               "already computed with the same seed/max-runs.")
@@ -1137,6 +1162,8 @@ def main():
                               "cell so long sharded runs are resumable and "
                               "observable before the final parity pass.")
     args = parser.parse_args()
+    if args.live_reference_only and args.resume_existing:
+        parser.error("--live-reference-only requires fresh execution; remove --resume-existing")
     if args.registry_cells:
         os.environ["BENCH_REGISTRY_CELLS"] = "1"
     defer_rules = load_defer_rules(args.defer_cells_file)
@@ -1349,7 +1376,6 @@ def main():
         # different paths per (algo, backend, n, p), so concurrent
         # writes don't collide.
         write_prediction_metadata(rec)
-        snapshot_reference_oracle(rec)
         return cell, rec
 
     records_lock = threading.Lock()
@@ -1408,7 +1434,8 @@ def main():
                             and Path(str(r["predictions_path"])).exists())]
         print(f"\n# Computing parity for {len(parity_scope)} records "
               f"({len(ran_records)} newly run)")
-        compute_parity(parity_scope)
+        compute_parity(parity_scope, allow_stored=not args.live_reference_only,
+                       write_oracles=args.write_reference_oracles)
     else:
         print("\n# No cells ran; preserving existing parity columns")
 

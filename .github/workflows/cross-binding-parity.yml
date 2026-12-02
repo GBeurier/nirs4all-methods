@@ -1,18 +1,5 @@
-# Cross-binding parity — the "one C ABI → identical numbers across bindings" gate.
-#
-# Each binding builds against libn4m and runs its parity test in its own job:
-#   - harness-and-python-smoke : the parity harness + Python self-consistency
-#       smoke (the `cpp` baseline and `python_tier1` share the same
-#       MethodSpec.pls4all_fn ctypes path, so this leg is a harness/determinism
-#       check, not a cross-LANGUAGE proof — that's what the other jobs provide).
-#   - js-wasm     : Emscripten WASM build + npm smoke/parity (rmse_rel ~1e-16).
-#   - octave-mex  : +n4m MEX build + test_parity (rmse_rel ~4e-16).
-#   - r-binding   : standalone R CMD INSTALL (configure + prebuilt-link) +
-#                   test_parity.R (rmse_rel ~9.4e-18).
-# All four legs were verified locally before wiring. MATLAB stays manual (no
-# licensed runner — bindings/matlab/COMPAT.md). The CRAN self-contained R build
-# and the multi-platform wheels remain separate, deferred release paths
-# (release-r.yml / release-wheels.yml).
+# Native C ABI, installed language bindings, and independent reference checks.
+# Licensed MATLAB retains its separately documented manual qualification.
 name: Cross-binding parity
 
 on:
@@ -44,46 +31,51 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gcc-12 g++-12 ninja-build cmake
 
-      - name: Build libn4m (Linux gcc-12 Release)
+      - name: Build libn4m and native qualification endpoint (Linux gcc-12 Release)
         run: |
-          cmake --preset ci-linux-gcc12-release
+          cmake --preset ci-linux-gcc12-release -DN4M_BUILD_BENCH=ON
           cmake --build --preset ci-linux-gcc12-release --parallel
 
-      - name: Install Python binding + test deps
+      - name: Install Python binding and pinned reference dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -e bindings/python
-          pip install pytest numpy
+          pip install -r parity/environments/env-py-sklearn-1.4/requirements.lock
+          pip install -e bindings/python pytest jsonschema
 
-      - name: Unit-test the gate logic
-        run: python -m pytest benchmarks/cross_binding/tests/test_ci_parity_gate.py -q
+      - name: Check verdict and inventory regressions
+        env:
+          PLS4ALL_LIB_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
+        run: |
+          python -m pytest benchmarks/cross_binding/tests/test_ci_parity_gate.py \
+            benchmarks/cross_binding/tests/test_orchestrator_parity.py \
+            benchmarks/cross_binding/tests/test_parity_comparator.py \
+            benchmarks/cross_binding/tests/test_per_method_parity.py -q
 
-      - name: Parity harness + Python self-consistency smoke (rmse_rel <= 1e-12)
-        # Python-only: a smoke check (see header). R/Octave/JS are exercised in
-        # their dedicated jobs below, with their own toolchains and package deps.
+      - name: Installed Python binding vs standalone native C ABI
         run: |
           python benchmarks/cross_binding/ci_parity_gate.py \
             --lib-dir build/ci-linux-gcc12-release/cpp/src \
+            --native build/ci-linux-gcc12-release/bench/cpp/n4m_qualify_predict \
             --build-key ci --languages python --require python
 
-      - name: External-reference parity gate (Gate 2 — n4m vs scikit-learn oracle)
-        # The committed cells above (ci_parity_gate.py) only prove binding
-        # consistency (every binding == the C++ core). This step proves the
-        # *correctness* leg of PRODUCTION_AUDIT §11 A1: the n4m engine matches
-        # an external reference on every PR, not just in the C++ fixture ctest.
-        # We pick the 7 methods whose canonical reference is plain scikit-learn
-        # with no x_target/labels/group/weight sidecars, so the gate needs only
-        # numpy+scipy+scikit-learn (no R / Octave / nirs4all). Runtime locally:
-        # ~42 s for all 14 cells (7 n4m + 7 sklearn) at 1 thread.
+      - name: Independent held-out PLS and PCR qualification
+        env:
+          PLS4ALL_LIB_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
         run: |
-          python -m pip install "scikit-learn" scipy
-          # The orchestrator forces PLS4ALL_LIB_PATH inside LIBP4A_BUILDS[build];
-          # 'dev-release' and the external-oracle reference build 'blas-omp' map
-          # to build/<label>/cpp/src. Point both slots at the CI build; this
-          # gate is numerical parity, not a BLAS/OMP performance sweep.
-          mkdir -p build
+          python -m benchmarks.cross_binding.qualify_predict \
+            --native build/ci-linux-gcc12-release/bench/cpp/n4m_qualify_predict \
+            --out /tmp/ci-predict-evidence
+
+      - name: Upload qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: predict-qualification
+          path: /tmp/ci-predict-evidence
+          if-no-files-found: error
+
+      - name: External-reference parity gate (seven live registry cells)
+        run: |
           ln -sfn ci-linux-gcc12-release build/dev-release
-          ln -sfn ci-linux-gcc12-release build/blas-omp
           export PLS4ALL_LIB_PATH="$PWD/build/ci-linux-gcc12-release/cpp/src/libn4m.so"
           export N4M_LIB_PATH="$PLS4ALL_LIB_PATH"
           python benchmarks/cross_binding/orchestrator.py \
@@ -91,37 +83,11 @@ jobs:
             --registry-cells --threads 1 \
             --libn4m-build dev-release \
             --canonical-pls4all-only \
-            --reference-backends registry \
+            --reference-backends registry --live-reference-only \
             --only registry_pls4all ref_python_scikit_learn \
             --n-runs 1 --workers 1 --timeout 180 \
             --out-csv /tmp/ci_reference_gate.csv --force
-          python - <<'PY'
-          import sys
-          from pathlib import Path
-          from benchmarks.cross_binding.orchestrator import load_existing_records
-          rows = load_existing_records(Path("/tmp/ci_reference_gate.csv"))
-          binding = [r for r in rows
-                     if r.get("kind") in ("n4m_core", "pls4all_binding")]
-          if not binding:
-              print("GATE FAIL: no n4m binding rows produced", file=sys.stderr)
-              sys.exit(1)
-          failures = [r for r in binding if r.get("reference_parity_ok") is not True]
-          print("External-reference parity gate (n4m vs scikit-learn oracle)")
-          print("=" * 60)
-          for r in binding:
-              ok = r.get("reference_parity_ok")
-              icon = "PASS" if ok is True else ("FAIL" if ok is False else "????")
-              print(f"{icon}  {r['algorithm']:22s} {r['n']}x{r['p']:<5}"
-                    f" rmse_rel={r.get('reference_parity_rmse_rel')}"
-                    f" tol={r.get('reference_parity_tolerance')}"
-                    f" {r.get('reference_parity_note','')}")
-          print("=" * 60)
-          if failures:
-              print(f"GATE FAIL: {len(failures)}/{len(binding)} n4m methods diverged",
-                    file=sys.stderr)
-              sys.exit(1)
-          print(f"GATE PASS: {len(binding)} n4m methods match the sklearn oracle")
-          PY
+          python -m benchmarks.cross_binding.check_reference_inventory /tmp/ci_reference_gate.csv
 
       - name: Self-consistency gate (paper-only differentiators)
         # AOM-PLS / POP-PLS have no external reference; their correctness gate is
@@ -284,7 +250,7 @@ jobs:
       - name: Install build toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-12 g++-12 ninja-build cmake
+          sudo apt-get install -y --no-install-recommends gcc-12 g++-12 ninja-build cmake libuv1-dev
 
       - name: Build libn4m (Linux gcc-12 Release)
         run: |
