@@ -26,6 +26,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "selected_model_replay_v1"
+      operation: "fit_predict"
+      kind: "self_regression"
+      reference: "A simplex-weighted sum must preserve both explicit final and out-of-fold component combinations."
+      scenario: "Compact profile, four folds and a synthetic calibration population."
+      output: "Nonnegative weights with unit sum, exact reported fold IDs, and both candidate combinations replay."
+      metric: "Absolute and relative tolerances 1e-12 for weight sum and 1e-10 for weighted predictions."
+      test: "bindings/python/tests/test_moment_model_wrappers.py:test_native_aom_ridge_blender_compact_contract"
 bench:
   bench_id: "aom_pop.ridge_blender"
   registry_entry: "benchmarks/cross_binding/bench_aom_ridge_blender_timing.py"

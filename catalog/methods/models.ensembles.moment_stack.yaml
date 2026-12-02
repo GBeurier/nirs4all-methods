@@ -25,6 +25,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "two_base_oof_stack_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "scikit-learn SVD Ridge and one-component unscaled PLS; separate SVD Ridge meta fit on independent OOF predictions."
+      scenario: "Four specified calibration folds, ridge and PLS bases, and separate query values."
+      output: "Both base OOF columns and held-out predictions of the final stacked model."
+      metric: "Absolute and relative tolerance 2e-8."
+      test: "bindings/python/tests/test_catalog_aom_profiles.py:test_moment_stack_matches_independent_foldwise_bases_and_oof_meta_fit"
 bench:
   bench_id: "models.ensembles.moment_stack"
   registry_entry: "benchmarks/cross_binding/bench_moment_stack_timing.py"

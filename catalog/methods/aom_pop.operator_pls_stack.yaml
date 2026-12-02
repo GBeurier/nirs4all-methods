@@ -26,6 +26,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "selected_model_replay_v1"
+      operation: "fit_predict"
+      kind: "self_regression"
+      reference: "An affine map folded from operator-stack space must equal evaluation of the explicit stack and its selected coefficients."
+      scenario: "Compact profile, four folds and a synthetic calibration population."
+      output: "Selected candidate attains the minimum reported CV objective; raw-space and stack-space predictions replay."
+      metric: "Exact selected index. Absolute and relative tolerances 1e-10 for stack replay and 1e-8 for folded replay."
+      test: "bindings/python/tests/test_moment_model_wrappers.py:test_native_aom_operator_pls_stack_compact_contract"
 bench:
   bench_id: "aom_pop.operator_pls_stack"
   registry_entry: "benchmarks/cross_binding/bench_aom_operator_pls_stack_timing.py"

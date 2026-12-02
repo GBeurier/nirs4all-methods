@@ -4,6 +4,7 @@
 import numpy as np
 import pytest
 from n4m.compose import aom_superblock
+from n4m.ensemble import MomentStack
 from n4m.model_selection import aom_search
 from sklearn.base import clone
 from sklearn.cross_decomposition import PLSRegression
@@ -167,3 +168,37 @@ def test_ridge_pls_superblock_zero_penalty_matches_pls1_fold_fits(calibration):
     _check_foldwise_reference(
         calibration, result, PLSRegression(n_components=1, scale=False)
     )
+
+
+def test_moment_stack_matches_independent_foldwise_bases_and_oof_meta_fit(calibration):
+    x, y, folds = calibration
+    fitted = MomentStack(
+        base_models=("ridge", "pls"),
+        cv=4,
+        fold_ids=folds,
+        inner_cv=3,
+        ridge_alpha=0.25,
+        meta_alpha=0.01,
+        n_components=1,
+        scale_x=False,
+    ).fit(x, y)
+    references = (
+        Ridge(alpha=0.25, solver="svd"),
+        PLSRegression(n_components=1, scale=False),
+    )
+    expected_oof = np.empty((len(x), len(references)))
+    for column, reference in enumerate(references):
+        for fold in range(4):
+            train = folds != fold
+            model = clone(reference).fit(x[train], y[train])
+            expected_oof[~train, column] = model.predict(x[~train]).ravel()
+    np.testing.assert_allclose(
+        fitted.base_oof_predictions_, expected_oof, rtol=2e-8, atol=2e-8
+    )
+
+    query = x[:5] + np.linspace(-1.0, 1.0, x.shape[1])
+    bases = np.column_stack(
+        [model.fit(x, y).predict(query).ravel() for model in references]
+    )
+    expected = Ridge(alpha=0.01, solver="svd").fit(expected_oof, y).predict(bases)
+    np.testing.assert_allclose(fitted.predict(query), expected, atol=2e-8, rtol=2e-8)

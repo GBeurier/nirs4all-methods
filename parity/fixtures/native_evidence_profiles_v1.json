@@ -260,6 +260,18 @@
       "source": "cpp/tests/test_filters_y.cpp",
       "success_marker": "\\[nirs4all-methods\\] filter_y_outlier_zscore_parity \\.\\.\\. ok",
       "metric": "Exact target keep masks across four z-score threshold choices with seeded data."
+    },
+    "diagnostics.preflight_qualification": {
+      "suite": "n4m_preflight_tests",
+      "case": "balanced_repeatability",
+      "fixture": null,
+      "kind": "analytic_witness",
+      "profile_id": "native_preflight_repeatability_v1",
+      "operation": "repeatability",
+      "source": "cpp/tests/test_preflight.cpp",
+      "success_marker": "preflight diagnostics: ok",
+      "metric": "Within-group pooled SD, signed ICC, group tallies and explicit unavailability under an incomplete or constant group.",
+      "reference": "Closed-form one-way ANOVA for the documented balanced repeat groups, with pooled SD sqrt(2), positive ICC 7/9, and equal-group-means ICC minus one."
     }
   }
 }

@@ -26,6 +26,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "selected_model_replay_v1"
+      operation: "fit_predict"
+      kind: "self_regression"
+      reference: "Folded raw-space affine coefficients must reproduce the selected model's returned predictions."
+      scenario: "Compact profile, four folds and a synthetic calibration population."
+      output: "The compact Ridge/PLS search returns a raw-space affine representation that reproduces every native reported training prediction."
+      metric: "Absolute and relative tolerance 1e-8."
+      test: "bindings/python/tests/test_moment_model_wrappers.py:test_native_aom_robust_hpo_reusable_input_coefficients"
 bench:
   bench_id: "aom_pop.robust_hpo"
   registry_entry: "benchmarks/cross_binding/bench_aom_robust_hpo_timing.py"
