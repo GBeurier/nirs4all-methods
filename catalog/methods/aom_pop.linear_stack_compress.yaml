@@ -19,6 +19,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "composed_affine_v1"
+      operation: "predict"
+      kind: "analytic_witness"
+      reference: "Independent NumPy composition of two affine maps with offsets at both levels."
+      scenario: "Two base outputs, two meta outputs, held-out rows including the zero vector, and incompatible coefficient shape."
+      output: "Compressed map reproduces uncompressed held-out predictions, and incompatible coefficients are refused."
+      metric: "Exact equality for dyadic inputs; exact SHAPE_MISMATCH or INVALID_ARGUMENT status."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_linear_stack_compression_preserves_composed_affine_predictions"
 bench:
   bench_id: "aom_pop.linear_stack_compress"
   registry_entry: "benchmarks/cross_binding/bench_aom_calibration_contract.py"

@@ -34,6 +34,23 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "exact_coalitions_v1"
+      operation: "explain"
+      kind: "analytic_witness"
+      reference: "Hand-derived Shapley values for a three-feature interaction with explicit empirical background."
+      scenario: "Small three-feature predictor under exhaustive coalition evaluation."
+      output: "Exact-mode attributions and background expectation, with no sampling error estimate."
+      metric: "Absolute tolerance 1e-12."
+      test: "bindings/python/tests/test_explain.py:test_exact_shap_matches_analytic_shapley"
+    - id: "kernel_full_enumeration_v1"
+      operation: "explain"
+      kind: "analytic_witness"
+      reference: "Hand-derived Shapley values for a three-feature interaction with explicit empirical background."
+      scenario: "Small three-feature predictor under full Kernel SHAP enumeration."
+      output: "Attributions equal analytic Shapley values and report exact, additive mode."
+      metric: "Absolute tolerance 1e-8."
+      test: "bindings/python/tests/test_explain.py:test_kernel_with_full_enumeration_is_exact"
 bench:
   bench_id: "diagnostics.explain.model_agnostic"
   registry_entry: null

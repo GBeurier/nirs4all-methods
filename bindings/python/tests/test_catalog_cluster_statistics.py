@@ -200,3 +200,26 @@ def test_exact_factor_association_checks_known_permutation_spaces(
         # allocation and its label swap attain maximum separation.
         assert_allclose(result, [6, 1 / 3, 1 / 3, maximum], rtol=0, atol=1e-14)
         assert call(*args, 5, doubles(result)) == Status.ERR_UNSUPPORTED
+
+
+def test_holm_step_down_restores_order_and_rejects_out_of_domain_p_values():
+    # In sorted order the scaled p-values are 0.02, 0.03, 0.06, 0.04.
+    # The cumulative maximum floors the last entry at 0.06.
+    data = np.array([0.01, 0.04, 0.03, 0.005])
+    output = np.empty_like(data)
+    with Context() as context:
+        call = lib.n4m_preflight_holm_adjust
+        assert (
+            call(context.handle, doubles(data), len(data), doubles(output)) == Status.OK
+        )
+        assert_allclose(output, [0.03, 0.06, 0.06, 0.02], rtol=0, atol=1e-15)
+        data = np.array([0.7, 0.8])
+        assert (
+            call(context.handle, doubles(data), len(data), doubles(output)) == Status.OK
+        )
+        assert_array_equal(output[:2], 1)
+        data[0] = 1.1
+        assert (
+            call(context.handle, doubles(data), len(data), doubles(output))
+            == Status.ERR_INVALID_ARGUMENT
+        )

@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "step_down_v1"
+      operation: "adjust"
+      kind: "analytic_witness"
+      reference: "Hand-calculated Holm coefficients and monotone cumulative maxima."
+      scenario: "Unsorted p-values with a cumulative-max boundary, saturation above one, and an invalid p-value."
+      output: "Adjusted p-values in input order, capped values equal one, and invalid input refused."
+      metric: "Absolute tolerance 1e-15, exact saturation and INVALID_ARGUMENT status."
+      test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_holm_step_down_restores_order_and_rejects_out_of_domain_p_values"
 bench:
   bench_id: "diagnostics.holm_adjust"
   registry_entry: null

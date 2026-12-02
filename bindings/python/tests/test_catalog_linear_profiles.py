@@ -55,3 +55,23 @@ def test_xcorr_realigns_unique_one_bin_shift():
     np.testing.assert_array_equal(method.transform(query), reference[None, :])
     with pytest.raises(N4MError, match="SHAPE_MISMATCH"):
         method.transform(query[:, :-1])
+
+
+def test_linear_stack_compression_preserves_composed_affine_predictions():
+    base_weights = np.array([[1.0, 0.0], [-2.0, 3.0], [1.0, 2.0]])
+    base_bias = np.array([1.0, -4.0])
+    meta_weights = np.array([[2.0, 4.0], [-3.0, 1.0]])
+    meta_bias = np.array([5.0, -2.0])
+    query = np.array([[0.0, 0.0, 0.0], [2.0, 1.0, 4.0]])
+    expected = (query @ base_weights + base_bias) @ meta_weights + meta_bias
+    method = roles.method_class("aom_pop.linear_stack_compress")(
+        base_intercepts=base_bias,
+        meta_weights=meta_weights.ravel(),
+        meta_intercept=meta_bias,
+    )
+    out = method.run(base_weights)
+    np.testing.assert_array_equal(
+        query @ out["coefficients"] + out["intercept"].ravel(), expected
+    )
+    with pytest.raises(N4MError, match="SHAPE_MISMATCH|INVALID_ARGUMENT"):
+        method.run(base_weights[:, :1])
