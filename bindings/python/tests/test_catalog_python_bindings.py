@@ -104,16 +104,17 @@ def test_methods_index_total_matches_catalog_file_count():
     assert int(match.group(1)) == len(list(_CATALOG_METHODS.glob("*.yaml")))
 
 
-def test_legacy_catalog_validator_accepts_current_catalog_schema():
-    script = _REPO_ROOT / "catalog" / "scripts" / "validate_catalog.py"
+def test_catalog_validator_accepts_current_catalog_schema():
+    script = _REPO_ROOT / "catalog" / "scripts" / "validate.py"
     proc = subprocess.run(
-        [sys.executable, str(script)],
+        [sys.executable, str(script), "--strict-abi", "--check-references"],
         cwd=_REPO_ROOT,
         text=True,
         capture_output=True,
         check=False,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "PASS: catalog validation green" in proc.stdout
 
 
 def test_direct_moment_heads_advertise_the_shared_timing_benchmark():

@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 REP-PLS repeated VIP selection (§18 Phase 5s)
 
-> **Registry note** — R `plsVarSel::rep_pls` repeated VIP-filtered selection. Default `_rep_select_pls4all` path mirrors the same R call with seed=11, giving bit-exact mask parity. The C++ step-count backward-elimination kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R plsVarSel REP; elimination paths and fold construction differ.
 
 ### Parameters
 

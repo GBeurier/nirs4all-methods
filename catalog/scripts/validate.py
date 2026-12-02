@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import hashlib
 import json
+import re
 from typing import Any
 
 from catalog_loader import (
@@ -19,6 +21,11 @@ from validate_catalog import validate_schema
 
 SCHEMA_DIR = CATALOG / "schema"
 SUBSET_DIR = CATALOG / "subsets"
+
+# 1.5.2 is the final release with category-level evidence designations.
+BASELINE_IDS_PATH = CATALOG / "baseline_1_5_2_method_ids.txt"
+BASELINE_IDS_SHA256 = "868cfc37489cef82b34ab57b40e73996b08e849e3f2e5bf6e756f129c872ab39"
+QUALIFICATION_KINDS = {"independent_reference", "frozen_output", "analytic_witness", "analytic_original"}
 
 # Historical reference declarations are checked for consistency with the
 # registry lock and reference documentation. Execution is qualified separately.
@@ -101,7 +108,13 @@ REGISTRY_NAME_ALIASES = {
     "diagnostics.model_selection": "one_se_rule",
     "diagnostics.pls_diagnostics": "pls_diagnostic_t2",
     "selection.variable_select": "variable_select_vip",
-    "selection.wvc": "wvc_threshold_select",
+    "selection.interval": "interval_select",
+}
+
+
+REGISTRY_ADDITIONAL_IDS = {
+    "diagnostics.pls_diagnostics": ("pls_diagnostic_q", "pls_diagnostic_dmodx"),
+    "selection.variable_select": ("variable_select_coef", "variable_select_sr"),
 }
 
 
@@ -129,6 +142,18 @@ def registry_name_for(method_id: str, lock: dict[str, dict[str, Any]]) -> str | 
         return f"{bare}_select"
     return None
 
+
+
+def registry_names_for(method_id: str, lock: dict[str, dict[str, Any]]) -> list[str]:
+    """Resolve the primary and additional operation aliases for a stable method ID."""
+    primary = registry_name_for(method_id, lock)
+    if primary is None:
+        return []
+    matches = [primary, *REGISTRY_ADDITIONAL_IDS.get(method_id, ())]
+    absent = [name for name in matches if name not in lock]
+    if absent:
+        raise ValueError(f"{method_id}: registry aliases missing from lockfile: {absent}")
+    return matches
 
 def _registry_has_donor(entry: dict[str, Any]) -> bool:
     """A registry entry documents a donor iff it is not paper_only and wires at
@@ -256,6 +281,32 @@ def load_schema(name: str) -> dict[str, Any]:
     return json.loads((SCHEMA_DIR / name).read_text(encoding="utf-8"))
 
 
+def baseline_method_ids() -> set[str]:
+    """Read the fixed list of methods qualified under the 1.5.2 policy."""
+    raw = BASELINE_IDS_PATH.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != BASELINE_IDS_SHA256:
+        raise ValueError("fixed 1.5.2 method ID baseline has changed")
+    return set(raw.decode("utf-8").split())
+
+
+def check_new_method_evidence(methods: list[dict[str, Any]]) -> int:
+    """Require a runnable qualifying witness for each post-1.5.2 method."""
+    baseline_ids = baseline_method_ids()
+    failures = 0
+    for method in methods:
+        identifier = method.get("method_id")
+        if not isinstance(identifier, str) or identifier in baseline_ids:
+            continue
+        profiles = (method.get("parity") or {}).get("profiles") or []
+        if not any(
+            isinstance(profile, dict) and profile.get("kind") in QUALIFICATION_KINDS
+            for profile in profiles
+        ):
+            print(f"  FAIL: {identifier}: add an independent, frozen or analytic evidence profile")
+            failures += 1
+    return failures
+
+
 def check_existing_path(path_value: str, *, suffix: str = "") -> bool:
     path = path_value.split(":", 1)[0] if suffix in {"tu", "registry"} else path_value
     return (REPO / path).exists()
@@ -367,8 +418,14 @@ def validate_methods(
                 fail_count += 1
             profile_ids.add(key)
             test = profile.get("test")
-            if isinstance(test, str) and not check_existing_path(test, suffix="tu"):
-                print(f"  FAIL: {method_id}: profile test path missing: {test}")
+            if not isinstance(test, str):
+                continue
+            path, separator, name = test.partition(":")
+            source = REPO / path
+            if (not separator or not name.isidentifier() or not source.is_file()
+                    or not re.search(rf"\b{re.escape(name)}\s*\(",
+                                     source.read_text(encoding="utf-8"))):
+                print(f"  FAIL: {method_id}: profile test entry point missing: {test}")
                 fail_count += 1
         registry_entry = (method.get("bench") or {}).get("registry_entry")
         if registry_entry and not check_existing_path(str(registry_entry), suffix="registry"):
@@ -516,6 +573,7 @@ def main(argv: list[str] | None = None) -> int:
 
     fail_count, warn_count = validate_methods(methods, strict_abi=args.strict_abi)
     fail_count += validate_subsets(methods)
+    fail_count += check_new_method_evidence(methods)
     if args.check_references:
         fail_count += check_reference_coverage(methods)
     print("--")

@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 EMCUVE ensemble MC-UVE (§18 Phase 5n)
 
-> **Registry note** — R `plsVarSel::mcuve_pls` called `n_ensembles` times with deterministic seeds (`11 + e`) and vote-aggregated. Default `_emcuve_select_pls4all` path mirrors the same R loop, giving bit-exact mask parity. The C++ splitmix64 EMCUVE kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R plsVarSel UVE ensemble; seed and vote conventions differ.
 
 ### Parameters
 

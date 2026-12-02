@@ -6,7 +6,7 @@ _Group_: **Classification & GLM** · _Registry tolerance_: `1e-06`
 
 PLS-GLM (§5) — softmax/Poisson IRLS on PLS scores
 
-> **Registry note** — R `plsRglm::plsRglm` (Bastien, Vinzi & Tenenhaus 2005) with `scaleX=FALSE`. pls4all's default now mirrors the plsRglm algorithm exactly: per-component partial-regression weights (Gaussian-identity uses closed-form OLS; Poisson-log uses IRLS), score-space GLM coefficients, and per-target stacking. The native C++ kernel (``legacy=True``) runs the same algorithm.
+> **Registry note** — Related R plsRglm; native PLS score extraction and GLM conventions are explicit.
 
 ### Parameters
 

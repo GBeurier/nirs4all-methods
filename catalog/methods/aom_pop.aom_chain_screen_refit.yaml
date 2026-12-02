@@ -27,6 +27,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "select"
+      kind: "analytic_original"
+      reference: "After screening, the selected row must minimize exact-refit CV loss among retained rows."
+      scenario: "Native two-pass campaign with four fixed chains, four declared folds, one Ridge and PLS choice, seed 611."
+      output: "Selected exact-refit score equals the minimum retained exact-refit score; optimized preset agrees with its explicitly configured campaign."
+      metric: "Exact selected-score comparison and exact equality of retained route records."
+      test: "bindings/python/tests/test_moment_model_wrappers.py:test_aom_moment_screen_refit_campaign_fast_defaults_match_explicit_campaign"
 bench:
   bench_id: "aom_pop.aom_chain_screen_refit"
   registry_entry: "benchmarks/cross_binding/bench_aom_screen_refit_scaling.py"

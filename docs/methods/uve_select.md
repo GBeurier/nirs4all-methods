@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 UVE noise-thresholded selection (§18 Phase 5d)
 
-> **Registry note** — R `plsVarSel::mcuve_pls` Centner et al. 1996 Monte-Carlo UVE — augment X with `ncol(X)` uniform-noise columns, threshold real |mean/sd| stability scores against the noise max (fallback to top-`ncomp` |RI| when the survivor set is too small). Default `_uve_select_pls4all` path mirrors the same R call with seed=11, giving bit-exact mask parity. The C++ fixed-noise-count kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R plsVarSel MCUVE; seed interpretation and stability calculation differ.
 
 ### Parameters
 

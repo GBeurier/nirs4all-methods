@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 Randomization-test selector (§18 Phase 5o)
 
-> **Registry note** — Base R: SIMPLS coefs vs permuted-Y null distribution. Default `_randomization_select_pls4all` path mirrors the same base-R permutation test with seed=randomization_seed, giving bit-exact mask parity. The C++ splitmix64 kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R randomization selector; the permutation policy and RNG differ.
 
 ### Parameters
 

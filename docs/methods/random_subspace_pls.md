@@ -6,7 +6,7 @@ _Group_: **Ensemble** · _Registry tolerance_: `1e-06`
 
 Random-subspace PLS (§20)
 
-> **Registry note** — sklearn `BaggingRegressor(PLSRegression(scale=False), max_features=k, bootstrap=False, bootstrap_features=False, max_samples=1.0)`. pls4all's default now mirrors this convention exactly (same RNG, feature-subset order, and prediction averaging), so the gate is bit-for-bit. The legacy single-pass C++ kernel (splitmix feature shuffle + coefficient averaging) is opt-in via ``legacy=True``.
+> **Registry note** — Related sklearn BaggingRegressor comparison; Methods uses its own feature RNG.
 
 ### Parameters
 

@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Each pair has population-centered values with opposite sign and equal unit magnitude; a singleton centers to zero."
+      scenario: "Window width two, distinct training and held-out rows, two complete windows and a singleton tail."
+      output: "Exact [-1, 1, 1, -1, 0]."
+      metric: "Exact binary64 values and shape."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_piecewise_snv_uses_independent_bands"
 bench:
   bench_id: "preprocessing.scatter.piecewise_snv"
   registry_entry: null

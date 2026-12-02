@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "Exact one-variate affine transfer has slope 3 and intercept -2."
+      scenario: "Three training source/target pairs and two distinct evaluation rows."
+      output: "Prediction values [25, 31] in input row order."
+      metric: "Exact binary64 values and shape."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_slope_bias_applies_fitted_affine_correction"
 bench:
   bench_id: "preprocessing.transfer.slope_bias"
   registry_entry: null

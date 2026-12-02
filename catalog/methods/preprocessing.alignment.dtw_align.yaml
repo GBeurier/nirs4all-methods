@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "A monotone zero-cost path aligns duplicate zero and terminal plateaus without changing the unique interior heights."
+      scenario: "Five-bin explicit reference and held-out stretched spectrum with duplicates at opposite ends."
+      output: "Exact reference plateau and interior values."
+      metric: "Exact binary64 spectrum."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_dtw_recovers_a_zero_cost_plateau_warp"
 bench:
   bench_id: "preprocessing.alignment.dtw_align"
   registry_entry: null

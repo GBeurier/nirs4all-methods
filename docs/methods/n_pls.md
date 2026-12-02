@@ -6,7 +6,7 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
 
 N-PLS — 3-way tensor PLS (PARAFAC + OLS by default; Bro 1996 opt-in)
 
-> **Registry note** — Python `tensorly.parafac` + OLS reference (rank = n_components, init='random', random_state=0). pls4all default now matches this convention bit-for-bit. The Bro 1996 multilinear PLS C++ kernel is still available as an opt-in via `legacy=True`.
+> **Registry note** — Related tensorly PARAFAC + OLS; native N-PLS uses supervised multilinear score directions.
 
 ### Parameters
 

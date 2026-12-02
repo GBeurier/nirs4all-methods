@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 VISSA-PLS — Variable Iterative Space Shrinkage (§49)
 
-> **Registry note** — Python `auswahl.VISSA 0.9.0` (LSX-UniWue) — canonical Deng 2014 implementation via weighted binary matrix sampling. Default `_vissa_select_pls4all` path mirrors the same auswahl call with seed=11, giving bit-exact mask parity. The C++ splitmix64 VISSA kernel is opt-in via `legacy=True`.
+> **Registry note** — Related auswahl VISSA. The reference package is withdrawn.
 
 ### Parameters
 

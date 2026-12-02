@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://nirs4all-methods.example/schemas/subset_v1.json",
   "title": "n4m subset descriptor v1",
-  "description": "Drives the vendored-source generation for slim packages (e.g. pls4all on PyPI/CRAN, future aompls, nirs4all-preprocessing, nirs4all-augmentation, nirs4all-selection). One YAML per package. Validated by catalog/scripts/validate_catalog.py.",
+  "description": "Drives the vendored-source generation for slim packages (e.g. pls4all on PyPI/CRAN, future aompls, nirs4all-preprocessing, nirs4all-augmentation, nirs4all-selection). One YAML per package. Validated by catalog/scripts/validate.py.",
   "type": "object",
   "additionalProperties": false,
   "required": ["package", "title", "license", "status", "abi"],

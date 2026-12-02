@@ -40,7 +40,7 @@ numerical comparison rules.
 ### Python
 
 ```bash
-python -m pip install nirs4all-methods pls4all
+python -m pip install nirs4all-methods pls4all scikit-learn
 ```
 
 ```python

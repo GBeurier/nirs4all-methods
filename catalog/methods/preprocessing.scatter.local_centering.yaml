@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "Closed-form column offset is the mean of paired target-minus-source training rows."
+      scenario: "Four source/target spectra in two matched pairs. Transform only an unseen row after fitting."
+      output: "Held-out spectrum plus exact offsets [2, 1]."
+      metric: "Exact binary64 output."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_local_centering_uses_paired_training_means"
 bench:
   bench_id: "preprocessing.scatter.local_centering"
   registry_entry: null

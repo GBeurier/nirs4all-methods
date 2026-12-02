@@ -6,7 +6,7 @@ _Group_: **Ensemble** · _Registry tolerance_: `1e-06`
 
 Boosting PLS (§20)
 
-> **Registry note** — R `mboost::glmboost(family=Gaussian())` — componentwise L2-Boost with a univariate linear base learner. pls4all's default now mirrors this convention exactly (centred X, empirical Y-mean offset, greedy SSR-reduction feature selection), giving bit-for-bit parity. The original PLS-weak-learner boosting kernel is opt-in via ``legacy=True``.
+> **Registry note** — Related R mboost glmboost; native boosting uses PLS weak learners.
 
 ### Parameters
 

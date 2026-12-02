@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "Closed-form weights proportional to [1, 1, eps] from two perfectly correlated columns and one constant column."
+      scenario: "Three training rows and a held-out row [1, 5, 7] with eps=0.25."
+      output: "Held-out weighted centering and rescaling with normalized weights [4, 4, 1]/9."
+      metric: "Per-element absolute and relative tolerances of 1e-14 for floating-point evaluation."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_vsn_retains_training_correlation_weights"
 bench:
   bench_id: "preprocessing.scatter.vsn"
   registry_entry: null

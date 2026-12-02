@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 Interval Random Frog (Phase 52)
 
-> **Registry note** — Python `auswahl.IntervalRandomFrog` (LSX-UniWue; Yun 2013). Same algorithm as libPLS `irf`. Default `_irf_select_pls4all` path mirrors the same auswahl call with `random_state=seed`, giving bit-exact mask parity. The C++ splitmix64 kernel is opt-in via `legacy=True`.
+> **Registry note** — Related auswahl IntervalRandomFrog. The reference package is withdrawn.
 
 ### Parameters
 

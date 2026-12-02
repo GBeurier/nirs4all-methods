@@ -49,7 +49,8 @@ python scripts/check_release_candidate.py --repo GBeurier/nirs4all-methods --sha
 ```
 
 The check requires successful exact-commit catalog, cross-binding, ABI,
-version-sync, parity, documentation, Rust, native CI and sanitizer runs.
+version-sync, parity, documentation, Rust, native CI, sanitizer and release
+evidence runs.
 Package publisher workflows repeat the check before building or publishing.
 A missing or failed check blocks the process. Use an `rc/*` branch to run
 the candidate checks before tagging and without deploying public

@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "Window one reduces to separate affine regression on each matching feature."
+      scenario: "Full rank paired training rows with known scale and bias per column; distinct held-out row."
+      output: "Expected row [13, -14]."
+      metric: "Per-element absolute and relative tolerances of 1e-12 for the least-squares solve."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_piecewise_direct_standardization_window_one_is_columnwise_affine"
 bench:
   bench_id: "preprocessing.transfer.piecewise_direct_standardization"
   registry_entry: null

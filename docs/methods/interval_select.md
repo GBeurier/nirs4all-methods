@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 Interval/iPLS forward selection (§18 Phase 5b)
 
-> **Registry note** — R `mdatools::ipls(method='forward')`. Default `_interval_select_pls4all` path mirrors the same R call with identical interval grid and venetian CV, giving bit-exact mask parity. The C++ contiguous-fold kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R mdatools iPLS; the fit/evaluation folds and candidate intervals differ.
 
 ### Parameters
 

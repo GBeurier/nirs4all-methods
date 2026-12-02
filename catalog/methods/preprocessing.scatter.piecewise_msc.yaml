@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Inverse of two known offset-and-scale distortions, one independently fitted per window."
+      scenario: "Explicit four-feature reference and two two-feature bands with different slopes and offsets."
+      output: "Recovery of the reference spectrum for both bands."
+      metric: "Per-element absolute and relative tolerances of 1e-14 for floating-point evaluation."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_piecewise_msc_inverts_distinct_affine_scatter_in_each_band"
 bench:
   bench_id: "preprocessing.scatter.piecewise_msc"
   registry_entry: null

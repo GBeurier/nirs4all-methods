@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 Stability/MCUVE selection (§18 Phase 5c)
 
-> **Registry note** — R `plsVarSel::mcuve_pls` Monte-Carlo UVE stability ranking with top-k truncation. Default `_stability_select_pls4all` path mirrors the same R call with seed=11, giving bit-exact mask parity. The C++ splitmix64 kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R enpls; native resampling and selection conventions differ.
 
 ### Parameters
 

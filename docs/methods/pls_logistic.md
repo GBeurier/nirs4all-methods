@@ -6,7 +6,7 @@ _Group_: **Classification & GLM** · _Registry tolerance_: `1e-08`
 
 PLS-Logistic — Logistic regression on PLS scores
 
-> **Registry note** — sklearn `PLSRegression -> LogisticRegression` pipeline vs pls4all's single-pass PLS + softmax IRLS. Latent decompositions differ; parity is qualitative.
+> **Registry note** — Related sklearn PLSRegression + LogisticRegression comparison; Methods uses SIMPLS and baseline-class IRLS with a different penalty.
 
 ### Parameters
 

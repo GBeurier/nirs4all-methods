@@ -27,6 +27,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "fit_predict"
+      kind: "analytic_original"
+      reference: "Affine folding must reproduce native fitted predictions by matrix multiplication in the original input coordinates."
+      scenario: "Two chains, two PLS component counts, two Ridge-PLS strengths, four explicit folds and a transformation-only control."
+      output: "Predictions equal X times input coefficients plus intercept and fold IDs are preserved."
+      metric: "Allclose at 1e-8 absolute and relative for the folded affine identity; exact fold IDs."
+      test: "bindings/python/tests/test_moment_model_wrappers.py:test_native_aom_chain_ridge_pls_function_replays_input_coefficients"
 bench:
   bench_id: "aom_pop.aom_chain_ridge_pls"
   registry_entry: "benchmarks/cross_binding/bench_aom_chain_ridge_pls_timing.py"

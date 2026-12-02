@@ -22,6 +22,7 @@ REQUIRED_CHECKS = {
     "version-sync.yml": ("manifest version consistency",),
     "parity-gate.yml": ("contracts", "fixture-determinism"),
     "docs.yml": ("build",),
+    "nightly-parity.yml": ("full-registry-sweep", "release-evidence-check"),
     "rust-binding.yml": (
         "rust-windows-ci-contract",
         "rust-msrv",
@@ -34,7 +35,25 @@ REQUIRED_CHECKS = {
             for platform in ("ubuntu-latest", "macos-latest", "windows-2022")
         ),
     ),
-    "ci.yml": ("python package smoke / nirs4all-methods",),
+    "ci.yml": (
+        "python package smoke / nirs4all-methods",
+        *(
+            f"cpp / {profile}"
+            for profile in (
+                "linux-gcc12-release",
+                "linux-gcc12-debug",
+                "linux-gcc13-release",
+                "linux-clang16-release",
+                "linux-clang16-debug",
+                "macos-clang-release",
+                "macos-clang-debug",
+                "macos-universal2",
+                "windows-msvc-release",
+                "windows-msvc-debug",
+                "windows-mingw-release",
+            )
+        ),
+    ),
     "sanitizers.yml": tuple(
         f"asan-ubsan-tsan ({kind})" for kind in ("asan", "ubsan", "tsan", "asan_ubsan")
     ),

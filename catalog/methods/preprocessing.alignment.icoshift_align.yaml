@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "An isolated asymmetric peak has a unique one-bin correction in the admitted shift interval."
+      scenario: "Single seven-bin interval, explicit reference, translated spectrum and maximum shift one."
+      output: "Exact reference peak positions and amplitudes."
+      metric: "Exact binary64 spectrum."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_icoshift_recovers_a_single_band_translation"
 bench:
   bench_id: "preprocessing.alignment.icoshift_align"
   registry_entry: null

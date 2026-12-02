@@ -38,10 +38,15 @@ See the [contribution guide](../CONTRIBUTING.md#adding-a-method).
 
 The crosswalk resolves stable method IDs, declared C operations, generic role
 parameters, aliases, build flags and reference declarations. Each of the
-spectral conversion fixture cases carries its exact pinned references, test
-entry point and frozen inputs. The historical donor and registry designations
-identify places to look for evidence. They do not measure donor independence,
-reference availability or numerical agreement. Missing profile declarations
-are reported separately. Use `--require-profiles` to test the full-catalog
-declaration target. Running an evidence profile and recording its observed
-outcome remain separate steps.
+spectral conversion cases carries the exact recorded references, test entry
+point and frozen inputs. The crosswalk also links registered native fixture
+cases, registry comparison commands and owner test sources. Those links
+identify what can be run and what still needs scientific review. An actual
+execution produces a separate observed result.
+
+A method added after the fixed 1.5.2 baseline needs a qualifying
+`parity.profiles` entry with its test source and callable. A related
+comparison or self-regression can supplement an independent reference, frozen
+output or analytic witness. CI requires a passing case in the normal Python
+binding or native CTest suite for qualifying profiles added with new methods. Use `--require-profiles` to enforce the
+full-catalog declaration target, including the 1.5.2 methods.

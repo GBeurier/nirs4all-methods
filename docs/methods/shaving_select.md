@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 Shaving iterative variable trimming
 
-> **Registry note** — R `plsVarSel::shaving(method='SR')` iterative selectivity-ratio trimming — CV-error-minimising survivor set. Default `_shaving_select_pls4all` path mirrors the same R call with seed=11, giving bit-exact mask parity. The C++ step-count trajectory kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R plsVarSel shaving; native selection and cross-validation schedules differ.
 
 ### Parameters
 

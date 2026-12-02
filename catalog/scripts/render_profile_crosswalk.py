@@ -7,19 +7,23 @@ import argparse
 import hashlib
 import json
 import math
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 from catalog_loader import REPO, load_methods
 from check_public_declarations import declarations
 from generate_estimator_manifest import load_specs
+from linked_evidence import discovered_frozen_replays, linked_tests
 from render_api import abi_version
 from validate import (
     NIRS4ALL_DONOR_CATEGORIES,
     NIRS4ALL_DONOR_METHODS,
     PAPER_ONLY_METHODS,
+    QUALIFICATION_KINDS,
+    infra_abi_symbols,
     load_registry_lockfile,
-    registry_name_for,
+    registry_names_for,
 )
 
 SPECTRAL_FIXTURE = Path("parity/fixtures/spectral_conversions_external_v1.json")
@@ -58,6 +62,60 @@ def spectral_profiles() -> dict[str, list[dict[str, Any]]]:
     return by_method
 
 
+def native_profiles() -> dict[str, dict[str, Any]]:
+    """Project the registered CTest fixtures from the family evidence producer."""
+    path = REPO / "parity/fixtures/native_evidence_profiles_v1.json"
+    declarations = json.loads(path.read_text(encoding="utf-8"))["methods"]
+    for row in declarations.values():
+        if row["fixture"]:
+            fixture = (REPO / row["fixture"]).read_bytes()
+            row["fixture_sha256"] = hashlib.sha256(fixture).hexdigest()
+            data = json.loads(fixture)
+            row["scenario_ids"] = [case["name"] for case in data["cases"]]
+            row["reference"] = data.get("reference")
+            row["versions"] = {
+                name: value for name, value in data.items() if name.endswith("_version")
+            }
+        row["producer"] = "benchmarks.cross_binding.family_evidence"
+        row["operation"] = {
+            "frozen_output": "transform",
+            "frozen_indices": "split",
+            "frozen_external": "cluster",
+            "analytic_original": "gradient",
+        }[row["kind"]]
+    return declarations
+
+
+def registry_profiles(
+    names: list[str], lock: dict[str, Any], metadata: dict[str, Any]
+) -> list[dict[str, Any]]:
+    profiles = []
+    for name in names:
+        declaration = lock[name]
+        references = metadata.get(name, {})
+        for reference_id, reference in sorted(references.items()):
+            profiles.append(
+                {
+                    "registry_id": name,
+                    "reference_id": reference_id,
+                    "kind": "registry_reference_declared",
+                    "reference": reference,
+                    "output": declaration.get("prediction_key"),
+                    "metric": "rmse_rel",
+                    "tolerance": declaration.get("rmse_rel_tol"),
+                    "command": [
+                        "python",
+                        "parity/scripts/per_method_parity.py",
+                        name,
+                        "--reference",
+                        reference["id"],
+                    ],
+                    "producer": "benchmarks.cross_binding.registry_evidence",
+                }
+            )
+    return profiles
+
+
 def crosswalk() -> dict[str, Any]:
     """Join owner declarations. Each profile still requires an execution receipt."""
     symbols = declarations()
@@ -80,22 +138,60 @@ def crosswalk() -> dict[str, Any]:
         raise ValueError("registry reference lockfile is missing or empty")
     ref_metadata = json.loads(REFERENCE_SNAPSHOT.read_text(encoding="utf-8"))["methods"]
     spectral = spectral_profiles()
+    native = native_profiles()
+    method_rows = load_methods()
+    shared_symbols = infra_abi_symbols()
+    tests = linked_tests(method_rows, shared_symbols)
+    frozen_replays = discovered_frozen_replays(method_rows, shared_symbols)
     methods = {}
-    for method in load_methods():
+    seen_registry = set()
+    for method in method_rows:
         identifier = method["method_id"]
         parity = method.get("parity", {})
         profiles = [*parity.get("profiles", []), *spectral.get(identifier, [])]
-        registry_name = registry_name_for(identifier, registry)
-        registry_declaration = registry[registry_name] if registry_name else None
-        reference_notes = ref_metadata.get(registry_name) if registry_name else None
-        designation = None
-        if identifier in PAPER_ONLY_METHODS:
-            designation = "paper_only"
-        elif not profiles and (
+        registry_names = registry_names_for(identifier, registry)
+        seen_registry.update(registry_names)
+        primary_registry = registry_names[0] if registry_names else None
+        registered_references = registry_profiles(
+            registry_names, registry, ref_metadata
+        )
+        owner_tests = tests.get(identifier, [])
+        native_profile = native.get(identifier)
+        replay_links = frozen_replays.get(identifier, [])
+        reason = None
+        if native_profile or any(
+            profile["kind"] in QUALIFICATION_KINDS for profile in profiles
+        ):
+            kind = "explicit_profile"
+        elif profiles:
+            kind = "self_regression_only"
+            reason = "Add an independent reference, frozen output or analytic witness."
+        elif registered_references:
+            kind = "registry_reference_declared"
+            reason = "Review availability, independence and comparison receipt."
+        elif replay_links:
+            kind = "frozen_replay_link"
+            reason = "Review reference identity, tolerance and checked outputs."
+        elif identifier in PAPER_ONLY_METHODS:
+            kind = "literature_only"
+            reason = "Declare a runnable analytic witness or licensed frozen output."
+        elif owner_tests:
+            kind = "owner_test_link"
+            reason = "Identify the numerical assertion, scenario and metric."
+        elif parity.get("fixtures"):
+            kind = "fixture_link"
+            reason = (
+                "Identify the replay entry point and review its comparison contract."
+            )
+        else:
+            kind = "unresolved"
+            reason = (
+                "Trace the historical donor or supply a named analytic/frozen witness."
+            )
+        historical_donor_designation = (
             method["category"] in NIRS4ALL_DONOR_CATEGORIES
             or identifier in NIRS4ALL_DONOR_METHODS
-        ):
-            designation = "historical_donor_designation"
+        )
         methods[identifier] = {
             "family": method["family"],
             "fq_name": method["fq_name"],
@@ -113,18 +209,34 @@ def crosswalk() -> dict[str, Any]:
                 "profiles": profiles,
                 "fixtures": parity.get("fixtures", []),
                 "tolerance_row": parity.get("tolerance_row"),
-                "historical_designation": designation,
-                "registry_id": registry_name,
-                "registry_declaration": registry_declaration,
-                "registry_reference_notes": reference_notes,
+                "kind": kind,
+                "remaining": reason,
+                "historical_donor_designation": historical_donor_designation,
+                "registry_id": primary_registry,
+                "registry_ids": registry_names,
+                "registry_declarations": {
+                    name: registry[name] for name in registry_names
+                },
+                "registry_profiles": registered_references,
+                "native_family_profile": native_profile,
+                "discovered_frozen_replays": replay_links,
+                "owner_test_links": owner_tests,
             },
         }
-    unknown_spectral = spectral.keys() - methods.keys()
-    if unknown_spectral:
+    unknown_fixtures = (spectral.keys() | native.keys()) - methods.keys()
+    if unknown_fixtures:
         raise ValueError(
-            f"spectral fixture has unknown method IDs: {sorted(unknown_spectral)}"
+            f"Evidence fixtures have unknown method IDs: {sorted(unknown_fixtures)}"
         )
-    return {"schema_version": 1, "abi": abi_version(), "methods": methods}
+    if unmapped := registry.keys() - seen_registry:
+        raise ValueError(f"Registry IDs lack a method mapping: {sorted(unmapped)}")
+    counts = Counter(row["evidence"]["kind"] for row in methods.values())
+    return {
+        "schema_version": 1,
+        "abi": abi_version(),
+        "coverage": counts,
+        "methods": methods,
+    }
 
 
 def main() -> int:
@@ -146,14 +258,14 @@ def main() -> int:
             encoding="utf-8",
         )
     unprofiled = [
-        key for key, row in data["methods"].items() if not row["evidence"]["profiles"]
+        key
+        for key, row in data["methods"].items()
+        if row["evidence"]["kind"] != "explicit_profile"
     ]
     total = len(data["methods"])
-    print(
-        f"{total} catalog methods; {total - len(unprofiled)} link explicit profiles; "
-        f"{len(unprofiled)} still need explicit profiles. "
-        "This check does not run the profiles."
-    )
+    counts = dict(sorted(data["coverage"].items()))
+    print(f"{total} catalog methods by evidence declaration: {counts}")
+    print(f"{len(unprofiled)} still need explicit profiles. No profiles ran.")
     if args.require_profiles and unprofiled:
         print("\n".join(f"Missing explicit profile: {method}" for method in unprofiled))
         return 1

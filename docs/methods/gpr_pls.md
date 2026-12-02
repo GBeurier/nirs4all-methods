@@ -6,7 +6,7 @@ _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-08`
 
 GPR-on-PLS — RBF Gaussian Process on PLS scores (§47)
 
-> **Registry note** — GP head parity (sklearn `GaussianProcessRegressor` with RBF+WhiteKernel, optimizer=None) on the same PLS scores. Architecturally separated to allow GPR-on-AOMPLS reuse of `fit_gp_on_scores`.
+> **Registry note** — Independent sklearn PLS1 scores with unit-L2 columns, then RBF GP.
 
 ### Parameters
 

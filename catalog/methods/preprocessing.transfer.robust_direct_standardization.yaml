@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "Full-rank affine relation with no outliers; resolves matrix and bias independently of fit implementation."
+      scenario: "Paired factorial source/target rows; no trimming (quantile 1), one iteration and an unseen row."
+      output: "Expected coupled transfer output [8, 30]. This profile exercises the no-trim limit."
+      metric: "Per-element absolute and relative tolerances of 1e-12 for the least-squares solve."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_robust_direct_standardization_retains_an_exact_affine_map"
 bench:
   bench_id: "preprocessing.transfer.robust_direct_standardization"
   registry_entry: null

@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 Random Frog selection (§18 Phase 5g)
 
-> **Registry note** — Python `auswahl.RandomFrog` (LSX-UniWue; Li 2012). Same algorithm as libPLS `randomfrog_pls`. Default `_random_frog_select_pls4all` path mirrors the same auswahl call with `random_state=seed`, giving bit-exact mask parity. The C++ splitmix64 kernel is opt-in via `legacy=True`.
+> **Registry note** — Related auswahl RandomFrog. The reference package is withdrawn.
 
 ### Parameters
 

@@ -1,9 +1,7 @@
 # JavaScript / WebAssembly binding
 
-The current package is
-[`@nirs4all/methods`](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/js),
-version 1.0.19 in this checkout. It is a browser and Node.js WebAssembly
-binding for the ABI-2 `libn4m` engine; it is not a Phase-0 placeholder.
+The package [`@nirs4all/methods`](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/js),
+uses the ABI-2 `libn4m` engine compiled to WebAssembly for browsers and Node.js.
 
 ```js
 import * as n4m from "@nirs4all/methods";
@@ -11,10 +9,12 @@ import * as n4m from "@nirs4all/methods";
 await n4m.loadModule();
 console.log(n4m.abiVersion());
 
-const X = { data: new Float64Array(40 * 6), rows: 40, cols: 6 };
-const Y = { data: new Float64Array(40), rows: 40, cols: 1 };
-const model = n4m.fitPls(X, Y, 3);
-const prediction = n4m.predictPls(model, X);
+const X = { data: new Float64Array([1, 0, 2, 1, 3, 0, 4, -1]), rows: 4, cols: 2 };
+const Y = { data: new Float64Array([2, 3, 6, 9]), rows: 4, cols: 1 };
+const model = n4m.fitPls(X, Y, 2);
+const test = { data: new Float64Array([5, 1]), rows: 1, cols: 2 };
+const prediction = n4m.predictPls(model, test);
+console.log(prediction.data);
 ```
 
 The public TypeScript barrel exports `Context`, `Config`, `MethodResult`,

@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 ST-PLS soft-thresholded sparse PLS (§18 Phase 5u)
 
-> **Registry note** — R `plsVarSel::stpls` (Sæbø et al. 2008 ST-PLS, J. Chemom. 20, 54-62) with the shrink-ladder sweep (0.1, 0.3, 0.5, 0.7, 0.9) picking the most-shrunk model that still has >= min_selected non-zero coefs. Default `_st_select_pls4all` path mirrors the same R call with seed=11, giving bit-exact mask parity. The C++ absolute-threshold kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R plsVarSel ST; native threshold and fold conventions differ.
 
 ### Parameters
 

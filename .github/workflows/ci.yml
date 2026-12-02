@@ -83,8 +83,14 @@ jobs:
         run: cmake --build --preset ${{ matrix.cfg.preset }} --parallel
 
       - name: Test (Unix / MSVC)
-        if: '!contains(matrix.cfg.label, ''mingw'')'
+        if: ${{ !contains(matrix.cfg.label, 'mingw') && matrix.cfg.label != 'linux-gcc12-release' }}
         run: ctest --preset ${{ matrix.cfg.preset }} --output-on-failure
+
+      - name: Test and verify required native profiles (Linux gcc-12)
+        if: matrix.cfg.label == 'linux-gcc12-release'
+        run: |
+          ctest --preset ci-linux-gcc12-release --output-on-failure --test-output-size-passed 1048576 --output-junit "$RUNNER_TEMP/n4m-ctest.xml"
+          python3 catalog/scripts/check_profile_execution.py --suite ctest --junit "$RUNNER_TEMP/n4m-ctest.xml"
 
       - name: Test (MinGW)
         if: contains(matrix.cfg.label, 'mingw')
@@ -145,7 +151,8 @@ jobs:
           N4M_NATIVE_FIT_WITNESS_LIBRARY="$PWD/build/ci-linux-gcc12-release/cpp/tests/libn4m_fit_witness.so" \
           PYTHONPATH=bindings/python/src \
           OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 \
-            python3 -m pytest bindings/python/tests -q
+            python3 -m pytest bindings/python/tests -q --junitxml="$RUNNER_TEMP/n4m-pytest.xml"
+          python3 catalog/scripts/check_profile_execution.py --suite pytest --junit "$RUNNER_TEMP/n4m-pytest.xml"
 
       - name: Installed wheel smoke
         run: make test-python-install

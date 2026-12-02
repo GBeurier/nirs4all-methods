@@ -6,7 +6,7 @@ _Group_: **Classification & GLM** · _Registry tolerance_: `1e-08`
 
 PLS-LDA — LDA on PLS scores (§17 Phase 4)
 
-> **Registry note** — sklearn `PLSRegression(scale=False) -> LinearDiscriminantAnalysis` is the canonical reference. The in-kernel pooled-covariance LDA head reproduces sklearn's multiclass `decision_function` at ~1e-15. `legacy=True` opts into the historical SIMPLS+scaled variant (not parity-equivalent).
+> **Registry note** — Related sklearn PLSRegression + LDA comparison; NIPALS iteration policy and LDA covariance conventions can differ.
 
 ### Parameters
 

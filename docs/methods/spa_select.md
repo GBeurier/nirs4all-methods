@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 SPA Successive Projections (§18 Phase 5e)
 
-> **Registry note** — R `plsVarSel::spa_pls` randomization-based SPA (Forina et al.) — paired Wilcoxon variable importance, p < 0.05 survivor set (fallback to top-`ncomp` p-values). Default `_spa_select_pls4all` path mirrors the same R call with seed=11, giving bit-exact mask parity. The deterministic top-k Araújo projection kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R plsVarSel SPA; native projection and candidate-search conventions differ.
 
 ### Parameters
 

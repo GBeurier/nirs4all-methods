@@ -30,9 +30,12 @@ Use this guide to take a contribution from a fresh clone to a pull request.
   fitted estimator raises `n4m.N4MError` with `status_name == "SHAPE_MISMATCH"`.
 - Record the operation and parameterization, exact reference and license,
   data/fixture lineage, fit and evaluation scope, output shape and meaning,
-  metric/tolerance and executable test. Add a refusal for an invalid input.
+  metric/tolerance and executable test. Add qualifying coverage in a collected
+  Python binding test or a registered CTest case. CI requires its pass receipt. Add a refusal for an invalid input.
   For an original, specify a known result or invariant and name an incorrect
-  result that it would detect. See the [parity guide](parity/README.md) and
+  result that it would detect. Link the original specification or owner source
+  from the scientific entry so the reference index can resolve its provenance.
+  See the [parity guide](parity/README.md) and
   [ABI ownership and compatibility policy](docs/abi/stability_policy.md).
 
 From the repository root, with Python 3.11+ and the toolchain from the
@@ -54,6 +57,7 @@ python catalog/scripts/generate_estimator_manifest.py --check
 python catalog/scripts/check_public_declarations.py --check
 python catalog/scripts/render_profile_crosswalk.py --output /tmp/n4m-method-profiles.json
 python docs/_extras/build_methods.py --strict --no-bench
+python docs/_extras/generate_scientific_reference_index.py
 python docs/_extras/generate_scientific_reference_index.py --check
 make docs-html
 ```

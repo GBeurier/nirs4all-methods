@@ -162,7 +162,7 @@ A generator (`catalog/scripts/generate_estimator_manifest.py`) emits a
 compiled table (`cpp/src/estimator/generated/manifest.inc`) with, for each
 method, its id, roles, parameter descriptors, input requirements, flags and
 the adapter factory. CI fails if the generated file is out of date, and
-`validate_catalog.py` checks that every `estimator` block names an adapter
+`validate.py` checks that every `estimator` block names an adapter
 that exists.
 
 Introspection ABI (library-owned static strings, never freed):

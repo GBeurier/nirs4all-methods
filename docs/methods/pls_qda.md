@@ -6,7 +6,7 @@ _Group_: **Classification & GLM** · _Registry tolerance_: `1e-06`
 
 PLS-QDA (§5) — quadratic discriminant on PLS scores
 
-> **Registry note** — sklearn `PLSRegression(scale=False) -> QuadraticDiscriminantAnalysis(reg_param=0.0)` pipeline. pls4all's default now mirrors this convention: NIPALS PLS scores via the C kernel, then sklearn-style QDA predict_proba in Python. The legacy single-pass C++ kernel (SIMPLS + identity-covariance log-posterior) is opt-in via ``legacy=True``.
+> **Registry note** — Related sklearn PLSRegression + QDA; native QDA score and covariance conventions may differ.
 
 ### Parameters
 

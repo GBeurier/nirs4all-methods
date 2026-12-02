@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 CARS competitive adaptive reweighted sampling
 
-> **Registry note** — Default path routes through R `enpls::enpls.fs(method='mc')` (Monte-Carlo ensemble PLS + importance ranking), pinned to `set.seed(11)`. Both the pls4all adapter and the reference invoke the identical R script so the mask is bit-exact. The C++ Li 2009 competitive adaptive reweighted sampling kernel is opt-in via `legacy=True`.
+> **Registry note** — Related Octave libPLS CARS; native resampling and split policy differ.
 
 ### Parameters
 

@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 Iteratively Retains Informative Variables (Phase 51)
 
-> **Registry note** — NumPy port of libPLS `iriv` (Yun 2014). Mann-Whitney U test via `scipy.stats.mannwhitneyu`. Default `_iriv_select_pls4all` path invokes the same NumPy function with `np.random.default_rng(seed)`, giving bit-exact mask parity. The C++ splitmix64 kernel is opt-in via `legacy=True`.
+> **Registry note** — Related NumPy IRIV reference; native RNG and resampling differ.
 
 ### Parameters
 

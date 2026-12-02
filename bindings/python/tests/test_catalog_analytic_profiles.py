@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Small, interpretable numerical witnesses through the public native roles."""
+
+import numpy as np
+import pytest
+from n4m import N4MError, roles
+
+
+def test_variance_threshold_keeps_only_columns_above_population_variance():
+    train = np.array([[10.0, 0.0, 0.0], [10.0, 2.0, 4.0]])
+    test = np.array([[11.0, 3.0, 7.0]])
+    method = roles.VarianceFilter(threshold=1.0).fit(train)
+    # Column variances are exactly 0, 1, 4; the threshold is strict.
+    np.testing.assert_array_equal(method.selected_indices_, [2])
+    np.testing.assert_array_equal(method.transform(test), [[7.0]])
+    with pytest.raises(N4MError, match="SHAPE_MISMATCH"):
+        method.transform(test[:, :2])
+
+
+def test_local_centering_uses_paired_training_means():
+    source = np.array([[1.0, 2.0], [5.0, 8.0]])
+    target = np.array([[6.0, 0.0], [4.0, 12.0]])
+    method = roles.LocalCentering().fit(source, X_target=target)
+    np.testing.assert_array_equal(method.transform([[10.0, 20.0]]), [[12.0, 21.0]])
+
+
+def test_weighted_snv_respects_nonuniform_weights():
+    method = roles.WeightedSNV(weights=(1.0, 3.0)).fit([[9.0, 7.0]])
+    np.testing.assert_allclose(
+        method.transform([[1.0, 3.0]]),
+        [[-np.sqrt(3), 1 / np.sqrt(3)]],
+        rtol=1e-14,
+        atol=1e-14,
+    )
+
+
+def test_vsn_retains_training_correlation_weights():
+    train = np.array([[1.0, 2.0, 7.0], [2.0, 4.0, 7.0], [3.0, 6.0, 7.0]])
+    method = roles.VariableSortingNormalization(eps=0.25).fit(train)
+    # The first two columns are perfectly correlated with the row mean;
+    # the constant column contributes the epsilon floor.
+    values = np.array([[1.0, 5.0, 7.0]])
+    weights = np.array([4.0, 4.0, 1.0]) / 9
+    centered = values - np.average(values, axis=1, weights=weights)[:, None]
+    expect = (
+        centered / np.sqrt(np.average(centered**2, axis=1, weights=weights))[:, None]
+    )
+    np.testing.assert_allclose(method.transform(values), expect, rtol=1e-14, atol=1e-14)
+
+
+def test_piecewise_snv_uses_independent_bands():
+    method = roles.PiecewiseSNV(window_size=2).fit([[4.0, 5.0, 12.0, 11.0, 7.0]])
+    # Each complete pair normalizes separately; the singleton tail centers to zero.
+    np.testing.assert_array_equal(
+        method.transform([[1.0, 3.0, 80.0, 60.0, 55.0]]),
+        [[-1.0, 1.0, 1.0, -1.0, 0.0]],
+    )
+
+
+def test_piecewise_msc_inverts_distinct_affine_scatter_in_each_band():
+    reference = np.array([1.0, 2.0, 4.0, 8.0])
+    method = roles.PiecewiseMSC(window_size=2, reference=reference).fit([reference])
+    # The first band has slope 2 and offset 3; the second has slope 4 and offset -6.
+    np.testing.assert_allclose(
+        method.transform([[5.0, 7.0, 10.0, 26.0]]), [reference], rtol=1e-14, atol=1e-14
+    )
+
+
+def test_localized_msc_inverts_global_affine_scatter_in_overlapping_windows():
+    reference = np.array([1.0, 2.0, 4.0, 8.0, 10.0])
+    method = roles.LocalizedMSC(window_size=3, reference=reference).fit([reference])
+    np.testing.assert_allclose(
+        method.transform([3 * reference + 2]), [reference], rtol=1e-14, atol=1e-14
+    )
+
+
+def test_slope_bias_applies_fitted_affine_correction():
+    source = np.array([[1.0], [2.0], [4.0]])
+    method = roles.SlopeBiasCorrection().fit(source, y=3 * source[:, 0] - 2)
+    np.testing.assert_array_equal(method.transform([[9.0], [11.0]]), [[25.0], [31.0]])
+
+
+def test_piecewise_direct_standardization_window_one_is_columnwise_affine():
+    source = np.array([[-2.0, -1.0], [-2.0, 1.0], [2.0, -1.0], [2.0, 1.0]])
+    target = source * [2.0, -3.0] + [7.0, 1.0]
+    method = roles.PiecewiseDirectStandardization(window_size=1).fit(
+        source, X_target=target
+    )
+    test = np.array([[3.0, 5.0]])
+    np.testing.assert_allclose(
+        method.transform(test), [[13.0, -14.0]], rtol=1e-12, atol=1e-12
+    )
+
+
+def test_robust_direct_standardization_retains_an_exact_affine_map():
+    source = np.array([[-2.0, -1.0], [-2.0, 1.0], [2.0, -1.0], [2.0, 1.0]])
+    mixing = np.array([[2.0, 3.0], [-1.0, 4.0]])
+    target = source @ mixing + [7.0, 1.0]
+    method = roles.RobustDirectStandardization(trim_quantile=1.0, max_iter=1)
+    method.fit(source, X_target=target)
+    np.testing.assert_allclose(
+        method.transform([[3.0, 5.0]]), [[8.0, 30.0]], rtol=1e-12, atol=1e-12
+    )
+
+
+def test_saps_augments_the_axis_aligned_first_principal_component():
+    source = np.array([[-2.0, -1.0], [-2.0, 1.0], [2.0, -1.0], [2.0, 1.0]])
+    target = source @ [[2.0, 3.0], [-1.0, 4.0]]
+    # The covariance is diagonal and the first eigenvector is e1 up to sign.
+    # Augmenting it by -2*x1 would produce the same ridge predictions.
+    aug = np.column_stack((source, 2 * source[:, 0]))
+    coef = np.linalg.solve(aug.T @ aug + np.eye(3), aug.T @ target)
+    expected = np.array([[3.0, 5.0, 6.0]]) @ coef
+    method = roles.ScoreAugmentedProjectionStandardization(
+        n_components=1,
+        score_weight=2.0,
+        fit_intercept=False,
+        ridge=1.0,
+    ).fit(source, X_target=target)
+    np.testing.assert_allclose(
+        method.transform([[3.0, 5.0]]), expected, rtol=1e-12, atol=1e-12
+    )
+
+
+def test_icoshift_recovers_a_single_band_translation():
+    reference = np.array([0.0, 0.0, 1.0, 4.0, 2.0, 0.0, 0.0])
+    shifted = np.array([[0.0, 0.0, 0.0, 1.0, 4.0, 2.0, 0.0]])
+    method = roles.IcoshiftAlignment(reference=reference, interval_size=7, max_shift=1)
+    np.testing.assert_array_equal(
+        method.fit([reference]).transform(shifted), [reference]
+    )
+
+
+def test_dtw_recovers_a_zero_cost_plateau_warp():
+    reference = np.array([0.0, 2.0, 5.0, 9.0, 9.0])
+    stretched = np.array([[0.0, 0.0, 2.0, 5.0, 9.0]])
+    method = roles.DynamicTimeWarpingAlignment(reference=reference).fit([reference])
+    np.testing.assert_array_equal(method.transform(stretched), [reference])
+
+
+def test_cow_agrees_with_exhaustive_two_segment_warp():
+    reference = np.array([0.0, 1.0, 4.0, 2.0, 0.0, 0.0, 1.0, 3.0])
+    shifted = np.array([0.0, 0.0, 1.0, 4.0, 2.0, 0.0, 0.0, 3.0])
+
+    def warp(segment):
+        return np.interp(
+            np.linspace(0, len(segment) - 1, 4), np.arange(len(segment)), segment
+        )
+
+    scores = {}
+    for cut in (3, 4, 5):
+        sides = (warp(shifted[:cut]), warp(shifted[cut:]))
+        rho = sum(
+            np.corrcoef(ref, side)[0, 1]
+            for ref, side in zip((reference[:4], reference[4:]), sides, strict=True)
+        )
+        scores[cut] = rho, np.concatenate(sides)
+    best = max(scores, key=lambda cut: scores[cut][0])
+    assert best == 5
+    method = roles.CorrelationOptimizedWarping(
+        reference=reference, interval_size=4, max_shift=1
+    )
+    method.fit([reference])
+    np.testing.assert_allclose(
+        method.transform([shifted]), [scores[best][1]], rtol=1e-14, atol=1e-14
+    )
+    with pytest.raises(N4MError, match="SHAPE_MISMATCH"):
+        method.transform([shifted[:7]])

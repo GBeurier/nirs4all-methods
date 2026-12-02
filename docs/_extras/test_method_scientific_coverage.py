@@ -57,15 +57,14 @@ from public_api_docs import (  # noqa: E402
     scan_r_public_api,
 )
 
-CATALOG_SIZE = 255
+CATALOG = parse_methods_catalog(ROOT / "catalog" / "methods")
+CATALOG_IDS = {method["method_id"] for method in CATALOG}
 REGISTRY_SIZE = 73
-PYTHON_VERIFIED = 208
-# Generic n4m.roles constructors are now verified through their public package
-# exports and source definitions, without importing native/optional runtimes.
-# The remaining C-only diagnostics deliberately have no verified Python facade.
-PYTHON_C_ONLY = 47
-R_VERIFIED = 91
-MATLAB_VERIFIED = 71
+# Compatibility floors for the existing verified bindings. Adding a method or a
+# binding only changes the owner declaration and generated corpus.
+MIN_PYTHON_VERIFIED = 208
+MIN_R_VERIFIED = 91
+MIN_MATLAB_VERIFIED = 71
 
 SCIENTIFIC_HEADINGS = (
     "### Bibliographic source",
@@ -170,10 +169,9 @@ def _files(root: Path) -> dict[Path, bytes]:
 
 def _coverage_pages(out: Path) -> dict[str, Path]:
     rows = _COVERAGE_ROW.findall((out / "coverage.md").read_text(encoding="utf-8"))
-    assert len(rows) == CATALOG_SIZE
-    assert (
-        len({method_id for method_id, _label, _page, _source in rows}) == CATALOG_SIZE
-    )
+    assert CATALOG_IDS
+    assert len(rows) == len(CATALOG_IDS)
+    assert {method_id for method_id, _label, _page, _source in rows} == CATALOG_IDS
     assert all(source == "curated" for _method_id, _label, _page, source in rows)
     page_for = {method_id: out / page for method_id, _label, page, _source in rows}
     missing = [
@@ -512,7 +510,7 @@ def test_current_wiley_reference_records_round_trip_without_fragments() -> None:
 
 def test_curated_records_are_substantive_and_link_valid() -> None:
     records = scientific_content()
-    assert len(records) >= CATALOG_SIZE
+    assert len(records) >= len(CATALOG_IDS)
     assert validate_records(records) == []
     minimum_length = {
         "title": 3,
@@ -554,24 +552,20 @@ def test_clean_catalog_corpus_has_complete_science_and_current_bindings(
 ) -> None:
     out = corpus.first
     page_for = _coverage_pages(out)
-    catalog = parse_methods_catalog(ROOT / "catalog" / "methods")
-    assert len(catalog) == CATALOG_SIZE
-
     public = scan_public_api()
     r_public = scan_r_public_api()
     matlab_public = scan_matlab_public_api()
     python_bindings = {
-        method["method_id"]: binding_for_catalog(method, public) for method in catalog
+        method["method_id"]: binding_for_catalog(method, public) for method in CATALOG
     }
     assert (
         sum(binding is not None for binding in python_bindings.values())
-        == PYTHON_VERIFIED
+        >= MIN_PYTHON_VERIFIED
     )
-    assert sum(binding is None for binding in python_bindings.values()) == PYTHON_C_ONLY
 
     rendered_r = 0
     rendered_matlab = 0
-    for method in catalog:
+    for method in CATALOG:
         method_id = method["method_id"]
         text = page_for[method_id].read_text(encoding="utf-8")
         for heading in SCIENTIFIC_HEADINGS:
@@ -624,8 +618,8 @@ def test_clean_catalog_corpus_has_complete_science_and_current_bindings(
             f"{method_id}: retired route appears outside benchmark provenance"
         )
 
-    assert rendered_r == R_VERIFIED
-    assert rendered_matlab == MATLAB_VERIFIED
+    assert rendered_r >= MIN_R_VERIFIED
+    assert rendered_matlab >= MIN_MATLAB_VERIFIED
 
 
 def test_no_bench_generation_preserves_all_registry_snapshots(

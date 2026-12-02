@@ -6,7 +6,7 @@ _Group_: **Classification & GLM** · _Registry tolerance_: `1e-06`
 
 PLS-Cox (§5) — Cox PH on PLS scores
 
-> **Registry note** — Bastien 2008 deviance-residual PLS-Cox (NumPy port): scale X, deviance residuals from a null Cox PH, NIPALS PLS, Breslow Cox NR on the scores. pls4all's default wrapper calls the same routine, so the gate is bit-for-bit. The native C++ kernel (``legacy=True``) runs the same algorithm. R `plsRcox::coxsplsDR` is the published counterpart; see ``_PlsCoxRReference`` for the archived adapter.
+> **Registry note** — Related Python/NumPy and R survival references; compare declared linear predictor conventions.
 
 ### Parameters
 

@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 Selectivity-Ratio top-k (§18 Phase 5a, method=2)
 
-> **Registry note** — R `plsVarSel::SR` on `pls::plsr(method='simpls', scale=FALSE)`. Default `_variable_select_rank_pls4all(rank_method=2)` path mirrors the same R call, giving bit-exact top-k mask parity. SR is deterministic (no RNG), so no seed pinning is required. The C++ `variable_select_rank` SR path (per-feature X-energy reconstruction) is opt-in via `legacy=True`.
+> **Registry note** — Related R plsVarSel SR; native selectivity ratio uses score/loading reconstruction.
 
 ### Parameters
 

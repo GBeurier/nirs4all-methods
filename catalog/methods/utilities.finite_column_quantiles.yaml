@@ -15,6 +15,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "finite_type7_c_v1"
+      operation: "run"
+      kind: "analytic_original"
+      reference: "Known solutions for the Type-7 interpolation rule combined with the Methods finite-only, count and empty-column policy. See cpp/tests/test_finite_column_quantiles.c."
+      scenario: "Four sample by four feature rows with finite values, NaN and signed infinity; probabilities 0.1, 0.5, 0.9, 0, 1, 0.5, plus singleton, empty and extreme endpoints."
+      output: "Binary64 probability-by-feature quantile matrix and int64 finite counts in input feature order, including NaN in empty finite columns. Verify the caller receives no result on refusal."
+      metric: "Absolute error < 1e-12 on finite interpolated values, exact counts, singleton/endpoints and NaN positions. Exact invalid-argument and shape-mismatch statuses."
+      test: "cpp/tests/test_finite_column_quantiles.c:main"
 bench:
   bench_id: "utilities.finite_column_quantiles"
   registry_entry: null

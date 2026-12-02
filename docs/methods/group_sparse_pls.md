@@ -6,7 +6,7 @@ _Group_: **Sparse** · _Registry tolerance_: `1e-08`
 
 Group sparse PLS (§7)
 
-> **Registry note** — R `sgPLS::gPLS` (Liquet et al. 2016, regression mode, scale=TRUE). The archived benchmark's default Python reference is a deterministic NumPy port of that algorithm. Its `legacy=True` route invokes the native C ABI, which uses post-SIMPLS coefficient shrinkage; these are distinct estimators, not numerical equivalents.
+> **Registry note** — Related NumPy port of sgPLS; native group shrinkage is applied after SIMPLS.
 
 ### Parameters
 

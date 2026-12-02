@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 SCARS stability + CARS (§18 Phase 5h)
 
-> **Registry note** — NumPy port of Stability CARS (Zheng 2014) — Monte-Carlo subsampling + stability scoring + CARS exponential shrinkage. Default `_scars_select_pls4all` path invokes the same NumPy function with `np.random.default_rng(seed)`, giving bit-exact mask parity. The C++ splitmix64 kernel is opt-in via `legacy=True`.
+> **Registry note** — Related NumPy stability-CARS reference; native RNG and resampling differ.
 
 ### Parameters
 

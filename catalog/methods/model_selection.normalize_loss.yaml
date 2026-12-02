@@ -16,6 +16,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "normalize"
+      kind: "analytic_original"
+      reference: "Component plan uses positive baseline division; negative loss and nonfinite quotient are outside its output contract."
+      scenario: "Three exact ratios, zero baseline, extreme quotient and an aliased output that must remain unchanged after invalid input."
+      output: "Exact ratios [0, 1.5, 2] and error status on undefined/nonfinite cases."
+      metric: "Exact element comparison and output atomicity on failure."
+      test: "bindings/python/tests/test_component_analysis.py:test_native_normalization_and_atomic_alias"
 bench:
   bench_id: "model_selection.normalize_loss"
   registry_entry: null

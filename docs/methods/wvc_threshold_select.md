@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 WVC threshold-based selection (§18 Phase 5r)
 
-> **Registry note** — R `plsVarSel::WVC_pls` with explicit median-scaled threshold. Default `_wvc_threshold_select_pls4all` path mirrors the same R call, giving bit-exact mask parity. The C++ min-selected kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R plsVarSel WVC; native minimum-feature and threshold policy differ.
 
 ### Parameters
 

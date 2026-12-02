@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Exhaustive enumeration of the three admissible cuts maximizes summed centered correlations, linearly interpolating each interval."
+      scenario: "Eight features, two four-bin intervals, slack one, fixed asymmetric reference and held-out spectrum; enumerate cuts 3, 4, 5."
+      output: "Unique best cut 5, its interpolated two-segment spectrum, and refusal of wrong-width input."
+      metric: "Binary64 allclose with 1e-14 absolute and relative tolerances; shape refusal."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_cow_agrees_with_exhaustive_two_segment_warp"
 bench:
   bench_id: "preprocessing.alignment.cow_align"
   registry_entry: null

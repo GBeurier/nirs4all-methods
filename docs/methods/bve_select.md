@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 Backward Variable Elimination (§18 Phase 5k)
 
-> **Registry note** — R `plsVarSel::bve_pls` backward elimination with VIP cut (Mehmood et al.). Default `_bve_select_pls4all` path mirrors the same R call with seed=11, giving bit-exact mask parity. The C++ greedy step-count RMSE backward-elimination kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R plsVarSel BVE; the native elimination trajectory and criterion differ.
 
 ### Parameters
 

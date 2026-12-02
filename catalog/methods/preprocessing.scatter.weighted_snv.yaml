@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Weighted row mean 5/2 and weighted population variance 3/4 for the declared unequal weights."
+      scenario: "Weights [1, 3], ddof 0 and a held-out row [1, 3] with a distinct training row."
+      output: "[-sqrt(3), 1/sqrt(3)] preserving row and feature order."
+      metric: "Per-element absolute and relative tolerances of 1e-14 for floating-point evaluation."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_weighted_snv_respects_nonuniform_weights"
 bench:
   bench_id: "preprocessing.scatter.weighted_snv"
   registry_entry: null

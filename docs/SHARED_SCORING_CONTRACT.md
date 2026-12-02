@@ -1,7 +1,7 @@
 # Shared scoring kernel boundary
 
 The DAG-owned [numerical fixture](../parity/fixtures/shared_scoring_numerical.v1.json)
-and [owner contract](../../dag-ml/docs/contracts/shared_scoring_numerical.v1.md)
+and [owner contract](https://github.com/GBeurier/dag-ml/blob/main/docs/contracts/shared_scoring_numerical.v1.md)
 freeze a bounded phase-2 agreement before migration. DAG-ML owns metric meaning,
 context, stable-identity joins, per-output observed-cell filtering, reductions
 and selection. Methods provides kernels. No alternate implementation or full

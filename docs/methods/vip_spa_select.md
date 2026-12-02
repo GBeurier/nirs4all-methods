@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 VIP_SPA — VIP-mask then SPA greedy (Phase 53)
 
-> **Registry note** — Python `auswahl.VIP_SPA` (LSX-UniWue) — VIP > 0.3 mask then greedy SPA pick. Default `_vip_spa_select_pls4all` path now invokes the same `auswahl.VIP_SPA` call, giving bit-exact mask parity. The C++ argmax-VIP SPA-start kernel is opt-in via `legacy=True`.
+> **Registry note** — Related auswahl VIP_SPA. The reference package is withdrawn.
 
 ### Parameters
 

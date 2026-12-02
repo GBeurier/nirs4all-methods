@@ -16,6 +16,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.9.1 Ridge(solver='svd') with explicit sklearn KFold indices and independently built OOF features."
+      scenario: "Tall and wide settings, seed 441, identity view, fixed base/meta strengths, 3 folds with seed 16 and 11 independent held-out rows."
+      output: "Base OOF predictions and compressed, uncompressed and exported affine predictions agree with staged held-out scikit-learn predictions."
+      metric: "Per-element absolute 1e-9 and relative 1e-8 tolerances for Ridge solver rounding."
+      test: "bindings/python/tests/test_linear_ridge_stack.py:test_stack_against_independent_sklearn_fixed_alpha"
 bench:
   bench_id: "aom_pop.linear_ridge_stack"
   registry_entry: "benchmarks/cross_binding/bench_aom_calibration_contract.py"

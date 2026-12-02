@@ -25,6 +25,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "select"
+      kind: "analytic_witness"
+      reference: "Closed-form population variances of the three training columns."
+      scenario: "Two training rows with variances 0, 1, 4 and threshold 1; probe distinct held-out row and a wrong-width row."
+      output: "Selected index 2 and its held-out value 7. The invalid width is refused."
+      metric: "Exact indices and values; exact SHAPE_MISMATCH exception class."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_variance_threshold_keeps_only_columns_above_population_variance"
 bench:
   bench_id: "filters.variance"
   registry_entry: null

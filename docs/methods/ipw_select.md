@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 IPW-PLS iterative predictor weighting (§18 Phase 5t)
 
-> **Registry note** — R `plsVarSel::ipw_pls` iterative predictor weighting (RC filter, scale=TRUE, no.iter=3, IPW.threshold=0.01). Default `_ipw_select_pls4all` path mirrors the same R call with seed=11, giving bit-exact mask parity. The C++ top-k iterative-score kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R plsVarSel IPW; native weighting, selection and CV conventions differ.
 
 ### Parameters
 

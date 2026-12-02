@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 GA-PLS genetic algorithm selection
 
-> **Registry note** — R `plsVarSel::ga_pls` genetic-algorithm variable selection. Default `_ga_select_pls4all` path mirrors the same R call with seed=11 (iters=5, popSize=20, GA.threshold=3), giving bit-exact mask parity. The C++ splitmix64 GA kernel is opt-in via `legacy=True`.
+> **Registry note** — Related R plsVarSel GA; the genetic operators and RNG differ.
 
 ### Parameters
 

@@ -28,6 +28,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "fit"
+      kind: "self_regression"
+      reference: "Compare final model fit with the same native chain in a single-candidate sweep; this is a shared-core regression."
+      scenario: "Single Savitzky-Golay chain, specified Ridge and PLS choices, known fold IDs for the comparator sweep."
+      output: "Predictions and coefficients agree, and the final-only route leaves OOF/fold outputs empty."
+      metric: "Allclose at 1e-10 absolute and relative for the final model, exact absence of CV products."
+      test: "bindings/python/tests/test_moment_model_wrappers.py:test_native_aom_chain_fixed_fit_run_matches_single_candidate_final_fit"
 bench:
   bench_id: "aom_pop.aom_chain_fixed_fit"
   registry_entry: "benchmarks/cross_binding/bench_aom_sweep_timing.py"

@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 PSO-PLS — Binary Particle Swarm variable selection (§48)
 
-> **Registry note** — Python `pyswarms 1.3.0` Binary PSO with the same PSO coefficients, velocity clamp and contiguous 3-fold PLS-CV-RMSE fitness. Default `_pso_select_pls4all` path mirrors the same pyswarms call with seed=11, giving bit-exact mask parity. The C++ splitmix64 PSO kernel is opt-in via `legacy=True`.
+> **Registry note** — Related pyswarms BinaryPSO; native particle RNG and update policy differ.
 
 ### Parameters
 
