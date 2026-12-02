@@ -18,7 +18,7 @@ third-party cross-check. A missing time, score or delta displays as a dash.
 ## Build the site
 
 Run `bash scripts/stage_comparison_ui.sh` and the Sphinx build from the repository
-root. For joint development, set `N4M_UI_PACKAGE_DIR` to a built UI checkout or
+root. The site lockfile pins the npm tarball and verifies its integrity. For joint development, set `N4M_UI_PACKAGE_DIR` to a built UI checkout or
 an extracted npm tarball. For prediction evidence, set `N4M_PREDICT_EVIDENCE`
 to the runner's `predict-evidence-v1.json`. Locally generated, dirty-source
 results require `N4M_COMPARISON_PREVIEW=1` and carry the development preview

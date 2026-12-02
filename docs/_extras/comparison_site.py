@@ -40,7 +40,7 @@ def presentation(docs, raw, key, companions=None):
             data["sources"].append({"name": label, "path": source})
         data["methods"].sort(key=lambda m: (m["id"] != "models.pls.pls_regression", not m["scenarios"], m["name"], m["id"]))
         prefix = "Development preview" if raw["source_dirty"] else f"Source {raw['release_sha'][:12]}"
-        data["caption"] = f"{prefix} · {data['date'][:10]} · {data['scenarioCount']} scenario records"
+        data["caption"] = f"{prefix} · {data['date'][:10]} · {raw.get('profile', 'unspecified')} profile · {data['scenarioCount']} scenario records"
         data["source"] = "predict-evidence-v1.json"
     else:
         data = build_comparison(docs, raw)

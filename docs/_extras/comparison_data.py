@@ -150,12 +150,15 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
                 left[field] = {"value": cmp["value"], "metric": cmp["metric"], "tolerance": cmp["tolerance"]}
             verdict = f"{cmp['right']}: {cmp['status']}"
             left["status"] = f"{left['status']} · {verdict}"
-        # These v1 prediction profiles call the model lifecycle; the catalog
-        # also has a distinct direct SIMPLS procedure.
-        method_id = cell.get("catalog_id") or {"pls": "models.pls.pls_regression", "pcr": "models.pls.pcr"}[cell["method"]]
-        method = methods[method_id]
+        method = methods[cell["catalog_id"]]
+        details = [case["distribution"], f'{case["train_rows"]} × {case["features"]}', f'seed {case["seed"]}']
+        if case.get("input_scale", 1) != 1 or case.get("input_offset", 0) != 0:
+            details.append(f'X × {case["input_scale"]:g} + {case["input_offset"]:g}')
+        if case.get("layout") == "row-padded":
+            details.append("row-padded")
+        details.extend(["held-out prediction", cell["status"]])
         method["scenarios"].append({
-            "id": case["id"], "label": f"{case['distribution']} · {case['train_rows']} × {case['features']} · seed {case['seed']} · {cell['status']}",
+            "id": case["id"], "label": " · ".join(details),
             "reference": measurements.get("sklearn"), "native": measurements.get("native_c_abi"),
             "libraries": [], "variants": [value for key, value in measurements.items() if key not in {"sklearn", "native_c_abi"}],
         })

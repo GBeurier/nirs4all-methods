@@ -2,7 +2,7 @@
 
 
 def _operand(key, data):
-    versions = data["versions"]
+    versions = data.get("versions", {})
     native = key == "registry_pls4all"
     name = "Methods · " + data["build_slot"] if native else versions.get("reference_library") or key.removeprefix("ref_")
     version = data.get("version") or (versions.get("pls4all") if native else None)
@@ -10,7 +10,7 @@ def _operand(key, data):
         # Some R drivers report the package version under its own name.
         package = key.removeprefix("ref_r_").removeprefix("ref_python_").lower()
         version = next((v for k, v in versions.items() if k.lower() == package), None)
-    record = {"name": name, "language": data["language"], "version": version, "status": data["status"]}
+    record = {"name": name, "language": data.get("language", "Unrecorded"), "version": version, "status": data["status"]}
     notes = [data.get("reason")]
     if native:
         notes.append(f"Registry binding · requested threads {data['requested_threads']}")

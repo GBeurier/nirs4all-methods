@@ -8,21 +8,46 @@ if [[ ! $sha =~ ^[[:xdigit:]]{40}$ ]]; then
   echo "Expected a full Git commit SHA" >&2
   exit 2
 fi
-endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/nightly-parity.yml/runs?event=push&head_sha=$sha&per_page=30"
+event=push
+workflow=nightly-parity.yml
+artifact=methods-qualification-evidence
+query_sha=$sha
+selector='.workflow_runs | map(select(.head_branch == "main" or (.head_branch | startswith("rc/")))) | first | .id // empty'
+receipts=(predict-evidence-v1.json family-evidence-v1.json registry-evidence-v1.json)
+if [[ -n ${PR_HEAD:-} ]]; then
+  [[ $PR_HEAD =~ ^[[:xdigit:]]{40}$ && $PR_NUMBER =~ ^[0-9]+$ ]] || exit 2
+  event=pull_request
+  workflow=cross-binding-parity.yml
+  artifact=predict-qualification
+  query_sha=$PR_HEAD
+  receipts=(predict-evidence-v1.json)
+  # Fork PR workflow runs can have an empty pull_requests array. The receipt
+  # must additionally identify the exact tested merge SHA in Sphinx.
+  selector=".workflow_runs | map(select((.pull_requests | length) == 0 or any(.pull_requests[]; .number == $PR_NUMBER))) | first | .id // empty"
+fi
+endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=$event&head_sha=$query_sha&per_page=30"
 run=""
 for attempt in {1..30}; do
-  run=$(gh api "$endpoint" --jq '.workflow_runs | map(select(.head_branch == "main" or (.head_branch | startswith("rc/")))) | first | .id // empty')
+  run=$(gh api "$endpoint" --jq "$selector")
   [[ -n $run ]] && break
   sleep 10
 done
 if [[ -z $run ]]; then
-  echo "No full qualification push run for $sha" >&2
+  echo "No $workflow $event run for $query_sha" >&2
   exit 1
 fi
-gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
-gh run download "$run" --repo "$GITHUB_REPOSITORY" --name methods-qualification-evidence --dir "$destination"
+# Workflow status is available with actions:read, including on fork PRs.
+while true; do
+  state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion // .status')
+  case "$state" in
+    success) break ;;
+    requested|pending|queued|in_progress|waiting) sleep 20 ;;
+    *) echo "Qualification run $run ended with $state" >&2; exit 1 ;;
+  esac
+done
+gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$artifact" --dir "$destination"
 
-for receipt in predict-evidence-v1.json family-evidence-v1.json registry-evidence-v1.json; do
+for receipt in "${receipts[@]}"; do
   if [[ ! -s "$destination/$receipt" ]]; then
     echo "Missing required qualification receipt: $receipt" >&2
     exit 1
