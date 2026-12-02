@@ -15,6 +15,22 @@ identified explicitly. A binding/native delta occupies its own column. The
 reference column carries only a recorded canonical comparison or a named
 third-party cross-check. A missing time, score or delta displays as a dash.
 
+## Reference counts and random seeds
+
+The catalog reports the outcomes supplied by Methods for each recorded
+comparison. Canonical-reference and native-binding checks are distinct.
+Informational comparisons and absent operands keep their own status. A
+recorded exact zero is a measurement. A blank comparison means the source
+does not contain that measurement. Group totals apply to the selected evidence
+set. The raw receipts preserve the operative tolerance, expected output and
+method-specific meaning of each comparison.
+
+For stochastic methods, the catalog checks the declared seed parameter against
+the parameters recorded by the runner. A fixed algorithm seed and the dataset
+generator seed are independent metadata. An archived scenario without the
+algorithm seed carries an explicit warning. A single seed qualifies only the
+recorded realization.
+
 ## Build the site
 
 Run `bash scripts/stage_comparison_ui.sh` and the Sphinx build from the repository
