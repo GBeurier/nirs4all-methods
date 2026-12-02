@@ -25,6 +25,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_utility_v1"
+      operation: "score"
+      kind: "independent_reference"
+      reference: "Explicit fold-local NumPy ridge system solves and pooled residual sums of squares."
+      scenario: "Four specified folds and five ridge penalties with no centering or scaling."
+      output: "Cross-validated RMSE for each penalty, with single-penalty score-only replay."
+      metric: "Absolute tolerance 1e-10, relative tolerance 1e-8 for independent scores."
+      test: "bindings/python/tests/test_moment_model_wrappers.py:test_native_sweep_run_ridge_moment_scores_match_numpy_path"
 bench:
   bench_id: "utilities.sweep"
   registry_entry: "benchmarks/cross_binding/bench_moment_sweep_timing.py"

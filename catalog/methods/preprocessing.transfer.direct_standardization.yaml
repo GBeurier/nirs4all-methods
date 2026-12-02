@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "linear_witness_v1"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "Known nonsingular multivariate affine instrument map with off-diagonal terms."
+      scenario: "Four paired instrument observations and two distinct held-out input rows."
+      output: "Both outputs match the planted affine map; wrong input width is refused."
+      metric: "Absolute and relative tolerance 1e-12; exact SHAPE_MISMATCH status."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_standardization_recovers_multivariate_affine_instrument_map"
 bench:
   bench_id: "preprocessing.transfer.direct_standardization"
   registry_entry: null

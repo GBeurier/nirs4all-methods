@@ -23,6 +23,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "linear_witness_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "scikit-learn Ridge with SVD and an intercept."
+      scenario: "Tall and wide designs, positive penalty, center-only feature preprocessing, and independent queries."
+      output: "Held-out predictions and refusal of wrong-width inputs."
+      metric: "Absolute and relative tolerance 2e-10; exact SHAPE_MISMATCH status."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_ridge_predicts_like_sklearn_on_tall_and_wide_designs"
 bench:
   bench_id: "models.regularized.ridge"
   registry_entry: "benchmarks/cross_binding/bench_direct_moment_heads_timing.py"

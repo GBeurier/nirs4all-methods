@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "linear_witness_v1"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "Translation of an asymmetric, isolated peak with zero-padded boundaries."
+      scenario: "Reference and a distinct one-bin-shifted query, maximum lag one."
+      output: "Exact recovery of reference and refusal of wrong-width inputs."
+      metric: "Exact output equality; exact SHAPE_MISMATCH status."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_xcorr_realigns_unique_one_bin_shift"
 bench:
   bench_id: "preprocessing.alignment.xcorr_align"
   registry_entry: null

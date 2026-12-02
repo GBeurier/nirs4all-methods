@@ -15,6 +15,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_utility_v1"
+      operation: "summarize"
+      kind: "independent_reference"
+      reference: "Per-sequence NumPy statistics and endpoint subtraction for duration."
+      scenario: "Four packed sequences with unequal lengths, an absent sequence and irregular physical coordinates."
+      output: "Per-channel means, population standard deviations and extrema, counts, durations and presence."
+      metric: "Absolute and relative tolerance 1e-14; exact presence."
+      test: "bindings/python/tests/test_ragged_summary.py:test_ragged_summary_numpy_oracle_with_presence_and_physical_time"
 bench:
   bench_id: "utilities.ragged_summary"
   registry_entry: null

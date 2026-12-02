@@ -25,6 +25,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "linear_witness_v1"
+      operation: "select"
+      kind: "analytic_witness"
+      reference: "Centered inner products give correlations zero and minus one; the constant column has no defined correlation."
+      scenario: "Three training columns and an absolute correlation threshold of 0.75, followed by held-out transform."
+      output: "Only index one survives; wrong input width is refused."
+      metric: "Exact index and value equality; exact SHAPE_MISMATCH status."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_correlation_filter_selects_a_negative_unit_correlation"
 bench:
   bench_id: "filters.correlation"
   registry_entry: null
