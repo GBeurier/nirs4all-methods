@@ -228,8 +228,13 @@ jobs:
   # =========================================================================
   publish-release-asset:
     name: Attach tarball to GitHub Release
-    needs: build-tarball
-    if: (startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release_asset)
+    needs: [build-tarball, release-preflight]
+    if: |
+      needs.release-preflight.outputs.sha != ''
+      && ((github.event_name == 'push'
+           && startsWith(github.ref, 'refs/tags/v')
+           && !contains(github.ref_name, '-'))
+          || (github.event_name == 'workflow_dispatch' && inputs.publish_release_asset))
     runs-on: ubuntu-22.04
     permissions:
       contents: write

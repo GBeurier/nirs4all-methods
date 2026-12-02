@@ -100,7 +100,11 @@ jobs:
             dist/${{ steps.meta.outputs.prefix }}.cdx.json
 
       - name: Upload assets to the matching Release
-        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+        if: |
+          github.event_name == 'push'
+          && needs.release-preflight.outputs.sha != ''
+          && startsWith(github.ref, 'refs/tags/v')
+          && !contains(github.ref_name, '-')
         uses: softprops/action-gh-release@v2
         with:
           files: |

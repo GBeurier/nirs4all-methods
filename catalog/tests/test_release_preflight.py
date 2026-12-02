@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 import unittest
+from pathlib import Path
 from urllib.parse import urlparse
 
 from scripts.check_release_candidate import REQUIRED_CHECKS, failures_for
@@ -61,6 +63,44 @@ class ReleasePreflightTest(unittest.TestCase):
         self.assertEqual(
             failures_for("test/repo", SHA, self.api),
             ["catalog-validate.yml: in_progress (https://example.invalid/runs/0)"],
+        )
+
+    def test_manual_runs_on_stable_tags_cannot_upload_release_assets(self) -> None:
+        workflows = Path(__file__).resolve().parents[2] / ".github" / "workflows"
+        tag_guard = (
+            "github.event_name == 'push' "
+            "&& startsWith(github.ref, 'refs/tags/v') "
+            "&& !contains(github.ref_name, '-')"
+        )
+        proof = "needs.release-preflight.outputs.sha != ''"
+        for name in ("source", "matlab"):
+            with self.subTest(publisher=name):
+                workflow = (workflows / f"release-{name}.yml").read_text(
+                    encoding="utf-8"
+                )
+                guard = re.search(
+                    r"(?m)^[ ]{8}if: \|\n((?:[ ]{10}[^\n]*\n)+)"
+                    r"[ ]{8}uses: softprops/action-gh-release",
+                    workflow,
+                )
+                self.assertIsNotNone(guard)
+                self.assertEqual(
+                    " ".join(guard[1].split()),
+                    tag_guard.replace(" && startsWith", f" && {proof} && startsWith"),
+                )
+
+        workflow = (workflows / "release-r.yml").read_text(encoding="utf-8")
+        guard = re.search(
+            r"(?m)^  publish-release-asset:\n(?:[ ]{4}[^\n]*\n)+?"
+            r"[ ]{4}if: \|\n((?:[ ]{6}[^\n]*\n)+)",
+            workflow,
+        )
+        self.assertIsNotNone(guard)
+        self.assertEqual(
+            " ".join(guard[1].split()),
+            f"{proof} && (({tag_guard}) || "
+            "(github.event_name == 'workflow_dispatch' "
+            "&& inputs.publish_release_asset))",
         )
 
 
