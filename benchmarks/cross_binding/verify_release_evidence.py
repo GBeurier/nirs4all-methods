@@ -182,7 +182,8 @@ def _family_issues(directory: Path, rows: list[dict], crosswalk: dict) -> list[s
     declared = {(method, profile["id"], profile["test"])
                 for method, entry in crosswalk["methods"].items()
                 for profile in entry.get("evidence", {}).get("profiles", [])
-                if profile.get("test", "").startswith("bindings/python/tests/")
+                if (method, profile["id"]) not in expected_spectral
+                and profile.get("test", "").startswith("bindings/python/tests/")
                 and profile["kind"] in {"analytic_original", "analytic_witness",
                                        "independent_reference", "frozen_output", "self_regression"}}
     measured = {(row.get("method"), row.get("scenario", {}).get("id"),
