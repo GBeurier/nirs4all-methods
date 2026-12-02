@@ -1,0 +1,189 @@
+"""Publish comparison records alongside Sphinx's stock static resources."""
+import hashlib
+import html
+import json
+import os
+import re
+import shutil
+from pathlib import Path
+from urllib.parse import urlencode
+
+from comparison_data import build_comparison, build_predict_comparison
+from comparison_families import add_family_evidence
+from comparison_registry import add_registry_evidence
+
+
+def evidence_sets():
+    sets = []
+    if os.environ.get("N4M_PREDICT_EVIDENCE"):
+        sets.append(("predict", "Candidate qualification"))
+    sets.append(("archive", "Archived benchmark matrix"))
+    return sets
+
+
+def _write(path, obj):
+    path.write_text(json.dumps(obj, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
+
+
+def presentation(docs, raw, key, companions=None):
+    """Build the same labelled view for standalone export and the Sphinx site."""
+    if key == "predict":
+        data = build_predict_comparison(docs, raw)
+        data["sources"] = []
+        for source, (receipt, _) in (companions or {}).items():
+            if source == "family-evidence-v1.json":
+                add_family_evidence(data, receipt)
+                label = "Family receipts"
+            else:
+                add_registry_evidence(data, receipt)
+                label = "Registry receipts"
+            data["sources"].append({"name": label, "path": source})
+        data["methods"].sort(key=lambda m: (m["id"] != "models.pls.pls_regression", not m["scenarios"], m["name"], m["id"]))
+        prefix = "Development preview" if raw["source_dirty"] else f"Source {raw['release_sha'][:12]}"
+        data["caption"] = f"{prefix} · {data['date'][:10]} · {data['scenarioCount']} scenario records"
+        data["source"] = "predict-evidence-v1.json"
+    else:
+        data = build_comparison(docs, raw)
+        data["caption"] = f"{data['date']} · {data['catalogCount']} catalog methods · {len(data['methods']) - data['catalogCount']} archive-only operations · {data['scenarioCount']} scenario records"
+        data["source"] = "bench-data.json"
+    return data
+
+
+def _install_method_evidence(app, views):
+    """Render the same recorded operands on scientific pages, including absent evidence."""
+    from method_benchmark_tables import replace_benchmark_section
+
+    by_page = {}
+    for key, view in views.items():
+        for method in view["methods"]:
+            if method.get("documentation"):
+                page = method["documentation"][:-5]
+                by_page.setdefault(page, []).append((key, view["date"], method))
+
+    def inject(_, docname, source):
+        if docname not in by_page:
+            return
+        blocks = ["### Benchmarks", ""]
+        for key, date, method in by_page[docname]:
+            query = urlencode({"method": method["id"], "evidence": key})
+            link = "../index.html?" + html.escape(query, quote=True)
+            label = "Historical benchmark" if key == "archive" else "Candidate qualification"
+            scenarios = method["scenarios"]
+            blocks.append(f'<p><a href="{link}">{label}</a> · {html.escape(date)} · {len(scenarios)} scenarios</p>')
+            if not scenarios:
+                continue
+            case = scenarios[0]
+            rows = []
+            records = [case.get("reference"), case.get("native"), *case["libraries"], *case["variants"]]
+            for record in filter(None, records):
+                def metric(key):
+                    value = record.get(key)
+                    return f'{value["value"]:.5g} {value["metric"]}' if value else "—"
+                timing = record.get("milliseconds")
+                values = (record["name"], record["status"], metric("score"), metric("referenceDelta"),
+                          metric("nativeDelta"),
+                          f'{timing:.5g} ms {record.get("statistic", "")}' if timing is not None else "—")
+                rows.append("<tr>" + "".join("<td>" + html.escape(v) + "</td>" for v in values) + "</tr>")
+            if rows:
+                blocks.append('<table class="docutils"><caption>' + html.escape(case["label"]) +
+                              '</caption><thead><tr><th>Implementation</th><th>Outcome</th><th>Score</th>'
+                              '<th>Difference to reference</th><th>Difference to native</th><th>Wall time</th></tr></thead><tbody>'
+                              + "".join(rows) + "</tbody></table>")
+        block = "\n\n".join(blocks) + "\n"
+        source[0] = (replace_benchmark_section(source[0], block) if "### Benchmarks" in source[0]
+                     else source[0] + "\n" + block)
+    app.connect("source-read", inject)
+
+
+def _stage_arrays(evidence, raw_dir, out):
+    """Publish only the content-addressed arrays referenced by this run."""
+    descriptors = {}
+
+    def visit(value):
+        if isinstance(value, dict):
+            if "sha256" in value and "shape" in value:
+                sha = value["sha256"]
+                if not re.fullmatch(r"[a-f0-9]{64}", sha) or value["path"] != f"arrays/{sha}.npy":
+                    raise ValueError("Invalid content-addressed array descriptor")
+                descriptors[sha] = value["path"]
+            else:
+                for child in value.values():
+                    visit(child)
+        elif isinstance(value, list):
+            for child in value:
+                visit(child)
+
+    visit(evidence["cells"])
+    (out / "arrays").mkdir(exist_ok=True)
+    for sha, path in descriptors.items():
+        contents = (raw_dir / path).read_bytes()
+        if hashlib.sha256(contents).hexdigest() != sha:
+            raise ValueError(f"Prediction evidence array digest mismatch for {path}")
+        (out / path).write_bytes(contents)
+
+
+def load_qualification(path, families=None, registry=None):
+    """Read the prediction manifest and same-revision companion receipts."""
+    evidence = json.loads(path.read_text())
+    companions = {}
+    for filename, explicit in (("family-evidence-v1.json", families), ("registry-evidence-v1.json", registry)):
+        source = Path(explicit) if explicit else path.with_name(filename)
+        if not explicit and not source.is_file():
+            continue
+        receipt = json.loads(source.read_text())
+        if (evidence["release_sha"], evidence["source_dirty"]) != (receipt["release_sha"], receipt["source_dirty"]):
+            raise ValueError(f"{filename} and prediction evidence have different source provenance")
+        companions[filename] = (receipt, source)
+    return evidence, companions
+
+
+def configure_comparison(app, docs):
+    raw = json.loads((docs / "_static/bench-data.json").read_text())
+    views = {"archive": presentation(docs, raw, "archive")}
+    predict_path = os.environ.get("N4M_PREDICT_EVIDENCE")
+    if predict_path:
+        evidence, companions = load_qualification(Path(predict_path), os.environ.get("N4M_FAMILY_EVIDENCE"),
+                                                 os.environ.get("N4M_REGISTRY_EVIDENCE"))
+        if evidence["source_dirty"] and os.environ.get("N4M_COMPARISON_PREVIEW") != "1":
+            raise ValueError("Dirty-source prediction evidence is only valid for a local preview")
+        expected = os.environ.get("N4M_EVIDENCE_SHA")
+        if expected and (evidence["release_sha"] != expected or evidence["source_dirty"]):
+            raise ValueError("Prediction evidence does not qualify the selected source SHA")
+        views = {"predict": presentation(docs, evidence, "predict", companions), **views}
+    # A new evidence run invalidates the incremental scientific-page output.
+    app.add_config_value("methods_evidence_digest", hashlib.sha256(
+        json.dumps(views, sort_keys=True, ensure_ascii=True).encode()).hexdigest(), "env")
+    _install_method_evidence(app, views)
+
+    def publish(_, exception):
+        if exception or app.builder.format != "html":
+            return
+        out = Path(app.outdir) / "_static"
+        out.mkdir(exist_ok=True)
+        _stage_ui(docs, out)
+        for key, view in views.items():
+            _write(out / f"comparison-{key}.json", view)
+        if predict_path:
+            path = Path(predict_path)
+            _stage_arrays(evidence, path.parent, out)
+            shutil.copyfile(path, out / views["predict"]["source"])
+            for name, (receipt, source) in companions.items():
+                _stage_arrays(receipt, source.parent, out)
+                shutil.copyfile(source, out / name)
+
+    app.connect("build-finished", publish)
+
+
+def _stage_ui(docs, out):
+    package = os.environ.get("N4M_UI_PACKAGE_DIR")
+    if not package:
+        package = docs / "_build/ui/node_modules/nirs4all-ui"
+    package = Path(package)
+    script = package / "dist/browser/nirs4all-ui-browser.iife.js"
+    if not script.is_file() or b"mountMethodComparison" not in script.read_bytes():
+        raise RuntimeError("Stage nirs4all-ui for the documentation build with scripts/stage_comparison_ui.sh, or set N4M_UI_PACKAGE_DIR to its built package.")
+    vendor = out / "comparison-ui"
+    vendor.mkdir(exist_ok=True)
+    for path in (script, script.parent / "browser.css", package / "LICENSE", package / "LICENSING.md", package / "THIRD_PARTY_NOTICES.md"):
+        shutil.copyfile(path, vendor / path.name)
+    shutil.copytree(package / "LICENSES", vendor / "LICENSES", dirs_exist_ok=True)

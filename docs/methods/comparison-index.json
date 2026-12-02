@@ -1,0 +1,1532 @@
+[
+  {
+    "id": "aom_pop.aom_chain_fixed_fit",
+    "family": "aom_pop",
+    "page": "aom_pop_aom_chain_fixed_fit",
+    "name": "aom chain fixed fit"
+  },
+  {
+    "id": "aom_pop.aom_chain_ridge_pls",
+    "family": "aom_pop",
+    "page": "aom_chain_ridge_pls",
+    "name": "aom chain ridge pls"
+  },
+  {
+    "id": "aom_pop.aom_chain_screen_refit",
+    "family": "aom_pop",
+    "page": "aom_pop_aom_chain_screen_refit",
+    "name": "aom chain screen refit"
+  },
+  {
+    "id": "aom_pop.aom_chain_sweep",
+    "family": "aom_pop",
+    "page": "aom_chain_sweep_run",
+    "name": "aom chain sweep"
+  },
+  {
+    "id": "aom_pop.aom_pls",
+    "family": "aom_pop",
+    "page": "aom_pls",
+    "name": "AOM-PLS (global adaptive operator selection)"
+  },
+  {
+    "id": "aom_pop.aom_pls_superblock",
+    "family": "aom_pop",
+    "page": "aom_pls_superblock",
+    "name": "aom pls superblock"
+  },
+  {
+    "id": "aom_pop.aom_preprocessing",
+    "family": "aom_pop",
+    "page": "aom_preprocess",
+    "name": "AOM (Adaptive Operator Mixture) preprocessing bank"
+  },
+  {
+    "id": "aom_pop.aom_ridge_pls_superblock",
+    "family": "aom_pop",
+    "page": "aom_ridge_pls_superblock",
+    "name": "aom ridge pls superblock"
+  },
+  {
+    "id": "aom_pop.aom_staged_chain_campaign",
+    "family": "aom_pop",
+    "page": "aom_staged_chain_campaign",
+    "name": "aom staged chain campaign"
+  },
+  {
+    "id": "aom_pop.aom_sweep",
+    "family": "aom_pop",
+    "page": "aom_sweep_run",
+    "name": "aom sweep"
+  },
+  {
+    "id": "aom_pop.calibration",
+    "family": "aom_pop",
+    "page": "aom_pop_calibration",
+    "name": "calibration"
+  },
+  {
+    "id": "aom_pop.linear_ridge_stack",
+    "family": "aom_pop",
+    "page": "aom_pop_linear_ridge_stack",
+    "name": "linear ridge stack"
+  },
+  {
+    "id": "aom_pop.linear_stack_compress",
+    "family": "aom_pop",
+    "page": "aom_pop_linear_stack_compress",
+    "name": "linear stack compress"
+  },
+  {
+    "id": "aom_pop.operator_pls_stack",
+    "family": "aom_pop",
+    "page": "aom_operator_pls_stack",
+    "name": "operator pls stack"
+  },
+  {
+    "id": "aom_pop.pop_pls",
+    "family": "aom_pop",
+    "page": "pop_pls",
+    "name": "POP-PLS (per-component operator selection)"
+  },
+  {
+    "id": "aom_pop.ridge_active_superblock",
+    "family": "aom_pop",
+    "page": "aom_ridge_active_superblock",
+    "name": "ridge active superblock"
+  },
+  {
+    "id": "aom_pop.ridge_blender",
+    "family": "aom_pop",
+    "page": "aom_ridge_blender",
+    "name": "ridge blender"
+  },
+  {
+    "id": "aom_pop.ridge_global",
+    "family": "aom_pop",
+    "page": "aom_ridge_global",
+    "name": "ridge global"
+  },
+  {
+    "id": "aom_pop.ridge_mkl_superblock",
+    "family": "aom_pop",
+    "page": "aom_ridge_mkl_superblock",
+    "name": "ridge mkl superblock"
+  },
+  {
+    "id": "aom_pop.ridge_superblock",
+    "family": "aom_pop",
+    "page": "aom_ridge_superblock",
+    "name": "ridge superblock"
+  },
+  {
+    "id": "aom_pop.robust_hpo",
+    "family": "aom_pop",
+    "page": "aom_robust_hpo",
+    "name": "robust hpo"
+  },
+  {
+    "id": "augmentation.drift.linear_drift",
+    "family": "augmentation",
+    "page": "aug_linear_drift",
+    "name": "Random affine baseline drift"
+  },
+  {
+    "id": "augmentation.drift.path_length",
+    "family": "augmentation",
+    "page": "aug_path_length",
+    "name": "Multiplicative path-length perturbation"
+  },
+  {
+    "id": "augmentation.drift.poly_drift",
+    "family": "augmentation",
+    "page": "aug_poly_drift",
+    "name": "Random polynomial baseline drift"
+  },
+  {
+    "id": "augmentation.edge_artifacts.detector_rolloff",
+    "family": "augmentation",
+    "page": "aug_detector_rolloff",
+    "name": "Detector sensitivity roll-off artifact"
+  },
+  {
+    "id": "augmentation.edge_artifacts.edge_artifacts",
+    "family": "augmentation",
+    "page": "aug_edge_artifacts",
+    "name": "Configured pipeline of four edge artifacts"
+  },
+  {
+    "id": "augmentation.edge_artifacts.edge_curvature",
+    "family": "augmentation",
+    "page": "aug_edge_curve",
+    "name": "Smooth detector-edge curvature"
+  },
+  {
+    "id": "augmentation.edge_artifacts.stray_light",
+    "family": "augmentation",
+    "page": "aug_stray_light",
+    "name": "Stray-light distortion in transmittance space"
+  },
+  {
+    "id": "augmentation.edge_artifacts.truncated_peak",
+    "family": "augmentation",
+    "page": "aug_truncated_peak",
+    "name": "Off-range Gaussian peak tails"
+  },
+  {
+    "id": "augmentation.environmental.moisture",
+    "family": "augmentation",
+    "page": "aug_moisture",
+    "name": "Water-activity and moisture-band perturbation"
+  },
+  {
+    "id": "augmentation.environmental.temperature",
+    "family": "augmentation",
+    "page": "aug_temperature",
+    "name": "Region-specific temperature perturbation heuristic"
+  },
+  {
+    "id": "augmentation.mixup.local_mixup",
+    "family": "augmentation",
+    "page": "aug_local_mixup",
+    "name": "Nearest-neighbor constrained mixup"
+  },
+  {
+    "id": "augmentation.mixup.mixup",
+    "family": "augmentation",
+    "page": "aug_mixup",
+    "name": "Within-batch convex mixup of spectra"
+  },
+  {
+    "id": "augmentation.noise.gaussian_noise",
+    "family": "augmentation",
+    "page": "aug_gaussian_noise",
+    "name": "Gaussian additive noise scaled to each spectrum"
+  },
+  {
+    "id": "augmentation.noise.hetero_noise",
+    "family": "augmentation",
+    "page": "aug_hetero_noise",
+    "name": "Signal-dependent heteroscedastic noise"
+  },
+  {
+    "id": "augmentation.noise.multiplicative_noise",
+    "family": "augmentation",
+    "page": "aug_multiplicative_noise",
+    "name": "Per-spectrum multiplicative gain noise"
+  },
+  {
+    "id": "augmentation.noise.spike_noise",
+    "family": "augmentation",
+    "page": "aug_spike_noise",
+    "name": "Sparse impulsive spike injection"
+  },
+  {
+    "id": "augmentation.random.random_x_op",
+    "family": "augmentation",
+    "page": "aug_random_x_op",
+    "name": "Independent random elementwise arithmetic"
+  },
+  {
+    "id": "augmentation.random.rotate_translate",
+    "family": "augmentation",
+    "page": "aug_rotate_translate",
+    "name": "Random hinged rotation-and-translation pattern"
+  },
+  {
+    "id": "augmentation.scattering.batch_effect",
+    "family": "augmentation",
+    "page": "aug_batch_effect",
+    "name": "Offset, slope, and gain batch effects"
+  },
+  {
+    "id": "augmentation.scattering.dead_band",
+    "family": "augmentation",
+    "page": "aug_dead_band",
+    "name": "Random noisy detector dead bands"
+  },
+  {
+    "id": "augmentation.scattering.emsc_distort",
+    "family": "augmentation",
+    "page": "aug_emsc_distort",
+    "name": "Random EMSC-like affine and polynomial distortion"
+  },
+  {
+    "id": "augmentation.scattering.instrument_broaden",
+    "family": "augmentation",
+    "page": "aug_instrument_broaden",
+    "name": "Gaussian instrumental broadening from FWHM"
+  },
+  {
+    "id": "augmentation.scattering.particle_size",
+    "family": "augmentation",
+    "page": "aug_particle_size",
+    "name": "Particle-size and path-length scatter heuristic"
+  },
+  {
+    "id": "augmentation.scattering.scatter_sim_msc",
+    "family": "augmentation",
+    "page": "aug_scatter_sim",
+    "name": "MSC-style affine scatter simulation"
+  },
+  {
+    "id": "augmentation.spectral.band_mask",
+    "family": "augmentation",
+    "page": "aug_band_mask",
+    "name": "Random contiguous-band masking"
+  },
+  {
+    "id": "augmentation.spectral.band_perturb",
+    "family": "augmentation",
+    "page": "aug_band_perturb",
+    "name": "Local band gain-and-offset perturbation"
+  },
+  {
+    "id": "augmentation.spectral.channel_dropout",
+    "family": "augmentation",
+    "page": "aug_channel_dropout",
+    "name": "Independent spectral-channel dropout"
+  },
+  {
+    "id": "augmentation.spectral.gauss_jitter",
+    "family": "augmentation",
+    "page": "aug_gauss_jitter",
+    "name": "Random Gaussian smoothing jitter"
+  },
+  {
+    "id": "augmentation.spectral.local_clip",
+    "family": "augmentation",
+    "page": "aug_local_clip",
+    "name": "Random local 90th-percentile clipping"
+  },
+  {
+    "id": "augmentation.spectral.magnitude_warp",
+    "family": "augmentation",
+    "page": "aug_magnitude_warp",
+    "name": "Smooth multiplicative magnitude warp"
+  },
+  {
+    "id": "augmentation.spectral.unsharp_mask",
+    "family": "augmentation",
+    "page": "aug_unsharp_mask",
+    "name": "Unsharp spectral masking"
+  },
+  {
+    "id": "augmentation.splines.spline_curve_simplification",
+    "family": "augmentation",
+    "page": "aug_spline_curve_simplify",
+    "name": "Curve-control cubic-spline simplification"
+  },
+  {
+    "id": "augmentation.splines.spline_smoothing",
+    "family": "augmentation",
+    "page": "aug_spline_smooth",
+    "name": "Deterministic natural-cubic spline smoothing"
+  },
+  {
+    "id": "augmentation.splines.spline_x_perturbations",
+    "family": "augmentation",
+    "page": "aug_spline_x_perturb",
+    "name": "Spline-based x-axis perturbation"
+  },
+  {
+    "id": "augmentation.splines.spline_x_simplification",
+    "family": "augmentation",
+    "page": "aug_spline_x_simplify",
+    "name": "Cubic-spline reconstruction from sparse x controls"
+  },
+  {
+    "id": "augmentation.splines.spline_y_perturbations",
+    "family": "augmentation",
+    "page": "aug_spline_y_perturb",
+    "name": "Smooth additive spline perturbation"
+  },
+  {
+    "id": "augmentation.wavelength.local_warp",
+    "family": "augmentation",
+    "page": "aug_local_warp",
+    "name": "Piecewise-linear local wavelength warp"
+  },
+  {
+    "id": "augmentation.wavelength.wavelength_shift",
+    "family": "augmentation",
+    "page": "aug_wavelength_shift",
+    "name": "Rigid wavelength-axis shift"
+  },
+  {
+    "id": "augmentation.wavelength.wavelength_stretch",
+    "family": "augmentation",
+    "page": "aug_wavelength_stretch",
+    "name": "Wavelength-axis stretch about its center"
+  },
+  {
+    "id": "diagnostics.adjusted_rand_index",
+    "family": "diagnostics",
+    "page": "diagnostics_adjusted_rand_index",
+    "name": "adjusted rand index"
+  },
+  {
+    "id": "diagnostics.approximate_press",
+    "family": "diagnostics",
+    "page": "approximate_press",
+    "name": "PRESS by leave-one-out refitting"
+  },
+  {
+    "id": "diagnostics.bh_adjust",
+    "family": "diagnostics",
+    "page": "diagnostics_bh_adjust",
+    "name": "bh adjust"
+  },
+  {
+    "id": "diagnostics.cluster_jaccard_matrix",
+    "family": "diagnostics",
+    "page": "diagnostics_cluster_jaccard_matrix",
+    "name": "cluster jaccard matrix"
+  },
+  {
+    "id": "diagnostics.correlation_test",
+    "family": "diagnostics",
+    "page": "diagnostics_correlation_test",
+    "name": "correlation test"
+  },
+  {
+    "id": "diagnostics.energy_distance",
+    "family": "diagnostics",
+    "page": "diagnostics_energy_distance",
+    "name": "energy distance"
+  },
+  {
+    "id": "diagnostics.explain.linear_shap",
+    "family": "diagnostics",
+    "page": "diagnostics_explain_linear_shap",
+    "name": "linear shap"
+  },
+  {
+    "id": "diagnostics.explain.model_agnostic",
+    "family": "diagnostics",
+    "page": "diagnostics_explain_model_agnostic",
+    "name": "model agnostic"
+  },
+  {
+    "id": "diagnostics.explain.tree_shap",
+    "family": "diagnostics",
+    "page": "diagnostics_explain_tree_shap",
+    "name": "tree shap"
+  },
+  {
+    "id": "diagnostics.factor_association_exact",
+    "family": "diagnostics",
+    "page": "diagnostics_factor_association_exact",
+    "name": "factor association exact"
+  },
+  {
+    "id": "diagnostics.group_means",
+    "family": "diagnostics",
+    "page": "diagnostics_group_means",
+    "name": "group means"
+  },
+  {
+    "id": "diagnostics.hdbscan",
+    "family": "diagnostics",
+    "page": "diagnostics_hdbscan",
+    "name": "hdbscan"
+  },
+  {
+    "id": "diagnostics.holm_adjust",
+    "family": "diagnostics",
+    "page": "diagnostics_holm_adjust",
+    "name": "holm adjust"
+  },
+  {
+    "id": "diagnostics.linear_sum_assignment",
+    "family": "diagnostics",
+    "page": "diagnostics_linear_sum_assignment",
+    "name": "linear sum assignment"
+  },
+  {
+    "id": "diagnostics.local_density",
+    "family": "utilities",
+    "page": "diagnostics_local_density",
+    "name": "local density"
+  },
+  {
+    "id": "diagnostics.model_selection",
+    "family": "diagnostics",
+    "page": "one_se_rule",
+    "name": "One-SE rule for component selection"
+  },
+  {
+    "id": "diagnostics.pca_monitor",
+    "family": "diagnostics",
+    "page": "diagnostics_pca_monitor",
+    "name": "pca monitor"
+  },
+  {
+    "id": "diagnostics.pca_reference_qc",
+    "family": "utilities",
+    "page": "diagnostics_pca_reference_qc",
+    "name": "pca reference qc"
+  },
+  {
+    "id": "diagnostics.permanova",
+    "family": "diagnostics",
+    "page": "diagnostics_permanova",
+    "name": "permanova"
+  },
+  {
+    "id": "diagnostics.permdisp",
+    "family": "diagnostics",
+    "page": "diagnostics_permdisp",
+    "name": "permdisp"
+  },
+  {
+    "id": "diagnostics.pls_diagnostics",
+    "family": "diagnostics",
+    "page": "diagnostics_pls_diagnostics",
+    "name": "pls diagnostics"
+  },
+  {
+    "id": "diagnostics.pls_monitoring",
+    "family": "diagnostics",
+    "page": "pls_monitoring",
+    "name": "PLS monitoring (T\u00b2 + Q with control limits)"
+  },
+  {
+    "id": "diagnostics.preflight_qualification",
+    "family": "diagnostics",
+    "page": "diagnostics_preflight_qualification",
+    "name": "preflight qualification"
+  },
+  {
+    "id": "diagnostics.regression_metrics",
+    "family": "diagnostics",
+    "page": "diagnostics_regression_metrics",
+    "name": "regression metrics"
+  },
+  {
+    "id": "diagnostics.regression_scores",
+    "family": "diagnostics",
+    "page": "diagnostics_regression_scores",
+    "name": "regression scores"
+  },
+  {
+    "id": "diagnostics.spectral_events_qc",
+    "family": "utilities",
+    "page": "diagnostics_spectral_events_qc",
+    "name": "spectral events qc"
+  },
+  {
+    "id": "diagnostics.spectral_noise_proxy",
+    "family": "utilities",
+    "page": "diagnostics_spectral_noise_proxy",
+    "name": "spectral noise proxy"
+  },
+  {
+    "id": "diagnostics.spectral_population_events_qc",
+    "family": "utilities",
+    "page": "diagnostics_spectral_population_events_qc",
+    "name": "spectral population events qc"
+  },
+  {
+    "id": "diagnostics.spectral_reference_qc",
+    "family": "utilities",
+    "page": "diagnostics_spectral_reference_qc",
+    "name": "spectral reference qc"
+  },
+  {
+    "id": "diagnostics.variance_components",
+    "family": "diagnostics",
+    "page": "diagnostics_variance_components",
+    "name": "variance components"
+  },
+  {
+    "id": "filters.composite",
+    "family": "filters",
+    "page": "filter_composite",
+    "name": "Boolean composition of sample keep masks"
+  },
+  {
+    "id": "filters.correlation",
+    "family": "filters",
+    "page": "filter_correlation",
+    "name": "Absolute Pearson-correlation feature filter"
+  },
+  {
+    "id": "filters.high_leverage",
+    "family": "filters",
+    "page": "filter_leverage",
+    "name": "Hat-matrix or PCA-score leverage filter"
+  },
+  {
+    "id": "filters.spectral_quality",
+    "family": "filters",
+    "page": "filter_quality",
+    "name": "Rule-based row-level spectral quality filter"
+  },
+  {
+    "id": "filters.variance",
+    "family": "filters",
+    "page": "filter_variance",
+    "name": "Population-variance feature filter"
+  },
+  {
+    "id": "filters.x_outlier",
+    "family": "filters",
+    "page": "filter_x_outlier",
+    "name": "Multistrategy X-space outlier filter"
+  },
+  {
+    "id": "filters.y_outlier",
+    "family": "filters",
+    "page": "filter_y_outlier",
+    "name": "Univariate target outlier filter"
+  },
+  {
+    "id": "model_selection.fanova",
+    "family": "utilities",
+    "page": "model_selection_fanova",
+    "name": "fanova"
+  },
+  {
+    "id": "model_selection.mixed_effects",
+    "family": "utilities",
+    "page": "model_selection_mixed_effects",
+    "name": "mixed effects"
+  },
+  {
+    "id": "model_selection.normalize_loss",
+    "family": "utilities",
+    "page": "model_selection_normalize_loss",
+    "name": "normalize loss"
+  },
+  {
+    "id": "model_selection.ranking",
+    "family": "utilities",
+    "page": "model_selection_ranking",
+    "name": "ranking"
+  },
+  {
+    "id": "model_selection.relative_gain",
+    "family": "utilities",
+    "page": "model_selection_relative_gain",
+    "name": "relative gain"
+  },
+  {
+    "id": "models.classification.pls_lda",
+    "family": "models",
+    "page": "pls_lda",
+    "name": "PLS-LDA"
+  },
+  {
+    "id": "models.classification.pls_logistic",
+    "family": "models",
+    "page": "pls_logistic",
+    "name": "PLS-logistic regression"
+  },
+  {
+    "id": "models.classification.pls_qda",
+    "family": "models",
+    "page": "pls_qda",
+    "name": "PLS-QDA"
+  },
+  {
+    "id": "models.ensembles.bagging_pls",
+    "family": "models",
+    "page": "bagging_pls",
+    "name": "Bagging PLS"
+  },
+  {
+    "id": "models.ensembles.boosting_pls",
+    "family": "models",
+    "page": "boosting_pls",
+    "name": "Boosting PLS"
+  },
+  {
+    "id": "models.ensembles.moment_stack",
+    "family": "models",
+    "page": "models_ensembles_moment_stack",
+    "name": "moment stack"
+  },
+  {
+    "id": "models.ensembles.random_subspace_pls",
+    "family": "models",
+    "page": "random_subspace_pls",
+    "name": "Random-subspace PLS"
+  },
+  {
+    "id": "models.heads.pls_cox",
+    "family": "models",
+    "page": "pls_cox",
+    "name": "Deviance-residual PLS-Cox regression"
+  },
+  {
+    "id": "models.heads.pls_glm",
+    "family": "models",
+    "page": "pls_glm",
+    "name": "PLS generalized linear regression"
+  },
+  {
+    "id": "models.local.lw_pls",
+    "family": "models",
+    "page": "lw_pls",
+    "name": "Locally-Weighted PLS (LW-PLS)"
+  },
+  {
+    "id": "models.multiblock.mb_pls",
+    "family": "models",
+    "page": "mb_pls",
+    "name": "Multi-block PLS (Westerhuis 1998)"
+  },
+  {
+    "id": "models.multiblock.mir_pls",
+    "family": "models",
+    "page": "mir_pls",
+    "name": "MIR-PLS inverse-regression variant"
+  },
+  {
+    "id": "models.multiblock.o2pls",
+    "family": "models",
+    "page": "o2pls",
+    "name": "O2-PLS (two-way orthogonal)"
+  },
+  {
+    "id": "models.multiblock.on_pls",
+    "family": "models",
+    "page": "on_pls",
+    "name": "OnPLS (Orthogonal N-block PLS)"
+  },
+  {
+    "id": "models.multiblock.rosa",
+    "family": "models",
+    "page": "rosa",
+    "name": "ROSA (Response-Oriented Sequential Alternation)"
+  },
+  {
+    "id": "models.multiblock.so_pls",
+    "family": "models",
+    "page": "so_pls",
+    "name": "Sequential and Orthogonalised PLS (SO-PLS)"
+  },
+  {
+    "id": "models.neural.multibranch_regressor",
+    "family": "models",
+    "page": "models_neural_multibranch_regressor",
+    "name": "multibranch regressor"
+  },
+  {
+    "id": "models.pls.cppls",
+    "family": "models",
+    "page": "cppls",
+    "name": "Canonical Powered PLS (CPPLS)"
+  },
+  {
+    "id": "models.pls.kernel",
+    "family": "models",
+    "page": "kernel_pls_rbf",
+    "name": "Kernel PLS (Rosipal & Trejo 2001)"
+  },
+  {
+    "id": "models.pls.opls",
+    "family": "models",
+    "page": "opls",
+    "name": "Orthogonal PLS (OPLS)"
+  },
+  {
+    "id": "models.pls.pcr",
+    "family": "models",
+    "page": "pcr",
+    "name": "Principal Components Regression"
+  },
+  {
+    "id": "models.pls.pls_fit_simple",
+    "family": "models",
+    "page": "pls",
+    "name": "PLS regression (SIMPLS)"
+  },
+  {
+    "id": "models.pls.pls_regression",
+    "family": "models",
+    "page": "models_pls_pls_regression",
+    "name": "pls regression"
+  },
+  {
+    "id": "models.regularized.continuum_regression",
+    "family": "models",
+    "page": "continuum_regression",
+    "name": "Continuum Regression (Stone & Brooks 1990)"
+  },
+  {
+    "id": "models.regularized.ridge",
+    "family": "models",
+    "page": "models_regularized_ridge",
+    "name": "ridge"
+  },
+  {
+    "id": "models.regularized.ridge_pls",
+    "family": "models",
+    "page": "ridge_pls",
+    "name": "Ridge-augmented PLS"
+  },
+  {
+    "id": "models.regularized.robust_pls",
+    "family": "models",
+    "page": "robust_pls",
+    "name": "Robust PLS (Partial Robust M-regression)"
+  },
+  {
+    "id": "models.regularized.weighted_pls",
+    "family": "models",
+    "page": "weighted_pls",
+    "name": "Sample-weighted PLS"
+  },
+  {
+    "id": "models.sparse.fused_sparse_pls",
+    "family": "models",
+    "page": "fused_sparse_pls",
+    "name": "Fused-sparse PLS"
+  },
+  {
+    "id": "models.sparse.group_sparse_pls",
+    "family": "models",
+    "page": "group_sparse_pls",
+    "name": "Group-sparse PLS (Liquet 2016)"
+  },
+  {
+    "id": "models.sparse.sparse_pls_da",
+    "family": "models",
+    "page": "sparse_pls_da",
+    "name": "Sparse PLS-DA (L\u00ea Cao 2008)"
+  },
+  {
+    "id": "models.sparse.sparse_simpls",
+    "family": "models",
+    "page": "sparse_simpls",
+    "name": "Sparse SIMPLS (Chun & Kele\u015f 2010)"
+  },
+  {
+    "id": "models.specialized.ecr",
+    "family": "models",
+    "page": "ecr",
+    "name": "ECR \u2014 Elastic Component Regression"
+  },
+  {
+    "id": "models.specialized.gpr_pls",
+    "family": "models",
+    "page": "gpr_pls",
+    "name": "Gaussian Process on PLS scores"
+  },
+  {
+    "id": "models.specialized.missing_aware_nipals",
+    "family": "models",
+    "page": "missing_aware_nipals",
+    "name": "Missing-aware NIPALS"
+  },
+  {
+    "id": "models.specialized.recursive",
+    "family": "models",
+    "page": "recursive_pls",
+    "name": "Recursive (moving-window) PLS"
+  },
+  {
+    "id": "models.specialized.tensor_pls",
+    "family": "models",
+    "page": "n_pls",
+    "name": "N-way PLS (Trilinear PLS, Bro 1996)"
+  },
+  {
+    "id": "models.transfer.di_pls",
+    "family": "models",
+    "page": "di_pls",
+    "name": "Domain-Invariant PLS (di-PLS)"
+  },
+  {
+    "id": "models.transfer.ds",
+    "family": "models",
+    "page": "ds",
+    "name": "Direct Standardisation"
+  },
+  {
+    "id": "models.transfer.pds",
+    "family": "models",
+    "page": "pds",
+    "name": "Piecewise Direct Standardisation"
+  },
+  {
+    "id": "preprocessing.alignment.cow_align",
+    "family": "preprocessing",
+    "page": "pp_cow_align",
+    "name": "Correlation optimized warping (COW)"
+  },
+  {
+    "id": "preprocessing.alignment.dtw_align",
+    "family": "preprocessing",
+    "page": "pp_dtw_align",
+    "name": "Dynamic time warping spectral alignment"
+  },
+  {
+    "id": "preprocessing.alignment.icoshift_align",
+    "family": "preprocessing",
+    "page": "pp_icoshift_align",
+    "name": "Interval correlation optimized shifting (icoshift-style)"
+  },
+  {
+    "id": "preprocessing.alignment.xcorr_align",
+    "family": "preprocessing",
+    "page": "pp_xcorr_align",
+    "name": "Whole-spectrum cross-correlation alignment"
+  },
+  {
+    "id": "preprocessing.baselines.airpls",
+    "family": "preprocessing",
+    "page": "pp_airpls",
+    "name": "Adaptive iteratively reweighted penalized least squares (airPLS)"
+  },
+  {
+    "id": "preprocessing.baselines.arpls",
+    "family": "preprocessing",
+    "page": "pp_arpls",
+    "name": "Asymmetrically reweighted penalized least squares (arPLS)"
+  },
+  {
+    "id": "preprocessing.baselines.asls",
+    "family": "preprocessing",
+    "page": "pp_asls",
+    "name": "Asymmetric least-squares baseline correction (AsLS)"
+  },
+  {
+    "id": "preprocessing.baselines.beads",
+    "family": "preprocessing",
+    "page": "pp_beads",
+    "name": "Baseline estimation and denoising with sparsity (BEADS)"
+  },
+  {
+    "id": "preprocessing.baselines.detrend",
+    "family": "preprocessing",
+    "page": "pp_detrend",
+    "name": "Polynomial spectral detrending"
+  },
+  {
+    "id": "preprocessing.baselines.iasls",
+    "family": "preprocessing",
+    "page": "pp_iasls",
+    "name": "Improved asymmetric least-squares baseline correction (IAsLS)"
+  },
+  {
+    "id": "preprocessing.baselines.imodpoly",
+    "family": "preprocessing",
+    "page": "pp_imodpoly",
+    "name": "Improved modified-polynomial baseline correction (IModPoly)"
+  },
+  {
+    "id": "preprocessing.baselines.modpoly",
+    "family": "preprocessing",
+    "page": "pp_modpoly",
+    "name": "Modified-polynomial baseline correction (ModPoly)"
+  },
+  {
+    "id": "preprocessing.baselines.rolling_ball",
+    "family": "preprocessing",
+    "page": "pp_rolling_ball",
+    "name": "Rolling-ball morphological baseline correction"
+  },
+  {
+    "id": "preprocessing.baselines.saps",
+    "family": "preprocessing",
+    "page": "pp_saps",
+    "name": "Score-augmented projection standardization (SAPS)"
+  },
+  {
+    "id": "preprocessing.baselines.snip",
+    "family": "preprocessing",
+    "page": "pp_snip",
+    "name": "Statistics-sensitive nonlinear iterative peak clipping (SNIP)"
+  },
+  {
+    "id": "preprocessing.derivatives.derivate",
+    "family": "preprocessing",
+    "page": "pp_derivate",
+    "name": "Order-$d$ finite-difference derivative"
+  },
+  {
+    "id": "preprocessing.derivatives.first_derivative",
+    "family": "preprocessing",
+    "page": "pp_first_derivative",
+    "name": "Shape-preserving first numerical derivative"
+  },
+  {
+    "id": "preprocessing.derivatives.norris_williams",
+    "family": "preprocessing",
+    "page": "pp_norris_williams",
+    "name": "Norris\u2013Williams segment-gap derivative"
+  },
+  {
+    "id": "preprocessing.derivatives.savitzky_golay",
+    "family": "preprocessing",
+    "page": "pp_savgol",
+    "name": "Savitzky\u2013Golay smoothing and differentiation"
+  },
+  {
+    "id": "preprocessing.derivatives.second_derivative",
+    "family": "preprocessing",
+    "page": "pp_second_derivative",
+    "name": "Shape-preserving second numerical derivative"
+  },
+  {
+    "id": "preprocessing.feature_selection.flexible_pca",
+    "family": "preprocessing",
+    "page": "pp_flex_pca",
+    "name": "Flexible principal component analysis"
+  },
+  {
+    "id": "preprocessing.feature_selection.flexible_svd",
+    "family": "preprocessing",
+    "page": "pp_flex_svd",
+    "name": "Flexible truncated singular-value decomposition"
+  },
+  {
+    "id": "preprocessing.feature_selection.spectral_encoding",
+    "family": "preprocessing",
+    "page": "preprocessing_feature_selection_spectral_encoding",
+    "name": "spectral encoding"
+  },
+  {
+    "id": "preprocessing.orthogonalization.epo",
+    "family": "preprocessing",
+    "page": "pp_epo",
+    "name": "External parameter orthogonalization (EPO)"
+  },
+  {
+    "id": "preprocessing.orthogonalization.osc",
+    "family": "preprocessing",
+    "page": "pp_osc",
+    "name": "Orthogonal signal correction (OSC)"
+  },
+  {
+    "id": "preprocessing.resampling.axis_unit_conversion",
+    "family": "preprocessing",
+    "page": "preprocessing_resampling_axis_unit_conversion",
+    "name": "axis unit conversion"
+  },
+  {
+    "id": "preprocessing.resampling.crop",
+    "family": "preprocessing",
+    "page": "pp_crop",
+    "name": "Wavelength-column cropping"
+  },
+  {
+    "id": "preprocessing.resampling.kbins_discretizer",
+    "family": "preprocessing",
+    "page": "pp_kbins_disc",
+    "name": "Per-feature integer k-bin discretization"
+  },
+  {
+    "id": "preprocessing.resampling.range_discretizer",
+    "family": "preprocessing",
+    "page": "pp_range_disc",
+    "name": "Fixed-edge range discretization"
+  },
+  {
+    "id": "preprocessing.resampling.resample_transformer",
+    "family": "preprocessing",
+    "page": "pp_resample",
+    "name": "Fixed-length normalized-axis resampling"
+  },
+  {
+    "id": "preprocessing.resampling.resampler",
+    "family": "preprocessing",
+    "page": "pp_resampler",
+    "name": "Wavelength-grid resampler"
+  },
+  {
+    "id": "preprocessing.scaling.baseline",
+    "family": "preprocessing",
+    "page": "pp_baseline",
+    "name": "Training-set column mean centering"
+  },
+  {
+    "id": "preprocessing.scaling.block_rms",
+    "family": "preprocessing",
+    "page": "preprocessing_scaling_block_rms",
+    "name": "block rms"
+  },
+  {
+    "id": "preprocessing.scaling.log_transform",
+    "family": "preprocessing",
+    "page": "pp_log",
+    "name": "Element-wise logarithmic transform"
+  },
+  {
+    "id": "preprocessing.scaling.normalize",
+    "family": "preprocessing",
+    "page": "pp_normalize",
+    "name": "Column-wise normalization"
+  },
+  {
+    "id": "preprocessing.scaling.row_l2_normalize",
+    "family": "preprocessing",
+    "page": "preprocessing_scaling_row_l2_normalize",
+    "name": "row l2 normalize"
+  },
+  {
+    "id": "preprocessing.scaling.simple_scale",
+    "family": "preprocessing",
+    "page": "pp_simple_scale",
+    "name": "Column-wise min\u2013max scaling to [0, 1]"
+  },
+  {
+    "id": "preprocessing.scaling.standard_scale",
+    "family": "preprocessing",
+    "page": "preprocessing_scaling_standard_scale",
+    "name": "standard scale"
+  },
+  {
+    "id": "preprocessing.scatter.area_normalization",
+    "family": "preprocessing",
+    "page": "pp_area",
+    "name": "Area normalization"
+  },
+  {
+    "id": "preprocessing.scatter.emsc",
+    "family": "preprocessing",
+    "page": "pp_emsc",
+    "name": "Extended multiplicative scatter correction (EMSC)"
+  },
+  {
+    "id": "preprocessing.scatter.local_centering",
+    "family": "preprocessing",
+    "page": "pp_local_centering",
+    "name": "Source-to-target local centering"
+  },
+  {
+    "id": "preprocessing.scatter.local_snv",
+    "family": "preprocessing",
+    "page": "pp_lsnv",
+    "name": "Local standard normal variate (LSNV)"
+  },
+  {
+    "id": "preprocessing.scatter.localized_msc",
+    "family": "preprocessing",
+    "page": "pp_localized_msc",
+    "name": "Localized moving-window multiplicative scatter correction"
+  },
+  {
+    "id": "preprocessing.scatter.msc",
+    "family": "preprocessing",
+    "page": "pp_msc",
+    "name": "Multiplicative scatter correction (MSC)"
+  },
+  {
+    "id": "preprocessing.scatter.piecewise_msc",
+    "family": "preprocessing",
+    "page": "pp_piecewise_msc",
+    "name": "Piecewise multiplicative scatter correction"
+  },
+  {
+    "id": "preprocessing.scatter.piecewise_snv",
+    "family": "preprocessing",
+    "page": "pp_piecewise_snv",
+    "name": "Piecewise standard normal variate"
+  },
+  {
+    "id": "preprocessing.scatter.robust_snv",
+    "family": "preprocessing",
+    "page": "pp_rnv",
+    "name": "Robust normal variate (RNV)"
+  },
+  {
+    "id": "preprocessing.scatter.snv",
+    "family": "preprocessing",
+    "page": "pp_snv",
+    "name": "Standard normal variate (SNV)"
+  },
+  {
+    "id": "preprocessing.scatter.vsn",
+    "family": "preprocessing",
+    "page": "pp_vsn",
+    "name": "Variable-sorting normalization (VSN-style weighted SNV)"
+  },
+  {
+    "id": "preprocessing.scatter.weighted_snv",
+    "family": "preprocessing",
+    "page": "pp_weighted_snv",
+    "name": "Weighted standard normal variate"
+  },
+  {
+    "id": "preprocessing.signal_conversion.fraction_to_percent",
+    "family": "preprocessing",
+    "page": "pp_frac_to_pct",
+    "name": "Fraction-to-percent signal conversion"
+  },
+  {
+    "id": "preprocessing.signal_conversion.from_absorbance",
+    "family": "preprocessing",
+    "page": "pp_from_absorbance",
+    "name": "Absorbance-to-reflectance/transmittance conversion"
+  },
+  {
+    "id": "preprocessing.signal_conversion.from_kubelka_munk",
+    "family": "preprocessing",
+    "page": "preprocessing_signal_conversion_from_kubelka_munk",
+    "name": "from kubelka munk"
+  },
+  {
+    "id": "preprocessing.signal_conversion.kubelka_munk",
+    "family": "preprocessing",
+    "page": "pp_kubelka_munk",
+    "name": "Kubelka\u2013Munk remission transform"
+  },
+  {
+    "id": "preprocessing.signal_conversion.percent_to_fraction",
+    "family": "preprocessing",
+    "page": "pp_pct_to_frac",
+    "name": "Percent-to-fraction signal conversion"
+  },
+  {
+    "id": "preprocessing.signal_conversion.reflectance_from_references",
+    "family": "preprocessing",
+    "page": "preprocessing_signal_conversion_reflectance_from_references",
+    "name": "reflectance from references"
+  },
+  {
+    "id": "preprocessing.signal_conversion.splice_correction",
+    "family": "preprocessing",
+    "page": "preprocessing_signal_conversion_splice_correction",
+    "name": "splice correction"
+  },
+  {
+    "id": "preprocessing.signal_conversion.to_absorbance",
+    "family": "preprocessing",
+    "page": "pp_to_absorbance",
+    "name": "Reflectance/transmittance-to-absorbance conversion"
+  },
+  {
+    "id": "preprocessing.smoothing.gaussian",
+    "family": "preprocessing",
+    "page": "pp_gaussian",
+    "name": "Gaussian smoothing and derivative filtering"
+  },
+  {
+    "id": "preprocessing.specialized.fck_static",
+    "family": "preprocessing",
+    "page": "pp_fck_static",
+    "name": "Static fractional convolutional-kernel bank"
+  },
+  {
+    "id": "preprocessing.transfer.direct_standardization",
+    "family": "preprocessing",
+    "page": "pp_direct_standardization",
+    "name": "Direct standardization (DS)"
+  },
+  {
+    "id": "preprocessing.transfer.piecewise_direct_standardization",
+    "family": "preprocessing",
+    "page": "pp_piecewise_direct_standardization",
+    "name": "Piecewise direct standardization (PDS)"
+  },
+  {
+    "id": "preprocessing.transfer.robust_direct_standardization",
+    "family": "preprocessing",
+    "page": "pp_robust_direct_standardization",
+    "name": "Trimmed robust direct standardization"
+  },
+  {
+    "id": "preprocessing.transfer.slope_bias",
+    "family": "preprocessing",
+    "page": "pp_slope_bias",
+    "name": "Slope-and-bias prediction correction"
+  },
+  {
+    "id": "preprocessing.wavelets.haar",
+    "family": "preprocessing",
+    "page": "pp_haar",
+    "name": "Single-level Haar discrete wavelet transform"
+  },
+  {
+    "id": "preprocessing.wavelets.wavelet",
+    "family": "preprocessing",
+    "page": "pp_wavelet",
+    "name": "Single-level discrete wavelet coefficient transform"
+  },
+  {
+    "id": "preprocessing.wavelets.wavelet_denoise",
+    "family": "preprocessing",
+    "page": "pp_wavelet_denoise",
+    "name": "Multilevel wavelet VisuShrink denoising"
+  },
+  {
+    "id": "preprocessing.wavelets.wavelet_features",
+    "family": "preprocessing",
+    "page": "pp_wavelet_features",
+    "name": "Multilevel wavelet summary features"
+  },
+  {
+    "id": "preprocessing.wavelets.wavelet_pca",
+    "family": "preprocessing",
+    "page": "pp_wavelet_pca",
+    "name": "PCA of multilevel wavelet coefficients"
+  },
+  {
+    "id": "preprocessing.wavelets.wavelet_svd",
+    "family": "preprocessing",
+    "page": "pp_wavelet_svd",
+    "name": "Truncated SVD of multilevel wavelet coefficients"
+  },
+  {
+    "id": "selection.bipls",
+    "family": "selection",
+    "page": "bipls_select",
+    "name": "biPLS \u2014 Backward Interval PLS"
+  },
+  {
+    "id": "selection.bve",
+    "family": "selection",
+    "page": "bve_select",
+    "name": "BVE \u2014 Backward Variable Elimination"
+  },
+  {
+    "id": "selection.cars",
+    "family": "selection",
+    "page": "cars_select",
+    "name": "CARS \u2014 Competitive Adaptive Reweighted Sampling"
+  },
+  {
+    "id": "selection.emcuve",
+    "family": "selection",
+    "page": "emcuve_select",
+    "name": "EMCUVE \u2014 Ensemble MC-UVE"
+  },
+  {
+    "id": "selection.ga",
+    "family": "selection",
+    "page": "ga_select",
+    "name": "GA-PLS \u2014 Genetic Algorithm variable selection"
+  },
+  {
+    "id": "selection.interval",
+    "family": "selection",
+    "page": "interval_generator",
+    "name": "Fixed and overlapping interval expansion"
+  },
+  {
+    "id": "selection.ipw",
+    "family": "selection",
+    "page": "ipw_select",
+    "name": "IPW \u2014 Iterative Predictor Weighting"
+  },
+  {
+    "id": "selection.irf",
+    "family": "selection",
+    "page": "irf_select",
+    "name": "Interval Random Frog (IRF) selection"
+  },
+  {
+    "id": "selection.iriv",
+    "family": "selection",
+    "page": "iriv_select",
+    "name": "IRIV \u2014 Iteratively Retaining Informative Variables"
+  },
+  {
+    "id": "selection.pso",
+    "family": "selection",
+    "page": "pso_select",
+    "name": "PSO-PLS \u2014 Particle Swarm Optimisation"
+  },
+  {
+    "id": "selection.random_frog",
+    "family": "selection",
+    "page": "random_frog_select",
+    "name": "Random Frog"
+  },
+  {
+    "id": "selection.randomization",
+    "family": "selection",
+    "page": "randomization_select",
+    "name": "Randomisation test (Y-permutation)"
+  },
+  {
+    "id": "selection.rep",
+    "family": "selection",
+    "page": "rep_select",
+    "name": "REP \u2014 Recursive Elimination of Predictors"
+  },
+  {
+    "id": "selection.scars",
+    "family": "selection",
+    "page": "scars_select",
+    "name": "SCARS \u2014 Stability-CARS"
+  },
+  {
+    "id": "selection.shaving",
+    "family": "selection",
+    "page": "shaving_select",
+    "name": "Shaving (recursive elimination)"
+  },
+  {
+    "id": "selection.sipls",
+    "family": "selection",
+    "page": "sipls_select",
+    "name": "siPLS \u2014 Synergy Interval PLS"
+  },
+  {
+    "id": "selection.spa",
+    "family": "selection",
+    "page": "spa_select",
+    "name": "SPA \u2014 Successive Projections Algorithm"
+  },
+  {
+    "id": "selection.st",
+    "family": "selection",
+    "page": "st_select",
+    "name": "ST-PLS \u2014 Score Threshold selection"
+  },
+  {
+    "id": "selection.stability",
+    "family": "selection",
+    "page": "stability_select",
+    "name": "MC-UVE (Monte-Carlo coefficient stability)"
+  },
+  {
+    "id": "selection.t2",
+    "family": "selection",
+    "page": "t2_select",
+    "name": "Hotelling T\u00b2 loading selection"
+  },
+  {
+    "id": "selection.uve",
+    "family": "selection",
+    "page": "uve_select",
+    "name": "UVE \u2014 Uninformative Variable Elimination"
+  },
+  {
+    "id": "selection.variable_select",
+    "family": "selection",
+    "page": "variable_select_vip",
+    "name": "VIP (Variable Importance in Projection)"
+  },
+  {
+    "id": "selection.vip_spa",
+    "family": "selection",
+    "page": "vip_spa_select",
+    "name": "VIP-seeded SPA"
+  },
+  {
+    "id": "selection.vissa",
+    "family": "selection",
+    "page": "vissa_select",
+    "name": "VISSA \u2014 Variable Iterative Space-Shrinkage"
+  },
+  {
+    "id": "selection.wvc",
+    "family": "selection",
+    "page": "wvc_select",
+    "name": "WVC \u2014 Weighted Variable Contribution"
+  },
+  {
+    "id": "selection.wvc_threshold",
+    "family": "selection",
+    "page": "wvc_threshold_select",
+    "name": "WVC-threshold selection"
+  },
+  {
+    "id": "splitters.binned_strat_group_kfold",
+    "family": "splitters",
+    "page": "split_binned_strat_group_kfold",
+    "name": "Binned, group-preserving round-robin folds"
+  },
+  {
+    "id": "splitters.kbins_stratified",
+    "family": "splitters",
+    "page": "split_kbins_stratified",
+    "name": "Continuous-target binned stratified split"
+  },
+  {
+    "id": "splitters.kennard_stone",
+    "family": "splitters",
+    "page": "split_kennard_stone",
+    "name": "Kennard\u2013Stone maximin calibration split"
+  },
+  {
+    "id": "splitters.kmeans",
+    "family": "splitters",
+    "page": "split_kmeans",
+    "name": "K-means++ representative-sample split"
+  },
+  {
+    "id": "splitters.split_splitter",
+    "family": "splitters",
+    "page": "split_split_splitter",
+    "name": "SPlit sequential data-twinning split"
+  },
+  {
+    "id": "splitters.spxy",
+    "family": "splitters",
+    "page": "split_spxy",
+    "name": "SPXY joint X\u2013Y maximin split"
+  },
+  {
+    "id": "splitters.spxy_fold",
+    "family": "splitters",
+    "page": "split_spxy_fold",
+    "name": "Alternating maximin SPXY K-fold assignment"
+  },
+  {
+    "id": "splitters.spxy_g_fold",
+    "family": "splitters",
+    "page": "split_spxy_g_fold",
+    "name": "Group-preserving SPXY K-fold assignment"
+  },
+  {
+    "id": "splitters.systematic_circular",
+    "family": "splitters",
+    "page": "split_systematic_circular",
+    "name": "Systematic circular sampling over sorted targets"
+  },
+  {
+    "id": "utilities.finite_column_quantiles",
+    "family": "utilities",
+    "page": "utilities_finite_column_quantiles",
+    "name": "finite column quantiles"
+  },
+  {
+    "id": "utilities.hotelling_t2",
+    "family": "utilities",
+    "page": "utilities_hotelling_t2",
+    "name": "hotelling t2"
+  },
+  {
+    "id": "utilities.moments",
+    "family": "utilities",
+    "page": "utilities_moments",
+    "name": "moments"
+  },
+  {
+    "id": "utilities.q_residuals",
+    "family": "utilities",
+    "page": "utilities_q_residuals",
+    "name": "q residuals"
+  },
+  {
+    "id": "utilities.ragged_summary",
+    "family": "utilities",
+    "page": "utilities_ragged_summary",
+    "name": "ragged summary"
+  },
+  {
+    "id": "utilities.signal_type_detector",
+    "family": "utilities",
+    "page": "utilities_signal_type_detector",
+    "name": "signal type detector"
+  },
+  {
+    "id": "utilities.sweep",
+    "family": "utilities",
+    "page": "utilities_sweep",
+    "name": "sweep"
+  },
+  {
+    "id": "utilities.transfer_metrics",
+    "family": "utilities",
+    "page": "utilities_transfer_metrics",
+    "name": "transfer metrics"
+  }
+]

@@ -154,7 +154,7 @@ parity-paper-only:
 # ---------------------------------------------------------------------------
 .PHONY: docs-refresh docs-html
 
-docs-refresh:  ## Rebuild all doc artifacts from benchmarks/cross_binding/results
+docs-refresh:  ## Regenerate catalog pages from versioned scientific records
 	scripts/refresh_docs.sh
 
 docs-html:

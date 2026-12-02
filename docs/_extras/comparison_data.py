@@ -1,0 +1,164 @@
+"""Project archived Methods evidence into the shared comparison table.
+
+The May snapshot assigns software versions per column. A later row-specific
+measurement must carry its own version and must never inherit these values.
+"""
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from pathlib import Path
+
+BUILD_NAMES = {
+    "pls4all.cpp.native": "Portable CPU", "pls4all.cpp.blas": "BLAS",
+    "pls4all.cpp.omp": "OpenMP", "pls4all.cpp.blas+omp": "BLAS + OpenMP",
+}
+OUTCOMES = {
+    "exact": "Match", "cross_check": "Informational", "not_run": "Not run",
+    "not_available": "Unavailable", "divergent": "Diverged", "drift": "Drift",
+    "error": "Error", "self": "Reference",
+}
+
+
+def _measurement(column, cell, version_metadata):
+    key = column["id"]
+    metadata = dict(part.strip().split("=", 1) for part in version_metadata.split(";") if "=" in part)
+    external = column["kind"] == "external"
+    name = BUILD_NAMES.get(key, (metadata.get("reference_library") if external else None) or column["short"])
+    lang = column["lang"]
+    gate = "reference_parity" if key in BUILD_NAMES or column["kind"] == "external" else "binding_parity"
+    status = cell.get(gate) or cell.get("parity")
+    result = {"name": name, "language": lang, "status": OUTCOMES.get(status, status or "Unrecorded")}
+    version = (metadata.get("reference_version") if external else None) or metadata.get("libn4m") or metadata.get("pls4all")
+    if version:
+        result["version"] = f"{version} (column record)"
+    if cell.get("ms") is not None:
+        result["milliseconds"] = cell["ms"]
+    if cell.get("timing_statistic"):
+        result["statistic"] = cell["timing_statistic"]
+    if cell.get("n_runs") is not None:
+        result["samples"] = cell["n_runs"]
+    if cell.get("reason") or cell.get("divergence_note"):
+        result["note"] = cell.get("reason") or cell["divergence_note"]
+    basis = cell.get("divergence_basis")
+    if cell.get("divergence") is not None and basis in {"binding", "reference", "cross_check"}:
+        metric = {"rmse": "rel. RMSE", "jaccard": "Jaccard"}.get(cell["divergence_metric"], cell["divergence_metric"])
+        delta = {"value": cell["divergence"], "metric": metric}
+        if basis == "reference" and cell.get("reference_parity_tolerance") is not None:
+            delta["tolerance"] = cell["reference_parity_tolerance"]
+        result["nativeDelta" if basis == "binding" else "referenceDelta"] = delta
+    return result
+
+
+def _scenario(row, columns, versions):
+    cells = row["cells"]
+    ref = cells.get("__reference", {})
+    source = ref.get("ref_of")
+    records = {key: _measurement(columns[key], cell, versions.get(key, ""))
+               for key, cell in cells.items() if key != "__reference" and key in columns}
+    # Select a named build with actual evidence. Never relabel a BLAS measurement as scalar.
+    builds = [key for key in BUILD_NAMES if key in records]
+    native = next((key for key in builds if "milliseconds" in records[key] or "referenceDelta" in records[key]), None)
+    if native is None:
+        native = next((key for key in builds if cells[key].get("ok")), None)
+    libraries = []
+    variants = []
+    for key, measure in records.items():
+        if key in (native, source, "pls4all.registry"):
+            continue
+        (libraries if columns[key]["kind"] == "external" else variants).append(measure)
+    for name, lang in [("Rust binding", "Rust"), ("JS / WASM binding", "JavaScript"), ("LAPACKE path", "C++")]:
+        variants.append({"name": name, "language": lang, "status": "No record in archive"})
+    n, p, threads = row["n"], row["p"], row["threads"]
+    s = {"id": f"{row['algo']}-{n}x{p}-t{threads}",
+         "label": f"{row['algo']} · {n} × {p} · {threads} thread" + ("s" if threads != 1 else ""),
+         "libraries": libraries, "variants": variants}
+    if native:
+        s["native"] = records[native]
+    if source and source in columns:
+        merged = {**cells.get(source, {}), **ref}
+        s["reference"] = {**_measurement(columns[source], merged, versions.get(source, "")), "status": "Reference"}
+    return s
+
+
+def build_comparison(docs: Path, snapshot: dict) -> dict:
+    """Join through the generated scientific page map, preserving archived operation IDs."""
+    index = json.loads((docs / "methods/comparison-index.json").read_text(encoding="utf-8"))
+    by_page = defaultdict(list)
+    for entry in index:
+        by_page[entry["page"]].append(entry)
+    methods = {}
+    for entry in index:
+        key = entry["id"]
+        methods[key] = {"id": key, "name": entry["name"],
+                        "family": entry["family"], "documentation": f"methods/{entry['page']}.html", "scenarios": []}
+    cols = {col["id"]: col for col in snapshot["columns"]}
+    for row in snapshot["rows"]:
+        algo = row["algo"]
+        page = snapshot["algo_has_doc"].get(algo)
+        matching = by_page[page]
+        if len(matching) == 1:
+            method = methods[matching[0]["id"]]
+        else:
+            key = f"archive.{algo}"
+            method = methods.setdefault(key, {"id": key, "name": algo, "family": "Archived operations", "scenarios": [],
+                                              "evidenceNote": "Historical operation ID. A unique current catalog ID is unconfirmed."})
+            if page:
+                method["documentation"] = f"methods/{page}.html"
+        method["scenarios"].append(_scenario(row, cols, snapshot["versions"]))
+    # Start with the project's headline PLS comparison, then measured methods and the catalog.
+    ordered = sorted(methods.values(), key=lambda m: (m["id"] != "models.pls.pls_fit_simple", not m["scenarios"], m["name"], m["id"]))
+    aliases = {s["id"].rsplit("-", 2)[0]: method["id"] for method in ordered for s in method["scenarios"]}
+    return {"schema": 1, "aliases": aliases, "date": snapshot["generated_at"], "catalogCount": len(index),
+            "scenarioCount": len(snapshot["rows"]), "methods": ordered}
+
+
+def build_predict_comparison(docs: Path, evidence: dict) -> dict:
+    """Present the fit/predict protocol, retaining distinct reference and native comparisons."""
+    if evidence["schema_version"] != 1:
+        raise ValueError("Unsupported prediction evidence schema")
+    index = json.loads((docs / "methods/comparison-index.json").read_text())
+    methods = {m["id"]: {"id": m["id"], "name": m["name"],
+                          "family": m["family"], "documentation": f"methods/{m['page']}.html", "scenarios": []} for m in index}
+    if len(methods) != len(index):
+        raise ValueError("Prediction evidence requires unique method IDs")
+    for cell in evidence["cells"]:
+        case = cell["scenario"]
+        measurements = {}
+        for key, op in cell["operands"].items():
+            m = {"name": op.get("library", key), "language": op.get("language", "Unrecorded"), "status": op["status"]}
+            if op.get("version"):
+                m["version"] = op["version"]
+            notes = [op.get("predict_symbol"), op.get("reason")]
+            timing = op.get("timing")
+            if timing:
+                if timing["unit"] != "ms":
+                    raise ValueError("Unsupported timing unit")
+                m.update(milliseconds=timing["value"], statistic=timing["statistic"], samples=timing["sample_count"])
+                notes.append(timing["scope"])
+            if op.get("score") and op["score"].get("value") is not None:
+                score = op["score"]
+                m["score"] = {"value": score["value"], "metric": f"{score['metric']} ({score['unit']})"}
+            m["note"] = " · ".join(filter(None, notes))
+            measurements[key] = m
+        for cmp in cell["comparisons"]:
+            left = measurements[cmp["left"]]
+            if cmp["right"] not in {"native_c_abi", "sklearn"}:
+                raise ValueError(f"Unknown comparison operand {cmp['right']}")
+            field = "nativeDelta" if cmp["right"] == "native_c_abi" else "referenceDelta"
+            if cmp.get("value") is not None:
+                left[field] = {"value": cmp["value"], "metric": cmp["metric"], "tolerance": cmp["tolerance"]}
+            verdict = f"{cmp['right']}: {cmp['status']}"
+            left["status"] = f"{left['status']} · {verdict}"
+        # These v1 prediction profiles call the model lifecycle; the catalog
+        # also has a distinct direct SIMPLS procedure.
+        method_id = cell.get("catalog_id") or {"pls": "models.pls.pls_regression", "pcr": "models.pls.pcr"}[cell["method"]]
+        method = methods[method_id]
+        method["scenarios"].append({
+            "id": case["id"], "label": f"{case['distribution']} · {case['train_rows']} × {case['features']} · seed {case['seed']} · {cell['status']}",
+            "reference": measurements.get("sklearn"), "native": measurements.get("native_c_abi"),
+            "libraries": [], "variants": [value for key, value in measurements.items() if key not in {"sklearn", "native_c_abi"}],
+        })
+    ordered = sorted(methods.values(), key=lambda m: (m["id"] != "models.pls.pls_regression", not m["scenarios"], m["name"], m["id"]))
+    return {"schema": 1, "date": evidence["generated_at"], "catalogCount": len(index),
+            "scenarioCount": len(evidence["cells"]), "methods": ordered}

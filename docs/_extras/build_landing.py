@@ -3,7 +3,7 @@
 Reads the canonical `benchmarks/cross_binding/results/full_matrix.csv`
 plus optional `dashboard_refresh_*.csv` deltas, normalises rows to a
 dashboard-friendly shape and emits a compact JSON blob. The blob is injected into
-`docs/_templates/landing.html` at sphinx-build time via the
+`docs/_templates/comparison.html` at sphinx-build time via the
 `bench_data_json` html_context variable populated by `conf.py:setup()`.
 
 Same column-naming and parity-icon conventions as `render_docs.py` so

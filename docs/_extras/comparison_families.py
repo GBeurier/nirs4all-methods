@@ -1,0 +1,72 @@
+"""Add frozen-reference replays and native test receipts to the qualification view."""
+from pathlib import PurePosixPath
+
+
+def _reference_version(symbol, versions):
+    if "::" in symbol:
+        package = symbol.split("::", 1)[0]
+        version = versions.get(package, versions.get("R") if package == "stats" else None)
+        language = "R"
+    else:
+        package = symbol.split(".", 1)[0]
+        version = versions.get(package)
+        language = "Python"
+    return language, ", ".join(version) if isinstance(version, list) else version
+
+
+def _replay(cell):
+    case = cell["scenario"]
+    reference = cell["operands"]["frozen_external"]
+    language, version = _reference_version(reference["symbol"], reference["versions"])
+    shape = " × ".join(str(n) for n in case["inputs"]["X"]["shape"])
+    scenario = {"id": f"replay/{case['id']}", "label": f"{case['id']} · {shape} · {cell['status']}",
+                "reference": {"name": reference["symbol"], "language": language, "version": version,
+                              "status": "Frozen external output"}, "variants": [], "libraries": []}
+    binding = cell["operands"].get("python_roles", {})
+    # Each output has its own tolerance and can fail independently of the spectrum.
+    for comparison in cell["comparisons"]:
+        product = comparison.get("output", "spectrum")
+        row = {"name": f"Methods generic roles · {product}", "language": "Python",
+               "version": binding.get("version"), "status": comparison["status"],
+               "note": comparison.get("reason") or
+                       f"Elementwise allclose · rtol {comparison['rtol']:g} · atol {comparison['atol']:g}"}
+        if comparison.get("max_absolute_delta") is not None:
+            row["referenceDelta"] = {"value": comparison["max_absolute_delta"], "metric": "max. absolute error"}
+        scenario["variants"].append(row)
+    if not scenario["variants"]:
+        scenario["variants"].append({"name": "Methods generic roles", "language": "Python",
+                                     "status": cell["status"], "note": cell.get("reason")})
+    return scenario
+
+
+def _receipt(cell):
+    test = cell["test"]
+    witness = test.get("case") or test["suite"]
+    kind = cell["source_kind"]
+    notes = [cell.get("witness"), cell.get("metric"), cell.get("fixture", {}).get("path"),
+             ", ".join(cell.get("scenario_ids", [])), test.get("path")]
+    native_test = "suite" in test
+    row = {"name": test.get("suite") or "Methods generic roles", "language": "C++" if native_test else "Python",
+           "status": cell["status"], "note": " · ".join(filter(None, notes))}
+    scenario = {"id": f"test/{witness}", "label": f"{cell['operation']} · {witness}", "libraries": [], "variants": []}
+    if native_test:
+        scenario["native"] = row
+    else:
+        scenario["variants"].append(row)
+    if "fixture" in cell:
+        scenario["reference"] = {"name": PurePosixPath(cell["fixture"]["path"]).name,
+                                 "language": "Fixture", "status": kind.replace("_", " ")}
+    return scenario
+
+
+def add_family_evidence(view, evidence):
+    if evidence["schema_version"] != 1:
+        raise ValueError("Unsupported family evidence schema")
+    methods = {m["id"]: m for m in view["methods"]}
+    for cell in evidence["cells"]:
+        if "method" not in cell:
+            raise ValueError(f"Unattributed family evidence: {cell['status']}")
+        method = methods[cell["method"]]
+        scenario = _replay(cell) if "operands" in cell else _receipt(cell)
+        method["scenarios"].append(scenario)
+    view["scenarioCount"] += len(evidence["cells"])

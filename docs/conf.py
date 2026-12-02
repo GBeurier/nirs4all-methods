@@ -2,12 +2,12 @@
 
 Root document is `about.md` (the project info page). The actual landing
 page at `/index.html` is a fully custom interactive benchmark dashboard
-generated from `_templates/landing.html` via `html_additional_pages`;
-the JSON payload is built at sphinx-build time by `_extras/build_landing.py`
-and injected through `html_context`.
+generated from `_templates/comparison.html` via `html_additional_pages`;
+the scientific records are projected at build time by `_extras/comparison_site.py`.
 
 Build locally:
     pip install -r docs/requirements.txt
+    bash scripts/stage_comparison_ui.sh
     sphinx-build -b html docs docs/_build/html
 
 CI: see ``.github/workflows/docs.yml`` — builds + deploys to
@@ -144,7 +144,7 @@ html_static_path = ["_static"]
 # Alabaster auto-injects _static/custom.css via its layout, so
 # listing it again in html_css_files would duplicate the <link>.
 # The last entry is the GoatCounter beacon (privacy-friendly, no cookies) on the
-# themed pages; the custom landing.html carries its own copy. All methods pages
+# themed pages; the custom comparison carries its own copy. All methods pages
 # report the single ecosystem path "/methods" so the cockpit shows one row.
 html_js_files = [
     "tab-combo.js",
@@ -160,14 +160,11 @@ html_js_files = [
 ]
 
 # Templates dir — Sphinx auto-discovers `_templates/`, but list it
-# explicitly so the custom landing.html template is picked up.
+# explicitly so the custom comparison template is picked up.
 templates_path = ["_templates"]
 
-# Override `/index.html` with the custom card-explorer dashboard, and add
-# `/matrix.html` for the full methods × implementation parity/benchmark grid.
-# Both read the same injected `window.BENCH_DATA` payload (see setup()).
-# Sphinx still renders about.md (master_doc) at `/about.html`.
-html_additional_pages = {"index": "landing.html", "matrix": "matrix.html"}
+# Both public addresses resolve to the shared method comparison browser.
+html_additional_pages = {"index": "comparison.html", "matrix": "comparison.html"}
 
 
 def _canonical_url_for_pagename(pagename: str) -> str:
@@ -205,68 +202,11 @@ def _write_seo_files(app, exception):
 
 
 def setup(app):
-    """Inject benchmark data into the build.
-
-    Two refresh paths run here, both follow the same priority chain:
-    live CSV → committed snapshot → empty fallback.
-
-      1. **Landing dashboard** payload — `docs/_static/bench-data.json`,
-         consumed by `_templates/landing.html` via Jinja2.
-      2. **Per-method benchmark tables** in `docs/methods/*.md` —
-         re-rendered on the fly via a `source-read` hook so the
-         published pages always reflect the latest results.
-    """
-    import json as _json
-    from build_landing import build_payload
-    from method_benchmark_tables import load_or_build_blocks, install_sphinx_hook
-
-    here = _Path(__file__).parent
-    results_dir = here.parent / "benchmarks" / "cross_binding" / "results"
-    static_json = here / "_static" / "bench-data.json"
-
-    csvs_present = results_dir.exists() and (results_dir / "full_matrix.csv").exists()
-
-    if csvs_present:
-        payload = build_payload(results_dir)
-        # Persist the JSON so CI / fresh clones can render without the raw CSVs.
-        static_json.parent.mkdir(parents=True, exist_ok=True)
-        static_json.write_text(_json.dumps(payload["payload"], indent=2))
-        bench_json = payload["json"]
-        generated_at = payload["generated_at"]
-    elif static_json.exists():
-        raw = _json.loads(static_json.read_text())
-        bench_json = _json.dumps(raw, separators=(",", ":"))
-        generated_at = raw.get("generated_at", "unknown")
-    else:
-        # Empty fallback so the template still renders gracefully.
-        bench_json = _json.dumps({
-            "generated_at": "n/a",
-            "host": {}, "columns": [], "presets": {},
-            "rows": [], "versions": {},
-            "stats": {"algos": 0, "backends": 0, "sizes": 0,
-                       "threads": [], "rows": 0, "cells": 0, "ok": 0},
-        })
-        generated_at = "n/a"
+    """Wire the Methods-owned evidence artifact into the shared comparison browser."""
+    from comparison_site import configure_comparison, evidence_sets
 
     app.config.html_context = dict(app.config.html_context or {})
-    app.config.html_context["bench_data_json"] = bench_json
-    app.config.html_context["generated_at"] = generated_at
-
-    # Per-method benchmark tables — refresh from the live CSV (or fall
-    # back to the committed snapshot) and swap each method page's
-    # `### Benchmarks` section in `source-read`. See
-    # `_extras/method_benchmark_tables.py` for the data-flow.
-    from sphinx.util import logging as _sphinx_logging
-    _docs_log = _sphinx_logging.getLogger("nirs4all-methods-docs")
-    method_blocks, method_blocks_source = load_or_build_blocks()
-    if method_blocks_source == "none":
-        _docs_log.warning(
-            "method benchmark blocks: no CSV and no snapshot found; "
-            "method pages will keep their committed ### Benchmarks "
-            "sections (which may be stale).")
-    else:
-        _docs_log.info("method benchmark blocks: %d from %s",
-                        len(method_blocks), method_blocks_source)
-    install_sphinx_hook(app, method_blocks)
+    app.config.html_context["comparison_sets"] = evidence_sets()
+    configure_comparison(app, _Path(__file__).parent)
     app.connect("html-page-context", _seo_page_context)
     app.connect("build-finished", _write_seo_files)

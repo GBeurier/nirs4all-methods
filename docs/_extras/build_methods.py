@@ -4172,6 +4172,18 @@ def main() -> None:
         render_catalog_index(
             catalog_methods, page_for, method_names | operator_page_names),
         encoding="utf-8")
+    # Stable ids and resolved pages for the public comparison browser.
+    comparison_index = []
+    for m in sorted(catalog_methods, key=lambda record: record["method_id"]):
+        mid = m["method_id"]
+        page = page_for[mid]
+        title_line = (out_dir / f"{page}.md").read_text(encoding="utf-8").splitlines()[0]
+        label = title_line.partition(" — ")[2].replace("`", "").strip()
+        if not label or label.startswith("n4m."):
+            label = mid.rsplit(".", 1)[-1].replace("_", " ")
+        comparison_index.append({"id": mid, "family": m["category"], "page": page, "name": label})
+    (out_dir / "comparison-index.json").write_text(
+        json.dumps(comparison_index, indent=2) + "\n", encoding="utf-8")
     (out_dir / "coverage.md").write_text(
         render_coverage_report(catalog_methods, page_for, science),
         encoding="utf-8")

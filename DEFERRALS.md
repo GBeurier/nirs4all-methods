@@ -16,15 +16,6 @@ A deferral is legitimate only when all of these hold:
 
 ---
 
-## Dashboard — interactive SPA (D-SPA)
-
-The interactive Svelte/Vite dashboard (Phase D, D1–D15) is **deferred, not
-cancelled**. D-min shipped the load-bearing half: a schema-validated
-`dashboard.json` **contract** + automated per-method score cards, which the SPA
-will consume **unchanged**.
-
-
-
 ## Binding-scaling infrastructure (Phase F-prep)
 
 The 10+-language binding-scaling infra is **reduced and deferred** by the

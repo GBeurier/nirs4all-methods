@@ -3,7 +3,7 @@
 A portable PLS / NIRS engine in C++17 with a stable C ABI and bindings for
 Python, R, MATLAB / Octave, JavaScript / WebAssembly and Rust.
 
-[Method comparison table](./index.html)
+<a href="index.html">Method comparison table</a>
 
 ## Quick links
 
