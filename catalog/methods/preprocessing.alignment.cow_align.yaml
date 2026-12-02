@@ -33,6 +33,14 @@ parity:
       output: "Unique best cut 5, its interpolated two-segment spectrum, and refusal of wrong-width input."
       metric: "Binary64 allclose with 1e-14 absolute and relative tolerances; shape refusal."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_cow_agrees_with_exhaustive_two_segment_warp"
+    - id: "two_segments_zero_slack"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Zero admissible boundary displacement leaves both segment grids unchanged."
+      scenario: "Eight features, two four-bin intervals and distinct reference and evaluation spectra; max_shift=0."
+      output: "The complete input spectrum in the same feature order."
+      metric: "Exact binary64 output; catches accidental clamping of zero to positive slack."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_cow_zero_slack_disables_warping_in_two_segments"
 bench:
   bench_id: "preprocessing.alignment.cow_align"
   registry_entry: null

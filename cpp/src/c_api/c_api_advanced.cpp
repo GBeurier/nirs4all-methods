@@ -1136,7 +1136,8 @@ void cow_row(const MatrixIn& x, MatrixOut& out, const AlignState& s,
     const std::int64_t n = x.cols;
     const std::int64_t min_len = 3;
     std::int64_t segment_len = std::max<std::int64_t>(min_len, s.interval_size);
-    if (segment_len > n / 2 || n < 2 * min_len + 1) {
+    // A caller can disable warping explicitly, including for two or more segments.
+    if (s.max_shift == 0 || segment_len > n / 2 || n < 2 * min_len + 1) {
         align_segment(x, out, s, row, 0, n);
         return;
     }

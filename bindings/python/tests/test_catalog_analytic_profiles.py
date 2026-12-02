@@ -261,3 +261,13 @@ def test_sipls_replays_exhaustive_sklearn_interval_fixture():
             )
         finally:
             result.close()
+
+
+def test_cow_zero_slack_disables_warping_in_two_segments():
+    reference = np.array([0.0, 1.0, 4.0, 2.0, 0.0, 0.0, 1.0, 3.0])
+    shifted = np.array([[0.0, 0.0, 1.0, 4.0, 2.0, 0.0, 0.0, 3.0]])
+    method = roles.CorrelationOptimizedWarping(
+        reference=reference, interval_size=4, max_shift=0
+    )
+    method.fit([reference])
+    np.testing.assert_array_equal(method.transform(shifted), shifted)

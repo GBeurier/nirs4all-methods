@@ -383,6 +383,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Correcting local wavelength-axis displacement while preserving a common output "
         "grid, for example before multivariate calibration across instrument sessions.",
         "This compact API couples slack to `max_shift` and fixes other classical COW choices. "
+        "Setting `max_shift=0` preserves the input spectrum, including when several segments are fitted. "
         "Piecewise linear resampling can smooth narrow peaks, short spectra fall back to global "
         "cross-correlation shifting, and a poor reference can induce an incorrect path.",
         "`n4m.transform.alignment.CorrelationOptimizedWarping` uses "

@@ -11,6 +11,8 @@ and the native AOM sweep and fixed-fit routes return owner-defined operator and
 chain names aligned with their existing numeric descriptors and scores. The fitted
 state formats retain their existing layouts. The independently released Rust
 binding advances to `n4m` 0.6.0.
+- Correlation optimized warping with `max_shift=0` now leaves the spectrum
+  unchanged for multi-segment inputs. Positive-slack COW behavior is unchanged.
 
 ## [1.5.2] - 2026-11-26
 

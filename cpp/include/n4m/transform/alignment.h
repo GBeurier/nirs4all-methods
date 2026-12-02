@@ -46,6 +46,7 @@ N4M_API n4m_status_t n4m_transform_dtw_align_transform(
     n4m_matrix_view_t X, n4m_matrix_view_t out);
 N4M_API n4m_status_t n4m_transform_dtw_align_is_fitted(
     const n4m_pp_dtw_align_handle_t* handle, int* out_fitted);
+/* max_shift == 0 disables warping for any interval layout. */
 N4M_API n4m_status_t n4m_transform_cow_align_create(
     n4m_pp_cow_align_handle_t** out, const double* reference,
     int64_t n_reference, int32_t interval_size, int32_t max_shift);

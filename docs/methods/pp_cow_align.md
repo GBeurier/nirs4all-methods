@@ -16,7 +16,7 @@ Segment-wise correlation optimized warping approximation.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_cow_align_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L49) · [`n4m_transform_cow_align_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L52) · [`n4m_transform_cow_align_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L53) · [`n4m_transform_cow_align_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L58) · [`n4m_transform_cow_align_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L55). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_transform_cow_align_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L50) · [`n4m_transform_cow_align_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L53) · [`n4m_transform_cow_align_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L54) · [`n4m_transform_cow_align_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L59) · [`n4m_transform_cow_align_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L56). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -46,7 +46,7 @@ Correcting local wavelength-axis displacement while preserving a common output g
 
 ### Limits and validation
 
-This compact API couples slack to `max_shift` and fixes other classical COW choices. Piecewise linear resampling can smooth narrow peaks, short spectra fall back to global cross-correlation shifting, and a poor reference can induce an incorrect path.
+This compact API couples slack to `max_shift` and fixes other classical COW choices. Setting `max_shift=0` preserves the input spectrum, including when several segments are fitted. Piecewise linear resampling can smooth narrow peaks, short spectra fall back to global cross-correlation shifting, and a poor reference can induce an incorrect path.
 
 ### Implementation
 
