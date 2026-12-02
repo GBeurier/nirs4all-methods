@@ -49,7 +49,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            gcc-12 g++-12 ninja-build cmake octave octave-dev libuv1-dev libcurl4-openssl-dev
+            gcc-12 g++-12 ninja-build cmake octave octave-dev libuv1-dev libcurl4-openssl-dev \
+            libopenblas-pthread-dev liblapacke-dev
       - name: Build native endpoints and tests
         run: |
           cmake --preset ci-linux-gcc12-release -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$GITHUB_SHA"
@@ -104,10 +105,30 @@ jobs:
             --rust-dynamic /tmp/n4m-rust-dynamic/debug/examples/qualify_predict \
             --out /tmp/qualification-evidence
 
+      - name: Qualify portable, BLAS, OpenMP and BLAS + OpenMP CPU builds
+        env:
+          CC: gcc-12
+          CXX: g++-12
+        run: |
+          multiarch=$(gcc-12 -print-multiarch)
+          export CONDA_PREFIX="$RUNNER_TEMP/n4m-blas-prefix"
+          mkdir -p "$CONDA_PREFIX/lib"
+          ln -s "/usr/include/$multiarch" "$CONDA_PREFIX/include"
+          ln -s "/usr/lib/$multiarch/libopenblas.so" "$CONDA_PREFIX/lib/libopenblas.so"
+          for preset in blas-on omp-on blas-omp; do
+            cmake --preset "$preset" -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$GITHUB_SHA"
+            cmake --build --preset "$preset" --target n4m_qualify_predict --parallel 4
+          done
+          python -m benchmarks.cross_binding.qualify_compute_variants \
+            --portable build/ci-linux-gcc12-release/bench/cpp/n4m_qualify_predict \
+            --blas build/blas-on/bench/cpp/n4m_qualify_predict \
+            --openmp build/omp-on/bench/cpp/n4m_qualify_predict \
+            --blas-openmp build/blas-omp/bench/cpp/n4m_qualify_predict \
+            --out /tmp/qualification-evidence
+
       - name: Execute the complete live registry inventory
         run: |
           ln -sfn ci-linux-gcc12-release build/dev-release
-          ln -sfn ci-linux-gcc12-release build/blas-omp
           python -u benchmarks/cross_binding/orchestrator.py \
             --algorithms all --registry-cells --threads 1 \
             --libn4m-build dev-release --canonical-pls4all-only \

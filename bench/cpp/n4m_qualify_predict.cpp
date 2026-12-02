@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <iomanip>
 #include <iostream>
 #include <memory>
@@ -33,7 +34,8 @@ int main() {
         int64_t n{}, p{}, q{}, n_eval{}, padding{};
         int32_t components{}, measurements{};
         if (!(std::cin >> method >> n >> p >> q >> n_eval >> padding >> components >> measurements) ||
-            (method != "pls" && method != "pcr") || n <= 0 || p <= 0 || q <= 0 || n_eval <= 0 ||
+            (method != "pls" && method != "pcr" && method != "aom_ridge") ||
+            n <= 0 || p <= 0 || q <= 0 || n_eval <= 0 ||
             padding < 0 || measurements < 1) {
             throw std::runtime_error("invalid scenario header");
         }
@@ -60,17 +62,34 @@ int main() {
         check(n4m_config_create(&raw_cfg), "create");
         const std::unique_ptr<n4m_config_t, decltype(&n4m_config_destroy)> cfg(
             raw_cfg, n4m_config_destroy);
-        check(n4m_context_set_num_threads(raw_ctx, 1), "threads");
-        check(n4m_config_set_algorithm(raw_cfg, method == "pls" ? N4M_ALGO_PLS_REGRESSION
-                                                               : N4M_ALGO_PCR), "algorithm");
-        check(n4m_config_set_solver(raw_cfg, method == "pls" ? N4M_SOLVER_SIMPLS : N4M_SOLVER_SVD),
-              "solver");
-        check(n4m_config_set_deflation(raw_cfg, N4M_DEFLATION_REGRESSION), "deflation");
-        check(n4m_config_set_n_components(raw_cfg, components), "components");
-        check(n4m_config_set_center_x(raw_cfg, 1), "center_x");
-        check(n4m_config_set_center_y(raw_cfg, 1), "center_y");
-        check(n4m_config_set_scale_x(raw_cfg, 0), "scale_x");
-        check(n4m_config_set_scale_y(raw_cfg, 0), "scale_y");
+        const char* requested_threads = std::getenv("N4M_QUALIFICATION_THREADS");
+        const int threads_requested = requested_threads ? std::stoi(requested_threads) : 1;
+        if (threads_requested < 1) throw std::runtime_error("invalid qualification thread count");
+        check(n4m_context_set_num_threads(raw_ctx, threads_requested), "threads");
+        constexpr char kAomMethod[] = "aom_pop.calibration";
+        std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)>
+            aom_params(nullptr, n4m_params_destroy);
+        if (method == "aom_ridge") {
+            int32_t method_index = 0;
+            n4m_params_t* raw_params = nullptr;
+            const double alphas[] = {0.01, 0.1, 1.0};
+            check(n4m_method_find(kAomMethod, &method_index), "method_find");
+            check(n4m_params_create(raw_ctx, method_index, &raw_params), "params_create");
+            aom_params.reset(raw_params);
+            check(n4m_params_set_enum(raw_params, "head", "ridge"), "head");
+            check(n4m_params_set_double_array(raw_params, "alphas", alphas, 3), "alphas");
+        } else {
+            check(n4m_config_set_algorithm(raw_cfg, method == "pls" ? N4M_ALGO_PLS_REGRESSION
+                                                                   : N4M_ALGO_PCR), "algorithm");
+            check(n4m_config_set_solver(raw_cfg, method == "pls" ? N4M_SOLVER_SIMPLS : N4M_SOLVER_SVD),
+                  "solver");
+            check(n4m_config_set_deflation(raw_cfg, N4M_DEFLATION_REGRESSION), "deflation");
+            check(n4m_config_set_n_components(raw_cfg, components), "components");
+            check(n4m_config_set_center_x(raw_cfg, 1), "center_x");
+            check(n4m_config_set_center_y(raw_cfg, 1), "center_y");
+            check(n4m_config_set_scale_x(raw_cfg, 0), "scale_x");
+            check(n4m_config_set_scale_y(raw_cfg, 0), "scale_y");
+        }
 
         int32_t threads = 0;
         check(n4m_context_get_num_threads(raw_ctx, &threads), "threads");
@@ -86,11 +105,27 @@ int main() {
         std::cout << threads << '\n' << std::setprecision(17);
         for (int32_t run = 0; run <= measurements; ++run) {
             n4m_model_t* raw_model = nullptr;
+            std::unique_ptr<n4m_model_t, decltype(&n4m_model_destroy)> model(nullptr,
+                                                                          n4m_model_destroy);
+            std::unique_ptr<n4m_estimator_t, decltype(&n4m_estimator_destroy)> estimator(
+                nullptr, n4m_estimator_destroy);
             const auto start = std::chrono::steady_clock::now();
-            check(n4m_model_fit(raw_ctx, raw_cfg, &x, &y, &raw_model), "fit");
-            const std::unique_ptr<n4m_model_t, decltype(&n4m_model_destroy)> model(
-                raw_model, n4m_model_destroy);
-            check(n4m_model_predict(raw_ctx, raw_model, &eval, &out), "predict");
+            if (aom_params) {
+                n4m_estimator_t* raw_estimator = nullptr;
+                check(n4m_estimator_create(raw_ctx, kAomMethod, aom_params.get(), &raw_estimator),
+                      "create");
+                estimator.reset(raw_estimator);
+                n4m_fit_inputs_v1_t input{};
+                input.struct_size = sizeof(input);
+                input.X = &x;
+                input.Y = &y;
+                check(n4m_estimator_fit(raw_ctx, raw_estimator, &input), "fit");
+                check(n4m_estimator_predict(raw_ctx, raw_estimator, &eval, &out), "predict");
+            } else {
+                check(n4m_model_fit(raw_ctx, raw_cfg, &x, &y, &raw_model), "fit");
+                model.reset(raw_model);
+                check(n4m_model_predict(raw_ctx, raw_model, &eval, &out), "predict");
+            }
             const std::chrono::duration<double, std::milli> elapsed =
                 std::chrono::steady_clock::now() - start;
             std::cout << elapsed.count() << (run == measurements ? '\n' : ' ');

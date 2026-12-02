@@ -20,3 +20,18 @@ add_executable(n4m_qualify_predict n4m_qualify_predict.cpp)
 target_link_libraries(n4m_qualify_predict PRIVATE n4m_c)
 target_include_directories(n4m_qualify_predict PRIVATE ${PROJECT_BINARY_DIR}/generated)
 n4m_add_warnings(n4m_qualify_predict)
+
+# A successful LAPACKE call in the real AOM Ridge route is witnessed separately
+# from performance measurement. This interposer is never part of libn4m.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND N4M_WITH_BLAS AND N4M_HAS_AOM_LAPACKE)
+    add_library(n4m_lapacke_witness SHARED n4m_lapacke_witness.cpp)
+    target_link_libraries(n4m_lapacke_witness PRIVATE ${CMAKE_DL_LIBS})
+    set_target_properties(n4m_lapacke_witness PROPERTIES CXX_VISIBILITY_PRESET default)
+    target_include_directories(n4m_lapacke_witness PRIVATE ${BLAS_INCLUDE_DIRS})
+    if(N4M_LAPACKE_INCLUDE_DIR)
+        target_include_directories(n4m_lapacke_witness PRIVATE ${N4M_LAPACKE_INCLUDE_DIR})
+    endif()
+    target_compile_features(n4m_lapacke_witness PRIVATE cxx_std_17)
+    n4m_add_warnings(n4m_lapacke_witness)
+    add_dependencies(n4m_qualify_predict n4m_lapacke_witness)
+endif()

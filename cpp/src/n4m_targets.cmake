@@ -104,7 +104,7 @@ if(N4M_WITH_OPENMP AND TARGET OpenMP::OpenMP_CXX)
 endif()
 if(N4M_WITH_BLAS AND DEFINED BLAS_LIBRARIES)
     target_compile_definitions(n4m_c PRIVATE N4M_USE_BLAS=1)
-    target_link_libraries(n4m_c PRIVATE ${BLAS_LIBRARIES})
+    target_link_libraries(n4m_c PRIVATE ${N4M_LAPACKE_LINK_LIBRARIES} ${BLAS_LIBRARIES})
 endif()
 # find_package(CUDAToolkit REQUIRED) guarantees both targets under N4M_WITH_CUDA,
 # so link unguarded — a missing cuBLAS should fail loudly, not silently skip.

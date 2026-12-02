@@ -220,13 +220,26 @@ if(N4M_WITH_BLAS)
         cmake_push_check_state(RESET)
         set(CMAKE_REQUIRED_INCLUDES ${BLAS_INCLUDE_DIRS})
         set(CMAKE_REQUIRED_LIBRARIES ${BLAS_LIBRARIES})
-        # Verify the selected BLAS actually supplies this interface; platforms
-        # without LAPACKE keep the portable eigensolver and direct-Ridge fallback.
-        unset(N4M_HAS_AOM_LAPACKE CACHE)
-        check_cxx_source_compiles("#include <lapacke.h>
+        # OpenBLAS can supply LAPACKE itself or leave it to a separate system library.
+        set(_lapacke_probe "#include <lapacke.h>
             int main() { double a[1] = {1.0}, w[1];
-            return LAPACKE_dsyevd(LAPACK_ROW_MAJOR, 'V', 'U', 1, a, 1, w); }"
-            N4M_HAS_AOM_LAPACKE)
+            return LAPACKE_dsyevd(LAPACK_ROW_MAJOR, 'V', 'U', 1, a, 1, w); }")
+        unset(N4M_HAS_AOM_LAPACKE CACHE)
+        check_cxx_source_compiles("${_lapacke_probe}" N4M_HAS_AOM_LAPACKE)
+        if(NOT N4M_HAS_AOM_LAPACKE)
+            find_path(N4M_LAPACKE_INCLUDE_DIR lapacke.h)
+            find_library(N4M_LAPACKE_LIBRARY lapacke)
+            if(N4M_LAPACKE_INCLUDE_DIR AND N4M_LAPACKE_LIBRARY)
+                list(APPEND CMAKE_REQUIRED_INCLUDES ${N4M_LAPACKE_INCLUDE_DIR})
+                list(PREPEND CMAKE_REQUIRED_LIBRARIES ${N4M_LAPACKE_LIBRARY})
+                unset(N4M_HAS_AOM_LAPACKE CACHE)
+                check_cxx_source_compiles("${_lapacke_probe}" N4M_HAS_AOM_LAPACKE)
+                if(N4M_HAS_AOM_LAPACKE)
+                    set(N4M_LAPACKE_LINK_LIBRARIES ${N4M_LAPACKE_LIBRARY})
+                    target_include_directories(n4m_core PRIVATE ${N4M_LAPACKE_INCLUDE_DIR})
+                endif()
+            endif()
+        endif()
         cmake_pop_check_state()
         if(N4M_HAS_AOM_LAPACKE)
             set_property(SOURCE core/aom_calibration.cpp APPEND PROPERTY
@@ -357,7 +370,7 @@ if(N4M_BUILD_STATIC)
     endif()
     if(N4M_WITH_BLAS AND DEFINED BLAS_LIBRARIES)
         target_compile_definitions(n4m_c_static PRIVATE N4M_USE_BLAS=1)
-        target_link_libraries(n4m_c_static PRIVATE ${BLAS_LIBRARIES})
+        target_link_libraries(n4m_c_static PRIVATE ${N4M_LAPACKE_LINK_LIBRARIES} ${BLAS_LIBRARIES})
     endif()
     # CUDA-on-static is unusual (Android has no cuBLAS) but if built it must
     # resolve cudaMalloc/cublas* like the shared lib.

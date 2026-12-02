@@ -7,11 +7,65 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from benchmarks.cross_binding.qualify_compute_variants import (
+    AOM,
+    BASELINE,
+    KERNEL,
+    VARIANT_SCENARIOS,
+    VARIANTS,
+)
+from benchmarks.cross_binding.qualify_compute_variants import (
+    ARTIFACT as VARIANT_ARTIFACT,
+)
 from benchmarks.cross_binding.qualify_predict import SCENARIOS
 from benchmarks.parity_timing.registry import method_names
 
-FILES = ("predict-evidence-v1.json", "family-evidence-v1.json", "registry-evidence-v1.json")
+FILES = ("predict-evidence-v1.json", "family-evidence-v1.json", "registry-evidence-v1.json",
+         VARIANT_ARTIFACT)
 ACCEPTED_REGISTRY = {"pass", "related_comparison", "reference_withdrawn", "native_invariant_required"}
+
+
+def _variant_issues(row: dict, primary: dict[str, dict], revision: str) -> list[str]:
+    case = row["scenario"]
+    case_id = case["id"]
+    errors = []
+    ordinary = case_id != AOM.id
+    expected = {(key, BASELINE) for key in VARIANTS if key != BASELINE}
+    operands = row["operands"]
+    if ordinary:
+        expected.update((key, "sklearn") for key in VARIANTS)
+        base = primary.get(case_id, {})
+        if case != base.get("scenario"):
+            errors.append("input descriptors or scenario parameters differ from prediction evidence")
+        for key in (BASELINE, "sklearn"):
+            variant = operands.get(key, {})
+            original = base.get("operands", {}).get(key, {})
+            if not variant or variant.get("output") != original.get("output"):
+                errors.append(f"{key} output digest differs from prediction evidence")
+            if key == BASELINE and any(variant.get(k) != original.get(k) for k in
+                                       ("native_library_sha256", "endpoint_sha256")):
+                errors.append("portable endpoint or library differs from prediction evidence")
+    edges = Counter((edge["left"], edge["right"]) for edge in row["comparisons"]
+                    if edge["status"] == "pass")
+    if edges != Counter(expected):
+        errors.append("failed, missing or duplicate variant comparisons")
+    for key, variant in VARIANTS.items():
+        operand = operands.get(key, {})
+        flags = f";blas={variant.blas};openmp={variant.openmp};cuda=0"
+        if (operand.get("status") != "measured" or operand.get("library_revision") != revision
+                or not operand.get("build_capabilities", "").endswith(flags)
+                or operand.get("effective_threads") != variant.threads
+                or not operand.get("linked_libraries") or not operand.get("timing")
+                or not operand.get("output")):
+            errors.append(f"{key} has incomplete runtime/build evidence")
+        if not ordinary:
+            witness = operand.get("kernel_witness", {})
+            status = "observed" if variant.blas else "unavailable"
+            linked_hashes = {item["sha256"] for item in operand.get("linked_libraries", [])}
+            if (witness.get("status") != status or witness.get("symbol") != KERNEL
+                    or (variant.blas and witness.get("provider_sha256") not in linked_hashes)):
+                errors.append(f"{key} has no qualifying LAPACKE call evidence")
+    return [f"{VARIANT_ARTIFACT}: {case_id}: {error}" for error in errors]
 
 
 def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
@@ -21,6 +75,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
     observations: dict[str, dict] = {}
     errors: list[str] = []
     verified_arrays: set[str] = set()
+    primary: dict[str, dict] = {}
     for filename in FILES:
         path = directory / filename
         if not path.is_file():
@@ -36,9 +91,16 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
             errors.append(f"{filename}: empty receipt")
         if filename.startswith("predict"):
             expected = {s.id for s in SCENARIOS if "release" in s.profiles}
+            primary = {row["scenario"]["id"]: row for row in rows}
             found = Counter(row["scenario"]["id"] for row in rows)
             if set(found) != expected or any(count != 1 for count in found.values()):
                 errors.append(f"{filename}: incomplete or duplicate release scenario IDs")
+        if filename == VARIANT_ARTIFACT:
+            found = Counter(row["scenario"]["id"] for row in rows)
+            if found != Counter(case.id for case in VARIANT_SCENARIOS):
+                errors.append(f"{filename}: incomplete or duplicate compute-variant scenario IDs")
+            for row in rows:
+                errors.extend(_variant_issues(row, primary, revision))
         if filename.startswith("registry"):
             found = Counter(row["method"] for row in rows)
             if set(found) != set(method_names()) or any(count != 1 for count in found.values()):
@@ -48,7 +110,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
             method = row.get("catalog_id") or row.get("method")
             scenario = row.get("scenario", {}).get("id") or row.get("operation")
             if status in {"pass", "expected_refusal", "native_invariant"}:
-                if method in catalog and (status == "pass" or row.get("source_kind") == "analytic_original"):
+                if filename != VARIANT_ARTIFACT and method in catalog and (status == "pass" or row.get("source_kind") == "analytic_original"):
                     qualified.add(method)
             elif not (filename.startswith("registry") and status in ACCEPTED_REGISTRY):
                 errors.append(f"{filename}: {method}/{scenario}: {status}")
