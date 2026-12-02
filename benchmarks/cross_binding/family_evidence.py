@@ -97,6 +97,42 @@ def additional_replay_links(crosswalk: dict):
                 yield method, linked
 
 
+def statistical_result(method: str, profile: dict, preset: str, transcript: str) -> dict:
+    """Record the exact native test markers for the declared output comparisons."""
+    path = Path(profile["fixture"]) if profile["fixture"] else None
+    data = json.loads((REPO / path).read_bytes()) if path else {}
+    filters = profile.get("case_filter", {})
+    scenarios = [
+        case["name"] for case in data.get("cases", [])
+        if all(key in case and (value is None or case[key] == value)
+               for key, value in filters.items())
+    ] if path else [profile["case"]]
+    suite = re.escape(profile["suite"])
+    passed_suite = re.search(rf"Test\s+#(\d+): {suite}\s+\.+\s+Passed", transcript)
+    markers = [
+        profile["success_marker"].replace("{scenario}", re.escape(name)) for name in scenarios
+    ]
+    passed = passed_suite and markers and all(
+        len(re.findall(rf"^{passed_suite[1]}: {marker}$", transcript, re.MULTILINE)) == 1
+        for marker in set(markers)
+    )
+    row = {
+        "method": method, "operation": profile["operation"], "source_kind": profile["kind"],
+        "profile_id": profile["profile_id"], "scenario_ids": scenarios, "metric": profile["metric"],
+        "reference": profile.get("reference", data.get("reference", data.get("references"))),
+        "test": {"suite": profile["suite"], "case": profile["case"], "preset": preset,
+                 "source": profile["source"],
+                 "source_sha256": hashlib.sha256((REPO / profile["source"]).read_bytes()).hexdigest()},
+        "timing": None, "status": "pass" if passed else "missing_or_failed",
+    }
+    if path:
+        row["fixture"] = fixture_metadata(path)
+    generator = profile.get("generator", data.get("generator"))
+    if generator:
+        row["generator"] = fixture_metadata(Path(generator))
+    return row
+
+
 def native_results(preset: str, crosswalk: dict) -> list[dict]:
     profiles = json.loads((REPO / NATIVE_PROFILES).read_bytes())["methods"]
     suites = sorted({profile["suite"] for profile in profiles.values()})
@@ -107,6 +143,9 @@ def native_results(preset: str, crosswalk: dict) -> list[dict]:
     )
     receipts = []
     for method, profile in profiles.items():
+        if "success_marker" in profile:
+            receipts.append(statistical_result(method, profile, preset, result.stdout))
+            continue
         if profile["suite"] != "n4m_tests":
             continue
         test, kind = profile["case"], profile["kind"]

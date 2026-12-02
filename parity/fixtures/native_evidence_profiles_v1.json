@@ -104,6 +104,129 @@
       "kind": "analytic_original",
       "profile_id": "finite_type7_c_v1",
       "operation": "quantiles"
+    },
+    "diagnostics.permanova": {
+      "suite": "n4m_permanova_tests",
+      "case": "permanova_fixture",
+      "fixture": "parity/fixtures/permanova_v1.json",
+      "kind": "frozen_external",
+      "profile_id": "native_permanova_v1",
+      "operation": "permutation_anova",
+      "source": "cpp/tests/test_permanova.cpp",
+      "success_marker": "permanova gate {scenario} .* ok",
+      "metric": "Sums of squares, F statistic, degrees of freedom and permutation counts and probability"
+    },
+    "diagnostics.permdisp": {
+      "suite": "n4m_permanova_tests",
+      "case": "permdisp_fixture",
+      "fixture": "parity/fixtures/permanova_v1.json",
+      "kind": "frozen_external",
+      "profile_id": "native_permdisp_v1",
+      "operation": "permutation_dispersion",
+      "source": "cpp/tests/test_permanova.cpp",
+      "success_marker": "permanova gate {scenario} .* ok",
+      "metric": "Distances, group means, F statistic and permutation counts and probability",
+      "case_filter": {
+        "permdisp": null
+      }
+    },
+    "diagnostics.energy_distance": {
+      "suite": "n4m_domain_shift_tests",
+      "case": "energy_fixture",
+      "fixture": "parity/fixtures/domain_shift_v1.json",
+      "kind": "frozen_external",
+      "profile_id": "native_energy_distance_v1",
+      "operation": "energy_distance",
+      "source": "cpp/tests/test_domain_shift.cpp",
+      "success_marker": "energy gate {scenario} .* ok",
+      "metric": "Energy statistic and restricted permutation counts and probability",
+      "case_filter": {
+        "kind": "energy"
+      }
+    },
+    "diagnostics.pca_monitor": {
+      "suite": "n4m_domain_shift_tests",
+      "case": "pca_monitor_fixture",
+      "fixture": "parity/fixtures/domain_shift_v1.json",
+      "kind": "frozen_external",
+      "profile_id": "native_pca_monitor_v1",
+      "operation": "monitor",
+      "source": "cpp/tests/test_domain_shift.cpp",
+      "success_marker": "pca monitor gate {scenario} .* ok",
+      "metric": "PCA rank, limits, T², Q residuals, and classifications outside tie margins",
+      "case_filter": {
+        "kind": "pca_monitor"
+      }
+    },
+    "diagnostics.group_means": {
+      "suite": "n4m_group_means_tests",
+      "case": "group_means_exact",
+      "fixture": null,
+      "kind": "analytic_witness",
+      "profile_id": "native_group_means_v1",
+      "operation": "means",
+      "source": "cpp/tests/test_group_means.cpp",
+      "success_marker": "ok group_means_exact",
+      "metric": "Exact dyadic means with masks and group counts",
+      "reference": "Closed-form means of the explicit dyadic inputs in group_means_exact."
+    },
+    "diagnostics.regression_scores": {
+      "suite": "n4m_group_means_tests",
+      "case": "regression_exact",
+      "fixture": null,
+      "kind": "analytic_witness",
+      "profile_id": "native_regression_scores_v1",
+      "operation": "score",
+      "source": "cpp/tests/test_group_means.cpp",
+      "success_marker": "ok regression_exact",
+      "metric": "Exact binary64 RMSE and R² mantissa/exponent checks",
+      "reference": "Closed-form dyadic errors and sums of squares in regression_exact."
+    },
+    "diagnostics.variance_components": {
+      "suite": "n4m_variance_components_tests",
+      "case": "reml_and_intervals",
+      "fixture": null,
+      "kind": "independent_reference",
+      "profile_id": "native_variance_components_v1",
+      "operation": "fit_reml_intervals",
+      "source": "cpp/tests/test_variance_components.cpp",
+      "success_marker": "variance components: ok",
+      "metric": "Dense REML variance estimates, log likelihood, exact intervals and checked bootstrap quantiles",
+      "reference": "Dense Harville score equations (NumPy 2.5.4 and SciPy 1.18.1), statsmodels MixedLM 0.15.0, and exact balanced ANOVA and interval formulas.",
+      "generator": "parity/generators/variance_components_v1.py"
+    },
+    "diagnostics.regression_metrics": {
+      "suite": "n4m_tests",
+      "case": "metrics_parity",
+      "fixture": "parity/fixtures/nirs_metrics_v1.json",
+      "kind": "frozen_external",
+      "profile_id": "native_regression_metrics_v1",
+      "operation": "score",
+      "source": "cpp/tests/test_metrics.cpp",
+      "success_marker": "\\[nirs4all-methods\\] metrics_parity \\.\\.\\. ok",
+      "metric": "RMSE, MAE, bias, SEP, RPD, RPIQ, R² and NRMSE including exact infinite ratios on perfect fit"
+    },
+    "utilities.hotelling_t2": {
+      "suite": "n4m_tests",
+      "case": "hotelling_t2_parity",
+      "fixture": "parity/fixtures/hotelling_t2_v1.json",
+      "kind": "frozen_external",
+      "profile_id": "native_hotelling_t2_v1",
+      "operation": "score",
+      "source": "cpp/tests/test_metrics.cpp",
+      "success_marker": "\\[nirs4all-methods\\] hotelling_t2_parity \\.\\.\\. ok",
+      "metric": "Per-row Hotelling T² scores and F-based upper control limit"
+    },
+    "utilities.q_residuals": {
+      "suite": "n4m_tests",
+      "case": "q_residuals_parity",
+      "fixture": "parity/fixtures/q_residuals_v1.json",
+      "kind": "frozen_external",
+      "profile_id": "native_q_residuals_v1",
+      "operation": "score",
+      "source": "cpp/tests/test_metrics.cpp",
+      "success_marker": "\\[nirs4all-methods\\] q_residuals_parity \\.\\.\\. ok",
+      "metric": "Per-row Q residuals and Jackson–Mudholkar upper control limit"
     }
   }
 }

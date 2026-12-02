@@ -15,6 +15,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Closed-form moments of four training rows with divisor 4 - ddof."
+      scenario: "Held-out rows with a constant column, an offset of 2^40 and all center/scale settings with ddof 0 or 1."
+      output: "Elementwise centered and scaled rows, unit scale for the constant column and exact persisted-state replay."
+      metric: "Absolute and relative tolerance 1e-12 on predictions and byte-exact persisted-state replay."
+      test: "bindings/python/tests/test_standard_scale_ddof.py:test_standard_scale_ddof_analytic_state"
 bench:
   bench_id: "preprocessing.scaling.standard_scale"
   registry_entry: null

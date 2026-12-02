@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numerical_witness_v1"
+      operation: "score"
+      kind: "analytic_witness"
+      reference: "Closed-form paired gains and inverse-variance DerSimonian–Laird equations."
+      scenario: "Loss vectors [2, 4, 10] and [1, 3, 10], with variances [0.01, 0.04, 0.09]."
+      output: "Mean and sample standard deviation 0.25, pooled gain 0.34741314101695414, tau² 0.023035714285714284 and standard error 0.13486320236692917."
+      metric: "Exact scalar checks for raw gain and pytest.approx default tolerances for the model estimates."
+      test: "bindings/python/tests/test_ranking.py:test_relative_gain_variance_units_and_dl_reference"
 bench:
   bench_id: "model_selection.relative_gain"
   registry_entry: null

@@ -71,12 +71,22 @@ def native_profiles() -> dict[str, dict[str, Any]]:
             fixture = (REPO / row["fixture"]).read_bytes()
             row["fixture_sha256"] = hashlib.sha256(fixture).hexdigest()
             data = json.loads(fixture)
-            row["scenario_ids"] = [case["name"] for case in data["cases"]]
-            row["reference"] = data.get("reference")
+            filters = row.get("case_filter", {})
+            row["scenario_ids"] = [
+                case["name"]
+                for case in data["cases"]
+                if all(key in case and (value is None or case[key] == value)
+                       for key, value in filters.items())
+            ]
+            row["reference"] = data.get("reference", data.get("references"))
+            if "generator" in data:
+                row["generator"] = data["generator"]
             row["versions"] = {
                 name: value for name, value in data.items() if name.endswith("_version")
             }
         row["producer"] = "benchmarks.cross_binding.family_evidence"
+        if "operation" in row:
+            continue
         row.setdefault(
             "operation",
             {
