@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 CARS competitive adaptive reweighted sampling
 
-> **Registry note** — Related Octave libPLS CARS; native resampling and split policy differ.
+> **Registry note** — Related R enpls.fs importance ranking plus top-k. This adapter does not execute CARS.
 
 ### Parameters
 
