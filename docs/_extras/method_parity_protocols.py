@@ -48,6 +48,19 @@ def _field(label, value):
     return f"<dt>{escape(label)}</dt><dd>{_value(value)}</dd>"
 
 
+INFORMATIONAL = {
+    "expected_refusal", "native_invariant", "native_invariant_required",
+    "non_independent_oracle", "optional_runtime_unavailable", "reference_withdrawn",
+    "related_comparison",
+}
+
+
+def _status(status):
+    tone = "pass" if status == "pass" else "info" if status in INFORMATIONAL else "fail"
+    return (f'<span class="n4-protocol-status is-{tone}" data-status="{escape(status)}">'
+            f'{escape(status.replace("_", " "))}</span>')
+
+
 def _case(cell, revision, dirty):
     scenario = cell.get("scenario", {})
     test = cell.get("test", {})
@@ -134,7 +147,8 @@ def _case(cell, revision, dirty):
         parts.append(
             f'<dt>Test source</dt><dd><a href="https://github.com/GBeurier/nirs4all-methods/blob/{quote(revision, safe="")}/{quote(path)}">{escape(path)}</a></dd>'
         )
-    return f"<details><summary>{_value(case or cell['operation'])} · <strong>{_value(cell['status'])}</strong></summary><dl>{''.join(parts)}</dl></details>"
+    return (f'<details class="n4-case"><summary>{_value(case or cell["operation"])} '
+            f'{_status(cell["status"])}</summary><dl>{"".join(parts)}</dl></details>')
 
 
 def protocol_sections(receipts):
@@ -156,7 +170,7 @@ def protocol_sections(receipts):
                 groups[method].append(cell)
         for method, cells in groups.items():
             counts = Counter(c["status"] for c in cells)
-            summary = ", ".join(f"{n} {escape(s)}" for s, n in counts.items())
+            summary = " ".join(f"<span>{n} {_status(status)}</span>" for status, n in counts.items())
             source = f'<a href="../_static/{filename}">Run record (JSON)</a>'
             if not dirty:
                 source += f' · <a href="https://github.com/GBeurier/nirs4all-methods/blob/{quote(revision, safe="")}/benchmarks/cross_binding/{producer}">Evidence producer</a>'
@@ -168,6 +182,8 @@ def protocol_sections(receipts):
             environment = f"<dl>{environment}</dl>" if environment else ""
             items = "".join(_case(c, revision, dirty) for c in cells)
             by_method[method].append(
-                f"<details><summary><strong>{title}</strong> · {summary}</summary><p>{purpose}</p><p>{source} · {version}</p>{environment}{items}</details>"
+                f'<details class="n4-protocol" data-producer="{name}"><summary><strong>{title}</strong> '
+                f'<span class="n4-summary-counts">{summary}</span></summary>'
+                f'<p>{purpose}</p><p>{source} · {version}</p>{environment}{items}</details>'
             )
     return by_method

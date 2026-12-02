@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -99,16 +100,52 @@ def presentation(docs, raw, key, companions=None):
     return data
 
 
-def _install_method_evidence(app, views, protocols):
+def _render_documentation_tables(renderer, scenarios):
+    """Render the scientific-page summaries in one shared UI invocation."""
+    if not renderer.is_file():
+        raise RuntimeError(
+            f"Missing shared documentation table renderer at {renderer}. "
+            "Stage the UI package with scripts/stage_comparison_ui.sh or set N4M_UI_PACKAGE_DIR."
+        )
+    program = """
+        import {readFileSync} from "node:fs";
+        const {renderDocumentationTable} = await import(process.argv[1]);
+        const scenarios = JSON.parse(readFileSync(0, "utf8"));
+        process.stdout.write(JSON.stringify(scenarios.map(scenario => renderDocumentationTable(scenario))));
+    """
+    result = subprocess.run(
+        ["node", "--input-type=module", "-e", program, renderer.resolve().as_uri()],
+        input=json.dumps(scenarios, ensure_ascii=False, allow_nan=False),
+        capture_output=True, text=True, encoding="utf-8", timeout=60, check=False,
+    )
+    if result.returncode:
+        raise RuntimeError(f"Unable to render documentation evidence tables:\n{result.stderr}")
+    return json.loads(result.stdout)
+
+
+def _install_method_evidence(app, views, protocols, renderer):
     """Render the same recorded operands on scientific pages, including absent evidence."""
     from method_benchmark_tables import replace_benchmark_section
 
     by_page = {}
+    first_scenarios = {}
     for key, view in views.items():
         for method in view["methods"]:
             if method.get("documentation"):
                 page = method["documentation"][:-5]
                 by_page.setdefault(page, []).append((key, view["date"], method))
+                if method["scenarios"]:
+                    first_scenarios[(key, method["id"])] = method["scenarios"][0]
+
+    tables = {}
+
+    def prepare(builder_app):
+        if builder_app.builder.format == "html" and first_scenarios:
+            tables.update(zip(
+                first_scenarios,
+                _render_documentation_tables(renderer, list(first_scenarios.values())),
+                strict=True,
+            ))
 
     def inject(_, docname, source):
         if docname not in by_page:
@@ -120,25 +157,9 @@ def _install_method_evidence(app, views, protocols):
             label = "Historical benchmark" if key == "archive" else "Candidate qualification"
             scenarios = method["scenarios"]
             blocks.append(f'<p><a href="{link}">{label}</a> · {html.escape(date)} · {len(scenarios)} scenarios</p>')
-            if not scenarios:
-                continue
-            case = scenarios[0]
-            rows = []
-            records = [case.get("reference"), case.get("native"), *case["libraries"], *case["variants"]]
-            for record in filter(None, records):
-                def metric(key):
-                    value = record.get(key)
-                    return f'{value["value"]:.5g} {value["metric"]}' if value else "—"
-                timing = record.get("milliseconds")
-                values = (record["name"], record["status"], metric("score"), metric("referenceDelta"),
-                          metric("nativeDelta"),
-                          f'{timing:.5g} ms {record.get("statistic", "")}' if timing is not None else "—")
-                rows.append("<tr>" + "".join("<td>" + html.escape(v) + "</td>" for v in values) + "</tr>")
-            if rows:
-                blocks.append('<table class="docutils"><caption>' + html.escape(case["label"]) +
-                              '</caption><thead><tr><th>Implementation</th><th>Outcome</th><th>Score</th>'
-                              '<th>Difference to reference</th><th>Difference to native</th><th>Wall time</th></tr></thead><tbody>'
-                              + "".join(rows) + "</tbody></table>")
+            table = tables.get((key, method["id"]))
+            if table:
+                blocks.append(table)
         method_ids = dict.fromkeys(method["id"] for _, _, method in by_page[docname])
         blocks.extend(["### Parity test protocols", ""])
         for method_id in method_ids:
@@ -151,6 +172,8 @@ def _install_method_evidence(app, views, protocols):
         block = "\n\n".join(blocks) + "\n"
         source[0] = (replace_benchmark_section(source[0], block) if "### Benchmarks" in source[0]
                      else source[0] + "\n" + block)
+
+    app.connect("builder-inited", prepare)
     app.connect("source-read", inject)
 
 
@@ -218,17 +241,22 @@ def configure_comparison(app, docs):
             raise ValueError("Prediction evidence does not qualify the selected source SHA")
         protocols = protocol_sections({"predict-evidence-v1.json": evidence, **{k: v[0] for k, v in companions.items()}})
         views = {"predict": presentation(docs, evidence, "predict", companions), **views}
-    # A new evidence run invalidates the incremental scientific-page output.
-    app.add_config_value("methods_evidence_digest", hashlib.sha256(
-        json.dumps((views, protocols), sort_keys=True, ensure_ascii=True).encode()).hexdigest(), "env")
-    _install_method_evidence(app, views, protocols)
+    package = Path(os.environ.get("N4M_UI_PACKAGE_DIR") or docs / "_build/ui/node_modules/nirs4all-ui")
+    renderer = package / "dist/methodComparison/documentationTable.js"
+    # Both the recorded evidence and the table layout affect incremental page output.
+    digest = hashlib.sha256(json.dumps((views, protocols), sort_keys=True, ensure_ascii=True).encode())
+    if renderer.is_file():
+        digest.update(renderer.read_bytes())
+    app.add_config_value("methods_evidence_digest", digest.hexdigest(), "env")
+    app.add_css_file("comparison-ui/methodEvidence.css")
+    _install_method_evidence(app, views, protocols, renderer)
 
     def publish(_, exception):
         if exception or app.builder.format != "html":
             return
         out = Path(app.outdir) / "_static"
         out.mkdir(exist_ok=True)
-        _stage_ui(docs, out)
+        _stage_ui(package, out)
         for key, view in views.items():
             _write(out / f"comparison-{key}.json", view)
         if predict_path:
@@ -243,16 +271,14 @@ def configure_comparison(app, docs):
     app.connect("build-finished", publish)
 
 
-def _stage_ui(docs, out):
-    package = os.environ.get("N4M_UI_PACKAGE_DIR")
-    if not package:
-        package = docs / "_build/ui/node_modules/nirs4all-ui"
-    package = Path(package)
+def _stage_ui(package, out):
     script = package / "dist/browser/nirs4all-ui-browser.iife.js"
     if not script.is_file() or b"mountMethodComparison" not in script.read_bytes():
         raise RuntimeError("Stage nirs4all-ui for the documentation build with scripts/stage_comparison_ui.sh, or set N4M_UI_PACKAGE_DIR to its built package.")
     vendor = out / "comparison-ui"
     vendor.mkdir(exist_ok=True)
-    for path in (script, script.parent / "browser.css", package / "LICENSE", package / "LICENSING.md", package / "THIRD_PARTY_NOTICES.md"):
+    for path in (script, script.parent / "browser.css", package / "assets/methodEvidence.css",
+                 package / "LICENSE", package / "LICENSING.md", package / "THIRD_PARTY_NOTICES.md"):
         shutil.copyfile(path, vendor / path.name)
+    shutil.copytree(package / "assets/method-languages", vendor / "method-languages", dirs_exist_ok=True)
     shutil.copytree(package / "LICENSES", vendor / "LICENSES", dirs_exist_ok=True)

@@ -1,6 +1,7 @@
 """Integrity checks for the exact bytes that back the published numerical claims."""
 import hashlib
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -119,12 +120,55 @@ def test_protocols_document_the_observed_failure_without_promoting_aliases():
                          "reason": "difference < threshold required"}],
     }
     receipt = {"release_sha": "f" * 40, "source_dirty": False, "cells": [
-        cell, {**cell, "catalog_id": None, "catalog_ids": ["one", "two"], "method": "ambiguous"}
+        cell,
+        {**cell, "status": "pass"},
+        {**cell, "status": "expected_refusal"},
+        {**cell, "catalog_id": None, "catalog_ids": ["one", "two"], "method": "ambiguous"},
     ]}
     sections = protocol_sections({"registry-evidence-v1.json": receipt})
     assert sections.keys() == {"models.example", "registry.ambiguous"}
     html = sections["models.example"][0]
     for expected in ("test-wide", "divergence", "oracle", "2.0", "svd", "rmse_rel", "1e-08",
-                     "difference &lt; threshold required", "registry-evidence-v1.json", "f" * 40):
+                     "difference &lt; threshold required", "registry-evidence-v1.json", "f" * 40,
+                     'class="n4-protocol" data-producer="registry"', 'class="n4-case"',
+                     'class="n4-summary-counts"', 'is-fail" data-status="divergence"',
+                     'is-pass" data-status="pass"', 'is-info" data-status="expected_refusal"'):
         assert expected in html
     assert protocol_sections({}) == {}
+
+def test_method_pages_batch_first_scenarios_for_the_shared_renderer(monkeypatch, tmp_path):
+    import comparison_site
+
+    app = SimpleNamespace(builder=SimpleNamespace(format="html"))
+    callbacks = {}
+    app.connect = callbacks.__setitem__
+    renderer = tmp_path / "documentationTable.js"
+    first = {"label": "frozen case", "native": {"referenceDelta": {"value": 2.3e-15}}}
+    second = {"label": "other case"}
+    method = {"id": "models.alpha", "documentation": "methods/alpha.html", "scenarios": [first, second]}
+    empty = {"id": "models.empty", "documentation": "methods/empty.html", "scenarios": []}
+    archive = {**method, "scenarios": [{"label": "archive case"}]}
+    views = {
+        "predict": {"date": "2026-12-02", "methods": [method, empty]},
+        "archive": {"date": "2026-05-01", "methods": [archive]},
+    }
+    calls = []
+
+    def render(path, scenarios):
+        calls.append((path, scenarios))
+        return ["<div>shared candidate table</div>", "<div>shared archive table</div>"]
+
+    monkeypatch.setattr(comparison_site, "_render_documentation_tables", render)
+    comparison_site._install_method_evidence(app, views, {}, renderer)
+    callbacks["builder-inited"](app)
+    source = ["# Alpha\n\n### Benchmarks\n\nPrevious table.\n"]
+    callbacks["source-read"](app, "methods/alpha", source)
+    assert calls == [(renderer, [first, archive["scenarios"][0]])]
+    assert "Previous table" not in source[0]
+    assert "<div>shared candidate table</div>" in source[0]
+    assert "<div>shared archive table</div>" in source[0]
+    assert "method=models.alpha&amp;evidence=predict" in source[0]
+    missing = ["# Empty"]
+    callbacks["source-read"](app, "methods/empty", missing)
+    assert "0 scenarios" in missing[0]
+    assert "shared candidate table" not in missing[0]
