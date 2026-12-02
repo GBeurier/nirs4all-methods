@@ -54,30 +54,38 @@ def test_served_comparison_browser(published):
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         try:
             page.goto(f"{published}/matrix.html?evidence=archive")
-            toggle = page.get_by_role("button", name="PLS regression (SIMPLS)", exact=False).first
-            toggle.focus()
+            page.get_by_role("searchbox").fill("models.pls.pls_fit_simple")
+            card = page.locator('article[data-algo="models.pls.pls_fit_simple"]')
+            button = card.get_by_role("button", name="Open the exact comparison matrix for", exact=False)
+            button.focus()
             page.keyboard.press("Enter")
-            assert toggle.get_attribute("aria-expanded") == "true"
-            assert page.locator(".n4mc-group th").all_text_contents() == [
-                "Canonical reference", "Native implementation", "Other libraries", "Methods bindings & build variants",
-            ]
-            page.get_by_label("Show metric").select_option("time")
-            assert page.locator(".n4mc-value").first.inner_text() == "1.698 ms"
-            page.get_by_label("Scenario", exact=True).select_option("pls-200x50-t3")
-            assert page.locator(".n4mc-value").first.inner_text() == "1.788 ms"
-            page.get_by_role("link", name="Method documentation ↗", exact=True).last.click()
+            matrix = page.locator(".n4mc-matrix")
+            assert set(matrix.locator(".n4mc-role").all_text_contents()) == {
+                "Reference", "Native", "Library", "Variant",
+            }
+            page.get_by_label("Highlighted metric").select_option("time")
+            assert matrix.locator(".n4mc-row-native .n4mc-ms").inner_text() == "1.698 ms"
+            picker = page.get_by_label("Comparison scenario")
+            if picker.count():
+                picker.select_option("pls-200x50-t3")
+            else:
+                page.locator('button[data-scenario="pls-200x50-t3"]').click()
+            assert matrix.locator(".n4mc-row-native .n4mc-ms").inner_text() == "1.788 ms"
+            page.locator('a[href="methods/pls.html"]').first.click()
             assert "/methods/pls.html" in page.url
             page.go_back()
             assert "pls-200x50-t3" in page.url
-            assert page.locator(".n4mc-value").first.inner_text() == "1.788 ms"
+            assert matrix.locator(".n4mc-row-native .n4mc-ms").inner_text() == "1.788 ms"
+            page.keyboard.press("Escape")
             page.get_by_role("searchbox").fill("multibranch_regressor")
-            page.locator(".n4mc-row-button").first.click()
-            assert "No scenario was measured" in page.locator(".n4mc-expanded").inner_text()
+            page.locator(".n4mc-card-open").first.click()
+            assert "No scenario was measured" in page.locator(".n4mc-none").inner_text()
+            page.keyboard.press("Escape")
             page.get_by_role("searchbox").fill("unknown_test_method")
-            assert "No results" in page.locator(".n4mc-summary").inner_text()
+            assert page.locator(".n4mc-card").count() == 0
             page.set_viewport_size({"width": 390, "height": 844})
             page.goto(f"{published}/?evidence=archive&method=models.pls.pls_fit_simple&metric=time")
-            page.locator(".n4mc-details").wait_for()
+            matrix.wait_for()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:
             browser.close()
@@ -101,12 +109,21 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
         try:
             page = browser.new_page()
             page.goto(f"{published}/?evidence=predict&metric=score&method=models.pls.pls_regression&scenario={cell['scenario']['id']}")
-            text = page.locator(".n4mc-value").first.inner_text()
+            text = page.locator(".n4mc-row-native td").nth(3).inner_text()
             assert float(text.split()[0].replace(",", "")) == pytest.approx(value, rel=5e-4)
             assert left["score"]["metric"] in text
             for key, op in cell["operands"].items():
-                assert op.get("library", key) in page.locator(".n4mc-details").inner_text()
+                assert op.get("library", key) in page.locator(".n4mc-matrix").inner_text()
             page.goto(f"{published}/methods/models_pls_pls_regression.html")
+            protocols = page.locator("#parity-test-protocols")
+            prediction = protocols.locator("details").filter(has=page.locator("summary", has_text="Held-out prediction")).first
+            prediction.locator("summary").first.click()
+            scenario = prediction.locator("details").filter(has=page.locator("summary", has_text=cell["scenario"]["id"])).first
+            scenario.locator("summary").click()
+            assert cell["operands"]["sklearn"]["predict_symbol"] in scenario.inner_text()
+            assert str(cell["scenario"]["seed"]) in scenario.inner_text()
+            assert "rmse_rel" in scenario.inner_text()
+            assert prediction.get_by_role("link", name="Run record (JSON)").get_attribute("href") == "../_static/predict-evidence-v1.json"
             table = page.locator("table").filter(has_text="Difference to reference").filter(has_text=left["library"]).first
             assert f"{value:.5g}" in table.inner_text()
             assert f"{left['timing']['value']:.5g} ms" in table.inner_text()

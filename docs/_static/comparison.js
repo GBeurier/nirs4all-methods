@@ -4,7 +4,7 @@
     const status = document.getElementById("comparison-status");
     const select = document.getElementById("comparison-set");
     const link = document.getElementById("comparison-download");
-    let evidence,
+    let evidence, loadedSet,
         view,
         request = 0;
     function urlParams(url) {
@@ -23,7 +23,7 @@
                 : "delta",
         };
     }
-    function change(params) {
+    function change(params, push = false) {
         const url = new URL(location.href);
         const search = urlParams(url);
         for (const [k, v] of Object.entries(params)) {
@@ -31,10 +31,10 @@
             else search.delete(k);
         }
         if (url.protocol === "file:") url.hash = search.toString();
-        history.replaceState(null, "", url);
+        if (url.href !== location.href) history[push ? "pushState" : "replaceState"](null, "", url);
     }
     function onSelect(next) {
-        change(next);
+        change(next, Boolean(next.method) && next.method !== selection().method);
         view.update({ methods: evidence.methods, selection: next, onSelect });
     }
     async function load() {
@@ -56,6 +56,7 @@
             }
             if (id !== request) return;
             evidence = next;
+            loadedSet = set;
             view = Nirs4allUIBrowser.mountMethodComparison(host, {
                 methods: evidence.methods,
                 selection: selection(),
@@ -103,10 +104,14 @@
         select.value = Array.from(select.options).some((o) => o.value === set)
             ? set
             : select.options[0].value;
-        load();
+        if (view && loadedSet === select.value) {
+            view.update({ methods: evidence.methods, selection: selection(), onSelect });
+        } else {
+            load();
+        }
     }
     select.addEventListener("change", () => {
-        change({ evidence: select.value, scenario: "" });
+        change({ evidence: select.value, scenario: "" }, true);
         load();
     });
     window.addEventListener("popstate", fromUrl);

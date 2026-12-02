@@ -83,3 +83,48 @@ def test_dataset_seed_does_not_imply_stochastic_operation_seed():
         "stochastic": True, "seedPolicy": "fixed", "seed": 47, "algorithmSeed": 0,
     }
     assert seed_fields({}, {}, 47) == {"seed": 47}
+
+
+def test_qualification_report_requires_consistent_counts_and_revision(tmp_path: Path):
+    import json
+    from comparison_site import load_qualification, presentation
+
+    docs = tmp_path / "docs"
+    (docs / "methods").mkdir(parents=True)
+    (docs / "methods/comparison-index.json").write_text(json.dumps([
+        {"id": "test.pls", "page": "pls", "name": "PLS", "family": "models"}]))
+    source = {"schema_version": 1, "release_sha": "a" * 40, "source_dirty": False,
+              "generated_at": "2026-12-02", "profile": "release", "cells": []}
+    predict = tmp_path / "predict-evidence-v1.json"
+    predict.write_text(json.dumps(source))
+    report = {"release_sha": "a" * 40, "catalog_method_count": 1, "qualified_method_count": 0,
+              "qualified_methods": [], "errors": [], "missing_methods": ["test.pls"]}
+    coverage = tmp_path / "coverage-v1.json"
+    coverage.write_text(json.dumps(report))
+    evidence, companions = load_qualification(predict)
+    assert "0/1 methods with qualifying evidence" in presentation(docs, evidence, "predict", companions)["caption"]
+    companions["coverage-v1.json"][0]["qualified_method_count"] = 1
+    with pytest.raises(ValueError, match="disagree"):
+        presentation(docs, evidence, "predict", companions)
+
+
+def test_protocols_document_the_observed_failure_without_promoting_aliases():
+    from method_parity_protocols import protocol_sections
+
+    cell = {
+        "catalog_id": "models.example", "method": "example", "operation": "predict",
+        "scenario": {"id": "test-wide", "seed": 0, "parameters": {"solver": "svd"}},
+        "status": "divergence", "operands": {"ref": {"library": "oracle", "version": "2.0"}},
+        "comparisons": [{"right": "ref", "metric": "rmse_rel", "tolerance": 1e-8,
+                         "reason": "difference < threshold required"}],
+    }
+    receipt = {"release_sha": "f" * 40, "source_dirty": False, "cells": [
+        cell, {**cell, "catalog_id": None, "catalog_ids": ["one", "two"], "method": "ambiguous"}
+    ]}
+    sections = protocol_sections({"registry-evidence-v1.json": receipt})
+    assert sections.keys() == {"models.example", "registry.ambiguous"}
+    html = sections["models.example"][0]
+    for expected in ("test-wide", "divergence", "oracle", "2.0", "svd", "rmse_rel", "1e-08",
+                     "difference &lt; threshold required", "registry-evidence-v1.json", "f" * 40):
+        assert expected in html
+    assert protocol_sections({}) == {}

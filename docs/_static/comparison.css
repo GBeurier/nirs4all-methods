@@ -18,8 +18,8 @@ body {
 a { color: var(--teal-d); text-underline-offset: 3px; }
 a:focus-visible, summary:focus-visible, select:focus-visible { outline: 3px solid #087390; outline-offset: 3px; }
 .shell { max-width: 1540px; margin: auto; padding: 0 clamp(12px,3vw,48px); }
-header { background: white; border-bottom: 1px solid #d5dedf; }
-header::before { content: ""; display: block; height: 3px; background: linear-gradient(90deg, #0d9488, #06b6d4 45%, #4f46e5 84%, #d97706); }
+.site-header { background: white; border-bottom: 1px solid #d5dedf; }
+.site-header::before { content: ""; display: block; height: 3px; background: linear-gradient(90deg, #0d9488, #06b6d4 45%, #4f46e5 84%, #d97706); }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
 .brand { display: flex; }
 .brand img { width: 144px; height: auto; }

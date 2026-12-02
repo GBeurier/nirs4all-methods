@@ -27,3 +27,16 @@ current scientific reference index and retains the historical citation record.
 
 See the [contribution workflow](workflow.md), [testing guide](testing.md)
 and [release process](release_process.md).
+
+### Parity test protocols on method pages
+
+Sphinx builds **Parity test protocols** from the same qualification records used by the
+catalog. Each method page groups its executed cases by procedure. Expand a case to
+inspect its configuration, comparison basis, acceptance criteria and outcome.
+A method without a matching record displays its evidence gap. Historical benchmark
+timings remain available in the separate benchmark section.
+
+When adding a parity test, include its stable catalog ID, operation, checked output,
+reference or mathematical expectation, parameters, comparison rule and observed
+outcome in the appropriate evidence producer. The family producer also records test
+names and fixture cases. These records populate the page automatically.

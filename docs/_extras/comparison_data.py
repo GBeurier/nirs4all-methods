@@ -69,7 +69,7 @@ def _measurement(column, cell, version_metadata):
     if cell.get("divergence") is not None and basis in {"binding", "reference", "cross_check"}:
         metric = {"rmse": "rel. RMSE", "jaccard": "Jaccard"}.get(cell["divergence_metric"], cell["divergence_metric"])
         delta = {"value": cell["divergence"], "metric": metric}
-        if basis == "reference" and cell.get("reference_parity_tolerance") is not None:
+        if basis == "reference" and cell.get("divergence_metric") != "jaccard" and cell.get("reference_parity_tolerance") is not None:
             delta["tolerance"] = cell["reference_parity_tolerance"]
         result["nativeDelta" if basis == "binding" else "referenceDelta"] = delta
         result["nativeCheck" if basis == "binding" else "referenceCheck"] = check_outcome(

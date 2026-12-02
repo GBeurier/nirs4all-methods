@@ -61,7 +61,10 @@ def add_registry_evidence(view, evidence):
                 metric = comp["metric"]
                 if comp.get("direction") == "higher_is_better":
                     metric += " (higher is better)"
-                row[field] = {"value": comp["value"], "metric": metric, "tolerance": comp.get("tolerance")}
+                row[field] = {
+                    "value": comp["value"], "metric": metric, "tolerance": comp.get("tolerance"),
+                    "acceptance": "minimum" if comp.get("direction") == "higher_is_better" else "maximum",
+                }
         method["scenarios"].append({
             **seed_fields(method, case.get("parameters"), case.get("seed")),
             "id": case["id"], "label": f"Registry {key} · {case['rows']} × {case['features']} · seed {case['seed']} · {cell['status']}",

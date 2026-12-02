@@ -25,4 +25,4 @@ def replace_benchmark_section(markdown: str, new_block: str) -> str:
     """
     if "### Benchmarks" not in markdown:
         return markdown
-    return _SECTION_RE.sub(new_block.rstrip() + "\n", markdown, count=1)
+    return _SECTION_RE.sub(lambda _: new_block.rstrip() + "\n", markdown, count=1)

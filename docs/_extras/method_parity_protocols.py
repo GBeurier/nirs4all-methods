@@ -1,0 +1,173 @@
+"""Generate method-page test documentation from the campaign shipped with the site."""
+
+from collections import Counter, defaultdict
+from html import escape
+from urllib.parse import quote
+
+# These are the four evidence producers used by the documentation workflow.
+PROTOCOLS = {
+    "predict": (
+        "Held-out prediction",
+        "Fit on the training rows and compare predictions on separate evaluation rows.",
+        "qualify_predict.py",
+    ),
+    "compute-variants": (
+        "CPU build comparison",
+        "Compare accelerated builds with portable Methods on the same inputs.",
+        "qualify_compute_variants.py",
+    ),
+    "registry": (
+        "Registry comparison",
+        "Run the native method and the named reference using the recorded fit and output protocol.",
+        "registry_evidence.py",
+    ),
+    "family": (
+        "Method-specific tests",
+        "Replay the named fixture or execute the recorded mathematical or regression check.",
+        "family_evidence.py",
+    ),
+}
+
+
+def _value(value):
+    if isinstance(value, dict):
+        return " · ".join(
+            f"<code>{escape(key)}</code> = {_value(item)}"
+            for key, item in value.items()
+        )
+    if isinstance(value, list):
+        return ", ".join(_value(item) for item in value)
+    if isinstance(value, bool):
+        return str(value).lower()
+    return escape(str(value))
+
+
+def _field(label, value):
+    if value is None or value == {} or value == []:
+        return ""
+    return f"<dt>{escape(label)}</dt><dd>{_value(value)}</dd>"
+
+
+def _case(cell, revision, dirty):
+    scenario = cell.get("scenario", {})
+    test = cell.get("test", {})
+    case = (
+        scenario.get("id") or test.get("case") or test.get("path") or test.get("suite")
+    )
+    parts = [
+        _field("Operation", cell["operation"]),
+        _field("Evidence type", cell.get("source_kind")),
+        _field("What is checked", cell.get("witness")),
+        _field("Expected output", cell.get("expected_output")),
+    ]
+    config = {
+        k: v
+        for k, v in scenario.items()
+        if k not in {"inputs", "id", "fixture", "method", "profiles"} and v is not None
+    }
+    parts.extend(
+        (
+            _field("Configuration", config),
+            _field(
+                "Input shapes",
+                {
+                    k: v["shape"]
+                    for k, v in scenario.get("inputs", {}).items()
+                    if "shape" in v
+                },
+            ),
+            _field("Fixture cases", cell.get("scenario_ids")),
+            _field("Fixture", cell.get("fixture") or scenario.get("fixture")),
+        )
+    )
+    operands = cell.get("operands", {})
+    for key in dict.fromkeys(edge.get("right") for edge in cell.get("comparisons", [])):
+        if key in operands:
+            operand = operands[key]
+            identity = {
+                k: operand[k]
+                for k in ("library", "language", "version", "symbol", "predict_symbol")
+                if k in operand
+            }
+            if "versions" in operand:
+                identity["recorded environment"] = operand["versions"]
+            parts.append(_field(f"Comparison basis · {key}", identity))
+    parts.extend(
+        (
+            _field("Reference information", cell.get("reference")),
+            _field("Acceptance criterion", cell.get("metric")),
+        )
+    )
+    criteria = []
+    for edge in cell.get("comparisons", []):
+        rule = {
+            k: v
+            for k, v in edge.items()
+            if k
+            in {
+                "metric",
+                "output",
+                "rtol",
+                "atol",
+                "direction",
+                "tolerance",
+                "denominator",
+                "absolute_protection",
+            }
+        }
+        if rule and rule not in criteria:
+            criteria.append(rule)
+    parts.extend(_field("Recorded comparison rule", rule) for rule in criteria)
+    reasons = dict.fromkeys(
+        str(reason)
+        for reason in [
+            cell.get("reason"),
+            *(edge.get("reason") for edge in cell.get("comparisons", [])),
+        ]
+        if reason
+    )
+    parts.extend(_field("Diagnostic", reason) for reason in reasons)
+    path = (test.get("source") or test.get("path") or "").split(":")[0]
+    if test:
+        parts.append(_field("Test entry", test))
+    if path and not dirty:
+        parts.append(
+            f'<dt>Test source</dt><dd><a href="https://github.com/GBeurier/nirs4all-methods/blob/{quote(revision, safe="")}/{quote(path)}">{escape(path)}</a></dd>'
+        )
+    return f"<details><summary>{_value(case or cell['operation'])} · <strong>{_value(cell['status'])}</strong></summary><dl>{''.join(parts)}</dl></details>"
+
+
+def protocol_sections(receipts):
+    """Group only actually recorded runs by stable method ID and test procedure."""
+    by_method = defaultdict(list)
+    for filename, receipt in receipts.items():
+        name = filename.removesuffix("-evidence-v1.json")
+        if name not in PROTOCOLS:
+            continue
+        title, purpose, producer = PROTOCOLS[name]
+        revision = receipt["release_sha"]
+        dirty = receipt["source_dirty"]
+        groups = defaultdict(list)
+        for cell in receipt["cells"]:
+            method = cell["method"] if name == "family" else cell.get("catalog_id")
+            if method is None and name == "registry":
+                method = "registry." + cell["method"]
+            if method:
+                groups[method].append(cell)
+        for method, cells in groups.items():
+            counts = Counter(c["status"] for c in cells)
+            summary = ", ".join(f"{n} {escape(s)}" for s, n in counts.items())
+            source = f'<a href="../_static/{filename}">Run record (JSON)</a>'
+            if not dirty:
+                source += f' · <a href="https://github.com/GBeurier/nirs4all-methods/blob/{quote(revision, safe="")}/benchmarks/cross_binding/{producer}">Evidence producer</a>'
+            version = "local modified checkout" if dirty else escape(revision[:12])
+            runtime = receipt.get("host", {}).get("python")
+            environment = _field("Python runtime", runtime) + _field(
+                "Reference environment", receipt.get("reference_environment")
+            )
+            environment = f"<dl>{environment}</dl>" if environment else ""
+            items = "".join(_case(c, revision, dirty) for c in cells)
+            by_method[method].append(
+                f"<details><summary><strong>{title}</strong> · {summary}</summary><p>{purpose}</p><p>{source} · {version}</p>{environment}{items}</details>"
+            )
+    return by_method

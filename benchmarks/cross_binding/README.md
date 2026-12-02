@@ -102,11 +102,11 @@ python benchmarks/cross_binding/render_matrix_dashboard.py \
   --out build/cross_binding_dashboard/index.html
 ```
 
-Open `build/cross_binding_dashboard/index.html` in a browser. The page reuses
-the rich docs dashboard shell, with column presets, language-grouped backend
-bands, method filters, failure focus mode, tooltips, and per-cell timing/parity
-details. Matrix interactions are self-contained; method/footer navigation links
-still target the docs tree and may not resolve from the `build/` output path.
+Stage the UI package first with `bash scripts/stage_comparison_ui.sh` or pass
+`--ui-package` pointing to its extracted npm package. The HTML embeds the data,
+shared browser component, styles and licensing. Method links open the public
+documentation. Add `--predict-evidence path/to/predict-evidence-v1.json` to
+include an independently selectable held-out qualification result.
 
 ## Timing protocol
 

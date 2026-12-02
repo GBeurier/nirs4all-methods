@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 from comparison_data import build_comparison, build_predict_comparison
 from comparison_families import add_family_evidence
 from comparison_registry import add_registry_evidence
+from method_parity_protocols import protocol_sections
 
 
 def evidence_sets():
@@ -73,12 +74,23 @@ def presentation(docs, raw, key, companions=None):
             elif source == "registry-evidence-v1.json":
                 add_registry_evidence(data, receipt)
                 label = "Registry receipts"
-            else:
+            elif source == "compute-variants-evidence-v1.json":
                 label = "CPU build variant receipts"
+            else:
+                label = "Catalog qualification report"
             data["sources"].append({"name": label, "path": source})
         data["methods"].sort(key=lambda m: (m["id"] != "models.pls.pls_regression", not m["scenarios"], m["name"], m["id"]))
         prefix = "Development preview" if raw["source_dirty"] else f"Source {raw['release_sha'][:12]}"
         data["caption"] = f"{prefix} · {data['date'][:10]} · {raw.get('profile', 'unspecified')} profile · {data['scenarioCount']} scenario records"
+        coverage = (companions or {}).get("coverage-v1.json")
+        if coverage:
+            report = coverage[0]
+            accepted = report["qualified_method_count"]
+            total = report["catalog_method_count"]
+            if total != data["catalogCount"] or len(set(report["qualified_methods"])) != accepted:
+                raise ValueError("Coverage report and catalog disagree")
+            result = "release criteria unmet" if report["errors"] or report["missing_methods"] else "release evidence passed"
+            data["caption"] += f" · {accepted}/{total} methods with qualifying evidence · {result}"
         data["source"] = "predict-evidence-v1.json"
     else:
         data = build_comparison(docs, raw)
@@ -87,7 +99,7 @@ def presentation(docs, raw, key, companions=None):
     return data
 
 
-def _install_method_evidence(app, views):
+def _install_method_evidence(app, views, protocols):
     """Render the same recorded operands on scientific pages, including absent evidence."""
     from method_benchmark_tables import replace_benchmark_section
 
@@ -127,6 +139,15 @@ def _install_method_evidence(app, views):
                               '</caption><thead><tr><th>Implementation</th><th>Outcome</th><th>Score</th>'
                               '<th>Difference to reference</th><th>Difference to native</th><th>Wall time</th></tr></thead><tbody>'
                               + "".join(rows) + "</tbody></table>")
+        method_ids = dict.fromkeys(method["id"] for _, _, method in by_page[docname])
+        blocks.extend(["### Parity test protocols", ""])
+        for method_id in method_ids:
+            sections = protocols.get(method_id)
+            if sections:
+                blocks.append(f'<p>Tests recorded for <code>{html.escape(method_id)}</code>.</p>')
+                blocks.extend(sections)
+            else:
+                blocks.append(f'<p>No executed parity test protocol is documented for <code>{html.escape(method_id)}</code> in this build.</p>')
         block = "\n\n".join(blocks) + "\n"
         source[0] = (replace_benchmark_section(source[0], block) if "### Benchmarks" in source[0]
                      else source[0] + "\n" + block)
@@ -168,12 +189,15 @@ def load_qualification(path, families=None, registry=None):
         ("family-evidence-v1.json", families),
         ("registry-evidence-v1.json", registry),
         ("compute-variants-evidence-v1.json", None),
+        ("coverage-v1.json", None),
     ):
         source = Path(explicit) if explicit else path.with_name(filename)
         if not explicit and not source.is_file():
             continue
         receipt = json.loads(source.read_text())
-        if (evidence["release_sha"], evidence["source_dirty"]) != (receipt["release_sha"], receipt["source_dirty"]):
+        if evidence["release_sha"] != receipt["release_sha"] or (
+            filename != "coverage-v1.json" and evidence["source_dirty"] != receipt["source_dirty"]
+        ):
             raise ValueError(f"{filename} and prediction evidence have different source provenance")
         companions[filename] = (receipt, source)
     return evidence, companions
@@ -182,6 +206,7 @@ def load_qualification(path, families=None, registry=None):
 def configure_comparison(app, docs):
     raw = json.loads((docs / "_static/bench-data.json").read_text())
     views = {"archive": presentation(docs, raw, "archive")}
+    protocols = {}
     predict_path = os.environ.get("N4M_PREDICT_EVIDENCE")
     if predict_path:
         evidence, companions = load_qualification(Path(predict_path), os.environ.get("N4M_FAMILY_EVIDENCE"),
@@ -191,11 +216,12 @@ def configure_comparison(app, docs):
         expected = os.environ.get("N4M_EVIDENCE_SHA")
         if expected and (evidence["release_sha"] != expected or evidence["source_dirty"]):
             raise ValueError("Prediction evidence does not qualify the selected source SHA")
+        protocols = protocol_sections({"predict-evidence-v1.json": evidence, **{k: v[0] for k, v in companions.items()}})
         views = {"predict": presentation(docs, evidence, "predict", companions), **views}
     # A new evidence run invalidates the incremental scientific-page output.
     app.add_config_value("methods_evidence_digest", hashlib.sha256(
-        json.dumps(views, sort_keys=True, ensure_ascii=True).encode()).hexdigest(), "env")
-    _install_method_evidence(app, views)
+        json.dumps((views, protocols), sort_keys=True, ensure_ascii=True).encode()).hexdigest(), "env")
+    _install_method_evidence(app, views, protocols)
 
     def publish(_, exception):
         if exception or app.builder.format != "html":
@@ -210,7 +236,8 @@ def configure_comparison(app, docs):
             _stage_arrays(evidence, path.parent, out)
             shutil.copyfile(path, out / views["predict"]["source"])
             for name, (receipt, source) in companions.items():
-                _stage_arrays(receipt, source.parent, out)
+                if name != "coverage-v1.json":
+                    _stage_arrays(receipt, source.parent, out)
                 shutil.copyfile(source, out / name)
 
     app.connect("build-finished", publish)
