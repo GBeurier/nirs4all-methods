@@ -1453,12 +1453,7 @@ def _pso_pyswarms_indices(X: np.ndarray, Y: np.ndarray, *,
                             n_iterations: int, w: float, c1: float,
                             c2: float, v_max: float,
                             seed: int = 11) -> np.ndarray:
-    """Invoke ``pyswarms.discrete.BinaryPSO`` with the same fitness,
-    parameters, contiguous-3-fold CV and seed as
-    ``PsoSelectPyswarmsReference``. Returns 0-based selected feature
-    indices. Both sides of the parity gate must call this helper with the
-    same seed for bit-exact mask parity.
-    """
+    """Run BinaryPSO with a held-out, contiguous-fold PLS score."""
     import pyswarms.discrete as _ps
     from sklearn.cross_decomposition import PLSRegression
     X = np.ascontiguousarray(X, dtype=np.float64)
@@ -1486,7 +1481,7 @@ def _pso_pyswarms_indices(X: np.ndarray, Y: np.ndarray, *,
             Xs = X[:, idx]
             preds = np.zeros_like(Y)
             for tr, te in splits:
-                est = PLSRegression(n_components=min(k, Xs.shape[1] - 1),
+                est = PLSRegression(n_components=min(k, len(tr) - 1),
                                      scale=False)
                 est.fit(Xs[tr], Y[tr])
                 preds[te] = est.predict(Xs[te]).reshape(-1, Y.shape[1])
@@ -1551,20 +1546,14 @@ def _gpr_pls_pls4all(ctx, cfg, X, Y, *, n_components, length_scale,
 
 
 class PsoSelectPyswarmsReference(ReferenceAdapter):
-    """pyswarms.discrete.BinaryPSO — canonical Binary PSO (Kennedy &
-    Eberhart 1997). Default path now mirrors the pls4all wrapper
-    ``_pso_select_pls4all`` exactly: both sides call the same
-    ``_pso_pyswarms_indices`` helper with seed=11, giving bit-exact mask
-    parity. The C++ ``pls4all.pso_select`` kernel (splitmix64 RNG) is
-    opt-in on the pls4all side via ``legacy=True``."""
+    """Independent pyswarms BinaryPSO with the cell's declared algorithm seed."""
 
     library_name = "pyswarms"
     library_version = "1.3.0"
     language = "python"
-    notes = ("Python `pyswarms.discrete.BinaryPSO` with deterministic "
-             "seed=11; the pls4all default path calls the same helper "
-             "with the same seed, so masks coincide bit-for-bit. The "
-             "C++ splitmix64 PSO kernel is opt-in via legacy=True.")
+    notes = ("Python pyswarms.discrete.BinaryPSO and contiguous three-fold PLS-CV RMSE. "
+             "The seed and swarm budget match the cell. Draw sequences and swarm topology "
+             "can differ across implementations.")
 
     def __init__(self, n_components: int, n_swarm: int, n_iterations: int,
                   w: float, c1: float, c2: float, v_max: float,
@@ -1576,9 +1565,7 @@ class PsoSelectPyswarmsReference(ReferenceAdapter):
         self._c1 = float(c1)
         self._c2 = float(c2)
         self._v_max = float(v_max)
-        # Seed is pinned to 11 so the reference matches the pls4all wrapper
-        # bit-exactly; the cell_params seed is intentionally ignored.
-        self._seed = 11
+        self._seed = int(seed)
 
     def fit(self, X, Y, **_kwargs):
         X = np.ascontiguousarray(X, dtype=np.float64)
@@ -3830,34 +3817,40 @@ class _GaPlsReference(_PlsVarSelRReference):
              "selection. RNG differs from pls4all's GA so set overlap "
              "is loose.")
 
-    def __init__(self, n_components: int) -> None:
+    def __init__(self, n_generations: int, population_size: int, seed: int) -> None:
         super().__init__()
-        self._k = int(n_components)
+        self._generations = int(n_generations)
+        self._population = int(population_size)
+        self._seed = int(seed)
 
     def _r_call(self, n, p):
         # ga_pls's GA.threshold is the per-variable selection count
         # threshold; iters and popSize match the GA loop.
         return (
-            f"set.seed(11)\n"
-            f"res <- ga_pls(y, X, GA.threshold=3, iters=5, popSize=20)\n"
+            f"set.seed({self._seed})\n"
+            f"res <- ga_pls(y, X, GA.threshold=3, iters={self._generations},"
+            f" popSize={self._population})\n"
             f"selected <- as.integer(res$ga.selection)\n"
         )
 
 
 class _ShavingReference(_PlsVarSelRReference):
     notes = ("R `plsVarSel::shaving(method='SR')` — iterative SR-shaving "
-             "of low-importance features. Uses the same `set.seed(11)` "
-             "as the pls4all wrapper so the CV fold assignments coincide.")
+             "of low-importance features. The R CV policy is separate from the "
+             "native contiguous-fold plan.")
 
-    def __init__(self, n_components: int) -> None:
+    def __init__(self, n_components: int, min_features: int, shave_fraction: float) -> None:
         super().__init__()
         self._k = int(n_components)
+        self._min_features = int(min_features)
+        self._shave_fraction = float(shave_fraction)
 
     def _r_call(self, n, p):
         return (
             f"set.seed(11)\n"
             f"res <- shaving(y, X, ncomp={self._k}, method='SR',"
-            f" prop=0.2, validation=c('CV', 1), segments=3)\n"
+            f" prop={self._shave_fraction}, min.left={self._min_features},"
+            f" validation=c('CV', 1), segments=3)\n"
             f"# Use the variables with the lowest CV error as the final"
             f" selection.\n"
             f"best <- which.min(res$error)\n"
@@ -3967,14 +3960,15 @@ class _IpwPlsReference(_PlsVarSelRReference):
     notes = ("R `plsVarSel::ipw_pls` — iterative predictor weighting "
              "with the RC filter.")
 
-    def __init__(self, n_components: int) -> None:
+    def __init__(self, n_components: int, n_iterations: int) -> None:
         super().__init__()
         self._k = int(n_components)
+        self._iterations = int(n_iterations)
 
     def _r_call(self, n, p):
         return (
             f"set.seed(11)\n"
-            f"res <- ipw_pls(y, X, ncomp={self._k}, no.iter=3,"
+            f"res <- ipw_pls(y, X, ncomp={self._k}, no.iter={self._iterations},"
             f" IPW.threshold=0.01, filter='RC', scale=TRUE)\n"
             f"selected <- as.integer(res$ipw.selection)\n"
         )
@@ -7403,7 +7397,7 @@ METHODS: list[MethodSpec] = [
             if _R_HAS.get("enpls", False) else None),
         prediction_key="mask",
         rmse_rel_tol=0.0,
-        notes="Related Octave libPLS CARS; native resampling and split policy differ.",
+        notes="Related R enpls.fs importance ranking plus top-k. This adapter does not execute CARS.",
     ),
     MethodSpec(
         name="random_frog_select",
@@ -7454,7 +7448,8 @@ METHODS: list[MethodSpec] = [
                       "seed": 11},
         python_reference=None,
         r_reference=(lambda **kw: _GaPlsReference(
-            n_components=kw["n_components"])
+            n_generations=kw["n_generations"], population_size=kw["population_size"],
+            seed=kw["seed"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
         rmse_rel_tol=1e-6,
@@ -7469,7 +7464,8 @@ METHODS: list[MethodSpec] = [
                       "min_features": 3, "shave_fraction": 0.2},
         python_reference=None,
         r_reference=(lambda **kw: _ShavingReference(
-            n_components=kw["n_components"])
+            n_components=kw["n_components"], min_features=kw["min_features"],
+            shave_fraction=kw["shave_fraction"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
         rmse_rel_tol=1e-6,
@@ -7623,7 +7619,7 @@ METHODS: list[MethodSpec] = [
                       "weight_floor": 0.01},
         python_reference=None,
         r_reference=(lambda **kw: _IpwPlsReference(
-            n_components=kw["n_components"])
+            n_components=kw["n_components"], n_iterations=kw["n_iterations"])
             if _R_HAS.get("plsVarSel", False) else None),
         prediction_key="mask",
         rmse_rel_tol=1e-6,
