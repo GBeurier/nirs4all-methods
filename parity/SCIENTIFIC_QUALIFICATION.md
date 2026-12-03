@@ -342,3 +342,38 @@ warms up once and retains seven fit-and-predict elapsed samples by default.
 The speed ratio is the single-CPU median divided by the four-CPU median for
 the same case. It applies to the reported host, build and workload. Timing
 from CI cannot be substituted for this run.
+
+### Spectral transform CPU build parity
+
+Use a live spectral receipt and its adjacent arrays as the scenario source.
+The runner checks the input digests and repeats fit and transform through
+the standalone C++ probe against all four builds of the current revision.
+Both the portable baseline and the three CPU variants execute anew.
+A receipt from an earlier revision supplies scenarios only.
+
+```bash
+# Set CONDA_PREFIX to the environment supplying OpenBLAS for these presets.
+revision=$(git rev-parse HEAD)
+for preset in dev-release blas-on omp-on blas-omp; do
+  cmake --preset "$preset" -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$revision"
+  cmake --build --preset "$preset" --target n4m_spectral_estimator_probe
+done
+python -m benchmarks.cross_binding.qualify_spectral_variants \
+  --scenarios /tmp/qualification-evidence/live-spectral-v1.json \
+  --out /tmp/qualification-evidence/spectral-cpu
+```
+
+The runner verifies the probe's loaded library path, source revision,
+capability flags and context thread count. It records the probe, Methods
+library and linked provider digests. The OpenMP builds use two context
+threads. The portable and BLAS-only builds use one. BLAS is restricted to
+one thread throughout. The capability flags identify the build and each
+measurement covers the observed operation. Kernel use needs its own witness.
+
+`spectral-cpu-variants-evidence-v1.json` contains one comparison per candidate
+build and output product. Transform values use absolute tolerance `1e-12`
+and relative tolerance `1e-10`. Returned physical axes must agree exactly.
+PCA and SVD scores use the same sign convention as the live spectral suite.
+The artifact identifies unsupported scenarios, including EPO profiles whose
+evaluation needs a target vector. Use `--method` to select a catalog ID and
+`replay_evidence` to recompute a recorded comparison from the saved arrays.

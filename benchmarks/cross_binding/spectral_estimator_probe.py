@@ -32,8 +32,8 @@ def find_probe(library: Path) -> Path:
     probe = build / "bench/cpp/n4m_spectral_estimator_probe"
     if not probe.is_file() or not os.access(probe, os.X_OK):
         raise RuntimeError(
-            f"Missing executable {probe}. Configure the native preset with -DN4M_BUILD_BENCH=ON "
-            "and build its n4m_spectral_estimator_probe target."
+            f"Missing executable {probe}. Enable -DN4M_BUILD_BENCH=ON "
+            "and build the n4m_spectral_estimator_probe target."
         )
     return probe
 
@@ -77,8 +77,11 @@ def probe_transform(
     axis: np.ndarray | None,
     output_axis: bool,
     evaluation_target: np.ndarray | None = None,
+    *,
+    env: dict[str, str] | None = None,
+    threads: int | None = None,
 ) -> tuple[np.ndarray | tuple[np.ndarray, np.ndarray], float]:
-    """Run one native measurement, returning values and in-process elapsed milliseconds."""
+    """Return native outputs and elapsed milliseconds measured inside the process."""
     axis_values = () if axis is None else axis
     lines = [
         _matrix(train),
@@ -95,8 +98,12 @@ def probe_transform(
         else:
             tokens = [_scalar(value)]
         lines.append(" ".join([name, *tokens]))
+    command = [str(probe), method]
+    if threads is not None:
+        command.append(str(threads))
     result = subprocess.run(
-        [str(probe), method],
+        command,
+        env=env,
         check=False,
         input="\n".join(lines) + "\n",
         capture_output=True,
@@ -115,7 +122,7 @@ def probe_transform(
         version,
     ):
         raise RuntimeError(
-            "C ABI probe loaded a different library from the Python binding"
+            "C ABI probe loaded a different library from the expected build"
         )
     elapsed, rows, columns, axis_size = metrics.split()
     count = int(axis_size)

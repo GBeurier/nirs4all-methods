@@ -132,18 +132,21 @@ void read_param(n4m_params_t* params, int32_t method, int32_t count) {
     check(status, "set parameter " + name);
 }
 
-void write_result(const Matrix& output, std::chrono::steady_clock::time_point started,
-                  const double* axis_values = nullptr, std::size_t axis_size = 0) {
-    const auto elapsed =
-        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started)
-            .count();
-
+void print_identity() {
     Dl_info library{};
     if (dladdr(reinterpret_cast<const void*>(&n4m_get_version_string), &library) == 0) {
         throw std::runtime_error("Cannot identify the loaded C ABI library");
     }
     std::cout << library.dli_fname << '\n';
     std::cout << n4m_get_git_revision() << '\n' << n4m_get_version_string() << '\n';
+}
+
+void write_result(const Matrix& output, std::chrono::steady_clock::time_point started,
+                  const double* axis_values = nullptr, std::size_t axis_size = 0) {
+    const auto elapsed =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started)
+            .count();
+    print_identity();
     std::cout << std::setprecision(std::numeric_limits<double>::max_digits10) << elapsed << ' '
               << output.rows << ' ' << output.cols << ' ' << axis_size << '\n';
     for (double value : output.values) {
@@ -190,7 +193,7 @@ void run_epo(Matrix& train, Matrix& evaluation, const Matrix& targets, const Mat
     write_result(output, started);
 }
 
-void run(const char* method_id) {
+void run(const char* method_id, int threads) {
     auto train = read_matrix();
     auto evaluation = read_matrix();
     auto targets = read_matrix();
@@ -223,6 +226,16 @@ void run(const char* method_id) {
     check(n4m_context_create(&raw_context), "n4m_context_create");
     const std::unique_ptr<n4m_context_t, decltype(&n4m_context_destroy)> context(
         raw_context, n4m_context_destroy);
+    if (threads > 0) {
+        check(n4m_context_set_num_threads(context.get(), threads), "set context threads",
+              context.get());
+        int32_t effective = 0;
+        check(n4m_context_get_num_threads(context.get(), &effective), "get context threads",
+              context.get());
+        if (effective != threads) {
+            throw std::runtime_error("Context thread count differs from the requested value");
+        }
+    }
     n4m_params_t* raw_params = nullptr;
     check(n4m_params_create(context.get(), method_index, &raw_params), "n4m_params_create",
           context.get());
@@ -276,10 +289,19 @@ void run(const char* method_id) {
 
 int main(int argc, char** argv) {
     try {
-        if (argc != 2) {
-            throw std::runtime_error("Usage: spectral_estimator_probe METHOD_ID < case.txt");
+        if (argc == 2 && std::string(argv[1]) == "--identity") {
+            print_identity();
+            std::cout << n4m_get_build_info() << '\n';
+            return 0;
         }
-        run(argv[1]);
+        if (argc != 2 && argc != 3) {
+            throw std::runtime_error("Usage: spectral_estimator_probe METHOD_ID [THREADS] < case.txt");
+        }
+        const int threads = argc == 3 ? std::stoi(argv[2]) : 0;
+        if (argc == 3 && threads < 1) {
+            throw std::runtime_error("Expected a positive context thread count");
+        }
+        run(argv[1], threads);
         return 0;
     } catch (const Unsupported& error) {
         std::cerr << error.what() << '\n';
