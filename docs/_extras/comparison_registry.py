@@ -54,13 +54,14 @@ def _active_reference(cell, native_key):
     return next(iter(candidates), None)
 
 
-def add_registry_evidence(view, evidence, evidence_dir=None):
+def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_reference=None):
     if evidence["schema_version"] != 1:
         raise ValueError("Unsupported registry evidence schema")
     if evidence_dir is not None:
         from benchmarks.cross_binding.registry_pairwise import compare_third_party_outputs
 
     methods = {m["id"]: m for m in view["methods"]}
+    featured_methods = set()
     pages = {m["documentation"].removeprefix("methods/").removesuffix(".html"): m
              for m in methods.values() if m.get("documentation")}
     for cell in evidence["cells"]:
@@ -143,7 +144,7 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
             if case.get("input_scale", 1) != 1 or case.get("input_offset", 0) != 0
             else ""
         )
-        method["scenarios"].append({
+        scenario = {
             **seed_fields(method, case.get("parameters"), case.get("seed")),
             "id": case["id"], "label": f"{experiment} {key} · {case['rows']} × {case['features']}{units} · seed {case['seed']} · {cell['status']}",
             "reference": measurements.get(canonical),
@@ -154,7 +155,15 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
                                 for pair in pairs if not any(is_owner_reference(pair[side], measurements[pair[side]]["name"])
                                                              for side in ("left", "right"))],
             "basisNote": "This registry run used the Methods Python binding." if native else "Methods measurement missing."
-        })
+        }
+        # A combined catalog method may have multiple numerical profiles. Let
+        # an explicitly chosen held-out reference lead without hiding the rest.
+        if (featured_reference and canonical == featured_reference and cell["status"] == "pass"
+                and method["id"] not in featured_methods):
+            method["scenarios"].insert(0, scenario)
+            featured_methods.add(method["id"])
+        else:
+            method["scenarios"].append(scenario)
     view["scenarioCount"] += len(evidence["cells"])
 
 

@@ -90,7 +90,7 @@ def presentation(docs, raw, key, companions=None):
                 add_registry_evidence(data, receipt, path.parent)
                 label = "Synthetic challenge measurements"
             elif source == MB_PLS_RECEIPT:
-                add_registry_evidence(data, receipt, path.parent)
+                add_registry_evidence(data, receipt, path.parent, featured_reference="ref_r_multiblock")
                 label = "MB-PLS held-out predictions"
             elif source == "compute-variants-evidence-v1.json":
                 label = "CPU build variant receipts"

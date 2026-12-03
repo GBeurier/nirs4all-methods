@@ -311,6 +311,28 @@ def test_registry_retains_a_numeric_diagnostic_without_claiming_equivalence():
     assert "tolerance" not in operand["diagnosticDelta"]
 
 
+def test_mb_pls_features_the_successful_r_holdout_and_keeps_other_profiles():
+    from comparison_registry import add_registry_evidence
+
+    view = {"methods": [{"id": "test.mode", "scenarios": [{"id": "registry"}]}], "scenarioCount": 1}
+    native = {"language": "Python", "build_slot": "dev-release", "requested_threads": 1, "status": "measured"}
+    donor = {"language": "R", "library": "multiblock", "status": "measured"}
+    cell = {"method": "test", "catalog_id": "test.mode", "canonical_reference": "ref_r_multiblock",
+            "operands": {"registry_pls4all": native, "ref_r_multiblock": donor}}
+    cells = []
+    for identifier, status in (("failed", "divergence"), ("held-out", "pass"), ("second-seed", "pass")):
+        cells.append({
+            **cell, "status": status, "scenario": {"id": identifier, "rows": 96, "features": 24, "seed": 12},
+            "comparisons": [{"left": "registry_pls4all", "right": "ref_r_multiblock", "status": status,
+                             "value": 0.1 if status == "divergence" else 0.0, "metric": "rmse_rel",
+                             "tolerance": 1e-8}],
+        })
+    add_registry_evidence(view, {"schema_version": 1, "cells": cells}, featured_reference="ref_r_multiblock")
+    scenarios = view["methods"][0]["scenarios"]
+    assert [scenario["id"] for scenario in scenarios] == ["held-out", "registry", "failed", "second-seed"]
+    assert scenarios[0]["reference"]["name"] == "multiblock"
+
+
 def test_timing_provenance_requires_local_or_labeled_historical_hardware(monkeypatch):
     from comparison_hardware import timing_hardware
 
