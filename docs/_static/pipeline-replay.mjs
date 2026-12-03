@@ -273,6 +273,14 @@ try {
   const catalog = await (await fetchFile("index.json")).json();
   const entry = Object.hasOwn(catalog, method) && catalog[method];
   document.querySelector("#pipeline-method").textContent = entry?.name ?? method ?? "";
+  if (entry?.scenarios?.length) {
+    const summary = document.createElement("div");
+    target.after(summary);
+    window.Nirs4allUIBrowser.mountComparisonSummary(summary, {
+      method: { id: method, name: entry.name, family: "", scenarios: entry.scenarios },
+      executionMode: "n4a",
+    });
+  }
   if (entry?.cases[0]?.kind === "spectra") await startSpectra(entry);
   else if (entry?.cases?.length) await start(entry);
   else feedback.textContent = "No executable SDK comparison is available for this method.";

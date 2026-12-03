@@ -56,6 +56,12 @@ and spectral comparisons, stage their recipe and result archives with
 sample order, axis and the measured difference again after opening both archives
 through Core.
 
+For SDK archives measured on one known local host, pass `--timing-machine`
+with its CPU model when staging the preview. The catalog and replay table use
+the elapsed time and timing scope stored in each archive. These are individual
+SDK workflow measurements. The table leaves elapsed time blank when an archive
+has no timing and omits speed ratios for these runs.
+
 Both `index.html` and the historical `matrix.html` address render the same
 component. The query keys `evidence`, `method`, `scenario` and `metric` retain the
 selected records across reloads. [Timing methodology](benchmarks/methodology.md)

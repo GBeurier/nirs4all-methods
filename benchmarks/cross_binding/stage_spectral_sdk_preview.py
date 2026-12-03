@@ -108,6 +108,34 @@ def stage_predictions(source, stage, catalog, sdk, node):
         target["scenarios"].extend(entry["scenarios"])
 
 
+def stage_local_timings(stage, catalog, machine, sdk, node, executor):
+    """Project full SDK call times with explicitly supplied local host provenance."""
+    def measure(job):
+        method, case, role, row = job
+        relative = Path(case[role])
+        if relative.is_absolute() or ".." in relative.parts or relative.parts[0] != method:
+            raise ValueError(f"Invalid timing archive path for {method}/{case['id']}")
+        run = read_archive(stage / relative, sdk, node)["run"]
+        if (run["method"], run["scenario"]) != (method, case.get("archiveScenario", case["id"])):
+            raise ValueError(f"Timing archive does not match {method}/{case['id']}")
+        runtime = run["runtime"]
+        elapsed, scope = runtime.get("elapsed_ms"), runtime.get("timing_scope")
+        if isinstance(elapsed, (int, float)) and math.isfinite(elapsed) and elapsed > 0 and scope:
+            return row, {"milliseconds": elapsed, "timingScope": scope, "statistic": "single run",
+                         "samples": 1, "timingComparable": False}
+        return row, {}
+
+    for method, entry in catalog.items():
+        cases = {case["id"]: case for case in entry["cases"]}
+        for scenario in entry["scenarios"]:
+            case = cases[scenario["id"]]
+            jobs = ((method, case, role, scenario[role]) for role in ("reference", "native"))
+            for row, timing in executor.map(measure, jobs):
+                if timing:
+                    row.update(timing)
+                    scenario["hardware"] = {"source": "local", "cpu": machine}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recorded", action="append", type=Path, default=[])
@@ -116,6 +144,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
+    parser.add_argument("--timing-machine", help="Host CPU name for SDK timings measured on the local machine")
     args = parser.parse_args()
     if args.out.exists():
         raise FileExistsError(args.out)
@@ -147,6 +176,8 @@ def main():
                     entry["cases"].append(item)
                     cases.append(case)
                 write_json(receipt_path, {"method_id": method, "cases": cases})
+        if args.timing_machine:
+            stage_local_timings(stage, catalog, args.timing_machine, args.core_sdk, args.node, executor)
         write_json(index, catalog)
         stage.rename(args.out)
 

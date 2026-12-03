@@ -91,7 +91,7 @@ def add_missing_bindings(method, routes):
         })
     method["scenarios"].append({
         "id": "missing-binding-conformance", "label": "Binding conformance still required",
-        "status": "unavailable", "libraries": [], "variants": variants,
+        "status": "unavailable", "executed": False, "libraries": [], "variants": variants,
     })
 
 def add_dedicated_evidence(view, receipt):
