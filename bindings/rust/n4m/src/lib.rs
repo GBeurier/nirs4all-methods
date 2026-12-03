@@ -277,6 +277,25 @@ const _: () = assert!(mem::offset_of!(RolePipelineStepInfoV1Raw, n_features_in) 
 #[cfg(all(feature = "linked", not(feature = "dynamic")))]
 #[link(name = "n4m")]
 extern "C" {
+    fn n4m_preflight_adjusted_rand_index(
+        ctx: *mut ContextRaw,
+        labels_a: *const i64,
+        labels_b: *const i64,
+        n: i64,
+        out: *mut f64,
+    ) -> i32;
+    fn n4m_preflight_holm_adjust(
+        ctx: *mut ContextRaw,
+        p_values: *const f64,
+        n: i64,
+        out: *mut f64,
+    ) -> i32;
+    fn n4m_stats_bh_adjust(
+        ctx: *mut ContextRaw,
+        p_values: *const f64,
+        n: i64,
+        out: *mut f64,
+    ) -> i32;
     fn n4m_decomposition_spectral_create(
         kind: i32,
         width: i32,
@@ -1079,6 +1098,7 @@ c_enum!(Liar { None=0, Min=1, Mean=2, Max=3 });
 c_enum!(TrialStatus { Running=0, Completed=1, Pruned=2, Failed=3, Cancelled=4 });
 
 pub mod decomposition;
+pub mod diagnostics;
 pub mod multimodal;
 pub mod ranking;
 pub mod roles;

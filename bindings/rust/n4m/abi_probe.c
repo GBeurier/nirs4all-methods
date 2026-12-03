@@ -5,6 +5,7 @@
 #include "n4m/optimization.h"
 #include "n4m/multimodal.h"
 #include "n4m/decomposition.h"
+#include "n4m/metrics.h"
 #include "n4m/ranking.h"
 
 #ifndef N4M_RUST_ABI_MAJOR
@@ -93,6 +94,16 @@ _Static_assert(offsetof(n4m_optimizer_options_t, reserved) == 64,
 
 #define N4M_RUST_SIGNATURE_IS(function_name, expected_type) \
     _Generic(&(function_name), expected_type: 1, default: 0)
+
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_adjusted_rand_index,
+    n4m_status_t (*)(n4m_context_t*, const int64_t*, const int64_t*, int64_t, double*)),
+    "Adjusted Rand index signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_holm_adjust,
+    n4m_status_t (*)(n4m_context_t*, const double*, int64_t, double*)),
+    "Holm adjustment signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_bh_adjust,
+    n4m_status_t (*)(n4m_context_t*, const double*, int64_t, double*)),
+    "Benjamini-Hochberg adjustment signature drifted");
 
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_decomposition_spectral_create,
     n4m_status_t (*)(int32_t, int32_t, int32_t, double, int32_t, int32_t, int32_t, double, n4m_spectral_encoder_t**)),

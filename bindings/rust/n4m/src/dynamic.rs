@@ -18,6 +18,9 @@ static UNCONFIGURED_STATUS: &[u8] = b"libn4m dynamic runtime is not configured\0
 macro_rules! n4m_symbols {
     ($macro:ident) => {
         $macro! {
+            n4m_preflight_adjusted_rand_index(ctx: *mut ContextRaw, labels_a: *const i64, labels_b: *const i64, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_preflight_holm_adjust(ctx: *mut ContextRaw, p_values: *const f64, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_stats_bh_adjust(ctx: *mut ContextRaw, p_values: *const f64, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_decomposition_spectral_create(kind: i32, width: i32, rank: i32, overlap: f64, standardize: i32, snv: i32, iterations: i32, tolerance: f64, out: *mut *mut SpectralEncoderRaw) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_decomposition_spectral_destroy(handle: *mut SpectralEncoderRaw) -> () => ();
             n4m_decomposition_spectral_fit(handle: *mut SpectralEncoderRaw, x: MatrixView) -> i32 => RUNTIME_UNAVAILABLE;

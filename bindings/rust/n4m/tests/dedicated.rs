@@ -87,3 +87,76 @@ fn relative_gain() {
     assert!(paired_relative_gain(&a, &b, &[1, 2, 0], None).is_err());
     assert!(paired_relative_gain(&a, &b, &present[..2], None).is_err());
 }
+
+fn diagnostic_fixture() -> serde_json::Value {
+    serde_json::from_str(include_str!(
+        "../../../../parity/fixtures/diagnostic_statistics_v1.json"
+    ))
+    .unwrap()
+}
+
+fn run_adjustment(
+    key: &str,
+    adjust: impl Fn(&n4m::Context, &[f64]) -> Result<Vec<f64>, n4m::Error>,
+) {
+    print_runtime();
+    let fixture = diagnostic_fixture();
+    let p_values = fixture["p_values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p.as_f64().unwrap())
+        .collect::<Vec<_>>();
+    let expected = fixture[key].as_array().unwrap();
+    let ctx = n4m::Context::new().unwrap();
+    let adjusted = adjust(&ctx, &p_values).unwrap();
+    assert_eq!(adjusted.len(), expected.len());
+    for (actual, expected) in adjusted.iter().zip(expected) {
+        assert!((actual - expected.as_f64().unwrap()).abs() < 1e-15);
+    }
+    assert!(adjust(&ctx, &[0.1, 1.1]).is_err());
+    assert!(adjust(&ctx, &[]).is_err());
+}
+
+#[test]
+fn bh_adjust() {
+    run_adjustment("bh_adjusted", n4m::diagnostics::bh_adjust);
+}
+
+#[test]
+fn holm_adjust() {
+    run_adjustment("holm_adjusted", n4m::diagnostics::holm_adjust);
+}
+
+#[test]
+fn adjusted_rand_index() {
+    print_runtime();
+    use n4m::diagnostics::adjusted_rand_index;
+    let ctx = n4m::Context::new().unwrap();
+    let fixture = diagnostic_fixture();
+    for case in fixture["partitions"].as_array().unwrap() {
+        let labels = |key: &str| {
+            case[key]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|label| label.as_i64().unwrap())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            adjusted_rand_index(&ctx, &labels("a"), &labels("b")).unwrap(),
+            case["adjusted_rand"].as_f64().unwrap(),
+        );
+    }
+    assert_eq!(
+        adjusted_rand_index(
+            &ctx,
+            &[i64::MIN, i64::MIN, 9, 9],
+            &[-1, i64::MAX, -1, i64::MAX]
+        )
+        .unwrap(),
+        -0.5,
+    );
+    assert!(adjusted_rand_index(&ctx, &[1], &[1]).unwrap().is_nan());
+    assert!(adjusted_rand_index(&ctx, &[1, 2], &[1]).is_err());
+}

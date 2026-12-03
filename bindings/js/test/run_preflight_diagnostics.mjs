@@ -31,6 +31,21 @@ const expectedAbi = ["MAJOR", "MINOR", "PATCH"].map(part => {
     return Number(match[1]);
 });
 assert.deepEqual(abiVersion(), expectedAbi);
+// Use the same closed-form operands as the Python, R, Octave and Rust bindings.
+const diagnosticFixture = JSON.parse(readFileSync(
+    new URL("../../../parity/fixtures/diagnostic_statistics_v1.json", import.meta.url), "utf8",
+));
+for (const [adjust, expected] of [
+    [statsBhAdjust, diagnosticFixture.bh_adjusted],
+    [preflightHolmAdjust, diagnosticFixture.holm_adjusted],
+]) {
+    const actual = adjust(Float64Array.from(diagnosticFixture.p_values));
+    assert.equal(actual.length, expected.length);
+    actual.forEach((value, i) => assert.ok(Math.abs(value - expected[i]) < 1e-15));
+}
+for (const {a, b, adjusted_rand} of diagnosticFixture.partitions) {
+    assert.equal(preflightAdjustedRandIndex(a, b), adjusted_rand);
+}
 const pca = preflightPca({
     data: new Float64Array([2, 1, 2, -1, -2, 1, -2, -1]), rows: 4, cols: 2,
 }, 1);

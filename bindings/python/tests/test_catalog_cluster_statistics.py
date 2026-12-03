@@ -2,6 +2,8 @@
 """Independent qualification cases for the Python diagnostic binding."""
 
 import ctypes as ct
+import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -20,6 +22,13 @@ from sklearn.metrics import (
     r2_score,
 )
 
+_BINDING_FIXTURE = json.loads(
+    (
+        Path(__file__).resolve().parents[3]
+        / "parity/fixtures/diagnostic_statistics_v1.json"
+    ).read_bytes()
+)
+
 
 def integers(array):
     return array.ctypes.data_as(ct.POINTER(ct.c_int64))
@@ -31,6 +40,11 @@ def test_adjusted_rand_against_sklearn_with_noise_and_extreme_ids():
     # Relabel for the oracle. The class relation is independent of integer magnitude.
     expected = adjusted_rand_score([0, 0, 1, 1], [0, 1, 0, 1])
     assert diagnostics.adjusted_rand_index(a, b) == expected == -0.5
+    for case in _BINDING_FIXTURE["partitions"]:
+        assert (
+            diagnostics.adjusted_rand_index(case["a"], case["b"])
+            == case["adjusted_rand"]
+        )
     assert np.isnan(diagnostics.adjusted_rand_index(a[:1], a[:1]))
     with pytest.raises(ValueError, match="same observations"):
         diagnostics.adjusted_rand_index(a, b[:1])
@@ -124,10 +138,10 @@ def test_rectangular_assignment_matches_scipy_and_refuses_infeasible_cost(maximi
 
 
 def test_bh_adjust_closed_form_checks_ties_order_and_subnormal_domain():
-    p = np.array([0.04, 0.01, 0.03, 0.01, 1.0, 0.0])
+    p = np.array(_BINDING_FIXTURE["p_values"])
     # Ascending p ranks give suffix minima [0, .02, .02, .045, .048, 1].
     assert_allclose(
-        diagnostics.bh_adjust(p), [0.048, 0.02, 0.045, 0.02, 1, 0], rtol=0, atol=1e-16
+        diagnostics.bh_adjust(p), _BINDING_FIXTURE["bh_adjusted"], rtol=0, atol=1e-16
     )
     p[0] = np.nextafter(0.0, 1.0)
     with pytest.raises(N4MError, match="UNSUPPORTED"):
@@ -194,6 +208,12 @@ def test_exact_factor_association_checks_known_permutation_spaces(
 def test_holm_step_down_restores_order_and_rejects_out_of_domain_p_values():
     # In sorted order the scaled p-values are 0.02, 0.03, 0.06, 0.04.
     # The cumulative maximum floors the last entry at 0.06.
+    assert_allclose(
+        diagnostics.holm_adjust(_BINDING_FIXTURE["p_values"]),
+        _BINDING_FIXTURE["holm_adjusted"],
+        rtol=0,
+        atol=1e-15,
+    )
     data = np.array([0.01, 0.04, 0.03, 0.005])
     assert_allclose(
         diagnostics.holm_adjust(data), [0.03, 0.06, 0.06, 0.02], rtol=0, atol=1e-15
