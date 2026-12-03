@@ -796,3 +796,56 @@ fn permdisp() {
     assert_eq!(error.kind, n4m::ErrorKind::Unsupported);
     println!("N4M_DIAGNOSTIC_DELTA diagnostics.permdisp {max_error:.17e}");
 }
+
+#[test]
+fn permanova() {
+    use n4m::diagnostics::{permanova, PermanovaAdjustment};
+
+    print_runtime();
+    let fixture = diagnostic_fixture();
+    let case = &fixture["permanova"];
+    let labels = |key: &str| {
+        case[key].as_array().unwrap().iter().map(|value| value.as_i64().unwrap()).collect::<Vec<_>>()
+    };
+    let x = case["x"].as_array().unwrap().iter().map(|row| row[0].as_f64().unwrap()).collect::<Vec<_>>();
+    let groups = labels("groups");
+    let strata = labels("strata");
+    let conditions = case["conditions"].as_array().unwrap().iter()
+        .flat_map(|row| row.as_array().unwrap().iter())
+        .map(|code| code.as_i64().unwrap()).collect::<Vec<_>>();
+    let x = MatrixRef::row_major(&x, x.len(), 1).unwrap();
+    let ctx = n4m::Context::new().unwrap();
+    let draws = case["draws"].as_i64().unwrap().try_into().unwrap();
+    let seed = case["seed"].as_str().unwrap().parse().unwrap();
+    let cases = [
+        ("stratified", PermanovaAdjustment::Strata(&strata), (Some(2), Some(2), None)),
+        ("freedman_lane", PermanovaAdjustment::Conditions { codes: &conditions, factors: 2 },
+         (None, None, Some(2))),
+    ];
+    let mut max_error: f64 = 0.0;
+    for (name, adjustment, design) in cases {
+        let result = permanova(&ctx, x, &groups, adjustment, draws, seed).unwrap();
+        let wanted = &case[name];
+        assert_eq!((result.n_strata, result.n_term_levels, result.reduced_rank), design);
+        assert_eq!(result.df_term, case["df"][0].as_i64().unwrap());
+        assert_eq!(result.df_residual, case["df"][1].as_i64().unwrap());
+        assert_eq!(result.exceedances, wanted["exceedances"].as_i64().unwrap());
+        assert_eq!(result.permutations_executed, i64::from(draws));
+        assert_eq!(result.ss_exponent, 0);
+        assert_eq!(result.numerically_unresolved, Some(false));
+        assert!(result.resolution_ratio >= 0.0);
+        let values = [result.ss_total, result.ss_covariates, result.ss_term, result.ss_residual,
+                      result.r_squared, result.partial_r_squared, result.pseudo_f,
+                      result.log10_permutation_bound, result.p_value];
+        let expected = case["summary"].as_array().unwrap().iter()
+            .chain([&wanted["log10_bound"], &wanted["p_value"]]).map(|value| value.as_f64().unwrap());
+        for (value, wanted) in values.iter().zip(expected) {
+            let error = (value - wanted).abs();
+            assert!(error <= 1e-14);
+            max_error = max_error.max(error);
+        }
+    }
+    assert!(permanova(&ctx, x, &groups,
+        PermanovaAdjustment::Conditions { codes: &strata, factors: 2 }, 0, 0).is_err());
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.permanova {max_error:.17e}");
+}

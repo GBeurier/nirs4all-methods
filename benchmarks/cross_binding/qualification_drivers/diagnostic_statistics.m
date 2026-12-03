@@ -196,6 +196,34 @@ expect_refusal(@() n4m.permdisp([1; 2^33], [0, 1]));
 fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.permdisp %.17g\n', max_error);
 fprintf('N4M_DIAGNOSTIC_PASS diagnostics.permdisp\n');
 
+manova = fixture.permanova;
+seed = uint64(0);
+for digit = manova.seed
+    seed = uint64(10) * seed + uint64(digit - '0');
+end
+within = n4m.permanova(manova.x(:), manova.groups, manova.strata, [], manova.draws, seed);
+residual = n4m.permanova(manova.x(:), manova.groups, [], manova.conditions, manova.draws, seed);
+assert(isequal([within.n_term_levels, within.n_strata, residual.reduced_rank], [2, 2, 2]));
+results = {within, residual};
+reference = {manova.stratified, manova.freedman_lane};
+max_error = 0;
+for k = 1:numel(results)
+    actual = results{k};
+    expected = reference{k};
+    assert(isequal([actual.df_term; actual.df_residual], manova.df(:)));
+    assert(actual.exceedances == expected.exceedances && actual.permutations_executed == manova.draws);
+    assert(actual.ss_exponent == 0 && ~actual.numerically_unresolved && actual.resolution_ratio >= 0);
+    values = [actual.ss_total; actual.ss_covariates; actual.ss_term; actual.ss_residual; ...
+        actual.r_squared; actual.partial_r_squared; actual.pseudo_f; actual.log10_permutation_bound; actual.p_value];
+    wanted = [manova.summary(:); expected.log10_bound; expected.p_value];
+    assert(all(isfinite(values)));
+    max_error = max(max_error, max(abs(values - wanted)));
+end
+assert(max_error <= 1e-14);
+expect_refusal(@() n4m.permanova(manova.x(:), manova.groups, manova.strata, manova.conditions));
+fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.permanova %.17g\n', max_error);
+fprintf('N4M_DIAGNOSTIC_PASS diagnostics.permanova\n');
+
 end
 
 function max_error = verify_adjustment(adjust, p_values, expected)

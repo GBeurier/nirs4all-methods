@@ -137,6 +137,12 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_component_normalize_loss_v1,
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_linear_v1,
     n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const double*, const double*, const int64_t*, int64_t, double*, int64_t, double*, int64_t, double*, int64_t)),
     "Linear SHAP signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_permanova,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const int64_t*, const int64_t*, int32_t, uint64_t, double*, int64_t*, int32_t*)),
+    "PERMANOVA signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_permanova_freedman_lane,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const int64_t*, const int64_t*, int32_t, int32_t, uint64_t, double*, int64_t*, int32_t*)),
+    "Freedman-Lane PERMANOVA signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_permdisp,
     n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const int64_t*, int32_t, uint64_t, double*, double*, double*, int64_t*, int32_t*)),
     "PERMDISP signature drifted");

@@ -339,6 +339,31 @@ extern "C" {
         predictions_size: i64,
     ) -> i32;
 
+    fn n4m_stats_permanova(
+        ctx: *mut ContextRaw,
+        input: *const MatrixView,
+        groups: *const i64,
+        strata: *const i64,
+        permutations: i32,
+        seed: u64,
+        summary: *mut f64,
+        counts: *mut i64,
+        exponent: *mut i32,
+    ) -> i32;
+
+    fn n4m_stats_permanova_freedman_lane(
+        ctx: *mut ContextRaw,
+        input: *const MatrixView,
+        groups: *const i64,
+        conditions: *const i64,
+        n_conditions: i32,
+        permutations: i32,
+        seed: u64,
+        summary: *mut f64,
+        counts: *mut i64,
+        exponent: *mut i32,
+    ) -> i32;
+
     fn n4m_stats_permdisp(
         ctx: *mut ContextRaw,
         input: *const MatrixView,

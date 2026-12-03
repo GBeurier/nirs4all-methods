@@ -565,3 +565,108 @@ pub fn permdisp(
         distance_exponent,
     })
 }
+
+/// Optional restriction or reduced model for a Euclidean PERMANOVA term.
+#[derive(Debug, Clone, Copy)]
+pub enum PermanovaAdjustment<'a> {
+    Unrestricted,
+    Strata(&'a [i64]),
+    /// Row-major observation-by-factor codes for the Freedman–Lane reduced model.
+    Conditions { codes: &'a [i64], factors: i32 },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Permanova {
+    pub ss_total: f64,
+    pub ss_covariates: f64,
+    pub ss_term: f64,
+    pub ss_residual: f64,
+    pub r_squared: f64,
+    pub partial_r_squared: f64,
+    pub pseudo_f: f64,
+    pub df_term: i64,
+    pub df_residual: i64,
+    pub n_strata: Option<i64>,
+    pub n_term_levels: Option<i64>,
+    pub reduced_rank: Option<i64>,
+    pub log10_permutation_bound: f64,
+    pub p_value: f64,
+    pub resolution_ratio: f64,
+    pub numerically_unresolved: Option<bool>,
+    pub exceedances: i64,
+    pub permutations_executed: i64,
+    /// Multiply sums of squares by 2 raised to this exponent for the original units.
+    pub ss_exponent: i32,
+}
+
+/// Test one categorical term with Euclidean PERMANOVA and optional permutations.
+pub fn permanova(
+    ctx: &Context,
+    x: MatrixRef<'_>,
+    groups: &[i64],
+    adjustment: PermanovaAdjustment<'_>,
+    permutations: i32,
+    seed: u64,
+) -> Result<Permanova, Error> {
+    if groups.len() != x.rows() || x.rows() < 2 {
+        return Err(invalid("expected at least two rows and one term code per row"));
+    }
+    let raw = x.raw();
+    let mut summary = [0.0; 15];
+    let mut counts = [0; 2];
+    let mut ss_exponent = 0;
+    let (status, dimensions, offset) = match adjustment {
+        PermanovaAdjustment::Conditions { codes, factors } => {
+            if factors < 0 || x.rows().checked_mul(factors as usize) != Some(codes.len()) {
+                return Err(invalid("expected one condition code per row and factor"));
+            }
+            let conditions = if codes.is_empty() { ptr::null() } else { codes.as_ptr() };
+            let status = unsafe {
+                n4m_stats_permanova_freedman_lane(
+                    ctx.ptr(), &raw, groups.as_ptr(), conditions, factors, permutations, seed,
+                    summary.as_mut_ptr(), counts.as_mut_ptr(), &mut ss_exponent,
+                )
+            };
+            (status, (None, None, Some(summary[9] as i64)), 10)
+        }
+        restricted => {
+            let strata = match restricted {
+                PermanovaAdjustment::Strata(codes) if codes.len() != x.rows() => {
+                    return Err(invalid("expected one stratum code per row"));
+                }
+                PermanovaAdjustment::Strata(codes) => codes.as_ptr(),
+                _ => ptr::null(),
+            };
+            let status = unsafe {
+                n4m_stats_permanova(
+                    ctx.ptr(), &raw, groups.as_ptr(), strata, permutations, seed,
+                    summary.as_mut_ptr(), counts.as_mut_ptr(), &mut ss_exponent,
+                )
+            };
+            (status, (Some(summary[10] as i64), Some(summary[9] as i64), None), 11)
+        }
+    };
+    check(status, Some(ctx.ptr()))?;
+    let unresolved = summary[offset + 3];
+    Ok(Permanova {
+        ss_total: summary[0],
+        ss_covariates: summary[1],
+        ss_term: summary[2],
+        ss_residual: summary[3],
+        r_squared: summary[4],
+        partial_r_squared: summary[5],
+        pseudo_f: summary[6],
+        df_term: summary[7] as i64,
+        df_residual: summary[8] as i64,
+        n_strata: dimensions.0,
+        n_term_levels: dimensions.1,
+        reduced_rank: dimensions.2,
+        log10_permutation_bound: summary[offset],
+        p_value: summary[offset + 1],
+        resolution_ratio: summary[offset + 2],
+        numerically_unresolved: (!unresolved.is_nan()).then_some(unresolved == 1.0),
+        exceedances: counts[0],
+        permutations_executed: counts[1],
+        ss_exponent,
+    })
+}

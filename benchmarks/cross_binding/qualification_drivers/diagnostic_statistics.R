@@ -192,3 +192,26 @@ max_error <- max(abs(values - expected))
 stopifnot(max_error <= 1e-14)
 cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.permdisp %.17g\n", max_error))
 cat("N4M_DIAGNOSTIC_PASS diagnostics.permdisp\n")
+
+manova <- fixture$permanova
+x <- matrix_rows(manova$x)
+conditions <- matrix_rows(manova$conditions)
+within <- permanova(x, manova$groups, strata = manova$strata, permutations = manova$draws, seed = manova$seed)
+residual <- permanova(x, manova$groups, conditions = conditions, permutations = manova$draws, seed = manova$seed)
+stopifnot(all(c(within$n_term_levels, within$n_strata, residual$reduced_rank) == 2L))
+fields <- c("ss_total", "ss_covariates", "ss_term", "ss_residual", "r_squared",
+            "partial_r_squared", "pseudo_f", "log10_permutation_bound", "p_value")
+max_error <- 0
+for (mode in c("stratified", "freedman_lane")) {
+  result <- if (mode == "stratified") within else residual
+  expected <- manova[[mode]]
+  stopifnot(all(c(result$df_term, result$df_residual) == manova$df),
+            result$exceedances == expected$exceedances, result$permutations_executed == manova$draws,
+            result$ss_exponent == 0, !result$numerically_unresolved, result$resolution_ratio >= 0)
+  wanted <- c(manova$summary, expected$log10_bound, expected$p_value)
+  max_error <- max(max_error, abs(unlist(result[fields]) - wanted))
+}
+stopifnot(max_error <= 1e-14,
+          inherits(try(permanova(x, manova$groups, manova$strata, conditions), silent = TRUE), "try-error"))
+cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.permanova %.17g\n", max_error))
+cat("N4M_DIAGNOSTIC_PASS diagnostics.permanova\n")

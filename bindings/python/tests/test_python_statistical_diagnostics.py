@@ -113,6 +113,34 @@ def test_pca_monitor():
 
 
 def test_permanova():
+    fixture = json.loads((FIXTURES / "diagnostic_statistics_v1.json").read_bytes())[
+        "permanova"
+    ]
+    max_error = 0.0
+    for mode, adjustment in (
+        ("stratified", {"strata": fixture["strata"]}),
+        ("freedman_lane", {"conditions": fixture["conditions"]}),
+    ):
+        result = d.permanova(
+            fixture["x"], fixture["groups"], **adjustment,
+            permutations=fixture["draws"], seed=int(fixture["seed"]),
+        )
+        expected = fixture[mode]
+        values = np.r_[result[:7], result.log10_permutation_bound, result.p_value]
+        wanted = np.r_[fixture["summary"], expected["log10_bound"], expected["p_value"]]
+        assert np.all(np.isfinite(values))
+        max_error = max(max_error, np.max(np.abs(values - wanted)))
+        assert [result.df_term, result.df_residual] == fixture["df"]
+        assert result.exceedances == expected["exceedances"]
+        assert result.permutations_executed == fixture["draws"]
+        assert result.ss_exponent == 0 and result.numerically_unresolved is False
+        assert result.resolution_ratio >= 0
+        if mode == "stratified":
+            assert (result.n_term_levels, result.n_strata) == (2, 2)
+        else:
+            assert result.reduced_rank == 2
+    assert max_error <= 1e-14
+    print(f"N4M_DIAGNOSTIC_DELTA diagnostics.permanova {max_error:.17g}")
     case = next(c for c in _cases("permanova") if c["name"] == "two_factor_conditional")
     x = _matrix(case, "X")
     for mode, expected, kwargs in (

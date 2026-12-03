@@ -1055,6 +1055,32 @@ for (const c of permanovaFixture.cases) {
     assert.ok(maxError <= 1e-14);
     console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.permdisp ${maxError}`);
 }
+{
+    const fixture = diagnosticFixture.permanova;
+    const x = { data: Float64Array.from(fixture.x.flat()), rows: fixture.x.length, cols: 1 };
+    const conditions = fixture.conditions[0].map((_, column) => fixture.conditions.map(row => row[column]));
+    const seed = BigInt(fixture.seed);
+    const stratified = statsPermanova(x, fixture.groups, fixture.strata, fixture.draws, seed);
+    const residual = statsPermanovaFreedmanLane(x, fixture.groups, conditions, fixture.draws, seed);
+    assert.deepEqual([stratified.nLevels, stratified.nStrata, residual.rankReduced], [2, 2, 2]);
+    let maxError = 0;
+    for (const [result, covariateSS, expected] of [
+        [stratified, stratified.ssStrata, fixture.stratified], [residual, residual.ssReduced, fixture.freedman_lane],
+    ]) {
+        assert.deepEqual([result.dfTerm, result.dfResidual], fixture.df);
+        assert.equal(result.nAtLeastObserved, expected.exceedances);
+        assert.equal(result.nPermutationsExecuted, fixture.draws);
+        assert.equal(result.ssExponent, 0);
+        assert.equal(result.fNumericallyUnresolved, false);
+        assert.ok(result.residualResolution >= 0);
+        const actual = [result.ssTotal, covariateSS, result.ssTerm, result.ssResidual, result.r2,
+            result.partialR2, result.pseudoF, result.log10DistinctPermutations, result.pValue];
+        const wanted = [...fixture.summary, expected.log10_bound, expected.p_value];
+        maxError = Math.max(maxError, ...actual.map((value, i) => Math.abs(value - wanted[i])));
+    }
+    assert.ok(maxError <= 1e-14);
+    console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.permanova ${maxError}`);
+}
 // Energy distance and PCA monitoring gate shared with n4m_domain_shift_tests.
 {
     const hexd = (h) => Buffer.from(h, "hex").readDoubleBE(0);

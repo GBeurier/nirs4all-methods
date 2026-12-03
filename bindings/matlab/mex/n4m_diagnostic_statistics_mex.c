@@ -429,12 +429,64 @@ static mxArray* permdisp(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* permanova(const mxArray* const inputs[]) {
+    const mxArray *x = inputs[0], *groups = inputs[1], *extra = inputs[2],
+                  *factor_count = inputs[3], *draws = inputs[4], *seed = inputs[5];
+    const mwSize rows = mxGetM(x), cols = mxGetN(x);
+    if (!mxIsDouble(x) || mxIsComplex(x) || mxIsSparse(x) || mxGetNumberOfDimensions(x) != 2 ||
+        !mxIsInt64(groups) || !is_vector(groups) || mxGetNumberOfElements(groups) != rows || rows < 2 ||
+        !mxIsInt64(extra) || !is_vector(extra) ||
+        !mxIsInt32(factor_count) || !is_vector(factor_count) || mxGetNumberOfElements(factor_count) != 1 ||
+        !mxIsInt32(draws) || !is_vector(draws) || mxGetNumberOfElements(draws) != 1 ||
+        !mxIsUint64(seed) || !is_vector(seed) || mxGetNumberOfElements(seed) != 1)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected numeric coordinates, term and adjustment codes, draws and uint64 seed");
+    const int32_t factors = (int32_t)mxGetScalar(factor_count);
+    const size_t extra_count = mxGetNumberOfElements(extra);
+    if (factors < -1 || (factors == -1 && extra_count != 0 && extra_count != (size_t)rows) ||
+        (factors == 0 && extra_count != 0) ||
+        (factors > 0 && (extra_count / (size_t)rows != (size_t)factors ||
+                         extra_count % (size_t)rows != 0)))
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Incompatible PERMANOVA adjustment dimensions");
+    const n4m_matrix_view_t view = {mxGetPr(x), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+    uint64_t rng_seed;
+    memcpy(&rng_seed, mxGetData(seed), sizeof(rng_seed));
+    int64_t* term = copy_labels(groups, (size_t)rows);
+    int64_t* adjustment = extra_count == 0 ? NULL : copy_labels(extra, extra_count);
+    const int32_t permutations = (int32_t)mxGetScalar(draws);
+    const mwSize count = factors < 0 ? 15 : 14;
+    mxArray* result = mxCreateDoubleMatrix(1, count + 3, mxREAL);
+    double* summary = mxGetPr(result);
+    int64_t counts[2];
+    int32_t exponent = 0;
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK) {
+        status = factors < 0
+            ? n4m_stats_permanova(ctx, &view, term, adjustment, permutations, rng_seed,
+                                  summary, counts, &exponent)
+            : n4m_stats_permanova_freedman_lane(ctx, &view, term, adjustment, factors,
+                                                permutations, rng_seed, summary, counts, &exponent);
+    }
+    mxFree(adjustment);
+    mxFree(term);
+    if (status != N4M_OK) mxDestroyArray(result);
+    finish(ctx, status);
+    summary[count] = (double)counts[0];
+    summary[count + 1] = (double)counts[1];
+    summary[count + 2] = exponent;
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
     if (nlhs != 1 || nrhs < 2 || nrhs > 7 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "manova") == 0 && nrhs == 7) {
+        plhs[0] = permanova(prhs + 1);
+        return;
+    }
     if (strcmp(operation, "disp") == 0 && nrhs == 5) {
         plhs[0] = permdisp(prhs + 1);
         return;

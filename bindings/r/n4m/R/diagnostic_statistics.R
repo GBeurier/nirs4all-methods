@@ -149,3 +149,36 @@ permdisp <- function(x, groups, permutations = 0L, seed = 0L) {
   storage.mode(x) <- "double"
   .Call(r_n4m_permdisp, x, diagnostic_numeric_vector(groups), as.integer(permutations), seed)
 }
+
+permanova <- function(x, groups, strata = NULL, conditions = NULL,
+                      permutations = 0L, seed = 0L) {
+  if (!is.matrix(x) || !is.numeric(x) ||
+      !is.numeric(permutations) || length(permutations) != 1L || !is.finite(permutations) ||
+      permutations < 0 || permutations > 1000000 || permutations != trunc(permutations)) {
+    stop("Expected a numeric matrix and an integral permutation count", call. = FALSE)
+  }
+  if (is.object(seed)) stop("Expected a numeric seed or decimal string", call. = FALSE)
+  if (!is.null(conditions)) {
+    if (!is.null(strata) || !is.matrix(conditions) || !is.numeric(conditions) ||
+        nrow(conditions) != nrow(x)) {
+      stop("Supply either strata or a numeric condition matrix with one row per observation", call. = FALSE)
+    }
+    extra <- as.double(t(conditions))
+    factors <- ncol(conditions)
+    dimensions <- "reduced_rank"
+  } else {
+    extra <- if (is.null(strata)) NULL else diagnostic_numeric_vector(strata)
+    factors <- -1L
+    dimensions <- c("n_term_levels", "n_strata")
+  }
+  storage.mode(x) <- "double"
+  values <- .Call(r_n4m_permanova, x, diagnostic_numeric_vector(groups), extra, factors,
+                  as.integer(permutations), seed)
+  fields <- c("ss_total", "ss_covariates", "ss_term", "ss_residual", "r_squared",
+              "partial_r_squared", "pseudo_f", "df_term", "df_residual", dimensions,
+              "log10_permutation_bound", "p_value", "resolution_ratio", "numerically_unresolved",
+              "exceedances", "permutations_executed", "ss_exponent")
+  result <- as.list(setNames(values, fields))
+  result$numerically_unresolved <- as.logical(result$numerically_unresolved)
+  result
+}

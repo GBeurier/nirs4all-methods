@@ -459,3 +459,40 @@ SEXP r_n4m_permdisp(SEXP x, SEXP groups, SEXP permutations, SEXP seed) {
     UNPROTECT(3);
     return result;
 }
+
+SEXP r_n4m_permanova(SEXP x, SEXP groups, SEXP extra, SEXP n_conditions,
+                      SEXP permutations, SEXP seed) {
+    if (TYPEOF(x) != REALSXP || !Rf_isMatrix(x)) Rf_error("Expected a numeric matrix");
+    const int* shape = INTEGER(Rf_getAttrib(x, R_DimSymbol));
+    const int rows = shape[0], cols = shape[1], factors = Rf_asInteger(n_conditions);
+    if (rows < 2 || XLENGTH(groups) != rows || factors < -1 ||
+        (factors >= 0 && (extra == R_NilValue || XLENGTH(extra) != (int64_t)rows * factors)) ||
+        (factors == -1 && extra != R_NilValue && XLENGTH(extra) != rows))
+        Rf_error("Incompatible PERMANOVA label dimensions");
+    const int64_t* term = label_data(groups);
+    const int64_t* covariates = extra == R_NilValue || XLENGTH(extra) == 0 ? NULL : label_data(extra);
+    const int draws = Rf_asInteger(permutations);
+    const uint64_t rng_seed = diagnostic_seed(seed);
+    const n4m_matrix_view_t view = {REAL(x), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+
+    const int count = factors < 0 ? 15 : 14;
+    SEXP result = PROTECT(Rf_allocVector(REALSXP, count + 3));
+    double* summary = REAL(result);
+    int64_t counts[2];
+    int32_t exponent = 0;
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK) {
+        status = factors < 0
+            ? n4m_stats_permanova(ctx, &view, term, covariates, draws, rng_seed,
+                                  summary, counts, &exponent)
+            : n4m_stats_permanova_freedman_lane(ctx, &view, term, covariates, factors, draws,
+                                                rng_seed, summary, counts, &exponent);
+    }
+    finish(ctx, status);
+    summary[count] = (double)counts[0];
+    summary[count + 1] = (double)counts[1];
+    summary[count + 2] = exponent;
+    UNPROTECT(1);
+    return result;
+}
