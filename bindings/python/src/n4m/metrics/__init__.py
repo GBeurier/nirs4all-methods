@@ -3,10 +3,12 @@
 
 from . import (
     diagnostics,
+    preflight,
     scoring,
 )
 
 __all__ = [
     "diagnostics",
+    "preflight",
     "scoring",
 ]
