@@ -108,7 +108,10 @@ def survival(y) -> np.ndarray:
 
 
 # Estimators fitted on another response than y (the case's "y" names it).
-TARGETS = {"models.heads.pls_cox": "survival_train"}
+TARGETS = {
+    "models.heads.pls_cox": "survival_train",
+    "models.multiblock.o2pls": "o2pls_train",
+}
 
 
 def explicit_params(cls) -> dict:
@@ -178,6 +181,12 @@ def qualification_params(cls) -> dict:
 def build_fixture() -> dict:
     X, y, X_test, X_target, y_test = dataset()
     labels = class_labels(y)
+    targets = {
+        "survival_train": survival(y),
+        # O2PLS fits joint structure in two multivariate blocks. Four
+        # responses give room for predictive and Y-orthogonal components.
+        "o2pls_train": np.column_stack((y, 0.5 * y[:, None] + 0.1 * X[:, :3])),
+    }
     data = {
         "x_train": X,
         "y_train": y,
@@ -200,7 +209,7 @@ def build_fixture() -> dict:
         params = qualification_params(cls)
         target = labels if issubclass(cls, roles.NativeClassifier) else y
         if method_id in TARGETS:
-            target = survival(y)
+            target = targets[TARGETS[method_id]]
         est = cls(**params).fit(X, target, **fit_inputs(cls, X_target))
         serializable = roles.method_info(method_id).capabilities & CAP_SERIALIZABLE
         case = {
@@ -241,7 +250,7 @@ def build_fixture() -> dict:
         "x_train": X.tolist(),
         "y_train": y.tolist(),
         "labels_train": labels.tolist(),
-        "survival_train": survival(y).tolist(),
+        **{name: target.tolist() for name, target in targets.items()},
         "x_target": X_target.tolist(),
         "feature_groups": (np.arange(N_FEATURES) // 4).tolist(),
         "blocks": [4, 4, 4],
@@ -300,6 +309,7 @@ def render_r(doc: dict) -> str:
         f"  y_train = {r_vector(doc['y_train'])},",
         f"  labels_train = {r_vector(doc['labels_train'])},",
         f"  survival_train = {r_matrix(doc['survival_train'])},",
+        f"  o2pls_train = {r_matrix(doc['o2pls_train'])},",
         f"  x_target = {r_matrix(doc['x_target'])},",
         f"  feature_groups = {r_vector(doc['feature_groups'])},",
         f"  blocks = {r_vector(doc['blocks'])},",
@@ -328,7 +338,8 @@ def render_r(doc: dict) -> str:
         if "y" in case:
             fields.append(f'    y = "{case["y"]}"')
         if "predict" in case:
-            fields.append(f"    predict = {r_vector(case['predict'])}")
+            values = case["predict"]
+            fields.append(f"    predict = {r_output(values)}")
         if "selected_indices" in case:
             fields.append(
                 f"    selected_indices = {r_vector(case['selected_indices'])}"

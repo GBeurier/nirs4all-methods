@@ -113,7 +113,7 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
     try {
         assert.equal(est.methodId, c.method_id);
         if (c.predict) {
-            close(est.predict(xTest).data, c.predict, REPLAY_TOL, `${c.method_id} predict`);
+            close(est.predict(xTest).data, c.predict.flat(), REPLAY_TOL, `${c.method_id} predict`);
         } else {
             assert.equal(typeof est.predict, "undefined", `${c.method_id} must not predict`);
         }
@@ -139,7 +139,7 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
     try {
         if (c.classes) checkClassifier(fitted, c, 1e-9, `${c.method_id} JS fit`);
         checkMask(fitted, c, `${c.method_id} JS fit`);
-        let expectedPredict = c.predict;
+        let expectedPredict = c.predict?.flat();
         if (!freshFixture && c.method_id === "models.multiblock.mb_pls") {
             // c.predict is the LEGACY historical MBPLS expectation, kept for the old N4ME
             // replay above. A fresh generic fit is the canonical scale_x = 0 configuration;
