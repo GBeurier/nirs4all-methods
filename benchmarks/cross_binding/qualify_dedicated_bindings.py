@@ -338,7 +338,8 @@ def replay_native(out: Path, native: Path, env: dict) -> tuple[dict, dict]:
             ]
             args = []
         command = [
-            env.get("CXX", "c++"), "-std=c++17", "-I", str(ROOT / "cpp/include"),
+            env.get("CXX", "c++"), "-std=c++17",
+            "-I", str(ROOT / "cpp/include"), "-I", env["N4M_GENERATED_DIR"],
             *flags, str(source), str(native), "-o", str(binary),
         ]
         capture(command, env)
