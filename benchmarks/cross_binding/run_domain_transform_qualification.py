@@ -20,10 +20,11 @@ import nirs4all
 import numpy as np
 from n4m import roles
 from n4m._ffi import library_path
+from n4m.decomposition import GCU, LVSE
 from n4m.domain_adaptation.orthogonalization import EPO
 from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
-from sklearn.decomposition import PCA
+from sklearn.decomposition import NMF, PCA
 from sklearn.linear_model import LinearRegression, Ridge
 
 from benchmarks.cross_binding.pipeline_qualification import (
@@ -39,11 +40,15 @@ from benchmarks.cross_binding.run_transform_qualification import (
     runtime_versions,
     sdk_run_runtime,
 )
-from benchmarks.cross_binding.spectral_live_evidence import transfer_cases
+from benchmarks.cross_binding.spectral_live_evidence import (
+    spectral_encoding_cases,
+    transfer_cases,
+)
 
 PAIRED = "qualification_paired_calibration"
 EXTERNAL = "qualification_external_parameter"
 AXIS_CONVERSION = "qualification_axis_conversion"
+ENCODING = "qualification_in_memory_encoding"
 
 
 class TransferReference:
@@ -216,6 +221,62 @@ class AstropyAxisReference:
         return (X * self.fit_result_["scale"])[:, self.fit_result_["columns"]]
 
 
+class LocalVarianceReference:
+    """Independent SVD of each standardized calibration window."""
+
+    def __init__(self, width, rank):
+        self.width = width
+        self.rank = rank
+
+    def fit(self, X):
+        self.mean_ = X.mean(axis=0)
+        self.scale_ = np.maximum(X.std(axis=0), 1e-8)
+        train = (X - self.mean_) / self.scale_
+        self.projections_ = []
+        for start in range(0, X.shape[1], self.width):
+            bands = slice(start, start + self.width)
+            _, _, directions = np.linalg.svd(train[:, bands], full_matrices=False)
+            self.projections_.append((bands, directions[: self.rank]))
+        return self
+
+    def transform(self, X):
+        standardized = (X - self.mean_) / self.scale_
+        return np.hstack(
+            [
+                standardized[:, bands] @ projection.T
+                for bands, projection in self.projections_
+            ]
+        )
+
+
+class NonnegativeCodeReference:
+    """Independent rank-one NMF with training-only minima and global scale."""
+
+    def __init__(self, rank, max_iter, tol):
+        self.rank = rank
+        self.max_iter = max_iter
+        self.tol = tol
+
+    def _normalize(self, X):
+        return np.maximum((X - self.minimum_) / self.scale_, 0)
+
+    def fit(self, X):
+        self.minimum_ = X.min(axis=0)
+        self.scale_ = X.std()
+        self.model_ = NMF(
+            n_components=self.rank,
+            init="nndsvda",
+            solver="cd",
+            max_iter=self.max_iter,
+            tol=self.tol,
+            random_state=0,
+        ).fit(self._normalize(X))
+        return self
+
+    def transform(self, X):
+        return self.model_.transform(self._normalize(X))
+
+
 def aligned_values(ids, block, value_key):
     keys = block["source_sample_ids"]
     values = np.asarray(block[value_key], dtype=np.float64)
@@ -235,7 +296,7 @@ class QualificationDomainController(OperatorController):
 
     @classmethod
     def matches(cls, step, operator, keyword):
-        return keyword in {PAIRED, EXTERNAL, AXIS_CONVERSION}
+        return keyword in {PAIRED, EXTERNAL, AXIS_CONVERSION, ENCODING}
 
     @classmethod
     def use_multi_source(cls):
@@ -245,7 +306,13 @@ class QualificationDomainController(OperatorController):
         config = step_info.original_step[step_info.keyword]
         step = config["step"]
         operator = step["operator"]
-        if operator.startswith("n4m.roles."):
+        if step_info.keyword == ENCODING:
+            factory = (
+                ENCODERS[operator.rsplit(".", 1)[-1]]
+                if operator.startswith("n4m.")
+                else REFERENCE_FACTORIES[operator]
+            )
+        elif operator.startswith("n4m.roles."):
             factory = PAIRED_METHODS[step["method"]]
             if operator != f"n4m.roles.{factory.__name__}":
                 raise ValueError(f"Unexpected binding for {step['method']}: {operator}")
@@ -296,6 +363,20 @@ class QualificationDomainController(OperatorController):
                     "Axis conversion must emit ascending physical coordinates of the fitted width"
                 )
             type(self).raw_axis = target_axis.tolist()
+        elif step_info.keyword == ENCODING:
+            try:
+                estimator.fit(fit)
+                corrected = estimator.transform(source)
+                if factory in {LVSE, LocalVarianceReference}:
+                    calibration = estimator.transform(fit)
+                    peak = calibration[
+                        np.argmax(np.abs(calibration), axis=0),
+                        np.arange(calibration.shape[1]),
+                    ]
+                    corrected *= np.copysign(1, peak)
+            finally:
+                if factory in {LVSE, GCU}:
+                    estimator.close()
         else:
             d_fit = aligned_values(fit_ids, config["calibration_d"], "values")
             d_all = aligned_values(all_ids, config["all_d"], "values")
@@ -307,7 +388,13 @@ class QualificationDomainController(OperatorController):
                     "Calibration rows must have the same measured d at fit and apply"
                 )
             corrected = estimator.fit(fit, d_fit).transform_with_d(source, d_all)
-        if corrected.shape != source.shape or not np.isfinite(corrected).all():
+        if (
+            corrected.ndim != 2
+            or corrected.shape[0] != source.shape[0]
+            or not corrected.shape[1]
+            or (step_info.keyword != ENCODING and corrected.shape != source.shape)
+            or not np.isfinite(corrected).all()
+        ):
             raise ValueError(
                 "Domain correction changed observation shape or emitted nonfinite values"
             )
@@ -333,7 +420,10 @@ PAIRED_METHODS = {
     "models.transfer.pds": roles.PDS,
     "preprocessing.resampling.axis_unit_conversion": roles.AxisUnitConversion,
 }
+ENCODERS = {"LVSE": LVSE, "GCU": GCU}
 REFERENCE_FACTORIES = {
+    "numpy.linalg.svd (LVSE)": LocalVarianceReference,
+    "sklearn.decomposition.NMF (GCU)": NonnegativeCodeReference,
     "sklearn.linear_model (paired transfer)": TransferReference,
     "numpy.mean (paired local centering)": CenteringReference,
     "astropy.units.spectral (physical axis conversion)": AstropyAxisReference,
@@ -364,7 +454,7 @@ def sdk_run(scenario, inputs, recipe):
             "calibration_d": inputs["calibration_d"],
             "all_d": inputs["all_d"],
         }
-    elif route == AXIS_CONVERSION:
+    elif route in {AXIS_CONVERSION, ENCODING}:
         config = {"step": step}
     else:
         raise ValueError(f"Unknown SDK qualification controller {route}")
@@ -378,7 +468,7 @@ def sdk_run(scenario, inputs, recipe):
         warnings.simplefilter("always")
         start = perf_counter()
         nirs4all.run(
-            [{route: config}, {observer["operator"]: True}],
+            [{route: config}, {observer["operator"]: observer.get("output", True)}],
             data,
             engine=recipe["engine"],
             workspace_path=work,
@@ -403,6 +493,14 @@ def sdk_run(scenario, inputs, recipe):
         if raw is None or result["axis_unit"] != step["params"]["target_unit"]:
             raise ValueError("Missing or unusable SDK output axis")
         result["raw_fitted_axis"] = raw
+    elif route == ENCODING:
+        if (
+            result["name"] != "component_scores"
+            or result["axis_unit"] != "component index"
+        ):
+            raise ValueError(
+                "Spectral encoding must emit nonphysical component indices"
+            )
     elif (
         result["axis"] != inputs["evaluate"]["axis"]
         or result["axis_unit"] != inputs["evaluate"]["axis_unit"]
@@ -571,13 +669,41 @@ def axis_conversion_cases():
             )
 
 
-def collect_campaign(out, core_sdk, node, *, axis_only):
+def spectral_encoding_witnesses():
+    for case in spectral_encoding_cases(np.empty((8, 48))):
+        if case.params["kind"] == 0:
+            operator, binding = "numpy.linalg.svd (LVSE)", "n4m.decomposition.LVSE"
+            keys = ("width", "rank")
+        else:
+            operator, binding = (
+                "sklearn.decomposition.NMF (GCU)",
+                "n4m.decomposition.GCU",
+            )
+            keys = ("rank", "max_iter", "tol")
+        params = {name: case.params[name] for name in keys}
+        name = "lvse-heldout-scores" if case.params["kind"] == 0 else case.variant
+        yield (
+            case.method,
+            name,
+            ENCODING,
+            observations(name, case.x, case.evaluation),
+            operator,
+            params,
+            binding,
+            params,
+        )
+
+
+def collect_campaign(out, core_sdk, node, *, axis_only, encoding_only):
     out.mkdir(parents=True, exist_ok=False)
     native, sdk = runtime_versions(Path(library_path()).resolve())
     by_method = defaultdict(list)
-    witnesses = (
-        axis_conversion_cases() if axis_only else [*paired_cases(), *epo_cases()]
-    )
+    if axis_only:
+        witnesses = axis_conversion_cases()
+    elif encoding_only:
+        witnesses = spectral_encoding_witnesses()
+    else:
+        witnesses = [*paired_cases(), *epo_cases()]
     for (
         method,
         name,
@@ -593,7 +719,13 @@ def collect_campaign(out, core_sdk, node, *, axis_only):
             "engine": "legacy",
             "pipeline": [
                 {"id": "domain-transform", "kind": controller},
-                {"id": "observer", "operator": CAPTURE},
+                {
+                    "id": "observer",
+                    "operator": CAPTURE,
+                    **(
+                        {"output": "component_scores"} if controller == ENCODING else {}
+                    ),
+                },
             ],
         }
         planned = recipe_alternatives(
@@ -649,7 +781,9 @@ def collect_campaign(out, core_sdk, node, *, axis_only):
         check = compare(
             result,
             reference,
-            "Methods and independent domain reference",
+            "Methods and independent spectral encoder"
+            if controller == ENCODING
+            else "Methods and independent domain reference",
             5e-7,
             record_failure=True,
         )
@@ -672,6 +806,19 @@ def collect_campaign(out, core_sdk, node, *, axis_only):
                 "The SDK qualification controller publishes the fitted physical coordinates in the new unit. "
                 "Raw axes are retained and compared within 2e-15 relative tolerance; SDK headers use 12 significant digits."
             )
+        elif controller == ENCODING:
+            check["basis_note"] = (
+                "The explicit SDK qualification controller fits and transforms in memory. "
+                "The archive records held-out component scores by nonphysical component index."
+            )
+            if name == "lvse-heldout-scores":
+                left, right = (
+                    np.asarray(result["values"]),
+                    np.asarray(reference["values"]),
+                )
+                gram_error = float(np.max(np.abs(left @ left.T - right @ right.T)))
+                check["max_score_gram_error"] = gram_error
+
         elif controller == PAIRED:
             check["basis_note"] = (
                 "Both Python SDK recipes explicitly join only calibration rows to the separate target domain."
@@ -684,6 +831,23 @@ def collect_campaign(out, core_sdk, node, *, axis_only):
             {"id": name, "inputs": inputs, "runs": runs, "comparisons": [check]}
         )
     for method, cases in by_method.items():
+        if encoding_only:
+            first, changed = (
+                {case["id"]: case for case in cases}[name]
+                for name in ("gcu-heldout", "gcu-changed-other-rows")
+            )
+            if (
+                first["inputs"]["fit"]["x"] != changed["inputs"]["fit"]["x"]
+                or first["inputs"]["evaluate"]["x"][0]
+                != changed["inputs"]["evaluate"]["x"][0]
+                or any(
+                    left["outputs"][0]["values"][0] != right["outputs"][0]["values"][0]
+                    for left, right in zip(first["runs"], changed["runs"], strict=True)
+                )
+            ):
+                raise ValueError(
+                    "GCU must leave the fixed held-out row's code invariant"
+                )
         collect(
             {"method_id": method, "cases": cases},
             "domain-transform",
@@ -700,7 +864,9 @@ def main():
     operation.add_argument("--replay", type=Path, action="append")
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
-    parser.add_argument("--axis-only", action="store_true")
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument("--axis-only", action="store_true")
+    profiles.add_argument("--encoding-only", action="store_true")
     args = parser.parse_args()
     if args.replay:
         report = []
@@ -724,7 +890,13 @@ def main():
             )
         print(json.dumps(report, indent=2))
     else:
-        collect_campaign(args.out, args.core_sdk, args.node, axis_only=args.axis_only)
+        collect_campaign(
+            args.out,
+            args.core_sdk,
+            args.node,
+            axis_only=args.axis_only,
+            encoding_only=args.encoding_only,
+        )
 
 
 if __name__ == "__main__":

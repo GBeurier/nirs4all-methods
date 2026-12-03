@@ -1254,3 +1254,12 @@ operator bank and ordered positional interval slices. The AOM comparison
 covers hard selection and the soft equal-weight combination. The interval
 comparison covers contiguous and overlapping intervals, including a final
 short interval.
+
+Use `--encoding-only` for result-only LVSE and GCU through the explicit SDK
+qualification controller. LVSE uses independently fitted local SVDs and
+orients each component using its largest absolute calibration score. GCU
+uses an independent rank-one scikit-learn NMF and checks that changing other
+held-out rows leaves the fixed row's code unchanged. The controller releases
+the native handle before returning to the SDK. The archive stores component
+indices and scores, while the standard fitted-transform persistence route
+still cannot serialize these handles.
