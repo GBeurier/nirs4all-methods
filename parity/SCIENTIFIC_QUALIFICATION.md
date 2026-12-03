@@ -117,9 +117,12 @@ revision=$(git rev-parse HEAD)
 crosswalk=/tmp/qualification-crosswalk.json
 python -m benchmarks.cross_binding.synthetic_registry_campaign \
   --out "$evidence" --crosswalk "$crosswalk" --runs 3 --workers 2
-python -m benchmarks.cross_binding.qualify_mb_pls_r --out "$evidence"
 bash scripts/qualify_analysis_bindings.sh "$evidence/dedicated"
 ```
+
+Run the [MB-PLS held-out comparison](REFERENCES.md#mb-pls-profiles) after
+staging the four CPU builds and the binding routes. Use the same evidence
+directory and complete that comparison before restaging WASM for analysis.
 
 After collecting all stages, verify the receipts and build the validation report.
 

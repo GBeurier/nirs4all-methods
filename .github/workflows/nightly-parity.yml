@@ -124,9 +124,6 @@ jobs:
             --rust-dynamic /tmp/n4m-rust-dynamic/debug/examples/qualify_predict \
             --out /tmp/qualification-evidence
 
-      - name: Compare both MB-PLS profiles on held-out rows
-        run: python -m benchmarks.cross_binding.qualify_mb_pls_r --out /tmp/qualification-evidence
-
       - name: Qualify portable, BLAS, OpenMP and BLAS + OpenMP CPU builds
         env:
           CC: gcc-12
@@ -146,6 +143,19 @@ jobs:
             --blas build/blas-on/bench/cpp/n4m_qualify_predict \
             --openmp build/omp-on/bench/cpp/n4m_qualify_predict \
             --blas-openmp build/blas-omp/bench/cpp/n4m_qualify_predict \
+            --out /tmp/qualification-evidence
+
+      - name: Compare both MB-PLS profiles on held-out rows across builds and bindings
+        env:
+          OCTAVE_PATH: ${{ github.workspace }}/bindings/matlab
+        run: |
+          python -m benchmarks.cross_binding.qualify_mb_pls_r \
+            --portable build/ci-linux-gcc12-release/bench/cpp/n4m_qualify_predict \
+            --blas build/blas-on/bench/cpp/n4m_qualify_predict \
+            --openmp build/omp-on/bench/cpp/n4m_qualify_predict \
+            --blas-openmp build/blas-omp/bench/cpp/n4m_qualify_predict \
+            --rust-linked /tmp/n4m-rust-linked/debug/examples/qualify_predict \
+            --rust-dynamic /tmp/n4m-rust-dynamic/debug/examples/qualify_predict \
             --out /tmp/qualification-evidence
 
       - name: Execute the complete live registry inventory

@@ -184,13 +184,19 @@ outputs and the simplified libPLS CARS output are measured diagnostics.
 | Equal block scores | `mb_pls` | The NumPy projection reference matches the score and deflation rules. Python `mbpls` NIPALS, R `multiblock` SIMPLS without block scaling, `ade4` uniform inertia, and `MBAnalysis` covariance superposition without scaling provide measured comparisons to distinct variants. |
 | Standardized SIMPLS | `mb_pls_standardized_simpls` | R `multiblock::mbpls(scale=TRUE, blockScale="sqrtnvar", method="simpls")` matches the column and block scaling of the native C ABI profile with `scale_x=1` and SIMPLS. |
 
+Use the stable generic roles `models.multiblock.mb_pls` for equal block
+scores and `models.multiblock.mb_pls_standardized_simpls` for standardized
+SIMPLS. Both accept the same declared block sizes and component count. Each
+role serializes with its own method ID.
+
 The R `multiblock` adapter uses the package's fitted coefficients and applies
 the training transformations to held-out rows. This preserves calibration
 centering when an entire prediction batch has a different mean.
 
 Install the pinned Python dependencies and R 4.3.3 donor packages from the
-registry environment. Run the two fit-output registry cells and the held-out
-profiles with the same native library.
+registry environment. Run the two fit-output registry cells and stage the
+same four native builds and six bindings used by the
+[nightly parity workflow](../.github/workflows/nightly-parity.yml).
 
 ```sh
 python -m pip install -r parity/environments/env-py-registry-v1/requirements.lock
@@ -199,11 +205,18 @@ python -m benchmarks.cross_binding.orchestrator \
   --algorithms mb_pls mb_pls_standardized_simpls --registry-cells --threads 1 \
   --libn4m-build dev-release --canonical-pls4all-only --reference-backends registry \
   --live-reference-only --n-runs 1 --out-csv "$receipt_dir/mb-pls-registry.csv"
-python -m benchmarks.cross_binding.qualify_mb_pls_r --out "$receipt_dir"
+python -m benchmarks.cross_binding.qualify_mb_pls_r \
+  --portable build/dev-release/bench/cpp/n4m_qualify_predict \
+  --blas build/blas-on/bench/cpp/n4m_qualify_predict \
+  --openmp build/omp-on/bench/cpp/n4m_qualify_predict \
+  --blas-openmp build/blas-omp/bench/cpp/n4m_qualify_predict \
+  --rust-linked "$rust_linked_predict" --rust-dynamic "$rust_dynamic_predict" \
+  --out "$receipt_dir"
 ```
 
 The held-out receipt preserves input partitions, package versions, clock scope,
-predictions and measured differences. The locked `MBAnalysis` 2.1.1 release
+predictions, predictive RMSE and differences between implementations. The
+locked `MBAnalysis` 2.1.1 release
 supports the R 4.3.3 donor environment.
 
 ## Matched deterministic selection policies
