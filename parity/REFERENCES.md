@@ -99,6 +99,42 @@ splice/overlap processing, which `splice_correction` approaches (median within
 R photobiology 0.14.3, mdatools 0.15.0, prospectr 0.2.8, asdreader 0.1.3,
 spectrolab 0.0.19; Python astropy, scipy, pandas, specdal 0.2.1.
 
+## Live spectral preprocessing
+
+The `live_spectral_v1/<method-id>` profiles execute independent libraries on
+synthetic spectra generated with seed `20261203`. Three datasets have shapes
+`8 × 48`, `11 × 63`, and `15 × 96`, with Gaussian, Laplace, and uniform noise
+and scales of `1`, `0.02`, and `17`, respectively. Fitted projections and
+orthogonalization evaluate four perturbed rows after fitting on the original
+training matrix. The EPO profile supplies distinct training and evaluation
+values for the external parameter.
+
+| Operation | Live external implementation and measured scope |
+|---|---|
+| Baseline removal | pybaselines 1.2.1 for AsLS, airPLS, arPLS, IAsLS, BEADS, ModPoly, IModPoly and SNIP. SciPy 1.18.1 morphology and clipped-window smoothing for Rolling Ball. SciPy linear detrend and GNU Octave 10.3.0 quadratic detrend. |
+| Wavelet transforms | PyWavelets 1.10.0 for Haar, db4 and sym4 with periodization, symmetric and zero boundary modes in the tested combinations. Denoising uses median noise and soft thresholding. Features use energy entropy. PCA and SVD compare held-out scores after orienting each component consistently. |
+| Fitted projections and orthogonalization | scikit-learn 1.9.1 PCA and TruncatedSVD for component counts. PCA or SciPy SVD for variance thresholds. LinearRegression for EPO with the external parameter available at transform time. PLSRegression and LinearRegression for scaled OSC with one or two components. |
+| Axis conversion and interpolation | Astropy 8.0.3 for all six directed nm, µm and cm⁻¹ axis conversions, including spectral-density Jacobians. SciPy linear, nearest and not-a-knot cubic interpolation on irregular, in-bounds grids. |
+| Signal conversion | Astropy units and dex for percentage and absorbance conversions. R 4.3.3 with mdatools 0.15.0 for Kubelka–Munk and its bracketed inverse. MinMaxScaler for reflectance against synthetic white/dark references with positive spans. SpecDAL 0.2.1 for additive splice correction with each of the three segments used as the reference. |
+
+The live reflectance profile covers the calibration transform. ASD decoder
+comparisons and multiplicative tapered splice correction remain in the
+frozen conversion profile above. The live comparison exercises the Methods
+Python route. Binding conformance uses separate receipts.
+
+The BEADS comparison on the `15 × 96` high-scale dataset diverged by
+`7.03e-4` in maximum absolute error with `atol=1e-6` and `rtol=1e-7`. The
+matched settings were `lam_0=0.15`, `lam_1=lam_2=0.5`, `max_iter=50`,
+`tol=0.001`, cutoff `0.005`, parabola fitting, and the second cost function.
+On the row with the largest deviation, the estimated condition numbers of
+the reference's iterative systems ranged from `1.43e12` to `4.52e13`. The
+sparse and banded pybaselines implementations differed by `6.74e-4` on
+that row even though both stopped after eight iterations. The high-scale
+profile remains a failed comparison.
+
+Follow the [live qualification commands](SCIENTIFIC_QUALIFICATION.md#live-spectral-preprocessing)
+to reproduce the measured outputs and comparison statuses.
+
 ## Explainability (ABI 2.23)
 
 `diagnostics.explain.{model_agnostic,linear_shap,tree_shap}` take the nirs4all

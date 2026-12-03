@@ -64,6 +64,46 @@ a runtime is unavailable. The release checker also requires a successful full
 held-out profile, actual binding operands and their comparison edges, native
 compute-profile receipts, and catalog coverage for the same clean Git revision.
 
+### Live spectral preprocessing
+
+Use the [separate spectral reference environment](environments/README.md#live-spectral-references)
+and the native library built above. Run the measurement from the repository root.
+
+```sh
+export PYTHONPATH="$PWD/bindings/python/src"
+export N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+.venv-spectral/bin/python -m benchmarks.cross_binding.spectral_live_evidence \
+  --out /tmp/qualification-evidence
+```
+
+The runner writes `live-spectral-v1.json` with both runtime versions, the
+loaded library's revision and digest, and the generated inputs and measured
+outputs in `arrays/`. The comparison checks matching array shapes and
+elementwise absolute and relative tolerances. An axis conversion includes
+separate output and axis checks. R and Octave timings include process launch
+and data transfer. Their timings have a different scope from the in-process
+Python measurements.
+
+To include freshly executed spectral comparisons in the family receipt, run
+the family command with its existing environment and the explicit spectral
+interpreter. The command can return 1 and still write the completed evidence.
+Inspect failed comparisons in the receipt before interpreting a profile verdict.
+
+```sh
+python -m benchmarks.cross_binding.family_evidence \
+  --live-spectral-python .venv-spectral/bin/python --out /tmp/qualification-evidence
+```
+
+Inspect the [measured scopes and known BEADS divergence](REFERENCES.md#live-spectral-preprocessing).
+For a numerical replay of the exact BEADS comparison, use the stored arrays.
+
+```sh
+python -m benchmarks.cross_binding.replay_evidence \
+  /tmp/qualification-evidence/live-spectral-v1.json \
+  live-spectral/preprocessing.baselines.beads/uniform/beads
+```
+
 ### Generic binding conformance
 
 The role campaign fits or runs each generic method in a fresh portable build,
