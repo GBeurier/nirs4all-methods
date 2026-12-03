@@ -76,6 +76,16 @@ def test_reviewed_replay_requires_an_independent_implementation(implementation, 
     assert "parity/fixture.json" in case["native"]["note"]
 
 
+def test_frozen_assertion_receipt_names_only_declared_references():
+    from comparison_families import scientific_reference
+
+    receipt = {"source_kind": "frozen_output", "fixture": {"path": "parity/ranking.json"}}
+    assert scientific_reference(receipt) is None
+    declared = {**receipt, "scenario": {"id": "preregistered_ranking_v1"}, "witness": "OpenSkill"}
+    assert scientific_reference(declared) == "OpenSkill"
+    assert scientific_reference({**declared, "witness": "nirs4all 0.9.1"}) is None
+
+
 def test_compute_profiles_join_only_on_identical_science():
     from comparison_site import _merge_compute_variants
 

@@ -12,12 +12,13 @@ def scientific_reference(cell):
         review = cell.get("reference")
         if isinstance(review, dict) and review.get("id"):
             return independent_implementation(review)
-    if kind == "independent_reference" or (kind == "frozen_output" and cell.get("profile_id")):
+    declared = cell.get("profile_id") or cell.get("scenario", {}).get("id")
+    if kind == "independent_reference" or (kind == "frozen_output" and declared):
         witness = cell.get("witness") or cell.get("reference")
         if isinstance(witness, str) and witness:
             return None if is_owner_reference(witness) else witness
     if "fixture" in cell and (
-        kind == "frozen_external" or (kind == "frozen_output" and cell.get("profile_id"))
+        kind == "frozen_external" or (kind == "frozen_output" and declared)
     ):
         return PurePosixPath(cell["fixture"]["path"]).name
     return None
