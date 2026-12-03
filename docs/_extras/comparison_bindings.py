@@ -99,10 +99,16 @@ def add_dedicated_evidence(view, receipt):
     python_status = {}
     for cell in receipt["cells"]:
         name, language = ROUTES[cell["route"]]
-        groups[cell["method_id"]].append({
+        row = {
             "name": name, "language": language, "implementationType": "binding",
             "status": cell["status"], "note": cell["test"].replace("_", " "),
-        })
+        }
+        if (comparison := cell.get("diagnostic_comparison")) and comparison["reference"] == "analytic_fixture":
+            row["score"] = {
+                "value": comparison["max_absolute_difference"],
+                "metric": "Max. absolute difference from analytic fixture",
+            }
+        groups[cell["method_id"]].append(row)
         if cell["route"] == "python":
             python_status[cell["method_id"]] = cell["status"]
     for method, variants in groups.items():
