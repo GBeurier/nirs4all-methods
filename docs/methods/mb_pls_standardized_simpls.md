@@ -1,4 +1,4 @@
-# `mb_pls_standardized_simpls` — MB-PLS with standardized SIMPLS
+# `mb_pls_standardized_simpls` — Multi-block PLS with standardized SIMPLS
 
 _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-08`
 
@@ -18,9 +18,29 @@ MB-PLS with standardized SIMPLS
 
 ## Explanations
 
+### Bibliographic source
+
+Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of multiblock and hierarchical PCA and PLS models*. Journal of Chemometrics 12(5), 301–321. Verified primary link: [https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S](https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S).
+
+### Mathematical principle
+
+Center and standardize each predictor column on the calibration rows. Divide each block by the square root of its feature count, concatenate the blocks and fit SIMPLS. Use the same calibration transformation for every prediction batch.
+
+### Appropriate uses
+
+Joint calibration with blocks of different widths and units, such as spectral ranges or different instruments. Use fixed, explicitly declared feature order and block widths.
+
+### Limits and validation
+
+Preserve the block partition and calibration fit scope. The component count depends on calibration rank. A match with this profile does not establish equivalence to other MB-PLS weighting or deflation rules.
+
 ### Implementation
 
-Native libn4m implementation through the generic role `models.multiblock.mb_pls_standardized_simpls`.
+The generic `models.multiblock.mb_pls_standardized_simpls` role uses `n4m_estimators_mb_pls_fit` with predictor scaling and the SIMPLS solver. It stores an affine predictor in the original feature coordinates. The independent R comparison uses `multiblock::mbpls` with `scale=TRUE`, `blockScale='sqrtnvar'` and `method='simpls'`.
+
+### Sources and provenance
+
+https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp
 
 
 ### API and bindings

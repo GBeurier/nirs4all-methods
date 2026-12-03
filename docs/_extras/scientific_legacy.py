@@ -118,7 +118,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     "mb_pls": (
         "Joint calibration from explicitly defined predictor blocks such as instruments, spectral ranges, or sensor families.",
         "Block scaling determines influence; concatenation-compatible outputs should not be interpreted as proving block-specific causality.",
-        _src("cpp/src/core/extra_pls.cpp"),
+        _src("cpp/src/core/mb_pls.cpp"),
     ),
     "mir_pls": (
         "Experimental inverse-regression calibration in which a SIMPLS map from Y to X is algebraically inverted.",
@@ -593,7 +593,17 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
  'mb_pls': {'paper': 'Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of '
                      'multiblock and hierarchical PCA and PLS models*. Journal of Chemometrics '
                      '12(5), 301–321. Verified primary link: '
-                     '[https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S](https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S).'},
+                     '[https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S](https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S).',
+            'principle': 'Center the predictors and responses on calibration rows. For each '
+                         'component, normalize each block direction derived from covariance with '
+                         'the first residual response, then concatenate the directions. The '
+                         'normalized joint score determines the predictor and response loadings '
+                         'and deflates both residual matrices.',
+            'implementation': 'The generic `models.multiblock.mb_pls` role uses the equal-block-score '
+                              'profile of `n4m_estimators_mb_pls_fit`. Supply ordered block widths '
+                              'that sum to the feature count. The fitted affine predictor keeps '
+                              'the calibration intercept. An independent NumPy reconstruction '
+                              'qualifies this profile.'},
  'mir_pls': {'implementation': 'The pseudoinverse regularizer is fixed at $10^{-6}$. Treat this as '
                                'a compact library-specific variant and validate it directly rather '
                                'than attributing properties of unrelated MIR or OSC algorithms.',

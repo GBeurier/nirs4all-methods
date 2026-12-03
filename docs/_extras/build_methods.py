@@ -946,8 +946,8 @@ def _append_scientific_sections(parts: list[str], record: dict[str, str]) -> Non
 
 
 def _legacy_science_record(name: str) -> dict[str, str]:
-    """Return the reviewed render-layer record for one archived entry."""
-    return dict(_LEGACY_SCIENCE.get(name) or {})
+    """Return the reviewed record for a registry entry."""
+    return dict(_LEGACY_SCIENCE.get(name) or _REMAINING_SCIENCE.get(name) or {})
 
 
 def render_method_page(spec: dict, cat: dict | None,

@@ -807,7 +807,7 @@
     "id": "models.multiblock.mb_pls_standardized_simpls",
     "family": "models",
     "page": "mb_pls_standardized_simpls",
-    "name": "MB-PLS with standardized SIMPLS"
+    "name": "Multi-block PLS with standardized SIMPLS"
   },
   {
     "id": "models.multiblock.mir_pls",

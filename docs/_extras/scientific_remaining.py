@@ -7,6 +7,8 @@ currently shipped by nirs4all-methods.
 
 from __future__ import annotations
 
+from scientific_legacy import SCIENTIFIC_CONTENT as LEGACY_SCIENCE
+
 _REPO = "https://github.com/GBeurier/nirs4all-methods/blob/main/"
 
 
@@ -31,6 +33,23 @@ def _entry(
 
 
 SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
+    "mb_pls_standardized_simpls": {
+        "title": "Multi-block PLS with standardized SIMPLS",
+        "paper": LEGACY_SCIENCE["mb_pls"]["paper"],
+        "principle": "Center and standardize each predictor column on the calibration rows. Divide "
+        "each block by the square root of its feature count, concatenate the blocks and fit "
+        "SIMPLS. Use the same calibration transformation for every prediction batch.",
+        "use_cases": "Joint calibration with blocks of different widths and units, such as spectral "
+        "ranges or different instruments. Use fixed, explicitly declared feature order and block widths.",
+        "limitations": "Preserve the block partition and calibration fit scope. The component count "
+        "depends on calibration rank. A match with this profile does not establish equivalence to "
+        "other MB-PLS weighting or deflation rules.",
+        "implementation": "The generic `models.multiblock.mb_pls_standardized_simpls` role uses "
+        "`n4m_estimators_mb_pls_fit` with predictor scaling and the SIMPLS solver. It stores an "
+        "affine predictor in the original feature coordinates. The independent R comparison uses "
+        "`multiblock::mbpls` with `scale=TRUE`, `blockScale='sqrtnvar'` and `method='simpls'`.",
+        "provenance": _REPO + "cpp/src/core/mb_pls.cpp",
+    },
     "preprocessing_scaling_block_rms": _entry(
         "Train-fitted block RMS scaling",
         "No single canonical paper is asserted for this elementary block scaling rule. "

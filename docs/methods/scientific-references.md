@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **261**
+- Curated records: **262**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -11,8 +11,8 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/methods_bibliography.py` — SHA-256 `1f7f9e4661a60f6847c140fac09fe732ce60ba5cf33d09e66b2f5dd599e21786`
 - `docs/_extras/scientific_aom.py` — SHA-256 `43aa30df6c782d2b4a407c09e734e8d1d5a53dbfc21fddae55b916dc16800f93`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `feb29582f452a0b4d985c0f7441012a2f0d1a39116a08286abaee47a2c46ef20`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `adc2a293a7cac4fff641f74e6dd78ccafedb9ca688ca9d7c4c0b955b313f20da`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `bd6945437782e46f423372d1c007bad7ba32f52c6e39b88b1129249b4463c20a`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `e12a616e3637d1b6a7b09de7ad23b2b628b22ad201e79ed747dff491e14f0383`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `9f83708fc891efd47f78c11bf9840166bc0f0a7505630f90abce2b865ff435f6`
 
 ## References by documentation page
 
@@ -716,7 +716,13 @@ Centner, V. & Massart, D. L. (1998). *Optimization in locally weighted regressio
 
 Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of multiblock and hierarchical PCA and PLS models*. Journal of Chemometrics 12(5), 301–321. Verified primary link: [https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S](https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S).
 
-**Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+**Provenance:** Current implementation: [cpp/src/core/mb_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp).
+
+### [`mb_pls_standardized_simpls`](mb_pls_standardized_simpls.md) — Multi-block PLS with standardized SIMPLS
+
+Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of multiblock and hierarchical PCA and PLS models*. Journal of Chemometrics 12(5), 301–321. Verified primary link: [https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S](https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp
 
 ### [`mir_pls`](mir_pls.md) — MIR-PLS inverse-regression variant
 

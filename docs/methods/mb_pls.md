@@ -12,7 +12,7 @@ MB-PLS with equal block scores
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `3` | registry benchmark cell value |
+| `n_components` | `—` | `2` | current public binding signature |
 | `n_blocks` | `int` | `3` | registry benchmark cell value |
 | `standardized` | `bool` | `False` | registry benchmark cell value |
 
@@ -24,11 +24,7 @@ Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of multiblock
 
 ### Mathematical principle
 
-When predictors come from several distinct sources — NIR, MIR, Raman, process tags, lab assays — concatenating them into one wide matrix lets the block with the most variance dominate. Multi-block PLS instead **block-scales** each $\mathbf{X}_b$ so blocks contribute proportionally to their information content rather than their dimensionality.
-
-Formally, each block is centred and autoscaled, then scaled by $1 / \sqrt{p_b}$ so its total variance is unit-normalised. PLS then runs on the concatenated $[\mathbf{X}_1, \ldots, \mathbf{X}_B]$ with optional per-block weights. Block-level *importance* statistics (block-VIP, block-RMSE) are recovered from the loadings by restriction to each block's columns.
-
-Compared to plain concatenation, MB-PLS gives interpretable per-block contributions and is the standard approach in process spectroscopy.
+Center the predictors and responses on calibration rows. For each component, normalize each block direction derived from covariance with the first residual response, then concatenate the directions. The normalized joint score determines the predictor and response loadings and deflates both residual matrices.
 
 ### Appropriate uses
 
@@ -40,18 +36,24 @@ Block scaling determines influence; concatenation-compatible outputs should not 
 
 ### Implementation
 
-`n4m_estimators_mb_pls_fit` — requires a `block_sizes` integer vector summing to $p$. The C ABI materialises the intercept directly (no separate $\bar{\mathbf{y}}$ key) because the block scaling changes the centring semantics. The standardized SIMPLS profile uses [R `multiblock::mbpls`](https://cran.r-project.org/web/packages/multiblock/refman/multiblock.html) with `scale=TRUE`, `blockScale='sqrtnvar'` and `method='simpls'`. The equal-block-score profile uses an independent NumPy reconstruction. The other R and Python profiles report their measured differences in the benchmark table.
+The generic `models.multiblock.mb_pls` role uses the equal-block-score profile of `n4m_estimators_mb_pls_fit`. Supply ordered block widths that sum to the feature count. The fitted affine predictor keeps the calibration intercept. An independent NumPy reconstruction qualifies this profile.
 
 ### Sources and provenance
 
-Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+Current implementation: [cpp/src/core/mb_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp).
 
 
 ### API and bindings
 
 **C ABI (ABI 2):** [`n4m_estimators_mb_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L127). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
+**Python (verified public re-export):**
+
+```python
+from n4m.roles import MBPLS
+```
+
+Source signature: `MBPLS(*, n_components = 2)` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2635)).
 
 **R (source-verified):** [`mb_pls(formula, data, ncomp = 2L, block_sizes, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
 
