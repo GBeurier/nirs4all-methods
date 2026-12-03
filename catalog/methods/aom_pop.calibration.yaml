@@ -28,10 +28,13 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  qualification:
+    category: "original"
+    reason: "The Methods calibration workflow selects among AOM operator candidates and Ridge penalties. Independent transforms and regressions check the complete declared grid."
   profiles:
     - id: "raw_ridge_operator_selection_v1"
       operation: "fit_predict"
-      kind: "independent_reference"
+      kind: "analytic_original"
       reference: "Independent operator matrices from NumPy and SciPy, scikit-learn SVD Ridge and KFold."
       scenario: "Raw branch, three fixed folds, tall and wide training matrices, all one-stage candidates and seven penalties."
       output: "Fold-mean validation losses, selected chain and penalty, and held-out predictions."

@@ -26,10 +26,13 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  qualification:
+    category: "original"
+    reason: "This Methods AOM workflow ranks and combines operator kernels in a superblock. The witnessed top-one unscaled block reduces to independent Ridge fits."
   profiles:
     - id: "fold_local_identity_ridge_v1"
       operation: "fit_predict"
-      kind: "independent_reference"
+      kind: "analytic_original"
       reference: "scikit-learn SVD Ridge in each calibration fold and on the full calibration population."
       scenario: "Four predetermined folds, alpha 0.25, an intercept and no feature scaling. One eligible unscaled identity block and KTA top-k one."
       output: "Exact fold assignments, out-of-fold predictions, and predictions for distinct queries recovered from the folded input-space coefficient and intercept."

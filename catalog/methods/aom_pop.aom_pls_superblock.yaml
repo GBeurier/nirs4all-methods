@@ -27,10 +27,13 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  qualification:
+    category: "original"
+    reason: "The AOM workflow combines its operator bank with superblock weighting and selection. The unscaled identity block has independently computable PLS1 predictions."
   profiles:
     - id: "fold_local_identity_pls1_v1"
       operation: "fit_predict"
-      kind: "independent_reference"
+      kind: "analytic_original"
       reference: "scikit-learn unscaled PLS1 in each calibration fold and on the full calibration population."
       scenario: "Four predetermined folds on a single-output regression problem. One unscaled identity block and one component."
       output: "Exact fold assignments, out-of-fold predictions and held-out predictions from the final coefficients."

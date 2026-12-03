@@ -28,10 +28,13 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  qualification:
+    category: "original"
+    reason: "The Methods preset operator sweep uses its own candidate bank and selection contract. The planted linear response independently checks its identity winner and Ridge scoring."
   profiles:
     - id: "fold_local_identity_ridge_v1"
       operation: "fit_predict"
-      kind: "independent_reference"
+      kind: "analytic_original"
       reference: "scikit-learn SVD Ridge in each calibration fold and on the full calibration population."
       scenario: "Four predetermined folds, alpha 0.25, an intercept and no feature scaling. Compact preset on a planted raw linear response, where identity wins."
       output: "Exact fold assignments, out-of-fold predictions, and predictions for distinct queries recovered from the folded input-space coefficient and intercept."

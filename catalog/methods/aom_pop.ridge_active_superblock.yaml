@@ -26,10 +26,13 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  qualification:
+    category: "original"
+    reason: "This Methods AOM workflow applies its active operator selection before Ridge. The single-block case has independently computed fold-local fits."
   profiles:
     - id: "fold_local_identity_ridge_v1"
       operation: "fit_predict"
-      kind: "independent_reference"
+      kind: "analytic_original"
       reference: "scikit-learn SVD Ridge in each calibration fold and on the full calibration population."
       scenario: "Four predetermined folds, alpha 0.25, an intercept and no feature scaling. One eligible unscaled identity block and active budget one."
       output: "Exact fold assignments, out-of-fold predictions, and predictions for distinct queries recovered from the folded input-space coefficient and intercept."
