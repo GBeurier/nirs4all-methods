@@ -6,7 +6,7 @@ _Group_: **Classification & GLM** · _Registry tolerance_: `1e-08`
 
 PLS-Logistic — Logistic regression on PLS scores
 
-> **Registry note** — Related sklearn PLSRegression + LogisticRegression comparison; Methods uses SIMPLS and baseline-class IRLS with a different penalty.
+> **Registry note** — Strict parity uses SIMPLS and an independent SciPy fit of the baseline-class ridge softmax score equations.
 
 ### Parameters
 
@@ -31,7 +31,7 @@ Multiclass probabilistic classification with a linear softmax model on a fixed P
 
 ### Limits and validation
 
-PLS scores are fitted once before Newton optimization rather than recomputed from each IRLS working response; ridge and component count need validation.
+The softmax head uses fixed PLS scores, free intercepts and a slope penalty of 1e-4. The component count needs validation.
 
 ### Implementation
 
@@ -46,7 +46,7 @@ Current implementation: [cpp/src/core/pls_logistic.cpp](https://github.com/GBeur
 
 **C ABI (ABI 2):** [`n4m_estimators_pls_logistic_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L86). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
+**Python:** `n4m.roles.PLSLogistic(n_components=3).fit(X, labels)` exposes predictions, baseline-relative decision scores and probabilities.
 
 **R (source-verified):** [`pls_logistic_fit(X, y_labels, n_components, n_classes = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
@@ -61,7 +61,8 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.8.0 · strict (rmse_rel ≤ 1e-08) — sklearn `PLSRegression -> LogisticRegression` pipeline. pls4all's PLS-Logistic does a single PLS + softmax IRLS in C; sklearn fits PLS on one-hot Y, then a multinomial LogisticRegression on the scores. Both are valid PLS-logistic pipelines but the latent decompositions differ; parity is on the decision-score shape.
+- 📐 **`ref.python_scipy`** (Python) — SciPy 1.11.4 · strict (rmse_rel ≤ 1e-08). Independent SIMPLS rotations and a root solve of the penalized score equations.
+- **`ref.python_scikit_learn`** (Python) — scikit-learn 1.4.2 · secondary comparison. NIPALS scores with a class-symmetric penalty.
 
 :::
 

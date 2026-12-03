@@ -1214,7 +1214,7 @@ def _pls_monitoring_pls4all(ctx, cfg, X, Y, *, n_components,
         m.close()
 
 
-def _simpls_per_component(X, Y, ncomp):
+def _simpls_per_component(X, Y, ncomp, *, return_rotations=False):
     """SIMPLS algorithm matching R `pls::simpls.fit` bit-for-bit.
 
     Returns regression coefficients ``coef[:, :, a]`` for
@@ -1224,6 +1224,9 @@ def _simpls_per_component(X, Y, ncomp):
     R here to keep the per-component CV-RMSEP vector identical to
     `pls::RMSEP(..., estimate='CV')` instead of routing through
     ``n4m_pls_fit``.
+
+    With ``return_rotations``, return the feature rotation matrix in place
+    of the coefficient path.
     """
     X = np.asarray(X, dtype=np.float64)
     Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
@@ -1262,7 +1265,7 @@ def _simpls_per_component(X, Y, ncomp):
         tQ[a, :] = q_a
         V[:, a] = v_a
         coef_per_k[:, :, a] = R[:, :a + 1] @ tQ[:a + 1, :]
-    return coef_per_k, Xmeans, Ymeans
+    return (R if return_rotations else coef_per_k), Xmeans, Ymeans
 
 
 def _consecutive_cv_segments(n, k):
@@ -3308,18 +3311,76 @@ class _PlsLdaSklearnReference(ReferenceAdapter):
         return df
 
 
+class PlsLogisticScipyReference(ReferenceAdapter):
+    """Baseline-class penalized softmax fitted with a SciPy gradient root."""
+
+    library_name = "scipy"
+    library_version = "1.11.4"
+    language = "python"
+    notes = ("Independent SIMPLS rotations followed by scipy.optimize.root "
+             "on the baseline-class softmax score equations. The slope "
+             "penalty is 1e-4 and intercepts are free.")
+
+    def __init__(self, n_components: int, n_classes: int) -> None:
+        self._k = n_components
+        self._n_classes = n_classes
+
+    def _design(self, X):
+        x = np.asarray(X, dtype=np.float64)
+        return np.column_stack((np.ones(x.shape[0]), (x - self._x_mean) @ self._rotations))
+
+    def fit(self, X, Y, *, y_labels, **kwargs):
+        import scipy
+        from scipy.optimize import root
+        from scipy.special import softmax
+
+        self.library_version = scipy.__version__
+        labels = np.asarray(y_labels, dtype=np.int64)
+        one_hot = np.eye(self._n_classes)[labels]
+        self._rotations, self._x_mean, _ = _simpls_per_component(
+            X, one_hot, self._k, return_rotations=True
+        )
+        design = self._design(X)
+        nonbaseline = self._n_classes - 1
+        terms = design.shape[1]
+        penalty = np.full(terms, 1e-4)
+        penalty[0] = 0.0
+        curvature = np.diag(np.repeat(penalty, nonbaseline))
+        indicator = np.eye(nonbaseline)
+        baseline = np.zeros(design.shape[0])
+
+        def score_equations(params):
+            coefficients = params.reshape(terms, nonbaseline)
+            numbers = np.column_stack((baseline, design @ coefficients))
+            probabilities = softmax(numbers, axis=1)[:, 1:]
+            gradient = design.T @ (probabilities - one_hot[:, 1:]) + penalty[:, None] * coefficients
+            class_covar = probabilities[:, :, None] * (indicator - probabilities[:, None, :])
+            hessian = np.einsum("ni,njl,nm->ijml", design, class_covar, design)
+            return gradient.ravel(), hessian.reshape(curvature.shape) + curvature
+
+        fit = root(
+            score_equations, np.zeros(terms * nonbaseline), jac=True, method="hybr",
+            options={"xtol": 1e-11},
+        )
+        residual, _ = score_equations(fit.x)
+        if not np.linalg.norm(residual, ord=np.inf) < 1e-9:
+            raise RuntimeError(f"PLS-logistic reference score equations did not converge: {fit.message}")
+        self._coefficients = fit.x.reshape(terms, nonbaseline)
+
+    def predict(self, X):
+        design = self._design(X)
+        return np.column_stack((np.zeros(design.shape[0]), design @ self._coefficients))
+
+
 class _PlsLogisticSklearnReference(ReferenceAdapter):
     """Pipeline reference: sklearn `LogisticRegression` on PLS scores."""
 
     library_name = "scikit-learn"
-    library_version = "1.8.0"
+    library_version = "1.4.2"
     language = "python"
     notes = ("sklearn `PLSRegression -> LogisticRegression` pipeline. "
-             "pls4all's PLS-Logistic does a single PLS + softmax IRLS in "
-             "C; sklearn fits PLS on one-hot Y, then a multinomial "
-             "LogisticRegression on the scores. Both are valid PLS-logistic "
-             "pipelines but the latent decompositions differ; parity is "
-             "on the decision-score shape.")
+             "Scikit-learn uses NIPALS scores and a class-symmetric "
+             "penalty. Its decision scores are expressed relative to class zero.")
 
     def __init__(self, n_components: int, n_classes: int) -> None:
         self._k = int(n_components)
@@ -3346,12 +3407,8 @@ class _PlsLogisticSklearnReference(ReferenceAdapter):
         df = self._lr.decision_function(scores)
         df = np.asarray(df, dtype=np.float64)
         if df.ndim == 1:
-            df = df.reshape(-1, 1)
-        if df.shape[1] == 1 and self._n_classes == 2:
-            df = np.hstack([-df, df])
-        if df.shape[1] != self._n_classes:
-            df = df[:, :self._n_classes]
-        return df
+            return np.column_stack((np.zeros(df.size), df))
+        return df - df[:, :1]
 
 
 # ---- §18 selector reference adapters --------------------------------------
@@ -7375,13 +7432,16 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_pls_logistic_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 3, "n_classes": 3},
-        python_reference=lambda **kw: _PlsLogisticSklearnReference(
+        python_reference=lambda **kw: PlsLogisticScipyReference(
             n_components=kw["n_components"], n_classes=kw["n_classes"]),
         r_reference=None,
+        extra_references=(("sklearn", lambda **kw: _PlsLogisticSklearnReference(
+            n_components=kw["n_components"], n_classes=kw["n_classes"])),),
         prediction_key="decision_scores",
         rmse_rel_tol=1e-8,
         needs_labels=True,
-        notes="Related sklearn PLSRegression + LogisticRegression comparison; Methods uses SIMPLS and baseline-class IRLS with a different penalty.",
+        notes=("Strict parity uses SIMPLS and an independent SciPy fit of the "
+               "baseline-class ridge softmax score equations."),
     ),
     MethodSpec(
         name="aom_preprocess",
@@ -8101,7 +8161,7 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "n_pls" and ref["role"] == "tensorly":
             out[cid]["comparison"] = "diagnostic"
-        elif method.name == "pls_qda" and ref["role"] == "sklearn":
+        elif method.name in {"pls_qda", "pls_logistic"} and ref["role"] == "sklearn":
             out[cid]["comparison"] = "diagnostic"
     return out
 

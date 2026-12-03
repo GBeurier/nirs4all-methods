@@ -352,12 +352,16 @@ void compute_row_probabilities(const std::vector<double>& beta,
         for (const double value : step) {
             max_step = std::max(max_step, std::fabs(value));
         }
+        if (max_step <= kLogisticTol) break;
+
         const double current = objective(beta,
                                          design,
                                          labels,
                                          n_samples,
                                          n_terms,
                                          n_classes);
+        const double objective_rounding =
+            8.0 * std::numeric_limits<double>::epsilon() * (1.0 + std::fabs(current));
         double alpha = 1.0;
         bool accepted = false;
         std::vector<double> candidate(param_count, 0.0);
@@ -371,8 +375,10 @@ void compute_row_probabilities(const std::vector<double>& beta,
                                                     n_samples,
                                                     n_terms,
                                                     n_classes);
-            if (std::isfinite(trial_objective) &&
-                (trial_objective <= current || alpha * max_step <= kLogisticTol)) {
+            // Near the optimum the objective decrease can be smaller than
+            // its rounding error even when the undamped Newton step is
+            // still resolvable. Do not confuse backtracking with convergence.
+            if (std::isfinite(trial_objective) && trial_objective <= current + objective_rounding) {
                 accepted = true;
                 break;
             }
@@ -383,9 +389,6 @@ void compute_row_probabilities(const std::vector<double>& beta,
             return N4M_ERR_CONVERGENCE_FAILED;
         }
         beta = candidate;
-        if (alpha * max_step <= kLogisticTol) {
-            break;
-        }
     }
 
     out.intercepts.assign(n_tail_classes, 0.0);

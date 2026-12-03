@@ -596,7 +596,6 @@ SELECTION_DIVERGENCE_ALLOWLIST = {
 # component adaptation and default seed. See parity/SCIENTIFIC_QUALIFICATION.md.
 RELATED_REGISTRY_COMPARISONS = {
     "pls_lda": ("decision_scores", "certified NIPALS direction and pooled covariance convention"),
-    "pls_logistic": ("decision_scores", "SIMPLS and baseline-class IRLS versus sklearn multinomial L-BFGS"),
 }
 
 # These operands use different RNG algorithms throughout the registry design.

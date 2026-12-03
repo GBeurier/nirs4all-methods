@@ -182,7 +182,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "pls_logistic": (
         "Multiclass probabilistic classification with a linear softmax model on a fixed PLS score representation.",
-        "PLS scores are fitted once before Newton optimization rather than recomputed from each IRLS working response; ridge and component count need validation.",
+        "The softmax head uses fixed PLS scores, free intercepts and a slope penalty of 1e-4. The component count needs validation.",
         _src("cpp/src/core/pls_logistic.cpp"),
     ),
     "pls_glm": (

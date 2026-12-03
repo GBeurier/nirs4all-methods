@@ -612,14 +612,25 @@
     },
     "pls_logistic": {
       "ref.python_scikit_learn": {
+        "comparison": "diagnostic",
         "id": "python_scikit_learn",
         "language": "python",
         "library": "scikit-learn",
-        "notes": "sklearn `PLSRegression -> LogisticRegression` pipeline. pls4all's PLS-Logistic does a single PLS + softmax IRLS in C; sklearn fits PLS on one-hot Y, then a multinomial LogisticRegression on the scores. Both are valid PLS-logistic pipelines but the latent decompositions differ; parity is on the decision-score shape.",
+        "notes": "sklearn `PLSRegression -> LogisticRegression` pipeline. Scikit-learn uses NIPALS scores and a class-symmetric penalty. Its decision scores are expressed relative to class zero.",
+        "quality": "strict",
+        "role": "sklearn",
+        "tolerance": 1e-08,
+        "version": "1.4.2"
+      },
+      "ref.python_scipy": {
+        "id": "python_scipy",
+        "language": "python",
+        "library": "scipy",
+        "notes": "Independent SIMPLS rotations followed by scipy.optimize.root on the baseline-class softmax score equations. The slope penalty is 1e-4 and intercepts are free.",
         "quality": "strict",
         "role": "python",
         "tolerance": 1e-08,
-        "version": "1.8.0"
+        "version": "1.11.4"
       }
     },
     "pls_monitoring": {
@@ -1041,6 +1052,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "d9bf9570e36750559ce073ce4c78afdb81b0a8d540f7ea86a909ee010f75fef0"
+    "sha256": "207d789130fe00b9159ec56378defe98dbc6f6e1bd1f8d81bbad57362f9d55bf"
   }
 }
