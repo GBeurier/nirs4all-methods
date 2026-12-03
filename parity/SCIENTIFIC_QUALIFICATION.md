@@ -120,7 +120,34 @@ rerun the documented per-method command:
 python parity/scripts/per_method_parity.py pls_qda \
   --reference ref_python_scikit_learn --sizes 200x30 --seed 1234567890
 python parity/scripts/per_method_parity.py interval_select \
-  --reference ref_r_mdatools --sizes 200x40 --seed 1234567890
+  --reference ref_r_pls --sizes 200x40 --seed 1234567890
 python parity/scripts/per_method_parity.py o2pls \
   --reference ref_r_omicspls --sizes 200x30 --seed 1234567890
 ```
+
+## Local CPU timing
+
+Run the optional CPU scaling measurement on an idle Linux host after parity
+and build jobs finish. Build the `n4m_qualify_predict` target with the
+`blas-omp` preset and the exact `N4M_BUILD_GIT_REVISION`. Then use the same
+executable and linked libraries for both CPU counts.
+
+```sh
+python -m benchmarks.cross_binding.qualify_thread_scaling \
+  --native build/blas-omp/bench/cpp/n4m_qualify_predict \
+  --revision "$(git rev-parse HEAD)" --out thread-scaling
+```
+
+The protocol uses one or four pinned CPUs from distinct Linux-reported cores
+on one package and NUMA node. The four-CPU set includes the CPU used in the
+single-CPU setting. Virtual machines report virtual placement. OpenMP uses
+the corresponding CPU count and OpenBLAS is restricted to one thread. The
+receipt records the loaded build and library hashes, OpenBLAS configuration,
+and the worker affinities reported in an untimed probe when available.
+
+Each fixed PLS, PCR and AOM case verifies output agreement before timing.
+The run alternates single, four, four, then single CPU blocks. Each block
+warms up once and retains seven fit-and-predict elapsed samples by default.
+The speed ratio is the single-CPU median divided by the four-CPU median for
+the same case. It applies to the reported host, build and workload. Timing
+from CI cannot be substituted for this run.

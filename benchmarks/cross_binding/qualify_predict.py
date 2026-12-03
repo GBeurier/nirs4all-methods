@@ -94,14 +94,22 @@ def native_run(binary: Path, scenario: Scenario, inputs: dict, repeats: int,
     if result.returncode:
         # Keep the location-independent ABI status and context diagnostic.
         return None, {"status": "error", "reason": result.stderr.strip()}
-    version, revision, build_info, compiler, threads, runs, *values = result.stdout.splitlines()
+    pred, runtime = decode_native_response(result.stdout, inputs)
+    return pred, {
+        **runtime,
+        "endpoint_sha256": digest(binary.read_bytes()),
+        "native_library_sha256": native_library_sha256(binary, env),
+    }
+
+
+def decode_native_response(output: str, inputs: dict) -> tuple[np.ndarray, dict]:
+    version, revision, build_info, compiler, threads, runs, *values = output.splitlines()
     pred = np.asarray(values, dtype=np.float64).reshape(
         len(inputs["x_eval"]), inputs["y_train"].shape[1])
     return pred, {
         "status": "measured", "library": "libn4m", "version": version,
         "library_revision": revision or None, "build_capabilities": build_info.strip(),
-        "compiler_version": compiler, "endpoint_sha256": digest(binary.read_bytes()),
-        "native_library_sha256": native_library_sha256(binary, env),
+        "compiler_version": compiler,
         "effective_threads": int(threads),
         "predict_symbol": "n4m_model_predict",
         "timing": timing([float(run) for run in runs.split()], "native fit and predict"),
