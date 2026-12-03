@@ -1,0 +1,156 @@
+"""Present standalone C++ comparisons admitted by the evidence verifier."""
+
+import hashlib
+import json
+
+from comparison_data import check_outcome, seed_fields
+from comparison_hardware import timing_hardware
+
+SPECTRAL = "live-spectral-v1.json"
+METRIC_LABELS = {"rmse_rel": "Relative RMSE"}
+SCOPED_PROFILES = {
+    SPECTRAL: "Spectral and diagnostic comparisons",
+    "registry-heldout-evidence-v1.json": "Held-out prediction",
+    "registry-selector-evidence-v1.json": "Selected feature indices",
+    "registry-splitter-evidence-v1.json": "Ordered split indices",
+}
+
+
+def load_direct_qualification(directory):
+    filenames = ("coverage-v1.json", "catalog-execution-v1.json", *SCOPED_PROFILES)
+    sources = {name: (json.loads(path.read_bytes()), path) for name in filenames
+               if (path := directory / name).is_file()}
+    coverage, _ = sources["coverage-v1.json"]
+    report, _ = sources["catalog-execution-v1.json"]
+    if report["release_sha"] != coverage["release_sha"]:
+        raise ValueError("Direct comparison report and coverage have different revisions")
+    return sources
+
+
+def verified_cases(filename, receipt, path, coverage):
+    """Use only scenarios whose exact output artifacts were admitted."""
+    check = direct_check(filename, coverage)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != check.get("sha256"):
+        raise ValueError(f"{filename}: missing or stale direct comparison verification")
+    if receipt["source_dirty"] or receipt["release_sha"] != coverage["release_sha"]:
+        raise ValueError(f"{filename}: direct evidence has different source provenance")
+    admitted = set(check["direct_reference_scenario_ids"])
+    return [cell for cell in receipt["cells"] if cell["scenario"]["id"] in admitted]
+
+
+def direct_check(filename, coverage):
+    if filename == SPECTRAL:
+        return coverage.get("spectral_check", {})
+    return coverage.get("registry_checks", {}).get(filename, {})
+
+
+def _measurement(key, operand, build, hardware):
+    versions = operand.get("versions", {})
+    symbol = operand.get("symbol") or operand.get("implementation")
+    if not symbol and operand.get("symbols"):
+        symbol = " + ".join(operand["symbols"])
+    language = operand.get("language") or ("R" if "R" in versions else "Python")
+    owner = key in {"native_c_abi", "python_roles"}
+    package = operand.get("library")
+    if not package and not owner:
+        short = (symbol or "").split("::", 1)[0].split(".", 1)[0].split(" ", 1)[0].lower()
+        if short == "sklearn":
+            short = "scikit-learn"
+        package = next((name for name in versions if name.lower() == short), None)
+        package = package or next((name for name in versions if name not in {"python", "R", "Octave"}), None)
+    version = (operand.get("library_version") or build.get("version") if owner
+               else versions.get(package) or operand.get("version"))
+    notes = [f"{name} {value}" for name, value in versions.items()]
+    row = {"name": "n4m" if owner else package or symbol or language,
+           "language": language, "version": version, "symbol": symbol,
+           "status": operand["status"]}
+    if key == "native_c_abi":
+        row["executionRoute"] = "native_c_abi"
+    if key == "python_roles":
+        row.update(implementationType="binding", bindingRoute="python")
+    timing = operand.get("timing")
+    if timing and key != "python_roles" and hardware["source"] == "local":
+        if timing["unit"] != "ms":
+            raise ValueError(f"Unexpected direct timing unit for {key}")
+        notes.append(timing["scope"])
+        row.update(milliseconds=timing["value"], statistic=timing["statistic"],
+                   samples=timing["sample_count"], timingScope=timing["scope"])
+    elif key == "native_c_abi" and hardware["source"] == "local":
+        for field, scope in (
+            ("fit_and_role_ms", "C++ probe fit and recorded output role"),
+            ("split_ms", "C++ procedure, fold retrieval and index validation"),
+        ):
+            if field in operand:
+                row.update(milliseconds=operand[field], statistic="single run", samples=1, timingScope=scope)
+                notes.append(scope)
+                break
+    row["note"] = " · ".join(notes)
+    return row
+
+
+def _comparison(edge, cell):
+    metric = edge["metric"]
+    if metric != "elementwise_allclose":
+        value = edge.get("value")
+        if value is None and edge["left"] == "native_c_abi" and edge["right"] == cell["canonical_reference"]:
+            value = cell.get("metrics", {}).get(metric)
+        if value is None:
+            return None
+        result = {"value": value, "metric": METRIC_LABELS.get(metric, metric)}
+        if "tolerance" in edge:
+            result["tolerance"] = edge["tolerance"]
+        return result
+    output = edge.get("output")
+    has_axis = any(item.get("output") == "axis" for item in cell["comparisons"])
+    label = ("Max absolute axis difference" if output == "axis" else
+             "Max absolute value difference" if has_axis else "Max absolute difference")
+    value = edge.get("max_absolute_delta")
+    if value is None and edge["left"] == "native_c_abi":
+        if "different_columns" in cell:
+            label, value = "Different columns", cell["different_columns"]
+        elif "index_mismatches" in cell:
+            label, value = "Index mismatches", cell["index_mismatches"]
+        else:
+            value = cell.get("metrics", {}).get("max_abs")
+    if value is None:
+        return None
+    result = {"value": value, "metric": label}
+    if edge["rtol"] == 0:
+        result["tolerance"] = edge["atol"]
+    return result
+
+
+def add_direct_evidence(view, filename, receipt, cells):
+    methods = {method["id"]: method for method in view["methods"]}
+    hardware = timing_hardware(receipt)
+    for cell in cells:
+        method = methods[cell["method"]]
+        case = cell["scenario"]
+        canonical = cell["canonical_reference"]
+        rows = {key: _measurement(key, value, receipt.get("native_build", {}), hardware)
+                for key, value in cell["operands"].items()}
+        for edge in sorted(cell["comparisons"], key=lambda edge: edge.get("output") == "axis"):
+            basis = {canonical: "reference", "native_c_abi": "native"}.get(edge["right"])
+            if not basis:
+                continue
+            row = rows[edge["left"]]
+            check = f"{basis}Check"
+            if row.get(check) != "fail":
+                row[check] = check_outcome(edge["status"])
+            if delta := _comparison(edge, cell):
+                field = f"{basis}Delta"
+                if field in row:
+                    detail = f"{delta['metric']} {delta['value']:.6g} ({edge['status']})"
+                    row["note"] = " · ".join(filter(None, (row["note"], detail)))
+                else:
+                    row[field] = delta
+        method["scenarios"].append({
+            "id": case["id"], "label": case["id"].split(f"{method['id']}/", 1)[-1].replace("/", " · "),
+            "status": cell["status"], "comparisonProtocol": SCOPED_PROFILES[filename],
+            "reference": rows[canonical], "native": rows["native_c_abi"], "hardware": hardware,
+            "variants": [rows["python_roles"]] if "python_roles" in rows else [],
+            "libraries": [value for key, value in rows.items()
+                          if key not in {canonical, "native_c_abi", "python_roles"}],
+            **seed_fields(method, case.get("parameters"), case.get("seed")),
+        })
+        view["scenarioCount"] += 1

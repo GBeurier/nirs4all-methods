@@ -1,0 +1,109 @@
+"""Add verified paired spectral archives to an existing local SDK preview."""
+
+import argparse
+import json
+import math
+import shutil
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from benchmarks.cross_binding.pipeline_qualification import path_key, read_archive, write_json
+
+
+def spectral_pair(directory, method, case, sdk, node):
+    identifier = path_key(case["id"])
+    archives = {role: directory / identifier / f"python-{role}.n4a"
+                for role in ("reference", "binding")}
+    operands = {}
+    records = {}
+    for role, archive in archives.items():
+        evidence = read_archive(archive, sdk, node)
+        if (evidence["run"]["method"], evidence["run"]["scenario"], evidence["run"]["role"]) != (method, identifier, role):
+            raise ValueError(f"{method}/{identifier}: unmatched {role} archive")
+        (output,) = evidence["result"]["outputs"]
+        if output["name"] != "spectra":
+            raise ValueError(f"{method}/{identifier}: expected a spectrum matrix")
+        operator = evidence["recipe"]["pipeline"][0]["operator"]
+        runtime = evidence["run"]["runtime"]
+        package = {"sklearn": "scikit-learn", "scipy": "SciPy", "numpy": "NumPy"}.get(operator.split(".")[0])
+        if role == "reference" and package is None:
+            raise ValueError(f"{method}/{identifier}: reference must identify an independent package")
+        version_key = {"scikit-learn": "scikit_learn", "SciPy": "scipy", "NumPy": "numpy", None: "methods_version"}
+        operands[role] = {
+            "name": package or "n4m (Python SDK)", "symbol": operator,
+            "version": runtime[version_key[package]], "language": "Python", "status": "measured",
+            "note": f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
+        }
+        records[role] = (evidence, output)
+    left_record, left = records["binding"]
+    right_record, right = records["reference"]
+    if (left_record["datasetSha256"] != right_record["datasetSha256"] or
+            any(left[key] != right[key] for key in ("axis", "axis_unit", "sample_ids", "shape"))):
+        raise ValueError(f"{method}/{identifier}: incompatible archived spectra")
+    (comparison,) = case["comparisons"]
+    if comparison["rtol"] != 0:
+        raise ValueError(f"{method}/{identifier}: unsupported absolute comparison profile")
+    difference = max(abs(a - b) for row_a, row_b in zip(left["values"], right["values"], strict=True)
+                     for a, b in zip(row_a, row_b, strict=True))
+    tolerance = comparison["atol"]
+    if not math.isclose(difference, comparison["max_abs_error"], rel_tol=0, abs_tol=0):
+        raise ValueError(f"{method}/{identifier}: recorded difference disagrees with archive outputs")
+    check = "pass" if difference <= tolerance else "fail"
+    label = "Max absolute spectral difference"
+    operands["binding"].update(referenceCheck=check,
+                                referenceDelta={"metric": label, "value": difference, "tolerance": tolerance})
+    scenario = {"id": identifier, "label": identifier, "comparisonProtocol": "python-sdk-spectra-v1",
+                "status": check, "reference": operands["reference"], "native": operands["binding"],
+                "libraries": [], "variants": [],
+                "basisNote": "Compare all held-out values on the same recorded axis and ordered sample IDs."}
+    item = {"id": identifier, "label": identifier, "kind": "spectra", "language": "Python",
+            "comparison": {"metric": label, "value": difference, "status": check},
+            "tolerance": tolerance, **{
+                field: f"{method}/{identifier}/{archives[role].name}"
+                for field, role in (("native", "binding"), ("reference", "reference"))
+            }}
+    return scenario, item
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--recorded", action="append", type=Path, required=True)
+    parser.add_argument("--predictions", action="append", type=Path, default=[])
+    parser.add_argument("--preview", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--core-sdk", type=Path, required=True)
+    parser.add_argument("--node", default="node")
+    args = parser.parse_args()
+    if args.out.exists():
+        raise FileExistsError(args.out)
+    with TemporaryDirectory(dir=args.out.parent) as temp, ThreadPoolExecutor(max_workers=4) as executor:
+        stage = Path(temp) / "preview"
+        shutil.copytree(args.preview, stage)
+        index = stage / "index.json"
+        catalog = json.loads(index.read_bytes())
+        for source in args.predictions:
+            methods = json.loads((source / "index.json").read_bytes())
+            for key, entry in methods.items():
+                method = path_key(key)
+                if method in catalog or (stage / method).exists():
+                    raise ValueError(f"Preview already contains {method}")
+                shutil.copytree(source / method, stage / method)
+                catalog[method] = entry
+        for root in args.recorded:
+            for path in sorted(root.glob("*/comparison-index.json")):
+                receipt = json.loads(path.read_bytes())
+                method = path_key(receipt["method_id"])
+                if method in catalog or (stage / method).exists():
+                    raise ValueError(f"Preview already contains {method}")
+                jobs = [executor.submit(spectral_pair, path.parent, method, case, args.core_sdk, args.node)
+                        for case in receipt["cases"]]
+                scenarios, items = zip(*(job.result() for job in jobs), strict=True)
+                shutil.copytree(path.parent, stage / method)
+                catalog[method] = {"name": method, "scenarios": scenarios, "cases": items}
+        write_json(index, catalog)
+        stage.rename(args.out)
+
+
+if __name__ == "__main__":
+    main()

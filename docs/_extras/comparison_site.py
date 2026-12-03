@@ -21,6 +21,13 @@ from comparison_data import (
     build_comparison,
     build_predict_comparison,
 )
+from comparison_direct import (
+    SCOPED_PROFILES,
+    add_direct_evidence,
+    direct_check,
+    load_direct_qualification,
+    verified_cases,
+)
 from comparison_families import add_family_evidence, add_spectral_cpu_evidence
 from comparison_hardware import add_thread_scaling, attach_hardware, timing_hardware
 from comparison_inventory import SDK_VALIDATION_ROUTES, VALIDATION_ROUTES, validation_inventory, write_validation_csv
@@ -132,6 +139,10 @@ def presentation(docs, raw, key, companions=None):
             elif source == DEDICATED:
                 add_dedicated_evidence(data, receipt)
                 continue
+            elif source in SCOPED_PROFILES:
+                coverage = companions["coverage-v1.json"][0]
+                add_direct_evidence(data, source, receipt, verified_cases(source, receipt, path, coverage))
+                label = SCOPED_PROFILES[source]
             else:
                 label = "Catalog qualification report"
             if source in {"family-evidence-v1.json", "registry-evidence-v1.json", "synthetic-registry-evidence-v1.json", VARIANT_RECEIPT, MB_PLS_RECEIPT}:
@@ -251,10 +262,11 @@ def _install_method_evidence(app, views, protocols, renderer):
             query = urlencode({"method": method["id"], "evidence": key})
             link = "../index.html?" + html.escape(query, quote=True)
             scenarios = method["scenarios"]
-            if date is None:
+            if date is None and not scenarios:
                 blocks.append(f'<p>No measurements available in this build. <a href="{link}">Method catalog</a></p>')
             else:
-                blocks.append(f'<p><a href="{link}">Candidate qualification</a> · {html.escape(date)} · {len(scenarios)} scenarios</p>')
+                timestamp = f" · {html.escape(date)}" if date else ""
+                blocks.append(f'<p><a href="{link}">Candidate qualification</a>{timestamp} · {len(scenarios)} scenarios</p>')
             if replay := method.get("pipelineReplay"):
                 blocks.append(f'<p><a href="../{html.escape(replay, quote=True)}">Replay nirs4all comparisons</a></p>')
             table = tables.get((key, method["id"]))
@@ -328,12 +340,15 @@ def load_qualification(path, families=None, registry=None):
         (MB_PLS_RECEIPT, None),
         (ROLES, None),
         (DEDICATED, path.parent / "dedicated" / DEDICATED if (path.parent / "dedicated" / DEDICATED).is_file() else None),
+        *((name, None) for name in SCOPED_PROFILES),
     )
     if os.environ.get("N4M_COMPARISON_PREVIEW") == "1":
         sources += ((SPECTRAL_CPU, None),)
     for filename, explicit in sources:
         source = Path(explicit) if explicit else path.with_name(filename)
         if not explicit and not source.is_file():
+            continue
+        if filename in SCOPED_PROFILES and not direct_check(filename, companions.get("coverage-v1.json", ({}, None))[0]):
             continue
         blob = source.read_bytes()
         hashes[filename] = hashlib.sha256(blob).hexdigest()
@@ -349,7 +364,7 @@ def load_qualification(path, families=None, registry=None):
         recorded = catalog[0]["artifacts"]
         inputs = ("predict-evidence-v1.json", "family-evidence-v1.json", "registry-evidence-v1.json",
                   "compute-variants-evidence-v1.json", "synthetic-registry-evidence-v1.json", ROLES, DEDICATED,
-                  VARIANT_RECEIPT, MB_PLS_RECEIPT)
+                  VARIANT_RECEIPT, MB_PLS_RECEIPT, *(name for name in SCOPED_PROFILES if name in companions))
         stale = [name for name in inputs if hashes.get(name) != recorded.get(name, {}).get("sha256")]
         if stale:
             if os.environ.get("N4M_COMPARISON_PREVIEW") == "1":
@@ -371,6 +386,9 @@ def configure_comparison(app, docs):
     protocols = {}
     companions = {}
     predict_path = os.environ.get("N4M_PREDICT_EVIDENCE")
+    direct_path = os.environ.get("N4M_DIRECT_PREVIEW_ROOT")
+    if direct_path and (predict_path or os.environ.get("N4M_COMPARISON_PREVIEW") != "1"):
+        raise ValueError("Direct-only evidence requires the local comparison preview and its own revision")
     if predict_path:
         evidence, companions = load_qualification(Path(predict_path), os.environ.get("N4M_FAMILY_EVIDENCE"),
                                                  os.environ.get("N4M_REGISTRY_EVIDENCE"))
@@ -379,12 +397,40 @@ def configure_comparison(app, docs):
         expected = os.environ.get("N4M_EVIDENCE_SHA")
         if expected and (evidence["release_sha"] != expected or evidence["source_dirty"]):
             raise ValueError("Prediction evidence does not qualify the selected source SHA")
-        protocols = protocol_sections({"predict-evidence-v1.json": evidence, **{k: v[0] for k, v in companions.items()}})
+        recorded = {"predict-evidence-v1.json": evidence}
+        for name, (receipt, path) in companions.items():
+            recorded[name] = receipt
+            if name in SCOPED_PROFILES:
+                cells = verified_cases(name, receipt, path, companions["coverage-v1.json"][0])
+                recorded[name] = {**receipt, "cells": cells}
+        protocols = protocol_sections(recorded)
         views["predict"] = presentation(docs, evidence, "predict", companions)
     qualified = qualification_passed(companions)
     if os.environ.get("N4M_REQUIRE_RELEASE_EVIDENCE") == "1" and not qualified:
         raise ValueError("Publishing Methods documentation requires a qualified exact-revision report")
-    if not predict_path:
+    if direct_path:
+        companions = load_direct_qualification(Path(direct_path))
+        coverage = companions["coverage-v1.json"][0]
+        report = companions["catalog-execution-v1.json"][0]
+        data = build_catalog_comparison(docs)
+        verified = {}
+        for name in SCOPED_PROFILES:
+            if name not in companions:
+                continue
+            receipt, path = companions[name]
+            cells = verified_cases(name, receipt, path, coverage)
+            add_direct_evidence(data, name, receipt, cells)
+            verified[name] = {**receipt, "cells": cells}
+        for method in data["methods"]:
+            result = report["methods"][method["id"]]
+            method["validation"] = result["validation"]
+            add_missing_bindings(method, result.get("missing_bindings", ()))
+        protocols = protocol_sections(verified, link_source=False)
+        data["source"] = "coverage-v1.json"
+        data["caption"] = (f"Development preview · {coverage['release_sha'][:12]} · "
+                           f"{data['scenarioCount']} verified direct comparison scenarios")
+        views["predict"] = data
+    elif not predict_path:
         views["catalog"] = presentation(docs, None, "catalog")
     pipeline_preview = configure_pipeline_preview(views)
     app.config.html_context["pipeline_preview"] = pipeline_preview is not None
@@ -430,6 +476,9 @@ def configure_comparison(app, docs):
             digests = catalog[0]["artifacts"] if catalog else {}
             _copy_receipt(path, evidence, out / views["predict"]["source"],
                           digests.get(path.name, {}).get("sha256"))
+        if predict_path or direct_path:
+            catalog = companions.get("catalog-execution-v1.json")
+            digests = catalog[0]["artifacts"] if catalog else {}
             if any(group["rows"] for group in inventory):
                 write_validation_csv(out / "method-validation.csv", inventory)
             for name, (receipt, source) in companions.items():

@@ -62,3 +62,6 @@ html[data-replay-embed] .site-header { display: none; }
 html[data-replay-embed] #pipeline-replay { padding: 8px 14px; }
 html[data-replay-embed] #pipeline-replay h1 { display: none; }
 html[data-replay-embed] #pipeline-replay .intro { padding-top: 0; }
+.spectral-replay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-block: 10px; }
+.spectral-replay-field { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; min-width: 0; }
+.spectral-replay-controls select { max-width: min(100%, 34rem); padding: 5px; }

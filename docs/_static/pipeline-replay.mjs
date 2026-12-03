@@ -174,11 +174,104 @@ async function start(entry) {
   await load(selected);
 }
 
+async function startSpectra(entry) {
+  const controls = document.createElement("div");
+  controls.className = "spectral-replay-controls";
+  const plotHost = document.createElement("div");
+  const links = document.createElement("div");
+  links.className = "spectral-replay-controls";
+  target.append(controls, plotHost, links);
+  function select(labelText) {
+    const group = document.createElement("div");
+    group.className = "spectral-replay-field";
+    const label = document.createElement("label");
+    label.textContent = labelText;
+    const control = document.createElement("select");
+    control.id = `replay-${labelText.toLowerCase().replaceAll(" ", "-")}`;
+    label.htmlFor = control.id;
+    group.append(label, control);
+    controls.append(group);
+    return control;
+  }
+  const scenarioSelect = select("Scenario");
+  const sampleSelect = select("Held-out sample");
+  scenarioSelect.replaceChildren(...entry.cases.map(item => new Option(item.label, item.id)));
+  const [core, evidence] = await Promise.all([
+    import(new URL("runtime/core/src/index.js", root)),
+    import(new URL("pipeline_archive_evidence.mjs", root)),
+  ]);
+  let plot, loadRequest = 0;
+
+  async function load() {
+    const request = ++loadRequest;
+    sampleSelect.disabled = true;
+    links.replaceChildren();
+    if (plot) plot.unmount();
+    plot = undefined;
+    feedback.textContent = "Verifying archived spectra…";
+    try {
+      const current = entry.cases[scenarioSelect.selectedIndex];
+      const paths = [current.native, current.reference];
+      const [binding, reference] = await Promise.all(paths.map(async path =>
+        evidence.readEvidence(core.openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
+      if (request !== loadRequest) return;
+      evidence.verifyReference(binding, reference);
+      evidence.requireEvidence(binding.run.method === method && binding.run.scenario === current.id
+        && binding.run.role === "binding", "The archive does not belong to this method and dataset.");
+      const ids = binding.dataset.evaluate.sample_ids;
+      const spectra = [binding, reference].map(record => {
+        const [output] = record.result.outputs;
+        evidence.requireEvidence(record.result.outputs.length === 1 && output.name === "spectra"
+          && output.axis.length > 0 && output.axis.every(Number.isFinite)
+          && output.sample_ids.length === ids.length && output.sample_ids.every((id, i) => id === ids[i])
+          && output.values.length === ids.length && output.values.every(row =>
+            row.length === output.axis.length && row.every(Number.isFinite)), "Invalid archived spectral output.");
+        return output;
+      });
+      const [left, right] = spectra;
+      evidence.requireEvidence(left.axis_unit === right.axis_unit && left.axis.length === right.axis.length
+        && left.axis.every((value, i) => value === right.axis[i]), "The archived output axes differ.");
+      let difference = 0;
+      left.values.forEach((row, i) => row.forEach((value, j) => {
+        difference = Math.max(difference, Math.abs(value - right.values[i][j]));
+      }));
+      evidence.requireEvidence(difference === current.comparison.value,
+        "The measured spectral difference disagrees with the catalog.");
+      const archiveLabel = ["n4m Python SDK archive", "Independent reference archive"];
+      links.replaceChildren(...paths.map((path, i) => {
+        const link = document.createElement("a");
+        link.textContent = archiveLabel[i];
+        link.href = new URL(path, root).href;
+        return link;
+      }));
+      sampleSelect.replaceChildren(...ids.map((id, index) => new Option(id, index)));
+      sampleSelect.disabled = false;
+      sampleSelect.onchange = () => {
+        const row = sampleSelect.selectedIndex;
+        const props = { title: "Held-out spectra", axis: left.axis, axisUnit: left.axis_unit,
+          yLabel: "Transformed value", locale: "en", series: [
+            { id: "reference", label: "Independent reference", color: "#6454a1", values: right.values[row] },
+            { id: "binding", label: "n4m · Python SDK", color: "#087b70", values: left.values[row] },
+          ] };
+        if (plot) plot.update(props);
+        else plot = window.Nirs4allUIBrowser.mountSpectraExplorer(plotHost, props);
+      };
+      sampleSelect.onchange();
+      feedback.textContent = `${ids.length} spectra · ${left.axis.length} bands · maximum |Δ| ${difference.toExponential(1)} · ${difference <= current.tolerance ? "within" : "outside"} tolerance ${current.tolerance.toExponential(1)}. Re-run these recipes through the Python SDK.`;
+    } catch (error) {
+      if (request === loadRequest) feedback.textContent = `Cannot load archived spectra. ${error.message}`;
+    }
+  }
+  scenarioSelect.addEventListener("change", load);
+  await load();
+}
+
 try {
   const catalog = await (await fetchFile("index.json")).json();
   const entry = Object.hasOwn(catalog, method) && catalog[method];
   document.querySelector("#pipeline-method").textContent = entry?.name ?? method ?? "";
-  if (entry?.cases?.length) await start(entry);
+  if (entry?.cases[0]?.kind === "spectra") await startSpectra(entry);
+  else if (entry?.cases?.length) await start(entry);
   else feedback.textContent = "No executable SDK comparison is available for this method.";
 } catch (error) {
   feedback.hidden = false;

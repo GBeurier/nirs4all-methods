@@ -27,9 +27,9 @@ method-specific meaning of each comparison.
 
 For stochastic methods, the catalog checks the declared seed parameter against
 the parameters recorded by the runner. A fixed algorithm seed and the dataset
-generator seed are independent metadata. An archived scenario without the
-algorithm seed carries an explicit warning. A single seed qualifies only the
-recorded realization.
+generator seed are independent metadata. The catalog displays a fixed algorithm
+seed when the comparison records one. A single seed qualifies only the recorded
+realization.
 
 ## Build the site
 
@@ -45,6 +45,16 @@ receipt used to render the selected evidence set. The
 site verifies the digest of each referenced input or output array before copying
 it alongside the downloadable receipt. The original bundle is also available
 from the full qualification workflow (Nightly parity sweep).
+
+For a local standalone C++ preview, set `N4M_COMPARISON_PREVIEW=1` and
+`N4M_DIRECT_PREVIEW_ROOT` to a directory with the execution report, coverage
+report, and matching verified receipts. This mode displays checks that the
+verifier recognizes for that source revision. To include Python SDK predictions
+and spectral comparisons, stage their recipe and result archives with
+`python -m benchmarks.cross_binding.stage_spectral_sdk_preview --help` and set
+`N4M_PIPELINE_PREVIEW_ROOT` to the staged directory. The spectral viewer checks
+sample order, axis and the measured difference again after opening both archives
+through Core.
 
 Both `index.html` and the historical `matrix.html` address render the same
 component. The query keys `evidence`, `method`, `scenario` and `metric` retain the

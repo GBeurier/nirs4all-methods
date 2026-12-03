@@ -40,6 +40,26 @@ PROTOCOLS = {
         "Replay the named fixture or execute the recorded mathematical or regression check.",
         "family_evidence.py",
     ),
+    "live-spectral-v1": (
+        "Direct C++ spectral and diagnostic tests",
+        "Run the standalone C ABI probe and the independent reference against the same recorded inputs.",
+        "spectral_live_evidence.py",
+    ),
+    "registry-heldout": (
+        "Direct C++ held-out prediction",
+        "Fit on the calibration rows and compare the predictions on independent evaluation rows.",
+        "qualify_registry_predictions.py",
+    ),
+    "registry-selector": (
+        "Direct C++ selected feature indices",
+        "Compare selected columns on the same features, responses and explicit calibration folds.",
+        "qualify_registry_selectors.py",
+    ),
+    "registry-splitter": (
+        "Direct C++ ordered split indices",
+        "Compare ordered calibration and evaluation indices against the independent splitter.",
+        "qualify_registry_splitters.py",
+    ),
 }
 
 
@@ -75,7 +95,7 @@ def _status(status):
             f'{escape(status.replace("_", " "))}</span>')
 
 
-def _case(cell, revision, dirty):
+def _case(cell, revision, link_source):
     scenario = cell.get("scenario", {})
     test = cell.get("test", {})
     case = (
@@ -113,7 +133,7 @@ def _case(cell, revision, dirty):
             operand = operands[key]
             identity = {
                 k: operand[k]
-                for k in ("library", "language", "version", "symbol", "predict_symbol")
+                for k in ("library", "language", "version", "symbol", "implementation", "predict_symbol")
                 if k in operand
             }
             if "versions" in operand:
@@ -126,6 +146,7 @@ def _case(cell, revision, dirty):
         (
             _field(reference_label, cell.get("reference")),
             _field("Acceptance criterion", cell.get("metric")),
+            _field("Recorded output metrics", cell.get("metrics")),
             _field("Executed dataset measurements", cell.get("measurements")),
         )
     )
@@ -140,6 +161,8 @@ def _case(cell, revision, dirty):
                 "output",
                 "rtol",
                 "atol",
+                "max_absolute_delta",
+                "value",
                 "direction",
                 "tolerance",
                 "denominator",
@@ -162,7 +185,7 @@ def _case(cell, revision, dirty):
     path = (test.get("source") or test.get("path") or "").split(":")[0]
     if test:
         parts.append(_field("Test entry", test))
-    if path and not dirty:
+    if path and link_source:
         parts.append(
             f'<dt>Test source</dt><dd><a href="https://github.com/GBeurier/nirs4all-methods/blob/{quote(revision, safe="")}/{quote(path)}">{escape(path)}</a></dd>'
         )
@@ -170,7 +193,7 @@ def _case(cell, revision, dirty):
             f'{_status(cell["status"])}</summary><dl>{"".join(parts)}</dl></details>')
 
 
-def protocol_sections(receipts):
+def protocol_sections(receipts, *, link_source=True):
     """Group only actually recorded runs by stable method ID and test procedure."""
     by_method = defaultdict(list)
     for filename, receipt in receipts.items():
@@ -180,11 +203,14 @@ def protocol_sections(receipts):
         title, purpose, producer = PROTOCOLS[name]
         revision = receipt["release_sha"]
         dirty = receipt["source_dirty"]
+        source_links = link_source and not dirty
         groups = defaultdict(list)
         for cell in receipt["cells"]:
             if archived_reference(cell):
                 continue
-            method = cell["method"] if name == "family" else cell.get("catalog_id")
+            method = cell.get("catalog_id")
+            if name in {"family", "live-spectral-v1", "registry-heldout", "registry-selector", "registry-splitter"}:
+                method = cell["method"]
             if method is None and name in {"registry", "synthetic-registry"}:
                 method = "registry." + cell["method"]
             if method:
@@ -193,15 +219,17 @@ def protocol_sections(receipts):
             counts = Counter(c["status"] for c in cells)
             summary = " ".join(f"<span>{n} {_status(status)}</span>" for status, n in counts.items())
             source = f'<a href="../_static/{filename}">Run record (JSON)</a>'
-            if not dirty:
+            if source_links:
                 source += f' · <a href="https://github.com/GBeurier/nirs4all-methods/blob/{quote(revision, safe="")}/benchmarks/cross_binding/{producer}">Evidence producer</a>'
+            else:
+                source += f" · <code>{escape(producer)}</code>"
             version = "local modified checkout" if dirty else escape(revision[:12])
             runtime = receipt.get("host", {}).get("python")
             environment = _field("Python runtime", runtime) + _field(
                 "Reference environment", receipt.get("reference_environment")
             )
             environment = f"<dl>{environment}</dl>" if environment else ""
-            items = "".join(_case(c, revision, dirty) for c in cells)
+            items = "".join(_case(c, revision, source_links) for c in cells)
             by_method[method].append(
                 f'<details class="n4-protocol" data-producer="{name}"><summary><strong>{title}</strong> '
                 f'<span class="n4-summary-counts">{summary}</span></summary>'

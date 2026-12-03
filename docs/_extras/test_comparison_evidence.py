@@ -271,6 +271,57 @@ def test_third_party_matrix_uses_the_right_operand_and_keeps_incompatible_output
     }
 
 
+def test_direct_projection_keeps_the_native_delta_and_live_third_party_failure(tmp_path):
+    import hashlib
+    import json
+
+    import pytest
+
+    from comparison_direct import SPECTRAL, add_direct_evidence, verified_cases
+
+    method = {"id": "preprocessing.baselines.beads", "scenarios": []}
+    cell = {
+        "method": method["id"], "status": "fail", "canonical_reference": "spectral_reference",
+        "scenario": {"id": "beads/uniform", "parameters": {}},
+        "operands": {
+            "spectral_reference": {"language": "Octave", "symbol": "BEADS toolbox.beads",
+                                   "status": "measured", "versions": {"BEADS toolbox": "2014-10-29"}},
+            "native_c_abi": {"language": "C++", "status": "measured", "library_version": "1.6.0"},
+            "python_roles": {"language": "Python", "status": "measured", "library_version": "1.6.0"},
+            "pybaselines": {"language": "Python", "status": "measured", "symbol": "pybaselines.Baseline.beads",
+                            "versions": {"pybaselines": "1.2.1"}},
+        },
+        "comparisons": [
+            {"left": left, "right": right, "metric": "elementwise_allclose", "status": status,
+             "max_absolute_delta": value, "atol": 1e-6 if value else 0, "rtol": 1e-7 if value else 0}
+            for left, right, status, value in [
+                ("native_c_abi", "spectral_reference", "divergence", 0.001),
+                ("python_roles", "native_c_abi", "pass", 0),
+                ("pybaselines", "spectral_reference", "divergence", 0.002),
+            ]
+        ],
+    }
+    receipt = {"source_dirty": False, "release_sha": "candidate", "cells": [cell]}
+    path = tmp_path / SPECTRAL
+    contents = json.dumps(receipt).encode()
+    path.write_bytes(contents)
+    coverage = {"release_sha": "candidate", "spectral_check": {
+        "sha256": hashlib.sha256(contents).hexdigest(), "direct_reference_scenario_ids": ["beads/uniform"],
+    }}
+    view = {"methods": [method], "scenarioCount": 0}
+    add_direct_evidence(view, SPECTRAL, receipt, verified_cases(SPECTRAL, receipt, path, coverage))
+    scenario, = method["scenarios"]
+    assert scenario["reference"]["name"] == "BEADS toolbox"
+    assert scenario["native"]["executionRoute"] == "native_c_abi"
+    assert scenario["native"]["referenceCheck"] == "fail"
+    assert scenario["native"]["referenceDelta"] == {"value": 0.001, "metric": "Max absolute difference"}
+    assert scenario["variants"][0]["nativeDelta"]["value"] == 0
+    assert scenario["libraries"][0]["referenceDelta"]["value"] == 0.002
+    path.write_bytes(contents + b"\n")
+    with pytest.raises(ValueError, match="stale direct comparison verification"):
+        verified_cases(SPECTRAL, receipt, path, coverage)
+
+
 def test_validation_inventory_keeps_status_separate_from_method_type(tmp_path):
     import csv
 
