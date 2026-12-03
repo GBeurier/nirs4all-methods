@@ -21,7 +21,7 @@ from comparison_data import (
     build_comparison,
     build_predict_comparison,
 )
-from comparison_families import add_family_evidence
+from comparison_families import add_family_evidence, add_spectral_cpu_evidence
 from comparison_hardware import add_thread_scaling, attach_hardware, timing_hardware
 from comparison_inventory import SDK_VALIDATION_ROUTES, VALIDATION_ROUTES, validation_inventory, write_validation_csv
 from comparison_pipeline import configure_pipeline_preview, stage_pipeline_preview
@@ -34,6 +34,9 @@ from comparison_registry import (
 from method_parity_protocols import protocol_sections
 
 from catalog.scripts.report_profile_execution import REFERENCE_POLICY
+
+
+SPECTRAL_CPU = "spectral-cpu-variants-evidence-v1.json"
 
 
 def qualification_passed(companions):
@@ -113,6 +116,10 @@ def presentation(docs, raw, key, companions=None):
                 label = "MB-PLS held-out predictions"
             elif source == "compute-variants-evidence-v1.json":
                 label = "CPU build variant receipts"
+            elif source == SPECTRAL_CPU:
+                families = companions["family-evidence-v1.json"][0]
+                add_spectral_cpu_evidence(data, receipt, path, families)
+                label = "Spectral C++ CPU build receipts"
             elif source == VARIANT_RECEIPT:
                 add_registry_variants(data, receipt)
                 label = "Registry CPU build matrix"
@@ -309,7 +316,7 @@ def load_qualification(path, families=None, registry=None):
     evidence = json.loads(primary)
     hashes = {"predict-evidence-v1.json": hashlib.sha256(primary).hexdigest()}
     companions = {}
-    for filename, explicit in (
+    sources = (
         ("family-evidence-v1.json", families),
         ("registry-evidence-v1.json", registry),
         ("compute-variants-evidence-v1.json", None),
@@ -321,7 +328,10 @@ def load_qualification(path, families=None, registry=None):
         (MB_PLS_RECEIPT, None),
         (ROLES, None),
         (DEDICATED, path.parent / "dedicated" / DEDICATED if (path.parent / "dedicated" / DEDICATED).is_file() else None),
-    ):
+    )
+    if os.environ.get("N4M_COMPARISON_PREVIEW") == "1":
+        sources += ((SPECTRAL_CPU, None),)
+    for filename, explicit in sources:
         source = Path(explicit) if explicit else path.with_name(filename)
         if not explicit and not source.is_file():
             continue

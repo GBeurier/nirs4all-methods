@@ -244,3 +244,66 @@ def add_family_evidence(view, evidence):
         method["scenarios"].append(scenario)
         count += 1
     view["scenarioCount"] += count
+
+
+def add_spectral_cpu_evidence(view, receipt, path, families):
+    """Attach verified build comparisons to the matching independent reference run."""
+    from benchmarks.cross_binding.qualify_compute_variants import BASELINE, VARIANTS
+    from benchmarks.cross_binding.qualify_spectral_variants import ATOL, RTOL
+    from benchmarks.cross_binding.replay_evidence import replay
+
+    originals = {
+        (cell["method"], cell["scenario"]["id"]): cell
+        for cell in families["cells"]
+        if BASELINE in cell.get("operands", {})
+    }
+    scenarios = {
+        (method["id"], case["id"]): case
+        for method in view["methods"] for case in method["scenarios"]
+        if (case.get("native") or {}).get("executionRoute") == BASELINE
+    }
+    visited = set()
+    for cell in receipt["cells"]:
+        key = cell["method"], cell["scenario"]["id"]
+        original = originals.get(key)
+        scenario = scenarios.get(key)
+        baseline = cell["operands"][BASELINE]
+        original_baseline = (original or {}).get("operands", {}).get(BASELINE, {})
+        products = {"output", "axis"} if "axis" in original_baseline else {"output"}
+        if (original is None or scenario is None or key in visited
+                or cell["operation"] != original["operation"]
+                or cell["scenario"] != original["scenario"]
+                or any(baseline.get(product) != original_baseline.get(product) for product in products)
+                or baseline["library_sha256"] != original_baseline["library_sha256"]):
+            raise ValueError(f"Spectral CPU builds have no matching direct portable result for {key[1]}")
+        expected = {(build, product) for build in VARIANTS if build != BASELINE for product in products}
+        for edge in cell["comparisons"]:
+            build, product = edge["left"], edge["output"]
+            tolerance = (RTOL, ATOL) if product == "output" else (0, 0)
+            if (edge["right"] != BASELINE or (build, product) not in expected
+                    or edge["metric"] != "elementwise_allclose"
+                    or (edge["rtol"], edge["atol"]) != tolerance):
+                raise ValueError(f"Unexpected spectral CPU comparison for {key[1]}")
+            expected.remove((build, product))
+            operand = cell["operands"][build]
+            numbers = replay(path.parent, cell, edge)
+            if (numbers["status"] != edge["status"]
+                    or numbers.get("max_absolute_delta") != edge.get("max_absolute_delta")):
+                raise ValueError(f"Spectral CPU comparison does not replay for {key[1]}")
+            title = VARIANTS[build].name
+            row = {
+                "name": title if product == "output" else f"{title} · {product}",
+                "language": "C++",
+                "implementationType": "build",
+                "status": edge["status"],
+                "symbol": operand["symbol"],
+                "version": operand["library_version"],
+                "nativeCheck": check_outcome(edge["status"]),
+                "note": f"Elementwise allclose · rtol {edge['rtol']:g} · atol {edge['atol']:g}",
+            }
+            if "max_absolute_delta" in numbers:
+                row["nativeDelta"] = {"value": numbers["max_absolute_delta"], "metric": "max. absolute error"}
+            scenario["variants"].append(row)
+        if expected:
+            raise ValueError(f"Missing spectral CPU comparisons for {key[1]}")
+        visited.add(key)

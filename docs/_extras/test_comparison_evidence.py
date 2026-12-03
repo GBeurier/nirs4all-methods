@@ -513,3 +513,39 @@ def test_cpu_scaling_uses_all_samples_from_balanced_timing_blocks():
     receipt["cells"][0]["timings"]["one_cpu"]["median_seconds"] = 2.
     with pytest.raises(ValueError, match="Invalid CPU allocation or timing samples"):
         add_thread_scaling(view, receipt)
+
+
+def test_spectral_cpu_compares_measured_outputs_to_the_matching_portable_run(tmp_path):
+    import numpy as np
+
+    from benchmarks.cross_binding.qualify_compute_variants import BASELINE, VARIANTS
+    from benchmarks.cross_binding.qualify_predict import store_array
+    from benchmarks.cross_binding.qualify_spectral_variants import ATOL, RTOL
+    from comparison_families import add_spectral_cpu_evidence
+
+    output = store_array(tmp_path, np.array([[1.0, 2.0]]))
+    scenario = {"id": "test/case", "inputs": {}}
+    operand = {"library_sha256": "portable", "library_version": "1.6.0",
+               "symbol": "n4m_estimator_transform", "output": output}
+    direct = {"method": "test", "operation": "fit_transform", "scenario": scenario,
+              "operands": {BASELINE: operand}}
+    cell = {**direct, "operands": {build: operand for build in VARIANTS},
+            "comparisons": [
+                {"left": build, "right": BASELINE, "output": "output",
+                 "metric": "elementwise_allclose", "rtol": RTOL, "atol": ATOL,
+                 "max_absolute_delta": 0.0, "status": "pass"}
+                for build in VARIANTS if build != BASELINE
+            ]}
+    view_scenario = {"id": scenario["id"], "native": {"executionRoute": BASELINE}, "variants": []}
+    view = {"methods": [{"id": "test", "scenarios": [view_scenario]}]}
+    path = tmp_path / "spectral-cpu-variants-evidence-v1.json"
+    add_spectral_cpu_evidence(view, {"cells": [cell]}, path, {"cells": [direct]})
+    assert len(view_scenario["variants"]) == 3
+    assert {row["nativeDelta"]["value"] for row in view_scenario["variants"]} == {0.0}
+
+    cell["comparisons"][0]["max_absolute_delta"] = 0.5
+    with pytest.raises(ValueError, match="does not replay"):
+        add_spectral_cpu_evidence(view, {"cells": [cell]}, path, {"cells": [direct]})
+    cell["scenario"] = {**scenario, "parameters": {"x": 1}}
+    with pytest.raises(ValueError, match="no matching direct portable"):
+        add_spectral_cpu_evidence(view, {"cells": [cell]}, path, {"cells": [direct]})

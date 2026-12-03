@@ -15,7 +15,7 @@ EPO_METHOD = "preprocessing.orthogonalization.epo"
 EPO_SYMBOL = (
     "n4m_domain_adaptation_epo_fit + n4m_domain_adaptation_epo_transform_with_d"
 )
-TIMING_SCOPE = "Native estimator construction, fit, transform and fitted-axis retrieval"
+TIMING_SCOPE = "Native estimator construction, fit, transform and fitted-axis retrieval when requested"
 
 
 class UnsupportedProfile(RuntimeError):
