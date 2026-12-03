@@ -12,6 +12,8 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding.adjustment_evidence import adjustment_results
+from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.qualify_predict import REPO, store_array, timing
 from benchmarks.parity_timing._comparator import align_outputs
 from parity.spectral_conversions.replay import _unhex, prepare_replay
@@ -343,11 +345,11 @@ def main() -> int:
             crosswalk = json.loads(output.read_bytes())
     else:
         crosswalk = json.loads(args.crosswalk.read_bytes())
-    rows = [*spectral_results(args.out), *native_results(args.preset, crosswalk),
+    rows = [*spectral_results(args.out), *adjustment_results(args.out), *native_results(args.preset, crosswalk),
             *selector_results(), *declared_python_results()]
     release_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO, text=True))
-    payload = {"schema_version": 1, "release_sha": release_sha, "source_dirty": dirty, "cells": rows}
+    payload = {"schema_version": 1, "release_sha": release_sha, "source_dirty": dirty, "host": execution_host(), "cells": rows}
     (args.out / "family-evidence-v1.json").write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n")
     print(Counter(row["status"] for row in rows))
     return int(any(row["status"] not in {"pass", "native_invariant", "expected_refusal"} for row in rows))

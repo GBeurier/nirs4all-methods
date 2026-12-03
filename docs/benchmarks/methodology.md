@@ -282,3 +282,17 @@ The <a href="../validation.html">validation inventory</a> groups methods by the 
 of reference available and lists failed or pending validations. Its scope is
 the recorded settings and outputs. The catalog links the numerical
 observations, including diagnostic comparisons on the synthetic challenge.
+
+## Local timing
+
+Record performance on the development workstation or an identified lab
+machine. GitHub-hosted CI provides scientific and contract regression checks.
+The catalog displays local timing observations with the configuration in the
+column help. Historical times retain their original host label.
+
+For thread scaling, use the same build and fit/predict inputs, first on one
+pinned Linux CPU and then on four. Alternate the order across measurement
+blocks. Keep BLAS at one thread, exclude the warmups from the median, and
+compare the predicted outputs before reporting the ratio. The raw samples,
+affinity and observed runtime state are preserved. A ratio is local to that
+workload, binary and hardware; it is not a scaling law for another CPU.

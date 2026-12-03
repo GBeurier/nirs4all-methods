@@ -20,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, Scenario, generate
 from benchmarks.parity_timing._comparator import reference_parity, rmse
 
@@ -335,9 +336,7 @@ def main(argv: list[str] | None = None) -> int:
         "source_dirty": bool(git("status", "--porcelain")),
         "run_id": str(uuid.uuid4()), "generated_at": datetime.now(timezone.utc).isoformat(),
         "profile": args.profile if args.scenario is None else "single_scenario",
-        "host": {"os": platform.platform(), "architecture": platform.machine(),
-                 "cpu": platform.processor() or None, "python": platform.python_version(),
-                 "device": "CPU"},
+        "host": {**execution_host(), "python": platform.python_version()},
         "reference_environment": installed,
         "cells": [qualify(s, args.native.resolve(), args.out, args.samples, bindings, rust)
                   for s in selected],

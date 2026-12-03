@@ -29,6 +29,14 @@ parity:
       output: "Adjusted p-values in input order, capped values equal one, and invalid input refused."
       metric: "Absolute tolerance 1e-15, exact saturation and INVALID_ARGUMENT status."
       test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_holm_step_down_restores_order_and_rejects_out_of_domain_p_values"
+    - id: "r_p_adjust_v1"
+      operation: "adjust"
+      kind: "independent_reference"
+      reference: "R 4.3.3, stats 4.3.3, stats::p.adjust with method = holm."
+      scenario: "A singleton, unsorted ties with zero and one, uniform random probabilities, and log-spaced probabilities from 1e-250 to 1 in shuffled order."
+      output: "Adjusted probabilities in the original order for every input vector."
+      metric: "Maximum absolute error reported; elementwise relative tolerance of four binary64 epsilons and no absolute tolerance."
+      test: "benchmarks/cross_binding/adjustment_evidence.py:adjustment_results"
 bench:
   bench_id: "diagnostics.holm_adjust"
   registry_entry: null

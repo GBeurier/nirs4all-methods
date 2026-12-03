@@ -11,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding.adjustment_evidence import ADJUSTMENTS, adjustment_issues
+from benchmarks.cross_binding.adjustment_evidence import PROFILE as ADJUSTMENT_PROFILE
 from benchmarks.cross_binding.family_evidence import (
     NATIVE_PROFILES,
     SPECTRAL,
@@ -315,6 +317,11 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
                 errors.append(f"{filename}: required one portable library digest across release scenarios")
         if filename.startswith("family"):
             errors.extend(_family_issues(directory, rows, crosswalk))
+            portable_digest = next(iter(portable_digests)) if len(portable_digests) == 1 else None
+            issues = adjustment_issues(directory, rows, revision, portable_digest)
+            errors.extend(f"{filename}: {issue}" for issue in issues)
+            if not issues:
+                qualified.update(ADJUSTMENTS.keys() & catalog)
             qualified.update(_reviewed_native_replays(rows, crosswalk))
         if filename == VARIANT_ARTIFACT:
             found = Counter(row["scenario"]["id"] for row in rows)
@@ -375,6 +382,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
                 if status in {"pass", "expected_refusal", "native_invariant"}:
                     if (filename != VARIANT_ARTIFACT and method in catalog
                             and row.get("source_kind") != "frozen_replay"
+                            and row.get("profile_id") != ADJUSTMENT_PROFILE
                             and (status == "pass" or row.get("source_kind") == "analytic_original")):
                         qualified.add(method)
                 else:

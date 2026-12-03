@@ -29,6 +29,14 @@ parity:
       output: "Adjusted values in original hypothesis order; UNSUPPORTED for a subnormal probability and INVALID_ARGUMENT for negative probability."
       metric: "Absolute tolerance 1e-16 for binary64 rounding and exact refusal status."
       test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_bh_adjust_closed_form_checks_ties_order_and_subnormal_domain"
+    - id: "r_p_adjust_v1"
+      operation: "adjust_pvalues"
+      kind: "independent_reference"
+      reference: "R 4.3.3, stats 4.3.3, stats::p.adjust with method = BH."
+      scenario: "A singleton, unsorted ties with zero and one, uniform random probabilities, and log-spaced probabilities from 1e-250 to 1 in shuffled order."
+      output: "Adjusted probabilities in the original order for every input vector."
+      metric: "Maximum absolute error reported; elementwise relative tolerance of four binary64 epsilons and no absolute tolerance."
+      test: "benchmarks/cross_binding/adjustment_evidence.py:adjustment_results"
 bench:
   bench_id: "diagnostics.bh_adjust"
   registry_entry: null

@@ -13,6 +13,7 @@ from comparison_data import build_comparison, build_predict_comparison
 from comparison_families import add_family_evidence
 from comparison_registry import add_registry_evidence
 from comparison_inventory import validation_inventory, write_validation_csv
+from comparison_hardware import add_thread_scaling, attach_hardware, timing_hardware
 from method_parity_protocols import protocol_sections
 
 
@@ -66,8 +67,17 @@ def presentation(docs, raw, key, companions=None):
     """Build the same labelled view for standalone export and the Sphinx site."""
     if key == "predict":
         variants = (companions or {}).get("compute-variants-evidence-v1.json")
-        display = _merge_compute_variants(raw, variants[0]) if variants else raw
+        if variants and timing_hardware(variants[0]) != timing_hardware(raw):
+            alternate = {**variants[0], "cells": [
+                {**cell, "operands": {key: {k: v for k, v in operand.items() if k != "timing"}
+                                     for key, operand in cell["operands"].items()}}
+                for cell in variants[0]["cells"]
+            ]}
+            display = _merge_compute_variants(raw, alternate)
+        else:
+            display = _merge_compute_variants(raw, variants[0]) if variants else raw
         data = build_predict_comparison(docs, display)
+        attach_hardware(data, raw)
         data["sources"] = []
         for source, (receipt, path) in (companions or {}).items():
             if source == "family-evidence-v1.json":
@@ -81,8 +91,13 @@ def presentation(docs, raw, key, companions=None):
                 label = "Synthetic challenge measurements"
             elif source == "compute-variants-evidence-v1.json":
                 label = "CPU build variant receipts"
+            elif source == "thread-scaling-evidence-v1.json":
+                add_thread_scaling(data, receipt)
+                label = "Pinned CPU timing protocol"
             else:
                 label = "Catalog qualification report"
+            if source in {"family-evidence-v1.json", "registry-evidence-v1.json", "synthetic-registry-evidence-v1.json"}:
+                attach_hardware(data, receipt)
             data["sources"].append({"name": label, "path": source})
         catalog_report = (companions or {}).get("catalog-execution-v1.json")
         if catalog_report:
@@ -104,7 +119,11 @@ def presentation(docs, raw, key, companions=None):
             total = report["catalog_method_count"]
             if total != data["catalogCount"] or len(set(report["qualified_methods"])) != accepted:
                 raise ValueError("Coverage report and catalog disagree")
-            result = "release criteria unmet" if report["errors"] or report["missing_methods"] else "release evidence passed"
+            catalog_qualified = catalog_report and catalog_report[0].get("status") == "qualified"
+            result = (
+                "release evidence passed" if catalog_qualified and not report["errors"] and not report["missing_methods"]
+                else "release criteria unmet"
+            )
             catalog_validation = (catalog_report[0].get("validation_summary") if catalog_report else None)
             if catalog_validation:
                 validated = catalog_validation["by_status"].get("validated", 0)
@@ -114,6 +133,7 @@ def presentation(docs, raw, key, companions=None):
         data["source"] = "predict-evidence-v1.json"
     else:
         data = build_comparison(docs, raw)
+        attach_hardware(data, raw, archived=True)
         data["caption"] = f"{data['date']} · {data['catalogCount']} catalog methods · {len(data['methods']) - data['catalogCount']} archive-only operations · {data['scenarioCount']} scenario records"
         data["source"] = "bench-data.json"
     return data
@@ -231,7 +251,9 @@ def _stage_arrays(evidence, raw_dir, out):
 
 def load_qualification(path, families=None, registry=None):
     """Read the prediction manifest and same-revision companion receipts."""
-    evidence = json.loads(path.read_text())
+    primary = path.read_bytes()
+    evidence = json.loads(primary)
+    hashes = {"predict-evidence-v1.json": hashlib.sha256(primary).hexdigest()}
     companions = {}
     for filename, explicit in (
         ("family-evidence-v1.json", families),
@@ -240,17 +262,38 @@ def load_qualification(path, families=None, registry=None):
         ("coverage-v1.json", None),
         ("catalog-execution-v1.json", None),
         ("synthetic-registry-evidence-v1.json", None),
+        ("thread-scaling-evidence-v1.json", None),
     ):
         source = Path(explicit) if explicit else path.with_name(filename)
         if not explicit and not source.is_file():
             continue
-        receipt = json.loads(source.read_text())
+        blob = source.read_bytes()
+        hashes[filename] = hashlib.sha256(blob).hexdigest()
+        receipt = json.loads(blob)
         if evidence["release_sha"] != receipt["release_sha"] or (
-            "cells" in receipt and evidence["source_dirty"] != receipt["source_dirty"]
+            "source_dirty" in receipt and evidence["source_dirty"] != receipt["source_dirty"]
         ):
             raise ValueError(f"{filename} and prediction evidence have different source provenance")
         companions[filename] = (receipt, source)
+    catalog = companions.get("catalog-execution-v1.json")
+    if catalog:
+        recorded = catalog[0]["artifacts"]
+        inputs = ("predict-evidence-v1.json", "family-evidence-v1.json", "registry-evidence-v1.json",
+                  "compute-variants-evidence-v1.json", "synthetic-registry-evidence-v1.json")
+        stale = [name for name in inputs if hashes.get(name) != recorded.get(name, {}).get("sha256")]
+        if stale:
+            if os.environ.get("N4M_COMPARISON_PREVIEW") == "1":
+                companions.pop("catalog-execution-v1.json")
+            else:
+                raise ValueError("Catalog report does not match the evidence bytes: " + ", ".join(stale))
     return evidence, companions
+
+
+def _copy_receipt(source, receipt, destination, expected_sha=None):
+    blob = source.read_bytes()
+    if json.loads(blob) != receipt or (expected_sha and hashlib.sha256(blob).hexdigest() != expected_sha):
+        raise ValueError(f"{source.name} changed during the documentation build")
+    destination.write_bytes(blob)
 
 
 def configure_comparison(app, docs):
@@ -292,13 +335,16 @@ def configure_comparison(app, docs):
         if predict_path:
             path = Path(predict_path)
             _stage_arrays(evidence, path.parent, out)
-            shutil.copyfile(path, out / views["predict"]["source"])
+            catalog = companions.get("catalog-execution-v1.json")
+            digests = catalog[0]["artifacts"] if catalog else {}
+            _copy_receipt(path, evidence, out / views["predict"]["source"],
+                          digests.get(path.name, {}).get("sha256"))
             if any(group["rows"] for group in inventory):
                 write_validation_csv(out / "method-validation.csv", inventory)
             for name, (receipt, source) in companions.items():
                 if "cells" in receipt:
                     _stage_arrays(receipt, source.parent, out)
-                shutil.copyfile(source, out / name)
+                _copy_receipt(source, receipt, out / name, digests.get(name, {}).get("sha256"))
 
     app.connect("build-finished", publish)
 

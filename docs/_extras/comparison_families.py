@@ -18,17 +18,28 @@ def _reference_version(symbol, versions):
 
 def _replay(cell):
     case = cell["scenario"]
-    reference = cell["operands"]["frozen_external"]
+    operands = cell["operands"]
+    frozen = "frozen_external" in operands
+    reference = operands.get("frozen_external") or operands.get("r_stats")
+    binding = operands.get("python_roles") or operands.get("python_c_abi", {})
+    if reference is None:
+        return {"id": case["id"], "label": f"{case['id']} · {cell['status']}", "libraries": [],
+                "variants": [{"name": "Scientific comparison", "status": cell["status"],
+                              "note": cell.get("reason")}]}
     language, version = _reference_version(reference["symbol"], reference["versions"])
-    shape = " × ".join(str(n) for n in case["inputs"]["X"]["shape"])
-    scenario = {"id": f"replay/{case['id']}", "label": f"{case['id']} · {shape} · {cell['status']}",
+    shape = " × ".join(str(n) for n in next(iter(case["inputs"].values()))["shape"])
+    scenario = {"id": f"replay/{case['id']}" if frozen else case["id"],
+                "label": f"{case['id']} · {shape} · {cell['status']}",
                 "reference": {"name": reference["symbol"], "language": language, "version": version,
-                              "status": "Frozen external output"}, "variants": [], "libraries": []}
-    binding = cell["operands"].get("python_roles", {})
+                              "status": "Frozen external output" if frozen else "Measured"},
+                "variants": [], "libraries": []}
+    if measured := reference.get("timing"):
+        scenario["reference"].update(milliseconds=measured["value"], note=measured["scope"],
+                                     statistic=measured["statistic"], samples=measured["sample_count"])
     # Each output has its own tolerance and can fail independently of the spectrum.
     for comparison in cell["comparisons"]:
-        product = comparison.get("output", "spectrum")
-        row = {"name": f"Methods generic roles · {product}", "language": "Python",
+        product = comparison.get("output", "spectrum" if frozen else "adjusted probabilities")
+        row = {"name": f"Methods {'generic roles' if frozen else 'C ABI'} · {product}", "language": "Python",
                "version": binding.get("version"), "status": comparison["status"],
                "referenceCheck": check_outcome(comparison["status"]),
                "note": comparison.get("reason") or
@@ -38,13 +49,13 @@ def _replay(cell):
         measured = binding.get("timing")
         if measured and not scenario["variants"]:
             if measured["unit"] != "ms":
-                raise ValueError(f"Unknown spectral replay timing unit for {case['id']}")
+                raise ValueError(f"Unknown family timing unit for {case['id']}")
             row.update(milliseconds=measured["value"], statistic=measured["statistic"],
                        samples=measured["sample_count"])
             row["note"] += f" · {measured['scope']} (shared by outputs)"
         scenario["variants"].append(row)
     if not scenario["variants"]:
-        scenario["variants"].append({"name": "Methods generic roles", "language": "Python",
+        scenario["variants"].append({"name": "Methods generic roles" if frozen else "Methods C ABI", "language": "Python",
                                      "status": cell["status"], "note": cell.get("reason")})
     return scenario
 

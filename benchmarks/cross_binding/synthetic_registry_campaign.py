@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.orchestrator import load_existing_records
 from benchmarks.cross_binding.qualification_scenarios import Scenario, generate
 from benchmarks.cross_binding.qualify_predict import REPO
@@ -168,11 +169,8 @@ def write_report(args: argparse.Namespace, cells: list[dict], state: str) -> Non
         "source_dirty": args.source_dirty,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "host": {
-            "os": platform.platform(),
-            "architecture": platform.machine(),
-            "cpu": platform.processor() or None,
+            **execution_host(),
             "python": platform.python_version(),
-            "device": "CPU",
             "threads_per_cell": 1,
             "concurrent_cells": args.workers,
         },

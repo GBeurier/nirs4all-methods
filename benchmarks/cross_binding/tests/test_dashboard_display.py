@@ -67,7 +67,8 @@ def test_served_comparison_browser(published):
             eye.click()
             quick = page.get_by_role("dialog")
             assert quick.is_visible()
-            assert quick.locator(".n4-ledger-bar").count() > 0
+            assert quick.get_by_role("table", name="Implementation measurements for").is_visible()
+            assert quick.locator(".n4mc-row-native .n4mc-ms").is_visible()
             assert quick.locator(".lang-python").count() > 0
             assert quick.get_by_role("link", name="Documentation").is_visible()
             page.keyboard.press("Escape")
@@ -120,8 +121,7 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
     cell = next(cell for cell in raw["cells"] if cell["method"] == "pls" and cell["status"] == "pass")
     left = cell["operands"]["native_c_abi"]
     value = left["score"]["value"]
-    gap = left["timing"]["value"] - cell["operands"]["sklearn"]["timing"]["value"]
-    displayed_gap = (f"{gap:+.5g}" if gap else "0").replace("-", "−") + " ms"
+    show_time = raw.get("host", {}).get("measurement_source") == "local" or bool(os.getenv("N4M_TIMING_MACHINE"))
     with sync_playwright() as runtime:
         browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
         try:
@@ -131,12 +131,18 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             card = page.locator('[data-algo="models.pls.pls_regression"]')
             assert "scikit-learn" in card.locator(".n4mc-card-reference").inner_text()
             assert "Native difference" in card.inner_text()
-            assert displayed_gap in card.inner_text()
+            assert " ms" not in card.inner_text()
             assert card.locator(".n4mc-barcode i").count() > 5
             card.get_by_role("button", name="Quick view for").click()
             popup = page.get_by_role("dialog")
             assert popup.get_by_role("columnheader").filter(has_text="Score").is_visible()
-            assert displayed_gap in popup.locator(".n4mc-row-native").inner_text()
+            help_link = popup.get_by_label("Timing hardware and protocol").first
+            if show_time:
+                help_link.click()
+                assert popup.locator(".n4-ledger-timing[open]").is_visible()
+                assert f"{left['timing']['value']:.5g} ms" in popup.locator(".n4mc-row-native").inner_text()
+            else:
+                assert popup.locator(".n4mc-row-native .n4mc-ms").count() == 0
             page.goto(f"{published}/?evidence=predict&metric=score&method=models.pls.pls_regression&scenario={cell['scenario']['id']}")
             text = page.locator(".n4mc-row-native .n4-ledger-num").first.inner_text()
             assert float(text.split()[0].replace(",", "")) == pytest.approx(value, rel=5e-4)
@@ -163,7 +169,10 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             assert prediction.get_by_role("link", name="Run record (JSON)").get_attribute("href") == "../_static/predict-evidence-v1.json"
             table = page.locator(".n4-ledger-documentation table").filter(has_text=left["library"]).first
             assert f"{value:.5g}" in table.inner_text()
-            assert f"{left['timing']['value']:.5g} ms" in table.inner_text()
+            if show_time:
+                assert f"{left['timing']['value']:.5g} ms" in table.inner_text()
+            else:
+                assert table.locator(".n4mc-ms").count() == 0
         finally:
             browser.close()
 

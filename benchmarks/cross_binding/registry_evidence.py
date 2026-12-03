@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import platform
 import re
 import subprocess
 from collections import Counter
@@ -13,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.orchestrator import DATA_DIR, _selection_jaccard, load_existing_records
 from benchmarks.cross_binding.qualify_predict import CATALOG_IDS, REPO, store_array
 from benchmarks.cross_binding.scripts.bench_registry_common import adapted_params, benchmark_inputs
@@ -245,7 +245,7 @@ def main() -> int:
     payload = {
         "schema_version": 1, "release_sha": revision, "source_dirty": dirty,
         "run_id": os.environ.get("GITHUB_RUN_ID"), "generated_at": datetime.now(timezone.utc).isoformat(),
-        "host": {"os": platform.platform(), "architecture": platform.machine(), "device": "CPU"},
+        "host": execution_host(),
         "profile": "registry-fit-output-diagnostic", "cells": list(rows.values()),
     }
     output = args.out / "registry-evidence-v1.json"

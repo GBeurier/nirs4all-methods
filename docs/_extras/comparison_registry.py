@@ -76,21 +76,33 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
         if native:
             native["implementationType"] = "binding"
             native["primaryBinding"] = True
+        diagnostic = former if not canonical and any(
+            edge.get("right") == former and edge["status"] == "related_comparison"
+            and edge.get("value") is not None
+            for edge in cell["comparisons"]
+        ) else None
         for comp in cell["comparisons"]:
             row = measurements[comp["left"]]
             row["note"] = " · ".join(filter(None, [row["note"], comp.get("reason")]))
-            if not canonical or comp.get("right") != canonical or comp["left"] == canonical:
-                continue
-            row["referenceCheck"] = check_outcome(comp["status"])
-            if comp.get("value") is not None:
+            right = comp.get("right")
+            if right == canonical and canonical and comp["left"] != canonical:
+                row["referenceCheck"] = check_outcome(comp["status"])
                 field = "referenceDelta"
+            elif diagnostic and right == diagnostic and comp["status"] == "related_comparison":
+                row["diagnosticCheck"] = "informational"
+                field = "diagnosticDelta"
+            else:
+                continue
+            if comp.get("value") is not None:
                 metric = comp["metric"]
                 if comp.get("direction") == "higher_is_better":
                     metric += " (higher is better)"
-                row[field] = {
-                    "value": comp["value"], "metric": metric, "tolerance": comp.get("tolerance"),
-                    "acceptance": "minimum" if comp.get("direction") == "higher_is_better" else "maximum",
-                }
+                row[field] = {"value": comp["value"], "metric": metric}
+                if field == "referenceDelta" and row["referenceCheck"] in {"pass", "fail"}:
+                    row[field].update(
+                        tolerance=comp.get("tolerance"),
+                        acceptance="minimum" if comp.get("direction") == "higher_is_better" else "maximum",
+                    )
         pairs = compare_third_party_outputs(evidence_dir, cell) if evidence_dir is not None else []
         for pair in pairs:
             row = measurements[pair["left"]]
@@ -112,6 +124,7 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
             **seed_fields(method, case.get("parameters"), case.get("seed")),
             "id": case["id"], "label": f"{experiment} {key} · {case['rows']} × {case['features']}{units} · seed {case['seed']} · {cell['status']}",
             "reference": measurements.get(canonical),
+            "diagnosticReferenceName": measurements[diagnostic]["name"] if diagnostic else None,
             "status": cell["status"],
             "libraries": [r for k, r in measurements.items() if k not in (canonical, native_key)], "variants": [native] if native else [],
             "thirdPartyPairs": [{**pair, "left": measurements[pair["left"]]["name"], "right": measurements[pair["right"]]["name"]}

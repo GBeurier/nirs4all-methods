@@ -227,3 +227,87 @@ def test_validation_inventory_keeps_status_separate_from_method_type(tmp_path):
         index = {row["id"]: row for row in csv.DictReader(stream)}
     assert index["test.failed"]["status"] == "Validation failed"
     assert index["test.failed"]["category"] == "Reproducible reference"
+
+
+def test_catalog_status_refuses_a_stale_receipt_from_the_same_source(tmp_path, monkeypatch):
+    import hashlib
+    import json
+
+    from comparison_site import load_qualification
+
+    header = {"release_sha": "f" * 40, "source_dirty": False}
+    predict = tmp_path / "predict-evidence-v1.json"
+    predict.write_text(json.dumps({**header, "cells": []}))
+    synthetic = tmp_path / "synthetic-registry-evidence-v1.json"
+    initial = json.dumps({**header, "status": "incomplete", "cells": []})
+    synthetic.write_text(initial)
+    catalog = tmp_path / "catalog-execution-v1.json"
+    catalog.write_text(json.dumps({**header, "artifacts": {
+        predict.name: {"sha256": hashlib.sha256(predict.read_bytes()).hexdigest()},
+        synthetic.name: {"sha256": hashlib.sha256(initial.encode()).hexdigest()},
+    }}))
+    assert catalog.name in load_qualification(predict)[1]
+    synthetic.write_text(json.dumps({**header, "status": "complete", "cells": [{"outcome": "failure"}]}))
+    with pytest.raises(ValueError, match="Catalog report does not match"):
+        load_qualification(predict)
+    monkeypatch.setenv("N4M_COMPARISON_PREVIEW", "1")
+    assert catalog.name not in load_qualification(predict)[1]
+
+
+def test_registry_retains_a_numeric_diagnostic_without_claiming_equivalence():
+    from comparison_registry import add_registry_evidence
+
+    view = {"methods": [{"id": "test.mode", "documentation": "methods/mode.html", "scenarios": []}],
+            "scenarioCount": 0}
+    cell = {"method": "test", "catalog_id": "test.mode", "canonical_reference": "ref_r_pkg",
+            "scenario": {"id": "test/synthetic", "rows": 96, "features": 24, "seed": 12},
+            "status": "related_comparison", "operands": {
+                "registry_pls4all": {"language": "Python", "build_slot": "dev-release", "requested_threads": 1, "status": "measured"},
+                "ref_r_pkg": {"language": "R", "library": "pkg", "status": "measured"},
+            }, "comparisons": [{
+                "left": "registry_pls4all", "right": "ref_r_pkg", "status": "related_comparison",
+                "value": 0.8, "metric": "jaccard_overlap", "direction": "higher_is_better",
+                "tolerance": 1, "reason": "Distinct selection procedures",
+            }]}
+    add_registry_evidence(view, {"schema_version": 1, "cells": [cell]})
+    scenario = view["methods"][0]["scenarios"][0]
+    assert scenario["diagnosticReferenceName"] == "pkg"
+    assert scenario["reference"] is None
+    operand = scenario["variants"][0]
+    assert operand["diagnosticCheck"] == "informational"
+    assert operand["diagnosticDelta"]["value"] == 0.8
+    assert "tolerance" not in operand["diagnosticDelta"]
+
+
+def test_timing_provenance_requires_local_or_labeled_historical_hardware(monkeypatch):
+    from comparison_hardware import timing_hardware
+
+    monkeypatch.setenv("N4M_TIMING_MACHINE", "Local calibration workstation")
+    assert timing_hardware({"host": {"cpu_model": "Cloud VM", "measurement_source": "ci"}}) == {"source": "ci"}
+    assert timing_hardware({"host": {}})["cpu"] == "Local calibration workstation"
+    assert timing_hardware({"host": {"cpu_model": "Bench host", "measurement_source": "local"}})["source"] == "local"
+
+
+def test_cpu_scaling_uses_all_samples_from_balanced_timing_blocks():
+    from comparison_hardware import add_thread_scaling
+
+    scenario = {"id": "pls-tall"}
+    view = {"methods": [{"id": "pls", "scenarios": [scenario]}]}
+    receipt = {"host": {"measurement_source": "local", "cpu_model": "Workstation"},
+               "schema_version": 1, "build": {"library_revision": "revision"},
+               "release_sha": "revision", "cells": [{
+                   "catalog_id": "pls", "scenario": {"id": "pls-tall"},
+                   "status": "pass", "output_comparison": {"status": "pass"},
+                   "speedup_t1_over_t4": 2.0, "timings": {
+                       "one_cpu": {"cpu_ids": [0], "raw_seconds": [[2., 4.], [8., 10.]],
+                                   "median_seconds": 6.},
+                       "four_cpus": {"cpu_ids": [0, 2, 4, 6], "openmp_worker_affinity_probe": [],
+                                     "raw_seconds": [[1., 2.], [4., 5.]], "median_seconds": 3.},
+                   },
+               }]}
+    add_thread_scaling(view, receipt)
+    assert scenario["scaling"]["speedup"] == 2.
+    assert scenario["scaling"]["fourCpuWorkersReported"] == 0
+    receipt["cells"][0]["timings"]["one_cpu"]["median_seconds"] = 2.
+    with pytest.raises(ValueError, match="Invalid CPU allocation or timing samples"):
+        add_thread_scaling(view, receipt)

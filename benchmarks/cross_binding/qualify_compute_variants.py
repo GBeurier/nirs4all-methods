@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.qualify_predict import (
     CATALOG_IDS,
     REFERENCE_TOLERANCE,
@@ -199,8 +200,7 @@ def main() -> int:
         "release_sha": revision, "source_dirty": bool(git("status", "--porcelain")),
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "reference_environment": installed,
-        "host": {"os": platform.platform(), "architecture": platform.machine(),
-                 "cpu": platform.processor() or None, "device": "CPU"},
+        "host": execution_host(),
         "cells": [qualify(case, binaries, args.out, args.samples, revision)
                   for case in VARIANT_SCENARIOS],
     }
