@@ -928,3 +928,85 @@ fn permanova() {
         PermanovaAdjustment::Conditions { codes: &strata, factors: 2 }, 0, 0).is_err());
     println!("N4M_DIAGNOSTIC_DELTA diagnostics.permanova {max_error:.17e}");
 }
+#[test]
+fn ranking_native_witness() {
+    use serde_json::json;
+
+    print_runtime();
+    let mut fields =
+        include_str!("../../../../parity/fixtures/ranking_binding_v1.txt").split_whitespace();
+    while let Some(id) = fields.next() {
+        let method = match fields.next().unwrap() {
+            "0" => RankingMethod::AverageRank,
+            "1" => RankingMethod::Elo,
+            "2" => RankingMethod::BradleyTerry,
+            "3" => RankingMethod::TrueSkill1v1,
+            "4" => RankingMethod::WengLinBradleyTerry,
+            _ => panic!("invalid ranking fixture method"),
+        };
+        let higher = fields.next().unwrap() == "1";
+        let rows: usize = fields.next().unwrap().parse().unwrap();
+        let cols: usize = fields.next().unwrap().parse().unwrap();
+        let values = fields
+            .by_ref()
+            .take(rows * cols)
+            .map(|value| value.parse::<f64>().unwrap())
+            .collect::<Vec<_>>();
+        let mask: Vec<u8> = fields
+            .by_ref()
+            .take(rows * cols)
+            .map(|value| value.parse().unwrap())
+            .collect();
+        let data = values
+            .chunks_exact(cols)
+            .zip(mask.chunks_exact(cols))
+            .flat_map(|(row, present)| {
+                row.iter()
+                    .zip(present)
+                    .map(
+                        |(&value, &available)| {
+                            if available == 1 {
+                                value
+                            } else {
+                                f64::NAN
+                            }
+                        },
+                    )
+                    .chain([f64::NAN])
+            })
+            .collect::<Vec<_>>();
+        let view = MatrixRef::strided(&data, rows, cols, cols + 1, 1).unwrap();
+        let mut options = RankingOptions::new(method).unwrap();
+        options.set_higher_is_better(higher);
+        let result = rank(view, &mask, &options).unwrap();
+        let candidates: Vec<_> = result
+            .candidates
+            .iter()
+            .flat_map(|row| {
+                [
+                    json!(row.score),
+                    json!(row.posterior_sd),
+                    json!(row.mean_rank),
+                    json!(row.observations),
+                    json!(row.matches),
+                    json!(row.connected_component),
+                    json!(row.wins),
+                    json!(row.ties),
+                    json!(row.losses),
+                    json!(row.global_rank),
+                ]
+            })
+            .collect();
+        println!(
+            "N4M_RANKING_ROUTE_ROW {}",
+            json!({
+                "id": id, "candidates": candidates, "summary": [
+                    json!(result.blocks), json!(result.complete_blocks), json!(result.pair_count),
+                    json!(result.components), json!(result.friedman_statistic),
+                    json!(result.friedman_degrees_of_freedom), json!(u8::from(result.converged)),
+                    json!(result.iterations), json!(result.friedman_p_value),
+                ],
+            })
+        );
+    }
+}
