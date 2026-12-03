@@ -15,6 +15,8 @@ from struct import unpack
 import numpy as np
 
 RELATIVE_GAIN = "model_selection.relative_gain"
+RANKING = "model_selection.ranking"
+VARIANCE = "diagnostics.variance_components"
 RELATIVE_GAIN_REFERENCE_PACKAGES = {"numpy": "1.26.4", "statsmodels": "0.14.6"}
 SO_PLS = "models.multiblock.so_pls"
 MISSING_NIPALS = "models.specialized.missing_aware_nipals"
@@ -37,7 +39,15 @@ def reference_source_digests(repo, methods):
 def cases(make_case):
     from scipy.optimize import linear_sum_assignment
     from scipy.spatial.distance import cdist
-    from scipy.stats import f, norm, pearsonr, spearmanr
+    from scipy.stats import (
+        chi2,
+        f,
+        friedmanchisquare,
+        norm,
+        pearsonr,
+        rankdata,
+        spearmanr,
+    )
     from sklearn.metrics import (
         adjusted_rand_score,
         mean_absolute_error,
@@ -71,6 +81,46 @@ def cases(make_case):
             seed=seed,
             rtol=rtol,
             atol=atol,
+        )
+
+    for seed, blocks, candidates, tied in ((537, 11, 3, False), (549, 27, 5, True), (557, 43, 7, True)):
+        rng = np.random.default_rng(seed)
+        scores = rng.standard_t(5, (blocks, candidates)) + np.linspace(-1, 1, candidates)
+        if tied:
+            scores = np.rint(scores)
+
+        def rank_reference(scores=scores):
+            test = friedmanchisquare(*scores.T)
+            return np.r_[rankdata(scores, axis=1).mean(axis=0), test.statistic, test.pvalue][None, :]
+
+        yield make_case(
+            RANKING, f"complete-{blocks}x{candidates}", scores,
+            "scipy.stats.rankdata + scipy.stats.friedmanchisquare", ("scipy", "numpy"),
+            rank_reference, {}, seed=seed, rtol=0, atol=1e-12,
+        )
+
+    for seed, groups, repeats, bands in ((811, 6, 4, 3), (821, 8, 7, 9), (829, 13, 3, 5)):
+        rng = np.random.default_rng(seed)
+        group_means = np.linspace(-4, 4, groups)[:, None] * np.geomspace(0.25, 4, bands)
+        deviations = rng.normal(scale=0.1, size=(groups, repeats, bands))
+        grouped = group_means[:, None, :] + deviations
+        spectra = grouped.reshape(groups * repeats, bands)
+        codes = np.repeat(np.arange(groups), repeats).tolist()
+
+        def variance_reference(grouped=grouped, groups=groups, repeats=repeats):
+            mean = grouped.mean(axis=1)
+            df = groups * (repeats - 1)
+            ssw = np.square(grouped - mean[:, None, :]).sum(axis=(0, 1))
+            within = ssw / df
+            between = (repeats * mean.var(axis=0, ddof=1) - within) / repeats
+            icc = between / (between + within)
+            low, high = (np.sqrt(ssw / chi2.ppf(probability, df)) for probability in (0.975, 0.025))
+            return np.column_stack((between, within, icc, low, high))
+
+        yield case(
+            "variance_components", f"balanced-{groups}x{repeats}x{bands}", spectra,
+            "NumPy one-way balanced REML + scipy.stats.chi2.ppf", variance_reference,
+            {"groups": codes}, seed=seed, rtol=1e-11, atol=1e-12, packages=("numpy", "scipy"),
         )
 
     for p_values in (
@@ -1442,6 +1492,20 @@ def pack_moments(result):
 def binding(method, x, target, params, target_domain=None, evaluation=None):
     from n4m.metrics import diagnostics
 
+    if method == RANKING:
+        from n4m.ranking import rank
+
+        result = rank(x)
+        inference = result["inference"]
+        return np.array([[
+            *(candidate["average_rank"] for candidate in result["candidates"]),
+            inference["friedman_statistic"], inference["friedman_p_value"],
+        ]])
+    if method == VARIANCE:
+        groups = params["groups"]
+        fit = diagnostics.variance_components(x, groups)
+        intervals = diagnostics.variance_component_intervals(x, groups)
+        return np.column_stack((fit.between, fit.within, fit.icc, intervals.within_sd))
     if method == MISSING_NIPALS:
         from n4m.roles import MissingAwareNIPALS
         from pls4all import Config, Context, missing_aware_nipals_fit

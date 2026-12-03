@@ -969,6 +969,10 @@ def measure(out, name, case, native_metadata, probe, library):
             symbol = f"n4m.outlier_detection.{leaf}"
         elif leaf == "relative_gain":
             symbol = "n4m.ranking.paired_relative_gain"
+        elif leaf == "ranking":
+            symbol = "n4m.ranking.rank"
+        elif leaf == "variance_components":
+            symbol = "n4m.metrics.diagnostics.variance_components + variance_component_intervals"
         elif leaf == "so_pls":
             symbol = "n4m.roles.SOPLS"
         elif leaf == "missing_aware_nipals":

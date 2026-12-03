@@ -37,6 +37,8 @@ DIAGNOSTIC_SYMBOLS = {
         for method in INTRINSIC_PROCEDURES
     },
     "model_selection.relative_gain": "n4m_ranking_relative_gain_v1",
+    "model_selection.ranking": "n4m_ranking_compute_v1 (complete blocks)",
+    "diagnostics.variance_components": "n4m_stats_variance_components_reml + n4m_stats_variance_components_intervals",
     "models.specialized.missing_aware_nipals": "n4m_estimators_missing_aware_nipals_fit + n4m_estimator_fit + n4m_estimator_predict",
     "models.multiblock.so_pls": "n4m_estimators_so_pls_fit + n4m_model_from_method_result + n4m_model_predict",
     "diagnostics.explain.linear_shap": "n4m_explain_linear_v1",

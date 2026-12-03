@@ -1013,6 +1013,48 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
             if (std::isinf(output.values[i]) && output.values[i] > 0) output.values[i] = -1;
         }
         write_result(output, started);
+    } else if (method == "model_selection.ranking") {
+        if (parameter_count != 0 || train.rows < 2 || train.cols < 3) {
+            throw Unsupported("Ranking comparison needs at least two blocks and three candidates");
+        }
+        const auto count = matrix_size(train.cols, 1);
+        const std::vector<uint8_t> present(train.values.size(), 1);
+        n4m_ranking_options_v1_t options{};
+        check(n4m_ranking_options_init_v1(&options), "n4m_ranking_options_init_v1");
+        options.method = N4M_RANKING_AVERAGE_RANK;
+        auto x = train.view();
+        std::vector<double> candidates(matrix_size(train.cols, 10));
+        double summary[9]{};
+        check(n4m_ranking_compute_v1(&x, present.data(), &options, candidates.data(),
+                                     static_cast<int64_t>(candidates.size()), summary, 9), method, ctx);
+        Matrix output{1, train.cols + 2, std::vector<double>(count + 2)};
+        for (std::size_t i = 0; i < count; ++i) output.values[i] = candidates[i * 10 + 2];
+        output.values[count] = summary[4];
+        output.values[count + 1] = summary[8];
+        write_result(output, started);
+    } else if (method == "diagnostics.variance_components") {
+        if (parameter_count != 1) throw Unsupported("Variance profiles require one group code per row");
+        const auto groups = read_vector<int64_t>(read_named<std::size_t>("groups"));
+        if (groups.size() != matrix_size(train.rows, 1)) {
+            throw Unsupported("Variance group codes must match the sample count");
+        }
+        auto x = train.view();
+        std::vector<double> estimates(matrix_size(train.cols, 8)), intervals(estimates.size());
+        std::vector<int32_t> status(matrix_size(train.cols, 1));
+        std::vector<int64_t> bootstrap_valid(status.size());
+        check(n4m_stats_variance_components_reml(ctx, &x, groups.data(), nullptr,
+                                                 estimates.data(), status.data()), method, ctx);
+        if (std::any_of(status.begin(), status.end(), [](int32_t value) { return value != 0; })) {
+            throw std::runtime_error("Expected a finite interior REML estimate for every feature");
+        }
+        check(n4m_stats_variance_components_intervals(ctx, &x, groups.data(), nullptr, nullptr,
+                                                      0.95, 0, 0, intervals.data(), bootstrap_valid.data()), method, ctx);
+        Matrix output{train.cols, 5, std::vector<double>(matrix_size(train.cols, 5))};
+        for (std::size_t i = 0; i < status.size(); ++i) {
+            std::copy_n(estimates.begin() + i * 8, 3, output.values.begin() + i * 5);
+            std::copy_n(intervals.begin() + i * 8, 2, output.values.begin() + i * 5 + 3);
+        }
+        write_result(output, started);
     } else if (method == "diagnostics.regression_scores") {
         if (train.cols != 1 || targets.cols != 1 || train.rows != targets.rows) {
             throw Unsupported("Regression scores need two matched vectors");
@@ -1239,7 +1281,8 @@ void run(const char* method_id, int threads, const std::string& role) {
     if (role == "transform" &&
         ((method_name.rfind("diagnostics.", 0) == 0 && !intrinsic) ||
          method_name == "utilities.hotelling_t2" || method_name == "utilities.q_residuals" ||
-         method_name == "model_selection.relative_gain" || method_name == "models.multiblock.so_pls" ||
+         method_name == "model_selection.relative_gain" || method_name == "model_selection.ranking" ||
+         method_name == "models.multiblock.so_pls" ||
          method_name == "models.specialized.missing_aware_nipals")) {
         run_diagnostic(method_id, train, targets, target_domain, evaluation, parameter_count);
         return;
