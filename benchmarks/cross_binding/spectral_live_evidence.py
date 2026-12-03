@@ -831,6 +831,18 @@ def measure(out, name, case, native_metadata, probe, library):
 
             model = EPO(**parameters).fit(case.x, case.target)
             return model.transform_with_d(evaluation, case.evaluation_target)
+        if case.method == native_probe.ENCODER_METHOD:
+            from n4m.decomposition import GCU, LVSE
+
+            if parameters["kind"] == 0:
+                encoder = LVSE(width=parameters["width"], rank=parameters["rank"])
+                return gram_matrix(encoder.fit(case.x).transform(evaluation))
+            encoder = GCU(
+                rank=parameters["rank"],
+                max_iter=parameters["max_iter"],
+                tol=parameters["tol"],
+            )
+            return encoder.fit(case.x).transform(evaluation)
         model = roles.method_class(case.method)(**parameters).fit(
             case.x, case.target, **fit_inputs
         )
@@ -859,6 +871,8 @@ def measure(out, name, case, native_metadata, probe, library):
         )
         if case.method.endswith(("_pca", "_svd")):
             values = canonical_scores(values)
+        if case.method == native_probe.ENCODER_METHOD and parameters["kind"] == 0:
+            values = gram_matrix(values)
         return values, milliseconds
 
     symbol = (
@@ -866,11 +880,13 @@ def measure(out, name, case, native_metadata, probe, library):
         if case.method == "preprocessing.orthogonalization.epo"
         else "n4m.roles generic fit and transform"
     )
-    direct_symbol = (
-        native_probe.EPO_SYMBOL
-        if case.method == native_probe.EPO_METHOD and case.evaluation_target is not None
-        else native_probe.SYMBOL
-    )
+    if case.method == native_probe.ENCODER_METHOD:
+        symbol = (
+            "n4m.decomposition.LVSE"
+            if parameters["kind"] == 0
+            else "n4m.decomposition.GCU"
+        )
+    direct_symbol = native_probe.transform_symbol(case.method, inputs)
     routes = [
         (
             "spectral_reference",
@@ -1870,6 +1886,82 @@ def transfer_cases(x):
     )
 
 
+def spectral_encoding_cases(x):
+    from sklearn.decomposition import NMF
+
+    seed = 20261203 + x.shape[1]
+    rng = np.random.default_rng(seed)
+    train = rng.normal(size=(45, 19))
+    query = rng.laplace(size=(8, 19))
+
+    def local_projection_gram():
+        means = train.mean(axis=0)
+        scales = np.maximum(train.std(axis=0), 1e-8)
+        standardized = (train - means) / scales
+        evaluation = (query - means) / scales
+        scores = []
+        for start in range(0, train.shape[1], 8):
+            window = slice(start, start + 8)
+            _, _, directions = np.linalg.svd(
+                standardized[:, window], full_matrices=False
+            )
+            scores.append(evaluation[:, window] @ directions[:2].T)
+        return gram_matrix(np.hstack(scores))
+
+    yield Case(
+        native_probe.ENCODER_METHOD,
+        "lvse-heldout-gram",
+        train,
+        "numpy.linalg.svd in standardized nonoverlapping windows",
+        ("numpy",),
+        local_projection_gram,
+        {"kind": 0, "width": 8, "rank": 2, "max_iter": 60, "tol": 1e-3},
+        evaluation=query,
+        seed=seed,
+        rtol=1e-9,
+        atol=1e-10,
+    )
+
+    gcu_train = rng.normal(loc=0.25, size=(30, 12))
+    gcu_query = rng.normal(loc=-0.25, size=(7, 12))
+
+    def nonnegative_codes(evaluation):
+        minimum = gcu_train.min(axis=0)
+        scale = gcu_train.std()
+        model = NMF(
+            n_components=1,
+            init="nndsvda",
+            solver="cd",
+            max_iter=100,
+            tol=1e-8,
+            random_state=0,
+        ).fit(np.maximum((gcu_train - minimum) / scale, 0))
+        return model.transform(np.maximum((evaluation - minimum) / scale, 0))
+
+    contrasts = np.vstack((gcu_query[0], gcu_query[1:] * 100))
+    for variant, evaluation in (
+        ("gcu-heldout", gcu_query),
+        ("gcu-changed-other-rows", contrasts),
+    ):
+        yield Case(
+            native_probe.ENCODER_METHOD,
+            variant,
+            gcu_train,
+            "sklearn.decomposition.NMF (NNDSVDa, coordinate descent)",
+            ("numpy", "scikit-learn"),
+            lambda evaluation=evaluation: nonnegative_codes(evaluation),
+            {"kind": 1, "width": 64, "rank": 1, "max_iter": 100, "tol": 1e-8},
+            evaluation=evaluation,
+            seed=seed,
+            rtol=2e-5,
+            atol=2e-6,
+        )
+
+
+def gram_matrix(values: np.ndarray) -> np.ndarray:
+    return values @ values.T
+
+
 def live_spectral_results(
     out: Path, method: str | None = None, *, scoped_preprocessing_only: bool = False
 ) -> list[dict]:
@@ -1893,6 +1985,7 @@ def live_spectral_results(
     for (name, x, rng), family, mode in profiles:
         groups = [
             derivative_cases(x),
+            spectral_encoding_cases(x),
             alignment_cases(x),
             transfer_cases(x),
             scaling_cases(x, np.random.default_rng(20261203)),
@@ -1925,7 +2018,7 @@ def main():
     parser.add_argument(
         "--scoped-preprocessing-only",
         action="store_true",
-        help="Measure only the derivative, smoothing, scaling, scatter, alignment, transfer and discrete resampling cases",
+        help="Measure only the added preprocessing cases",
     )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

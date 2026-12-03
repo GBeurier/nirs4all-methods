@@ -1,5 +1,6 @@
 // Standalone fit/transform probe. The driver serializes test data as whitespace-separated
 // text with round-trip float precision. Transfer and process startup are outside the clock.
+#include <n4m/decomposition.h>
 #include <n4m/domain_adaptation.h>
 #include <n4m/estimator.h>
 
@@ -193,6 +194,48 @@ void run_epo(Matrix& train, Matrix& evaluation, const Matrix& targets, const Mat
     write_result(output, started);
 }
 
+void run_encoder(Matrix& train, Matrix& evaluation, std::size_t parameter_count) {
+    // The qualification profile uses the default preprocessing for both encoders.
+    if (parameter_count != 5 || read<std::string>() != "kind") {
+        throw Unsupported("Expected spectral encoder profile parameters");
+    }
+    const auto kind = read<int32_t>();
+    if (read<std::string>() != "width") {
+        throw Unsupported("Expected encoder width");
+    }
+    const auto width = read<int32_t>();
+    if (read<std::string>() != "rank") {
+        throw Unsupported("Expected encoder rank");
+    }
+    const auto rank = read<int32_t>();
+    if (read<std::string>() != "max_iter") {
+        throw Unsupported("Expected encoder iteration limit");
+    }
+    const auto iterations = read<int32_t>();
+    if (read<std::string>() != "tol") {
+        throw Unsupported("Expected encoder tolerance");
+    }
+    const auto tolerance = read<double>();
+
+    const auto started = std::chrono::steady_clock::now();
+    n4m_spectral_encoder_t* raw = nullptr;
+    check(n4m_decomposition_spectral_create(kind, width, rank, 0.0, 1, 0, iterations, tolerance,
+                                           &raw),
+          "n4m_decomposition_spectral_create");
+    const std::unique_ptr<n4m_spectral_encoder_t, decltype(&n4m_decomposition_spectral_destroy)>
+        encoder(raw, n4m_decomposition_spectral_destroy);
+    check(n4m_decomposition_spectral_fit(encoder.get(), train.view()),
+          "n4m_decomposition_spectral_fit");
+    int64_t columns = 0;
+    check(n4m_decomposition_spectral_output_cols(encoder.get(), &columns),
+          "n4m_decomposition_spectral_output_cols");
+    Matrix output{evaluation.rows, columns,
+                  std::vector<double>(matrix_size(evaluation.rows, columns))};
+    check(n4m_decomposition_spectral_transform(encoder.get(), evaluation.view(), output.view()),
+          "n4m_decomposition_spectral_transform");
+    write_result(output, started);
+}
+
 void run(const char* method_id, int threads) {
     auto train = read_matrix();
     auto evaluation = read_matrix();
@@ -209,6 +252,14 @@ void run(const char* method_id, int threads) {
             throw Unsupported("The probe has no dedicated C ABI for this evaluation-target profile");
         }
         run_epo(train, evaluation, targets, eval_targets, parameter_count);
+        return;
+    }
+
+    if (std::string(method_id) == "preprocessing.feature_selection.spectral_encoding") {
+        if (!targets.values.empty() || !target_domain.values.empty() || !axis.empty() || output_axis) {
+            throw Unsupported("Spectral encoding uses only spectra");
+        }
+        run_encoder(train, evaluation, parameter_count);
         return;
     }
 

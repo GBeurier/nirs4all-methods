@@ -56,10 +56,10 @@ from benchmarks.cross_binding.registry_variant_evidence import (
 )
 from benchmarks.cross_binding.replay_evidence import read_output, replay
 from benchmarks.cross_binding.spectral_estimator_probe import (
-    EPO_METHOD as NATIVE_PROBE_EPO_METHOD,
-    EPO_SYMBOL as NATIVE_PROBE_EPO_SYMBOL,
     SOURCE as NATIVE_PROBE_SOURCE,
-    SYMBOL as NATIVE_PROBE_SYMBOL,
+)
+from benchmarks.cross_binding.spectral_estimator_probe import (
+    transform_symbol as native_probe_transform_symbol,
 )
 from benchmarks.cross_binding.spectral_live_evidence import (
     BEADS,
@@ -313,11 +313,7 @@ def _live_spectral_receipts(
             reference = operands["spectral_reference"]
             versions = reference.get("versions", {})
             inputs = row["scenario"]["inputs"]
-            direct_symbol = (
-                NATIVE_PROBE_EPO_SYMBOL
-                if row["method"] == NATIVE_PROBE_EPO_METHOD and "y_eval" in inputs
-                else NATIVE_PROBE_SYMBOL
-            )
+            direct_symbol = native_probe_transform_symbol(row["method"], inputs)
             if (
                 any(
                     operand.get("library_revision") != revision

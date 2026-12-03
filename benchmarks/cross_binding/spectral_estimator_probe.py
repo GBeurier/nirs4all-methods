@@ -15,11 +15,22 @@ EPO_METHOD = "preprocessing.orthogonalization.epo"
 EPO_SYMBOL = (
     "n4m_domain_adaptation_epo_fit + n4m_domain_adaptation_epo_transform_with_d"
 )
+ENCODER_METHOD = "preprocessing.feature_selection.spectral_encoding"
+ENCODER_SYMBOL = "n4m_decomposition_spectral_fit + n4m_decomposition_spectral_transform"
 TIMING_SCOPE = "Native estimator construction, fit, transform and fitted-axis retrieval when requested"
 
 
 class UnsupportedProfile(RuntimeError):
     """The standalone probe does not implement this profile."""
+
+
+def transform_symbol(method: str, inputs: dict) -> str:
+    """Identify the native lifecycle used by the transform probe."""
+    if method == EPO_METHOD and "y_eval" in inputs:
+        return EPO_SYMBOL
+    if method == ENCODER_METHOD:
+        return ENCODER_SYMBOL
+    return SYMBOL
 
 
 def find_probe(library: Path) -> Path:
