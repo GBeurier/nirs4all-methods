@@ -49,10 +49,12 @@ def add_binding_evidence(view, receipt):
             runtime = versions[cell["route"]]
             operation = OPERATIONS.get(cell["operation"], "Procedure unavailable")
             result = cell["status"]
+            outcome = {"pass": "pass", "failure": "fail"}.get(result, "unavailable")
             row = {"name": f"{name} · {operation}", "implementationName": name, "language": language,
                    "version": runtime.get("package_version") or runtime.get("native_version"),
-                   "status": result, "implementationType": "binding",
-                   "nativeCheck": {"pass": "pass", "failure": "fail"}.get(result, "unavailable")}
+                   "status": result, "implementationType": "binding", "bindingRoute": cell["route"],
+                   "nativeCheck": outcome,
+                   "bindingConformance": {"basis": "portable n4m via Python", "outcome": outcome}}
             notes = [" ".join(filter(None, (runtime.get("language"), runtime.get("language_version"))))]
             if cell.get("assertions") is not None:
                 notes.append(f"{cell['assertions']} assertions executed")
@@ -84,7 +86,7 @@ def add_missing_bindings(method, routes):
     for route in routes:
         name, language = ROUTES[route]
         variants.append({
-            "name": name, "language": language, "implementationType": "binding",
+            "name": name, "language": language, "implementationType": "binding", "bindingRoute": route,
             "status": "No qualifying conformance run", "nativeCheck": "unavailable",
         })
     method["scenarios"].append({
@@ -101,7 +103,11 @@ def add_dedicated_evidence(view, receipt):
         name, language = ROUTES[cell["route"]]
         row = {
             "name": name, "language": language, "implementationType": "binding",
-            "status": cell["status"], "note": cell["test"].replace("_", " "),
+            "bindingRoute": cell["route"], "status": cell["status"],
+            "note": cell["test"].replace("_", " "),
+            "bindingConformance": {"basis": "dedicated API fixture",
+                                   "outcome": {"pass": "pass", "fail": "fail", "failure": "fail"}
+                                   .get(cell["status"], "unavailable")},
         }
         if (comparison := cell.get("diagnostic_comparison")) and comparison["reference"] == "analytic_fixture":
             row["score"] = {
