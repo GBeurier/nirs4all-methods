@@ -66,7 +66,7 @@ async function start(entry) {
   const render = () => {
     const scenario = entry.cases.find(item => item.id === selected);
     const canRun = archive?.saved.recipe.language === "JavaScript";
-    const bindingLabel = scenario.language === "Python" ? "Python SDK archive" : "WASM archive";
+    const bindingLabel = { Python: "Python SDK archive", R: "R SDK archive" }[scenario.language] ?? "WASM archive";
     const props = { scenarios, selected, status, busy, canRun, result, sourceName: local?.name,
       archives: [[bindingLabel, scenario.native], ["Reference archive", scenario.reference]].map(([label, path]) => ({ label, href: new URL(path, root).href })),
       onSelect: load, onRun: run, onDataset: setDataset, onDownloadDataset: downloadDataset };
@@ -85,28 +85,28 @@ async function start(entry) {
       const scenario = entry.cases.find(item => item.id === id);
       const [saved, reference] = await Promise.all([scenario.native, scenario.reference].map(async path =>
         evidence.readEvidence(openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
-      evidence.requireEvidence(saved.run.method === method && saved.run.scenario === id,
+      evidence.requireEvidence(saved.run.method === method && saved.run.scenario === (scenario.archiveScenario ?? id),
         "The stored run does not belong to this method and dataset.");
       evidence.verifyReference(saved, reference);
-      const python = saved.recipe.language === "Python";
+      const wasm = saved.recipe.language === "JavaScript";
       const stored = saved.dataset.evaluate;
-      const partition = python ? { ...stored, y: firstResponse(stored.y) } : stored;
-      const values = evidence.predictionValues(partition.sample_ids, python ? firstArchivedResponse(saved) : saved);
-      const referenceValues = evidence.predictionValues(partition.sample_ids, python ? firstArchivedResponse(reference) : reference);
+      const partition = { ...stored, y: firstResponse(stored.y) };
+      const values = evidence.predictionValues(partition.sample_ids, firstArchivedResponse(saved));
+      const referenceValues = evidence.predictionValues(partition.sample_ids, firstArchivedResponse(reference));
       archive = { saved, reference, referenceValues, scenario };
-      const check = python ? undefined : evidence.compare(partition.sample_ids, values, reference, scenario.tolerance);
+      const check = wasm ? evidence.compare(partition.sample_ids, values, reference, scenario.tolerance) : undefined;
       const comparisons = check ? [{
         label: "Max |Δ prediction| vs reference", difference: check.maxAbsoluteDifference, passed: check.passed,
       }] : [{
-        label: "Relative RMSE across all responses",
+        label: scenario.comparison.metric === "max_abs" ? "Maximum absolute prediction difference" : "Relative RMSE across all responses",
         difference: scenario.comparison.value,
         passed: scenario.comparison.status === "pass",
       }];
       const width = Array.isArray(stored.y?.[0]) ? stored.y[0].length : 1;
       const label = width > 1 ? `Archived predictions · response 1 of ${width}` : "Archived predictions";
       result = diagnostics(label, partition, values, referenceValues, comparisons);
-      status = python ? "Archived Python SDK predictions verified. Use the Python SDK command to replay these recipes."
-        : "Ready to replay the saved pipeline.";
+      status = wasm ? "Ready to replay the saved pipeline."
+        : `Archived ${saved.recipe.language} SDK predictions verified. Use the ${saved.recipe.language} SDK command to replay these recipes.`;
     } catch (error) {
       status = `Cannot load comparison runs. ${error.message}`;
     } finally {

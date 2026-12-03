@@ -72,9 +72,36 @@ def spectral_pair(directory, method, case, sdk, node):
     return scenario, item
 
 
+def stage_predictions(source, stage, catalog, sdk, node):
+    methods = json.loads((source / "index.json").read_bytes())
+    for key, entry in methods.items():
+        method = path_key(key)
+        target = catalog.setdefault(method, {"name": entry["name"], "scenarios": [], "cases": []})
+        existing_ids = {case["id"] for case in target["cases"]}
+        for case in entry["cases"]:
+            if case["id"] in existing_ids or case.get("kind") == "spectra":
+                raise ValueError(f"Invalid or duplicate prediction scenario for {method}/{case['id']}")
+            paths = [Path(case[role]) for role in ("native", "reference")]
+            if (any(path.is_absolute() or path.suffix != ".n4a" or path.parts[0] != method
+                    or any(part in {".", ".."} for part in path.parts) for path in paths)
+                    or paths[0].parent != paths[1].parent):
+                raise ValueError(f"Invalid prediction archive paths for {method}/{case['id']}")
+            directories = paths[0].parent
+            native, reference = [read_archive(source / path, sdk, node) for path in paths]
+            if (any(archive["run"]["method"] != method for archive in (native, reference)) or
+                    native["run"]["scenario"] != reference["run"]["scenario"] or
+                    native["datasetSha256"] != reference["datasetSha256"] or
+                    reference["run"]["role"] != "reference"):
+                raise ValueError(f"Mismatched paired prediction archives for {method}/{case['id']}")
+            shutil.copytree(source / directories, stage / directories)
+            target["cases"].append({**case, "archiveScenario": native["run"]["scenario"]})
+            existing_ids.add(case["id"])
+        target["scenarios"].extend(entry["scenarios"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--recorded", action="append", type=Path, required=True)
+    parser.add_argument("--recorded", action="append", type=Path, default=[])
     parser.add_argument("--predictions", action="append", type=Path, default=[])
     parser.add_argument("--preview", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -89,13 +116,7 @@ def main():
         index = stage / "index.json"
         catalog = json.loads(index.read_bytes())
         for source in args.predictions:
-            methods = json.loads((source / "index.json").read_bytes())
-            for key, entry in methods.items():
-                method = path_key(key)
-                if method in catalog or (stage / method).exists():
-                    raise ValueError(f"Preview already contains {method}")
-                shutil.copytree(source / method, stage / method)
-                catalog[method] = entry
+            stage_predictions(source, stage, catalog, args.core_sdk, args.node)
         for root in args.recorded:
             for path in sorted(root.glob("*/comparison-index.json")):
                 receipt = json.loads(path.read_bytes())

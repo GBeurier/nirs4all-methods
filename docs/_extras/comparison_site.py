@@ -128,7 +128,13 @@ def presentation(docs, raw, key, companions=None):
             elif source == "compute-variants-evidence-v1.json":
                 label = "CPU build variant receipts"
             elif source == SPECTRAL_CPU:
-                families = companions["family-evidence-v1.json"][0]
+                direct = companions.get("live-spectral-v1.json")
+                if direct:
+                    native, native_path = direct
+                    cells = verified_cases(native_path.name, native, native_path, companions["coverage-v1.json"][0])
+                    families = {**native, "cells": cells}
+                else:
+                    families = companions["family-evidence-v1.json"][0]
                 add_spectral_cpu_evidence(data, receipt, path, families)
                 label = "Spectral C++ CPU build receipts"
             elif source == VARIANT_RECEIPT:
