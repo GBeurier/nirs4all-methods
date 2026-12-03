@@ -855,3 +855,20 @@ Fixture generation still has a separate dependency on the historical
 `AOM_v0` bench oracle path. A clean CI/release gate must either vendor that
 oracle, pin it through nirs4all, or skip those fixtures with an explicit
 policy marker.
+
+## Seeded augmentation qualification
+
+The live spectral campaign uses the standalone C++ probe for the public
+augmentation procedure and compares every output channel with independently
+generated NumPy or SciPy values. The data and seeded draws are reproducible.
+The spline smoothing profile uses its catalog reference, SciPy 1.11.4 with
+NumPy 1.26.4. Set `N4M_SCIPY_FITPACK_PYTHON` to an interpreter containing
+those versions. Other cases use the spectral environment lock.
+
+```bash
+PYTHONPATH="bindings/python/src:$PWD" N4M_LIB_PATH="$METHODS_LIBRARY" \
+N4M_SCIPY_FITPACK_PYTHON="$FITPACK_PYTHON" \
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+"$SPECTRAL_PYTHON" -m benchmarks.cross_binding.spectral_live_evidence \
+  --augmentation-only --out /tmp/qualified-augmentation
+```

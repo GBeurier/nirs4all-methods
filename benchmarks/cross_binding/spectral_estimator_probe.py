@@ -30,6 +30,8 @@ def transform_symbol(method: str, inputs: dict) -> str:
         return EPO_SYMBOL
     if method == ENCODER_METHOD:
         return ENCODER_SYMBOL
+    if method.startswith("augmentation."):
+        return "n4m_procedure_run + n4m_method_result_get_double_matrix(X)"
     return SYMBOL
 
 

@@ -405,7 +405,8 @@ void run(const char* method_id, int threads, const std::string& role) {
     check(n4m_method_info_v1(method_index, &method), "n4m_method_info_v1");
     const bool interval_scan =
         role == "selected_indices" && std::string(method_id) == "selection.interval";
-    if ((!interval_scan && !(method.capabilities & operation.capability)) ||
+    const bool augmenter = role == "transform" && (method.roles & N4M_ROLE_AUGMENTER) != 0;
+    if ((!interval_scan && !augmenter && !(method.capabilities & operation.capability)) ||
         (output_axis && role != "transform")) {
         throw Unsupported(std::string("Method has no generic capability for ") + role);
     }
@@ -466,6 +467,26 @@ void run(const char* method_id, int threads, const std::string& role) {
     fit.n_fold_ids = static_cast<int64_t>(fold_ids.size());
 
     const auto started = std::chrono::steady_clock::now();
+    if (augmenter) {
+        if (output_axis || !targets.values.empty()) {
+            throw Unsupported("This augmentation probe profile expects spectra only");
+        }
+        n4m_method_result_t* raw_result = nullptr;
+        check(n4m_procedure_run(context.get(), method_index, params.get(), &fit, &raw_result),
+              "n4m_procedure_run", context.get());
+        const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)>
+            result(raw_result, n4m_method_result_destroy);
+        const double* values = nullptr;
+        int64_t rows = 0;
+        int64_t cols = 0;
+        check(n4m_method_result_get_double_matrix(result.get(), "X", &values, &rows, &cols),
+              "n4m_method_result_get_double_matrix(X)");
+        if (rows != train.rows || cols != train.cols) {
+            throw std::runtime_error("Augmentation changed the spectrum matrix shape");
+        }
+        write_result({rows, cols, {values, values + matrix_size(rows, cols)}}, started);
+        return;
+    }
     n4m_estimator_t* raw_estimator = nullptr;
     check(n4m_estimator_create(context.get(), method_id, params.get(), &raw_estimator),
           "n4m_estimator_create", context.get());

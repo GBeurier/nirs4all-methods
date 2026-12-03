@@ -82,6 +82,8 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     BEADS_TOLERANCE,
     BEADS_TOOLBOX_SHA256,
     BEADS_TOOLBOX_VERSION,
+    SPLINE_REFERENCE_PACKAGES,
+    SPLINE_SMOOTHING,
 )
 from benchmarks.cross_binding.synthetic_registry_campaign import (
     REPORT as SYNTHETIC_ARTIFACT,
@@ -326,6 +328,9 @@ def _live_spectral_receipts(
             binding = operands["python_roles"]
             reference = operands["spectral_reference"]
             versions = reference.get("versions", {})
+            reference_dependencies = (
+                SPLINE_REFERENCE_PACKAGES if row["method"] == SPLINE_SMOOTHING else dependencies
+            )
             inputs = row["scenario"]["inputs"]
             direct_symbol = native_probe_transform_symbol(row["method"], inputs)
             if (
@@ -339,7 +344,8 @@ def _live_spectral_receipts(
                 or direct.get("language") != "C++"
                 or binding.get("language") != "Python"
                 or reference.get("status") != "measured"
-                or not versions or any(dependencies.get(key.lower()) != value for key, value in versions.items())
+                or not versions or any(reference_dependencies.get(key.lower()) != value for key, value in versions.items())
+                or (row["method"] == SPLINE_SMOOTHING and versions != SPLINE_REFERENCE_PACKAGES)
             ):
                 raise ValueError("Missing or incompatible native, binding or external versioned measurement")
             evaluation = read_output(directory, inputs.get("X_eval", inputs["X"]))

@@ -8,6 +8,7 @@ import json
 import os
 import platform
 import subprocess
+import sys
 import tempfile
 from collections import Counter
 from collections.abc import Callable
@@ -24,6 +25,9 @@ import numpy as np
 from benchmarks.cross_binding import spectral_estimator_probe as native_probe
 from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array, timing
 from benchmarks.cross_binding.replay_evidence import replay
+
+SPLINE_SMOOTHING = "augmentation.splines.spline_smoothing"
+SPLINE_REFERENCE_PACKAGES = {"numpy": "1.26.4", "scipy": "1.11.4"}
 
 BEADS = "preprocessing.baselines.beads"
 BEADS_PROFILE = "beads_authors_octave_v1"
@@ -68,6 +72,7 @@ class Case:
     description: str | None = None
     target_domain: np.ndarray | None = None
     seed: int = 20261203
+    external_reference: bool = False
 
 
 def canonical_scores(scores: np.ndarray) -> np.ndarray:
@@ -807,7 +812,9 @@ def measure(out, name, case, native_metadata, probe, library):
     operands = {}
     row = {
         "method": case.method,
-        "operation": "fit_transform",
+        "operation": "augment"
+        if case.method.startswith("augmentation.")
+        else "fit_transform",
         "source_kind": "independent_reference",
         "canonical_reference": "spectral_reference",
         "profile_id": BEADS_PROFILE
@@ -843,9 +850,10 @@ def measure(out, name, case, native_metadata, probe, library):
                 tol=parameters["tol"],
             )
             return encoder.fit(case.x).transform(evaluation)
-        model = roles.method_class(case.method)(**parameters).fit(
-            case.x, case.target, **fit_inputs
-        )
+        model = roles.method_class(case.method)(**parameters)
+        if case.method.startswith("augmentation."):
+            return model.augment(case.x, **fit_inputs)
+        model.fit(case.x, case.target, **fit_inputs)
         output = model.transform(evaluation)
         if case.method.endswith(("_pca", "_svd")):
             output = canonical_scores(output)
@@ -886,6 +894,8 @@ def measure(out, name, case, native_metadata, probe, library):
             if parameters["kind"] == 0
             else "n4m.decomposition.GCU"
         )
+    if case.method.startswith("augmentation."):
+        symbol = "n4m.roles generic augmentation"
     direct_symbol = native_probe.transform_symbol(case.method, inputs)
     routes = [
         (
@@ -915,7 +925,9 @@ def measure(out, name, case, native_metadata, probe, library):
             (third.key, third.call, "Python", third.packages, {"symbol": third.symbol})
         )
     for key, call, language, packages, metadata in routes:
-        external_process = key == "spectral_reference" and language != "Python"
+        external_process = key == "spectral_reference" and (
+            language != "Python" or case.external_reference
+        )
         in_process_clock = case.method == BEADS and key == "spectral_reference"
         if in_process_clock:
             metadata["source_sha256"] = BEADS_TOOLBOX_SHA256
@@ -948,10 +960,22 @@ def measure(out, name, case, native_metadata, probe, library):
                 if not in_process_clock:
                     values, versions = values
                     scope += " (includes interpreter launch and CSV transfer)"
-                metadata["versions"] = versions
                 runtime = versions[language]
+                metadata["versions"] = (
+                    {
+                        name: value
+                        for name, value in versions.items()
+                        if name != "Python"
+                    }
+                    if case.external_reference
+                    else versions
+                )
             if key == "native_c_abi":
-                scope = native_probe.TIMING_SCOPE
+                scope = (
+                    "Native augmentation and result extraction"
+                    if case.method.startswith("augmentation.")
+                    else native_probe.TIMING_SCOPE
+                )
             elif case.method == BEADS and key != "python_roles":
                 scope = BEADS_TIMING_SCOPE
             values, *axis = values if isinstance(values, tuple) else (values,)
@@ -1962,8 +1986,526 @@ def gram_matrix(values: np.ndarray) -> np.ndarray:
     return values @ values.T
 
 
+_SPLINE_REFERENCE_SCRIPT = """
+from importlib.metadata import version
+import json
+import platform
+import sys
+
+import numpy as np
+from scipy.interpolate import UnivariateSpline
+
+x = np.loadtxt(sys.stdin, delimiter=",", ndmin=2)
+channels = np.arange(x.shape[1])
+result = np.stack([
+    UnivariateSpline(channels, row, k=3, s=1 / len(channels))(channels)
+    for row in x
+])
+print(json.dumps({
+    "Python": platform.python_version(),
+    "numpy": version("numpy"),
+    "scipy": version("scipy"),
+}))
+np.savetxt(sys.stdout, result, delimiter=",")
+"""
+
+
+def spline_reference(x):
+    interpreter = os.environ.get("N4M_SCIPY_FITPACK_PYTHON")
+    if interpreter is None:
+        if any(
+            version(name) != expected
+            for name, expected in SPLINE_REFERENCE_PACKAGES.items()
+        ):
+            raise RuntimeError(
+                "Set N4M_SCIPY_FITPACK_PYTHON to the NumPy 1.26.4 and SciPy 1.11.4 reference environment"
+            )
+        interpreter = sys.executable
+    result = subprocess.run(
+        [interpreter, "-c", _SPLINE_REFERENCE_SCRIPT],
+        input=csv_matrix(x),
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    header, *values = result.stdout.splitlines()
+    versions = json.loads(header)
+    if {
+        name: versions[name] for name in SPLINE_REFERENCE_PACKAGES
+    } != SPLINE_REFERENCE_PACKAGES:
+        raise ValueError(f"Unexpected spline reference runtime: {versions}")
+    return np.loadtxt(values, delimiter=",", ndmin=2), versions
+
+
+def augmentation_cases(x):
+    from scipy.interpolate import (
+        BSpline,
+        CubicSpline,
+        make_interp_spline,
+    )
+    from scipy.ndimage import gaussian_filter1d
+
+    x = x.copy()
+    x[0] = -0.5
+    x[-1, ::4] = 0
+    rows, cols = x.shape
+    index = np.arange(cols)
+    wavelength = 900 + np.linspace(0, 27, cols) ** 1.3
+    seed = 107
+
+    def case(method, params, oracle, *, variant="seeded", axis=None, scipy=None):
+        def reference():
+            return oracle(np.random.Generator(np.random.PCG64(seed)))
+
+        return Case(
+            f"augmentation.{method}",
+            variant,
+            x,
+            f"NumPy PCG64 and {scipy or 'independent augmentation equations'}",
+            ("numpy", "scipy") if scipy else ("numpy",),
+            reference,
+            {**params, "seed": seed},
+            axis=axis,
+            seed=seed,
+            rtol=2e-13,
+            atol=2e-12,
+        )
+
+    shape = (rows, 1)
+    yield case(
+        "noise.gaussian_noise",
+        {"sigma": 0.19},
+        lambda rng: (
+            x + 0.19 * x.std(axis=1, keepdims=True) * rng.standard_normal(x.shape)
+        ),
+    )
+    yield case(
+        "noise.hetero_noise",
+        {"noise_base": 0.13, "noise_signal_dep": 0.07},
+        lambda rng: x + (0.13 + 0.07 * np.abs(x)) * rng.standard_normal(x.shape),
+    )
+    yield case(
+        "noise.multiplicative_noise",
+        {"sigma_gain": 0.1},
+        lambda rng: x * (1 + 0.1 * rng.standard_normal(shape)),
+    )
+    yield case(
+        "drift.path_length",
+        {"path_length_std": 0.5, "min_path_length": 0.9},
+        lambda rng: np.maximum(0.9, rng.normal(1, 0.5, shape)) * x,
+    )
+    yield case(
+        "drift.linear_drift",
+        {"offset_min": -0.2, "offset_max": 0.5, "slope_min": -0.13, "slope_max": 0.02},
+        lambda rng: (
+            x
+            + rng.uniform(-0.2, 0.5, shape)
+            + rng.uniform(-0.13, 0.02, shape) * (index - index.mean())
+        ),
+    )
+
+    lo, hi = [-0.3, -0.7, 0.1, -0.2], [0.2, -0.1, 0.5, 0.3]
+
+    def polynomial_drift(rng):
+        coefficients = rng.uniform(
+            np.array(lo)[:, None], np.array(hi)[:, None], (len(lo), rows)
+        )
+        return x + np.polynomial.polynomial.polyval(
+            np.linspace(-1, 1, cols), coefficients
+        )
+
+    yield case("drift.poly_drift", {"coeff_min": lo, "coeff_max": hi}, polynomial_drift)
+
+    def resample(data, source, grid):
+        return np.stack(
+            [
+                np.interp(query, source, row)
+                for query, row in zip(grid, data, strict=True)
+            ]
+        )
+
+    yield case(
+        "wavelength.wavelength_shift",
+        {"shift_lo": -2, "shift_hi": 5},
+        lambda rng: resample(x, wavelength, wavelength - rng.uniform(-2, 5, shape)),
+        axis=wavelength,
+    )
+    center = wavelength.mean()
+    yield case(
+        "wavelength.wavelength_stretch",
+        {"stretch_lo": 0.8, "stretch_hi": 1.3},
+        lambda rng: resample(
+            x, wavelength, center + (wavelength - center) / rng.uniform(0.8, 1.3, shape)
+        ),
+        axis=wavelength,
+    )
+
+    def warp(rng, grid, low, high):
+        knots = np.linspace(grid[0], grid[-1], 5)
+        return resample(
+            rng.uniform(low, high, (rows, len(knots))),
+            knots,
+            np.broadcast_to(grid, x.shape),
+        )
+
+    yield case(
+        "wavelength.local_warp",
+        {"n_control_points": 5, "max_shift": 2},
+        lambda rng: resample(x, wavelength, wavelength - warp(rng, wavelength, -2, 2)),
+        axis=wavelength,
+    )
+    yield case(
+        "spectral.magnitude_warp",
+        {"n_control_points": 5, "gain_lo": 0.7, "gain_hi": 1.2},
+        lambda rng: x * warp(rng, index, 0.7, 1.2),
+    )
+    yield case(
+        "spectral.gauss_jitter",
+        {"sigma_lo": 0.8, "sigma_hi": 1.7, "kernel_width": 9},
+        lambda rng: np.stack(
+            [
+                gaussian_filter1d(row, sigma, radius=4, mode="mirror")
+                for row, sigma in zip(x, rng.uniform(0.8, 1.7, rows), strict=True)
+            ]
+        ),
+        scipy="scipy.ndimage.gaussian_filter1d (mirror)",
+    )
+    yield case(
+        "spectral.unsharp_mask",
+        {"amount_lo": 0.3, "amount_hi": 0.9, "sigma": 1.4, "kernel_width": 9},
+        lambda rng: (
+            x
+            + rng.uniform(0.3, 0.9, shape)
+            * (x - gaussian_filter1d(x, 1.4, radius=4, axis=1))
+        ),
+        scipy="scipy.ndimage.gaussian_filter1d (reflect)",
+    )
+    for fwhm in (1.7, 4.2):
+        yield case(
+            "scattering.instrument_broaden",
+            {"fwhm": fwhm},
+            lambda rng, fwhm=fwhm: gaussian_filter1d(
+                x, fwhm / (2 * np.sqrt(2 * np.log(2))), axis=1
+            ),
+            variant=f"fwhm-{fwhm}",
+            scipy="scipy.ndimage.gaussian_filter1d with FWHM-to-sigma conversion",
+        )
+
+    yield case(
+        "scattering.scatter_sim_msc",
+        {"a_low": -0.2, "a_high": 0.17, "b_low": 0.8, "b_high": 1.3},
+        lambda rng: rng.uniform(-0.2, 0.17, shape) + rng.uniform(0.8, 1.3, shape) * x,
+    )
+    for operation in (np.add, np.subtract, np.multiply):
+        yield case(
+            "random.random_x_op",
+            {
+                "op_kind": operation.__name__,
+                "operator_range_min": 0.2,
+                "operator_range_max": 1.3,
+            },
+            lambda rng, operation=operation: operation(
+                x, rng.uniform(0.2, 1.3, x.shape)
+            ),
+            variant=operation.__name__,
+        )
+
+    def rotate_translate(rng):
+        left, right = rng.uniform(-0.12, 0.12, (2, *shape))
+        pivot, height = rng.random((2, *shape))
+        dx = np.linspace(0, 1, cols) - pivot
+        intercept = height * np.maximum(0, x.max(axis=1, keepdims=True) / 3)
+        return x + (intercept + np.where(dx <= 0, left, right) * dx) * x.std(
+            axis=1, keepdims=True
+        )
+
+    yield case(
+        "random.rotate_translate", {"p_range": 0.6, "y_factor": 3}, rotate_translate
+    )
+
+    def dropout(rng, mode):
+        dropped = rng.random(x.shape) < 0.3
+        if mode == "zero":
+            return np.where(dropped, 0, x)
+        return np.stack(
+            [
+                np.interp(index, index[~mask], row[~mask])
+                for mask, row in zip(dropped, x, strict=True)
+            ]
+        )
+
+    for mode in ("zero", "interp"):
+        yield case(
+            "spectral.channel_dropout",
+            {"dropout_prob": 0.3, "mode": mode},
+            lambda rng, mode=mode: dropout(rng, mode),
+            variant=mode,
+        )
+
+    def simplify(rng, uniform):
+        knots = [
+            np.linspace(0, cols - 1, 6).astype(int)
+            if uniform
+            else np.unique(np.r_[0, rng.choice(index, 6, replace=False), cols - 1])
+            for _ in x
+        ]
+        return np.stack(
+            [
+                CubicSpline(knot, row[knot])(index)
+                for row, knot in zip(x, knots, strict=True)
+            ]
+        )
+
+    for method in ("spline_curve_simplification", "spline_x_simplification"):
+        for uniform in (True, False):
+            yield case(
+                f"splines.{method}",
+                {"spline_points": 6, "uniform": uniform},
+                lambda rng, uniform=uniform: simplify(rng, uniform),
+                variant="uniform" if uniform else "random",
+                scipy="scipy.interpolate.CubicSpline",
+            )
+
+    yield Case(
+        SPLINE_SMOOTHING,
+        "seeded",
+        x,
+        "scipy.interpolate.UnivariateSpline",
+        (),
+        lambda: spline_reference(x),
+        {"seed": seed},
+        seed=seed,
+        rtol=2e-13,
+        atol=2e-12,
+        external_reference=True,
+    )
+
+    def spline_x(rng):
+        anchors = np.linspace(0, cols - 1, max(2, round((cols + 4) * 0.21)))
+        expected = []
+        for row in x:
+            spline = make_interp_spline(index, row)
+            displacement = np.interp(
+                spline.t, anchors, rng.uniform(-0.2, 0.3, len(anchors))
+            )
+            expected.append(BSpline(spline.t + displacement, spline.c, spline.k)(index))
+        return np.stack(expected)
+
+    yield case(
+        "splines.spline_x_perturbations",
+        {
+            "perturbation_density": 0.21,
+            "perturbation_range_min": -0.2,
+            "perturbation_range_max": 0.3,
+        },
+        spline_x,
+        scipy="scipy.interpolate.make_interp_spline and BSpline",
+    )
+
+    def spline_y(rng):
+        variation = x.max() * 0.08
+        baseline = rng.uniform(-variation, variation)
+        anchors = np.linspace(0, cols, 7)
+        values = baseline + rng.uniform(-variation, variation, (rows, len(anchors)))
+        return x + CubicSpline(anchors, values, axis=1)(index)
+
+    yield case(
+        "splines.spline_y_perturbations",
+        {"spline_points": 7, "perturbation_intensity": 0.08},
+        spline_y,
+        scipy="scipy.interpolate.CubicSpline",
+    )
+
+    def batch_effect(rng, scope):
+        size = shape if scope == "sample" else (1, 1)
+        offset = rng.normal(0, 0.2, size)
+        slope = rng.normal(0, 0.3, size)
+        gain = rng.normal(1, 0.1, size)
+        return (
+            x * gain + offset + slope * (index - index.mean()) / (np.ptp(index) + 1e-10)
+        )
+
+    for scope in ("batch", "sample"):
+        yield case(
+            "scattering.batch_effect",
+            {
+                "offset_std": 0.2,
+                "slope_std": 0.3,
+                "gain_std": 0.1,
+                "variation_scope": scope,
+            },
+            lambda rng, scope=scope: batch_effect(rng, scope),
+            variant=scope,
+        )
+
+    def spike_noise(rng):
+        counts = rng.integers(1, 7, rows)
+        channels = rng.integers(0, cols, (rows, 6))
+        heights = rng.uniform(-0.2, 0.7, channels.shape)
+        expected = x.copy()
+        for row, count, candidate, height in zip(
+            expected, counts, channels, heights, strict=True
+        ):
+            positions = np.unique(candidate[:count])
+            row[positions] += height[: len(positions)]
+        return expected
+
+    yield case(
+        "noise.spike_noise",
+        {
+            "n_spikes_min": 1,
+            "n_spikes_max": 6,
+            "amplitude_min": -0.2,
+            "amplitude_max": 0.7,
+        },
+        spike_noise,
+    )
+
+    def integers(rng, low, high, size):
+        # The region profiles start consecutive parameter blocks on fresh words.
+        result = rng.integers(low, high, size)
+        state = rng.bit_generator.state
+        state["has_uint32"] = 0
+        rng.bit_generator.state = state
+        return result
+
+    def regions(rng):
+        centers = integers(rng, 0, cols, (rows, 3))
+        half_widths = integers(rng, 5, 12, (rows, 3)) // 2
+        return np.maximum(0, centers - half_widths), np.minimum(
+            cols, centers + half_widths
+        )
+
+    def band_mask(rng, mode):
+        counts = integers(rng, 1, 4, rows)
+        starts, ends = regions(rng)
+        expected = x.copy()
+        for row, count, a, b in zip(expected, counts, starts, ends, strict=True):
+            for start, end in zip(a[:count], b[:count], strict=True):
+                if mode == "zero":
+                    row[start:end] = 0
+                else:
+                    boundary = row[[max(start - 1, 0), min(end, cols - 1)]]
+                    row[start:end] = np.linspace(*boundary, end - start + 2)[1:-1]
+        return expected
+
+    for mode in ("zero", "interp"):
+        yield case(
+            "spectral.band_mask",
+            {"n_bands_lo": 1, "n_bands_hi": 3, "bw_lo": 5, "bw_hi": 12, "mode": mode},
+            lambda rng, mode=mode: band_mask(rng, mode),
+            variant=mode,
+        )
+
+    def band_perturb(rng):
+        starts, ends = regions(rng)
+        gains = rng.uniform(0.7, 1.4, starts.shape)
+        offsets = rng.uniform(-0.2, 0.5, starts.shape)
+        expected = x.copy()
+        for row, a, b, g, o in zip(expected, starts, ends, gains, offsets, strict=True):
+            for start, end, gain, offset in zip(a, b, g, o, strict=True):
+                row[start:end] = gain * row[start:end] + offset
+        return expected
+
+    yield case(
+        "spectral.band_perturb",
+        {
+            "n_bands": 3,
+            "bw_lo": 5,
+            "bw_hi": 12,
+            "gain_lo": 0.7,
+            "gain_hi": 1.4,
+            "offset_lo": -0.2,
+            "offset_hi": 0.5,
+        },
+        band_perturb,
+    )
+
+    def local_clip(rng):
+        starts, ends = regions(rng)
+        expected = x.copy()
+        for row, a, b in zip(expected, starts, ends, strict=True):
+            for start, end in zip(a, b, strict=True):
+                segment = row[start:end]
+                row[start:end] = np.minimum(
+                    segment, np.quantile(segment, 0.9, method="linear")
+                )
+        return expected
+
+    yield case(
+        "spectral.local_clip",
+        {"n_regions": 3, "width_lo": 5, "width_hi": 12},
+        local_clip,
+    )
+
+    def dead_band(rng, scope):
+        expected = x.copy()
+        groups = [expected] if scope == "batch" else [row[None, :] for row in expected]
+        for group in groups:
+            if rng.random() < 0.85:
+                for _ in range(2):
+                    width = rng.integers(4, 8)
+                    start = rng.integers(0, cols - width)
+                    group[:, start : start + width] = rng.normal(
+                        0, 0.08, (len(group), width)
+                    )
+        return expected
+
+    for scope in ("batch", "sample"):
+        yield case(
+            "scattering.dead_band",
+            {
+                "n_bands": 2,
+                "width_low": 4,
+                "width_high": 7,
+                "noise_std": 0.08,
+                "probability": 0.85,
+                "variation_scope": scope,
+            },
+            lambda rng, scope=scope: dead_band(rng, scope),
+            variant=scope,
+        )
+
+    corr = 0.55
+
+    def emsc_distort(rng):
+        draws = rng.standard_normal((rows, 5)).T
+        gain = np.clip(1.05 + 0.175 * draws[0], 0.7, 1.4)
+        offset = np.clip(
+            0.1 + 0.15 * (np.sqrt(1 - corr**2) * draws[1] - corr * (gain - 1) / 0.175),
+            -0.2,
+            0.4,
+        )
+        polynomial = np.vstack(
+            [offset, draws[2:] * (0.12 / np.sqrt(np.arange(1, 4)))[:, None]]
+        )
+        return gain[:, None] * x + np.polynomial.polynomial.polyval(
+            2 * (wavelength - wavelength[0]) / np.ptp(wavelength) - 1, polynomial
+        )
+
+    yield case(
+        "scattering.emsc_distort",
+        {
+            "mult_low": 0.7,
+            "mult_high": 1.4,
+            "add_low": -0.2,
+            "add_high": 0.4,
+            "polynomial_order": 3,
+            "polynomial_strength": 0.12,
+            "correlation": corr,
+        },
+        emsc_distort,
+        axis=wavelength,
+    )
+
+
 def live_spectral_results(
-    out: Path, method: str | None = None, *, scoped_preprocessing_only: bool = False
+    out: Path,
+    method: str | None = None,
+    *,
+    scoped_preprocessing_only: bool = False,
+    augmentation_only: bool = False,
 ) -> list[dict]:
     from n4m import version as n4m_version
     from n4m._ffi import lib, library_path
@@ -1992,7 +2534,10 @@ def live_spectral_results(
             scatter_cases(x, np.random.default_rng(20261203)),
             discrete_resampling_cases(x),
         ]
-        if not scoped_preprocessing_only:
+        if augmentation_only:
+            groups = [augmentation_cases(x)]
+        elif not scoped_preprocessing_only:
+            groups.append(augmentation_cases(x))
             groups.extend(
                 (
                     baseline_cases(x),
@@ -2020,12 +2565,20 @@ def main():
         action="store_true",
         help="Measure only the added preprocessing cases",
     )
+    parser.add_argument(
+        "--augmentation-only",
+        action="store_true",
+        help="Measure the augmentation cases only",
+    )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     from n4m._ffi import lib, library_path
 
     results = live_spectral_results(
-        args.out, args.method, scoped_preprocessing_only=args.scoped_preprocessing_only
+        args.out,
+        args.method,
+        scoped_preprocessing_only=args.scoped_preprocessing_only,
+        augmentation_only=args.augmentation_only,
     )
     if not results:
         parser.error(f"No live spectral cases for {args.method!r}")
