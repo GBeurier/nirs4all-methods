@@ -1008,7 +1008,603 @@ def measure(out, name, case, native_metadata, probe, library):
     return row
 
 
-def live_spectral_results(out: Path, method: str | None = None) -> list[dict]:
+def derivative_cases(x):
+    from scipy.ndimage import convolve1d, gaussian_filter1d, uniform_filter1d
+    from scipy.signal import savgol_filter
+
+    x = x.copy()
+    x[0] = np.linspace(-1, 2, x.shape[1]) ** 3
+    x[1] = 0
+    x[1, 0] = 2
+    tolerance = {"rtol": 2e-11, "atol": 2e-12}
+
+    def case(method, variant, symbol, packages, reference, params):
+        return Case(
+            f"preprocessing.{method}",
+            variant,
+            x,
+            symbol,
+            packages,
+            reference,
+            params,
+            **tolerance,
+        )
+
+    for order, delta in ((1, 1.0), (2, 0.375), (4, 1.7)):
+        yield case(
+            "derivatives.derivate",
+            f"order-{order}",
+            "numpy.diff",
+            ("numpy",),
+            lambda order=order, delta=delta: np.diff(x, n=order, axis=1) / delta**order,
+            {"order": order, "delta": delta},
+        )
+
+    def gradients(order, delta, edge_order):
+        result = x
+        for _ in range(order):
+            result = np.gradient(result, delta, axis=1, edge_order=edge_order)
+        return result
+
+    for order, method in ((1, "first_derivative"), (2, "second_derivative")):
+        for edge_order, delta in ((1, 0.5), (2, 1.7)):
+            yield case(
+                f"derivatives.{method}",
+                f"edge-{edge_order}",
+                "numpy.gradient",
+                ("numpy",),
+                lambda order=order, delta=delta, edge_order=edge_order: gradients(
+                    order, delta, edge_order
+                ),
+                {"edge_order": edge_order, "delta": delta},
+            )
+
+    def segment_gap(segment, gap, derivative_order, delta):
+        stencil = np.zeros(2 * gap + 1)
+        stencil[[0, -1]] = np.array([1.0, -1.0]) / (2 * gap * delta)
+        result = x
+        for _ in range(derivative_order):
+            result = uniform_filter1d(result, size=segment, axis=1, mode="nearest")
+            result = convolve1d(result, stencil, axis=1, mode="nearest")
+        return result
+
+    for segment, gap, order, delta in ((1, 1, 1, 1.0), (3, 2, 1, 0.6), (5, 3, 2, 1.3)):
+        params = {
+            "segment": segment,
+            "gap": gap,
+            "derivative_order": order,
+            "delta": delta,
+        }
+        yield case(
+            "derivatives.norris_williams",
+            f"segment-{segment}",
+            "scipy.ndimage.uniform_filter1d + scipy.ndimage.convolve1d",
+            ("numpy", "scipy"),
+            lambda params=params: segment_gap(**params),
+            params,
+        )
+
+    for window, degree, order, delta, mode in (
+        (5, 2, 0, 1.0, "mirror"),
+        (7, 3, 2, 0.5, "interp"),
+        (4, 2, 1, 1.7, "constant"),
+        (5, 2, 1, 1.3, "nearest"),
+        (6, 3, 0, 1.0, "wrap"),
+    ):
+        params = {
+            "window_length": window,
+            "polyorder": degree,
+            "deriv": order,
+            "delta": delta,
+            "mode": mode,
+            "cval": -0.25,
+        }
+        yield case(
+            "derivatives.savitzky_golay",
+            mode,
+            "scipy.signal.savgol_filter",
+            ("scipy",),
+            lambda params=params: savgol_filter(x, axis=1, **params),
+            params,
+        )
+
+    for sigma, order, mode, truncate in (
+        (0.6, 0, "reflect", 4.0),
+        (1.3, 1, "nearest", 2.5),
+        (1.7, 2, "constant", 3.0),
+        (2.1, 3, "mirror", 4.0),
+        (0.9, 0, "wrap", 2.0),
+    ):
+        params = {
+            "sigma": sigma,
+            "order": order,
+            "mode": mode,
+            "truncate": truncate,
+            "cval": -0.5,
+        }
+        yield case(
+            "smoothing.gaussian",
+            mode,
+            "scipy.ndimage.gaussian_filter1d",
+            ("scipy",),
+            lambda params=params: gaussian_filter1d(x, axis=1, **params),
+            params,
+        )
+
+
+def scaling_cases(x, rng):
+    from itertools import product
+
+    from sklearn.preprocessing import StandardScaler, normalize
+
+    evaluation = rng.normal(size=(5, x.shape[1])) * x.std() + x.mean()
+    train = x.copy()
+    train[:, 0] = 2.0
+    tolerance = {"rtol": 2e-11, "atol": 2e-12}
+
+    def case(method, variant, symbol, packages, reference, params, **kwargs):
+        return Case(
+            f"preprocessing.scaling.{method}",
+            variant,
+            kwargs.pop("train", x),
+            symbol,
+            packages,
+            reference,
+            params,
+            **({**tolerance, "evaluation": evaluation} | kwargs),
+        )
+
+    for shift in (0.0, 5.0):
+        yield case(
+            "baseline",
+            f"shift-{shift}",
+            "numpy.mean",
+            ("numpy",),
+            lambda shift=shift: evaluation + shift - x.mean(axis=0),
+            {},
+            evaluation=evaluation + shift,
+        )
+
+    for lo, hi in ((-1.0, 1.0), (0.0, 1.0), (-3.0, 6.0)):
+        signed = lo == -1.0
+        reference = (
+            (lambda: evaluation / np.linalg.norm(x, axis=0))
+            if signed
+            else (
+                lambda lo=lo, hi=hi: (
+                    lo + (hi - lo) * (evaluation - x.min(axis=0)) / np.ptp(x, axis=0)
+                )
+            )
+        )
+        yield case(
+            "normalize",
+            f"bounds-{lo}-{hi}",
+            "numpy.linalg.norm" if signed else "numpy.min + numpy.ptp",
+            ("numpy",),
+            reference,
+            {"feature_min": lo, "feature_max": hi},
+        )
+
+    yield case(
+        "simple_scale",
+        "training-extrema",
+        "numpy.min + numpy.ptp",
+        ("numpy",),
+        lambda: (evaluation - x.min(axis=0)) / np.ptp(x, axis=0),
+        {},
+    )
+
+    rows = np.vstack((evaluation, np.zeros(evaluation.shape[1])))
+    yield case(
+        "row_l2_normalize",
+        "heldout-with-zero",
+        "sklearn.preprocessing.normalize",
+        ("scikit-learn",),
+        lambda: normalize(rows, norm="l2", axis=1),
+        {},
+        evaluation=rows,
+        rtol=0,
+        atol=4e-15,
+    )
+
+    for center, scale in product((False, True), repeat=2):
+        params = {"with_mean": center, "with_std": scale}
+        yield case(
+            "standard_scale",
+            f"center-{center}-scale-{scale}",
+            "sklearn.preprocessing.StandardScaler",
+            ("scikit-learn",),
+            lambda params=params: (
+                StandardScaler(**params).fit(train).transform(evaluation)
+            ),
+            {"ddof": 0, **params},
+            train=train,
+            rtol=2e-10,
+            atol=1e-10,
+        )
+
+    def fitted_log(training, query, base, auto_offset, offset, min_value):
+        minimum = training.min()
+        shift = min_value - minimum if auto_offset and minimum + offset <= 0 else offset
+        values = query + shift
+        result = np.log(np.where(values > 0, values, min_value))
+        return result / np.log(base) if base else result
+
+    training = x - x.mean()
+    query = evaluation - x.mean()
+    query[0, 0] = training.min() - 3
+    for base, auto in product((0.0, 10.0, 0.5), (False, True)):
+        params = {"base": base, "auto_offset": auto, "offset": 0.5, "min_value": 0.125}
+        yield case(
+            "log_transform",
+            f"base-{base}-auto-{auto}",
+            "numpy.log + numpy.where",
+            ("numpy",),
+            lambda params=params: fitted_log(training, query, **params),
+            params,
+            train=training,
+            evaluation=query,
+        )
+
+
+def discrete_resampling_cases(x):
+    from scipy.interpolate import interp1d
+    from sklearn.preprocessing import KBinsDiscretizer
+
+    def case(method, variant, symbol, packages, reference, params, **kwargs):
+        return Case(
+            f"preprocessing.resampling.{method}",
+            variant,
+            kwargs.pop("train", x),
+            symbol,
+            packages,
+            reference,
+            params,
+            **({"rtol": 0, "atol": 0} | kwargs),
+        )
+
+    for start, end in ((1, 5), (4, -1), (3, x.shape[1] + 25)):
+        yield case(
+            "crop",
+            f"cols-{start}-{end}",
+            "NumPy column slicing",
+            ("numpy",),
+            lambda start=start, end=end: x[:, start : None if end == -1 else end],
+            {"start": start, "end": end},
+        )
+
+    for edges in ([-4.0, -0.5, 0.0, 3.25], [-2.0, 1.0, 1.5], [0.0]):
+        probes = np.r_[
+            np.nextafter(edges, -np.inf), edges, np.nextafter(edges, np.inf), -100, 100
+        ]
+        query = np.resize(probes, (x.shape[0], len(probes)))
+        yield case(
+            "range_discretizer",
+            f"edges-{len(edges)}",
+            "numpy.digitize",
+            ("numpy",),
+            lambda query=query, edges=edges: np.digitize(query, edges, right=False),
+            {"edges": edges},
+            train=query,
+        )
+
+    for strategy, bins in (
+        ("uniform", 3),
+        ("uniform", 5),
+        ("quantile", 4),
+        ("quantile", 6),
+    ):
+        train = x.T[:, :4].copy()
+        if strategy == "quantile":
+            n = len(train)
+            train[:, 0] = np.repeat(
+                [-2.0, 1.0, 4.0], [n // 2, n // 4, n - n // 2 - n // 4]
+            )
+        query = np.vstack(
+            (train[::7] + 0.05, train.min(axis=0) - 1, train.max(axis=0) + 1)
+        )
+        yield case(
+            "kbins_discretizer",
+            f"{strategy}-{bins}",
+            "sklearn.preprocessing.KBinsDiscretizer",
+            ("scikit-learn", "numpy"),
+            lambda bins=bins, strategy=strategy, train=train, query=query: (
+                KBinsDiscretizer(
+                    n_bins=bins,
+                    strategy=strategy,
+                    encode="ordinal",
+                    subsample=None,
+                    quantile_method="linear",
+                )
+                .fit(train)
+                .transform(query)
+            ),
+            {"n_bins": bins, "strategy": strategy},
+            train=train,
+            evaluation=query,
+            description="Ordinal encoding with no subsampling and explicit linear quantiles.",
+        )
+
+    grid = np.linspace(0, 1, x.shape[1])
+    for count in (13, x.shape[1] + 11, x.shape[1], -1):
+        identity = count in (-1, x.shape[1])
+        reference = (
+            (lambda: x)
+            if identity
+            else (
+                lambda count=count: interp1d(grid, x, axis=1, assume_sorted=True)(
+                    np.linspace(0, 1, count)
+                )
+            )
+        )
+        yield case(
+            "resample_transformer",
+            f"samples-{count}",
+            "NumPy identity" if identity else "scipy.interpolate.interp1d",
+            ("numpy",) if identity else ("numpy", "scipy"),
+            reference,
+            {"num_samples": count},
+            rtol=0 if identity else 2e-14,
+            atol=0 if identity else 2e-14,
+        )
+
+
+def scatter_cases(x, rng):
+    from itertools import product
+
+    from numpy.lib.stride_tricks import sliding_window_view
+    from scipy.integrate import trapezoid
+    from scipy.linalg import lstsq
+    from scipy.stats import median_abs_deviation
+
+    center = x.mean(axis=0)
+    evaluation = rng.laplace(size=(4, x.shape[1])) * x.std() + center
+
+    def case(
+        method,
+        variant,
+        symbol,
+        reference,
+        params,
+        query=evaluation,
+        packages=("numpy",),
+    ):
+        return Case(
+            f"preprocessing.scatter.{method}",
+            variant,
+            x,
+            symbol,
+            packages,
+            reference,
+            params,
+            evaluation=query,
+            rtol=2e-11,
+            atol=2e-12,
+        )
+
+    def snv(center_row, scale_row, ddof):
+        result = (
+            evaluation - evaluation.mean(axis=1, keepdims=True)
+            if center_row
+            else evaluation
+        )
+        return (
+            result / evaluation.std(axis=1, ddof=ddof, keepdims=True)
+            if scale_row
+            else result
+        )
+
+    for center_row, scale_row, ddof in (
+        (True, True, 0),
+        (True, True, 1),
+        (True, False, 0),
+        (False, True, 1),
+    ):
+        yield case(
+            "snv",
+            f"center-{center_row}-scale-{scale_row}-ddof-{ddof}",
+            "numpy.mean + numpy.std",
+            lambda center_row=center_row, scale_row=scale_row, ddof=ddof: snv(
+                center_row, scale_row, ddof
+            ),
+            {"with_mean": center_row, "with_std": scale_row, "ddof": ddof},
+        )
+
+    weights = np.linspace(0, 1, evaluation.shape[1]) ** 2
+
+    def weighted(ddof):
+        centered = evaluation - np.average(evaluation, weights=weights, axis=1)[:, None]
+        variance = np.average(centered**2, weights=weights, axis=1)
+        return (
+            centered
+            / np.sqrt(variance * evaluation.shape[1] / (evaluation.shape[1] - ddof))[
+                :, None
+            ]
+        )
+
+    for ddof in (0, 1):
+        yield case(
+            "weighted_snv",
+            f"ddof-{ddof}",
+            "numpy.average",
+            lambda ddof=ddof: weighted(ddof),
+            {"weights": weights.tolist(), "ddof": ddof},
+        )
+
+    def local_snv(window, pad):
+        half = window // 2
+        kwargs = {"constant_values": -0.75} if pad == "constant" else {}
+        windows = sliding_window_view(
+            np.pad(evaluation, ((0, 0), (half, half)), mode=pad, **kwargs),
+            window,
+            axis=1,
+        )
+        return (evaluation - windows.mean(axis=-1)) / windows.std(axis=-1)
+
+    for window, pad in ((3, "reflect"), (7, "edge"), (5, "constant")):
+        yield case(
+            "local_snv",
+            pad,
+            "numpy.pad + numpy.lib.stride_tricks.sliding_window_view",
+            lambda window=window, pad=pad: local_snv(window, pad),
+            {"window": window, "pad_mode": pad, "constant_value": -0.75},
+        )
+
+    def piecewise_snv(window, ddof):
+        sections = np.split(
+            evaluation, np.arange(window, evaluation.shape[1], window), axis=1
+        )
+        return np.concatenate(
+            [
+                (band - band.mean(axis=1, keepdims=True))
+                / np.maximum(
+                    band.std(
+                        axis=1, ddof=ddof if band.shape[1] > ddof else 0, keepdims=True
+                    ),
+                    1e-12,
+                )
+                for band in sections
+            ],
+            axis=1,
+        )
+
+    for window, ddof in ((4, 0), (5, 1)):
+        yield case(
+            "piecewise_snv",
+            f"window-{window}",
+            "numpy.split + numpy.mean + numpy.std",
+            lambda window=window, ddof=ddof: piecewise_snv(window, ddof),
+            {"window_size": window, "ddof": ddof},
+        )
+
+    outlier = evaluation.copy()
+    outlier[1, 3] = 100
+    outlier[2] = 2
+
+    def robust_snv(center_row, scale_row):
+        result = (
+            outlier - np.median(outlier, axis=1, keepdims=True)
+            if center_row
+            else outlier
+        )
+        if not scale_row:
+            return result
+        mad = (
+            median_abs_deviation(outlier, axis=1)
+            if center_row
+            else np.median(np.abs(outlier), axis=1)
+        )
+        return result / np.where(mad == 0, 1, 1.37 * mad)[:, None]
+
+    for center_row, scale_row in product((False, True), repeat=2):
+        yield case(
+            "robust_snv",
+            f"center-{center_row}-scale-{scale_row}",
+            "scipy.stats.median_abs_deviation + numpy.median",
+            lambda center_row=center_row, scale_row=scale_row: robust_snv(
+                center_row, scale_row
+            ),
+            {"with_center": center_row, "with_scale": scale_row, "k": 1.37},
+            outlier,
+            ("scipy", "numpy"),
+        )
+
+    cancellation = np.zeros(evaluation.shape[1])
+    cancellation[1:3] = [1, -1]
+    area_query = np.vstack((evaluation, np.zeros_like(cancellation), cancellation))
+
+    def area(method):
+        areas = (
+            trapezoid(area_query, axis=1)
+            if method == "trapz"
+            else (np.abs(area_query) if method == "abs_sum" else area_query).sum(axis=1)
+        )
+        return area_query / np.where(np.abs(areas) < 1e-10, 1, areas)[:, None]
+
+    for method in ("sum", "abs_sum", "trapz"):
+        yield case(
+            "area_normalization",
+            method,
+            "scipy.integrate.trapezoid" if method == "trapz" else "numpy.sum",
+            lambda method=method: area(method),
+            {"method": method},
+            area_query,
+            ("scipy",) if method == "trapz" else ("numpy",),
+        )
+
+    coefficients = np.array([0.6, 1.25, 2.4, -0.8])[:, None]
+    msc_query = (
+        coefficients * center
+        + 0.0005 * evaluation
+        + np.array([2.0, -1.0, 3.0, 0.0])[:, None]
+    )
+
+    def msc():
+        design = np.column_stack((np.ones(center.size), center))
+        offset, slope = lstsq(design, msc_query.T, lapack_driver="gelsd")[0]
+        return (msc_query - offset[:, None]) / slope[:, None]
+
+    yield case(
+        "msc",
+        "fitted-reference",
+        "scipy.linalg.lstsq (gelsd)",
+        msc,
+        {},
+        msc_query,
+        ("scipy",),
+    )
+
+    def windowed_msc(localized):
+        slices = []
+        for channel in range(center.size):
+            if localized:
+                lo, hi = max(0, channel - 2), min(center.size, channel + 3)
+            else:
+                lo = channel // 4 * 4
+                hi = min(center.size, lo + 4)
+            design = np.column_stack((np.ones(hi - lo), center[lo:hi]))
+            offset, slope = np.linalg.lstsq(design, msc_query[:, lo:hi].T, rcond=None)[
+                0
+            ]
+            slices.append((msc_query[:, channel] - offset) / slope)
+        return np.column_stack(slices)
+
+    for localized in (False, True):
+        yield case(
+            "localized_msc" if localized else "piecewise_msc",
+            "fitted-reference",
+            "numpy.linalg.lstsq",
+            lambda localized=localized: windowed_msc(localized),
+            {"window_size": 4},
+            msc_query,
+        )
+
+    def emsc(query, design):
+        fitted = lstsq(design, query.T, lapack_driver="gelsd")[0]
+        return (query - (design[:, 1:] @ fitted[1:]).T) / fitted[0][:, None]
+
+    wavelengths = np.arange(center.size, dtype=np.float64)
+    for degree in (1, 2, 3):
+        drift = np.polynomial.polynomial.polyvander(wavelengths, degree)[:, 1:]
+        drift_weights = np.outer(
+            np.arange(1, 5), (0.2 / wavelengths[-1]) ** np.arange(1, degree + 1)
+        )
+        query = coefficients * center + drift_weights @ drift.T + 0.05 * evaluation
+        design = np.column_stack((center, drift))
+        yield case(
+            "emsc",
+            f"degree-{degree}",
+            "scipy.linalg.lstsq (gelsd)",
+            lambda query=query, design=design: emsc(query, design),
+            {"degree": degree},
+            query,
+            ("numpy", "scipy"),
+        )
+
+
+def live_spectral_results(
+    out: Path, method: str | None = None, *, scoped_preprocessing_only: bool = False
+) -> list[dict]:
     from n4m import version as n4m_version
     from n4m._ffi import lib, library_path
 
@@ -1027,13 +1623,23 @@ def live_spectral_results(out: Path, method: str | None = None) -> list[dict]:
     )
     probe = native_probe.find_probe(library)
     for (name, x, rng), family, mode in profiles:
-        for cases in (
-            baseline_cases(x),
-            wavelet_cases(x, rng, family, mode),
-            resampling_cases(x, rng),
-            conversion_cases(x, rng),
-            fitted_preprocessing_cases(x),
-        ):
+        groups = [
+            derivative_cases(x),
+            scaling_cases(x, np.random.default_rng(20261203)),
+            scatter_cases(x, np.random.default_rng(20261203)),
+            discrete_resampling_cases(x),
+        ]
+        if not scoped_preprocessing_only:
+            groups.extend(
+                (
+                    baseline_cases(x),
+                    wavelet_cases(x, rng, family, mode),
+                    resampling_cases(x, rng),
+                    conversion_cases(x, rng),
+                    fitted_preprocessing_cases(x),
+                )
+            )
+        for cases in groups:
             rows.extend(
                 measure(out, name, case, native_metadata, probe, library)
                 for case in cases
@@ -1046,11 +1652,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--method", help="Run only the cases for this catalog ID")
+    parser.add_argument(
+        "--scoped-preprocessing-only",
+        action="store_true",
+        help="Measure the derivative, smoothing, scaling, scatter correction and discrete resampling cases only",
+    )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     from n4m._ffi import lib, library_path
 
-    results = live_spectral_results(args.out, args.method)
+    results = live_spectral_results(
+        args.out, args.method, scoped_preprocessing_only=args.scoped_preprocessing_only
+    )
     if not results:
         parser.error(f"No live spectral cases for {args.method!r}")
     release_sha = subprocess.check_output(
