@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from benchmarks.cross_binding.orchestrator import (
-    DATA_DIR, DEFAULT_SEED_BASE, RELATED_REGISTRY_COMPARISONS, load_existing_records,
+    DATA_DIR, DEFAULT_SEED_BASE, RELATED_REGISTRY_RNG_COMPARISONS, load_existing_records,
 )
 from benchmarks.parity_timing._comparator import align_outputs, rmse
 from benchmarks.parity_timing.registry import get_method
@@ -61,7 +61,7 @@ def validate(rows: list[dict]) -> list[str]:
         else:
             error = row.get("reference_parity_rmse_rel")
             tolerance = row.get("reference_parity_tolerance")
-            related = RELATED_REGISTRY_COMPARISONS.get(row["algorithm"])
+            related = RELATED_REGISTRY_RNG_COMPARISONS.get(row["algorithm"])
             accepted = (
                 row.get("reference_parity_ok") is None
                 and row.get("reference_parity_note") == f"cross_check {related[0]}: {related[1]}"
@@ -95,7 +95,7 @@ def main() -> int:
     if errors:
         print("\n".join(errors))
         return 1
-    related = set(METHODS) & RELATED_REGISTRY_COMPARISONS.keys()
+    related = set(METHODS) & RELATED_REGISTRY_RNG_COMPARISONS.keys()
     print(f"PASS: {len(METHODS)} required comparisons against {REFERENCE} "
           f"({len(METHODS) - len(related)} equivalent, {len(related)} related)")
     return 0

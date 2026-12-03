@@ -12,7 +12,6 @@ from benchmarks.cross_binding import cox_separation
 
 from benchmarks.cross_binding.orchestrator import (
     DEFAULT_SEED_BASE,
-    RELATED_REGISTRY_COMPARISONS,
     RELATED_REGISTRY_RNG_COMPARISONS,
     SELECTION_DIVERGENCE_ALLOWLIST,
 )
@@ -208,7 +207,7 @@ def check_reference_inventory(root: Path, row: dict, references: dict) -> None:
             raise ValueError(f"reference role {cell['role']} ({library}) comparison does not replay")
 
 
-def _informational(row: dict, edge: dict, synthetic: bool) -> bool:
+def _informational(row: dict, edge: dict) -> bool:
     method = row["method"]
     reason = edge.get("reason") or ""
     if method in SELECTION_DIVERGENCE_ALLOWLIST and edge["metric"] == "jaccard_overlap":
@@ -216,8 +215,6 @@ def _informational(row: dict, edge: dict, synthetic: bool) -> bool:
             SELECTION_DIVERGENCE_ALLOWLIST[method]
         )
     related = RELATED_REGISTRY_RNG_COMPARISONS.get(method)
-    if related is None and not synthetic:
-        related = RELATED_REGISTRY_COMPARISONS.get(method)
     return related is not None and reason == f"cross_check {related[0]}: {related[1]}"
 
 
@@ -332,7 +329,7 @@ def check_cell(
     ):
         raise ValueError("recorded comparison delta does not replay")
     if status == "related_comparison":
-        if not _informational(row, edge, case is not None):
+        if not _informational(row, edge):
             raise ValueError(
                 "comparison is marked informational without a declared exception"
             )
