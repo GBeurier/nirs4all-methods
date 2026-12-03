@@ -107,3 +107,16 @@ for (seed in list(2^53, "18446744073709551616", -1, "1.5")) {
 }
 cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.correlation_test %.17g\n", max_error))
 cat("N4M_DIAGNOSTIC_PASS diagnostics.correlation_test\n")
+
+factor_fixture <- fixture$factor_association_exact
+max_error <- 0
+for (case in factor_fixture$cases) {
+  actual <- factor_association_exact(factor_fixture$groups, case$target, case$categorical, 6L)
+  max_error <- max(max_error, abs(actual - case$expected))
+  refused <- tryCatch(factor_association_exact(factor_fixture$groups, case$target, case$categorical, 5L),
+                     error = conditionMessage)
+  stopifnot(is.character(refused), grepl("unsupported", refused, ignore.case = TRUE))
+}
+stopifnot(max_error <= 1e-14)
+cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.factor_association_exact %.17g\n", max_error))
+cat("N4M_DIAGNOSTIC_PASS diagnostics.factor_association_exact\n")

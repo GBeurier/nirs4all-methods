@@ -100,6 +100,7 @@ DIAGNOSTIC_TESTS = {
     "diagnostics.bh_adjust": "bh_adjust",
     "diagnostics.cluster_jaccard_matrix": "cluster_jaccard_matrix",
     "diagnostics.correlation_test": "correlation_test",
+    "diagnostics.factor_association_exact": "factor_association_exact",
     "diagnostics.group_means": "group_means",
     "diagnostics.regression_scores": "regression_scores",
     "diagnostics.holm_adjust": "holm_adjust",

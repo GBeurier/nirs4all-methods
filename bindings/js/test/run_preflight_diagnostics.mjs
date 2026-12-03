@@ -692,6 +692,19 @@ const bigCodes = Array.from({length: 65536}, (_, i) => i);
 const bigClasses = Float64Array.from(bigCodes);
 // Only the explicit status is accepted: a WASM trap (RuntimeError) fails.
 const status = (code) => (error) => error?.name === "N4mError" && error.status === code;
+{
+    const { groups, cases } = diagnosticFixture.factor_association_exact;
+    let maxError = 0;
+    for (const { target, categorical, expected } of cases) {
+        const y = Float64Array.from(target);
+        const result = statsFactorAssociationExact(groups, y, categorical, 6);
+        const values = [result.nArrangements, result.pValue, result.minimumPValue, result.maximumStatistic];
+        maxError = Math.max(maxError, ...values.map((value, i) => Math.abs(value - expected[i])));
+        assert.throws(() => statsFactorAssociationExact(groups, y, categorical, 5), status(10));
+    }
+    assert.ok(maxError <= 1e-14);
+    console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.factor_association_exact ${maxError}`);
+}
 assert.throws(() => statsFactorAssociationExact(bigCodes, bigClasses, true, 100000), status(10));
 assert.throws(() => preflightFactorAssociation(bigCodes, bigClasses, true, 0, 1), status(10));
 assert.ok(statsFactorAssociationExact([0, 0, 1, 1], new Float64Array([0, 0, 1, 1]), true, 10)

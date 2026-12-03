@@ -284,3 +284,45 @@ pub fn correlation_test(
         permutations_executed: counts[1],
     })
 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ExactAssociation {
+    pub arrangements: i64,
+    pub p_value: f64,
+    pub minimum_p_value: f64,
+    pub maximum_statistic: f64,
+}
+
+/// Enumerate the exact permutation distribution of eta-squared or Cramér's V-squared.
+pub fn factor_association_exact(
+    ctx: &Context,
+    codes: &[i64],
+    target: &[f64],
+    categorical: bool,
+    max_arrangements: i64,
+) -> Result<ExactAssociation, Error> {
+    if codes.len() != target.len() {
+        return Err(invalid("expected one factor code per target"));
+    }
+    let mut values = [0.0; 4];
+    check(
+        unsafe {
+            n4m_stats_factor_association_exact(
+                ctx.ptr(),
+                codes.as_ptr(),
+                target.as_ptr(),
+                codes.len() as i64,
+                i32::from(categorical),
+                max_arrangements,
+                values.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok(ExactAssociation {
+        arrangements: values[0] as i64,
+        p_value: values[1],
+        minimum_p_value: values[2],
+        maximum_statistic: values[3],
+    })
+}

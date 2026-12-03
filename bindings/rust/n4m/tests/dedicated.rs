@@ -502,3 +502,44 @@ fn composite_filter() {
     assert_eq!(empty.apply(probe_view).unwrap().0, [true; 4]);
     println!("N4M_DIAGNOSTIC_DELTA filters.composite {max_error:.17e}");
 }
+
+#[test]
+fn factor_association_exact() {
+    use n4m::diagnostics::factor_association_exact;
+
+    print_runtime();
+    let fixture = diagnostic_fixture();
+    let factor = &fixture["factor_association_exact"];
+    let groups: Vec<i64> = factor["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|code| code.as_i64().unwrap())
+        .collect();
+    let ctx = n4m::Context::new().unwrap();
+    let mut max_error: f64 = 0.0;
+    for case in factor["cases"].as_array().unwrap() {
+        let target: Vec<f64> = case["target"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_f64().unwrap())
+            .collect();
+        let categorical = case["categorical"].as_bool().unwrap();
+        let actual = factor_association_exact(&ctx, &groups, &target, categorical, 6).unwrap();
+        let values = [
+            actual.arrangements as f64,
+            actual.p_value,
+            actual.minimum_p_value,
+            actual.maximum_statistic,
+        ];
+        for (value, expected) in values.iter().zip(case["expected"].as_array().unwrap()) {
+            let error = (value - expected.as_f64().unwrap()).abs();
+            assert!(error <= 1e-14);
+            max_error = max_error.max(error);
+        }
+        let error = factor_association_exact(&ctx, &groups, &target, categorical, 5).unwrap_err();
+        assert_eq!(error.kind, n4m::ErrorKind::Unsupported);
+    }
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.factor_association_exact {max_error:.17e}");
+}

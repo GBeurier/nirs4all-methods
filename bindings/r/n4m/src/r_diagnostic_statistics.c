@@ -242,3 +242,24 @@ SEXP r_n4m_correlation_test(SEXP x, SEXP y, SEXP method, SEXP permutations, SEXP
     UNPROTECT(1);
     return result;
 }
+
+SEXP r_n4m_factor_association_exact(SEXP codes, SEXP target, SEXP categorical, SEXP maximum) {
+    const R_xlen_t n = XLENGTH(codes);
+    if (TYPEOF(target) != REALSXP || XLENGTH(target) != n)
+        Rf_error("Expected one factor code per target");
+    const int64_t* groups = label_data(codes);
+    const double* values = REAL(target);
+    const int is_categorical = Rf_asLogical(categorical);
+    const int max_arrangements = Rf_asInteger(maximum);
+    SEXP result = PROTECT(Rf_allocVector(REALSXP, 4));
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_factor_association_exact(ctx, groups, values, n, is_categorical,
+                                                     max_arrangements, REAL(result));
+    finish(ctx, status);
+    const char* const names[] = {"arrangements", "p_value", "minimum_p_value", "maximum_statistic"};
+    set_names(result, names, 4);
+    UNPROTECT(1);
+    return result;
+}

@@ -194,12 +194,37 @@ static mxArray* correlation_test(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* factor_association_exact(const mxArray* const inputs[]) {
+    const mxArray *codes = inputs[0], *target = inputs[1], *categorical = inputs[2],
+                  *maximum = inputs[3];
+    const mwSize n = mxGetNumberOfElements(codes);
+    if (!mxIsInt64(codes) || !is_vector(codes) || !mxIsDouble(target) || !is_vector(target) ||
+        mxGetNumberOfElements(target) != n || !mxIsLogicalScalar(categorical) ||
+        !mxIsInt32(maximum) || !is_vector(maximum) || mxGetNumberOfElements(maximum) != 1)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected paired codes and targets, a logical flag and an integer limit");
+    int64_t* groups = copy_labels(codes, (size_t)n);
+    mxArray* result = mxCreateDoubleMatrix(1, 4, mxREAL);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_factor_association_exact(ctx, groups, mxGetPr(target), (int64_t)n,
+                                                     mxIsLogicalScalarTrue(categorical),
+                                                     (int32_t)mxGetScalar(maximum), mxGetPr(result));
+    mxFree(groups);
+    finish(ctx, status);
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
     if (nlhs != 1 || nrhs < 2 || nrhs > 6 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "exact") == 0 && nrhs == 5) {
+        plhs[0] = factor_association_exact(prhs + 1);
+        return;
+    }
     if (strcmp(operation, "corr") == 0 && nrhs == 6) {
         plhs[0] = correlation_test(prhs + 1);
         return;

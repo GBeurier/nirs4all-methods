@@ -386,28 +386,24 @@ def test_correlation_matches_scipy_ties_and_replays_seeded_permutations(
         print(f"N4M_DIAGNOSTIC_DELTA diagnostics.correlation_test {max_error:.17g}")
 
 
-@pytest.mark.parametrize(
-    ("target", "categorical", "maximum"),
-    [
-        ([0.0, 1.0, 2.0, 3.0], 0, 0.8),
-        ([0.0, 0.0, 1.0, 1.0], 1, 1.0),
-    ],
-)
-def test_exact_factor_association_checks_known_permutation_spaces(
-    target, categorical, maximum
-):
-    groups = np.array([0, 0, 1, 1], dtype=np.int64)
-    y = np.array(target)
-    result = diagnostics.factor_association_exact(
-        groups, y, categorical=bool(categorical), max_arrangements=6
-    )
-    # Of the six allocations of two positions per group, only the observed
-    # allocation and its label swap attain maximum separation.
-    assert_allclose(result, [6, 1 / 3, 1 / 3, maximum], rtol=0, atol=1e-14)
-    with pytest.raises(N4MError, match="UNSUPPORTED"):
-        diagnostics.factor_association_exact(
-            groups, y, categorical=bool(categorical), max_arrangements=5
+def test_exact_factor_association_checks_known_permutation_spaces():
+    fixture = _BINDING_FIXTURE["factor_association_exact"]
+    groups = np.array(fixture["groups"], dtype=np.int64)
+    max_error = 0.0
+    for case in fixture["cases"]:
+        target = np.array(case["target"], dtype=np.float64)
+        categorical = case["categorical"]
+        result = diagnostics.factor_association_exact(
+            groups, target, categorical=categorical, max_arrangements=6
         )
+        # The observed allocation and its label swap maximize separation.
+        assert_allclose(result, case["expected"], rtol=0, atol=1e-14)
+        max_error = max(max_error, np.max(np.abs(np.asarray(result) - case["expected"])))
+        with pytest.raises(N4MError, match="UNSUPPORTED"):
+            diagnostics.factor_association_exact(
+                groups, target, categorical=categorical, max_arrangements=5
+            )
+    print(f"N4M_DIAGNOSTIC_DELTA diagnostics.factor_association_exact {max_error:.17g}")
 
 
 def test_holm_step_down_restores_order_and_rejects_out_of_domain_p_values():

@@ -37,6 +37,13 @@
     "scaled_forecast_exponent": 255,
     "scaled_r2": [-0.5, 1023]
   },
+  "factor_association_exact": {
+    "groups": [-4, -4, 9, 9],
+    "cases": [
+      {"target": [0, 1, 2, 3], "categorical": false, "expected": [6, 0.3333333333333333, 0.3333333333333333, 0.8]},
+      {"target": [0, 0, 1, 1], "categorical": true, "expected": [6, 0.3333333333333333, 0.3333333333333333, 1]}
+    ]
+  },
   "correlation_test": {
     "reference": "SciPy 1.11.4 Pearson and Spearman coefficients and NumPy 1.26.4 PCG64 seeded permutations on paired vectors with ties",
     "x": [1, 1, 2, 2, 3, 3],

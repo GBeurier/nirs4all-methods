@@ -69,3 +69,16 @@ correlation_test <- function(x, y, method = "pearson", permutations = 0L, seed =
   .Call(r_n4m_correlation_test, diagnostic_numeric_vector(x), diagnostic_numeric_vector(y),
         method_id - 1L, as.integer(permutations), seed)
 }
+
+factor_association_exact <- function(factor_codes, target, categorical = FALSE,
+                                     max_arrangements = 10000000L) {
+  if (!is.logical(categorical) || length(categorical) != 1L || is.na(categorical) ||
+      !is.numeric(max_arrangements) || is.complex(max_arrangements) ||
+      length(max_arrangements) != 1L || !is.finite(max_arrangements) ||
+      max_arrangements < 1 || max_arrangements > 10000000 ||
+      max_arrangements != trunc(max_arrangements)) {
+    stop("Expected a logical categorical flag and an integral arrangement limit", call. = FALSE)
+  }
+  .Call(r_n4m_factor_association_exact, diagnostic_numeric_vector(factor_codes),
+        diagnostic_numeric_vector(target), categorical, as.integer(max_arrangements))
+}

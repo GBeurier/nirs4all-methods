@@ -102,6 +102,20 @@ expect_refusal(@() n4m.correlation_test(correlation.x, correlation.y, ...
     'pearson', correlation.draws, double(intmax('uint64'))));
 fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.correlation_test %.17g\n', max_error);
 fprintf('N4M_DIAGNOSTIC_PASS diagnostics.correlation_test\n');
+factor = fixture.factor_association_exact;
+max_error = 0;
+for k = 1:numel(factor.cases)
+    profile = factor.cases(k);
+    actual = n4m.factor_association_exact(factor.groups, profile.target, profile.categorical, 6);
+    values = [actual.arrangements, actual.p_value, actual.minimum_p_value, actual.maximum_statistic];
+    assert(all(isfinite(values)));
+    max_error = max(max_error, max(abs(values(:) - profile.expected(:))));
+    expect_refusal(@() n4m.factor_association_exact(factor.groups, profile.target, profile.categorical, 5));
+end
+assert(max_error <= 1e-14);
+fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.factor_association_exact %.17g\n', max_error);
+fprintf('N4M_DIAGNOSTIC_PASS diagnostics.factor_association_exact\n');
+
 end
 
 function max_error = verify_adjustment(adjust, p_values, expected)
