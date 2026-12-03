@@ -11,9 +11,11 @@ import platform
 import subprocess
 import sys
 import warnings
+from collections.abc import Callable
 from contextlib import redirect_stdout
 from dataclasses import dataclass
 from importlib.metadata import version
+from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -23,15 +25,24 @@ import nirs4all
 import numpy as np
 from n4m._ffi import lib, library_path
 from n4m.roles import (
+    RNV,
+    SNV,
     BaselineCenter,
     FirstDerivative,
+    FractionToPercent,
+    FromAbsorbance,
+    FromKubelkaMunk,
     Gaussian,
+    KubelkaMunk,
     Normalize,
     NorrisWilliams,
+    PercentToFraction,
     RowL2Normalize,
     SavitzkyGolay,
     SecondDerivative,
+    SimpleScale,
     StandardScale,
+    ToAbsorbance,
 )
 from n4m.roles import Resampler as MethodsResampler
 from nirs4all.controllers import OperatorController, register_controller
@@ -40,6 +51,7 @@ from nirs4all.operators.transforms import Resampler
 from scipy.interpolate import make_interp_spline
 from scipy.ndimage import convolve1d, gaussian_filter1d, uniform_filter1d
 from scipy.signal import savgol_filter
+from scipy.stats import median_abs_deviation
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.preprocessing import (
     FunctionTransformer,
@@ -119,10 +131,65 @@ def norris_williams(X, *, segment, gap, derivative_order, delta, axis):
     return X
 
 
+def standard_normal_variate(X, *, with_mean, with_std, ddof, axis):
+    """Rowwise mean and standard deviation with an identity scale for constant rows."""
+    output = X - X.mean(axis=axis, keepdims=True) if with_mean else X
+    if not with_std:
+        return output
+    scale = X.std(axis=axis, ddof=ddof, keepdims=True)
+    return output / np.where(scale == 0, 1, scale)
+
+
+def robust_normal_variate(X, *, with_center, with_scale, k, axis):
+    """Median-centered MAD, or median absolute magnitude for uncentered fitting."""
+    output = X - np.median(X, axis=axis, keepdims=True) if with_center else X
+    if not with_scale:
+        return output
+    scale = (
+        np.expand_dims(median_abs_deviation(X, axis=axis), axis)
+        if with_center
+        else np.median(np.abs(X), axis=axis, keepdims=True)
+    )
+    return output / np.where(scale == 0, 1, k * scale)
+
+
+def change_ratio_units(X, *, multiplier, axis):
+    return X * multiplier
+
+
+def transmittance_to_absorbance(X, *, is_percent, epsilon, axis):
+    """Base-ten absorbance of positive transmittance, with the indicated lower bound."""
+    fraction = X / 100 if is_percent else X
+    return -np.log10(np.maximum(fraction, epsilon))
+
+
+def absorbance_to_transmittance(X, *, is_percent, axis):
+    return 10.0 ** (-X) * (100 if is_percent else 1)
+
+
+def reflectance_to_km(X, *, is_percent, epsilon, axis):
+    fraction = X / 100 if is_percent else X
+    reflectance = np.clip(fraction, epsilon, 1 - epsilon)
+    return (1 - reflectance) ** 2 / (2 * reflectance)
+
+
+def km_to_reflectance(X, *, is_percent, axis):
+    # The reciprocal form is the physical root of the reflectance quadratic.
+    reflectance = 1 / (1 + X + np.sqrt(X * (X + 2)))
+    return reflectance * (100 if is_percent else 1)
+
+
 REFERENCE_FUNCTIONS = {
     "scipy.ndimage.gaussian_filter1d": gaussian_filter1d,
     "scipy.signal.savgol_filter": savgol_filter,
     "numpy.gradient": gradient,
+    "numpy.mean+numpy.std": standard_normal_variate,
+    "scipy.stats.median_abs_deviation+numpy.median": robust_normal_variate,
+    "numpy.multiply": change_ratio_units,
+    "numpy.log10": transmittance_to_absorbance,
+    "numpy.power": absorbance_to_transmittance,
+    "Kubelka–Munk equation (NumPy)": reflectance_to_km,
+    "Inverse Kubelka–Munk equation (NumPy)": km_to_reflectance,
     "scipy.ndimage.uniform_filter1d+scipy.ndimage.convolve1d": norris_williams,
 }
 
@@ -212,6 +279,15 @@ def sdk_transform(
             "n4m.roles.BaselineCenter": BaselineCenter,
             "n4m.roles.Normalize": Normalize,
             "n4m.roles.RowL2Normalize": RowL2Normalize,
+            "n4m.roles.SNV": SNV,
+            "n4m.roles.RNV": RNV,
+            "n4m.roles.SimpleScale": SimpleScale,
+            "n4m.roles.FractionToPercent": FractionToPercent,
+            "n4m.roles.PercentToFraction": PercentToFraction,
+            "n4m.roles.ToAbsorbance": ToAbsorbance,
+            "n4m.roles.FromAbsorbance": FromAbsorbance,
+            "n4m.roles.KubelkaMunk": KubelkaMunk,
+            "n4m.roles.FromKubelkaMunk": FromKubelkaMunk,
             "n4m.roles.Gaussian": Gaussian,
             "n4m.roles.SavitzkyGolay": SavitzkyGolay,
             "n4m.roles.FirstDerivative": FirstDerivative,
@@ -541,6 +617,8 @@ class TransformProfile:
     binding_params: dict
     reference_versions: dict
     variant: str | None = None
+    input_domain: str | None = None
+    prepare_input: Callable[[np.ndarray], np.ndarray] | None = None
 
     def alternatives(self) -> list[dict]:
         return recipe_alternatives(
@@ -611,7 +689,12 @@ def collect_same_width(
                     "sample_ids": [
                         f"{scenario.id}-{role}-{i + 1}" for i in range(len(values))
                     ],
-                    "x": values.astype(np.float32).tolist(),
+                    "x": np.asarray(
+                        profile.prepare_input(values)
+                        if profile.prepare_input
+                        else values,
+                        dtype=np.float32,
+                    ).tolist(),
                     "x_dtype": "float32",
                     "axis": axis,
                     "axis_unit": UNIT,
@@ -621,6 +704,9 @@ def collect_same_width(
                     ("evaluate", design["x_eval"]),
                 )
             }
+            if profile.input_domain is not None:
+                for block in inputs.values():
+                    block["signal_domain"] = profile.input_domain
             runs = []
             for recipe in alternatives:
                 result, route, elapsed = sdk_transform(
@@ -800,10 +886,163 @@ def collect_spectral(output: Path, core_sdk: Path, node: str) -> None:
     collect_same_width(profiles, output, core_sdk, node)
 
 
+def scatter_witness(X):
+    """Retain a constant row and an isolated spectral outlier in each partition."""
+    output = X.copy()
+    output[0, :] = 2
+    output[1, 3] += 25
+    return output
+
+
+def fraction_signal(X):
+    """Map the generated spectrum monotonically to fractions strictly inside (0, 1)."""
+    return 0.015 + 0.97 * (0.5 + 0.5 * np.tanh(X / 3))
+
+
+def percent_signal(X):
+    return 100 * fraction_signal(X)
+
+
+def collect_scatter_signal(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare fitted scaling, scatter correction and scoped signal conversions."""
+    numpy_version = {"numpy": version("numpy")}
+    scipy_version = {**numpy_version, "scipy": version("scipy")}
+    scatter_domain = "finite spectra with a constant row and an isolated outlier"
+    profiles = [
+        TransformProfile(
+            "preprocessing.scaling.simple_scale",
+            "sklearn.preprocessing.MinMaxScaler",
+            {"feature_range": (0, 1), "clip": False},
+            "n4m.roles.SimpleScale",
+            {},
+            {"scikit_learn": version("scikit-learn")},
+            input_domain="finite spectra with nonconstant calibration columns",
+        )
+    ]
+    for with_mean, with_std, ddof in (
+        (True, True, 0),
+        (True, True, 1),
+        (False, True, 1),
+        (True, False, 0),
+    ):
+        params = {"with_mean": with_mean, "with_std": with_std, "ddof": ddof}
+        profiles.append(
+            TransformProfile(
+                "preprocessing.scatter.snv",
+                "numpy.mean+numpy.std",
+                params,
+                "n4m.roles.SNV",
+                params,
+                numpy_version,
+                f"center-{int(with_mean)}-scale-{int(with_std)}-ddof-{ddof}",
+                scatter_domain,
+                scatter_witness,
+            )
+        )
+    for center, scale in product((False, True), repeat=2):
+        params = {"with_center": center, "with_scale": scale, "k": 1.37}
+        profiles.append(
+            TransformProfile(
+                "preprocessing.scatter.robust_snv",
+                "scipy.stats.median_abs_deviation+numpy.median",
+                params,
+                "n4m.roles.RNV",
+                params,
+                scipy_version,
+                f"center-{int(center)}-scale-{int(scale)}",
+                scatter_domain,
+                scatter_witness,
+            )
+        )
+
+    prefix = "preprocessing.signal_conversion"
+    profiles.extend(
+        [
+            TransformProfile(
+                f"{prefix}.fraction_to_percent",
+                "numpy.multiply",
+                {"multiplier": 100},
+                "n4m.roles.FractionToPercent",
+                {},
+                numpy_version,
+                input_domain="finite dimensionless fraction strictly between 0 and 1",
+                prepare_input=fraction_signal,
+            ),
+            TransformProfile(
+                f"{prefix}.percent_to_fraction",
+                "numpy.multiply",
+                {"multiplier": 0.01},
+                "n4m.roles.PercentToFraction",
+                {},
+                numpy_version,
+                input_domain="finite percentage strictly between 0 and 100",
+                prepare_input=percent_signal,
+            ),
+        ]
+    )
+    for is_percent in (False, True):
+        unit = "percentage in (0, 100)" if is_percent else "fraction in (0, 1)"
+        variant = "percent" if is_percent else "fraction"
+        prepare = percent_signal if is_percent else fraction_signal
+        params = {"is_percent": is_percent}
+        bound = 0.15 if is_percent else 1e-10
+        profiles.extend(
+            [
+                TransformProfile(
+                    f"{prefix}.to_absorbance",
+                    "numpy.log10",
+                    {**params, "epsilon": bound},
+                    "n4m.roles.ToAbsorbance",
+                    {**params, "epsilon": bound, "clip_negative": True},
+                    numpy_version,
+                    variant,
+                    f"positive transmittance {unit}",
+                    prepare,
+                ),
+                TransformProfile(
+                    f"{prefix}.from_absorbance",
+                    "numpy.power",
+                    params,
+                    "n4m.roles.FromAbsorbance",
+                    params,
+                    numpy_version,
+                    variant,
+                    "finite nonnegative base-ten absorbance in (0, 2.5)",
+                    lambda X: 2.5 * fraction_signal(X),
+                ),
+                TransformProfile(
+                    f"{prefix}.kubelka_munk",
+                    "Kubelka–Munk equation (NumPy)",
+                    {**params, "epsilon": bound},
+                    "n4m.roles.KubelkaMunk",
+                    {**params, "epsilon": bound},
+                    numpy_version,
+                    variant,
+                    f"positive reflectance {unit}",
+                    prepare,
+                ),
+                TransformProfile(
+                    f"{prefix}.from_kubelka_munk",
+                    "Inverse Kubelka–Munk equation (NumPy)",
+                    params,
+                    "n4m.roles.FromKubelkaMunk",
+                    params,
+                    numpy_version,
+                    variant,
+                    "finite nonnegative Kubelka–Munk values in (0, 8)",
+                    lambda X: 8 * fraction_signal(X),
+                ),
+            ]
+        )
+    collect_same_width(profiles, output, core_sdk, node)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--profile", choices=["resampler", "scaling", "spectral"], default="resampler"
+        "--profile",
+        choices=["resampler", "scaling", "spectral", "scatter-signal"],
+        default="resampler",
     )
     operation = parser.add_mutually_exclusive_group(required=True)
     operation.add_argument("--out", type=Path)
@@ -843,6 +1082,7 @@ def main() -> None:
         "resampler": collect_resampler,
         "scaling": collect_scaling,
         "spectral": collect_spectral,
+        "scatter-signal": collect_scatter_signal,
     }
     collect_profile[args.profile](args.out, args.core_sdk, args.node)
 

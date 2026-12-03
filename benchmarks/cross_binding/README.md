@@ -159,6 +159,22 @@ prediction in evaluation order. The recorded timing covers one
 `nirs4all.run` call, including the SDK's CV and refit. Use `--replay` to
 verify and rerun each archived recipe.
 
+## Scatter correction and signal conversions in the Python SDK
+
+Select `--profile scatter-signal` to qualify same-width SNV, robust SNV,
+SimpleScale, and six signal conversions in paired Python SDK graphs. SNV and
+robust SNV include constant rows and isolated spectral outliers. SimpleScale
+uses nonconstant calibration columns and compares with a fitted
+scikit-learn MinMaxScaler on the interval [0, 1].
+
+Each conversion archives the physical domain, whether the input or output
+ratio is expressed as a fraction or percentage, and any clipping parameter.
+The references use NumPy ratios, base-ten logarithms and the Kubelka–Munk
+equations. The absorbance comparisons use strictly positive transmittance.
+The inverse conversions use nonnegative absorbance or Kubelka–Munk input.
+The archived axis always denotes spectral position in cm⁻¹, independently
+of the units of the signal values.
+
 ## Timing protocol
 
 Every scheduled cell starts with run #1 as a timed warmstart. If this
