@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "live_filter_reference_v1"
+      operation: "get_mask"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 quantile and standard deviation; SciPy 1.11.4 median_abs_deviation."
+      scenario: "Two seeded skewed calibration sets with one missing target, and independent probes with extreme values and a missing target. IQR, population Z-score, linear percentile and scaled MAD are evaluated with nonzero dispersion."
+      output: "Retained-row mask and sample counts."
+      metric: "Exact retained-row mask and sample/retained/excluded counts."
+      test: "bindings/python/tests/test_live_filter_references.py:test_target_filter_live_numpy"
 bench:
   bench_id: "filters.y_outlier"
   registry_entry: null

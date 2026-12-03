@@ -25,6 +25,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "live_filter_reference_v1"
+      operation: "get_mask"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 singular-value decomposition and regularized quadratic forms."
+      scenario: "Centered tall hat and wide truncated PCA, and uncentered tall hat. Calibration and application use separate matrices. Probe scores lie away from the boundary."
+      output: "Retained-row mask and sample counts."
+      metric: "Exact retained-row mask and counts; threshold atol=1e-12 and rtol=1e-12."
+      test: "bindings/python/tests/test_live_filter_references.py:test_leverage_filter_live_svd"
 bench:
   bench_id: "filters.high_leverage"
   registry_entry: null

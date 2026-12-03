@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "live_filter_reference_v1"
+      operation: "get_mask"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 SVD and independent boolean masks."
+      scenario: "A seeded tall calibration matrix and a finite application set with separate quality-only and leverage-only exclusions. Both any and all exclusion policies are exercised."
+      output: "Retained-row mask and sample counts."
+      metric: "Exact retained-row mask and counts."
+      test: "bindings/python/tests/test_live_filter_references.py:test_composite_filter_live_independent_masks"
 bench:
   bench_id: "filters.composite"
   registry_entry: null

@@ -33,6 +33,14 @@ parity:
       output: "Exact interval boundaries, candidate and selected indices and winning combination ID; candidate RMSE vector."
       metric: "Exact indices and best-combination ID, absolute/relative RMSE vector tolerance 1e-8 for same-solver rounding."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_sipls_replays_exhaustive_sklearn_interval_fixture"
+    - id: "live_exhaustive_oracle_v1"
+      operation: "select"
+      kind: "analytic_original"
+      reference: "Independent exhaustive NumPy 1.26.4 enumeration and scikit-learn 1.4.2 PLSRegression, with SciPy 1.11.4 from the registry lock."
+      scenario: "Three seeded binary64 designs include unequal contiguous fold sizes, short tail intervals, one to three targets and PLS components, and a wide design. Fits scale only the calibration fold. The profile covers disjoint contiguous intervals and finite, nondegenerate fits with separated winners."
+      output: "Interval boundaries, all candidate combinations and pooled held-out RMSEs, winning combination ID and selected feature indices."
+      metric: "Exact indices and winning combination ID; each pooled held-out RMSE has atol=1e-8 and rtol=1e-8."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_sipls_live_exhaustive_interval_oracle"
 bench:
   bench_id: "selection.sipls"
   registry_entry: null

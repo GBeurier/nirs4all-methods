@@ -202,8 +202,6 @@ def test_sipls_replays_exhaustive_sklearn_interval_fixture():
     import json
     from pathlib import Path
 
-    import pls4all
-
     fixture = (
         Path(__file__).resolve().parents[3]
         / "parity/fixtures/synthetic_sipls_interval_combinations_v1.json"
@@ -215,9 +213,14 @@ def test_sipls_replays_exhaustive_sklearn_interval_fixture():
 
     params = case["generator"]["params"]
     data = case["data"]
-    expected = case["expected"]
     train = matrix(data["X"])
     target = matrix(data["Y"])
+    _check_sipls(train, target, params, case["expected"])
+
+
+def _check_sipls(train, target, params, expected) -> float:
+    import pls4all
+
     rows = np.arange(len(train))
     with (
         pls4all.Context() as context,
@@ -240,6 +243,10 @@ def test_sipls_replays_exhaustive_sklearn_interval_fixture():
             combination_size=params["combination_size"],
         )
         try:
+            expected_rmse = np.reshape(
+                expected["rmse_by_combination"]["values"], (1, -1)
+            )
+            actual_rmse = result.matrix("rmse_by_combination")
             for field in (
                 "intervals",
                 "candidate_interval_indices",
@@ -250,8 +257,8 @@ def test_sipls_replays_exhaustive_sklearn_interval_fixture():
                     result.vector_int64(field), expected[field]["values"]
                 )
             np.testing.assert_allclose(
-                result.matrix("rmse_by_combination"),
-                matrix(expected["rmse_by_combination"]),
+                actual_rmse,
+                expected_rmse,
                 rtol=1e-8,
                 atol=1e-8,
             )
@@ -259,8 +266,70 @@ def test_sipls_replays_exhaustive_sklearn_interval_fixture():
                 result.scalar("best_combination_index")
                 == expected["best_combination_index"]["values"][0]
             )
+            return float(np.max(np.abs(actual_rmse - expected_rmse)))
         finally:
             result.close()
+
+
+@pytest.mark.parametrize(
+    ("seed", "rows", "columns", "targets", "components", "folds", "width", "size"),
+    [
+        (101, 29, 13, 1, 1, 4, 3, 1),
+        (202, 34, 17, 2, 2, 5, 4, 2),
+        (303, 19, 26, 3, 3, 3, 5, 3),
+    ],
+    ids=("univariate-short-tail", "bivariate-two-interval", "wide-three-interval"),
+)
+def test_sipls_live_exhaustive_interval_oracle(
+    seed, rows, columns, targets, components, folds, width, size, record_property
+):
+    import json
+    from importlib.metadata import version
+
+    from parity.python_generator.src.pls4all_parity.suites import (
+        _sipls_selection_expected,
+    )
+
+    rng = np.random.default_rng(seed)
+    train = rng.normal(size=(rows, columns))
+    train *= np.linspace(0.5, 3.0, columns)
+    train += np.linspace(-2.0, 4.0, columns)
+    signal = np.column_stack([train[:, 0], train[:, width], train[:, -1]])[:, :targets]
+    target = signal + 0.1 * rng.normal(size=(rows, targets))
+    params = {
+        "n_components": components,
+        "n_splits": folds,
+        "interval_width": width,
+        "combination_size": size,
+    }
+    expected = _sipls_selection_expected(train, target, **params)
+    delta = _check_sipls(train, target, params, expected)
+    record_property(
+        "n4m_case",
+        json.dumps(
+            {
+                "label": f"{targets} targets, {size} intervals, {folds} folds",
+                "seed": seed,
+                "shape": [rows, columns],
+                "reference": {
+                    "name": "Exhaustive interval enumeration with scikit-learn PLSRegression",
+                    "language": "Python",
+                    "version": ", ".join(
+                        f"{dep} {version(dep)}"
+                        for dep in ("numpy", "scipy", "scikit-learn")
+                    ),
+                },
+                "metrics": [
+                    {
+                        "name": "max. absolute RMSE error",
+                        "value": delta,
+                        "tolerance": 1e-8,
+                    },
+                    {"name": "index mismatches", "value": 0, "tolerance": 0},
+                ],
+            }
+        ),
+    )
 
 
 def test_cow_zero_slack_disables_warping_in_two_segments():

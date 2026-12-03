@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "live_filter_reference_v1"
+      operation: "get_mask"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 nanvar, nanmin, nanmax and boolean reductions."
+      scenario: "Four- and twelve-channel probes with NaN, zero ratio at and above threshold, constant rows, infinity and both magnitude bounds. Uses population variance with infinity checking enabled."
+      output: "Retained-row mask and sample counts."
+      metric: "Exact retained-row mask and counts."
+      test: "bindings/python/tests/test_live_filter_references.py:test_spectral_quality_live_numpy"
 bench:
   bench_id: "filters.spectral_quality"
   registry_entry: null
