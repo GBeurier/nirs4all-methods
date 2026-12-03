@@ -64,6 +64,15 @@ categorical uniform-domain variance, constant response refusal, held-out metrics
 strided views, seed reproducibility, repeated fits, invalid input atomicity and
 query-budget refusal.
 
+The qualification profile compares the fitted forest on complete categorical
+factorials to the published variance decomposition evaluated by uniform finite
+sums in NumPy. Replication and held-out grid predictions check that the fitted
+trees retain the planted response before comparing their variance components.
+This isolates the integration from differences in forest training. Comparison
+to another forest implementation would also require equivalent bootstrap
+sampling, splits and random-number streams, even if both use the same rfr
+library.
+
 Seed repeatability is defined within the same compiled artifact. C++ standard
 library random-distribution implementations may differ between toolchains;
 native/WASM qualification uses mathematical decomposition oracles and numerical

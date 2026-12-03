@@ -439,6 +439,10 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
     try:
         dedicated_path = directory / "dedicated" / DEDICATED_ARTIFACT
         dedicated_report = verify_dedicated_bindings(dedicated_path, revision)
+        qualified.update(
+            method for method, profiles in dedicated_report["scientific_profiles"].items()
+            if profiles and method in catalog
+        )
         dedicated_check = {"sha256": hashlib.sha256(dedicated_path.read_bytes()).hexdigest(),
                            "cell_count": len(dedicated_report["cells"])}
     except (OSError, KeyError, TypeError, ValueError) as exc:

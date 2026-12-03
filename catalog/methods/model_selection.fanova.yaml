@@ -19,6 +19,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "uniform_factorial_integration_v1"
+      operation: "fit_integrate"
+      kind: "independent_reference"
+      reference: "Independent NumPy integration of the conditional expectations and variance components in Hutter, Hoos and Leyton-Brown (2014), https://proceedings.mlr.press/v32/hutter14.html. Complete categorical designs give a known tree prediction surface."
+      scenario: "Complete 2x3x2 categorical grids at two random seeds, with mixed main and pair effects and with or without a three-way term."
+      output: "All first- and second-order fractions, remainder, total variance and held-out predictions as measured by validation RMSE."
+      metric: "Absolute tolerance 2e-12 and exact informative-tree count."
+      test: "bindings/python/tests/test_catalog_optional_analysis.py:test_fanova_uniform_factorial_integration"
 bench:
   bench_id: "model_selection.fanova"
   registry_entry: null

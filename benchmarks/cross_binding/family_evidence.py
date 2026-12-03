@@ -274,10 +274,14 @@ def declared_python_results() -> list[dict]:
 
     import yaml
 
+    from benchmarks.cross_binding.qualify_dedicated_bindings import OPTIONAL_BACKENDS
+
     accepted = {"analytic_witness", "analytic_original", "independent_reference", "frozen_output", "self_regression"}
     declarations = []
     for path in sorted((REPO / "catalog/methods").glob("*.yaml")):
         method = yaml.safe_load(path.read_bytes())
+        if method["method_id"] in OPTIONAL_BACKENDS:
+            continue
         for profile in method.get("parity", {}).get("profiles", []):
             test = profile.get("test", "")
             if test.startswith("bindings/python/tests/") and profile["kind"] in accepted:

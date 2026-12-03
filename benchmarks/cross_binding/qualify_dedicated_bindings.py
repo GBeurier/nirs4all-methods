@@ -6,6 +6,7 @@ import argparse
 import ctypes
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -74,6 +75,64 @@ OPTIONAL_BACKENDS = {
     "model_selection.fanova": "n4m_fanova_backend_available_v1",
     "model_selection.mixed_effects": "n4m_mixed_effects_backend_available_v1",
 }
+
+
+def optional_scientific_profiles(enabled_native: list[str]) -> dict[str, list[dict]]:
+    """Select the scientific pytest nodes assigned to an enabled native route."""
+    return {
+        method["method_id"]: [
+            {
+                **{key: profile[key] for key in ("id", "operation", "test", "kind")},
+                "fixtures": method["parity"].get("fixtures", [])
+                if profile["kind"] == "frozen_output"
+                else [],
+            }
+            for profile in method["parity"].get("profiles", [])
+        ]
+        for method in load_methods()
+        if OPTIONAL_BACKENDS.get(method["method_id"]) in enabled_native
+    }
+
+
+def _pytest_node(profile: dict) -> str:
+    return profile["test"].replace(":", "::", 1)
+
+
+def verify_optional_scientific_profiles(
+    root: Path, data: dict, enabled: list[str]
+) -> None:
+    expected = optional_scientific_profiles(enabled)
+    if data["scientific_profiles"] != expected:
+        raise ValueError(
+            "Dedicated scientific profile declarations do not match the catalog"
+        )
+    expected_fixtures = {
+        fixture
+        for profiles in expected.values()
+        for profile in profiles
+        for fixture in profile["fixtures"]
+    }
+    if data["scientific_fixtures"].keys() != expected_fixtures:
+        raise ValueError(
+            "Dedicated scientific fixture inventory does not match the catalog"
+        )
+    for fixture, artifact_info in data["scientific_fixtures"].items():
+        recorded = verify_artifact(root, artifact_info)
+        if recorded.read_bytes() != (ROOT / fixture).read_bytes():
+            raise ValueError(f"Dedicated scientific fixture bytes differ: {fixture}")
+    for method, profiles in expected.items():
+        receipt = data["receipts"][f"python_{method}"]
+        log = verify_artifact(root, receipt["log"]).read_text(encoding="utf-8")
+        for profile in profiles:
+            node = _pytest_node(profile)
+            if node not in receipt["command"] or not re.search(
+                rf"^{re.escape(node)}(?:\[[^\n]+\])? PASSED\b",
+                log,
+                re.MULTILINE,
+            ):
+                raise ValueError(
+                    f"Missing enabled execution of scientific profile: {method}/{profile['id']}"
+                )
 
 
 def expected_routes() -> dict[tuple[str, str], str]:
@@ -187,6 +246,7 @@ def verify_dedicated_bindings(
         verify_artifact(root, receipt["stderr"])
         if receipt["exit"] != 0:
             raise ValueError("Unsuccessful dedicated binding test")
+    verify_optional_scientific_profiles(root, data, data["optional_backends"]["native"])
     return data
 
 
@@ -295,6 +355,16 @@ def main() -> int:
     enabled_native = [
         symbol for symbol in OPTIONAL_BACKENDS.values() if getattr(library, symbol)()
     ]
+    scientific_profiles = optional_scientific_profiles(enabled_native)
+    scientific_fixtures = {
+        fixture: artifact(out, ROOT / fixture)
+        for profiles in scientific_profiles.values()
+        for profile in profiles
+        for fixture in profile["fixtures"]
+    }
+    for _, route, methods, command in jobs:
+        if route == "python" and (profiles := scientific_profiles.get(methods[0])):
+            command.extend(["-vv", *(_pytest_node(profile) for profile in profiles)])
     r_dll = Path(
         capture(
             [
@@ -384,6 +454,8 @@ def main() -> int:
         "source_revision": capture(["git", "rev-parse", "HEAD"]),
         "source_status": capture(["git", "status", "--short"]),
         "runtime_packages": runtime_packages,
+        "scientific_profiles": scientific_profiles,
+        "scientific_fixtures": scientific_fixtures,
         "optional_backends": {"native": enabled_native, "js_wasm": enabled_wasm},
         "native": {**artifact(out, native), "revision": revision},
         "wasm": {**artifact(out, ROOT / "bindings/js/dist/n4m.wasm"), **wasm},

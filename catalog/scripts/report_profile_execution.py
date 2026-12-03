@@ -206,6 +206,30 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                 for row in binding_data["cells"]:
                     if row["status"] in {"pass", "baseline"}:
                         binding_variants[row["method_id"]].add(row["route"])
+                if name == DEDICATED:
+                    for method, profiles in binding_data.get("scientific_profiles", {}).items():
+                        evidence = catalog[method]["evidence"]
+                        for profile in profiles:
+                            source = {**profile, "source_kind": profile["kind"]}
+                            matched = profile_id(evidence, source, {})
+                            observations[method].append(
+                                {
+                                    "artifact": name,
+                                    "operation": profile["operation"],
+                                    "scenario_id": profile["id"],
+                                    "scenario_ids": None,
+                                    "source_kind": profile["kind"],
+                                    "matched_profile_id": matched,
+                                    "direct_reference": matched is not None
+                                    and profile["kind"] in {"independent_reference", "frozen_output"},
+                                    "required": True,
+                                    "variants": ["python"],
+                                    "registry_id": None,
+                                    "test": {"path": profile["test"]},
+                                    "recorded_status": "pass",
+                                    "status": "pass",
+                                }
+                            )
         if artifacts.get(name, {}).get("status") != "matching":
             errors.append(f"A verified {name} receipt is required for release")
     variant_path = directory / REGISTRY_VARIANTS

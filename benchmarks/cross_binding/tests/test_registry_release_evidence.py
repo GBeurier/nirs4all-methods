@@ -279,7 +279,7 @@ def test_registry_audit_keeps_unverified_pass_visible_without_qualifying(
     monkeypatch.setattr(gate, "verify_binding_roles", lambda *_, **__: {
         "cells": [], "routes": {}, "dedicated_catalog_routes": [],
     })
-    monkeypatch.setattr(gate, "verify_dedicated_bindings", lambda *_, **__: {"cells": []})
+    monkeypatch.setattr(gate, "verify_dedicated_bindings", lambda *_, **__: {"cells": [], "scientific_profiles": {}})
     monkeypatch.setattr(gate, "verify_registry_variants", lambda *_, **__: [])
     (tmp_path / gate.BINDING_ARTIFACT).write_text("{}", encoding="utf-8")
     (tmp_path / "dedicated").mkdir()
