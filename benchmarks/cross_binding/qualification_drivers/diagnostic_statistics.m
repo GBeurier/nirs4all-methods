@@ -144,6 +144,17 @@ expect_refusal(@() n4m.energy_distance([1; 2^33], [0, 1], 2));
 fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.energy_distance %.17g\n', max_error);
 fprintf('N4M_DIAGNOSTIC_PASS diagnostics.energy_distance\n');
 
+linear = fixture.linear_shap;
+actual = n4m.linear_shap(linear.x, linear.coefficients, linear.reference, linear.intercept, linear.groups);
+assert(isequal(actual.attributions, linear.attributions));
+assert(isequal(actual.expected, linear.expected));
+assert(isequal(actual.predictions, linear.predictions));
+max_error = max(abs([actual.attributions(:) - linear.attributions(:); ...
+    actual.expected(:) - linear.expected(:); actual.predictions(:) - linear.predictions(:)]));
+expect_refusal(@() n4m.linear_shap(linear.x, linear.coefficients, linear.reference, linear.intercept, [0, 0, 2]));
+fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.explain.linear_shap %.17g\n', max_error);
+fprintf('N4M_DIAGNOSTIC_PASS diagnostics.explain.linear_shap\n');
+
 end
 
 function max_error = verify_adjustment(adjust, p_values, expected)

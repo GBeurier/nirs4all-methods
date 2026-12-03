@@ -143,3 +143,19 @@ stopifnot(max_error <= 1e-14, actual$conservative_p_value == energy$p_value,
           inherits(try(energy_distance(matrix(c(1, 2^33)), 0:1, 2), silent = TRUE), "try-error"))
 cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.energy_distance %.17g\n", max_error))
 cat("N4M_DIAGNOSTIC_PASS diagnostics.energy_distance\n")
+
+linear <- fixture$linear_shap
+x <- matrix_rows(linear$x)
+coefficients <- matrix_rows(linear$coefficients)
+actual <- linear_shap(x, coefficients, linear$reference, linear$intercept, linear$groups)
+expected_attributions <- array(0, c(nrow(x), 2L, ncol(coefficients)))
+for (row in seq_len(nrow(x))) expected_attributions[row, , ] <- matrix_rows(linear$attributions[[row]])
+stopifnot(identical(dim(actual$attributions), dim(expected_attributions)))
+max_error <- max(abs(actual$attributions - expected_attributions),
+                 abs(actual$expected - matrix_rows(linear$expected)),
+                 abs(actual$predictions - matrix_rows(linear$predictions)))
+stopifnot(max_error == 0,
+          inherits(try(linear_shap(x, coefficients, linear$reference, linear$intercept, c(0, 0, 2)),
+                       silent = TRUE), "try-error"))
+cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.explain.linear_shap %.17g\n", max_error))
+cat("N4M_DIAGNOSTIC_PASS diagnostics.explain.linear_shap\n")

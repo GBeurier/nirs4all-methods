@@ -29,6 +29,7 @@ macro_rules! n4m_symbols {
             n4m_outlier_detection_spectral_quality_create(out: *mut *mut QualityRaw, nan_ratio: f64, zero_ratio: f64, variance: f64, use_max: i32, max_value: f64, use_min: i32, min_value: f64, check_inf: i32) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_outlier_detection_spectral_quality_destroy(handle: *mut QualityRaw) -> () => ();
             n4m_component_normalize_loss_v1(values: *const f64, baselines: *const f64, n: i64, output: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_explain_linear_v1(ctx: *mut ContextRaw, input: *const MatrixView, coefficients: *const MatrixView, intercept: *const f64, reference: *const f64, groups: *const i64, n_groups: i64, attributions: *mut f64, attributions_size: i64, expected: *mut f64, expected_size: i64, predictions: *mut f64, predictions_size: i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_stats_energy_distance(ctx: *mut ContextRaw, input: *const MatrixView, groups: *const i64, n_groups: i32, permutations: i32, seed: u64, energy: *mut f64, energy_bounds: *mut f64, mean_distances: *mut f64, summary: *mut f64, counts: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_stats_factor_association_exact(ctx: *mut ContextRaw, factor_codes: *const i64, targets: *const f64, n: i64, categorical: i32, max_arrangements: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_stats_correlation_test(ctx: *mut ContextRaw, x: *const f64, y: *const f64, n: i64, method: i32, draws: i32, seed: u64, values: *mut f64, counts: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;

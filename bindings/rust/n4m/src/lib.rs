@@ -323,6 +323,22 @@ extern "C" {
         output: *mut f64,
     ) -> i32;
 
+    fn n4m_explain_linear_v1(
+        ctx: *mut ContextRaw,
+        input: *const MatrixView,
+        coefficients: *const MatrixView,
+        intercept: *const f64,
+        reference: *const f64,
+        groups: *const i64,
+        n_groups: i64,
+        attributions: *mut f64,
+        attributions_size: i64,
+        expected: *mut f64,
+        expected_size: i64,
+        predictions: *mut f64,
+        predictions_size: i64,
+    ) -> i32;
+
     fn n4m_stats_energy_distance(
         ctx: *mut ContextRaw,
         input: *const MatrixView,
@@ -1215,6 +1231,7 @@ c_enum!(TrialStatus { Running=0, Completed=1, Pruned=2, Failed=3, Cancelled=4 })
 
 pub mod decomposition;
 pub mod diagnostics;
+pub mod explain;
 pub mod filters;
 use filters::{CompositeRaw, FilterStats, LeverageRaw, QualityRaw};
 pub mod multimodal;

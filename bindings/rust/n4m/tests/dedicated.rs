@@ -640,3 +640,58 @@ fn energy_distance() {
     assert_eq!(error.kind, n4m::ErrorKind::Unsupported);
     println!("N4M_DIAGNOSTIC_DELTA diagnostics.energy_distance {max_error:.17e}");
 }
+
+#[test]
+fn linear_shap() {
+    use n4m::explain::linear_shap;
+
+    fn numbers(node: &serde_json::Value, out: &mut Vec<f64>) {
+        if let Some(items) = node.as_array() {
+            for item in items {
+                numbers(item, out);
+            }
+        } else {
+            out.push(node.as_f64().unwrap());
+        }
+    }
+
+    print_runtime();
+    let fixture = diagnostic_fixture();
+    let case = &fixture["linear_shap"];
+    let vector = |key: &str| {
+        let mut out = Vec::new();
+        numbers(&case[key], &mut out);
+        out
+    };
+    let x = vector("x");
+    let coefficients = vector("coefficients");
+    let x = MatrixRef::row_major(&x, 2, 3).unwrap();
+    let coef = MatrixRef::row_major(&coefficients, 3, 2).unwrap();
+    let reference = vector("reference");
+    let intercept = vector("intercept");
+    let groups = case["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|code| code.as_i64().unwrap())
+        .collect::<Vec<_>>();
+    let ctx = n4m::Context::new().unwrap();
+    let actual = linear_shap(&ctx, x, coef, &reference, Some(&intercept), Some((&groups, 2))).unwrap();
+    assert_eq!(actual.n_groups, 2);
+    assert_eq!((actual.expected.rows, actual.expected.cols), (2, 2));
+    assert_eq!((actual.predictions.rows, actual.predictions.cols), (2, 2));
+    let mut max_error: f64 = 0.0;
+    for (values, key) in [
+        (actual.attributions, "attributions"),
+        (actual.expected.data, "expected"),
+        (actual.predictions.data, "predictions"),
+    ] {
+        let expected = vector(key);
+        assert_eq!(values, expected);
+        for (value, wanted) in values.iter().zip(expected) {
+            max_error = max_error.max((value - wanted).abs());
+        }
+    }
+    assert!(linear_shap(&ctx, x, coef, &reference, None, Some((&[0, 0, 2], 3))).is_err());
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.explain.linear_shap {max_error:.17e}");
+}

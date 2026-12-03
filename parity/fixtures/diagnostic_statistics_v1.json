@@ -42,6 +42,16 @@
     "baselines": [2, 2, 4, 8],
     "expected": [0, 1.5, 2, 0.125]
   },
+  "linear_shap": {
+    "x": [[2, 4, 0], [0, 2, 3]],
+    "coefficients": [[2, -1], [1, 3], [-2, 4]],
+    "reference": [1, 2, 1],
+    "intercept": [0.5, -1],
+    "groups": [0, 1, 0],
+    "attributions": [[[4, -5], [2, 6]], [[-6, 9], [0, 0]]],
+    "expected": [[2.5, 8], [2.5, 8]],
+    "predictions": [[8.5, 9], [-3.5, 17]]
+  },
   "energy_distance": {
     "reference": "3-4-5 rectangle with exact distance means; sum over NumPy PCG64 label permutations.",
     "x": [[0, 0], [0, 4], [3, 0], [3, 4]],

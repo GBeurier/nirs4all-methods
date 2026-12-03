@@ -4,6 +4,7 @@
 
 #include "mex.h"
 #include "n4m/component_analysis.h"
+#include "n4m/explain.h"
 #include "n4m/n4m.h"
 
 static void finish(n4m_context_t* ctx, n4m_status_t status) {
@@ -279,12 +280,67 @@ static mxArray* energy_distance(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* linear_shap(const mxArray* const inputs[]) {
+    const mxArray *x = inputs[0], *coef = inputs[1], *reference = inputs[2],
+                  *intercept = inputs[3], *groups = inputs[4];
+    const mwSize rows = mxGetM(x), features = mxGetN(x), outputs = mxGetN(coef);
+    const mwSize count = cluster_count(inputs[5]);
+    const int with_intercept = !mxIsEmpty(intercept), with_groups = !mxIsEmpty(groups);
+    if (!mxIsDouble(x) || mxIsComplex(x) || mxIsSparse(x) || mxGetNumberOfDimensions(x) != 2 ||
+        !mxIsDouble(coef) || mxIsComplex(coef) || mxIsSparse(coef) || mxGetNumberOfDimensions(coef) != 2 ||
+        rows == 0 || features == 0 || outputs == 0 || mxGetM(coef) != features ||
+        !mxIsDouble(reference) || !is_vector(reference) || mxGetNumberOfElements(reference) != features ||
+        (with_intercept && (!mxIsDouble(intercept) || !is_vector(intercept) ||
+                           mxGetNumberOfElements(intercept) != outputs)) ||
+        count < 1 || count > features ||
+        (with_groups ? (!mxIsInt64(groups) || !is_vector(groups) ||
+                        mxGetNumberOfElements(groups) != features) : count != features))
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Incompatible linear SHAP inputs");
+    const uint64_t max_cells = SIZE_MAX / sizeof(double);
+    if ((uint64_t)rows > max_cells / (uint64_t)outputs / (uint64_t)count)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Linear SHAP attribution dimensions overflow");
+    const int64_t n_predictions = (int64_t)rows * outputs;
+    const int64_t n_attributions = n_predictions * count;
+    int64_t* codes = with_groups ? copy_labels(groups, (size_t)features) : NULL;
+    const n4m_matrix_view_t x_view = {mxGetPr(x), rows, features, 1, rows, N4M_DTYPE_F64, 0};
+    const n4m_matrix_view_t coef_view = {mxGetPr(coef), features, outputs, 1, features, N4M_DTYPE_F64, 0};
+
+    const mwSize dims[] = {outputs, count, rows};
+    mxArray* attributions = mxCreateNumericArray(3, dims, mxDOUBLE_CLASS, mxREAL);
+    mxArray* expected = mxCreateDoubleMatrix(outputs, rows, mxREAL);
+    mxArray* predictions = mxCreateDoubleMatrix(outputs, rows, mxREAL);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_explain_linear_v1(ctx, &x_view, &coef_view,
+                                      with_intercept ? mxGetPr(intercept) : NULL, mxGetPr(reference),
+                                      codes, count, mxGetPr(attributions), n_attributions,
+                                      mxGetPr(expected), n_predictions, mxGetPr(predictions), n_predictions);
+    mxFree(codes);
+    if (status != N4M_OK) {
+        mxDestroyArray(attributions);
+        mxDestroyArray(expected);
+        mxDestroyArray(predictions);
+    }
+    finish(ctx, status);
+    const char* names[] = {"attributions", "expected", "predictions"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 3, names);
+    mxSetFieldByNumber(result, 0, 0, attributions);
+    mxSetFieldByNumber(result, 0, 1, expected);
+    mxSetFieldByNumber(result, 0, 2, predictions);
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
-    if (nlhs != 1 || nrhs < 2 || nrhs > 6 || !mxIsChar(prhs[0]) ||
+    if (nlhs != 1 || nrhs < 2 || nrhs > 7 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "linshap") == 0 && nrhs == 7) {
+        plhs[0] = linear_shap(prhs + 1);
+        return;
+    }
     if (strcmp(operation, "energy") == 0 && nrhs == 6) {
         plhs[0] = energy_distance(prhs + 1);
         return;

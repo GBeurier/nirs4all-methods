@@ -101,3 +101,23 @@ energy_distance <- function(x, groups, n_groups, permutations = 0L, seed = 0L) {
   .Call(r_n4m_energy_distance, x, diagnostic_numeric_vector(groups),
         as.integer(n_groups), as.integer(permutations), seed)
 }
+
+linear_shap <- function(x, coefficients, reference, intercept = NULL,
+                        feature_group = NULL,
+                        n_groups = if (is.null(feature_group)) ncol(x) else max(feature_group) + 1) {
+  if (!is.matrix(x) || !is.numeric(x) || !is.matrix(coefficients) || !is.numeric(coefficients) ||
+      !is.numeric(n_groups) || length(n_groups) != 1L || !is.finite(n_groups) ||
+      n_groups < 1 || n_groups > ncol(x) || n_groups != trunc(n_groups)) {
+    stop("Expected numeric input and coefficient matrices and a valid group count", call. = FALSE)
+  }
+  storage.mode(x) <- "double"
+  storage.mode(coefficients) <- "double"
+  result <- .Call(r_n4m_linear_shap, x, coefficients, diagnostic_numeric_vector(reference),
+                  if (is.null(intercept)) NULL else diagnostic_numeric_vector(intercept),
+                  if (is.null(feature_group)) NULL else diagnostic_numeric_vector(feature_group),
+                  as.integer(n_groups))
+  result$attributions <- aperm(result$attributions, c(3, 2, 1))
+  result$expected <- t(result$expected)
+  result$predictions <- t(result$predictions)
+  result
+}

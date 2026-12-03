@@ -5,6 +5,7 @@
 // hand-built ensemble, grouping helpers and boundary validation.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
     explainModel, groupsFixedWidth, groupsFromRanges, linearShap, loadModule,
     N4mError, summarizeAttributions, treeShap,
@@ -20,6 +21,26 @@ const close = (actual, expected, tol, label) => {
             `${label}[${i}]: ${actual[i]} != ${expected[i]}`);
     }
 };
+
+{
+    const fixture = JSON.parse(readFileSync(
+        new URL("../../../parity/fixtures/diagnostic_statistics_v1.json", import.meta.url), "utf8",
+    )).linear_shap;
+    const result = linearShap({
+        X: matrix(2, 3, fixture.x.flat()),
+        coefficients: matrix(3, 2, fixture.coefficients.flat()),
+        reference: Float64Array.from(fixture.reference),
+        intercept: Float64Array.from(fixture.intercept),
+        grouping: { featureGroup: Int32Array.from(fixture.groups), nGroups: 2 },
+    });
+    let maxError = 0;
+    for (const key of ["attributions", "expected", "predictions"]) {
+        const expected = fixture[key].flat(Infinity);
+        close(result[key], expected, 0, key);
+        maxError = Math.max(maxError, ...result[key].map((value, i) => Math.abs(value - expected[i])));
+    }
+    console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.explain.linear_shap ${maxError}`);
+}
 
 // ---- linear model: permutation SHAP is exact for additive functions ---------
 const nFeatures = 6;

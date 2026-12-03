@@ -101,6 +101,7 @@ DIAGNOSTIC_TESTS = {
     "diagnostics.bh_adjust": "bh_adjust",
     "diagnostics.cluster_jaccard_matrix": "cluster_jaccard_matrix",
     "diagnostics.correlation_test": "correlation_test",
+    "diagnostics.explain.linear_shap": "linear_shap",
     "diagnostics.energy_distance": "energy_distance",
     "diagnostics.factor_association_exact": "factor_association_exact",
     "diagnostics.group_means": "group_means",

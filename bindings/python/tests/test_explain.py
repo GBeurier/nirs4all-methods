@@ -10,7 +10,9 @@ converters belong to the SDK host.
 
 from __future__ import annotations
 
+import json
 from importlib.metadata import version
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -62,6 +64,20 @@ BG3 = np.array([[0.5, 1.0, 0.0], [-1.0, 0.5, 2.0]])
 
 
 def test_permutation_matches_linear_shap(linear_case):
+    fixture_path = Path(__file__).resolve().parents[3] / "parity/fixtures/diagnostic_statistics_v1.json"
+    case = json.loads(fixture_path.read_bytes())["linear_shap"]
+    grouped = ex.linear_shap(
+        case["x"], case["coefficients"], reference=case["reference"],
+        intercept=case["intercept"], feature_group=case["groups"],
+    )
+    fields = ("attributions", "expected", "predictions")
+    max_error = 0.0
+    for field in fields:
+        actual = getattr(grouped, field)
+        np.testing.assert_array_equal(actual, case[field])
+        max_error = max(max_error, np.max(np.abs(actual - case[field])))
+    print(f"N4M_DIAGNOSTIC_DELTA diagnostics.explain.linear_shap {max_error:.17g}")
+
     w, b, X, background = linear_case
     seen = []
     result = ex.explain(

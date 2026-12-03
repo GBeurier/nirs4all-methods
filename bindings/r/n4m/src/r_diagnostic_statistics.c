@@ -7,6 +7,7 @@
 #include <stdio.h>
 
 #include "n4m/component_analysis.h"
+#include "n4m/explain.h"
 #include "n4m/n4m.h"
 
 static void finish(n4m_context_t* ctx, n4m_status_t status) {
@@ -313,5 +314,56 @@ SEXP r_n4m_energy_distance(SEXP x, SEXP groups, SEXP n_groups, SEXP permutations
                                  "undecidable"};
     set_names(result, names, 11);
     UNPROTECT(1);
+    return result;
+}
+
+SEXP r_n4m_linear_shap(SEXP x, SEXP coefficients, SEXP reference, SEXP intercept, SEXP groups,
+                       SEXP n_groups) {
+    if (TYPEOF(x) != REALSXP || TYPEOF(coefficients) != REALSXP ||
+        !Rf_isMatrix(x) || !Rf_isMatrix(coefficients) || TYPEOF(reference) != REALSXP)
+        Rf_error("Expected real matrices and a numeric reference vector");
+    const int* shape = INTEGER(Rf_getAttrib(x, R_DimSymbol));
+    const int* coef_shape = INTEGER(Rf_getAttrib(coefficients, R_DimSymbol));
+    const int rows = shape[0], features = shape[1], outputs = coef_shape[1];
+    const int count = Rf_asInteger(n_groups);
+    if (rows < 1 || features < 1 || outputs < 1 || coef_shape[0] != features ||
+        XLENGTH(reference) != features || count < 1 || count > features ||
+        (groups == R_NilValue ? count != features : XLENGTH(groups) != features) ||
+        (intercept != R_NilValue && (TYPEOF(intercept) != REALSXP || XLENGTH(intercept) != outputs)))
+        Rf_error("Incompatible linear SHAP inputs");
+    const int64_t n_predictions = (int64_t)rows * outputs;
+    if (n_predictions > R_XLEN_T_MAX / count)
+        Rf_error("Linear SHAP attribution dimensions exceed the R vector limit");
+    const int64_t n_attributions = n_predictions * count;
+    const int64_t* codes = groups == R_NilValue ? NULL : label_data(groups);
+    const double* bias = intercept == R_NilValue ? NULL : REAL(intercept);
+    const double* baseline = REAL(reference);
+    const n4m_matrix_view_t x_view = {REAL(x), rows, features, 1, rows, N4M_DTYPE_F64, 0};
+    const n4m_matrix_view_t coef_view = {REAL(coefficients), features, outputs, 1, features,
+                                        N4M_DTYPE_F64, 0};
+
+    /* The R wrapper permutes the row-major ABI results into R dimension order. */
+    SEXP dims = PROTECT(Rf_allocVector(INTSXP, 3));
+    INTEGER(dims)[0] = outputs;
+    INTEGER(dims)[1] = count;
+    INTEGER(dims)[2] = rows;
+    SEXP attributions = PROTECT(Rf_allocArray(REALSXP, dims));
+    SEXP expected = PROTECT(Rf_allocMatrix(REALSXP, outputs, rows));
+    SEXP predictions = PROTECT(Rf_allocMatrix(REALSXP, outputs, rows));
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_explain_linear_v1(ctx, &x_view, &coef_view, bias, baseline, codes, count,
+                                      REAL(attributions), n_attributions,
+                                      REAL(expected), n_predictions,
+                                      REAL(predictions), n_predictions);
+    finish(ctx, status);
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 3));
+    SET_VECTOR_ELT(result, 0, attributions);
+    SET_VECTOR_ELT(result, 1, expected);
+    SET_VECTOR_ELT(result, 2, predictions);
+    const char* const names[] = {"attributions", "expected", "predictions"};
+    set_names(result, names, 3);
+    UNPROTECT(5);
     return result;
 }
