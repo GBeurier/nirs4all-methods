@@ -1,0 +1,568 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Run typed diagnostic alternatives through a registered Python SDK controller."""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import importlib.metadata
+import json
+import platform
+import sys
+import warnings
+from collections import defaultdict
+from contextlib import redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import perf_counter
+
+import nirs4all
+import numpy as np
+from n4m import component_analysis, explain
+from n4m._ffi import lib, library_path
+from n4m.metrics import preflight
+from nirs4all.controllers import OperatorController, register_controller
+from nirs4all.data.dataset import SpectroDataset
+from threadpoolctl import threadpool_limits
+
+from benchmarks.cross_binding import live_preflight_cases
+from benchmarks.cross_binding.diagnostics_live_evidence import (
+    INTEGER_FIELDS,
+    PINS,
+    cases,
+    declaration,
+    fanova_cases,
+    mixed_cases,
+    tree_cases,
+    versions,
+)
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    compare_diagnostic_outputs,
+    diagnostic_fields,
+    read_archive,
+    recipe_alternatives,
+    write_json,
+)
+from benchmarks.cross_binding.qualify_binding_roles import capture
+from benchmarks.cross_binding.qualify_predict import digest
+
+NODE = "qualification_diagnostic"
+BINDING = "Methods Python binding"
+SCOPE = "Python SDK registered qualification controller"
+MODE = "in-n4a"
+REF_GENERATORS = {
+    **{generator.__name__: generator for generator in live_preflight_cases.CASES},
+    "pca_resolved": live_preflight_cases.pca,
+    "tree_shap": tree_cases,
+    "fanova": fanova_cases,
+    "mixed": mixed_cases,
+}
+ROLES = {
+    "tree_shap": {"fit": ("train_X", "train_Y"), "evaluate": ("X", None)},
+    "fanova": {"fit": ("X", "Y"), "evaluate": ("validation_X", "validation_Y")},
+    "mixed": {"fit": ("X", "Y")},
+}
+
+
+def tensor(value) -> dict:
+    array = np.asarray(value)
+    flat = array.ravel().tolist()
+    if array.dtype.kind == "f":
+        if np.isinf(array).any():
+            raise ValueError("Infinite diagnostic array")
+        flat = [value if np.isfinite(value) else None for value in flat]
+    return {"dtype": array.dtype.name, "shape": list(array.shape), "values": flat}
+
+
+def decode_tensor(field: dict) -> np.ndarray:
+    return np.asarray(field["values"], dtype=field["dtype"]).reshape(field["shape"])
+
+
+def primary_roles(entry: str) -> dict:
+    return ROLES.get(entry, {"fit": ("X", None)})
+
+
+def archived_inputs(label: str, entry: str, inputs: dict) -> dict:
+    roles = primary_roles(entry)
+    primary = {key for names in roles.values() for key in names if key is not None}
+    return {
+        **{
+            role: {
+                "sample_ids": [
+                    f"{label}-{role}-{i + 1}" for i in range(len(inputs[x_name]))
+                ],
+                "x": tensor(inputs[x_name]),
+                **({"y": tensor(inputs[y_name])} if y_name else {}),
+            }
+            for role, (x_name, y_name) in roles.items()
+        },
+        "auxiliary": {
+            key: tensor(value) for key, value in inputs.items() if key not in primary
+        },
+    }
+
+
+def binding(entry: str, data: dict, params: dict) -> dict:
+    x = data["X"]
+    if entry == "tree_shap":
+        ensemble = explain.TreeEnsemble(
+            tree_offsets=data["offsets"],
+            feature=data["feature"],
+            threshold=data["threshold"],
+            left=data["left"],
+            right=data["right"],
+            cover=data["cover"],
+            value=data["value"],
+            n_outputs=1,
+            base_offset=[params["base"]],
+            tree_scale=params["scale"],
+        )
+        result = explain.tree_shap(x, ensemble)
+        return {
+            "attributions": result.attributions[:, :, 0],
+            "expected": result.expected[:, 0],
+            "predictions": result.predictions[:, 0],
+        }
+    if entry == "fanova":
+        result = component_analysis.fanova(
+            x,
+            data["Y"],
+            data["types"],
+            data["domain"],
+            n_trees=16,
+            min_samples_leaf=1,
+            max_depth=8,
+            seed=params["seed"],
+            X_valid=data["validation_X"],
+            y_valid=data["validation_Y"],
+        )
+        if result["state"] != "ready":
+            raise ValueError(result)
+        info = result["diagnostics"]
+        return {
+            "main_fractions": [row["fraction"] for row in result["feature_importance"]],
+            "pair_fractions": [row["fraction"] for row in result["interactions"]],
+            "informative_trees": info["informative_trees"],
+            "total_variance": info["total_variance_mean"],
+            "remaining_fraction": info["remaining_fraction"],
+            "validation_rmse": info["validation_rmse"],
+        }
+    if entry == "mixed":
+        result = component_analysis.mixed_effects(
+            x,
+            data["Y"],
+            data["group_matrix"],
+            reml=bool(params["reml"]),
+            tolerance=1e-10,
+            max_evaluations=3000,
+        )
+        if result["state"] != "ready":
+            raise ValueError(result)
+        return {
+            **{
+                name: result[name]
+                for name in ("beta", "variances", "covariance", "standard_errors")
+            },
+            "log_likelihood": result["diagnostics"]["log_likelihood"],
+        }
+    if entry == "pca_resolved":
+        result = preflight.pca(x, params["components"])
+        return {
+            "scores": result.scores,
+            "loadings": result.loadings,
+            "eigenvalues": result.eigenvalues,
+            "moments": result.full_moments,
+            "resolution": result.resolution,
+            "unresolved": result.unresolved,
+        }
+    if entry == "repeatability":
+        result = preflight.repeatability(
+            x, data["groups"], valid_mask=data["valid"].astype(bool)
+        )
+        return {
+            "sd": result.pooled_sd,
+            "icc": result.icc,
+            "counts": result.complete_groups,
+            "band_status": result.status,
+        }
+    if entry == "summary":
+        return {"summary": preflight.summary(x, valid_mask=data["valid"].astype(bool))}
+    if entry == "neighbors_and_contrast":
+        groups = data["groups"]
+        result = preflight.nearest_neighbors(
+            x, x, params["neighbors"], query_groups=groups, reference_groups=groups
+        )
+        return {
+            "indices": result.indices,
+            "distances": result.distances,
+            "contrast": preflight.local_contrast(
+                data["targets"],
+                result.indices,
+                groups=groups,
+                categorical=bool(params["categorical"]),
+            ),
+        }
+    if entry == "noise_proxy":
+        result = preflight.noise_proxy(
+            x, params["width"], params["degree"], valid_mask=data["valid"].astype(bool)
+        )
+        return {
+            "noise": result.band_noise,
+            "counts": result.band_counts,
+            "pooled": [result.pooled, result.gain],
+        }
+    if entry == "grouped_snv":
+        result = preflight.snv(x, groups=data["groups"], n_groups=params["n_groups"])
+        return {"normalized": result.values, "rounding": result.error_bounds}
+    if entry == "tolerance_pairs":
+        result = preflight.pairs_within_tolerance(
+            x,
+            params["tolerance"],
+            reference=data["reference"],
+            query_groups=data["q_groups"],
+            reference_groups=data["r_groups"],
+            max_pairs=len(x) * len(data["reference"]),
+        )
+        return {
+            "indices": result.indices,
+            "distances": result.distances,
+            "counts": [result.total_pairs, result.candidate_pairs],
+            "query_flags": result.query_flags,
+            "reference_flags": result.reference_flags,
+        }
+    if entry == "factor_association":
+        result = preflight.factor_association(
+            x,
+            data["groups"],
+            categorical=bool(params["categorical"]),
+            permutations=params["permutations"],
+            seed=params["seed"],
+        )
+        return {"statistics": result[:8], "counts": result[8:]}
+    raise ValueError(f"No public Methods Python binding route for {entry}")
+
+
+def independent(entry: str, label: str, data: dict, params: dict) -> dict:
+    """Run the declared independent generator and verify its SDK input pairing."""
+    for candidate_label, candidate_entry, source, options, result in REF_GENERATORS[
+        entry
+    ]():
+        if (candidate_entry, candidate_label) != (entry, label):
+            continue
+        if data.keys() != source.keys() or params != options:
+            raise ValueError(f"{entry}/{label}: independent scenario inputs differ")
+        for key, array in data.items():
+            np.testing.assert_array_equal(array, source[key], err_msg=key)
+        return result
+    raise ValueError(f"Unknown independent diagnostic scenario {entry}/{label}")
+
+
+def routes(label: str, entry: str, params: dict) -> list[dict]:
+    return recipe_alternatives(
+        {
+            "language": "Python",
+            "profile": "python-sdk-diagnostics-v1",
+            "engine": "legacy",
+            "scope": SCOPE,
+            "pipeline": [{"id": "diagnostic", "kind": "operator"}],
+        },
+        "diagnostic",
+        [
+            {
+                "id": f"python-{role}",
+                "role": role,
+                "implementation": {
+                    "operator": NODE,
+                    "implementation": implementation,
+                    "parameters": params,
+                    "entry": entry,
+                    "label": label,
+                },
+            }
+            for role, implementation in (
+                ("binding", BINDING),
+                ("reference", declaration(entry)[3]),
+            )
+        ],
+    )
+
+
+@register_controller
+class DiagnosticController(OperatorController):
+    captured = None
+
+    @classmethod
+    def matches(cls, step, operator, keyword):
+        return keyword == NODE
+
+    @classmethod
+    def use_multi_source(cls):
+        return True
+
+    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
+        config = step_info.original_step[NODE]
+        node, auxiliary, contract = config["node"], config["auxiliary"], config["data"]
+        entry, label, params = node["entry"], node["label"], node["parameters"]
+        arrays = {key: decode_tensor(value) for key, value in auxiliary.items()}
+        for role, (x_name, y_name) in primary_roles(entry).items():
+            partition = "train" if role == "fit" else "test"
+            selector = context.with_partition(partition).selector
+            expected = contract[role]
+            rows = dataset.metadata(
+                selector, columns=["sample_id", "qualification_x", "qualification_y"]
+            )
+            if rows["sample_id"].to_list() != expected["sample_ids"]:
+                raise ValueError(
+                    f"{entry}/{label}: SDK {role} sample identities differ"
+                )
+            for name, field in ((x_name, "x"), (y_name, "y")):
+                if name is None:
+                    continue
+                stored = expected[field]
+                values = [json.loads(value) for value in rows[f"qualification_{field}"]]
+                arrays[name] = np.asarray(values, dtype=stored["dtype"]).reshape(
+                    stored["shape"]
+                )
+                np.testing.assert_array_equal(
+                    arrays[name], decode_tensor(stored), err_msg=name
+                )
+        implementation = node["implementation"]
+        if implementation == BINDING:
+            output = binding(entry, arrays, params)
+        elif implementation == declaration(entry)[3]:
+            output = independent(entry, label, arrays, params)
+        else:
+            raise ValueError(f"Unsupported diagnostic implementation {implementation}")
+        type(self).captured = {
+            "name": "diagnostic",
+            "kind": "diagnostic_fields",
+            "operation": entry,
+            "fields": {
+                key: tensor(
+                    np.asarray(
+                        value, dtype=np.int64 if key in INTEGER_FIELDS else np.float64
+                    )
+                )
+                for key, value in output.items()
+            },
+        }
+        return context, None
+
+
+def sdk_run(inputs: dict, recipe: dict) -> tuple[dict, dict, float]:
+    [node] = recipe["pipeline"]
+    if (
+        recipe["engine"] != "legacy"
+        or recipe["scope"] != SCOPE
+        or node["operator"] != NODE
+    ):
+        raise ValueError("Unsupported diagnostic SDK recipe")
+    entry = node["entry"]
+    dataset = SpectroDataset(f"{entry}-{node['label']}")
+    roles = primary_roles(entry)
+    for role in roles:
+        block = inputs[role]
+        raw = decode_tensor(block["x"])
+        x = raw.reshape(len(raw), -1)
+        partition = "train" if role == "fit" else "test"
+        dataset.add_samples(x, indexes={"partition": partition}, header_unit="index")
+        # A target is required by the SDK even for operations without a target input.
+        y = (
+            decode_tensor(block["y"])
+            if "y" in block
+            else np.arange(len(raw), dtype=float)
+        )
+        dataset.add_targets(y)
+        # SpectroDataset stores ordinary feature values in binary32. Preserve
+        # qualification precision in sample-aligned SDK metadata.
+        row_x = [json.dumps(tensor(row)["values"], allow_nan=False) for row in x]
+        row_y = [json.dumps(tensor(row)["values"], allow_nan=False) for row in y]
+        metadata = np.column_stack((block["sample_ids"], row_x, row_y))
+        dataset.add_metadata(
+            metadata, ["sample_id", "qualification_x", "qualification_y"]
+        )
+    config = {
+        "node": node,
+        "auxiliary": inputs["auxiliary"],
+        "data": {role: inputs[role] for role in roles},
+    }
+    DiagnosticController.captured = None
+    with (
+        TemporaryDirectory() as work,
+        warnings.catch_warnings(record=True) as caught,
+        redirect_stdout(sys.stderr),
+    ):
+        warnings.simplefilter("always")
+        start = perf_counter()
+        nirs4all.run(
+            [{NODE: config}],
+            dataset,
+            engine=recipe["engine"],
+            workspace_path=work,
+            save_artifacts=False,
+            save_charts=False,
+            refit=False,
+            verbose=0,
+        )
+        elapsed = (perf_counter() - start) * 1000
+    engine = [
+        json.loads(str(warning.message))
+        for warning in caught
+        if warning.category.__name__ == "LegacyEngineUsageWarning"
+    ]
+    if (
+        len(engine) != 1
+        or engine[0]["engine"] != "legacy"
+        or DiagnosticController.captured is None
+    ):
+        raise ValueError(f"{entry}: the SDK did not run the diagnostic extension")
+    return DiagnosticController.captured, engine[0], elapsed
+
+
+def runtime() -> dict:
+    sdk_path = Path(nirs4all.__file__).resolve().parents[1]
+    library = Path(library_path()).resolve()
+    return {
+        "python": platform.python_version(),
+        "sdk": "nirs4all",
+        "sdk_version": nirs4all.__version__,
+        "entrypoint": "nirs4all.run",
+        "sdk_revision": capture(["git", "-C", str(sdk_path), "rev-parse", "HEAD"]),
+        "sdk_source_dirty": bool(
+            capture(["git", "-C", str(sdk_path), "status", "--porcelain"])
+        ),
+        "qualification_revision": capture(["git", "rev-parse", "HEAD"]),
+        "qualification_source_dirty": bool(capture(["git", "status", "--porcelain"])),
+        "methods_revision": ctypes.string_at(lib.n4m_get_git_revision()).decode(),
+        "methods_version": ctypes.string_at(lib.n4m_get_version_string()).decode(),
+        "methods_library_sha256": digest(library.read_bytes()),
+        "scope": SCOPE,
+        "input_transport": "Sample-aligned SDK metadata with exact typed arrays",
+    }
+
+
+def collect_all(out: Path, core_sdk: Path, node: str, selected: set[str]) -> int:
+    out.mkdir(parents=True, exist_ok=False)
+    base_runtime = runtime()
+    grouped = defaultdict(list)
+    for label, entry, arrays, params, _ in cases():
+        # The public Python pca function selects the resolved ABI entry.
+        if entry == "pca" or selected and entry not in selected:
+            continue
+        method = declaration(entry)[0]
+        identifier = f"{entry}-{label}"
+        inputs = archived_inputs(identifier, entry, arrays)
+        runs = []
+        for route in routes(label, entry, params):
+            output, engine, elapsed = sdk_run(inputs, route["recipe"])
+            runs.append(
+                {
+                    **route,
+                    "mode": MODE,
+                    "outputs": [output],
+                    "runtime": {
+                        **base_runtime,
+                        "route": engine,
+                        "elapsed_ms": elapsed,
+                        "reference_versions": versions(entry),
+                        "timing_scope": "One nirs4all.run call through the registered diagnostic controller",
+                    },
+                }
+            )
+        checks = compare_diagnostic_outputs(
+            runs[0]["outputs"][0], runs[1]["outputs"][0]
+        )
+        grouped[method].append(
+            {"id": identifier, "inputs": inputs, "runs": runs, "comparisons": checks}
+        )
+        print(
+            method,
+            identifier,
+            "pass" if all(row["status"] == "pass" for row in checks) else "divergence",
+            flush=True,
+        )
+    for method, records in grouped.items():
+        collect(
+            {"method_id": method, "cases": records},
+            "diagnostic",
+            out / method,
+            core_sdk,
+            node,
+        )
+    write_json(
+        out / "route-scope.json",
+        {
+            "scope": SCOPE,
+            "python_sdk_engine": "legacy",
+            "archive": "Core V1 qualification receipt replayed via the installed Python SDK extension",
+            "unsupported": []
+            if selected and "pca" not in selected
+            else [
+                {
+                    "method": "diagnostics.preflight_qualification",
+                    "operation": "pca",
+                    "status": "unsupported",
+                    "code": "python_binding_uses_resolved_pca_abi",
+                }
+            ],
+        },
+    )
+    return int(
+        any(
+            row["status"] != "pass"
+            for records in grouped.values()
+            for case in records
+            for row in case["comparisons"]
+        )
+    )
+
+
+def replay(path: Path, core_sdk: Path, node: str) -> dict:
+    archive = read_archive(path, core_sdk, node)
+    run = archive["run"]
+    [saved] = archive["result"]["outputs"]
+    fresh, _, _ = sdk_run(archive["dataset"], archive["recipe"])
+    actual, expected = diagnostic_fields(fresh), diagnostic_fields(saved)
+    identical = actual.keys() == expected.keys() and all(
+        a.dtype == expected[key].dtype
+        and np.array_equal(a, expected[key], equal_nan=True)
+        for key, a in actual.items()
+    )
+    if not identical:
+        raise ValueError(f"{path}: SDK replay differs from saved fields")
+    return {
+        **{key: run[key] for key in ("method", "scenario", "role")},
+        "archive_sha256": archive["sha256"],
+        "passed": True,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    operation = parser.add_mutually_exclusive_group(required=True)
+    operation.add_argument("--out", type=Path)
+    operation.add_argument("--replay", type=Path, action="append")
+    parser.add_argument("--core-sdk", type=Path, required=True)
+    parser.add_argument("--node", default="node")
+    parser.add_argument(
+        "--entry", action="append", choices=sorted(REF_GENERATORS), default=[]
+    )
+    args = parser.parse_args()
+    installed = {key: importlib.metadata.version(key) for key in PINS}
+    if installed != PINS:
+        parser.error(f"Pinned references differ: {installed}")
+    with threadpool_limits(limits=1):
+        if args.replay:
+            print(
+                json.dumps(
+                    [replay(path, args.core_sdk, args.node) for path in args.replay],
+                    indent=2,
+                )
+            )
+            return 0
+        return collect_all(args.out, args.core_sdk, args.node, set(args.entry))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

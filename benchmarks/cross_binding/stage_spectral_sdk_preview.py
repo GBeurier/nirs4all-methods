@@ -12,6 +12,7 @@ import numpy as np
 
 from benchmarks.cross_binding.pipeline_qualification import (
     compare_classification,
+    compare_diagnostic_outputs,
     compare_fold_outputs,
     compare_retention,
     compare_selection,
@@ -485,6 +486,68 @@ def classification_pair(directory, method, case, sdk, node):
     return scenario, item
 
 
+DIAGNOSTIC_METHOD_NAMES = {
+    "diagnostics.explain.tree_shap": "TreeSHAP",
+    "diagnostics.preflight_qualification": "Preflight qualification",
+    "model_selection.fanova": "Functional ANOVA",
+    "model_selection.mixed_effects": "Mixed effects",
+}
+DIAGNOSTIC_PROFILE = "python-sdk-diagnostics-v1"
+
+
+def diagnostic_pair(directory, method, case, sdk, node):
+    """Project verified named arrays from the same Python SDK extension recipe."""
+    identifier = path_key(case["id"])
+    records, operands, paths, digests = {}, {}, {}, {}
+    for role, field in (("binding", "native"), ("reference", "reference")):
+        filename = f"python-{role}.n4a"
+        record = read_archive(directory / identifier / filename, sdk, node)
+        if ((record["run"]["method"], record["run"]["scenario"], record["run"]["role"])
+                != (method, identifier, role)
+                or record["recipe"]["profile"] != DIAGNOSTIC_PROFILE
+                or record["recipe"]["language"] != "Python"
+                or record["recipe"]["engine"] != "legacy"):
+            raise ValueError(f"{method}/{identifier}: unmatched {role} diagnostic archive")
+        records[role] = record
+        paths[field] = f"{method}/{identifier}/{filename}"
+        digests[field] = record["sha256"]
+        runtime = record["run"]["runtime"]
+        [operator] = record["recipe"]["pipeline"]
+        operands[field] = {
+            "name": operator["implementation"],
+            "symbol": operator["operator"],
+            "version": runtime["methods_version"] if role == "binding" else ", ".join(
+                f"{package} {version}" for package, version in runtime["reference_versions"].items()
+            ),
+            "language": "Python", "status": "measured",
+            "note": f"nirs4all {runtime['sdk_version']} · registered diagnostic controller",
+        }
+    binding, reference = records["binding"], records["reference"]
+    if binding["datasetSha256"] != reference["datasetSha256"]:
+        raise ValueError(f"{method}/{identifier}: diagnostic test inputs differ")
+    [left], [right] = (record["result"]["outputs"] for record in (binding, reference))
+    outcome = compare_diagnostic_outputs(left, right)
+    if outcome != case["comparisons"]:
+        raise ValueError(f"{method}/{identifier}: diagnostic checks differ from archive outputs")
+    difference = sum(row["status"] != "pass" for row in outcome)
+    check = "fail" if difference else "pass"
+    metric = "Diagnostic fields outside their tolerance"
+    operands["native"].update(referenceCheck=check,
+                              referenceDelta={"metric": metric, "value": difference, "tolerance": 0})
+    scenario = {
+        "id": identifier, "label": identifier, "comparisonProtocol": DIAGNOSTIC_PROFILE,
+        "status": check, **operands, "libraries": [], "variants": [],
+        "basisNote": "Both alternatives ran through a registered Python SDK controller. "
+                     "Each field uses its declared comparison and tolerance.",
+    }
+    item = {
+        "id": identifier, "label": identifier, "kind": "diagnostics", "language": "Python",
+        "comparison": {"metric": metric, "value": difference, "status": check},
+        "diagnosticFields": outcome, "archiveSha256": digests, "tolerance": 0, **paths,
+    }
+    return scenario, item
+
+
 def stage_predictions(source, stage, catalog, sdk, node):
     methods = json.loads((source / "index.json").read_bytes())
     for key, entry in methods.items():
@@ -588,6 +651,7 @@ def main():
     parser.add_argument("--selection-recorded", action="append", type=Path, default=[])
     parser.add_argument("--retention-recorded", action="append", type=Path, default=[])
     parser.add_argument("--classification-recorded", action="append", type=Path, default=[])
+    parser.add_argument("--diagnostic-recorded", action="append", type=Path, default=[])
     parser.add_argument("--predictions", action="append", type=Path, default=[])
     parser.add_argument("--preview", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -610,12 +674,13 @@ def main():
         roots += [(root, "selection", selection_pair) for root in args.selection_recorded]
         roots += [(root, "retention", retention_pair) for root in args.retention_recorded]
         roots += [(root, "classification", classification_pair) for root in args.classification_recorded]
+        roots += [(root, "diagnostics", diagnostic_pair) for root in args.diagnostic_recorded]
         for root, output_kind, pair in roots:
             for path in sorted(root.glob("*/comparison-index.json")):
                 receipt = json.loads(path.read_bytes())
                 method = path_key(receipt["method_id"])
                 entry = catalog.setdefault(method, {
-                    "name": FOLD_METHOD_NAMES.get(method, CLASSIFICATION_NAMES.get(method, method)), "scenarios": [], "cases": [],
+                    "name": FOLD_METHOD_NAMES.get(method, CLASSIFICATION_NAMES.get(method, DIAGNOSTIC_METHOD_NAMES.get(method, method))), "scenarios": [], "cases": [],
                 })
                 if any(item.get("kind") != output_kind for item in entry["cases"]):
                     raise ValueError(f"Preview already contains a different output type for {method}")

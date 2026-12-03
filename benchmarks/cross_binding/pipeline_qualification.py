@@ -98,12 +98,55 @@ def graph_shape(recipe: dict, tested_node: str) -> dict:
     return graph
 
 
+def diagnostic_fields(output: dict) -> dict:
+    """Decode named JSON tensors. Null is reserved for unavailable floating values."""
+    import numpy as np
+
+    if output["kind"] != "diagnostic_fields" or not output["fields"]:
+        raise ValueError("Expected a nonempty diagnostic field collection")
+    fields = {}
+    for name, field in output["fields"].items():
+        dtype = np.dtype(field["dtype"])
+        shape = field["shape"]
+        values = field["values"]
+        if (dtype.kind not in "biuf" or any(type(n) is not int or n < 0 for n in shape)
+                or len(values) != math.prod(shape)
+                or any(value is None for value in values) and dtype.kind != "f"):
+            raise ValueError(f"{name}: invalid diagnostic tensor")
+        array = np.asarray(values, dtype=dtype).reshape(shape)
+        if np.isinf(array).any():
+            raise ValueError(f"{name}: infinite diagnostic value")
+        fields[name] = array
+    return fields
+
+
+def compare_diagnostic_outputs(left: dict, right: dict) -> list[dict]:
+    from benchmarks.cross_binding.diagnostics_live_evidence import compare
+
+    if any(left[key] != right[key] for key in ("name", "kind", "operation")):
+        raise ValueError("Compared diagnostics have different identities")
+    actual, reference = diagnostic_fields(left), diagnostic_fields(right)
+    if actual.keys() != reference.keys() or any(
+        field.shape != reference[name].shape or field.dtype != reference[name].dtype
+        for name, field in actual.items()
+    ):
+        raise ValueError("Compared diagnostics have different field types or dimensions")
+    return [
+        {**edge, "left": "python_sdk_binding", "right": "python_sdk_independent_reference"}
+        for edge in compare(left["operation"], actual, reference)
+    ]
+
+
 def output_coordinates(run: dict) -> dict:
     """Identify each output's input partition and spectral coordinates."""
     return {
         output["name"]: (
-            output.get("partition", output.get("input_partition", "evaluate")),
-            output.get("axis"), output.get("axis_unit"),
+            {name: field["shape"] for name, field in output["fields"].items()}
+            if output.get("kind") == "diagnostic_fields"
+            else (
+                output.get("partition", output.get("input_partition", "evaluate")),
+                output.get("axis"), output.get("axis_unit"),
+            )
         )
         for output in run["outputs"]
     }
@@ -111,9 +154,13 @@ def output_coordinates(run: dict) -> dict:
 
 def verify_case(case: dict, tested_node: str, language_nodes: dict[str, str] | None = None) -> None:
     """Check that saved runs share inputs, output identities and graph scope."""
-    expected = case["inputs"]["evaluate"]["sample_ids"]
+    expected = case["inputs"].get("evaluate", {}).get("sample_ids", [])
     fit_ids = case["inputs"]["fit"]["sample_ids"]
-    if not expected or len(set(expected)) != len(expected) or set(expected) & set(fit_ids):
+    typed = all(
+        output.get("kind") == "diagnostic_fields"
+        for run in case["runs"] for output in run["outputs"]
+    )
+    if (not expected and not typed) or len(set(expected)) != len(expected) or set(expected) & set(fit_ids):
         raise ValueError(f"{case['id']}: invalid evaluation identities or fit/evaluation overlap")
     if len(set(fit_ids)) != len(fit_ids):
         raise ValueError(f"{case['id']}: duplicate fit identities")
@@ -128,6 +175,13 @@ def verify_case(case: dict, tested_node: str, language_nodes: dict[str, str] | N
         scopes[mode, language].append(run)
         names = set()
         for output in run["outputs"]:
+            if output.get("kind") == "diagnostic_fields":
+                name = output["name"]
+                if not typed or name in names or "sample_ids" in output:
+                    raise ValueError(f"{case['id']}: invalid diagnostic output identity")
+                diagnostic_fields(output)
+                names.add(name)
+                continue
             name, ids, values = output["name"], output["sample_ids"], output["values"]
             if output.get("partition") == "generated_calibration":
                 origins = output["origin_ids"]

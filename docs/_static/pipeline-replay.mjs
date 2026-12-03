@@ -304,6 +304,81 @@ async function startSpectra(entry) {
   await load();
 }
 
+async function startDiagnosticTable(entry) {
+  const controls = document.createElement("div");
+  controls.className = "spectral-replay-controls";
+  const label = document.createElement("label");
+  label.htmlFor = "diagnostic-scenario";
+  label.textContent = "Scenario";
+  const select = document.createElement("select");
+  select.id = label.htmlFor;
+  select.replaceChildren(...entry.cases.map(item => new Option(item.label, item.id)));
+  if (entry.cases.some(item => item.id === initialScenario)) select.value = initialScenario;
+  controls.append(label, select);
+  const links = document.createElement("div");
+  links.className = "spectral-replay-controls";
+  const table = document.createElement("table");
+  table.className = "docutils align-default";
+  const head = table.createTHead().insertRow();
+  for (const title of ["Field", "Maximum absolute difference", "Tolerance (abs / rel)", "Verdict"]) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = title;
+    head.append(cell);
+  }
+  const body = table.createTBody();
+  const command = document.createElement("code");
+  target.append(controls, links, table, command);
+  const [core, evidence] = await Promise.all([
+    import(new URL("runtime/core/src/index.js", root)),
+    import(new URL("pipeline_archive_evidence.mjs", root)),
+  ]);
+  let loadRequest = 0;
+  async function load() {
+    const request = ++loadRequest;
+    links.replaceChildren();
+    table.hidden = command.hidden = true;
+    feedback.textContent = "Verifying archived diagnostic runs…";
+    try {
+      const current = entry.cases.find(item => item.id === select.value);
+      const routes = ["native", "reference"];
+      const [binding, reference] = await Promise.all(routes.map(async role =>
+        evidence.readEvidence(core.openN4aContainer, await (await fetchFile(current[role])).arrayBuffer())));
+      if (request !== loadRequest) return;
+      evidence.verifyReference(binding, reference);
+      evidence.requireEvidence(binding.run.method === method && binding.run.scenario === current.id
+        && binding.run.role === "binding" && binding.recipe.profile === "python-sdk-diagnostics-v1"
+        && reference.recipe.profile === binding.recipe.profile
+        && binding.sha256 === current.archiveSha256.native && reference.sha256 === current.archiveSha256.reference,
+      "The archived diagnostics differ from the verified comparison.");
+      const rows = current.diagnosticFields.map(field => {
+        const row = document.createElement("tr");
+        const tolerance = `${field.atol.toPrecision(3)} / ${field.rtol.toPrecision(3)}`;
+        for (const value of [field.field.replaceAll("_", " "), field.max_absolute_error.toPrecision(4),
+          tolerance, field.status === "pass" ? "Pass" : "Divergence"]) {
+          row.insertCell().textContent = value;
+        }
+        return row;
+      });
+      body.replaceChildren(...rows);
+      links.replaceChildren(...routes.map((role, i) => {
+        const link = document.createElement("a");
+        link.textContent = ["Methods Python SDK archive", "Independent reference archive"][i];
+        link.href = new URL(current[role], root).href;
+        return link;
+      }));
+      const difference = current.comparison.value;
+      feedback.textContent = `${rows.length} verified field comparisons. ${difference} outside tolerance. Replay locally with the Python SDK qualification controller.`;
+      command.textContent = "python -m benchmarks.cross_binding.run_diagnostic_qualification --core-sdk /path/to/core/src/index.js --replay python-binding.n4a --replay python-reference.n4a";
+      table.hidden = command.hidden = false;
+    } catch (error) {
+      if (request === loadRequest) feedback.textContent = `Cannot load archived diagnostics. ${error.message}`;
+    }
+  }
+  select.addEventListener("change", load);
+  await load();
+}
+
 async function startResultTable(entry, kind) {
   const selections = kind === "selection";
   const retention = kind === "retention";
@@ -465,6 +540,7 @@ try {
     });
   }
   if (entry?.cases[0]?.kind === "spectra") await startSpectra(entry);
+  else if (entry?.cases[0]?.kind === "diagnostics") await startDiagnosticTable(entry);
   else if (["folds", "selection", "retention", "classification"].includes(entry?.cases[0]?.kind)) {
     await startResultTable(entry, entry.cases[0].kind);
   }

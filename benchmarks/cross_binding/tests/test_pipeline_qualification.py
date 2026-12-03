@@ -6,6 +6,7 @@ import pytest
 
 from benchmarks.cross_binding.pipeline_qualification import (
     archive_members,
+    compare_diagnostic_outputs,
     recipe_alternatives,
     verify_case,
 )
@@ -156,3 +157,23 @@ def test_generated_calibration_rows_require_truthful_origin_and_target():
         run["outputs"] = [{**generated, field: corrupt}]
         with pytest.raises(ValueError, match="invalid 'spectra' outputs"):
             verify_case(case, "fit")
+
+
+def test_diagnostic_fields_keep_aggregate_shape_and_missing_values():
+    left = {
+        "name": "diagnostic", "kind": "diagnostic_fields", "operation": "repeatability",
+        "fields": {"icc": {"dtype": "float64", "shape": [2], "values": [0.8, None]}},
+    }
+    run = {**measured_run(), "outputs": [left]}
+    case = {"id": "test-diagnostic", "inputs": {"fit": {"sample_ids": ["one", "two", "three"]}},
+            "runs": [run]}
+    verify_case(case, "fit")
+    right = json.loads(json.dumps(left))
+    [comparison] = compare_diagnostic_outputs(left, right)
+    assert comparison["status"] == "pass"
+    right["fields"]["icc"]["values"][1] = 0.1
+    [comparison] = compare_diagnostic_outputs(left, right)
+    assert comparison["status"] == "divergence"
+    right["fields"]["icc"]["shape"] = [1, 2]
+    with pytest.raises(ValueError, match="different field types or dimensions"):
+        compare_diagnostic_outputs(left, right)
