@@ -176,6 +176,7 @@
         "version": "1.0"
       },
       "ref.r_jico": {
+        "comparison": "diagnostic",
         "id": "r_jico",
         "language": "R",
         "library": "JICO",
@@ -695,7 +696,7 @@
         "id": "python_ikpls",
         "language": "python",
         "library": "ikpls",
-        "notes": "ikpls.numpy_ikpls.PLS algorithm 1.",
+        "notes": "ikpls.numpy_ikpls.PLS algorithm 1 with centering and without feature or response scaling.",
         "quality": "strict",
         "role": "ikpls",
         "tolerance": 1e-08,
@@ -1201,10 +1202,11 @@
         "version": "1.0"
       },
       "ref.r_spls": {
+        "comparison": "diagnostic",
         "id": "r_spls",
         "language": "R",
         "library": "spls",
-        "notes": "R `spls::splsda` (Chun & Keles). Predictions returned as hard class labels by the package; we one-hot encode them to match pls4all's soft-assignment prediction shape, so the parity check is on the classification *boundary* rather than continuous score values.",
+        "notes": "R `spls::splsda` (Chun & Keles) fits an LDA classifier on sparse scores. The reported difference compares one-hot class labels.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,

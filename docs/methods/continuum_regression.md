@@ -72,7 +72,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **`ref.python_stone_brooks_1990_py`** (python · python) — `stone-brooks-1990-py` 1.0 · strict (rmse_rel ≤ 1e-06) — NumPy reference for Stone & Brooks (1990) continuum regression. First-component weight is (X'X)^{-tau} X'y, computed via the centered-X SVD; subsequent components use SIMPLS basis-v deflation of the modified cross-product matrix.
 
-- 📐 **`ref.r_jico`** (R · r) — `JICO` 0.1 · strict (rmse_rel ≤ 1e-06) — R `JICO::continuum` (Stone & Brooks 1990). Different parameterization than pls4all — JICO uses (lambda, gamma, om) while pls4all maps a single τ. Predictions are reconstructed by regressing Y on JICO's latent scores.
+- 📐 **`ref.r_jico`** (R · r) — `JICO` 0.1 · diagnostic comparison — R `JICO::continuum` (Stone & Brooks 1990). Different parameterization than pls4all — JICO uses (lambda, gamma, om) while pls4all maps a single τ. Predictions are reconstructed by regressing Y on JICO's latent scores.
 
 :::
 

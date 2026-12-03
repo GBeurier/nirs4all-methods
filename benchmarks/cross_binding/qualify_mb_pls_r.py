@@ -29,11 +29,11 @@ DESIGNS = ((80, 61, 3, 1, "normal", 612), (73, 31, 3, 2, "student_t", 2953),
            (60, 10, 1, 1, "bounded_uniform", 9811))
 
 
-def timing(started: int, measurement_source: str) -> dict | None:
+def timing(started: int, measurement_source: str, scope: str) -> dict | None:
     if measurement_source == "ci":
         return None
     return {"unit": "ms", "value": (perf_counter_ns() - started) / 1e6,
-            "scope": "fit and held-out prediction through the driver, including runtime startup",
+            "scope": scope,
             "statistic": "single", "sample_count": 1, "warmup_included": False}
 
 
@@ -72,7 +72,8 @@ def qualify(method, scenario: Scenario, n_blocks: int, out: Path, measurement_so
             "status": "measured", "language": "Python", "kind": "pls4all_binding",
             "build_slot": "dev-release", "requested_threads": 1,
             "versions": {"libn4m": lib.n4m_get_version_string().decode()},
-            "timing": timing(start, measurement_source), "output": store_array(out, predicted),
+            "timing": timing(start, measurement_source, "Fit and held-out prediction in a loaded Methods binding"),
+            "output": store_array(out, predicted),
         }
     comparisons = []
     canonical = None
@@ -84,7 +85,9 @@ def qualify(method, scenario: Scenario, n_blocks: int, out: Path, measurement_so
         start = perf_counter_ns()
         reference.fit(x["x_train"], x["y_train"])
         expected = reference.predict(x["x_eval"])
-        elapsed = timing(start, measurement_source)
+        scope = ("Fit and held-out prediction through Rscript, including process startup and I/O"
+                 if reference.language == "R" else "Fit and held-out prediction in a loaded Python driver")
+        elapsed = timing(start, measurement_source, scope)
         package_version = reference.library_version
         runtime = None
         if reference.language == "R":

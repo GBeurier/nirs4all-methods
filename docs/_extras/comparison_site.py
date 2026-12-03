@@ -335,7 +335,10 @@ def configure_comparison(app, docs):
             raise ValueError("Prediction evidence does not qualify the selected source SHA")
         protocols = protocol_sections({"predict-evidence-v1.json": evidence, **{k: v[0] for k, v in companions.items()}})
         views["predict"] = presentation(docs, evidence, "predict", companions)
-    if not qualification_passed(companions):
+    qualified = qualification_passed(companions)
+    if os.environ.get("N4M_REQUIRE_RELEASE_EVIDENCE") == "1" and not qualified:
+        raise ValueError("Publishing Methods documentation requires a qualified exact-revision report")
+    if not qualified:
         raw = json.loads((docs / "_static/bench-data.json").read_text())
         views["archive"] = presentation(docs, raw, "archive")
     labels = {"predict": "Current validation results", "archive": "Historical benchmarks"}

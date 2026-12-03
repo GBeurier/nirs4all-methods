@@ -6,7 +6,7 @@ _Group_: **Core PLS** · _Registry tolerance_: `1e-08`
 
 SIMPLS PLS regression baseline
 
-> **Registry note** — Baseline SIMPLS cell. sklearn uses NIPALS and ikpls uses improved-kernel PLS, so exact bit parity is not expected; the row exists to anchor timing comparisons.
+> **Registry note** — Centered, unscaled scalar PLS. SIMPLS, sklearn NIPALS and IKPLS algorithm 1 are compared with the same component count and units.
 
 ### Parameters
 
@@ -85,7 +85,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_ikpls`** (python · ikpls) — `ikpls` 1.2.2.post1 · strict (rmse_rel ≤ 1e-08) — ikpls.numpy_ikpls.PLS algorithm 1.
+- 📐 **`ref.python_ikpls`** (python · ikpls) — `ikpls` 1.2.2.post1 · strict (rmse_rel ≤ 1e-08) — ikpls.numpy_ikpls.PLS algorithm 1 with centering and without feature or response scaling.
 
 - 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-08) — sklearn.cross_decomposition.PLSRegression(scale=False).
 

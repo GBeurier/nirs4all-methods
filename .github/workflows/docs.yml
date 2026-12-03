@@ -1,4 +1,4 @@
-# Build Sphinx docs and deploy to GitHub Pages on every push to main.
+# Build Sphinx docs on pushes and PRs. Publish a qualified main build on dispatch.
 #
 # After the first successful run, enable Pages in
 #   Settings → Pages → Source: "GitHub Actions"
@@ -60,13 +60,18 @@ jobs:
       - name: Stage shared comparison browser
         run: bash scripts/stage_comparison_ui.sh
 
-      - name: Load the successful qualification run for this candidate
+      - name: Load exact-revision qualification evidence
         env:
           GH_TOKEN: ${{ github.token }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          bash scripts/download_comparison_evidence.sh "$GITHUB_SHA" "$RUNNER_TEMP/methods-evidence"
+          mode=preview
+          if [[ "$GITHUB_REF" == "refs/heads/main" && "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            mode=release
+            echo "N4M_REQUIRE_RELEASE_EVIDENCE=1" >> "$GITHUB_ENV"
+          fi
+          bash scripts/download_comparison_evidence.sh "$GITHUB_SHA" "$RUNNER_TEMP/methods-evidence" "$mode"
           echo "N4M_PREDICT_EVIDENCE=$RUNNER_TEMP/methods-evidence/predict-evidence-v1.json" >> "$GITHUB_ENV"
           echo "N4M_EVIDENCE_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
 
@@ -81,13 +86,13 @@ jobs:
           python -m pytest -q benchmarks/cross_binding/tests/test_dashboard_display.py docs/_extras/test_comparison_evidence.py
 
       - name: Upload Pages artifact
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
         uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: docs/_build/html
 
   deploy:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     environment:

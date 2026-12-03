@@ -19,7 +19,7 @@ def _operand(key, data):
     package = next((name for name in versions if name.lower() == package_key), None)
     if native:
         name = "Methods · " + data["build_slot"]
-        version = versions.get("pls4all") or data.get("version")
+        version = versions.get("pls4all") or versions.get("libn4m") or data.get("version")
     else:
         name = versions.get("reference_library") or data.get("library") or package or backend
         version = data.get("version") or (versions.get(package) if package else None)

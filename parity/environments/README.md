@@ -6,14 +6,6 @@ Octave, …). Each external snapshot records the `env_id` + lock hash it was
 generated in, so a verdict is never silently compared against a moving
 dependency.
 
-> **Phase-C-min status.** This directory currently ships the recipe **schema**
-> + one **real pinned recipe** (`env-py-sklearn-1.4/`) + a local dev env
-> (`../../dev/environment.yml`). The full per-(framework, version) matrix, the
-> GHCR build/publish CI (`parity-env-build.yml`), and the in-container reference
-> generators are **deferred** (full Phase C, catalog-coupled). The golden
-> `n4m_self` snapshots produced today (`parity/generators/run.py`) need **no**
-> external env — they run against the in-repo libn4m.
-
 ## Recipe layout
 
 For live registry comparisons, install the pinned registry requirements
@@ -25,6 +17,16 @@ python -m pip install --no-deps -r parity/environments/env-py-registry-v1/source
 ```
 
 For live SHAP scientific witnesses, also install `parity/environments/shap-references.lock` alongside either Python base lock used by the cross-binding or nightly qualification workflow.
+
+For the full R inventory, run the installer with R 4.3.3. It uses Bioconductor
+3.18 for `mixOmics` and `ropls` and verifies the declared packages' versions.
+
+```sh
+Rscript --vanilla parity/environments/registry-r-v1.R
+```
+
+Golden `n4m_self` snapshots use the in-repository libn4m through
+`parity/generators/run.py`.
 
 ```
 parity/environments/<env_id>/
@@ -47,17 +49,13 @@ parity/environments/<env_id>/
 | `version` | the framework's pinned version |
 | `lock_file` | path to the pinned lock (relative to this dir) |
 | `description` | one line on what this env is for |
-| `consumed_by` | the generator(s) that run inside it (deferred Docker generators) |
+| `consumed_by` | the generator or comparison that uses the environment |
 
-The **lock hash** referenced by snapshots is `sha256(requirements.lock)`; it is
-computed on demand (no need to store it here). A snapshot whose recorded lock
-hash differs from the current recipe is refused by the comparator (full Phase C,
-deferred).
+The lock hash referenced by snapshots is computed from `requirements.lock`.
 
 ## Adding a recipe
 
 1. Create `parity/environments/<env_id>/` with the three files above.
 2. Pin `requirements.lock` exactly (no ranges). For Python, `pip-compile`.
 3. Fill `meta.yaml`.
-4. (Deferred) wire it into `parity-env-build.yml` so CI publishes the image to
-   GHCR as `<env_id>-<short_lock_hash>`.
+4. Link it from the comparison profile that needs the environment.

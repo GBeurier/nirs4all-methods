@@ -343,7 +343,7 @@ class PlsIkplsReference(ReferenceAdapter):
     library_name = "ikpls"
     library_version = _py_dist_version("ikpls")
     language = "python"
-    notes = "ikpls.numpy_ikpls.PLS algorithm 1."
+    notes = "ikpls.numpy_ikpls.PLS algorithm 1 with centering and without feature or response scaling."
 
     def __init__(self, n_components: int) -> None:
         self._k = n_components
@@ -353,7 +353,7 @@ class PlsIkplsReference(ReferenceAdapter):
         self._models = []
         Y2 = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
         for j in range(Y2.shape[1]):
-            m = PLS(algorithm=1)
+            m = PLS(algorithm=1, scale_X=False, scale_Y=False)
             m.fit(X, Y2[:, j:j + 1], A=self._k)
             self._models.append(m)
 
@@ -836,11 +836,8 @@ class SparsePlsDaRReference(RAdapter):
 
     library_name = "spls"
     library_version = "2.3.2"
-    notes = ("R `spls::splsda` (Chun & Keles). Predictions returned as "
-             "hard class labels by the package; we one-hot encode them "
-             "to match pls4all's soft-assignment prediction shape, so "
-             "the parity check is on the classification *boundary* "
-             "rather than continuous score values.")
+    notes = ("R `spls::splsda` (Chun & Keles) fits an LDA classifier on sparse "
+             "scores. The reported difference compares one-hot class labels.")
 
     def __init__(self, n_components: int, sparsity_lambda: float,
                  n_classes: int) -> None:
@@ -875,16 +872,12 @@ Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
 fit <- splsda(X, labels, K={self._k}, eta={self._eta}, kappa=0.5,
               classifier='lda', scale.x=TRUE)
 pred <- predict(fit, Xn)
-# pred is a vector of class labels (1-based). Convert to one-hot.
+# Preserve the fitted class label; factor codes are indices into R levels.
 n_classes <- {self._n_classes}
-n_test <- length(pred)
-oh <- matrix(0, nrow=n_test, ncol=n_classes)
-for (i in seq_len(n_test)) {{
-  cl <- as.integer(pred[i])
-  if (cl >= 0 && cl < n_classes) {{
-    oh[i, cl + 1] <- 1.0
-  }}
-}}
+columns <- match(as.character(pred), as.character(seq_len(n_classes) - 1L))
+if (anyNA(columns)) stop('splsda produced an unknown class label')
+oh <- matrix(0, nrow=length(pred), ncol=n_classes)
+oh[cbind(seq_along(pred), columns)] <- 1
 write.table(oh, file='{pred_path}', sep=',', row.names=FALSE,
             col.names=FALSE)
 """
@@ -8130,9 +8123,8 @@ METHODS: list[MethodSpec] = [
                 if _R_HAS.get("mixOmics", False) else None),
         ),
         rmse_rel_tol=1e-8,
-        notes=("Baseline SIMPLS cell. sklearn uses NIPALS and ikpls uses "
-               "improved-kernel PLS, so exact bit parity is not expected; "
-               "the row exists to anchor timing comparisons."),
+        notes=("Centered, unscaled scalar PLS. SIMPLS, sklearn NIPALS and IKPLS "
+               "algorithm 1 are compared with the same component count and units."),
     ),
     MethodSpec(
         name="pcr",
@@ -8749,9 +8741,8 @@ METHODS: list[MethodSpec] = [
             n_classes=kw["n_classes"]),
         # `SparsePlsDaPythonReference` is the hermetic reference matched
         # bit-for-bit (≈ 1e-14). The R `spls::splsda` reference uses an
-        # LDA classifier head instead of argmax, so disagreements on
-        # samples near the decision boundary surface as 0/1 flips —
-        # rmse_rel_tol is widened to admit that difference.
+        # LDA classifier head instead of argmax, so it remains a diagnostic
+        # comparison on the same labels.
         rmse_rel_tol=1e-8,
         needs_labels=True,
         notes=("R `spls::splsda` uses an LDA classifier on PLS scores; "
@@ -9586,6 +9577,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         elif method.name == "boosting_pls" and ref["role"] == "mboost":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "n_pls" and ref["role"] == "tensorly":
+            out[cid]["comparison"] = "diagnostic"
+        elif method.name in {"continuum_regression", "sparse_pls_da"} and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"
         elif method.name in {
             "bipls_select", "bve_select", "shaving_select", "variable_select_sr", "wvc_select",
