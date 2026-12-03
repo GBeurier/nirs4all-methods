@@ -107,8 +107,15 @@ its batched and standalone routes. Other incompatible shapes fail.
 Mask comparisons preserve feature identity and report Jaccard rather than
 relative RMSE. The registry receipt lists residual selector divergences;
 sampling, candidate searches, cutoffs, and fold choices need independent
-family witnesses before they can qualify as equivalent. The four
-`auswahl` comparisons remain withdrawn. O2PLS with OmicsPLS 2.1.0 produced
+family witnesses before they can qualify as equivalent. The source-only
+AUSWAHL adapters for VISSA, Random Frog, Interval Random Frog and VIP-SPA
+run against the pinned source in `parity/environments/env-py-registry-v1/source-references.lock`.
+The drivers record the loaded source digest and scikit-learn version.
+A common seed alone does not align distinct random streams, and an exact
+mask on one cell does not establish equivalence across configurations.
+The registry receipt includes a direct Methods comparison to each measured
+reference and also records failed or unavailable reference roles as diagnostics.
+O2PLS with OmicsPLS 2.1.0 produced
 about 3.79e-10 relative RMSE against a 1e-10 declaration. That highlighted
 discrepancy needs a targeted conditioning investigation before the
 original threshold can be relabeled.

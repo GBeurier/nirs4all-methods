@@ -412,6 +412,8 @@ def main():
     )
     if reference.library_source_sha256 is not None:
         versions["reference_source_sha256"] = reference.library_source_sha256
+    if reference.dependencies is not None:
+        versions["reference_dependencies"] = reference.dependencies
     if batched is not None:
         versions["timing_driver"] = "rscript-batch"
     emit_record(stats, last_preds, pred_path, versions)

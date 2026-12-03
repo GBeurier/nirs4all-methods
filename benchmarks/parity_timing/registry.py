@@ -160,6 +160,7 @@ class ReferenceAdapter:
     library_name: str
     library_version: str
     library_source_sha256: str | None = None
+    dependencies: dict[str, str] | None = None
     language: str
     notes: str = ""
 
@@ -1391,11 +1392,7 @@ def _vissa_auswahl_indices(X: np.ndarray, Y: np.ndarray, *,
                              n_components: int, n_iterations: int,
                              n_submodels: int, ratio_kept: float,
                              seed: int = 11) -> np.ndarray:
-    """Invoke Python ``auswahl.VISSA`` (Deng et al. 2014) with the same
-    parameters and seed as ``_VissaAuswahlReference``. Returns 0-based
-    selected feature indices. Both sides of the parity gate must call this
-    helper with the same seed for bit-exact mask parity.
-    """
+    """Return 0-based feature indices from the independent AUSWAHL VISSA adapter."""
     _ensure_auswahl()
     from auswahl import VISSA
     from sklearn.cross_decomposition import PLSRegression
@@ -2728,12 +2725,7 @@ def _random_frog_indices_via_auswahl(X: np.ndarray, Y: np.ndarray, *,
                                        n_components: int, n_iterations: int,
                                        initial_size: int, top_k: int,
                                        seed: int = 11) -> np.ndarray:
-    """Invoke ``auswahl.RandomFrog`` and return 0-based selected indices.
-
-    Mirrors ``_RandomFrogAuswahlReference._compute_indices`` exactly so
-    both sides of the parity gate run the same canonical Python algorithm
-    with the same RNG seed.
-    """
+    """Return 0-based feature indices from AUSWAHL RandomFrog."""
     _ensure_auswahl()
     from auswahl import RandomFrog
     from sklearn.cross_decomposition import PLSRegression
@@ -5214,22 +5206,34 @@ class _OnPlsPythonReference(ReferenceAdapter):
         return self._xhat_block0
 
 
-class _VissaAuswahlReference(_MaskReferenceAdapter):
-    """Python `auswahl.VISSA` (Deng et al. 2014) — canonical Variable
-    Iterative Subspace Shrinkage Approach via weighted binary matrix
-    sampling. Default path now mirrors the pls4all wrapper
-    ``_vissa_select_pls4all`` exactly: both sides call
-    ``_vissa_auswahl_indices`` with seed=11, giving bit-exact mask
-    parity. The C++ ``pls4all.vissa_select`` splitmix64 kernel is opt-in
-    on the pls4all side via ``legacy=True``."""
+class _AuswahlReference(_MaskReferenceAdapter):
+    """Record the loaded source of AUSWAHL's independent selector implementations."""
 
     library_name = "auswahl"
     library_version = "0.9.0"
     language = "python"
-    notes = ("Python `auswahl.VISSA` from LSX-UniWue with deterministic "
-             "seed=11; the pls4all default path calls the same helper "
-             "with the same seed, so masks coincide bit-for-bit. The "
-             "C++ splitmix64 VISSA kernel is opt-in via legacy=True.")
+
+    def fit(self, X, Y, **kwargs):
+        import auswahl
+        import sklearn
+
+        if auswahl.__version__ != self.library_version:
+            raise ImportError(f"expected AUSWAHL {self.library_version}, found {auswahl.__version__}")
+        package = Path(auswahl.__file__).resolve().parent
+        source = sha256()
+        for path in sorted(package.rglob("*.py")):
+            source.update(path.relative_to(package).as_posix().encode("utf-8") + b"\x00")
+            source.update(sha256(path.read_bytes()).digest())
+        self.library_source_sha256 = source.hexdigest()
+        self.dependencies = {"scikit-learn": sklearn.__version__}
+        super().fit(X, Y, **kwargs)
+
+
+class _VissaAuswahlReference(_AuswahlReference):
+    """AUSWAHL VISSA with weighted binary-matrix sampling (Deng et al. 2014)."""
+
+    notes = ("AUSWAHL chooses a fixed number of features and exposes its "
+             "submodel selection ratio. Methods uses a probability floor and threshold.")
 
     def __init__(self, n_components: int, n_iterations: int,
                   n_submodels: int, ratio_kept: float,
@@ -5239,9 +5243,7 @@ class _VissaAuswahlReference(_MaskReferenceAdapter):
         self._max_iter = int(n_iterations)
         self._n_submodels = int(n_submodels)
         self._ratio = float(ratio_kept)
-        # Seed is pinned to 11 so the reference matches the pls4all wrapper
-        # bit-exactly; the cell_params seed is intentionally ignored.
-        self._seed = 11
+        self._seed = int(seed)
 
     def _compute_indices(self, X, Y, **kwargs):
         return _vissa_auswahl_indices(
@@ -5253,16 +5255,13 @@ class _VissaAuswahlReference(_MaskReferenceAdapter):
             seed=self._seed)
 
 
-class _VipSpaAuswahlReference(_MaskReferenceAdapter):
+class _VipSpaAuswahlReference(_AuswahlReference):
     """Python `auswahl.VIP_SPA` (LSX-UniWue) — canonical VIP-then-SPA
     hybrid composing Favilla 2013 VIP scoring with Araujo 2001 Successive
     Projections greedy pick. Different SPA start (auswahl enumerates all
     seeds with CV; pls4all picks argmax-VIP within mask deterministically)
     so mask metric is the meaningful comparison."""
 
-    library_name = "auswahl"
-    library_version = "0.9.0"
-    language = "python"
     notes = ("Python `auswahl.VIP_SPA` from LSX-UniWue. Same VIP scoring "
              "and 0.3 threshold as pls4all; auswahl enumerates every "
              "candidate SPA start and picks the CV-best, pls4all takes "
@@ -5294,21 +5293,10 @@ class _VipSpaAuswahlReference(_MaskReferenceAdapter):
         )
 
 
-class _RandomFrogAuswahlReference(_MaskReferenceAdapter):
-    """Python `auswahl.RandomFrog` (LSX-UniWue) — canonical Random Frog
-    (Li et al. 2012) reversible-jump-style variable selection. The
-    selection frequencies are computed iteratively with a normal-
-    distribution candidate-size sampler and probabilistic acceptance,
-    matching the algorithm originally described for libPLS's
-    ``randomfrog_pls``. With a fixed ``random_state`` both sides produce
-    identical ``support_`` arrays."""
+class _RandomFrogAuswahlReference(_AuswahlReference):
+    """AUSWAHL Random Frog (Li et al. 2012) for point selection."""
 
-    library_name = "auswahl"
-    library_version = "0.9.0"
-    language = "python"
-    notes = ("Python `auswahl.RandomFrog` (LSX-UniWue; Li 2012). Same "
-             "algorithm as libPLS `randomfrog_pls` with pinned "
-             "`random_state` for bit-exact mask parity.")
+    notes = "AUSWAHL provides its own random draw sequence and candidate-size policy."
 
     def __init__(self, n_components: int, n_iterations: int,
                   initial_size: int, top_k: int, seed: int) -> None:
@@ -5334,9 +5322,7 @@ def _irf_indices_via_auswahl(X: np.ndarray, Y: np.ndarray, *,
                                n_components: int, n_iterations: int,
                                window_size: int, initial_intervals: int,
                                top_k: int, seed: int = 11) -> np.ndarray:
-    """Invoke ``auswahl.IntervalRandomFrog`` and return 0-based selected
-    indices. With a pinned ``random_state`` both sides of the parity
-    gate produce identical ``support_`` arrays."""
+    """Return 0-based feature indices from AUSWAHL IntervalRandomFrog."""
     _ensure_auswahl()
     from auswahl import IntervalRandomFrog
     from sklearn.cross_decomposition import PLSRegression
@@ -5356,19 +5342,10 @@ def _irf_indices_via_auswahl(X: np.ndarray, Y: np.ndarray, *,
     return np.where(sel.support_)[0].astype(np.int64)
 
 
-class _IrfAuswahlReference(_MaskReferenceAdapter):
-    """Python `auswahl.IntervalRandomFrog` (LSX-UniWue) — canonical
-    Interval Random Frog (Yun 2013) for wavelength interval selection,
-    matching the algorithm originally described for libPLS's ``irf``.
-    With a fixed ``random_state`` both sides produce identical
-    ``support_`` arrays."""
+class _IrfAuswahlReference(_AuswahlReference):
+    """AUSWAHL Interval Random Frog (Yun 2013) for interval selection."""
 
-    library_name = "auswahl"
-    library_version = "0.9.0"
-    language = "python"
-    notes = ("Python `auswahl.IntervalRandomFrog` (LSX-UniWue; Yun 2013). "
-             "Same algorithm as libPLS `irf` with pinned `random_state` "
-             "for bit-exact mask parity.")
+    notes = "AUSWAHL provides its own interval proposal and random draw sequence."
 
     def __init__(self, n_iterations: int, window_size: int,
                   initial_intervals: int, n_components: int,
@@ -6932,7 +6909,7 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         prediction_key="mask",
         rmse_rel_tol=1e-6,
-        notes="Related auswahl VISSA. The reference package is withdrawn.",
+        notes="Related AUSWAHL VISSA. Different feature cutoff and sampling policies.",
     ),
     MethodSpec(
         name="pso_select",
@@ -7512,7 +7489,7 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         prediction_key="mask",
         rmse_rel_tol=1e-6,
-        notes="Related auswahl RandomFrog. The reference package is withdrawn.",
+        notes="Related AUSWAHL RandomFrog. Different candidate-size constraints and random streams.",
     ),
     MethodSpec(
         name="scars_select",
@@ -7793,7 +7770,7 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         prediction_key="mask",
         rmse_rel_tol=1e-6,
-        notes="Related auswahl IntervalRandomFrog. The reference package is withdrawn.",
+        notes="Related AUSWAHL IntervalRandomFrog. Different interval proposal and random streams.",
     ),
     MethodSpec(
         name="vip_spa_select",
@@ -7808,7 +7785,7 @@ METHODS: list[MethodSpec] = [
         r_reference=None,
         prediction_key="mask",
         rmse_rel_tol=1e-6,
-        notes="Related auswahl VIP_SPA. The reference package is withdrawn.",
+        notes="Related AUSWAHL VIP_SPA. Different SPA start policies.",
     ),
 ]
 

@@ -16,9 +16,14 @@ from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.orchestrator import DATA_DIR, _selection_jaccard, load_existing_records
 from benchmarks.cross_binding.qualify_predict import CATALOG_IDS, REPO, store_array
 from benchmarks.cross_binding.scripts.bench_registry_common import adapted_params, benchmark_inputs
-from benchmarks.parity_timing.registry import get_method, iter_reference_factories, method_names
-
-WITHDRAWN = {"vissa_select", "random_frog_select", "vip_spa_select", "irf_select"}
+from benchmarks.parity_timing._comparator import reference_parity, rms, selection_jaccard
+from benchmarks.parity_timing.registry import (
+    MethodSpec,
+    get_method,
+    iter_reference_factories,
+    method_names,
+    reference_id,
+)
 
 
 def safe_text(value: str) -> str:
@@ -72,8 +77,6 @@ def comparison(row: dict, ref: dict | None) -> str:
     note = row.get("reference_parity_note") or ""
     if not row.get("ok"):
         return "native_error"
-    if row["algorithm"] in WITHDRAWN and ref and not ref["output"]:
-        return "reference_withdrawn"
     if row.get("reference_kind") == "paper_only":
         return "native_invariant_required"
     if not ref or ref.get("status") == "unavailable":
@@ -113,6 +116,49 @@ def comparison_record(row: dict, ref: str | None, compared: dict, status: str, m
         "direction": "higher_is_better" if mask else "lower_is_better",
         "value": value, "tolerance": threshold, "reason": safe_text(note) or None,
     }
+
+
+def reference_diagnostics(method: MethodSpec, cell: dict, params: dict) -> list[dict]:
+    """Record each declared reference role and its direct comparison to Methods."""
+    operands = cell["operands"]
+    native = operands.get("registry_pls4all", {}).get("output")
+    left = np.load(native["absolute_path"], allow_pickle=False) if native else None
+    diagnostics = []
+    for role, factory in iter_reference_factories(method):
+        entry = {"role": role, "status": "unavailable"}
+        diagnostics.append(entry)
+        try:
+            ref = factory(**params)
+        except Exception as error:
+            entry.update(status="factory_error", reason=safe_text(str(error)))
+            continue
+        if ref is None:
+            continue
+        backend = "ref_" + reference_id(ref.library_name, ref.language)
+        actual = operands.get(backend, {})
+        entry.update(
+            backend=backend, library=ref.library_name, language=ref.language,
+            note=ref.notes or method.notes, status=actual.get("status", "unattempted"),
+        )
+        if left is None or actual.get("output") is None:
+            continue
+        right = np.load(actual["output"]["absolute_path"], allow_pickle=False)
+        if method.prediction_key == "mask":
+            try:
+                value = selection_jaccard(left, right)
+            except ValueError as error:
+                entry.update(status="invalid_output", reason=str(error))
+            else:
+                entry["difference"] = {"metric": "jaccard_overlap", "value": value}
+        else:
+            result = reference_parity(left, right, method.rmse_rel_tol)
+            if result.note:
+                entry.update(status="invalid_output", reason=result.note)
+            elif rms(right) <= 1e-9:
+                entry["difference"] = {"metric": "rmse_abs", "value": finite(result.rmse_abs)}
+            else:
+                entry["difference"] = {"metric": "rmse_rel", "value": finite(result.rmse_rel)}
+    return diagnostics
 
 
 def export(
@@ -205,6 +251,8 @@ def export(
                 status = "oracle_error"
             cell["comparisons"].append(comparison_record(
                 external_row, ref, cell["operands"], status, method.prediction_key == "mask"))
+        cell["reference_diagnostics"] = reference_diagnostics(
+            method, cell, cell["scenario"].get("parameters", method.cell_params))
         for item in cell["operands"].values():
             if item.get("output") is not None:
                 item["output"].pop("absolute_path")
@@ -254,7 +302,7 @@ def main() -> int:
     print(counts)
     if counts["missing_native"]:
         return 1
-    acceptable = {"pass", "related_comparison", "native_invariant_required", "reference_withdrawn"}
+    acceptable = {"pass", "related_comparison", "native_invariant_required"}
     return int(args.strict and not counts.keys() <= acceptable)
 
 

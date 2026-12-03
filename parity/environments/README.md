@@ -16,6 +16,14 @@ dependency.
 
 ## Recipe layout
 
+For live registry comparisons, install the pinned registry requirements
+then the source-only selector reference using the registry Python environment.
+
+```sh
+python -m pip install -r parity/environments/env-py-registry-v1/requirements.lock
+python -m pip install --no-deps -r parity/environments/env-py-registry-v1/source-references.lock
+```
+
 ```
 parity/environments/<env_id>/
   meta.yaml          # machine-readable descriptor (schema below)

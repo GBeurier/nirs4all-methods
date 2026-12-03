@@ -9,6 +9,7 @@ import pytest
 
 from benchmarks.cross_binding import verify_release_evidence as gate
 from benchmarks.cross_binding.qualify_predict import REFERENCE_VERSIONS, store_array
+from benchmarks.cross_binding.registry_evidence import reference_diagnostics
 from benchmarks.cross_binding.registry_release_evidence import (
     NATIVE,
     check_cell,
@@ -20,12 +21,40 @@ from benchmarks.cross_binding.synthetic_registry_campaign import (
     PROFILE,
 )
 from benchmarks.parity_timing._comparator import reference_parity
+from benchmarks.parity_timing.registry import MethodSpec, ReferenceAdapter
 
 REVISION = "a" * 40
 BINARY = "b" * 64
 DONOR = "ref_python_scikit_learn"
 CATALOG = "models.pls.pls_regression"
 SEED = 1_234_567_890
+
+
+def test_reference_inventory_keeps_unavailable_roles_and_measures_secondary_directly(tmp_path):
+    class Donor(ReferenceAdapter):
+        library_name = "Example selection"
+        language = "python"
+
+    native = np.array([[1, 0, 1]])
+    donor = np.array([[1, 1, 0]])
+    paths = [tmp_path / f"{name}.npy" for name in ("native", "donor")]
+    for path, output in zip(paths, (native, donor), strict=True):
+        np.save(path, output)
+    method = MethodSpec(
+        name="selector", description="", pls4all_fn=lambda: None, cell_params={},
+        python_reference=lambda **_: None,
+        extra_references=(("secondary", lambda **_: Donor()),), prediction_key="mask",
+    )
+    cell = {"operands": {
+        NATIVE: {"output": {"absolute_path": paths[0]}},
+        "ref_python_example_selection": {
+            "status": "measured", "output": {"absolute_path": paths[1]},
+        },
+    }}
+    primary, secondary = reference_diagnostics(method, cell, {})
+    assert primary == {"role": "python", "status": "unavailable"}
+    assert secondary["status"] == "measured"
+    assert secondary["difference"] == {"metric": "jaccard_overlap", "value": 1 / 3}
 
 
 @pytest.fixture
