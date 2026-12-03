@@ -540,3 +540,5 @@ S3method(n4m_classes,n4m_multimodal_classifier)
 S3method(predict,n4m_multimodal_classifier)
 S3method(n4m_export_state,n4m_multimodal_classifier)
 S3method(n4m_close,n4m_multimodal_classifier)
+
+export(variance_components)

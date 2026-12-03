@@ -206,3 +206,27 @@ hdbscan <- function(x, min_cluster_size, min_samples, selection = c("eom", "leaf
        outlier_scores = result$outlier_scores, persistence = result$persistence[clusters],
        tree = tree)
 }
+
+variance_components <- function(x, groups, clusters = NULL, valid_mask = NULL,
+                                confidence = 0.95, bootstrap_draws = 0L, seed = 0) {
+  if (!is.matrix(x) || !is.numeric(x) || is.complex(x) ||
+      !is.numeric(confidence) || is.complex(confidence) || length(confidence) != 1L ||
+      !is.numeric(bootstrap_draws) || is.complex(bootstrap_draws) || length(bootstrap_draws) != 1L ||
+      !is.finite(bootstrap_draws) || bootstrap_draws < 0 ||
+      bootstrap_draws > .Machine$integer.max || bootstrap_draws != floor(bootstrap_draws)) {
+    stop("Expected a real observation matrix, confidence level and integral draw count", call. = FALSE)
+  }
+  if (!is.null(valid_mask)) {
+    if (!is.logical(valid_mask) || !identical(dim(valid_mask), dim(x)) || anyNA(valid_mask)) {
+      stop("Expected a logical validity mask with the same shape as x", call. = FALSE)
+    }
+    valid_mask <- as.raw(t(valid_mask))
+  }
+  storage.mode(x) <- "double"
+  result <- .Call(r_n4m_variance_components, x, diagnostic_numeric_vector(groups),
+                  if (is.null(clusters)) NULL else diagnostic_numeric_vector(clusters),
+                  valid_mask, as.double(confidence), as.integer(bootstrap_draws), seed)
+  result$estimates <- t(result$estimates)
+  result$bounds <- t(result$bounds)
+  result
+}

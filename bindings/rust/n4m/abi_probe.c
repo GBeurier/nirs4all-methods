@@ -512,3 +512,11 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_role_pipeline_predict_labels, n4m_statu
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_role_pipeline_classes, n4m_status_t (*)(const n4m_role_pipeline_t*, int64_t*, int64_t, int64_t*)), "n4m_role_pipeline_classes signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_role_pipeline_export_state_size, n4m_status_t (*)(n4m_context_t*, const n4m_role_pipeline_t*, int32_t, uint32_t, size_t*)), "n4m_role_pipeline_export_state_size signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_role_pipeline_export_state_to_buffer, n4m_status_t (*)(n4m_context_t*, const n4m_role_pipeline_t*, int32_t, uint32_t, void*, size_t, size_t*)), "n4m_role_pipeline_export_state_to_buffer signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_variance_components_reml,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const int64_t*,
+                     const uint8_t*, double*, int32_t*)),
+    "Variance components REML signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_variance_components_intervals,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const int64_t*,
+                     const int64_t*, const uint8_t*, double, int32_t, uint64_t, double*, int64_t*)),
+    "Variance components intervals signature drifted");

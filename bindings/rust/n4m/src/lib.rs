@@ -339,6 +339,26 @@ extern "C" {
         predictions_size: i64,
     ) -> i32;
 
+    fn n4m_stats_variance_components_reml(
+        ctx: *mut ContextRaw,
+        input: *const MatrixView,
+        groups: *const i64,
+        mask: *const u8,
+        estimates: *mut f64,
+        status: *mut i32,
+    ) -> i32;
+    fn n4m_stats_variance_components_intervals(
+        ctx: *mut ContextRaw,
+        input: *const MatrixView,
+        groups: *const i64,
+        clusters: *const i64,
+        mask: *const u8,
+        confidence: f64,
+        draws: i32,
+        seed: u64,
+        intervals: *mut f64,
+        valid: *mut i64,
+    ) -> i32;
     fn n4m_stats_permanova(
         ctx: *mut ContextRaw,
         input: *const MatrixView,

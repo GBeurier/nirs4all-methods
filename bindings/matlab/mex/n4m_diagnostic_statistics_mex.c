@@ -527,12 +527,59 @@ static mxArray* hdbscan(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* variance_components(const mxArray* const inputs[]) {
+    const mxArray *x = inputs[0], *groups = inputs[1], *clusters = inputs[2], *mask = inputs[3];
+    const mwSize rows = mxGetM(x), cols = mxGetN(x);
+    if (!mxIsDouble(x) || mxIsComplex(x) || mxIsSparse(x) ||
+        mxGetNumberOfDimensions(x) != 2 || rows == 0 || cols == 0 ||
+        !mxIsInt64(groups) || !is_vector(groups) || mxGetNumberOfElements(groups) != rows ||
+        (!mxIsEmpty(clusters) && (!mxIsInt64(clusters) || !is_vector(clusters) ||
+                                 mxGetNumberOfElements(clusters) != rows)) ||
+        (!mxIsEmpty(mask) && (!mxIsUint8(mask) || mxIsSparse(mask) || !is_vector(mask) ||
+                             mxGetNumberOfElements(mask) != mxGetNumberOfElements(x))) ||
+        !mxIsDouble(inputs[4]) || mxIsComplex(inputs[4]) || mxGetNumberOfElements(inputs[4]) != 1 ||
+        !mxIsInt32(inputs[5]) || mxGetNumberOfElements(inputs[5]) != 1 ||
+        !mxIsUint64(inputs[6]) || mxGetNumberOfElements(inputs[6]) != 1)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Incompatible variance components inputs");
+    const char* fields[] = {"estimates", "bounds", "band_status", "valid_replicates"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 4, fields);
+    mxArray* estimates = mxCreateDoubleMatrix(8, cols, mxREAL);
+    mxArray* bounds = mxCreateDoubleMatrix(8, cols, mxREAL);
+    mxArray* bands = mxCreateNumericMatrix(cols, 1, mxINT32_CLASS, mxREAL);
+    mxArray* counts = mxCreateNumericMatrix(cols, 1, mxINT64_CLASS, mxREAL);
+    mxSetFieldByNumber(result, 0, 0, estimates);
+    mxSetFieldByNumber(result, 0, 1, bounds);
+    mxSetFieldByNumber(result, 0, 2, bands);
+    mxSetFieldByNumber(result, 0, 3, counts);
+    const n4m_matrix_view_t view = {mxGetPr(x), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+    const int64_t* ids = (const int64_t*)mxGetData(groups);
+    const int64_t* units = mxIsEmpty(clusters) ? NULL : (const int64_t*)mxGetData(clusters);
+    const uint8_t* flags = mxIsEmpty(mask) ? NULL : (const uint8_t*)mxGetData(mask);
+    const int32_t draws = *(const int32_t*)mxGetData(inputs[5]);
+    const uint64_t seed = *(const uint64_t*)mxGetData(inputs[6]);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_variance_components_reml(ctx, &view, ids, flags, mxGetPr(estimates),
+                                                   (int32_t*)mxGetData(bands));
+    if (status == N4M_OK)
+        status = n4m_stats_variance_components_intervals(ctx, &view, ids, units, flags,
+            mxGetScalar(inputs[4]), draws, seed, mxGetPr(bounds), (int64_t*)mxGetData(counts));
+    if (status != N4M_OK) mxDestroyArray(result);
+    finish(ctx, status);
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
-    if (nlhs != 1 || nrhs < 2 || nrhs > 7 || !mxIsChar(prhs[0]) ||
+    if (nlhs != 1 || nrhs < 2 || nrhs > 8 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "varcomp") == 0 && nrhs == 8) {
+        plhs[0] = variance_components(prhs + 1);
+        return;
+    }
     if (strcmp(operation, "manova") == 0 && nrhs == 7) {
         plhs[0] = permanova(prhs + 1);
         return;
