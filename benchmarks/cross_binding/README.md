@@ -210,6 +210,12 @@ executable entrypoint. To browse the pair, pass the receipt root to
 `stage_spectral_sdk_preview --selection-recorded`. The table shows both
 operands' selected columns and projected values for each held-out sample.
 
+The same command accepts `--method filters.correlation` and
+`--method filters.variance` for spectral-column filters. The former
+compares SciPy Pearson correlation and the latter compares scikit-learn
+VarianceThreshold. These profiles exercise constant and low-variance bands
+under two thresholds and verify the full held-out projection.
+
 ## Calibration sample exclusion in the Python SDK
 
 Run `benchmarks.cross_binding.run_filter_qualification` with the same

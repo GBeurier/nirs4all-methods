@@ -239,8 +239,14 @@ def selection_pair(directory, method, case, sdk, node):
             name, release = "n4m (Python SDK)", runtime["methods_version"]
             detail = f"Python {runtime['python']}"
         else:
-            name, release = "R pls", runtime["reference_versions"]["pls"]
-            detail = f"R {runtime['reference_versions']['R']} via Python {runtime['python']}"
+            versions = runtime["reference_versions"]
+            if "R" in versions:
+                name, release = "R pls", versions["pls"]
+                detail = f"R {versions['R']} via Python {runtime['python']}"
+            else:
+                package = "scipy" if "scipy" in versions else "scikit-learn"
+                name, release = ("SciPy" if package == "scipy" else package), versions[package]
+                detail = f"Python {runtime['python']}"
         operands[field] = {
             "name": name, "symbol": record["recipe"]["pipeline"][0]["operator"],
             "version": release, "language": "Python", "status": "measured",
@@ -249,6 +255,9 @@ def selection_pair(directory, method, case, sdk, node):
 
     if records["binding"]["datasetSha256"] != records["reference"]["datasetSha256"]:
         raise ValueError(f"{method}/{identifier}: selector inputs differ")
+    profile = records["binding"]["recipe"]["profile"]
+    if profile != records["reference"]["recipe"]["profile"]:
+        raise ValueError(f"{method}/{identifier}: selector comparison profiles differ")
     outcome = compare_selection(outputs["binding"], outputs["reference"])
     (comparison,) = case["comparisons"]
     if comparison != outcome:
@@ -259,7 +268,7 @@ def selection_pair(directory, method, case, sdk, node):
     operands["native"].update(referenceCheck=check,
                               referenceDelta={"metric": metric, "value": difference, "tolerance": 0})
     scenario = {
-        "id": identifier, "label": identifier, "comparisonProtocol": "python-sdk-supervised-selection-v1",
+        "id": identifier, "label": identifier, "comparisonProtocol": profile,
         "status": check, **operands, "libraries": [], "variants": [],
         "basisNote": "Fit on calibration rows, then compare selected columns and held-out projection by sample ID.",
     }

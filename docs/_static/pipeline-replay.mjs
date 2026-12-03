@@ -369,13 +369,13 @@ async function startResultTable(entry, kind) {
         evidence.readEvidence(core.openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
       if (request !== loadRequest) return;
       const profile = {
-        selection: "python-sdk-supervised-selection-v1",
-        retention: "python-sdk-calibration-exclusion-v1",
-        folds: "sdk-fold-membership-v1",
+        selection: ["python-sdk-supervised-selection-v1", "python-sdk-column-filter-v1"],
+        retention: ["python-sdk-calibration-exclusion-v1"],
+        folds: ["sdk-fold-membership-v1"],
       }[kind];
       evidence.requireEvidence(binding.run.method === method && binding.run.scenario === current.id
-        && binding.run.role === "binding" && binding.recipe.profile === profile
-        && reference.recipe.profile === profile, "The archive does not belong to this scenario.");
+        && binding.run.role === "binding" && profile.includes(binding.recipe.profile)
+        && reference.recipe.profile === binding.recipe.profile, "The archive does not belong to this scenario.");
       const compare = {
         selection: evidence.selectionComparison, retention: evidence.retentionComparison, folds: evidence.foldComparison,
       }[kind];

@@ -9,6 +9,7 @@ import os
 import sys
 import warnings
 from contextlib import redirect_stdout
+from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -20,20 +21,27 @@ from n4m.roles._base import NativeSelector
 from nirs4all.controllers.controller import OperatorController
 from nirs4all.controllers.registry import register_controller
 from nirs4all.data.dataset import SpectroDataset
+from scipy.stats import pearsonr
 from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.feature_selection import VarianceThreshold
 
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     compare_selection,
     read_archive,
 )
-from benchmarks.cross_binding.qualify_registry_selectors import cases
+from benchmarks.cross_binding.qualify_registry_selectors import Case, cases
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 from benchmarks.parity_timing import registry
 
 UNIT = "cm-1"
 CAPTURE = "qualification_capture_selection"
 PROFILE = "python-sdk-supervised-selection-v1"
+COLUMN_FILTER_PROFILE = "python-sdk-column-filter-v1"
+COLUMN_REFERENCES = {
+    "filters.correlation": ("scipy.stats.pearsonr", "scipy"),
+    "filters.variance": ("sklearn.feature_selection.VarianceThreshold", "scikit-learn"),
+}
 SELECTORS = {
     cls._method_id: cls
     for cls in vars(roles).values()
@@ -75,8 +83,27 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
                 if self.fold_ids is None
                 else {"fold_ids": np.asarray(self.fold_ids, dtype=np.int64)}
             )
-            self.selector_ = SELECTORS[self.method](**self.params).fit(X, y, **folds)
+            selector = SELECTORS[self.method](**self.params)
+            target = None if selector.input_requirements()["y"] == "none" else y
+            self.selector_ = selector.fit(X, target, **folds)
             support = self.selector_.get_support(indices=False)
+        elif self.method == "filters.variance":
+            support = (
+                VarianceThreshold(threshold=self.params["threshold"])
+                .fit(X)
+                .get_support()
+            )
+        elif self.method == "filters.correlation":
+            x64 = X.astype(np.float64)
+            target = y.astype(np.float64).ravel()
+            threshold = self.params["threshold"]
+            support = np.array(
+                [
+                    np.ptp(column) > 0
+                    and abs(pearsonr(column, target).statistic) >= threshold
+                    for column in x64.T
+                ]
+            )
         elif self.role == "reference":
             x64 = X.astype(np.float64)
             self.selector_ = registry.get_method(self.registry_id).r_reference(
@@ -216,6 +243,26 @@ def sdk_select(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict, f
     )
 
 
+def column_filter_cases():
+    for seed, n, p in ((1089, 48, 16), (1193, 58, 20)):
+        rng = np.random.default_rng(seed)
+        x = rng.normal(size=(n, p))
+        x[:, 0] = 4.0
+        y = 2.0 * x[:, 2] + x[:, 3]
+        variance_input = x.copy()
+        variance_input[:, 1] *= 0.05
+        for method, matrix, thresholds in (
+            ("filters.correlation", x, (0.2, 0.55)),
+            ("filters.variance", variance_input, (0.0, 0.02)),
+        ):
+            for threshold in thresholds:
+                label = method.split(".")[1] + f"-threshold{threshold}"
+                params = {"threshold": threshold}
+                yield Case(
+                    method, label, seed, {"X": matrix, "Y": y[:, None]}, params, params
+                )
+
+
 def experiment(method: str, library: Path) -> dict:
     native_runtime, sdk_runtime = runtime_versions(library)
     native_runtime["qualification_source_sha256"] = hashlib.sha256(
@@ -223,7 +270,7 @@ def experiment(method: str, library: Path) -> dict:
     ).hexdigest()
     versions = registry.R_PACKAGE_VERSIONS
     rows = []
-    for case in cases():
+    for case in column_filter_cases() if method in COLUMN_REFERENCES else cases():
         if case.method != method:
             continue
         x, y = (case.inputs[key].astype(np.float32) for key in ("X", "Y"))
@@ -254,9 +301,17 @@ def experiment(method: str, library: Path) -> dict:
         if "fold_ids" in case.inputs:
             inputs["fit"]["fold_ids"] = case.inputs["fold_ids"].tolist()
         identifier = f"{case.registry_method}-{x.shape[0]}x{x.shape[1]}-{case.seed}"
-        reference = registry.get_method(case.registry_method).r_reference(
-            **case.reference_parameters
-        )
+        if method in COLUMN_REFERENCES:
+            reference_symbol, package = COLUMN_REFERENCES[method]
+            reference_versions = {package: version(package)}
+            profile = COLUMN_FILTER_PROFILE
+        else:
+            reference = registry.get_method(case.registry_method).r_reference(
+                **case.reference_parameters
+            )
+            reference_symbol = type(reference).__name__
+            reference_versions = {"R": versions["base"], "pls": versions["pls"]}
+            profile = PROFILE
         runs = []
         for role, operator, params, runtime in (
             (
@@ -267,20 +322,17 @@ def experiment(method: str, library: Path) -> dict:
             ),
             (
                 "reference",
-                type(reference).__name__,
+                reference_symbol,
                 case.reference_parameters,
                 {
                     **sdk_runtime,
-                    "reference_versions": {
-                        "R": versions["base"],
-                        "pls": versions["pls"],
-                    },
+                    "reference_versions": reference_versions,
                 },
             ),
         ):
             recipe = {
                 "language": "python",
-                "profile": PROFILE,
+                "profile": profile,
                 "pipeline": [
                     {
                         "id": "test",
@@ -326,7 +378,9 @@ def experiment(method: str, library: Path) -> dict:
 
 
 def main() -> int:
-    available = {case.method for case in cases()} & SELECTORS.keys()
+    available = (
+        {case.method for case in cases()} | COLUMN_REFERENCES.keys()
+    ) & SELECTORS.keys()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core-sdk", required=True, type=Path)
     parser.add_argument("--node", default="node")
@@ -339,7 +393,7 @@ def main() -> int:
         for archive in args.replay:
             archived = read_archive(archive, args.core_sdk, args.node)
             recipe = archived["recipe"]
-            if recipe.get("profile") != PROFILE:
+            if recipe.get("profile") not in {PROFILE, COLUMN_FILTER_PROFILE}:
                 raise ValueError("Unsupported selector qualification recipe")
             fresh, _, _ = sdk_select(
                 archived["run"]["scenario"], archived["dataset"], recipe
