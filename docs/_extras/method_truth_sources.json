@@ -227,16 +227,18 @@
     },
     "interval_select": {
       "ref.r_mdatools": {
+        "comparison": "diagnostic",
         "id": "r_mdatools",
         "language": "R",
         "library": "mdatools",
         "notes": "Related R mdatools forward iPLS. It uses Venetian blinds and can select a union of several windows.",
-        "quality": "qualitative",
+        "quality": "strict",
         "role": "mdatools",
         "tolerance": 1e-06,
         "version": "0.15.0"
       },
       "ref.r_pls": {
+        "comparison": "exact_mask",
         "id": "r_pls",
         "language": "R",
         "library": "pls",

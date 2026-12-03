@@ -275,6 +275,9 @@ def load_truth_source_metadata(
                     value = metadata[field]
                     if not isinstance(value, str) or not value.strip():
                         raise ValueError(f"{method}/{cid}: invalid {field}")
+                comparison = metadata.get("comparison")
+                if comparison not in (None, "diagnostic", "exact_mask"):
+                    raise ValueError(f"{method}/{cid}: invalid comparison")
                 tolerance = metadata["tolerance"]
                 if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) \
                         or not math.isfinite(tolerance):
@@ -1193,10 +1196,19 @@ def _truth_quality_label(quality: str, tol: float) -> str:
     }.get(quality, f"rmse_rel ≤ {rounded}")
 
 
+def _truth_source_label(meta: dict) -> str:
+    comparison = meta.get("comparison")
+    if comparison == "diagnostic":
+        return "diagnostic comparison"
+    if comparison == "exact_mask":
+        return "exact selected-variable set (Jaccard = 1)"
+    return _truth_quality_label(meta.get("quality", "qualitative"),
+                                float(meta.get("tolerance") or 0.0))
+
+
 def _truth_mark_html(meta: dict) -> str:
     """Build the 📐 <span> for a truth-source row."""
-    label = _truth_quality_label(meta.get("quality", "qualitative"),
-                                  float(meta.get("tolerance") or 0.0))
+    label = _truth_source_label(meta)
     title = (f"Registry parity reference ({meta.get('role', '?')}): "
              f"{meta.get('library', '?')} {meta.get('version', '')} "
              f"— {label}")
@@ -1734,8 +1746,7 @@ def usage_section(method: str, spec: dict, cat: dict | None,
     if truth_sources:
         for cid in sorted(truth_sources):
             meta = truth_sources[cid]
-            label = _truth_quality_label(meta.get("quality", "qualitative"),
-                                         float(meta.get("tolerance") or 0.0))
+            label = _truth_source_label(meta)
             note = (meta.get("notes") or "").strip()
             note_clause = f" — {note}" if note else ""
             parts.append(f"- {TRUTH_SOURCE_ICON} **`{cid}`** "

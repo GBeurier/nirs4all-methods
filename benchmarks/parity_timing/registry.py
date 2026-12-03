@@ -7943,10 +7943,10 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             "version": ref["version"],
             "notes": ref["notes"],
             "tolerance": float(method.rmse_rel_tol),
-            "quality": ("qualitative" if method.name == "interval_select"
-                        and ref["role"] == "mdatools"
-                        else _truth_source_quality(float(method.rmse_rel_tol))),
+            "quality": _truth_source_quality(float(method.rmse_rel_tol)),
         }
+        if method.name == "interval_select":
+            out[cid]["comparison"] = "diagnostic" if ref["role"] == "mdatools" else "exact_mask"
     return out
 
 

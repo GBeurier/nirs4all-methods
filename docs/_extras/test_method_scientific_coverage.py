@@ -298,7 +298,7 @@ def test_truth_source_snapshot_is_complete_and_host_independent() -> None:
         assert bool(sources) is not lock_record["paper_only"]
         for cid, metadata in sources.items():
             assert cid == canonical_truth_source_cid(f"ref.{metadata['id']}")
-            assert set(metadata) == required
+            assert set(metadata) - {"comparison"} == required
             assert all(
                 isinstance(metadata[field], str) and metadata[field]
                 for field in required - {"tolerance"}

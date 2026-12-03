@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 Interval/iPLS forward selection (§18 Phase 5b)
 
-> **Registry note** — Related R mdatools iPLS; the fit/evaluation folds and candidate intervals differ.
+> **Registry note** — Select one fixed-width window by pooled CV prediction error. R pls supplies independent SIMPLS fits on the same folds.
 
 ### Parameters
 
@@ -74,7 +74,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_mdatools`** (R · r) — `mdatools` 0.15.0 · strict (rmse_rel ≤ 1e-06) — R `mdatools::ipls` forward-iPLS — returns the union of selected interval variables. pls4all's `interval_select` uses a slightly different scoring (fold-RMSE on a fixed validation plan), so set/index overlap is the metric of interest.
+- 📐 **`ref.r_mdatools`** (R · mdatools) — `mdatools` 0.15.0 · diagnostic comparison — Related R mdatools forward iPLS. It uses Venetian blinds and can select a union of several windows.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — Independent R pls SIMPLS fits on identical contiguous folds. All held-out squared errors are pooled for each window, and the first minimum selects one fixed-width band.
 
 :::
 
