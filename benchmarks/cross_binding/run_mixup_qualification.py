@@ -25,6 +25,7 @@ from scipy.spatial.distance import cdist
 
 from benchmarks.cross_binding.pipeline_qualification import (
     MIXED_CALIBRATION,
+    MIXTURE_VALUE_TOLERANCE,
     collect,
     read_archive,
     recipe_alternatives,
@@ -96,7 +97,10 @@ class MixCalibration(OperatorController):
         factory = METHODS[config["method"]]
         if config["operator"] == f"n4m.roles.{factory.__name__}":
             mixed, observation = factory(**config["params"]).augment(x, y=probe)
-        elif config["operator"] == "scipy_reference.PCG64Mixup":
+        elif config["operator"] in {
+            "numpy_reference.PCG64Mixup",
+            "scipy_reference.PCG64Mixup",
+        }:
             mixed, observation = independent_mix(x, probe, config["params"])
         else:
             raise ValueError(f"Unknown joint augmentation {config['operator']!r}")
@@ -298,6 +302,11 @@ def collect_mixtures(out: Path, core: Path, node: str) -> None:
                     {"id": "observer", "operator": CAPTURE},
                 ],
             }
+            reference_operator = (
+                "numpy_reference.PCG64Mixup"
+                if neighbor_count is None
+                else "scipy_reference.PCG64Mixup"
+            )
             alternatives = recipe_alternatives(
                 template,
                 "augmenter",
@@ -312,7 +321,7 @@ def collect_mixtures(out: Path, core: Path, node: str) -> None:
                         },
                     }
                     for role, operator in (
-                        ("reference", "scipy_reference.PCG64Mixup"),
+                        ("reference", reference_operator),
                         ("binding", f"n4m.roles.{factory.__name__}"),
                     )
                 ],
@@ -323,7 +332,9 @@ def collect_mixtures(out: Path, core: Path, node: str) -> None:
                     scenario, inputs, run["recipe"]
                 )
                 versions = (
-                    native if run["role"] == "binding" else {"scipy": version("scipy")}
+                    native
+                    if run["role"] == "binding"
+                    else ({} if neighbor_count is None else {"scipy": version("scipy")})
                 )
                 runs.append(
                     {
@@ -336,9 +347,8 @@ def collect_mixtures(out: Path, core: Path, node: str) -> None:
                         },
                     }
                 )
-            target_tolerance = 5e-7
             check = compare_mixtures(
-                runs[1]["outputs"][0], runs[0]["outputs"][0], target_tolerance
+                runs[1]["outputs"][0], runs[0]["outputs"][0], MIXTURE_VALUE_TOLERANCE
             )
             check["basis_note"] = (
                 "Compare each mixed calibration spectrum and its actual mixed target. "
