@@ -73,6 +73,40 @@ def test_chain_sweep_identity_operator_matches_independent_fold_fits(calibration
     _check_foldwise_reference(calibration, result, Ridge(alpha=0.25, solver="svd"))
 
 
+@pytest.mark.parametrize("shape", [(40, 8), (18, 18), (12, 24)])
+@pytest.mark.parametrize("design", ["normal", "student", "reflectance"])
+@pytest.mark.parametrize(("head", "parameter"), [("ridge", 0.02), ("ridge", 0.7), ("pls", 1), ("pls", 3)])
+def test_chain_fixed_fit_held_out_predictions(shape, design, head, parameter):
+    rng = np.random.default_rng(413)
+    rows, features = shape
+    wavelength = np.linspace(0.0, 1.0, features)
+    if design == "normal":
+        population = rng.normal(size=(rows + 5, features))
+    elif design == "student":
+        population = 25.0 + rng.standard_t(3, size=(rows + 5, features)) * 0.01
+    else:
+        bands = np.exp(-((wavelength - np.array([[0.3], [0.7]])) / 0.12) ** 2)
+        population = 0.6 - rng.uniform(0.01, 0.2, size=(rows + 5, 2)) @ bands
+        population += rng.normal(0.0, 0.002, size=population.shape)
+    x, query = population[:rows], population[rows:]
+    y = 2.0 * x[:, 2] - 3.0 * x[:, 3] + rng.normal(0.0, 0.01, size=rows)
+
+    # Compute the zero-padded correlation with [-1/2, 0, 1/2] directly.
+    padded = np.pad(population, ((0, 0), (1, 1)))
+    derivative = (padded[:, 2:] - padded[:, :-2]) / 2.0
+    oracle = (Ridge(alpha=parameter, solver="svd") if head == "ridge"
+              else PLSRegression(n_components=parameter, scale=False))
+    oracle.fit(derivative[:rows], y)
+    result = aom_search.aom_chain_fixed_fit_run(
+        x, y, [("finite_difference", (1,))], head=head, param=parameter,
+        center_x=True, scale_x=False, center_y=True, scale_y=False,
+    )
+    got = query @ result["input_coefficients"] + result["intercept"]
+    expected = oracle.predict(derivative[rows:])
+    np.testing.assert_allclose(got.ravel(), expected.ravel(), atol=2e-8, rtol=2e-8)
+    assert result["oof_predictions"].size == result["fold_ids"].size == 0
+
+
 def test_superblock_ridge_single_unscaled_block_matches_fold_fits(calibration):
     x, y, folds = calibration
     result = aom_superblock.aom_ridge_superblock(

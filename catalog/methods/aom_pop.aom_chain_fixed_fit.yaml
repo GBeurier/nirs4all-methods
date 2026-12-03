@@ -23,12 +23,23 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The Methods final-fit operation takes a preselected AOM chain and head, returns the model in raw spectral coordinates, and performs no selection; the reviewed AOM implementations do not expose this end-to-end operation. Its operator and two regression heads are independently checked in composition."
   fixtures: []
   tolerance_row: "n4m/AOM-chain-fixed-fit-contract"
   divergence_id: null
   references: []
   tolerances: []
   profiles:
+    - id: "fixed_derivative_holdout_v1"
+      operation: "fit_predict"
+      kind: "analytic_original"
+      reference: "Direct zero-padded centered first difference composed with scikit-learn 1.4.2 Ridge or PLSRegression, with no AOM code in the oracle."
+      scenario: "Tall, square and wide calibration matrices with disjoint held-out rows. Normal, shifted and rescaled Student-t, and latent reflectance designs. Ridge has two penalties and PLS has one or three components."
+      output: "Raw-space held-out predictions agree with explicit transform-then-predict. The fixed-fit route emits no fold IDs or out-of-fold predictions."
+      metric: "Elementwise absolute and relative tolerances both 2e-8; exact empty CV products."
+      test: "bindings/python/tests/test_catalog_aom_profiles.py:test_chain_fixed_fit_held_out_predictions"
     - id: "numerical_witness_v1"
       operation: "fit"
       kind: "self_regression"

@@ -14,6 +14,9 @@ headers:
 carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "This Methods operation exports the affine map of a fitted linear stack from its coefficient blocks and offsets. The reviewed stacks expose prediction through their component models; the reference for the flat export is independent evaluation of the mathematical composition."
   fixtures: []
   tolerance_row: "n4m/linear_stack_compress-contract"
   divergence_id: null
