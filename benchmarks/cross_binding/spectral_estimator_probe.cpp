@@ -1051,8 +1051,8 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
                                                       0.95, 0, 0, intervals.data(), bootstrap_valid.data()), method, ctx);
         Matrix output{train.cols, 5, std::vector<double>(matrix_size(train.cols, 5))};
         for (std::size_t i = 0; i < status.size(); ++i) {
-            std::copy_n(estimates.begin() + i * 8, 3, output.values.begin() + i * 5);
-            std::copy_n(intervals.begin() + i * 8, 2, output.values.begin() + i * 5 + 3);
+            std::copy_n(estimates.data() + i * 8, 3, output.values.data() + i * 5);
+            std::copy_n(intervals.data() + i * 8, 2, output.values.data() + i * 5 + 3);
         }
         write_result(output, started);
     } else if (method == "diagnostics.regression_scores") {
