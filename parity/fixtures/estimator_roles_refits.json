@@ -52,5 +52,9 @@
       [2, 2, 3, 1],
       [-3, 8, 1, -7]
     ]
+  },
+  "models.specialized.tensor_pls": {
+    "reference": "NumPy 1.26.4 supervised rank-one SVD with sequential score deflation via benchmarks.parity_timing.registry.NPlsNumPyReference(2, 3, 4), on the immutable estimator_roles_n4me.json training and evaluation arrays.",
+    "predict": [0.34530234464805204, 1.9664904013693902, -1.0899052747785494, -3.269438804707854, 1.8455103329359273, -2.5677064900456754, 0.10879894638159837, 2.500085091856145, 0.4776928030243325, 1.3808283240180654, 1.8872680795263852, 0.24669255814086755]
   }
 }
