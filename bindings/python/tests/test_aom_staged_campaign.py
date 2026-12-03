@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from sklearn.base import clone
 
 import n4m._impl as native_sklearn
 from n4m._impl import aom_facade as aom
@@ -341,6 +342,22 @@ def test_staged_campaign_rows_feed_impact_and_rank_diagnostics():
     assert model.head == report["best"]["head"]
     assert model.param == report["best"]["param"]
     assert model.predict(X).shape == y.shape
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        native_sklearn.NativeAOMScreenRefitRegressor(
+            ridge_lambdas=[0.1, 1.0], pls_components=[1, 2], heads=["ridge", "pls"]
+        ),
+        NativeAOMStagedChainCampaignRegressor(
+            ridge_lambdas=[0.1, 1.0], pls_components=[1, 2], heads=["ridge", "pls"],
+            scale_x_values=[None, False, True],
+        ),
+    ],
+)
+def test_campaign_estimator_clones_from_serialized_sequence_parameters(model):
+    assert clone(model).get_params(deep=False) == model.get_params(deep=False)
 
 
 def test_staged_campaign_sklearn_estimator_selects_train_cv_only():

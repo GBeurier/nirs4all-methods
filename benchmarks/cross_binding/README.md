@@ -1291,3 +1291,34 @@ held-out rows leaves the fixed row's code unchanged. The controller releases
 the native handle before returning to the SDK. The archive stores component
 indices and scores, while the standard fitted-transform persistence route
 still cannot serialize these handles.
+
+## Original AOM and POP operations in the Python SDK
+
+Run `python -m benchmarks.cross_binding.run_aom_sdk_qualification` with
+`--out`, `--core-sdk`, and the SDK interpreter and Methods library settings
+used by the other Python profiles. Repeat `--method` to select specific AOM
+or POP operations by their catalog leaf. With no selector, the campaign
+covers the 20 AOM/POP prediction and affine-export operations. The
+`banks-intervals` transform profile separately covers AOM preprocessing.
+
+The binding recipes call public `nirs4all.run` with the explicit legacy
+engine, three SDK folds, full calibration refit and disabled artifact saving.
+They check every held-out prediction on tall and wide synthetic designs.
+A second SDK run changes only the held-out targets and checks that every
+prediction is preserved.
+
+The standalone control refits the same Methods operator directly to test
+the SDK path. The analytic profiles independently calculate predictions
+from the declared equation, including Ridge normal equations, one-component
+PLS, fold-wise selection over identity and first difference, OOF Ridge
+stacking and affine composition. Both control types are evidence about the
+original Methods operations. They serve different scopes and the comparison
+receipts and preview name the executed control explicitly.
+
+Add the output to the local preview with
+`stage_spectral_sdk_preview --predictions <output>`. Replay either archive
+with `--replay`. Core verifies the archived dataset, recipe, execution
+receipt and held-out results before the driver reruns the saved route. Each
+SDK replay also repeats the held-out target perturbation. Affine export is
+evaluated in memory, and the archive contains its declared input maps and
+held-out predictions.

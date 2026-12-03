@@ -12,6 +12,7 @@ import subprocess
 import sys
 import warnings
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from contextlib import redirect_stdout
 from dataclasses import replace
 from functools import cache
@@ -464,7 +465,9 @@ class Float64Regressor(RegressorMixin, BaseEstimator):
         return self.estimator_.predict(np.asarray(X, dtype=np.float64))
 
 
-def sdk_predictions(case: str, inputs: dict, recipe: dict) -> dict:
+def sdk_predictions(
+    case: str, inputs: dict, recipe: dict, *, model_factory: Callable = sdk_model,
+) -> dict:
     """Return only the full-calibration refit prediction, joined by recorded sample IDs."""
     data = SpectroDataset(case)
     sample_ids: list[str] = []
@@ -494,7 +497,7 @@ def sdk_predictions(case: str, inputs: dict, recipe: dict) -> dict:
         warnings.simplefilter("always")
         started = perf_counter()
         result = nirs4all.run(
-            [KFold(**folds["params"]), {"model": Float64Regressor(sdk_model(learner), learner["params"].get("blocks"))}],
+            [KFold(**folds["params"]), {"model": Float64Regressor(model_factory(learner), learner["params"].get("blocks"))}],
             data,
             engine=recipe["engine"],
             workspace_path=work,

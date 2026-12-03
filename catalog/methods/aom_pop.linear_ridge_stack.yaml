@@ -11,6 +11,9 @@ headers:
   - "cpp/include/n4m/ensemble.h"
 carry_along_tu: []
 parity:
+  qualification:
+    category: "original"
+    reason: "This profile reconstructs the fixed-strength identity-view composition. The reference Ridge fits do not implement the owner nested-CV stack or its compressed deployment."
   fixtures: []
   tolerance_row: "n4m/linear_ridge_stack-contract"
   divergence_id: null
@@ -19,7 +22,7 @@ parity:
   profiles:
     - id: "numerical_witness_v1"
       operation: "fit_predict"
-      kind: "independent_reference"
+      kind: "analytic_original"
       reference: "scikit-learn 1.9.1 Ridge(solver='svd') with explicit sklearn KFold indices and independently built OOF features."
       scenario: "Tall and wide settings, seed 441, identity view, fixed base/meta strengths, 3 folds with seed 16 and 11 independent held-out rows."
       output: "Base OOF predictions and compressed, uncompressed and exported affine predictions agree with staged held-out scikit-learn predictions."

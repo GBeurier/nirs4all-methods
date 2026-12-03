@@ -1733,12 +1733,9 @@ class NativeAOMScreenRefitRegressor(RegressorMixin, BaseEstimator):
         self.final_rank = int(final_rank)
         self.cv = int(cv)
         self.fold_ids = fold_ids
-        self.ridge_lambdas = tuple(float(v) for v in ridge_lambdas)
-        self.pls_components = (
-            None if pls_components is None
-            else tuple(int(v) for v in pls_components)
-        )
-        self.heads = tuple(heads)
+        self.ridge_lambdas = ridge_lambdas
+        self.pls_components = pls_components
+        self.heads = heads
         self.center_x = center_x
         self.scale_x = scale_x
         self.center_y = center_y
@@ -1783,9 +1780,12 @@ class NativeAOMScreenRefitRegressor(RegressorMixin, BaseEstimator):
             refit_per_head_top_k=self.refit_per_head_top_k,
             cv=self.cv,
             fold_ids=self.fold_ids,
-            ridge_lambdas=self.ridge_lambdas,
-            pls_components=self.pls_components,
-            heads=self.heads,
+            ridge_lambdas=tuple(float(v) for v in self.ridge_lambdas),
+            pls_components=(
+                None if self.pls_components is None
+                else tuple(int(v) for v in self.pls_components)
+            ),
+            heads=tuple(self.heads),
             center_x=self.center_x,
             scale_x=self.scale_x,
             center_y=self.center_y,
@@ -2166,12 +2166,9 @@ class NativeAOMStagedChainCampaignRegressor(RegressorMixin, BaseEstimator):
         self.plan = plan
         self.cv = int(cv)
         self.fold_ids = fold_ids
-        self.ridge_lambdas = tuple(float(v) for v in ridge_lambdas)
-        self.pls_components = (
-            None if pls_components is None
-            else tuple(int(v) for v in pls_components)
-        )
-        self.heads = tuple(heads)
+        self.ridge_lambdas = ridge_lambdas
+        self.pls_components = pls_components
+        self.heads = heads
         self.top_k = int(top_k)
         self.refit_top_k = None if refit_top_k is None else int(refit_top_k)
         self.refit_per_head_top_k = (
@@ -2189,11 +2186,7 @@ class NativeAOMStagedChainCampaignRegressor(RegressorMixin, BaseEstimator):
         )
         self.center_x = center_x
         self.scale_x = scale_x
-        self.scale_x_values = (
-            None
-            if scale_x_values is None
-            else tuple(None if value is None else bool(value) for value in scale_x_values)
-        )
+        self.scale_x_values = scale_x_values
         self.center_y = center_y
         self.scale_y = scale_y
         self.moment_policy = moment_policy
@@ -2228,9 +2221,12 @@ class NativeAOMStagedChainCampaignRegressor(RegressorMixin, BaseEstimator):
             plan=self.plan,
             cv=self.cv,
             fold_ids=self.fold_ids,
-            ridge_lambdas=self.ridge_lambdas,
-            pls_components=self.pls_components,
-            heads=self.heads,
+            ridge_lambdas=tuple(float(v) for v in self.ridge_lambdas),
+            pls_components=(
+                None if self.pls_components is None
+                else tuple(int(v) for v in self.pls_components)
+            ),
+            heads=tuple(self.heads),
             top_k=self.top_k,
             refit_top_k=self.refit_top_k,
             refit_per_head_top_k=self.refit_per_head_top_k,
@@ -2243,7 +2239,10 @@ class NativeAOMStagedChainCampaignRegressor(RegressorMixin, BaseEstimator):
             max_chunks_per_run=self.max_chunks_per_run,
             center_x=self.center_x,
             scale_x=self.scale_x,
-            scale_x_values=self.scale_x_values,
+            scale_x_values=(
+                None if self.scale_x_values is None
+                else tuple(None if value is None else bool(value) for value in self.scale_x_values)
+            ),
             center_y=self.center_y,
             scale_y=self.scale_y,
             moment_policy=self.moment_policy,
