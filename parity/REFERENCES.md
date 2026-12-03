@@ -227,3 +227,9 @@ vote cutoff. The related `plsVarSel::mcuve_pls` profiles use its own Monte Carlo
 calibration, component selection and noise conventions. The Base R sample
 permutation profile uses R's RNG and a strict p-value cutoff. These procedures
 remain measured diagnostics.
+
+The CARS registry cell selects from a deterministic coefficient-pruning path
+with exponential retention and a common contiguous-fold validation plan.
+The matched R profile scores this path with `pls::simpls.fit`. LibPLS CARS
+samples calibration rows and candidate variables, while `enpls::enpls.fs`
+returns a related ensemble importance ranking. Both remain live diagnostics.

@@ -4107,6 +4107,38 @@ for (step in seq_len({self._steps})) {{
 """
 
 
+class _CarsPathPlsReference(_ValidationPlsReference):
+    """Compare the deterministic exponentially pruned PLS path."""
+
+    notes = ("R pls::simpls.fit with exponential feature counts and coefficient-magnitude "
+             "pruning. The first minimum pooled validation error selects the subset.")
+
+    def __init__(self, n_components: int, n_iterations: int, min_features: int):
+        super().__init__(n_components)
+        self._iterations = int(n_iterations)
+        self._minimum = int(min_features)
+
+    def _r_search(self) -> str:
+        return f"""
+active <- seq_len(ncol(X))
+fraction <- seq(0, 1, length.out=max(2L, {self._iterations}))
+retained <- if ({self._iterations} == 1L) {self._minimum} else
+  pmax({self._minimum}, ceiling(ncol(X) * ({self._minimum} / ncol(X))^fraction))
+best <- Inf
+for (keep in retained) {{
+  fit <- pls::simpls.fit(X[, active, drop=FALSE], Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
+  B <- matrix(fit$coefficients[, , {self._k}], nrow=length(active))
+  magnitude <- apply(abs(B), 1L, max)
+  active <- sort(head(active[order(-magnitude, active)], keep))
+  error <- candidate_sse(active)
+  if (error < best) {{
+    selected <- active
+    best <- error
+  }}
+}}
+"""
+
+
 class _IplsForwardReference(_MaskReferenceAdapter):
     """R `mdatools::ipls(method='forward')` — selected_indices = the
     union of variables in the forward-selected intervals."""
@@ -8166,14 +8198,17 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "n_iterations": 8,
                       "min_features": 5, "top_k": 15},
         python_reference=None,
-        r_reference=(lambda **kw: _CarsEnplsReference(
-            n_components=kw["n_components"], top_k=kw["top_k"])
-            if _R_HAS.get("enpls", False) else None),
-        extra_references=(("libpls", lambda **kw: _CarsLibPlsReference(
-            n_components=kw["n_components"], n_iterations=kw["n_iterations"])),),
+        r_reference=lambda **kw: _CarsPathPlsReference(
+            kw["n_components"], kw["n_iterations"], kw["min_features"]),
+        extra_references=(
+            ("enpls", lambda **kw: _CarsEnplsReference(
+                n_components=kw["n_components"], top_k=kw["top_k"])
+                if _R_HAS.get("enpls", False) else None),
+            ("libpls", lambda **kw: _CarsLibPlsReference(
+                n_components=kw["n_components"], n_iterations=kw["n_iterations"])),
+        ),
         prediction_key="mask",
         rmse_rel_tol=0.0,
-        notes="Related R enpls.fs importance ranking plus top-k. This adapter does not execute CARS.",
     ),
     MethodSpec(
         name="random_frog_select",
@@ -8666,8 +8701,6 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "o2pls" and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"
-        elif method.name == "cars_select":
-            out[cid]["comparison"] = "diagnostic"
         elif method.name == "group_sparse_pls" and ref["role"] != "r":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "boosting_pls" and ref["role"] == "mboost":
@@ -8677,7 +8710,7 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         elif method.name in {
             "bipls_select", "bve_select", "shaving_select", "variable_select_sr", "wvc_select",
             "wvc_threshold_select", "stability_select", "uve_select", "emcuve_select",
-            "randomization_select",
+            "randomization_select", "cars_select",
         }:
             out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
         elif method.name in {"pls_qda", "pls_logistic"} and ref["role"] == "sklearn":

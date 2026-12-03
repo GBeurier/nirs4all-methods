@@ -116,9 +116,20 @@
         "library": "enpls",
         "notes": "R `enpls::enpls.fs(method='mc')` is the closest installable approximation of CARS — Monte-Carlo subsampling + importance ranking. The algorithm differs from the competitive-adaptive-reweighted-sampling original (Li et al. 2009), so set overlap is qualitative.",
         "quality": "strict",
-        "role": "r",
+        "role": "enpls",
         "tolerance": 0.0,
         "version": "6.1"
+      },
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit with exponential feature counts and coefficient-magnitude pruning. The first minimum pooled validation error selects the subset.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
       }
     },
     "continuum_regression": {
@@ -1228,6 +1239,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "21076a9d5c05008ca3a24ab3d86ea0b094ddb1450af1827fc5648237efd55258"
+    "sha256": "d45d63a269fc771581f0f72254de404079a8027297997e0481831393dc969c72"
   }
 }
