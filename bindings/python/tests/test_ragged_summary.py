@@ -1,24 +1,74 @@
 """Independent packed-series oracle and explicit absence refusals."""
+
+import json
+from itertools import pairwise
+
 import numpy as np
 import pytest
 from n4m.roles import RaggedSummary
 
 
-def test_ragged_summary_numpy_oracle_with_presence_and_physical_time():
+def test_ragged_summary_numpy_oracle_with_presence_and_physical_time(record_property):
     rng = np.random.default_rng(71)
     X = rng.normal(size=(9, 3))
     offsets = [0, 2, 2, 7, 9]
     presence = [1, 0, 1, 1]
-    time = [0., 0.25, 1., 1.5, 2., 4., 6., 8., 9.]
-    result = RaggedSummary(offsets=offsets, presence=presence,
-        time_coordinates=time, missing_policy="zero_with_indicator").run(X)
+    time = [0.0, 0.25, 1.0, 1.5, 2.0, 4.0, 6.0, 8.0, 9.0]
+    result = RaggedSummary(
+        offsets=offsets,
+        presence=presence,
+        time_coordinates=time,
+        missing_policy="zero_with_indicator",
+    ).run(X)
     expected = np.zeros((4, 15))
-    for i, (start, end) in enumerate(zip(offsets, offsets[1:])):
+    for i, (start, end) in enumerate(pairwise(offsets)):
         if not presence[i]:
             continue
         rows = X[start:end]
-        expected[i, :12] = np.stack([rows.mean(0), rows.std(0), rows.min(0), rows.max(0)], axis=1).reshape(-1)
-        expected[i, 12:] = [end-start, time[end-1]-time[start], 1]
+        expected[i, :12] = np.stack(
+            [rows.mean(0), rows.std(0), rows.min(0), rows.max(0)], axis=1
+        ).reshape(-1)
+        expected[i, 12:] = [end - start, time[end - 1] - time[start], 1]
+    actual = np.asarray(result["features"])
+    assert actual.shape == expected.shape
+    assert np.isfinite(actual).all()
+    error = np.abs(actual - expected)
+    allowed = 1e-14 + 1e-14 * np.abs(expected)
+    record_property(
+        "n4m_case",
+        json.dumps(
+            {
+                "label": "Four sequences with physical timestamps and one absent sequence",
+                "seed": 71,
+                "shape": list(X.shape),
+                "reference": {
+                    "name": "NumPy per-series moments and timestamp ranges",
+                    "language": "Python",
+                    "version": f"NumPy {np.__version__}",
+                },
+                "metrics": [
+                    {
+                        "name": "feature max. absolute error",
+                        "value": float(error.max()),
+                        "tolerance": float(allowed.max()),
+                    },
+                    {
+                        "name": "feature max. fraction of elementwise tolerance",
+                        "value": float((error / allowed).max()),
+                        "tolerance": 1,
+                    },
+                    {
+                        "name": "presence flag mismatches",
+                        "value": int(
+                            np.count_nonzero(result["presence"] != np.asarray(presence))
+                        ),
+                        "tolerance": 0,
+                    },
+                ],
+            },
+            allow_nan=False,
+        ),
+    )
     np.testing.assert_allclose(result["features"], expected, rtol=1e-14, atol=1e-14)
     np.testing.assert_array_equal(result["presence"], presence)
 

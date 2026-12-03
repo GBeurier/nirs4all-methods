@@ -2,6 +2,7 @@
 """Independent NumPy and SciPy witnesses through the caller-buffer C ABI."""
 
 import ctypes as ct
+import json
 from itertools import permutations
 
 import numpy as np
@@ -11,6 +12,7 @@ from n4m._ffi import lib
 from n4m._matrix import numpy_to_view
 from n4m._types import Status
 from numpy.lib.stride_tricks import sliding_window_view
+from scipy import __version__ as scipy_version
 from scipy.signal import savgol_coeffs
 from scipy.spatial.distance import cdist
 from scipy.stats import chi2_contingency, f_oneway
@@ -36,8 +38,92 @@ def _close(actual, expected):
     np.testing.assert_allclose(actual, expected, rtol=2e-12, atol=2e-12)
 
 
+@pytest.fixture
+def measure(request, record_property):
+    def compare(
+        shape, reference, *, exact=(), numeric=(), scipy=False, seed=None, label=None
+    ):
+        metrics = []
+        for name, actual, expected in exact:
+            actual, expected = (
+                np.asarray(actual),
+                np.broadcast_to(expected, np.shape(actual)),
+            )
+            metrics.append(
+                {
+                    "name": f"{name} mismatches",
+                    "value": int(np.count_nonzero(actual != expected)),
+                    "tolerance": 0,
+                }
+            )
+        for name, actual, expected, *tolerance in numeric:
+            actual, expected = np.asarray(actual), np.asarray(expected)
+            assert actual.shape == expected.shape, name
+            assert not np.isinf(actual).any() and not np.isinf(expected).any(), name
+            rtol, atol = tolerance or (2e-12, 2e-12)
+            finite = np.isfinite(actual) & np.isfinite(expected)
+            metrics.append(
+                {
+                    "name": f"{name} availability mismatches",
+                    "value": int(
+                        np.count_nonzero(np.isnan(actual) != np.isnan(expected))
+                    ),
+                    "tolerance": 0,
+                }
+            )
+            if finite.any():
+                delta = np.abs(actual[finite] - expected[finite])
+                allowed = atol + rtol * np.abs(expected[finite])
+                positive = allowed > 0
+                metrics.append(
+                    {
+                        "name": f"{name} max. absolute error",
+                        "value": float(delta.max()),
+                        "tolerance": float(allowed.max()),
+                    }
+                )
+                if positive.any():
+                    metrics.append(
+                        {
+                            "name": f"{name} max. fraction of elementwise tolerance",
+                            "value": float((delta[positive] / allowed[positive]).max()),
+                            "tolerance": 1,
+                        }
+                    )
+                if not positive.all():
+                    metrics.append(
+                        {
+                            "name": f"{name} exact-zero mismatches",
+                            "value": int(np.count_nonzero(delta[~positive])),
+                            "tolerance": 0,
+                        }
+                    )
+        case_name = request.node.name.removeprefix("test_")
+        versions = f"NumPy {np.__version__}"
+        if scipy:
+            versions += f", SciPy {scipy_version}"
+        case = {
+            "label": f"{case_name} / {label}" if label else case_name,
+            "shape": list(shape),
+            "reference": {"name": reference, "language": "Python", "version": versions},
+            "metrics": metrics,
+        }
+        if seed is not None:
+            case["seed"] = seed
+        record_property("n4m_case", json.dumps(case, allow_nan=False))
+        for name, actual, expected in exact:
+            np.testing.assert_array_equal(actual, expected, err_msg=name)
+        for name, actual, expected, *tolerance in numeric:
+            rtol, atol = tolerance or (2e-12, 2e-12)
+            np.testing.assert_allclose(
+                actual, expected, rtol=rtol, atol=atol, err_msg=name
+            )
+
+    return compare
+
+
 @pytest.mark.parametrize("shape", [(17, 7), (9, 18)])
-def test_preflight_pca_numpy(shape):
+def test_preflight_pca_numpy(shape, measure):
     rng = np.random.default_rng(413)
     x = rng.normal(size=shape) * np.linspace(3, 0.6, shape[1]) + 0.2
     centered = x - x.mean(axis=0)
@@ -67,21 +153,48 @@ def test_preflight_pca_numpy(shape):
         for resolve in (True, False):
             if not resolve:
                 assert lib.n4m_preflight_pca_compute(*args) == Status.OK
-            _close(energies, spectrum[:k])
-            _close(moments, expected_moments)
-            _close(loadings.T @ loadings, directions[:k].T @ directions[:k])
+            signs = np.sign(np.sum(loadings * directions[:k], axis=1))
+            measure(
+                shape,
+                "NumPy centered SVD",
+                seed=413,
+                label="Resolved ABI" if resolve else "Base ABI",
+                exact=[("unresolved component flags", unresolved, 0)]
+                if resolve
+                else (),
+                numeric=[
+                    ("eigenvalues", energies, spectrum[:k]),
+                    ("full spectral moments", moments, expected_moments),
+                    (
+                        "loading subspace projector",
+                        loadings.T @ loadings,
+                        directions[:k].T @ directions[:k],
+                    ),
+                    (
+                        "scores aligned by component sign",
+                        scores,
+                        (centered @ directions[:k].T) * signs,
+                    ),
+                ]
+                + (
+                    [
+                        (
+                            "resolution threshold",
+                            resolution.value,
+                            16 * max(shape) * np.finfo(float).eps * spectrum[0],
+                            2e-12,
+                            0,
+                        )
+                    ]
+                    if resolve
+                    else []
+                ),
+            )
             _close(scores, centered @ loadings.T)
-    np.testing.assert_allclose(
-        resolution.value,
-        16 * max(shape) * np.finfo(float).eps * spectrum[0],
-        rtol=2e-12,
-        atol=0,
-    )
-    np.testing.assert_array_equal(unresolved, 0)
 
 
 @pytest.mark.parametrize("masked", [False, True])
-def test_preflight_repeatability_numpy(masked):
+def test_preflight_repeatability_numpy(masked, measure):
     rng = np.random.default_rng(951)
     reps = 3
     id_codes = np.array([-12, 0, 7, 37, 61], dtype=np.int64)
@@ -123,13 +236,22 @@ def test_preflight_repeatability_numpy(masked):
             )
             == Status.OK
         )
-    _close(sd, expected_sd)
-    _close(icc, expected_icc)
-    np.testing.assert_array_equal(counts, len(id_codes))
-    np.testing.assert_array_equal(band_status, [0, 2 if masked else 0, 0, 0])
+    measure(
+        x.shape,
+        "NumPy one-way ANOVA and pooled within-unit variance",
+        seed=951,
+        exact=[
+            ("per-band unit counts", counts, len(id_codes)),
+            ("per-band status", band_status, [0, 2 if masked else 0, 0, 0]),
+        ],
+        numeric=[
+            ("within-unit standard deviations", sd, expected_sd),
+            ("ICC", icc, expected_icc),
+        ],
+    )
 
 
-def test_preflight_summary_numpy():
+def test_preflight_summary_numpy(measure):
     values = np.array([2.0, -6.0, 9.0, 17.0, np.nan, -1.0, 2.0, 10.0, 4.0])
     valid = np.array([1, 1, 1, 1, 0, 1, 0, 1, 1], dtype=np.uint8)
     measured = values[valid.astype(bool)]
@@ -153,11 +275,15 @@ def test_preflight_summary_numpy():
             )
             == Status.OK
         )
-    _close(actual, expected)
+    measure(
+        values.shape,
+        "NumPy masked summary and linear quantiles",
+        numeric=[("summary vector", actual, expected)],
+    )
 
 
 @pytest.mark.parametrize("categorical", [False, True])
-def test_preflight_neighbors_and_local_contrast_scipy(categorical):
+def test_preflight_neighbors_and_local_contrast_scipy(categorical, measure):
     x = np.array([[0, 0], [1, 0], [0, 2], [1, 3], [3, 0], [-1, 0], [3, 4]], dtype=float)
     groups = np.array([10, 10, 12, 12, 12, 15, 15], dtype=np.int64)
     targets = np.array([0, 1, 0, 1, 2, 1, 2], dtype=float)
@@ -202,8 +328,6 @@ def test_preflight_neighbors_and_local_contrast_scipy(categorical):
             )
             == Status.OK
         )
-    np.testing.assert_array_equal(output_idx, expected_idx)
-    _close(output_distance, expected_distance)
     if categorical:
         matches = targets[:, None] == targets
         observed = np.sum(
@@ -220,11 +344,20 @@ def test_preflight_neighbors_and_local_contrast_scipy(categorical):
         disagreement = np.where(available, (targets[:, None] - targets[order]) ** 2, 0)
         observed = np.mean(disagreement.sum(axis=1) / available.sum(axis=1))
         expected = [1 - observed / (2 * targets.var(ddof=1)), 1, np.nan, np.nan]
-    _close(actual, expected)
+    measure(
+        x.shape,
+        "SciPy Euclidean distances and NumPy local contrast",
+        scipy=True,
+        exact=[("nearest-neighbor row indices", output_idx, expected_idx)],
+        numeric=[
+            ("neighbor distances", output_distance, expected_distance),
+            ("local contrast", actual, expected),
+        ],
+    )
 
 
 @pytest.mark.parametrize("width,degree", [(5, 2), (7, 3)])
-def test_preflight_noise_scipy(width, degree):
+def test_preflight_noise_scipy(width, degree, measure):
     x = np.random.default_rng(414).normal(size=(6, 12)) + np.arange(12) * 0.04
     valid = np.ones_like(x, dtype=np.uint8)
     valid[0, 6] = valid[3, 8] = 0
@@ -259,12 +392,24 @@ def test_preflight_noise_scipy(width, degree):
             )
             == Status.OK
         )
-    np.testing.assert_array_equal(counts, count)
-    _close(actual, expected)
-    _close(global_noise, [np.sqrt(np.nanmean(residual**2)) / gain, gain])
+    measure(
+        x.shape,
+        "SciPy Savitzky–Golay residual kernel and masked NumPy RMS",
+        scipy=True,
+        seed=414,
+        exact=[("per-band valid window counts", counts, count)],
+        numeric=[
+            ("noise by band", actual, expected),
+            (
+                "global noise and residual gain",
+                global_noise,
+                [np.sqrt(np.nanmean(residual**2)) / gain, gain],
+            ),
+        ],
+    )
 
 
-def test_preflight_grouped_snv_numpy():
+def test_preflight_grouped_snv_numpy(measure):
     x = np.array(
         [
             [1.0, -3.0, 0, 1],
@@ -292,11 +437,15 @@ def test_preflight_grouped_snv_numpy():
             )
             == Status.OK
         )
-    _close(actual, expected)
+    measure(
+        x.shape,
+        "NumPy row SNV and group means",
+        numeric=[("group mean SNV spectra", actual, expected)],
+    )
     assert np.all((bounds >= 0) & (bounds < 1e-12))
 
 
-def test_preflight_tolerance_pairs_scipy():
+def test_preflight_tolerance_pairs_scipy(measure):
     query = np.array([[0.0, 1, 3], [3.0, 0, -1], [2.0, 2, 3]])
     reference = np.array([[0.0, 1, 2], [3.0, 1, -2], [1.0, 2, 3], [5.0, 2, 5]])
     q_groups = np.array([0, 1, 0], dtype=np.int64)
@@ -331,11 +480,18 @@ def test_preflight_tolerance_pairs_scipy():
             )
             == Status.OK
         )
-    np.testing.assert_array_equal(idx, expected_idx)
-    np.testing.assert_array_equal(counts, [keep.sum(), eligible.sum()])
-    np.testing.assert_array_equal(q_flags, keep.any(axis=1))
-    np.testing.assert_array_equal(r_flags, keep.any(axis=0))
-    _close(out, distances[keep])
+    measure(
+        query.shape,
+        "SciPy Euclidean RMS distances and NumPy tolerance predicate",
+        scipy=True,
+        exact=[
+            ("ordered eligible pairs", idx, expected_idx),
+            ("pair counts", counts, [keep.sum(), eligible.sum()]),
+            ("query match flags", q_flags, keep.any(axis=1)),
+            ("reference match flags", r_flags, keep.any(axis=0)),
+        ],
+        numeric=[("matched pair RMS distances", out, distances[keep])],
+    )
 
 
 def _association(groups, targets, categorical):
@@ -377,7 +533,7 @@ def _distinct_permutations(values):
     return set(permutations(values))
 
 
-def test_preflight_factor_association_scipy(factor_problem):
+def test_preflight_factor_association_scipy(factor_problem, measure):
     groups, targets, categorical = factor_problem
     observed, statistic, df1, df2 = _association(groups, targets, categorical)
     effect = np.sqrt(observed) if categorical else observed
@@ -419,11 +575,17 @@ def test_preflight_factor_association_scipy(factor_problem):
             )
             == Status.OK
         )
-    np.testing.assert_array_equal(counts, [exceed, samples])
-    _close(out, expected)
+    measure(
+        (len(groups), 1),
+        "SciPy ANOVA or contingency test and NumPy PCG64 permutations",
+        scipy=True,
+        seed=seed,
+        exact=[("Monte Carlo permutation counts", counts, [exceed, samples])],
+        numeric=[("association statistics and probability", out, expected)],
+    )
 
 
-def test_exact_factor_association_scipy(factor_problem):
+def test_exact_factor_association_scipy(factor_problem, measure):
     groups, targets, categorical = factor_problem
     level_orders, value_orders = (
         _distinct_permutations(groups),
@@ -459,5 +621,11 @@ def test_exact_factor_association_scipy(factor_problem):
             int(categorical),
         )
         assert call(*args, len(scores), _double(actual)) == Status.OK
-        _close(actual, expected)
+        measure(
+            (len(groups), 1),
+            "Exact distinct permutations with SciPy ANOVA or contingency test",
+            scipy=True,
+            exact=[("enumerated arrangements", actual[0], expected[0])],
+            numeric=[("exact p-value and attainable effect", actual[1:], expected[1:])],
+        )
         assert call(*args, len(scores) - 1, _double(actual)) == Status.ERR_UNSUPPORTED

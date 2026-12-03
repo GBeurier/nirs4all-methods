@@ -1340,22 +1340,71 @@ def _assert_moments_close(got, expected, n_samples, n_features, n_targets):
         np.testing.assert_allclose(got[key], value, rtol=1e-12, atol=1e-12)
 
 
-def test_native_moments_compute_and_subset():
+def _record_moment_measurement(
+    record_property, label, reference, shape, comparisons, *, atol, rtol
+):
+    metrics = []
+    for name, actual, expected in comparisons:
+        actual, expected = np.asarray(actual), np.asarray(expected)
+        assert actual.shape == expected.shape, name
+        assert np.isfinite(actual).all() and np.isfinite(expected).all(), name
+        deltas = np.abs(actual - expected)
+        allowed = atol + rtol * np.abs(expected)
+        metrics.extend(
+            [
+                {
+                    "name": f"{name} max. absolute error",
+                    "value": float(deltas.max()),
+                    "tolerance": float(allowed.max()),
+                },
+                {
+                    "name": f"{name} max. fraction of elementwise tolerance",
+                    "value": float((deltas / allowed).max()),
+                    "tolerance": 1,
+                },
+            ]
+        )
+    record_property(
+        "n4m_case",
+        json.dumps(
+            {
+                "label": label,
+                "seed": 44,
+                "shape": list(shape),
+                "metrics": metrics,
+                "reference": {
+                    "name": reference,
+                    "language": "Python",
+                    "version": f"NumPy {np.__version__}",
+                },
+            },
+            allow_nan=False,
+        ),
+    )
+
+
+def test_native_moments_compute_and_subset(record_property):
     X, y = _dataset()
     Y = np.column_stack([y, 0.5 * y + 0.1])
     idx = np.array([0, 3, 4, 9, 10], dtype=np.int64)
 
     all_moments = native.moments(X, Y)
     subset_moments = native.moments(X, Y, row_indices=idx)
-
-    _assert_moments_close(all_moments, _expected_moments(X, Y), X.shape[0], X.shape[1], 2)
-    _assert_moments_close(
-        subset_moments,
-        _expected_moments(X[idx], Y[idx]),
-        idx.size,
-        X.shape[1],
-        2,
-    )
+    for label, inputs, targets, actual in (
+        ("All rows", X, Y, all_moments),
+        ("Selected rows", X[idx], Y[idx], subset_moments),
+    ):
+        expected = _expected_moments(inputs, targets)
+        _record_moment_measurement(
+            record_property,
+            label,
+            "NumPy sums and centered cross-products",
+            inputs.shape,
+            [(key, actual[key], value) for key, value in expected.items()],
+            atol=1e-12,
+            rtol=1e-12,
+        )
+        _assert_moments_close(actual, expected, *inputs.shape, targets.shape[1])
 
 
 def test_native_moments_train_from_heldout_recenters_after_subtract():
@@ -1405,7 +1454,7 @@ def test_native_sweep_run_ridge_smoke_and_oof_score():
     np.testing.assert_allclose(oof_rmse, res["selected_cv_rmse"], rtol=1e-12, atol=1e-12)
 
 
-def test_native_sweep_run_ridge_moment_scores_match_numpy_path():
+def test_native_sweep_run_ridge_moment_scores_match_numpy_path(record_property):
     X, y = _dataset()
     folds = np.arange(X.shape[0], dtype=np.int32) % 4
     lambdas = np.array([0.001, 0.01, 0.1, 1.0, 10.0], dtype=np.float64)
@@ -1438,6 +1487,15 @@ def test_native_sweep_run_ridge_moment_scores_match_numpy_path():
         scale_x=False,
     )
 
+    _record_moment_measurement(
+        record_property,
+        "Five ridge penalties with four held-out folds",
+        "NumPy direct ridge linear solves and pooled held-out RMSE",
+        X.shape,
+        [("candidate RMSE", res["candidate_scores"][:, 3], expected)],
+        atol=1e-10,
+        rtol=1e-8,
+    )
     np.testing.assert_allclose(
         res["candidate_scores"][:, 3],
         np.asarray(expected),
