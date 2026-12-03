@@ -10,8 +10,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-
-from pipeline_qualification import collect, read_archive, recipe_alternatives, write_json
+from pipeline_qualification import (
+    collect,
+    read_archive,
+    recipe_alternatives,
+    write_json,
+)
 
 TOLERANCE = 1e-8
 PROFILES = {
