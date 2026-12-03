@@ -20,6 +20,23 @@ function observedValues(partition) {
   return partition.y;
 }
 
+function firstResponse(values) {
+  if (!Array.isArray(values?.[0])) return values;
+  const width = values[0].length;
+  if (!width || !values.every(row => Array.isArray(row) && row.length === width && row.every(Number.isFinite))) {
+    throw new Error("Expected a complete matrix of finite archived responses.");
+  }
+  return values.map(row => row[0]);
+}
+
+function firstArchivedResponse(evidence) {
+  const [output] = evidence.result.outputs;
+  if (evidence.result.outputs.length !== 1 || output.name !== "prediction") {
+    throw new Error("Expected one archived prediction block.");
+  }
+  return { ...evidence, result: { outputs: [{ ...output, values: firstResponse(output.values) }] } };
+}
+
 function diagnostics(label, partition, predictions, references, comparisons) {
   const actual = observedValues(partition);
   const observations = partition.sample_ids.map((id, index) => ({
@@ -48,8 +65,10 @@ async function start(entry) {
   ]);
   const render = () => {
     const scenario = entry.cases.find(item => item.id === selected);
-    const props = { scenarios, selected, status, busy, canRun: !!archive, result, sourceName: local?.name,
-      archives: [["WASM archive", scenario.native], ["Reference archive", scenario.reference]].map(([label, path]) => ({ label, href: new URL(path, root).href })),
+    const canRun = archive?.saved.recipe.language === "JavaScript";
+    const bindingLabel = scenario.language === "Python" ? "Python SDK archive" : "WASM archive";
+    const props = { scenarios, selected, status, busy, canRun, result, sourceName: local?.name,
+      archives: [[bindingLabel, scenario.native], ["Reference archive", scenario.reference]].map(([label, path]) => ({ label, href: new URL(path, root).href })),
       onSelect: load, onRun: run, onDataset: setDataset, onDownloadDataset: downloadDataset };
     if (ui) ui.update(props);
     else ui = window.Nirs4allUIBrowser.mountPipelineReplay(target, props);
@@ -69,15 +88,25 @@ async function start(entry) {
       evidence.requireEvidence(saved.run.method === method && saved.run.scenario === id,
         "The stored run does not belong to this method and dataset.");
       evidence.verifyReference(saved, reference);
-      const partition = saved.dataset.evaluate;
-      const values = evidence.predictionValues(partition.sample_ids, saved);
-      const referenceValues = evidence.predictionValues(partition.sample_ids, reference);
+      const python = saved.recipe.language === "Python";
+      const stored = saved.dataset.evaluate;
+      const partition = python ? { ...stored, y: firstResponse(stored.y) } : stored;
+      const values = evidence.predictionValues(partition.sample_ids, python ? firstArchivedResponse(saved) : saved);
+      const referenceValues = evidence.predictionValues(partition.sample_ids, python ? firstArchivedResponse(reference) : reference);
       archive = { saved, reference, referenceValues, scenario };
-      const check = evidence.compare(partition.sample_ids, values, reference, scenario.tolerance);
-      result = diagnostics("Archived predictions", partition, values, referenceValues, [
-        { label: "Max |Δ prediction| vs reference", difference: check.maxAbsoluteDifference, passed: check.passed },
-      ]);
-      status = "Ready to replay the saved pipeline.";
+      const check = python ? undefined : evidence.compare(partition.sample_ids, values, reference, scenario.tolerance);
+      const comparisons = check ? [{
+        label: "Max |Δ prediction| vs reference", difference: check.maxAbsoluteDifference, passed: check.passed,
+      }] : [{
+        label: "Relative RMSE across all responses",
+        difference: scenario.comparison.value,
+        passed: scenario.comparison.status === "pass",
+      }];
+      const width = Array.isArray(stored.y?.[0]) ? stored.y[0].length : 1;
+      const label = width > 1 ? `Archived predictions · response 1 of ${width}` : "Archived predictions";
+      result = diagnostics(label, partition, values, referenceValues, comparisons);
+      status = python ? "Archived Python SDK predictions verified. Use the Python SDK command to replay these recipes."
+        : "Ready to replay the saved pipeline.";
     } catch (error) {
       status = `Cannot load comparison runs. ${error.message}`;
     } finally {

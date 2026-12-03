@@ -98,6 +98,25 @@ exercises spectral axes and detailed transform outputs through the Python
 SDK. Model-free transform replay in the DAG SDK and adapters for the rest
 of the catalog still need qualification.
 
+The Python SDK regression campaign runs PLS, PCR, Ridge and SimplePLS from
+matched recipes. Use an installed Python SDK, the Methods binding and its
+matching native library, and the Core SDK module for archive storage.
+
+```sh
+python -m benchmarks.cross_binding.run_prediction_qualification \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --out /tmp/qualification-python-prediction
+python -m benchmarks.cross_binding.run_prediction_qualification \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --replay "$PYTHON_RESULT"
+```
+
+The recipes explicitly select the current Python legacy engine. The SDK
+stores the design matrices in float32. Both estimators receive those exact
+values in float64 and use the same calibration folds. Each archived result
+comes from the final fit on the full calibration partition, with predictions
+joined by held-out sample ID. The SDK receipt records the reference and binding
+versions, numerical runtime and tested scenario. The archives contain the
+dataset, recipe, execution receipt and prediction results.
+
 When a documentation build includes the relevant browser receipts, open the
 method's n4a view to inspect its predictions, residuals and RMSE. The replay
 page can refit the saved JavaScript recipe on the test data or a local JSON

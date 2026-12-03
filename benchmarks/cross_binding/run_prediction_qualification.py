@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Fit paired PLS/PCR recipes in the Python SDK and seal measured results with Core."""
+"""Fit paired regression recipes in the Python SDK and seal measured results with Core."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import subprocess
 import sys
 import warnings
 from collections import Counter, defaultdict
+from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -25,7 +26,7 @@ from nirs4all.data import SpectroDataset
 from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.decomposition import PCA
-from sklearn.linear_model import LinearRegression
+from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.model_selection import KFold
 from sklearn.pipeline import make_pipeline
 
@@ -37,6 +38,21 @@ from benchmarks.cross_binding.qualification_scenarios import (
 )
 from benchmarks.cross_binding.qualify_predict import CATALOG_IDS, REFERENCE_TOLERANCE
 from benchmarks.parity_timing._comparator import reference_parity
+
+METHOD_IDS = {
+    **CATALOG_IDS,
+    "ridge": "models.regularized.ridge",
+    "simple_pls": "models.pls.pls_fit_simple",
+}
+SDK_SCENARIOS = (
+    *SCENARIOS,
+    *(
+        replace(case, method=method, id=f"{method}-{case.id.removeprefix('pls-')}")
+        for method in ("ridge", "simple_pls")
+        for case in SCENARIOS
+        if case.method == "pls"
+    ),
+)
 
 
 def prediction_recipes(method: str, components: int) -> list[dict]:
@@ -53,10 +69,19 @@ def prediction_recipes(method: str, components: int) -> list[dict]:
             {"id": "learner"},
         ],
     }
-    if method == "pls":
+    if method == "ridge":
+        reference = {
+            "operator": "sklearn.linear_model.Ridge",
+            "params": {"alpha": 0.75, "solver": "svd"},
+        }
+        binding = {
+            "operator": "n4m.roles.Ridge",
+            "params": {"alpha": 0.75, "scale_x": False},
+        }
+    elif method in {"pls", "simple_pls"}:
         reference = {
             "operator": "sklearn.cross_decomposition.PLSRegression",
-            "params": {"n_components": components, "scale": False},
+            "params": {"n_components": components, "scale": method == "simple_pls"},
         }
         binding = {
             "operator": "n4m.roles.PLSRegression",
@@ -69,6 +94,11 @@ def prediction_recipes(method: str, components: int) -> list[dict]:
                 "scale_y": False,
             },
         }
+        if method == "simple_pls":
+            binding = {
+                "operator": "n4m.roles.SimplePLS",
+                "params": {"n_components": components},
+            }
     else:
         reference = {
             "operator": "sklearn.pipeline.Pipeline",
@@ -110,8 +140,11 @@ def sdk_model(step: dict):
         )
     model = {
         "sklearn.cross_decomposition.PLSRegression": PLSRegression,
+        "sklearn.linear_model.Ridge": Ridge,
         "n4m.roles.PLSRegression": roles.PLSRegression,
         "n4m.roles.PCR": roles.PCR,
+        "n4m.roles.Ridge": roles.Ridge,
+        "n4m.roles.SimplePLS": roles.SimplePLS,
     }[operator]
     return model(**parameters)
 
@@ -262,15 +295,144 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
     }
 
 
+def replay_archive(archive: Path, core_sdk: Path, node: str) -> dict:
+    """Verify all archived members with Core and rerun the recorded SDK recipe."""
+    reader = r"""
+        import { readFile } from "node:fs/promises";
+        import { pathToFileURL } from "node:url";
+        const [readerPath, sdkPath, archivePath] = process.argv.slice(1);
+        const { readEvidence } = await import(pathToFileURL(readerPath));
+        const { openN4aContainer } = await import(pathToFileURL(sdkPath));
+        console.log(JSON.stringify(await readEvidence(openN4aContainer, await readFile(archivePath))));
+    """
+    evidence = json.loads(
+        subprocess.check_output(
+            [
+                node,
+                "--input-type=module",
+                "-e",
+                reader,
+                str(
+                    Path(__file__).with_name("pipeline_archive_evidence.mjs").resolve()
+                ),
+                str(core_sdk.resolve()),
+                str(archive.resolve()),
+            ],
+            text=True,
+        )
+    )
+    run = evidence["run"]
+    fresh = sdk_predictions(run["scenario"], evidence["dataset"], evidence["recipe"])[
+        "outputs"
+    ][0]
+    (saved,) = evidence["result"]["outputs"]
+    if saved["name"] != fresh["name"] or saved["sample_ids"] != fresh["sample_ids"]:
+        raise ValueError(
+            f"{archive.name}: saved and replayed predictions have different identities"
+        )
+    saved_values = np.asarray(saved["values"])
+    fresh_values = np.asarray(fresh["values"])
+    if saved_values.shape != fresh_values.shape or not np.isfinite(saved_values).all():
+        raise ValueError(f"{archive.name}: invalid stored prediction matrix")
+    delta = float(np.max(np.abs(fresh_values - saved_values)))
+    return {
+        "method": run["method"],
+        "scenario": run["scenario"],
+        "role": run["role"],
+        "archive_sha256": evidence["sha256"],
+        "sample_count": len(fresh["sample_ids"]),
+        "max_absolute_difference": delta,
+        "exact_replay": delta == 0,
+    }
+
+
+def preview_index(by_method: dict, runtime: dict) -> dict:
+    """Project the paired receipts to the local catalog without copying result arrays."""
+    catalog = {}
+    for method, runs in by_method.items():
+        scenarios, archives = [], []
+        for case in runs:
+            (comparison,) = case["comparisons"]
+            reference, binding = case["runs"]
+            label = case["id"]
+            archive_dir = f"{method}/{label}"
+            scenarios.append(
+                {
+                    "id": label,
+                    "label": label,
+                    "comparisonProtocol": "python-sdk-prediction-v1",
+                    "reference": {
+                        "name": reference["recipe"]["pipeline"][-1]["operator"],
+                        "language": "Python",
+                        "version": runtime["scikit_learn"],
+                        "status": "measured",
+                        "score": {
+                            "value": reference["metrics"]["heldout_rmse"],
+                            "metric": "Held-out RMSE",
+                        },
+                    },
+                    "native": {
+                        "name": "n4m (Python SDK)",
+                        "language": "Python",
+                        "version": runtime["methods_version"],
+                        "status": "measured",
+                        "referenceCheck": comparison["status"],
+                        "referenceDelta": {
+                            "metric": "Relative RMSE",
+                            "value": comparison["value"],
+                            "tolerance": comparison["tolerance"],
+                        },
+                        "score": {
+                            "value": binding["metrics"]["heldout_rmse"],
+                            "metric": "Held-out RMSE",
+                        },
+                    },
+                    "libraries": [],
+                    "variants": [],
+                    "basisNote": "Both Python SDK recipes refit on the same calibration rows using binary64 estimator arithmetic. The difference covers all held-out outputs.",
+                }
+            )
+            archives.append(
+                {
+                    "id": label,
+                    "label": label,
+                    "native": f"{archive_dir}/python-binding.n4a",
+                    "reference": f"{archive_dir}/python-reference.n4a",
+                    "language": "Python",
+                    "tolerance": comparison["tolerance"],
+                    "comparison": comparison,
+                }
+            )
+        catalog[method] = {"name": method, "scenarios": scenarios, "cases": archives}
+    return catalog
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, required=True)
+    operation = parser.add_mutually_exclusive_group(required=True)
+    operation.add_argument("--out", type=Path)
+    operation.add_argument(
+        "--replay",
+        type=Path,
+        action="append",
+        help="Repeat to verify several archives.",
+    )
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument(
-        "--scenario", action="append", choices=[s.id for s in SCENARIOS]
+        "--scenario", action="append", choices=[s.id for s in SDK_SCENARIOS]
     )
     args = parser.parse_args()
+    if args.replay:
+        if args.scenario:
+            parser.error(
+                "--scenario selects fresh runs. An archive already identifies its scenario."
+            )
+        outcomes = [
+            replay_archive(archive, args.core_sdk, args.node) for archive in args.replay
+        ]
+        print(json.dumps(outcomes[0] if len(outcomes) == 1 else outcomes, indent=2))
+        return int(any(not item["exact_replay"] for item in outcomes))
     args.out.mkdir(parents=True, exist_ok=False)
 
     sdk_root = Path(nirs4all.__file__).resolve().parents[1]
@@ -299,12 +461,12 @@ def main() -> int:
     }
     by_method = defaultdict(list)
     observations = []
-    for scenario in SCENARIOS:
+    for scenario in SDK_SCENARIOS:
         if (args.scenario and scenario.id not in args.scenario) or (
             not args.scenario and "release" not in scenario.profiles
         ):
             continue
-        method_id = CATALOG_IDS[scenario.method]
+        method_id = METHOD_IDS[scenario.method]
         observation = {"method": method_id, "scenario": scenario.id}
         if scenario.refusal or scenario.train_rows // 2 < 2:
             observation.update(
@@ -332,6 +494,9 @@ def main() -> int:
             args.node,
         )
     counts = dict(Counter(row["status"] for row in observations))
+    (args.out / "index.json").write_text(
+        json.dumps(preview_index(by_method, runtime), allow_nan=False) + "\n"
+    )
     (args.out / "sdk-prediction-campaign-v1.json").write_text(
         json.dumps(
             {
