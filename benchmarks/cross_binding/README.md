@@ -1223,3 +1223,21 @@ records one origin per generated row and inherits that origin's target.
 The SDK captures component, coefficient and other feature outputs without
 attaching physical wavelengths. The replay view labels their respective
 output orders and exposes the stored values by index.
+
+## Paired calibration and external-parameter transforms
+
+Run `python -m benchmarks.cross_binding.run_domain_transform_qualification`
+with the same SDK and Core arguments. The qualification controller executes
+inside `nirs4all.run`. It validates the target instrument's axis and joins
+its shuffled calibration rows to the SDK's source calibration sample IDs
+before calling the Methods paired-fit role or the independent reference.
+
+The EPO comparison supplies a separately measured external parameter for
+calibration and application. It calls the public Methods
+`transform_with_d` operation and compares it with a fitted regression of the
+spectral disturbance. Both recipes verify that the measurement for each
+calibration row agrees between fit and apply.
+
+The archived recipe explicitly identifies the qualification controller,
+and the result contains all held-out values in their observed SDK order.
+Use this driver's `--replay` option to rerun both archived alternatives.
