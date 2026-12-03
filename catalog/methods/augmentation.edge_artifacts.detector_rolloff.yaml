@@ -18,19 +18,22 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "This simulator defines its own parameterized spectral perturbation. Validation evaluates the model equations on known spectra and the declared PCG64 distributions where applicable."
   fixtures: []
   divergence_id: null
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_model_equations_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "A disabled rolloff, disabled baseline distortion and zero added noise preserve the spectrum."
-      scenario: "Physical wavelength axis, all optional contributions disabled."
-      output: "Entire spectrum remains fixed."
-      metric: "Exact equality."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_detector_rolloff_zero_effect_and_noise"
+      kind: "analytic_original"
+      reference: "Closed-form InGaAs sensitivity envelope with a flat passband, exponential tails, additive baseline and seeded Gaussian noise amplification."
+      scenario: "Standard InGaAs model with 1.3 strength and positive noise, raising the baseline and increasing noise outside the passband. Seed 107 on 3x32 and 7x17 spectra."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_detector_rolloff_model"
 bench:
   bench_id: "augmentation.edge_artifacts.detector_rolloff"
   registry_entry: null

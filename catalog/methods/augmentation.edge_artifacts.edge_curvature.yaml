@@ -18,19 +18,22 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "This simulator defines its own parameterized spectral perturbation. Validation evaluates the model equations on known spectra and the declared PCG64 distributions where applicable."
   fixtures: []
   divergence_id: null
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_model_equations_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "Multiplying the curvature effect by zero leaves the spectrum unchanged."
-      scenario: "Physical wavelength axis and zero curvature strength."
-      output: "Entire spectrum remains fixed."
-      metric: "Exact equality."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_edge_curvature_zero_strength"
+      kind: "analytic_original"
+      reference: "Signed power-law curvature of the normalized distance from the spectral midpoint with Gaussian row amplitudes."
+      scenario: "Smile and frown modes with focus 0.6 and positive curvature strength. Seed 107 on 3x32 and 7x17 spectra."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_edge_curvature_model"
 bench:
   bench_id: "augmentation.edge_artifacts.edge_curvature"
   registry_entry: null

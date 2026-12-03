@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "A zero event probability suppresses all affected bands."
-      scenario: "Positive configured noise but zero probability."
-      output: "Returns the original spectra without replacing any channels."
-      metric: "Exact equality."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_dead_band_zero_event_probability_is_identity"
+      kind: "independent_reference"
+      reference: "NumPy PCG64 event, region, and normal draws define channel replacement with shared or per-spectrum locations."
+      scenario: "Two random bands in each activated group, with batch and sample scopes and positive replacement noise. Seed 107 on 3x32 and 7x17 spectra."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_dead_band_numpy"
 bench:
   bench_id: "augmentation.scattering.dead_band"
   registry_entry: null

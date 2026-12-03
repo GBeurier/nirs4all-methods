@@ -18,19 +18,22 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "This simulator defines its own parameterized spectral perturbation. Validation evaluates the model equations on known spectra and the declared PCG64 distributions where applicable."
   fixtures: []
   divergence_id: null
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_model_equations_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "A zero event probability suppresses peak insertion."
-      scenario: "Physical wavelength axis and zero peak probability."
-      output: "Entire spectrum remains fixed."
-      metric: "Exact equality."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_truncated_peaks_zero_probability"
+      kind: "analytic_original"
+      reference: "Gaussian tails with centers beyond the measured axis, applying a seeded Bernoulli event and independent amplitude and width draws."
+      scenario: "Left-only, right-only and two-sided tails on wavelength axes spanning 850 to 2450 nm. Seed 107 on 3x32 and 7x17 spectra."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_truncated_peak_model"
 bench:
   bench_id: "augmentation.edge_artifacts.truncated_peak"
   registry_entry: null

@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "The distortion with a zero polynomial term reduces to fixed gain and offset."
-      scenario: "Regular physical axis, gain 2, offset 0.25, polynomial strength zero."
-      output: "Doubles each input and adds 0.25."
-      metric: "Exact equality."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_emsc_fixed_scale_offset_without_polynomial"
+      kind: "independent_reference"
+      reference: "NumPy PCG64 clipped normals for gain and correlated offset plus numpy.polynomial.polynomial.polyval for a wavelength-dependent baseline."
+      scenario: "Nonzero gain and offset range, 0.55 correlation, and cubic baseline on the physical wavelength grid. Seed 107 on 3x32 and 7x17 spectra."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_emsc_distort_model"
 bench:
   bench_id: "augmentation.scattering.emsc_distort"
   registry_entry: null

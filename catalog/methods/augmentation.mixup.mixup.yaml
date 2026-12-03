@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "convex_mixing_law_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "A shared convex weight recovered from one output feature must reproduce the other outputs."
-      scenario: "Two spectra with distinct two-column targets; seed 3 and alpha 2 produce interior mixes."
-      output: "All features and targets follow the same per-row mix weight; source arrays remain unchanged."
-      metric: "Absolute tolerance 1e-14 and NumPy default relative tolerance; exact shape and source arrays."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_mixup_shares_convex_weights_between_spectra_and_targets"
+      kind: "independent_reference"
+      reference: "Zhang et al., ICLR 2018 equations 2–3 (https://openreview.net/forum?id=r1Ddp1-Rb), verified by recovering permutation partners and comparing inferred weights with the SciPy beta CDF."
+      scenario: "Sixteen seeds, 53 nonlinear 11-channel spectra and identity-coded targets. The local profile tests neighborhoods of size 2 and 5."
+      output: "All mixed features, targets, inferred partner indices and weight distribution."
+      metric: "Partner membership checked exactly, absolute tolerance 2e-12 and relative tolerance 2e-13 for spectra and targets, and Kolmogorov distance below 0.075."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_mixup_paper_law"
 bench:
   bench_id: "augmentation.mixup.mixup"
   registry_entry: null
