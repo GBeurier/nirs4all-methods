@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scaled_pls1_held_out_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 PLSRegression, single-response residual deflation with scale=True."
+      scenario: "Independent held-out Student-t rows with unequal feature scales and nonzero offsets. Tall one-component and wide four-component fits."
+      output: "Held-out predictions through C ABI coefficient replay, the generic SimplePLS regressor, and the named Python moment facade at fixed component count."
+      metric: "Per-element absolute and relative tolerances of 2e-10."
+      test: "bindings/python/tests/test_catalog_simple_pls_reference.py:test_simple_pls_matches_scaled_sklearn_on_held_out_rows"
 bench:
   bench_id: "models.pls.pls_fit_simple"
   registry_entry: "benchmarks/cross_binding/bench_direct_moment_heads_timing.py"
