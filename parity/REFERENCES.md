@@ -264,3 +264,7 @@ floor. ST evaluates normalized coefficient cutoffs, and T² uses R covariance
 distances and beta quantiles on the SIMPLS weight rows. These profiles use
 shared validation folds when selecting among candidates. The original
 plsVarSel procedures remain measured diagnostics.
+
+The coefficient and VIP ranking profiles use independent R SIMPLS and kernel
+PLS fits, respectively, and include every target column in the stated ranking
+criterion. The original plsVarSel VIP output is retained as a live diagnostic.

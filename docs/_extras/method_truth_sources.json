@@ -1331,13 +1331,14 @@
     },
     "variable_select_coef": {
       "ref.r_pls": {
+        "comparison": "exact_mask",
         "id": "r_pls",
         "language": "R",
         "library": "pls",
-        "notes": "R `pls::plsr` coefficient magnitudes — top-k indices ranked by |coef|. Mirrors method=1 of pls4all's ranker.",
-        "quality": "qualitative",
+        "notes": "R pls::simpls.fit; rank each feature by its largest absolute coefficient across the target columns.",
+        "quality": "strict",
         "role": "r",
-        "tolerance": 1.1,
+        "tolerance": 0.0,
         "version": "2.8.5"
       }
     },
@@ -1366,14 +1367,26 @@
       }
     },
     "variable_select_vip": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::kernelpls.fit loading weights normalized by component, pooled across response variables using explained response energy.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::VIP` ranking on `pls::plsr(method='kernelpls', scale=FALSE)` — matches the pls4all kernel-PLS path used by `_variable_select_rank_pls4all(rank_method=0)`. The top-k indices are returned (1-based -> 0-based in the loader).",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -1492,6 +1505,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "51bf9ff6338aadf1ce0fb472d80de729dcfea6262f3cec458cd4186c18d6caab"
+    "sha256": "97dee521154b8b12612d3ed260f705e308dee7c95924fec44c3710e5d6e3c98e"
   }
 }

@@ -3677,28 +3677,6 @@ class _PlsVipRankReference(_PlsVarSelRReference):
         )
 
 
-class _PlsCoefRankReference(_PlsVarSelRReference):
-    library_name = "pls"
-    library_version = "2.8.5"
-    notes = ("R `pls::plsr` coefficient magnitudes — top-k indices "
-             "ranked by |coef|. Mirrors method=1 of pls4all's ranker.")
-
-    def __init__(self, n_components: int, top_k: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._top_k = int(top_k)
-
-    def _r_call(self, n, p):
-        return (
-            f"fit <- plsr(y ~ X, ncomp={self._k}, method='simpls',"
-            f" scale=FALSE)\n"
-            f"co <- abs(as.numeric(coef(fit, ncomp={self._k},"
-            f"            intercept=FALSE)))\n"
-            f"o <- order(co, decreasing=TRUE)\n"
-            f"selected <- sort(head(o, {self._top_k}))\n"
-        )
-
-
 class _PlsSrRankReference(_PlsVarSelRReference):
     notes = ("R `plsVarSel::SR` selectivity ratio on a fitted "
              "`pls::plsr` model. Top-k indices.")
@@ -3743,6 +3721,50 @@ Y <- as.matrix(read.csv('{y_path}', header=FALSE))
 mask <- numeric(ncol(X))
 mask[selected] <- 1
 write.table(matrix(mask, nrow=1), file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
+class _PlsCoefRankReference(_PlsMaskReference):
+    """Rank independent SIMPLS coefficients across all target columns."""
+
+    notes = ("R pls::simpls.fit; rank each feature by its largest absolute coefficient "
+             "across the target columns.")
+
+    def __init__(self, n_components: int, top_k: int):
+        super().__init__(n_components)
+        self._top_k = int(top_k)
+
+    def _r_selection(self) -> str:
+        return f"""
+fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
+magnitude <- apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))), 1L, max)
+selected <- head(order(-magnitude, seq_along(magnitude)), {self._top_k})
+"""
+
+
+_R_VIP_WEIGHTS = """
+weights <- sweep(weights, 2L, sqrt(colSums(weights^2)), "/")
+energy <- colSums(fit$scores^2) * colSums(fit$Yloadings^2)
+vip <- as.numeric(sqrt(ncol(X) * (weights^2 %*% energy) / sum(energy)))
+"""
+
+
+class _VipKernelRankReference(_PlsMaskReference):
+    """Compute VIP from the independently fitted kernel PLS weights."""
+
+    notes = ("R pls::kernelpls.fit loading weights normalized by component, pooled "
+             "across response variables using explained response energy.")
+
+    def __init__(self, n_components: int, top_k: int):
+        super().__init__(n_components)
+        self._top_k = int(top_k)
+
+    def _r_selection(self) -> str:
+        return f"""
+fit <- pls::kernelpls.fit(X, Y, ncomp={self._k}, center=TRUE)
+weights <- fit$loading.weights
+{_R_VIP_WEIGHTS}
+selected <- head(order(-vip, seq_along(vip)), {self._top_k})
 """
 
 
@@ -4431,9 +4453,8 @@ class _VipSpaPlsReference(_SpaProjectionPlsReference):
     def _r_selection(self) -> str:
         return f"""
 fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE)
-weights <- sweep(fit$projection, 2L, sqrt(colSums(fit$projection^2)), "/")
-energy <- colSums(fit$scores^2) * colSums(fit$Yloadings^2)
-vip <- as.numeric(sqrt(ncol(X) * (weights^2 %*% energy) / sum(energy)))
+weights <- fit$projection
+{_R_VIP_WEIGHTS}
 selected <- which.max(vip)
 eligible <- setdiff(which(vip > {self._threshold}), selected)
 Z <- X
@@ -8917,17 +8938,12 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
         python_reference=None,
-        r_reference=(lambda **kw: _PlsVipRankReference(
+        r_reference=lambda **kw: _VipKernelRankReference(kw["n_components"], kw["top_k"]),
+        extra_references=(("plsvarsel", (lambda **kw: _PlsVipRankReference(
             n_components=kw["n_components"], top_k=kw["top_k"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None)),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes=("R `plsVarSel::VIP` on `pls::plsr(method='kernelpls',"
-               " scale=FALSE)`. pls4all pins the matching solver"
-               " (`Solver.KERNEL_ALGORITHM`, `scale_x=False`,"
-               " `scale_y=False`) and `compute_vip_scores` implements the"
-               " same column-normalised W formula, so the selected-index"
-               " masks agree bit-for-bit (`max_abs=0`)."),
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="variable_select_coef",
@@ -8940,22 +8956,9 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
         python_reference=None,
-        r_reference=(lambda **kw: _PlsCoefRankReference(
-            n_components=kw["n_components"], top_k=kw["top_k"])
-            if _R_HAS.get("plsVarSel", False) else None),
+        r_reference=lambda **kw: _PlsCoefRankReference(kw["n_components"], kw["top_k"]),
         prediction_key="mask",
-        # investigate: rmse_rel=1.00 after pinning R `plsr` to SIMPLS.
-        # The adapter now matches solver choice, but pls4all ranks its
-        # stored C-kernel coefficient vector while `pls::coef()` returns
-        # the pls package's reconstructed coefficient convention.
-        rmse_rel_tol=1.1,
-        notes=("R `pls::plsr(method='simpls')` |coef| ranking. The "
-               "solver mismatch is fixed, but residual top-k drift remains "
-               "because pls4all ranks its stored C-kernel coefficient "
-               "vector while R reconstructs coefficients through `pls`'s "
-               "SIMPLS convention. Mask RMSE-rel ~0=perfect, ~1=half "
-               "disagree, ~1.41=disjoint; tolerance accepts this known "
-               "coefficient-convention divergence."),
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="variable_select_sr",
@@ -9590,6 +9593,7 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             "randomization_select", "cars_select", "pso_select", "ga_select", "vissa_select",
             "random_frog_select", "irf_select", "vip_spa_select", "scars_select", "iriv_select",
             "spa_select", "rep_select", "ipw_select", "st_select", "t2_select",
+            "variable_select_coef", "variable_select_vip",
         }:
             out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
         elif method.name in {"pls_lda", "pls_qda", "pls_logistic"} and ref["role"] == "sklearn":
