@@ -63,6 +63,7 @@
             view = Nirs4allUIBrowser.mountMethodComparison(host, {
                 methods: evidence.methods,
                 selection: selection(),
+                initialQuery: urlParams(new URL(location.href)).get("search") || "",
                 onSelect,
             });
             document.getElementById("comparison-caption").textContent = evidence.caption;

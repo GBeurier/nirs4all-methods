@@ -40,12 +40,14 @@ def test_sibling_receipts_must_match_revision(tmp_path: Path):
         load_qualification(predict)
 
 
-def test_scientific_replay_keeps_axis_separate():
+def test_live_scientific_comparison_keeps_axis_separate():
     from comparison_families import add_family_evidence
     view = {"methods": [{"id": "test", "scenarios": []}], "scenarioCount": 0}
-    compare = {"rtol": 1e-8, "atol": 0, "max_absolute_delta": 0.0, "status": "pass"}
+    compare = {"left": "python_roles", "rtol": 1e-8, "atol": 0, "max_absolute_delta": 0.0, "status": "pass"}
     cell = {"method": "test", "scenario": {"id": "case", "inputs": {"X": {"shape": [2, 5]}}},
-            "operands": {"frozen_external": {"symbol": "photobiology::A2T", "versions": {"photobiology": ["1.0"]}},
+            "canonical_reference": "r_stats",
+            "operands": {"r_stats": {"symbol": "photobiology::A2T", "status": "measured",
+                                    "versions": {"photobiology": ["1.0"]}},
                          "python_roles": {"version": "2.0"}}, "status": "fail",
             "comparisons": [compare, dict(compare, output="axis", status="divergence", max_absolute_delta=0.1)]}
     add_family_evidence(view, {"schema_version": 1, "cells": [cell]})
@@ -56,9 +58,8 @@ def test_scientific_replay_keeps_axis_separate():
     assert "native" not in case
 
 
-@pytest.mark.parametrize("implementation,shown", [("nirs4all 0.9.1", False), ("NumPy", True)])
-def test_reviewed_replay_requires_an_independent_implementation(implementation, shown):
-    from benchmarks.parity_timing.reference_identity import independent_implementation
+@pytest.mark.parametrize("implementation", ["nirs4all 0.9.1", "NumPy"])
+def test_archived_external_outputs_do_not_appear_in_catalog(implementation):
     from comparison_families import add_family_evidence
 
     reference = {"id": "reviewed_test", "implementation": implementation,
@@ -69,11 +70,8 @@ def test_reviewed_replay_requires_an_independent_implementation(implementation, 
             "test": {"suite": "n4m_tests", "case": "fixture review"},
             "reference": reference}
     add_family_evidence(view, {"schema_version": 1, "cells": [cell]})
-    case = view["methods"][0]["scenarios"][0]
-    assert bool(independent_implementation(reference)) is shown
-    assert ("reference" in case) is shown
-    assert ("referenceCheck" in case["native"]) is shown
-    assert "parity/fixture.json" in case["native"]["note"]
+    assert view["methods"][0]["scenarios"] == []
+    assert view["scenarioCount"] == 0
 
 
 def test_frozen_assertion_receipt_names_only_declared_references():
@@ -166,7 +164,7 @@ def test_protocols_document_the_observed_failure_without_promoting_aliases():
         assert expected in html
     assert protocol_sections({}) == {}
 
-def test_method_pages_batch_first_scenarios_for_the_shared_renderer(monkeypatch, tmp_path):
+def test_method_pages_batch_all_scenarios_for_the_shared_renderer(monkeypatch, tmp_path):
     import comparison_site
 
     app = SimpleNamespace(builder=SimpleNamespace(format="html"))
@@ -175,7 +173,8 @@ def test_method_pages_batch_first_scenarios_for_the_shared_renderer(monkeypatch,
     renderer = tmp_path / "documentationTable.js"
     first = {"id": "frozen", "label": "frozen case", "native": {"referenceDelta": {"value": 2.3e-15}}}
     second = {"id": "other", "label": "other case"}
-    method = {"id": "models.alpha", "documentation": "methods/alpha.html", "scenarios": [first, second]}
+    method = {"id": "models.alpha", "documentation": "methods/alpha.html", "scenarios": [first, second],
+              "pipelineReplay": "pipeline-replay.html?method=models.alpha"}
     empty = {"id": "models.empty", "documentation": "methods/empty.html", "scenarios": []}
     archive = {**method, "scenarios": [{"id": "archived", "label": "archive case"}]}
     views = {
@@ -193,11 +192,12 @@ def test_method_pages_batch_first_scenarios_for_the_shared_renderer(monkeypatch,
     callbacks["builder-inited"](app)
     source = ["# Alpha\n\n### Benchmarks\n\nPrevious table.\n"]
     callbacks["source-read"](app, "methods/alpha", source)
-    assert calls == [(renderer, [first, archive["scenarios"][0]])]
+    assert calls == [(renderer, [method, archive])]
     assert "Previous table" not in source[0]
     assert "<div>shared candidate table</div>" in source[0]
     assert "<div>shared archive table</div>" in source[0]
     assert "method=models.alpha&amp;evidence=predict" in source[0]
+    assert 'href="../pipeline-replay.html?method=models.alpha"' in source[0]
     missing = ["# Empty"]
     callbacks["source-read"](app, "methods/empty", missing)
     assert "0 scenarios" in missing[0]
@@ -301,13 +301,15 @@ def test_catalog_status_refuses_a_stale_receipt_from_the_same_source(tmp_path, m
 
 
 def test_historical_benchmarks_remain_until_both_release_reports_pass():
-    from comparison_site import qualification_passed
+    from comparison_site import REFERENCE_POLICY, qualification_passed
 
     catalog = {"status": "qualified"}
     coverage = {"errors": [], "missing_methods": []}
     companions = {"catalog-execution-v1.json": (catalog, None)}
     assert not qualification_passed(companions)
     companions["coverage-v1.json"] = (coverage, None)
+    assert not qualification_passed(companions)
+    catalog["reference_policy"] = REFERENCE_POLICY
     assert qualification_passed(companions)
     catalog["status"] = "incomplete"
     assert not qualification_passed(companions)

@@ -189,6 +189,8 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
         measurements = {}
         for key, op in cell["operands"].items():
             m = {"name": op.get("library", key), "language": op.get("language", "Unrecorded"), "status": op["status"]}
+            if key == "sklearn" and op.get("predict_symbol"):
+                m["symbol"] = op["predict_symbol"]
             if key != "sklearn" and key != "native_c_abi":
                 m["implementationType"] = "build" if key.startswith(("native_", "variant_")) else "binding"
             if op.get("linkage"):

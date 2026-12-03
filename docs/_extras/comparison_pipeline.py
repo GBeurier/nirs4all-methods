@@ -1,0 +1,31 @@
+"""Attach local SDK execution receipts to the method catalog and replay page."""
+
+import json
+import os
+import shutil
+from pathlib import Path
+from urllib.parse import urlencode
+
+
+def configure_pipeline_preview(views):
+    root = os.environ.get("N4M_PIPELINE_PREVIEW_ROOT")
+    if root and os.environ.get("N4M_COMPARISON_PREVIEW") != "1":
+        raise ValueError("SDK pilot assets require an explicit local preview build")
+    root = Path(root) if root else None
+    cases = json.loads((root / "index.json").read_bytes()) if root else {}
+    for view in views.values():
+        for method in view["methods"]:
+            method_id = method["id"]
+            method["pipelineReplay"] = "pipeline-replay.html?" + urlencode({"method": method_id})
+            if method_id in cases:
+                method["pipelineScenarios"] = cases[method_id]["scenarios"]
+    return root
+
+
+def stage_pipeline_preview(root, repository, out):
+    if root is None:
+        return
+    destination = out / "pipeline-preview"
+    shutil.copytree(root, destination, dirs_exist_ok=True)
+    for name in ("sdk_pipeline_prediction.mjs", "pipeline_archive_evidence.mjs"):
+        shutil.copyfile(repository / "benchmarks/cross_binding" / name, destination / name)

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replay comparisons · nirs4all Methods</title>
+<link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}">
+</head><body>
+<header class="site-header"><div class="top shell">
+<a class="brand" href="{{ pathto('index') }}"><img src="{{ pathto('_static/brand/horizontal.svg', 1) }}" alt="nirs4all Methods"></a>
+<nav aria-label="Primary"><a href="{{ pathto('index') }}">Method catalog</a><a href="{{ pathto('about') }}">Documentation</a></nav>
+</div></header>
+<main class="shell" id="pipeline-replay" data-root="{{ pathto('_static/pipeline-preview', 1) }}/">
+<div class="intro"><div><h1>Replay nirs4all comparisons</h1><p id="pipeline-method"></p></div></div>
+<p>Re-execute the saved pipeline on its original synthetic data and compare the held-out predictions.</p>
+{% if pipeline_preview %}
+<script type="importmap">{"imports":{"yaml":"./{{ pathto('_static/pipeline-preview/runtime/yaml/index.js', 1) }}"}}</script>
+<script type="module" src="{{ pathto('_static/pipeline-replay.mjs', 1) }}"></script>
+<div class="evidence" id="pipeline-controls" hidden>
+  <label for="pipeline-scenario">Scenario</label><select id="pipeline-scenario"></select>
+  <button type="button" id="pipeline-run">Run in WebAssembly</button>
+</div>
+<p id="pipeline-status" role="status">Loading archived pipeline runs…</p>
+<ul id="pipeline-results"></ul>
+<p id="pipeline-archives"></p>
+{% else %}
+<p>Browser replay is unavailable in this documentation build.</p>
+{% endif %}
+<p><a href="{{ pathto('benchmarks/methodology') }}">Qualification methodology</a></p>
+</main></body></html>

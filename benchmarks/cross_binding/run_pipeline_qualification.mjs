@@ -2,7 +2,8 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { nodePipelineSDK, sdkPredictions } from "./sdk_pipeline_prediction.mjs";
+import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
+import { sdkPredictions } from "./sdk_pipeline_prediction.mjs";
 
 const { values } = parseArgs({
   options: {

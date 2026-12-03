@@ -24,6 +24,7 @@ from comparison_data import (
 from comparison_families import add_family_evidence
 from comparison_hardware import add_thread_scaling, attach_hardware, timing_hardware
 from comparison_inventory import validation_inventory, write_validation_csv
+from comparison_pipeline import configure_pipeline_preview, stage_pipeline_preview
 from comparison_registry import (
     MB_PLS_RECEIPT,
     VARIANT_RECEIPT,
@@ -247,6 +248,8 @@ def _install_method_evidence(app, views, protocols, renderer):
                 blocks.append(f'<p>No measurements available in this build. <a href="{link}">Method catalog</a></p>')
             else:
                 blocks.append(f'<p><a href="{link}">Candidate qualification</a> · {html.escape(date)} · {len(scenarios)} scenarios</p>')
+            if replay := method.get("pipelineReplay"):
+                blocks.append(f'<p><a href="../{html.escape(replay, quote=True)}">Replay nirs4all comparisons</a></p>')
             table = tables.get((key, method["id"]))
             if table:
                 blocks.append(_raw_html(table))
@@ -367,6 +370,8 @@ def configure_comparison(app, docs):
         raise ValueError("Publishing Methods documentation requires a qualified exact-revision report")
     if not predict_path:
         views["catalog"] = presentation(docs, None, "catalog")
+    pipeline_preview = configure_pipeline_preview(views)
+    app.config.html_context["pipeline_preview"] = pipeline_preview is not None
     labels = {"predict": "Current validation results", "catalog": "Method catalog"}
     app.config.html_context["comparison_sets"] = [(key, labels[key]) for key in views]
     app.config.html_context["comparison_primary_file"] = next(iter(views.values()))["source"]
@@ -390,6 +395,7 @@ def configure_comparison(app, docs):
         out = Path(app.outdir) / "_static"
         out.mkdir(exist_ok=True)
         _stage_ui(package, out)
+        stage_pipeline_preview(pipeline_preview, docs.parent, out)
         for name in ("bench-data.json", "comparison-archive.json"):
             (out / name).unlink(missing_ok=True)
         for key in {"catalog", "predict"} - views.keys():

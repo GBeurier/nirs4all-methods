@@ -1,9 +1,10 @@
 /** Refit an archived JavaScript SDK recipe and compare held-out predictions. */
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { nodePipelineSDK, sdkPredictions } from "./sdk_pipeline_prediction.mjs";
+import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
+import { sdkPredictions } from "./sdk_pipeline_prediction.mjs";
+import { compare, readEvidence, verifyReference } from "./pipeline_archive_evidence.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -25,78 +26,16 @@ if (!values["core-sdk"] || !values["methods-sdk"] || !values.archive
 const { core, methods, runtime } = await nodePipelineSDK(
   resolve(values["core-sdk"]), resolve(values["methods-sdk"]),
 );
-const owner = "nirs4all-methods";
-
-function requireEvidence(condition, message) {
-  if (!condition) throw new Error(message);
-}
-
-function sha256(bytes) {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
-async function readEvidence(path) {
-  const bytes = await readFile(path);
-  const container = await core.openN4aContainer(bytes);
-  try {
-    const { manifest } = container.view().readability;
-    const records = {};
-    let datasetSha256;
-    const expected = new Set(["dataset", "recipe", "run", "result"]);
-    requireEvidence(manifest.artifacts.length === expected.size, "Unexpected archive member inventory.");
-    for (const artifact of manifest.artifacts) {
-      requireEvidence(expected.delete(artifact.kind) && artifact.owner === owner
-        && artifact.content_type.id === `${owner}.pipeline-qualification.${artifact.kind}`
-        && artifact.content_type.version === 1 && artifact.storage.kind === "embedded",
-      `Unsupported archived record ${artifact.id}.`);
-      const member = await container.readMember(artifact.storage.root_member);
-      const memberSha256 = sha256(member);
-      requireEvidence(artifact.identity.fingerprint_profile === "sha256.raw.v1"
-        && artifact.identity.fingerprint === memberSha256,
-      `Content fingerprint differs for ${artifact.id}.`);
-      records[artifact.kind] = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(member));
-      if (artifact.kind === "dataset") datasetSha256 = memberSha256;
-    }
-    requireEvidence(records.run.mode === "in-n4a", "Expected an SDK pipeline execution receipt.");
-    return { ...records, datasetSha256, sha256: sha256(bytes) };
-  } finally {
-    container.close();
-  }
-}
-
-function compare(ids, values, evidence) {
-  const outputs = evidence.result.outputs;
-  requireEvidence(outputs.length === 1 && outputs[0].name === "prediction",
-    "The replay profile requires one prediction output.");
-  const output = outputs[0];
-  const byId = new Map(output.sample_ids.map((id, i) => [id, output.values[i]]));
-  requireEvidence(byId.size === ids.length && byId.size === output.sample_ids.length
-    && output.values.length === output.sample_ids.length,
-  "Stored prediction identities do not match the held-out input.");
-  let maxAbsoluteDifference = 0;
-  ids.forEach((id, index) => {
-    const value = byId.get(id);
-    requireEvidence(Number.isFinite(value) && Number.isFinite(values[index]),
-      `Missing or invalid prediction for ${id}.`);
-    maxAbsoluteDifference = Math.max(maxAbsoluteDifference, Math.abs(values[index] - value));
-  });
-  return { maxAbsoluteDifference, passed: maxAbsoluteDifference <= tolerance };
-}
-
-const archived = await readEvidence(values.archive);
-const references = await Promise.all(values.reference.map(readEvidence));
-for (const reference of references) {
-  requireEvidence(reference.run.method === archived.run.method && reference.run.scenario === archived.run.scenario
-    && reference.run.role === "reference", "Expected a reference archive for the same method and scenario.");
-  requireEvidence(reference.datasetSha256 === archived.datasetSha256,
-    "The compared archive does not contain the exact same input data.");
-}
+const loadEvidence = async path => readEvidence(core.openN4aContainer, await readFile(path));
+const archived = await loadEvidence(values.archive);
+const references = await Promise.all(values.reference.map(loadEvidence));
+for (const reference of references) verifyReference(archived, reference);
 const { fit, evaluate } = archived.dataset;
 const predictions = await sdkPredictions(core.N4mRolePipeline, methods, archived.recipe, archived.dataset);
 const comparisons = [archived, ...references].map(evidence => ({
   archiveSha256: evidence.sha256,
   role: evidence.run.role,
-  ...compare(evaluate.sample_ids, predictions, evidence),
+  ...compare(evaluate.sample_ids, predictions, evidence, tolerance),
 }));
 console.log(JSON.stringify({
   mode: "in-n4a",
