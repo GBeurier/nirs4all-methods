@@ -70,6 +70,21 @@ def test_energy_distance():
 
 
 def test_pca_monitor():
+    fixture = json.loads((FIXTURES / "diagnostic_statistics_v1.json").read_bytes())[
+        "pca_monitor"
+    ]
+    calibrated = d.pca_monitor(
+        fixture["reference"], fixture["monitored"], fixture["max_components"],
+        fixture["folds"], alpha=fixture["alpha"],
+    )
+    fields = ("eigenvalues", "reference_t2", "reference_q", "monitored_t2", "monitored_q")
+    errors = [np.max(np.abs(getattr(calibrated, key) - fixture[key])) for key in fields]
+    errors.append(np.max(np.abs(np.asarray(calibrated[8:]) - fixture["summary"])))
+    assert max(errors) <= 1e-14
+    assert calibrated.effective_components == fixture["effective_components"]
+    np.testing.assert_array_equal(calibrated.above_counts, fixture["above_counts"])
+    np.testing.assert_array_equal(calibrated.undetermined_counts, fixture["undetermined_counts"])
+    print(f"N4M_DIAGNOSTIC_DELTA diagnostics.pca_monitor {max(errors):.17g}")
     case = next(c for c in _cases("domain_shift") if c["name"] == "wide_low_rank")
     reference = _matrix(case)
     monitored = _array(case["monitored_hex"]).reshape(-1, case["cols"])

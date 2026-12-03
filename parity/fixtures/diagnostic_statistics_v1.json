@@ -52,6 +52,22 @@
     "expected": [[2.5, 8], [2.5, 8]],
     "predictions": [[8.5, 9], [-3.5, 17]]
   },
+  "pca_monitor": {
+    "reference": [[1], [2], [3], [4], [5], [6]],
+    "monitored": [[3.5], [6.5]],
+    "alpha": 0.25,
+    "folds": 2,
+    "max_components": 1,
+    "effective_components": 1,
+    "eigenvalues": [3.5],
+    "reference_t2": [2.25, 0.25, 0.25, 0.25, 0.25, 2.25],
+    "reference_q": [0, 0, 0, 0, 0, 0],
+    "monitored_t2": [0, 2.5714285714285716],
+    "monitored_q": [0, 0],
+    "above_counts": [1, 0, 1],
+    "undetermined_counts": [0, 2, 1],
+    "summary": [1.75, 0, 3.5, 4.5, 1.5, 1.5, 0, 0.6428571428571429, 1, 2.1316282072803006e-14, 1, 9, 7.460698725481052e-14]
+  },
   "energy_distance": {
     "reference": "3-4-5 rectangle with exact distance means; sum over NumPy PCG64 label permutations.",
     "x": [[0, 0], [0, 4], [3, 0], [3, 4]],

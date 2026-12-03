@@ -695,3 +695,61 @@ fn linear_shap() {
     assert!(linear_shap(&ctx, x, coef, &reference, None, Some((&[0, 0, 2], 3))).is_err());
     println!("N4M_DIAGNOSTIC_DELTA diagnostics.explain.linear_shap {max_error:.17e}");
 }
+
+#[test]
+fn pca_monitor() {
+    use n4m::diagnostics::pca_monitor;
+
+    print_runtime();
+    let fixture = diagnostic_fixture();
+    let pca = &fixture["pca_monitor"];
+    let vector = |key: &str| {
+        pca[key].as_array().unwrap().iter().map(|value| value.as_f64().unwrap()).collect::<Vec<_>>()
+    };
+    let column = |key: &str| {
+        pca[key].as_array().unwrap().iter().map(|row| row[0].as_f64().unwrap()).collect::<Vec<_>>()
+    };
+    let reference = column("reference");
+    let monitored = column("monitored");
+    let reference = MatrixRef::row_major(&reference, reference.len(), 1).unwrap();
+    let monitored = MatrixRef::row_major(&monitored, monitored.len(), 1).unwrap();
+    let ctx = n4m::Context::new().unwrap();
+    let k = pca["max_components"].as_i64().unwrap().try_into().unwrap();
+    let folds = pca["folds"].as_i64().unwrap().try_into().unwrap();
+    let alpha = pca["alpha"].as_f64().unwrap();
+    let result = pca_monitor(&ctx, reference, monitored, k, folds, alpha).unwrap();
+    assert_eq!(i64::from(result.effective_components), pca["effective_components"].as_i64().unwrap());
+    for (values, key) in [
+        (result.above_counts, "above_counts"),
+        (result.undetermined_counts, "undetermined_counts"),
+    ] {
+        for (value, wanted) in values.iter().zip(pca[key].as_array().unwrap()) {
+            assert_eq!(*value, wanted.as_i64().unwrap());
+        }
+    }
+    let summary = vec![
+        result.t2_limit, result.q_limit, result.reference_variance, result.monitored_variance,
+        result.centroid_distance, result.centroid_in_subspace, result.centroid_residual, result.centroid_t2,
+        result.retained_fraction, result.tolerance, result.condition_number, result.q_tolerance_scale,
+        result.eigenvalue_resolution,
+    ];
+    let mut max_error: f64 = 0.0;
+    for (values, key) in [
+        (result.eigenvalues, "eigenvalues"),
+        (result.reference_t2, "reference_t2"),
+        (result.reference_q, "reference_q"),
+        (result.monitored_t2, "monitored_t2"),
+        (result.monitored_q, "monitored_q"),
+        (summary, "summary"),
+    ] {
+        let expected = vector(key);
+        assert_eq!(values.len(), expected.len());
+        for (value, expected) in values.iter().zip(expected) {
+            let error = (value - expected).abs();
+            assert!(error <= 1e-14);
+            max_error = max_error.max(error);
+        }
+    }
+    assert!(pca_monitor(&ctx, reference, monitored, 1, 1, alpha).is_err());
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.pca_monitor {max_error:.17e}");
+}

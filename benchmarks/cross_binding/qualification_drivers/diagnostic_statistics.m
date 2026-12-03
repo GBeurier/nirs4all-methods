@@ -155,6 +155,27 @@ expect_refusal(@() n4m.linear_shap(linear.x, linear.coefficients, linear.referen
 fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.explain.linear_shap %.17g\n', max_error);
 fprintf('N4M_DIAGNOSTIC_PASS diagnostics.explain.linear_shap\n');
 
+pca = fixture.pca_monitor;
+actual = n4m.pca_monitor(pca.reference(:), pca.monitored(:), pca.max_components, pca.folds, pca.alpha);
+assert(actual.effective_components == pca.effective_components);
+assert(isequal(double(actual.above_counts), pca.above_counts(:)));
+assert(isequal(double(actual.undetermined_counts), pca.undetermined_counts(:)));
+fields = {'eigenvalues', 'reference_t2', 'reference_q', 'monitored_t2', 'monitored_q'};
+max_error = 0;
+for k = 1:numel(fields)
+    values = actual.(fields{k});
+    wanted = pca.(fields{k});
+    assert(numel(values) == numel(wanted) && all(isfinite(values)));
+    max_error = max(max_error, max(abs(values(:) - wanted(:))));
+end
+summary = cell2mat(struct2cell(actual.summary));
+assert(all(isfinite(summary)));
+max_error = max(max_error, max(abs(summary(:) - pca.summary(:))));
+assert(max_error <= 1e-14);
+expect_refusal(@() n4m.pca_monitor(pca.reference(:), pca.monitored(:), pca.max_components, 1, pca.alpha));
+fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.pca_monitor %.17g\n', max_error);
+fprintf('N4M_DIAGNOSTIC_PASS diagnostics.pca_monitor\n');
+
 end
 
 function max_error = verify_adjustment(adjust, p_values, expected)

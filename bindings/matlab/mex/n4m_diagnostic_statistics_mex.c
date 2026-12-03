@@ -331,12 +331,61 @@ static mxArray* linear_shap(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* pca_monitor(const mxArray* const inputs[]) {
+    const mxArray *reference = inputs[0], *monitored = inputs[1], *alpha = inputs[4];
+    const mwSize nr = mxGetM(reference), nm = mxGetM(monitored), p = mxGetN(reference);
+    const mwSize k = cluster_count(inputs[2]), n_folds = cluster_count(inputs[3]);
+    if (!mxIsDouble(reference) || mxIsComplex(reference) || mxIsSparse(reference) ||
+        mxGetNumberOfDimensions(reference) != 2 ||
+        !mxIsDouble(monitored) || mxIsComplex(monitored) || mxIsSparse(monitored) ||
+        mxGetNumberOfDimensions(monitored) != 2 || mxGetN(monitored) != p ||
+        nr < 3 || nm < 1 || k < 1 || k > p ||
+        !mxIsDouble(alpha) || !is_vector(alpha) || mxGetNumberOfElements(alpha) != 1)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Incompatible PCA monitoring inputs");
+    const n4m_matrix_view_t ref = {mxGetPr(reference), nr, p, 1, nr, N4M_DTYPE_F64, 0};
+    const n4m_matrix_view_t mon = {mxGetPr(monitored), nm, p, 1, nm, N4M_DTYPE_F64, 0};
+    const mwSize sizes[] = {k, nr, nr, nm, nm};
+    mxArray* outputs[5];
+    for (int i = 0; i < 5; ++i) outputs[i] = mxCreateDoubleMatrix(sizes[i], 1, mxREAL);
+    mxArray* summary = mxCreateDoubleMatrix(1, 13, mxREAL);
+    int32_t effective = 0;
+    int64_t counts[6];
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_pca_monitor(ctx, &ref, &mon, (int32_t)k, (int32_t)n_folds, mxGetScalar(alpha),
+            mxGetPr(outputs[0]), mxGetPr(outputs[1]), mxGetPr(outputs[2]), mxGetPr(outputs[3]),
+            mxGetPr(outputs[4]), &effective, counts, mxGetPr(summary));
+    if (status != N4M_OK) {
+        for (int i = 0; i < 5; ++i) mxDestroyArray(outputs[i]);
+        mxDestroyArray(summary);
+    }
+    finish(ctx, status);
+    const char* names[] = {"eigenvalues", "reference_t2", "reference_q", "monitored_t2",
+                           "monitored_q", "effective_components", "above_counts",
+                           "undetermined_counts", "summary"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 9, names);
+    for (int i = 0; i < 5; ++i) mxSetFieldByNumber(result, 0, i, outputs[i]);
+    mxSetFieldByNumber(result, 0, 5, mxCreateDoubleScalar(effective));
+    for (int i = 0; i < 2; ++i) {
+        mxArray* count = mxCreateNumericMatrix(3, 1, mxINT64_CLASS, mxREAL);
+        memcpy(mxGetData(count), counts + 3 * i, 3 * sizeof(int64_t));
+        mxSetFieldByNumber(result, 0, 6 + i, count);
+    }
+    mxSetFieldByNumber(result, 0, 8, summary);
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
     if (nlhs != 1 || nrhs < 2 || nrhs > 7 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "pcamon") == 0 && nrhs == 6) {
+        plhs[0] = pca_monitor(prhs + 1);
+        return;
+    }
     if (strcmp(operation, "linshap") == 0 && nrhs == 7) {
         plhs[0] = linear_shap(prhs + 1);
         return;

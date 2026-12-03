@@ -159,3 +159,21 @@ stopifnot(max_error == 0,
                        silent = TRUE), "try-error"))
 cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.explain.linear_shap %.17g\n", max_error))
 cat("N4M_DIAGNOSTIC_PASS diagnostics.explain.linear_shap\n")
+
+pca <- fixture$pca_monitor
+reference <- matrix_rows(pca$reference)
+monitored <- matrix_rows(pca$monitored)
+actual <- pca_monitor(reference, monitored, pca$max_components, pca$folds, pca$alpha)
+stopifnot(actual$effective_components == pca$effective_components,
+          all(actual$above_counts == pca$above_counts),
+          all(actual$undetermined_counts == pca$undetermined_counts))
+fields <- c("eigenvalues", "reference_t2", "reference_q", "monitored_t2", "monitored_q", "summary")
+max_error <- 0
+for (field in fields) {
+  stopifnot(length(actual[[field]]) == length(pca[[field]]))
+  max_error <- max(max_error, abs(actual[[field]] - pca[[field]]))
+}
+stopifnot(max_error <= 1e-14,
+          inherits(try(pca_monitor(reference, monitored, 1L, 1L), silent = TRUE), "try-error"))
+cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.pca_monitor %.17g\n", max_error))
+cat("N4M_DIAGNOSTIC_PASS diagnostics.pca_monitor\n")

@@ -422,3 +422,86 @@ pub fn energy_distance(
         undecidable: counts[2],
     })
 }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PcaMonitor {
+    pub eigenvalues: Vec<f64>,
+    pub reference_t2: Vec<f64>,
+    pub reference_q: Vec<f64>,
+    pub monitored_t2: Vec<f64>,
+    pub monitored_q: Vec<f64>,
+    pub effective_components: i32,
+    /// Counts above the tolerance bands for T², Q and either.
+    pub above_counts: [i64; 3],
+    /// Counts within the tolerance bands for T², Q and either.
+    pub undetermined_counts: [i64; 3],
+    pub t2_limit: f64,
+    pub q_limit: f64,
+    pub reference_variance: f64,
+    pub monitored_variance: f64,
+    pub centroid_distance: f64,
+    pub centroid_in_subspace: f64,
+    pub centroid_residual: f64,
+    pub centroid_t2: f64,
+    pub retained_fraction: f64,
+    pub tolerance: f64,
+    pub condition_number: f64,
+    pub q_tolerance_scale: f64,
+    pub eigenvalue_resolution: f64,
+}
+
+/// Monitor new observations using out-of-fold T² and Q limits from reference rows.
+pub fn pca_monitor(
+    ctx: &Context,
+    reference: MatrixRef<'_>,
+    monitored: MatrixRef<'_>,
+    max_components: i32,
+    n_folds: i32,
+    alpha: f64,
+) -> Result<PcaMonitor, Error> {
+    if max_components < 1 || max_components as usize > reference.cols() {
+        return Err(invalid("expected a positive component count within the reference width"));
+    }
+    let mut eigenvalues = vec![0.0; max_components as usize];
+    let mut reference_t2 = vec![0.0; reference.rows()];
+    let mut reference_q = vec![0.0; reference.rows()];
+    let mut monitored_t2 = vec![0.0; monitored.rows()];
+    let mut monitored_q = vec![0.0; monitored.rows()];
+    let mut effective_components = 0;
+    let mut counts = [0; 6];
+    let mut summary = [0.0; 13];
+    check(
+        unsafe {
+            n4m_stats_pca_monitor(
+                ctx.ptr(), &reference.raw(), &monitored.raw(), max_components, n_folds, alpha,
+                eigenvalues.as_mut_ptr(), reference_t2.as_mut_ptr(), reference_q.as_mut_ptr(),
+                monitored_t2.as_mut_ptr(), monitored_q.as_mut_ptr(), &mut effective_components,
+                counts.as_mut_ptr(), summary.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok(PcaMonitor {
+        eigenvalues,
+        reference_t2,
+        reference_q,
+        monitored_t2,
+        monitored_q,
+        effective_components,
+        above_counts: [counts[0], counts[1], counts[2]],
+        undetermined_counts: [counts[3], counts[4], counts[5]],
+        t2_limit: summary[0],
+        q_limit: summary[1],
+        reference_variance: summary[2],
+        monitored_variance: summary[3],
+        centroid_distance: summary[4],
+        centroid_in_subspace: summary[5],
+        centroid_residual: summary[6],
+        centroid_t2: summary[7],
+        retained_fraction: summary[8],
+        tolerance: summary[9],
+        condition_number: summary[10],
+        q_tolerance_scale: summary[11],
+        eigenvalue_resolution: summary[12],
+    })
+}

@@ -339,6 +339,23 @@ extern "C" {
         predictions_size: i64,
     ) -> i32;
 
+    fn n4m_stats_pca_monitor(
+        ctx: *mut ContextRaw,
+        reference: *const MatrixView,
+        monitored: *const MatrixView,
+        max_components: i32,
+        n_folds: i32,
+        alpha: f64,
+        eigenvalues: *mut f64,
+        reference_t2: *mut f64,
+        reference_q: *mut f64,
+        monitored_t2: *mut f64,
+        monitored_q: *mut f64,
+        effective_components: *mut i32,
+        counts: *mut i64,
+        summary: *mut f64,
+    ) -> i32;
+
     fn n4m_stats_energy_distance(
         ctx: *mut ContextRaw,
         input: *const MatrixView,

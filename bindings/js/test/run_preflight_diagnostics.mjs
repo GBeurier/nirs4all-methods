@@ -1014,6 +1014,30 @@ for (const c of permanovaFixture.cases) {
     assert.ok(maxError <= 1e-14);
     console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.energy_distance ${maxError}`);
 }
+{
+    const fixture = diagnosticFixture.pca_monitor;
+    const column = rows => ({ data: Float64Array.from(rows.flat()), rows: rows.length, cols: 1 });
+    const got = statsPcaMonitor(column(fixture.reference), column(fixture.monitored),
+        fixture.max_components, fixture.folds, fixture.alpha);
+    assert.equal(got.effectiveComponents, fixture.effective_components);
+    assert.deepEqual([got.nBeyondT2, got.nBeyondQ, got.nBeyondEither], fixture.above_counts);
+    assert.deepEqual([got.nNearT2, got.nNearQ, got.nNearEither], fixture.undetermined_counts);
+    const summary = [got.t2Limit, got.qLimit, got.referenceTotalVariance, got.monitoredTotalVariance,
+        got.centroidDistance, got.centroidSubspaceDistance, got.centroidResidualDistance,
+        got.centroidT2, got.retainedFraction, got.tolerance, got.condition, got.qToleranceScale,
+        got.eigenvalueResolution];
+    let maxError = 0;
+    for (const [actual, expected] of [
+        [got.eigenvalues, fixture.eigenvalues], [got.referenceT2, fixture.reference_t2],
+        [got.referenceQ, fixture.reference_q], [got.monitoredT2, fixture.monitored_t2],
+        [got.monitoredQ, fixture.monitored_q], [summary, fixture.summary],
+    ]) {
+        assert.equal(actual.length, expected.length);
+        maxError = Math.max(maxError, ...actual.map((value, i) => Math.abs(value - expected[i])));
+    }
+    assert.ok(maxError <= 1e-14);
+    console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.pca_monitor ${maxError}`);
+}
 // Energy distance and PCA monitoring gate shared with n4m_domain_shift_tests.
 {
     const hexd = (h) => Buffer.from(h, "hex").readDoubleBE(0);

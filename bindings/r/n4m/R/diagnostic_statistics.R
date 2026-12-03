@@ -121,3 +121,20 @@ linear_shap <- function(x, coefficients, reference, intercept = NULL,
   result$predictions <- t(result$predictions)
   result
 }
+
+pca_monitor <- function(reference, monitored, max_components, n_folds, alpha = 0.05) {
+  count <- function(value) {
+    is.numeric(value) && length(value) == 1L && is.finite(value) &&
+      value >= 1 && value <= .Machine$integer.max && value == trunc(value)
+  }
+  if (!is.matrix(reference) || !is.numeric(reference) ||
+      !is.matrix(monitored) || !is.numeric(monitored) ||
+      !count(max_components) || !count(n_folds) ||
+      !is.numeric(alpha) || length(alpha) != 1L || !is.finite(alpha)) {
+    stop("Expected numeric matrices, component and fold counts and an alpha level", call. = FALSE)
+  }
+  storage.mode(reference) <- "double"
+  storage.mode(monitored) <- "double"
+  .Call(r_n4m_pca_monitor, reference, monitored, as.integer(max_components), as.integer(n_folds),
+        as.double(alpha))
+}

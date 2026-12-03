@@ -367,3 +367,50 @@ SEXP r_n4m_linear_shap(SEXP x, SEXP coefficients, SEXP reference, SEXP intercept
     UNPROTECT(5);
     return result;
 }
+
+SEXP r_n4m_pca_monitor(SEXP reference, SEXP monitored, SEXP max_components, SEXP folds, SEXP alpha) {
+    if (TYPEOF(reference) != REALSXP || TYPEOF(monitored) != REALSXP ||
+        !Rf_isMatrix(reference) || !Rf_isMatrix(monitored))
+        Rf_error("Expected real reference and monitored matrices");
+    const int* ref_shape = INTEGER(Rf_getAttrib(reference, R_DimSymbol));
+    const int* mon_shape = INTEGER(Rf_getAttrib(monitored, R_DimSymbol));
+    const int nr = ref_shape[0], nm = mon_shape[0], p = ref_shape[1];
+    const int k = Rf_asInteger(max_components), n_folds = Rf_asInteger(folds);
+    const double level = Rf_asReal(alpha);
+    if (nr < 3 || nm < 1 || p != mon_shape[1] || k < 1 || k > p)
+        Rf_error("Incompatible PCA monitoring matrices or component count");
+    const n4m_matrix_view_t ref = {REAL(reference), nr, p, 1, nr, N4M_DTYPE_F64, 0};
+    const n4m_matrix_view_t mon = {REAL(monitored), nm, p, 1, nm, N4M_DTYPE_F64, 0};
+    int32_t effective = 0;
+    int64_t counts[6];
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 9));
+    const int sizes[] = {k, nr, nr, nm, nm};
+    for (int i = 0; i < 5; ++i) SET_VECTOR_ELT(result, i, Rf_allocVector(REALSXP, sizes[i]));
+    SEXP summary = PROTECT(Rf_allocVector(REALSXP, 13));
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_pca_monitor(ctx, &ref, &mon, k, n_folds, level,
+            REAL(VECTOR_ELT(result, 0)), REAL(VECTOR_ELT(result, 1)), REAL(VECTOR_ELT(result, 2)),
+            REAL(VECTOR_ELT(result, 3)), REAL(VECTOR_ELT(result, 4)), &effective, counts, REAL(summary));
+    finish(ctx, status);
+    SET_VECTOR_ELT(result, 5, Rf_ScalarInteger(effective));
+    for (int i = 0; i < 2; ++i) {
+        SEXP count = PROTECT(Rf_allocVector(INTSXP, 3));
+        for (int j = 0; j < 3; ++j) INTEGER(count)[j] = (int)counts[3 * i + j];
+        SET_VECTOR_ELT(result, 6 + i, count);
+        UNPROTECT(1);
+    }
+    SET_VECTOR_ELT(result, 8, summary);
+    const char* const names[] = {"eigenvalues", "reference_t2", "reference_q", "monitored_t2",
+                                 "monitored_q", "effective_components", "above_counts",
+                                 "undetermined_counts", "summary"};
+    const char* const summary_names[] = {"t2_limit", "q_limit", "reference_variance",
+                                         "monitored_variance", "centroid_distance", "centroid_in_subspace",
+                                         "centroid_residual", "centroid_t2", "retained_fraction", "tolerance",
+                                         "condition_number", "q_tolerance_scale", "eigenvalue_resolution"};
+    set_names(result, names, 9);
+    set_names(summary, summary_names, 13);
+    UNPROTECT(2);
+    return result;
+}
