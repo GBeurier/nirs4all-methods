@@ -13,7 +13,7 @@ import sys
 import warnings
 from collections.abc import Callable
 from contextlib import redirect_stdout
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib.metadata import version
 from itertools import product
 from pathlib import Path
@@ -469,7 +469,7 @@ def digitize_reference(X, *, edges, axis):
     return np.digitize(X, edges, right=False)
 
 
-def align_reference(X, *, reference, max_shift, interval_size=None, axis):
+def align_reference(X, *, reference, max_shift, interval_size=None, axis, tie_break="first_lag"):
     """Match shifts by directly correlating edge-padded spectra in each interval."""
     width = X.shape[axis]
     interval = interval_size or width
@@ -489,11 +489,15 @@ def align_reference(X, *, reference, max_shift, interval_size=None, axis):
             correlate(row, segment - segment.mean(), mode="valid", method="direct")
             for row in rows
         ]
+        if tie_break == "last_lag":
+            lags = 2 * max_shift - np.argmax(np.asarray(scores)[:, ::-1], axis=1)
+        else:
+            lags = np.argmax(scores, axis=1)
         bands.append(
             np.stack(
                 [
                     row[lag : lag + len(segment)]
-                    for row, lag in zip(rows, np.argmax(scores, axis=1), strict=True)
+                    for row, lag in zip(rows, lags, strict=True)
                 ]
             )
         )
@@ -1153,6 +1157,7 @@ def collect_same_width(
             )
             if comparison_note is not None:
                 comparison["basis_note"] = comparison_note
+                comparison["exploratory"] = True
             cases_by_method.setdefault(profile.method, []).append(
                 {
                     "id": scenario_id,
@@ -1882,7 +1887,7 @@ def collect_binning_alignment(output: Path, core_sdk: Path, node: str) -> None:
 
 
 def collect_icoshift_short_tail(output: Path, core_sdk: Path, node: str) -> None:
-    """Archive the observed discrepancy for a tied two-channel final interval."""
+    """Compare a two-channel tail with matched and opposite tie policies."""
     params = {
         "reference": np.random.default_rng(50).laplace(size=50).tolist(),
         "max_shift": 2,
@@ -1899,8 +1904,15 @@ def collect_icoshift_short_tail(output: Path, core_sdk: Path, node: str) -> None
         feature_count=50,
     )
     collect_same_width(
+        [replace(profile, reference_params={**params, "tie_break": "last_lag"},
+                 variant="icoshift-short-tail-matched-lag")],
+        output / "matched",
+        core_sdk,
+        node,
+    )
+    collect_same_width(
         [profile],
-        output,
+        output / "exploratory",
         core_sdk,
         node,
         record_failure=True,

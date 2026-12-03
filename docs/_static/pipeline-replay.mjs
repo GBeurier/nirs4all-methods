@@ -278,7 +278,13 @@ async function startSpectra(entry) {
       };
       sampleSelect.onchange();
       const cohort = generated ? "generated calibration spectra" : "held-out spectra";
-      feedback.textContent = `${ids.length} ${cohort} · ${left.axis.length} bands · maximum |Δ| ${difference.toExponential(1)} · ${difference <= current.tolerance ? "within" : "outside"} tolerance ${current.tolerance.toExponential(1)}. Re-run these recipes through the Python SDK.`;
+      const observed = `${ids.length} ${cohort} · ${left.axis.length} bands · maximum |Δ| ${difference.toExponential(1)}`;
+      if (current.exploratory) {
+        const note = entry.scenarios.find(scenario => scenario.id === current.id)?.basisNote;
+        feedback.textContent = `Scientific caveat · ${observed}. ${note ?? "The comparison uses different settings."}`;
+      } else {
+        feedback.textContent = `${observed} · ${difference <= current.tolerance ? "within" : "outside"} tolerance ${current.tolerance.toExponential(1)}. Re-run these recipes through the Python SDK.`;
+      }
     } catch (error) {
       if (request === loadRequest) feedback.textContent = `Cannot load archived spectra. ${error.message}`;
     }

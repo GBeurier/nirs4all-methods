@@ -94,12 +94,18 @@ def spectral_pair(directory, method, case, sdk, node):
     tolerance = comparison["atol"]
     if not math.isclose(difference, comparison["max_abs_error"], rel_tol=0, abs_tol=0):
         raise ValueError(f"{method}/{identifier}: recorded difference disagrees with archive outputs")
-    check = "pass" if difference <= tolerance else "fail"
+    exploratory = comparison.get("exploratory", False)
+    check = "informational" if exploratory else ("pass" if difference <= tolerance else "fail")
     label = "Max absolute spectral difference"
+    delta = {"metric": label, "value": difference}
+    if not exploratory:
+        delta["tolerance"] = tolerance
     operands["binding"].update(referenceCheck=check,
-                                referenceDelta={"metric": label, "value": difference, "tolerance": tolerance})
+                                referenceDelta=delta)
     generated = left.get("partition") == "generated_calibration"
     protocol = "python-sdk-generated-calibration-v1" if generated else "python-sdk-spectra-v1"
+    if exploratory:
+        protocol += "-exploratory"
     basis_note = (
         "Compare each generated calibration spectrum and inherited target by its recorded SDK row and origin IDs."
         if generated else "Compare all held-out values on the same recorded axis and ordered sample IDs."
@@ -113,10 +119,12 @@ def spectral_pair(directory, method, case, sdk, node):
                 )}
     item = {"id": identifier, "label": identifier, "kind": "spectra", "language": "Python",
             "comparison": {"metric": label, "value": difference, "status": check},
-            "tolerance": tolerance, **{
+            "exploratory": exploratory, **{
                 field: f"{method}/{identifier}/{archives[role].name}"
                 for field, role in (("native", "binding"), ("reference", "reference"))
             }}
+    if not exploratory:
+        item["tolerance"] = tolerance
     if generated:
         item["partition"] = left["partition"]
     return scenario, item

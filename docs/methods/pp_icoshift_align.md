@@ -48,6 +48,8 @@ Fast correction of piecewise-constant local channel shifts when peak order is st
 
 This is a fixed-interval, bounded-shift implementation rather than every option in the original icoshift software. Independent intervals may create seams and weak intervals yield unstable correlations.
 
+When several lags maximize the score, n4m takes the smallest signed shift. The paired Python SDK protocol matches this tie rule in the independent SciPy correlation recipe. For a final interval of two bands, four nonzero shifts can have the same maximum score. The companion comparison uses the opposite tie rule and shows the resulting edge-value difference as a scientific caveat.
+
 ### Implementation
 
 `n4m.transform.alignment.IcoshiftAlignment` uses `n4m_transform_icoshift_align_*`; interval search is implemented in `cpp/src/c_api/c_api_advanced.cpp`.
