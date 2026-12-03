@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -130,6 +131,7 @@ class CatalogQualificationTest(unittest.TestCase):
             "method": "example",
             "canonical_reference": "donor",
             "operands": {"donor": {"output": {"sha256": "2" * 64}}},
+            "scenario": {"id": "example/registry"},
             "status": "pass",
         }
         crosswalk = {
@@ -149,10 +151,13 @@ class CatalogQualificationTest(unittest.TestCase):
             root = Path(directory)
             inputs = root / "crosswalk.json"
             inputs.write_text(json.dumps(crosswalk), encoding="utf-8")
-            (root / "coverage-v1.json").write_text(
-                json.dumps({"release_sha": SHA, "qualified_methods": [method]}),
-                encoding="utf-8",
-            )
+            gate_path = root / "coverage-v1.json"
+            gate = {
+                "release_sha": SHA,
+                "qualified_methods": [method],
+                "registry_checks": {},
+            }
+            gate_path.write_text(json.dumps(gate), encoding="utf-8")
             output = root / "catalog-execution-v1.json"
             command = [
                 sys.executable,
@@ -191,15 +196,57 @@ class CatalogQualificationTest(unittest.TestCase):
             self.assertEqual(json.loads(output.read_text(encoding="utf-8")), partial)
 
             receipt["cells"] = [witness]
-            (root / "registry-evidence-v1.json").write_text(
-                json.dumps(receipt), encoding="utf-8"
+            registry = root / "registry-evidence-v1.json"
+            registry.write_text(json.dumps(receipt), encoding="utf-8")
+            gate["registry_checks"][registry.name] = {
+                "sha256": hashlib.sha256(registry.read_bytes()).hexdigest(),
+                "status": "checked",
+                "direct_reference_scenario_ids": [witness["scenario"]["id"]],
+            }
+            gate_path.write_text(json.dumps(gate), encoding="utf-8")
+            strict = subprocess.run(
+                [*command, "--strict"], capture_output=True, check=False
             )
+            self.assertEqual(strict.returncode, 1, strict.stderr)
+            self.assertEqual(
+                json.loads(output.read_text(encoding="utf-8"))["status"], "incomplete"
+            )
+
+            synthetic = root / "synthetic-registry-evidence-v1.json"
+            synth_cell = {
+                **witness,
+                "scenario": {"id": "example/synthetic-registry/tall-normal"},
+            }
+            synth_receipt = {**receipt, "status": "complete", "cells": [synth_cell]}
+            synthetic.write_text(json.dumps(synth_receipt), encoding="utf-8")
+            gate["registry_checks"][synthetic.name] = {
+                "sha256": hashlib.sha256(synthetic.read_bytes()).hexdigest(),
+                "status": "checked",
+                "expected_cell_count": 1,
+                "observed_cell_count": 1,
+            }
+            gate_path.write_text(json.dumps(gate), encoding="utf-8")
             strict = subprocess.run(
                 [*command, "--strict"], capture_output=True, check=False
             )
             self.assertEqual(strict.returncode, 0, strict.stderr)
             self.assertEqual(
                 json.loads(output.read_text(encoding="utf-8"))["status"], "qualified"
+            )
+
+            synth_cell["status"] = "oracle_error"
+            synthetic.write_text(json.dumps(synth_receipt), encoding="utf-8")
+            gate["registry_checks"][synthetic.name]["sha256"] = hashlib.sha256(
+                synthetic.read_bytes()
+            ).hexdigest()
+            gate_path.write_text(json.dumps(gate), encoding="utf-8")
+            strict = subprocess.run(
+                [*command, "--strict"], capture_output=True, check=False
+            )
+            self.assertEqual(strict.returncode, 1, strict.stderr)
+            failed = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(
+                failed["methods"][method]["validation"]["status"], "failed"
             )
 
 

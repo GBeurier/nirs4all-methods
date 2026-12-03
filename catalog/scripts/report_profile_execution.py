@@ -23,6 +23,8 @@ RECEIPTS = (
     "registry-evidence-v1.json",
     "compute-variants-evidence-v1.json",
 )
+REGISTRY = "registry-evidence-v1.json"
+SYNTHETIC = "synthetic-registry-evidence-v1.json"
 OBSERVED_PASS = {"pass", "native_invariant", "expected_refusal"}
 
 
@@ -72,19 +74,28 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         for alias in declaration["evidence"]["registry_ids"]:
             registry[alias].add(identifier)
 
+    gate_path = directory / "coverage-v1.json"
+    gate = json.loads(gate_path.read_bytes()) if gate_path.is_file() else {}
+    gate_match = gate.get("release_sha") == revision
+    eligible = set(gate.get("qualified_methods", [])) if gate_match else set()
+    errors = (
+        list(gate.get("errors", []))
+        if gate_match
+        else ["No matching release gate report"]
+    )
+    registry_checks = gate.get("registry_checks", {}) if gate_match else {}
     artifacts = {}
     observations: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    optional_receipts = ("synthetic-registry-evidence-v1.json",)
-    for name in (
-        *RECEIPTS,
-        *(path for path in optional_receipts if (directory / path).is_file()),
-    ):
+    registry_checked = False
+    synthetic_checked = False
+    for name in (*RECEIPTS, SYNTHETIC):
         path = directory / name
         if not path.is_file():
             artifacts[name] = {"status": "missing"}
             continue
         raw = path.read_bytes()
         artifact = json.loads(raw)
+        digest = hashlib.sha256(raw).hexdigest()
         matching = artifact["release_sha"] == revision
         clean = artifact.get("source_dirty") is False
         status = (
@@ -98,10 +109,24 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             "status": status,
             "release_sha": artifact["release_sha"],
             "source_dirty": artifact.get("source_dirty"),
-            "sha256": hashlib.sha256(raw).hexdigest(),
+            "sha256": digest,
         }
         if not matching or not clean:
             continue
+        check = registry_checks.get(name, {})
+        if check.get("sha256") != digest:
+            check = {}
+        direct = set(check.get("direct_reference_scenario_ids", []))
+        failed = set(check.get("failed_scenario_ids", []))
+        if name == REGISTRY:
+            registry_checked = check.get("status") == "checked"
+        elif name == SYNTHETIC:
+            synthetic_checked = (
+                artifact.get("status") == "complete"
+                and check.get("status") == "checked"
+                and check.get("expected_cell_count") == check.get("observed_cell_count")
+                and check.get("observed_cell_count") == len(artifact["cells"]) > 0
+            )
         for row in artifact["cells"]:
             method = row.get("catalog_id") or row.get("method")
             identifiers = {method} & catalog.keys()
@@ -112,36 +137,53 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             ):
                 identifiers.update(registry[method] & set(row.get("catalog_ids", [])))
             scenario = row.get("scenario") or {}
+            scenario_id = scenario.get("id")
             for identifier in sorted(identifiers):
                 evidence = catalog[identifier]["evidence"]
                 matched_profile = profile_id(evidence, row, scenario)
+                status = row["status"]
+                if name in {REGISTRY, SYNTHETIC} and scenario_id in failed:
+                    status = "invalid_evidence" if status in OBSERVED_PASS else status
                 observations[identifier].append(
                     {
                         "artifact": name,
                         "operation": row.get("operation"),
-                        "scenario_id": scenario.get("id"),
+                        "scenario_id": scenario_id,
                         "scenario_ids": row.get("scenario_ids"),
                         "source_kind": row.get("source_kind"),
                         "matched_profile_id": matched_profile,
-                        "direct_reference": reference_comparison(
-                            name, row, matched_profile
-                        ),
+                        "direct_reference": scenario_id in direct
+                        if name == REGISTRY
+                        else reference_comparison(name, row, matched_profile),
+                        "required": name not in {REGISTRY, SYNTHETIC}
+                        or status
+                        in {
+                            "missing_native",
+                            "missing_native_output",
+                            "native_error",
+                            "invalid_evidence",
+                        }
+                        or (evidence.get("qualification") or {}).get("category")
+                        not in {
+                            "original",
+                            "nonreplayable_reference",
+                        },
                         "variants": measured_variants(row),
                         "registry_id": row.get("method")
                         if "registry-evidence" in name
                         else None,
                         "test": row.get("test"),
-                        "status": row["status"],
+                        "recorded_status": row["status"],
+                        "status": status,
                     }
                 )
 
-    gate_path = directory / "coverage-v1.json"
-    gate = json.loads(gate_path.read_bytes()) if gate_path.is_file() else {}
-    gate_match = gate.get("release_sha") == revision
-    eligible = set(gate.get("qualified_methods", [])) if gate_match else set()
-    errors = (
-        gate.get("errors", []) if gate_match else ["No matching release gate report"]
-    )
+    if not registry_checked:
+        errors.append("A verified complete registry receipt is required for release")
+    if not synthetic_checked:
+        errors.append(
+            "A verified complete synthetic registry campaign is required for release"
+        )
     methods = {}
     passing_methods = set()
     categories: dict[str, dict[str, int]] = defaultdict(

@@ -1,0 +1,245 @@
+"""Reject unverified registry results while retaining their observed status."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pytest
+
+from benchmarks.cross_binding import verify_release_evidence as gate
+from benchmarks.cross_binding.qualify_predict import REFERENCE_VERSIONS, store_array
+from benchmarks.cross_binding.registry_release_evidence import (
+    NATIVE,
+    check_cell,
+    synthetic_cells,
+)
+from benchmarks.cross_binding.synthetic_registry_campaign import (
+    CASES,
+    DEFAULT_SEED,
+    PROFILE,
+)
+from benchmarks.parity_timing._comparator import reference_parity
+
+REVISION = "a" * 40
+BINARY = "b" * 64
+DONOR = "ref_python_scikit_learn"
+CATALOG = "models.pls.pls_regression"
+SEED = 1_234_567_890
+
+
+@pytest.fixture
+def registry_row(tmp_path):
+    rng = np.random.default_rng(SEED)
+    x = rng.standard_normal((200, 50))
+    y = 2.0 * x[:, 2] - x[:, 5] + 0.5 * x[:, 8] + 0.05 * rng.standard_normal(200)
+    predictions = x[:, :1] - x[:, 1:2]
+    reference = predictions + 1e-10
+    tolerance = 1e-8
+    return {
+        "method": "pls",
+        "catalog_id": CATALOG,
+        "operation": "predictions",
+        "status": "pass",
+        "canonical_reference": DONOR,
+        "scenario": {
+            "id": f"pls/registry/200x50/{SEED}",
+            "rows": 200,
+            "features": 50,
+            "seed": SEED,
+            "generator": "registry normal float64 v1, PCG64",
+            "fit_scope": "same rows for fit and reported output",
+            "parameters": {"n_samples": 200, "n_features": 50, "n_components": 4},
+            "inputs": {
+                "X": store_array(tmp_path, x),
+                "Y": store_array(tmp_path, y[:, None]),
+            },
+        },
+        "operands": {
+            NATIVE: {
+                "status": "measured",
+                "kind": "pls4all_binding",
+                "backend": NATIVE,
+                "versions": {
+                    "registry_cell": True,
+                    "registry_method": "pls",
+                    "native_revision": REVISION,
+                    "native_library_sha256": BINARY,
+                },
+                "output": store_array(tmp_path, predictions),
+            },
+            DONOR: {
+                "status": "measured",
+                "kind": "external",
+                "backend": DONOR,
+                "language": "Python",
+                "versions": {
+                    "registry_cell": True,
+                    "reference_id": DONOR.removeprefix("ref_"),
+                    "reference_library": "scikit-learn",
+                    "reference_version": REFERENCE_VERSIONS["scikit-learn"],
+                },
+                "output": store_array(tmp_path, reference),
+            },
+        },
+        "comparisons": [
+            {
+                "left": NATIVE,
+                "right": DONOR,
+                "status": "pass",
+                "metric": "rmse_rel",
+                "direction": "lower_is_better",
+                "tolerance": tolerance,
+                "value": reference_parity(predictions, reference, tolerance).rmse_rel,
+            }
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    "corruption",
+    [
+        "revision",
+        "binary",
+        "no_native",
+        "no_edge",
+        "reference",
+        "mismatched_input",
+        "loose_tolerance",
+        "wrong_delta",
+        "wrong_output",
+    ],
+)
+def test_registry_pass_requires_replayable_operands_and_release_library(
+    tmp_path, registry_row, corruption
+):
+    metadata = {
+        f"ref.{DONOR.removeprefix('ref_')}": {
+            "id": DONOR.removeprefix("ref_"),
+            "role": "python",
+            "language": "python",
+            "library": "scikit-learn",
+        }
+    }
+    assert check_cell(tmp_path, registry_row, metadata, REVISION, BINARY, None)
+    native = registry_row["operands"][NATIVE]
+    edge = registry_row["comparisons"][0]
+    if corruption == "revision":
+        native["versions"]["native_revision"] = "c" * 40
+    elif corruption == "binary":
+        native["versions"]["native_library_sha256"] = "d" * 64
+    elif corruption == "no_native":
+        del registry_row["operands"][NATIVE]
+        registry_row["comparisons"].clear()
+    elif corruption == "no_edge":
+        registry_row["comparisons"].clear()
+    elif corruption == "reference":
+        registry_row["operands"][DONOR]["versions"]["reference_library"] = "nirs4all"
+    elif corruption == "mismatched_input":
+        registry_row["scenario"]["inputs"]["X"] = store_array(
+            tmp_path, np.zeros((200, 50))
+        )
+    elif corruption == "loose_tolerance":
+        edge["tolerance"] = 1.0
+    elif corruption == "wrong_delta":
+        edge["value"] = 0.0
+    else:
+        native["output"] = store_array(tmp_path, np.ones((200, 1)))
+    with pytest.raises(ValueError):
+        check_cell(tmp_path, registry_row, metadata, REVISION, BINARY, None)
+
+
+def test_registry_audit_keeps_unverified_pass_visible_without_qualifying(
+    tmp_path, registry_row, monkeypatch
+):
+    predictor = "predict-evidence-v1.json"
+    monkeypatch.setattr(gate, "FILES", (predictor, gate.REGISTRY_ARTIFACT))
+    monkeypatch.setattr(gate, "method_names", lambda: ["pls"])
+    release = next(scenario for scenario in gate.SCENARIOS if not scenario.refusal)
+    monkeypatch.setattr(gate, "SCENARIOS", (release,))
+    # Prediction operands have their own integration suite. Isolate the registry join.
+    monkeypatch.setattr(gate, "_predict_issues", lambda *_: [])
+    documents = {"schema_version": 1, "release_sha": REVISION, "source_dirty": False}
+    prediction = {
+        **documents,
+        "profile": "release",
+        "reference_environment": REFERENCE_VERSIONS,
+        "cells": [
+            {
+                "status": "pass",
+                "scenario": {"id": release.id},
+                "operands": {
+                    "native_c_abi": {"native_library_sha256": BINARY},
+                },
+            }
+        ],
+    }
+    (tmp_path / predictor).write_text(json.dumps(prediction), encoding="utf-8")
+    registry = tmp_path / gate.REGISTRY_ARTIFACT
+    registry_receipt = {
+        **documents,
+        "profile": "registry-fit-output-diagnostic",
+        "cells": [registry_row],
+    }
+    registry.write_text(json.dumps(registry_receipt), encoding="utf-8")
+    crosswalk = {"methods": {CATALOG: {"evidence": {"registry_ids": ["pls"]}}}}
+    coverage = gate.audit(tmp_path, crosswalk, REVISION)
+    assert not coverage["errors"]
+    assert coverage["qualified_methods"] == [CATALOG]
+
+    registry_row["operands"][NATIVE]["versions"]["native_revision"] = "c" * 40
+    registry.write_text(json.dumps(registry_receipt), encoding="utf-8")
+    coverage = gate.audit(tmp_path, crosswalk, REVISION)
+    assert coverage["errors"]
+    assert coverage["qualified_methods"] == []
+    assert coverage["observations"][gate.REGISTRY_ARTIFACT] == {"pass": 1}
+
+
+def test_donor_error_is_permitted_only_without_a_required_comparable_reference(
+    tmp_path, registry_row
+):
+    registry_row["status"] = "oracle_error"
+    del registry_row["operands"][DONOR]
+    with pytest.raises(
+        ValueError, match="required reference comparison did not execute"
+    ):
+        check_cell(
+            tmp_path, registry_row, {}, REVISION, BINARY, "reproducible_reference"
+        )
+    for category in ("original", "nonreplayable_reference"):
+        assert not check_cell(tmp_path, registry_row, {}, REVISION, BINARY, category)
+    del registry_row["operands"][NATIVE]
+    with pytest.raises(ValueError, match="native result lacks"):
+        check_cell(tmp_path, registry_row, {}, REVISION, BINARY, "original")
+
+
+def test_synthetic_grid_checks_unique_complete_factorial_receipts(monkeypatch):
+    monkeypatch.setattr(
+        "benchmarks.cross_binding.registry_release_evidence.method_names",
+        lambda: ["pls"],
+    )
+    receipt = {
+        "schema_version": 1,
+        "release_sha": REVISION,
+        "source_dirty": False,
+        "profile": PROFILE,
+        "status": "complete",
+        "planned_cases": [case.name for case in CASES],
+    }
+    receipt["cells"] = [
+        {
+            "method": "pls",
+            "scenario": {
+                "id": f"pls/synthetic-registry/{case.name}-seed{DEFAULT_SEED}-v1",
+            },
+        }
+        for case in CASES
+    ]
+    expected, errors = synthetic_cells(receipt, REVISION)
+    assert len(expected) == len(CASES)
+    assert errors == []
+    receipt["cells"][-1] = receipt["cells"][0]
+    _, errors = synthetic_cells(receipt, REVISION)
+    assert errors == [
+        "synthetic grid has 1 missing, 0 unexpected and 1 duplicate cells"
+    ]

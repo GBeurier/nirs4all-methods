@@ -5,13 +5,17 @@ import argparse
 import hashlib
 import json
 import math
-import re
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding.family_evidence import (
+    NATIVE_PROFILES,
+    SPECTRAL,
+    additional_replay_links,
+)
 from benchmarks.cross_binding.qualify_compute_variants import (
     AOM,
     BASELINE,
@@ -22,20 +26,30 @@ from benchmarks.cross_binding.qualify_compute_variants import (
 from benchmarks.cross_binding.qualify_compute_variants import (
     ARTIFACT as VARIANT_ARTIFACT,
 )
-from benchmarks.cross_binding.family_evidence import NATIVE_PROFILES, SPECTRAL, additional_replay_links
 from benchmarks.cross_binding.qualify_predict import (
-    BINDING_TOLERANCE, CATALOG_IDS, REFERENCE_TOLERANCE, REFERENCE_VERSIONS, REPO, SCENARIOS,
+    BINDING_TOLERANCE,
+    CATALOG_IDS,
+    REFERENCE_TOLERANCE,
+    REFERENCE_VERSIONS,
+    REPO,
+    SCENARIOS,
+)
+from benchmarks.cross_binding.registry_release_evidence import (
+    binary_digest,
+    check_cell,
+    synthetic_cells,
 )
 from benchmarks.cross_binding.replay_evidence import read_output, replay
+from benchmarks.cross_binding.synthetic_registry_campaign import (
+    REPORT as SYNTHETIC_ARTIFACT,
+)
 from benchmarks.parity_timing._comparator import reference_parity, rmse
 from benchmarks.parity_timing.registry import method_names
 from catalog.scripts.validation_status import reviewed_replay_id
 
-FILES = ("predict-evidence-v1.json", "family-evidence-v1.json", "registry-evidence-v1.json",
-         VARIANT_ARTIFACT)
-ACCEPTED_REGISTRY = {"pass", "related_comparison", "reference_withdrawn", "native_invariant_required"}
-ORIGINAL_REFERENCE_GAPS = {"non_independent_oracle", "optional_runtime_unavailable", "missing_reference"}
-
+REGISTRY_ARTIFACT = "registry-evidence-v1.json"
+FILES = ("predict-evidence-v1.json", "family-evidence-v1.json", REGISTRY_ARTIFACT,
+         VARIANT_ARTIFACT, SYNTHETIC_ARTIFACT)
 
 RELEASE_BINDINGS = ("python", "r", "js_wasm", "octave", "rust_linked", "rust_dynamic")
 
@@ -262,12 +276,16 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
     errors: list[str] = []
     verified_arrays: set[str] = set()
     primary: dict[str, dict] = {}
+    portable_digests: set[str] = set()
+    registry_checks: dict[str, dict] = {}
+    reference_metadata = json.loads((REPO / "docs/_extras/method_truth_sources.json").read_bytes())["methods"]
     for filename in FILES:
         path = directory / filename
         if not path.is_file():
             errors.append(f"missing receipt {filename}")
             continue
-        data = json.loads(path.read_bytes())
+        raw = path.read_bytes()
+        data = json.loads(raw)
         if (data.get("schema_version") != 1 or data.get("release_sha") != revision
                 or data.get("source_dirty") is not False):
             errors.append(f"{filename}: required clean revision {revision}")
@@ -286,7 +304,15 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
             if set(found) != expected or any(count != 1 for count in found.values()):
                 errors.append(f"{filename}: incomplete or duplicate release scenario IDs")
             for case_id in expected & primary.keys():
-                errors.extend(_predict_issues(directory, primary[case_id], profiles[case_id], revision))
+                row = primary[case_id]
+                issues = _predict_issues(directory, row, profiles[case_id], revision)
+                errors.extend(issues)
+                if not issues and not profiles[case_id].refusal:
+                    digest = row["operands"]["native_c_abi"]["native_library_sha256"]
+                    if binary_digest(digest):
+                        portable_digests.add(digest)
+            if len(portable_digests) != 1:
+                errors.append(f"{filename}: required one portable library digest across release scenarios")
         if filename.startswith("family"):
             errors.extend(_family_issues(directory, rows, crosswalk))
             qualified.update(_reviewed_native_replays(rows, crosswalk))
@@ -296,34 +322,71 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
                 errors.append(f"{filename}: incomplete or duplicate compute-variant scenario IDs")
             for row in rows:
                 errors.extend(_variant_issues(row, primary, revision))
-        if filename.startswith("registry"):
-            found = Counter(row["method"] for row in rows)
-            if set(found) != set(method_names()) or any(count != 1 for count in found.values()):
-                errors.append(f"{filename}: incomplete or duplicate registry method IDs")
+        if filename in {REGISTRY_ARTIFACT, SYNTHETIC_ARTIFACT}:
+            check_errors: list[str] = []
+            if filename == SYNTHETIC_ARTIFACT:
+                cases, issues = synthetic_cells(data, revision)
+                check_errors.extend(f"{filename}: {issue}" for issue in issues)
+            else:
+                cases = {}
+                found = Counter(row["method"] for row in rows)
+                if found != Counter(method_names()):
+                    check_errors.append(f"{filename}: incomplete or duplicate registry method IDs")
+                if data.get("profile") != "registry-fit-output-diagnostic":
+                    check_errors.append(f"{filename}: unexpected registry receipt profile")
+            direct = []
+            failed = []
+            portable_digest = next(iter(portable_digests)) if len(portable_digests) == 1 else None
+            for row in rows:
+                registry_method = row.get("method")
+                method = row.get("catalog_id")
+                scenario = row.get("scenario", {}).get("id")
+                declaration = crosswalk["methods"].get(method, {}).get("evidence", {})
+                category = (declaration.get("qualification") or {}).get("category")
+                try:
+                    if registry_method not in declaration.get("registry_ids", []):
+                        raise ValueError("unrecognized catalog attribution for this registered method")
+                    case = cases[(registry_method, scenario)] if filename == SYNTHETIC_ARTIFACT else None
+                    if check_cell(directory, row, reference_metadata.get(registry_method, {}),
+                                  revision, portable_digest, category, case):
+                        direct.append(scenario)
+                        if row["status"] == "pass" and filename == REGISTRY_ARTIFACT:
+                            qualified.add(method)
+                    if row["status"] == "divergence" and category not in {"original", "nonreplayable_reference"}:
+                        raise ValueError("required comparison fell outside the registered tolerance")
+                except (KeyError, OSError, TypeError, ValueError) as exc:
+                    if isinstance(scenario, str):
+                        failed.append(scenario)
+                    check_errors.append(f"{filename}: {registry_method}/{scenario}: {exc}")
+            registry_checks[filename] = {
+                "status": "incomplete" if check_errors else "checked",
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "direct_reference_scenario_ids": sorted(set(direct)),
+                "failed_scenario_ids": sorted(set(failed)),
+            }
+            if filename == SYNTHETIC_ARTIFACT:
+                registry_checks[filename].update(expected_cell_count=len(cases), observed_cell_count=len(rows))
+            errors.extend(check_errors)
         for row in rows:
             status = row["status"]
             method = row.get("catalog_id") or row.get("method")
             scenario = row.get("scenario", {}).get("id") or row.get("operation")
-            if status in {"pass", "expected_refusal", "native_invariant"}:
-                if (filename != VARIANT_ARTIFACT and method in catalog
-                        and row.get("source_kind") != "frozen_replay"
-                        and (status == "pass" or row.get("source_kind") == "analytic_original")):
-                    qualified.add(method)
-            elif filename.startswith("registry"):
-                declaration = crosswalk["methods"].get(method, {}).get("evidence", {})
-                original = (declaration.get("qualification") or {}).get("category") == "original"
-                if status not in ACCEPTED_REGISTRY and not (original and status in ORIGINAL_REFERENCE_GAPS):
+            if filename not in registry_checks:
+                if status in {"pass", "expected_refusal", "native_invariant"}:
+                    if (filename != VARIANT_ARTIFACT and method in catalog
+                            and row.get("source_kind") != "frozen_replay"
+                            and (status == "pass" or row.get("source_kind") == "analytic_original")):
+                        qualified.add(method)
+                else:
                     errors.append(f"{filename}: {method}/{scenario}: {status}")
-            else:
-                errors.append(f"{filename}: {method}/{scenario}: {status}")
             refs = list(row.get("scenario", {}).get("inputs", {}).values())
             for operand in row.get("operands", {}).values():
                 refs.extend(operand[key] for key in ("output", "axis") if operand.get(key))
             for reference in refs:
-                digest = reference["sha256"]
+                digest = reference.get("sha256")
                 relative = f"arrays/{digest}.npy"
                 artifact = directory / relative
-                if reference["path"] != relative or not re.fullmatch(r"[a-f0-9]{64}", digest):
+                if reference.get("path") != relative or not binary_digest(digest):
                     errors.append(f"{filename}: invalid array receipt")
                 elif digest not in verified_arrays:
                     if not artifact.is_file() or hashlib.sha256(artifact.read_bytes()).hexdigest() != digest:
@@ -335,6 +398,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
         "schema_version": 1, "release_sha": revision, "catalog_method_count": len(catalog),
         "qualified_method_count": len(qualified), "qualified_methods": sorted(qualified),
         "missing_methods": missing, "observations": observations, "errors": errors,
+        "registry_checks": registry_checks,
     }
 
 

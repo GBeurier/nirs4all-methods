@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-REFERENCE_RESULTS = {"pass", "divergence", "invalid_output"}
 REQUIRED_FAILURES = {
+    "comparison_missing",
     "divergence",
+    "invalid_evidence",
     "invalid_output",
     "fail",
     "execution_error",
@@ -12,6 +13,7 @@ REQUIRED_FAILURES = {
     "missing_native",
     "missing_native_output",
     "native_error",
+    "oracle_error",
 }
 
 
@@ -37,11 +39,6 @@ def reviewed_replay_id(link: dict, row: dict) -> str | None:
 
 def reference_comparison(filename: str, row: dict, matched_profile: str | None) -> bool:
     """Identify a direct reference comparison or an attributed independently authored replay."""
-    if filename == "registry-evidence-v1.json":
-        reference = row.get("canonical_reference")
-        return row["status"] in REFERENCE_RESULTS and bool(
-            row.get("operands", {}).get(reference, {}).get("output")
-        )
     if filename == "predict-evidence-v1.json":
         return bool(row.get("operands", {}).get("sklearn", {}).get("output"))
     if filename == "family-evidence-v1.json":
@@ -128,7 +125,11 @@ def method_validation(declaration: dict, cells: list[dict], accepted: bool) -> d
     else:
         supported = any(row["status"] == "pass" for row in references)
 
-    failed = [row for row in cells if row["status"] in REQUIRED_FAILURES]
+    failed = [
+        row
+        for row in cells
+        if row.get("required", True) and row["status"] in REQUIRED_FAILURES
+    ]
     if failed:
         status = "failed"
         reason = (
