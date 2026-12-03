@@ -40,11 +40,15 @@ def test_adjusted_rand_against_sklearn_with_noise_and_extreme_ids():
     # Relabel for the oracle. The class relation is independent of integer magnitude.
     expected = adjusted_rand_score([0, 0, 1, 1], [0, 1, 0, 1])
     assert diagnostics.adjusted_rand_index(a, b) == expected == -0.5
-    for case in _BINDING_FIXTURE["partitions"]:
-        assert (
+    errors = [
+        abs(
             diagnostics.adjusted_rand_index(case["a"], case["b"])
-            == case["adjusted_rand"]
+            - case["adjusted_rand"]
         )
+        for case in _BINDING_FIXTURE["partitions"]
+    ]
+    assert max(errors) == 0
+    print(f"N4M_DIAGNOSTIC_DELTA diagnostics.adjusted_rand_index {max(errors):.17g}")
     assert np.isnan(diagnostics.adjusted_rand_index(a[:1], a[:1]))
     with pytest.raises(ValueError, match="same observations"):
         diagnostics.adjusted_rand_index(a, b[:1])
@@ -140,8 +144,11 @@ def test_rectangular_assignment_matches_scipy_and_refuses_infeasible_cost(maximi
 def test_bh_adjust_closed_form_checks_ties_order_and_subnormal_domain():
     p = np.array(_BINDING_FIXTURE["p_values"])
     # Ascending p ranks give suffix minima [0, .02, .02, .045, .048, 1].
-    assert_allclose(
-        diagnostics.bh_adjust(p), _BINDING_FIXTURE["bh_adjusted"], rtol=0, atol=1e-16
+    actual = diagnostics.bh_adjust(p)
+    expected = _BINDING_FIXTURE["bh_adjusted"]
+    assert_allclose(actual, expected, rtol=0, atol=1e-16)
+    print(
+        f"N4M_DIAGNOSTIC_DELTA diagnostics.bh_adjust {np.max(np.abs(actual - expected)):.17g}"
     )
     p[0] = np.nextafter(0.0, 1.0)
     with pytest.raises(N4MError, match="UNSUPPORTED"):
@@ -208,11 +215,11 @@ def test_exact_factor_association_checks_known_permutation_spaces(
 def test_holm_step_down_restores_order_and_rejects_out_of_domain_p_values():
     # In sorted order the scaled p-values are 0.02, 0.03, 0.06, 0.04.
     # The cumulative maximum floors the last entry at 0.06.
-    assert_allclose(
-        diagnostics.holm_adjust(_BINDING_FIXTURE["p_values"]),
-        _BINDING_FIXTURE["holm_adjusted"],
-        rtol=0,
-        atol=1e-15,
+    actual = diagnostics.holm_adjust(_BINDING_FIXTURE["p_values"])
+    expected = _BINDING_FIXTURE["holm_adjusted"]
+    assert_allclose(actual, expected, rtol=0, atol=1e-15)
+    print(
+        f"N4M_DIAGNOSTIC_DELTA diagnostics.holm_adjust {np.max(np.abs(actual - expected)):.17g}"
     )
     data = np.array([0.01, 0.04, 0.03, 0.005])
     assert_allclose(

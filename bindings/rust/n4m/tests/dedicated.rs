@@ -96,6 +96,7 @@ fn diagnostic_fixture() -> serde_json::Value {
 }
 
 fn run_adjustment(
+    method: &str,
     key: &str,
     adjust: impl Fn(&n4m::Context, &[f64]) -> Result<Vec<f64>, n4m::Error>,
 ) {
@@ -111,21 +112,32 @@ fn run_adjustment(
     let ctx = n4m::Context::new().unwrap();
     let adjusted = adjust(&ctx, &p_values).unwrap();
     assert_eq!(adjusted.len(), expected.len());
-    for (actual, expected) in adjusted.iter().zip(expected) {
-        assert!((actual - expected.as_f64().unwrap()).abs() < 1e-15);
-    }
+    let max_error = adjusted
+        .iter()
+        .zip(expected)
+        .map(|(actual, expected)| {
+            let error = (actual - expected.as_f64().unwrap()).abs();
+            assert!(error < 1e-15);
+            error
+        })
+        .fold(0.0, f64::max);
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.{method} {max_error:.17e}");
     assert!(adjust(&ctx, &[0.1, 1.1]).is_err());
     assert!(adjust(&ctx, &[]).is_err());
 }
 
 #[test]
 fn bh_adjust() {
-    run_adjustment("bh_adjusted", n4m::diagnostics::bh_adjust);
+    run_adjustment("bh_adjust", "bh_adjusted", n4m::diagnostics::bh_adjust);
 }
 
 #[test]
 fn holm_adjust() {
-    run_adjustment("holm_adjusted", n4m::diagnostics::holm_adjust);
+    run_adjustment(
+        "holm_adjust",
+        "holm_adjusted",
+        n4m::diagnostics::holm_adjust,
+    );
 }
 
 #[test]
@@ -134,6 +146,7 @@ fn adjusted_rand_index() {
     use n4m::diagnostics::adjusted_rand_index;
     let ctx = n4m::Context::new().unwrap();
     let fixture = diagnostic_fixture();
+    let mut max_error: f64 = 0.0;
     for case in fixture["partitions"].as_array().unwrap() {
         let labels = |key: &str| {
             case[key]
@@ -143,10 +156,10 @@ fn adjusted_rand_index() {
                 .map(|label| label.as_i64().unwrap())
                 .collect::<Vec<_>>()
         };
-        assert_eq!(
-            adjusted_rand_index(&ctx, &labels("a"), &labels("b")).unwrap(),
-            case["adjusted_rand"].as_f64().unwrap(),
-        );
+        let actual = adjusted_rand_index(&ctx, &labels("a"), &labels("b")).unwrap();
+        let expected = case["adjusted_rand"].as_f64().unwrap();
+        assert_eq!(actual, expected);
+        max_error = max_error.max((actual - expected).abs());
     }
     assert_eq!(
         adjusted_rand_index(
@@ -158,5 +171,6 @@ fn adjusted_rand_index() {
         -0.5,
     );
     assert!(adjusted_rand_index(&ctx, &[1], &[1]).unwrap().is_nan());
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.adjusted_rand_index {max_error:.17e}");
     assert!(adjusted_rand_index(&ctx, &[1, 2], &[1]).is_err());
 }

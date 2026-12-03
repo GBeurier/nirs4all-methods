@@ -347,6 +347,16 @@ def verify_dedicated_bindings(
             raise ValueError(
                 f"Unqualified dedicated binding cell: {key} {cell['status']}"
             )
+        if method in DIAGNOSTIC_TESTS:
+            log = verify_artifact(
+                root, data["receipts"][cell["test"]]["log"]
+            ).read_text(encoding="utf-8")
+            difference = diagnostic_difference(log, method)
+            if difference is None or cell.get("diagnostic_comparison") != {
+                "reference": "analytic_fixture",
+                "max_absolute_difference": difference,
+            }:
+                raise ValueError(f"Missing or mismatched diagnostic comparison: {key}")
     if seen != planned.keys() or data["receipts"].keys() != set(planned.values()):
         raise ValueError("Missing dedicated binding test receipts")
     for name, receipt in data["receipts"].items():
@@ -369,6 +379,23 @@ def verify_dedicated_bindings(
 
 def diagnostic_test_passed(log: str, method: str) -> bool:
     return log.splitlines().count(f"N4M_DIAGNOSTIC_PASS {method}") == 1
+
+
+def diagnostic_difference(log: str, method: str) -> float | None:
+    """Read the measured maximum difference against the analytic fixture."""
+    prefix = f"N4M_DIAGNOSTIC_DELTA {method} "
+    values = [
+        line.removeprefix(prefix)
+        for line in log.splitlines()
+        if line.startswith(prefix)
+    ]
+    if len(values) != 1:
+        return None
+    try:
+        value = float(values[0])
+    except ValueError:
+        return None
+    return value if 0 <= value <= 1e-14 else None
 
 
 def rust_test_passed(log: str, route: str, test: str) -> bool:
@@ -430,7 +457,7 @@ def main() -> int:
                 "-m",
                 "pytest",
                 "-q",
-                "-rs",
+                "-rsP" if method in DIAGNOSTIC_TESTS else "-rs",
                 "-p",
                 "no:cacheprovider",
                 f"bindings/python/tests/{test}",
@@ -644,9 +671,17 @@ def main() -> int:
                 stdout, method
             ):
                 status = "incomplete_test_execution"
-            rows.append(
-                {"method_id": method, "route": route, "status": status, "test": name}
-            )
+            cell = {"method_id": method, "route": route, "status": status, "test": name}
+            if method in DIAGNOSTIC_TESTS:
+                difference = diagnostic_difference(stdout, method)
+                if difference is None:
+                    cell["status"] = "incomplete_test_execution"
+                else:
+                    cell["diagnostic_comparison"] = {
+                        "reference": "analytic_fixture",
+                        "max_absolute_difference": difference,
+                    }
+            rows.append(cell)
 
     inventory = []
     observed = {row["method_id"] for row in rows}

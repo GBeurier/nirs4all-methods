@@ -35,17 +35,20 @@ assert.deepEqual(abiVersion(), expectedAbi);
 const diagnosticFixture = JSON.parse(readFileSync(
     new URL("../../../parity/fixtures/diagnostic_statistics_v1.json", import.meta.url), "utf8",
 ));
-for (const [adjust, expected] of [
-    [statsBhAdjust, diagnosticFixture.bh_adjusted],
-    [preflightHolmAdjust, diagnosticFixture.holm_adjusted],
+for (const [name, adjust, expected] of [
+    ["bh_adjust", statsBhAdjust, diagnosticFixture.bh_adjusted],
+    ["holm_adjust", preflightHolmAdjust, diagnosticFixture.holm_adjusted],
 ]) {
     const actual = adjust(Float64Array.from(diagnosticFixture.p_values));
     assert.equal(actual.length, expected.length);
-    actual.forEach((value, i) => assert.ok(Math.abs(value - expected[i]) < 1e-15));
+    const maxError = Math.max(...actual.map((value, i) => Math.abs(value - expected[i])));
+    assert.ok(maxError < 1e-15);
+    console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.${name} ${maxError}`);
 }
-for (const {a, b, adjusted_rand} of diagnosticFixture.partitions) {
-    assert.equal(preflightAdjustedRandIndex(a, b), adjusted_rand);
-}
+const ariErrors = diagnosticFixture.partitions.map(({a, b, adjusted_rand}) =>
+    Math.abs(preflightAdjustedRandIndex(a, b) - adjusted_rand));
+assert.equal(Math.max(...ariErrors), 0);
+console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.adjusted_rand_index ${Math.max(...ariErrors)}`);
 const pca = preflightPca({
     data: new Float64Array([2, 1, 2, -1, -2, 1, -2, -1]), rows: 4, cols: 2,
 }, 1);
