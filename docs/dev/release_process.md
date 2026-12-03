@@ -60,6 +60,29 @@ A missing or failed check blocks the process. Use an `rc/*` branch to run
 the candidate checks before tagging and without deploying public
 documentation. The published-version guard continues to apply to `main`.
 
+### Publish the reviewed comparison site
+
+Run the parity campaign on the measurement machine and build the complete
+Sphinx site with `N4M_REQUIRE_RELEASE_EVIDENCE=1`, the full commit SHA in
+`N4M_EVIDENCE_SHA` and the local prediction receipt in `N4M_PREDICT_EVIDENCE`.
+Review the served directory before archiving it. Publish that exact build after
+the release tag has passed the hosted checks. The hosted runs qualify software
+and produce diagnostic previews. The public comparison uses the timings from
+the approved local build.
+
+```bash
+revision=$(git rev-parse HEAD)
+asset="methods-site-$revision.tar.gz"
+tar -C docs/_build/html --exclude='./.doctrees' --exclude='./.buildinfo' -czf "$asset" .
+sha256sum "$asset"
+```
+
+Attach the archive to the matching GitHub Release. Dispatch the `docs`
+workflow on `main` with the reviewed archive's `site_sha256`. The workflow
+checks the exact hosted revision, the archive digest, local measurement
+provenance and scientific report, then runs the browser tests on the archive
+to be published.
+
 Run these local checks before tagging or publishing:
 
 1. **Version sync** — `scripts/bump_version.sh --check`. The canonical version

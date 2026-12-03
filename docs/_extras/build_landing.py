@@ -1985,21 +1985,23 @@ def build_payload(results_dir: Path) -> dict:
 
 
 def main() -> None:
-    """CLI: write the payload to docs/_static/bench-data.json for inspection."""
+    """Write a local comparison payload for inspection."""
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--results",
                      default="benchmarks/cross_binding/results",
                      help="directory containing full_matrix.csv")
     ap.add_argument("--out",
-                     default="docs/_static/bench-data.json",
+                     default="benchmarks/cross_binding/results/dashboard.json",
                      help="output path for the JSON payload")
     args = ap.parse_args()
     p = build_payload(Path(args.results))
+    s = p["payload"]["stats"]
+    if not s["cells"]:
+        ap.error(f"No measured benchmark cells in {args.results}")
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(p["payload"], indent=2))
-    s = p["payload"]["stats"]
     print(f"wrote {out} · {s['cells']} cells / {s['rows']} rows / "
             f"{s['backends']} cols / {s['algos']} algos / "
             f"{s['ok']} exact ✓ ({s['ok']/s['cells']*100:.0f}%)")

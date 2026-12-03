@@ -13,6 +13,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      site_sha256:
+        description: SHA-256 of the reviewed local Methods site archive
+        required: true
+        type: string
 
 # Allow only ONE concurrent docs deploy.
 concurrency:
@@ -58,26 +63,37 @@ jobs:
             docs/_extras/test_method_scientific_coverage.py -q
 
       - name: Stage shared comparison browser
+        if: github.ref != 'refs/heads/main' || github.event_name != 'workflow_dispatch'
         run: bash scripts/stage_comparison_ui.sh
 
-      - name: Load exact-revision qualification evidence
+      - name: Load exact-revision preview evidence
+        if: github.ref != 'refs/heads/main' || github.event_name != 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          mode=preview
-          if [[ "$GITHUB_REF" == "refs/heads/main" && "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            mode=release
-            echo "N4M_REQUIRE_RELEASE_EVIDENCE=1" >> "$GITHUB_ENV"
-          fi
-          bash scripts/download_comparison_evidence.sh "$GITHUB_SHA" "$RUNNER_TEMP/methods-evidence" "$mode"
+          bash scripts/download_comparison_evidence.sh "$GITHUB_SHA" "$RUNNER_TEMP/methods-evidence"
           echo "N4M_PREDICT_EVIDENCE=$RUNNER_TEMP/methods-evidence/predict-evidence-v1.json" >> "$GITHUB_ENV"
           echo "N4M_EVIDENCE_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
 
       - name: Build sphinx html
+        if: github.ref != 'refs/heads/main' || github.event_name != 'workflow_dispatch'
         run: |
           sphinx-build -W -b html docs docs/_build/html --keep-going
+
+      - name: Stage reviewed site with local timings
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SITE_SHA256: ${{ inputs.site_sha256 }}
+        run: |
+          python scripts/check_release_candidate.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
+          version=$(sed -nE 's/.*N4M_PROJECT_VERSION_STRING[[:space:]]+"([^"]+)".*/\1/p' cpp/include/n4m/n4m_version.h)
+          asset="methods-site-$GITHUB_SHA.tar.gz"
+          gh release download "v$version" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$RUNNER_TEMP"
+          python scripts/stage_qualified_site.py "$RUNNER_TEMP/$asset" docs/_build/html \
+            --revision "$GITHUB_SHA" --sha256 "$APPROVED_SITE_SHA256"
 
       - name: Check published cells and keyboard navigation in Chromium
         run: |
