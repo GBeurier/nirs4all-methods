@@ -489,7 +489,7 @@
         "id": "python_mbpls",
         "language": "python",
         "library": "mbpls",
-        "notes": "Related MB-PLS variant: mbpls 1.0.4 uses regression-derived superweights, while Methods uses the equal mean of block scores.",
+        "notes": "Python mbpls 1.0.4 uses regression-derived superweights on centered, unscaled blocks.",
         "quality": "strict",
         "role": "mbpls",
         "tolerance": 1e-08,
@@ -540,6 +540,39 @@
       }
     },
     "mb_pls_standardized_simpls": {
+      "ref.python_mbpls": {
+        "comparison": "diagnostic",
+        "id": "python_mbpls",
+        "language": "python",
+        "library": "mbpls",
+        "notes": "Python mbpls 1.0.4 uses regression-derived superweights on centered, unscaled blocks.",
+        "quality": "strict",
+        "role": "mbpls",
+        "tolerance": 1e-08,
+        "version": "1.0.4"
+      },
+      "ref.r_ade4": {
+        "comparison": "diagnostic",
+        "id": "r_ade4",
+        "language": "R",
+        "library": "ade4",
+        "notes": "R ade4::mbpls(option='uniform', scale=FALSE), with covariance-derived block scores.",
+        "quality": "strict",
+        "role": "ade4_uniform",
+        "tolerance": 1e-08,
+        "version": "1.7-24"
+      },
+      "ref.r_mbanalysis": {
+        "comparison": "diagnostic",
+        "id": "r_mbanalysis",
+        "language": "R",
+        "library": "MBAnalysis",
+        "notes": "R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE).",
+        "quality": "strict",
+        "role": "mbanalysis_unscaled",
+        "tolerance": 1e-08,
+        "version": "2.1.1"
+      },
       "ref.r_multiblock": {
         "id": "r_multiblock",
         "language": "R",
@@ -1507,6 +1540,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "97dee521154b8b12612d3ed260f705e308dee7c95924fec44c3710e5d6e3c98e"
+    "sha256": "803785d97323362dbb159346998074a015854975338e7a5c25792487f7f7dab1"
   }
 }

@@ -267,7 +267,11 @@
       "paper_only": false,
       "has_python_reference": false,
       "has_r_reference": true,
-      "extra_reference_roles": [],
+      "extra_reference_roles": [
+        "ade4_uniform",
+        "mbanalysis_unscaled",
+        "mbpls"
+      ],
       "rmse_rel_tol": 1e-08,
       "prediction_key": "predictions"
     },

@@ -3159,8 +3159,7 @@ class MbPlsPackageReference(ReferenceAdapter):
     library_version = "1.0.4"
     language = "python"
     profile_label = "NIPALS regression superweights"
-    notes = ("Related MB-PLS variant: mbpls 1.0.4 uses regression-derived "
-             "superweights, while Methods uses the equal mean of block scores.")
+    notes = "Python mbpls 1.0.4 uses regression-derived superweights on centered, unscaled blocks."
 
     def __init__(self, n_components: int, n_blocks: int) -> None:
         self._k = int(n_components)
@@ -8105,6 +8104,13 @@ class MethodSpec:
     paper_only: str = ""
 
 
+_MB_PLS_DIAGNOSTIC_REFERENCES = (
+    ("mbpls", lambda **kw: MbPlsPackageReference(kw["n_components"], kw["n_blocks"])),
+    ("ade4_uniform", lambda **kw: MbPlsAde4RReference(kw["n_components"], kw["n_blocks"])),
+    ("mbanalysis_unscaled", lambda **kw: MbPlsMbAnalysisRReference(kw["n_components"], kw["n_blocks"])),
+)
+
+
 METHODS: list[MethodSpec] = [
     MethodSpec(
         name="pls",
@@ -8809,10 +8815,8 @@ METHODS: list[MethodSpec] = [
         python_reference=lambda **kw: MbPlsEqualBlockNumPyReference(
             n_components=kw["n_components"], n_blocks=kw["n_blocks"]),
         extra_references=(
-            ("mbpls", lambda **kw: MbPlsPackageReference(kw["n_components"], kw["n_blocks"])),
             ("multiblock_unscaled", lambda **kw: MbPlsMultiblockRReference(kw["n_components"], kw["n_blocks"])),
-            ("ade4_uniform", lambda **kw: MbPlsAde4RReference(kw["n_components"], kw["n_blocks"])),
-            ("mbanalysis_unscaled", lambda **kw: MbPlsMbAnalysisRReference(kw["n_components"], kw["n_blocks"])),
+            *_MB_PLS_DIAGNOSTIC_REFERENCES,
         ),
         rmse_rel_tol=1e-8,
         profile_label="Equal block scores",
@@ -8828,9 +8832,11 @@ METHODS: list[MethodSpec] = [
                      "n_components": 3, "n_blocks": 3, "standardized": True},
         r_reference=lambda **kw: MbPlsMultiblockRReference(
             n_components=kw["n_components"], n_blocks=kw["n_blocks"], standardized=True),
+        extra_references=_MB_PLS_DIAGNOSTIC_REFERENCES,
         rmse_rel_tol=1e-8,
         profile_label="Standardized SIMPLS",
-        notes="Center and standardize columns, divide blocks by sqrt(width), then fit SIMPLS.",
+        notes=("Center and standardize columns, divide blocks by sqrt(width), then fit SIMPLS. "
+               "The other packages fit their own profiles to the same inputs for comparison."),
     ),
     MethodSpec(
         name="lw_pls",
@@ -9570,6 +9576,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         if method.name == "interval_select":
             out[cid]["comparison"] = "diagnostic" if ref["role"] == "mdatools" else "exact_mask"
         elif method.name == "mb_pls" and ref["role"] != "python":
+            out[cid]["comparison"] = "diagnostic"
+        elif method.name == "mb_pls_standardized_simpls" and ref["role"] != "r":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "o2pls" and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"
