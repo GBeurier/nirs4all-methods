@@ -121,7 +121,10 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         }
         if not matching or not clean:
             continue
-        check = registry_checks.get(name, {})
+        check = (
+            gate.get("family_reference_check", {}) if gate_match and name == "family-evidence-v1.json"
+            else registry_checks.get(name, {})
+        )
         if check.get("sha256") != digest:
             check = {}
         direct = set(check.get("direct_reference_scenario_ids", []))
@@ -161,9 +164,9 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                         "source_kind": row.get("source_kind"),
                         "matched_profile_id": matched_profile,
                         "archived_reference": archived_reference(row),
-                        "direct_reference": scenario_id in direct and not archived_reference(row)
-                        if name == REGISTRY
-                        else reference_comparison(name, row, matched_profile),
+                        "direct_reference": not archived_reference(row) and (
+                            scenario_id in direct or reference_comparison(name, row, matched_profile)
+                        ),
                         "required": name not in {REGISTRY, SYNTHETIC}
                         or status
                         in {

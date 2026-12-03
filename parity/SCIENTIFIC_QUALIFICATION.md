@@ -22,7 +22,8 @@ export N4M_LIB_PATH="$PLS4ALL_LIB_PATH"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 python -m benchmarks.cross_binding.qualify_predict --profile release \
   --native build/dev-release/bench/cpp/n4m_qualify_predict --out /tmp/qualification-evidence
-python -m benchmarks.cross_binding.family_evidence --out /tmp/qualification-evidence
+python -m benchmarks.cross_binding.family_evidence --out /tmp/qualification-evidence \
+  --live-spectral-python .venv-spectral/bin/python
 ```
 
 The Python command above runs the Python route. The nightly workflow installs
@@ -33,6 +34,14 @@ with `OCTAVE_EXECUTABLE` for vendored libPLS reference comparisons. The
 registry accepts independent external implementations. SDK and Methods package
 identities are ineligible as external references. The release qualification for
 the shared MATLAB/Octave binding uses GNU Octave and records its version.
+
+The separate [spectral reference environment](environments/README.md) runs its
+independent libraries on generated matrices in the same campaign. Keep that
+interpreter separate from the locked registry environment. A stored external
+output can detect a regression but cannot establish a live reference result.
+Declared Python tests can publish per-dataset metrics through the JUnit
+`n4m_case` property. Record the reference name, language and version, the
+dataset shape and seed, and the difference and tolerance for each output.
 
 Run the full registry against live references and export a site-independent
 receipt. Diagnostic outcomes remain visible even when the release evidence
@@ -134,7 +143,9 @@ python catalog/scripts/report_profile_execution.py \
   --output "$evidence/catalog-execution-v1.json" --strict
 ```
 
-The report names unresolved comparisons by method and scenario. A documented
+The report names unresolved comparisons by method and scenario. It includes
+the observed status of each binding route and the routes still awaiting
+conformance evidence. A documented
 refusal for inputs outside a scientific domain is an executed check. A
 related third-party comparison records its divergence and scope separately
 from the declared reproducible reference. When ready, follow the

@@ -245,6 +245,72 @@ def _reviewed_native_replays(rows: list[dict], crosswalk: dict) -> set[str]:
     return qualified
 
 
+
+def _live_spectral_receipts(
+    directory: Path, rows: list[dict], revision: str, portable_digest: str | None,
+) -> tuple[list[str], list[str]]:
+    """Replay only measured spectral outputs from the bound native build."""
+    cells = [row for row in rows if row.get("canonical_reference") == "spectral_reference"]
+    if not cells:
+        return [], []
+    receipt_path = directory / "live-spectral-v1.json"
+    try:
+        receipt = json.loads(receipt_path.read_bytes())
+        producer = REPO / "benchmarks/cross_binding/spectral_live_evidence.py"
+        if (receipt.get("schema_version") != 1
+                or receipt.get("release_sha") != revision
+                or receipt.get("source_dirty") is not False
+                or receipt.get("source_sha256") != hashlib.sha256(producer.read_bytes()).hexdigest()
+                or receipt.get("native_library_revision") != revision
+                or not portable_digest or receipt.get("native_library_sha256") != portable_digest
+                or receipt.get("cells") != cells):
+            raise ValueError("Spectral receipt does not match the measured source, native binary and family cells")
+    except (OSError, ValueError) as exc:
+        return [], [str(exc)]
+    dependencies = dict(
+        line.split("==", 1) for line in
+        (REPO / "parity/environments/spectral-live-python.lock").read_text().splitlines()
+        if line.strip()
+    )
+    dependencies.update({"r": "4.3.3", "octave": "10.3.0", "mdatools": "0.15.0"})
+    found = Counter(row["scenario"]["id"] for row in cells)
+    valid = []
+    issues = []
+    for row in cells:
+        case = row["scenario"]["id"]
+        try:
+            if found[case] != 1 or row["profile_id"] != f"live_spectral_v1/{row['method']}":
+                raise ValueError("Invalid live spectral scenario identity")
+            native = row["operands"]["python_roles"]
+            reference = row["operands"]["spectral_reference"]
+            versions = reference.get("versions", {})
+            if (
+                native.get("library_revision") != revision
+                or native.get("library_sha256") != portable_digest
+                or native.get("status") != "measured"
+                or reference.get("status") != "measured"
+                or not versions or any(dependencies.get(key.lower()) != value for key, value in versions.items())
+            ):
+                raise ValueError("Missing or incompatible native or external versioned measurement")
+            required = {"output", "axis"} if "axis" in reference else {"output"}
+            if Counter(edge["output"] for edge in row["comparisons"]) != Counter(required):
+                raise ValueError("Missing or duplicate spectral output comparisons")
+            for edge in row["comparisons"]:
+                if ((edge["left"], edge["right"], edge["metric"]) !=
+                        ("python_roles", "spectral_reference", "elementwise_allclose")
+                        or not all(math.isfinite(edge[key]) and edge[key] >= 0 for key in ("atol", "rtol"))):
+                    raise ValueError("Invalid spectral comparison rule")
+                observed = replay(directory, row, edge)
+                if (observed["status"] != edge["status"]
+                        or not math.isclose(observed["max_absolute_delta"], edge["max_absolute_delta"],
+                                            rel_tol=1e-13, abs_tol=0.0)):
+                    raise ValueError("Spectral outcome does not replay")
+            if row["status"] == "pass" and all(edge["status"] == "pass" for edge in row["comparisons"]):
+                valid.append(case)
+        except (KeyError, OSError, TypeError, ValueError) as exc:
+            issues.append(f"{case}: {exc}")
+    return sorted(valid), issues
+
 def _variant_issues(row: dict, primary: dict[str, dict], revision: str) -> list[str]:
     case = row["scenario"]
     case_id = case["id"]
@@ -302,6 +368,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
     variant_digests: dict[str, set[str]] = {slot: set() for slot in VARIANT_SLOTS}
     variant_endpoints: dict[str, set[str]] = {operand: set() for operand in VARIANT_SLOTS.values()}
     registry_checks: dict[str, dict] = {}
+    family_reference_check: dict = {}
     reference_metadata = json.loads((REPO / "docs/_extras/method_truth_sources.json").read_bytes())["methods"]
     for filename in FILES:
         path = directory / filename
@@ -345,6 +412,12 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
             if not issues:
                 qualified.update(ADJUSTMENTS.keys() & catalog)
             qualified.update(_reviewed_native_replays(rows, crosswalk))
+            direct, spectral_issues = _live_spectral_receipts(directory, rows, revision, portable_digest)
+            errors.extend(f"live-spectral-v1.json: {issue}" for issue in spectral_issues)
+            family_reference_check = {
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "direct_reference_scenario_ids": direct,
+            }
         if filename == VARIANT_ARTIFACT:
             found = Counter(row["scenario"]["id"] for row in rows)
             if found != Counter(case.id for case in VARIANT_SCENARIOS):
@@ -496,6 +569,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
         "qualified_method_count": len(qualified), "qualified_methods": sorted(qualified),
         "missing_methods": missing, "observations": observations, "errors": errors,
         "registry_checks": registry_checks,
+        "family_reference_check": family_reference_check,
         "binding_check": binding_check,
         "dedicated_check": dedicated_check,
         "registry_variant_check": native_variant_check,

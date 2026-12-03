@@ -117,6 +117,8 @@ def add_dedicated_evidence(view, receipt):
         {"method": method, "operation": profile["operation"], "source_kind": profile["kind"],
          "profile_id": profile["id"], "witness": profile["reference"], "metric": profile["metric"],
          "scenario_ids": profile["case_ids"], "test": {"path": profile["test"]},
+         "scenario": {"id": profile["id"]},
+         "measurements": receipt.get("scientific_measurements", {}).get(method, {}).get(profile["id"]),
          "status": python_status[method]}
         for method, profiles in receipt.get("scientific_profiles", {}).items()
         for profile in profiles if method in python_status and profile.get("reference")

@@ -11,6 +11,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from benchmarks.cross_binding.family_evidence import _witness_cases
 from benchmarks.cross_binding.qualify_binding_roles import (
     DRIVERS,
     ROOT,
@@ -167,6 +168,11 @@ def verify_optional_scientific_profiles(
     for method, profiles in expected.items():
         receipt = data["receipts"][f"python_{method}"]
         log = verify_artifact(root, receipt["log"]).read_text(encoding="utf-8")
+        recorded = data.get("scientific_measurements", {}).get(method, {})
+        measured_cases = (
+            _witness_cases(verify_artifact(root, receipt["scientific_results"]))
+            if "scientific_results" in receipt else {}
+        )
         for profile in profiles:
             node = _pytest_node(profile)
             observed = re.findall(
@@ -174,6 +180,12 @@ def verify_optional_scientific_profiles(
                 log,
                 re.MULTILINE,
             )
+            actual = [
+                measurement for case in measured_cases.get(profile["test"], [])
+                for measurement in case["measurements"]
+            ]
+            if actual != recorded.get(profile["id"], []):
+                raise ValueError(f"Dedicated scientific measurements differ: {method}/{profile['id']}")
             expected_cases = Counter((case, "PASSED") for case in profile["case_ids"])
             if node not in receipt["command"] or Counter(observed) != expected_cases:
                 raise ValueError(
@@ -468,9 +480,12 @@ def main() -> int:
         for profile in profiles
         for fixture in profile["fixtures"]
     }
-    for _, route, methods, command in jobs:
+    for name, route, methods, command in jobs:
         if route == "python" and (profiles := scientific_profiles.get(methods[0])):
-            command.extend(["-vv", *(_pytest_node(profile) for profile in profiles)])
+            command.extend([
+                "-vv", "-o", "junit_family=xunit1", f"--junitxml={out / (name + '.xml')}",
+                *(_pytest_node(profile) for profile in profiles),
+            ])
     r_dll = Path(
         capture(
             [
@@ -521,9 +536,21 @@ def main() -> int:
         out, rust_binaries["rust_linked"], env
     )
     rows, receipts = [], {}
+    scientific_measurements = {}
     for name, route, methods, command in jobs:
         receipt, stdout = run_route(out, name, command, env)
         receipts[name] = receipt
+        xml = out / (name + ".xml")
+        if route == "python" and xml.is_file() and (profiles := scientific_profiles.get(methods[0])):
+            receipt["scientific_results"] = artifact(out, xml)
+            cases = _witness_cases(xml)
+            scientific_measurements[methods[0]] = {
+                profile["id"]: [
+                    measurement for case in cases.get(profile["test"], [])
+                    for measurement in case["measurements"]
+                ]
+                for profile in profiles
+            }
         for method in methods:
             feature = OPTIONAL_BACKENDS.get(method)
             enabled = not feature or (
@@ -576,6 +603,7 @@ def main() -> int:
         "source_status": capture(["git", "status", "--short"]),
         "runtime_packages": runtime_packages,
         "scientific_profiles": scientific_profiles,
+        "scientific_measurements": scientific_measurements,
         "scientific_fixtures": scientific_fixtures,
         "optional_backends": {"native": enabled_native, "js_wasm": enabled_wasm},
         "native": {**artifact(out, native), "revision": revision},
