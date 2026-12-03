@@ -29,6 +29,14 @@ parity:
       output: "Six arrangements, observed and minimal exact p-value 1/3 and maximum statistic; UNSUPPORTED below the required budget."
       metric: "Absolute tolerance 1e-14 for binary64 fractions and exact refusal status."
       test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_exact_factor_association_checks_known_permutation_spaces"
+    - id: "test_association_external_v1"
+      operation: "test_association"
+      kind: "independent_reference"
+      reference: "SciPy Pearson chi-square from contingency counts or independently computed NumPy ANOVA eta-squared, with exhaustive independent multiset permutations."
+      scenario: "Eight exchangeable units in three asymmetric groups, continuous and categorical targets, exercising enumeration of either side."
+      output: "Exact arrangement count, observed and minimum attainable p-values, and maximum effect statistic, plus refusal below the required arrangement budget."
+      metric: "Absolute and relative tolerance 2e-12 for the four fields and exact status on refusal."
+      test: "bindings/python/tests/test_catalog_preflight_references.py:test_exact_factor_association_scipy"
 bench:
   bench_id: "diagnostics.factor_association_exact"
   registry_entry: null
