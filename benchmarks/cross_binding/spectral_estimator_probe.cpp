@@ -3,6 +3,7 @@
 #include <n4m/decomposition.h>
 #include <n4m/domain_adaptation.h>
 #include <n4m/estimator.h>
+#include <n4m/explain.h>
 #include <n4m/feature_selection.h>
 #include <n4m/lowlevel.h>
 #include <n4m/metrics.h>
@@ -15,6 +16,7 @@
 #include <cstdlib>
 #include <dlfcn.h>
 #include <iomanip>
+#include <initializer_list>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -473,7 +475,7 @@ Operation operation_for(const std::string& role) {
     throw Unsupported("Unknown estimator role " + role);
 }
 
-void run_diagnostic(const std::string& method, Matrix& train, const Matrix& targets,
+void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
                     Matrix& target_domain, std::size_t parameter_count) {
     n4m_context_t* raw_context = nullptr;
     check(n4m_context_create(&raw_context), "n4m_context_create");
@@ -586,6 +588,55 @@ void run_diagnostic(const std::string& method, Matrix& train, const Matrix& targ
             output.values.push_back(static_cast<double>(rows[pair]));
             output.values.push_back(static_cast<double>(cols[pair]));
         }
+        write_result(output, started);
+    } else if (method == "diagnostics.explain.linear_shap") {
+        if (parameter_count != 3 || targets.rows != train.cols ||
+            target_domain.cols != train.cols || target_domain.rows <= 0) {
+            throw Unsupported("Linear SHAP needs affine coefficients and background rows");
+        }
+        const auto intercept = read_vector<double>(read_named<std::size_t>("intercept"));
+        const auto grouping = read_vector<int64_t>(read_named<std::size_t>("feature_group"));
+        const auto group_count = read_named<int64_t>("n_groups");
+        if (intercept.size() != matrix_size(targets.cols, 1) ||
+            (!grouping.empty() && grouping.size() != matrix_size(train.cols, 1))) {
+            throw Unsupported("Linear SHAP intercept and groups must match the model");
+        }
+        std::vector<double> reference(matrix_size(train.cols, 1), 0);
+        const auto columns = reference.size();
+        for (std::size_t i = 0; i < target_domain.values.size(); ++i) {
+            reference[i % columns] += target_domain.values[i];
+        }
+        for (auto& value : reference) value /= static_cast<double>(target_domain.rows);
+
+        auto x = train.view();
+        auto coefficients = targets.view();
+        const auto row_columns = matrix_size(group_count, targets.cols);
+        std::vector<double> scores(matrix_size(train.rows, static_cast<int64_t>(row_columns)));
+        std::vector<double> expected(matrix_size(train.rows, targets.cols)), predicted(expected.size());
+        check(n4m_explain_linear_v1(ctx, &x, &coefficients, intercept.data(), reference.data(),
+                                   grouping.empty() ? nullptr : grouping.data(), group_count,
+                                   scores.data(), static_cast<int64_t>(scores.size()),
+                                   expected.data(), static_cast<int64_t>(expected.size()),
+                                   predicted.data(), static_cast<int64_t>(predicted.size())),
+              method, ctx);
+        scores.insert(scores.end(), expected.begin(), expected.end());
+        scores.insert(scores.end(), predicted.begin(), predicted.end());
+        const auto cols = static_cast<int64_t>(scores.size());
+        write_result({1, cols, std::move(scores)}, started);
+    } else if (method == "diagnostics.factor_association_exact") {
+        if (parameter_count != 3 || targets.cols != 1 || train.rows != targets.rows) {
+            throw Unsupported("Exact association expects factor codes, a target and a budget");
+        }
+        const auto groups = read_vector<int64_t>(read_named<std::size_t>("groups"));
+        const auto categorical = read_named<int32_t>("categorical");
+        const auto maximum = read_named<int64_t>("max_arrangements");
+        if (groups.size() != matrix_size(train.rows, 1)) {
+            throw Unsupported("Factor codes must match observations");
+        }
+        Matrix output{1, 4, std::vector<double>(4)};
+        check(n4m_stats_factor_association_exact(ctx, groups.data(), targets.values.data(), train.rows,
+                                                categorical, maximum, output.values.data()),
+              method, ctx);
         write_result(output, started);
     } else if (method == "diagnostics.pca_monitor") {
         if (parameter_count != 3) throw Unsupported("PCA monitoring requires rank, folds and alpha");
@@ -827,6 +878,71 @@ void run_utility(const std::string& method, Matrix& train, Matrix& targets, Matr
     write_result(output, started);
 }
 
+bool intrinsic_procedure(const std::string& method) {
+    return method == "diagnostics.local_density" || method == "diagnostics.pca_reference_qc" ||
+           method == "diagnostics.spectral_events_qc" || method == "diagnostics.spectral_noise_proxy" ||
+           method == "diagnostics.spectral_population_events_qc" ||
+           method == "diagnostics.spectral_reference_qc";
+}
+
+Matrix intrinsic_outputs(const std::string& method, const n4m_method_result_t* result) {
+    Matrix output{1, 0, {}};
+    auto matrices = [&](std::initializer_list<const char*> names) {
+        for (const char* name : names) {
+            const auto part = result_matrix(result, name);
+            output.values.insert(output.values.end(), part.values.begin(), part.values.end());
+        }
+    };
+    auto scalars = [&](std::initializer_list<const char*> names) {
+        for (const char* name : names) {
+            double value = 0;
+            check(n4m_method_result_get_scalar(result, name, &value), name);
+            output.values.push_back(value);
+        }
+    };
+    auto integers = [&](const char* name) {
+        const int32_t* values = nullptr;
+        int32_t count = 0;
+        check(n4m_method_result_get_int_vector(result, name, &values, &count), name);
+        output.values.insert(output.values.end(), values, values + count);
+        return std::vector<int32_t>(values, values + count);
+    };
+    if (method == "diagnostics.local_density") {
+        const auto status = integers("lof_status");
+        if (std::find(status.begin(), status.end(), 0) != status.end()) {
+            matrices({"lof_values"});
+            scalars({"effective_neighbors"});
+        }
+    } else if (method == "diagnostics.pca_reference_qc") {
+        matrices({"eigenvalues", "pca_q_values", "pca_t2_values"});
+        integers("exact_full_moments_status");
+    } else if (method == "diagnostics.spectral_events_qc") {
+        matrices({"jump_count_values", "spike_count_values"});
+        scalars({"global_jump_count", "global_spike_count", "global_jump_fraction",
+                 "global_spike_fraction"});
+        integers("declared_clip_count_status");
+    } else if (method == "diagnostics.spectral_population_events_qc") {
+        for (const std::string kind : {"jump", "spike"}) {
+            integers((kind + "_eligible_counts").c_str());
+            integers((kind + "_band_counts").c_str());
+            integers((kind + "_band_evaluated").c_str());
+            matrices({(kind + "_count_values").c_str(), (kind + "_fraction_values").c_str()});
+            scalars({("global_" + kind + "_count").c_str(),
+                     ("global_" + kind + "_eligible").c_str(),
+                     ("global_" + kind + "_fraction").c_str()});
+        }
+    } else if (method == "diagnostics.spectral_reference_qc") {
+        matrices({"rms_values", "affine_offset_values", "affine_gain_values",
+                  "affine_residual_rms_values", "sam_values"});
+        scalars({"rms_p95", "affine_abs_offset_p95"});
+    } else {
+        matrices({"noise_sigma_values"});
+        scalars({"global_noise_sigma", "global_signal_noise_ratio", "global_signal_noise_db"});
+    }
+    output.cols = static_cast<int64_t>(output.values.size());
+    return output;
+}
+
 void run(const char* method_id, int threads, const std::string& role) {
     const auto operation = operation_for(role);
     auto train = read_matrix();
@@ -855,7 +971,8 @@ void run(const char* method_id, int threads, const std::string& role) {
         return;
     }
 
-    if (std::string(method_id).rfind("diagnostics.", 0) == 0 ||
+    const bool intrinsic = intrinsic_procedure(method_id);
+    if ((std::string(method_id).rfind("diagnostics.", 0) == 0 && !intrinsic) ||
         std::string(method_id) == "utilities.hotelling_t2" ||
         std::string(method_id) == "utilities.q_residuals") {
         run_diagnostic(method_id, train, targets, target_domain, parameter_count);
@@ -893,7 +1010,7 @@ void run(const char* method_id, int threads, const std::string& role) {
     const bool splitter = role == "split" && (method.roles & N4M_ROLE_SPLITTER) != 0;
     const bool ragged_summary = role == "transform" &&
                                 std::string(method_id) == "utilities.ragged_summary";
-    if ((!ragged_summary && !interval_scan && !augmenter && !sample_filter && !splitter &&
+    if ((!intrinsic && !ragged_summary && !interval_scan && !augmenter && !sample_filter && !splitter &&
          !(method.capabilities & operation.capability)) ||
         (output_axis && role != "transform")) {
         throw Unsupported(std::string("Method has no generic capability for ") + role);
@@ -968,7 +1085,7 @@ void run(const char* method_id, int threads, const std::string& role) {
     fit.n_fold_ids = static_cast<int64_t>(fold_ids.size());
 
     const auto started = std::chrono::steady_clock::now();
-    if (augmenter || splitter || ragged_summary) {
+    if (augmenter || splitter || ragged_summary || intrinsic) {
         if (output_axis) {
             throw Unsupported("This procedure does not publish an axis");
         }
@@ -979,6 +1096,10 @@ void run(const char* method_id, int threads, const std::string& role) {
             result(raw_result, n4m_method_result_destroy);
         if (splitter) {
             write_split(result.get(), train.rows, started);
+            return;
+        }
+        if (intrinsic) {
+            write_result(intrinsic_outputs(method_id, result.get()), started);
             return;
         }
         if (ragged_summary) {

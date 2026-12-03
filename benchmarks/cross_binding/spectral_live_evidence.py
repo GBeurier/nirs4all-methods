@@ -949,10 +949,14 @@ def measure(out, name, case, native_metadata, probe, library):
             "ragged_summary": "n4m.roles.RaggedSummary",
             "transfer_metrics": "n4m.roles.TransferMetrics",
         }
-        if leaf in utility_bindings:
+        if case.method in native_probe.INTRINSIC_PROCEDURES:
+            symbol = f"n4m.roles method_class({case.method}).run"
+        elif leaf in utility_bindings:
             symbol = utility_bindings[leaf]
         elif case.method.startswith("utilities."):
             symbol = f"n4m.outlier_detection.{leaf}"
+        elif leaf == "linear_shap":
+            symbol = "n4m.explain.linear_shap"
         elif leaf == "regression_metrics":
             symbol = "n4m.metrics.scoring.nirs_metrics"
         else:

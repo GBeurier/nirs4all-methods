@@ -17,7 +17,23 @@ EPO_SYMBOL = (
 )
 ENCODER_METHOD = "preprocessing.feature_selection.spectral_encoding"
 ENCODER_SYMBOL = "n4m_decomposition_spectral_fit + n4m_decomposition_spectral_transform"
+INTRINSIC_PROCEDURES = frozenset(
+    {
+        "diagnostics.local_density",
+        "diagnostics.pca_reference_qc",
+        "diagnostics.spectral_events_qc",
+        "diagnostics.spectral_noise_proxy",
+        "diagnostics.spectral_population_events_qc",
+        "diagnostics.spectral_reference_qc",
+    }
+)
 DIAGNOSTIC_SYMBOLS = {
+    **{
+        method: f"n4m_procedure_run ({method.split('.')[-1]})"
+        for method in INTRINSIC_PROCEDURES
+    },
+    "diagnostics.explain.linear_shap": "n4m_explain_linear_v1",
+    "diagnostics.factor_association_exact": "n4m_stats_factor_association_exact",
     "diagnostics.adjusted_rand_index": "n4m_preflight_adjusted_rand_index",
     "diagnostics.bh_adjust": "n4m_stats_bh_adjust",
     "diagnostics.cluster_jaccard_matrix": "n4m_cluster_jaccard_matrix",

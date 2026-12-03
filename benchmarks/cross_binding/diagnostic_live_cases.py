@@ -704,6 +704,306 @@ def cases(make_case):
             seed=seed,
         )
 
+    for categorical in (False, True):
+        labels = [0, 0, 1, 1]
+        y = np.array([0, 0, 1, 1] if categorical else [0, 1, 2, 3], dtype=float)
+        expected = np.array([[6, 1 / 3, 1 / 3, 1 if categorical else 4 / 5]])
+        yield case(
+            "factor_association_exact",
+            "categorical" if categorical else "continuous",
+            np.arange(len(y), dtype=float)[:, None],
+            "Closed-form enumeration of six balanced factor allocations",
+            lambda expected=expected: expected,
+            {"groups": labels, "categorical": categorical, "max_arrangements": 6},
+            target=y,
+            atol=1e-14,
+        )
+
+    from sklearn.neighbors import LocalOutlierFactor
+
+    rng = np.random.default_rng(93)
+    lof_train = rng.normal(size=(40, 4))
+    lof_query = rng.normal(size=(7, 4)) * 3
+
+    def lof(novelty):
+        model = LocalOutlierFactor(n_neighbors=7, novelty=novelty).fit(lof_train)
+        scores = (
+            -model.score_samples(lof_query)
+            if novelty
+            else -model.negative_outlier_factor_
+        )
+        return np.r_[np.zeros(len(scores)), scores, 7][None, :]
+
+    for novelty in (False, True):
+        yield make_case(
+            "diagnostics.local_density",
+            "novelty" if novelty else "training",
+            lof_query if novelty else lof_train,
+            "sklearn.neighbors.LocalOutlierFactor",
+            ("scikit-learn",),
+            lambda novelty=novelty: lof(novelty),
+            {"n_neighbors": 7, "mode": "novelty" if novelty else "training"},
+            target_domain=lof_train if novelty else None,
+            seed=93,
+            rtol=1e-9,
+            atol=1e-9,
+        )
+    yield case(
+        "local_density",
+        "identical-unavailable",
+        np.ones((5, 3)),
+        "Identical rows have zero reachability distance",
+        lambda: np.full((1, 5), 4.0),
+    )
+
+    def noise_proxy(x):
+        second = np.diff(x, n=2, axis=1)
+        mad = np.median(
+            np.abs(second - np.median(second, axis=1, keepdims=True)), axis=1
+        )
+        sigma = mad * 1.4826 / np.sqrt(6)
+        ratio = np.mean(np.abs(x)) / np.median(sigma)
+        return np.r_[sigma, np.median(sigma), ratio, 20 * np.log10(ratio)][None, :]
+
+    def spectral_events(x):
+        def event_counts(differences):
+            centers = np.median(differences, axis=1, keepdims=True)
+            deviation = np.abs(differences - centers)
+            scales = 1.4826 * np.median(deviation, axis=1)
+            fallback = np.std(differences, axis=1, ddof=1)
+            scales = np.where(scales > 0, scales, fallback)
+            return np.count_nonzero(deviation > 8 * scales[:, None], axis=1)
+
+        first, second = np.diff(x, axis=1), np.diff(x, n=2, axis=1)
+        jumps, spikes = event_counts(first), event_counts(second)
+        return np.r_[
+            jumps,
+            spikes,
+            jumps.sum(),
+            spikes.sum(),
+            jumps.sum() / first.size,
+            spikes.sum() / second.size,
+            np.full(len(x), 5),
+        ][None, :]
+
+    for seed, rows, cols in ((39, 10, 60), (45, 7, 41)):
+        x = 2 + np.random.default_rng(seed).normal(0, 0.02, (rows, cols))
+        yield case(
+            "spectral_noise_proxy",
+            f"{rows}x{cols}",
+            x,
+            "NumPy second differences and Gaussian MAD normalization",
+            lambda x=x: noise_proxy(x),
+            seed=seed,
+            rtol=1e-13,
+        )
+    for seed, rows, cols in ((29, 4, 256), (49, 6, 145)):
+        x = np.random.default_rng(seed).normal(0, 0.01, (rows, cols))
+        x[0, cols // 3] += 8
+        x[1, cols // 3 :] += 3
+        yield case(
+            "spectral_events_qc",
+            f"{rows}x{cols}",
+            x,
+            "NumPy differences and independent robust event counting",
+            lambda x=x: spectral_events(x),
+            seed=seed,
+            atol=2e-15,
+        )
+
+    rng = np.random.default_rng(12)
+    pca_train = rng.normal(size=(20, 8))
+    pca_query = rng.normal(size=(5, 8))
+
+    def frozen_pca(query):
+        offset = pca_train.mean(axis=0)
+        _, singular, directions = np.linalg.svd(pca_train - offset, full_matrices=False)
+        axes = directions[:3]
+        eigenvalues = singular[:3] ** 2 / (len(pca_train) - 1)
+        scores = (query - offset) @ axes.T
+        q = np.sum((query - offset - scores @ axes) ** 2, axis=1)
+        t2 = np.sum(scores**2 / eigenvalues, axis=1)
+        return np.r_[eigenvalues, q, t2, 6][None, :]
+
+    for variant, query in (
+        ("heldout", pca_query),
+        ("translated-and-scaled", 100 * pca_query + 7),
+    ):
+        yield make_case(
+            "diagnostics.pca_reference_qc",
+            variant,
+            query,
+            "NumPy training-only SVD and held-out projection and reconstruction",
+            ("numpy",),
+            lambda query=query: frozen_pca(query),
+            {"n_components": 3},
+            target_domain=pca_train,
+            seed=12,
+            rtol=1e-10,
+            atol=0,
+        )
+
+    def population_events(x, mask, axis):
+        output = []
+        n, p = x.shape
+        for order in (1, 2):
+            derivative = np.diff(x, n=order, axis=1)
+            if axis is not None:
+                slope = np.diff(x, axis=1) / np.diff(axis)
+                derivative = (
+                    slope
+                    if order == 1
+                    else 2 * np.diff(slope, axis=1) / (axis[2:] - axis[:-2])
+                )
+            defined = np.ones((n, p - order), dtype=bool)
+            for offset in range(order + 1):
+                defined &= mask[:, offset : p - order + offset]
+            center = np.zeros(p - order)
+            scale = np.full(p - order, np.nan)
+            for column in range(p - order):
+                valid = derivative[defined[:, column], column]
+                if len(valid) >= 5:
+                    center[column] = np.median(valid)
+                    scale[column] = 1.4826 * np.median(np.abs(valid - center[column]))
+            evaluated = np.isfinite(scale)
+            floor = np.median(scale[evaluated])
+            events = (
+                defined
+                & evaluated
+                & (
+                    np.abs(derivative - center)
+                    > 8 * np.maximum(np.nan_to_num(scale), floor)
+                )
+            )
+            support = (defined & evaluated).sum(axis=1)
+            row_counts = events.sum(axis=1)
+            per_band = np.r_[0, events.sum(axis=0), np.zeros(order - 1)]
+            band_support = np.r_[
+                0, (defined & evaluated).sum(axis=0), np.zeros(order - 1)
+            ]
+            output.extend(
+                (
+                    support,
+                    per_band,
+                    band_support,
+                    row_counts[support > 0],
+                    row_counts[support > 0] / support[support > 0],
+                    [row_counts.sum(), support.sum(), row_counts.sum() / support.sum()],
+                )
+            )
+        return np.concatenate(output)[None, :]
+
+    for physical in (False, True):
+        rng = np.random.default_rng(1118)
+        x = np.cumsum(rng.normal(size=(30, 60)), axis=1)
+        x[[3, 9], [20, 41]] += 40
+        x[17, 30:] += 25
+        mask = rng.random(x.shape) > 0.05
+        mask[:-4, 50] = False
+        x[~mask] = 0.0
+        axis = np.geomspace(2500, 900, x.shape[1]) if physical else None
+        options = {"valid_mask": mask.ravel().astype(int).tolist()}
+        if axis is not None:
+            options.update({"axis_basis": "physical", "axis_values": axis.tolist()})
+        yield case(
+            "spectral_population_events_qc",
+            "physical" if physical else "index",
+            x,
+            "NumPy adjacent derivatives and independent masked population MAD",
+            lambda x=x, mask=mask, axis=axis: population_events(x, mask, axis),
+            options,
+            seed=1118,
+            atol=1e-14,
+        )
+
+    def reference_qc(query, reference):
+        coefficient = np.linalg.lstsq(
+            np.column_stack((np.ones(len(reference)), reference)), query.T, rcond=None
+        )[0]
+        offset, gain = coefficient
+        rms = np.sqrt(np.mean((query - reference) ** 2, axis=1))
+        residual = query - offset[:, None] - gain[:, None] * reference
+        residual_rms = np.sqrt(np.mean(residual**2, axis=1))
+        angle = np.arccos(
+            np.clip(
+                query
+                @ reference
+                / (np.linalg.norm(query, axis=1) * np.linalg.norm(reference)),
+                -1,
+                1,
+            )
+        )
+        return np.r_[
+            rms,
+            offset,
+            gain,
+            residual_rms,
+            angle,
+            np.quantile(rms, 0.95),
+            np.quantile(np.abs(offset), 0.95),
+        ][None, :]
+
+    for seed, cols in ((261, 7), (279, 13)):
+        rng = np.random.default_rng(seed)
+        ref = rng.uniform(0.1, 3.7, cols)
+        query = np.array([0.6, 1.2, 1.7, 2.4])[:, None] * ref
+        query += rng.normal(loc=0.3, scale=0.4, size=(len(query), cols))
+        yield make_case(
+            "diagnostics.spectral_reference_qc",
+            f"supplied-{cols}-bands",
+            query,
+            "NumPy least squares, quantiles and spectral angle",
+            ("numpy",),
+            lambda query=query, ref=ref: reference_qc(query, ref),
+            {"reference_mode": "supplied"},
+            target_domain=ref[None, :],
+            seed=seed,
+            rtol=0,
+            atol=1e-14,
+        )
+
+    def shap(query, background, coefficients, intercept, groups):
+        reference = background.mean(axis=0)
+        phi = (query - reference)[:, :, None] * coefficients[None, :, :]
+        if groups:
+            phi = np.stack(
+                [
+                    phi[:, np.array(groups) == g].sum(axis=1)
+                    for g in sorted(set(groups))
+                ],
+                axis=1,
+            )
+        expected = np.tile(reference @ coefficients + intercept, (len(query), 1))
+        predicted = query @ coefficients + intercept
+        return np.r_[phi.ravel(), expected.ravel(), predicted.ravel()][None, :]
+
+    for seed, n_outputs, groups in ((3, 1, []), (8, 2, [0, 0, 1, 2, 2, 3])):
+        rng = np.random.default_rng(seed)
+        query = rng.normal(size=(4, 6))
+        background = rng.laplace(size=(7, 6))
+        coefficients = rng.normal(size=(query.shape[1], n_outputs))
+        intercept = rng.normal(size=n_outputs)
+        yield make_case(
+            "diagnostics.explain.linear_shap",
+            "grouped-two-output" if groups else "per-feature",
+            query,
+            "Independent affine contributions from background column means",
+            ("numpy",),
+            lambda query=query, background=background, coefficients=coefficients, intercept=intercept, groups=groups: (
+                shap(query, background, coefficients, intercept, groups)
+            ),
+            {
+                "intercept": intercept.tolist(),
+                "feature_group": groups,
+                "n_groups": len(set(groups)) if groups else query.shape[1],
+            },
+            target=coefficients,
+            target_domain=background,
+            seed=seed,
+            rtol=0,
+            atol=1e-12,
+        )
+
 
 def pack_moments(result):
     fields = (
@@ -768,6 +1068,100 @@ def binding(method, x, target, params, target_domain=None):
             "procrustes_disparity",
         )
         return np.array([[result[name] for name in fields]])
+    if method == "diagnostics.explain.linear_shap":
+        from n4m.explain import linear_shap
+
+        result = linear_shap(
+            x,
+            target,
+            reference=target_domain.mean(axis=0),
+            intercept=params["intercept"],
+            feature_group=params["feature_group"] or None,
+        )
+        return np.r_[
+            result.attributions.ravel(),
+            result.expected.ravel(),
+            result.predictions.ravel(),
+        ][None, :]
+    if method == "diagnostics.factor_association_exact":
+        return np.array(
+            [
+                diagnostics.factor_association_exact(
+                    params["groups"],
+                    target,
+                    categorical=params["categorical"],
+                    max_arrangements=params["max_arrangements"],
+                )
+            ]
+        )
+    if method in (
+        "diagnostics.local_density",
+        "diagnostics.pca_reference_qc",
+        "diagnostics.spectral_events_qc",
+        "diagnostics.spectral_noise_proxy",
+        "diagnostics.spectral_population_events_qc",
+        "diagnostics.spectral_reference_qc",
+    ):
+        from n4m.roles import method_class
+
+        extra = {} if target_domain is None else {"X_target": target_domain}
+        result = method_class(method)(**params).run(x, **extra)
+        if method == "diagnostics.local_density":
+            fields = ["lof_status"]
+            if np.any(np.asarray(result["lof_status"]) == 0):
+                fields.extend(("lof_values", "effective_neighbors"))
+        elif method == "diagnostics.pca_reference_qc":
+            fields = (
+                "eigenvalues",
+                "pca_q_values",
+                "pca_t2_values",
+                "exact_full_moments_status",
+            )
+        elif method == "diagnostics.spectral_events_qc":
+            fields = (
+                "jump_count_values",
+                "spike_count_values",
+                "global_jump_count",
+                "global_spike_count",
+                "global_jump_fraction",
+                "global_spike_fraction",
+                "declared_clip_count_status",
+            )
+        elif method == "diagnostics.spectral_population_events_qc":
+            fields = tuple(
+                field
+                for kind in ("jump", "spike")
+                for field in (
+                    f"{kind}_eligible_counts",
+                    f"{kind}_band_counts",
+                    f"{kind}_band_evaluated",
+                    f"{kind}_count_values",
+                    f"{kind}_fraction_values",
+                    f"global_{kind}_count",
+                    f"global_{kind}_eligible",
+                    f"global_{kind}_fraction",
+                )
+            )
+        elif method == "diagnostics.spectral_reference_qc":
+            fields = (
+                "rms_values",
+                "affine_offset_values",
+                "affine_gain_values",
+                "affine_residual_rms_values",
+                "sam_values",
+                "rms_p95",
+                "affine_abs_offset_p95",
+            )
+        else:
+            fields = (
+                "noise_sigma_values",
+                "global_noise_sigma",
+                "global_signal_noise_ratio",
+                "global_signal_noise_db",
+            )
+        return np.concatenate([np.asarray(result[field]).ravel() for field in fields])[
+            None, :
+        ]
     if method == "diagnostics.adjusted_rand_index":
         return np.array(
             [[diagnostics.adjusted_rand_index(params["labels_a"], params["labels_b"])]]
