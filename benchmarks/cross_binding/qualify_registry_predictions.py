@@ -48,6 +48,25 @@ from benchmarks.parity_timing.registry import (
     _OplsRoplsReference,
 )
 
+ARTIFACT = "registry-heldout-evidence-v1.json"
+PROFILE = "direct-c-abi-registry-heldout-v1"
+R_PINS = {"pls": "2.8-5", "mass": "7.3-60.0.1", "kernlab": "0.9-33", "ropls": "1.34.0"}
+PROFILE_IDS = {
+    "models.regularized.ridge": "linear_witness_v1",
+    "models.pls.pls_fit_simple": "scaled_pls1_held_out_v1",
+}
+
+
+def source_hashes() -> dict:
+    return {
+        path.relative_to(REPO).as_posix(): digest(path.read_bytes())
+        for path in (
+            Path(__file__).resolve(),
+            SOURCE,
+            Path(registry.__file__).resolve(),
+        )
+    }
+
 
 @dataclass(frozen=True)
 class Case:
@@ -384,6 +403,38 @@ def classification_cases():
             )
 
 
+def cases():
+    yield from linear_cases()
+    yield from latent_regression_cases()
+    yield from classification_cases()
+
+
+def case_inputs(case: Case) -> dict:
+    inputs = {"x_train": case.train, "x_eval": case.evaluate}
+    if case.target is not None:
+        inputs["y_train"] = case.target
+    if case.labels is not None:
+        inputs["labels_train"] = case.labels
+    if case.sample_weights is not None:
+        inputs["sample_weights_train"] = case.sample_weights
+    return inputs
+
+
+def case_id(case: Case) -> str:
+    return f"{case.method}/{case.scenario}"
+
+
+def comparison(case: Case) -> dict:
+    rule = {"metric": "rmse_rel", "tolerance": case.tolerance}
+    if case.elementwise:
+        rule = {
+            "metric": "elementwise_allclose",
+            "rtol": case.tolerance,
+            "atol": case.tolerance,
+        }
+    return {"left": "native_c_abi", "right": "reference", **rule}
+
+
 def run_case(
     case: Case,
     probe: Path,
@@ -392,19 +443,17 @@ def run_case(
     version: str,
     versions: dict,
     out: Path,
+    library_sha256: str,
 ) -> dict:
-    inputs = {"x_train": case.train, "x_eval": case.evaluate}
-    if case.target is not None:
-        inputs["y_train"] = case.target
-    if case.labels is not None:
-        inputs["labels_train"] = case.labels
-    if case.sample_weights is not None:
-        inputs["sample_weights_train"] = case.sample_weights
+    inputs = case_inputs(case)
     cell = {
         "method": case.method,
         "operation": f"fit_{case.role}",
+        "source_kind": "independent_reference",
+        "canonical_reference": "reference",
+        "profile_id": PROFILE_IDS.get(case.method),
         "scenario": {
-            "id": case.scenario,
+            "id": case_id(case),
             "seed": case.seed,
             "generator": "numpy PCG64",
             "fit_scope": "training rows only",
@@ -418,6 +467,8 @@ def run_case(
             "native_c_abi": {
                 "language": "C++",
                 "kind": "standalone_c_abi",
+                "library_revision": revision,
+                "library_sha256": library_sha256,
                 "symbols": ["n4m_estimator_fit", f"n4m_estimator_{case.role}"],
             },
             "reference": {
@@ -482,12 +533,10 @@ def run_case(
     metrics = reference_parity(actual, expected, case.tolerance)
     max_abs = float(np.max(np.abs(actual - expected)))
     passed = metrics.ok
-    tolerance = {"rmse_rel": case.tolerance}
     if case.elementwise:
         passed = bool(
             np.allclose(actual, expected, rtol=case.tolerance, atol=case.tolerance)
         )
-        tolerance = {"rtol": case.tolerance, "atol": case.tolerance}
 
     try:
         predict(case.evaluate[:, :-1])
@@ -500,6 +549,7 @@ def run_case(
         refusal = {
             "status": "pass" if correct else "fail",
             "reason": detail,
+            "returncode": error.returncode,
             "expected_abi_status": "N4M_ERR_SHAPE_MISMATCH (3)",
             "query": store_array(out, case.evaluate[:, :-1]),
         }
@@ -511,7 +561,9 @@ def run_case(
             "rmse_rel": metrics.rmse_rel,
             "max_abs": max_abs,
         },
-        "tolerance": tolerance,
+        "comparisons": [
+            {**comparison(case), "status": "pass" if passed else "divergence"}
+        ],
         "wrong_width_refusal": refusal,
     }
 
@@ -548,14 +600,8 @@ def main() -> int:
         parser.error(
             f"The Python reference environment differs from the lock: {versions}"
         )
-    r_pins = {
-        "pls": "2.8-5",
-        "mass": "7.3-60.0.1",
-        "kernlab": "0.9-33",
-        "ropls": "1.34.0",
-    }
-    r_packages = {name: R_PACKAGE_VERSIONS.get(name) for name in r_pins}
-    if r_packages != r_pins:
+    r_packages = {name: R_PACKAGE_VERSIONS.get(name) for name in R_PINS}
+    if r_packages != R_PINS:
         parser.error(
             f"The R reference environment differs from the catalog pins: {r_packages}"
         )
@@ -586,28 +632,30 @@ def main() -> int:
             "R": r_version,
         },
     }
-    cases = [*linear_cases(), *latent_regression_cases(), *classification_cases()]
+    library_sha256 = digest(library.read_bytes())
     cells = [
-        run_case(case, probe, library, revision, version, case_versions, args.out)
-        for case in cases
+        run_case(
+            case,
+            probe,
+            library,
+            revision,
+            version,
+            case_versions,
+            args.out,
+            library_sha256,
+        )
+        for case in cases()
     ]
     report = {
         "schema_version": 1,
-        "profile": "direct-c-abi-registry-heldout-v1",
+        "profile": PROFILE,
         "release_sha": revision,
         "source_dirty": source_dirty,
-        "source_sha256": {
-            path.relative_to(REPO).as_posix(): digest(path.read_bytes())
-            for path in (
-                Path(__file__).resolve(),
-                SOURCE,
-                Path(registry.__file__).resolve(),
-            )
-        },
+        "source_sha256": source_hashes(),
         "native_build": {
             "platform": platform.platform(),
             "library": str(library),
-            "library_sha256": digest(library.read_bytes()),
+            "library_sha256": library_sha256,
             "binary": str(probe),
             "binary_sha256": digest(probe.read_bytes()),
             "version": version,
@@ -617,7 +665,7 @@ def main() -> int:
         "cells": cells,
     }
     args.out.mkdir(parents=True, exist_ok=True)
-    path = args.out / "registry-heldout-evidence-v1.json"
+    path = args.out / ARTIFACT
     path.write_text(
         json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )
