@@ -4381,16 +4381,52 @@ selected <- union_columns(head(order(-count, all_intervals), {self._top_k}))
 """
 
 
-class _VipSpaPlsReference(_PlsMaskReference):
+class _SpaProjectionPlsReference(_PlsMaskReference):
+    """Expand a supplied starting feature by residual projection norms."""
+
+    def __init__(self, n_components: int, top_k: int):
+        super().__init__(n_components)
+        self._top_k = int(top_k)
+
+    def _r_projection(self) -> str:
+        return f"""
+for (step in seq_len(min({self._top_k} - 1L, length(eligible)))) {{
+  residual <- qr.resid(qr(Z[, selected, drop=FALSE], tol=.Machine$double.eps),
+                       Z[, eligible, drop=FALSE])
+  pick <- which.max(colSums(residual^2))
+  selected <- c(selected, eligible[pick])
+  eligible <- eligible[-pick]
+}}
+"""
+
+
+class _SpaPathPlsReference(_SpaProjectionPlsReference):
+    """Start at the strongest coefficient and expand on standardized features."""
+
+    notes = ("R SIMPLS coefficient magnitudes initialize the search. Independent QR "
+             "projections on sample-standardized columns select the remaining features.")
+
+    def _r_selection(self) -> str:
+        return f"""
+fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
+magnitude <- apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))), 1L, max)
+selected <- which.max(magnitude)
+eligible <- setdiff(seq_len(ncol(X)), selected)
+sd <- apply(X, 2L, stats::sd)
+Z <- scale(X, scale=ifelse(sd > .Machine$double.eps, sd, 1))
+{self._r_projection()}
+"""
+
+
+class _VipSpaPlsReference(_SpaProjectionPlsReference):
     """Use R SIMPLS VIP and QR projections on the uncentered candidate columns."""
 
     notes = ("R pls::simpls.fit with normalized SIMPLS projection weights. SPA starts "
              "at maximum VIP and chooses the largest raw residual projection norm.")
 
     def __init__(self, n_components: int, vip_threshold: float, top_k: int):
-        super().__init__(n_components)
+        super().__init__(n_components, top_k)
         self._threshold = float(vip_threshold)
-        self._top_k = int(top_k)
 
     def _r_selection(self) -> str:
         return f"""
@@ -4400,12 +4436,8 @@ energy <- colSums(fit$scores^2) * colSums(fit$Yloadings^2)
 vip <- as.numeric(sqrt(ncol(X) * (weights^2 %*% energy) / sum(energy)))
 selected <- which.max(vip)
 eligible <- setdiff(which(vip > {self._threshold}), selected)
-for (step in seq_len(min({self._top_k} - 1L, length(eligible)))) {{
-  residual <- qr.resid(qr(X[, selected, drop=FALSE]), X[, eligible, drop=FALSE])
-  pick <- which.max(colSums(residual^2))
-  selected <- c(selected, eligible[pick])
-  eligible <- eligible[-pick]
-}}
+Z <- X
+{self._r_projection()}
 """
 
 
@@ -4569,17 +4601,14 @@ for (step in seq_len(steps)) {{
 """
 
 
-class _ShavingPlsReference(_ValidationPlsReference):
-    """Match the coefficient criterion, fractional removal and CV selection."""
+class _PruningPlsReference(_ValidationPlsReference):
+    """Select the minimum validation error along a coefficient pruning path."""
 
-    notes = ("R pls::simpls.fit with coefficient-magnitude trimming and pooled "
-             "validation error along the prescribed shaving path.")
-
-    def __init__(self, n_components: int, n_steps: int, min_features: int, shave_fraction: float):
+    def __init__(self, n_components: int, n_steps: int, min_features: int, remove: str):
         super().__init__(n_components)
         self._steps = int(n_steps)
         self._minimum = int(min_features)
-        self._fraction = float(shave_fraction)
+        self._remove = remove
 
     def _r_search(self) -> str:
         return f"""
@@ -4591,14 +4620,125 @@ for (step in seq_len({self._steps})) {{
     selected <- active
     best <- error
   }}
-  remove <- min(ceiling(length(active) * {self._fraction}), length(active) - {self._minimum})
+  remove <- min({self._remove}, length(active) - {self._minimum})
   if (remove <= 0L || step == {self._steps}) break
   fit <- pls::simpls.fit(X[, active, drop=FALSE], Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
   B <- matrix(fit$coefficients[, , {self._k}], nrow=length(active))
   importance <- apply(abs(B), 1L, max)
-  dropped <- head(order(importance, -active), remove)
-  active <- active[-dropped]
+  active <- active[-head(order(importance, -active), remove)]
 }}
+"""
+
+
+class _ShavingPlsReference(_PruningPlsReference):
+    """Match the coefficient criterion, fractional removal and CV selection."""
+
+    notes = ("R pls::simpls.fit with coefficient-magnitude trimming and pooled "
+             "validation error along the prescribed shaving path.")
+
+    def __init__(self, n_components: int, n_steps: int, min_features: int, shave_fraction: float):
+        super().__init__(n_components, n_steps, min_features,
+                         f"ceiling(length(active) * {float(shave_fraction)})")
+
+
+class _RepPathPlsReference(_PruningPlsReference):
+    """Use repeated fixed-count elimination with independent R PLS."""
+
+    notes = ("R SIMPLS coefficients rank the variables on the current subset. "
+             "The first minimum validation error along the fixed-count removal path wins.")
+
+    def __init__(self, n_components: int, n_steps: int, min_features: int, remove_count: int):
+        super().__init__(n_components, n_steps, min_features, str(int(remove_count)))
+
+
+class _IpwPathPlsReference(_ValidationPlsReference):
+    """Evaluate the damped normalized coefficient weighting path."""
+
+    notes = ("R SIMPLS coefficients drive damped weights with a common floor. "
+             "Contiguous-fold validation selects the first minimum-error top-k mask.")
+
+    def __init__(self, n_components: int, n_iterations: int, top_k: int,
+                 damping: float, weight_floor: float):
+        super().__init__(n_components)
+        self._iterations = int(n_iterations)
+        self._top_k = int(top_k)
+        self._damping = float(damping)
+        self._floor = float(weight_floor)
+
+    def _r_search(self) -> str:
+        return f"""
+fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
+magnitude <- apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))), 1L, max)
+weight <- rep(1, ncol(X))
+best <- Inf
+for (iteration in seq_len({self._iterations})) {{
+  score <- magnitude * weight
+  weight <- pmax({self._floor}, {self._damping} * weight + (1 - {self._damping}) * score / max(score))
+  weight <- weight / max(weight)
+  candidate <- sort(head(order(-weight, seq_along(weight)), {self._top_k}))
+  error <- candidate_sse(candidate)
+  if (error < best) {{
+    selected <- candidate
+    best <- error
+  }}
+}}
+"""
+
+
+class _StThresholdPlsReference(_ValidationPlsReference):
+    """Choose among explicit thresholds on normalized SIMPLS coefficients."""
+
+    notes = ("R SIMPLS coefficient magnitudes are normalized by their maximum. "
+             "The shared threshold grid and validation rule select the subset.")
+
+    def __init__(self, n_components: int, thresholds, min_selected: int):
+        super().__init__(n_components)
+        self._thresholds = ", ".join(str(float(value)) for value in thresholds)
+        self._minimum = int(min_selected)
+
+    def _r_search(self) -> str:
+        return f"""
+fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
+magnitude <- apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))), 1L, max)
+normalized <- magnitude / max(magnitude)
+fallback <- head(order(-normalized, seq_along(normalized)), {self._minimum})
+candidates <- lapply(c({self._thresholds}), function(cutoff) {{
+  cols <- which(normalized >= cutoff)
+  if (length(cols) < {self._minimum}) sort(fallback) else cols
+}})
+selected <- candidates[[which.min(vapply(candidates, candidate_sse, numeric(1L)))]]
+"""
+
+
+class _T2WeightPlsReference(_ValidationPlsReference):
+    """Use R Hotelling weight distances, beta limits and held-out selection."""
+
+    notes = ("R SIMPLS projection weights, covariance, and qbeta limits. "
+             "The rounded weight distances define candidates selected by shared validation folds.")
+
+    def __init__(self, n_components: int, alpha_thresholds, min_selected: int):
+        super().__init__(n_components)
+        self._alphas = ", ".join(str(float(value)) for value in alpha_thresholds)
+        self._minimum = int(min_selected)
+
+    def _r_search(self) -> str:
+        return f"""
+fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE)
+weights <- fit$projection[, colSums(abs(fit$projection)) > 0, drop=FALSE]
+directions <- ncol(weights)
+round2 <- function(values) round(100 * values) / 100
+distance <- if (directions > 0L)
+  round2(mahalanobis(weights, colMeans(weights), cov(weights))) else rep(0, ncol(X))
+fallback <- head(order(-distance, seq_along(distance)), {self._minimum})
+p <- ncol(X)
+candidates <- lapply(c({self._alphas}), function(alpha) {{
+  limit <- if (directions > 0L)
+    round2((p - 1)^2 / p * qbeta(alpha, directions / 2, (p - directions - 1) / 2,
+                                lower.tail=FALSE)) else 0
+  cols <- which(distance > limit)
+  if (length(cols) < {self._minimum}) fallback else cols
+}})
+selected <- candidates[[which.min(vapply(candidates, candidate_sse, numeric(1L)))]]
 """
 
 
@@ -8926,12 +9066,12 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
         python_reference=None,
-        r_reference=(lambda **kw: _SpaPlsReference(
+        r_reference=lambda **kw: _SpaPathPlsReference(kw["n_components"], kw["top_k"]),
+        extra_references=(("plsvarsel", (lambda **kw: _SpaPlsReference(
             n_components=kw["n_components"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None)),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R plsVarSel SPA; native projection and candidate-search conventions differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="cars_select",
@@ -9057,32 +9197,13 @@ METHODS: list[MethodSpec] = [
                       "alpha_thresholds": np.array([0.1, 0.05, 0.01]),
                       "min_selected": 4},
         python_reference=None,
-        r_reference=(lambda **kw: _T2PlsReference(
+        r_reference=lambda **kw: _T2WeightPlsReference(
+            kw["n_components"], kw["alpha_thresholds"], kw["min_selected"]),
+        extra_references=(("plsvarsel", (lambda **kw: _T2PlsReference(
             n_components=kw["n_components"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None)),),
         prediction_key="mask",
-        # Mask selector: gated on Jaccard set-overlap by the orchestrator
-        # (orchestrator.py compute_parity, prediction_key=='mask'), NOT on
-        # rmse_rel_tol. This value is therefore vestigial; kept at a wide
-        # sentinel only so any non-mask consumer never mis-flags the mask.
-        rmse_rel_tol=2.0,
-        notes=("R `plsVarSel::T2_pls` (Mehmood 2016) Hotelling-T² "
-               "loading-weight selection, called with train=test so it "
-               "matches pls4all's single-training-set selector. VERIFIED "
-               "IDENTICAL where it matters: pls4all's per-feature T², the "
-               "UCL = ((p-1)^2/p)*qbeta(1-alpha, a/2, (p-a-1)/2), the "
-               "sample covariance over features (/(p-1)), the t2>ucl "
-               "threshold, the top-k floor fallback, and the min-CV-error "
-               "alpha pick are all bit-identical to plsVarSel t2_calc / "
-               "T2_pls. The residual mask divergence is an UPSTREAM PLS "
-               "loading-weight convention difference: plsVarSel computes "
-               "T² from R `pls::plsr` `loading.weights` (== sklearn "
-               "`x_weights_`), while pls4all computes T² from the fitted "
-               "model's `weights_w`; on borderline features near the UCL "
-               "the two select slightly different sets (Jaccard ~0.7–1.0; "
-               "both capture the true signal). Both are valid T²-PLS "
-               "selectors. Gated on Jaccard via the orchestrator "
-               "SELECTION_DIVERGENCE_ALLOWLIST."),
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="wvc_select",
@@ -9157,7 +9278,7 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="rep_select",
-        description="REP-PLS repeated VIP selection (§18 Phase 5s)",
+        description="REP-PLS repeated coefficient pruning (§18 Phase 5s)",
         pls4all_fn=_rep_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 3, "n_steps": 9,
@@ -9165,15 +9286,16 @@ METHODS: list[MethodSpec] = [
                       "rep_ratio": 0.5, "rep_vip_threshold": 0.5,
                       "rep_repeats": 3},
         python_reference=None,
-        r_reference=(lambda **kw: _RepPlsReference(
+        r_reference=lambda **kw: _RepPathPlsReference(
+            kw["n_components"], kw["n_steps"], kw["min_features"], kw["remove_count"]),
+        extra_references=(("plsvarsel", (lambda **kw: _RepPlsReference(
             n_components=kw["n_components"],
             ratio=kw["rep_ratio"],
             vip_threshold=kw["rep_vip_threshold"],
             n_repeats=kw["rep_repeats"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None)),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R plsVarSel REP; elimination paths and fold construction differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="ipw_select",
@@ -9184,12 +9306,13 @@ METHODS: list[MethodSpec] = [
                       "top_k": 4, "damping": 0.5,
                       "weight_floor": 0.01},
         python_reference=None,
-        r_reference=(lambda **kw: _IpwPlsReference(
+        r_reference=lambda **kw: _IpwPathPlsReference(
+            kw["n_components"], kw["n_iterations"], kw["top_k"], kw["damping"], kw["weight_floor"]),
+        extra_references=(("plsvarsel", (lambda **kw: _IpwPlsReference(
             n_components=kw["n_components"], n_iterations=kw["n_iterations"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None)),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R plsVarSel IPW; native weighting, selection and CV conventions differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="st_select",
@@ -9200,13 +9323,14 @@ METHODS: list[MethodSpec] = [
                       "thresholds": np.array([0.1, 0.05, 0.01]),
                       "min_selected": 5},
         python_reference=None,
-        r_reference=(lambda **kw: _StplsReference(
+        r_reference=lambda **kw: _StThresholdPlsReference(
+            kw["n_components"], kw["thresholds"], kw["min_selected"]),
+        extra_references=(("plsvarsel", (lambda **kw: _StplsReference(
             n_components=kw["n_components"],
             min_selected=kw["min_selected"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None)),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R plsVarSel ST; native threshold and fold conventions differ.",
+        rmse_rel_tol=0.0,
     ),
     # ---- §19 Phase 50+ numerical methods (ECR / IRIV / IRF) ----
     MethodSpec(
@@ -9465,6 +9589,7 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             "wvc_threshold_select", "stability_select", "uve_select", "emcuve_select",
             "randomization_select", "cars_select", "pso_select", "ga_select", "vissa_select",
             "random_frog_select", "irf_select", "vip_spa_select", "scars_select", "iriv_select",
+            "spa_select", "rep_select", "ipw_select", "st_select", "t2_select",
         }:
             out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
         elif method.name in {"pls_lda", "pls_qda", "pls_logistic"} and ref["role"] == "sklearn":

@@ -256,3 +256,11 @@ IRIV compares the same balanced variable masks with R SIMPLS and tie-adjusted
 Mann–Whitney ranks. The original libPLS Random Frog, IRF and IRIV run as
 diagnostics, using their own latent-component and validation policies.
 Original libPLS IRIV also performs a final backward-elimination stage.
+
+For SPA, the matched reference combines R SIMPLS coefficients and QR residual
+projections on standardized features. REP removes a fixed number of weak
+coefficients. IPW repeats its damped coefficient weighting with a prescribed
+floor. ST evaluates normalized coefficient cutoffs, and T² uses R covariance
+distances and beta quantiles on the SIMPLS weight rows. These profiles use
+shared validation folds when selecting among candidates. The original
+plsVarSel procedures remain measured diagnostics.

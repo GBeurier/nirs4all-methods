@@ -365,14 +365,26 @@
       }
     },
     "ipw_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R SIMPLS coefficients drive damped weights with a common floor. Contiguous-fold validation selects the first minimum-error top-k mask.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::ipw_pls` — iterative predictor weighting with the RC filter.",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -1012,14 +1024,26 @@
       }
     },
     "rep_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R SIMPLS coefficients rank the variables on the current subset. The first minimum validation error along the fixed-count removal path wins.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::rep_pls` — repeated VIP-thresholded variable selection.",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -1142,14 +1166,26 @@
       }
     },
     "spa_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R SIMPLS coefficient magnitudes initialize the search. Independent QR projections on sample-standardized columns select the remaining features.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::spa_pls` — Successive Projections Algorithm.",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -1198,14 +1234,26 @@
       }
     },
     "st_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R SIMPLS coefficient magnitudes are normalized by their maximum. The shared threshold grid and validation rule select the subset.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::stpls` (Sæbø et al. 2008) — soft-threshold PLS variable selection. We sweep the shrink parameter and pick the most aggressive shrinkage that still keeps ≥ `min_selected` features non-zero (mirrors pls4all's min-selected guard).",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -1234,14 +1282,26 @@
       }
     },
     "t2_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R SIMPLS projection weights, covariance, and qbeta limits. The rounded weight distances define candidates selected by shared validation folds.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::T2_pls` — Hotelling T² loading-weight selection. Same idea as pls4all's T2_select.",
-        "quality": "qualitative",
-        "role": "r",
-        "tolerance": 2.0,
+        "quality": "strict",
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -1432,6 +1492,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "b99ff61b71d3596f2e83a1c990e9fe35eddc2f4e5ad4dbabf2016c761795ea99"
+    "sha256": "51bf9ff6338aadf1ce0fb472d80de729dcfea6262f3cec458cd4186c18d6caab"
   }
 }
