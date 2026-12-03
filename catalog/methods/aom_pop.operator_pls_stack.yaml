@@ -21,6 +21,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The original stack combines twelve operator-specific supervised score projections and a Ridge head; all fold-local transformations and head fits are evaluated independently."
   fixtures: []
   tolerance_row: "n4m/AOM-operator-PLS-stack-native-contract"
   divergence_id: null
@@ -35,6 +38,14 @@ parity:
       output: "Selected candidate attains the minimum reported CV objective; raw-space and stack-space predictions replay."
       metric: "Exact selected index. Absolute and relative tolerances 1e-10 for stack replay and 1e-8 for folded replay."
       test: "bindings/python/tests/test_moment_model_wrappers.py:test_native_aom_operator_pls_stack_compact_contract"
+    - id: "materialized_fold_oracle_v1"
+      operation: "fit_predict"
+      kind: "analytic_original"
+      reference: "NumPy QR and SciPy filters independently construct the twelve compact views. Fold-local scikit-learn StandardScaler, PLSRegression.transform and Ridge supply the score-stack oracle."
+      scenario: "Full compact twelve-view bank, two component counts and two penalties, with fold-dispersion and train-validation gap penalties. Both 28x12 and 34x15 calibration matrices are tested."
+      output: "Complete four-spec ranking criterion, exact winner, out-of-fold predictions, and folded predictions on five held-out queries."
+      metric: "Absolute and relative tolerance 2e-8."
+      test: "bindings/python/tests/test_catalog_aom_campaign_references.py:test_operator_pls_stack_compact_external_oracle"
 bench:
   bench_id: "aom_pop.operator_pls_stack"
   registry_entry: "benchmarks/cross_binding/bench_aom_operator_pls_stack_timing.py"

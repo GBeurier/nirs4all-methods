@@ -22,6 +22,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "This staged workflow merges overlapping strict operator and model grids before exact cross-validation, with offline audit isolated from model selection."
   fixtures: []
   tolerance_row: "n4m/AOM-staged-chain-campaign-contract"
   divergence_id: null
@@ -36,6 +39,14 @@ parity:
       output: "The audit is emitted only when requested and the selected chain, head, parameter and CV score are invariant."
       metric: "Exact selected chain and hyperparameters; absolute and relative score tolerance 1e-12."
       test: "bindings/python/tests/test_aom_staged_campaign.py:test_staged_campaign_audit_is_offline_only_and_does_not_drive_selection"
+    - id: "materialized_fold_oracle_v1"
+      operation: "select"
+      kind: "analytic_original"
+      reference: "SciPy zero-padded cross-correlation and independently refit scikit-learn Ridge and PLSRegression on each explicit train fold."
+      scenario: "Two overlapping stage grids with identity and finite-difference views, producing six distinct Ridge and PLS refits. An audit partition has deliberately unrelated labels. Both 28x12 and 34x15 calibration matrices are tested."
+      output: "Exact deduplicated refit identities and winner, full training and out-of-fold predictions, and pooled RMSE for each candidate."
+      metric: "Absolute and relative tolerance 2e-8."
+      test: "bindings/python/tests/test_catalog_aom_campaign_references.py:test_staged_campaign_external_fold_oracles"
 bench:
   bench_id: "aom_pop.aom_staged_chain_campaign"
   registry_entry: "benchmarks/cross_binding/bench_aom_staged_chain_campaign_timing.py"

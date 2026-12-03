@@ -21,6 +21,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The original HPO routine crosses a fixed strict-linear bank with Ridge and PLS heads, ranks by mean fold RMSE, and refits the winner."
   fixtures: []
   tolerance_row: "n4m/AOM-robust-HPO-native-smoke"
   divergence_id: null
@@ -35,6 +38,14 @@ parity:
       output: "The compact Ridge/PLS search returns a raw-space affine representation that reproduces every native reported training prediction."
       metric: "Absolute and relative tolerance 1e-8."
       test: "bindings/python/tests/test_moment_model_wrappers.py:test_native_aom_robust_hpo_reusable_input_coefficients"
+    - id: "materialized_fold_oracle_v1"
+      operation: "fit_predict"
+      kind: "analytic_original"
+      reference: "NumPy QR and SciPy filters construct all twelve compact views. scikit-learn KFold, Ridge and PLSRegression independently score the full candidate matrix."
+      scenario: "Compact bank, four Ridge penalties, three PLS component counts, and default contiguous three- and four-fold splits. Both 28x12 and 34x15 calibration matrices are tested."
+      output: "Exact 84-candidate grid and selected chain, head, and parameter, all mean-fold RMSE values, and five held-out predictions through the folded coefficients."
+      metric: "Absolute and relative tolerance 2e-8."
+      test: "bindings/python/tests/test_catalog_aom_campaign_references.py:test_robust_hpo_compact_bank_external_oracle"
 bench:
   bench_id: "aom_pop.robust_hpo"
   registry_entry: "benchmarks/cross_binding/bench_aom_robust_hpo_timing.py"

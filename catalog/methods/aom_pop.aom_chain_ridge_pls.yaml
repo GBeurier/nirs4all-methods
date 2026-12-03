@@ -22,6 +22,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "A strict-linear preprocessing and Ridge-PLS selection profile. NumPy, SciPy and scikit-learn independently evaluate the selected composition and the complete named grid."
   fixtures: []
   tolerance_row: "n4m/AOM-chain-Ridge-PLS-python-contract"
   divergence_id: null
@@ -36,6 +39,14 @@ parity:
       output: "Predictions equal X times input coefficients plus intercept and fold IDs are preserved."
       metric: "Allclose at 1e-8 absolute and relative for the folded affine identity; exact fold IDs."
       test: "bindings/python/tests/test_moment_model_wrappers.py:test_native_aom_chain_ridge_pls_function_replays_input_coefficients"
+    - id: "materialized_fold_oracle_v1"
+      operation: "fit_predict"
+      kind: "analytic_original"
+      reference: "SciPy zero-padded cross-correlation and scikit-learn PLSRegression on ridge-augmented training rows, applying the coefficients with the original training means."
+      scenario: "Two strict linear views, component counts 1 and 2, penalties 0 and 0.6, and explicit disjoint folds. Both 28x12 and 34x15 calibration matrices are tested."
+      output: "All eight pooled out-of-fold RMSE values, the selected candidate, its out-of-fold predictions, and predictions for five independent spectra."
+      metric: "Absolute and relative tolerance 2e-8."
+      test: "bindings/python/tests/test_catalog_aom_campaign_references.py:test_chain_ridge_pls_external_fold_oracle"
 bench:
   bench_id: "aom_pop.aom_chain_ridge_pls"
   registry_entry: "benchmarks/cross_binding/bench_aom_chain_ridge_pls_timing.py"

@@ -21,6 +21,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "This original blend combines strict linear preprocessing and Ridge candidates with an explicitly regularized training-only simplex weighting objective."
   fixtures: []
   tolerance_row: "n4m/AOM-ridge-blender-native-contract"
   divergence_id: null
@@ -35,6 +38,14 @@ parity:
       output: "Nonnegative weights with unit sum, exact reported fold IDs, and both candidate combinations replay."
       metric: "Absolute and relative tolerances 1e-12 for weight sum and 1e-10 for weighted predictions."
       test: "bindings/python/tests/test_moment_model_wrappers.py:test_native_aom_ridge_blender_compact_contract"
+    - id: "materialized_fold_oracle_v1"
+      operation: "fit_predict"
+      kind: "analytic_original"
+      reference: "NumPy and SciPy generate the compact operator bank, scikit-learn Ridge supplies every fold-local base prediction, and SciPy SLSQP independently solves the simplex-constrained blend objective."
+      scenario: "Twelve strict views, two Ridge penalties, positive blend regularization, and explicit train-validation fold IDs. Both 28x12 and 34x15 calibration matrices are tested."
+      output: "Every base out-of-fold prediction, simplex weights and objective, blended out-of-fold predictions, and five independent held-out predictions."
+      metric: "Absolute and relative tolerance 2e-8. Ridge-blender weights and final predictions use 3e-7."
+      test: "bindings/python/tests/test_catalog_aom_campaign_references.py:test_ridge_blender_compact_external_oracle"
 bench:
   bench_id: "aom_pop.ridge_blender"
   registry_entry: "benchmarks/cross_binding/bench_aom_ridge_blender_timing.py"

@@ -22,6 +22,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The original exact-refit workflow selects among a prescreened union of strict chains and regression heads. Independent materialized regressions check the retained grid."
   fixtures: []
   tolerance_row: "n4m/AOM-chain-screen-refit-contract"
   divergence_id: null
@@ -36,6 +39,14 @@ parity:
       output: "Selected exact-refit score equals the minimum retained exact-refit score; optimized preset agrees with its explicitly configured campaign."
       metric: "Exact selected-score comparison and exact equality of retained route records."
       test: "bindings/python/tests/test_moment_model_wrappers.py:test_aom_moment_screen_refit_campaign_fast_defaults_match_explicit_campaign"
+    - id: "materialized_fold_oracle_v1"
+      operation: "select"
+      kind: "analytic_original"
+      reference: "SciPy zero-padded cross-correlation and fold-local scikit-learn Ridge or PLSRegression, scored by pooled RMSE."
+      scenario: "Identity and finite-difference views, two Ridge penalties and one PLS component count, with six retained candidates under the GCV-proxy screen. Both 28x12 and 34x15 calibration matrices are tested."
+      output: "Exact retained candidate identities and winner, all six refit RMSE values, train predictions and out-of-fold predictions."
+      metric: "Absolute and relative tolerance 2e-8."
+      test: "bindings/python/tests/test_catalog_aom_campaign_references.py:test_screen_refit_external_fold_oracles"
 bench:
   bench_id: "aom_pop.aom_chain_screen_refit"
   registry_entry: "benchmarks/cross_binding/bench_aom_screen_refit_scaling.py"
