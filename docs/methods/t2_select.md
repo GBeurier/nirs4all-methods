@@ -1,12 +1,10 @@
 # `t2_select` — Hotelling T² loading selection
 
-_Group_: **Variable selector** · _Registry tolerance_: `2.0`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 T²-PLS loading-weight selection (§18 Phase 5l)
-
-> **Registry note** — R `plsVarSel::T2_pls` (Mehmood 2016) Hotelling-T² loading-weight selection, called with train=test so it matches pls4all's single-training-set selector. VERIFIED IDENTICAL where it matters: pls4all's per-feature T², the UCL = ((p-1)^2/p)*qbeta(1-alpha, a/2, (p-a-1)/2), the sample covariance over features (/(p-1)), the t2>ucl threshold, the top-k floor fallback, and the min-CV-error alpha pick are all bit-identical to plsVarSel t2_calc / T2_pls. The residual mask divergence is an UPSTREAM PLS loading-weight convention difference: plsVarSel computes T² from R `pls::plsr` `loading.weights` (== sklearn `x_weights_`), while pls4all computes T² from the fitted model's `weights_w`; on borderline features near the UCL the two select slightly different sets (Jaccard ~0.7–1.0; both capture the true signal). Both are valid T²-PLS selectors. Gated on Jaccard via the orchestrator SELECTION_DIVERGENCE_ALLOWLIST.
 
 ### Parameters
 
@@ -68,7 +66,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_plsvarsel`** (R · r) — `plsVarSel` 0.10.0 · qualitative (rmse_rel ≤ 2e+00) — R `plsVarSel::T2_pls` — Hotelling T² loading-weight selection. Same idea as pls4all's T2_select.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R SIMPLS projection weights, covariance, and qbeta limits. The rounded weight distances define candidates selected by shared validation folds.
+
+- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::T2_pls` — Hotelling T² loading-weight selection. Same idea as pls4all's T2_select.
 
 :::
 

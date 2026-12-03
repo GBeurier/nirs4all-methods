@@ -1,12 +1,10 @@
 # `randomization_select` — Randomisation test (Y-permutation)
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 Randomization-test selector (§18 Phase 5o)
-
-> **Registry note** — Related R randomization selector; the permutation policy and RNG differ.
 
 ### Parameters
 
@@ -69,7 +67,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls_stats`** (R · r) — `pls+stats` R 4.3.3 · strict (rmse_rel ≤ 1e-06) — Base R: SIMPLS coefficients vs permuted-Y null distribution. Selects features with empirical p-value < alpha. Same idea as pls4all's randomization_test selector.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with shared SplitMix64 response permutations. The maximum coefficient magnitude across responses defines the feature statistic.
+
+- 📐 **`ref.r_pls_stats`** (R · r_sample) — `pls+stats` R 4.3.3 · diagnostic comparison — Base R: SIMPLS coefficients vs permuted-Y null distribution. Selects features with empirical p-value < alpha. Same idea as pls4all's randomization_test selector.
 
 :::
 

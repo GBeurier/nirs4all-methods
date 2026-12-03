@@ -1,12 +1,10 @@
 # `ipw_select` — IPW — Iterative Predictor Weighting
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 IPW-PLS iterative predictor weighting (§18 Phase 5t)
-
-> **Registry note** — Related R plsVarSel IPW; native weighting, selection and CV conventions differ.
 
 ### Parameters
 
@@ -74,7 +72,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_plsvarsel`** (R · r) — `plsVarSel` 0.10.0 · strict (rmse_rel ≤ 1e-06) — R `plsVarSel::ipw_pls` — iterative predictor weighting with the RC filter.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R SIMPLS coefficients drive damped weights with a common floor. Contiguous-fold validation selects the first minimum-error top-k mask.
+
+- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::ipw_pls` — iterative predictor weighting with the RC filter.
 
 :::
 

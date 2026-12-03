@@ -1,12 +1,10 @@
 # `vip_spa_select` — VIP-seeded SPA
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 VIP_SPA — VIP-mask then SPA greedy (Phase 53)
-
-> **Registry note** — Related AUSWAHL VIP_SPA. Different SPA start policies.
 
 ### Parameters
 
@@ -71,7 +69,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_auswahl`** (python · python) — `auswahl` 0.9.0 · strict (rmse_rel ≤ 1e-06) — Python `auswahl.VIP_SPA` from LSX-UniWue. Same VIP scoring and 0.3 threshold as pls4all; auswahl enumerates every candidate SPA start and picks the CV-best, pls4all takes argmax-VIP within the mask. Mask metric.
+- 📐 **`ref.python_auswahl`** (python · auswahl) — `auswahl` 0.9.0 · diagnostic comparison — Python `auswahl.VIP_SPA` from LSX-UniWue. Same VIP scoring and 0.3 threshold as pls4all; auswahl enumerates every candidate SPA start and picks the CV-best, pls4all takes argmax-VIP within the mask. Mask metric.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with normalized SIMPLS projection weights. SPA starts at maximum VIP and chooses the largest raw residual projection norm.
 
 :::
 

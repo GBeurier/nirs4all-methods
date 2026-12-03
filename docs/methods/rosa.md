@@ -66,7 +66,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_numpy`** (python · python) — `numpy` 2.2.6 · strict (rmse_rel ≤ 1e-06) — Canonical multiblock ROSA in NumPy (Liland, Næs & Indahl 2016). Reproduces R `multiblock::rosa(canonical=TRUE)` exactly for single-target Y; for q >= 2 it uses proper column-mean centering and diverges from R `multiblock` because that package recycles `colMeans(y)` incorrectly. pls4all matches this NumPy reference for q == 1 at IEEE round-off.
+- 📐 **`ref.python_numpy`** (python · python) — `numpy` 1.26.4 · strict (rmse_rel ≤ 1e-06) — Canonical multiblock ROSA in NumPy (Liland, Næs & Indahl 2016). Reproduces R `multiblock::rosa(canonical=TRUE)` exactly for single-target Y; for q >= 2 it uses proper column-mean centering and diverges from R `multiblock` because that package recycles `colMeans(y)` incorrectly. pls4all matches this NumPy reference for q == 1 at IEEE round-off.
 
 - 📐 **`ref.r_multiblock`** (R · r) — `multiblock` 0.8.10 · strict (rmse_rel ≤ 1e-06) — R `multiblock::rosa 0.8.10` (Liland, Næs & Indahl 2016). ROSA's greedy block-selection-per-component may diverge from pls4all's ordering — tolerance widened.
 

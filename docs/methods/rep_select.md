@@ -1,12 +1,10 @@
 # `rep_select` — REP — Recursive Elimination of Predictors
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
-REP-PLS repeated VIP selection (§18 Phase 5s)
-
-> **Registry note** — Related R plsVarSel REP; elimination paths and fold construction differ.
+REP-PLS repeated coefficient pruning (§18 Phase 5s)
 
 ### Parameters
 
@@ -75,7 +73,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_plsvarsel`** (R · r) — `plsVarSel` 0.10.0 · strict (rmse_rel ≤ 1e-06) — R `plsVarSel::rep_pls` — repeated VIP-thresholded variable selection.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R SIMPLS coefficients rank the variables on the current subset. The first minimum validation error along the fixed-count removal path wins.
+
+- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::rep_pls` — repeated VIP-thresholded variable selection.
 
 :::
 

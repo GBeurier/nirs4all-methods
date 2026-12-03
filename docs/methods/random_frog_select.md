@@ -1,12 +1,10 @@
 # `random_frog_select` — Random Frog
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 Random Frog selection (§18 Phase 5g)
-
-> **Registry note** — Related AUSWAHL RandomFrog. Different candidate-size constraints and random streams.
 
 ### Parameters
 
@@ -77,7 +75,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_auswahl`** (python · python) — `auswahl` 0.9.0 · strict (rmse_rel ≤ 1e-06) — AUSWAHL provides its own random draw sequence and candidate-size policy.
+- 📐 **`ref.matlab_libpls`** (matlab · libpls) — `libPLS` 1.95 · diagnostic comparison — Stock libPLS randomfrog_pls with Gaussian proposals and its component-selection policy.
+
+- 📐 **`ref.python_auswahl`** (python · auswahl) — `auswahl` 0.9.0 · diagnostic comparison — AUSWAHL provides its own random draw sequence and candidate-size policy.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with common SplitMix64 draws, coefficient-ranked proposals and validation loss. Features are ranked by chain inclusion frequency.
 
 :::
 

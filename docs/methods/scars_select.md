@@ -1,12 +1,10 @@
 # `scars_select` — SCARS — Stability-CARS
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 SCARS stability + CARS (§18 Phase 5h)
-
-> **Registry note** — Related NumPy stability-CARS reference; native RNG and resampling differ.
 
 ### Parameters
 
@@ -73,7 +71,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scars_numpy_port`** (python · python) — `scars_numpy_port` 1.0.0 · strict (rmse_rel ≤ 1e-06) — NumPy port of Stability CARS (Zheng 2014) — Monte-Carlo subsampling + stability scoring + CARS exponential shrinkage. Pinned `np.random.default_rng(seed)` for bit-exact reproducibility.
+- 📐 **`ref.python_scars_numpy_port`** (python · numpy) — `scars_numpy_port` 1.0.0 · diagnostic comparison — NumPy port of Stability CARS (Zheng 2014) — Monte-Carlo subsampling + stability scoring + CARS exponential shrinkage. Pinned `np.random.default_rng(seed)` for bit-exact reproducibility.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit on the shared SplitMix64-ranked row subsets. Normalized coefficient magnitudes accumulate before exponential pruning.
 
 :::
 

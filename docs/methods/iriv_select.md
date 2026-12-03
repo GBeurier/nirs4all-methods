@@ -1,12 +1,10 @@
 # `iriv_select` — IRIV — Iteratively Retaining Informative Variables
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 Iteratively Retains Informative Variables (Phase 51)
-
-> **Registry note** — Related NumPy IRIV reference; native RNG and resampling differ.
 
 ### Parameters
 
@@ -72,7 +70,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_iriv_numpy_port`** (python · python) — `iriv_numpy_port` 1.0.0 · strict (rmse_rel ≤ 1e-06) — NumPy port of libPLS `iriv` (Yun 2014). Mann-Whitney U test via `scipy.stats.mannwhitneyu`; binary-matrix sampler keyed to `np.random.default_rng(seed)` for bit-exact reproducibility.
+- 📐 **`ref.matlab_libpls`** (matlab · libpls) — `libPLS` 1.95 · diagnostic comparison — Stock libPLS iriv chooses components by CV and finishes with backward elimination.
+
+- 📐 **`ref.python_iriv_numpy_port`** (python · numpy) — `iriv_numpy_port` 1.0.0 · diagnostic comparison — NumPy port of libPLS `iriv` (Yun 2014). Mann-Whitney U test via `scipy.stats.mannwhitneyu`; binary-matrix sampler keyed to `np.random.default_rng(seed)` for bit-exact reproducibility.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit and tie-adjusted Mann–Whitney ranks on shared balanced masks. Each variable contrast compares pooled validation RMSE with and without that variable.
 
 :::
 

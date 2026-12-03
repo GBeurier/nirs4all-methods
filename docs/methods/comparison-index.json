@@ -1614,7 +1614,7 @@
     "id": "splitters.split_splitter",
     "family": "splitters",
     "page": "split_split_splitter",
-    "name": "SPlit sequential data-twinning split",
+    "name": "Sequential data-twinning split",
     "seedParameters": [
       "seed"
     ]

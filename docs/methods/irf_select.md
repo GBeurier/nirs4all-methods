@@ -1,12 +1,10 @@
 # `irf_select` — Interval Random Frog (IRF) selection
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 Interval Random Frog (Phase 52)
-
-> **Registry note** — Related AUSWAHL IntervalRandomFrog. Different interval proposal and random streams.
 
 ### Parameters
 
@@ -71,7 +69,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_auswahl`** (python · python) — `auswahl` 0.9.0 · strict (rmse_rel ≤ 1e-06) — AUSWAHL provides its own interval proposal and random draw sequence.
+- 📐 **`ref.matlab_libpls`** (matlab · libpls) — `libPLS` 1.95 · diagnostic comparison — Stock libPLS irf with the same window and iteration counts and its own CV and random stream.
+
+- 📐 **`ref.python_auswahl`** (python · auswahl) — `auswahl` 0.9.0 · diagnostic comparison — AUSWAHL provides its own interval proposal and random draw sequence.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit and the same interval union, coefficient ranking, SplitMix64 proposals and validation-loss acceptance policy.
 
 :::
 

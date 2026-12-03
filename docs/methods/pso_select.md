@@ -1,12 +1,10 @@
 # `pso_select` — PSO-PLS — Particle Swarm Optimisation
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 PSO-PLS — Binary Particle Swarm variable selection (§48)
-
-> **Registry note** — Related pyswarms BinaryPSO; native particle RNG and update policy differ.
 
 ### Parameters
 
@@ -78,7 +76,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_pyswarms`** (python · python) — `pyswarms` 1.3.0 · strict (rmse_rel ≤ 1e-06) — Python `pyswarms.discrete.BinaryPSO` with deterministic seed=11; the pls4all default path calls the same helper with the same seed, so masks coincide bit-for-bit. The C++ splitmix64 PSO kernel is opt-in via legacy=True.
+- 📐 **`ref.python_pyswarms`** (python · pyswarms) — `pyswarms` 1.3.0 · diagnostic comparison — Python pyswarms.discrete.BinaryPSO and contiguous three-fold PLS-CV RMSE. The seed and swarm budget match the cell. Draw sequences and swarm topology can differ across implementations.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit and a global-best binary swarm on common SplitMix64 draws. Each particle updates and is evaluated before the next particle.
 
 :::
 

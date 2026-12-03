@@ -40,7 +40,7 @@ No canonical paper defines this simplified grouped heuristic. It is inspired by 
 
 ### Mathematical principle
 
-Bin continuous y by uniform or quantile edges. Label each group using the bin of its first encountered sample; within each bin, optionally PCG64-shuffle groups and assign them round-robin to `n_splits`. Expand group fold labels to samples, guaranteeing group integrity.
+Bin continuous y by uniform edges or equal-frequency stable ranks. Label each group using the bin of its first encountered sample; within each bin, optionally PCG64-shuffle groups and assign them round-robin to `n_splits`. Expand group fold labels to samples, guaranteeing group integrity.
 
 ### Appropriate uses
 

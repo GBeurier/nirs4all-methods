@@ -39,7 +39,7 @@ No canonical paper: this is the mathematical logarithm with an implementation-de
 
 ### Mathematical principle
 
-Transform evaluates $\log_b(x+c)$, using the natural logarithm when `base=0`. With `auto_offset`, fit increases the supplied offset only when the minimum shifted training value is nonpositive, moving that minimum to `min_value`. It reuses the fitted offset on later data.
+Transform evaluates $\log_b(x+c)$, using the natural logarithm when `base=0`. With `auto_offset`, fit chooses an offset that moves the training minimum to at least `min_value`; the same offset is reused on later data.
 
 ### Appropriate uses
 
@@ -47,7 +47,7 @@ Compressing right-skewed positive intensities or expressing multiplicative chang
 
 ### Limits and validation
 
-The transform replaces nonpositive shifted values with `min_value` before taking the logarithm. Positive shifted values below `min_value` retain their original value. A data-derived offset changes interpretation and must be fit without leakage; logs are not interchangeable with physical absorbance unless the correct sign and base are used.
+Nonpositive shifted values are invalid. A data-derived offset changes interpretation and must be fit without leakage; logs are not interchangeable with physical absorbance unless the correct sign and base are used.
 
 ### Implementation
 

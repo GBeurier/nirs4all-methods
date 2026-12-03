@@ -1,12 +1,10 @@
 # `variable_select_coef` — Coefficient-magnitude selection
 
-_Group_: **Variable selector** · _Registry tolerance_: `1.1`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 |Coef| top-k selection (§18 Phase 5a, method=1)
-
-> **Registry note** — R `pls::plsr(method='simpls')` |coef| ranking. The solver mismatch is fixed, but residual top-k drift remains because pls4all ranks its stored C-kernel coefficient vector while R reconstructs coefficients through `pls`'s SIMPLS convention. Mask RMSE-rel ~0=perfect, ~1=half disagree, ~1.41=disjoint; tolerance accepts this known coefficient-convention divergence.
 
 ### Parameters
 
@@ -61,7 +59,7 @@ Current implementation: [cpp/src/core/variable_selection.cpp](https://github.com
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · qualitative (rmse_rel ≤ 1e+00) — R `pls::plsr` coefficient magnitudes — top-k indices ranked by |coef|. Mirrors method=1 of pls4all's ranker.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit; rank each feature by its largest absolute coefficient across the target columns.
 
 :::
 

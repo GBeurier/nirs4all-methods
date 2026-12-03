@@ -1,12 +1,10 @@
 # `variable_select_vip` — VIP (Variable Importance in Projection)
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 VIP top-k variable selection (§18 Phase 5a, method=0)
-
-> **Registry note** — R `plsVarSel::VIP` on `pls::plsr(method='kernelpls', scale=FALSE)`. pls4all pins the matching solver (`Solver.KERNEL_ALGORITHM`, `scale_x=False`, `scale_y=False`) and `compute_vip_scores` implements the same column-normalised W formula, so the selected-index masks agree bit-for-bit (`max_abs=0`).
 
 ### Parameters
 
@@ -66,7 +64,9 @@ Source signature: `VariableSelect(top_k: int, *, n_components: int = 2, rank_met
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_plsvarsel`** (R · r) — `plsVarSel` 0.10.0 · strict (rmse_rel ≤ 1e-06) — R `plsVarSel::VIP` ranking on `pls::plsr(method='kernelpls', scale=FALSE)` — matches the pls4all kernel-PLS path used by `_variable_select_rank_pls4all(rank_method=0)`. The top-k indices are returned (1-based -> 0-based in the loader).
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::kernelpls.fit loading weights normalized by component, pooled across response variables using explained response energy.
+
+- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::VIP` ranking on `pls::plsr(method='kernelpls', scale=FALSE)` — matches the pls4all kernel-PLS path used by `_variable_select_rank_pls4all(rank_method=0)`. The top-k indices are returned (1-based -> 0-based in the loader).
 
 :::
 

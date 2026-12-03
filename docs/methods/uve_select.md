@@ -1,12 +1,10 @@
 # `uve_select` — UVE — Uninformative Variable Elimination
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 UVE noise-thresholded selection (§18 Phase 5d)
-
-> **Registry note** — Related R plsVarSel MCUVE; seed interpretation and stability calculation differ.
 
 ### Parameters
 
@@ -71,7 +69,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_plsvarsel`** (R · r) — `plsVarSel` 0.10.0 · strict (rmse_rel ≤ 1e-06) — R `plsVarSel::mcuve_pls` with a noise threshold — UVE elimination of low-stability features.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with common calibration folds and SplitMix64 noise. Real variables must exceed the most stable sample-standardized noise column.
+
+- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::mcuve_pls` with a noise threshold — UVE elimination of low-stability features.
 
 :::
 

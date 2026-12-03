@@ -1,12 +1,10 @@
 # `vissa_select` — VISSA — Variable Iterative Space-Shrinkage
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 VISSA-PLS — Variable Iterative Space Shrinkage (§49)
-
-> **Registry note** — Related AUSWAHL VISSA. Different feature cutoff and sampling policies.
 
 ### Parameters
 
@@ -75,7 +73,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_auswahl`** (python · python) — `auswahl` 0.9.0 · strict (rmse_rel ≤ 1e-06) — AUSWAHL chooses a fixed number of features and exposes its submodel selection ratio. Methods uses a probability floor and threshold.
+- 📐 **`ref.python_auswahl`** (python · auswahl) — `auswahl` 0.9.0 · diagnostic comparison — AUSWAHL chooses a fixed number of features and exposes its submodel selection ratio. Methods uses a probability floor and threshold.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with common Bernoulli uniforms, contiguous folds and a fixed iteration count. Selection uses the final probability cutoff.
 
 :::
 

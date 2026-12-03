@@ -6,8 +6,6 @@ _Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 CARS competitive adaptive reweighted sampling
 
-> **Registry note** — Related R enpls.fs importance ranking plus top-k. This adapter does not execute CARS.
-
 ### Parameters
 
 | Name | Type | Default | Notes |
@@ -77,7 +75,9 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **`ref.matlab_libpls`** (matlab · libpls) — `libPLS` 1.95 · diagnostic comparison — Octave-bridged libPLS 1.95 `carspls(X, y, A, fold, method, num)`, simplified mode with five folds and MT19937 seed 0. Methods uses different elimination, validation and random draws.
 
-- 📐 **`ref.r_enpls`** (R · r) — `enpls` 6.1 · diagnostic comparison — R `enpls::enpls.fs(method='mc')` is the closest installable approximation of CARS — Monte-Carlo subsampling + importance ranking. The algorithm differs from the competitive-adaptive-reweighted-sampling original (Li et al. 2009), so set overlap is qualitative.
+- 📐 **`ref.r_enpls`** (R · enpls) — `enpls` 6.1 · diagnostic comparison — R `enpls::enpls.fs(method='mc')` is the closest installable approximation of CARS — Monte-Carlo subsampling + importance ranking. The algorithm differs from the competitive-adaptive-reweighted-sampling original (Li et al. 2009), so set overlap is qualitative.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with exponential feature counts and coefficient-magnitude pruning. The first minimum pooled validation error selects the subset.
 
 :::
 

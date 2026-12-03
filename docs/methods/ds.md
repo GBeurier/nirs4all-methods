@@ -66,7 +66,7 @@ result = n4m.ds(X_source, X_target);
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_base`** (R · r) — `base` R 4.3.3 · strict (rmse_rel ≤ 1e-08) — Base R `lm` per spectral band — closest installable analog to Wang 1991 Piecewise Direct Standardization. With window_half_width=0 this reduces to Direct Standardization.
+- 📐 **`ref.r_base`** (R · r) — `base` R 4.3.3 · strict (rmse_rel ≤ 1e-08) — Base R QR solves the same fixed ridge penalty (1e-6) as this fit route. DS centers all bands and restores the target means, while PDS uses a local band window through the origin.
 
 :::
 
