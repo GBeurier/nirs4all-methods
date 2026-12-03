@@ -203,6 +203,25 @@ float32 representation after float64 computation. Archives retain coordinates,
 sample IDs, and both results even when a pair exceeds the 5e-7 absolute
 tolerance. Use `--replay` to verify each stored route independently.
 
+## Same-width wavelet denoising in the Python SDK
+
+Select `--profile wavelet-denoise` with PyWavelets installed. The three
+profiles compare Haar/periodization, db4/symmetric and sym4/zero at
+requested decomposition level 2. At short widths both routes cap the
+level using the filter length. The reference estimates noise from the
+median absolute finest-level detail, applies soft thresholding to
+each detail band, and reconstructs to the original width. Paired
+comparisons retain all held-out values, spectral coordinates and
+sample IDs. Disagreements are archived at the existing tolerance of
+5e-7. Replay verifies each route independently.
+
+Haar and the generic DWT return ordered coefficient bands. A
+matching output width for an even input does not preserve the
+wavelength semantics of the original columns. Wavelet feature,
+PCA and SVD operators emit feature statistics or scores. These five
+operators need an archive protocol with explicit coefficient or
+feature coordinates before qualification in the SDK.
+
 ## Timing protocol
 
 Every scheduled cell starts with run #1 as a timed warmstart. If this

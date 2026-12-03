@@ -56,6 +56,7 @@ from n4m.roles import (
     SimpleScale,
     StandardScale,
     ToAbsorbance,
+    WaveletDenoise,
 )
 from n4m.roles import Resampler as MethodsResampler
 from nirs4all.controllers import OperatorController, register_controller
@@ -269,7 +270,27 @@ def subtract_rolling_ball(X, *, half_window, smooth_half_window, axis):
     return X - baseline / support
 
 
+def wavelet_denoise_reference(X, *, family, mode, level, axis):
+    """Estimate noise from the finest detail and reconstruct on the original grid."""
+    import pywt
+
+    width = X.shape[axis]
+    effective_level = min(level, pywt.dwt_max_level(width, family))
+    if effective_level == 0:
+        return X.copy()
+    coefficients = pywt.wavedec(X, family, mode, level=effective_level, axis=axis)
+    sigma = np.median(np.abs(coefficients[-1]), axis=axis, keepdims=True) / 0.6745
+    threshold = sigma * np.sqrt(2 * np.log(width))
+    filtered = [
+        pywt.threshold(band, threshold, mode="soft") for band in coefficients[1:]
+    ]
+    return pywt.waverec([coefficients[0], *filtered], family, mode, axis=axis)[
+        :, :width
+    ]
+
+
 REFERENCE_FUNCTIONS = {
+    "pywt.wavedec+pywt.threshold+pywt.waverec": wavelet_denoise_reference,
     "numpy.pad+numpy.lib.stride_tricks.sliding_window_view": local_snv_reference,
     "numpy.split+numpy.mean+numpy.std": piecewise_snv_reference,
     "numpy.sum": area_normalization_reference,
@@ -409,6 +430,7 @@ def sdk_transform(
             "n4m.roles.FirstDerivative": FirstDerivative,
             "n4m.roles.SecondDerivative": SecondDerivative,
             "n4m.roles.NorrisWilliams": NorrisWilliams,
+            "n4m.roles.WaveletDenoise": WaveletDenoise,
         }[symbol]
         estimator = operator(**params)
     if recipe.get("compute_dtype") == "float64":
@@ -1405,6 +1427,34 @@ def collect_scatter_windows(output: Path, core_sdk: Path, node: str) -> None:
     collect_same_width(profiles, output, core_sdk, node, record_failure=True)
 
 
+def collect_wavelet_denoise(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare same-width reconstructed spectra using live PyWavelets."""
+    versions = {"PyWavelets": version("PyWavelets"), "numpy": version("numpy")}
+    profiles = []
+    for family, mode in (
+        ("haar", "periodization"),
+        ("db4", "symmetric"),
+        ("sym4", "zero"),
+    ):
+        params = {"family": family, "mode": mode, "level": 2}
+        profiles.append(
+            TransformProfile(
+                "preprocessing.wavelets.wavelet_denoise",
+                "pywt.wavedec+pywt.threshold+pywt.waverec",
+                params,
+                "n4m.roles.WaveletDenoise",
+                {**params, "threshold_mode": "soft", "noise_estimator": "median"},
+                versions,
+                variant=f"{family}-{mode}-level-2",
+                input_domain=(
+                    "finite regular-grid spectra; requested level 2 capped to the "
+                    "public wavelet/filter-length limit at the input width"
+                ),
+            )
+        )
+    collect_same_width(profiles, output, core_sdk, node, record_failure=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -1418,6 +1468,7 @@ def main() -> None:
             "baselines",
             "baseline-windows",
             "scatter-windows",
+            "wavelet-denoise",
         ],
         default="resampler",
     )
@@ -1464,6 +1515,7 @@ def main() -> None:
         "baselines": collect_baselines,
         "baseline-windows": collect_baseline_windows,
         "scatter-windows": collect_scatter_windows,
+        "wavelet-denoise": collect_wavelet_denoise,
     }
     collect_profile[args.profile](args.out, args.core_sdk, args.node)
 
