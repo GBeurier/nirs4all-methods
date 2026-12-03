@@ -1,0 +1,4 @@
+# Additional packages for live ratings. NumPy and SciPy come from the base lock.
+mpmath==1.3.0
+openskill==6.2.0
+trueskill==0.4.5

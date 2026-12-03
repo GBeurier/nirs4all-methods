@@ -21,6 +21,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "live_reference_v1"
+      operation: "score"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 SVD and scipy.stats.f.isf from SciPy 1.11.4."
+      scenario: "Three seeded centered full-resolved-rank projections with tall and wide matrices and three interior tails. Calibration scores and F limit use the sample covariance convention."
+      output: "Per-row Hotelling T² scores and upper control limit."
+      metric: "atol=1e-10 for scores and limit."
+      test: "bindings/python/tests/test_live_diagnostic_references.py:test_hotelling_live_numpy_scipy"
 bench:
   bench_id: "utilities.hotelling_t2"
   registry_entry: null

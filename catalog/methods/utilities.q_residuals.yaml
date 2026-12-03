@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "live_reference_v1"
+      operation: "score"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 SVD and Jackson–Mudholkar formula with scipy.stats.norm.isf from SciPy 1.11.4."
+      scenario: "Three seeded tall and wide matrices and interior tail probabilities with resolved residual subspace and positive transformed limit base."
+      output: "Per-row Q residual scores and upper control limit."
+      metric: "atol=1e-9 for scores and atol=1e-6 for the limit."
+      test: "bindings/python/tests/test_live_diagnostic_references.py:test_q_residuals_live_numpy_scipy"
 bench:
   bench_id: "utilities.q_residuals"
   registry_entry: null

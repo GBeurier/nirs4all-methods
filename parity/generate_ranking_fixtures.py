@@ -19,13 +19,9 @@ from scipy.optimize import minimize
 from scipy.special import expit
 from scipy.stats import friedmanchisquare
 
-cases = []
-for scores, mask, name in [
-    ([[1, 2]], [[1, 1]], "single_win"),
-    ([[1, 1]], [[1, 1]], "single_tie"),
-    ([[1, 2, 0], [0, 1, 2]], [[1, 1, 0], [0, 1, 1]], "transitive_bridge"),
-    ([[1, 2, 3], [2, 1, 1], [1, 3, 2]], [[1] * 3] * 3, "three_candidates_with_ties"),
-]:
+
+def live_rating_references(scores, mask):
+    """Fit the independent pairwise reference models in input order."""
     k = len(scores[0])
     env = trueskill.TrueSkill(
         mu=25, sigma=25 / 3, beta=25 / 6, tau=0, draw_probability=0.1, backend="scipy"
@@ -55,7 +51,7 @@ for scores, mask, name in [
                         )
                     )
 
-    def objective(theta, pairs=pairs):
+    def objective(theta):
         value = 0.5 * np.dot(theta, theta)
         gradient = theta.copy()
         for i, j, win in pairs:
@@ -69,31 +65,51 @@ for scores, mask, name in [
     bt = minimize(
         objective, np.zeros(k), jac=True, method="BFGS", options={"gtol": 1e-10}
     )
-    cases.append(
+    return {
+        "trueskill": [[r.mu, r.sigma] for r in ts],
+        "openskill": [[r.mu, r.sigma] for r in os],
+        "bradley_terry": bt.x.tolist(),
+    }
+
+
+def main():
+    source_cases = [
+        ([[1, 2]], [[1, 1]], "single_win"),
+        ([[1, 1]], [[1, 1]], "single_tie"),
+        ([[1, 2, 0], [0, 1, 2]], [[1, 1, 0], [0, 1, 1]], "transitive_bridge"),
+        (
+            [[1, 2, 3], [2, 1, 1], [1, 3, 2]],
+            [[1] * 3] * 3,
+            "three_candidates_with_ties",
+        ),
+    ]
+    cases = [
         {
             "name": name,
             "scores": scores,
             "present": mask,
-            "trueskill": [[r.mu, r.sigma] for r in ts],
-            "openskill": [[r.mu, r.sigma] for r in os],
-            "bradley_terry": bt.x.tolist(),
+            **live_rating_references(scores, mask),
         }
-    )
+        for scores, mask, name in source_cases
+    ]
+    friedman_scores = np.array([[1, 1, 3], [1, 2, 2], [2, 1, 3]], dtype=float)
+    friedman = friedmanchisquare(*friedman_scores.T)
+    output = {
+        "provenance": {
+            name: importlib.metadata.version(name)
+            for name in ("numpy", "scipy", "trueskill", "openskill")
+        },
+        "policy": "Replay rows then i<j pairs; lower scores win; ties exact; dynamics=0; L2=1.",
+        "cases": cases,
+        "friedman": {
+            "scores": friedman_scores.tolist(),
+            "statistic": float(friedman.statistic),
+            "p_value": float(friedman.pvalue),
+        },
+    }
+    path = Path(__file__).parent / "fixtures" / "ranking_reference_v1.json"
+    path.write_text(json.dumps(output, indent=2, allow_nan=False) + "\n")
 
-friedman_scores = np.array([[1, 1, 3], [1, 2, 2], [2, 1, 3]], dtype=float)
-friedman = friedmanchisquare(*friedman_scores.T)
-output = {
-    "provenance": {
-        name: importlib.metadata.version(name)
-        for name in ("numpy", "scipy", "trueskill", "openskill")
-    },
-    "policy": "Replay rows then i<j pairs; lower scores win; ties exact; dynamics=0; L2=1.",
-    "cases": cases,
-    "friedman": {
-        "scores": friedman_scores.tolist(),
-        "statistic": float(friedman.statistic),
-        "p_value": float(friedman.pvalue),
-    },
-}
-path = Path(__file__).parent / "fixtures" / "ranking_reference_v1.json"
-path.write_text(json.dumps(output, indent=2, allow_nan=False) + "\n")
+
+if __name__ == "__main__":
+    main()

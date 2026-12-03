@@ -17,6 +17,7 @@ python -m pip install --no-deps -r parity/environments/env-py-registry-v1/source
 ```
 
 For live SHAP scientific witnesses, also install `parity/environments/shap-references.lock` alongside either Python base lock used by the cross-binding or nightly qualification workflow.
+For live ranking comparisons, install `parity/environments/ranking-references.lock` alongside the same base lock.
 
 For the full R inventory, run the installer with R 4.3.3. It uses Bioconductor
 3.18 for `mixOmics` and `ropls` and verifies the declared packages' versions.

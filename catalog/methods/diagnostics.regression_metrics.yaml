@@ -27,6 +27,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "live_reference_v1"
+      operation: "score"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 RMSE, MAE and R² and NumPy 1.26.4 moments and linearly interpolated quartiles."
+      scenario: "Three seeded nonconstant positive targets with biased, heteroscedastic or zero errors. SEP and target SD use population moments; RPD divides SD by SEP, RPIQ divides IQR by RMSE, and NRMSE uses target mean."
+      output: "Eight named regression metrics; positive infinite RPD and RPIQ on perfect fit."
+      metric: "Each finite metric has atol=1e-12; infinity sign exact."
+      test: "bindings/python/tests/test_live_diagnostic_references.py:test_regression_metrics_live_sklearn_numpy"
 bench:
   bench_id: "diagnostics.regression_metrics"
   registry_entry: null

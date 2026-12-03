@@ -38,7 +38,7 @@ jobs:
 
       - name: Install Python binding and pinned reference dependencies
         run: |
-          pip install -r parity/environments/env-py-sklearn-1.4/requirements.lock -r parity/environments/shap-references.lock
+          pip install -r parity/environments/env-py-sklearn-1.4/requirements.lock -r parity/environments/shap-references.lock -r parity/environments/ranking-references.lock
           pip install -e bindings/python pytest jsonschema pyyaml
 
       - uses: r-lib/actions/setup-r@v2
