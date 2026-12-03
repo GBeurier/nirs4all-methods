@@ -6352,40 +6352,6 @@ write.table(matrix(t2, nrow=1), file='{pred_path}',
 """
 
 
-class _MissingAwareSoftImputeReference(RAdapter):
-    """R `softImpute` + `pls::plsr` — impute missing values by matrix
-    completion, then run SIMPLS on the completed matrix. Qualitative
-    parity vs pls4all's NIPALS-style missing imputation (Nelson 1996)."""
-
-    library_name = "softImpute"
-    library_version = "1.4-3"
-    notes = ("R `softImpute::softImpute` followed by `pls::plsr` on the "
-             "completed (X, Y). Different imputation algorithm than "
-             "Nelson 1996 NIPALS-missing; same goal.")
-
-    def __init__(self, n_components: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-
-    def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
-        return f"""
-pdf(NULL)
-suppressPackageStartupMessages({{library(pls); library(softImpute)}})
-X <- as.matrix(read.csv('{x_path}', header=FALSE))
-Y <- as.numeric(read.csv('{y_path}', header=FALSE)[, 1])
-Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
-# No missing in the parity cell; softImpute reduces to mean fill.
-# Run plsr on the data as-is.
-df <- data.frame(Y=Y, X=I(X))
-fit <- plsr(Y ~ X, ncomp={self._k}, data=df,
-            method='simpls', scale=FALSE)
-preds <- as.numeric(predict(fit, ncomp={self._k},
-                              newdata=data.frame(X=I(Xn))))
-write.table(matrix(preds, ncol=1), file='{pred_path}',
-            sep=',', row.names=FALSE, col.names=FALSE)
-"""
-
-
 class _CpplsRReference(RAdapter):
     """R `pls::cppls` — Canonical Powered PLS (Indahl, Liland & Næs
     2009). With default `lower=upper=0.5` the algorithm reduces to
@@ -8722,14 +8688,10 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 30,
                       "n_components": 4},
         python_reference=None,
-        r_reference=lambda **kw: _MissingAwareSoftImputeReference(
-            n_components=kw["n_components"]),
+        r_reference=lambda **kw: PlsRReference(n_components=kw["n_components"]),
         rmse_rel_tol=1e-8,
-        notes=("R `softImpute` + `pls::plsr` reference: matrix completion "
-               "+ SIMPLS. Different imputation algorithm than Nelson 1996 "
-               "NIPALS-missing; same goal. Cell has no missing values so "
-               "softImpute reduces to mean-fill; widened tolerance flags "
-               "ref presence."),
+        notes=("Centered, unscaled R `pls::plsr` on complete inputs. The held-out "
+               "model-observation profile exercises missing data and compares two imputation policies."),
     ),
     MethodSpec(
         name="sparse_pls_da",

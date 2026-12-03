@@ -1348,32 +1348,16 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "the NIPALS PLS algorithm."
         ),
         "principle": (
-            "Standard PLS cannot ingest `NaN` values: the matrix "
-            "operations propagate NaN. Missing-aware NIPALS treats "
-            "missing entries as **excluded from the inner products** "
-            "in the iterative loading-weight calculation. Concretely, "
-            "the score "
-            "$t_i = \\sum_{j \\in \\mathcal{O}_i} x_{ij} w_j$ "
-            "and the loading "
-            "$p_j = \\sum_{i \\in \\mathcal{O}_j} x_{ij} t_i / \\sum_{i \\in \\mathcal{O}_j} t_i^2$ "
-            "are computed only over the observed indices "
-            "$\\mathcal{O}_{i}, \\mathcal{O}_{j}$.\n\n"
-            "Convergence is slower than vanilla NIPALS and the result "
-            "is sensitive to the missingness pattern, but the "
-            "alternative (delete rows with any NaN or impute by "
-            "column means) usually performs much worse on "
-            "spectroscopic data. Acceptable up to ~10 % missing entries; "
-            "beyond that low-rank matrix completion (softImpute) is a "
-            "better front-end.\n\n"
-            "Note that missing-aware NIPALS produces a regression "
-            "model that can still predict on **complete** new "
-            "$\\mathbf{x}$; only the training step tolerates missing "
-            "data."
+            "The finite calibration values define a mean for each predictor and response. "
+            "An empty column uses zero. Missing entries contribute zero to the centered "
+            "matrices used by SIMPLS. At prediction, missing predictors use the stored "
+            "calibration means."
         ),
         "implementation": (
-            "`n4m_missing_aware_nipals_fit`. Reference: R "
-            "`softImpute 1.4.3` for the imputation step; the PLS "
-            "fitting itself is in-tree."
+            "`n4m_estimators_missing_aware_nipals_fit` and the generic regressor role use the "
+            "same kernel. The matched held-out reference uses scikit-learn `SimpleImputer` "
+            "and R `pls::plsr`. A separate external comparison measures the effect of replacing "
+            "calibration predictor means with rank-two `softImpute` matrix completion."
         ),
     },
 

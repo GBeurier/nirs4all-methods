@@ -122,6 +122,10 @@ def _matrix_cells(method, report):
                     if row.get("implementationType") == "build"
                     and ((prefix and case.get("native")) or id(case) in direct_cases)]
         cells[f"{prefix}third_party"] = _measurement_led(tiers, f"{scope} third-party comparisons")
+        if cells[f"{prefix}third_party"]["state"] == "caveat" and any(
+            row.get("externalWarning") for case in scenarios for row in case.get("libraries", ())
+        ):
+            cells[f"{prefix}third_party"] = _led("caveat", f"{scope} external warning · different protocols")
         cells[f"{prefix}variants"] = _measurement_led(variants, f"{scope} CPU variants")
     sdk = [(case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")]
     cells["n4a"] = _measurement_led(sdk, "Recorded SDK scenarios")

@@ -597,15 +597,15 @@
       }
     },
     "missing_aware_nipals": {
-      "ref.r_softimpute": {
-        "id": "r_softimpute",
+      "ref.r_pls": {
+        "id": "r_pls",
         "language": "R",
-        "library": "softImpute",
-        "notes": "R `softImpute::softImpute` followed by `pls::plsr` on the completed (X, Y). Different imputation algorithm than Nelson 1996 NIPALS-missing; same goal.",
+        "library": "pls",
+        "notes": "Centered, unscaled SIMPLS on complete inputs. The separate held-out profile qualifies mean imputation and records the external softImpute discrepancy.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,
-        "version": "1.4-3"
+        "version": "2.8.5"
       }
     },
     "n_pls": {

@@ -197,8 +197,8 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "missing_aware_nipals": (
         "Latent regression when predictor matrices contain scattered missing entries and complete-case deletion is undesirable.",
-        "Pairwise updates can use different samples for different products, and convergence deteriorates with structured or extensive missingness.",
-        _src("cpp/src/core/model.cpp"),
+        "Column-mean imputation captures predictor location. Matrix completion uses low-rank joint structure, and the two policies can give different held-out predictions.",
+        _src("cpp/src/core/extra_pls.cpp"),
     ),
     "pls_diagnostic_t2": (
         "Flagging observations with unusual leverage in the fitted PLS score space.",

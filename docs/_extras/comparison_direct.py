@@ -153,9 +153,10 @@ def add_direct_evidence(view, filename, receipt, cells):
             rows["softimpute"] = {
                 "name": "softImpute", "symbol": "softImpute::softImpute + pls::plsr", "language": "R",
                 "version": related["versions"]["softImpute"], "status": "measured",
-                "referenceCheck": "informational",
+                "referenceCheck": "informational", "externalWarning": True,
                 "referenceDelta": {"value": related["rmse_rel"], "metric": "Relative RMSE"},
-                "note": "Rank-two matrix completion in place of mean imputation on calibration spectra.",
+                "note": ("External discrepancy: rank-two matrix completion and calibration column-mean "
+                         "imputation give different held-out predictions with the same SIMPLS solver."),
             }
         method["scenarios"].append({
             "id": case["id"], "label": case["id"].split(f"{method['id']}/", 1)[-1].replace("/", " · "),
