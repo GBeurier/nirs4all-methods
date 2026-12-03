@@ -26,3 +26,19 @@ noise <- preflight_noise_proxy(x, 3, 1, valid)
 emit("noise_proxy", unlist(noise, use.names = FALSE))
 snv <- preflight_snv(x, groups, 2)
 emit("grouped_snv", c(t(snv$matrix), snv$error_bounds))
+near <- preflight_nearest_neighbors(x, x, 3, groups, groups)
+emit("nearest_neighbors", c(t(near$indices), t(near$distances)))
+emit("contrast_continuous", preflight_local_contrast(c(1, 4, 9, 15), near$indices, groups))
+emit("contrast_categorical", preflight_local_contrast(c(0, 1, 1, 0), near$indices, groups, TRUE))
+emit_pairs <- function(id, pairs) {
+  emit(id, c(t(pairs$pairs), pairs$distances, pairs$query_flags,
+             pairs$reference_flags, pairs$total_pairs, pairs$candidate_pairs))
+}
+emit_pairs("pairs_within", preflight_tolerance_pairs(x, 18, max_pairs = 2L, query_groups = groups))
+emit_pairs("pairs_across", preflight_tolerance_pairs(x, 18, x, 2L, groups, groups))
+stopifnot(nrow(preflight_tolerance_pairs(x, 18, x)$pairs) == 0L)
+factors <- c(-4, -4, 2, 2, 7, 7, 7, -4)
+emit("factor_continuous", unlist(preflight_factor_association(
+  factors, c(1, 4, 9, 15, 20, 25, 30, 2), FALSE, 31L, "9007199254740993")))
+emit("factor_categorical", unlist(preflight_factor_association(
+  factors, c(1, 0, 1, 1, 0, 0, 0, 1), TRUE, 31L, "9007199254740993")))

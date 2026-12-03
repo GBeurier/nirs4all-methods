@@ -541,3 +541,19 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_noise_proxy_compute,
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_snv_compute,
     n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const int64_t*, int64_t, const n4m_matrix_view_t*, double*)),
     "n4m_preflight_snv_compute signature drifted");
+
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_nearest_neighbors,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const int64_t*, const int64_t*, int32_t, int64_t*, double*)),
+    "n4m_preflight_nearest_neighbors signature drifted");
+
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_local_contrast,
+    n4m_status_t (*)(n4m_context_t*, const double*, const int64_t*, const int64_t*, int64_t, int32_t, int32_t, double*)),
+    "n4m_preflight_local_contrast signature drifted");
+
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_pairs_within_tolerance,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const int64_t*, const int64_t*, double, int64_t, int64_t*, double*, uint8_t*, uint8_t*, int64_t*)),
+    "n4m_preflight_pairs_within_tolerance signature drifted");
+
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_factor_association,
+    n4m_status_t (*)(n4m_context_t*, const int64_t*, const double*, int64_t, int32_t, int32_t, uint64_t, double*, int64_t*)),
+    "n4m_preflight_factor_association signature drifted");

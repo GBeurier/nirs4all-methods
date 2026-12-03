@@ -212,3 +212,253 @@ pub fn snv(ctx: &Context, x: MatrixRef<'_>, groups: Option<(&[i64], usize)>) -> 
         error_bounds,
     })
 }
+
+#[derive(Clone, Debug)]
+pub struct Neighbors {
+    /// Row-major zero-based indices, with -1 for unavailable slots.
+    pub indices: Vec<i64>,
+    pub distances: Matrix,
+}
+
+fn groups_for(rows: usize, groups: Option<&[i64]>) -> Result<*const i64, Error> {
+    match groups {
+        Some(groups) if groups.len() == rows => Ok(groups.as_ptr()),
+        Some(_) => Err(invalid("expected one group per observation")),
+        None => Ok(std::ptr::null()),
+    }
+}
+
+/// Euclidean neighbors with ascending distance then ascending reference index.
+pub fn nearest_neighbors(
+    ctx: &Context,
+    query: MatrixRef<'_>,
+    reference: MatrixRef<'_>,
+    k: i32,
+    groups: Option<(&[i64], &[i64])>,
+) -> Result<Neighbors, Error> {
+    let count = usize::try_from(k).map_err(|_| invalid("invalid neighbor count"))?;
+    if count == 0 || query.cols != reference.cols || query.rows == 0 || reference.rows == 0 {
+        return Err(invalid("invalid neighbor dimensions"));
+    }
+    let (query_groups, reference_groups) = groups.unzip();
+    let q_ids = groups_for(query.rows, query_groups)?;
+    let r_ids = groups_for(reference.rows, reference_groups)?;
+    let (mut distances, _) = output_matrix(query.rows, count)?;
+    let mut indices = vec![0; distances.data.len()];
+    check(
+        unsafe {
+            super::n4m_preflight_nearest_neighbors(
+                ctx.ptr(),
+                &query.raw(),
+                &reference.raw(),
+                q_ids,
+                r_ids,
+                k,
+                indices.as_mut_ptr(),
+                distances.data.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok(Neighbors { indices, distances })
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct LocalContrast {
+    pub contrast: f64,
+    pub fraction_rows_with_neighbors: f64,
+    pub observed_same_class_fraction: f64,
+    pub expected_same_class_fraction: f64,
+}
+
+/// Contrast with an observation-by-slot table of row-major zero-based indices.
+pub fn local_contrast(
+    ctx: &Context,
+    targets: &[f64],
+    neighbors: &[i64],
+    k: i32,
+    groups: Option<&[i64]>,
+    categorical: bool,
+) -> Result<LocalContrast, Error> {
+    let count = usize::try_from(k).map_err(|_| invalid("invalid neighbor count"))?;
+    if count == 0 || targets.len().checked_mul(count) != Some(neighbors.len()) {
+        return Err(invalid("invalid neighbor dimensions"));
+    }
+    let ids = groups_for(targets.len(), groups)?;
+    let mut out = [0.0; 4];
+    check(
+        unsafe {
+            super::n4m_preflight_local_contrast(
+                ctx.ptr(),
+                targets.as_ptr(),
+                neighbors.as_ptr(),
+                ids,
+                targets.len() as i64,
+                k,
+                i32::from(categorical),
+                out.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    let [contrast, fraction_rows_with_neighbors, observed_same_class_fraction, expected_same_class_fraction] =
+        out;
+    Ok(LocalContrast {
+        contrast,
+        fraction_rows_with_neighbors,
+        observed_same_class_fraction,
+        expected_same_class_fraction,
+    })
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum PairComparison<'a> {
+    Within {
+        groups: Option<&'a [i64]>,
+    },
+    Across {
+        reference: MatrixRef<'a>,
+        groups: Option<(&'a [i64], &'a [i64])>,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub struct TolerancePairs {
+    pub pairs: Vec<[i64; 2]>,
+    pub distances: Vec<f64>,
+    pub query_flags: Vec<u8>,
+    pub reference_flags: Vec<u8>,
+    pub total_pairs: i64,
+    pub candidate_pairs: i64,
+}
+
+/// Compare rows within or across matrices by root-mean-square distance.
+pub fn tolerance_pairs(
+    ctx: &Context,
+    query: MatrixRef<'_>,
+    comparison: PairComparison<'_>,
+    tolerance: f64,
+    max_pairs: usize,
+) -> Result<TolerancePairs, Error> {
+    let (reference, q_ids, r_ids, reference_rows) = match comparison {
+        PairComparison::Within { groups } => {
+            (None, groups_for(query.rows, groups)?, std::ptr::null(), 0)
+        }
+        PairComparison::Across { reference, groups } => {
+            let (query_groups, reference_groups) = groups.unzip();
+            (
+                Some(reference.raw()),
+                groups_for(query.rows, query_groups)?,
+                groups_for(reference.rows, reference_groups)?,
+                reference.rows,
+            )
+        }
+    };
+    let capacity =
+        i64::try_from(max_pairs).map_err(|_| invalid("pair capacity exceeds ABI range"))?;
+    let mut pairs = Vec::new();
+    let mut distances = Vec::new();
+    pairs
+        .try_reserve_exact(max_pairs)
+        .map_err(|_| invalid("pair index allocation failed"))?;
+    distances
+        .try_reserve_exact(max_pairs)
+        .map_err(|_| invalid("pair distance allocation failed"))?;
+    pairs.resize(max_pairs, [0; 2]);
+    distances.resize(max_pairs, 0.0);
+    let mut query_flags = vec![0; query.rows];
+    let mut reference_flags = vec![0; reference_rows];
+    let mut counts = [0; 2];
+    check(
+        unsafe {
+            super::n4m_preflight_pairs_within_tolerance(
+                ctx.ptr(),
+                &query.raw(),
+                reference.as_ref().map_or(std::ptr::null(), |value| value),
+                q_ids,
+                r_ids,
+                tolerance,
+                capacity,
+                pairs.as_mut_ptr().cast(),
+                distances.as_mut_ptr(),
+                query_flags.as_mut_ptr(),
+                reference_flags.as_mut_ptr(),
+                counts.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    let [total_pairs, candidate_pairs] = counts;
+    let stored = total_pairs.min(capacity) as usize;
+    pairs.truncate(stored);
+    distances.truncate(stored);
+    Ok(TolerancePairs {
+        pairs,
+        distances,
+        query_flags,
+        reference_flags,
+        total_pairs,
+        candidate_pairs,
+    })
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct FactorAssociation {
+    pub effect_size: f64,
+    pub statistic: f64,
+    pub df1: f64,
+    pub df2: f64,
+    pub n_levels: f64,
+    pub n_target_values: f64,
+    pub log10_distinct_permutations: f64,
+    pub p_value: f64,
+    pub n_at_least_observed: i64,
+    pub n_permutations_executed: i64,
+}
+
+/// Factor association with continuous or categorical targets and optional permutations.
+pub fn factor_association(
+    ctx: &Context,
+    codes: &[i64],
+    targets: &[f64],
+    categorical: bool,
+    permutations: i32,
+    seed: u64,
+) -> Result<FactorAssociation, Error> {
+    if codes.len() != targets.len() {
+        return Err(invalid("factor codes and targets must have equal length"));
+    }
+    let mut out = [0.0; 8];
+    let mut counts = [0; 2];
+    check(
+        unsafe {
+            super::n4m_preflight_factor_association(
+                ctx.ptr(),
+                codes.as_ptr(),
+                targets.as_ptr(),
+                targets.len() as i64,
+                i32::from(categorical),
+                permutations,
+                seed,
+                out.as_mut_ptr(),
+                counts.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    let [effect_size, statistic, df1, df2, n_levels, n_target_values, log10_distinct_permutations, p_value] =
+        out;
+    let [n_at_least_observed, n_permutations_executed] = counts;
+    Ok(FactorAssociation {
+        effect_size,
+        statistic,
+        df1,
+        df2,
+        n_levels,
+        n_target_values,
+        log10_distinct_permutations,
+        p_value,
+        n_at_least_observed,
+        n_permutations_executed,
+    })
+}

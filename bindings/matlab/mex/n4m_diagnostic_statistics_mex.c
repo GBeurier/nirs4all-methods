@@ -721,12 +721,134 @@ static mxArray* preflight_snv(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* preflight_neighbors(const mxArray* const inputs[]) {
+    const n4m_matrix_view_t q = preflight_matrix_view(inputs[0]);
+    const n4m_matrix_view_t r = preflight_matrix_view(inputs[1]);
+    const int32_t k = (int32_t)cluster_count(inputs[4]);
+    const int64_t* q_ids = mxIsEmpty(inputs[2]) ? NULL : preflight_groups(inputs[2], q.rows);
+    const int64_t* r_ids = mxIsEmpty(inputs[3]) ? NULL : preflight_groups(inputs[3], r.rows);
+    if (!k || (uint64_t)q.rows > (uint64_t)(PTRDIFF_MAX / sizeof(double)) / (uint64_t)k)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Invalid neighbor output dimensions");
+    const char* names[] = {"indices", "distances"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 2, names);
+    mxArray* indices = mxCreateNumericMatrix(k, q.rows, mxINT64_CLASS, mxREAL);
+    mxArray* distances = mxCreateDoubleMatrix(k, q.rows, mxREAL);
+    mxSetFieldByNumber(result, 0, 0, indices);
+    mxSetFieldByNumber(result, 0, 1, distances);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_nearest_neighbors(
+            ctx, &q, &r, q_ids, r_ids, k, (int64_t*)mxGetData(indices), mxGetPr(distances));
+    if (status != N4M_OK) mxDestroyArray(result);
+    finish(ctx, status);
+    return result;
+}
+
+static mxArray* preflight_contrast(const mxArray* const inputs[]) {
+    const mxArray *targets = inputs[0], *neighbors = inputs[1], *groups = inputs[2];
+    const mwSize n = mxGetNumberOfElements(targets), k = mxGetM(neighbors);
+    if (!mxIsDouble(targets) || !is_vector(targets) || !mxIsInt64(neighbors) ||
+        mxIsSparse(neighbors) || mxGetNumberOfDimensions(neighbors) != 2 ||
+        !n || !k || k > INT32_MAX || mxGetN(neighbors) != n || !mxIsLogicalScalar(inputs[3]))
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Incompatible local contrast inputs");
+    const int64_t* ids = mxIsEmpty(groups) ? NULL : preflight_groups(groups, n);
+    mxArray* result = mxCreateDoubleMatrix(1, 4, mxREAL);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_local_contrast(
+            ctx, mxGetPr(targets), (const int64_t*)mxGetData(neighbors), ids,
+            (int64_t)n, (int32_t)k, mxIsLogicalScalarTrue(inputs[3]), mxGetPr(result));
+    if (status != N4M_OK) mxDestroyArray(result);
+    finish(ctx, status);
+    return result;
+}
+
+static mxArray* preflight_pairs(const mxArray* const inputs[]) {
+    const n4m_matrix_view_t q = preflight_matrix_view(inputs[0]);
+    const int self = mxIsEmpty(inputs[1]);
+    const n4m_matrix_view_t r = self ? q : preflight_matrix_view(inputs[1]);
+    const int64_t* q_ids = mxIsEmpty(inputs[2]) ? NULL : preflight_groups(inputs[2], q.rows);
+    const int64_t* r_ids = self || mxIsEmpty(inputs[3]) ? NULL : preflight_groups(inputs[3], r.rows);
+    const mxArray* tol = inputs[4];
+    if (!mxIsDouble(tol) || mxIsComplex(tol) || mxIsSparse(tol) || mxGetNumberOfElements(tol) != 1)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected one real tolerance");
+    const mwSize capacity = cluster_count(inputs[5]);
+    const char* names[] = {
+        "pairs", "distances", "query_flags", "reference_flags", "total_pairs", "candidate_pairs"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 6, names);
+    mxArray* pairs = mxCreateNumericMatrix(2, capacity, mxINT64_CLASS, mxREAL);
+    mxArray* distances = mxCreateDoubleMatrix(capacity, 1, mxREAL);
+    mxArray* q_flags = mxCreateNumericMatrix(q.rows, 1, mxUINT8_CLASS, mxREAL);
+    mxArray* r_flags = mxCreateNumericMatrix(self ? 0 : r.rows, 1, mxUINT8_CLASS, mxREAL);
+    mxArray* accepted = mxCreateNumericMatrix(1, 1, mxINT64_CLASS, mxREAL);
+    mxArray* candidates = mxCreateNumericMatrix(1, 1, mxINT64_CLASS, mxREAL);
+    mxArray* outputs[] = {pairs, distances, q_flags, r_flags, accepted, candidates};
+    for (int i = 0; i < 6; ++i) mxSetFieldByNumber(result, 0, i, outputs[i]);
+    int64_t counts[2];
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_pairs_within_tolerance(
+            ctx, &q, self ? NULL : &r, q_ids, r_ids, mxGetScalar(tol), capacity,
+            (int64_t*)mxGetData(pairs), mxGetPr(distances), (uint8_t*)mxGetData(q_flags),
+            self ? NULL : (uint8_t*)mxGetData(r_flags), counts);
+    if (status != N4M_OK) mxDestroyArray(result);
+    finish(ctx, status);
+    *(int64_t*)mxGetData(accepted) = counts[0];
+    *(int64_t*)mxGetData(candidates) = counts[1];
+    return result;
+}
+
+static mxArray* preflight_factor(const mxArray* const inputs[]) {
+    const mxArray* targets = inputs[1];
+    const mwSize n = mxGetNumberOfElements(targets);
+    const int64_t* codes = preflight_groups(inputs[0], n);
+    if (!mxIsDouble(targets) || !is_vector(targets) || n < 2 ||
+        !mxIsLogicalScalar(inputs[2]) || !mxIsUint64(inputs[4]) ||
+        mxIsSparse(inputs[4]) || mxGetNumberOfElements(inputs[4]) != 1)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Incompatible factor association inputs");
+    const int32_t draws = (int32_t)cluster_count(inputs[3]);
+    const uint64_t seed = *(const uint64_t*)mxGetData(inputs[4]);
+    mxArray* result = mxCreateDoubleMatrix(1, 10, mxREAL);
+    double* out = mxGetPr(result);
+    int64_t counts[2];
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_factor_association(
+            ctx, codes, mxGetPr(targets), (int64_t)n, mxIsLogicalScalarTrue(inputs[2]),
+            draws, seed, out, counts);
+    if (status != N4M_OK) mxDestroyArray(result);
+    finish(ctx, status);
+    out[8] = (double)counts[0];
+    out[9] = (double)counts[1];
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
     if (nlhs != 1 || nrhs < 2 || nrhs > 8 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "pf_near") == 0 && nrhs == 6) {
+        plhs[0] = preflight_neighbors(prhs + 1);
+        return;
+    }
+    if (strcmp(operation, "pf_ctr") == 0 && nrhs == 5) {
+        plhs[0] = preflight_contrast(prhs + 1);
+        return;
+    }
+    if (strcmp(operation, "pf_pair") == 0 && nrhs == 7) {
+        plhs[0] = preflight_pairs(prhs + 1);
+        return;
+    }
+    if (strcmp(operation, "pf_fac") == 0 && nrhs == 6) {
+        plhs[0] = preflight_factor(prhs + 1);
+        return;
+    }
     if (strcmp(operation, "pf_rep") == 0 && nrhs == 4) {
         plhs[0] = preflight_repeatability(prhs + 1);
         return;

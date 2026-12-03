@@ -142,6 +142,14 @@ EXACT_REPLAYS = {
         "N4M_HDBSCAN_NATIVE_REVISION ",
         8,
     ),
+    "diagnostics.preflight_qualification": (
+        "preflight",
+        None,  # The direct driver embeds these small deterministic inputs.
+        DRIVERS / "preflight_native.cpp",
+        "PREFLIGHT ",
+        "REVISION ",
+        13,
+    ),
     "diagnostics.variance_components": (
         "variance",
         DRIVERS / "variance_inputs.txt",
@@ -156,6 +164,7 @@ RUST_TESTS = {
     SPECTRAL: "spectral_encoding",
     RELATIVE_GAIN: "relative_gain",
     "model_selection.ranking": "ranking_native_witness",
+    "diagnostics.preflight_qualification": "preflight_witness::native_witness",
     "diagnostics.hdbscan": "hdbscan::hdbscan_native_witness",
     "diagnostics.variance_components": "variance_components::variance_components_native_witness",
     **DIAGNOSTIC_TESTS,
@@ -316,6 +325,12 @@ def exact_rows(log: str, prefix: str, count: int) -> list:
     if prefix == "VARIANCE ":
         rows = [value.split() for value in values]
         ids = [row[0] for row in rows if len(row) == 37]
+    elif prefix == "PREFLIGHT ":
+        rows = [value.split() for value in values]
+        ids = [
+            row[0] for row in rows
+            if len(row) > 1 and all(re.fullmatch(r"[a-f0-9]{16}", field) for field in row[1:])
+        ]
     else:
         rows = [json.loads(value) for value in values]
         ids = [row["id"] for row in rows]
@@ -330,8 +345,9 @@ def replay_native(out: Path, native: Path, env: dict) -> tuple[dict, dict]:
     for method, (test, fixture, source, prefix, _, count) in EXACT_REPLAYS.items():
         binary = out / f"{test}-native"
         flags = []
-        args = [str(fixture)]
+        args = [str(fixture)] if fixture else []
         if test == "hdbscan":
+            assert fixture is not None
             flags = [
                 "-DN4M_BINDING_WITNESS",
                 f'-DN4M_PARITY_FIXTURE_DIR="{fixture.parent}"',
@@ -347,7 +363,7 @@ def replay_native(out: Path, native: Path, env: dict) -> tuple[dict, dict]:
         if receipt["exit"] != 0:
             raise ValueError(f"Native replay failed for {method}")
         probes[method] = {
-            "fixture": artifact(out, fixture),
+            "fixture": artifact(out, fixture or source),
             "binary": artifact(out, binary),
             "native_dependency": linked_library(out, binary, env),
             "compile": command,
@@ -362,9 +378,9 @@ def verify_exact_replays(root: Path, data: dict, revision: str) -> dict:
     probes = data["exact_replays"]
     if probes.keys() != EXACT_REPLAYS.keys():
         raise ValueError("Dedicated exact replay inventory mismatch")
-    for method, (_, fixture, _, prefix, marker, count) in EXACT_REPLAYS.items():
+    for method, (_, fixture, source, prefix, marker, count) in EXACT_REPLAYS.items():
         entry = probes[method]
-        if verify_artifact(root, entry["fixture"]).read_bytes() != fixture.read_bytes():
+        if verify_artifact(root, entry["fixture"]).read_bytes() != (fixture or source).read_bytes():
             raise ValueError(f"Replay fixture differs for {method}")
         verify_artifact(root, entry["binary"])
         verify_artifact(root, entry["native_dependency"])
@@ -700,13 +716,15 @@ def main() -> int:
     )
     for method, (test, fixture, *_) in EXACT_REPLAYS.items():
         r_driver = DRIVERS / (f"{test}.R" if test != "variance" else "variance_route.R")
+        r_args = [str(fixture)] if fixture else []
+        octave_arg = f"'{fixture}'" if fixture else ""
         jobs.extend([
-            (f"r_{test}", "r", (method,), ["Rscript", "--vanilla", str(r_driver), str(fixture)]),
+            (f"r_{test}", "r", (method,), ["Rscript", "--vanilla", str(r_driver), *r_args]),
             (
                 f"octave_{test}", "octave", (method,),
                 [
                     "octave-cli", "--quiet", "--norc", "--eval",
-                    f"addpath('{DRIVERS}'); {test}_route('{fixture}');",
+                    f"addpath('{DRIVERS}'); {test}_route({octave_arg});",
                 ],
             ),
         ])

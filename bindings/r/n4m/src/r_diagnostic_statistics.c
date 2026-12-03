@@ -726,3 +726,120 @@ SEXP r_n4m_preflight_snv(SEXP x, SEXP groups, SEXP count) {
     UNPROTECT(1);
     return result;
 }
+
+static const int64_t* preflight_optional_groups(SEXP groups, int64_t rows) {
+    if (groups == R_NilValue) return NULL;
+    if (XLENGTH(groups) != rows) Rf_error("Expected one group per observation");
+    return label_data(groups);
+}
+
+SEXP r_n4m_preflight_neighbors(SEXP query, SEXP reference, SEXP q_groups, SEXP r_groups, SEXP k) {
+    const n4m_matrix_view_t q = preflight_matrix_view(query), r = preflight_matrix_view(reference);
+    const int count = Rf_asInteger(k);
+    if (count < 1) Rf_error("Expected a positive neighbor count");
+    const int64_t* q_ids = preflight_optional_groups(q_groups, q.rows);
+    const int64_t* r_ids = preflight_optional_groups(r_groups, r.rows);
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 2));
+    SEXP indices = PROTECT(Rf_allocMatrix(INTSXP, count, (int)q.rows));
+    SEXP distances = PROTECT(Rf_allocMatrix(REALSXP, count, (int)q.rows));
+    int64_t* native_indices = (int64_t*)R_alloc(XLENGTH(indices), sizeof(*native_indices));
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_nearest_neighbors(
+            ctx, &q, &r, q_ids, r_ids, count, native_indices, REAL(distances));
+    finish(ctx, status);
+    for (R_xlen_t i = 0; i < XLENGTH(indices); ++i) INTEGER(indices)[i] = (int)native_indices[i];
+    SET_VECTOR_ELT(result, 0, indices);
+    SET_VECTOR_ELT(result, 1, distances);
+    const char* const names[] = {"indices", "distances"};
+    set_names(result, names, 2);
+    UNPROTECT(3);
+    return result;
+}
+
+SEXP r_n4m_preflight_contrast(SEXP targets, SEXP neighbors, SEXP groups, SEXP categorical) {
+    const n4m_matrix_view_t transposed = preflight_matrix_view(neighbors);
+    if (TYPEOF(targets) != REALSXP || XLENGTH(targets) != transposed.cols)
+        Rf_error("Expected one target per neighbor-table row");
+    const int64_t* indices = label_data(neighbors);
+    const int64_t* ids = preflight_optional_groups(groups, transposed.cols);
+    SEXP result = PROTECT(Rf_allocVector(REALSXP, 4));
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_local_contrast(
+            ctx, REAL(targets), indices, ids, transposed.cols, (int32_t)transposed.rows,
+            Rf_asLogical(categorical), REAL(result));
+    finish(ctx, status);
+    UNPROTECT(1);
+    return result;
+}
+
+SEXP r_n4m_preflight_pairs(SEXP query, SEXP reference, SEXP q_groups, SEXP r_groups,
+                           SEXP tolerance, SEXP max_pairs) {
+    const n4m_matrix_view_t q = preflight_matrix_view(query);
+    const int self = reference == R_NilValue;
+    const n4m_matrix_view_t r = self ? q : preflight_matrix_view(reference);
+    const int64_t* q_ids = preflight_optional_groups(q_groups, q.rows);
+    const int64_t* r_ids = self ? NULL : preflight_optional_groups(r_groups, r.rows);
+    const int capacity = Rf_asInteger(max_pairs);
+    const double limit = Rf_asReal(tolerance);
+    if (capacity < 0) Rf_error("Invalid pair storage capacity");
+
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 6));
+    SEXP indices = PROTECT(Rf_allocMatrix(INTSXP, 2, capacity));
+    SEXP distances = PROTECT(Rf_allocVector(REALSXP, capacity));
+    SEXP query_flags = PROTECT(Rf_allocVector(LGLSXP, q.rows));
+    SEXP reference_flags = PROTECT(Rf_allocVector(LGLSXP, self ? 0 : r.rows));
+    int64_t* pairs = capacity ? (int64_t*)R_alloc(XLENGTH(indices), sizeof(*pairs)) : NULL;
+    uint8_t* q_flags = (uint8_t*)R_alloc(q.rows, sizeof(*q_flags));
+    uint8_t* r_flags = self ? NULL : (uint8_t*)R_alloc(r.rows, sizeof(*r_flags));
+    int64_t counts[2];
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_pairs_within_tolerance(
+            ctx, &q, self ? NULL : &r, q_ids, r_ids, limit, capacity, pairs,
+            capacity ? REAL(distances) : NULL, q_flags, r_flags, counts);
+    finish(ctx, status);
+    const int64_t stored = counts[0] < capacity ? counts[0] : capacity;
+    for (R_xlen_t i = 0; i < 2 * stored; ++i) INTEGER(indices)[i] = (int)pairs[i];
+    for (R_xlen_t i = 0; i < q.rows; ++i) LOGICAL(query_flags)[i] = q_flags[i];
+    if (!self)
+        for (R_xlen_t i = 0; i < r.rows; ++i) LOGICAL(reference_flags)[i] = r_flags[i];
+    if (counts[0] > INT64_C(9007199254740992) || counts[1] > INT64_C(9007199254740992))
+        Rf_error("Pair counts exceed the exact R numeric range");
+    SET_VECTOR_ELT(result, 0, indices);
+    SET_VECTOR_ELT(result, 1, distances);
+    SET_VECTOR_ELT(result, 2, query_flags);
+    SET_VECTOR_ELT(result, 3, reference_flags);
+    SET_VECTOR_ELT(result, 4, Rf_ScalarReal((double)counts[0]));
+    SET_VECTOR_ELT(result, 5, Rf_ScalarReal((double)counts[1]));
+    const char* const names[] = {
+        "pairs", "distances", "query_flags", "reference_flags", "total_pairs", "candidate_pairs"};
+    set_names(result, names, 6);
+    UNPROTECT(5);
+    return result;
+}
+
+SEXP r_n4m_preflight_factor(SEXP codes, SEXP targets, SEXP categorical, SEXP permutations, SEXP seed) {
+    const R_xlen_t n = XLENGTH(targets);
+    if (TYPEOF(targets) != REALSXP || n < 2 || XLENGTH(codes) != n)
+        Rf_error("Expected matching codes and targets");
+    const int64_t* groups = label_data(codes);
+    const int classes = Rf_asLogical(categorical), draws = Rf_asInteger(permutations);
+    const uint64_t rng_seed = diagnostic_seed(seed);
+    SEXP out = PROTECT(Rf_allocVector(REALSXP, 10));
+    int64_t counts[2];
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_factor_association(
+            ctx, groups, REAL(targets), n, classes, draws, rng_seed, REAL(out), counts);
+    finish(ctx, status);
+    REAL(out)[8] = (double)counts[0];
+    REAL(out)[9] = (double)counts[1];
+    UNPROTECT(1);
+    return out;
+}

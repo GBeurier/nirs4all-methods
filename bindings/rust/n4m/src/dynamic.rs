@@ -49,6 +49,10 @@ macro_rules! n4m_symbols {
             n4m_preflight_repeatability_compute(ctx: *mut ContextRaw, x: *const MatrixView, groups: *const i64, mask: *const u8, pooled_sd: *mut f64, icc: *mut f64, counts: *mut i64, band_status: *mut i32) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_preflight_noise_proxy_compute(ctx: *mut ContextRaw, x: *const MatrixView, mask: *const u8, window: i32, order: i32, noise: *mut f64, counts: *mut i64, summary: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_preflight_snv_compute(ctx: *mut ContextRaw, x: *const MatrixView, groups: *const i64, count: i64, matrix: *const MatrixView, bounds: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_preflight_nearest_neighbors(ctx: *mut ContextRaw, q: *const MatrixView, r: *const MatrixView, q_groups: *const i64, r_groups: *const i64, k: i32, indices: *mut i64, distances: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_preflight_local_contrast(ctx: *mut ContextRaw, targets: *const f64, neighbors: *const i64, groups: *const i64, n: i64, k: i32, categorical: i32, summary: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_preflight_pairs_within_tolerance(ctx: *mut ContextRaw, q: *const MatrixView, r: *const MatrixView, q_groups: *const i64, r_groups: *const i64, tolerance: f64, max_pairs: i64, pairs: *mut i64, distances: *mut f64, q_flags: *mut u8, r_flags: *mut u8, counts: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_preflight_factor_association(ctx: *mut ContextRaw, codes: *const i64, targets: *const f64, n: i64, categorical: i32, permutations: i32, seed: u64, summary: *mut f64, counts: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_preflight_adjusted_rand_index(ctx: *mut ContextRaw, labels_a: *const i64, labels_b: *const i64, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_preflight_holm_adjust(ctx: *mut ContextRaw, p_values: *const f64, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_stats_bh_adjust(ctx: *mut ContextRaw, p_values: *const f64, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;

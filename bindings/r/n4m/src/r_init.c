@@ -127,6 +127,10 @@ SEXP r_n4m_pca_monitor(SEXP reference, SEXP monitored, SEXP max_components, SEXP
 SEXP r_n4m_preflight_repeatability(SEXP x, SEXP groups, SEXP mask);
 SEXP r_n4m_preflight_noise_proxy(SEXP x, SEXP mask, SEXP window, SEXP order);
 SEXP r_n4m_preflight_snv(SEXP x, SEXP groups, SEXP count);
+SEXP r_n4m_preflight_neighbors(SEXP query, SEXP reference, SEXP q_groups, SEXP r_groups, SEXP k);
+SEXP r_n4m_preflight_contrast(SEXP targets, SEXP neighbors, SEXP groups, SEXP categorical);
+SEXP r_n4m_preflight_pairs(SEXP query, SEXP reference, SEXP q_groups, SEXP r_groups, SEXP tolerance, SEXP max_pairs);
+SEXP r_n4m_preflight_factor(SEXP codes, SEXP targets, SEXP categorical, SEXP permutations, SEXP seed);
 SEXP r_n4m_preflight_pca(SEXP x, SEXP components);
 SEXP r_n4m_preflight_summary(SEXP values, SEXP mask);
 SEXP r_n4m_variance_components(SEXP x, SEXP groups, SEXP clusters, SEXP mask, SEXP confidence, SEXP bootstrap, SEXP seed);
@@ -194,6 +198,10 @@ static const R_CallMethodDef callMethods[] = {
     {"r_n4m_preflight_repeatability", (DL_FUNC)&r_n4m_preflight_repeatability, 3},
     {"r_n4m_preflight_noise_proxy", (DL_FUNC)&r_n4m_preflight_noise_proxy, 4},
     {"r_n4m_preflight_snv", (DL_FUNC)&r_n4m_preflight_snv, 3},
+    {"r_n4m_preflight_neighbors", (DL_FUNC)&r_n4m_preflight_neighbors, 5},
+    {"r_n4m_preflight_contrast", (DL_FUNC)&r_n4m_preflight_contrast, 4},
+    {"r_n4m_preflight_pairs", (DL_FUNC)&r_n4m_preflight_pairs, 6},
+    {"r_n4m_preflight_factor", (DL_FUNC)&r_n4m_preflight_factor, 5},
     {"r_n4m_preflight_pca", (DL_FUNC)&r_n4m_preflight_pca, 2},
     {"r_n4m_preflight_summary", (DL_FUNC)&r_n4m_preflight_summary, 2},
     {"r_n4m_variance_components", (DL_FUNC)&r_n4m_variance_components, 7},

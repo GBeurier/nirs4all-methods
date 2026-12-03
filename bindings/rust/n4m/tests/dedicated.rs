@@ -1,5 +1,7 @@
 #[path = "dedicated/hdbscan.rs"]
 mod hdbscan;
+#[path = "dedicated/preflight.rs"]
+mod preflight_witness;
 #[path = "dedicated/variance_components.rs"]
 mod variance_components;
 

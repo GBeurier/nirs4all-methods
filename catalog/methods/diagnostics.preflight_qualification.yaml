@@ -108,6 +108,12 @@ bindings:
     module: "n4m.metrics.preflight"
     class: "pca"
     legacy_aliases: []
+  js:
+    function: "preflightPca"
+    legacy_aliases: []
+  r:
+    function: "preflight_pca"
+    legacy_aliases: []
 publications: []
 notes: "Caller-buffer dataset-qualification kernels for Preflight (ABI 2.18: PCA spectral moments, repeatability/ICC(1,1), finite summary, group-excluding nearest neighbors, local target contrast; ABI 2.19: Savitzky-Golay residual noise proxy, tolerance pairs, factor-target association with seeded permutation test; ABI 2.20: SNV with per-row rounding bounds, PCA with its absolute resolution bound and per-component unresolved flags). Native contract tests in cpp/tests/test_preflight.cpp; JS/WASM wrappers in bindings/js/src/preflightDiagnostics.ts."
 c_surface:

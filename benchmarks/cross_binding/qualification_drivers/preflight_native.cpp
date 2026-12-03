@@ -105,5 +105,69 @@ int main() {
     emit(normalized.data(), normalized.size());
     emit(bounds.data(), bounds.size());
     std::puts("");
+    std::array<int64_t, 12> neighbors{};
+    std::array<double, 12> distances{}, indices{};
+    require(n4m_preflight_nearest_neighbors(
+        ctx, &x, &x, group, group, 3, neighbors.data(), distances.data()));
+    for (size_t i = 0; i < indices.size(); ++i)
+        indices[i] = static_cast<double>(neighbors[i]);
+    std::printf("PREFLIGHT nearest_neighbors");
+    emit(indices.data(), indices.size());
+    emit(distances.data(), distances.size());
+    std::puts("");
+    const double continuous[] = {1, 4, 9, 15}, categorical[] = {0, 1, 1, 0};
+    for (int kind = 0; kind < 2; ++kind) {
+        double statistics[4];
+        require(n4m_preflight_local_contrast(
+            ctx, kind ? categorical : continuous, neighbors.data(), group, 4, 3, kind, statistics));
+        std::printf("PREFLIGHT contrast_%s", kind ? "categorical" : "continuous");
+        emit(statistics, 4);
+        std::puts("");
+    }
+    for (bool self : {true, false}) {
+        int64_t pair_indices[4], pair_counts[2];
+        double pair_distances[2];
+        uint8_t q_flags[4], r_flags[4];
+        require(n4m_preflight_pairs_within_tolerance(
+            ctx, &x, self ? nullptr : &x, group, self ? nullptr : group, 18, 2,
+            pair_indices, pair_distances, q_flags, self ? nullptr : r_flags, pair_counts));
+        std::printf("PREFLIGHT pairs_%s", self ? "within" : "across");
+        for (const int64_t value : pair_indices) {
+            const double index = static_cast<double>(value);
+            emit(&index, 1);
+        }
+        emit(pair_distances, 2);
+        for (const uint8_t value : q_flags) {
+            const double flag = value;
+            emit(&flag, 1);
+        }
+        if (!self)
+            for (const uint8_t value : r_flags) {
+                const double flag = value;
+                emit(&flag, 1);
+            }
+        for (const int64_t value : pair_counts) {
+            const double count = static_cast<double>(value);
+            emit(&count, 1);
+        }
+        std::puts("");
+    }
+    const int64_t factors[] = {-4, -4, 2, 2, 7, 7, 7, -4};
+    const double target_values[] = {1, 4, 9, 15, 20, 25, 30, 2};
+    const double class_values[] = {1, 0, 1, 1, 0, 0, 0, 1};
+    for (int kind = 0; kind < 2; ++kind) {
+        double statistic[8];
+        int64_t permutation_counts[2];
+        require(n4m_preflight_factor_association(
+            ctx, factors, kind ? class_values : target_values, 8, kind, 31,
+            UINT64_C(9007199254740993), statistic, permutation_counts));
+        std::printf("PREFLIGHT factor_%s", kind ? "categorical" : "continuous");
+        emit(statistic, 8);
+        for (const int64_t value : permutation_counts) {
+            const double count = static_cast<double>(value);
+            emit(&count, 1);
+        }
+        std::puts("");
+    }
     n4m_context_destroy(ctx);
 }

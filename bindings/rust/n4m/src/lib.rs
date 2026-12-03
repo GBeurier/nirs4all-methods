@@ -550,6 +550,51 @@ extern "C" {
         matrix: *const MatrixView,
         bounds: *mut f64,
     ) -> i32;
+    fn n4m_preflight_nearest_neighbors(
+        ctx: *mut ContextRaw,
+        q: *const MatrixView,
+        r: *const MatrixView,
+        q_groups: *const i64,
+        r_groups: *const i64,
+        k: i32,
+        indices: *mut i64,
+        distances: *mut f64,
+    ) -> i32;
+    fn n4m_preflight_local_contrast(
+        ctx: *mut ContextRaw,
+        targets: *const f64,
+        neighbors: *const i64,
+        groups: *const i64,
+        n: i64,
+        k: i32,
+        categorical: i32,
+        summary: *mut f64,
+    ) -> i32;
+    fn n4m_preflight_pairs_within_tolerance(
+        ctx: *mut ContextRaw,
+        q: *const MatrixView,
+        r: *const MatrixView,
+        q_groups: *const i64,
+        r_groups: *const i64,
+        tolerance: f64,
+        max_pairs: i64,
+        pairs: *mut i64,
+        distances: *mut f64,
+        q_flags: *mut u8,
+        r_flags: *mut u8,
+        counts: *mut i64,
+    ) -> i32;
+    fn n4m_preflight_factor_association(
+        ctx: *mut ContextRaw,
+        codes: *const i64,
+        targets: *const f64,
+        n: i64,
+        categorical: i32,
+        permutations: i32,
+        seed: u64,
+        summary: *mut f64,
+        counts: *mut i64,
+    ) -> i32;
     fn n4m_preflight_adjusted_rand_index(
         ctx: *mut ContextRaw,
         labels_a: *const i64,
