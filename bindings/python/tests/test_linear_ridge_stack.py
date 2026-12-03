@@ -4,6 +4,8 @@ import pickle
 
 import numpy as np
 import pytest
+import sklearn
+from _reference_measurements import absolute_error, record_reference
 from n4m.ensemble import LinearRidgeStackRegressor, compress_linear_stack
 from sklearn.base import clone, is_regressor
 from sklearn.linear_model import Ridge
@@ -37,7 +39,7 @@ def test_compression_includes_intercepts_and_multitarget(targets):
 
 
 @pytest.mark.parametrize("shape", [(54, 15), (30, 60)])
-def test_stack_against_independent_sklearn_fixed_alpha(shape):
+def test_stack_against_independent_sklearn_fixed_alpha(shape, record_property):
     rng = np.random.default_rng(441)
     X = rng.normal(size=shape)
     y = X[:, 3] + rng.normal(scale=0.2, size=len(X))
@@ -60,13 +62,46 @@ def test_stack_against_independent_sklearn_fixed_alpha(shape):
     meta = Ridge(alpha=0.7, solver="svd").fit(oof, y)
     expected = meta.predict(base.predict(V)[:, None])
     np.testing.assert_allclose(model.oof_predictions_, oof, rtol=1e-8, atol=1e-9)
-    np.testing.assert_allclose(model.predict(V), expected, rtol=1e-8, atol=1e-9)
-    np.testing.assert_allclose(
-        model.predict_uncompressed(V), expected, rtol=1e-8, atol=1e-9
-    )
+    compressed = model.predict(V)
+    uncompressed = model.predict_uncompressed(V)
+    np.testing.assert_allclose(compressed, expected, rtol=1e-8, atol=1e-9)
+    np.testing.assert_allclose(uncompressed, expected, rtol=1e-8, atol=1e-9)
     deployed = model.export_affine()
     model.base_coefficients_[:] = 999
-    np.testing.assert_allclose(deployed.predict(V), expected, rtol=1e-8, atol=1e-9)
+    exported = deployed.predict(V)
+    np.testing.assert_allclose(exported, expected, rtol=1e-8, atol=1e-9)
+    tolerance = 1e-9 + 1e-8 * np.abs(expected)
+    record_reference(
+        record_property,
+        "Three-fold fixed-strength Ridge stack with 11 held-out rows",
+        X,
+        "scikit-learn KFold and Ridge(solver='svd')",
+        sklearn.__version__,
+        [
+            *absolute_error(
+                "Ridge base OOF absolute error",
+                model.oof_predictions_,
+                oof,
+                1e-9 + 1e-8 * np.abs(oof),
+            ),
+            *absolute_error(
+                "Compressed prediction absolute error", compressed, expected, tolerance
+            ),
+            *absolute_error(
+                "Uncompressed prediction absolute error",
+                uncompressed,
+                expected,
+                tolerance,
+            ),
+            *absolute_error(
+                "Exported affine prediction absolute error",
+                exported,
+                expected,
+                tolerance,
+            ),
+        ],
+        seed=441,
+    )
     assert set(vars(deployed)) == {"coef_", "intercept_"}
 
 

@@ -7,6 +7,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import scipy
+import sklearn
+from _reference_measurements import absolute_error, exact_mismatch, record_reference
 from n4m import Context, N4MError
 from n4m._ffi import lib
 from n4m._types import Status
@@ -34,12 +37,21 @@ def integers(array):
     return array.ctypes.data_as(ct.POINTER(ct.c_int64))
 
 
-def test_adjusted_rand_against_sklearn_with_noise_and_extreme_ids():
+def test_adjusted_rand_against_sklearn_with_noise_and_extreme_ids(record_property):
     a = np.array([-(2**63), -(2**63), 9, 9], dtype=np.int64)
     b = np.array([-1, 2**63 - 1, -1, 2**63 - 1], dtype=np.int64)
     # Relabel for the oracle. The class relation is independent of integer magnitude.
     expected = adjusted_rand_score([0, 0, 1, 1], [0, 1, 0, 1])
-    assert diagnostics.adjusted_rand_index(a, b) == expected == -0.5
+    actual = diagnostics.adjusted_rand_index(a, b)
+    assert actual == expected == -0.5
+    record_reference(
+        record_property,
+        "Crossing partitions with extreme labels",
+        a,
+        "scikit-learn adjusted_rand_score on dense relabeling",
+        sklearn.__version__,
+        absolute_error("Adjusted Rand index absolute error", actual, expected, 0),
+    )
     errors = [
         abs(
             diagnostics.adjusted_rand_index(case["a"], case["b"])
@@ -65,7 +77,9 @@ def test_adjusted_rand_against_sklearn_with_noise_and_extreme_ids():
         )
 
 
-def test_cluster_jaccard_matches_set_overlap_with_empty_and_unassigned_labels():
+def test_cluster_jaccard_matches_set_overlap_with_empty_and_unassigned_labels(
+    record_property,
+):
     a = np.array([0, 0, 1, 1, -1, -3], dtype=np.int64)
     b = np.array([0, 1, 1, -1, 1, -2], dtype=np.int64)
     sets = [[set(np.flatnonzero(labels == k)) for k in range(3)] for labels in (a, b)]
@@ -84,12 +98,31 @@ def test_cluster_jaccard_matches_set_overlap_with_empty_and_unassigned_labels():
         ]
     )
     scores, counts, sizes_a, sizes_b = diagnostics.cluster_jaccard_matrix(a, b, 3, 3)
-    assert_array_equal(
-        counts, [[len(left & right) for right in sets[1]] for left in sets[0]]
+    expected_counts = [[len(left & right) for right in sets[1]] for left in sets[0]]
+    expected_sizes_a, expected_sizes_b = (
+        [len(cluster) for cluster in partition] for partition in sets
     )
-    assert_array_equal(sizes_a, [len(cluster) for cluster in sets[0]])
-    assert_array_equal(sizes_b, [len(cluster) for cluster in sets[1]])
+    assert_array_equal(counts, expected_counts)
+    assert_array_equal(sizes_a, expected_sizes_a)
+    assert_array_equal(sizes_b, expected_sizes_b)
     assert_allclose(scores, expected, rtol=0, atol=0)
+    defined = np.isfinite(expected)
+    record_reference(
+        record_property,
+        "Three-bin partitions with empty bins and unassigned labels",
+        np.column_stack((a, b)),
+        "scikit-learn jaccard_score and Python sets",
+        sklearn.__version__,
+        [
+            *absolute_error(
+                "Defined Jaccard absolute error", scores[defined], expected[defined], 0
+            ),
+            exact_mismatch("Undefined cell mismatches", np.isnan(scores), ~defined),
+            exact_mismatch("Intersection count mismatches", counts, expected_counts),
+            exact_mismatch("Left bin size mismatches", sizes_a, expected_sizes_a),
+            exact_mismatch("Right bin size mismatches", sizes_b, expected_sizes_b),
+        ],
+    )
     a[0] = 3
     with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
         diagnostics.cluster_jaccard_matrix(a, b, 3, 3)
@@ -111,14 +144,32 @@ def test_cluster_jaccard_matches_set_overlap_with_empty_and_unassigned_labels():
 
 @pytest.mark.parametrize("shape", [(72, 5), (21, 21), (11, 48)])
 @pytest.mark.parametrize("scale", [1e-12, 1.0, 1e12])
-def test_group_means_against_numpy_by_group(shape, scale):
+def test_group_means_against_numpy_by_group(shape, scale, record_property):
     rng = np.random.default_rng(413)
     x = scale * (rng.standard_t(4, size=shape) + 2.0)
     groups = rng.permutation(np.arange(len(x), dtype=np.int64) % 4)
     expected = np.stack([x[groups == g].mean(axis=0) for g in range(4)])
     result, counts = diagnostics.group_means(x, groups, 4)
-    assert_array_equal(counts, np.bincount(groups))
+    expected_counts = np.bincount(groups)
+    assert_array_equal(counts, expected_counts)
     assert_allclose(result, expected, rtol=2e-13, atol=8e-15 * scale)
+    record_reference(
+        record_property,
+        f"Shuffled Student-t groups at scale {scale:g}",
+        x,
+        "NumPy ndarray.mean and bincount",
+        np.__version__,
+        [
+            *absolute_error(
+                "Group mean absolute error",
+                result,
+                expected,
+                8e-15 * scale + 2e-13 * np.abs(expected),
+            ),
+            exact_mismatch("Group count mismatches", counts, expected_counts),
+        ],
+        seed=413,
+    )
 
     if shape == (72, 5) and scale == 1.0:
         case = _BINDING_FIXTURE["group_means"]
@@ -133,7 +184,7 @@ def test_group_means_against_numpy_by_group(shape, scale):
 
 @pytest.mark.parametrize("count", [3, 64, 257])
 @pytest.mark.parametrize("scale", [1e-12, 1.0, 1e12])
-def test_regression_scores_against_sklearn(count, scale):
+def test_regression_scores_against_sklearn(count, scale, record_property):
     rng = np.random.default_rng(1258)
     actual = scale * (2.5 + rng.uniform(-0.75, 0.75, size=count))
     forecast = actual + scale * 0.05 * rng.normal(size=count)
@@ -145,6 +196,26 @@ def test_regression_scores_against_sklearn(count, scale):
     result = diagnostics.regression_scores(actual, forecast)
     assert result[3] == 0
     assert_allclose(result[:3], expected, rtol=2e-13, atol=0.0)
+    record_reference(
+        record_property,
+        f"Continuous prediction errors at scale {scale:g}",
+        np.column_stack((actual, forecast)),
+        "scikit-learn regression metrics",
+        sklearn.__version__,
+        [
+            *absolute_error(
+                "RMSE absolute error", result[0], expected[0], 2e-13 * abs(expected[0])
+            ),
+            *absolute_error(
+                "MAE absolute error", result[1], expected[1], 2e-13 * abs(expected[1])
+            ),
+            *absolute_error(
+                "R² absolute error", result[2], expected[2], 2e-13 * abs(expected[2])
+            ),
+            exact_mismatch("R² exponent mismatches", result[3], 0),
+        ],
+        seed=1258,
+    )
 
     if count == 3 and scale == 1.0:
         case = _BINDING_FIXTURE["regression_scores"]
@@ -161,7 +232,9 @@ def test_regression_scores_against_sklearn(count, scale):
 
 
 @pytest.mark.parametrize("maximize", [False, True])
-def test_rectangular_assignment_matches_scipy_and_refuses_infeasible_cost(maximize):
+def test_rectangular_assignment_matches_scipy_and_refuses_infeasible_cost(
+    maximize, record_property
+):
     forbidden = -np.inf if maximize else np.inf
     padding = np.zeros((2, 6))
     cost = padding[:, ::2]
@@ -170,6 +243,17 @@ def test_rectangular_assignment_matches_scipy_and_refuses_infeasible_cost(maximi
     ref_rows, ref_columns = linear_sum_assignment(cost, maximize=maximize)
     assert_array_equal(rows, ref_rows)
     assert_array_equal(columns, ref_columns)
+    record_reference(
+        record_property,
+        f"Strided rectangular assignment, maximize={maximize}",
+        cost,
+        "SciPy linear_sum_assignment",
+        scipy.__version__,
+        [
+            exact_mismatch("Assigned row mismatches", rows, ref_rows),
+            exact_mismatch("Assigned column mismatches", columns, ref_columns),
+        ],
+    )
 
     cost[0] = forbidden
     with pytest.raises(ValueError, match="infeasible"):
@@ -212,7 +296,9 @@ def test_bh_adjust_closed_form_checks_ties_order_and_subnormal_domain():
 
 
 @pytest.mark.parametrize(("method", "oracle"), [(0, pearsonr), (1, spearmanr)])
-def test_correlation_matches_scipy_ties_and_replays_seeded_permutations(method, oracle):
+def test_correlation_matches_scipy_ties_and_replays_seeded_permutations(
+    method, oracle, record_property
+):
     x = np.array([1.0, 1.0, 2.0, 2.0, 3.0, 3.0])
     y = np.array([3.0, 1.0, 4.0, 1.0, 5.0, 5.0])
     seed = 193
@@ -229,13 +315,36 @@ def test_correlation_matches_scipy_ties_and_replays_seeded_permutations(method, 
         "seed": seed,
     }
     result = diagnostics.correlation_test(x, y, **options)
-    assert_allclose(
-        result[:5],
-        [observed, 3, 4, np.log10(90), (1 + exceed) / (1 + draws)],
-        rtol=0,
-        atol=1e-14,
-    )
+    expected = [observed, 3, 4, np.log10(90), (1 + exceed) / (1 + draws)]
+    assert_allclose(result[:5], expected, rtol=0, atol=1e-14)
     assert result[5:] == (exceed, draws)
+    record_reference(
+        record_property,
+        f"Tied {options['method']} correlation with {draws} permutations",
+        np.column_stack((x, y)),
+        f"SciPy {oracle.__name__} and NumPy Generator.permutation",
+        f"SciPy {scipy.__version__}, NumPy {np.__version__}",
+        [
+            *absolute_error(
+                "Correlation coefficient absolute error", result[0], expected[0], 1e-14
+            ),
+            exact_mismatch(
+                "Distinct value count mismatches",
+                np.asarray(result[1:3]),
+                expected[1:3],
+            ),
+            *absolute_error(
+                "Log10 arrangement bound absolute error", result[3], expected[3], 1e-14
+            ),
+            *absolute_error(
+                "Corrected probability absolute error", result[4], expected[4], 1e-14
+            ),
+            exact_mismatch(
+                "Permutation count mismatches", np.asarray(result[5:]), [exceed, draws]
+            ),
+        ],
+        seed=seed,
+    )
     x[0] = np.nan
     with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
         diagnostics.correlation_test(x, y, **options)

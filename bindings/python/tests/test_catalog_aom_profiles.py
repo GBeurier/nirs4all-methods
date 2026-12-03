@@ -3,6 +3,8 @@
 
 import numpy as np
 import pytest
+import sklearn
+from _reference_measurements import absolute_error, record_reference
 from n4m.compose import aom_superblock
 from n4m.ensemble import MomentStack
 from n4m.model_selection import aom_search
@@ -204,7 +206,9 @@ def test_ridge_pls_superblock_zero_penalty_matches_pls1_fold_fits(calibration):
     )
 
 
-def test_moment_stack_matches_independent_foldwise_bases_and_oof_meta_fit(calibration):
+def test_moment_stack_matches_independent_foldwise_bases_and_oof_meta_fit(
+    calibration, record_property
+):
     x, y, folds = calibration
     fitted = MomentStack(
         base_models=("ridge", "pls"),
@@ -235,7 +239,36 @@ def test_moment_stack_matches_independent_foldwise_bases_and_oof_meta_fit(calibr
         [model.fit(x, y).predict(query).ravel() for model in references]
     )
     expected = Ridge(alpha=0.01, solver="svd").fit(expected_oof, y).predict(bases)
-    np.testing.assert_allclose(fitted.predict(query), expected, atol=2e-8, rtol=2e-8)
+    predicted = fitted.predict(query)
+    np.testing.assert_allclose(predicted, expected, atol=2e-8, rtol=2e-8)
+    record_reference(
+        record_property,
+        "Four-fold ridge and PLS stack with five held-out queries",
+        x,
+        "scikit-learn Ridge(solver='svd') and PLSRegression(scale=False)",
+        sklearn.__version__,
+        [
+            *absolute_error(
+                "Ridge base OOF absolute error",
+                fitted.base_oof_predictions_[:, 0],
+                expected_oof[:, 0],
+                2e-8 + 2e-8 * np.abs(expected_oof[:, 0]),
+            ),
+            *absolute_error(
+                "PLS base OOF absolute error",
+                fitted.base_oof_predictions_[:, 1],
+                expected_oof[:, 1],
+                2e-8 + 2e-8 * np.abs(expected_oof[:, 1]),
+            ),
+            *absolute_error(
+                "Stack held-out prediction absolute error",
+                predicted,
+                expected,
+                2e-8 + 2e-8 * np.abs(expected),
+            ),
+        ],
+        seed=413,
+    )
 
 
 def _zero_padded_difference(x):
