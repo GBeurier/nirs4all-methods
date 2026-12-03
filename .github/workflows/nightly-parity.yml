@@ -42,6 +42,8 @@ jobs:
         with:
           version: 3.1.74
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-emscripten
 
       - name: Install build toolchain and Octave
         run: |
@@ -86,7 +88,7 @@ jobs:
           Rscript --vanilla -e 'stopifnot(getRversion() == "4.3.3")'
           R CMD INSTALL --preclean --no-multiarch --no-staged-install bindings/r/n4m
           Rscript --vanilla parity/environments/registry-r-v1.R
-          Rscript --vanilla -e 'stopifnot(requireNamespace("jsonlite", quietly=TRUE))'
+          Rscript --vanilla -e 'install.packages("testthat", repos="https://cloud.r-project.org"); stopifnot(requireNamespace("jsonlite", quietly=TRUE), requireNamespace("testthat", quietly=TRUE))'
 
       - name: Build the Octave role-pipeline MEX
         env:
@@ -163,6 +165,13 @@ jobs:
           python -m benchmarks.cross_binding.synthetic_registry_campaign \
             --out /tmp/qualification-evidence --crosswalk /tmp/qualification-crosswalk.json \
             --runs 3 --workers 2 --timeout 90
+      - name: Exercise dedicated APIs with optional analysis backends enabled
+        run: |
+          python -m venv "$RUNNER_TEMP/n4m-dedicated-python"
+          "$RUNNER_TEMP/n4m-dedicated-python/bin/python" -m pip install \
+            'numpy==1.26.4' 'scipy==1.11.4' 'scikit-learn==1.7.2' pytest pyyaml
+          N4M_QUALIFICATION_PYTHON="$RUNNER_TEMP/n4m-dedicated-python/bin/python" \
+            bash scripts/qualify_analysis_bindings.sh /tmp/qualification-evidence/dedicated
       - name: Report executed catalog coverage
         run: |
           python -m benchmarks.cross_binding.verify_release_evidence /tmp/qualification-evidence \
