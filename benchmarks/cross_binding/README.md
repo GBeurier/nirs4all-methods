@@ -178,6 +178,38 @@ To browse either comparison, pass its receipt root to
 `stage_spectral_sdk_preview --fold-recorded`. The root contains one child
 directory per run, each with a `comparison-index.json`.
 
+## Supervised selected wavelengths in the Python SDK
+
+Run `benchmarks.cross_binding.run_selector_qualification` with the same
+Python SDK and Core arguments and `--method selection.<id>`. Set
+`N4M_R_ENV` or put R and `pls` on `PATH` for the live independent R
+references. The command exposes the selection profiles with a native
+`NativeSelector` role and a matching R reference in the registry.
+
+The two recipes differ only in the selector. A shared qualification
+adapter uses the SDK's supervised transform controller for both. It
+asserts a single fit on the exact archived calibration matrix and targets.
+The independent reference supplies a fitted column mask. The Methods
+variant uses the owner binding for both the fitted mask and the transform.
+Both variants see the same recorded calibration inputs and apply their
+selection to held-out rows. Matched CV profiles use the contiguous
+calibration folds defined by the standalone selector campaign.
+
+The terminal observer captures the actual SDK output matrix by stable
+held-out sample ID. Verify all values against their source columns. Map
+the mask to the physical coordinates of those columns in the archived
+input grid. This records the selector's projected coordinates independently
+of the SDK's ordinary transformer-header handling. The SDK's
+no-predictions diagnostic is expected for this model-free recipe.
+
+The archives store each mask as ordered zero-based column indices and
+include the corresponding physical coordinates with units and every
+projected held-out value. Use `--replay` to verify one or both archives and
+rerun their paired recipes. The result-only Core V1 archive contains no
+executable entrypoint. To browse the pair, pass the receipt root to
+`stage_spectral_sdk_preview --selection-recorded`. The table shows both
+operands' selected columns and projected values for each held-out sample.
+
 ## Matched latent models in the Python SDK
 
 Run `benchmarks.cross_binding.run_prediction_qualification --extended-models`

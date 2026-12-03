@@ -196,6 +196,17 @@ def compare_fold_outputs(observed: list[dict], expected: list[dict]) -> dict:
     }
 
 
+def compare_selection(left: dict, right: dict) -> dict:
+    if left["sample_ids"] != right["sample_ids"]:
+        raise ValueError("Selection outputs have different evaluation identities")
+    changed = sorted(set(left["selected_columns"]) ^ set(right["selected_columns"]))
+    return {
+        "different_columns": changed,
+        "membership_differences": len(changed),
+        "passed": not changed,
+    }
+
+
 def archive_members(directory: Path, method: str, case: dict, run: dict, route: str) -> list[dict]:
     directory.mkdir(parents=True)
     records = {

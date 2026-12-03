@@ -105,3 +105,37 @@ export function foldComparison(binding, reference) {
     orderDifferences: samples.filter(row => row.native !== row.reference).length,
   };
 }
+
+export function selectionComparison(binding, reference) {
+  verifyReference(binding, reference);
+  const { axis, axis_unit: unit, sample_ids: ids, x } = binding.dataset.evaluate;
+  requireEvidence(axis.length > 0 && axis.every(Number.isFinite)
+    && ids.length > 0 && new Set(ids).size === ids.length && x.length === ids.length,
+  "Invalid archived selection inputs.");
+  const output = record => {
+    const [result] = record.result.outputs;
+    const columns = result.selected_columns;
+    requireEvidence(record.result.outputs.length === 1 && result.name === "selected-spectra"
+      && result.sample_ids.length === ids.length && result.sample_ids.every((id, i) => id === ids[i])
+      && columns.length > 0 && columns.length === result.selected_axis.length
+      && columns.every((col, i) => Number.isSafeInteger(col) && col >= 0 && col < axis.length
+        && (i === 0 || col > columns[i - 1]) && axis[col] === result.selected_axis[i])
+      && result.selected_axis_unit === unit && result.values.length === ids.length
+      && result.values.every((row, i) => row.length === columns.length
+        && row.every((value, j) => Number.isFinite(value) && value === x[i][columns[j]])),
+    "Invalid archived held-out selection output.");
+    return { result, positions: new Map(columns.map((col, i) => [col, i])) };
+  };
+  const native = output(binding);
+  const independent = output(reference);
+  const membershipDifferences = axis.filter((_, col) =>
+    native.positions.has(col) !== independent.positions.has(col)).length;
+  return {
+    ids, unit, membershipDifferences,
+    observations: ids.map((_, sample) => axis.map((coordinate, col) => ({
+      coordinate,
+      native: native.result.values[sample][native.positions.get(col)],
+      reference: independent.result.values[sample][independent.positions.get(col)],
+    }))),
+  };
+}

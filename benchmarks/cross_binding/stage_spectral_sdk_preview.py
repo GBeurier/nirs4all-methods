@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 from benchmarks.cross_binding.pipeline_qualification import (
     compare_fold_outputs,
+    compare_selection,
     path_key,
     read_archive,
     write_json,
@@ -205,6 +206,64 @@ def fold_pair(directory, method, case, sdk, node):
     return scenario, item
 
 
+def selection_pair(directory, method, case, sdk, node):
+    """Project verified held-out feature selections into the preview catalog."""
+    identifier = path_key(case["id"])
+    records, outputs, operands, paths = {}, {}, {}, {}
+    for role, field in (("binding", "native"), ("reference", "reference")):
+        filename = f"python-{role}.n4a"
+        record = read_archive(directory / identifier / filename, sdk, node)
+        if (record["run"]["method"], record["run"]["scenario"], record["run"]["role"]) != (method, identifier, role):
+            raise ValueError(f"{method}/{identifier}: unmatched {role} archive")
+        (output,) = record["result"]["outputs"]
+        block = record["dataset"]["evaluate"]
+        columns = output["selected_columns"]
+        if (output["name"] != "selected-spectra" or output["sample_ids"] != block["sample_ids"]
+                or not columns or columns != sorted(set(columns))
+                or any(not isinstance(col, int) or col < 0 or col >= len(block["axis"]) for col in columns)
+                or output["selected_axis_unit"] != block["axis_unit"]
+                or output["selected_axis"] != [block["axis"][col] for col in columns]
+                or output["values"] != [[row[col] for col in columns] for row in block["x"]]):
+            raise ValueError(f"{method}/{identifier}: invalid held-out spectral projection")
+        records[role] = record
+        outputs[role] = output
+        paths[field] = f"{method}/{identifier}/{filename}"
+        runtime = record["run"]["runtime"]
+        if role == "binding":
+            name, release = "n4m (Python SDK)", runtime["methods_version"]
+            detail = f"Python {runtime['python']}"
+        else:
+            name, release = "R pls", runtime["reference_versions"]["pls"]
+            detail = f"R {runtime['reference_versions']['R']} via Python {runtime['python']}"
+        operands[field] = {
+            "name": name, "symbol": record["recipe"]["pipeline"][0]["operator"],
+            "version": release, "language": "Python", "status": "measured",
+            "note": f"nirs4all {runtime['sdk_version']} · {detail}",
+        }
+
+    if records["binding"]["datasetSha256"] != records["reference"]["datasetSha256"]:
+        raise ValueError(f"{method}/{identifier}: selector inputs differ")
+    outcome = compare_selection(outputs["binding"], outputs["reference"])
+    (comparison,) = case["comparisons"]
+    if comparison != outcome:
+        raise ValueError(f"{method}/{identifier}: selector comparison disagrees with archive outputs")
+    check = "pass" if outcome["passed"] else "fail"
+    metric = "Different selected columns"
+    difference = outcome["membership_differences"]
+    operands["native"].update(referenceCheck=check,
+                              referenceDelta={"metric": metric, "value": difference, "tolerance": 0})
+    scenario = {
+        "id": identifier, "label": identifier, "comparisonProtocol": "python-sdk-supervised-selection-v1",
+        "status": check, **operands, "libraries": [], "variants": [],
+        "basisNote": "Fit on calibration rows, then compare selected columns and held-out projection by sample ID.",
+    }
+    item = {
+        "id": identifier, "label": identifier, "kind": "selection", "language": "Python",
+        "comparison": {"metric": metric, "value": difference, "status": check}, "tolerance": 0, **paths,
+    }
+    return scenario, item
+
+
 def stage_predictions(source, stage, catalog, sdk, node):
     methods = json.loads((source / "index.json").read_bytes())
     for key, entry in methods.items():
@@ -264,6 +323,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recorded", action="append", type=Path, default=[])
     parser.add_argument("--fold-recorded", action="append", type=Path, default=[])
+    parser.add_argument("--selection-recorded", action="append", type=Path, default=[])
     parser.add_argument("--predictions", action="append", type=Path, default=[])
     parser.add_argument("--preview", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -282,6 +342,7 @@ def main():
             stage_predictions(source, stage, catalog, args.core_sdk, args.node)
         roots = [(root, "spectra", spectral_pair) for root in args.recorded]
         roots += [(root, "folds", fold_pair) for root in args.fold_recorded]
+        roots += [(root, "selection", selection_pair) for root in args.selection_recorded]
         for root, output_kind, pair in roots:
             for path in sorted(root.glob("*/comparison-index.json")):
                 receipt = json.loads(path.read_bytes())

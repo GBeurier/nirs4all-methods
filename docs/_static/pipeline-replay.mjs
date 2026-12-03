@@ -293,31 +293,34 @@ async function startSpectra(entry) {
   await load();
 }
 
-async function startFolds(entry) {
+async function startResultTable(entry, selections = false) {
   const selector = (labelText, values) => {
     const group = document.createElement("div");
     group.className = "spectral-replay-field";
     const label = document.createElement("label");
     label.textContent = labelText;
     const input = document.createElement("select");
-    input.id = `fold-replay-${labelText.toLowerCase()}`;
+    input.id = `result-replay-${labelText.toLowerCase().replaceAll(" ", "-")}`;
     label.htmlFor = input.id;
     input.replaceChildren(...values.map(({ label, id }) => new Option(label, id)));
     group.append(label, input);
     return { group, input };
   };
   const scenarios = selector("Scenario", entry.cases);
-  const folds = selector("Fold", []);
+  const observations = selector(selections ? "Held-out sample" : "Fold", []);
   const controls = document.createElement("div");
   controls.className = "spectral-replay-controls";
-  controls.append(scenarios.group, folds.group);
+  controls.append(scenarios.group, observations.group);
   const links = document.createElement("div");
   links.className = "spectral-replay-controls";
   const table = document.createElement("table");
   table.className = "docutils align-default";
   table.hidden = true;
   const head = table.createTHead().insertRow();
-  for (const title of ["Sample ID", "n4m Python SDK role and rank", "Reference role and rank"]) {
+  const columns = selections
+    ? ["Spectral coordinate", "n4m Python SDK value", "Reference value"]
+    : ["Sample ID", "n4m Python SDK role and rank", "Reference role and rank"];
+  for (const title of columns) {
     const heading = document.createElement("th");
     heading.scope = "col";
     heading.textContent = title;
@@ -332,12 +335,14 @@ async function startFolds(entry) {
   ]);
   let loadRequest = 0;
   let rows = [];
-  function renderFold() {
-    const format = rank => `${rank > 0 ? "Train" : "Validation"} ${Math.abs(rank)}`;
+  function renderObservation() {
+    const format = selections
+      ? value => value === undefined ? "Excluded" : String(value)
+      : rank => `${rank > 0 ? "Train" : "Validation"} ${Math.abs(rank)}`;
     const fragment = document.createDocumentFragment();
-    for (const item of rows[folds.input.selectedIndex]) {
+    for (const item of rows[observations.input.selectedIndex]) {
       const row = document.createElement("tr");
-      for (const value of [item.id, format(item.native), format(item.reference)]) {
+      for (const value of [selections ? item.coordinate : item.id, format(item.native), format(item.reference)]) {
         row.insertCell().textContent = value;
       }
       fragment.append(row);
@@ -347,40 +352,51 @@ async function startFolds(entry) {
   }
   async function load() {
     const request = ++loadRequest;
-    folds.input.disabled = true;
+    observations.input.disabled = true;
     table.hidden = true;
     links.replaceChildren();
-    feedback.textContent = "Verifying archived fold assignments…";
+    feedback.textContent = selections ? "Verifying archived selections…" : "Verifying archived fold assignments…";
     try {
       const current = entry.cases[scenarios.input.selectedIndex];
       const paths = [current.native, current.reference];
       const [binding, reference] = await Promise.all(paths.map(async path =>
         evidence.readEvidence(core.openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
       if (request !== loadRequest) return;
+      const profile = selections ? "python-sdk-supervised-selection-v1" : "sdk-fold-membership-v1";
       evidence.requireEvidence(binding.run.method === method && binding.run.scenario === current.id
-        && binding.run.role === "binding" && binding.recipe.profile === "sdk-fold-membership-v1"
-        && reference.recipe.profile === binding.recipe.profile, "The fold archive does not belong to this scenario.");
-      const outcome = evidence.foldComparison(binding, reference);
+        && binding.run.role === "binding" && binding.recipe.profile === profile
+        && reference.recipe.profile === profile, "The archive does not belong to this scenario.");
+      const outcome = selections ? evidence.selectionComparison(binding, reference) : evidence.foldComparison(binding, reference);
       evidence.requireEvidence(outcome.membershipDifferences === current.comparison.value
-        && outcome.orderDifferences === current.orderDifferences, "Fold differences disagree with the catalog.");
-      rows = outcome.folds;
-      folds.input.replaceChildren(...rows.map((_, i) => new Option(`Fold ${i + 1}`, i)));
-      folds.input.disabled = false;
-      renderFold();
+        && (selections || outcome.orderDifferences === current.orderDifferences), "Measured differences disagree with the catalog.");
+      if (selections) {
+        rows = outcome.observations;
+        head.cells[0].textContent = `Spectral coordinate (${outcome.unit})`;
+        observations.input.replaceChildren(...outcome.ids.map((id, i) => new Option(id, i)));
+      } else {
+        rows = outcome.folds;
+        observations.input.replaceChildren(...rows.map((_, i) => new Option(`Fold ${i + 1}`, i)));
+      }
+      observations.input.disabled = false;
+      renderObservation();
       links.replaceChildren(...paths.map((path, i) => {
         const link = document.createElement("a");
         link.textContent = ["n4m Python SDK archive", "Independent reference archive"][i];
         link.href = new URL(path, root).href;
         return link;
       }));
-      const scope = current.exploratory ? "Scientific caveat. This exploratory comparison uses scikit-learn’s default averaged inverted CDF quantiles and Methods’ linear percentiles. " : "";
-      feedback.textContent = `${scope}${rows.length} fold(s), ${rows[0].length} samples per fold. ${outcome.membershipDifferences} membership differences and ${outcome.orderDifferences} signed-rank differences. Re-run these recipes through the Python SDK.`;
+      if (selections) {
+        feedback.textContent = `${rows.length} held-out samples and ${outcome.membershipDifferences} different selected columns. Re-run these recipes through the Python SDK.`;
+      } else {
+        const scope = current.exploratory ? "Scientific caveat. This exploratory comparison uses scikit-learn’s default averaged inverted CDF quantiles and Methods’ linear percentiles. " : "";
+        feedback.textContent = `${scope}${rows.length} fold(s), ${rows[0].length} samples per fold. ${outcome.membershipDifferences} membership differences and ${outcome.orderDifferences} signed-rank differences. Re-run these recipes through the Python SDK.`;
+      }
     } catch (error) {
-      if (request === loadRequest) feedback.textContent = `Cannot load archived folds. ${error.message}`;
+      if (request === loadRequest) feedback.textContent = `Cannot load archived ${selections ? "selections" : "folds"}. ${error.message}`;
     }
   }
   scenarios.input.addEventListener("change", load);
-  folds.input.addEventListener("change", renderFold);
+  observations.input.addEventListener("change", renderObservation);
   await load();
 }
 
@@ -397,7 +413,8 @@ try {
     });
   }
   if (entry?.cases[0]?.kind === "spectra") await startSpectra(entry);
-  else if (entry?.cases[0]?.kind === "folds") await startFolds(entry);
+  else if (entry?.cases[0]?.kind === "folds") await startResultTable(entry);
+  else if (entry?.cases[0]?.kind === "selection") await startResultTable(entry, true);
   else if (entry?.cases?.length) await start(entry);
   else feedback.textContent = "No executable SDK comparison is available for this method.";
 } catch (error) {

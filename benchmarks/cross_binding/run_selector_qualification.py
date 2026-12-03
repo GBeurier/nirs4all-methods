@@ -1,0 +1,363 @@
+"""Measure supervised Methods selectors and live references through the Python SDK."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import warnings
+from contextlib import redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import perf_counter
+
+import nirs4all
+import numpy as np
+from n4m import roles
+from n4m.roles._base import NativeSelector
+from nirs4all.controllers.controller import OperatorController
+from nirs4all.controllers.registry import register_controller
+from nirs4all.data.dataset import SpectroDataset
+from sklearn.base import BaseEstimator, TransformerMixin
+
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    compare_selection,
+    read_archive,
+)
+from benchmarks.cross_binding.qualify_registry_selectors import cases
+from benchmarks.cross_binding.run_transform_qualification import runtime_versions
+from benchmarks.parity_timing import registry
+
+UNIT = "cm-1"
+CAPTURE = "qualification_capture_selection"
+PROFILE = "python-sdk-supervised-selection-v1"
+SELECTORS = {
+    cls._method_id: cls
+    for cls in vars(roles).values()
+    if isinstance(cls, type)
+    and issubclass(cls, NativeSelector)
+    and cls is not NativeSelector
+}
+
+
+class MeasuredSelector(TransformerMixin, BaseEstimator):
+    """Adapt both owner and reference selectors to the SDK's supervised transform protocol."""
+
+    fit_rows: tuple[np.ndarray, np.ndarray] | None = None
+    selected_columns: np.ndarray | None = None
+
+    def __init__(
+        self,
+        method: str,
+        registry_id: str,
+        params: dict,
+        role: str,
+        fold_ids: list[int] | None = None,
+    ):
+        self.method = method
+        self.registry_id = registry_id
+        self.params = params
+        self.role = role
+        self.fold_ids = fold_ids
+
+    def fit(self, X: np.ndarray, y: np.ndarray):
+        if type(self).fit_rows is not None:
+            raise RuntimeError(
+                "The selection qualification profile expects one calibration fit"
+            )
+        type(self).fit_rows = (X.copy(), y.reshape(-1, 1).copy())
+        if self.role == "binding":
+            folds = (
+                {}
+                if self.fold_ids is None
+                else {"fold_ids": np.asarray(self.fold_ids, dtype=np.int64)}
+            )
+            self.selector_ = SELECTORS[self.method](**self.params).fit(X, y, **folds)
+            support = self.selector_.get_support(indices=False)
+        elif self.role == "reference":
+            x64 = X.astype(np.float64)
+            self.selector_ = registry.get_method(self.registry_id).r_reference(
+                **self.params
+            )
+            self.selector_.fit(x64, y.astype(np.float64).reshape(-1, 1))
+            support = np.asarray(self.selector_.predict(x64)).ravel()
+        else:
+            raise ValueError(f"Unknown selector operand {self.role}")
+        if (
+            support.shape != (X.shape[1],)
+            or not np.isin(support, (0, 1)).all()
+            or not support.any()
+        ):
+            raise ValueError(
+                "A fitted selector must emit a nonempty binary support mask for the input columns"
+            )
+        self.columns_ = np.flatnonzero(support)
+        type(self).selected_columns = self.columns_
+        return self
+
+    def transform(self, X: np.ndarray) -> np.ndarray:
+        if self.role == "binding":
+            return self.selector_.transform(X)
+        return X[:, self.columns_]
+
+
+@register_controller
+class CaptureSelection(OperatorController):
+    captured: tuple[list[str], np.ndarray] | None = None
+
+    @classmethod
+    def matches(cls, step, operator, keyword):
+        return keyword == CAPTURE
+
+    @classmethod
+    def use_multi_source(cls):
+        return True
+
+    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
+        selector = context.with_partition("test").selector
+        metadata = dataset.metadata(selector, columns=["sample_id"])
+        type(self).captured = (metadata["sample_id"].to_list(), dataset.x(selector))
+        return context, None
+
+
+def sdk_select(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict, float]:
+    """Run one real SDK transform and verify calibration-only fit and held-out projection."""
+    step, observer = recipe["pipeline"]
+    dataset = SpectroDataset(scenario)
+    for role, partition in (("fit", "train"), ("evaluate", "test")):
+        data = inputs[role]
+        dataset.add_samples(
+            np.asarray(data["x"], dtype=np.float32),
+            indexes={"partition": partition},
+            headers=[str(v) for v in data["axis"]],
+            header_unit=data["axis_unit"],
+        )
+        dataset.add_targets(np.asarray(data["y"], dtype=np.float32))
+        dataset.add_metadata(np.array(data["sample_ids"])[:, None], ["sample_id"])
+
+    operand = MeasuredSelector(
+        step["method"],
+        step["registry_id"],
+        step["params"],
+        step["operand"],
+        inputs["fit"].get("fold_ids"),
+    )
+    MeasuredSelector.fit_rows = MeasuredSelector.selected_columns = (
+        CaptureSelection.captured
+    ) = None
+    with (
+        TemporaryDirectory() as workspace,
+        warnings.catch_warnings(record=True) as caught,
+        redirect_stdout(sys.stderr),
+    ):
+        warnings.simplefilter("always")
+        started = perf_counter()
+        nirs4all.run(
+            [operand, {observer["operator"]: True}],
+            dataset,
+            engine="legacy",
+            workspace_path=workspace,
+            save_artifacts=False,
+            save_charts=False,
+            refit=False,
+            verbose=0,
+        )
+        elapsed_ms = (perf_counter() - started) * 1000
+    receipts = [
+        json.loads(str(warning.message))
+        for warning in caught
+        if warning.category.__name__ == "LegacyEngineUsageWarning"
+    ]
+    fitted = MeasuredSelector.fit_rows
+    columns = MeasuredSelector.selected_columns
+    captured = CaptureSelection.captured
+    if (
+        len(receipts) != 1
+        or receipts[0]["engine"] != "legacy"
+        or fitted is None
+        or columns is None
+        or captured is None
+    ):
+        raise RuntimeError(
+            f"{scenario}: explicit SDK selector did not produce held-out observations"
+        )
+    for actual, expected in zip(
+        fitted, (inputs["fit"]["x"], inputs["fit"]["y"]), strict=True
+    ):
+        if not np.array_equal(actual, expected):
+            raise ValueError(
+                f"{scenario}: selector fit did not receive exactly the archived calibration matrix and targets"
+            )
+    ids, values = captured
+    evaluate = inputs["evaluate"]
+    if ids != evaluate["sample_ids"] or not np.array_equal(
+        values, np.asarray(evaluate["x"])[:, columns]
+    ):
+        raise ValueError(
+            f"{scenario}: transformed SDK data differs from the selected input columns"
+        )
+    axis = np.asarray(evaluate["axis"], dtype=float)
+    return (
+        {
+            "name": "selected-spectra",
+            "sample_ids": ids,
+            "values": values.tolist(),
+            "dtype": str(values.dtype),
+            "selected_columns": columns.tolist(),
+            "selected_axis": axis[columns].tolist(),
+            "selected_axis_unit": evaluate["axis_unit"],
+            "axis_provenance": "Archived physical input coordinates indexed by fitted selector support",
+        },
+        receipts[0],
+        elapsed_ms,
+    )
+
+
+def experiment(method: str, library: Path) -> dict:
+    native_runtime, sdk_runtime = runtime_versions(library)
+    native_runtime["qualification_source_sha256"] = hashlib.sha256(
+        Path(__file__).read_bytes()
+    ).hexdigest()
+    versions = registry.R_PACKAGE_VERSIONS
+    rows = []
+    for case in cases():
+        if case.method != method:
+            continue
+        x, y = (case.inputs[key].astype(np.float32) for key in ("X", "Y"))
+        rng = np.random.default_rng(case.seed + 1)
+        evaluate = rng.normal(size=(5, x.shape[1])).astype(np.float32)
+        axis = (975 + np.arange(x.shape[1]) * 7.25).tolist()
+        inputs = {
+            "fit": {
+                "x": x.tolist(),
+                "y": y.tolist(),
+                "axis": axis,
+                "axis_unit": UNIT,
+                "sample_ids": [f"calibration-{case.seed}-{i}" for i in range(len(x))],
+            },
+            "evaluate": {
+                "x": evaluate.tolist(),
+                "y": rng.normal(loc=300, size=(len(evaluate), 1))
+                .astype(np.float32)
+                .tolist(),
+                "axis": axis,
+                "axis_unit": UNIT,
+                "sample_ids": [
+                    f"evaluation-{case.seed}-{101 + i * 7}"
+                    for i in range(len(evaluate))
+                ],
+            },
+        }
+        if "fold_ids" in case.inputs:
+            inputs["fit"]["fold_ids"] = case.inputs["fold_ids"].tolist()
+        identifier = f"{case.registry_method}-{x.shape[0]}x{x.shape[1]}-{case.seed}"
+        reference = registry.get_method(case.registry_method).r_reference(
+            **case.reference_parameters
+        )
+        runs = []
+        for role, operator, params, runtime in (
+            (
+                "binding",
+                f"n4m.roles.{SELECTORS[method].__name__}",
+                case.parameters,
+                {**sdk_runtime, **native_runtime},
+            ),
+            (
+                "reference",
+                type(reference).__name__,
+                case.reference_parameters,
+                {
+                    **sdk_runtime,
+                    "reference_versions": {
+                        "R": versions["base"],
+                        "pls": versions["pls"],
+                    },
+                },
+            ),
+        ):
+            recipe = {
+                "language": "python",
+                "profile": PROFILE,
+                "pipeline": [
+                    {
+                        "id": "test",
+                        "kind": "selector",
+                        "method": method,
+                        "registry_id": case.registry_method,
+                        "operator": operator,
+                        "operand": role,
+                        "params": params,
+                    },
+                    {
+                        "id": "observe",
+                        "kind": "selection_observer",
+                        "operator": CAPTURE,
+                    },
+                ],
+            }
+            output, receipt, elapsed_ms = sdk_select(identifier, inputs, recipe)
+            runs.append(
+                {
+                    "role": role,
+                    "mode": "in-n4a",
+                    "recipe": recipe,
+                    "outputs": [output],
+                    "runtime": {
+                        **runtime,
+                        "engine_receipt": receipt,
+                        "elapsed_ms": elapsed_ms,
+                        "timing_scope": "Full Python SDK selection and held-out projection capture",
+                    },
+                }
+            )
+        comparison = compare_selection(*(run["outputs"][0] for run in runs))
+        rows.append(
+            {
+                "id": identifier,
+                "inputs": inputs,
+                "runs": runs,
+                "comparisons": [comparison],
+            }
+        )
+    return {"method_id": method, "cases": rows}
+
+
+def main() -> int:
+    available = {case.method for case in cases()} & SELECTORS.keys()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--core-sdk", required=True, type=Path)
+    parser.add_argument("--node", default="node")
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--method", choices=sorted(available))
+    parser.add_argument("--replay", type=Path, action="append")
+    args = parser.parse_args()
+    if args.replay:
+        report = []
+        for archive in args.replay:
+            archived = read_archive(archive, args.core_sdk, args.node)
+            recipe = archived["recipe"]
+            if recipe.get("profile") != PROFILE:
+                raise ValueError("Unsupported selector qualification recipe")
+            fresh, _, _ = sdk_select(
+                archived["run"]["scenario"], archived["dataset"], recipe
+            )
+            report.append(
+                {
+                    "archive": str(archive),
+                    "exact_replay": [fresh] == archived["result"]["outputs"],
+                }
+            )
+        print(json.dumps(report, indent=2))
+        return int(not all(item["exact_replay"] for item in report))
+    if args.out is None or args.method is None:
+        parser.error("--method and --out are required for new experiments")
+    results = experiment(args.method, Path(os.environ["N4M_LIB_PATH"]))
+    collect(results, "test", args.out, args.core_sdk, args.node)
+    return int(any(not row["comparisons"][0]["passed"] for row in results["cases"]))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
