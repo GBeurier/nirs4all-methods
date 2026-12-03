@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "One fixed-amplitude event gives one exact nonzero residual per spectrum."
-      scenario: "One spike of prescribed amplitude 0.25 per row; the selected location is unconstrained."
-      output: "One and only one channel changes per spectrum, by exactly 0.25. Checks also preserve input and output shape."
-      metric: "Exact residual and support size."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_one_fixed_spike_changes_exactly_one_channel"
+      kind: "independent_reference"
+      reference: "NumPy PCG64 integer count and channel draws, unique sorted indices, and signed uniform heights."
+      scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_spike_noise_numpy"
 bench:
   bench_id: "augmentation.noise.spike_noise"
   registry_entry: null

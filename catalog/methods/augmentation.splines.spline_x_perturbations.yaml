@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "Affine spectra reconstruct at the original control abscissae."
-      scenario: "Zero displacements on the default control grid."
-      output: "Affine input spectra retain their samples."
-      metric: "Absolute tolerance 1e-12."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_spline_x_zero_displacement_preserves_affine_spectra"
+      kind: "independent_reference"
+      reference: "SciPy make_interp_spline and BSpline with NumPy PCG64 displacements interpolated at each knot."
+      scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_spline_x_perturbations_scipy"
 bench:
   bench_id: "augmentation.splines.spline_x_perturbations"
   registry_entry: null

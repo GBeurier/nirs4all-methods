@@ -25,14 +25,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "analytic_witness"
-      reference: "Interpolation reproduces affine input at uniform deterministic knots."
-      scenario: "Eight uniform control points and three affine spectra."
-      output: "Reconstructed affine values agree at every input channel."
-      metric: "Absolute tolerance 1e-12."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_spline_curve_uniform_knots_reproduce_affine_spectra"
+      kind: "independent_reference"
+      reference: "SciPy CubicSpline at deterministic uniform and NumPy PCG64 sampled knots, retaining both axis endpoints."
+      scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_spline_curve_simplification_scipy"
 bench:
   bench_id: "augmentation.splines.spline_curve_simplification"
   registry_entry: null

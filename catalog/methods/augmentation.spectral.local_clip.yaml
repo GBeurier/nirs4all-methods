@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "Local clipping of a constant region leaves it at the same constant."
-      scenario: "Constant positive spectra and one randomized local region of width five to six."
-      output: "Every channel retains the original constant value. Checks also preserve input and output shape."
-      metric: "Exact equality."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_local_clip_does_not_change_a_constant_signal"
+      kind: "independent_reference"
+      reference: "NumPy PCG64 word-aligned region draws and NumPy linear 90th percentiles within each region."
+      scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_local_clip_numpy"
 bench:
   bench_id: "augmentation.spectral.local_clip"
   registry_entry: null

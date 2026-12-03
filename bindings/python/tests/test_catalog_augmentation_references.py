@@ -4,6 +4,7 @@
 import numpy as np
 import pytest
 from n4m import roles
+from scipy.interpolate import BSpline, CubicSpline, UnivariateSpline, make_interp_spline
 from scipy.ndimage import gaussian_filter1d
 
 SEED = 107
@@ -174,3 +175,154 @@ def test_channel_dropout_numpy(sample, mode):
         axis = np.arange(x.shape[1])
         expected = np.stack([np.interp(axis, axis[~mask], row[~mask]) for mask, row in zip(dropped, x)])
     _compare(roles.ChannelDropout(dropout_prob=0.3, mode=mode, seed=SEED), x, expected)
+
+
+def _spline_simplification_reference(sample, constructor, uniform):
+    x, rng = sample
+    axis = np.arange(x.shape[1])
+    points = 6
+    expected = []
+    for row in x:
+        if uniform:
+            knots = np.linspace(0, axis[-1], points).astype(int)
+        else:
+            knots = np.unique(np.r_[0, rng.choice(axis, points, replace=False), axis[-1]])
+        expected.append(CubicSpline(knots, row[knots])(axis))
+    _compare(constructor(spline_points=points, uniform=uniform, seed=SEED), x, expected)
+
+
+@pytest.mark.parametrize("uniform", [True, False])
+def test_spline_curve_simplification_scipy(sample, uniform):
+    _spline_simplification_reference(sample, roles.SplineCurveSimplification, uniform)
+
+
+@pytest.mark.parametrize("uniform", [True, False])
+def test_spline_x_simplification_scipy(sample, uniform):
+    _spline_simplification_reference(sample, roles.SplineXSimplification, uniform)
+
+
+def test_spline_smoothing_scipy(sample):
+    x, _ = sample
+    axis = np.arange(x.shape[1])
+    expected = [UnivariateSpline(axis, row, k=3, s=1 / len(axis))(axis) for row in x]
+    _compare(roles.SplineSmoothing(seed=SEED), x, expected)
+
+
+def test_spline_x_perturbations_scipy(sample):
+    x, rng = sample
+    axis = np.arange(x.shape[1])
+    density = 0.21
+    anchors = np.linspace(0, axis[-1], max(2, round((len(axis) + 4) * density)))
+    expected = []
+    for row in x:
+        spline = make_interp_spline(axis, row)
+        displacement = np.interp(spline.t, anchors, rng.uniform(-0.2, 0.3, len(anchors)))
+        expected.append(BSpline(spline.t + displacement, spline.c, spline.k)(axis))
+    method = roles.SplineXPerturbations(
+        perturbation_density=density, perturbation_range_min=-0.2,
+        perturbation_range_max=0.3, seed=SEED,
+    )
+    _compare(method, x, expected)
+
+
+def test_spline_y_perturbations_scipy(sample):
+    x, rng = sample
+    axis = np.arange(x.shape[1])
+    intensity = 0.08
+    variation = x.max() * intensity
+    baseline = rng.uniform(-variation, variation)
+    anchors = np.linspace(0, len(axis), 7)
+    values = baseline + rng.uniform(-variation, variation, (len(x), len(anchors)))
+    expected = x + CubicSpline(anchors, values, axis=1)(axis)
+    method = roles.SplineYPerturbations(spline_points=7, perturbation_intensity=intensity, seed=SEED)
+    _compare(method, x, expected)
+
+
+@pytest.mark.parametrize("scope", ["batch", "sample"])
+def test_batch_effect_numpy(sample, scope):
+    x, rng = sample
+    axis = np.arange(x.shape[1])
+    size = (len(x) if scope == "sample" else 1, 1)
+    offset = rng.normal(0, 0.2, size)
+    slope = rng.normal(0, 0.3, size)
+    gain = rng.normal(1, 0.1, size)
+    expected = x * gain + offset + slope * (axis - axis.mean()) / (np.ptp(axis) + 1e-10)
+    method = roles.BatchEffect(
+        offset_std=0.2, slope_std=0.3, gain_std=0.1, variation_scope=scope, seed=SEED,
+    )
+    _compare(method, x, expected)
+
+
+def test_spike_noise_numpy(sample):
+    x, rng = sample
+    counts = rng.integers(1, 7, len(x))
+    channels = rng.integers(0, x.shape[1], (len(x), 6))
+    heights = rng.uniform(-0.2, 0.7, channels.shape)
+    expected = x.copy()
+    for row, count, candidate, height in zip(expected, counts, channels, heights):
+        positions = np.unique(candidate[:count])
+        row[positions] += height[:len(positions)]
+    method = roles.SpikeNoise(
+        n_spikes_min=1, n_spikes_max=6, amplitude_min=-0.2, amplitude_max=0.7, seed=SEED,
+    )
+    _compare(method, x, expected)
+
+
+def _integer_block(rng, low, high, shape):
+    # The region operators start each parameter block on a fresh uint64 word.
+    result = rng.integers(low, high, shape)
+    state = rng.bit_generator.state
+    state["has_uint32"] = 0
+    rng.bit_generator.state = state
+    return result
+
+
+def _regions(rng, spectra, count, low, high):
+    shape = (len(spectra), count)
+    centers = _integer_block(rng, 0, spectra.shape[1], shape)
+    half_width = _integer_block(rng, low, high, shape) // 2
+    return (np.maximum(centers - half_width, 0), np.minimum(centers + half_width, spectra.shape[1]))
+
+
+@pytest.mark.parametrize("mode", ["zero", "interp"])
+def test_band_mask_numpy(sample, mode):
+    x, rng = sample
+    counts = _integer_block(rng, 1, 4, len(x))
+    starts, ends = _regions(rng, x, 3, 5, 12)
+    expected = x.copy()
+    for row, count, row_starts, row_ends in zip(expected, counts, starts, ends):
+        for start, end in zip(row_starts[:count], row_ends[:count]):
+            if mode == "zero":
+                row[start:end] = 0
+            else:
+                boundary = row[[max(start - 1, 0), min(end, len(row) - 1)]]
+                row[start:end] = np.linspace(*boundary, end - start + 2)[1:-1]
+    method = roles.BandMask(n_bands_lo=1, n_bands_hi=3, bw_lo=5, bw_hi=12, mode=mode, seed=SEED)
+    _compare(method, x, expected)
+
+
+def test_band_perturb_numpy(sample):
+    x, rng = sample
+    starts, ends = _regions(rng, x, 3, 5, 12)
+    gains = rng.uniform(0.7, 1.4, starts.shape)
+    offsets = rng.uniform(-0.2, 0.5, starts.shape)
+    expected = x.copy()
+    for row, a, b, g, o in zip(expected, starts, ends, gains, offsets):
+        for start, end, gain, offset in zip(a, b, g, o):
+            row[start:end] = gain * row[start:end] + offset
+    method = roles.BandPerturb(
+        n_bands=3, bw_lo=5, bw_hi=12, gain_lo=0.7, gain_hi=1.4,
+        offset_lo=-0.2, offset_hi=0.5, seed=SEED,
+    )
+    _compare(method, x, expected)
+
+
+def test_local_clip_numpy(sample):
+    x, rng = sample
+    starts, ends = _regions(rng, x, 3, 5, 12)
+    expected = x.copy()
+    for row, a, b in zip(expected, starts, ends):
+        for start, end in zip(a, b):
+            segment = row[start:end]
+            row[start:end] = np.minimum(segment, np.quantile(segment, 0.9, method="linear"))
+    _compare(roles.LocalClip(n_regions=3, width_lo=5, width_hi=12, seed=SEED), x, expected)
