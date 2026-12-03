@@ -27,13 +27,19 @@ from n4m._ffi import lib, library_path
 from n4m.roles import (
     RNV,
     SNV,
+    AirPLS,
+    ArPLS,
+    AsLS,
     BaselineCenter,
     FirstDerivative,
     FractionToPercent,
     FromAbsorbance,
     FromKubelkaMunk,
     Gaussian,
+    IAsLS,
+    IModPoly,
     KubelkaMunk,
+    ModPoly,
     Normalize,
     NorrisWilliams,
     PercentToFraction,
@@ -179,6 +185,20 @@ def km_to_reflectance(X, *, is_percent, axis):
     return reflectance * (100 if is_percent else 1)
 
 
+PYBASELINES_METHODS = {
+    f"pybaselines.Baseline.{method}": method
+    for method in ("asls", "arpls", "airpls", "iasls", "modpoly", "imodpoly")
+}
+
+
+def subtract_pybaselines(X, *, method, params):
+    """Subtract the independently estimated baseline of each input spectrum."""
+    from pybaselines import Baseline
+
+    fit = getattr(Baseline(), method)
+    return np.array([row - fit(row, **params)[0] for row in X])
+
+
 REFERENCE_FUNCTIONS = {
     "scipy.ndimage.gaussian_filter1d": gaussian_filter1d,
     "scipy.signal.savgol_filter": savgol_filter,
@@ -264,7 +284,12 @@ def sdk_transform(
     transform, observer = recipe["pipeline"]
     symbol = transform["operator"]
     params = transform["params"]
-    if symbol in REFERENCE_FUNCTIONS:
+    if symbol in PYBASELINES_METHODS:
+        estimator = FunctionTransformer(
+            subtract_pybaselines,
+            kw_args={"method": PYBASELINES_METHODS[symbol], "params": params},
+        )
+    elif symbol in REFERENCE_FUNCTIONS:
         estimator = FunctionTransformer(
             REFERENCE_FUNCTIONS[symbol], kw_args={**params, "axis": 1}
         )
@@ -277,6 +302,12 @@ def sdk_transform(
             "sklearn.preprocessing.Normalizer": Normalizer,
             "n4m.roles.StandardScale": StandardScale,
             "n4m.roles.BaselineCenter": BaselineCenter,
+            "n4m.roles.AsLS": AsLS,
+            "n4m.roles.ArPLS": ArPLS,
+            "n4m.roles.AirPLS": AirPLS,
+            "n4m.roles.IAsLS": IAsLS,
+            "n4m.roles.ModPoly": ModPoly,
+            "n4m.roles.IModPoly": IModPoly,
             "n4m.roles.Normalize": Normalize,
             "n4m.roles.RowL2Normalize": RowL2Normalize,
             "n4m.roles.SNV": SNV,
@@ -330,17 +361,21 @@ def sdk_transform(
     return CaptureSpectra.captured, routes[0], elapsed_ms
 
 
-def compare(left: dict, right: dict, label: str, atol: float) -> dict:
+def compare(
+    left: dict, right: dict, label: str, atol: float, *, record_failure: bool = False
+) -> dict:
     for key in ("name", "axis", "axis_unit", "sample_ids", "shape"):
         if left[key] != right[key]:
             raise ValueError(f"{label}: different {key}")
-    np.testing.assert_allclose(left["values"], right["values"], atol=atol, rtol=0)
+    if not record_failure:
+        np.testing.assert_allclose(left["values"], right["values"], atol=atol, rtol=0)
     error = np.asarray(left["values"]) - np.asarray(right["values"])
     return {
         "comparison": label,
         "atol": atol,
         "rtol": 0.0,
         "max_abs_error": float(np.max(np.abs(error))),
+        "status": "pass" if np.all(np.abs(error) <= atol) else "fail",
         "axis_equal": True,
         "sample_ids_equal": True,
         "shape_equal": True,
@@ -668,7 +703,12 @@ def sdk_run_runtime(runtime: dict, route: dict, elapsed_ms: float) -> dict:
 
 
 def collect_same_width(
-    profiles: list[TransformProfile], output: Path, core_sdk: Path, node: str
+    profiles: list[TransformProfile],
+    output: Path,
+    core_sdk: Path,
+    node: str,
+    *,
+    record_failure: bool = False,
 ) -> None:
     native, sdk = runtime_versions(Path(library_path()).resolve())
     output.mkdir(parents=True, exist_ok=False)
@@ -744,6 +784,7 @@ def collect_same_width(
                 reference,
                 f"SDK-hosted Methods vs {profile.reference}",
                 5e-7,
+                record_failure=record_failure,
             )
             cases_by_method.setdefault(profile.method, []).append(
                 {
@@ -1070,6 +1111,62 @@ def collect_simple_scale_constant(output: Path, core_sdk: Path, node: str) -> No
     collect_same_width([profile], output, core_sdk, node)
 
 
+def collect_baselines(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare baseline-corrected spectra with live pybaselines public functions."""
+    iterative = {"max_iter": 50, "tol": 1e-3}
+    polynomial = {"max_iter": 250, "tol": 1e-3}
+    settings = (
+        ("asls", "AsLS", {"lam": 50_000, "p": 0.02, **iterative}, {"diff_order": 2}),
+        ("arpls", "ArPLS", {"lam": 7_000, **iterative}, {"diff_order": 2}),
+        (
+            "airpls",
+            "AirPLS",
+            {"lam": 4_000, **iterative},
+            {"diff_order": 2, "normalize_weights": False},
+        ),
+        (
+            "iasls",
+            "IAsLS",
+            {"lam": 5_000, "p": 0.02, "lam_1": 1e-4, "diff_order": 2, **iterative},
+            {},
+        ),
+        (
+            "modpoly",
+            "ModPoly",
+            polynomial,
+            {"poly_order": 2, "mask_initial_peaks": False},
+        ),
+        (
+            "imodpoly",
+            "IModPoly",
+            polynomial,
+            {"poly_order": 2, "mask_initial_peaks": False, "num_std": 1.0},
+        ),
+    )
+    versions = {name: version(name) for name in ("pybaselines", "numpy", "scipy")}
+    collect_same_width(
+        [
+            TransformProfile(
+                f"preprocessing.baselines.{method}",
+                f"pybaselines.Baseline.{method}",
+                {**params, **reference_extras},
+                f"n4m.roles.{binding}",
+                {**params, **({"polyorder": 2} if method.endswith("poly") else {})},
+                versions,
+                input_domain=(
+                    "finite same-width spectra on a regular grid; each row is corrected "
+                    "independently by subtracting its estimated baseline"
+                ),
+            )
+            for method, binding, params, reference_extras in settings
+        ],
+        output,
+        core_sdk,
+        node,
+        record_failure=True,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -1080,6 +1177,7 @@ def main() -> None:
             "spectral",
             "scatter-signal",
             "simple-scale-constant",
+            "baselines",
         ],
         default="resampler",
     )
@@ -1123,6 +1221,7 @@ def main() -> None:
         "spectral": collect_spectral,
         "scatter-signal": collect_scatter_signal,
         "simple-scale-constant": collect_simple_scale_constant,
+        "baselines": collect_baselines,
     }
     collect_profile[args.profile](args.out, args.core_sdk, args.node)
 

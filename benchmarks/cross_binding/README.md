@@ -175,6 +175,20 @@ The inverse conversions use nonnegative absorbance or Kubelka–Munk input.
 The archived axis always denotes spectral position in cm⁻¹, independently
 of the units of the signal values.
 
+## Baseline correction in the Python SDK
+
+Select `--profile baselines` with pybaselines installed to compare AsLS,
+arPLS, airPLS, IAsLS, ModPoly and IModPoly in paired Python SDK graphs. Each
+oracle subtracts the estimated baseline returned by the corresponding public
+`pybaselines.Baseline` method. Recipes record the matched iteration limits,
+stopping tolerances and method-specific settings. Comparisons cover every
+held-out value and its original spectral coordinates and sample identity.
+
+This profile records a numerical disagreement as a failed comparison at
+the same absolute tolerance of 5e-7 and archives both resulting spectra.
+Use `--replay` to verify each archive independently. Exact archive replay
+checks reproducibility even if the two implementations disagree.
+
 ## Timing protocol
 
 Every scheduled cell starts with run #1 as a timed warmstart. If this
