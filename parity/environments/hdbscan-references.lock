@@ -1,0 +1,8 @@
+# Separate environment: NumPy and scikit-learn differ from the registry lock.
+hdbscan==0.8.44
+joblib==1.4.0
+narwhals==2.30.0
+numpy==2.4.6
+scikit-learn==1.9.1
+scipy==1.15.3
+threadpoolctl==3.5.0

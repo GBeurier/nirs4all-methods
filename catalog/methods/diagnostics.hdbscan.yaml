@@ -31,6 +31,14 @@ parity:
       output: "Partition and noise, membership, GLOSH, persistence, condensed-tree structure and values; row-major, column-major and strided results."
       metric: "Exact partition up to label bijection including noise; exact tree structure and relative numerical tolerance 1e-12 for fixture rounding; stride routes agree exactly."
       test: "cpp/tests/test_hdbscan.cpp:gate_case"
+    - id: "live_hdbscan_stable_tree_v1"
+      operation: "cluster"
+      kind: "independent_reference"
+      reference: "Scikit-learn 1.9.1 mutual reachability and stable MST traversal, hdbscan 0.8.44 condensed tree, NumPy 2.4.6 and SciPy 1.15.3."
+      scenario: "Eight seeded Euclidean datasets and policies covering separated or varying-density blobs, noise, continuum and exact duplicate ties, EOM and leaf selection, and both single-cluster policies. The shared stable order is required for equal MST edge weights."
+      output: "Partition up to label bijection, exact noise mask, per-row membership and GLOSH, cluster persistence, and condensed-tree topology, lambdas and stability."
+      metric: "Exact partition, noise mask, cluster count, topology and non-finite classifications; finite elementwise scaled error <=1e-12 using max(1, abs(reference))."
+      test: "bindings/python/tests/test_live_diagnostic_references.py:test_hdbscan_live_pinned_c_abi"
 bench:
   bench_id: "diagnostics.hdbscan"
   registry_entry: null

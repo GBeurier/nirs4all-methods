@@ -58,6 +58,7 @@ jobs:
       - name: Install locked references and Python binding
         run: |
           python -m pip install -r parity/environments/env-py-registry-v1/requirements.lock -r parity/environments/shap-references.lock -r parity/environments/ranking-references.lock
+          python -m pip install --target "$RUNNER_TEMP/n4m-hdbscan-reference" -r parity/environments/hdbscan-references.lock
           python -m pip install --no-deps -r parity/environments/env-py-registry-v1/source-references.lock
           python -m pip install -e bindings/python pytest
 
@@ -109,6 +110,8 @@ jobs:
             --octave-package bindings/matlab --out /tmp/qualification-evidence
 
       - name: Record family fixture and native-invariant receipts
+        env:
+          N4M_HDBSCAN_REFERENCE_DIR: ${{ runner.temp }}/n4m-hdbscan-reference
         run: |
           python -m benchmarks.cross_binding.family_evidence \
             --preset ci-linux-gcc12-release --out /tmp/qualification-evidence

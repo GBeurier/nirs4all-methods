@@ -525,3 +525,32 @@ def test_permdisp_live_numpy_scipy_c_abi(seed, sizes, features, record_property)
     )
     for name, error, tolerance in measures:
         assert error <= tolerance, name
+
+
+def test_hdbscan_live_pinned_c_abi(record_property):
+    import os
+    import subprocess
+    import sys
+
+    references = os.environ.get("N4M_HDBSCAN_REFERENCE_DIR")
+    if not references:
+        pytest.skip(
+            "install parity/environments/hdbscan-references.lock in a separate target"
+        )
+    prior = os.environ.get("PYTHONPATH")
+    python_path = os.pathsep.join(value for value in (references, prior) if value)
+    child = subprocess.run(
+        [sys.executable, "-m", "parity.live_hdbscan_reference"],
+        env={**os.environ, "PYTHONPATH": python_path},
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    receipts = json.loads(child.stdout)
+    assert len(receipts) == 8
+    for case in receipts:
+        record_property("n4m_case", json.dumps(case))
+    for case in receipts:
+        for metric in case["metrics"]:
+            assert metric["value"] <= metric["tolerance"], (case["label"], metric)

@@ -19,6 +19,16 @@ python -m pip install --no-deps -r parity/environments/env-py-registry-v1/source
 For live SHAP scientific witnesses, also install `parity/environments/shap-references.lock` alongside either Python base lock used by the cross-binding or nightly qualification workflow.
 For live ranking comparisons, install `parity/environments/ranking-references.lock` alongside the same base lock.
 
+The live HDBSCAN witness runs in a separate subprocess because it needs a
+different NumPy and scikit-learn series. Install its reference lock in a
+separate target directory, then set `N4M_HDBSCAN_REFERENCE_DIR` to that directory
+when invoking the family evidence runner.
+
+```sh
+python -m pip install --target ./build/hdbscan-reference -r parity/environments/hdbscan-references.lock
+export N4M_HDBSCAN_REFERENCE_DIR="$PWD/build/hdbscan-reference"
+```
+
 For the full R inventory, run the installer with R 4.3.3. It uses Bioconductor
 3.18 for `mixOmics` and `ropls` and verifies the declared packages' versions.
 

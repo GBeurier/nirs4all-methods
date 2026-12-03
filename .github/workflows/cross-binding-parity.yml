@@ -39,6 +39,7 @@ jobs:
       - name: Install Python binding and pinned reference dependencies
         run: |
           pip install -r parity/environments/env-py-sklearn-1.4/requirements.lock -r parity/environments/shap-references.lock -r parity/environments/ranking-references.lock
+          python -m pip install --target "$RUNNER_TEMP/n4m-hdbscan-reference" -r parity/environments/hdbscan-references.lock
           pip install -e bindings/python pytest jsonschema pyyaml
 
       - uses: r-lib/actions/setup-r@v2
@@ -76,6 +77,7 @@ jobs:
         env:
           N4M_LIB_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
           PLS4ALL_LIB_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
+          N4M_HDBSCAN_REFERENCE_DIR: ${{ runner.temp }}/n4m-hdbscan-reference
         run: |
           python -m benchmarks.cross_binding.family_evidence \
             --preset ci-linux-gcc12-release --out /tmp/ci-predict-evidence
