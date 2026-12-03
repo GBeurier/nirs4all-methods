@@ -33,6 +33,7 @@ from benchmarks.parity_timing._comparator import (
     rms,
     selection_jaccard,
 )
+from benchmarks.parity_timing.reference_identity import is_owner_reference
 from benchmarks.parity_timing.registry import (
     get_method,
     iter_reference_factories,
@@ -133,7 +134,7 @@ def _reference(row: dict, references: dict) -> None:
         or name != f"ref_{declared['id']}"
         or role != declared["role"]
         or declared.get("comparison") == "diagnostic"
-        or "nirs4all" in declared["library"].lower()
+        or is_owner_reference(name, declared["library"])
     ):
         raise ValueError("canonical reference is not the declared independent source")
     operand = row["operands"].get(name, {})
@@ -161,7 +162,7 @@ def _reference(row: dict, references: dict) -> None:
         )
 
 
-def check_reference_inventory(root: Path, row: dict, references: dict, category: str | None) -> None:
+def check_reference_inventory(root: Path, row: dict, references: dict) -> None:
     """Require an auditable execution for every declared reference role in this case."""
     planned = {(ref["role"], f"ref_{ref['id']}"): ref for ref in references.values()}
     observed = row.get("reference_diagnostics", [])
@@ -182,10 +183,8 @@ def check_reference_inventory(root: Path, row: dict, references: dict, category:
         version = versions.get("reference_version") or versions.get(library)
         if version == "in-tree":
             version = versions.get(library)
-        if library == "nirs4all" and category == "original" and row["status"] == "non_independent_oracle":
-            # The SDK entry point delegates to the original native method. Binding
-            # execution covers that endpoint; it cannot supply an external result.
-            continue
+        if is_owner_reference(cell["backend"], library):
+            raise ValueError(f"reference role {cell['role']} ({library}) belongs to the Methods implementation family")
         if (cell["status"] != "measured" or measured.get("status") != "measured"
                 or not measured.get("output") or versions.get("registry_cell") is not True
                 or cell.get("library") != library or measured.get("kind") != "external"

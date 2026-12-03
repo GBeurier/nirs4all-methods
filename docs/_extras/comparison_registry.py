@@ -3,6 +3,8 @@
 
 from comparison_data import check_outcome, seed_fields
 
+from benchmarks.parity_timing.reference_identity import is_owner_reference
+
 
 def _operand(key, data):
     versions = data.get("versions", {})
@@ -39,6 +41,8 @@ def _active_reference(cell, native_key):
         if edge["left"] == native_key and edge["right"] is not None
         and check_outcome(edge["status"]) in {"pass", "fail"}
         and cell["operands"][edge["right"]]["status"] == "measured"
+        and not is_owner_reference(edge["right"], cell["operands"][edge["right"]].get("library"),
+                                   cell["operands"][edge["right"]].get("versions", {}).get("reference_library"))
     ]
     if canonical in candidates:
         return canonical
@@ -76,7 +80,9 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
         if native:
             native["implementationType"] = "binding"
             native["primaryBinding"] = True
-        diagnostic = former if not canonical and any(
+        diagnostic = former if not canonical and former in measurements and not is_owner_reference(
+            former, measurements[former]["name"],
+        ) and any(
             edge.get("right") == former and edge["status"] == "related_comparison"
             and edge.get("value") is not None
             for edge in cell["comparisons"]
@@ -113,6 +119,16 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
         for operand, name in names.items():
             if sum(value == name for value in names.values()) > 1:
                 measurements[operand]["name"] = f"{name} ({operand.removeprefix('ref_')})"
+        libraries = []
+        variants = [native] if native else []
+        for operand, record in measurements.items():
+            if operand in (canonical, native_key):
+                continue
+            if is_owner_reference(operand, record["name"]):
+                record["implementationType"] = "binding"
+                variants.append(record)
+            else:
+                libraries.append(record)
         profile = case.get("distribution")
         experiment = f"Synthetic {profile.replace('_', ' ')}" if profile else "Registry"
         units = (
@@ -126,9 +142,10 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
             "reference": measurements.get(canonical),
             "diagnosticReferenceName": measurements[diagnostic]["name"] if diagnostic else None,
             "status": cell["status"],
-            "libraries": [r for k, r in measurements.items() if k not in (canonical, native_key)], "variants": [native] if native else [],
+            "libraries": libraries, "variants": variants,
             "thirdPartyPairs": [{**pair, "left": measurements[pair["left"]]["name"], "right": measurements[pair["right"]]["name"]}
-                                for pair in pairs],
+                                for pair in pairs if not any(is_owner_reference(pair[side], measurements[pair[side]]["name"])
+                                                             for side in ("left", "right"))],
             "basisNote": "This registry run used the Methods Python binding." if native else "Methods measurement missing."
         })
     view["scenarioCount"] += len(evidence["cells"])

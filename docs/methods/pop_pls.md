@@ -1,12 +1,11 @@
 # `pop_pls` — POP-PLS (per-component operator selection)
 
 _Group_: **Adaptive** · _Registry tolerance_: `1e-08`
+ · **Original Methods operation**
 
 ## Description
 
 POP-PLS — per-component adaptive operator selection
-
-> **Registry note** — POPPLS/POP-PLS uses per-component operator selection over the same compact nirs4all bank. Reference is the in-tree nirs4all POPPLSRegressor; parity is qualitative.
 
 ### Parameters
 
@@ -62,7 +61,7 @@ Stochastic search has no guarantee of the global optimum and must evaluate candi
 
 ### Implementation
 
-`n4m_model_selection_pop_pls_select` via the Python/R/MATLAB dispatchers. Uses the same compact strict-linear bank as AOM-PLS; the per-component greedy is implemented in `select_per_component` (`aom_nirs/pls/selection.py`). Reference: git-pinned oracle `nirs4all.operators.models.sklearn.aom_pls.POPPLSRegressor` (sanctioned exception).
+`n4m_model_selection_pop_pls_select` via the Python/R/MATLAB dispatchers. Uses the same compact strict-linear bank as AOM-PLS; the per-component greedy is implemented in `select_per_component` (`aom_nirs/pls/selection.py`). The original Methods selection is qualified by controlled operator-ranking and held-out fit cases.
 
 ### Sources and provenance
 
@@ -98,7 +97,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`nirs4all`** (python · python) — `nirs4all` in-tree · strict (rmse_rel ≤ 1e-08) — In-tree nirs4all AOM/POP estimator stack (sanctioned reference). The pls4all ABI uses the same compact strict-linear bank and contiguous folds for cross-binding determinism; nirs4all remains the qualitative algorithmic reference.
+- **Original Methods operation**. The qualification protocol below records its analytic tests.
 
 :::
 

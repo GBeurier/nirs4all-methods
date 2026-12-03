@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 Random Frog selection (§18 Phase 5g)
 
-> **Registry note** — Related auswahl RandomFrog. The reference package is withdrawn.
+> **Registry note** — Related AUSWAHL RandomFrog. Different candidate-size constraints and random streams.
 
 ### Parameters
 
@@ -77,7 +77,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_auswahl`** (python · python) — `auswahl` 0.9.0 · strict (rmse_rel ≤ 1e-06) — Python `auswahl.RandomFrog` (LSX-UniWue; Li 2012). Same algorithm as libPLS `randomfrog_pls` with pinned `random_state` for bit-exact mask parity.
+- 📐 **`ref.python_auswahl`** (python · python) — `auswahl` 0.9.0 · strict (rmse_rel ≤ 1e-06) — AUSWAHL provides its own random draw sequence and candidate-size policy.
 
 :::
 

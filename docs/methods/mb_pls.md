@@ -6,7 +6,7 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-08`
 
 MB-PLS — Multi-block PLS (§17 Phase 4)
 
-> **Registry note** — In-tree `nirs4all.operators.models.sklearn.mbpls.MBPLS` is the sanctioned external reference (the mbpls PyPI package is broken against sklearn 1.8). pls4all's MB-PLS default now mirrors nirs4all NIPALS multi-block (standardize=False); the legacy block-balanced SIMPLS path is opt-in via cfg.scale_x=True.
+> **Registry note** — Strict parity uses the NumPy reference for centered, equal-block-score MB-PLS. The mbpls package uses a related regression-weighted variant.
 
 ### Parameters
 
@@ -39,7 +39,7 @@ Block scaling determines influence; concatenation-compatible outputs should not 
 
 ### Implementation
 
-`n4m_estimators_mb_pls_fit` — requires a `block_sizes` integer vector summing to $p$. The C ABI materialises the intercept directly (no separate $\bar{\mathbf{y}}$ key) because the block scaling changes the centring semantics. Reference: sanctioned git-pinned port `nirs4all.operators.models.sklearn.mbpls`.
+`n4m_estimators_mb_pls_fit` — requires a `block_sizes` integer vector summing to $p$. The C ABI materialises the intercept directly (no separate $\bar{\mathbf{y}}$ key) because the block scaling changes the centring semantics. Comparisons name the block weighting, centering, scaling and latent solver for each implementation.
 
 ### Sources and provenance
 
@@ -48,7 +48,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_mb_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L121). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_mb_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L127). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
@@ -65,7 +65,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`nirs4all`** (python · python) — `nirs4all` in-tree · strict (rmse_rel ≤ 1e-08) — In-tree Python MB-PLS (sanctioned external reference). The mbpls PyPI package is broken against sklearn 1.8 (uses the deprecated `force_all_finite` kwarg). nirs4all's implementation is a clean re-derivation of Westerhuis 1998.
+- 📐 **`ref.python_mbpls`** (python · mbpls) — `mbpls` 1.0.4 · diagnostic comparison — Related MB-PLS variant: mbpls 1.0.4 uses regression-derived superweights, while Methods uses the equal mean of block scores.
+
+- 📐 **`ref.python_numpy`** (python · python) — `numpy` 1.26.4 · strict (rmse_rel ≤ 1e-08) — An independent NumPy reconstruction using sequential orthogonal projections and equally weighted, block-normalized score directions.
 
 :::
 

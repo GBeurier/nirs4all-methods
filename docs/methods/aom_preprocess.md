@@ -1,12 +1,11 @@
 # `aom_preprocess` — AOM (Adaptive Operator Mixture) preprocessing bank
 
 _Group_: **Diagnostic** · _Registry tolerance_: `1e-08`
+ · **Original Methods operation**
 
 ## Description
 
 AOM preprocessing pipeline (§17 Phase 4)
-
-> **Registry note** — In-tree `nirs4all.operators.models.sklearn.aom_pls` is the sanctioned provider. pls4all currently exposes the preprocessing primitive, while nirs4all exposes the full AOM/POP estimator stack; parity is qualitative.
 
 ### Parameters
 
@@ -54,7 +53,7 @@ Searching many chains increases selection bias; every fitted transform and chain
 
 ### Implementation
 
-`n4m_model_selection_aom_preprocessing_fit`. Reference: git-pinned oracle `nirs4all.operators.models.sklearn.aom_pls` (sanctioned exception).
+`n4m_model_selection_aom_preprocessing_fit`. This original Methods operation is qualified by analytic transform and gating cases.
 
 ### Sources and provenance
 
@@ -83,7 +82,7 @@ Source signature: `aom_preprocess(X, y = None, *, operators = None, gating_mode:
 :::{card}
 :class-card: external-refs
 
-- 📐 **`nirs4all`** (python · python) — `nirs4all` in-tree · strict (rmse_rel ≤ 1e-08) — In-tree nirs4all AOM provider (sanctioned external reference). pls4all's current primitive exposes a small operator-bank preprocessing kernel, while nirs4all exposes the full AOM/POP estimator stack; the parity remains qualitative.
+- **Original Methods operation**. The qualification protocol below records its analytic tests.
 
 :::
 

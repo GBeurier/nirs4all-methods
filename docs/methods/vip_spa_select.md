@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 VIP_SPA — VIP-mask then SPA greedy (Phase 53)
 
-> **Registry note** — Related auswahl VIP_SPA. The reference package is withdrawn.
+> **Registry note** — Related AUSWAHL VIP_SPA. Different SPA start policies.
 
 ### Parameters
 

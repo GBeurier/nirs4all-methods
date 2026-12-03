@@ -1,7 +1,7 @@
 # `mir_pls` — MIR-PLS inverse-regression variant
 
-_Group_: **Multi-block / cross-modal** · _Registry tolerance_: `0.05`
- · _Parity reference_: **paper-only** (Sjöblom, J., Svensson, O., Josefson, M., Kullberg, H. & Wold, S. (1998). An evaluation of orthogonal signal correction applied to calibration transfer of near infrared spectra. Chemom. Intell. Lab. Syst. 44(1-2), 229-244. (Inverse-regression PLS variant; no widely installable port.))
+_Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
+ · **Original Methods operation**
 
 ## Description
 
@@ -42,7 +42,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_mir_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L104). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_mir_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L110). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
@@ -59,7 +59,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
+- **Original Methods operation**. The qualification protocol below records its analytic tests.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-10) — R pls::simpls.fit fits X on Y; a linear solve evaluates the regularized pseudoinverse used to predict Y from X.
 
 :::
 

@@ -1740,7 +1740,10 @@ def usage_section(method: str, spec: dict, cat: dict | None,
 
     parts.append(f"**Registry parity references** {TRUTH_SOURCE_ICON}\n")
     parts.append(":::{card}\n:class-card: external-refs\n")
-    if spec.get("paper_only"):
+    original = ((cat or {}).get("parity", {}).get("qualification") or {}).get("category") == "original"
+    if original:
+        parts.append("- **Original Methods operation**. The qualification protocol below records its analytic tests.\n")
+    elif spec.get("paper_only"):
         parts.append(f"- {PAPER_ONLY_ICON} **Paper-only** — no executable parity reference; "
                      "the paper citation is recorded in *Bibliographic source*.\n")
     if truth_sources:
@@ -1753,7 +1756,7 @@ def usage_section(method: str, spec: dict, cat: dict | None,
                          f"({meta.get('language', '?')} · {meta.get('role', '?')}) — "
                          f"`{meta.get('library', '?')}` {meta.get('version', '')} · "
                          f"{label}{note_clause}\n")
-    elif not spec.get("paper_only"):
+    elif not spec.get("paper_only") and not original:
         parts.append("- No executable parity reference was resolved in this build; consult the "
                      "registry metadata and the bibliographic source above.\n")
     parts.append(":::\n")
@@ -1881,7 +1884,10 @@ def render_method_page(spec: dict, cat: dict | None,
     parts.append(f"# `{name}` — {title}\n")
     parts.append(f"_Group_: **{grp_label}** · "
                   f"_Registry tolerance_: `{spec.get('rmse_tol')}`")
-    if spec.get("paper_only"):
+    original = ((cat or {}).get("parity", {}).get("qualification") or {}).get("category") == "original"
+    if original:
+        parts.append(" · **Original Methods operation**")
+    elif spec.get("paper_only"):
         parts.append(f" · _Parity reference_: **paper-only** "
                       f"({spec['paper_only']})")
     parts.append("")

@@ -6,7 +6,7 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
 
 N-PLS — supervised 3-way tensor partial least squares
 
-> **Registry note** — Strict parity uses supervised NumPy rank-one tensor directions. The TensorLy PARAFAC and OLS comparison learns unsupervised directions.
+> **Registry note** — Strict parity uses supervised NumPy rank-one tensor directions. The TensorLy PARAFAC + OLS comparison learns unsupervised directions.
 
 ### Parameters
 
@@ -44,14 +44,14 @@ Mode ranks and scaling must be chosen carefully; separable tensor components can
 
 ### Sources and provenance
 
-Implementation in [cpp/src/core/tensor_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/tensor_pls.cpp).
+Current implementation: [cpp/src/core/tensor_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/tensor_pls.cpp).
 
 
 ### API and bindings
 
 **C ABI (ABI 2):** [`n4m_estimators_n_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L175). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** `n4m.roles.NPLS(n_components=2, mode_j=3, mode_k=4).fit(X, y)` fits the generic regressor for row-major observations with 12 flattened features.
+**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
 **R (source-verified):** [`n_pls_fit(X_flat, Y, n_components, mode_j, mode_k)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
@@ -66,8 +66,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_numpy`** (Python) — NumPy 1.26.4 · strict (rmse_rel ≤ 1e-06). Sequential deflation of supervised rank-one tensor components.
-- **`ref.python_tensorly`** (Python) — TensorLy 0.9.0 · secondary comparison. PARAFAC extracts unsupervised sample scores for OLS.
+- 📐 **`ref.python_numpy`** (python · python) — `numpy` 1.26.4 · strict (rmse_rel ≤ 1e-06) — An independent NumPy reconstruction using two singular decompositions per supervised component and direct sequential score deflation.
+
+- 📐 **`ref.python_tensorly`** (python · tensorly) — `tensorly` 0.9.0 · diagnostic comparison — Related Python tensorly PARAFAC + OLS on sample loadings. The native N-PLS projection is supervised.
 
 :::
 

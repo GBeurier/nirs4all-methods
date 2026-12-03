@@ -1,34 +1,8 @@
-"""Method registry for the parity gate.
+"""Method registry for external scientific references and native benchmarks.
 
-Reference policy (May 2026):
-- Parity references MUST be external libraries in any language.
-- Sanctioned exceptions (per user clarification, May 2026):
-    (a) `nirs4all.operators.models.sklearn.aom_pls` — the AOM/POP
-        provider, used only for AOM/POP-family parity.
-    (b) `nirs4all.operators.models.sklearn.*` — full Python
-        reimplementations of papers count as external (they are not
-        bindings to another lib); used for MB-PLS, LW-PLS, AOM-PLS,
-        POP-PLS only when no published library port exists.
-    (c) methods whose only known implementation is the original paper.
-  Hand-written NumPy mirrors that simply re-implement what the C++
-  engine already does are NOT accepted as parity references.
-
-External references installed on this host (May 2026):
-- Python:  scikit-learn 1.8.0, scipy 1.17.1, tensorly 0.9.0,
-           ikpls 4.0.1, hoggorm 0.13.3, lifelines 0.30.3,
-           pywavelets 1.8.0, pybaselines 1.2.1.
-           In-tree (sanctioned): nirs4all.operators.models.sklearn.{mbpls,
-           lwpls, aom_pls, …}.
-- R:       pls 2.8.5, spls 2.3.2, OmicsPLS 2.1.0, prospectr 0.2.8,
-           mdatools 0.15.0, multiway 1.0.7, kernlab 0.9.33,
-           plsVarSel 0.10.0, enpls 6.1.1, mixOmics 6.26.0,
-           plsdepot, mvdalab,
-           JICO, wavelets, baseline, ptw, HDANOVA, EMSC,
-           multiblock 0.8.10, plsRglm 1.7.0, plsRcox 1.8.2,
-           chemometrics 1.4.4, ropls 1.34.0, sgPLS 1.8.1,
-           mboost 2.9.11, softImpute 1.4.3, plsdof.
-           Missing / optional (paper_only fallback): mbpls (Python via PyPI —
-           broken against sklearn 1.8), OnPLS (CRAN-archived).
+External reference factories identify independent, versioned implementations.
+Original Methods operations use analytic witnesses in the catalog. SDK and
+binding entry points share native ownership and do not provide external parity.
 """
 
 from __future__ import annotations
@@ -44,6 +18,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
+
+from benchmarks.parity_timing.reference_identity import is_owner_reference
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 R_ENV = dict(os.environ)
@@ -94,19 +70,6 @@ def _ensure_inproc_r() -> object | None:
         _INPROC_R_AVAILABLE = False
         return None
 
-# Path to the in-tree nirs4all sklearn-style implementations (sanctioned
-# Python references for MB-PLS / LW-PLS / AOM / POP). These are loaded
-# directly via importlib to avoid the nirs4all package __init__ pulling in
-# polars / DL backends, which aren't present in the parity venv.
-_NIRS4ALL_SOURCE_ROOT = Path(os.environ["N4M_NIRS4ALL_SOURCE"]) if os.environ.get(
-    "N4M_NIRS4ALL_SOURCE") else next(
-        (candidate for candidate in (REPO_ROOT.parent / "nirs4all",
-                                     REPO_ROOT.parent.parent / "nirs4all")
-         if (candidate / "nirs4all/operators/models/sklearn").is_dir()),
-        REPO_ROOT.parent / "nirs4all")
-_NIRS4ALL_SKLEARN_DIR = _NIRS4ALL_SOURCE_ROOT / "nirs4all/operators/models/sklearn"
-
-
 def _r_package_versions() -> dict[str, str]:
     """Read the actual package inventory once in the selected R runtime."""
     try:
@@ -135,22 +98,6 @@ _R_PACKAGES = (
 R_PACKAGE_VERSIONS = _r_package_versions()
 _R_HAS = {name: name.lower() in R_PACKAGE_VERSIONS for name in _R_PACKAGES}
 
-
-def _load_intree_module(name: str, path: Path):
-    """Load a single Python file as a top-level module (bypasses
-    nirs4all's package __init__ to dodge heavy optional deps)."""
-    import importlib.util
-    if _NIRS4ALL_SOURCE_ROOT.is_dir():
-        root = str(_NIRS4ALL_SOURCE_ROOT)
-        if root not in sys.path:
-            sys.path.insert(0, root)
-    spec = importlib.util.spec_from_file_location(name, str(path))
-    if spec is None or spec.loader is None:
-        raise ImportError(f"could not load {path}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
 
 # ---- Reference adapter base classes --------------------------------------
 
@@ -3303,104 +3250,6 @@ class LwPlsSklearnReference(ReferenceAdapter):
                 model.fit(x_fit, y_fit[:, col])
                 predictions[row, col] = y_mean[col] + model.predict((query - x_mean)[None]).item()
         return predictions
-
-
-class _AomPreprocessOracleReference(ReferenceAdapter):
-    """Reference for §17 AOM preprocessing via nirs4all's current
-    `operators.models.sklearn.aom_pls` provider."""
-
-    library_name = "nirs4all"
-    library_version = "in-tree"
-    language = "python"
-    notes = ("In-tree nirs4all AOM provider (sanctioned external "
-             "reference). pls4all's current primitive exposes a small "
-             "operator-bank preprocessing kernel, while nirs4all exposes "
-             "the full AOM/POP estimator stack; the parity remains "
-             "qualitative.")
-
-    def __init__(self, n_operators: int, gating_mode: int) -> None:
-        self._n_operators = int(n_operators)
-        self._gating_mode = int(gating_mode)
-
-    def fit(self, X, Y, **kwargs):
-        X = np.asarray(X, dtype=np.float64)
-        mod = _load_intree_module("nirs4all_aom_pls",
-                                   _NIRS4ALL_SKLEARN_DIR / "aom_pls.py")
-        ops = list(mod.compact_bank(X.shape[1]))[:max(1, self._n_operators)]
-        if not ops:
-            ops = [mod.IdentityOperator(p=X.shape[1])]
-        self._ops = ops
-
-    def predict(self, X):
-        X = np.asarray(X, dtype=np.float64)
-        outputs = [np.asarray(op.transform(X), dtype=np.float64)
-                   for op in self._ops]
-        if self._gating_mode == 0:
-            return outputs[0]
-        if self._gating_mode == 1:
-            return np.mean(np.stack(outputs, axis=0), axis=0)
-        return outputs[0]
-
-
-class _Nirs4allAomPlsReference(ReferenceAdapter):
-    """Reference for AOM-PLS / POP-PLS from the in-tree nirs4all port."""
-
-    library_name = "nirs4all"
-    library_version = "in-tree"
-    language = "python"
-    notes = ("In-tree nirs4all AOM/POP estimator stack (sanctioned "
-             "reference). The pls4all ABI uses the same compact "
-             "strict-linear bank and contiguous folds for cross-binding "
-             "determinism; nirs4all remains the qualitative algorithmic "
-             "reference.")
-
-    def __init__(self, *, per_component: bool, max_components: int,
-                  n_operators: int, cv: int) -> None:
-        self._per_component = bool(per_component)
-        self._max_components = int(max_components)
-        self._n_operators = int(n_operators)
-        self._cv = int(cv)
-        self._fit = None
-
-    def fit(self, X, Y, **kwargs):
-        X = np.asarray(X, dtype=np.float64)
-        Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
-        import ast
-
-        source = _NIRS4ALL_SKLEARN_DIR / "aom_pls.py"
-        name = "POPPLSRegressor" if self._per_component else "AOMPLSRegressor"
-        tree = ast.parse(source.read_bytes())
-        if any(isinstance(node, ast.ImportFrom)
-               and (node.module or "").partition(".")[0] in {"n4m", "pls4all", "nirs4all_methods"}
-               and any((alias.asname or alias.name) == name for alias in node.names)
-               for node in tree.body):
-            raise RuntimeError("SDK AOM/POP alias calls Methods; an independent oracle is required")
-        mod = _load_intree_module("nirs4all_aom_pls", source)
-        cls = getattr(mod, name)
-        if cls.__module__.partition(".")[0] in {"n4m", "pls4all", "nirs4all_methods"}:
-            raise RuntimeError("SDK AOM/POP alias calls Methods; an independent oracle is required")
-        bank = list(mod.compact_bank(X.shape[1]))[:max(1, self._n_operators)]
-        if not bank:
-            bank = [mod.IdentityOperator(p=X.shape[1])]
-        self._fit = cls(
-            n_components="auto",
-            max_components=self._max_components,
-            operator_bank=bank,
-            cv=self._cv,
-            random_state=0,
-            center=True,
-            scale=False,
-            backend="numpy",
-        )
-        y_arg = Y if Y.shape[1] > 1 else Y.ravel()
-        self._fit.fit(X, y_arg)
-
-    def predict(self, X):
-        X = np.asarray(X, dtype=np.float64)
-        pred = np.asarray(self._fit.predict(X), dtype=np.float64)
-        if pred.ndim == 1:
-            pred = pred.reshape(-1, 1)
-        return pred
 
 
 class _PlsLdaSklearnReference(ReferenceAdapter):
@@ -7503,16 +7352,11 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_aom_preprocess_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_operators": 3, "gating_mode": 0},
-        python_reference=lambda **kw: _AomPreprocessOracleReference(
-            n_operators=kw["n_operators"],
-            gating_mode=kw["gating_mode"]),
+        python_reference=None,
         r_reference=None,
         prediction_key="transformed",
         rmse_rel_tol=1e-8,
-        notes=("In-tree `nirs4all.operators.models.sklearn.aom_pls` "
-               "is the sanctioned provider. pls4all currently exposes "
-               "the preprocessing primitive, while nirs4all exposes the "
-               "full AOM/POP estimator stack; parity is qualitative."),
+        paper_only="Original Methods adaptive operator bank; see the independent analytic transform witness.",
     ),
     MethodSpec(
         name="aom_pls",
@@ -7520,20 +7364,11 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_aom_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "max_components": 3, "n_operators": 9, "cv": 3},
-        python_reference=lambda **kw: _Nirs4allAomPlsReference(
-            per_component=False,
-            max_components=kw["max_components"],
-            n_operators=kw["n_operators"],
-            cv=kw["cv"]),
+        python_reference=None,
         r_reference=None,
         prediction_key="predictions",
         rmse_rel_tol=1e-8,
-        notes=("Global AOMPLS/AOM-PLS selector with the compact strict-linear "
-               "nirs4all bank: identity, Savitzky-Golay smooth/derivative, "
-               "detrend and finite-difference operators. Reference is "
-               "the in-tree nirs4all estimator stack; parity remains "
-               "qualitative because selection tie-breaking and CV "
-               "scoring details differ across implementations."),
+        paper_only="Original Methods global operator and PLS-component selection under common validation folds.",
     ),
     MethodSpec(
         name="pop_pls",
@@ -7541,17 +7376,11 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_pop_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "max_components": 3, "n_operators": 9, "cv": 3},
-        python_reference=lambda **kw: _Nirs4allAomPlsReference(
-            per_component=True,
-            max_components=kw["max_components"],
-            n_operators=kw["n_operators"],
-            cv=kw["cv"]),
+        python_reference=None,
         r_reference=None,
         prediction_key="predictions",
         rmse_rel_tol=1e-8,
-        notes=("POPPLS/POP-PLS uses per-component operator selection over the "
-               "same compact nirs4all bank. Reference is the in-tree "
-               "nirs4all POPPLSRegressor; parity is qualitative."),
+        paper_only="Original Methods per-component progressive operator selection under common validation folds.",
     ),
     # ====================================================================
     # §18 — Phase 5 selector shims (21 entries). All compare via a (1, p)
@@ -8106,7 +7935,7 @@ def resolved_references_for_method(method: MethodSpec) -> list[dict[str, str]]:
             ref = factory(**method.cell_params)
         except Exception:
             continue
-        if ref is None:
+        if ref is None or is_owner_reference(ref.library_name):
             continue
         rid = reference_id(ref.library_name, ref.language)
         if rid in seen:
@@ -8143,32 +7972,11 @@ def canonical_reference_for_method(method: MethodSpec) -> dict | None:
 
 
 def reference_kind(method: MethodSpec) -> str:
-    """Classify the method by what kind of canonical reference it has.
-
-    Used by the cross-binding renderer to colour the
-    `reference_parity_*` cells:
-
-    - "external"            — at least one external library reference
-                              is declared (sklearn / ropls / R::pls /
-                              ikpls / mixOmics / plsRglm / …). The
-                              reference-parity gate runs against the
-                              first resolvable one.
-    - "nirs4all_sanctioned" — the only declared references are
-                              `nirs4all.operators.models.sklearn.*`
-                              (sanctioned per the registry policy doc).
-    - "paper_only"          — no executable reference; the gate shows
-                              `—` and surfaces the paper citation in a
-                              tooltip.
-    """
+    """Describe an external reference, an unavailable executable or a citation."""
     if not any(iter_reference_factories(method)):
         return "paper_only" if method.paper_only else "reference_unavailable"
-    refs = resolved_references_for_method(method)
-    if not refs:
-        return "reference_unavailable"
-    libs = [r.get("library", "") for r in refs]
-    if all("nirs4all" in lib for lib in libs):
-        return "nirs4all_sanctioned"
-    return "external"
+    return "external" if resolved_references_for_method(method) else "reference_unavailable"
+
 
 
 # ---- Parity-gate truth-source surface (📐 icon source data) --------------

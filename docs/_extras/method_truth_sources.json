@@ -1,29 +1,7 @@
 {
   "methods": {
-    "aom_pls": {
-      "nirs4all": {
-        "id": "python_nirs4all",
-        "language": "python",
-        "library": "nirs4all",
-        "notes": "In-tree nirs4all AOM/POP estimator stack (sanctioned reference). The pls4all ABI uses the same compact strict-linear bank and contiguous folds for cross-binding determinism; nirs4all remains the qualitative algorithmic reference.",
-        "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-08,
-        "version": "in-tree"
-      }
-    },
-    "aom_preprocess": {
-      "nirs4all": {
-        "id": "python_nirs4all",
-        "language": "python",
-        "library": "nirs4all",
-        "notes": "In-tree nirs4all AOM provider (sanctioned external reference). pls4all's current primitive exposes a small operator-bank preprocessing kernel, while nirs4all exposes the full AOM/POP estimator stack; the parity remains qualitative.",
-        "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-08,
-        "version": "in-tree"
-      }
-    },
+    "aom_pls": {},
+    "aom_preprocess": {},
     "approximate_press": {
       "ref.r_pls": {
         "id": "r_pls",
@@ -668,18 +646,7 @@
         "version": "1.8.0"
       }
     },
-    "pop_pls": {
-      "nirs4all": {
-        "id": "python_nirs4all",
-        "language": "python",
-        "library": "nirs4all",
-        "notes": "In-tree nirs4all AOM/POP estimator stack (sanctioned reference). The pls4all ABI uses the same compact strict-linear bank and contiguous folds for cross-binding determinism; nirs4all remains the qualitative algorithmic reference.",
-        "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-08,
-        "version": "in-tree"
-      }
-    },
+    "pop_pls": {},
     "pso_select": {
       "ref.python_pyswarms": {
         "id": "python_pyswarms",
@@ -1063,6 +1030,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "88ec2f310a0ee1867d668c11df9331ca4d6938b7cc9f49df62fad8c4967384c3"
+    "sha256": "98c7b47f620b040ff6b46a5ad17cd279351b0890cfea8f94e0ac94ad7945e771"
   }
 }

@@ -98,10 +98,10 @@ rows should be marked not applicable for this gate.
 
 Reference parity is for every successful row: pls4all core, pls4all
 bindings and external libraries. The comparator is the method's
-canonical registry reference, for example sklearn for baseline PLS,
-`pls` for some R-owned methods, libPLS for selected MATLAB references,
-or a sanctioned in-tree/nirs4all oracle when no installable third-party
-package exists.
+canonical independent reference, for example scikit-learn for baseline PLS,
+R `pls` for selected regression profiles, or libPLS executed under GNU Octave.
+Original algorithms use analytic validation and compare bindings with the
+portable Methods build.
 
 This is the gate that answers "does the implementation under this method
 name behave like the known reference?" When several external libraries

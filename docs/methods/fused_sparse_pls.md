@@ -1,7 +1,7 @@
 # `fused_sparse_pls` — Fused-sparse PLS
 
-_Group_: **Sparse** · _Registry tolerance_: `0.05`
- · _Parity reference_: **paper-only** (Yengo, L., Jacques, J., Biernacki, C. & Canouil, M. (2016). Variable clustering in high-dimensional linear regression: The R package `clere`. R Journal 8(1), 92-106. (Fused-sparse PLS variants have no widely installable R / Python port.))
+_Group_: **Sparse** · _Registry tolerance_: `1e-10`
+ · **Original Methods operation**
 
 ## Description
 
@@ -61,7 +61,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
+- **Original Methods operation**. The qualification protocol below records its analytic tests.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-10) — R pls::simpls.fit, one whole-matrix soft-threshold, and the fourth power of the linear smoothing operator with fixed endpoints.
 
 :::
 

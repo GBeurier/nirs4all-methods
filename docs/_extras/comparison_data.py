@@ -9,6 +9,8 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
+from benchmarks.parity_timing.reference_identity import is_owner_reference
+
 BUILD_NAMES = {
     "pls4all.cpp.native": "Portable CPU", "pls4all.cpp.blas": "BLAS",
     "pls4all.cpp.omp": "OpenMP", "pls4all.cpp.blas+omp": "BLAS + OpenMP",
@@ -48,11 +50,15 @@ def seed_fields(method, params=None, dataset_seed=None):
 def _measurement(column, cell, version_metadata):
     key = column["id"]
     metadata = dict(part.strip().split("=", 1) for part in version_metadata.split(";") if "=" in part)
-    external = column["kind"] == "external"
-    name = BUILD_NAMES.get(key, (metadata.get("reference_library") if external else None) or column["short"])
+    named_library = metadata.get("reference_library") or column["short"]
+    owner_column = column["kind"] == "external" and is_owner_reference(key, named_library)
+    external = column["kind"] == "external" and not owner_column
+    name = BUILD_NAMES.get(key, named_library if column["kind"] == "external" else column["short"])
     lang = column["lang"]
     gate = "reference_parity" if key in BUILD_NAMES or column["kind"] == "external" else "binding_parity"
     status = cell.get(gate) or cell.get("parity")
+    if owner_column and status == "self":
+        status = "Recorded"
     result = {"name": name, "language": lang, "status": OUTCOMES.get(status, status or "Unrecorded")}
     if not external:
         result["implementationType"] = "build" if key in BUILD_NAMES else "binding"
@@ -88,7 +94,8 @@ def _scenario(row, columns, versions):
     # Select a named build with actual evidence. Never relabel a BLAS measurement as scalar.
     builds = [key for key in BUILD_NAMES if key in records]
     native = next((key for key in builds if cells[key].get("ok")), None)
-    usable_reference = source in records and ref.get("ok") and (
+    owner_source = source in records and is_owner_reference(source, records[source]["name"])
+    usable_reference = source in records and not owner_source and ref.get("ok") and (
         native is None or records[native].get("referenceCheck") != "informational"
     )
     libraries = []
@@ -96,7 +103,7 @@ def _scenario(row, columns, versions):
     for key, measure in records.items():
         if key == native or key == "pls4all.registry" or (usable_reference and key == source):
             continue
-        (libraries if columns[key]["kind"] == "external" else variants).append(measure)
+        (variants if "implementationType" in measure else libraries).append(measure)
     n, p, threads = row["n"], row["p"], row["threads"]
     s = {"id": f"{row['algo']}-{n}x{p}-t{threads}",
          "label": f"{row['algo']} · {n} × {p} · {threads} thread" + ("s" if threads != 1 else ""),
@@ -109,10 +116,12 @@ def _scenario(row, columns, versions):
     # Historical binding deltas name only a gate, without preserving its exact build/thread operand.
     # An archived reference comparison is usable because the exact source column is recorded.
     if "reference" not in s:
-        for record in [*libraries, *variants]:
+        for record in records.values():
             record.pop("nativeDelta", None)
             record.pop("nativeCheck", None)
-    if source in records and ref.get("ok"):
+            record.pop("referenceDelta", None)
+            record.pop("referenceCheck", None)
+    if source in records and not owner_source and ref.get("ok"):
         s["thirdPartyPairs"] = [
             {"left": record["name"], "right": records[source]["name"], "difference": record["referenceDelta"]}
             for record in libraries if record is not records[source] and "referenceDelta" in record

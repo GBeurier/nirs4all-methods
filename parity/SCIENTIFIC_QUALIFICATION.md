@@ -30,10 +30,9 @@ and drives the R package, staged npm/WASM module, Octave MEX package, and both
 Rust linkage modes with the same data. To use a non-system R installation set
 `N4M_R_ENV` to its prefix. A separately managed `octave-cli` can be selected
 with `OCTAVE_EXECUTABLE` for vendored libPLS reference comparisons. The
-registry can read SDK reference source from `N4M_NIRS4ALL_SOURCE`, or a
-sibling checkout. SDK aliases routed back into Methods are refused as external
-oracles. The release qualification for the shared MATLAB/Octave binding uses
-GNU Octave and records its version in the receipt.
+registry accepts independent external implementations. SDK and Methods package
+identities are ineligible as external references. The release qualification for
+the shared MATLAB/Octave binding uses GNU Octave and records its version.
 
 Run the full registry against live references and export a site-independent
 receipt. Diagnostic outcomes remain visible even when the release evidence

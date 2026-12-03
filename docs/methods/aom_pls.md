@@ -1,12 +1,11 @@
 # `aom_pls` — AOM-PLS (global adaptive operator selection)
 
 _Group_: **Adaptive** · _Registry tolerance_: `1e-08`
+ · **Original Methods operation**
 
 ## Description
 
 AOM-PLS — global adaptive operator selection
-
-> **Registry note** — Global AOMPLS/AOM-PLS selector with the compact strict-linear nirs4all bank: identity, Savitzky-Golay smooth/derivative, detrend and finite-difference operators. Reference is the in-tree nirs4all estimator stack; parity remains qualitative because selection tie-breaking and CV scoring details differ across implementations.
 
 ### Parameters
 
@@ -66,7 +65,7 @@ The selected pipeline is conditional on the candidate grid and validation split 
 
 ### Implementation
 
-`n4m_model_selection_aom_pls_select` via the Python/R/MATLAB dispatchers. The compact strict-linear bank shipped by pls4all (`compact_bank`: identity, Savitzky–Golay smooth/derivative, polynomial detrending, finite differences) mirrors the `default_bank` used in the paper experiments. Reference: git-pinned oracle `nirs4all.operators.models.sklearn.aom_pls.AOMPLSRegressor` (sanctioned exception).
+`n4m_model_selection_aom_pls_select` via the Python/R/MATLAB dispatchers. The compact strict-linear bank shipped by pls4all (`compact_bank`: identity, Savitzky–Golay smooth/derivative, polynomial detrending, finite differences) mirrors the `default_bank` used in the paper experiments. This original Methods operation is qualified by controlled operator and dimension selection cases.
 
 ### Sources and provenance
 
@@ -102,7 +101,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`nirs4all`** (python · python) — `nirs4all` in-tree · strict (rmse_rel ≤ 1e-08) — In-tree nirs4all AOM/POP estimator stack (sanctioned reference). The pls4all ABI uses the same compact strict-linear bank and contiguous folds for cross-binding determinism; nirs4all remains the qualitative algorithmic reference.
+- **Original Methods operation**. The qualification protocol below records its analytic tests.
 
 :::
 

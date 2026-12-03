@@ -76,7 +76,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **`ref.r_mdatools`** (R · mdatools) — `mdatools` 0.15.0 · diagnostic comparison — Related R mdatools forward iPLS. It uses Venetian blinds and can select a union of several windows.
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — Independent R pls SIMPLS fits on identical contiguous folds. All held-out squared errors are pooled for each window, and the first minimum selects one fixed-width band.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — Independent R pls SIMPLS fits on identical contiguous folds. The first minimum of pooled held-out error selects one fixed-width band.
 
 :::
 

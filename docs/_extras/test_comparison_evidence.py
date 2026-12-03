@@ -190,6 +190,22 @@ def test_registry_fallback_requires_a_direct_equivalent_comparison():
     assert _active_reference(cell, "native") == "old"
 
 
+@pytest.mark.parametrize("library", ["nirs4all", "nirs4all-aom", "pls4all", "n4m::model", "n4a", "@nirs4all/methods"])
+def test_owner_implementations_are_never_the_external_reference(library):
+    from comparison_registry import _active_reference
+
+    cell = {"canonical_reference": "wrapper", "operands": {
+        "wrapper": {"status": "measured", "versions": {"reference_library": library}},
+        "independent": {"status": "measured", "library": "multiblock"},
+    }, "comparisons": [
+        {"left": "native", "right": "wrapper", "status": "pass"},
+        {"left": "native", "right": "independent", "status": "pass"},
+    ]}
+    assert _active_reference(cell, "native") == "independent"
+    cell["comparisons"].pop()
+    assert _active_reference(cell, "native") is None
+
+
 def test_third_party_matrix_uses_the_right_operand_and_keeps_incompatible_outputs_blank(tmp_path):
     import numpy as np
     from benchmarks.cross_binding.qualify_predict import store_array

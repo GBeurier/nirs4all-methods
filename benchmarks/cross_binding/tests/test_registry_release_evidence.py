@@ -138,16 +138,16 @@ def test_release_requires_all_reference_roles_and_replays_each_delta(tmp_path, r
                                      "value": row["comparisons"][0]["value"]}}]
     declared = {"primary": primary, "secondary": secondary}
     with pytest.raises(ValueError, match="missing or unexpected declared reference roles"):
-        check_reference_inventory(tmp_path, row, declared, None)
+        check_reference_inventory(tmp_path, row, declared)
     row["reference_diagnostics"].append({"role": "second", "backend": "ref_python_other",
                                          "status": "unattempted", "library": "other"})
     with pytest.raises(ValueError, match="second.*no measured, versioned output"):
-        check_reference_inventory(tmp_path, row, declared, None)
+        check_reference_inventory(tmp_path, row, declared)
     row["reference_diagnostics"].pop()
-    check_reference_inventory(tmp_path, row, {"primary": primary}, None)
+    check_reference_inventory(tmp_path, row, {"primary": primary})
     row["reference_diagnostics"][0]["difference"]["value"] *= 2
     with pytest.raises(ValueError, match="comparison does not replay"):
-        check_reference_inventory(tmp_path, row, {"primary": primary}, None)
+        check_reference_inventory(tmp_path, row, {"primary": primary})
 
 
 @pytest.mark.parametrize(

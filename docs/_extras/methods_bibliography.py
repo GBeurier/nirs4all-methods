@@ -712,8 +712,7 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "indices for NIR data anyway."
         ),
         "implementation": (
-            "`n4m_lw_pls_fit`. Reference: sanctioned git-pinned port "
-            "`nirs4all.operators.models.sklearn.lwpls`."
+            "`n4m_lw_pls_fit`. The reference fits scikit-learn PLS on query-local, centered and weighted calibration rows."
         ),
     },
 
@@ -790,8 +789,7 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "vector summing to $p$. The C ABI materialises the "
             "intercept directly (no separate $\\bar{\\mathbf{y}}$ "
             "key) because the block scaling changes the centring "
-            "semantics. Reference: sanctioned git-pinned port "
-            "`nirs4all.operators.models.sklearn.mbpls`."
+            "semantics. Comparisons name the block weighting, centering, scaling and latent solver for each implementation."
         ),
     },
 
@@ -1626,9 +1624,7 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "preprocessing replay at predict time**."
         ),
         "implementation": (
-            "`n4m_aom_preprocess_fit`. Reference: git-pinned oracle "
-            "`nirs4all.operators.models.sklearn.aom_pls` "
-            "(sanctioned exception)."
+            "`n4m_aom_preprocess_fit`. This original Methods operation is qualified by analytic transform and gating cases."
         ),
     },
 
@@ -1720,9 +1716,7 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "pls4all (`compact_bank`: identity, Savitzky–Golay "
             "smooth/derivative, polynomial detrending, finite "
             "differences) mirrors the `default_bank` used in the paper "
-            "experiments. Reference: git-pinned oracle "
-            "`nirs4all.operators.models.sklearn.aom_pls.AOMPLSRegressor` "
-            "(sanctioned exception)."
+            "experiments. This original Methods operation is qualified by controlled operator and dimension selection cases."
         ),
     },
 
@@ -1800,9 +1794,7 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "dispatchers. Uses the same compact strict-linear bank as "
             "AOM-PLS; the per-component greedy is implemented in "
             "`select_per_component` (`aom_nirs/pls/selection.py`). "
-            "Reference: git-pinned oracle "
-            "`nirs4all.operators.models.sklearn.aom_pls.POPPLSRegressor` "
-            "(sanctioned exception)."
+            "The original Methods selection is qualified by controlled operator-ranking and held-out fit cases."
         ),
     },
 

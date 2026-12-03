@@ -24,6 +24,7 @@ LOCKFILE = ROOT / "benchmarks" / "parity_timing" / "truth_sources.lock.json"
 def collect() -> dict[str, dict[str, dict[str, Any]]]:
     """Resolve the registry only for an explicit reviewed snapshot refresh."""
     sys.path.insert(0, str(ROOT))
+    from benchmarks.parity_timing.reference_identity import is_owner_reference
     from benchmarks.parity_timing.registry import METHODS, truth_source_metadata_for
     from build_methods import canonical_truth_source_cid
 
@@ -31,7 +32,8 @@ def collect() -> dict[str, dict[str, dict[str, Any]]]:
     for method in METHODS:
         sources: dict[str, dict[str, Any]] = {}
         for cid, metadata in truth_source_metadata_for(method).items():
-            sources[canonical_truth_source_cid(cid)] = metadata
+            if not is_owner_reference(cid, metadata["library"]):
+                sources[canonical_truth_source_cid(cid)] = metadata
         records[method.name] = sources
     return records
 

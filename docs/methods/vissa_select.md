@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 VISSA-PLS — Variable Iterative Space Shrinkage (§49)
 
-> **Registry note** — Related auswahl VISSA. The reference package is withdrawn.
+> **Registry note** — Related AUSWAHL VISSA. Different feature cutoff and sampling policies.
 
 ### Parameters
 
@@ -75,7 +75,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_auswahl`** (python · python) — `auswahl` 0.9.0 · strict (rmse_rel ≤ 1e-06) — Python `auswahl.VISSA` from LSX-UniWue with deterministic seed=11; the pls4all default path calls the same helper with the same seed, so masks coincide bit-for-bit. The C++ splitmix64 VISSA kernel is opt-in via legacy=True.
+- 📐 **`ref.python_auswahl`** (python · python) — `auswahl` 0.9.0 · strict (rmse_rel ≤ 1e-06) — AUSWAHL chooses a fixed number of features and exposes its submodel selection ratio. Methods uses a probability floor and threshold.
 
 :::
 

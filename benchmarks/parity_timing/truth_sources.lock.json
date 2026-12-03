@@ -4,8 +4,8 @@
   "methods": [
     {
       "name": "aom_pls",
-      "paper_only": false,
-      "has_python_reference": true,
+      "paper_only": true,
+      "has_python_reference": false,
       "has_r_reference": false,
       "extra_reference_roles": [],
       "rmse_rel_tol": 1e-08,
@@ -13,8 +13,8 @@
     },
     {
       "name": "aom_preprocess",
-      "paper_only": false,
-      "has_python_reference": true,
+      "paper_only": true,
+      "has_python_reference": false,
       "has_r_reference": false,
       "extra_reference_roles": [],
       "rmse_rel_tol": 1e-08,
@@ -416,8 +416,8 @@
     },
     {
       "name": "pop_pls",
-      "paper_only": false,
-      "has_python_reference": true,
+      "paper_only": true,
+      "has_python_reference": false,
       "has_r_reference": false,
       "extra_reference_roles": [],
       "rmse_rel_tol": 1e-08,

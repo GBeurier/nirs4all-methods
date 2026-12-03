@@ -1,12 +1,10 @@
 # `boosting_pls` — Boosting PLS
 
-_Group_: **Ensemble** · _Registry tolerance_: `1e-06`
+_Group_: **Ensemble** · _Registry tolerance_: `1e-10`
 
 ## Description
 
 Boosting PLS (§20)
-
-> **Registry note** — Related R mboost glmboost; native boosting uses PLS weak learners.
 
 ### Parameters
 
@@ -62,7 +60,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_mboost`** (R · r) — `mboost` 2.9-11 · strict (rmse_rel ≤ 1e-06) — R `mboost::glmboost(family=Gaussian())` — componentwise L2-Boost with univariate linear weak learners. pls4all's default mirrors this exactly; bit-for-bit parity gate.
+- 📐 **`ref.r_mboost`** (R · mboost) — `mboost` 2.9-11 · diagnostic comparison — R `mboost::glmboost(family=Gaussian())` uses univariate linear weak learners. Methods fits PLS weak learners.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-10) — R pls::simpls.fit fits each centered residual before the shrinkage update.
 
 :::
 

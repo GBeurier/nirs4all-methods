@@ -431,7 +431,7 @@ def test_truth_source_snapshot_refresh_uses_renderer_cids_and_lock_provenance(
         TRUTH_SOURCES_LOCK_JSON.read_bytes()
     ).hexdigest()
     assert set(refreshed["methods"]["plain"]) == {"ref.example"}
-    assert set(refreshed["methods"]["nirs4all"]) == {"nirs4all"}
+    assert refreshed["methods"]["nirs4all"] == {}
 
 
 def test_strict_generator_blocks_live_optional_reference_imports(tmp_path: Path) -> None:

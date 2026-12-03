@@ -6,7 +6,7 @@ _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-08`
 
 LW-PLS — Locally-weighted PLS (§17 Phase 4)
 
-> **Registry note** — In-tree `nirs4all.operators.models.sklearn.lwpls.LWPLS` is the sanctioned external reference. pls4all defaults to the Gaussian-weighted local PLS that matches nirs4all bit-for-bit (max_abs < 1e-13); the legacy k-NN cutoff variant is opt-in via cfg.solver = SIMPLS.
+> **Registry note** — Strict parity uses scikit-learn PLSRegression on the query-local, distance-weighted designs. The k-NN cutoff variant is available via cfg.solver = SIMPLS.
 
 ### Parameters
 
@@ -39,7 +39,7 @@ A separate weighted model is fitted per query; distance scaling, bandwidth, and 
 
 ### Implementation
 
-`n4m_estimators_lw_pls_fit`. Reference: sanctioned git-pinned port `nirs4all.operators.models.sklearn.lwpls`.
+`n4m_estimators_lw_pls_fit`. The reference fits scikit-learn PLS on query-local, centered and weighted calibration rows.
 
 ### Sources and provenance
 
@@ -65,7 +65,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`nirs4all`** (python · python) — `nirs4all` in-tree · strict (rmse_rel ≤ 1e-08) — In-tree Python LW-PLS (sanctioned external reference). Locally-weighted PLS (Naes 1990 / Centner 1998). pls4all's default solver (NIPALS) implements the same Gaussian-weighted local PLS as the nirs4all reference, deriving the kernel bandwidth `lambda = max(1.0, 0.5 * n_neighbors)`. The legacy k-NN cutoff variant remains available via cfg.solver = SIMPLS.
+- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-08) — Query-local weighted centering and square-root row scaling, followed by scikit-learn PLSRegression for each response.
 
 :::
 

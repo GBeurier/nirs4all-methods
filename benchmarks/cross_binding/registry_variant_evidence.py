@@ -14,8 +14,12 @@ from benchmarks.cross_binding.orchestrator import LIBP4A_BUILDS, load_existing_r
 from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array
 from benchmarks.cross_binding.registry_evidence import operand
 from benchmarks.cross_binding.replay_evidence import read_output, replay
-from benchmarks.cross_binding.scripts.bench_registry_common import adapted_params, benchmark_inputs
+from benchmarks.cross_binding.scripts.bench_registry_common import (
+    adapted_params,
+    benchmark_inputs,
+)
 from benchmarks.parity_timing._comparator import binding_parity, selection_jaccard
+from benchmarks.parity_timing.reference_identity import is_owner_reference
 from benchmarks.parity_timing.registry import get_method, method_names
 
 ARTIFACT = "native-variant-registry-diagnostics-v1.json"
@@ -100,7 +104,7 @@ def canonical_edges(row: dict, source: Path, out: Path, operands: dict, referenc
     if not name or row.get("status") != "pass":
         return [], None
     reference = references.get("ref." + name.removeprefix("ref_"), {})
-    if not reference or reference.get("comparison") == "diagnostic" or "nirs4all" in reference["library"].lower():
+    if not reference or reference.get("comparison") == "diagnostic" or is_owner_reference(name, reference["library"]):
         return [], None
     reference_row = row["operands"].get(name, {})
     expected = reference_row.get("output")

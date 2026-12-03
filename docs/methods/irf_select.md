@@ -6,7 +6,7 @@ _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
 
 Interval Random Frog (Phase 52)
 
-> **Registry note** — Related auswahl IntervalRandomFrog. The reference package is withdrawn.
+> **Registry note** — Related AUSWAHL IntervalRandomFrog. Different interval proposal and random streams.
 
 ### Parameters
 
@@ -71,7 +71,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_auswahl`** (python · python) — `auswahl` 0.9.0 · strict (rmse_rel ≤ 1e-06) — Python `auswahl.IntervalRandomFrog` (LSX-UniWue; Yun 2013). Same algorithm as libPLS `irf` with pinned `random_state` for bit-exact mask parity.
+- 📐 **`ref.python_auswahl`** (python · python) — `auswahl` 0.9.0 · strict (rmse_rel ≤ 1e-06) — AUSWAHL provides its own interval proposal and random draw sequence.
 
 :::
 

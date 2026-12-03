@@ -1,7 +1,7 @@
 # `sipls_select` — siPLS — Synergy Interval PLS
 
-_Group_: **Variable selector** · _Registry tolerance_: `0.7`
- · _Parity reference_: **paper-only** (Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). Interval partial least-squares regression (iPLS). Appl. Spectrosc. 54(3), 413-419. (No widely installable R / Python port of siPLS' synergistic combinations; smoke-tested only.))
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · **Original Methods operation**
 
 ## Description
 
@@ -72,7 +72,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
+- **Original Methods operation**. The qualification protocol below records its analytic tests.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 0e+00) — R pls::simpls.fit on each interval combination and identical contiguous folds. The first minimum of pooled held-out error selects the combination.
 
 :::
 

@@ -75,7 +75,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_enpls`** (R · r) — `enpls` 6.1 · strict (rmse_rel ≤ 0e+00) — R `enpls::enpls.fs(method='mc')` is the closest installable approximation of CARS — Monte-Carlo subsampling + importance ranking. The algorithm differs from the competitive-adaptive-reweighted-sampling original (Li et al. 2009), so set overlap is qualitative.
+- 📐 **`ref.matlab_libpls`** (matlab · libpls) — `libPLS` 1.95 · diagnostic comparison — Octave-bridged libPLS 1.95 `carspls(X, y, A, fold, method, num)`, simplified mode with five folds and MT19937 seed 0. Methods uses different elimination, validation and random draws.
+
+- 📐 **`ref.r_enpls`** (R · r) — `enpls` 6.1 · diagnostic comparison — R `enpls::enpls.fs(method='mc')` is the closest installable approximation of CARS — Monte-Carlo subsampling + importance ranking. The algorithm differs from the competitive-adaptive-reweighted-sampling original (Li et al. 2009), so set overlap is qualitative.
 
 :::
 

@@ -6,7 +6,7 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
 
 O2PLS — bi-directional OPLS (Trygg & Wold 2003)
 
-> **Registry note** — Strict parity uses the NumPy full-basis joint-SVD O2PLS reference. OmicsPLS 2.1.0 provides a secondary comparison with a cancellation-sensitive residual computation.
+> **Registry note** — Strict parity uses the NumPy full-basis joint-SVD O2PLS reference. OmicsPLS 2.1.0 is a secondary comparison with a cancellation-sensitive residual computation.
 
 ### Parameters
 
@@ -45,14 +45,14 @@ Choose joint and orthogonal ranks within the resolved singular subspaces. The jo
 
 ### Sources and provenance
 
-Implementation in [cpp/src/core/multiblock_extensions.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp).
+Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp).
 
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_o2pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L24). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_o2pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L30). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** `n4m.roles.O2PLS(n_predictive=2, n_x_orthogonal=1, n_y_orthogonal=1).fit(X, Y)` fits the generic regressor. Both inputs are matrices.
+**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
 **R (source-verified):** [`o2pls(formula, data, n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
 
@@ -67,8 +67,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_numpy`** (Python) — NumPy 1.26.4 · strict (rmse_rel ≤ 1e-10). Complete singular bases define the orthogonal complements.
-- **`ref.r_omicspls`** (R) — OmicsPLS 2.1.0 · secondary comparison. Explicit residual subtraction can lose precision near the predictive subspace.
+- 📐 **`ref.python_numpy`** (python · python) — `numpy` 1.26.4 · strict (rmse_rel ≤ 1e-10) — Complete singular bases define the orthogonal complements. The reference uses NumPy SVD and least squares on uncentered blocks.
+
+- 📐 **`ref.r_omicspls`** (R · r) — `OmicsPLS` 2.1.0 · diagnostic comparison — R `OmicsPLS::o2m` (Bouhaddani 2018), joint-SVD O2PLS. Explicit residual subtraction can lose precision when a block lies close to its predictive subspace.
 
 :::
 

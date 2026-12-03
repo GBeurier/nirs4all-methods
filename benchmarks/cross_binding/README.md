@@ -162,21 +162,11 @@ Complex methods such as DI-PLS, N-PLS, SO-PLS, ON-PLS, ROSA, GPR-PLS,
 MB-PLS, selectors and diagnostics route through registry parameters instead
 of ad hoc wrapper signatures.
 
-## AOM reference
+## Original AOM and POP methods
 
-Cross-binding AOM/POP references should import the unreleased nirs4all
-operator implementation from a git-pinned dependency, not from a workstation
-path:
-
-```bash
-python -m pip install -r benchmarks/cross_binding/requirements-git.txt
-```
-
-The pinned dependency currently resolves to
-`git+https://github.com/GBeurier/nirs4all.git@f07f5472f73d43d886be989226b3be4b68d7846b`.
-The imported module is `nirs4all.operators.models.sklearn.aom_pls`.
-The registry reference id is
-`ref_python_nirs4all_operators_models_sklearn_aom_pls`.
+The catalog declares the analytic and held-out validation profiles for original
+AOM and POP procedures. Binding comparisons use the portable Methods build as
+baseline. See the [scientific qualification protocol](../../parity/SCIENTIFIC_QUALIFICATION.md).
 
 ## AOM/Moment CUDA Facade Smoke
 

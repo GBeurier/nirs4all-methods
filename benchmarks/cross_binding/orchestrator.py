@@ -509,15 +509,7 @@ def run_backend(name: str, script: str, language: str, tier: str,
               str(n_runs), str(seed_base), str(pred_path)]
 
     if script.endswith(".py"):
-        # The nirs4all donor reference needs a Python ≥3.11 interpreter with
-        # nirs4all + its deps installed (the parity venv may be older / lack
-        # them). Point N4M_NIRS4ALL_PYTHON at such an interpreter; otherwise the
-        # current interpreter is used (and the cell honestly reports the import
-        # error rather than silently vanishing).
-        py = sys.executable
-        if "nirs4all" in name:
-            py = os.environ.get("N4M_NIRS4ALL_PYTHON", sys.executable)
-        cmd = [py, str(script_path), *argv8]
+        cmd = [sys.executable, str(script_path), *argv8]
     elif script.endswith(".R"):
         # Resolve against the subprocess PATH (which prepends
         # PLS4ALL_R_ENV/bin) so the configured R env wins over whatever

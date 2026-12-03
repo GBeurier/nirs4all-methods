@@ -366,7 +366,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
                         direct.append(scenario)
                         if row["status"] == "pass" and filename == REGISTRY_ARTIFACT:
                             qualified.add(method)
-                    check_reference_inventory(directory, row, references, category)
+                    check_reference_inventory(directory, row, references)
                     if row["status"] == "divergence" and category not in {"original", "nonreplayable_reference"}:
                         raise ValueError("required comparison fell outside the registered tolerance")
                 except (KeyError, OSError, TypeError, ValueError) as exc:

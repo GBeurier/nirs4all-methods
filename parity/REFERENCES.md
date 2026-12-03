@@ -1,25 +1,10 @@
 # Parity references — donors, dependencies, and how to avoid matrix holes
 
-This document records **which external library is the reference (donor) for each
-method family**, the **dependencies** needed to run those references, and the
-**setup + doctor** scripts that guarantee the divergence/benchmark matrix is
-never left with a hole *because a reference library was not installed*.
-
-See [`../PRODUCTION_AUDIT.md`](../PRODUCTION_AUDIT.md) §1 for the full parity model
-(donor → snapshot → oracle; C++ native + external libs + backends vs oracle at
-**1e-8**; bindings vs C++ native at **1e-12**).
-
-## The rule
-
-> Every method has **one documented donor** chosen as the most credible
-> implementation for the community. Methods that originate in **nirs4all**
-> (augmentations, scatter/baseline preprocessing, splitters, native AOM/moment
-> orchestration, and direct native heads such as Ridge or the multibranch neural
-> regressor) use **nirs4all** as the donor. The only exception is a genuine *paper-only* method, which must be
-> explicitly marked as such.
-
-A "missing value" in the matrix must always mean *paper-only / not-applicable*,
-**never** "the reference library was not installed". The doctor below enforces that.
+External references are independent implementations with named library and runtime
+versions. Methods and its SDKs and bindings form one implementation family.
+Original operators use independently calculated expectations on controlled cases.
+The [qualification protocol](SCIENTIFIC_QUALIFICATION.md) describes the comparisons,
+fixtures and release checks. It lists missing work alongside measured results.
 
 ## Row L2 normalization (project 1.3.16)
 
@@ -169,24 +154,21 @@ if any **required** reference dependency is missing. `--json` for machine output
   prefix above `bin/octave-cli` automatically; override with `OCTAVE_EXECUTABLE` / `OCTAVE_HOME`.
   The libPLS bridge uses a **one-shot `octave-cli --eval`** (`_octave_run_libpls`); a persistent
   `oct2py` session stalls on Octave 10, so `oct2py` is now **optional/unused**.
-- **R `mbpls` is intentionally NOT installed.** The PyPI/CRAN `mbpls` is broken against
-  sklearn ≥1.8 and unused — `mb_pls` uses the in-tree `nirs4all...sklearn.mbpls` reference.
-- **`rpy2` is not used** — the registry shells out to `Rscript`, not in-process R.
-- The donor↔method assignment is currently authoritative in
-  `benchmarks/parity_timing/registry.py` (`MethodSpec.python_reference` / `r_reference` /
-  `extra_references`). `PRODUCTION_AUDIT.md` §7 tracks migrating this into the catalog
-  (`catalog/methods/<id>.yaml`) as the single source of truth, with a `validate.py` gate
-  that fails on any method lacking a documented reference that is not marked `paper_only`.
-- The ≈104 non-PLS donor methods use **nirs4all** as the donor, frozen as IEEE-754 hex
-  fixtures under `parity/fixtures/` and asserted bit-exact by the C++ doctests.
+- Python `mbpls` is installed in its locked scikit-learn environment. Its
+  regression-superweight profile is measured separately from equal block scores.
+- The registry runs Rscript for the pinned R references. The per-method
+  catalog declares the published profile and sources that qualify it.
+- Frozen SDK-origin fixtures document regression behavior during the port.
+  They do not establish independent reference parity.
 
-## Per-method donor summary (PLS family)
+## Selected reference profiles
 
-| Donor (`reference_kind`) | Count | Examples |
-|---|---:|---|
-| external lib | 68 | sklearn (`pls`, `pcr`, `pls_lda`), R `pls` (`cppls`, solver variants, `sipls_select`, `mir_pls`, `group_sparse_pls`, `fused_sparse_pls`), R `plsVarSel` (selectors), R `multiblock` (`so_pls`), Octave/libPLS (`ecr`, `cars`), `diPLSlib` (`di_pls`), `ikpls` (cross-check) |
-| `nirs4all_sanctioned` | 5 | `aom_pls`, `aom_preprocess`, `lw_pls`, `mb_pls`, `pop_pls` |
-| nirs4all (donor methods) | ≈135 | augmentation, preprocessing, filters, splitters, native `aom_pop` orchestration, direct Ridge, native multibranch regressor |
+| Profile | Independent sources |
+|---|---|
+| PLS and PCR | scikit-learn, with separately measured R `pls`, mixOmics and ikpls profiles |
+| Multi-block regression | Versioned MB-PLS, SO-PLS and O2PLS references and explicit block weighting |
+| Variable selection | R `pls` and `plsVarSel`, AUSWAHL, and selected libPLS profiles under GNU Octave |
+| Original AOM and POP | Controlled analytic and held-out checks with no independent implementation declared |
 
 The siPLS comparison enumerates the declared contiguous interval combinations
 and scores each on identical validation folds with R `pls::simpls.fit`. MIR
