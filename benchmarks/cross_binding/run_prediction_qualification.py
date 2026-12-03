@@ -239,7 +239,7 @@ SDK_SCENARIOS = (
             method,
             rows,
             features,
-            3 if method == "o2pls" else 1,
+            2 * components + 1 if method == "o2pls" else 1,
             components,
             distribution,
             seed,
