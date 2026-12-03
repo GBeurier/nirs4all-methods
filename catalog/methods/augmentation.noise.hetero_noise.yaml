@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "Zero baseline and signal-dependent deviations yield zero additive noise."
-      scenario: "Both deviation terms zero on three spectra with distinct levels."
-      output: "Output equals input channel for channel. Checks also preserve input and output shape."
-      metric: "Exact equality."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_heteroscedastic_zero_noise_terms_are_identity"
+      kind: "independent_reference"
+      reference: "NumPy PCG64 standard normals scaled by an affine function of absolute channel intensity."
+      scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_hetero_noise_numpy"
 bench:
   bench_id: "augmentation.noise.hetero_noise"
   registry_entry: null

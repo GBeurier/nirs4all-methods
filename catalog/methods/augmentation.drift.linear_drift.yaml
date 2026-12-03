@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "The affine perturbation with zero slope is a constant offset."
-      scenario: "Fixed offset 0.125 and slope zero."
-      output: "Adds 0.125 to every channel. Checks also preserve input and output shape."
-      metric: "Exact equality."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_linear_drift_with_fixed_offset_and_zero_slope"
+      kind: "independent_reference"
+      reference: "NumPy PCG64 uniforms and a centered linear polynomial."
+      scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_linear_drift_numpy"
 bench:
   bench_id: "augmentation.drift.linear_drift"
   registry_entry: null

@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "A zero wavelength offset retains the original interpolation nodes."
-      scenario: "Zero shift at both bounds and reversed shift bounds."
-      output: "Zero shift leaves output intact; the contradictory interval is refused."
-      metric: "Exact values and INVALID_ARGUMENT status."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_wavelength_shift_zero_and_invalid_range"
+      kind: "independent_reference"
+      reference: "NumPy PCG64 uniform channel shifts and numpy.interp with endpoint extension."
+      scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_wavelength_shift_numpy"
 bench:
   bench_id: "augmentation.wavelength.wavelength_shift"
   registry_entry: null

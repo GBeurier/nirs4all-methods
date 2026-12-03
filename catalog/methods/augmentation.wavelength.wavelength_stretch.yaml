@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "A unit stretch retains the original interpolation nodes."
-      scenario: "Unit stretch at both bounds, and a zero lower bound."
-      output: "Unit stretch leaves output intact; the zero stretch bound is refused."
-      metric: "Exact values and INVALID_ARGUMENT status."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_wavelength_stretch_unity_and_invalid_range"
+      kind: "independent_reference"
+      reference: "NumPy PCG64 uniform stretch factors and numpy.interp with mean-centered wavelength coordinates."
+      scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_wavelength_stretch_numpy"
 bench:
   bench_id: "augmentation.wavelength.wavelength_stretch"
   registry_entry: null

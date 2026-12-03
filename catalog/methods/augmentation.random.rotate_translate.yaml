@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "A vertical translation adds a constant to all values in one spectrum, preserving adjacent differences."
-      scenario: "Zero rotation range with positive default vertical translation and a fixed seed."
-      output: "At least one value changes while all first differences remain the same."
-      metric: "Absolute tolerance 4e-15."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_rotate_translate_zero_rotation_preserves_spectral_differences"
+      kind: "independent_reference"
+      reference: "NumPy PCG64 uniforms and independently evaluated continuous piecewise-linear baseline on either side of a random pivot."
+      scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_rotate_translate_numpy"
 bench:
   bench_id: "augmentation.random.rotate_translate"
   registry_entry: null

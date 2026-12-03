@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_structure_v1"
+    - id: "seeded_numerical_reference_v1"
       operation: "augment"
-      kind: "self_regression"
-      reference: "A normalized interior convolution preserves constant signals."
-      scenario: "Three distinct constant spectra with fixed sigma and width-seven window."
-      output: "Interior channels retain the original value. Checks also preserve input and output shape."
-      metric: "Absolute tolerance 2e-15."
-      test: "bindings/python/tests/test_catalog_augmentation_invariants.py:test_normalized_gaussian_jitter_preserves_interior_constants"
+      kind: "independent_reference"
+      reference: "SciPy gaussian_filter1d in mirror mode with explicit radius and NumPy PCG64 row-specific bandwidths."
+      scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
+      output: "Every augmented channel and unchanged input data."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
+      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_gauss_jitter_scipy"
 bench:
   bench_id: "augmentation.spectral.gauss_jitter"
   registry_entry: null
