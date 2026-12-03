@@ -11,6 +11,7 @@ from collections import Counter, defaultdict
 from contextlib import redirect_stdout
 from dataclasses import dataclass
 from importlib.metadata import version
+from itertools import chain
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -23,6 +24,10 @@ from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
 from sklearn.base import BaseEstimator, TransformerMixin
 
+from benchmarks.cross_binding.augmentation_physical_references import (
+    PHYSICAL_METHODS,
+    physical_cases,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
@@ -126,7 +131,11 @@ class SharedReference(TransformerMixin, BaseEstimator):
         X = np.asarray(X, dtype=np.float64)
         (oracle,) = (
             case
-            for case in augmentation_cases(X)
+            for case in (
+                physical_cases(X)
+                if self.method in PHYSICAL_METHODS
+                else augmentation_cases(X)
+            )
             if (case.method, case.variant) == (self.method, self.variant)
         )
         if oracle.params != self.parameters or not np.array_equal(oracle.x, X):
@@ -390,9 +399,8 @@ def starter_witnesses():
 def shared_witnesses(methods: list[str]):
     for scenario in SCENARIOS[:2]:
         design = generate(scenario)
-        for oracle in augmentation_cases(
-            design["x_train"].astype(np.float32).astype(np.float64)
-        ):
+        fit = design["x_train"].astype(np.float32).astype(np.float64)
+        for oracle in chain(augmentation_cases(fit), physical_cases(fit)):
             method = oracle.method
             if methods and method not in methods:
                 continue

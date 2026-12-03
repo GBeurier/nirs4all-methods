@@ -1150,3 +1150,11 @@ The dedicated `--shared-oracles --method augmentation.splines.spline_smoothing`
 profile uses the pinned SciPy 1.11.4 FITPACK reference. Point
 `N4M_SCIPY_FITPACK_PYTHON` to that reference interpreter for both collection
 and replay.
+
+The shared profiles also cover detector rolloff, composite edge effects,
+edge curvature, stray light, truncated peaks, moisture, temperature and
+particle-size scattering. They use independent physical equations and a
+recorded ascending wavelength grid. The current sample augmentation
+controller refuses Mixup and LocalMixup because joint X/y mixing requires
+multiple-parent sample identities. The generated calibration archive profile
+records one origin per generated row and inherits that origin's target.
