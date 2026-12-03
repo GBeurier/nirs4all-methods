@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scipy_gaussian_filter_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "SciPy 1.11.4 ndimage.gaussian_filter1d along the feature axis."
+      scenario: "Gaussian widths from 0.6 to 2.1, derivative orders 0 to 3, varied truncation and all five padding modes including nonzero constant fill. Two input shapes with cubic, edge-impulse and seeded random spectra."
+      output: "Full-width filtered spectra including both boundaries."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_gaussian_filter_scipy"
 bench:
   bench_id: "preprocessing.smoothing.gaussian"
   registry_entry: null

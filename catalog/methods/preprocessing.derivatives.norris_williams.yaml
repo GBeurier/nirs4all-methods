@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scipy_segment_gap_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "SciPy 1.11.4 uniform_filter1d followed by convolve1d with a centered gap-difference stencil. Both stages use nearest-edge extension and the entire pipeline repeats for the second derivative."
+      scenario: "Segment widths 1, 3 and 5, gap sizes 1, 2 and 3, orders 1 and 2, and unit and nonunit wavelength steps. Two input shapes with cubic, edge-impulse and seeded random spectra."
+      output: "Full-width segment-gap derivatives including both boundaries."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_norris_williams_scipy"
 bench:
   bench_id: "preprocessing.derivatives.norris_williams"
   registry_entry: null

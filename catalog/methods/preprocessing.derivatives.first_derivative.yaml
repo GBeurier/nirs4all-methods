@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numpy_first_gradient_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 gradient along the feature axis."
+      scenario: "Both one-sided edge orders and two nonunit wavelength steps. Two input shapes with cubic, edge-impulse and seeded random spectra."
+      output: "Full-width gradient including both boundaries."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_first_derivative_numpy"
 bench:
   bench_id: "preprocessing.derivatives.first_derivative"
   registry_entry: null

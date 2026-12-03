@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "numpy_finite_difference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 diff divided by delta raised to the order."
+      scenario: "Orders 1, 2 and 4 with unit and nonunit wavelength steps. Two input shapes with cubic, edge-impulse and seeded random spectra."
+      output: "Full width-reduced finite differences."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_derivate_numpy"
 bench:
   bench_id: "preprocessing.derivatives.derivate"
   registry_entry: null

@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 from n4m import roles
 from numpy.lib.stride_tricks import sliding_window_view
-from scipy.ndimage import convolve1d
-from scipy.signal import correlate
+from scipy.ndimage import convolve1d, gaussian_filter1d, uniform_filter1d
+from scipy.signal import correlate, savgol_filter
 from scipy.stats import median_abs_deviation
 
 
@@ -378,3 +378,100 @@ def test_fck_static_spatial_kernel_bank(shape, kernel_size, alphas, scales):
         kernel_size=kernel_size, alphas=alphas, sigmas=scales
     )
     _check(model.fit_transform(x), np.concatenate(bands, axis=1))
+
+
+@pytest.fixture(params=[(3, 11), (5, 16)])
+def filter_spectra(request):
+    x = np.random.default_rng(815).normal(size=request.param)
+    x[0] = np.linspace(-1, 2, x.shape[1]) ** 3
+    x[1] = 0.0
+    x[1, 0] = 2.0
+    return x
+
+
+@pytest.mark.parametrize("order,delta", [(1, 1), (2, 0.375), (4, 1.7)])
+def test_derivate_numpy(filter_spectra, order, delta):
+    x = filter_spectra
+    expected = np.diff(x, n=order, axis=1) / delta**order
+    _check(roles.Derivate(order=order, delta=delta).fit_transform(x), expected)
+
+
+@pytest.mark.parametrize("edge_order,delta", [(1, 0.5), (2, 1.7)])
+def test_first_derivative_numpy(filter_spectra, edge_order, delta):
+    x = filter_spectra
+    expected = np.gradient(x, delta, axis=1, edge_order=edge_order)
+    model = roles.FirstDerivative(edge_order=edge_order, delta=delta)
+    _check(model.fit_transform(x), expected)
+
+
+@pytest.mark.parametrize("edge_order,delta", [(1, 0.5), (2, 1.7)])
+def test_second_derivative_numpy(filter_spectra, edge_order, delta):
+    x = filter_spectra
+    gradient = np.gradient(x, delta, axis=1, edge_order=edge_order)
+    expected = np.gradient(gradient, delta, axis=1, edge_order=edge_order)
+    model = roles.SecondDerivative(edge_order=edge_order, delta=delta)
+    _check(model.fit_transform(x), expected)
+
+
+@pytest.mark.parametrize(
+    "segment,gap,derivative_order,delta",
+    [(1, 1, 1, 1.0), (3, 2, 1, 0.6), (5, 3, 2, 1.3)],
+)
+def test_norris_williams_scipy(filter_spectra, segment, gap, derivative_order, delta):
+    weights = np.zeros(2 * gap + 1)
+    weights[[0, -1]] = np.array([1.0, -1.0]) / (2 * gap * delta)
+    expected = filter_spectra
+    for _ in range(derivative_order):
+        averaged = uniform_filter1d(expected, size=segment, axis=1, mode="nearest")
+        expected = convolve1d(averaged, weights, axis=1, mode="nearest")
+    model = roles.NorrisWilliams(
+        segment=segment, gap=gap, derivative_order=derivative_order, delta=delta
+    )
+    _check(model.fit_transform(filter_spectra), expected)
+
+
+@pytest.mark.parametrize(
+    "window_length,polyorder,deriv,delta,mode",
+    [
+        (5, 2, 0, 1.0, "mirror"),
+        (7, 3, 2, 0.5, "interp"),
+        (4, 2, 1, 1.7, "constant"),
+        (5, 2, 1, 1.3, "nearest"),
+        (6, 3, 0, 1.0, "wrap"),
+    ],
+)
+def test_savitzky_golay_scipy(
+    filter_spectra, window_length, polyorder, deriv, delta, mode
+):
+    params = {
+        "window_length": window_length,
+        "polyorder": polyorder,
+        "deriv": deriv,
+        "delta": delta,
+        "mode": mode,
+        "cval": -0.25,
+    }
+    expected = savgol_filter(filter_spectra, axis=1, **params)
+    _check(roles.SavitzkyGolay(**params).fit_transform(filter_spectra), expected)
+
+
+@pytest.mark.parametrize(
+    "sigma,order,mode,truncate",
+    [
+        (0.6, 0, "reflect", 4.0),
+        (1.3, 1, "nearest", 2.5),
+        (1.7, 2, "constant", 3.0),
+        (2.1, 3, "mirror", 4.0),
+        (0.9, 0, "wrap", 2.0),
+    ],
+)
+def test_gaussian_filter_scipy(filter_spectra, sigma, order, mode, truncate):
+    params = {
+        "sigma": sigma,
+        "order": order,
+        "mode": mode,
+        "truncate": truncate,
+        "cval": -0.5,
+    }
+    expected = gaussian_filter1d(filter_spectra, axis=1, **params)
+    _check(roles.Gaussian(**params).fit_transform(filter_spectra), expected)

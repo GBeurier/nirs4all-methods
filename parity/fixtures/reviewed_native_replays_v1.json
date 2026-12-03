@@ -21,15 +21,6 @@
         "scikit-learn": "1.9.1"
       }
     },
-    "4": {
-      "generator": "parity/donor_imports/python_generator/scripts/generate_phase4_fixtures.py",
-      "implementation": "NumPy gradient, SciPy filters and nirs4all 0.9.1 Norris–Williams transform",
-      "environment": {
-        "numpy": "2.4.6",
-        "scipy": "1.17.1",
-        "scikit-learn": "1.9.1"
-      }
-    },
     "5a": {
       "generator": "parity/donor_imports/python_generator/scripts/generate_phase5a_fixtures.py",
       "implementation": "n4m_parity_pybaselines_ref, independently implemented with NumPy and SciPy",
@@ -163,36 +154,6 @@
       "generator": "5b",
       "max_absolute_reproduction_error": 0.0
     },
-    "preprocessing.derivatives.derivate": {
-      "fixture_sha256": "507155cce5e4d9b6631c097d41f0ba988d154930d3beb2b2ba937a84c7092422",
-      "regenerated_sha256": "ec638029ba7fd1952ac78abd5a9fa457be5150a8c5c2ec12400c048367535951",
-      "generator": "3",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.derivatives.first_derivative": {
-      "fixture_sha256": "171141c59758d4df97350cf09c0ccbafec731d5b7cc5c389e7eb1d73e52972c4",
-      "regenerated_sha256": "3fae01ddc00cbe505221c317ff4db1cf3f87b8cab507400b208bee26159ab97f",
-      "generator": "4",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.derivatives.norris_williams": {
-      "fixture_sha256": "31b8db8ca95a8453f04b9a7e75cda2a43b2804ebe926e35c13af67e5d15f89d3",
-      "regenerated_sha256": "866d6bf862f98ccb02e47e00addecd287c739463725d8746a19f0fe4318a867b",
-      "generator": "4",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.derivatives.savitzky_golay": {
-      "fixture_sha256": "b6a36474ca1e4a7a3a50637070eb7c99c2dcc5e30c28d2f48153ede2785d4d8d",
-      "regenerated_sha256": "33bd2dd41a8178580bb382cbcc2a6cf0e8249453a5684d3e360730daace47b7b",
-      "generator": "4",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.derivatives.second_derivative": {
-      "fixture_sha256": "40bc93de0f0a3f835d1c716e5b890734d51d06d5d0e9c49dfba2f89f869296c1",
-      "regenerated_sha256": "157d6518c1fbfdbccf62b4f2ea6f0f91812c41adf68305f7a66fb269fbc63599",
-      "generator": "4",
-      "max_absolute_reproduction_error": 0.0
-    },
     "preprocessing.feature_selection.flexible_pca": {
       "fixture_sha256": "a68d7452cd3eda2aac3d8cea0b38a135512d68149dc2868ad6509a29ad5501eb",
       "regenerated_sha256": "870e792aa6c13493ab5050f39224395ea219fc2820f87dde7c811ebb444552d9",
@@ -280,12 +241,6 @@
       "fixture_sha256": "17140e47f5f09b194dd5f68e740094c43d3499842ee0f6a1f98ac401898022c4",
       "regenerated_sha256": "b566c22cbd08db97e7ac7a8e716420b066a52c8b5cdc6beed7cbef6e664dfa44",
       "generator": "3",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.smoothing.gaussian": {
-      "fixture_sha256": "8bad8a2809012d3637c2eeec578a67fd921f3dc2e2ca669d30d7f2946c2d14a1",
-      "regenerated_sha256": "003378ffc9b085b94312a92b90f8a7504f770d59d6697dc3b18a0fe6b283f1f2",
-      "generator": "4",
       "max_absolute_reproduction_error": 0.0
     },
     "preprocessing.wavelets.haar": {

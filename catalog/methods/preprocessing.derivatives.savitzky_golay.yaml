@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scipy_savgol_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "SciPy 1.11.4 signal.savgol_filter along the feature axis."
+      scenario: "Odd and even windows, polynomial degrees 2 and 3, derivative orders 0 to 2, varying wavelength steps, and all five padding modes including interp and nonzero constant fill. Two input shapes with cubic, edge-impulse and seeded random spectra."
+      output: "Full-width filtered spectra including both boundaries."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_savitzky_golay_scipy"
 bench:
   bench_id: "preprocessing.derivatives.savitzky_golay"
   registry_entry: null
