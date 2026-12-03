@@ -504,6 +504,25 @@ extern "C" {
         cols: *mut i64,
         assigned: *mut i64,
     ) -> i32;
+    fn n4m_mixed_effects_options_init_v1(
+        options: *mut component_analysis::MixedEffectsOptions,
+    ) -> i32;
+    fn n4m_mixed_effects_backend_available_v1() -> i32;
+    fn n4m_mixed_effects_fit_v1(
+        x: *const MatrixView,
+        y: *const MatrixView,
+        groups: *const MatrixView,
+        options: *const component_analysis::MixedEffectsOptions,
+        beta: *mut f64,
+        beta_size: i64,
+        covariance: *mut f64,
+        covariance_size: i64,
+        se: *mut f64,
+        se_size: i64,
+        variances: *mut f64,
+        variances_size: i64,
+        summary: *mut component_analysis::MixedEffectsDiagnostics,
+    ) -> i32;
     fn n4m_preflight_pca_compute_resolved(
         ctx: *mut ContextRaw,
         x: *const MatrixView,
@@ -1425,6 +1444,7 @@ c_enum!(Metric { Rmse=0, Mse=1, Mae=2, R2=3, Accuracy=16, BalancedAccuracy=17, F
 c_enum!(Liar { None=0, Min=1, Mean=2, Max=3 });
 c_enum!(TrialStatus { Running=0, Completed=1, Pruned=2, Failed=3, Cancelled=4 });
 
+pub mod component_analysis;
 pub mod decomposition;
 pub mod diagnostics;
 pub mod preflight;

@@ -2,6 +2,7 @@
 #include <stddef.h>
 
 #include "n4m/component_analysis.h"
+#include "n4m/mixed_effects.h"
 #include "n4m/explain.h"
 #include "n4m/n4m.h"
 #include "n4m/optimization.h"
@@ -557,3 +558,15 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_pairs_within_tolerance,
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_factor_association,
     n4m_status_t (*)(n4m_context_t*, const int64_t*, const double*, int64_t, int32_t, int32_t, uint64_t, double*, int64_t*)),
     "n4m_preflight_factor_association signature drifted");
+
+_Static_assert(sizeof(n4m_mixed_effects_options_v1_t) == 48, "Mixed-effects options layout drifted");
+_Static_assert(sizeof(n4m_mixed_effects_summary_v1_t) == 112, "Mixed-effects summary layout drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_mixed_effects_options_init_v1,
+    n4m_status_t (*)(n4m_mixed_effects_options_v1_t*)), "Mixed-effects option signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_mixed_effects_backend_available_v1, int (*)(void)),
+    "Mixed-effects availability signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_mixed_effects_fit_v1,
+    n4m_status_t (*)(const n4m_matrix_view_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*,
+                    const n4m_mixed_effects_options_v1_t*, double*, int64_t, double*, int64_t,
+                    double*, int64_t, double*, int64_t, n4m_mixed_effects_summary_v1_t*)),
+    "Mixed-effects fit signature drifted");

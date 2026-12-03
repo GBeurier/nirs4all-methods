@@ -51,6 +51,9 @@ bindings:
   js:
     function: "mixedEffects"
     legacy_aliases: []
+  r:
+    function: "mixed_effects"
+    legacy_aliases: []
 publications: []
 notes: "Explicit fixed design and crossed or nested group intercepts; pinned static mixeff-rs with no NLopt. ML or REML; rank, identifiability, optimizer and boundary diagnostics; conditional plug-in SE only. Optional compile-time backend, explicit unavailable state."
 c_surface:

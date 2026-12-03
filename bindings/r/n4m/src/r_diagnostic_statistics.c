@@ -7,6 +7,7 @@
 #include <stdio.h>
 
 #include "n4m/component_analysis.h"
+#include "n4m/mixed_effects.h"
 #include "n4m/explain.h"
 #include "n4m/n4m.h"
 
@@ -842,4 +843,79 @@ SEXP r_n4m_preflight_factor(SEXP codes, SEXP targets, SEXP categorical, SEXP per
     REAL(out)[9] = (double)counts[1];
     UNPROTECT(1);
     return out;
+}
+
+static const int64_t* mixed_group_codes(SEXP groups) {
+    if (TYPEOF(groups) == REALSXP) {
+        const double* values = REAL(groups);
+        for (R_xlen_t i = 0; i < XLENGTH(groups); ++i)
+            if (values[i] < 0 || values[i] > 9007199254740991.0)
+                Rf_error("Use nonnegative exact group codes or decimal int64 strings");
+        return label_data(groups);
+    }
+    if (TYPEOF(groups) != STRSXP) Rf_error("Expected numeric or decimal integer group codes");
+    int64_t* codes = (int64_t*)R_alloc(XLENGTH(groups), sizeof(*codes));
+    for (R_xlen_t i = 0; i < XLENGTH(groups); ++i) {
+        SEXP text = STRING_ELT(groups, i);
+        const char* p = text == NA_STRING ? "" : CHAR(text);
+        if (!*p) Rf_error("Expected a nonnegative decimal int64 group code");
+        int64_t value = 0;
+        for (; *p; ++p) {
+            if (*p < '0' || *p > '9' || value > (INT64_MAX - (*p - '0')) / 10)
+                Rf_error("Expected a nonnegative decimal int64 group code");
+            value = value * 10 + (*p - '0');
+        }
+        codes[i] = value;
+    }
+    return codes;
+}
+
+SEXP r_n4m_mixed_effects(SEXP x, SEXP y, SEXP groups, SEXP options) {
+    if (!n4m_mixed_effects_backend_available_v1()) return R_NilValue;
+    const n4m_matrix_view_t x_view = preflight_matrix_view(x);
+    if (!Rf_isMatrix(groups) || TYPEOF(y) != REALSXP || TYPEOF(options) != VECSXP ||
+        XLENGTH(options) != 5 || XLENGTH(y) != x_view.rows)
+        Rf_error("Incompatible mixed-effects inputs");
+    const int* g_dims = INTEGER(Rf_getAttrib(groups, R_DimSymbol));
+    const int n = (int)x_view.rows, p = (int)x_view.cols, k = g_dims[1];
+    if (g_dims[0] != n || n > 8192 || p > 64 || n * p > 262144 || k < 1 || k > 8)
+        Rf_error("Invalid mixed-effects matrix dimensions");
+    const int64_t* codes = mixed_group_codes(groups);
+    const n4m_matrix_view_t y_view = {REAL(y), n, 1, 1, n, N4M_DTYPE_F64, 0};
+    const n4m_matrix_view_t g_view = {(void*)codes, n, k, 1, n, N4M_DTYPE_I64, 0};
+    n4m_mixed_effects_options_v1_t opt;
+    finish(NULL, n4m_mixed_effects_options_init_v1(&opt));
+    if (VECTOR_ELT(options, 0) != R_NilValue) opt.reml = Rf_asLogical(VECTOR_ELT(options, 0));
+    if (VECTOR_ELT(options, 1) != R_NilValue) opt.max_evaluations = Rf_asInteger(VECTOR_ELT(options, 1));
+    if (VECTOR_ELT(options, 2) != R_NilValue) opt.tolerance = Rf_asReal(VECTOR_ELT(options, 2));
+    if (VECTOR_ELT(options, 3) != R_NilValue) opt.rank_tolerance = Rf_asReal(VECTOR_ELT(options, 3));
+    if (VECTOR_ELT(options, 4) != R_NilValue) opt.boundary_tolerance = Rf_asReal(VECTOR_ELT(options, 4));
+
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 5));
+    SEXP beta = PROTECT(Rf_allocVector(REALSXP, p));
+    SEXP covariance = PROTECT(Rf_allocMatrix(REALSXP, p, p));
+    SEXP se = PROTECT(Rf_allocVector(REALSXP, p));
+    SEXP variances = PROTECT(Rf_allocVector(REALSXP, k + 1));
+    SEXP diagnostics = PROTECT(Rf_allocVector(REALSXP, 16));
+    n4m_mixed_effects_summary_v1_t info = {0};
+    info.struct_size = sizeof(info);
+    finish(NULL, n4m_mixed_effects_fit_v1(
+        &x_view, &y_view, &g_view, &opt, REAL(beta), p, REAL(covariance), p * p,
+        REAL(se), p, REAL(variances), k + 1, &info));
+    const double summary[] = {
+        info.fit_state, info.reason, info.converged, info.singular, info.boundary,
+        info.optimizer_status, (double)info.observations, (double)info.fixed_effects,
+        (double)info.group_terms, (double)info.design_rank, (double)info.total_group_levels,
+        (double)info.evaluations, info.objective, info.log_likelihood, info.residual_df,
+        info.condition_number};
+    for (int i = 0; i < 16; ++i) REAL(diagnostics)[i] = summary[i];
+    SET_VECTOR_ELT(result, 0, beta);
+    SET_VECTOR_ELT(result, 1, covariance);
+    SET_VECTOR_ELT(result, 2, se);
+    SET_VECTOR_ELT(result, 3, variances);
+    SET_VECTOR_ELT(result, 4, diagnostics);
+    const char* const names[] = {"beta", "covariance", "standard_errors", "variances", "diagnostics"};
+    set_names(result, names, 5);
+    UNPROTECT(6);
+    return result;
 }

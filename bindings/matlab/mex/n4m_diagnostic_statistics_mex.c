@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 
 #include "mex.h"
 #include "n4m/component_analysis.h"
+#include "n4m/mixed_effects.h"
 #include "n4m/explain.h"
 #include "n4m/n4m.h"
 
@@ -827,12 +829,72 @@ static mxArray* preflight_factor(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* mixed_effects(const mxArray* const inputs[]) {
+    if (!n4m_mixed_effects_backend_available_v1()) return mxCreateDoubleMatrix(0, 0, mxREAL);
+    const n4m_matrix_view_t x = preflight_matrix_view(inputs[0]);
+    const mxArray *y = inputs[1], *groups = inputs[2], *settings = inputs[3];
+    const mwSize n = x.rows, p = x.cols, k = mxGetN(groups);
+    if (!mxIsDouble(y) || !is_vector(y) || mxGetNumberOfElements(y) != n ||
+        !mxIsInt64(groups) || mxIsSparse(groups) || mxGetNumberOfDimensions(groups) != 2 ||
+        mxGetM(groups) != n || !mxIsDouble(settings) || !is_vector(settings) ||
+        mxGetNumberOfElements(settings) != 5 || n > 8192 || p > 64 || n * p > 262144 ||
+        !k || k > 8)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Incompatible mixed-effects inputs");
+
+    n4m_mixed_effects_options_v1_t options;
+    finish(NULL, n4m_mixed_effects_options_init_v1(&options));
+    const double* selected = mxGetPr(settings);
+    if (!isnan(selected[0])) {
+        if (selected[0] != 0 && selected[0] != 1)
+            mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Invalid REML flag");
+        options.reml = (int32_t)selected[0];
+    }
+    if (!isnan(selected[1])) {
+        if (!(selected[1] >= 1 && selected[1] <= 100000) || floor(selected[1]) != selected[1])
+            mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Invalid maximum evaluation count");
+        options.max_evaluations = (int64_t)selected[1];
+    }
+    if (!isnan(selected[2])) options.tolerance = selected[2];
+    if (!isnan(selected[3])) options.rank_tolerance = selected[3];
+    if (!isnan(selected[4])) options.boundary_tolerance = selected[4];
+    const n4m_matrix_view_t y_view = {mxGetPr(y), n, 1, 1, n, N4M_DTYPE_F64, 0};
+    const n4m_matrix_view_t g_view = {mxGetData(groups), n, k, 1, n, N4M_DTYPE_I64, 0};
+    const char* names[] = {"beta", "covariance", "standard_errors", "variances", "diagnostics"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 5, names);
+    mxArray* beta = mxCreateDoubleMatrix(p, 1, mxREAL);
+    mxArray* covariance = mxCreateDoubleMatrix(p, p, mxREAL);
+    mxArray* se = mxCreateDoubleMatrix(p, 1, mxREAL);
+    mxArray* variances = mxCreateDoubleMatrix(k + 1, 1, mxREAL);
+    mxArray* diagnostics = mxCreateDoubleMatrix(1, 16, mxREAL);
+    mxArray* outputs[] = {beta, covariance, se, variances, diagnostics};
+    for (int i = 0; i < 5; ++i) mxSetFieldByNumber(result, 0, i, outputs[i]);
+    n4m_mixed_effects_summary_v1_t info = {0};
+    info.struct_size = sizeof(info);
+    const n4m_status_t status = n4m_mixed_effects_fit_v1(
+        &x, &y_view, &g_view, &options, mxGetPr(beta), p, mxGetPr(covariance), p * p,
+        mxGetPr(se), p, mxGetPr(variances), k + 1, &info);
+    if (status != N4M_OK) mxDestroyArray(result);
+    finish(NULL, status);
+    const double summary[] = {
+        info.fit_state, info.reason, info.converged, info.singular, info.boundary,
+        info.optimizer_status, (double)info.observations, (double)info.fixed_effects,
+        (double)info.group_terms, (double)info.design_rank, (double)info.total_group_levels,
+        (double)info.evaluations, info.objective, info.log_likelihood, info.residual_df,
+        info.condition_number};
+    memcpy(mxGetPr(diagnostics), summary, sizeof(summary));
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
     if (nlhs != 1 || nrhs < 2 || nrhs > 8 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "mixed") == 0 && nrhs == 5) {
+        plhs[0] = mixed_effects(prhs + 1);
+        return;
+    }
     if (strcmp(operation, "pf_near") == 0 && nrhs == 6) {
         plhs[0] = preflight_neighbors(prhs + 1);
         return;

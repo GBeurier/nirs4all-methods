@@ -142,6 +142,14 @@ EXACT_REPLAYS = {
         "N4M_HDBSCAN_NATIVE_REVISION ",
         8,
     ),
+    "model_selection.mixed_effects": (
+        "mixed",
+        None,
+        DRIVERS / "mixed_native.cpp",
+        "MIXED ",
+        "REVISION ",
+        3,
+    ),
     "diagnostics.preflight_qualification": (
         "preflight",
         None,  # The direct driver embeds these small deterministic inputs.
@@ -164,6 +172,7 @@ RUST_TESTS = {
     SPECTRAL: "spectral_encoding",
     RELATIVE_GAIN: "relative_gain",
     "model_selection.ranking": "ranking_native_witness",
+    "model_selection.mixed_effects": "mixed_effects_witness::native_witness",
     "diagnostics.preflight_qualification": "preflight_witness::native_witness",
     "diagnostics.hdbscan": "hdbscan::hdbscan_native_witness",
     "diagnostics.variance_components": "variance_components::variance_components_native_witness",
@@ -325,7 +334,7 @@ def exact_rows(log: str, prefix: str, count: int) -> list:
     if prefix == "VARIANCE ":
         rows = [value.split() for value in values]
         ids = [row[0] for row in rows if len(row) == 37]
-    elif prefix == "PREFLIGHT ":
+    elif prefix in {"PREFLIGHT ", "MIXED "}:
         rows = [value.split() for value in values]
         ids = [
             row[0] for row in rows
@@ -339,10 +348,15 @@ def exact_rows(log: str, prefix: str, count: int) -> list:
     return rows
 
 
-def replay_native(out: Path, native: Path, env: dict) -> tuple[dict, dict]:
+def replay_count(method: str, enabled_native: list[str]) -> int:
+    feature = OPTIONAL_BACKENDS.get(method)
+    return 1 if feature and feature not in enabled_native else EXACT_REPLAYS[method][-1]
+
+
+def replay_native(out: Path, native: Path, env: dict, enabled_native: list[str]) -> tuple[dict, dict]:
     probes = {}
     outputs = {}
-    for method, (test, fixture, source, prefix, _, count) in EXACT_REPLAYS.items():
+    for method, (test, fixture, source, prefix, _, _) in EXACT_REPLAYS.items():
         binary = out / f"{test}-native"
         flags = []
         args = [str(fixture)] if fixture else []
@@ -369,7 +383,7 @@ def replay_native(out: Path, native: Path, env: dict) -> tuple[dict, dict]:
             "compile": command,
             "receipt": receipt,
         }
-        outputs[method] = exact_rows(stdout, prefix, count)
+        outputs[method] = exact_rows(stdout, prefix, replay_count(method, enabled_native))
     return probes, outputs
 
 
@@ -378,7 +392,7 @@ def verify_exact_replays(root: Path, data: dict, revision: str) -> dict:
     probes = data["exact_replays"]
     if probes.keys() != EXACT_REPLAYS.keys():
         raise ValueError("Dedicated exact replay inventory mismatch")
-    for method, (_, fixture, source, prefix, marker, count) in EXACT_REPLAYS.items():
+    for method, (_, fixture, source, prefix, marker, _) in EXACT_REPLAYS.items():
         entry = probes[method]
         if verify_artifact(root, entry["fixture"]).read_bytes() != (fixture or source).read_bytes():
             raise ValueError(f"Replay fixture differs for {method}")
@@ -391,12 +405,15 @@ def verify_exact_replays(root: Path, data: dict, revision: str) -> dict:
         verify_artifact(root, receipt["stderr"])
         if receipt["exit"] or f"{marker}{revision}" not in stdout.splitlines():
             raise ValueError(f"Native replay execution or revision differs for {method}")
-        native_rows[method] = exact_rows(stdout, prefix, count)
+        native_rows[method] = exact_rows(
+            stdout, prefix, replay_count(method, data["optional_backends"]["native"])
+        )
     return native_rows
 
 
 def exact_comparison(log: str, route: str, method: str, native_rows: dict) -> dict:
-    _, _, _, prefix, _, count = EXACT_REPLAYS[method]
+    _, _, _, prefix, _, _ = EXACT_REPLAYS[method]
+    count = len(native_rows[method])
     if f"N4M_DEDICATED_RUNTIME {route}" not in log.splitlines():
         raise ValueError(f"Missing runtime marker for {method} on {route}")
     if exact_rows(log, prefix, count) != native_rows[method]:
@@ -828,7 +845,7 @@ def main() -> int:
     runtime_packages["rust_linked"]["native_dependency"] = linked_library(
         out, rust_binaries["rust_linked"], env
     )
-    exact_replays, native_rows = replay_native(out, native, env)
+    exact_replays, native_rows = replay_native(out, native, env, enabled_native)
     rows, receipts = [], {}
     scientific_measurements = {}
     for name, route, methods, command in jobs:
