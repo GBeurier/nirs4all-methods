@@ -620,6 +620,8 @@ class TransformProfile:
     input_domain: str | None = None
     prepare_input: Callable[[np.ndarray], np.ndarray] | None = None
 
+    prepare_evaluation: Callable[[np.ndarray], np.ndarray] | None = None
+
     def alternatives(self) -> list[dict]:
         return recipe_alternatives(
             {
@@ -684,26 +686,26 @@ def collect_same_width(
                 if delta is not None
                 else np.linspace(4100.0, 6200.0, scenario.features)
             ).tolist()
-            inputs = {
-                role: {
+            inputs = {}
+            for role, values in (
+                ("fit", design["x_train"]),
+                ("evaluate", design["x_eval"]),
+            ):
+                prepare = profile.prepare_input
+                if role == "evaluate" and profile.prepare_evaluation is not None:
+                    prepare = profile.prepare_evaluation
+                inputs[role] = {
                     "sample_ids": [
                         f"{scenario.id}-{role}-{i + 1}" for i in range(len(values))
                     ],
                     "x": np.asarray(
-                        profile.prepare_input(values)
-                        if profile.prepare_input
-                        else values,
+                        prepare(values) if prepare else values,
                         dtype=np.float32,
                     ).tolist(),
                     "x_dtype": "float32",
                     "axis": axis,
                     "axis_unit": UNIT,
                 }
-                for role, values in (
-                    ("fit", design["x_train"]),
-                    ("evaluate", design["x_eval"]),
-                )
-            }
             if profile.input_domain is not None:
                 for block in inputs.values():
                     block["signal_domain"] = profile.input_domain
@@ -1037,11 +1039,48 @@ def collect_scatter_signal(output: Path, core_sdk: Path, node: str) -> None:
     collect_same_width(profiles, output, core_sdk, node)
 
 
+def collect_simple_scale_constant(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare fitted scaling with a constant calibration band and shifted evaluation."""
+
+    def calibration(values: np.ndarray) -> np.ndarray:
+        prepared = values.copy()
+        prepared[:, 0] = 2.0
+        return prepared
+
+    def evaluation(values: np.ndarray) -> np.ndarray:
+        prepared = values.copy()
+        prepared[:, 0] = np.resize([1.5, 2.0, 3.0], len(prepared))
+        return prepared
+
+    profile = TransformProfile(
+        "preprocessing.scaling.simple_scale",
+        "sklearn.preprocessing.MinMaxScaler",
+        {"feature_range": (0, 1), "clip": False},
+        "n4m.roles.SimpleScale",
+        {},
+        {"scikit_learn": version("scikit-learn")},
+        variant="constant-calibration-band",
+        input_domain=(
+            "first band equals 2 on calibration; evaluation cycles through "
+            "1.5, 2, and 3; other bands have ordinary nonzero calibration ranges"
+        ),
+        prepare_input=calibration,
+        prepare_evaluation=evaluation,
+    )
+    collect_same_width([profile], output, core_sdk, node)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--profile",
-        choices=["resampler", "scaling", "spectral", "scatter-signal"],
+        choices=[
+            "resampler",
+            "scaling",
+            "spectral",
+            "scatter-signal",
+            "simple-scale-constant",
+        ],
         default="resampler",
     )
     operation = parser.add_mutually_exclusive_group(required=True)
@@ -1083,6 +1122,7 @@ def main() -> None:
         "scaling": collect_scaling,
         "spectral": collect_spectral,
         "scatter-signal": collect_scatter_signal,
+        "simple-scale-constant": collect_simple_scale_constant,
     }
     collect_profile[args.profile](args.out, args.core_sdk, args.node)
 

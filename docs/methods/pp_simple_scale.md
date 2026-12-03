@@ -34,7 +34,13 @@ No canonical paper: this is the affine min–max transform $(x_j-\min x_j)/(\max
 
 ### Mathematical principle
 
-For each column, the operation computes its minimum and maximum over the supplied rows and maps the extrema to zero and one, respectively.
+Each nonconstant column uses its observed minimum and maximum to map the
+extrema to zero and one. A zero range uses a unit denominator. The stateless
+operation maps a constant column to zero. The fitted estimator retains
+calibration extrema, so a held-out value in a constant calibration column is
+transformed by subtracting the calibration minimum. For any representable
+nonzero range, the fitted and stateless routes use that range as the
+denominator without a lower cutoff.
 
 ### Appropriate uses
 
@@ -42,7 +48,10 @@ Putting wavelength variables on a common bounded numeric scale before distance- 
 
 ### Limits and validation
 
-Extrema are outlier-sensitive and, in this stateless operation, are recomputed on each input matrix rather than retained from training. Constant columns require guarded handling and absolute spectral scale is lost.
+Extrema are sensitive to outliers. The stateless C ABI and the
+`n4m.transform.scaling.SimpleScale` callable recompute them on each input
+matrix. The generic estimator and Python `n4m.roles.SimpleScale` fit and retain
+the calibration extrema. Held-out values can fall outside [0, 1].
 
 ### Implementation
 

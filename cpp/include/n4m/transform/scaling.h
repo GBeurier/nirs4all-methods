@@ -22,6 +22,8 @@ N4M_API n4m_status_t n4m_transform_normalize_transform(
     n4m_matrix_view_t out);
 
 /* ---------- SimpleScale (column-wise min-max → [0, 1]) ------------------- */
+/* The stateless transform recomputes extrema on X. A column with zero range
+ * uses a unit denominator, so its transformed values are zero. */
 typedef struct n4m_pp_simple_scale_handle_t n4m_pp_simple_scale_handle_t;
 N4M_API n4m_status_t n4m_transform_simple_scale_create(
     n4m_pp_simple_scale_handle_t** out);

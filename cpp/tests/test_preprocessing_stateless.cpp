@@ -271,6 +271,20 @@ void test_simple_scale_smoke() {
     n4m_transform_simple_scale_destroy(h);
 }
 
+void test_simple_scale_zero_range() {
+    const double tiny = std::ldexp(1.0, -54);
+    double X[] = {2, 1, 0, 2, 5, tiny};
+    double out[6] = {};
+    n4m_pp_simple_scale_handle_t* h = nullptr;
+    N4M_TEST_REQUIRE(n4m_transform_simple_scale_create(&h) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_transform_simple_scale_transform(
+                         h, make_rowmajor_view(X, 2, 3), make_rowmajor_view(out, 2, 3))
+                     == N4M_OK);
+    n4m_transform_simple_scale_destroy(h);
+    const double expected[] = {0, 0, 0, 0, 1, 1};
+    for (size_t i = 0; i < 6; ++i) N4M_TEST_REQUIRE(out[i] == expected[i]);
+}
+
 void test_log_smoke() {
     double X[6] = {1, 2, 3, 4, 5, 6};
     double Y[6] = {0};
@@ -503,6 +517,7 @@ void register_preprocessing_stateless_tests(n4m_testing::Runner& r) {
     r.run("pp_normalize_smoke",            test_normalize_smoke);
     r.run("pp_normalize_parity",           verify_normalize_parity);
     r.run("pp_simple_scale_smoke",         test_simple_scale_smoke);
+    r.run("pp_simple_scale_zero_range",    test_simple_scale_zero_range);
     r.run("pp_simple_scale_parity",        verify_simple_scale_parity);
     r.run("pp_log_smoke",                  test_log_smoke);
     r.run("pp_log_fit_transform_split",    test_log_fit_transform_split);

@@ -2038,6 +2038,24 @@ void test_splice_correction(n4m_context_t* ctx) {
     fit_with(ctx, id, params.get(), X, 1, 9, &axis, N4M_ERR_INVALID_ARGUMENT);
 }
 
+void test_simple_scale_zero_range(n4m_context_t* ctx) {
+    current_ = "simple_scale/zero_calibration_range";
+    const double tiny = std::ldexp(1.0, -54);
+    std::vector<double> train{2, 1, 0, 2, 5, tiny};
+    std::vector<double> query{1, 3, 2 * tiny, 3, 9, -tiny};
+    std::vector<double> expected{-1, 0.5, 2, 1, 2, -1};
+    const char* method = "preprocessing.scaling.simple_scale";
+    auto estimator = fit_with(ctx, method, nullptr, train, 2, 3);
+    CHECK(transform_with(ctx, estimator.get(), query, 2, 3) == expected);
+
+    auto bytes = export_bytes(ctx, estimator.get());
+    n4m_estimator_t* restored = nullptr;
+    CHECK(n4m_estimator_import_from_buffer(ctx, bytes.data(), bytes.size(), &restored) == N4M_OK);
+    EstimatorPtr imported(restored, n4m_estimator_destroy);
+    CHECK(transform_with(ctx, imported.get(), query, 2, 3) == expected);
+    CHECK(export_bytes(ctx, imported.get()) == bytes);
+}
+
 void test_row_l2_normalize(n4m_context_t* ctx) {
     current_ = "row_l2_normalize/scientific_contract";
     using Estimator = std::unique_ptr<n4m_estimator_t, decltype(&n4m_estimator_destroy)>;
@@ -2143,6 +2161,7 @@ int main() {
     run([&] { test_introspection_and_params(ctx); });
     run([&] { test_standard_scale_ddof(ctx); });
     run([&] {
+        test_simple_scale_zero_range(ctx);
         test_row_l2_normalize(ctx);
         test_spectral_conversions(ctx);
         test_splice_correction(ctx);

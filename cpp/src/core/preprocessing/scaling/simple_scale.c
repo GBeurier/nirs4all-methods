@@ -3,7 +3,8 @@
  * SimpleScale — per-column min-max scaling to [0, 1].
  *
  * Computes nirs4all's `X = (X - min_) / (max_ - min_)` as a multiplication
- * by the per-column reciprocal `1 / (max_ - min_)`.
+ * by the per-column reciprocal `1 / (max_ - min_)`. A zero range uses
+ * a unit denominator.
  */
 
 #include "simple_scale.h"
@@ -49,11 +50,13 @@ static void column_min_max(const double* X, int64_t rows, size_t n_cols,
     }
 }
 
-/* `inv_range[j] = 1 / (max - min)`; may alias `col_max`. */
+/* Derive the reciprocal of each range, leaving zero-range columns at unit scale.
+ * `inv_range` may alias `col_max`. */
 static void column_inv_range(const double* col_min, const double* col_max,
                              size_t n_cols, double* inv_range) {
     for (size_t j = 0; j < n_cols; ++j) {
-        inv_range[j] = 1.0 / (col_max[j] - col_min[j]);
+        const double range = col_max[j] - col_min[j];
+        inv_range[j] = range == 0.0 ? 1.0 : 1.0 / range;
     }
 }
 
@@ -116,7 +119,7 @@ struct n4m_pp_simple_scale_fit_state_t {
     int64_t cols;
     double* col_min;
     double* col_max;
-    double* inv_range;  /* derived: 1 / (max - min) */
+    double* inv_range;  /* derived; zero range has unit denominator */
 };
 
 static void fit_state_clear(n4m_pp_simple_scale_fit_state_t* s) {
