@@ -19,9 +19,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
 
 REFERENCE_PACKAGES = {
     "numpy": ("NumPy", "numpy"),
+    "octave": ("Authors’ BEADS toolbox", "beads_toolbox"),
     "pybaselines": ("pybaselines", "pybaselines"),
     "pywt": ("PyWavelets", "PyWavelets"),
     "scipy": ("SciPy", "scipy"),
+    "specdal": ("specdal", "specdal"),
     "sklearn": ("scikit-learn", "scikit_learn"),
 }
 
@@ -37,8 +39,11 @@ def spectral_pair(directory, method, case, sdk, node):
         if (evidence["run"]["method"], evidence["run"]["scenario"], evidence["run"]["role"]) != (method, identifier, role):
             raise ValueError(f"{method}/{identifier}: unmatched {role} archive")
         (output,) = evidence["result"]["outputs"]
-        if output["name"] != "spectra":
-            raise ValueError(f"{method}/{identifier}: expected a spectrum matrix")
+        if output["name"] not in {
+            "spectra", "component_scores", "wavelet_coefficients", "wavelet_features",
+            "filter_bank_features", "positional_features",
+        }:
+            raise ValueError(f"{method}/{identifier}: expected an observed feature matrix")
         generated = output.get("partition") == "generated_calibration"
         if generated:
             (step,) = (node for node in evidence["recipe"]["pipeline"] if node["id"] == "augmenter")
@@ -56,8 +61,10 @@ def spectral_pair(directory, method, case, sdk, node):
         else:
             operator = symbol = evidence["recipe"]["pipeline"][0]["operator"]
         runtime = evidence["run"]["runtime"]
-        if generated and operator.startswith("numpy_reference."):
+        if (generated and operator.startswith("numpy_reference.")) or operator.startswith("NumPy "):
             module = "numpy"
+        elif operator == "BEADS toolbox.beads":
+            module = "octave"
         elif generated and operator.startswith("scipy_reference.") or operator == "nirs4all.operators.transforms.Resampler":
             module = "scipy"
         else:
@@ -72,9 +79,10 @@ def spectral_pair(directory, method, case, sdk, node):
         if generated and role == "reference" and module == "scipy":
             package = "NumPy and SciPy"
             version = f"{runtime['numpy']} / {version}"
+        language = "Octave" if module == "octave" else "Python"
         operands[role] = {
             "name": package, "symbol": symbol,
-            "version": version, "language": "Python", "status": "measured",
+            "version": version, "language": language, "status": "measured",
             "note": f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
         }
         records[role] = (evidence, output)
@@ -82,7 +90,7 @@ def spectral_pair(directory, method, case, sdk, node):
     right_record, right = records["reference"]
     if (left_record["datasetSha256"] != right_record["datasetSha256"] or
             any(left.get(key) != right.get(key) for key in (
-                "axis", "axis_unit", "sample_ids", "shape", "partition",
+                "name", "axis", "axis_unit", "sample_ids", "shape", "partition",
                 "origin_ids", "origin_sample_indices", "y",
             ))):
         raise ValueError(f"{method}/{identifier}: incompatible archived spectra")
@@ -103,20 +111,24 @@ def spectral_pair(directory, method, case, sdk, node):
         raise ValueError(f"{method}/{identifier}: recorded difference disagrees with archive outputs")
     exploratory = comparison.get("exploratory", False)
     check = "informational" if exploratory else ("pass" if difference <= tolerance else "fail")
-    label = "Max absolute spectral difference"
+    label = "Max absolute spectral difference" if left["name"] == "spectra" else "Max absolute feature difference"
     delta = {"metric": label, "value": difference}
     if not exploratory:
         delta["tolerance"] = tolerance
     operands["binding"].update(referenceCheck=check,
                                 referenceDelta=delta)
     generated = left.get("partition") == "generated_calibration"
-    protocol = "python-sdk-generated-calibration-v1" if generated else "python-sdk-spectra-v1"
+    if generated:
+        protocol = "python-sdk-generated-calibration-v1"
+        basis_note = "Compare each generated calibration spectrum and inherited target by its recorded SDK row and origin IDs."
+    elif left["name"] != "spectra":
+        protocol = "python-sdk-feature-output-v1"
+        basis_note = "Compare all held-out outputs in declared order by sample ID and non-physical feature index."
+    else:
+        protocol = "python-sdk-spectra-v1"
+        basis_note = "Compare all held-out values on the same recorded axis and ordered sample IDs."
     if exploratory:
         protocol += "-exploratory"
-    basis_note = (
-        "Compare each generated calibration spectrum and inherited target by its recorded SDK row and origin IDs."
-        if generated else "Compare all held-out values on the same recorded axis and ordered sample IDs."
-    )
     scenario = {"id": identifier, "label": identifier, "comparisonProtocol": protocol,
                 "status": check, "reference": operands["reference"], "native": operands["binding"],
                 "libraries": [], "variants": [],
@@ -134,6 +146,8 @@ def spectral_pair(directory, method, case, sdk, node):
         item["tolerance"] = tolerance
     if generated:
         item["partition"] = left["partition"]
+    if left["name"] != "spectra":
+        item["outputKind"] = left["name"]
     return scenario, item
 
 

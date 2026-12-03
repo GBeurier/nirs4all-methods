@@ -1746,9 +1746,80 @@ def scatter_cases(x, rng):
         )
 
 
-def alignment_cases(x):
+def _monotone_alignment_paths(width):
+    pending = [((0, 0),)]
+    while pending:
+        path = pending.pop()
+        i, j = path[-1]
+        if (i, j) == (width - 1, width - 1):
+            yield np.array(path)
+        else:
+            pending.extend(
+                (*path, (i + di, j + dj))
+                for di, dj in ((1, 0), (0, 1), (1, 1))
+                if i + di < width and j + dj < width
+            )
+
+def exhaustive_dtw(reference, evaluation):
+    candidates = list(_monotone_alignment_paths(len(reference)))
+    aligned = []
+    for row in evaluation:
+        costs = np.array(
+            [
+                np.abs(reference[path[:, 0]] - row[path[:, 1]]).sum()
+                for path in candidates
+            ]
+        )
+        best, runner_up = np.argsort(costs)[:2]
+        if costs[runner_up] - costs[best] <= 1e-10:
+            raise ValueError("DTW evaluation needs a unique minimizing path")
+        i, j = candidates[best].T
+        aligned.append(np.bincount(i, weights=row[j]) / np.bincount(i))
+    return np.stack(aligned)
+
+def exhaustive_cow(reference, evaluation, width, slack):
     from itertools import pairwise, product
 
+    segments = len(reference) // width
+    layouts = [
+        np.r_[0, np.cumsum(lengths)]
+        for lengths in product(
+            range(max(3, width - slack), width + slack + 1), repeat=segments
+        )
+        if sum(lengths) == len(reference)
+    ]
+    aligned = []
+    target = reference.reshape(segments, width)
+    for row in evaluation:
+        warped = [
+            np.stack(
+                [
+                    np.interp(
+                        np.linspace(start, stop - 1, width),
+                        np.arange(start, stop),
+                        row[start:stop],
+                    )
+                    for start, stop in pairwise(layout)
+                ]
+            )
+            for layout in layouts
+        ]
+        scores = np.array(
+            [
+                sum(
+                    np.corrcoef(ref, seg)[0, 1]
+                    for ref, seg in zip(target, option, strict=True)
+                )
+                for option in warped
+            ]
+        )
+        best, runner_up = np.argsort(scores)[-2:][::-1]
+        if scores[best] - scores[runner_up] <= 1e-10:
+            raise ValueError("COW evaluation needs a unique maximizing layout")
+        aligned.append(warped[best].ravel())
+    return np.stack(aligned)
+
+def alignment_cases(x):
     from scipy.signal import correlate
 
     seed = 20261203 + x.shape[1]
@@ -1818,37 +1889,6 @@ def alignment_cases(x):
         ),
     )
 
-    def paths(width):
-        pending = [((0, 0),)]
-        while pending:
-            path = pending.pop()
-            i, j = path[-1]
-            if (i, j) == (width - 1, width - 1):
-                yield np.array(path)
-            else:
-                pending.extend(
-                    (*path, (i + di, j + dj))
-                    for di, dj in ((1, 0), (0, 1), (1, 1))
-                    if i + di < width and j + dj < width
-                )
-
-    def dtw(reference, evaluation):
-        candidates = list(paths(len(reference)))
-        aligned = []
-        for row in evaluation:
-            costs = np.array(
-                [
-                    np.abs(reference[path[:, 0]] - row[path[:, 1]]).sum()
-                    for path in candidates
-                ]
-            )
-            best, runner_up = np.argsort(costs)[:2]
-            if costs[runner_up] - costs[best] <= 1e-10:
-                raise ValueError("DTW evaluation needs a unique minimizing path")
-            i, j = candidates[best].T
-            aligned.append(np.bincount(i, weights=row[j]) / np.bincount(i))
-        return np.stack(aligned)
-
     for width in (5, 6):
         reference = rng.normal(size=width)
         evaluation = rng.normal(size=(4, width))
@@ -1860,50 +1900,10 @@ def alignment_cases(x):
             {},
             "Exhaustive monotone paths with NumPy L1 distance",
             ("numpy",),
-            lambda reference=reference, evaluation=evaluation: dtw(
+            lambda reference=reference, evaluation=evaluation: exhaustive_dtw(
                 reference, evaluation
             ),
         )
-
-    def cow(reference, evaluation, width, slack):
-        segments = len(reference) // width
-        layouts = [
-            np.r_[0, np.cumsum(lengths)]
-            for lengths in product(
-                range(max(3, width - slack), width + slack + 1), repeat=segments
-            )
-            if sum(lengths) == len(reference)
-        ]
-        aligned = []
-        target = reference.reshape(segments, width)
-        for row in evaluation:
-            warped = [
-                np.stack(
-                    [
-                        np.interp(
-                            np.linspace(start, stop - 1, width),
-                            np.arange(start, stop),
-                            row[start:stop],
-                        )
-                        for start, stop in pairwise(layout)
-                    ]
-                )
-                for layout in layouts
-            ]
-            scores = np.array(
-                [
-                    sum(
-                        np.corrcoef(ref, seg)[0, 1]
-                        for ref, seg in zip(target, option, strict=True)
-                    )
-                    for option in warped
-                ]
-            )
-            best, runner_up = np.argsort(scores)[-2:][::-1]
-            if scores[best] - scores[runner_up] <= 1e-10:
-                raise ValueError("COW evaluation needs a unique maximizing layout")
-            aligned.append(warped[best].ravel())
-        return np.stack(aligned)
 
     for segments, width, slack in ((2, 6, 2), (3, 5, 1), (4, 4, 1)):
         reference = rng.normal(size=segments * width)
@@ -1917,7 +1917,7 @@ def alignment_cases(x):
             "Exhaustive layouts with NumPy linear interpolation and Pearson correlation",
             ("numpy",),
             lambda reference=reference, evaluation=evaluation, width=width, slack=slack: (
-                cow(reference, evaluation, width, slack)
+                exhaustive_cow(reference, evaluation, width, slack)
             ),
         )
 

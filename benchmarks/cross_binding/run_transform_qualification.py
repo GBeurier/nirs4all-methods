@@ -7,6 +7,7 @@ import argparse
 import ctypes
 import hashlib
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -25,6 +26,7 @@ import nirs4all
 import numpy as np
 from n4m._ffi import lib, library_path
 from n4m.roles import (
+    BEADS,
     EMSC,
     LSNV,
     MSC,
@@ -38,13 +40,21 @@ from n4m.roles import (
     AsLS,
     BaselineCenter,
     BlockRms,
+    CorrelationOptimizedWarping,
+    CropTransformer,
     CrossCorrelationAlignment,
+    Derivate,
     Detrend,
+    DynamicTimeWarpingAlignment,
+    FCKStaticTransformer,
     FirstDerivative,
+    FlexiblePCA,
+    FlexibleSVD,
     FractionToPercent,
     FromAbsorbance,
     FromKubelkaMunk,
     Gaussian,
+    Haar,
     IAsLS,
     IcoshiftAlignment,
     IModPoly,
@@ -60,30 +70,39 @@ from n4m.roles import (
     PiecewiseSNV,
     RangeDiscretizer,
     ReflectanceFromReferences,
+    ResampleTransformer,
     RollingBall,
     RowL2Normalize,
     SavitzkyGolay,
     SecondDerivative,
     SimpleScale,
+    SlopeBiasCorrection,
+    SpliceCorrection,
     StandardScale,
     ToAbsorbance,
     VariableSortingNormalization,
+    Wavelet,
     WaveletDenoise,
+    WaveletFeatures,
+    WaveletPCA,
+    WaveletSVD,
     WeightedSNV,
 )
 from n4m.roles import Resampler as MethodsResampler
 from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
+from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
 from nirs4all.operators.transforms import Resampler
 from numpy.lib.stride_tricks import sliding_window_view
 from scipy.integrate import trapezoid
-from scipy.interpolate import make_interp_spline
+from scipy.interpolate import interp1d, make_interp_spline
 from scipy.linalg import lstsq
 from scipy.ndimage import convolve1d, gaussian_filter1d, grey_opening, uniform_filter1d
 from scipy.signal import correlate, detrend, savgol_filter
-from scipy.stats import median_abs_deviation
+from scipy.stats import entropy, median_abs_deviation
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.cross_decomposition import PLSRegression
+from sklearn.decomposition import PCA, TruncatedSVD
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import (
     FunctionTransformer,
@@ -106,10 +125,28 @@ from benchmarks.cross_binding.spectral_estimator_probe import (
     find_probe,
     probe_transform,
 )
+from benchmarks.cross_binding.spectral_live_evidence import (
+    BEADS_PARAMS,
+    BEADS_TOOLBOX_VERSION,
+    alignment_cases,
+    exhaustive_cow,
+    exhaustive_dtw,
+    octave_beads,
+)
+from benchmarks.cross_binding.spectral_live_evidence import (
+    spectra as live_spectra,
+)
 
 METHOD = "preprocessing.resampling.resampler"
 UNIT = "cm-1"
 CAPTURE = "qualification_capture_spectra"
+POSITIONAL_OUTPUT_UNITS = {
+    "component_scores": "component index",
+    "wavelet_coefficients": "coefficient index",
+    "wavelet_features": "feature index",
+    "filter_bank_features": "feature index",
+    "positional_features": "feature index",
+}
 
 
 class MethodsSdkResampler(Resampler):
@@ -132,11 +169,99 @@ class MethodsSdkResampler(Resampler):
         return self.native_.transform(X)
 
 
+class MethodsSdkSplice(SpectraTransformerMixin):
+    """Lower the SDK's wavelength fit input to the Methods axis keyword."""
+
+    _requires_wavelengths = True
+
+    def __init__(self, splices, reference_segment):
+        self.splices = splices
+        self.reference_segment = reference_segment
+
+    def fit(self, X, y=None, wavelengths=None):
+        self.native_ = SpliceCorrection(
+            splices=self.splices,
+            reference_segment=self.reference_segment,
+            method="additive",
+        ).fit(np.asarray(X, dtype=np.float64), axis=wavelengths)
+        return self
+
+    def _transform_impl(self, X, wavelengths):
+        return self.native_.transform(np.asarray(X, dtype=np.float64))
+
+
+_SPECDAL_SCRIPT = """
+from importlib.metadata import version
+import json
+import sys
+import pandas as pd
+from specdal.operator import jump_correct
+
+record = json.load(sys.stdin)
+rows = [
+    jump_correct(pd.Series(row, index=record["axis"]), record["splices"], record["reference"]).tolist()
+    for row in record["x"]
+]
+print(json.dumps({"values": rows, "specdal": version("specdal"), "pandas": version("pandas")}))
+"""
+
+
+def specdal_jump(rows, axis, splices, reference):
+    python = os.environ.get("N4M_SPECDAL_PYTHON", sys.executable)
+    return json.loads(
+        subprocess.check_output(
+            [python, "-c", _SPECDAL_SCRIPT],
+            text=True,
+            input=json.dumps(
+                {"x": rows, "axis": axis, "splices": splices, "reference": reference}
+            ),
+        )
+    )
+
+
+class SpecdalReference(TransformerMixin, BaseEstimator):
+    """Run specdal's adjacent-channel jump correction with the matching split convention."""
+
+    def __init__(self, axis_nm, splices, reference_segment):
+        self.axis_nm = axis_nm
+        self.splices = splices
+        self.reference_segment = reference_segment
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        return np.asarray(
+            specdal_jump(
+                X.tolist(), self.axis_nm, self.splices, self.reference_segment
+            )["values"]
+        )
+
+
+class SlopeBiasReference(TransformerMixin, BaseEstimator):
+    """Fit one independent univariate calibration against the common target."""
+
+    def __sklearn_tags__(self):
+        tags = super().__sklearn_tags__()
+        tags.target_tags.required = True
+        return tags
+
+    def fit(self, X, y):
+        models = [LinearRegression().fit(channel[:, None], y) for channel in X.T]
+        self.slopes_ = np.array([model.coef_[0] for model in models])
+        self.intercepts_ = np.array([model.intercept_ for model in models])
+        return self
+
+    def transform(self, X):
+        return X * self.slopes_ + self.intercepts_
+
+
 class Float64Transformer(TransformerMixin, BaseEstimator):
     """Run both transform alternatives in binary64 on identical SDK inputs."""
 
-    def __init__(self, transformer):
+    def __init__(self, transformer, orient_components=False):
         self.transformer = transformer
+        self.orient_components = orient_components
 
     def __sklearn_tags__(self):
         tags = super().__sklearn_tags__()
@@ -144,13 +269,19 @@ class Float64Transformer(TransformerMixin, BaseEstimator):
         return tags
 
     def fit(self, X, y=None):
-        self.transformer_ = clone(self.transformer).fit(
-            np.asarray(X, dtype=np.float64), y
-        )
+        values = np.asarray(X, dtype=np.float64)
+        self.transformer_ = clone(self.transformer).fit(values, y)
+        if self.orient_components:
+            scores = self.transformer_.transform(values)
+            largest = scores[
+                np.argmax(np.abs(scores), axis=0), np.arange(scores.shape[1])
+            ]
+            self.signs_ = np.copysign(1, largest)
         return self
 
     def transform(self, X):
-        return self.transformer_.transform(np.asarray(X, dtype=np.float64))
+        values = self.transformer_.transform(np.asarray(X, dtype=np.float64))
+        return values * self.signs_ if self.orient_components else values
 
 
 def gradient(X, *, order, delta, edge_order, axis):
@@ -504,7 +635,116 @@ def align_reference(X, *, reference, max_shift, interval_size=None, axis, tie_br
     return np.hstack(bands)
 
 
+def finite_difference_reference(X, *, order, delta, axis):
+    return np.diff(X, n=order, axis=axis) / delta**order
+
+
+def positional_crop_reference(X, *, start, end, axis):
+    return X[:, start:end]
+
+
+def positional_resample_reference(X, *, num_samples, axis):
+    source = np.linspace(0, 1, X.shape[axis])
+    target = np.linspace(0, 1, num_samples)
+    return interp1d(source, X, kind="linear", axis=axis, assume_sorted=True)(target)
+
+
+def fractional_bank_reference(X, *, kernel_size, alphas, sigmas, axis):
+    offsets = np.arange(1, kernel_size // 2 + 1)
+    bands = []
+    for order, scale in product(alphas, sigmas):
+        distances = offsets * scale
+        envelope = np.exp(-(distances**2) / 18)
+        if order < 0.1:
+            kernel = np.r_[envelope[::-1], 1.0, envelope]
+        else:
+            positive = envelope * (distances + 1e-8) ** order
+            kernel = np.r_[-positive[::-1], 0.0, positive]
+        weights = kernel / (np.linalg.norm(kernel, ord=1) + 1e-8)
+        bands.append(convolve1d(X, weights, axis=axis, mode="nearest"))
+    return np.concatenate(bands, axis=axis)
+
+
+def wavelet_coefficients(X, *, family, mode, axis):
+    import pywt
+
+    return np.concatenate(pywt.dwt(X, family, mode, axis=axis), axis=axis)
+
+
+def wavelet_statistics(X, *, family, mode, max_level, axis):
+    import pywt
+
+    features = []
+    level = min(max_level, pywt.dwt_max_level(X.shape[axis], family))
+    for band in pywt.wavedec(X, family, mode, level=level, axis=axis):
+        power = band**2
+        features.extend(
+            (
+                band.mean(axis),
+                band.std(axis),
+                power.sum(axis),
+                entropy(power, axis=axis),
+            )
+        )
+    return np.column_stack(features)
+
+
+class WaveletProjection(TransformerMixin, BaseEstimator):
+    """Fit PCA or uncentered truncated SVD on the full wavelet coefficient matrix."""
+
+    def __init__(self, family, mode, max_level, n_components, center):
+        self.family = family
+        self.mode = mode
+        self.max_level = max_level
+        self.n_components = n_components
+        self.center = center
+
+    def _coefficients(self, X):
+        import pywt
+
+        level = min(self.max_level, pywt.dwt_max_level(X.shape[1], self.family))
+        return np.concatenate(
+            pywt.wavedec(X, self.family, self.mode, level=level), axis=1
+        )
+
+    def fit(self, X, y=None):
+        self.model_ = (
+            PCA(n_components=self.n_components, svd_solver="full")
+            if self.center
+            else TruncatedSVD(
+                n_components=self.n_components, algorithm="arpack", random_state=20
+            )
+        )
+        self.model_.fit(self._coefficients(X))
+        return self
+
+    def transform(self, X):
+        return self.model_.transform(self._coefficients(X))
+
+
+def dtw_reference(X, *, reference, axis):
+    return exhaustive_dtw(np.asarray(reference), X)
+
+
+def cow_reference(X, *, reference, interval_size, max_shift, axis):
+    return exhaustive_cow(np.asarray(reference), X, interval_size, max_shift)
+
+
+def beads_toolbox_reference(X, *, axis):
+    values, _, _ = octave_beads(X)
+    return values
+
+
 REFERENCE_FUNCTIONS = {
+    "numpy.diff": finite_difference_reference,
+    "numpy slicing (NumPy)": positional_crop_reference,
+    "scipy.interpolate.interp1d (normalized position)": positional_resample_reference,
+    "scipy.ndimage.convolve1d (fractional filter bank)": fractional_bank_reference,
+    "pywt.dwt": wavelet_coefficients,
+    "pywt.wavedec+scipy.stats.entropy": wavelet_statistics,
+    "NumPy exhaustive monotone paths (DTW)": dtw_reference,
+    "NumPy exhaustive layouts (COW)": cow_reference,
+    "BEADS toolbox.beads": beads_toolbox_reference,
     "numpy.digitize": digitize_reference,
     "scipy.signal.correlate": align_reference,
     "numpy.average (weighted SNV)": weighted_snv_reference,
@@ -545,15 +785,34 @@ class CaptureSpectra(OperatorController):
 
     def execute(self, step_info, dataset, context, runtime_context, **kwargs):
         selector = context.with_partition("test").selector
-        if dataset.header_unit(0) != UNIT:
-            raise ValueError(f"Expected output wavelengths in {UNIT}")
         ids = dataset.metadata(selector, columns=["sample_id"])["sample_id"].to_list()
-        type(self).captured = spectra(
-            ids,
-            dataset.wavelengths_cm1(),
-            dataset.x(selector),
-            "SDK SpectroDataset.wavelengths_cm1()",
-        )
+        values = dataset.x(selector)
+        kind = step_info.original_step[CAPTURE]
+        if kind in POSITIONAL_OUTPUT_UNITS:
+            if kind == "component_scores":
+                if dataset.headers(0) is not None:
+                    raise ValueError(
+                        "Component scores must not inherit spectral coordinates"
+                    )
+            elif dataset.header_unit(0) != "index":
+                raise ValueError("Feature output requires a positional input axis")
+            output = spectra(
+                ids, np.arange(1, values.shape[1] + 1), values, "One-based output order"
+            )
+            output.update(name=kind, axis_unit=POSITIONAL_OUTPUT_UNITS[kind])
+        else:
+            unit = dataset.header_unit(0)
+            if unit == UNIT:
+                axis, accessor = dataset.wavelengths_cm1(), "wavelengths_cm1"
+            elif unit == "nm":
+                axis, accessor = dataset.wavelengths_nm(), "wavelengths_nm"
+            else:
+                raise ValueError(
+                    f"Expected physical spectral coordinates, found {unit}"
+                )
+            output = spectra(ids, axis, values, f"SDK SpectroDataset.{accessor}()")
+            output["axis_unit"] = unit
+        type(self).captured = output
         return context, None
 
 
@@ -643,7 +902,28 @@ def sdk_transform(
             "n4m.roles.WeightedSNV": WeightedSNV,
             "n4m.roles.ReflectanceFromReferences": ReflectanceFromReferences,
             "n4m.roles.StandardScale": StandardScale,
+            "pywt.wavedec+sklearn.decomposition": WaveletProjection,
+            "n4m.roles.Haar": Haar,
+            "n4m.roles.Wavelet": Wavelet,
+            "n4m.roles.WaveletFeatures": WaveletFeatures,
+            "n4m.roles.WaveletPCA": WaveletPCA,
+            "n4m.roles.WaveletSVD": WaveletSVD,
+            "MethodsSdkSplice": MethodsSdkSplice,
+            "specdal.operator.jump_correct": SpecdalReference,
+            "n4m.roles.SlopeBiasCorrection": SlopeBiasCorrection,
+            "sklearn.linear_model.LinearRegression (per channel)": SlopeBiasReference,
+            "n4m.roles.CropTransformer": CropTransformer,
+            "n4m.roles.Derivate": Derivate,
+            "n4m.roles.ResampleTransformer": ResampleTransformer,
+            "n4m.roles.FCKStaticTransformer": FCKStaticTransformer,
             "n4m.roles.BaselineCenter": BaselineCenter,
+            "sklearn.decomposition.PCA": PCA,
+            "sklearn.decomposition.TruncatedSVD": TruncatedSVD,
+            "n4m.roles.FlexiblePCA": FlexiblePCA,
+            "n4m.roles.FlexibleSVD": FlexibleSVD,
+            "n4m.roles.BEADS": BEADS,
+            "n4m.roles.DynamicTimeWarpingAlignment": DynamicTimeWarpingAlignment,
+            "n4m.roles.CorrelationOptimizedWarping": CorrelationOptimizedWarping,
             "n4m.roles.AsLS": AsLS,
             "n4m.roles.ArPLS": ArPLS,
             "n4m.roles.AirPLS": AirPLS,
@@ -677,8 +957,13 @@ def sdk_transform(
             "n4m.roles.WaveletDenoise": WaveletDenoise,
         }[symbol]
         estimator = operator(**params)
-    if recipe.get("compute_dtype") == "float64":
-        estimator = Float64Transformer(estimator)
+    output_kind = observer.get("params", {}).get("output", True)
+    if recipe.get("compute_dtype") == "float64" and not isinstance(
+        estimator, MethodsSdkSplice
+    ):
+        estimator = Float64Transformer(
+            estimator, orient_components=output_kind == "component_scores"
+        )
     CaptureSpectra.captured = None
     with (
         TemporaryDirectory() as workspace,
@@ -688,7 +973,10 @@ def sdk_transform(
         warnings.simplefilter("always")
         started = perf_counter()
         nirs4all.run(
-            [estimator, {observer["operator"]: True}],
+            [
+                estimator,
+                {observer["operator"]: output_kind},
+            ],
             dataset,
             engine="legacy",
             workspace_path=workspace,
@@ -1016,6 +1304,8 @@ class TransformProfile:
     prepare_evaluation: Callable[[np.ndarray], np.ndarray] | None = None
     feature_count: int | None = None
     supervised: bool = False
+    output_kind: str | None = None
+    input_unit: str = UNIT
 
     def alternatives(self) -> list[dict]:
         return recipe_alternatives(
@@ -1025,7 +1315,15 @@ class TransformProfile:
                 "compute_dtype": "float64",
                 "pipeline": [
                     {"id": "transform"},
-                    {"id": "observer", "operator": CAPTURE},
+                    {
+                        "id": "observer",
+                        "operator": CAPTURE,
+                        **(
+                            {"params": {"output": self.output_kind}}
+                            if self.output_kind
+                            else {}
+                        ),
+                    },
                 ],
             },
             "transform",
@@ -1087,11 +1385,14 @@ def collect_same_width(
                 f"{scenario.id}-{profile.variant}" if profile.variant else scenario.id
             )
             delta = profile.binding_params.get("delta")
-            axis = (
-                4100.0 + np.arange(scenario.features) * delta
-                if delta is not None
-                else np.linspace(4100.0, 6200.0, scenario.features)
-            ).tolist()
+            if profile.input_unit == "index":
+                axis = np.arange(1, scenario.features + 1).tolist()
+            elif profile.input_unit == "nm":
+                axis = (850.0 + np.arange(scenario.features)).tolist()
+            elif delta is not None:
+                axis = (4100.0 + np.arange(scenario.features) * delta).tolist()
+            else:
+                axis = np.linspace(4100.0, 6200.0, scenario.features).tolist()
             inputs = {}
             for role, values in (
                 ("fit", design["x_train"]),
@@ -1110,7 +1411,7 @@ def collect_same_width(
                     ).tolist(),
                     "x_dtype": "float32",
                     "axis": axis,
-                    "axis_unit": UNIT,
+                    "axis_unit": profile.input_unit,
                 }
             if profile.supervised:
                 inputs["fit"]["y"] = design["y_train"][:, 0].tolist()
@@ -1123,10 +1424,15 @@ def collect_same_width(
                 result, route, elapsed = sdk_transform(
                     scenario_id, inputs, recipe["recipe"]
                 )
+                if profile.output_kind:
+                    expected_axis = list(range(1, result["shape"][1] + 1))
+                    expected_unit = POSITIONAL_OUTPUT_UNITS[profile.output_kind]
+                else:
+                    expected_axis, expected_unit = axis, profile.input_unit
                 if (
-                    result["axis"] != axis
+                    result["axis"] != expected_axis
                     or result["sample_ids"] != inputs["evaluate"]["sample_ids"]
-                    or result["axis_unit"] != UNIT
+                    or result["axis_unit"] != expected_unit
                 ):
                     raise ValueError(
                         f"{scenario_id}: altered evaluation coordinates or identities"
@@ -1943,6 +2249,323 @@ def collect_supervised_osc(output: Path, core_sdk: Path, node: str) -> None:
     collect_same_width(profiles, output, core_sdk, node)
 
 
+def collect_live_spectral_witnesses(output: Path, core_sdk: Path, node: str) -> None:
+    """Replay the published BEADS and exhaustive alignment references inside the SDK."""
+    native, sdk = runtime_versions(Path(library_path()).resolve())
+    output.mkdir(parents=True, exist_ok=False)
+    classes = {
+        "preprocessing.alignment.dtw_align": (
+            "NumPy exhaustive monotone paths (DTW)",
+            "DynamicTimeWarpingAlignment",
+        ),
+        "preprocessing.alignment.cow_align": (
+            "NumPy exhaustive layouts (COW)",
+            "CorrelationOptimizedWarping",
+        ),
+    }
+    witnesses = []
+    for case in alignment_cases(np.empty((8, 48))):
+        if case.method not in classes:
+            continue
+        donor, role = classes[case.method]
+        profile = TransformProfile(
+            case.method,
+            donor,
+            case.params,
+            f"n4m.roles.{role}",
+            case.params,
+            {"numpy": version("numpy")},
+        )
+        witnesses.append(
+            (f"exhaustive-{case.variant}", profile, case.x, case.evaluation, 5e-7)
+        )
+
+    octave = subprocess.check_output(
+        ["octave-cli", "--quiet", "--norc", "--eval", "disp(OCTAVE_VERSION)"], text=True
+    ).strip()
+    profile = TransformProfile(
+        "preprocessing.baselines.beads",
+        "BEADS toolbox.beads",
+        {},
+        "n4m.roles.BEADS",
+        BEADS_PARAMS,
+        {"octave": octave, "beads_toolbox": BEADS_TOOLBOX_VERSION},
+    )
+    for shape, X, _ in live_spectra():
+        witnesses.append((f"authors-toolbox-{shape}", profile, X[::2], X[1::2], 1e-6))
+
+    cases = {}
+    for case_id, profile, fit, evaluation, atol in witnesses:
+        axis = np.linspace(4100.0, 6200.0, fit.shape[1]).tolist()
+        inputs = {
+            block: {
+                "sample_ids": [
+                    f"{case_id}-{block}-{i + 1}" for i in range(len(values))
+                ],
+                "x": values.astype(np.float32).tolist(),
+                "x_dtype": "float32",
+                "axis": axis,
+                "axis_unit": UNIT,
+            }
+            for block, values in (("fit", fit), ("evaluate", evaluation))
+        }
+        runs = []
+        for recipe in profile.alternatives():
+            result, route, elapsed = sdk_transform(case_id, inputs, recipe["recipe"])
+            if (
+                result["axis"] != axis
+                or result["sample_ids"] != inputs["evaluate"]["sample_ids"]
+                or result["axis_unit"] != UNIT
+            ):
+                raise ValueError(
+                    f"{case_id}: altered evaluation coordinates or identities"
+                )
+            versions = (
+                native if recipe["role"] == "binding" else profile.reference_versions
+            )
+            runs.append(
+                {
+                    **recipe,
+                    "mode": "in-n4a",
+                    "outputs": [result],
+                    "runtime": sdk_run_runtime({**sdk, **versions}, route, elapsed),
+                }
+            )
+        reference, binding = (run["outputs"][0] for run in runs)
+        comparison = compare(
+            binding,
+            reference,
+            f"SDK-hosted Methods vs {profile.reference}",
+            atol,
+            record_failure=True,
+        )
+        if case_id == "authors-toolbox-uniform":
+            comparison["basis_note"] = (
+                "The high-amplitude uniform case exceeds the absolute tolerance against the "
+                "authors' fixed-iteration Octave implementation. Both saved SDK routes replay exactly."
+            )
+        cases.setdefault(profile.method, []).append(
+            {"id": case_id, "inputs": inputs, "runs": runs, "comparisons": [comparison]}
+        )
+    for method, runs in cases.items():
+        collect(
+            {"method_id": method, "cases": runs},
+            "transform",
+            output / method,
+            core_sdk,
+            node,
+        )
+
+
+def collect_component_scores(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare fitted latent scores with their signs anchored on calibration rows."""
+    sklearn = {"scikit_learn": version("scikit-learn")}
+    profiles = [
+        TransformProfile(
+            "preprocessing.feature_selection.flexible_pca",
+            "sklearn.decomposition.PCA",
+            {"n_components": count, "svd_solver": "full"},
+            "n4m.roles.FlexiblePCA",
+            {"n_components": count},
+            sklearn,
+            variant=f"components-{count}",
+            output_kind="component_scores",
+        )
+        for count in (3, 0.85)
+    ]
+    profiles.append(
+        TransformProfile(
+            "preprocessing.feature_selection.flexible_svd",
+            "sklearn.decomposition.TruncatedSVD",
+            {"n_components": 3, "algorithm": "arpack", "random_state": 20},
+            "n4m.roles.FlexibleSVD",
+            {"n_components": 3},
+            sklearn,
+            variant="components-3",
+            output_kind="component_scores",
+        )
+    )
+    collect_same_width(profiles, output, core_sdk, node)
+
+
+def collect_wavelet_coefficients(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare coefficient order, statistics, and fitted wavelet projections."""
+    packages = {"PyWavelets": version("PyWavelets")}
+    profiles = [
+        TransformProfile(
+            "preprocessing.wavelets.haar",
+            "pywt.dwt",
+            {"family": "haar", "mode": "periodization"},
+            "n4m.roles.Haar",
+            {},
+            packages,
+            output_kind="wavelet_coefficients",
+            input_unit="index",
+        ),
+    ]
+    for family, mode in (("haar", "periodization"), ("db4", "symmetric")):
+        settings = {"family": family, "mode": mode}
+        profiles.extend(
+            (
+                TransformProfile(
+                    "preprocessing.wavelets.wavelet",
+                    "pywt.dwt",
+                    settings,
+                    "n4m.roles.Wavelet",
+                    settings,
+                    packages,
+                    variant=f"{family}-{mode}",
+                    output_kind="wavelet_coefficients",
+                    input_unit="index",
+                ),
+                TransformProfile(
+                    "preprocessing.wavelets.wavelet_features",
+                    "pywt.wavedec+scipy.stats.entropy",
+                    {**settings, "max_level": 2},
+                    "n4m.roles.WaveletFeatures",
+                    {**settings, "max_level": 2},
+                    {**packages, "scipy": version("scipy")},
+                    variant=f"{family}-{mode}",
+                    output_kind="wavelet_features",
+                    input_unit="index",
+                ),
+            )
+        )
+        for leaf, symbol, center in (
+            ("wavelet_pca", "WaveletPCA", True),
+            ("wavelet_svd", "WaveletSVD", False),
+        ):
+            params = {**settings, "max_level": 2, "n_components": 3}
+            profiles.append(
+                TransformProfile(
+                    f"preprocessing.wavelets.{leaf}",
+                    "pywt.wavedec+sklearn.decomposition",
+                    {**params, "center": center},
+                    f"n4m.roles.{symbol}",
+                    params,
+                    {**packages, "scikit_learn": version("scikit-learn")},
+                    variant=f"{family}-{mode}",
+                    output_kind="component_scores",
+                )
+            )
+    collect_same_width(profiles, output, core_sdk, node)
+
+
+def collect_splice_slope(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare axis-aware detector correction and supervised slope/bias calibration."""
+    versions = specdal_jump([[0, 0, 0, 0]], [850, 851, 852, 853], [851], 0)
+    reference_versions = {name: versions[name] for name in ("specdal", "pandas")}
+
+    def detectors(X):
+        channel = np.arange(X.shape[1])
+        segment = np.digitize(channel, [X.shape[1] // 3, 2 * X.shape[1] // 3])
+        return X + np.choose(segment, [0.85, 0.1, 0.55])
+
+    profiles = [
+        TransformProfile(
+            "preprocessing.transfer.slope_bias",
+            "sklearn.linear_model.LinearRegression (per channel)",
+            {},
+            "n4m.roles.SlopeBiasCorrection",
+            {},
+            {"scikit_learn": version("scikit-learn")},
+            supervised=True,
+        )
+    ]
+    for width in (24, 50, 220):
+        axis = (850 + np.arange(width)).tolist()
+        boundaries = (axis[width // 3], axis[2 * width // 3])
+        for reference in (0, 1, 2):
+            profiles.append(
+                TransformProfile(
+                    "preprocessing.signal_conversion.splice_correction",
+                    "specdal.operator.jump_correct",
+                    {
+                        "axis_nm": axis,
+                        "splices": [v - 1 for v in boundaries],
+                        "reference_segment": reference,
+                    },
+                    "MethodsSdkSplice",
+                    {
+                        "splices": [v - 0.5 for v in boundaries],
+                        "reference_segment": reference,
+                    },
+                    reference_versions,
+                    variant=f"reference-detector-{reference}",
+                    prepare_input=detectors,
+                    feature_count=width,
+                    input_unit="nm",
+                )
+            )
+    collect_same_width(profiles, output, core_sdk, node)
+
+
+def collect_positional_features(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare shape-changing operators on explicitly indexed inputs."""
+    numpy = {"numpy": version("numpy")}
+    scipy = {"scipy": version("scipy")}
+    profiles = []
+    for order, delta in ((1, 1), (2, 0.5)):
+        params = {"order": order, "delta": delta}
+        profiles.append(
+            TransformProfile(
+                "preprocessing.derivatives.derivate",
+                "numpy.diff",
+                params,
+                "n4m.roles.Derivate",
+                params,
+                numpy,
+                variant=f"order-{order}",
+                output_kind="positional_features",
+                input_unit="index",
+            )
+        )
+    for start, end in ((2, 17), (4, 27)):
+        params = {"start": start, "end": end}
+        profiles.append(
+            TransformProfile(
+                "preprocessing.resampling.crop",
+                "numpy slicing (NumPy)",
+                params,
+                "n4m.roles.CropTransformer",
+                params,
+                numpy,
+                variant=f"columns-{start}-{end}",
+                output_kind="positional_features",
+                input_unit="index",
+            )
+        )
+    for count in (15, 65):
+        params = {"num_samples": count}
+        profiles.append(
+            TransformProfile(
+                "preprocessing.resampling.resample_transformer",
+                "scipy.interpolate.interp1d (normalized position)",
+                params,
+                "n4m.roles.ResampleTransformer",
+                params,
+                scipy,
+                variant=f"columns-{count}",
+                output_kind="positional_features",
+                input_unit="index",
+            )
+        )
+    params = {"kernel_size": 9, "alphas": [0.09, 0.1, 1.3], "sigmas": [0.4, 1.0]}
+    profiles.append(
+        TransformProfile(
+            "preprocessing.specialized.fck_static",
+            "scipy.ndimage.convolve1d (fractional filter bank)",
+            params,
+            "n4m.roles.FCKStaticTransformer",
+            params,
+            scipy,
+            output_kind="filter_bank_features",
+            input_unit="index",
+        )
+    )
+    collect_same_width(profiles, output, core_sdk, node)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -1961,6 +2584,11 @@ def main() -> None:
             "binning-alignment",
             "icoshift-short-tail",
             "supervised-osc",
+            "live-spectral-witnesses",
+            "component-scores",
+            "wavelet-coefficients",
+            "splice-slope",
+            "positional-features",
         ],
         default="resampler",
     )
@@ -2012,6 +2640,11 @@ def main() -> None:
         "binning-alignment": collect_binning_alignment,
         "icoshift-short-tail": collect_icoshift_short_tail,
         "supervised-osc": collect_supervised_osc,
+        "live-spectral-witnesses": collect_live_spectral_witnesses,
+        "component-scores": collect_component_scores,
+        "wavelet-coefficients": collect_wavelet_coefficients,
+        "splice-slope": collect_splice_slope,
+        "positional-features": collect_positional_features,
     }
     collect_profile[args.profile](args.out, args.core_sdk, args.node)
 

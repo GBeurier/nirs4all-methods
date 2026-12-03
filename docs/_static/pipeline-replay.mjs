@@ -223,12 +223,20 @@ async function startSpectra(entry) {
       evidence.requireEvidence(binding.run.method === method && binding.run.scenario === current.id
         && binding.run.role === "binding", "The archive does not belong to this method and dataset.");
       const [bindingOutput] = binding.result.outputs;
+      const outputKind = current.outputKind ?? "spectra";
+      const featureLabel = {
+        component_scores: "component scores",
+        wavelet_coefficients: "wavelet coefficients",
+        wavelet_features: "wavelet features",
+        filter_bank_features: "filter-bank features",
+        positional_features: "positional features",
+      }[outputKind];
       const ids = generated ? bindingOutput.sample_ids : binding.dataset.evaluate.sample_ids;
       const fitIds = binding.dataset.fit.sample_ids;
       evidence.requireEvidence(ids.length > 0 && new Set(ids).size === ids.length, "Invalid spectral row identities.");
       const spectra = [binding, reference].map(record => {
         const [output] = record.result.outputs;
-        evidence.requireEvidence(record.result.outputs.length === 1 && output.name === "spectra"
+        evidence.requireEvidence(record.result.outputs.length === 1 && output.name === outputKind
           && output.axis.length > 0 && output.axis.every(Number.isFinite)
           && output.sample_ids.length === ids.length && output.sample_ids.every((id, i) => id === ids[i])
           && output.values.length === ids.length && output.values.every(row =>
@@ -267,7 +275,8 @@ async function startSpectra(entry) {
       sampleSelect.disabled = false;
       sampleSelect.onchange = () => {
         const row = sampleSelect.selectedIndex;
-        const title = generated ? `Generated row ${ids[row]} from ${left.origin_ids[row]}` : "Held-out spectra";
+        const title = generated ? `Generated row ${ids[row]} from ${left.origin_ids[row]}` :
+          `Held-out ${featureLabel ?? "spectra"}`;
         const props = { title, axis: left.axis, axisUnit: left.axis_unit,
           yLabel: "Transformed value", locale: "en", series: [
             { id: "reference", label: "Independent reference", color: "#6454a1", values: right.values[row] },
@@ -278,7 +287,9 @@ async function startSpectra(entry) {
       };
       sampleSelect.onchange();
       const cohort = generated ? "generated calibration spectra" : "held-out spectra";
-      const observed = `${ids.length} ${cohort} · ${left.axis.length} bands · maximum |Δ| ${difference.toExponential(1)}`;
+      const shape = featureLabel ? `${ids.length} held-out samples · ${left.axis.length} ${featureLabel}` :
+        `${ids.length} ${cohort} · ${left.axis.length} bands`;
+      const observed = `${shape} · maximum |Δ| ${difference.toExponential(1)}`;
       if (current.exploratory) {
         const note = entry.scenarios.find(scenario => scenario.id === current.id)?.basisNote;
         feedback.textContent = `Scientific caveat · ${observed}. ${note ?? "The comparison uses different settings."}`;

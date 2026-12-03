@@ -1186,3 +1186,30 @@ recorded ascending wavelength grid. The current sample augmentation
 controller refuses Mixup and LocalMixup because joint X/y mixing requires
 multiple-parent sample identities. The generated calibration archive profile
 records one origin per generated row and inherits that origin's target.
+
+## Additional spectral and feature output profiles
+
+- `--profile live-spectral-witnesses` compares DTW against exhaustive
+  monotone paths, COW against exhaustive interval allocations, and BEADS
+  against the authors' fixed-iteration toolbox running in GNU Octave.
+  Set `N4M_BEADS_TOOLBOX` to the verified original archive and configure
+  the Octave runtime. The high-amplitude uniform BEADS fixture exceeds the
+  absolute tolerance. The Gaussian and Laplace fixtures pass.
+- `--profile component-scores` fits FlexiblePCA and FlexibleSVD against
+  scikit-learn. The largest absolute calibration score orients the sign
+  of each component before either recipe projects evaluation samples.
+- `--profile wavelet-coefficients` compares Haar and db4 DWT coefficients,
+  wavelet statistics, and fitted wavelet projections. The independent
+  PyWavelets recipes cap the decomposition at the input's effective level.
+- `--profile splice-slope` compares physical-axis splice correction
+  against specdal and supervised slope/bias calibration against
+  scikit-learn. Set `N4M_SPECDAL_PYTHON` to the reference interpreter when
+  specdal is unavailable in the SDK environment.
+- `--profile positional-features` compares finite differences, crop,
+  normalized-position resampling and the fixed fractional filter bank.
+  The input axis is explicitly positional and the archive records output
+  ordinals. The profile does not resolve physical output coordinates.
+
+The SDK captures component, coefficient and other feature outputs without
+attaching physical wavelengths. The replay view labels their respective
+output orders and exposes the stored values by index.
