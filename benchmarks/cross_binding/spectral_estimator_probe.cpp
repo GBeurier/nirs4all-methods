@@ -3,6 +3,7 @@
 #include <n4m/estimator.h>
 
 #include <chrono>
+#include <cstdlib>
 #include <dlfcn.h>
 #include <iomanip>
 #include <iostream>
@@ -23,6 +24,17 @@ T read() {
     T value{};
     if (!(std::cin >> value)) {
         throw std::runtime_error("Invalid or truncated probe input");
+    }
+    return value;
+}
+
+template <>
+double read<double>() {
+    const auto token = read<std::string>();
+    char* end = nullptr;
+    const auto value = std::strtod(token.c_str(), &end);
+    if (end == token.c_str() || *end != '\0') {
+        throw std::runtime_error("Invalid double in probe input: " + token);
     }
     return value;
 }
