@@ -108,6 +108,7 @@ class ReferenceAdapter:
     library_version: str
     library_source_sha256: str | None = None
     dependencies: dict[str, str] | None = None
+    profile_label: str | None = None
     language: str
     notes: str = ""
 
@@ -2255,21 +2256,15 @@ def _build_default_plan(n_samples: int, n_folds: int = 3,
 
 # ---- §17 new pls4all adapter helpers (MB-PLS, LW-PLS, PLS-LDA, …) --------
 
-def _mb_pls_pls4all(ctx, cfg, X, Y, *, n_components, n_blocks, **_):
-    """MB-PLS adapter.
-
-    Default algorithm: nirs4all NIPALS multi-block (Westerhuis 1998,
-    ``MBPLS(standardize=False)``) — selected by ``cfg.scale_x = False``.
-    Opt-in legacy block-balanced standardised path is available by
-    setting ``cfg.scale_x = True``.
-    """
+def _mb_pls_pls4all(ctx, cfg, X, Y, *, n_components, n_blocks, standardized=False, **_):
+    """Fit either the equal-score or the standardized SIMPLS MB-PLS profile."""
     import pls4all
     cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.NIPALS
+    cfg.solver = pls4all.Solver.SIMPLS if standardized else pls4all.Solver.NIPALS
     cfg.deflation = pls4all.Deflation.REGRESSION
     cfg.n_components = n_components
     cfg.center_x = True
-    cfg.scale_x = False
+    cfg.scale_x = standardized
     cfg.center_y = True
     cfg.scale_y = False
     blocks = _split_into_blocks(X, n_blocks)
@@ -3134,6 +3129,7 @@ class MbPlsEqualBlockNumPyReference(ReferenceAdapter):
     library_name = "numpy"
     library_version = np.__version__
     language = "python"
+    profile_label = "Equal block scores"
     notes = ("An independent NumPy reconstruction using sequential orthogonal "
              "projections and equally weighted, block-normalized score directions.")
 
@@ -3183,6 +3179,7 @@ class MbPlsPackageReference(ReferenceAdapter):
     library_name = "mbpls"
     library_version = "1.0.4"
     language = "python"
+    profile_label = "NIPALS regression superweights"
     notes = ("Related MB-PLS variant: mbpls 1.0.4 uses regression-derived "
              "superweights, while Methods uses the equal mean of block scores.")
 
@@ -3207,6 +3204,114 @@ class MbPlsPackageReference(ReferenceAdapter):
     def predict(self, X):
         blocks = _split_into_blocks(np.asarray(X, dtype=np.float64) - self._x_mean, self._n_blocks)
         return np.asarray(self._fit.predict(blocks), dtype=np.float64) + self._y_mean
+
+
+class _MbPlsRReference(RAdapter):
+    """Common block partition and output axes for runnable R MB-PLS adapters."""
+
+    def __init__(self, n_components: int, n_blocks: int) -> None:
+        super().__init__()
+        self._num_components = int(n_components)
+        self._n_blocks = int(n_blocks)
+
+    def _r_fit_predict(self) -> str:
+        raise NotImplementedError
+
+    def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
+        return f"""
+stopifnot(packageVersion({self.library_name!r}) == package_version({self.library_version!r}))
+X <- as.matrix(read.csv('{x_path}', header=FALSE))
+Y <- as.matrix(read.csv('{y_path}', header=FALSE))
+query <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
+colnames(X) <- colnames(query) <- paste0('x', seq_len(ncol(X)))
+colnames(Y) <- paste0('y', seq_len(ncol(Y)))
+count <- {self._n_blocks}L
+width <- ncol(X) %/% count
+sizes <- c(rep(width, count - 1L), ncol(X) - width * (count - 1L))
+columns <- split(seq_len(ncol(X)), rep(seq_len(count), sizes))
+blocks <- lapply(columns, function(i) X[, i, drop=FALSE])
+queries <- lapply(columns, function(i) query[, i, drop=FALSE])
+names(blocks) <- names(queries) <- paste0('block', seq_len(count))
+components <- {self._num_components}L
+{self._r_fit_predict()}
+write.table(prediction, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
+class MbPlsMultiblockRReference(_MbPlsRReference):
+    """Fit multiblock::mbpls and predict with its calibration transformation."""
+
+    library_name = "multiblock"
+    library_version = "0.8.10"
+
+    def __init__(self, n_components: int, n_blocks: int, standardized: bool = False) -> None:
+        super().__init__(n_components, n_blocks)
+        self._standardized = standardized
+        self.profile_label = "SIMPLS · sqrtnvar block scaling" if standardized else "SIMPLS · no block scaling"
+        self.notes = ("R multiblock::mbpls with calibration-only centering and scaling. "
+                      "The fitted coefficients predict on the explicitly transformed query blocks.")
+
+    def _r_fit_predict(self) -> str:
+        standardize = "TRUE" if self._standardized else "FALSE"
+        block_scale = "sqrtnvar" if self._standardized else "none"
+        return f"""
+standardize <- {standardize}
+fit <- multiblock::mbpls(X=blocks, Y=Y, ncomp=components, scale=standardize,
+                        blockScale='{block_scale}', method='simpls')
+# The package's predict.mbpls recenters a new query batch. Apply the
+# calibration preprocessing and the package's fitted coefficients instead.
+transformed <- Map(function(training, heldout) {{
+  calibrated <- scale(training, scale=standardize)
+  heldout <- sweep(heldout, 2L, attr(calibrated, 'scaled:center'))
+  if (standardize) heldout <- sweep(heldout, 2L, attr(calibrated, 'scaled:scale'), '/') / sqrt(ncol(training))
+  heldout
+}}, blocks, queries)
+coefficients <- matrix(fit$coefficients[, , components], nrow=ncol(X))
+prediction <- sweep(sweep(do.call(cbind, transformed), 2L, fit$Xmeans) %*% coefficients,
+                    2L, fit$Ymeans, '+')
+"""
+
+
+class MbPlsAde4RReference(_MbPlsRReference):
+    """Run the uniform-inertia, covariance-weighted ade4 profile."""
+
+    library_name = "ade4"
+    library_version = "1.7-24"
+    profile_label = "Uniform block inertia"
+    notes = "R ade4::mbpls(option='uniform', scale=FALSE), with covariance-derived block scores."
+
+    def _r_fit_predict(self) -> str:
+        return """
+suppressPackageStartupMessages(library(ade4))
+response <- dudi.pca(as.data.frame(Y), center=TRUE, scale=FALSE, scannf=FALSE, nf=ncol(Y))
+tables <- ade4::ktab.list.df(lapply(blocks, as.data.frame))
+fit <- ade4::mbpls(response, tables, scale=FALSE, option='uniform', scannf=FALSE, nf=components)
+stopifnot(fit$nf >= components)
+transformed <- Map(function(training, heldout) {
+  inertia <- length(blocks) / nrow(training) * sum(scale(training, scale=FALSE)^2)
+  sweep(heldout, 2L, colMeans(training)) / sqrt(inertia)
+}, blocks, queries)
+coefficients <- do.call(cbind, lapply(fit$XYcoef, function(beta) beta[, components]))
+prediction <- sweep((do.call(cbind, transformed) %*% coefficients) * sqrt(sum(response$eig)),
+                    2L, colMeans(Y), '+')
+"""
+
+
+class MbPlsMbAnalysisRReference(_MbPlsRReference):
+    """Run the unscaled MBAnalysis covariance-superposition profile."""
+
+    library_name = "MBAnalysis"
+    library_version = "2.1.1"
+    profile_label = "Covariance superposition · no scaling"
+    notes = "R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE)."
+
+    def _r_fit_predict(self) -> str:
+        return """
+fit <- MBAnalysis::MBPLS(X=as.data.frame(X), Y=as.data.frame(Y), block=sizes,
+                         name.block=names(blocks), ncomp=components,
+                         scale=FALSE, scale.block=FALSE, scale.Y=FALSE)
+prediction <- predict(fit, newdata=as.data.frame(query), ncomp=components)
+"""
 
 
 class LwPlsSklearnReference(ReferenceAdapter):
@@ -6686,6 +6791,7 @@ class MethodSpec:
     needs_group_assignment: bool = False
     prediction_key: str = "predictions"
     notes: str = ""
+    profile_label: str | None = None
     # When non-empty, the method has no widely installable external
     # reference and is documented as paper-only. The runner skips the
     # parity comparison and records the citation in place of a reference.
@@ -7384,19 +7490,35 @@ METHODS: list[MethodSpec] = [
     # ====================================================================
     MethodSpec(
         name="mb_pls",
-        description="MB-PLS — Multi-block PLS (§17 Phase 4)",
+        description="MB-PLS with equal block scores",
         pls4all_fn=_mb_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 60,
-                      "n_components": 3, "n_blocks": 3},
+                      "n_components": 3, "n_blocks": 3, "standardized": False},
         python_reference=lambda **kw: MbPlsEqualBlockNumPyReference(
             n_components=kw["n_components"], n_blocks=kw["n_blocks"]),
-        r_reference=None,
-        extra_references=(("mbpls", lambda **kw: MbPlsPackageReference(
-            n_components=kw["n_components"], n_blocks=kw["n_blocks"])),),
+        extra_references=(
+            ("mbpls", lambda **kw: MbPlsPackageReference(kw["n_components"], kw["n_blocks"])),
+            ("multiblock_unscaled", lambda **kw: MbPlsMultiblockRReference(kw["n_components"], kw["n_blocks"])),
+            ("ade4_uniform", lambda **kw: MbPlsAde4RReference(kw["n_components"], kw["n_blocks"])),
+            ("mbanalysis_unscaled", lambda **kw: MbPlsMbAnalysisRReference(kw["n_components"], kw["n_blocks"])),
+        ),
         rmse_rel_tol=1e-8,
+        profile_label="Equal block scores",
         notes=("Strict parity uses the NumPy reference for centered, "
-               "equal-block-score MB-PLS. The mbpls package uses a related "
-               "regression-weighted variant."),
+               "equal-block-score MB-PLS. Python mbpls and the R packages "
+               "use separately weighted block score profiles."),
+    ),
+    MethodSpec(
+        name="mb_pls_standardized_simpls",
+        description="MB-PLS with standardized SIMPLS",
+        pls4all_fn=_mb_pls_pls4all,
+        cell_params={"n_samples": 200, "n_features": 60,
+                     "n_components": 3, "n_blocks": 3, "standardized": True},
+        r_reference=lambda **kw: MbPlsMultiblockRReference(
+            n_components=kw["n_components"], n_blocks=kw["n_blocks"], standardized=True),
+        rmse_rel_tol=1e-8,
+        profile_label="Standardized SIMPLS",
+        notes="Center and standardize columns, divide blocks by sqrt(width), then fit SIMPLS.",
     ),
     MethodSpec(
         name="lw_pls",
@@ -8149,7 +8271,7 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         }
         if method.name == "interval_select":
             out[cid]["comparison"] = "diagnostic" if ref["role"] == "mdatools" else "exact_mask"
-        elif method.name == "mb_pls" and ref["role"] == "mbpls":
+        elif method.name == "mb_pls" and ref["role"] != "python":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "o2pls" and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"

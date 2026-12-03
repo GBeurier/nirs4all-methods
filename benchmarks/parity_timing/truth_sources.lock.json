@@ -233,8 +233,20 @@
       "has_python_reference": true,
       "has_r_reference": false,
       "extra_reference_roles": [
-        "mbpls"
+        "ade4_uniform",
+        "mbanalysis_unscaled",
+        "mbpls",
+        "multiblock_unscaled"
       ],
+      "rmse_rel_tol": 1e-08,
+      "prediction_key": "predictions"
+    },
+    {
+      "name": "mb_pls_standardized_simpls",
+      "paper_only": false,
+      "has_python_reference": false,
+      "has_r_reference": true,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 1e-08,
       "prediction_key": "predictions"
     },

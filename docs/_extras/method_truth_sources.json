@@ -354,6 +354,51 @@
         "role": "python",
         "tolerance": 1e-08,
         "version": "1.26.4"
+      },
+      "ref.r_ade4": {
+        "comparison": "diagnostic",
+        "id": "r_ade4",
+        "language": "R",
+        "library": "ade4",
+        "notes": "R ade4::mbpls(option='uniform', scale=FALSE), with covariance-derived block scores.",
+        "quality": "strict",
+        "role": "ade4_uniform",
+        "tolerance": 1e-08,
+        "version": "1.7-24"
+      },
+      "ref.r_mbanalysis": {
+        "comparison": "diagnostic",
+        "id": "r_mbanalysis",
+        "language": "R",
+        "library": "MBAnalysis",
+        "notes": "R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE).",
+        "quality": "strict",
+        "role": "mbanalysis_unscaled",
+        "tolerance": 1e-08,
+        "version": "2.1.1"
+      },
+      "ref.r_multiblock": {
+        "comparison": "diagnostic",
+        "id": "r_multiblock",
+        "language": "R",
+        "library": "multiblock",
+        "notes": "R multiblock::mbpls with calibration-only centering and scaling. The fitted coefficients predict on the explicitly transformed query blocks.",
+        "quality": "strict",
+        "role": "multiblock_unscaled",
+        "tolerance": 1e-08,
+        "version": "0.8.10"
+      }
+    },
+    "mb_pls_standardized_simpls": {
+      "ref.r_multiblock": {
+        "id": "r_multiblock",
+        "language": "R",
+        "library": "multiblock",
+        "notes": "R multiblock::mbpls with calibration-only centering and scaling. The fitted coefficients predict on the explicitly transformed query blocks.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 1e-08,
+        "version": "0.8.10"
       }
     },
     "mir_pls": {
@@ -1052,6 +1097,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "207d789130fe00b9159ec56378defe98dbc6f6e1bd1f8d81bbad57362f9d55bf"
+    "sha256": "7c8c83385fb26318a98436f9f42a87975e13281df97e2d5eb3308eea7a644c34"
   }
 }

@@ -191,6 +191,8 @@ def export(
             case = {"id": f"{name}/registry/{n}x{p}/{seed}", "rows": n, "features": p,
                     "seed": seed, "generator": "registry normal float64 v1, PCG64",
                     "fit_scope": "same rows for fit and reported output"}
+        if method.profile_label is not None:
+            case["profile_label"] = method.profile_label
         cell = {
             "method": name, "operation": method.prediction_key, "status": "missing_native",
             "scenario": case,

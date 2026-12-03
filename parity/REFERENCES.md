@@ -176,3 +176,32 @@ uses the reversed R SIMPLS fit and a regularized linear solve. Group-sparse
 and fused PLS use independent R SIMPLS coefficients with the declared
 post-fit group shrinkage and smoothing rules. The separately configured sgPLS
 outputs and the simplified libPLS CARS output are measured diagnostics.
+
+## MB-PLS profiles
+
+| Methods profile | Registry ID | Independent comparison |
+| --- | --- | --- |
+| Equal block scores | `mb_pls` | The NumPy projection reference matches the score and deflation rules. Python `mbpls` NIPALS, R `multiblock` SIMPLS without block scaling, `ade4` uniform inertia, and `MBAnalysis` covariance superposition without scaling provide measured comparisons to distinct variants. |
+| Standardized SIMPLS | `mb_pls_standardized_simpls` | R `multiblock::mbpls(scale=TRUE, blockScale="sqrtnvar", method="simpls")` matches the column and block scaling of the native C ABI profile with `scale_x=1` and SIMPLS. |
+
+The R `multiblock` adapter uses the package's fitted coefficients and applies
+the training transformations to held-out rows. This preserves calibration
+centering when an entire prediction batch has a different mean.
+
+Install the pinned Python dependencies and R 4.3.3 donor packages from the
+registry environment. Run the two fit-output registry cells and the held-out
+profiles with the same native library.
+
+```sh
+python -m pip install -r parity/environments/env-py-registry-v1/requirements.lock
+Rscript --vanilla parity/environments/registry-r-v1.R
+python -m benchmarks.cross_binding.orchestrator \
+  --algorithms mb_pls mb_pls_standardized_simpls --registry-cells --threads 1 \
+  --libn4m-build dev-release --canonical-pls4all-only --reference-backends registry \
+  --live-reference-only --n-runs 1 --out-csv "$receipt_dir/mb-pls-registry.csv"
+python -m benchmarks.cross_binding.qualify_mb_pls_r --out "$receipt_dir"
+```
+
+The held-out receipt preserves input partitions, package versions, clock scope,
+predictions and measured differences. The locked `MBAnalysis` 2.1.1 release
+supports the R 4.3.3 donor environment.
