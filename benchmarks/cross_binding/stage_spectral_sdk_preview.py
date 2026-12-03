@@ -95,13 +95,23 @@ def main():
             for path in sorted(root.glob("*/comparison-index.json")):
                 receipt = json.loads(path.read_bytes())
                 method = path_key(receipt["method_id"])
-                if method in catalog or (stage / method).exists():
-                    raise ValueError(f"Preview already contains {method}")
+                entry = catalog.setdefault(method, {"name": method, "scenarios": [], "cases": []})
+                if any(item.get("kind") != "spectra" for item in entry["cases"]):
+                    raise ValueError(f"Preview already contains a different output type for {method}")
                 jobs = [executor.submit(spectral_pair, path.parent, method, case, args.core_sdk, args.node)
                         for case in receipt["cases"]]
-                scenarios, items = zip(*(job.result() for job in jobs), strict=True)
-                shutil.copytree(path.parent, stage / method)
-                catalog[method] = {"name": method, "scenarios": scenarios, "cases": items}
+                directory = stage / method
+                directory.mkdir(exist_ok=True)
+                receipt_path = directory / path.name
+                cases = json.loads(receipt_path.read_bytes())["cases"] if receipt_path.is_file() else []
+                for case, job in zip(receipt["cases"], jobs, strict=True):
+                    scenario, item = job.result()
+                    identifier = item["id"]
+                    shutil.copytree(path.parent / identifier, directory / identifier)
+                    entry["scenarios"].append(scenario)
+                    entry["cases"].append(item)
+                    cases.append(case)
+                write_json(receipt_path, {"method_id": method, "cases": cases})
         write_json(index, catalog)
         stage.rename(args.out)
 

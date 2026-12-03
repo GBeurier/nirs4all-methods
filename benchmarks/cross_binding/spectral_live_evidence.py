@@ -1266,7 +1266,7 @@ def derivative_cases(x):
 def scaling_cases(x, rng):
     from itertools import product
 
-    from sklearn.preprocessing import StandardScaler, normalize
+    from sklearn.preprocessing import MinMaxScaler, StandardScaler, normalize
 
     evaluation = rng.normal(size=(5, x.shape[1])) * x.std() + x.mean()
     train = x.copy()
@@ -1323,6 +1323,15 @@ def scaling_cases(x, rng):
         ("numpy",),
         lambda: (evaluation - x.min(axis=0)) / np.ptp(x, axis=0),
         {},
+    )
+    yield case(
+        "simple_scale",
+        "constant-calibration-band",
+        "sklearn.preprocessing.MinMaxScaler",
+        ("scikit-learn",),
+        lambda: MinMaxScaler().fit(train).transform(evaluation),
+        {},
+        train=train,
     )
 
     rows = np.vstack((evaluation, np.zeros(evaluation.shape[1])))
