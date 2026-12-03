@@ -1,6 +1,6 @@
 # `mb_pls_standardized_simpls` — MB-PLS with standardized SIMPLS
 
-_Group_: **Other** · _Registry tolerance_: `1e-08`
+_Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-08`
 
 ## Description
 
@@ -12,7 +12,7 @@ MB-PLS with standardized SIMPLS
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `3` | registry benchmark cell value |
+| `n_components` | `—` | `2` | current public binding signature |
 | `n_blocks` | `int` | `3` | registry benchmark cell value |
 | `standardized` | `bool` | `True` | registry benchmark cell value |
 
@@ -20,16 +20,27 @@ MB-PLS with standardized SIMPLS
 
 ### Implementation
 
-Python-only reference; no exported C symbol.
+Native libn4m implementation through the generic role `models.multiblock.mb_pls_standardized_simpls`.
 
 
 ### API and bindings
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
+**Python (verified public re-export):**
 
-**R:** no current source-verified entry point was found for this catalog method.
+```python
+from n4m.roles import MBPLSStandardizedSIMPLS
+```
+
+Source signature: `MBPLSStandardizedSIMPLS(*, n_components = 2)` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2654)).
+
+**R (source-verified):** [`n4m_mb_pls_standardized_simpls(n_components = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+
+```r
+library(n4m)
+result <- n4m_mb_pls_standardized_simpls()
+```
 
 **MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
 

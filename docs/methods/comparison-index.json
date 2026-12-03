@@ -804,6 +804,12 @@
     "name": "Multi-block PLS (Westerhuis 1998)"
   },
   {
+    "id": "models.multiblock.mb_pls_standardized_simpls",
+    "family": "models",
+    "page": "mb_pls_standardized_simpls",
+    "name": "MB-PLS with standardized SIMPLS"
+  },
+  {
     "id": "models.multiblock.mir_pls",
     "family": "models",
     "page": "mir_pls",

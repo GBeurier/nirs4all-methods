@@ -33,7 +33,12 @@ bench:
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
-bindings: {}
+bindings:
+  python:
+    module: "n4m.roles"
+    class: "MBPLSStandardizedSIMPLS"
+  r:
+    function: "n4m_mb_pls_standardized_simpls"
 publications: []
 notes: "Standardized SIMPLS. Center and standardize each calibration block, divide by the square root of its width, and fit SIMPLS on the concatenated blocks. The fitted calibration transform is applied to held-out rows."
 c_surface: "none"

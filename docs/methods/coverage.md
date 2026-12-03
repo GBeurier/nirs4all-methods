@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **255**
+- Catalog entries: **256**
 - Curated scientific records: **261**
-- Resolved documentation pages: **255**
+- Resolved documentation pages: **256**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
@@ -121,6 +121,7 @@ This generated report records the documentation source used for each catalog ent
 | `models.heads.pls_glm` | [pls_glm](pls_glm.md) | curated |
 | `models.local.lw_pls` | [lw_pls](lw_pls.md) | curated |
 | `models.multiblock.mb_pls` | [mb_pls](mb_pls.md) | curated |
+| `models.multiblock.mb_pls_standardized_simpls` | [mb_pls_standardized_simpls](mb_pls_standardized_simpls.md) | missing |
 | `models.multiblock.mir_pls` | [mir_pls](mir_pls.md) | curated |
 | `models.multiblock.o2pls` | [o2pls](o2pls.md) | curated |
 | `models.multiblock.on_pls` | [on_pls](on_pls.md) | curated |

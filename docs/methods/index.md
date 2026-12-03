@@ -2,7 +2,7 @@
 
 Every native method in the library, grouped by the `n4m.<role>` namespace (ABI 2.0). Each row links to the method's documentation page and shows its fully-qualified name `n4m.<role>.<sub>...<leaf>`. Parameters, bibliographic sources, mathematical principles, binding signatures, and benchmark rows are on the linked pages. The [current method-science reference index](scientific-references.md) collects every rendered citation and source provenance.
 
-_Total catalogued native methods_: **255**. Additional Python reference
+_Total catalogued native methods_: **256**. Additional Python reference
 surfaces are documented where relevant.
 
 Python facade guides: [AOM calibration contracts](aom_calibration.md), [moment-based fitting and diagnostics](moments.md), [moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the [direct Ridge facade](ridge.md).
@@ -423,6 +423,7 @@ wvc_threshold_select
 | [`pls_qda`](pls_qda.md) | `n4m.estimators.classification.pls_qda` | `n4m.estimators.classification` | C |
 | [`sparse_pls_da`](sparse_pls_da.md) | `n4m.estimators.classification.sparse_pls_da` | `n4m.estimators.classification` | C |
 | [`mb_pls`](mb_pls.md) | `n4m.estimators.multiblock.mb_pls` | `n4m.estimators.multiblock` | C |
+| [`mb_pls_standardized_simpls`](mb_pls_standardized_simpls.md) | `n4m.estimators.multiblock.mb_pls_standardized_simpls` | `n4m.estimators.multiblock` | Py |
 | [`mir_pls`](mir_pls.md) | `n4m.estimators.multiblock.mir_pls` | `n4m.estimators.multiblock` | C |
 | [`o2pls`](o2pls.md) | `n4m.estimators.multiblock.o2pls` | `n4m.estimators.multiblock` | C |
 | [`on_pls`](on_pls.md) | `n4m.estimators.multiblock.on_pls` | `n4m.estimators.multiblock` | C |

@@ -639,7 +639,8 @@ EXTRA_GROUPS = {
     "robust_pls": "robust", "weighted_pls": "robust",
     "kernel_pls_rbf": "nonlinear", "lw_pls": "nonlinear",
     "gpr_pls": "nonlinear", "continuum_regression": "nonlinear",
-    "mb_pls": "multi-block", "mir_pls": "multi-block",
+    "mb_pls": "multi-block", "mb_pls_standardized_simpls": "multi-block",
+    "mir_pls": "multi-block",
     "so_pls": "multi-block", "on_pls": "multi-block",
     "rosa": "multi-block", "n_pls": "multi-block", "o2pls": "multi-block",
     "di_pls": "calibration-transfer", "ds": "calibration-transfer",
@@ -992,8 +993,14 @@ def render_method_page(spec: dict, cat: dict | None,
 
     if not bib.get("implementation"):
         sym = method_c_symbol(name, old_to_new)
-        bib["implementation"] = (f"`{sym}` in libn4m." if sym
-                                 else "Python-only reference; no exported C symbol.")
+        if sym:
+            bib["implementation"] = f"`{sym}` in libn4m."
+        elif cat and cat.get("estimator"):
+            bib["implementation"] = (
+                f"Native libn4m implementation through the generic role `{cat['method_id']}`."
+            )
+        else:
+            bib["implementation"] = "Python-only reference; no exported C symbol."
     _append_scientific_sections(parts, bib)
 
     # R and MATLAB role pages remain linked from the verified API section.
@@ -2104,6 +2111,8 @@ def lint_generated_pages(out_dir: Path,
 
     `*_t` / `*_result_t` struct type names are allow-listed — they keep their
     ABI-1 spelling in the ABI-2 headers and are types, not function symbols.
+    A source-linked R constructor can share a retired C prefix. Exact ABI-1
+    symbol names still fail the lint.
     """
     sym_pattern = _compile_symbol_rename(old_to_new)
     old_prefixes = build_old_prefix_set(old_to_new)
@@ -2119,8 +2128,13 @@ def lint_generated_pages(out_dir: Path,
         if sym_pattern is not None:
             hits.update(sym_pattern.findall(text))
         if pref_pattern is not None:
+            r_constructors = set(re.findall(
+                r"\*\*R \(source-verified\):\*\* \[`(n4m_\w+)\([^`\n]*\)`\]"
+                r"\(https://github\.com/GBeurier/nirs4all-methods/blob/main/bindings/r/[^)]+\)",
+                text,
+            ))
             for token, wildcard in pref_pattern.findall(text):
-                if _token_is_abi1_prefix(token, old_prefixes):
+                if (wildcard or token not in r_constructors) and _token_is_abi1_prefix(token, old_prefixes):
                     hits.add(token + (wildcard or ""))
         if hits:
             findings[md.name] = sorted(hits)

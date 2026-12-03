@@ -99,7 +99,7 @@ def binding_runs(
     for route, (output, metadata) in results.items():
         if output.shape != inputs["y_eval"].shape or not np.isfinite(output).all():
             raise ValueError(f"{route} returned invalid MB-PLS held-out predictions")
-        metadata["kind"] = "pls4all_binding"
+        metadata["kind"] = "binding"
         metadata["build_slot"] = "wasm" if route == "js_wasm" else "dev-release"
         metadata["effective_threads"] = 1
         if measurement_source == "ci":

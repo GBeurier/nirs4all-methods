@@ -26,6 +26,7 @@ from benchmarks.cross_binding.qualify_predict import (
     rmse,
     store_array,
 )
+from benchmarks.cross_binding.qualify_predict import timing as prediction_timing
 from benchmarks.cross_binding.replay_evidence import read_output
 from benchmarks.parity_timing._comparator import reference_parity
 from benchmarks.parity_timing.registry import (
@@ -59,6 +60,17 @@ def timing(started: int, measurement_source: str, scope: str) -> dict | None:
     return {"unit": "ms", "value": (perf_counter_ns() - started) / 1e6,
             "scope": scope,
             "statistic": "single", "sample_count": 1, "warmup_included": False}
+
+
+def valid_timing_summary(record: dict, scope: str) -> bool:
+    """Recalculate the displayed duration and dispersion from recorded samples."""
+    warmup = record["warmup_ms"]
+    samples = record["samples"]
+    return (
+        bool(samples)
+        and all(math.isfinite(value) and value > 0 for value in (warmup, *samples))
+        and record == prediction_timing([warmup, *samples], scope)
+    )
 
 
 def scenarios():
@@ -287,13 +299,8 @@ def verify(
                 flags = f";blas={variant.blas};openmp={variant.openmp};cuda=0"
                 resolved = [entry["sha256"] for entry in operand["linked_libraries"]
                             if entry["soname"].startswith("libn4m.so")]
-                timing_data = operand["timing"]
-                if (timing_data["sample_count"] != len(timing_data["samples"])
-                        or not timing_data["samples"]
-                        or any(not math.isfinite(value) or value <= 0 for value in timing_data["samples"])
-                        or timing_data["warmup_count"] != 1
-                        or timing_data["unit"] != "ms"):
-                    raise ValueError(f"{ident}/{key}: invalid native timing samples")
+                if not valid_timing_summary(operand["timing"], NATIVE_TIMING_SCOPE):
+                    raise ValueError(f"{ident}/{key}: native timing summary does not replay")
                 if (operand["kind"] != "native" or operand["language"] != "C++"
                         or operand["fit_symbol"] != FIT_SYMBOL
                         or operand["predict_symbol"] != PREDICT_SYMBOL
@@ -302,8 +309,7 @@ def verify(
                         or operand["endpoint_sha256"] != endpoint_sha
                         or resolved != [library_sha]
                         or not operand["build_capabilities"].endswith(flags)
-                        or operand["effective_threads"] != variant.threads
-                        or operand["timing"]["scope"] != NATIVE_TIMING_SCOPE):
+                        or operand["effective_threads"] != variant.threads):
                     raise ValueError(f"{ident}/{key}: mismatched C ABI build or execution")
             binding = operands[BINDING]
             if (binding["kind"] != "pls4all_binding" or binding["language"] != "Python"
@@ -315,6 +321,14 @@ def verify(
                 if (operand["kind"] != "binding" or operand["language"] != language
                         or operand["library_revision"] != revision):
                     raise ValueError(f"{ident}/{key}: wrong binding route or source revision")
+                timing_data = operand["timing"]
+                if data["host"]["measurement_source"] == "local":
+                    scope = ("Python generic role fit and held-out prediction" if key == "python"
+                             else f"{key} binding fit and predict")
+                    if not timing_data or not valid_timing_summary(timing_data, scope):
+                        raise ValueError(f"{ident}/{key}: binding timing summary does not replay")
+                elif timing_data is not None:
+                    raise ValueError(f"{ident}/{key}: unexpected hosted binding timing")
                 if key == "js_wasm":
                     if operand["wasm_sha256"] != wasm_sha:
                         raise ValueError(f"{ident}/{key}: wrong WASM module")

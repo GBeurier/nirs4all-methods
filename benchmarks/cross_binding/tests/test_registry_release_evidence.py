@@ -11,6 +11,8 @@ from benchmarks.cross_binding import verify_release_evidence as gate
 from benchmarks.cross_binding import registry_variant_evidence as variants
 from benchmarks.cross_binding import cox_separation
 from benchmarks.cross_binding.qualify_predict import REFERENCE_VERSIONS, store_array
+from benchmarks.cross_binding.qualify_predict import timing as prediction_timing
+from benchmarks.cross_binding.qualify_mb_pls_r import valid_timing_summary
 from benchmarks.cross_binding.registry_evidence import reference_diagnostics
 from benchmarks.cross_binding.registry_release_evidence import (
     NATIVE,
@@ -38,6 +40,15 @@ PRIMARY = {
     "tolerance": 1e-8,
 }
 PY_RUNTIME = {"language": "Python 3.11.14", "numpy": REFERENCE_VERSIONS["numpy"]}
+
+
+def test_mb_pls_timing_summary_must_match_raw_samples():
+    scope = "fit and held-out prediction"
+    observed = prediction_timing([1.5, 1.0, 3.0, 5.0], scope)
+    assert valid_timing_summary(observed, scope)
+    for field, value in (("value", 999.0), ("statistic", "single"),
+                         ("mad_ms", 0.0), ("warmup_ms", -1.0), ("unit", "s")):
+        assert not valid_timing_summary({**observed, field: value}, scope)
 
 
 def test_reference_inventory_keeps_unavailable_roles_and_measures_secondary_directly(tmp_path):
