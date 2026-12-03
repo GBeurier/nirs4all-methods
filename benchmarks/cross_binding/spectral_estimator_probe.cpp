@@ -2,6 +2,8 @@
 // text with round-trip float precision. Transfer and process startup are outside the clock.
 #include <n4m/decomposition.h>
 #include <n4m/domain_adaptation.h>
+#include <n4m/estimators/multiblock.h>
+#include <n4m/estimators/regression.h>
 #include <n4m/estimator.h>
 #include <n4m/estimators/multiblock.h>
 #include <n4m/explain.h>
@@ -443,6 +445,94 @@ void write_split(n4m_method_result_t* result, int64_t rows,
     write_result(output, started);
 }
 
+void write_method_matrix(n4m_method_result_t* raw_result, const char* key,
+                         std::chrono::steady_clock::time_point started) {
+    const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)>
+        result(raw_result, n4m_method_result_destroy);
+    const double* values = nullptr;
+    int64_t rows = 0;
+    int64_t columns = 0;
+    check(n4m_method_result_get_double_matrix(result.get(), key, &values, &rows, &columns),
+          std::string("n4m_method_result_get_double_matrix(") + key + ")");
+    write_result({rows, columns, {values, values + matrix_size(rows, columns)}}, started);
+}
+
+int32_t int_parameter(const n4m_params_t* params, const char* name) {
+    int64_t count = 0;
+    int64_t value = 0;
+    check(n4m_params_get_int(params, name, &value, 1, &count), name);
+    if (count != 1 || value < 0 || value > std::numeric_limits<int32_t>::max()) {
+        throw Unsupported(std::string("Parameter must fit int32: ") + name);
+    }
+    return static_cast<int32_t>(value);
+}
+
+void run_on_pls_reconstruction(n4m_context_t* context, const n4m_params_t* params,
+                               Matrix& train, const std::vector<int64_t>& widths,
+                               std::chrono::steady_clock::time_point started) {
+    auto x = train.view();
+    std::vector<n4m_matrix_view_t> blocks;
+    int64_t offset = 0;
+    for (int64_t width : widths) {
+        if (width <= 0 || width > train.cols - offset) {
+            throw Unsupported("OnPLS block widths do not partition X");
+        }
+        auto block = x;
+        block.data = train.values.data() + offset;
+        block.cols = width;
+        blocks.push_back(block);
+        offset += width;
+    }
+    if (blocks.size() < 2 || offset != train.cols) {
+        throw Unsupported("OnPLS block widths do not partition X");
+    }
+
+    int64_t count = 0;
+    check(n4m_params_get_int(params, "n_unique_per_block", nullptr, 0, &count),
+          "count n_unique_per_block");
+    std::vector<int64_t> wide_unique(static_cast<std::size_t>(count));
+    check(n4m_params_get_int(params, "n_unique_per_block", wide_unique.data(), count, &count),
+          "n_unique_per_block");
+    std::vector<int32_t> unique;
+    for (int64_t value : wide_unique) {
+        if (value < 0 || value > std::numeric_limits<int32_t>::max()) {
+            throw Unsupported("OnPLS unique counts must fit int32");
+        }
+        unique.push_back(static_cast<int32_t>(value));
+    }
+
+    n4m_config_t* raw = nullptr;
+    check(n4m_config_create(&raw), "n4m_config_create");
+    const std::unique_ptr<n4m_config_t, decltype(&n4m_config_destroy)> config(raw, n4m_config_destroy);
+    check(n4m_config_set_solver(config.get(), N4M_SOLVER_NIPALS), "set NIPALS solver");
+    n4m_method_result_t* result = nullptr;
+    check(n4m_estimators_on_pls_fit(context, config.get(), blocks.data(),
+                                  static_cast<int32_t>(blocks.size()),
+                                  int_parameter(params, "n_joint"), unique.data(), count, &result),
+          "n4m_estimators_on_pls_fit", context);
+    write_method_matrix(result, "block_reconstruction_0", started);
+}
+
+void run_legacy_robust_fit(n4m_context_t* context, const n4m_params_t* params, Matrix& train,
+                          Matrix& targets, std::chrono::steady_clock::time_point started) {
+    auto x = train.view();
+    auto y = targets.view();
+    n4m_config_t* raw = nullptr;
+    check(n4m_config_create(&raw), "n4m_config_create");
+    const std::unique_ptr<n4m_config_t, decltype(&n4m_config_destroy)> config(raw, n4m_config_destroy);
+    check(n4m_config_set_n_components(config.get(), int_parameter(params, "n_components")),
+          "set component count");
+    check(n4m_config_set_robust_pls_legacy(config.get(), 1), "select legacy Huber robust PLS");
+    double huber_k = 0;
+    int64_t count = 0;
+    check(n4m_params_get_double(params, "huber_k", &huber_k, 1, &count), "huber_k");
+    n4m_method_result_t* result = nullptr;
+    check(n4m_estimators_robust_pls_fit(context, config.get(), &x, &y, huber_k,
+                                      int_parameter(params, "max_irls_iter"), &result),
+          "n4m_estimators_robust_pls_fit", context);
+    write_method_matrix(result, "predictions", started);
+}
+
 using MatrixOperation = decltype(&n4m_estimator_transform);
 
 struct Operation {
@@ -473,6 +563,12 @@ Operation operation_for(const std::string& role) {
     }
     if (role == "split") {
         return {0, nullptr, "n4m_procedure_run"};
+    }
+    if (role == "on_pls_scores") {
+        return {N4M_CAP_TRANSFORM, n4m_estimator_transform, "n4m_estimator_transform"};
+    }
+    if (role == "on_pls_reconstruction" || role == "legacy_robust_fit") {
+        return {0, nullptr, nullptr};
     }
     throw Unsupported("Unknown estimator role " + role);
 }
@@ -1096,7 +1192,12 @@ void run(const char* method_id, int threads, const std::string& role) {
     const bool splitter = role == "split" && (method.roles & N4M_ROLE_SPLITTER) != 0;
     const bool ragged_summary = role == "transform" &&
                                 std::string(method_id) == "utilities.ragged_summary";
-    if ((!intrinsic && !ragged_summary && !interval_scan && !augmenter && !sample_filter && !splitter &&
+    const bool on_pls_reconstruction =
+        role == "on_pls_reconstruction" && std::string(method_id) == "models.multiblock.on_pls";
+    const bool legacy_robust_fit =
+        role == "legacy_robust_fit" && std::string(method_id) == "models.regularized.robust_pls";
+    if ((!intrinsic && !ragged_summary && !interval_scan && !augmenter && !sample_filter &&
+         !splitter && !on_pls_reconstruction && !legacy_robust_fit &&
          !(method.capabilities & operation.capability)) ||
         (output_axis && role != "transform")) {
         throw Unsupported(std::string("Method has no generic capability for ") + role);
@@ -1143,7 +1244,7 @@ void run(const char* method_id, int threads, const std::string& role) {
     const auto feature_groups = role == "predict"
                                     ? read_vector<int64_t>(read<std::size_t>())
                                     : std::vector<int64_t>{};
-    const auto block_sizes = role == "predict"
+    const auto block_sizes = (role == "predict" || role == "on_pls_scores" || on_pls_reconstruction)
                                  ? read_vector<int64_t>(read<std::size_t>())
                                  : std::vector<int64_t>{};
     check(n4m_params_validate(context.get(), params.get()), "n4m_params_validate", context.get());
@@ -1171,6 +1272,14 @@ void run(const char* method_id, int threads, const std::string& role) {
     fit.n_fold_ids = static_cast<int64_t>(fold_ids.size());
 
     const auto started = std::chrono::steady_clock::now();
+    if (on_pls_reconstruction) {
+        run_on_pls_reconstruction(context.get(), params.get(), train, block_sizes, started);
+        return;
+    }
+    if (legacy_robust_fit) {
+        run_legacy_robust_fit(context.get(), params.get(), train, targets, started);
+        return;
+    }
     if (augmenter || splitter || ragged_summary || intrinsic) {
         if (output_axis) {
             throw Unsupported("This procedure does not publish an axis");
@@ -1264,7 +1373,7 @@ void run(const char* method_id, int threads, const std::string& role) {
         return;
     }
     int64_t columns = 0;
-    if (role == "transform") {
+    if (role == "transform" || role == "on_pls_scores") {
         check(n4m_estimator_transform_cols(estimator.get(), &columns),
               "n4m_estimator_transform_cols");
     } else {

@@ -47,6 +47,12 @@ from benchmarks.cross_binding.qualify_predict import (
     REPO,
     SCENARIOS,
 )
+from benchmarks.cross_binding.registry_model_observation_evidence import (
+    ARTIFACT as MODEL_OBSERVATION_ARTIFACT,
+)
+from benchmarks.cross_binding.registry_model_observation_evidence import (
+    verify as verify_model_observations,
+)
 from benchmarks.cross_binding.registry_prediction_evidence import (
     ARTIFACT as HELDOUT_ARTIFACT,
 )
@@ -651,6 +657,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
         (HELDOUT_ARTIFACT, verify_registry_predictions),
         (SELECTOR_ARTIFACT, verify_registry_selectors),
         (SPLITTER_ARTIFACT, verify_registry_splitters),
+        (MODEL_OBSERVATION_ARTIFACT, verify_model_observations),
     ):
         if (directory / filename).is_file():
             checked, issues = verify_scoped(directory, revision, scoped_portable, local_probe)

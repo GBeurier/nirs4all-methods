@@ -176,7 +176,10 @@ def probe_transform(
         else:
             tokens = [_scalar(value)]
         lines.append(" ".join([name, *tokens]))
-    if role != "predict" and (feature_groups is not None or block_sizes is not None):
+    block_roles = {"predict", "on_pls_scores", "on_pls_reconstruction"}
+    if (role != "predict" and feature_groups is not None) or (
+        role not in block_roles and block_sizes is not None
+    ):
         raise UnsupportedProfile(
             "The probe accepts feature groups and blocks for prediction"
         )
@@ -192,7 +195,9 @@ def probe_transform(
                 "The probe accepts fold IDs for selected-index profiles"
             )
         if role == "predict":
-            fit_vectors = (*fit_vectors, feature_groups, block_sizes)
+            fit_vectors = (*fit_vectors, feature_groups)
+        if role in block_roles:
+            fit_vectors = (*fit_vectors, block_sizes)
         for values in fit_vectors:
             encoded = [] if values is None else list(map(_scalar, values))
             lines.append(" ".join([str(len(encoded)), *encoded]))

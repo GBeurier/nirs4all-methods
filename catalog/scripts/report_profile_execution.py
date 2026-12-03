@@ -33,6 +33,7 @@ HELDOUT = "registry-heldout-evidence-v1.json"
 SPECTRAL = "live-spectral-v1.json"
 SELECTORS = "registry-selector-evidence-v1.json"
 SPLITTERS = "registry-splitter-evidence-v1.json"
+MODEL_OBSERVATIONS = "registry-model-observation-evidence-v1.json"
 REGISTRY = "registry-evidence-v1.json"
 SYNTHETIC = "synthetic-registry-evidence-v1.json"
 BINDINGS = "binding-role-evidence-v1.json"
@@ -105,7 +106,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
     observations: dict[str, list[dict[str, Any]]] = defaultdict(list)
     registry_checked = False
     synthetic_checked = False
-    scoped = tuple(name for name in (HELDOUT, SPECTRAL, SELECTORS, SPLITTERS) if (directory / name).is_file())
+    scoped = tuple(name for name in (HELDOUT, SPECTRAL, SELECTORS, SPLITTERS, MODEL_OBSERVATIONS) if (directory / name).is_file())
     for name in (*RECEIPTS, SYNTHETIC, *scoped):
         path = directory / name
         if not path.is_file():
@@ -142,7 +143,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             check = registry_checks.get(name, {})
         if check.get("sha256") != digest:
             check = {}
-        if name in {HELDOUT, SPECTRAL, SELECTORS, SPLITTERS} and not check:
+        if name in {HELDOUT, SPECTRAL, SELECTORS, SPLITTERS, MODEL_OBSERVATIONS} and not check:
             artifacts[name]["status"] = "unverified"
             continue
         direct = set(check.get("direct_reference_scenario_ids", []))
@@ -171,7 +172,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                 evidence = catalog[identifier]["evidence"]
                 matched_profile = profile_id(evidence, row, scenario)
                 status = row["status"]
-                if name in {HELDOUT, SPECTRAL, SELECTORS, SPLITTERS} and scenario_id not in direct or name in {REGISTRY, SYNTHETIC} and scenario_id in failed:
+                if name in {HELDOUT, SPECTRAL, SELECTORS, SPLITTERS, MODEL_OBSERVATIONS} and scenario_id not in direct or name in {REGISTRY, SYNTHETIC} and scenario_id in failed:
                     status = "invalid_evidence" if status in OBSERVED_PASS else status
                 observations[identifier].append(
                     {
