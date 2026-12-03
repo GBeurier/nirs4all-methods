@@ -412,13 +412,14 @@ def main() -> int:
             *selector_results(), *declared_python_results()]
     if args.live_spectral_python is not None:
         spectral = args.out / "live-spectral-v1.json"
-        spectral.unlink(missing_ok=True)
+        previous = spectral.stat().st_mtime_ns if spectral.is_file() else None
         measured = subprocess.run(
-            [str(args.live_spectral_python.resolve()), "-m",
+            [str(args.live_spectral_python.absolute()), "-m",
              "benchmarks.cross_binding.spectral_live_evidence", "--out", str(args.out.resolve())],
             cwd=REPO, check=False,
         )
-        if measured.returncode not in (0, 1) or not spectral.is_file():
+        if (measured.returncode not in (0, 1) or not spectral.is_file()
+                or spectral.stat().st_mtime_ns == previous):
             raise RuntimeError(f"Live spectral evidence did not run (exit {measured.returncode})")
         rows.extend(json.loads(spectral.read_bytes())["cells"])
     release_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()

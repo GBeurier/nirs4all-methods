@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
 import platform
 import subprocess
@@ -33,6 +34,8 @@ class Case:
     rtol: float = 1e-10
     atol: float = 1e-11
     language: str = "Python"
+    target: np.ndarray | None = None
+    evaluation_target: np.ndarray | None = None
 
 
 def canonical_scores(scores: np.ndarray) -> np.ndarray:
@@ -235,6 +238,119 @@ def wavelet_cases(x, rng, family, mode):
             evaluation=evaluation,
             rtol=2e-7,
             atol=2e-10,
+        )
+
+
+def fitted_preprocessing_cases(x):
+    from scipy.linalg import svd
+    from sklearn.cross_decomposition import PLSRegression
+    from sklearn.decomposition import PCA, TruncatedSVD
+    from sklearn.linear_model import LinearRegression
+
+    rng = np.random.default_rng(20261203 + x.shape[1])
+    evaluation = x[:4] + rng.normal(0, x.std() * 0.3, (4, x.shape[1]))
+    for count in (3, 0.85):
+
+        def pca(count=count):
+            donor = PCA(n_components=count, svd_solver="full")
+            return canonical_scores(donor.fit(x).transform(evaluation))
+
+        yield Case(
+            "preprocessing.feature_selection.flexible_pca",
+            f"components-{count}",
+            x,
+            "sklearn.decomposition.PCA",
+            ("scikit-learn",),
+            pca,
+            {"n_components": count},
+            evaluation=evaluation,
+        )
+
+        def svd_scores(count=count):
+            if count >= 1:
+                donor = TruncatedSVD(
+                    n_components=count, algorithm="arpack", random_state=20
+                )
+                return canonical_scores(donor.fit(x).transform(evaluation))
+            u, singular_values, basis = svd(x, full_matrices=False)
+            variance = np.var(u * singular_values, axis=0) / np.var(x, axis=0).sum()
+            kept = np.searchsorted(np.cumsum(variance), count) + 1
+            return canonical_scores(evaluation @ basis[:kept].T)
+
+        yield Case(
+            "preprocessing.feature_selection.flexible_svd",
+            f"components-{count}",
+            x,
+            "sklearn.decomposition.TruncatedSVD" if count >= 1 else "scipy.linalg.svd",
+            ("scikit-learn",) if count >= 1 else ("scipy", "numpy"),
+            svd_scores,
+            {"n_components": count},
+            evaluation=evaluation,
+        )
+
+    condition = rng.uniform(-0.2, 1.1, x.shape[0])
+    eval_condition = rng.uniform(-0.2, 1.1, evaluation.shape[0])
+    nuisance = np.sin(np.linspace(0, 3 * np.pi, x.shape[1])) * x.std() * 1.4
+    shifted = x + np.outer(condition, nuisance)
+    eval_shifted = evaluation + np.outer(eval_condition, nuisance)
+    for centered in (False, True):
+
+        def epo(centered=centered):
+            fitted = LinearRegression(fit_intercept=centered).fit(
+                condition[:, None], shifted
+            )
+            center = condition.mean() if centered else 0
+            return eval_shifted - np.outer(
+                eval_condition - center, fitted.coef_.ravel()
+            )
+
+        yield Case(
+            "preprocessing.orthogonalization.epo",
+            f"external-parameter-centered-{centered}",
+            shifted,
+            "sklearn.linear_model.LinearRegression",
+            ("scikit-learn",),
+            epo,
+            {"scale": centered},
+            evaluation=eval_shifted,
+            target=condition,
+            evaluation_target=eval_condition,
+        )
+
+    y = x[:, x.shape[1] // 2] + rng.normal(0, x.std() * 0.2, x.shape[0])
+    for count in (1, 2):
+
+        def osc(count=count):
+            mean, scale = x.mean(axis=0), x.std(axis=0, ddof=1)
+            train, test = (x - mean) / scale, (evaluation - mean) / scale
+            donor = PLSRegression(n_components=1, scale=False).fit(train, y)
+            predictive = donor.x_weights_[:, 0]
+            for i in range(count):
+                if i:
+                    donor.fit(train, y)
+                loading = donor.x_loadings_[:, 0]
+                orthogonal = loading - np.dot(loading, predictive) * predictive
+                orthogonal /= np.linalg.norm(orthogonal)
+                scores = train @ orthogonal
+                coef = (
+                    LinearRegression(fit_intercept=False)
+                    .fit(scores[:, None], train)
+                    .coef_
+                )
+                train -= scores[:, None] @ coef.T
+                test -= (test @ orthogonal)[:, None] @ coef.T
+            return test * scale + mean
+
+        yield Case(
+            "preprocessing.orthogonalization.osc",
+            f"components-{count}",
+            x,
+            "sklearn.cross_decomposition.PLSRegression + LinearRegression",
+            ("scikit-learn", "numpy"),
+            osc,
+            {"n_components": count, "scale": True},
+            evaluation=evaluation,
+            target=y,
         )
 
 
@@ -513,6 +629,10 @@ def measure(out, name, case, native_metadata):
     evaluation = case.x if case.evaluation is None else case.evaluation
     if case.evaluation is not None:
         inputs["X_eval"] = store_array(out, evaluation)
+    if case.target is not None:
+        inputs["y"] = store_array(out, case.target)
+    if case.evaluation_target is not None:
+        inputs["y_eval"] = store_array(out, case.evaluation_target)
     operands = {}
     row = {
         "method": case.method,
@@ -531,9 +651,16 @@ def measure(out, name, case, native_metadata):
     }
 
     def native():
-        model = roles.method_class(case.method)(**parameters).fit(case.x, **fit_inputs)
+        if case.method == "preprocessing.orthogonalization.epo":
+            from n4m.domain_adaptation.orthogonalization import EPO
+
+            model = EPO(**parameters).fit(case.x, case.target)
+            return model.transform_with_d(evaluation, case.evaluation_target)
+        model = roles.method_class(case.method)(**parameters).fit(
+            case.x, case.target, **fit_inputs
+        )
         output = model.transform(evaluation)
-        if case.method.endswith(("wavelet_pca", "wavelet_svd")):
+        if case.method.endswith(("_pca", "_svd")):
             output = canonical_scores(output)
         if case.method.endswith("axis_unit_conversion"):
             return output, np.asarray(model.fit_result_["axis"]).ravel()
@@ -543,7 +670,15 @@ def measure(out, name, case, native_metadata):
         reference = key == "spectral_reference"
         language = case.language if reference else "Python"
         external_process = language != "Python"
-        metadata = {"symbol": case.symbol} if reference else native_metadata
+        if reference:
+            metadata = {"symbol": case.symbol}
+        else:
+            symbol = (
+                "n4m.domain_adaptation.orthogonalization.EPO.transform_with_d"
+                if case.method == "preprocessing.orthogonalization.epo"
+                else "n4m.roles generic fit and transform"
+            )
+            metadata = {**native_metadata, "symbol": symbol}
         try:
             if reference and not external_process:
                 metadata["versions"] = {
@@ -619,11 +754,11 @@ def measure(out, name, case, native_metadata):
 
 def live_spectral_results(out: Path) -> list[dict]:
     from n4m import version as n4m_version
-    from pls4all._ffi import lib
+    from n4m._ffi import lib, library_path
 
     native_metadata = {
-        "library_revision": lib.n4m_get_git_revision().decode(),
-        "library_sha256": digest(Path(lib._name).read_bytes()),
+        "library_revision": ctypes.string_at(lib.n4m_get_git_revision()).decode(),
+        "library_sha256": digest(Path(library_path()).read_bytes()),
         "library_version": n4m_version(),
     }
     rows = []
@@ -639,6 +774,7 @@ def live_spectral_results(out: Path) -> list[dict]:
             wavelet_cases(x, rng, family, mode),
             resampling_cases(x, rng),
             conversion_cases(x, rng),
+            fitted_preprocessing_cases(x),
         ):
             rows.extend(measure(out, name, case, native_metadata) for case in cases)
     return rows
@@ -649,7 +785,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    from pls4all._ffi import lib
+    from n4m._ffi import lib, library_path
 
     results = live_spectral_results(args.out)
     release_sha = subprocess.check_output(
@@ -658,14 +794,16 @@ def main():
     source_dirty = subprocess.check_output(
         ["git", "status", "--porcelain"], cwd=REPO, text=True
     )
-    library_path = Path(lib._name)
+    library_path = Path(library_path())
     payload = {
         "schema_version": 1,
         "release_sha": release_sha.strip(),
         "source_dirty": bool(source_dirty),
         "source_sha256": digest(Path(__file__).read_bytes()),
         "native_library_sha256": digest(library_path.read_bytes()),
-        "native_library_revision": lib.n4m_get_git_revision().decode(),
+        "native_library_revision": ctypes.string_at(
+            lib.n4m_get_git_revision()
+        ).decode(),
         "cells": results,
     }
     (args.out / "live-spectral-v1.json").write_text(
