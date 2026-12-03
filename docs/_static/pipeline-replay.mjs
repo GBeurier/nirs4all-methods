@@ -271,23 +271,27 @@ async function startSpectra(entry) {
 
 async function startFolds(entry) {
   const selector = (labelText, values) => {
+    const group = document.createElement("div");
+    group.className = "spectral-replay-field";
     const label = document.createElement("label");
-    label.className = "spectral-replay-field";
     label.textContent = labelText;
     const input = document.createElement("select");
+    input.id = `fold-replay-${labelText.toLowerCase()}`;
+    label.htmlFor = input.id;
     input.replaceChildren(...values.map(({ label, id }) => new Option(label, id)));
-    label.append(input);
-    return { label, input };
+    group.append(label, input);
+    return { group, input };
   };
   const scenarios = selector("Scenario", entry.cases);
   const folds = selector("Fold", []);
   const controls = document.createElement("div");
   controls.className = "spectral-replay-controls";
-  controls.append(scenarios.label, folds.label);
+  controls.append(scenarios.group, folds.group);
   const links = document.createElement("div");
   links.className = "spectral-replay-controls";
   const table = document.createElement("table");
   table.className = "docutils align-default";
+  table.hidden = true;
   const head = table.createTHead().insertRow();
   for (const title of ["Sample ID", "n4m Python SDK role and rank", "Reference role and rank"]) {
     const heading = document.createElement("th");
