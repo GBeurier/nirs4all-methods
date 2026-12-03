@@ -8,6 +8,11 @@ n = 60; p = 30;
 X = randn(n, p);
 y = 2.0 * X(:, 3) - X(:, 6) + 0.5 * X(:, 9) + 0.05 * randn(n, 1);
 
+% O2PLS fits two predictive components and one orthogonal component per
+% block by default. Give its response block independent response channels.
+Y_o2pls = [y, 1.2 * X(:, 4) + X(:, 8), X(:, 13) - 0.5 * X(:, 15), ...
+           X(:, 17) + 0.25 * sin((1:n)')];
+
 % Integer labels for classifier-style fits.
 y_cls = (X(:, 1) > 0) + (X(:, 2) > 0) * 2;  % 0..3 → 4 classes
 y_cls = int32(y_cls);
@@ -37,7 +42,7 @@ check("continuum_regression", @() n4m.continuum_regression(X, y, 5));
 check("recursive_pls",        @() n4m.recursive_pls(X, y, 5, 20));
 check("n_pls",                @() n4m.n_pls(X, y, 3, 5, 6));
 check("kernel_pls",           @() n4m.kernel_pls(X, y, 5));
-check("o2pls",                @() n4m.o2pls(X, y, 2));
+check("o2pls",                @() n4m.o2pls(X, Y_o2pls, 2));
 check("group_sparse_pls",     @() n4m.group_sparse_pls(X, y, 5, floor((0:p-1)/5)));
 check("fused_sparse_pls",     @() n4m.fused_sparse_pls(X, y, 5));
 check("bagging_pls",          @() n4m.bagging_pls(X, y, 5, 10));
@@ -101,7 +106,8 @@ check("fit robust_pls",   @() predict(n4m.fit("robust_pls", X, y, "NumComponents
 check("fit ridge_pls",    @() predict(n4m.fit("ridge_pls", X, y, "NumComponents", 5, "Lambda", 0.1), X));
 check("fit mir_pls",      @() predict(n4m.fit("mir_pls", X, y, "NumComponents", 5), X));
 check("fit n_pls",        @() predict(n4m.fit("n_pls", X, y, "NumComponents", 3, "ModeJ", 5, "ModeK", 6), X));
-check("fit o2pls",        @() predict(n4m.fit("o2pls", X, y, "NPredictive", 2), X));
+check("fit o2pls",        @() assert(isequal( ...
+    size(predict(n4m.fit("o2pls", X, Y_o2pls, "NPredictive", 2), X)), size(Y_o2pls))));
 check("fit mb_pls",       @() predict(n4m.fit("mb_pls", X, y, "NumComponents", 3, "BlockSizes", [15, 15]), X));
 check("fit pls_glm",      @() predict(n4m.fit("pls_glm", X, y, "NumComponents", 5), X));
 check("fit bagging_pls",  @() predict(n4m.fit("bagging_pls", X, y, "NumComponents", 5, "NEstimators", 10), X));
