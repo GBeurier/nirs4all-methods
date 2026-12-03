@@ -13,6 +13,11 @@ PROTOCOLS = {
         "Fit on the training rows and compare predictions on separate evaluation rows.",
         "qualify_predict.py",
     ),
+    "mb-pls-r-heldout": (
+        "MB-PLS held-out prediction",
+        "Fit on the same calibration blocks, then compare predictions and predictive RMSE on separate rows.",
+        "qualify_mb_pls_r.py",
+    ),
     "compute-variants": (
         "CPU build comparison",
         "Compare accelerated builds with portable Methods on the same inputs.",
