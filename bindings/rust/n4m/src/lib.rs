@@ -510,6 +510,16 @@ extern "C" {
         operator: MatrixView,
         offset: MatrixView,
     ) -> i32;
+    fn n4m_ranking_options_init_v1(options: *mut ranking::RankingOptions) -> i32;
+    fn n4m_ranking_compute_v1(
+        scores: *const MatrixView,
+        present: *const u8,
+        options: *const ranking::RankingOptions,
+        candidates: *mut f64,
+        candidates_size: i64,
+        summary: *mut f64,
+        summary_size: i64,
+    ) -> i32;
     fn n4m_ranking_relative_gain_v1(
         baseline: *const f64,
         candidate: *const f64,

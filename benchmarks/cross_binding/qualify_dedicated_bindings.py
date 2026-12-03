@@ -127,6 +127,7 @@ RUST_TESTS = {
     COMPOSITE: "composite_filter",
     SPECTRAL: "spectral_encoding",
     RELATIVE_GAIN: "relative_gain",
+    "model_selection.ranking": "ranking",
     **DIAGNOSTIC_TESTS,
 }
 RUST_ROUTES = ("rust_linked", "rust_dynamic")

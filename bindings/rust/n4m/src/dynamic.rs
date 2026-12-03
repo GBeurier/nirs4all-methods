@@ -50,6 +50,8 @@ macro_rules! n4m_symbols {
             n4m_decomposition_spectral_output_cols(handle: *const SpectralEncoderRaw, out: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_decomposition_spectral_transform(handle: *const SpectralEncoderRaw, x: MatrixView, out: MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_decomposition_spectral_export_affine(handle: *const SpectralEncoderRaw, operator: MatrixView, offset: MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_ranking_options_init_v1(options: *mut ranking::RankingOptions) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_ranking_compute_v1(scores: *const MatrixView, present: *const u8, options: *const ranking::RankingOptions, candidates: *mut f64, candidates_size: i64, summary: *mut f64, summary_size: i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_ranking_relative_gain_v1(baseline: *const f64, candidate: *const f64, present: *const u8, variances: *const f64, n: i64, output: *mut f64, output_size: i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_get_abi_version_major() -> u32 => 0;
             n4m_get_abi_version_minor() -> u32 => 0;
