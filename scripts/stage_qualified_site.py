@@ -10,6 +10,7 @@ from pathlib import Path
 
 TIMED_RECEIPTS = (
     "predict-evidence-v1.json",
+    "family-evidence-v1.json",
     "compute-variants-evidence-v1.json",
     "registry-evidence-v1.json",
     "synthetic-registry-evidence-v1.json",
@@ -52,12 +53,12 @@ def validate_site(root: Path, revision: str) -> None:
         or sorted(coverage["qualified_methods"]) != sorted(methods)
     ):
         raise ValueError("The approved site does not contain complete release qualification")
-    for filename in (*TIMED_RECEIPTS, "family-evidence-v1.json"):
+    for filename in TIMED_RECEIPTS:
         data = receipt(filename)
         if sha256(static / filename) != catalog["artifacts"][filename]["sha256"]:
             raise ValueError(f"{filename} differs from the qualified receipt")
         host = data.get("host", {})
-        if filename in TIMED_RECEIPTS and not (
+        if not (
             host.get("measurement_source") == "local" and host.get("cpu_model") and host.get("os")
         ):
             raise ValueError(f"{filename} requires measurements from a recorded local machine")

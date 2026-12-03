@@ -90,6 +90,12 @@ jobs:
         run: |
           python scripts/check_release_candidate.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
           version=$(sed -nE 's/.*N4M_PROJECT_VERSION_STRING[[:space:]]+"([^"]+)".*/\1/p' cpp/include/n4m/n4m_version.h)
+          tag="refs/tags/v$version"
+          git fetch --no-tags origin "$tag:$tag"
+          if [[ $(git rev-parse "$tag^{commit}") != "$GITHUB_SHA" ]]; then
+            echo "Release tag v$version does not identify this workflow commit" >&2
+            exit 1
+          fi
           asset="methods-site-$GITHUB_SHA.tar.gz"
           gh release download "v$version" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$RUNNER_TEMP"
           python scripts/stage_qualified_site.py "$RUNNER_TEMP/$asset" docs/_build/html \
