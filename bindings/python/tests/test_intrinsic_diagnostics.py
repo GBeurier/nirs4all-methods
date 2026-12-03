@@ -10,6 +10,80 @@ from n4m.roles import method_class
 from numpy.testing import assert_allclose, assert_array_equal
 
 
+@pytest.fixture
+def measure(request, record_property):
+    def record(
+        shape,
+        reference,
+        *,
+        exact=(),
+        numeric=(),
+        seed=None,
+        sklearn_version=None,
+        label=None,
+    ):
+        metrics = []
+        for name, actual, expected in exact:
+            actual, expected = np.asarray(actual), np.asarray(expected)
+            assert actual.shape == expected.shape, name
+            metrics.append(
+                {
+                    "name": f"{name} mismatches",
+                    "value": int(np.count_nonzero(actual != expected)),
+                    "tolerance": 0,
+                }
+            )
+        for name, actual, expected, rtol, atol in numeric:
+            actual, expected = np.asarray(actual), np.asarray(expected)
+            assert actual.shape == expected.shape, name
+            assert np.isfinite(actual).all() and np.isfinite(expected).all(), name
+            delta = np.abs(actual - expected)
+            allowed = atol + rtol * np.abs(expected)
+            positive = allowed > 0
+            metrics.append(
+                {
+                    "name": f"{name} max. absolute error",
+                    "value": float(delta.max()),
+                    "tolerance": float(allowed.max()),
+                }
+            )
+            if positive.any():
+                metrics.append(
+                    {
+                        "name": f"{name} max. fraction of elementwise tolerance",
+                        "value": float((delta[positive] / allowed[positive]).max()),
+                        "tolerance": 1,
+                    }
+                )
+            if not positive.all():
+                metrics.append(
+                    {
+                        "name": f"{name} mismatches requiring exact zero",
+                        "value": int(np.count_nonzero(delta[~positive])),
+                        "tolerance": 0,
+                    }
+                )
+        versions = f"NumPy {np.__version__}"
+        if sklearn_version:
+            versions += f", scikit-learn {sklearn_version}"
+        name = request.node.name.removeprefix("test_")
+        case = {
+            "label": f"{name} / {label}" if label else name,
+            "shape": list(shape),
+            "reference": {"name": reference, "language": "Python", "version": versions},
+            "metrics": metrics,
+        }
+        if seed is not None:
+            case["seed"] = seed
+        record_property("n4m_case", json.dumps(case, allow_nan=False))
+        for name, actual, expected in exact:
+            assert_array_equal(actual, expected, err_msg=name)
+        for name, actual, expected, rtol, atol in numeric:
+            assert_allclose(actual, expected, rtol=rtol, atol=atol, err_msg=name)
+
+    return record
+
+
 def run(name, x, target=None, **params):
     inputs = {} if target is None else {"X_target": target}
     return method_class("diagnostics." + name)(**params).run(
@@ -30,7 +104,7 @@ def robust_count(v, threshold=8):
 
 
 @pytest.mark.parametrize("layout", ["C", "F", "strided"])
-def test_reference_affine_and_angles_against_independent_ols(layout):
+def test_reference_affine_and_angles_against_independent_ols(layout, measure):
     r = np.array([0.2, 0.8, 1.4, 2.3, 3.7, 5.1])
     x = np.array(
         [r, 2 * r + 3, 0.7 * r - 1, r + np.array([0, 0.1, -0.2, 0.05, 0, 0.01])]
@@ -44,23 +118,35 @@ def test_reference_affine_and_angles_against_independent_ols(layout):
     out = run("spectral_reference_qc", x, r[None, :], reference_mode="supplied")
     coeff = np.linalg.lstsq(np.c_[np.ones(len(r)), r], x.T, rcond=None)[0]
     expected = np.sqrt(np.mean((x - r) ** 2, axis=1))
-    assert_allclose(values(out, "rms"), expected, atol=1e-14)
-    assert_allclose(values(out, "affine_offset"), coeff[0], atol=1e-14)
-    assert_allclose(values(out, "affine_gain"), coeff[1], atol=1e-14)
     residual = x - coeff[0, :, None] - coeff[1, :, None] * r
-    assert_allclose(
-        values(out, "affine_residual_rms"),
-        np.sqrt(np.mean(residual**2, axis=1)),
-        atol=1e-14,
-    )
-    assert_allclose(out["rms_p95"], np.quantile(expected, 0.95), atol=1e-14)
-    assert_allclose(
-        out["affine_abs_offset_p95"], np.quantile(abs(coeff[0]), 0.95), atol=1e-14
-    )
     angle = np.arccos(
         np.clip((x @ r) / np.linalg.norm(x, axis=1) / np.linalg.norm(r), -1, 1)
     )
-    assert_allclose(values(out, "sam"), angle, atol=3e-8)
+    measure(
+        x.shape,
+        "NumPy least squares, quantiles and spectral angle",
+        numeric=[
+            ("reference RMS", values(out, "rms"), expected, 1e-7, 1e-14),
+            ("affine offset", values(out, "affine_offset"), coeff[0], 1e-7, 1e-14),
+            ("affine gain", values(out, "affine_gain"), coeff[1], 1e-7, 1e-14),
+            (
+                "affine residual RMS",
+                values(out, "affine_residual_rms"),
+                np.sqrt(np.mean(residual**2, axis=1)),
+                1e-7,
+                1e-14,
+            ),
+            ("RMS p95", out["rms_p95"], np.quantile(expected, 0.95), 1e-7, 1e-14),
+            (
+                "absolute affine offset p95",
+                out["affine_abs_offset_p95"],
+                np.quantile(abs(coeff[0]), 0.95),
+                1e-7,
+                1e-14,
+            ),
+            ("spectral angle", values(out, "sam"), angle, 1e-7, 3e-8),
+        ],
+    )
 
 
 def test_reference_masks_and_sparse_availability_are_not_imputation():
@@ -91,7 +177,7 @@ def test_dataset_mean_is_native_and_all_missing_remains_unavailable():
     assert "rms_values" not in empty and "rms_median" not in empty
 
 
-def test_events_complete_legacy_parity_and_native_pooled_denominators():
+def test_events_complete_legacy_parity_and_native_pooled_denominators(measure):
     rng = np.random.default_rng(29)
     x = rng.normal(0, 0.01, (4, 256))
     x[0, 100] += 8
@@ -100,13 +186,32 @@ def test_events_complete_legacy_parity_and_native_pooled_denominators():
     jc = np.array([robust_count(v) for v in np.diff(x, axis=1)])
     sc = np.array([robust_count(v) for v in np.diff(x, n=2, axis=1)])
     assert jc.sum() > 0 and sc.sum() > 0
-    assert_array_equal(values(out, "jump_count"), jc)
-    assert_array_equal(values(out, "spike_count"), sc)
-    assert out["global_jump_count"] == jc.sum()
-    assert out["global_spike_count"] == sc.sum()
-    assert_allclose(out["global_jump_fraction"], jc.sum() / np.diff(x, axis=1).size)
-    assert_allclose(
-        out["global_spike_fraction"], sc.sum() / np.diff(x, n=2, axis=1).size
+    measure(
+        x.shape,
+        "NumPy differences and independent robust event counting",
+        seed=29,
+        exact=[
+            ("row jump counts", values(out, "jump_count"), jc),
+            ("row spike counts", values(out, "spike_count"), sc),
+            ("pooled jump count", out["global_jump_count"], jc.sum()),
+            ("pooled spike count", out["global_spike_count"], sc.sum()),
+        ],
+        numeric=[
+            (
+                "pooled jump fraction",
+                out["global_jump_fraction"],
+                jc.sum() / np.diff(x, axis=1).size,
+                1e-7,
+                0,
+            ),
+            (
+                "pooled spike fraction",
+                out["global_spike_fraction"],
+                sc.sum() / np.diff(x, n=2, axis=1).size,
+                1e-7,
+                0,
+            ),
+        ],
     )
     assert_array_equal(out["declared_clip_count_status"], [5] * 4)
     assert "global_declared_clip_fraction" not in out
@@ -206,7 +311,7 @@ def smooth_population(n=40, p=200, seed=20261118):
 
 
 @pytest.mark.parametrize("physical", [False, True])
-def test_population_events_match_independent_oracle_with_masks(physical):
+def test_population_events_match_independent_oracle_with_masks(physical, measure):
     rng = np.random.default_rng(1118)
     n, p = 30, 60
     axis = np.geomspace(2500, 900, p) if physical else None
@@ -225,20 +330,52 @@ def test_population_events_match_independent_oracle_with_masks(physical):
             x, mask, axis, order
         )
         assert counts.sum() > 0
-        assert_array_equal(out[kind + "_eligible_counts"], eligible)
-        assert_array_equal(out[kind + "_band_counts"], band_counts)
-        assert_array_equal(out[kind + "_band_evaluated"], band_evaluated)
-        assert_array_equal(out[kind + "_count_rows"], np.flatnonzero(eligible))
-        assert_array_equal(values(out, kind + "_count"), counts[eligible > 0])
-        assert_allclose(
-            values(out, kind + "_fraction"),
-            counts[eligible > 0] / eligible[eligible > 0],
-            rtol=1e-15,
-        )
-        assert out["global_" + kind + "_count"] == counts.sum()
-        assert out["global_" + kind + "_eligible"] == eligible.sum()
-        assert_allclose(
-            out["global_" + kind + "_fraction"], counts.sum() / eligible.sum()
+        measure(
+            x.shape,
+            "NumPy derivative and masked population MAD oracle",
+            seed=1118,
+            label=f"{kind.capitalize()} events",
+            exact=[
+                ("eligible entries per row", out[kind + "_eligible_counts"], eligible),
+                ("events per band", out[kind + "_band_counts"], band_counts),
+                (
+                    "evaluated entries per band",
+                    out[kind + "_band_evaluated"],
+                    band_evaluated,
+                ),
+                (
+                    "eligible row indices",
+                    out[kind + "_count_rows"],
+                    np.flatnonzero(eligible),
+                ),
+                (
+                    "counts for eligible rows",
+                    values(out, kind + "_count"),
+                    counts[eligible > 0],
+                ),
+                ("pooled event count", out["global_" + kind + "_count"], counts.sum()),
+                (
+                    "pooled eligible count",
+                    out["global_" + kind + "_eligible"],
+                    eligible.sum(),
+                ),
+            ],
+            numeric=[
+                (
+                    "event fractions among eligible rows",
+                    values(out, kind + "_fraction"),
+                    counts[eligible > 0] / eligible[eligible > 0],
+                    1e-15,
+                    0,
+                ),
+                (
+                    "pooled event fraction",
+                    out["global_" + kind + "_fraction"],
+                    counts.sum() / eligible.sum(),
+                    1e-7,
+                    0,
+                ),
+            ],
         )
     assert out["jump_band_evaluated"][50] == 0 and out["jump_band_evaluated"][51] == 0
     json.dumps({k: np.asarray(v).tolist() for k, v in out.items()}, allow_nan=False)
@@ -293,7 +430,7 @@ def test_population_events_need_min_spectra_and_valid_parameters():
             run("spectral_population_events_qc", x, **params)
 
 
-def test_noise_proxy_exact_mad_normalization_and_db():
+def test_noise_proxy_exact_mad_normalization_and_db(measure):
     rng = np.random.default_rng(39)
     x = 2 + rng.normal(0, 0.02, (10, 60))
     second = np.diff(x, n=2, axis=1)
@@ -303,11 +440,36 @@ def test_noise_proxy_exact_mad_normalization_and_db():
         / np.sqrt(6)
     )
     out = run("spectral_noise_proxy", x)
-    assert_allclose(values(out, "noise_sigma"), sigma, rtol=1e-13)
-    assert_allclose(out["global_noise_sigma"], np.median(sigma), rtol=1e-13)
     ratio = np.mean(abs(x)) / np.median(sigma)
-    assert_allclose(out["global_signal_noise_ratio"], ratio, rtol=1e-13)
-    assert_allclose(out["global_signal_noise_db"], 20 * np.log10(ratio), rtol=1e-13)
+    measure(
+        x.shape,
+        "NumPy second differences and Gaussian MAD normalization",
+        seed=39,
+        numeric=[
+            ("row noise sigma", values(out, "noise_sigma"), sigma, 1e-13, 0),
+            (
+                "global noise sigma",
+                out["global_noise_sigma"],
+                np.median(sigma),
+                1e-13,
+                0,
+            ),
+            (
+                "global signal-to-noise ratio",
+                out["global_signal_noise_ratio"],
+                ratio,
+                1e-13,
+                0,
+            ),
+            (
+                "global signal-to-noise dB",
+                out["global_signal_noise_db"],
+                20 * np.log10(ratio),
+                1e-13,
+                0,
+            ),
+        ],
+    )
     smooth = run("spectral_noise_proxy", np.tile(np.arange(10.0), (3, 1)))
     assert smooth["global_noise_sigma"] == 0
     assert_array_equal(smooth["global_signal_noise_ratio_status"], [4])
@@ -315,7 +477,10 @@ def test_noise_proxy_exact_mad_normalization_and_db():
 
 
 @pytest.mark.parametrize("novelty", [False, True])
-def test_true_lof_reuses_native_kernel_and_matches_independent_sklearn(novelty):
+def test_true_lof_reuses_native_kernel_and_matches_independent_sklearn(
+    novelty, measure
+):
+    from sklearn import __version__ as sklearn_version
     from sklearn.neighbors import LocalOutlierFactor
 
     rng = np.random.default_rng(93)
@@ -332,14 +497,20 @@ def test_true_lof_reuses_native_kernel_and_matches_independent_sklearn(novelty):
     expected = (
         -oracle.score_samples(query) if novelty else -oracle.negative_outlier_factor_
     )
-    assert_allclose(values(out, "lof"), expected, rtol=1e-9, atol=1e-9)
+    measure(
+        (query if novelty else train).shape,
+        "sklearn.neighbors.LocalOutlierFactor",
+        seed=93,
+        sklearn_version=sklearn_version,
+        numeric=[("local outlier factors", values(out, "lof"), expected, 1e-9, 1e-9)],
+    )
     assert out["effective_neighbors"] == 7
     degenerate = run("local_density", np.ones((5, 3)))
     assert "lof_values" not in degenerate
     assert_array_equal(degenerate["lof_status"], [4] * 5)
 
 
-def test_frozen_pca_reference_exports_no_truncated_full_moments():
+def test_frozen_pca_reference_exports_no_truncated_full_moments(measure):
     rng = np.random.default_rng(12)
     train = rng.normal(size=(20, 8))
     query = rng.normal(size=(5, 8))
@@ -359,10 +530,21 @@ def test_frozen_pca_reference_exports_no_truncated_full_moments():
     eigen = s[:3] ** 2 / (len(train) - 1)
     scores = (query - train.mean(axis=0)) @ vt[:3].T
     q = np.sum((query - train.mean(axis=0) - scores @ vt[:3]) ** 2, axis=1)
-    assert_allclose(first["eigenvalues"].ravel(), eigen, rtol=1e-10)
-    assert_allclose(values(first, "pca_q"), q, rtol=1e-10, atol=1e-12)
-    assert_allclose(
-        values(first, "pca_t2"), np.sum(scores**2 / eigen, axis=1), rtol=1e-10
+    measure(
+        query.shape,
+        "NumPy SVD and held-out projection and reconstruction",
+        seed=12,
+        numeric=[
+            ("component eigenvalues", first["eigenvalues"].ravel(), eigen, 1e-10, 0),
+            ("held-out Q residuals", values(first, "pca_q"), q, 1e-10, 1e-12),
+            (
+                "held-out Hotelling T²",
+                values(first, "pca_t2"),
+                np.sum(scores**2 / eigen, axis=1),
+                1e-10,
+                0,
+            ),
+        ],
     )
     assert_array_equal(first["exact_full_moments_status"], [6])
     assert not any("moment" in k and k != "exact_full_moments_status" for k in first)
