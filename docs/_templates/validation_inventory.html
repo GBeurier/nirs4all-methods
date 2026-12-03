@@ -17,24 +17,32 @@
 {% set rows = validation_inventory | map(attribute="rows") | sum(start=[]) %}
 {% set failed = rows | selectattr("status_id", "equalto", "failed") | list %}
 {% set passed = rows | selectattr("status_id", "equalto", "validated") | list %}
+{% set partial = rows | selectattr("status_id", "equalto", "partial") | list %}
 {% set pending = rows | selectattr("status_id", "equalto", "pending") | list %}
 {% macro indicator(state, label) %}<span class="n4-validation-led is-{{ state }}" role="img" title="{{ label | e }}" aria-label="{{ label | e }}"><span aria-hidden="true">{{ marks[state] }}</span></span>{% endmacro %}
-{% set marks = {"pass":"✓", "fail":"×", "pending":"·", "caveat":"≈", "na":"–"} %}
+{% set marks = {"pass":"✓", "fail":"×", "pending":"·", "caveat":"≈", "partial":"◐", "na":"–"} %}
 <div class="n4-validation-totals" data-evidence-mode="native">
   <span>{{ indicator("pass", "Validated Native profiles") }} <strong>{{ passed | length }}</strong> validated in Native profiles</span>
+  <span>{{ indicator("partial", "Partially validated") }} <strong>{{ partial | length }}</strong> partially validated</span>
   <span>{{ indicator("pending", "Pending") }} <strong>{{ pending | length }}</strong> pending</span>
   <span>{{ indicator("fail", "Failed") }} <strong>{{ failed | length }}</strong> failed</span>
   <a href="{{ pathto('benchmarks/methodology') }}#native-and-n4a">Native and n4a evidence ↗</a>
 </div>
+{% if partial %}<details class="n4-validation-failures" data-evidence-mode="native" open><summary>Partially validated ({{ partial | length }})</summary>
+<ul>{% for row in partial %}<li><a href="{{ (row.first_failure or row.documentation) | e }}">{{ row.name | e }}</a> · {{ row.reason | e }}</li>{% endfor %}</ul></details>{% endif %}
 {% if failed %}<details class="n4-validation-failures" data-evidence-mode="native"><summary>Failed validation ({{ failed | length }})</summary>
 <ul>{% for row in failed %}<li><a href="{{ (row.first_failure or row.documentation) | e }}">{{ row.name | e }}</a> · {{ row.reason | e }}</li>{% endfor %}</ul></details>{% endif %}
 {% set sdk_passed = rows | selectattr('cells.n4a.state', 'equalto', 'pass') | list %}
+{% set sdk_partial = rows | selectattr('cells.n4a.state', 'equalto', 'partial') | list %}
 {% set sdk_failed = rows | selectattr('cells.n4a.state', 'equalto', 'fail') | list %}
 <div class="n4-validation-totals" data-evidence-mode="n4a" hidden>
   <span>{{ indicator("pass", "Passed SDK evidence") }} <strong>{{ sdk_passed | length }}</strong> with passing SDK evidence</span>
-  <span>{{ indicator("pending", "Pending SDK evidence") }} <strong>{{ (rows | length) - (sdk_passed | length) - (sdk_failed | length) }}</strong> pending</span>
+  <span>{{ indicator("partial", "Partially validated") }} <strong>{{ sdk_partial | length }}</strong> partially validated</span>
+  <span>{{ indicator("pending", "Pending SDK evidence") }} <strong>{{ (rows | length) - (sdk_passed | length) - (sdk_partial | length) - (sdk_failed | length) }}</strong> pending</span>
   <span>{{ indicator("fail", "Failed SDK evidence") }} <strong>{{ sdk_failed | length }}</strong> failed</span>
 </div>
+{% if sdk_partial %}<details class="n4-validation-failures" data-evidence-mode="n4a" hidden open><summary>Partially validated SDK profiles ({{ sdk_partial | length }})</summary>
+<ul>{% for row in sdk_partial %}<li><a href="{{ (row.sdk_first_failure or row.documentation) | e }}">{{ row.name | e }}</a> · {{ row.cells.n4a.detail | e }}</li>{% endfor %}</ul></details>{% endif %}
 {% if sdk_failed %}<details class="n4-validation-failures" data-evidence-mode="n4a" hidden><summary>Failed SDK comparisons ({{ sdk_failed | length }})</summary>
 <ul>{% for row in sdk_failed %}<li><a href="{{ (row.sdk_first_failure or row.documentation) | e }}">{{ row.name | e }}</a> · {{ row.sdk_failed_scenarios }} failed {{ 'scenario' if row.sdk_failed_scenarios == 1 else 'scenarios' }}</li>{% endfor %}</ul></details>{% endif %}
 <div class="n4-validation-controls">
@@ -44,9 +52,9 @@
   </div>
   <label>Method <input type="search" id="validation-search" placeholder="Name, path, or family"></label>
   <label>Type <select id="validation-category"><option value="">All types</option>{% for group in validation_inventory if group.rows %}<option>{{ group.name | e }}</option>{% endfor %}</select></label>
-  <label>Status <select id="validation-status"><option value="">All results</option><option value="validated">Validated</option><option value="pending">Pending</option><option value="failed">Failed</option></select></label>
+  <label>Status <select id="validation-status"><option value="">All results</option><option value="validated">Validated</option><option value="partial">Partially validated</option><option value="pending">Pending</option><option value="failed">Failed</option></select></label>
   <span class="n4-validation-legend" aria-label="Validation legend">
-    {{ indicator("pass", "Passed") }} Pass {{ indicator("fail", "Failed") }} Fail {{ indicator("caveat", "Caveat") }} Caveat {{ indicator("pending", "Pending") }} Pending {{ indicator("na", "Not applicable") }} N/A
+    {{ indicator("pass", "Passed") }} Pass {{ indicator("fail", "Failed") }} Fail {{ indicator("partial", "Partially validated") }} Partial {{ indicator("caveat", "Limited comparison") }} Limited comparison {{ indicator("pending", "Pending") }} Pending {{ indicator("na", "Not applicable") }} N/A
   </span>
 </div>
 <p id="validation-count" role="status">{{ rows | length }} methods</p>
@@ -58,9 +66,9 @@
 {% for key, short, name in sdk_validation_routes %}<th scope="col" data-evidence-mode="n4a" hidden><abbr title="{{ name | e }}">{{ short }}</abbr></th>{% endfor %}</tr></thead>
 {% for group in validation_inventory if group.rows %}<tbody data-category="{{ group.name | e }}">
 <tr class="n4-validation-group"><th scope="rowgroup" colspan="{{ 2 + validation_routes | length }}" data-native-span="{{ 2 + validation_routes | length }}" data-n4a-span="{{ 2 + sdk_validation_routes | length }}">{{ group.name | e }} <small>{{ group.rows | length }}</small></th></tr>
-{% for row in group.rows %}<tr data-status="{{ row.status_id }}" data-sdk-status="{{ {"pass":"validated", "fail":"failed"}.get(row.cells.n4a.state, "pending") }}" data-search="{{ (row.id ~ ' ' ~ row.name ~ ' ' ~ row.family) | e }}">
+{% for row in group.rows %}<tr data-status="{{ row.status_id }}" data-sdk-status="{{ {"pass":"validated", "partial":"partial", "fail":"failed"}.get(row.cells.n4a.state, "pending") }}" data-search="{{ (row.id ~ ' ' ~ row.name ~ ' ' ~ row.family) | e }}">
 <th scope="row"><a href="{{ row.documentation | e }}" title="{{ row.id | e }}">{{ row.name | e }}</a><small>{{ row.family | e }}</small></th>
-<td data-evidence-mode="native">{{ indicator({"validated":"pass", "pending":"pending", "failed":"fail"}[row.status_id], row.status ~ " · " ~ row.reason) }}</td>
+<td data-evidence-mode="native">{{ indicator({"validated":"pass", "partial":"partial", "pending":"pending", "failed":"fail"}[row.status_id], row.status ~ " · " ~ row.reason) }}</td>
 {% for key, short, name in validation_routes %}<td data-evidence-mode="native">{{ indicator(row.cells[key].state, name ~ " · " ~ row.cells[key].detail) }}</td>{% endfor %}
 <td data-evidence-mode="n4a" hidden>{{ indicator(row.cells.n4a.state, row.cells.n4a.detail) }}</td>
 {% for key, short, name in sdk_validation_routes %}<td data-evidence-mode="n4a" hidden>{{ indicator(row.cells[key].state, row.cells[key].detail) }}</td>{% endfor %}

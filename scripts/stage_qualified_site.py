@@ -46,7 +46,7 @@ def validate_site(root: Path, revision: str) -> None:
         or catalog["status"] != "qualified"
         or catalog["release_gate_errors"]
         or catalog["catalog_method_count"] != total
-        or any(method["validation"]["status"] != "validated" for method in methods.values())
+        or any(method["validation"]["status"] not in {"validated", "partial"} for method in methods.values())
         or coverage["errors"]
         or coverage["missing_methods"]
         or coverage["qualified_method_count"] != total

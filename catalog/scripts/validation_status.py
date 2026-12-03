@@ -171,7 +171,12 @@ def method_validation(declaration: dict, cells: list[dict], accepted: bool) -> d
         for row in cells
         if row.get("required", True) and row["status"] in REQUIRED_FAILURES
     ]
-    if failed:
+    if (failed and accepted and supported and required <= passed_profiles
+            and all(row.get("reviewed_limit") for row in failed)
+            and any(row.get("direct_native_reference") and row["status"] == "pass" for row in references)):
+        status = "partial"
+        reason = " ".join(dict.fromkeys(row["reviewed_limit"] for row in failed))
+    elif failed:
         status = "failed"
         reason = (
             "At least one recorded comparison fell outside its tolerance."

@@ -192,7 +192,11 @@ def presentation(docs, raw, key, companions=None):
             catalog_validation = (catalog_report[0].get("validation_summary") if catalog_report else None)
             if catalog_validation and qualification_passed(companions):
                 validated = catalog_validation["by_status"].get("validated", 0)
-                data["caption"] += f" · {validated}/{total} validated for the tested settings · {result}"
+                partial = catalog_validation["by_status"].get("partial", 0)
+                data["caption"] += f" · {validated}/{total} validated for the tested settings"
+                if partial:
+                    data["caption"] += f" · {partial} partially validated"
+                data["caption"] += f" · {result}"
             elif catalog_report:
                 direct = sum(bool(method.get("direct_native_reference")) for method in catalog_report[0]["methods"].values())
                 data["caption"] += f" · {direct} methods with direct C++ reference comparisons · {result}"

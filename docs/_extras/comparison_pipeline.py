@@ -18,7 +18,14 @@ def configure_pipeline_preview(views):
             method_id = method["id"]
             method["pipelineReplay"] = "pipeline-replay.html?" + urlencode({"method": method_id})
             if method_id in cases:
-                method["pipelineScenarios"] = cases[method_id]["scenarios"]
+                scenarios = method["pipelineScenarios"] = cases[method_id]["scenarios"]
+                failures = [scenario for scenario in scenarios if (scenario.get("native") or {}).get("referenceCheck") == "fail"]
+                if (failures and all(scenario.get("reviewedLimit") for scenario in failures)
+                        and any((scenario.get("native") or {}).get("referenceCheck") == "pass" for scenario in scenarios)):
+                    method["pipelineValidation"] = {
+                        "status": "partial",
+                        "reason": " ".join(dict.fromkeys(scenario["reviewedLimit"] for scenario in failures)),
+                    }
     return root
 
 

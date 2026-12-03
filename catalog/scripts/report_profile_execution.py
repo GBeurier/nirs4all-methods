@@ -103,6 +103,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         else ["No matching release gate report"]
     )
     registry_checks = gate.get("registry_checks", {}) if gate_match else {}
+    reviewed_limits = gate.get("reviewed_numerical_limits", {}) if gate_match else {}
     artifacts = {}
     observations: dict[str, list[dict[str, Any]]] = defaultdict(list)
     registry_checked = False
@@ -213,6 +214,9 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                         else None,
                         "test": row.get("test"),
                         "recorded_status": row["status"],
+                        "reviewed_limit": (reviewed_limits.get(scenario_id)
+                                           if name in {SPECTRAL, "family-evidence-v1.json"} and scenario_id in direct
+                                           else None),
                         "status": status,
                         "reason": row.get("reason"),
                         "failures": row.get("failures", []),
@@ -341,9 +345,9 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         missing_bindings = sorted(REQUIRED_BINDINGS - binding_variants[identifier])
         if failed_bindings and validation["status"] != "failed":
             validation.update(status="failed", reason=f"Binding checks failed: {', '.join(failed_bindings)}.")
-        elif missing_bindings and validation["status"] == "validated":
+        elif missing_bindings and validation["status"] in {"validated", "partial"}:
             validation.update(status="pending", reason="Binding conformance is incomplete.")
-        elif (validation["status"] == "validated" and validation["category"] == "reproducible_reference"
+        elif (validation["status"] in {"validated", "partial"} and validation["category"] == "reproducible_reference"
               and not native_reference):
             validation.update(status="pending", reason="The direct native C ABI comparison against the external reference is missing.")
         validation["variants"] = sorted(set(validation["variants"]) | binding_variants[identifier])
@@ -370,7 +374,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
     }
     qualified = (
         eligible == catalog.keys() == passing_methods
-        and all(row["status"] == "validated" for row in validation)
+        and all(row["status"] in {"validated", "partial"} for row in validation)
         and not errors
         and all(
             row["status"] == "matching" and row["source_dirty"] is False

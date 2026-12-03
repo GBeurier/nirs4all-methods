@@ -112,6 +112,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
 from benchmarks.cross_binding.synthetic_registry_campaign import (
     REPORT as SYNTHETIC_ARTIFACT,
 )
+from benchmarks.cross_binding.validation_limits import native_numerical_limit
 from benchmarks.parity_timing._comparator import reference_parity, rmse
 from benchmarks.parity_timing.registry import method_names
 from catalog.scripts.validation_status import reviewed_replay_id
@@ -451,7 +452,7 @@ def _live_spectral_receipts(
             if row["status"] != ("pass" if native_passed else "fail"):
                 raise ValueError("Spectral verdict disagrees with the native comparison")
             valid.append(case)
-            if not native_passed and row["method"] == BEADS:
+            if not native_passed and row["method"] == BEADS and not native_numerical_limit(row):
                 issues.extend(
                     f"{case}: {edge['left']} exceeds the tolerance against {edge['right']}"
                     for edge in row["comparisons"]
@@ -520,6 +521,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
     variant_endpoints: dict[str, set[str]] = {operand: set() for operand in VARIANT_SLOTS.values()}
     registry_checks: dict[str, dict] = {}
     family_reference_check: dict = {}
+    reviewed_limits: dict[str, str] = {}
     reference_metadata = json.loads((REPO / "docs/_extras/method_truth_sources.json").read_bytes())["methods"]
     for filename in FILES:
         path = directory / filename
@@ -565,6 +567,10 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
             qualified.update(_reviewed_native_replays(rows, crosswalk))
             direct, spectral_issues = _live_spectral_receipts(directory, rows, revision, portable_digest)
             errors.extend(f"live-spectral-v1.json: {issue}" for issue in spectral_issues)
+            if not spectral_issues:
+                reviewed_limits.update((row["scenario"]["id"], limit) for row in rows
+                                       if row.get("scenario", {}).get("id") in direct
+                                       and (limit := native_numerical_limit(row)))
             family_reference_check = {
                 "sha256": hashlib.sha256(raw).hexdigest(),
                 "direct_reference_scenario_ids": direct,
@@ -637,7 +643,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
                             and row.get("profile_id") != ADJUSTMENT_PROFILE
                             and (status == "pass" or row.get("source_kind") == "analytic_original")):
                         qualified.add(method)
-                else:
+                elif scenario not in reviewed_limits or filename != "family-evidence-v1.json":
                     errors.append(f"{filename}: {method}/{scenario}: {status}")
             refs = list(row.get("scenario", {}).get("inputs", {}).values())
             for operand in row.get("operands", {}).values():
@@ -687,6 +693,10 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
             spectral_check = {"sha256": hashlib.sha256(raw).hexdigest(),
                               "direct_reference_scenario_ids": direct}
             errors.extend(f"live-spectral-v1.json: {issue}" for issue in issues)
+            if not issues:
+                reviewed_limits.update((row["scenario"]["id"], limit) for row in rows
+                                       if row["scenario"]["id"] in direct
+                                       and (limit := native_numerical_limit(row)))
         else:
             errors.append("live-spectral-v1.json: spectral probe digest differs from the local build")
 
@@ -759,6 +769,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
         "registry_checks": registry_checks,
         "spectral_check": spectral_check,
         "family_reference_check": family_reference_check,
+        "reviewed_numerical_limits": reviewed_limits,
         "binding_check": binding_check,
         "dedicated_check": dedicated_check,
         "registry_variant_check": native_variant_check,

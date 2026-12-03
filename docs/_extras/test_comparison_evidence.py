@@ -571,14 +571,20 @@ def test_registry_cpu_builds_keep_the_python_binding_label():
     view = {"methods": [method], "scenarioCount": 0}
     portable = {"language": "Python", "build_slot": "dev-release", "requested_threads": 1, "status": "measured"}
     operands = {"dev-release@1": portable, "blas-on@1": {**portable, "build_slot": "blas-on"}}
-    cell = {"catalog_id": "example", "method": "test", "canonical_reference_operand": None,
-            "same_input_native_build_parity": [], "status": "pass", "operands": operands,
+    reference = {"status": "measured", "language": "R"}
+    edge = {"left": "blas-on@1", "status": "pass", "metric": "max_absolute_delta", "value": 0, "tolerance": 1e-12}
+    cell = {"catalog_id": "example", "method": "test", "canonical_reference_operand": {"backend": "ref_r_pls", **reference},
+            "canonical_reference_comparisons": [{**edge, "metric": "rmse_rel", "value": 1e-15, "tolerance": 1e-6}],
+            "same_input_native_build_parity": [edge], "status": "pass", "operands": operands,
             "scenario": {"id": "fixed", "rows": 42, "features": 13}}
     add_registry_variants(view, {"native_baseline": "dev-release@1", "cells": [cell]})
     scenario = method["scenarios"][0]
     assert scenario["native"]["language"] == "Python"
     assert scenario["native"]["name"] == "Methods Python · Portable · 1 thread"
     assert scenario["variants"][0]["language"] == "Python"
+    assert scenario["variants"][0]["nativeDelta"]["value"] == 0
+    assert scenario["variants"][0]["referenceDelta"]["value"] == 1e-15
+
 
 def test_timing_provenance_requires_local_or_labeled_historical_hardware(monkeypatch):
     from comparison_hardware import timing_hardware

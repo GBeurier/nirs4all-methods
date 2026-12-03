@@ -32,7 +32,7 @@
 .n4-validation-led { display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1px solid #cbd5e1; border-radius: 50%; color: #526977; font: 700 10px/1 system-ui; }
 .n4-validation-led.is-pass { background: #d3eee3; border-color: #a4d5c7; color: #08695b; }
 .n4-validation-led.is-fail { background: #fae0e4; border-color: #efb4b8; color: #a2293c; }
-.n4-validation-led.is-caveat { background: #f8ead2; border-color: #eac08b; color: #825110; }
+.n4-validation-led.is-partial, .n4-validation-led.is-caveat { background: #f8ead2; border-color: #eac08b; color: #825110; }
 .n4-validation-led.is-na { border-color: transparent; }
 @media (max-width: 600px) { .n4-validation-scroll { max-height: 67vh; } }
 .n4-validation [hidden] { display: none !important; }

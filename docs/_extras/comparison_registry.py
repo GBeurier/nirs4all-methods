@@ -106,6 +106,16 @@ def _annotate_recorded_references(measurements, diagnostics):
             operand["symbol"] = match[1]
 
 
+def _aligned_output_tolerance(comparison, value):
+    tolerance = comparison.get("tolerance") if comparison else None
+    if tolerance is None or value is None:
+        return None
+    bound = "minimum" if comparison.get("direction") == "higher_is_better" else "maximum"
+    if (value >= tolerance if bound == "minimum" else value <= tolerance):
+        return {"tolerance": tolerance, "acceptance": bound}
+    return None
+
+
 def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_reference=None):
     if evidence["schema_version"] != 1:
         raise ValueError("Unsupported registry evidence schema")
@@ -148,6 +158,8 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
             and edge.get("value") is not None
             for edge in cell["comparisons"]
         ) else None
+        reference_policy = next((edge for edge in cell["comparisons"]
+                                 if canonical and edge["left"] == native_key and edge.get("right") == canonical), None)
         for comp in cell["comparisons"]:
             row = measurements[comp["left"]]
             row["note"] = " · ".join(filter(None, [row["note"], comp.get("reason")]))
@@ -173,12 +185,25 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
                         tolerance=comp.get("tolerance"),
                         acceptance="minimum" if comp.get("direction") == "higher_is_better" else "maximum",
                     )
+                if (field == "referenceDelta" and row.get("referenceCheck") == "informational" and reference_policy
+                        and reference_policy["metric"] == comp["metric"] and (bound := _aligned_output_tolerance(reference_policy, comp["value"]))):
+                    row["referenceCheck"] = "pass"
+                    row[field].update(bound)
+                    row["note"] += " · Output agrees within the recorded reference tolerance on this input."
         pairs = compare_third_party_outputs(evidence_dir, cell) if evidence_dir is not None else []
         for pair in pairs:
             row = measurements[pair["left"]]
             if pair["right"] == canonical and "referenceDelta" not in row:
-                row["referenceDelta"] = pair["difference"]
-                row["referenceCheck"] = "informational"
+                difference = row["referenceDelta"] = dict(pair["difference"])
+                policy_metric = {"relative RMSE": "rmse_rel", "Jaccard overlap": "jaccard_overlap"}.get(difference["metric"])
+                if (reference_policy and policy_metric == reference_policy["metric"]
+                        and (bound := _aligned_output_tolerance(reference_policy, difference["value"]))):
+                    row["referenceCheck"] = "pass"
+                    difference.update(bound)
+                    row["note"] += " · Output agrees within the recorded reference tolerance on this input."
+                else:
+                    row["referenceCheck"] = "informational"
+                    row["note"] += " · Separate protocol or comparison without a compatible acceptance rule."
         names = {key: record["name"] for key, record in measurements.items()}
         for operand, name in names.items():
             if sum(value == name for value in names.values()) > 1:
@@ -247,15 +272,15 @@ def add_registry_variants(view, evidence):
                    else {"status": operand["status"], "language": "Python"})
             measurements[key] = {**row, "name": label, "implementationType": "build"}
         reference = cell["canonical_reference_operand"]
-        edges = cell["canonical_reference_comparisons"] if reference else cell["same_input_native_build_parity"]
-        field = "reference" if reference else "native"
-        for edge in edges:
-            row = measurements[edge["left"]]
-            row[field + "Check"] = check_outcome(edge["status"])
-            if edge.get("value") is not None:
-                metric = "Jaccard overlap" if edge["metric"] == "jaccard_overlap" else edge["metric"]
-                row[field + "Delta"] = {"value": edge["value"], "metric": metric, "tolerance": edge["tolerance"],
-                                        "acceptance": "minimum" if metric == "Jaccard overlap" else "maximum"}
+        for field, edges in (("native", cell["same_input_native_build_parity"]),
+                             ("reference", cell["canonical_reference_comparisons"])):
+            for edge in edges:
+                row = measurements[edge["left"]]
+                row[field + "Check"] = check_outcome(edge["status"])
+                if edge.get("value") is not None:
+                    metric = "Jaccard overlap" if edge["metric"] == "jaccard_overlap" else edge["metric"]
+                    row[field + "Delta"] = {"value": edge["value"], "metric": metric, "tolerance": edge["tolerance"],
+                                            "acceptance": "minimum" if metric == "Jaccard overlap" else "maximum"}
         case = cell["scenario"]
         baseline = evidence["native_baseline"]
         method["scenarios"].append({

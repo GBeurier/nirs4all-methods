@@ -19,6 +19,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archive,
     write_json,
 )
+from benchmarks.cross_binding.validation_limits import SDK_LIMITS
 from benchmarks.parity_timing._comparator import align_outputs, reference_parity, rmse
 
 REFERENCE_PACKAGES = {
@@ -519,6 +520,35 @@ def verify_preview_predictions(stage, catalog, sdk, node, executor):
         pass
 
 
+def verify_sdk_numerical_limits(stage, catalog, sdk, node):
+    for (method, identifier), limit in SDK_LIMITS.items():
+        if method not in catalog:
+            continue
+        entry = catalog[method]
+        case = next((case for case in entry["cases"] if case["id"] == identifier), None)
+        if not case:
+            continue
+        scenario = next(scenario for scenario in entry["scenarios"] if scenario["id"] == identifier)
+        scenario.pop("reviewedLimit", None)
+        case.pop("reviewedLimit", None)
+        if case["comparison"]["status"] != "fail":
+            continue
+        digest, operator, versions, params, ref_params, atol, bound, note = limit
+        binding, reference = (read_archive(stage / case[key], sdk, node) for key in ("native", "reference"))
+        b_node, r_node = (row["recipe"]["pipeline"][0] for row in (binding, reference))
+        if (binding["datasetSha256"] != digest or reference["datasetSha256"] != digest
+                or b_node["params"] != params or r_node["operator"] != operator or r_node["params"] != ref_params
+                or any(reference["run"]["runtime"].get(key) != value for key, value in versions.items())):
+            continue
+        receipt = json.loads((stage / method / "comparison-index.json").read_bytes())
+        recorded = next(item for item in receipt["cases"] if item["id"] == identifier)
+        verdict, replay = spectral_pair(stage / method, method, recorded, sdk, node)
+        if verdict["native"]["referenceDelta"] != scenario["native"]["referenceDelta"] or replay["comparison"] != case["comparison"]:
+            raise ValueError(f"{method}/{identifier}: reviewed run disagrees with its archived spectra")
+        if replay["tolerance"] == atol and atol < replay["comparison"]["value"] <= bound:
+            case["reviewedLimit"] = scenario["reviewedLimit"] = note
+
+
 def stage_local_timings(stage, catalog, machine, sdk, node, executor):
     """Project full SDK call times with explicitly supplied local host provenance."""
     def measure(job):
@@ -603,6 +633,7 @@ def main():
                     entry["cases"].append(item)
                     cases.append(case)
                 write_json(receipt_path, {"method_id": method, "cases": cases})
+        verify_sdk_numerical_limits(stage, catalog, args.core_sdk, args.node)
         if args.timing_machine:
             stage_local_timings(stage, catalog, args.timing_machine, args.core_sdk, args.node, executor)
         write_json(index, catalog)

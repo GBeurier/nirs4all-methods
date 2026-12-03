@@ -13,6 +13,7 @@ CATEGORIES = {
 STATUSES = {
     "validated": "Validated for the tested settings",
     "failed": "Validation failed",
+    "partial": "Partially validated",
     "pending": "Validation pending",
 }
 
@@ -79,9 +80,11 @@ def _reference_led(method, native):
         if case.get("reference") is None:
             continue
         check = row.get("referenceCheck")
-        if check == "fail":
+        if check == "fail" and method["validation"]["status"] != "partial":
             return _led("fail", f"Outside tolerance · {case['label']}")
         checks.append(check)
+    if "pass" in checks and "fail" in checks:
+        return _led("partial", method["validation"]["reason"])
     return _measurement_led(checks, "Direct native versus independent reference")
 
 
@@ -130,21 +133,30 @@ def _matrix_cells(method, report):
                  for case in scenarios for row in case.get("libraries", ())]
         variants = [row.get("nativeCheck") for case in scenarios for row in case.get("variants", ())
                     if row.get("implementationType") == "build"
-                    and ((prefix and case.get("native")) or id(case) in direct_cases)]
+                    if row.get("nativeCheck") not in {None, "unavailable"}]
         cells[f"{prefix}third_party"] = _measurement_led(tiers, f"{scope} third-party comparisons")
         if cells[f"{prefix}third_party"]["state"] == "caveat" and any(
             row.get("externalWarning") for case in scenarios for row in case.get("libraries", ())
         ):
             cells[f"{prefix}third_party"] = _led("caveat", f"{scope} external warning · different protocols")
-        cells[f"{prefix}variants"] = _measurement_led(variants, f"{scope} CPU variants")
+        cells[f"{prefix}variants"] = (_measurement_led(variants, f"{scope} CPU variants") if variants
+                                      else _led("pending", f"{scope} · no compute variant result recorded"))
     sdk = [(case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")]
-    cells["n4a"] = _sdk_qualification_led(sdk, "Recorded SDK scenarios")
-    cells["sdk_reference"] = _sdk_qualification_led(sdk, "Independent SDK reference")
+    qualification = method.get("pipelineValidation")
+    partial = qualification and qualification["status"] == "partial"
+    cells["n4a"] = (_led("partial", qualification["reason"]) if partial
+                     else _sdk_qualification_led(sdk, "Recorded SDK scenarios"))
+    cells["sdk_reference"] = (_led("na", "Original method · the SDK result is checked against an analytical or execution control")
+                              if method["validation"]["category"] == "original"
+                              else cells["n4a"] if partial else _sdk_qualification_led(sdk, "Independent SDK reference"))
     for route, language in (("sdk_python", "Python"), ("sdk_r", "R"), ("sdk_wasm", "JavaScript")):
         checks = [row.get("nativeCheck") or row.get("referenceCheck") for case in pipeline
                   for row in [case.get("native") or {}, *case.get("variants", ())]
                   if row.get("language") == language]
-        cells[route] = _sdk_qualification_led(checks, f"{language} SDK")
+        rows = [case for case in pipeline if (case.get("native") or {}).get("language") == language
+                and case["native"].get("referenceCheck") == "fail"]
+        cells[route] = (_led("partial", qualification["reason"]) if partial and rows and all(case.get("reviewedLimit") for case in rows)
+                        else _sdk_qualification_led(checks, f"{language} SDK"))
     return cells
 
 
