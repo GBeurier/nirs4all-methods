@@ -10,9 +10,13 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.pca_monitor` · _C
 
 **Signature:** [`pca_monitor(reference: ArrayLike, monitored: ArrayLike, max_components: int, n_folds: int, *, alpha: float = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L594)
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R (source-verified):** [`pca_monitor(reference, monitored, max_components, n_folds, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`pca_monitor(reference, monitored, max_components, n_folds, alpha)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pca_monitor.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

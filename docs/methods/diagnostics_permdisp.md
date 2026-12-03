@@ -10,9 +10,13 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.permdisp` · _Cata
 
 **Signature:** [`permdisp(x: ArrayLike, groups: ArrayLike, *, permutations: int = 0, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L546)
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R (source-verified):** [`permdisp(x, groups, permutations = 0L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`permdisp(x, groups, permutations, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/permdisp.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 
