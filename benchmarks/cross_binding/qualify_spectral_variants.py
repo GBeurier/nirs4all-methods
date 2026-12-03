@@ -20,14 +20,19 @@ from benchmarks.cross_binding.qualify_compute_variants import (
 from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array, timing
 from benchmarks.cross_binding.replay_evidence import read_output, replay
 from benchmarks.cross_binding.spectral_estimator_probe import (
-    EPO_SYMBOL,
+    ENCODER_METHOD,
+    EPO_METHOD,
     SOURCE,
     SYMBOL,
     TIMING_SCOPE,
     find_probe,
     probe_transform,
+    transform_symbol,
 )
-from benchmarks.cross_binding.spectral_live_evidence import canonical_scores
+from benchmarks.cross_binding.spectral_live_evidence import (
+    canonical_scores,
+    gram_matrix,
+)
 
 ARTIFACT = "spectral-cpu-variants-evidence-v1.json"
 PRESETS = ("dev-release", "blas-on", "omp-on", "blas-omp")
@@ -103,11 +108,11 @@ def qualify(case: dict, source: Path, out: Path, builds: dict, samples: int) -> 
     evaluation_target = inputs.get("y_eval")
     for key, build in builds.items():
         metadata = build["metadata"].copy()
+        metadata["symbol"] = transform_symbol(method, inputs)
         threads = metadata["effective_threads"]
-        if evaluation_target is not None:
+        if method == EPO_METHOD and evaluation_target is not None:
             # The dedicated EPO lifecycle has no context-level thread control.
             del metadata["effective_threads"]
-            metadata["symbol"] = EPO_SYMBOL
             threads = None
         try:
             elapsed = []
@@ -125,6 +130,7 @@ def qualify(case: dict, source: Path, out: Path, builds: dict, samples: int) -> 
                     inputs.get("axis"),
                     output_axis,
                     evaluation_target,
+                    target_domain=inputs.get("X_target"),
                     env=build["env"],
                     threads=threads,
                 )
@@ -133,6 +139,8 @@ def qualify(case: dict, source: Path, out: Path, builds: dict, samples: int) -> 
                 values, axis = values
             if method.endswith(("_pca", "_svd")):
                 values = canonical_scores(values)
+            if method == ENCODER_METHOD and scenario["parameters"]["kind"] == 0:
+                values = gram_matrix(values)
             operand = {
                 **metadata,
                 "status": "measured",
