@@ -3,6 +3,9 @@
 
 import numpy as np
 import pytest
+import scipy
+import sklearn
+from _reference_measurements import absolute_error, exact_mismatch, record_reference
 from n4m import roles
 from scipy.interpolate import interp1d
 from sklearn.preprocessing import KBinsDiscretizer
@@ -13,12 +16,20 @@ from sklearn.preprocessing import KBinsDiscretizer
     ((5, 11), 4, -1),
     ((2, 8), 3, 25),
 ])
-def test_crop_numpy(shape, start, end):
+def test_crop_numpy(shape, start, end, record_property):
     rows, cols = shape
     full = (np.arange(rows * 2 * cols, dtype=np.float64).reshape(rows, 2 * cols) - 7) ** 3
     x = full[:, ::2]
     expected = x[:, start:None if end == -1 else end]
     actual = roles.CropTransformer(start=start, end=end).fit(x).transform(x)
+    record_reference(
+        record_property,
+        f"Crop columns {start}:{end}",
+        x,
+        "NumPy column slicing",
+        f"NumPy {np.__version__}",
+        [exact_mismatch("unequal cropped values", actual, expected)],
+    )
     np.testing.assert_array_equal(actual, expected)
 
 
@@ -27,11 +38,19 @@ def test_crop_numpy(shape, start, end):
     ((2, 6), [-2.0, 1.0, 1.5]),
     ((4, 3), [0.0]),
 ])
-def test_range_discretizer_numpy(shape, edges):
+def test_range_discretizer_numpy(shape, edges, record_property):
     probes = np.r_[np.nextafter(edges, -np.inf), edges, np.nextafter(edges, np.inf), -100, 100]
     x = np.resize(probes, shape)
     expected = np.digitize(x, edges, right=False)
     actual = roles.RangeDiscretizer(edges=edges).fit(x).transform(x)
+    record_reference(
+        record_property,
+        f"Range discretization with {len(edges)} edges",
+        x,
+        "numpy.digitize (right=False)",
+        f"NumPy {np.__version__}",
+        [exact_mismatch("unequal bin assignments", actual, expected)],
+    )
     np.testing.assert_array_equal(actual, expected)
 
 
@@ -41,7 +60,7 @@ def test_range_discretizer_numpy(shape, edges):
     (19, 3, 4, "quantile"),
     (24, 5, 6, "quantile"),
 ])
-def test_kbins_discretizer_sklearn(rows, cols, bins, strategy):
+def test_kbins_discretizer_sklearn(rows, cols, bins, strategy, record_property):
     rng = np.random.default_rng(rows + bins)
     train = rng.normal(size=(rows, cols))**3 + np.arange(cols)
     # Quantile fitting must discard the repeated edges of an uneven column.
@@ -60,20 +79,57 @@ def test_kbins_discretizer_sklearn(rows, cols, bins, strategy):
     evaluation = np.vstack((evaluation, [edges[1] for edges in donor.bin_edges_]))
     expected = donor.transform(evaluation)
     actual = roles.IntegerKBinsDiscretizer(n_bins=bins, strategy=strategy).fit(train).transform(evaluation)
+    record_reference(
+        record_property,
+        f"{strategy} ordinal discretization ({bins} requested bins), held-out and edge probes",
+        evaluation,
+        "sklearn.preprocessing.KBinsDiscretizer (ordinal, no subsampling)",
+        f"scikit-learn {sklearn.__version__}; NumPy {np.__version__}",
+        [exact_mismatch("unequal bin assignments", actual, expected)],
+        seed=rows + bins,
+    )
     np.testing.assert_array_equal(actual, expected)
 
 
 @pytest.mark.parametrize("rows,cols,num_samples", [
     (3, 7, 17), (4, 17, 7), (2, 13, 13), (4, 9, -1),
 ])
-def test_resample_transformer_scipy(rows, cols, num_samples):
+def test_resample_transformer_scipy(rows, cols, num_samples, record_property):
     source = np.linspace(0.0, 1.0, cols)
     x = np.cos(np.arange(1, rows + 1)[:, None] * 4.5 * source) + source**3
     actual = roles.ResampleTransformer(num_samples=num_samples).fit(x).transform(x)
     if num_samples in {-1, cols}:
+        record_reference(
+            record_property,
+            f"Resample identity (num_samples={num_samples})",
+            x,
+            "NumPy input array identity",
+            f"NumPy {np.__version__}",
+            [exact_mismatch("unequal identity values", actual, x)],
+        )
         np.testing.assert_array_equal(actual, x)
     else:
         target = np.linspace(0.0, 1.0, num_samples)
         expected = interp1d(source, x, kind="linear", axis=1, assume_sorted=True)(target)
+        endpoints = x[:, [0, -1]]
+        record_reference(
+            record_property,
+            f"Resample columns from {cols} to {num_samples}",
+            x,
+            "scipy.interpolate.interp1d (linear) and original endpoints",
+            f"SciPy {scipy.__version__}; NumPy {np.__version__}",
+            absolute_error(
+                "maximum absolute interpolation error",
+                actual,
+                expected,
+                2e-14 + 2e-14 * np.abs(expected),
+            )
+            + absolute_error(
+                "maximum absolute endpoint error",
+                actual[:, [0, -1]],
+                endpoints,
+                2e-14 + 2e-14 * np.abs(endpoints),
+            ),
+        )
         np.testing.assert_allclose(actual, expected, rtol=2e-14, atol=2e-14)
         np.testing.assert_allclose(actual[:, [0, -1]], x[:, [0, -1]], rtol=2e-14, atol=2e-14)

@@ -10,9 +10,11 @@ converters belong to the SDK host.
 
 from __future__ import annotations
 
+from importlib.metadata import version
+
 import numpy as np
 import pytest
-
+from _reference_measurements import absolute_error, record_reference
 from n4m import N4MError
 from n4m import explain as ex
 
@@ -287,7 +289,7 @@ def _affine_from_predict(predict, n_features):
 
 
 @pytest.mark.parametrize("estimator", ["ridge", "pls"])
-def test_linear_parity_with_shap(estimator):
+def test_linear_parity_with_shap(estimator, record_property):
     shap = pytest.importorskip("shap")
     linear_model = pytest.importorskip("sklearn.linear_model")
     cross_decomposition = pytest.importorskip("sklearn.cross_decomposition")
@@ -304,8 +306,30 @@ def test_linear_parity_with_shap(estimator):
     np.testing.assert_allclose(explained @ B + c, np.reshape(model.predict(explained), (5, -1)), atol=1e-10, rtol=0)
     ours = ex.linear_shap(explained, B, reference=background.mean(axis=0), intercept=c)
     reference = shap.LinearExplainer((B[:, 0], c[0]), background)
-    np.testing.assert_allclose(ours.attributions[:, :, 0], reference.shap_values(explained), atol=1e-10, rtol=0)
-    np.testing.assert_allclose(ours.expected[:, 0], np.ravel(reference.expected_value)[0], atol=1e-10, rtol=0)
+    values = reference.shap_values(explained)
+    expected = np.ravel(reference.expected_value)[0]
+    record_reference(
+        record_property,
+        f"Interventional affine attributions ({estimator})",
+        explained,
+        "shap.LinearExplainer on scikit-learn affine predictors (interventional)",
+        f"SHAP {shap.__version__}; scikit-learn {version('scikit-learn')}",
+        absolute_error(
+            "maximum absolute attribution error",
+            ours.attributions[:, :, 0],
+            values,
+            1e-10,
+        )
+        + absolute_error(
+            "maximum absolute expected value error",
+            ours.expected[:, 0],
+            expected,
+            1e-10,
+        ),
+        seed=11,
+    )
+    np.testing.assert_allclose(ours.attributions[:, :, 0], values, atol=1e-10, rtol=0)
+    np.testing.assert_allclose(ours.expected[:, 0], expected, atol=1e-10, rtol=0)
 
 
 def _sklearn_tree_arrays(trees):
@@ -333,7 +357,7 @@ def _sklearn_tree_arrays(trees):
 
 
 @pytest.mark.parametrize("kind", ["tree", "forest", "gbr"])
-def test_tree_parity_with_shap(kind):
+def test_tree_parity_with_shap(kind, record_property):
     shap = pytest.importorskip("shap")
     tree_mod = pytest.importorskip("sklearn.tree")
     ensemble_mod = pytest.importorskip("sklearn.ensemble")
@@ -359,11 +383,30 @@ def test_tree_parity_with_shap(kind):
     ours = ex.tree_shap(explained, flat)
     np.testing.assert_allclose(ours.predictions[:, 0], model.predict(explained), atol=1e-9, rtol=0)
     reference = shap.TreeExplainer(model, feature_perturbation="tree_path_dependent")
-    np.testing.assert_allclose(ours.attributions[:, :, 0], reference.shap_values(explained), atol=1e-7, rtol=0)
-    np.testing.assert_allclose(ours.expected[:, 0], np.ravel(reference.expected_value)[0], atol=1e-7, rtol=0)
+    values = reference.shap_values(explained)
+    expected = np.ravel(reference.expected_value)[0]
+    record_reference(
+        record_property,
+        f"Path-dependent tree attributions ({kind})",
+        explained,
+        "shap.TreeExplainer (tree_path_dependent) on scikit-learn tree models",
+        f"SHAP {shap.__version__}; scikit-learn {version('scikit-learn')}",
+        absolute_error(
+            "maximum absolute attribution error",
+            ours.attributions[:, :, 0],
+            values,
+            1e-7,
+        )
+        + absolute_error(
+            "maximum absolute expected value error", ours.expected[:, 0], expected, 1e-7
+        ),
+        seed=5,
+    )
+    np.testing.assert_allclose(ours.attributions[:, :, 0], values, atol=1e-7, rtol=0)
+    np.testing.assert_allclose(ours.expected[:, 0], expected, atol=1e-7, rtol=0)
 
 
-def test_permutation_parity_with_shap_permutation_explainer():
+def test_permutation_parity_with_shap_permutation_explainer(record_property):
     shap = pytest.importorskip("shap")
     linear_model = pytest.importorskip("sklearn.linear_model")
     rng = np.random.default_rng(2)
@@ -374,11 +417,31 @@ def test_permutation_parity_with_shap_permutation_explainer():
     masker = shap.maskers.Independent(background, max_samples=len(background))
     reference = shap.PermutationExplainer(model.predict, masker)(explained, max_evals=20 * (2 * 7 + 1))
     # Permutation SHAP is exact for an additive model, whatever the sampled orders.
+    record_reference(
+        record_property,
+        "Permutation attributions for an additive ridge predictor",
+        explained,
+        "shap.PermutationExplainer with shap.maskers.Independent",
+        f"SHAP {shap.__version__}; scikit-learn {version('scikit-learn')}",
+        absolute_error(
+            "maximum absolute attribution error",
+            ours.attributions[:, :, 0],
+            reference.values,
+            1e-9,
+        )
+        + absolute_error(
+            "maximum absolute expected value error",
+            ours.expected[:, 0],
+            reference.base_values,
+            1e-9,
+        ),
+        seed=2,
+    )
     np.testing.assert_allclose(ours.attributions[:, :, 0], reference.values, atol=1e-9, rtol=0)
     np.testing.assert_allclose(ours.expected[:, 0], reference.base_values, atol=1e-9, rtol=0)
 
 
-def test_exact_and_sampled_parity_with_shap_exact_explainer():
+def test_exact_and_sampled_parity_with_shap_exact_explainer(record_property):
     shap = pytest.importorskip("shap")
     rng = np.random.default_rng(4)
 
@@ -399,4 +462,42 @@ def test_exact_and_sampled_parity_with_shap_exact_explainer():
     # Monte-Carlo standard error (statistical tolerance, fixed seed).
     sampled = ex.explain(f, explained, background=background, n_permutations=200, seed=1)
     tolerance = 5.0 * sampled.std_error[:, :, 0] + 1e-9
+    record_reference(
+        record_property,
+        "Exact, fully enumerated kernel and sampled permutation attributions for interactions",
+        explained,
+        "shap.ExactExplainer with shap.maskers.Independent",
+        f"SHAP {shap.__version__}; NumPy {np.__version__}",
+        absolute_error(
+            "maximum absolute exact attribution error",
+            exact.attributions[:, :, 0],
+            reference.values,
+            1e-10,
+        )
+        + absolute_error(
+            "maximum absolute exact expected value error",
+            exact.expected[:, 0],
+            reference.base_values,
+            1e-10,
+        )
+        + absolute_error(
+            "maximum absolute kernel attribution error",
+            kernel.attributions[:, :, 0],
+            reference.values,
+            1e-8,
+        )
+        + absolute_error(
+            "maximum absolute kernel expected value error",
+            kernel.expected[:, 0],
+            reference.base_values,
+            1e-10,
+        )
+        + absolute_error(
+            "maximum absolute sampled permutation attribution error",
+            sampled.attributions[:, :, 0],
+            reference.values,
+            tolerance,
+        ),
+        seed=4,
+    )
     assert np.all(np.abs(sampled.attributions[:, :, 0] - reference.values) <= tolerance)
