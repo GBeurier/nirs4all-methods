@@ -51,11 +51,16 @@ from benchmarks.parity_timing.registry import (
     GprPlsSklearnReference,
     LwPlsSklearnReference,
     MatchedEnsemblePlsRReference,
+    MbPlsEqualBlockNumPyReference,
+    MbPlsMultiblockRReference,
+    O2PlsNumPyReference,
     RidgePlsSklearnReference,
+    RosaNumPyReference,
     SparseSimplsRReference,
     _BoostingPlsRReference,
     _CpplsRReference,
     _KernelPlsKernlabReference,
+    _MirPlsRReference,
     _OplsRoplsReference,
 )
 
@@ -159,6 +164,41 @@ R_LATENT_MODELS = {
         "reference_label": "R pls::simpls.fit on centered successive residuals",
         "settings": ({"n_estimators": 9, "learning_rate": 0.15}, {"n_estimators": 13, "learning_rate": 0.3}),
     },
+    "mb_pls_equal": {
+        "id": "models.multiblock.mb_pls",
+        "binding": "MBPLS",
+        "reference": "numpy_reference.EqualBlockMBPLS",
+        "reference_label": "NumPy calibrated orthogonal projection with equal block scores",
+        "settings": ({"n_blocks": 2}, {"n_blocks": 3}),
+    },
+    "mb_pls_standardized": {
+        "id": "models.multiblock.mb_pls_standardized_simpls",
+        "binding": "MBPLSStandardizedSIMPLS",
+        "reference": "r_reference.StandardizedMBPLS",
+        "reference_label": "R multiblock::mbpls with calibration-only scaling and sqrtnvar block weights",
+        "settings": ({"n_blocks": 2, "standardized": True}, {"n_blocks": 3, "standardized": True}),
+    },
+    "rosa": {
+        "id": "models.multiblock.rosa",
+        "binding": "ROSA",
+        "reference": "numpy_reference.ROSA",
+        "reference_label": "NumPy canonical ROSA block selection and score deflation",
+        "settings": ({"n_blocks": 2}, {"n_blocks": 3}),
+    },
+    "mir_pls": {
+        "id": "models.multiblock.mir_pls",
+        "binding": "MIRPLS",
+        "reference": "r_reference.MIRPLS",
+        "reference_label": "R pls::simpls.fit and regularized inverse regression",
+        "settings": ({}, {}),
+    },
+    "o2pls": {
+        "id": "models.multiblock.o2pls",
+        "binding": "O2PLS",
+        "reference": "numpy_reference.O2PLS",
+        "reference_label": "NumPy joint SVD and orthogonal score correction",
+        "settings": ({"n_x_orthogonal": 1, "n_y_orthogonal": 1}, {"n_x_orthogonal": 1, "n_y_orthogonal": 1}),
+    },
 }
 
 R_LATENT_PACKAGES = {
@@ -168,6 +208,8 @@ R_LATENT_PACKAGES = {
     "r_reference.BaggingPLS": "pls",
     "r_reference.RandomSubspacePLS": "pls",
     "r_reference.BoostingPLS": "pls",
+    "r_reference.StandardizedMBPLS": "multiblock",
+    "r_reference.MIRPLS": "pls",
 }
 
 MATCHED_MODELS = EXTENDED_MODELS | KERNEL_CONTINUUM_MODELS | R_LATENT_MODELS
@@ -197,7 +239,7 @@ SDK_SCENARIOS = (
             method,
             rows,
             features,
-            1,
+            3 if method == "o2pls" else 1,
             components,
             distribution,
             seed,
@@ -219,7 +261,7 @@ SDK_SCENARIOS = (
 )
 
 
-def prediction_recipes(method: str, components: int) -> list[dict]:
+def prediction_recipes(method: str, components: int, features: int) -> list[dict]:
     template = {
         "language": "Python",
         "engine": "legacy",
@@ -238,6 +280,13 @@ def prediction_recipes(method: str, components: int) -> list[dict]:
         params = {"n_components": components, **spec["settings"][components - 1]}
         reference = {"operator": spec["reference"], "params": params}
         binding = {"operator": f"n4m.roles.{spec['binding']}", "params": dict(params)}
+        if "n_blocks" in params:
+            count = params["n_blocks"]
+            width, remainder = divmod(features, count)
+            binding["params"] = {"n_components": components, "blocks": [width] * (count - 1) + [width + remainder]}
+        if method == "o2pls":
+            params["n_predictive"] = params.pop("n_components")
+            binding["params"] = dict(params)
         if method == "ridge_pls":
             binding["params"].update(scale_x=False, scale_y=False)
         if method == "opls":
@@ -332,6 +381,11 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 "r_reference.BaggingPLS": MatchedEnsemblePlsRReference,
                 "r_reference.RandomSubspacePLS": MatchedEnsemblePlsRReference,
                 "r_reference.BoostingPLS": _BoostingPlsRReference,
+                "numpy_reference.EqualBlockMBPLS": MbPlsEqualBlockNumPyReference,
+                "r_reference.StandardizedMBPLS": MbPlsMultiblockRReference,
+                "numpy_reference.ROSA": RosaNumPyReference,
+                "r_reference.MIRPLS": _MirPlsRReference,
+                "numpy_reference.O2PLS": O2PlsNumPyReference,
                 "sklearn_reference.RidgePLS": RidgePlsSklearnReference,
                 "sklearn_reference.WeightedLocalPLS": LwPlsSklearnReference,
                 "sklearn_reference.GaussianProcessPLS": GprPlsSklearnReference,
@@ -384,20 +438,26 @@ def sdk_model(step: dict):
         "n4m.roles.BaggingPLS": roles.BaggingPLS,
         "n4m.roles.RandomSubspacePLS": roles.RandomSubspacePLS,
         "n4m.roles.BoostingPLS": roles.BoostingPLS,
+        "n4m.roles.MBPLS": roles.MBPLS,
+        "n4m.roles.MBPLSStandardizedSIMPLS": roles.MBPLSStandardizedSIMPLS,
+        "n4m.roles.ROSA": roles.ROSA,
+        "n4m.roles.MIRPLS": roles.MIRPLS,
+        "n4m.roles.O2PLS": roles.O2PLS,
     }[operator]
-    return model(**parameters)
+    return model(**{name: value for name, value in parameters.items() if name != "blocks"})
 
 
 class Float64Regressor(RegressorMixin, BaseEstimator):
     """Run both estimators with binary64 arithmetic on the same SDK input."""
 
-    def __init__(self, estimator):
+    def __init__(self, estimator, blocks=None):
         self.estimator = estimator
+        self.blocks = blocks
 
     def fit(self, X, y):
+        fit_inputs = {"blocks": self.blocks} if self.blocks is not None else {}
         self.estimator_ = clone(self.estimator).fit(
-            np.asarray(X, dtype=np.float64), np.asarray(y, dtype=np.float64)
-        )
+            np.asarray(X, dtype=np.float64), np.asarray(y, dtype=np.float64), **fit_inputs)
         return self
 
     def predict(self, X):
@@ -434,7 +494,7 @@ def sdk_predictions(case: str, inputs: dict, recipe: dict) -> dict:
         warnings.simplefilter("always")
         started = perf_counter()
         result = nirs4all.run(
-            [KFold(**folds["params"]), {"model": Float64Regressor(sdk_model(learner))}],
+            [KFold(**folds["params"]), {"model": Float64Regressor(sdk_model(learner), learner["params"].get("blocks"))}],
             data,
             engine=recipe["engine"],
             workspace_path=work,
@@ -510,7 +570,7 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
         for role, suffix in (("fit", "train"), ("evaluate", "eval"))
     }
     runs = []
-    for route in prediction_recipes(scenario.method, scenario.components):
+    for route in prediction_recipes(scenario.method, scenario.components, scenario.features):
         result = sdk_predictions(scenario.id, inputs, route["recipe"])
         receipt = result.pop("engine_receipt")
         elapsed_ms = result.pop("elapsed_ms")
@@ -625,8 +685,8 @@ def reference_identity(symbol: str, runtime: dict) -> tuple[str, str]:
     if symbol == "kernlab_pls_reference.KernelPLS":
         pins = runtime["r_kernel_reference"]
         return "R", f"kernlab {pins['kernlab']} + pls {pins['pls']}"
-    if symbol == "numpy_reference.ContinuumRegression":
-        return "Python", f"witness 1.0 / NumPy {runtime['numpy']}"
+    if symbol.startswith("numpy_reference."):
+        return "Python", f"NumPy {runtime['numpy']}"
     return "Python", runtime["scikit_learn"]
 
 
@@ -809,6 +869,7 @@ def main() -> int:
         case.method
         for case in SDK_SCENARIOS
         if case.method in R_LATENT_MODELS
+        and R_LATENT_MODELS[case.method]["reference"] in R_LATENT_PACKAGES
         and (args.r_latent or case.id in (args.scenario or []))
     }
     if r_methods:
