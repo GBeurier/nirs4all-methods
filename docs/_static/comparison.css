@@ -56,3 +56,9 @@ main { padding-bottom: 32px !important; }
   .top nav { min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 0 10px; }
   .top nav a { padding-block: 4px; white-space: nowrap; }
 }
+
+html[data-replay-embed] body { background: white; }
+html[data-replay-embed] .site-header { display: none; }
+html[data-replay-embed] #pipeline-replay { padding: 8px 14px; }
+html[data-replay-embed] #pipeline-replay h1 { display: none; }
+html[data-replay-embed] #pipeline-replay .intro { padding-top: 0; }

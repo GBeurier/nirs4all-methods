@@ -1,5 +1,6 @@
 """Project registry fit-output evidence, keeping each operand's version and timing."""
 
+import re
 
 from comparison_data import check_outcome, seed_fields
 
@@ -35,6 +36,8 @@ def _operand(key, data):
     if data.get("linkage"):
         name += f' ({data["linkage"]})'
     record = {"name": name, "language": data.get("language", "Unrecorded"), "version": version, "status": data["status"]}
+    if symbol := data.get("fit_symbol") or data.get("predict_symbol") or data.get("symbol"):
+        record["symbol"] = symbol
     notes = [versions.get("reference_profile"), versions.get("runtime"), data.get("reason")]
     if implementation:
         record["implementationType"] = implementation
@@ -51,6 +54,9 @@ def _operand(key, data):
         if timing["unit"] != "ms":
             raise ValueError(f"Unknown timing unit for {key}")
         record.update(milliseconds=timing["value"], statistic=timing["statistic"], samples=timing["sample_count"])
+        record["timingScope"] = timing["scope"]
+        if timing.get("comparability") == "backend-specific boundaries":
+            record["timingComparable"] = False
         notes.append(timing["scope"])
         if timing.get("warmup_included"):
             notes.append("warm-up included")
@@ -75,6 +81,21 @@ def _active_reference(cell, native_key):
     if canonical in candidates:
         return canonical
     return None if native_key == "native_c_abi" else next(iter(candidates), None)
+
+
+def _annotate_recorded_references(measurements, diagnostics):
+    for diagnostic in diagnostics:
+        operand = measurements.get(diagnostic.get("backend"))
+        note = diagnostic.get("note")
+        if not operand or operand["status"] != "measured" or not note:
+            continue
+        operand["note"] = " · ".join(filter(None, (operand.get("note"), note)))
+        package = diagnostic["library"]
+        if package == "scikit-learn":
+            package = "sklearn"
+        pattern = rf"^(?:R |Bioconductor )?({re.escape(package)}(?:::|\.)[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)"
+        if "symbol" not in operand and (match := re.match(pattern, note, flags=re.IGNORECASE)):
+            operand["symbol"] = match[1]
 
 
 def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_reference=None):
@@ -102,6 +123,7 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
             methods[method["id"]] = method
         case = cell["scenario"]
         measurements = {k: _operand(k, data) for k, data in cell["operands"].items()}
+        _annotate_recorded_references(measurements, cell.get("reference_diagnostics", ()))
         standalone = "native_c_abi" in measurements
         native_key = "native_c_abi" if standalone else "registry_pls4all"
         canonical = _active_reference(cell, native_key)

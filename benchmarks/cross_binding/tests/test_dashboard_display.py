@@ -105,7 +105,7 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             reference = card.locator(".n4mc-reference-name")
             symbol = cell["operands"]["sklearn"]["predict_symbol"]
             assert symbol.split("(", 1)[0].split(".")[-1] in reference.inner_text()
-            assert "models.pls.pls_regression" in card.get_by_role("heading").inner_text()
+            assert card.get_by_role("heading").inner_text() == "pls.pls_regression"
             assert card.locator(".n4mc-card-type").inner_text() == "pls regression"
             card.get_by_label("How this reference was tested").click()
             assert symbol in card.locator(".n4mc-reference-help > div").inner_text()
@@ -128,6 +128,8 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             selected = popup.locator(f'option[data-scenario="{cell["scenario"]["id"]}"]').get_attribute("value")
             popup.get_by_label("Scope", exact=True).select_option(selected)
             native_summary = summary.locator('[data-implementation="libn4m"]').first
+            assert "Native C++" in native_summary.inner_text()
+            assert summary.locator('[data-implementation="scikit-learn"]').first.get_by_text("0%", exact=True).is_visible()
             assert native_summary.locator(f'span[title^="Mean {value} "]').count() == 1
             popup.get_by_role("button", name="Full details").click()
             table = page.get_by_role("table", name="All parity comparisons")
@@ -195,12 +197,15 @@ def test_catalog_validation_filters_and_complete_list(published):
                 assert set(page.locator(".n4mc-card").evaluate_all("(cards) => cards.map(c => c.dataset.validation)")) == {"failed"}
             else:
                 page.get_by_text("No methods match", exact=True).wait_for()
-            page.get_by_role("link", name="Validation results").click()
-            matrix = page.get_by_role("table", name="Method validation matrix")
+            page.get_by_role("link", name="Validation matrix").click()
+            matrix = page.get_by_role("table", name="Validation matrix")
             matrix.wait_for()
             assert matrix.locator("tr[data-status]").count() == len(classified)
-            assert matrix.get_by_role("columnheader", name="n4a", exact=True).is_visible()
             page.locator("#validation-status").select_option("failed")
             assert matrix.locator("tr[data-status]:visible").count() == len(failures)
+            page.locator("#validation-status").select_option("")
+            page.get_by_role("button", name="n4a", exact=True).click()
+            assert matrix.get_by_role("columnheader", name="n4a", exact=True).is_visible()
+            assert not matrix.get_by_role("columnheader", name="Native", exact=True).count()
         finally:
             browser.close()

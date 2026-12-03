@@ -1,0 +1,6 @@
+<nav aria-label="Primary">
+  <a href="{{ pathto('index') }}"{% if nav_active == 'catalog' %} aria-current="page"{% endif %}>Catalog</a>
+  {% if validation_inventory %}<a href="{{ pathto('validation') }}"{% if nav_active == 'validation' %} aria-current="page"{% endif %}>Validation matrix</a>{% endif %}
+  <a href="{{ pathto('about') }}">Documentation</a>
+  <a href="{{ pathto('benchmarks/methodology') }}">Methodology</a>
+</nav>

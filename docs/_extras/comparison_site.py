@@ -23,7 +23,7 @@ from comparison_data import (
 )
 from comparison_families import add_family_evidence
 from comparison_hardware import add_thread_scaling, attach_hardware, timing_hardware
-from comparison_inventory import VALIDATION_ROUTES, validation_inventory, write_validation_csv
+from comparison_inventory import SDK_VALIDATION_ROUTES, VALIDATION_ROUTES, validation_inventory, write_validation_csv
 from comparison_pipeline import configure_pipeline_preview, stage_pipeline_preview
 from comparison_registry import (
     MB_PLS_RECEIPT,
@@ -385,7 +385,8 @@ def configure_comparison(app, docs):
     inventory = validation_inventory(views.get("predict", {"methods": []}), reports)
     if any(group["rows"] for group in inventory):
         app.config.html_context["validation_inventory"] = inventory
-        app.config.html_context["validation_routes"] = VALIDATION_ROUTES
+        app.config.html_context["validation_routes"] = VALIDATION_ROUTES[:-1]
+        app.config.html_context["sdk_validation_routes"] = SDK_VALIDATION_ROUTES
     package = Path(os.environ.get("N4M_UI_PACKAGE_DIR") or docs / "_build/ui/node_modules/nirs4all-ui")
     renderer = package / "dist/methodComparison/comparisonSummaryTable.js"
     # Recorded evidence, source injection and the table layout affect output.
@@ -396,6 +397,7 @@ def configure_comparison(app, docs):
     app.add_config_value("methods_evidence_digest", digest.hexdigest(), "env")
     app.add_css_file("comparison-ui/methodEvidence.css")
     app.add_js_file("method-summary.js", loading_method="defer")
+    app.add_js_file("replay-dialog.js", loading_method="defer")
     _install_method_evidence(app, views, protocols, renderer)
 
     def publish(_, exception):

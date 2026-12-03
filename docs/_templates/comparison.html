@@ -12,7 +12,7 @@
 <a class="skip" href="#method-comparison">Skip to method list</a>
 <header class="site-header"><div class="top shell">
 <a class="brand" href="{{ pathto('index') }}"><img src="{{ logo or pathto('_static/brand/horizontal.svg', 1) }}" alt="nirs4all Methods"></a>
-<nav aria-label="Primary"><a aria-current="page" href="#method-comparison">Catalog</a>{% if validation_inventory %}<a href="{{ pathto('validation') }}">Validation results</a>{% endif %}<a href="{{ pathto('about') }}">Documentation</a><a href="{{ pathto('benchmarks/methodology') }}">Methodology</a></nav>
+{% set nav_active = 'catalog' %}{% include 'comparison_nav.html' %}
 </div></header>
 <main class="shell">
 <div class="intro">
@@ -31,4 +31,5 @@
 <script>{{ inline.controller|safe }}</script>
 <script type="application/json" id="software-licenses">{{ inline.licenses|safe }}</script>
 {% else %}<script src="{{ pathto('_static/comparison-ui/nirs4all-ui-browser.iife.js', 1) }}"></script>
-<script src="{{ pathto('_static/comparison.js', 1) }}"></script>{% endif %}</body></html>
+<script src="{{ pathto('_static/comparison.js', 1) }}"></script>
+<script src="{{ pathto('_static/replay-dialog.js', 1) }}" defer></script>{% endif %}</body></html>

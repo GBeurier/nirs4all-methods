@@ -56,7 +56,7 @@ def _replay(cell):
     language, version = _reference_version(reference["symbol"], versions)
     shape = " × ".join(str(n) for n in next(iter(case["inputs"].values()))["shape"])
     reference_row = {
-        "name": reference["symbol"], "language": reference.get("language", language),
+        "name": reference["symbol"], "symbol": reference["symbol"], "language": reference.get("language", language),
         "version": version or "; ".join(f"{key} {value}" for key, value in versions.items()),
         "status": reference["status"],
         "note": " · ".join(filter(None, (case.get("description"), reference.get("reason")))),

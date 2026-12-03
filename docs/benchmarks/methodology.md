@@ -9,7 +9,7 @@ Each comparison identifies an exact method, operation, implementation, version, 
 | **Native** (`out-n4a`) | Direct Methods entry points, public bindings, build variants and independent libraries run on matched inputs. | Numerical deltas, explicit verdicts, real implementation and language versions, and local timing when the work is comparable. |
 | **n4a** (`in-n4a`) | A nirs4all SDK executes the recipe for its language. Every alternative within that language uses the same pipeline except for the tested node. | The `.n4a` contains the exact input, recipe, execution metadata and detailed outputs. A replay refits the recipe from those inputs. |
 
-A native pass qualifies the measured native operation and bindings. An n4a pass qualifies the recorded SDK path as well as the outputs it produced. The validation matrix tracks each route separately. Choose the grid on a catalog card to open native measurements or the SDK replay page.
+A native pass qualifies the measured native operation and bindings. An n4a pass qualifies the recorded SDK path as well as the outputs it produced. The validation matrix has a Native and n4a switch. Each view shows the checks recorded in that mode. Choose the grid on a catalog card to open native measurements or the SDK replay playground.
 
 ## Reference and comparator selection
 
@@ -33,7 +33,7 @@ Each quantitative cell displays the mean and sample variance over comparable obs
 
 ## Execution times
 
-Timing is a secondary measurement. Read the hardware and execution details behind **?** in the Local time column. The producer records the machine, operating system, thread settings, workload boundary, repetitions and the statistic used for each run. Milliseconds describe that local measurement. Ratios divide matched measurements taken under the same conditions. The summary keeps groups on separate hardware, scopes or timing statistics separate. The catalog shows a relative time only when the featured comparison has measurements that can be paired. Binding checks normally report conformance and omit duration.
+Timing is a secondary measurement. Read the hardware and execution details behind **?** in the Local time column. The producer records the machine, operating system, thread settings, workload boundary, repetitions and the statistic used for each run. Milliseconds describe that local measurement. The timing baseline is the independent reference when available, or a recorded native C++ run. Its relative change is 0%. For another implementation, `Δ time` is the percent change in elapsed time from a matched measurement. Positive values mean a longer elapsed time. The summary keeps groups on separate hardware, scopes or timing statistics separate. Binding checks normally report conformance and omit duration.
 
 ## Reproduce a comparison
 

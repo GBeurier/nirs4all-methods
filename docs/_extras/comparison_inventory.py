@@ -31,6 +31,12 @@ VALIDATION_ROUTES = (
     ("variants", "CPU", "Native CPU build variants"),
     ("n4a", "n4a", "nirs4all SDK pipeline evidence"),
 )
+SDK_VALIDATION_ROUTES = (
+    ("sdk_reference", "Ref", "Independent SDK reference"),
+    ("sdk_python", "Py", "Python SDK"),
+    ("sdk_r", "R", "R SDK"),
+    ("sdk_wasm", "WASM", "WebAssembly SDK"),
+)
 
 
 def _led(state, detail):
@@ -93,8 +99,18 @@ def _matrix_cells(method, report):
     variants = [row.get("nativeCheck") for case in method.get("scenarios", ()) for row in case.get("variants", ())
                 if row.get("implementationType") == "build"]
     cells["variants"] = _measurement_led(variants, "Native CPU builds")
-    sdk = [(case.get("native") or {}).get("referenceCheck") for case in method.get("pipelineScenarios", ())]
+    pipeline = method.get("pipelineScenarios", ())
+    sdk = [(case.get("native") or {}).get("referenceCheck") for case in pipeline]
     cells["n4a"] = _measurement_led(sdk, "Recorded SDK scenarios")
+    cells["sdk_reference"] = _measurement_led(
+        [(case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")],
+        "Independent SDK reference",
+    )
+    for route, language in (("sdk_python", "Python"), ("sdk_r", "R"), ("sdk_wasm", "JavaScript")):
+        checks = [row.get("nativeCheck") or row.get("referenceCheck") for case in pipeline
+                  for row in [case.get("native") or {}, *case.get("variants", ())]
+                  if row.get("language") == language]
+        cells[route] = _measurement_led(checks, f"{language} SDK")
     return cells
 
 
@@ -139,7 +155,7 @@ def validation_inventory(view, reports=None):
 
 def write_validation_csv(path, groups):
     fields = ("name", "id", "family", "category", "status", "reason", "variants", "failed_scenarios", "first_failure", "documentation",
-              *(route for route, _, _ in VALIDATION_ROUTES))
+              *(route for route, _, _ in (*VALIDATION_ROUTES, *SDK_VALIDATION_ROUTES)))
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()

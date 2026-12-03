@@ -35,3 +35,7 @@
 .n4-validation-led.is-caveat { background: #f8ead2; border-color: #eac08b; color: #825110; }
 .n4-validation-led.is-na { border-color: transparent; }
 @media (max-width: 600px) { .n4-validation-scroll { max-height: 67vh; } }
+.n4-validation [hidden] { display: none !important; }
+.n4-validation-modes { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid #dfe7ef; border-radius: 6px; background: #f3f6f7; }
+.n4-validation-modes button { border: 1px solid transparent; border-radius: 4px; padding: 4px 9px; background: transparent; color: #475569; font: 650 12px system-ui; cursor: pointer; }
+.n4-validation-modes button[aria-pressed="true"] { background: white; border-color: #cee6df; color: #116c60; }

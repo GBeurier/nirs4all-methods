@@ -4,10 +4,11 @@
 <title>Replay comparisons · nirs4all Methods</title>
 <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/browser.css', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}">
+<script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.dataset.replayEmbed = '';</script>
 </head><body>
 <header class="site-header"><div class="top shell">
 <a class="brand" href="{{ pathto('index') }}"><img src="{{ pathto('_static/brand/horizontal.svg', 1) }}" alt="nirs4all Methods"></a>
-<nav aria-label="Primary"><a href="{{ pathto('index') }}">Method catalog</a><a href="{{ pathto('about') }}">Documentation</a></nav>
+{% set nav_active = 'replay' %}{% include 'comparison_nav.html' %}
 </div></header>
 <main class="shell" id="pipeline-replay" data-root="{{ pathto('_static/pipeline-preview', 1) }}/">
 <div class="intro"><div><h1>Replay nirs4all comparisons</h1><p id="pipeline-method"></p></div></div>
