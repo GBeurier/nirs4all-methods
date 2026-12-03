@@ -239,14 +239,26 @@
       }
     },
     "ga_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit and a coefficient-guided genetic search using common SplitMix64 draws, fold membership, crossover and mutation rules.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::ga_pls` — genetic-algorithm variable selection. RNG differs from pls4all's GA so set overlap is loose.",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -774,14 +786,26 @@
     "pop_pls": {},
     "pso_select": {
       "ref.python_pyswarms": {
+        "comparison": "diagnostic",
         "id": "python_pyswarms",
         "language": "python",
         "library": "pyswarms",
-        "notes": "Python `pyswarms.discrete.BinaryPSO` with deterministic seed=11; the pls4all default path calls the same helper with the same seed, so masks coincide bit-for-bit. The C++ splitmix64 PSO kernel is opt-in via legacy=True.",
+        "notes": "Python pyswarms.discrete.BinaryPSO and contiguous three-fold PLS-CV RMSE. The seed and swarm budget match the cell. Draw sequences and swarm topology can differ across implementations.",
         "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-06,
+        "role": "pyswarms",
+        "tolerance": 0.0,
         "version": "1.3.0"
+      },
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit and a global-best binary swarm on common SplitMix64 draws. Each particle updates and is evaluated before the next particle.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
       }
     },
     "random_frog_select": {
@@ -1239,6 +1263,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "d45d63a269fc771581f0f72254de404079a8027297997e0481831393dc969c72"
+    "sha256": "a51f9fc8497a0471ba86887140dafabbe2bde30403a8b6e9fec3a507ab43cb12"
   }
 }

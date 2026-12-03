@@ -233,3 +233,9 @@ with exponential retention and a common contiguous-fold validation plan.
 The matched R profile scores this path with `pls::simpls.fit`. LibPLS CARS
 samples calibration rows and candidate variables, while `enpls::enpls.fs`
 returns a related ensemble importance ranking. Both remain live diagnostics.
+
+The binary PSO and GA registry profiles use independent R SIMPLS validation
+loss and shared SplitMix64 draws. PSO updates its global best after each
+particle. GA uses coefficient-ranked pools and bounded subset sizes.
+The PySwarms and plsVarSel search implementations retain their own update,
+initialization and random-number policies and remain measured diagnostics.

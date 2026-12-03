@@ -3984,6 +3984,212 @@ candidate_sse <- function(columns) {{
         raise NotImplementedError
 
 
+class _SplitMixSearchPlsReference(_ValidationPlsReference):
+    """Supply shared random words to a selection policy with an R PLS objective."""
+
+    def __init__(self, n_components: int, seed: int):
+        super().__init__(n_components)
+        self._seed = int(seed)
+
+    def _draw_count(self, p: int) -> int:
+        raise NotImplementedError
+
+    def _r_inputs(self, directory: Path, n: int, p: int) -> str:
+        draw_path = directory / "splitmix64.csv"
+        rng = _splitmix64_draws(self._seed)
+        # R doubles represent each 32-bit limb exactly.
+        limbs = np.array([divmod(next(rng), 1 << 32) for _ in range(self._draw_count(p))])
+        np.savetxt(draw_path, limbs, fmt="%d", delimiter=",")
+        return f"""
+draws <- as.matrix(read.csv('{draw_path}', header=FALSE))
+cursor <- 0L
+next_word <- function() {{
+  cursor <<- cursor + 1L
+  stopifnot(cursor <= nrow(draws))
+  draws[cursor, ]
+}}
+unit <- function() {{
+  limbs <- next_word()
+  limbs[1L] * 2^-32 + floor(limbs[2L] / 2048) * 2^-53
+}}
+bounded <- function(upper) {{
+  limbs <- next_word()
+  for (power in c(2^16, 2^16)) {{
+    limbs[1L] <- ((limbs[1L] %% upper) * power) %% upper
+  }}
+  (limbs[1L] + limbs[2L]) %% upper + 1L
+}}
+"""
+
+
+class _PsoPathPlsReference(_SplitMixSearchPlsReference):
+    """Score the global-best sequential binary swarm with independent R PLS."""
+
+    notes = ("R pls::simpls.fit and a global-best binary swarm on common SplitMix64 "
+             "draws. Each particle updates and is evaluated before the next particle.")
+
+    def __init__(self, n_components: int, n_swarm: int, n_iterations: int,
+                 w: float, c1: float, c2: float, v_max: float, seed: int):
+        super().__init__(n_components, seed)
+        self._swarm = int(n_swarm)
+        self._iterations = int(n_iterations)
+        self._w = float(w)
+        self._c1 = float(c1)
+        self._c2 = float(c2)
+        self._v_max = float(v_max)
+
+    def _draw_count(self, p: int) -> int:
+        return self._swarm * (p + self._k + self._iterations * (3 * p + self._k))
+
+    def _r_search(self) -> str:
+        return f"""
+particles <- seq_len({self._swarm})
+features <- seq_len(ncol(X))
+repair <- function(mask) {{
+  zero <- which(!mask)
+  missing <- {self._k} - sum(mask)
+  if (missing > 0L) for (bit in seq_len(missing)) {{
+    pick <- bounded(length(zero))
+    mask[zero[pick]] <- TRUE
+    zero <- zero[-pick]
+  }}
+  mask
+}}
+position <- matrix(FALSE, nrow=length(particles), ncol=length(features))
+velocity <- matrix(0, nrow=length(particles), ncol=length(features))
+personal <- position
+personal_error <- rep(Inf, length(particles))
+best_error <- Inf
+evaluate <- function(particle, proposed) {{
+  mask <- repair(proposed)
+  position[particle, ] <<- mask
+  current <- candidate_sse(which(mask))
+  if (current < personal_error[particle]) {{
+    personal[particle, ] <<- mask
+    personal_error[particle] <<- current
+  }}
+  if (current < best_error) {{
+    best_error <<- current
+    global <<- mask
+  }}
+}}
+for (particle in particles) {{
+  proposed <- vapply(features, function(feature) unit() < 0.5, logical(1))
+  evaluate(particle, proposed)
+}}
+for (iteration in seq_len({self._iterations})) {{
+  for (particle in particles) {{
+    proposed <- vapply(features, function(feature) {{
+      bit <- position[particle, feature]
+      change <- {self._w} * velocity[particle, feature] +
+                {self._c1} * unit() * (personal[particle, feature] - bit) +
+                {self._c2} * unit() * (global[feature] - bit)
+      v <- max(-{self._v_max}, min({self._v_max}, change))
+      velocity[particle, feature] <<- v
+      unit() < plogis(v)
+    }}, logical(1))
+    evaluate(particle, proposed)
+  }}
+}}
+selected <- which(global)
+"""
+
+
+class _GaPathPlsReference(_SplitMixSearchPlsReference):
+    """Score coefficient-guided genetic subsets with independent R PLS."""
+
+    notes = ("R pls::simpls.fit and a coefficient-guided genetic search using common "
+             "SplitMix64 draws, fold membership, crossover and mutation rules.")
+
+    def __init__(self, n_components: int, n_generations: int, population_size: int,
+                 min_features: int, max_features: int, mutation_rate: float, seed: int):
+        super().__init__(n_components, seed)
+        self._generations = int(n_generations)
+        self._population = int(population_size)
+        self._minimum = int(min_features)
+        self._maximum = int(max_features)
+        self._mutation = float(mutation_rate)
+
+    def _draw_count(self, p: int) -> int:
+        return self._population * (p + self._generations * (p + 7))
+
+    def _r_search(self) -> str:
+        return f"""
+fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
+magnitude <- apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))), 1L, max)
+ranked <- order(-magnitude, seq_along(magnitude))
+min_count <- {self._minimum}
+max_count <- {self._maximum}
+pop_size <- {self._population}
+initial_individual <- function(member) {{
+  target <- min_count + (member - 1L) %% (max_count - min_count + 1L)
+  pool <- ranked
+  chosen <- integer(0)
+  for (remaining in seq.int(target, 1L)) {{
+    index <- bounded(max(remaining, ceiling(length(pool) / 2)))
+    chosen <- c(chosen, pool[index])
+    pool <- pool[-index]
+  }}
+  sort(chosen)
+}}
+pick_best_half <- function(pool) pool[bounded(ceiling(length(pool) / 2))]
+drop_weak <- function(chosen) {{
+  weakest <- chosen[order(magnitude[chosen], -chosen)]
+  setdiff(chosen, pick_best_half(weakest))
+}}
+add_strong <- function(chosen) {{
+  pool <- setdiff(ranked, chosen)
+  if (length(pool) == 0L) return(chosen)
+  c(chosen, pick_best_half(pool))
+}}
+breed <- function(parent_a, parent_b) {{
+  move <- bounded(3L) - 2L
+  want <- max(min_count, min(max_count, (length(parent_a) + length(parent_b)) %/% 2L + move))
+  child <- intersect(parent_a, parent_b)
+  child <- head(ranked[ranked %in% child], want)
+  parental <- ranked[ranked %in% union(parent_a, parent_b)]
+  while (length(child) < want) {{
+    pool <- setdiff(parental, child)
+    if (length(pool) == 0L) pool <- setdiff(ranked, child)
+    child <- c(child, pick_best_half(pool))
+  }}
+  if (unit() < {self._mutation}) {{
+    choice <- bounded(3L)
+    if (choice == 1L && length(child) > min_count) {{
+      child <- drop_weak(child)
+    }} else if (choice == 2L && length(child) < max_count) {{
+      child <- add_strong(child)
+    }} else if (length(child) > min_count && length(child) < ncol(X)) {{
+      child <- add_strong(drop_weak(child))
+    }}
+  }}
+  sort(child)
+}}
+population <- c(list(sort(head(ranked, max_count))),
+                lapply(seq_len(pop_size)[-1L], initial_individual))
+best <- Inf
+elite <- seq_len(min(2L, pop_size))
+parent_count <- max(length(elite), pop_size %/% 2L)
+for (generation in seq_len({self._generations})) {{
+  error <- vapply(population, candidate_sse, numeric(1L))
+  subset_key <- vapply(population, function(cols)
+    paste(sprintf("%010d", cols), collapse=","), character(1L))
+  ranking <- order(error, lengths(population), subset_key)
+  population <- population[ranking]
+  if (error[ranking[1L]] < best) {{
+    best <- error[ranking[1L]]
+    selected <- population[[1L]]
+  }}
+  if (generation == {self._generations}) break
+  population <- c(population[elite], lapply(seq_len(pop_size - length(elite)), function(i) {{
+    parent_a <- population[[bounded(parent_count)]]
+    parent_b <- population[[bounded(parent_count)]]
+    breed(parent_a, parent_b)
+  }}))
+}}
+"""
+
+
 class _IntervalPlsReference(_ValidationPlsReference):
     """Score explicitly enumerated interval feature sets."""
 
@@ -7656,16 +7862,18 @@ METHODS: list[MethodSpec] = [
                       "n_iterations": 12, "w": 0.729,
                       "c1": 1.494, "c2": 1.494, "v_max": 4.0,
                       "seed": 42},
-        python_reference=lambda **kw: PsoSelectPyswarmsReference(
+        python_reference=None,
+        r_reference=lambda **kw: _PsoPathPlsReference(
+            kw["n_components"], kw["n_swarm"], kw["n_iterations"],
+            kw["w"], kw["c1"], kw["c2"], kw["v_max"], kw["seed"]),
+        extra_references=(("pyswarms", lambda **kw: PsoSelectPyswarmsReference(
             n_components=kw["n_components"],
             n_swarm=kw["n_swarm"],
             n_iterations=kw["n_iterations"],
             w=kw["w"], c1=kw["c1"], c2=kw["c2"],
-            v_max=kw["v_max"], seed=kw["seed"]),
-        r_reference=None,
+            v_max=kw["v_max"], seed=kw["seed"])),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related pyswarms BinaryPSO; native particle RNG and update policy differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="gpr_pls",
@@ -8258,13 +8466,15 @@ METHODS: list[MethodSpec] = [
                       "max_features": 20, "mutation_rate": 0.1,
                       "seed": 11},
         python_reference=None,
-        r_reference=(lambda **kw: _GaPlsReference(
+        r_reference=lambda **kw: _GaPathPlsReference(
+            kw["n_components"], kw["n_generations"], kw["population_size"],
+            kw["min_features"], kw["max_features"], kw["mutation_rate"], kw["seed"]),
+        extra_references=(("plsvarsel", (lambda **kw: _GaPlsReference(
             n_generations=kw["n_generations"], population_size=kw["population_size"],
             seed=kw["seed"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None)),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R plsVarSel GA; the genetic operators and RNG differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="shaving_select",
@@ -8710,7 +8920,7 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         elif method.name in {
             "bipls_select", "bve_select", "shaving_select", "variable_select_sr", "wvc_select",
             "wvc_threshold_select", "stability_select", "uve_select", "emcuve_select",
-            "randomization_select", "cars_select",
+            "randomization_select", "cars_select", "pso_select", "ga_select",
         }:
             out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
         elif method.name in {"pls_qda", "pls_logistic"} and ref["role"] == "sklearn":

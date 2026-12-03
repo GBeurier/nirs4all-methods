@@ -153,8 +153,10 @@
       "paper_only": false,
       "has_python_reference": false,
       "has_r_reference": true,
-      "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-06,
+      "extra_reference_roles": [
+        "plsvarsel"
+      ],
+      "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
@@ -451,10 +453,12 @@
     {
       "name": "pso_select",
       "paper_only": false,
-      "has_python_reference": true,
-      "has_r_reference": false,
-      "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-06,
+      "has_python_reference": false,
+      "has_r_reference": true,
+      "extra_reference_roles": [
+        "pyswarms"
+      ],
+      "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
