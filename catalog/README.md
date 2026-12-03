@@ -56,3 +56,19 @@ joins this declaration crosswalk to same-revision execution receipts. It
 reports the observed cases and the release gate's separately validated
 method-level result. Review `by_declaration_kind` to distinguish an
 unexecuted profile from a declaration still needing scientific review.
+
+## Scientific validation routes
+
+The execution report lists every method and applies a status to the tested
+configurations. A method can have a reproducible reference and still fail its
+comparison. Methods without a reviewed route are marked pending. Comparisons
+of bindings and native build variants are measurements under a method, with a
+separate status from the choice of reference.
+
+For a method developed from its theory without a matching independent
+implementation, use `parity.qualification.category: original`, explain the
+origin, and declare a check of the underlying mathematical result. For a method
+whose reference cannot be replayed due to a demonstrated technical barrier,
+identify the reference, version, barrier and statistical or independently
+testable profile in `parity.qualification`. An unavailable dependency or a
+different algorithm still requires review.

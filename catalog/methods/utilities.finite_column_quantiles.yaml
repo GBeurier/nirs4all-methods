@@ -11,6 +11,9 @@ headers:
   - "cpp/include/n4m/estimator.h"
 carry_along_tu: []
 parity:
+  qualification:
+    category: "original"
+    reason: "The Methods operation combines Type-7 quantiles with its finite-only, counts, and empty-column policy, checked against known quantiles and counts."
   fixtures: []
   divergence_id: null
   references: []

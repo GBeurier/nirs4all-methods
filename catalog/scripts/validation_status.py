@@ -1,0 +1,159 @@
+"""Translate reviewed methods and scoped comparison receipts to catalog validation."""
+
+from __future__ import annotations
+
+REFERENCE_RESULTS = {"pass", "divergence", "invalid_output"}
+REQUIRED_FAILURES = {
+    "divergence",
+    "invalid_output",
+    "fail",
+    "execution_error",
+    "missing_or_failed",
+    "missing_native",
+    "missing_native_output",
+    "native_error",
+}
+
+
+def reviewed_replay_id(link: dict, row: dict) -> str | None:
+    """Identify a replay of the exact reviewed fixture from its owning test."""
+    test = row.get("test") or {}
+    fixture = row.get("fixture") or {}
+    review = link.get("review")
+    if (
+        review
+        and row.get("source_kind") == "frozen_replay"
+        and row.get("reference") == review
+        and row.get("scenario_ids") == link["scenario_ids"]
+        and test.get("case") == link["case"]
+        and test.get("source") == link["source"]
+        and test.get("suite") in link["ctest_suites"]
+        and fixture.get("path") == link["fixture"]
+        and fixture.get("sha256") == link["fixture_sha256"]
+    ):
+        return review["id"]
+    return None
+
+
+def reference_comparison(filename: str, row: dict, matched_profile: str | None) -> bool:
+    """Identify a direct reference comparison or an attributed independently authored replay."""
+    if filename == "registry-evidence-v1.json":
+        reference = row.get("canonical_reference")
+        return row["status"] in REFERENCE_RESULTS and bool(
+            row.get("operands", {}).get(reference, {}).get("output")
+        )
+    if filename == "predict-evidence-v1.json":
+        return bool(row.get("operands", {}).get("sklearn", {}).get("output"))
+    if filename == "family-evidence-v1.json":
+        return bool(
+            row.get("operands", {}).get("frozen_external", {}).get("output")
+        ) or (
+            matched_profile is not None
+            and row.get("source_kind")
+            in {
+                "independent_reference",
+                "frozen_output",
+                "frozen_external",
+                "frozen_replay",
+            }
+        )
+    return False
+
+
+def measured_variants(row: dict) -> list[str]:
+    """Record implemented variants only when the run produced output and timing."""
+    variants = []
+    for key, operand in row.get("operands", {}).items():
+        if (
+            operand.get("status") != "measured"
+            or not operand.get("output")
+            or not operand.get("timing")
+        ):
+            continue
+        if key in {"native_blas", "native_openmp", "native_blas_openmp"}:
+            flags = operand.get("build_capabilities", "")
+            if f";blas={int('blas' in key)};openmp={int('openmp' in key)};" in flags:
+                variants.append(key)
+        elif key in {"python", "r", "js_wasm", "octave", "rust_linked", "rust_dynamic"}:
+            variants.append(key)
+    return sorted(variants)
+
+
+def method_validation(declaration: dict, cells: list[dict], accepted: bool) -> dict:
+    """Separate the reference route from the verdict on the tested configurations."""
+    evidence = declaration["evidence"]
+    classification = evidence.get("qualification") or {}
+    category = classification.get("category")
+    references = [row for row in cells if row["direct_reference"]]
+    if category is None and references:
+        category = "reproducible_reference"
+
+    required = {
+        profile["id"]
+        for profile in evidence["profiles"]
+        if profile["kind"]
+        in {
+            "analytic_original",
+            "analytic_witness",
+            "independent_reference",
+            "frozen_output",
+        }
+    }
+    passed_profiles = {
+        row["matched_profile_id"]
+        for row in cells
+        if row["status"] == "pass"
+        or (
+            row["source_kind"] == "analytic_original"
+            and row["status"] == "native_invariant"
+        )
+    }
+    required.update(
+        replay["review"]["id"]
+        for replay in evidence.get("discovered_frozen_replays", [])
+        if "review" in replay
+    )
+    if classification.get("profile_id"):
+        required.add(classification["profile_id"])
+    if category == "original":
+        supported = any(
+            row["matched_profile_id"] is not None
+            and row["status"] in {"pass", "native_invariant"}
+            and row["source_kind"]
+            in {"analytic_original", "analytic_witness", "frozen_output"}
+            for row in cells
+        )
+    elif category == "nonreplayable_reference":
+        supported = classification.get("profile_id") in passed_profiles
+    else:
+        supported = any(row["status"] == "pass" for row in references)
+
+    failed = [row for row in cells if row["status"] in REQUIRED_FAILURES]
+    if failed:
+        status = "failed"
+        reason = (
+            "At least one recorded comparison fell outside its tolerance."
+            if any(row["status"] in {"divergence", "fail"} for row in failed)
+            else "At least one required calculation returned an error or invalid output."
+        )
+    elif (
+        category is not None and accepted and supported and required <= passed_profiles
+    ):
+        status = "validated"
+        reason = "The required checks passed for the tested configurations."
+    else:
+        status = "pending"
+        if category is None:
+            reason = "The comparison reference or validation route still needs review."
+        elif missing := required - passed_profiles:
+            count = len(missing)
+            reason = f"{count} required profile{'s' if count != 1 else ''} still need confirmed results."
+        else:
+            reason = "The required checks for this method are incomplete."
+    return {
+        "category": category,
+        "status": status,
+        "reason": reason,
+        "basis_note": classification.get("reason"),
+        "variants": sorted({variant for row in cells for variant in row["variants"]}),
+    }

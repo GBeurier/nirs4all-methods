@@ -29,6 +29,7 @@ from benchmarks.cross_binding.qualify_predict import (
 from benchmarks.cross_binding.replay_evidence import read_output, replay
 from benchmarks.parity_timing._comparator import reference_parity, rmse
 from benchmarks.parity_timing.registry import method_names
+from catalog.scripts.validation_status import reviewed_replay_id
 
 FILES = ("predict-evidence-v1.json", "family-evidence-v1.json", "registry-evidence-v1.json",
          VARIANT_ARTIFACT)
@@ -193,6 +194,22 @@ def _family_issues(directory: Path, rows: list[dict], crosswalk: dict) -> list[s
     return errors
 
 
+def _reviewed_native_replays(rows: list[dict], crosswalk: dict) -> set[str]:
+    """Qualify only passed replays that match the independently reviewed fixture."""
+    expected = {
+        (method, link["case"]): link for method, link in additional_replay_links(crosswalk)
+        if "review" in link
+    }
+    qualified = set()
+    for row in rows:
+        test = row.get("test") or {}
+        key = (row.get("method"), test.get("case"))
+        link = expected.get(key)
+        if link and row["status"] == "pass" and reviewed_replay_id(link, row):
+            qualified.add(key[0])
+    return qualified
+
+
 def _variant_issues(row: dict, primary: dict[str, dict], revision: str) -> list[str]:
     case = row["scenario"]
     case_id = case["id"]
@@ -253,6 +270,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
         if (data.get("schema_version") != 1 or data.get("release_sha") != revision
                 or data.get("source_dirty") is not False):
             errors.append(f"{filename}: required clean revision {revision}")
+            continue
         rows = data.get("cells", [])
         observations[filename] = dict(Counter(row["status"] for row in rows))
         if not rows:
@@ -270,6 +288,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
                 errors.extend(_predict_issues(directory, primary[case_id], profiles[case_id], revision))
         if filename.startswith("family"):
             errors.extend(_family_issues(directory, rows, crosswalk))
+            qualified.update(_reviewed_native_replays(rows, crosswalk))
         if filename == VARIANT_ARTIFACT:
             found = Counter(row["scenario"]["id"] for row in rows)
             if found != Counter(case.id for case in VARIANT_SCENARIOS):

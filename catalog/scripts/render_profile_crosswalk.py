@@ -75,8 +75,10 @@ def native_profiles() -> dict[str, dict[str, Any]]:
             row["scenario_ids"] = [
                 case["name"]
                 for case in data["cases"]
-                if all(key in case and (value is None or case[key] == value)
-                       for key, value in filters.items())
+                if all(
+                    key in case and (value is None or case[key] == value)
+                    for key, value in filters.items()
+                )
             ]
             row["reference"] = data.get("reference", data.get("references"))
             if "generator" in data:
@@ -172,8 +174,10 @@ def crosswalk() -> dict[str, Any]:
         native_profile = native.get(identifier)
         replay_links = frozen_replays.get(identifier, [])
         reason = None
-        if native_profile or any(
-            profile["kind"] in QUALIFICATION_KINDS for profile in profiles
+        if (
+            native_profile
+            or any(profile["kind"] in QUALIFICATION_KINDS for profile in profiles)
+            or any("review" in replay for replay in replay_links)
         ):
             kind = "explicit_profile"
         elif profiles:
@@ -207,6 +211,7 @@ def crosswalk() -> dict[str, Any]:
         )
         methods[identifier] = {
             "family": method["family"],
+            "category": method["category"],
             "fq_name": method["fq_name"],
             "legacy_ids": method["legacy_ids"],
             "since_abi": method["since_abi"],
@@ -220,6 +225,7 @@ def crosswalk() -> dict[str, Any]:
             "generic_role": generic_roles.get(identifier),
             "evidence": {
                 "profiles": profiles,
+                "qualification": parity.get("qualification"),
                 "fixtures": parity.get("fixtures", []),
                 "tolerance_row": parity.get("tolerance_row"),
                 "kind": kind,

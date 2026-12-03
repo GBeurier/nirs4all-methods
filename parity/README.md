@@ -193,3 +193,24 @@ fixtures in `test_models_extra.cpp`, component/CV fixtures in
 > cross-binding parity harness still complement the compiled C++ fixture slice.
 > Do not treat this section as proof that all catalog methods are compiled into
 > C++ ctest coverage.
+
+## Reviewed historical preprocessing and filter replays
+
+[`fixtures/reviewed_native_replays_v1.json`](fixtures/reviewed_native_replays_v1.json)
+records 38 independent reference regenerations. Each review identifies the
+reference generator revision, actual package versions, input and case identity,
+and both the original and regenerated file digests. The replay compares
+the current native output to the reviewed historical output at the tolerance
+asserted by its CTest case. No reference timings are available for this lane.
+
+The generator sources are in `parity/donor_imports` at commit
+`fc666ee08057904a39228d51c882ef50dcf6e516`. To regenerate them outside the
+working tree, extract that directory with `git archive` into a temporary
+`parity/` directory, keeping the archived `python_generator/` and
+`nirs4all_source.py` paths directly under it. Set `NIRS4ALL_ROOT` to an SDK
+checkout at the manifest's `sdk_revision`, and run the named generator from
+the package versions recorded in the manifest. For FCK use the explicitly
+recorded SDK kernel revision together with the version metadata of the
+historical checkout. For KBins run the Phase 10 `kbins_disc_cases` and
+`write_fixture_stateful_int` functions with the two generator seeds under
+scikit-learn 1.4.2. The newer quantile convention can change bin membership.

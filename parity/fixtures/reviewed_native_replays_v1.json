@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "generator_revision": "fc666ee08057904a39228d51c882ef50dcf6e516",
+  "sdk_revision": "2bc3136698bf2d77b104dd32f2c96844a940716c",
+  "references": {
+    "2": {
+      "generator": "parity/donor_imports/python_generator/scripts/generate_phase2_fixtures.py",
+      "implementation": "nirs4all 0.9.1 scaling and normalization operators",
+      "environment": {
+        "numpy": "2.4.6",
+        "scipy": "1.17.1",
+        "scikit-learn": "1.9.1"
+      }
+    },
+    "3": {
+      "generator": "parity/donor_imports/python_generator/scripts/generate_phase3_fixtures.py",
+      "implementation": "nirs4all 0.9.1 stateful preprocessing operators",
+      "environment": {
+        "numpy": "2.4.6",
+        "scipy": "1.17.1",
+        "scikit-learn": "1.9.1"
+      }
+    },
+    "4": {
+      "generator": "parity/donor_imports/python_generator/scripts/generate_phase4_fixtures.py",
+      "implementation": "NumPy gradient, SciPy filters and nirs4all 0.9.1 Norris–Williams transform",
+      "environment": {
+        "numpy": "2.4.6",
+        "scipy": "1.17.1",
+        "scikit-learn": "1.9.1"
+      }
+    },
+    "5a": {
+      "generator": "parity/donor_imports/python_generator/scripts/generate_phase5a_fixtures.py",
+      "implementation": "n4m_parity_pybaselines_ref, independently implemented with NumPy and SciPy",
+      "environment": {
+        "numpy": "2.4.6",
+        "scipy": "1.17.1",
+        "scikit-learn": "1.9.1"
+      }
+    },
+    "5b": {
+      "generator": "parity/donor_imports/python_generator/scripts/generate_phase5b_fixtures.py",
+      "implementation": "n4m_parity_pybaselines_ref adapters and pybaselines",
+      "environment": {
+        "numpy": "2.4.6",
+        "scipy": "1.17.1",
+        "scikit-learn": "1.9.1",
+        "pybaselines": "1.2.1"
+      }
+    },
+    "6": {
+      "generator": "parity/donor_imports/python_generator/scripts/generate_phase6_fixtures.py",
+      "implementation": "n4m_parity_wavelets_ref, independently implemented with NumPy and PyWavelets",
+      "environment": {
+        "numpy": "2.4.6",
+        "scipy": "1.17.1",
+        "scikit-learn": "1.9.1",
+        "PyWavelets": "1.9.0"
+      }
+    },
+    "8": {
+      "generator": "parity/donor_imports/python_generator/scripts/generate_phase8_fixtures.py",
+      "implementation": "n4m_parity_orthog_ref independently implemented with NumPy",
+      "environment": {
+        "numpy": "2.4.6",
+        "scipy": "1.17.1",
+        "scikit-learn": "1.9.1"
+      }
+    },
+    "9": {
+      "generator": "parity/donor_imports/python_generator/scripts/generate_phase9_fixtures.py",
+      "implementation": "n4m_parity_orthog_ref independently implemented with NumPy",
+      "environment": {
+        "numpy": "2.4.6",
+        "scipy": "1.17.1",
+        "scikit-learn": "1.9.1"
+      }
+    },
+    "10": {
+      "generator": "parity/donor_imports/python_generator/scripts/generate_phase10_fixtures.py",
+      "implementation": "nirs4all 0.9.1 resampling and discretization operators",
+      "environment": {
+        "numpy": "2.4.6",
+        "scipy": "1.17.1",
+        "scikit-learn": "1.9.1"
+      }
+    },
+    "14": {
+      "generator": "parity/donor_imports/python_generator/scripts/generate_phase14_fixtures.py",
+      "implementation": "n4m_parity_filters_ref independently implemented with NumPy",
+      "environment": {
+        "numpy": "2.4.6",
+        "scipy": "1.17.1",
+        "scikit-learn": "1.9.1"
+      }
+    },
+    "21": {
+      "generator": "parity/donor_imports/python_generator/scripts/generate_phase21_fixtures.py",
+      "implementation": "NumPy convolution and nirs4all FCK kernel from commit e1ece5a57071c3c85d2199154845f03da29fb68a",
+      "environment": {
+        "numpy": "2.4.6",
+        "scipy": "1.17.1",
+        "scikit-learn": "1.9.1"
+      }
+    }
+  },
+  "methods": {
+    "filters.spectral_quality": {
+      "fixture_sha256": "7201643075abf58c9cc03a72c70b3bb6d6db5cee9f0d1a8b2c0f049101bd8dfb",
+      "regenerated_sha256": "052fb8152b3b4639f71f197b19f79564479418396bdb203a12c63b8cad85df7d",
+      "generator": "14",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.baselines.airpls": {
+      "fixture_sha256": "de95495effe30fc83a24739b4ff7fdccf37a7fb92a89bd1e90ead7498a85f293",
+      "regenerated_sha256": "85a1b8874e823b985858dc0d8adbf6d4a11acea9688bb1687b8c4d9f7cf1e589",
+      "generator": "5a",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.baselines.arpls": {
+      "fixture_sha256": "c8ee0bb4524dc22771280ed85bacc7d688128819dbd68e6383b499c492658f66",
+      "regenerated_sha256": "1aa559f8bdead7a7253bb3e4fcb6b32ea44bccf3303b2f46da4d7105c19c5a9c",
+      "generator": "5a",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.baselines.asls": {
+      "fixture_sha256": "d79c3ebce0917c41d0efb644ac55471d8b51a65817fec5c2849b94a1ce0cd053",
+      "regenerated_sha256": "5308fe9743b9493d42dbd03a925cb9a43fadcef1bfdc7cd286482afbbdda3d1d",
+      "generator": "5a",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.baselines.beads": {
+      "fixture_sha256": "060c6624db8dd7a389f1503d819241fccbdbd8474c6571c92bd5a3f01818d043",
+      "regenerated_sha256": "d8a8e93ee289035c36584094621f215a36dc8e279502c5bc5b5e310388cc9033",
+      "generator": "5b",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.baselines.detrend": {
+      "fixture_sha256": "fb1a0395c51df43307e8c76e3fca6ecd9491b39b6770a461be229ff271ea1f82",
+      "regenerated_sha256": "e2342e270aa03443926a162cc12cc5dfde6546aec39fc5bf5bb7c7b061150f9c",
+      "generator": "5a",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.baselines.iasls": {
+      "fixture_sha256": "0aa4b0083d55ea3a00e6550db21883f4f9d710d027e238d9d89287ca73e00b3a",
+      "regenerated_sha256": "573fb8d66d6b68424e70981834a78f91cc51c1f011917aeda0344fa169c72967",
+      "generator": "5b",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.baselines.imodpoly": {
+      "fixture_sha256": "303c3ad0ba357244892c95496a44f5927718b47af84a193c97fa3d18dc944cb5",
+      "regenerated_sha256": "07f2bb2e12ed70d82817563b38688d4c36ecfd4789b095022f9f54b4d3cc378a",
+      "generator": "5b",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.baselines.modpoly": {
+      "fixture_sha256": "d98223697230904b3787dd5f67bb2b73dffa722458045aacb3ec106cca2ead67",
+      "regenerated_sha256": "db4b7bd2ea1833b9e935a0ac250ef691a66a5b9fd38e7ebfd8532b716866355e",
+      "generator": "5b",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.baselines.rolling_ball": {
+      "fixture_sha256": "0ab8af37f7fb00ecc56af48d12f16b85f08ba72127b11768c419bf602b1ee7a9",
+      "regenerated_sha256": "41ac774108de0691f3e41655ccf6cea82ebcdf01480aecaed95b2b25797ce58f",
+      "generator": "5b",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.baselines.snip": {
+      "fixture_sha256": "0d5610a56532b25bbb7002022e235e126d7d8af8bce1f7ed14b65d0cb01fd781",
+      "regenerated_sha256": "09e89265ae638dd8a730894a5bfcd5915bf5ec14a6dc27206767048d8c1eb1b0",
+      "generator": "5b",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.derivatives.derivate": {
+      "fixture_sha256": "507155cce5e4d9b6631c097d41f0ba988d154930d3beb2b2ba937a84c7092422",
+      "regenerated_sha256": "ec638029ba7fd1952ac78abd5a9fa457be5150a8c5c2ec12400c048367535951",
+      "generator": "3",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.derivatives.first_derivative": {
+      "fixture_sha256": "171141c59758d4df97350cf09c0ccbafec731d5b7cc5c389e7eb1d73e52972c4",
+      "regenerated_sha256": "3fae01ddc00cbe505221c317ff4db1cf3f87b8cab507400b208bee26159ab97f",
+      "generator": "4",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.derivatives.norris_williams": {
+      "fixture_sha256": "31b8db8ca95a8453f04b9a7e75cda2a43b2804ebe926e35c13af67e5d15f89d3",
+      "regenerated_sha256": "866d6bf862f98ccb02e47e00addecd287c739463725d8746a19f0fe4318a867b",
+      "generator": "4",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.derivatives.savitzky_golay": {
+      "fixture_sha256": "b6a36474ca1e4a7a3a50637070eb7c99c2dcc5e30c28d2f48153ede2785d4d8d",
+      "regenerated_sha256": "33bd2dd41a8178580bb382cbcc2a6cf0e8249453a5684d3e360730daace47b7b",
+      "generator": "4",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.derivatives.second_derivative": {
+      "fixture_sha256": "40bc93de0f0a3f835d1c716e5b890734d51d06d5d0e9c49dfba2f89f869296c1",
+      "regenerated_sha256": "157d6518c1fbfdbccf62b4f2ea6f0f91812c41adf68305f7a66fb269fbc63599",
+      "generator": "4",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.feature_selection.flexible_pca": {
+      "fixture_sha256": "a68d7452cd3eda2aac3d8cea0b38a135512d68149dc2868ad6509a29ad5501eb",
+      "regenerated_sha256": "870e792aa6c13493ab5050f39224395ea219fc2820f87dde7c811ebb444552d9",
+      "generator": "9",
+      "max_absolute_reproduction_error": 2.806782584130474e-15
+    },
+    "preprocessing.feature_selection.flexible_svd": {
+      "fixture_sha256": "e13707910dbeb990ebaf03d94b3030fc0f634ead8be8dbfb1c971a0bebb719bf",
+      "regenerated_sha256": "d9c9d49307d4f514bf8445303b02ac830369df8e7c5bada0820b26a11328881a",
+      "generator": "9",
+      "max_absolute_reproduction_error": 4.218847493575595e-15
+    },
+    "preprocessing.orthogonalization.epo": {
+      "fixture_sha256": "f7b839e647de34674042d08f31b67a055761b27950ec26b3d06fdec5a6549c6f",
+      "regenerated_sha256": "f7acdfe9c839a52050193e71d64f32db7dceef7c136c83476d09304ad0b033f0",
+      "generator": "8",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.orthogonalization.osc": {
+      "fixture_sha256": "a0856a3b475998aa41aa35de4312601110351d4b6bde1c9256ce6be18faadf66",
+      "regenerated_sha256": "072670a56b5d8ad4bb3ee0934ac065407f38accfe8fc19bc5c6d7556e5decf93",
+      "generator": "8",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.resampling.crop": {
+      "fixture_sha256": "97d123a77037796f8be3a3d2fef04f97b7cca7289d0d6bccfde956622955251f",
+      "regenerated_sha256": "23978c15cb75e1c1224a422b459f114eb2286a19b9e22799489dd8b72a60d449",
+      "generator": "10",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.resampling.kbins_discretizer": {
+      "fixture_sha256": "3671075000dadc7eb27dbbb07e0f5f7ca426546b8bb15faea4658274ecee725b",
+      "regenerated_sha256": "3671075000dadc7eb27dbbb07e0f5f7ca426546b8bb15faea4658274ecee725b",
+      "generator": "10",
+      "max_absolute_reproduction_error": 0.0,
+      "environment": {
+        "numpy": "1.26.4",
+        "scipy": "1.11.4",
+        "scikit-learn": "1.4.2"
+      }
+    },
+    "preprocessing.resampling.range_discretizer": {
+      "fixture_sha256": "53a62adec1a0760bb6b316f84d849429149c3705656c6768fde70e97413b9503",
+      "regenerated_sha256": "6ea96640bee970a8cd8caf8fe3c30373d27390d8b003f213f9a395396fa89cea",
+      "generator": "10",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.resampling.resample_transformer": {
+      "fixture_sha256": "1906f9f7efa8f4ab1f173577d80556a34a0c11a6623eb4ed21d1950c70d1d126",
+      "regenerated_sha256": "a49216d0de4dfa027077126ea5cc33b79e5e9b8af0ec55ff887c3d0ad96a8a8f",
+      "generator": "10",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.scaling.baseline": {
+      "fixture_sha256": "71c77c27675a5fd242b77b2e974322cf8907c6d722467d558ffb0d839bb517c6",
+      "regenerated_sha256": "a1c8b6c514b3fb3319e0fdc127fa0d4b4ef975290588e246c93f78a6d70dd427",
+      "generator": "3",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.scaling.normalize": {
+      "fixture_sha256": "084ab62bcef9fb8c0e39d5aa787b45eb39eb90cfd346331c20e27a4cb82c1cd4",
+      "regenerated_sha256": "c97bc7470657d61da637c0211ecf7a80c8340ab1bf130e153d287900fba05281",
+      "generator": "2",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.scaling.simple_scale": {
+      "fixture_sha256": "fc407b10253e713034a26278bb04f8d65337cd17eaf8b72f80aecff200cc66c8",
+      "regenerated_sha256": "6fe36508a759984fb8271a19c3de40d043f9303479897ef4966bc11a174db089",
+      "generator": "2",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.scatter.area_normalization": {
+      "fixture_sha256": "0f1ace894acf6e9ec944ea3aaf4113a3ab2189f6757bc1ccca112907c9ccf4e5",
+      "regenerated_sha256": "1c3f15ca467769c74efca2404df57050f5518c5842284ac79c9306e93c5a05cc",
+      "generator": "2",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.scatter.emsc": {
+      "fixture_sha256": "cc1da3035eaf3adc61c0f901a55b42c3640a7142c999eff97c2619d771bede78",
+      "regenerated_sha256": "6c707f1c45b27dbcc4fb848ce7bff0ddf4931736cb58c138278228b70fae3fbd",
+      "generator": "3",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.scatter.msc": {
+      "fixture_sha256": "17140e47f5f09b194dd5f68e740094c43d3499842ee0f6a1f98ac401898022c4",
+      "regenerated_sha256": "b566c22cbd08db97e7ac7a8e716420b066a52c8b5cdc6beed7cbef6e664dfa44",
+      "generator": "3",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.smoothing.gaussian": {
+      "fixture_sha256": "8bad8a2809012d3637c2eeec578a67fd921f3dc2e2ca669d30d7f2946c2d14a1",
+      "regenerated_sha256": "003378ffc9b085b94312a92b90f8a7504f770d59d6697dc3b18a0fe6b283f1f2",
+      "generator": "4",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.specialized.fck_static": {
+      "fixture_sha256": "331db4866864dd6475904101f0201944ee40902db9bfe89ae801969581c90b3d",
+      "regenerated_sha256": "3a73e72a6ac58d9fa054dc84f607cf6b344663e5482d04f3ed13876f0a279b48",
+      "generator": "21",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.wavelets.haar": {
+      "fixture_sha256": "35c13ad9ee1b8f8dfb72e4a658a8caa8495c8b80a2648b98d8f9e0373fc41f7f",
+      "regenerated_sha256": "cd27d16f706fa86ea22ab3a8fe3bfb515c01fd5f6cbed5c4e698d9c1ea69aad8",
+      "generator": "6",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.wavelets.wavelet": {
+      "fixture_sha256": "fab4b0b935c385e18013eebe6a44426035a265211c72dca4702ddf442d9f44a3",
+      "regenerated_sha256": "e77b1c6d09e0295701ccef18aa1cfa54f573c05d2c204bcf2494648df95aa7e7",
+      "generator": "6",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.wavelets.wavelet_denoise": {
+      "fixture_sha256": "175779a77ec0acd290d44c3e8e6f44566a409a84c6ae416c5fc9f7ef80e7b446",
+      "regenerated_sha256": "537833398ce7515a8b6a717c5e3057aed69636bebc75d95aa3ec042f23171b1d",
+      "generator": "6",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.wavelets.wavelet_features": {
+      "fixture_sha256": "2af7e9d47878bad1c7b920b4f76550f338fccbb81a5a3b317b64738e8aaede38",
+      "regenerated_sha256": "112a190f3e320ac4cf013a3e7d8a84872e516c973e2128a2ff12ded7673c0cdc",
+      "generator": "6",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.wavelets.wavelet_pca": {
+      "fixture_sha256": "30395ef9fd7cedf96a49199d4640eea4b323e8703d77b3b29e956ad27b057514",
+      "regenerated_sha256": "09ba2543c744bb26eee90c5528114788fb72e991588a58d509c1295a9f173fe1",
+      "generator": "6",
+      "max_absolute_reproduction_error": 0.0
+    },
+    "preprocessing.wavelets.wavelet_svd": {
+      "fixture_sha256": "4caada51a9b6a57866c8fdb4cfef7420d3e39e80658905c988ac2e159ec99bba",
+      "regenerated_sha256": "d73d8da26eac75350efdc3dce78e668ceb2b6483c33f1f461f0640d154581d36",
+      "generator": "6",
+      "max_absolute_reproduction_error": 0.0
+    }
+  }
+}

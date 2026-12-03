@@ -13,6 +13,9 @@ headers:
 carry_along_tu:
   - "cpp/src/core/common/rng_pcg64.c"
 parity:
+  qualification:
+    category: "original"
+    reason: "The Methods dense and convolutional branch composition is an original implementation with independently checked gradients."
   fixtures: []
   divergence_id: null
   references: []

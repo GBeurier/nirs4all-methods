@@ -16,6 +16,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The declared multi-instance regression profile is implemented from the algorithm description. No matching independent implementation is registered."
   fixtures: []
   divergence_id: null
   references: []

@@ -171,7 +171,7 @@ def native_results(preset: str, crosswalk: dict) -> list[dict]:
         receipts.append({
             "method": method, "operation": "fixture_replay", "source_kind": "frozen_replay",
             "fixture": fixture, "scenario_ids": replayed["scenario_ids"],
-            "reference": replayed["reference_metadata"], "timing": None,
+            "reference": replayed.get("review", replayed["reference_metadata"]), "timing": None,
             "test": {"suite": "n4m_tests", "case": test, "preset": preset,
                      "source": replayed["source"]},
             "status": "pass" if passed else "missing_or_failed",

@@ -16,6 +16,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The original Methods adaptive operator bank mixes spectral transforms using hard or soft gates. The nirs4all API delegates to this implementation."
   fixtures: []
   divergence_id: null
   references: []

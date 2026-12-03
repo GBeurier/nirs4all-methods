@@ -16,6 +16,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "Synergy interval PLS is implemented from the published algorithm and checked against independent exhaustive interval enumeration on the declared profile."
   fixtures:
     - "parity/fixtures/synthetic_sipls_interval_combinations_v1.json"
   divergence_id: null

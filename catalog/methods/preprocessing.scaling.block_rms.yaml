@@ -11,6 +11,9 @@ headers:
   - "cpp/include/n4m/estimator.h"
 carry_along_tu: []
 parity:
+  qualification:
+    category: "original"
+    reason: "The Methods block scaling contract specifies an uncentered training-fitted row RMS and all-zero-block behavior, with an analytic witness."
   fixtures: []
   divergence_id: null
   references: []

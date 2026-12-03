@@ -11,6 +11,9 @@ tu:
 headers:
   - "cpp/include/n4m/component_analysis.h"
 parity:
+  qualification:
+    category: "original"
+    reason: "The Methods component-plan normalization policy is checked against an analytic division and domain-refusal witness."
   fixtures: []
   tolerance_row: "component_analysis_v1"
   divergence_id: null

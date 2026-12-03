@@ -65,13 +65,13 @@ def discovered_frozen_replays(
     linked: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for path, suites in sorted(ctest_sources().items()):
         source = (REPO / path).read_text(encoding="utf-8")
-        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", source, flags=re.S)
-        registered = dict(
-            (function, label)
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", source, flags=re.DOTALL)
+        registered = {
+            function: label
             for label, function in re.findall(
                 r'\br\.run\(\s*"([^"]+)"\s*,\s*(\w+)\s*\)', code
             )
-        )
+        }
         for name, body in re.findall(r"(?ms)^void\s+(\w+)\(\)\s*\{(.*?)^\}", code):
             if name not in registered:
                 continue
@@ -102,7 +102,38 @@ def discovered_frozen_replays(
                     "scenario_ids": [case["name"] for case in data["cases"]],
                 }
             )
+    attach_replay_reviews(linked)
     return dict(linked)
+
+
+def attach_replay_reviews(links: dict[str, list[dict[str, Any]]]) -> None:
+    """Bind reviewed historical donor runs to the exact fixture and discovered test."""
+    manifest = json.loads(
+        (REPO / FIXTURES / "reviewed_native_replays_v1.json").read_bytes()
+    )
+    for method, entry in manifest["methods"].items():
+        matches = [
+            row
+            for row in links.get(method, ())
+            if row["fixture_sha256"] == entry["fixture_sha256"]
+            and "n4m_tests" in row["ctest_suites"]
+        ]
+        if len(matches) != 1:
+            raise ValueError(
+                f"{method}: reviewed reference fixture differs from the native test"
+            )
+        name = entry["generator"]
+        generator = manifest["references"][name]
+        matches[0]["review"] = {
+            "id": f"reviewed_{Path(matches[0]['fixture']).stem}",
+            "implementation": generator["implementation"],
+            "generator": generator["generator"],
+            "generator_revision": manifest["generator_revision"],
+            "sdk_revision": manifest["sdk_revision"],
+            "environment": entry.get("environment", generator["environment"]),
+            "regenerated_sha256": entry["regenerated_sha256"],
+            "max_absolute_reproduction_error": entry["max_absolute_reproduction_error"],
+        }
 
 
 def linked_tests(
@@ -120,7 +151,7 @@ def linked_tests(
 
     for path, suites in sorted(ctest_sources().items()):
         text = (REPO / path).read_text(encoding="utf-8")
-        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.S)
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.DOTALL)
         symbols = set(re.findall(r"\b(n4m_[a-z0-9_]+)\s*\(", code))
         ids = set(re.findall(r'"([a-z][a-z0-9_.]+)"', code)) & method_ids
         ids.update(by_symbol[name] for name in symbols & by_symbol.keys())

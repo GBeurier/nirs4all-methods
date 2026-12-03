@@ -93,6 +93,32 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "qualification": {
+          "description": "Review decision for original methods or references with demonstrated technical barriers to replay. Reproducible references are attributed through the comparison profiles.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["category", "reason"],
+              "properties": {
+                "category": {"const": "original"},
+                "reason": {"type": "string", "minLength": 1}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["category", "reason", "reference", "version", "profile_id"],
+              "properties": {
+                "category": {"const": "nonreplayable_reference"},
+                "reason": {"type": "string", "minLength": 1},
+                "reference": {"type": "string", "minLength": 1},
+                "version": {"type": "string", "minLength": 1},
+                "profile_id": {"type": "string", "minLength": 1}
+              }
+            }
+          ]
+        },
         "fixtures": {
           "type": "array",
           "items": {"type": "string"},

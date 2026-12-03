@@ -6,9 +6,16 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
+
+from validation_status import (
+    measured_variants,
+    method_validation,
+    reference_comparison,
+    reviewed_replay_id,
+)
 
 RECEIPTS = (
     "predict-evidence-v1.json",
@@ -22,15 +29,26 @@ OBSERVED_PASS = {"pass", "native_invariant", "expected_refusal"}
 def profile_id(evidence: dict, row: dict, scenario: dict) -> str | None:
     candidate = row.get("profile_id") or scenario.get("id")
     for profile in evidence["profiles"]:
+        kind = row.get("source_kind")
+        if (
+            kind is None
+            and row.get("operands", {}).get("frozen_external")
+            and profile.get("fixture_sha256")
+            == (scenario.get("fixture") or {}).get("sha256")
+        ):
+            kind = "frozen_output"
         if (
             profile["id"] == candidate
             and profile["operation"] == row.get("operation")
-            and profile["kind"] == row.get("source_kind")
+            and profile["kind"] == kind
         ):
             return candidate
 
     native = evidence.get("native_family_profile")
     test = row.get("test")
+    for replay in evidence.get("discovered_frozen_replays", []):
+        if reviewed := reviewed_replay_id(replay, row):
+            return reviewed
     if not native or not isinstance(test, dict) or not native.get("profile_id"):
         return None
     if (native["suite"], native["case"], native["kind"], native["operation"]) != (
@@ -56,7 +74,11 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
 
     artifacts = {}
     observations: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for name in RECEIPTS:
+    optional_receipts = ("synthetic-registry-evidence-v1.json",)
+    for name in (
+        *RECEIPTS,
+        *(path for path in optional_receipts if (directory / path).is_file()),
+    ):
         path = directory / name
         if not path.is_file():
             artifacts[name] = {"status": "missing"}
@@ -64,23 +86,35 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         raw = path.read_bytes()
         artifact = json.loads(raw)
         matching = artifact["release_sha"] == revision
-        status = "matching" if matching else "different_revision"
+        clean = artifact.get("source_dirty") is False
+        status = (
+            "matching"
+            if matching and clean
+            else "different_revision"
+            if not matching
+            else "dirty_source"
+        )
         artifacts[name] = {
             "status": status,
             "release_sha": artifact["release_sha"],
             "source_dirty": artifact.get("source_dirty"),
             "sha256": hashlib.sha256(raw).hexdigest(),
         }
-        if not matching:
+        if not matching or not clean:
             continue
         for row in artifact["cells"]:
             method = row.get("catalog_id") or row.get("method")
             identifiers = {method} & catalog.keys()
-            if name.startswith("registry"):
+            if (
+                "registry-evidence" in name
+                and not identifiers
+                and len(registry[method]) == 1
+            ):
                 identifiers.update(registry[method] & set(row.get("catalog_ids", [])))
             scenario = row.get("scenario") or {}
             for identifier in sorted(identifiers):
                 evidence = catalog[identifier]["evidence"]
+                matched_profile = profile_id(evidence, row, scenario)
                 observations[identifier].append(
                     {
                         "artifact": name,
@@ -88,8 +122,14 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                         "scenario_id": scenario.get("id"),
                         "scenario_ids": row.get("scenario_ids"),
                         "source_kind": row.get("source_kind"),
-                        "matched_profile_id": profile_id(evidence, row, scenario),
-                        "registry_id": method if name.startswith("registry") else None,
+                        "matched_profile_id": matched_profile,
+                        "direct_reference": reference_comparison(
+                            name, row, matched_profile
+                        ),
+                        "variants": measured_variants(row),
+                        "registry_id": row.get("method")
+                        if "registry-evidence" in name
+                        else None,
                         "test": row.get("test"),
                         "status": row["status"],
                     }
@@ -105,7 +145,12 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
     methods = {}
     passing_methods = set()
     categories: dict[str, dict[str, int]] = defaultdict(
-        lambda: dict(declared=0, observed=0, observed_pass=0, accepted_by_gate=0)
+        lambda: {
+            "declared": 0,
+            "observed": 0,
+            "observed_pass": 0,
+            "accepted_by_gate": 0,
+        }
     )
     for identifier, declaration in catalog.items():
         evidence = declaration["evidence"]
@@ -119,6 +164,9 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         state["observed_pass"] += passed
         state["accepted_by_gate"] += identifier in eligible
         methods[identifier] = {
+            "family": declaration["family"],
+            "method_group": declaration.get("category", identifier.split(".")[0]),
+            "validation": method_validation(declaration, cells, identifier in eligible),
             "declaration_kind": evidence["kind"],
             "declaration_review_remaining": evidence["remaining"],
             "profile_ids": [profile["id"] for profile in evidence["profiles"]],
@@ -126,8 +174,16 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             "observations": cells,
         }
 
+    validation = [row["validation"] for row in methods.values()]
+    validation_summary = {
+        "by_category": dict(
+            Counter(row["category"] or "unresolved" for row in validation)
+        ),
+        "by_status": dict(Counter(row["status"] for row in validation)),
+    }
     qualified = (
         eligible == catalog.keys() == passing_methods
+        and all(row["status"] == "validated" for row in validation)
         and not errors
         and all(
             row["status"] == "matching" and row["source_dirty"] is False
@@ -140,6 +196,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         "catalog_method_count": len(catalog),
         "status": "qualified" if qualified else "incomplete",
         "by_declaration_kind": dict(categories),
+        "validation_summary": validation_summary,
         "artifacts": artifacts,
         "release_gate_errors": errors,
         "methods": methods,

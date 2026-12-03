@@ -29,6 +29,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The original Methods adaptive operator mixture selects an operator and latent dimension within common validation folds. The nirs4all API delegates to this implementation."
   fixtures: []
   divergence_id: null
   references: []
