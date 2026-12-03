@@ -295,3 +295,32 @@ def test_saps_leading_pca_ridge_numpy(rotate, components, intercept):
         ridge=ridge,
     ).fit(source, X_target=target)
     _check(method.transform(heldout), augment(heldout) @ coef)
+
+
+@pytest.mark.parametrize("features, trim_quantile", [(3, 0.75), (4, 0.8)])
+def test_robust_direct_standardization_rejects_planted_outliers(
+    features, trim_quantile
+):
+    rng = np.random.default_rng(413)
+    source = rng.normal(size=(32, features))
+    mapping = rng.normal(size=(features, features))
+    bias = rng.normal(size=features)
+    target = source @ mapping + bias
+    corrupted = np.array([3, 11, 23, 28])
+    target[corrupted] += np.array([36, -22, 43, -30])[:, None]
+    heldout = rng.normal(size=(5, features))
+    design = np.column_stack((source, np.ones(len(source))))
+    initial = np.linalg.lstsq(design, target, rcond=None)[0]
+    residuals = np.linalg.norm(design @ initial - target, axis=1)
+    cutoff = np.quantile(residuals, trim_quantile, method="linear")
+    keep = residuals <= cutoff
+    assert not keep[corrupted].any()
+    assert np.linalg.matrix_rank(design[keep]) == design.shape[1]
+
+    method = roles.RobustDirectStandardization(
+        trim_quantile=trim_quantile,
+        max_iter=2,
+        ridge=0.0,
+        fit_intercept=True,
+    ).fit(source, X_target=target)
+    _check(method.transform(heldout), heldout @ mapping + bias)

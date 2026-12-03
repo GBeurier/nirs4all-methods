@@ -33,6 +33,14 @@ parity:
       output: "Expected coupled transfer output [8, 30]. This profile exercises the no-trim limit."
       metric: "Per-element absolute and relative tolerances of 1e-12 for the least-squares solve."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_robust_direct_standardization_retains_an_exact_affine_map"
+    - id: "planted_outlier_trim_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Known planted affine map after initial residual trimming, with NumPy least squares and linear quantiles independently verifying exclusion of all corrupted pairs and rank of the retained design."
+      scenario: "Thirty-two paired rows, four gross target outliers, three or four source features, and trim quantiles 0.75 or 0.8."
+      output: "Five held-out transformed spectra agree with the planted coupled affine map."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_robust_direct_standardization_rejects_planted_outliers"
 bench:
   bench_id: "preprocessing.transfer.robust_direct_standardization"
   registry_entry: null
