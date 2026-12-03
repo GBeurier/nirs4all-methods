@@ -28,6 +28,11 @@ from benchmarks.cross_binding.synthetic_registry_campaign import (
     PROFILE,
     Case,
 )
+from benchmarks.parity_timing._comparator import (
+    reference_parity,
+    rms,
+    selection_jaccard,
+)
 from benchmarks.parity_timing.registry import (
     get_method,
     iter_reference_factories,
@@ -154,6 +159,53 @@ def _reference(row: dict, references: dict) -> None:
         raise ValueError(
             "canonical reference lacks the measured output or version of its declared library"
         )
+
+
+def check_reference_inventory(root: Path, row: dict, references: dict, category: str | None) -> None:
+    """Require an auditable execution for every declared reference role in this case."""
+    planned = {(ref["role"], f"ref_{ref['id']}"): ref for ref in references.values()}
+    observed = row.get("reference_diagnostics", [])
+    identities = Counter((item.get("role"), item.get("backend")) for item in observed)
+    if identities != Counter(planned.keys()):
+        raise ValueError(f"missing or unexpected declared reference roles: {dict(identities)}")
+    native = row.get("operands", {}).get(NATIVE, {}).get("output")
+    if not observed or native is None:
+        return
+    native_output = read_output(root, native)
+    method = get_method(row["method"])
+    for cell in observed:
+        key = cell["role"], cell["backend"]
+        declaration = planned[key]
+        library = declaration["library"]
+        measured = row.get("operands", {}).get(cell["backend"], {})
+        versions = measured.get("versions", {})
+        version = versions.get("reference_version") or versions.get(library)
+        if version == "in-tree":
+            version = versions.get(library)
+        if library == "nirs4all" and category == "original" and row["status"] == "non_independent_oracle":
+            # The SDK entry point delegates to the original native method. Binding
+            # execution covers that endpoint; it cannot supply an external result.
+            continue
+        if (cell["status"] != "measured" or measured.get("status") != "measured"
+                or not measured.get("output") or versions.get("registry_cell") is not True
+                or cell.get("library") != library or measured.get("kind") != "external"
+                or str(measured.get("language", "")).casefold() != declaration["language"].casefold()
+                or versions.get("reference_library", library) != library
+                or not isinstance(version, str) or not re.match(r"(?:R )?\d+\.\d+", version)):
+            raise ValueError(f"reference role {cell['role']} ({library}) has no measured, versioned output")
+        external = read_output(root, measured["output"])
+        if method.prediction_key == "mask":
+            metric, delta = "jaccard_overlap", selection_jaccard(native_output, external)
+        else:
+            pair = reference_parity(native_output, external, method.rmse_rel_tol)
+            if pair.note:
+                raise ValueError(f"reference role {cell['role']} ({library}): {pair.note}")
+            metric, delta = ("rmse_abs", pair.rmse_abs) if rms(external) <= 1e-9 else ("rmse_rel", pair.rmse_rel)
+        reported = cell.get("difference", {})
+        value = reported.get("value")
+        if (reported.get("metric") != metric or not isinstance(value, (int, float))
+                or isinstance(value, bool) or not math.isclose(value, delta, rel_tol=1e-13, abs_tol=0.0)):
+            raise ValueError(f"reference role {cell['role']} ({library}) comparison does not replay")
 
 
 def _informational(row: dict, edge: dict, synthetic: bool) -> bool:

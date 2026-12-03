@@ -13,6 +13,7 @@ from benchmarks.cross_binding.registry_evidence import reference_diagnostics
 from benchmarks.cross_binding.registry_release_evidence import (
     NATIVE,
     check_cell,
+    check_reference_inventory,
     synthetic_cells,
 )
 from benchmarks.cross_binding.synthetic_registry_campaign import (
@@ -123,6 +124,29 @@ def registry_row(tmp_path):
             }
         ],
     }
+
+
+def test_release_requires_all_reference_roles_and_replays_each_delta(tmp_path, registry_row):
+    primary = {"id": "python_scikit_learn", "role": "python", "language": "python",
+               "library": "scikit-learn"}
+    secondary = {"id": "python_other", "role": "second", "language": "python",
+                 "library": "other"}
+    row = registry_row
+    row["reference_diagnostics"] = [{"role": "python", "backend": DONOR, "status": "measured",
+                                     "library": primary["library"], "difference": {"metric": "rmse_rel",
+                                     "value": row["comparisons"][0]["value"]}}]
+    declared = {"primary": primary, "secondary": secondary}
+    with pytest.raises(ValueError, match="missing or unexpected declared reference roles"):
+        check_reference_inventory(tmp_path, row, declared, None)
+    row["reference_diagnostics"].append({"role": "second", "backend": "ref_python_other",
+                                         "status": "unattempted", "library": "other"})
+    with pytest.raises(ValueError, match="second.*no measured, versioned output"):
+        check_reference_inventory(tmp_path, row, declared, None)
+    row["reference_diagnostics"].pop()
+    check_reference_inventory(tmp_path, row, {"primary": primary}, None)
+    row["reference_diagnostics"][0]["difference"]["value"] *= 2
+    with pytest.raises(ValueError, match="comparison does not replay"):
+        check_reference_inventory(tmp_path, row, {"primary": primary}, None)
 
 
 @pytest.mark.parametrize(

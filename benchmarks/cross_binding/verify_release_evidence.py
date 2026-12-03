@@ -39,6 +39,7 @@ from benchmarks.cross_binding.qualify_predict import (
 from benchmarks.cross_binding.registry_release_evidence import (
     binary_digest,
     check_cell,
+    check_reference_inventory,
     synthetic_cells,
 )
 from benchmarks.cross_binding.replay_evidence import read_output, replay
@@ -354,11 +355,12 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
                     if registry_method not in declaration.get("registry_ids", []):
                         raise ValueError("unrecognized catalog attribution for this registered method")
                     case = cases[(registry_method, scenario)] if filename == SYNTHETIC_ARTIFACT else None
-                    if check_cell(directory, row, reference_metadata.get(registry_method, {}),
-                                  revision, portable_digest, category, case):
+                    references = reference_metadata.get(registry_method, {})
+                    if check_cell(directory, row, references, revision, portable_digest, category, case):
                         direct.append(scenario)
                         if row["status"] == "pass" and filename == REGISTRY_ARTIFACT:
                             qualified.add(method)
+                    check_reference_inventory(directory, row, references, category)
                     if row["status"] == "divergence" and category not in {"original", "nonreplayable_reference"}:
                         raise ValueError("required comparison fell outside the registered tolerance")
                 except (KeyError, OSError, TypeError, ValueError) as exc:

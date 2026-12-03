@@ -35,7 +35,7 @@ Every binding's job is exactly:
 3. Call `n4m_*` functions.
 4. Translate the result back to the native object.
 
-A binding never owns numerical logic. This is what guarantees that a model fit in Python predicts identically in MATLAB.
+Bindings delegate numerical work to the owner library. Cross-language qualification runs the advertised operations on actual binding builds and publishes the measured agreement for each profile.
 
 ## Build-time targets
 
