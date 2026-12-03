@@ -23,6 +23,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "SciPy interp1d linear interpolation along rows on normalized, endpoint-inclusive grids. Identity uses unchanged arrays."
+      scenario: "Four matrix shapes or output lengths covering upsampling, downsampling, equal length, and the -1 identity setting."
+      output: "All resized spectra with both endpoints preserved within tolerance and exact identity outputs."
+      metric: "Absolute and relative tolerance 2e-14 for interpolation, and exact array equality for identity."
+      test: "bindings/python/tests/test_catalog_resampling_references.py:test_resample_transformer_scipy"
 bench:
   bench_id: "preprocessing.resampling.resample_transformer"
   registry_entry: null

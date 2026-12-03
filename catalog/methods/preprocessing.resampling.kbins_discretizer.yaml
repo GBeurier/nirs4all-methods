@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scoped_numerical_reference_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "scikit-learn KBinsDiscretizer with ordinal encoding, no subsampling, and uniform or quantile bins."
+      scenario: "Two calibration shapes, four bin configurations, and held-out rows including fitted bin edges, extrapolated values, and repeated quantile edges."
+      output: "Held-out ordinal bin indices for all fitted feature columns."
+      metric: "Exact array equality."
+      test: "bindings/python/tests/test_catalog_resampling_references.py:test_kbins_discretizer_sklearn"
 bench:
   bench_id: "preprocessing.resampling.kbins_discretizer"
   registry_entry: null

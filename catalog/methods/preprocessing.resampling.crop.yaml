@@ -23,6 +23,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy half-open column indexing with clipping at the input width."
+      scenario: "Three noncontiguous matrices with bounded, open-ended, and overlong column intervals."
+      output: "All cropped columns in their input row and column order."
+      metric: "Exact array equality."
+      test: "bindings/python/tests/test_catalog_resampling_references.py:test_crop_numpy"
 bench:
   bench_id: "preprocessing.resampling.crop"
   registry_entry: null

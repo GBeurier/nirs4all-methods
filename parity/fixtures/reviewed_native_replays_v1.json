@@ -178,35 +178,6 @@
       "generator": "8",
       "max_absolute_reproduction_error": 0.0
     },
-    "preprocessing.resampling.crop": {
-      "fixture_sha256": "97d123a77037796f8be3a3d2fef04f97b7cca7289d0d6bccfde956622955251f",
-      "regenerated_sha256": "23978c15cb75e1c1224a422b459f114eb2286a19b9e22799489dd8b72a60d449",
-      "generator": "10",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.resampling.kbins_discretizer": {
-      "fixture_sha256": "3671075000dadc7eb27dbbb07e0f5f7ca426546b8bb15faea4658274ecee725b",
-      "regenerated_sha256": "3671075000dadc7eb27dbbb07e0f5f7ca426546b8bb15faea4658274ecee725b",
-      "generator": "10",
-      "max_absolute_reproduction_error": 0.0,
-      "environment": {
-        "numpy": "1.26.4",
-        "scipy": "1.11.4",
-        "scikit-learn": "1.4.2"
-      }
-    },
-    "preprocessing.resampling.range_discretizer": {
-      "fixture_sha256": "53a62adec1a0760bb6b316f84d849429149c3705656c6768fde70e97413b9503",
-      "regenerated_sha256": "6ea96640bee970a8cd8caf8fe3c30373d27390d8b003f213f9a395396fa89cea",
-      "generator": "10",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.resampling.resample_transformer": {
-      "fixture_sha256": "1906f9f7efa8f4ab1f173577d80556a34a0c11a6623eb4ed21d1950c70d1d126",
-      "regenerated_sha256": "a49216d0de4dfa027077126ea5cc33b79e5e9b8af0ec55ff887c3d0ad96a8a8f",
-      "generator": "10",
-      "max_absolute_reproduction_error": 0.0
-    },
     "preprocessing.wavelets.haar": {
       "fixture_sha256": "35c13ad9ee1b8f8dfb72e4a658a8caa8495c8b80a2648b98d8f9e0373fc41f7f",
       "regenerated_sha256": "cd27d16f706fa86ea22ab3a8fe3bfb515c01fd5f6cbed5c4e698d9c1ea69aad8",

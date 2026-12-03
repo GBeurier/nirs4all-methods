@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy digitize with strictly increasing edges and right=False."
+      scenario: "Three matrix shapes with irregular, mixed-sign or single edges. Inputs probe each edge, adjacent floating-point values, and out-of-range values."
+      output: "Left-inclusive ordinal bin indices on the full input matrix."
+      metric: "Exact array equality."
+      test: "bindings/python/tests/test_catalog_resampling_references.py:test_range_discretizer_numpy"
 bench:
   bench_id: "preprocessing.resampling.range_discretizer"
   registry_entry: null
