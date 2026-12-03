@@ -804,6 +804,10 @@ def measure(out, name, case, native_metadata, probe, library):
         operation = "get_mask"
     if case.method in native_probe.DIAGNOSTIC_SYMBOLS:
         operation = "diagnostic"
+    if case.method == diagnostic_live_cases.RELATIVE_GAIN:
+        operation = "score"
+    elif case.method == diagnostic_live_cases.SO_PLS:
+        operation = "fit_predict"
     inputs = {"X": store_array(out, case.x)}
     fit_inputs = {}
     if case.axis is not None:
@@ -843,7 +847,12 @@ def measure(out, name, case, native_metadata, probe, library):
     def python_binding():
         if case.method in native_probe.DIAGNOSTIC_SYMBOLS:
             return diagnostic_live_cases.binding(
-                case.method, case.x, case.target, parameters, case.target_domain
+                case.method,
+                case.x,
+                case.target,
+                parameters,
+                case.target_domain,
+                evaluation,
             )
         if case.method == "preprocessing.orthogonalization.epo":
             from n4m.domain_adaptation.orthogonalization import EPO
@@ -955,6 +964,10 @@ def measure(out, name, case, native_metadata, probe, library):
             symbol = utility_bindings[leaf]
         elif case.method.startswith("utilities."):
             symbol = f"n4m.outlier_detection.{leaf}"
+        elif leaf == "relative_gain":
+            symbol = "n4m.ranking.paired_relative_gain"
+        elif leaf == "so_pls":
+            symbol = "n4m.roles.SOPLS"
         elif leaf == "linear_shap":
             symbol = "n4m.explain.linear_shap"
         elif leaf == "regression_metrics":

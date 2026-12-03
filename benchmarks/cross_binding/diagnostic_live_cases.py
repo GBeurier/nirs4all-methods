@@ -1,11 +1,22 @@
 """Versioned reference calculations for direct diagnostic C ABI profiles."""
 
+import json
+import os
+import subprocess
+import sys
+import tempfile
 from hashlib import sha256
+from io import StringIO
 from itertools import combinations, pairwise, product
 from math import factorial, prod
+from pathlib import Path
 from struct import unpack
 
 import numpy as np
+
+RELATIVE_GAIN = "model_selection.relative_gain"
+RELATIVE_GAIN_REFERENCE_PACKAGES = {"numpy": "1.26.4", "statsmodels": "0.14.6"}
+SO_PLS = "models.multiblock.so_pls"
 
 REFERENCE_SOURCES = {
     "diagnostics.pca_monitor": "parity/generators/domain_shift_v1.py",
@@ -1136,6 +1147,211 @@ def cases(make_case):
             atol=2e-12,
         )
 
+    for count, distribution in product((7, 37, 128), ("normal", "student")):
+        rng = np.random.default_rng(763)
+        baseline = np.exp(rng.uniform(-14, 14, size=count))
+        draws = (
+            rng.normal(size=count)
+            if distribution == "normal"
+            else rng.standard_t(3, size=count)
+        )
+        candidate = baseline * np.exp(0.45 * draws)
+        variances = np.exp(rng.uniform(-8, -5, size=count))
+        data = np.column_stack((baseline, candidate, variances))
+        yield make_case(
+            RELATIVE_GAIN,
+            f"{distribution}-{count}-pairs",
+            data,
+            "statsmodels.stats.meta_analysis.combine_effects(method_re='dl') and NumPy paired gains",
+            (),
+            lambda data=data: relative_gain_reference(data),
+            {},
+            seed=763,
+            rtol=1e-12,
+            atol=1e-14,
+            external_reference=True,
+        )
+
+    for seed, widths in ((143, [4, 3]), (191, [3, 5, 2])):
+        rng = np.random.default_rng(seed)
+        latent = rng.normal(size=(49, 1))
+        blocks = [
+            rng.normal(size=(49, width)) + latent * rng.normal(size=width) + j
+            for j, width in enumerate(widths)
+        ]
+        x = np.concatenate(blocks, axis=1)
+        y = 0.7 * blocks[0][:, 0] - 0.5 * blocks[-1][:, -1] + rng.normal(0, 0.2, len(x))
+        train, query = x[:38], x[38:]
+        y_train = y[:38]
+        params = {"blocks": widths, "n_components_per_block": [1] * len(widths)}
+        yield make_case(
+            SO_PLS,
+            f"R-calibration-{len(widths)}-blocks",
+            train,
+            "R multiblock::sopls fitted values at the full calibration component slice",
+            (),
+            lambda train=train, y_train=y_train, widths=widths: sopls_r_calibration(
+                train, y_train, widths
+            ),
+            params,
+            target=y_train,
+            seed=seed,
+            rtol=0,
+            atol=1e-10,
+            language="R",
+        )
+        yield make_case(
+            SO_PLS,
+            f"NumPy-holdout-{len(widths)}-blocks",
+            train,
+            "Independent rank-one sequential block score projection through training-only orthogonalization",
+            ("numpy",),
+            lambda train=train, query=query, y_train=y_train, widths=widths: (
+                sopls_holdout(train, y_train, query, widths)
+            ),
+            params,
+            target=y_train,
+            evaluation=query,
+            seed=seed,
+            rtol=0,
+            atol=1e-10,
+        )
+
+
+def sopls_holdout(train, y, query, widths):
+    residual = y - y.mean()
+    predicted = np.full(len(query), y.mean())
+    train_scores = []
+    query_scores = []
+    partitions = np.cumsum(widths)[:-1]
+    for calibration, heldout in zip(
+        np.split(train, partitions, axis=1),
+        np.split(query, partitions, axis=1),
+        strict=True,
+    ):
+        offset = calibration.mean(axis=0)
+        x_block = calibration - offset
+        q_block = heldout - offset
+        if train_scores:
+            train_basis = np.column_stack(train_scores)
+            query_basis = np.column_stack(query_scores)
+            projection = np.linalg.lstsq(train_basis, x_block, rcond=None)[0]
+            x_block -= train_basis @ projection
+            q_block -= query_basis @ projection
+        direction = x_block.T @ residual
+        direction /= np.linalg.norm(direction)
+        score = x_block @ direction
+        projected = q_block @ direction
+        loading = score @ residual / (score @ score)
+        residual -= score * loading
+        predicted += projected * loading
+        train_scores.append(score)
+        query_scores.append(projected)
+    return predicted[:, None]
+
+
+_RELATIVE_GAIN_SCRIPT = """
+from importlib.metadata import version
+import json
+import platform
+import sys
+import numpy as np
+from statsmodels.stats.meta_analysis import combine_effects
+
+baseline, candidate, variances = np.loadtxt(sys.stdin, delimiter=",", ndmin=2).T
+gains = (baseline - candidate) / baseline
+result = combine_effects(gains, variances, method_re="dl")
+if result.tau2 <= 0:
+    raise ValueError("This profile requires a positive between-study variance")
+values = [len(gains), gains.mean(), gains.std(ddof=1), result.mean_effect_re,
+          result.sd_eff_w_re, result.tau2, result.q, result.i2]
+print(json.dumps({
+    "Python": platform.python_version(),
+    "numpy": version("numpy"),
+    "statsmodels": version("statsmodels"),
+}))
+np.savetxt(sys.stdout, np.array([values]), delimiter=",")
+"""
+
+
+def relative_gain_reference(data):
+    interpreter = (
+        os.environ.get("N4M_STATSMODELS_PYTHON")
+        or os.environ.get("N4M_SCIPY_FITPACK_PYTHON")
+        or sys.executable
+    )
+    input_stream = StringIO()
+    np.savetxt(input_stream, data, delimiter=",")
+    completed = subprocess.run(
+        [interpreter, "-c", _RELATIVE_GAIN_SCRIPT],
+        input=input_stream.getvalue(),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=60,
+    )
+    header, *values = completed.stdout.splitlines()
+    versions = json.loads(header)
+    if {
+        name: versions[name] for name in RELATIVE_GAIN_REFERENCE_PACKAGES
+    } != RELATIVE_GAIN_REFERENCE_PACKAGES:
+        raise ValueError(f"Unexpected relative-gain reference environment: {versions}")
+    return np.loadtxt(values, delimiter=",", ndmin=2), versions
+
+
+_R_SOPLS_CALIBRATION = """
+suppressPackageStartupMessages(library(multiblock))
+args <- commandArgs(trailingOnly = TRUE)
+x <- as.matrix(read.csv(args[[1]], header = FALSE))
+y <- as.matrix(read.csv(args[[2]], header = FALSE))
+widths <- as.integer(strsplit(args[[3]], ",", fixed = TRUE)[[1]])
+names <- paste0("block", seq_along(widths))
+limits <- c(0, cumsum(widths))
+dataset <- data.frame(row.names = seq_len(nrow(x)))
+dataset$Y <- I(y)
+for (i in seq_along(widths)) {
+    dataset[[names[[i]]]] <- I(x[, (limits[[i]] + 1):limits[[i + 1]], drop = FALSE])
+}
+formula <- reformulate(names, response = "Y")
+components <- rep(1, length(widths))
+fit <- sopls(formula, ncomp = components, data = dataset, validation = "none")
+slice <- which(dimnames(fit$fitted)[[3]] == paste(components, collapse = ","))
+stopifnot(length(slice) == 1)
+cat(as.character(getRversion()), as.character(packageVersion("multiblock")), "\n")
+write.table(as.matrix(fit$fitted[, , slice]), row.names = FALSE, col.names = FALSE, sep = ",")
+"""
+
+
+def sopls_r_calibration(train, y, widths):
+    with tempfile.TemporaryDirectory() as work:
+        x_path = Path(work) / "x.csv"
+        y_path = Path(work) / "y.csv"
+        np.savetxt(x_path, train, delimiter=",")
+        np.savetxt(y_path, y, delimiter=",")
+        completed = subprocess.run(
+            [
+                "Rscript",
+                "--vanilla",
+                "-e",
+                _R_SOPLS_CALIBRATION,
+                str(x_path),
+                str(y_path),
+                ",".join(map(str, widths)),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    header, *values = completed.stdout.splitlines()
+    runtime, package = header.split()
+    if (runtime, package) != ("4.3.3", "0.8.10"):
+        raise ValueError(f"Unexpected SO-PLS calibration environment: {header}")
+    return np.loadtxt(values, delimiter=",", ndmin=2), {
+        "R": runtime,
+        "multiblock": package,
+    }
+
 
 def pack_moments(result):
     fields = (
@@ -1158,9 +1374,31 @@ def pack_moments(result):
     ]
 
 
-def binding(method, x, target, params, target_domain=None):
+def binding(method, x, target, params, target_domain=None, evaluation=None):
     from n4m.metrics import diagnostics
 
+    if method == RELATIVE_GAIN:
+        from n4m.ranking import paired_relative_gain
+
+        result = paired_relative_gain(x[:, 0], x[:, 1], variances=x[:, 2])
+        keys = (
+            "n",
+            "mean_gain",
+            "sample_sd",
+            "pooled_gain",
+            "standard_error",
+            "tau_squared",
+            "q",
+            "i_squared",
+        )
+        return np.array([[result[key] for key in keys]])
+    if method == SO_PLS:
+        from n4m.roles import SOPLS
+
+        model = SOPLS(n_components_per_block=params["n_components_per_block"])
+        return np.asarray(
+            model.fit(x, target, blocks=params["blocks"]).predict(evaluation)
+        ).reshape(len(evaluation), -1)
     if method == "utilities.moments":
         from n4m.lowlevel.moments import moments
 

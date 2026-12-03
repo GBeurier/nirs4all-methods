@@ -3,12 +3,14 @@
 #include <n4m/decomposition.h>
 #include <n4m/domain_adaptation.h>
 #include <n4m/estimator.h>
+#include <n4m/estimators/multiblock.h>
 #include <n4m/explain.h>
 #include <n4m/feature_selection.h>
 #include <n4m/lowlevel.h>
 #include <n4m/metrics.h>
 #include <n4m/model_selection.h>
 #include <n4m/outlier_detection.h>
+#include <n4m/ranking.h>
 
 #include <algorithm>
 #include <chrono>
@@ -476,7 +478,7 @@ Operation operation_for(const std::string& role) {
 }
 
 void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
-                    Matrix& target_domain, std::size_t parameter_count) {
+                    Matrix& target_domain, Matrix& evaluation, std::size_t parameter_count) {
     n4m_context_t* raw_context = nullptr;
     check(n4m_context_create(&raw_context), "n4m_context_create");
     const std::unique_ptr<n4m_context_t, decltype(&n4m_context_destroy)> context(
@@ -588,6 +590,69 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
             output.values.push_back(static_cast<double>(rows[pair]));
             output.values.push_back(static_cast<double>(cols[pair]));
         }
+        write_result(output, started);
+    } else if (method == "model_selection.relative_gain") {
+        if (train.cols != 3 || parameter_count != 0) {
+            throw Unsupported("Relative gain expects baseline, candidate and variance columns");
+        }
+        std::vector<double> baseline(matrix_size(train.rows, 1));
+        std::vector<double> candidate(baseline.size()), variances(baseline.size());
+        for (std::size_t row = 0; row < baseline.size(); ++row) {
+            baseline[row] = train.values[3 * row];
+            candidate[row] = train.values[3 * row + 1];
+            variances[row] = train.values[3 * row + 2];
+        }
+        const std::vector<uint8_t> present(baseline.size(), 1);
+        Matrix output{1, 8, std::vector<double>(8)};
+        check(n4m_ranking_relative_gain_v1(baseline.data(), candidate.data(), present.data(),
+                                         variances.data(), train.rows, output.values.data(),
+                                         output.cols), method);
+        write_result(output, started);
+    } else if (method == "models.multiblock.so_pls") {
+        if (parameter_count != 2 || train.rows != targets.rows || train.cols != evaluation.cols) {
+            throw Unsupported("SO-PLS requires matched calibration and query feature blocks");
+        }
+        const auto sizes = read_vector<int64_t>(read_named<std::size_t>("blocks"));
+        const auto components = read_vector<int32_t>(
+            read_named<std::size_t>("n_components_per_block"));
+        if (sizes.empty() || sizes.size() != components.size()) {
+            throw Unsupported("SO-PLS needs a component count for each block");
+        }
+        std::vector<n4m_matrix_view_t> blocks;
+        int64_t offset = 0;
+        for (const auto width : sizes) {
+            if (width <= 0 || width > train.cols - offset) {
+                throw Unsupported("SO-PLS block widths must partition the feature matrix");
+            }
+            auto block = train.view();
+            block.data = train.values.data() + offset;
+            block.cols = width;
+            blocks.push_back(block);
+            offset += width;
+        }
+        if (offset != train.cols) throw Unsupported("SO-PLS feature partition is incomplete");
+        n4m_config_t* raw_config = nullptr;
+        check(n4m_config_create(&raw_config), "n4m_config_create");
+        const std::unique_ptr<n4m_config_t, decltype(&n4m_config_destroy)> config(
+            raw_config, n4m_config_destroy);
+        auto y = targets.view();
+        n4m_method_result_t* raw_result = nullptr;
+        check(n4m_estimators_so_pls_fit(ctx, config.get(), blocks.data(),
+                                       static_cast<int32_t>(blocks.size()), &y, components.data(),
+                                       static_cast<int64_t>(components.size()), &raw_result),
+              "n4m_estimators_so_pls_fit", ctx);
+        const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)>
+            result(raw_result, n4m_method_result_destroy);
+        n4m_model_t* raw_model = nullptr;
+        check(n4m_model_from_method_result(ctx, result.get(), &raw_model),
+              "n4m_model_from_method_result", ctx);
+        const std::unique_ptr<n4m_model_t, decltype(&n4m_model_destroy)> model(
+            raw_model, n4m_model_destroy);
+        auto query = evaluation.view();
+        Matrix output{evaluation.rows, targets.cols,
+                      std::vector<double>(matrix_size(evaluation.rows, targets.cols))};
+        auto prediction = output.view();
+        check(n4m_model_predict(ctx, model.get(), &query, &prediction), "n4m_model_predict", ctx);
         write_result(output, started);
     } else if (method == "diagnostics.explain.linear_shap") {
         if (parameter_count != 3 || targets.rows != train.cols ||
@@ -993,8 +1058,10 @@ void run(const char* method_id, int threads, const std::string& role) {
     const bool intrinsic = intrinsic_procedure(method_id);
     if ((std::string(method_id).rfind("diagnostics.", 0) == 0 && !intrinsic) ||
         std::string(method_id) == "utilities.hotelling_t2" ||
-        std::string(method_id) == "utilities.q_residuals") {
-        run_diagnostic(method_id, train, targets, target_domain, parameter_count);
+        std::string(method_id) == "utilities.q_residuals" ||
+        std::string(method_id) == "model_selection.relative_gain" ||
+        std::string(method_id) == "models.multiblock.so_pls") {
+        run_diagnostic(method_id, train, targets, target_domain, evaluation, parameter_count);
         return;
     }
 

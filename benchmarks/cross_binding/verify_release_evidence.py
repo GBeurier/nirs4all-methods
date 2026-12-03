@@ -327,7 +327,7 @@ def _live_spectral_receipts(
         if line.strip()
     )
     dependencies.update({"r": "4.3.3", "octave": "10.3.0", "mdatools": "0.15.0",
-                         "beads toolbox": BEADS_TOOLBOX_VERSION})
+                         "beads toolbox": BEADS_TOOLBOX_VERSION, "multiblock": "0.8.10"})
     found = Counter(row["scenario"]["id"] for row in cells)
     valid = []
     issues = []
@@ -351,6 +351,14 @@ def _live_spectral_receipts(
             reference_dependencies = (
                 SPLINE_REFERENCE_PACKAGES if row["method"] == SPLINE_SMOOTHING else dependencies
             )
+            if (row["method"] == diagnostic_live_cases.SO_PLS and "/R-calibration-" in case
+                    and (versions != {"R": "4.3.3", "multiblock": "0.8.10"}
+                         or "X_eval" in row["scenario"]["inputs"])):
+                raise ValueError("Invalid SO-PLS calibration-only reference")
+            if row["method"] == diagnostic_live_cases.RELATIVE_GAIN:
+                reference_dependencies = diagnostic_live_cases.RELATIVE_GAIN_REFERENCE_PACKAGES
+                if versions != reference_dependencies:
+                    raise ValueError("Invalid relative gain reference environment")
             inputs = row["scenario"]["inputs"]
             direct_symbol = native_probe_transform_symbol(row["method"], inputs)
             if (

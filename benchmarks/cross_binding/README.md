@@ -920,3 +920,15 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 "$SPECTRAL_PYTHON" -m benchmarks.cross_binding.spectral_live_evidence \
   --augmentation-only --out /tmp/qualified-augmentation
 ```
+
+## Relative gain and SO-PLS reference routes
+
+The full spectral run uses statsmodels 0.14.6 with NumPy 1.26.4 for the
+DerSimonian–Laird relative-gain comparison. Set `N4M_STATSMODELS_PYTHON`
+when that environment differs from `N4M_SCIPY_FITPACK_PYTHON`.
+
+The SO-PLS calibration cases use `multiblock::sopls` 0.8.10 fitted values
+under R 4.3.3. The held-out cases use an independent NumPy implementation
+of sequential rank-one block projections and reuse calibration scores
+and projections for the held-out rows. The R comparator is scoped to
+calibration because its prediction method uses a different algorithm.
