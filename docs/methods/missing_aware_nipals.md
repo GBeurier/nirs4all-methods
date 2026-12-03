@@ -64,7 +64,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_softimpute`** (R · r) — `softImpute` 1.4-1 · strict (rmse_rel ≤ 1e-08) — R `softImpute::softImpute` followed by `pls::plsr` on the completed (X, Y). Different imputation algorithm than Nelson 1996 NIPALS-missing; same goal.
+- 📐 **`ref.r_softimpute`** (R · r) — `softImpute` 1.4-3 · strict (rmse_rel ≤ 1e-08) — R `softImpute::softImpute` followed by `pls::plsr` on the completed (X, Y). Different imputation algorithm than Nelson 1996 NIPALS-missing; same goal.
 
 :::
 

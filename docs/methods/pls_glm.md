@@ -62,7 +62,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_plsrglm`** (R · r) — `plsRglm` 1.5.1 · strict (rmse_rel ≤ 1e-06) — R `plsRglm::plsRglm` (Bastien, Vinzi & Tenenhaus 2005) with the `pls-glm-gaussian` / `pls-glm-poisson` family. The native n4m kernel implements the same algorithm (ABI 2.13).
+- 📐 **`ref.r_plsrglm`** (R · r) — `plsRglm` 1.7.0 · strict (rmse_rel ≤ 1e-06) — R `plsRglm::plsRglm` (Bastien, Vinzi & Tenenhaus 2005) with the `pls-glm-gaussian` / `pls-glm-poisson` family. The native n4m kernel implements the same algorithm (ABI 2.13).
 
 :::
 

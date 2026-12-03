@@ -69,7 +69,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with shared SplitMix64 response permutations. The maximum coefficient magnitude across responses defines the feature statistic.
 
-- 📐 **`ref.r_pls_stats`** (R · r_sample) — `pls+stats` R 4.3.3 · diagnostic comparison — Base R: SIMPLS coefficients vs permuted-Y null distribution. Selects features with empirical p-value < alpha. Same idea as pls4all's randomization_test selector.
+- 📐 **`ref.r_pls_stats`** (R · r_sample) — `pls+stats` 2.8.5+4.3.3 · diagnostic comparison — Base R: SIMPLS coefficients vs permuted-Y null distribution. Selects features with empirical p-value < alpha. Same idea as pls4all's randomization_test selector.
 
 :::
 

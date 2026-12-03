@@ -64,7 +64,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_ropls`** (R · r) — `ropls` Bioc · strict (rmse_rel ≤ 1e-08) — Bioconductor `ropls::opls` — OPLS reference. Permutations and plotting are disabled in benchmark timing; ropls still requires crossvalI >= 1 for a finite Q2 path.
+- 📐 **`ref.r_ropls`** (R · r) — `ropls` 1.34.0 · strict (rmse_rel ≤ 1e-08) — Bioconductor `ropls::opls` — OPLS reference. Permutations and plotting are disabled in benchmark timing; ropls still requires crossvalI >= 1 for a finite Q2 path.
 
 :::
 

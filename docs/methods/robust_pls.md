@@ -75,7 +75,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_chemometrics`** (R · r) — `chemometrics` 0.7.x · strict (rmse_rel ≤ 1e-08) — R `chemometrics::prm` (Partial Robust M-regression). pls4all uses Huber IRLS over weighted SIMPLS; this is an M-estimator variant from the same family. Predictions diverge by O(0.5).
+- 📐 **`ref.r_chemometrics`** (R · r) — `chemometrics` 1.4.4 · strict (rmse_rel ≤ 1e-08) — R `chemometrics::prm` (Partial Robust M-regression). pls4all uses Huber IRLS over weighted SIMPLS; this is an M-estimator variant from the same family. Predictions diverge by O(0.5).
 
 :::
 

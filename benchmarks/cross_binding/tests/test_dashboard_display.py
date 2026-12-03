@@ -48,12 +48,20 @@ def published():
 
 
 def test_served_comparison_browser(published):
+    from urllib.request import urlopen
+
     from playwright.sync_api import sync_playwright
+
+    with urlopen(f"{published}/") as response:
+        has_archive = b'value="archive"' in response.read()
+    if not has_archive:
+        with urlopen(f"{published}/_static/catalog-execution-v1.json") as response:
+            assert json.load(response)["status"] == "qualified"
     with sync_playwright() as runtime:
         browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         try:
-            page.goto(f"{published}/matrix.html?evidence=archive")
+            page.goto(f"{published}/matrix.html" + ("?evidence=archive" if has_archive else ""))
             pager = page.locator(".n4mc-page-tools")
             pager.get_by_role("button", name="Next").click()
             assert pager.get_by_role("button", name="Page 2", exact=True).get_attribute("aria-current") == "page"
@@ -61,6 +69,17 @@ def test_served_comparison_browser(published):
             assert pager.get_by_role("button", name="Page 4", exact=True).get_attribute("aria-current") == "page"
             page.get_by_role("navigation", name="Catalog pages at end").get_by_role("button", name="Previous page").click()
             assert pager.get_by_role("button", name="Page 3", exact=True).get_attribute("aria-current") == "page"
+            if not has_archive:
+                page.get_by_role("searchbox").fill("models.pls.pls_regression")
+                card = page.locator('article[data-algo="models.pls.pls_regression"]')
+                eye = card.get_by_role("button", name="Quick view for")
+                eye.click()
+                assert page.get_by_role("dialog").get_by_role("table").first.is_visible()
+                page.keyboard.press("Escape")
+                page.wait_for_function("(el) => el === document.activeElement", arg=eye.element_handle())
+                page.set_viewport_size({"width": 390, "height": 844})
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                return
             page.get_by_role("searchbox").fill("models.pls.pls_fit_simple")
             card = page.locator('article[data-algo="models.pls.pls_fit_simple"]')
             eye = card.get_by_role("button", name="Quick view for")

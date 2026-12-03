@@ -30,6 +30,7 @@ from benchmarks.cross_binding.qualify_compute_variants import (
     ARTIFACT as VARIANT_ARTIFACT,
 )
 from benchmarks.cross_binding.qualify_dedicated_bindings import (
+    OPTIONAL_BACKENDS,
     verify_dedicated_bindings,
 )
 from benchmarks.cross_binding.qualify_mb_pls_r import ARTIFACT as MB_PLS_ARTIFACT
@@ -217,6 +218,7 @@ def _family_issues(directory: Path, rows: list[dict], crosswalk: dict) -> list[s
                 for method, entry in crosswalk["methods"].items()
                 for profile in entry.get("evidence", {}).get("profiles", [])
                 if (method, profile["id"]) not in expected_spectral
+                and method not in OPTIONAL_BACKENDS
                 and profile.get("test", "").startswith("bindings/python/tests/")
                 and profile["kind"] in {"analytic_original", "analytic_witness",
                                        "independent_reference", "frozen_output", "self_regression"}}
