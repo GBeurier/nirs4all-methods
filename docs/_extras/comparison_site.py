@@ -18,12 +18,11 @@ from comparison_hardware import add_thread_scaling, attach_hardware, timing_hard
 from method_parity_protocols import protocol_sections
 
 
-def evidence_sets():
-    sets = []
-    if os.environ.get("N4M_PREDICT_EVIDENCE"):
-        sets.append(("predict", "Current validation results"))
-    sets.append(("archive", "Historical benchmarks"))
-    return sets
+def qualification_passed(companions):
+    catalog = companions.get("catalog-execution-v1.json", ({}, None))[0]
+    coverage = companions.get("coverage-v1.json", ({}, None))[0]
+    return (catalog.get("status") == "qualified" and coverage.get("errors") == []
+            and coverage.get("missing_methods") == [])
 
 
 def _write(path, obj):
@@ -126,9 +125,8 @@ def presentation(docs, raw, key, companions=None):
             total = report["catalog_method_count"]
             if total != data["catalogCount"] or len(set(report["qualified_methods"])) != accepted:
                 raise ValueError("Coverage report and catalog disagree")
-            catalog_qualified = catalog_report and catalog_report[0].get("status") == "qualified"
             result = (
-                "release evidence passed" if catalog_qualified and not report["errors"] and not report["missing_methods"]
+                "release evidence passed" if qualification_passed(companions)
                 else "release criteria unmet"
             )
             catalog_validation = (catalog_report[0].get("validation_summary") if catalog_report else None)
@@ -314,9 +312,9 @@ def _copy_receipt(source, receipt, destination, expected_sha=None):
 
 
 def configure_comparison(app, docs):
-    raw = json.loads((docs / "_static/bench-data.json").read_text())
-    views = {"archive": presentation(docs, raw, "archive")}
+    views = {}
     protocols = {}
+    companions = {}
     predict_path = os.environ.get("N4M_PREDICT_EVIDENCE")
     if predict_path:
         evidence, companions = load_qualification(Path(predict_path), os.environ.get("N4M_FAMILY_EVIDENCE"),
@@ -327,7 +325,13 @@ def configure_comparison(app, docs):
         if expected and (evidence["release_sha"] != expected or evidence["source_dirty"]):
             raise ValueError("Prediction evidence does not qualify the selected source SHA")
         protocols = protocol_sections({"predict-evidence-v1.json": evidence, **{k: v[0] for k, v in companions.items()}})
-        views = {"predict": presentation(docs, evidence, "predict", companions), **views}
+        views["predict"] = presentation(docs, evidence, "predict", companions)
+    if not qualification_passed(companions):
+        raw = json.loads((docs / "_static/bench-data.json").read_text())
+        views["archive"] = presentation(docs, raw, "archive")
+    labels = {"predict": "Current validation results", "archive": "Historical benchmarks"}
+    app.config.html_context["comparison_sets"] = [(key, labels[key]) for key in views]
+    app.config.html_context["comparison_primary_file"] = next(iter(views.values()))["source"]
     inventory = validation_inventory(views.get("predict", {"methods": []}))
     if any(group["rows"] for group in inventory):
         app.config.html_context["validation_inventory"] = inventory
@@ -347,6 +351,9 @@ def configure_comparison(app, docs):
         out = Path(app.outdir) / "_static"
         out.mkdir(exist_ok=True)
         _stage_ui(package, out)
+        if "archive" not in views:
+            for name in ("bench-data.json", "comparison-archive.json"):
+                (out / name).unlink(missing_ok=True)
         for key, view in views.items():
             _write(out / f"comparison-{key}.json", view)
         if predict_path:

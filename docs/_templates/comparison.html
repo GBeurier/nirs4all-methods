@@ -17,15 +17,15 @@
 <main class="shell">
 <div class="intro">
   <div><h1>Method catalog</h1><p>Scientific references, numerical parity and execution times.</p></div>
-  <div class="evidence-select"><label for="comparison-set">Data set</label><select id="comparison-set">{% for value, label in comparison_sets %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+  <div class="evidence-select"{% if comparison_sets|length == 1 %} hidden{% endif %}><label for="comparison-set">Data set</label><select id="comparison-set">{% for value, label in comparison_sets %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
 </div>
 <div class="evidence">
   <span id="comparison-caption"></span>
-  <details class="evidence-files"><summary>Download results</summary><div><a id="comparison-download" href="{{ pathto('_static/bench-data.json', 1) }}" download>Raw evidence ↓</a><span id="comparison-companions"></span></div></details>
+  <details class="evidence-files"><summary>Download results</summary><div><a id="comparison-download" href="{{ pathto('_static/' ~ comparison_primary_file, 1) }}" download>Raw evidence ↓</a><span id="comparison-companions"></span></div></details>
 </div>
 <p id="comparison-status" role="status">Loading comparison records…</p>
 <div id="method-comparison" data-root="{{ pathto('_static', 1) }}/"></div>
-<noscript><p>Use the <a href="{{ pathto('methods/index') }}">method documentation</a> and <a href="{{ pathto('_static/bench-data.json', 1) }}">benchmark data</a> with JavaScript disabled.</p></noscript>
+<noscript><p>Use the <a href="{{ pathto('methods/index') }}">method documentation</a> and <a href="{{ pathto('_static/' ~ comparison_primary_file, 1) }}">benchmark data</a> with JavaScript disabled.</p></noscript>
 </main>{% if inline %}<script>{{ inline.bundle|safe }}</script>
 <script>window.N4M_PREVIEW_DATA={{ inline.data|safe }};window.N4M_PREVIEW_RAW={{ inline.raw|safe }};</script>
 <script>{{ inline.controller|safe }}</script>

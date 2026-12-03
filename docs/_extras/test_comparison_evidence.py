@@ -143,11 +143,11 @@ def test_method_pages_batch_first_scenarios_for_the_shared_renderer(monkeypatch,
     callbacks = {}
     app.connect = callbacks.__setitem__
     renderer = tmp_path / "documentationTable.js"
-    first = {"label": "frozen case", "native": {"referenceDelta": {"value": 2.3e-15}}}
-    second = {"label": "other case"}
+    first = {"id": "frozen", "label": "frozen case", "native": {"referenceDelta": {"value": 2.3e-15}}}
+    second = {"id": "other", "label": "other case"}
     method = {"id": "models.alpha", "documentation": "methods/alpha.html", "scenarios": [first, second]}
     empty = {"id": "models.empty", "documentation": "methods/empty.html", "scenarios": []}
-    archive = {**method, "scenarios": [{"label": "archive case"}]}
+    archive = {**method, "scenarios": [{"id": "archived", "label": "archive case"}]}
     views = {
         "predict": {"date": "2026-12-02", "methods": [method, empty]},
         "archive": {"date": "2026-05-01", "methods": [archive]},
@@ -252,6 +252,22 @@ def test_catalog_status_refuses_a_stale_receipt_from_the_same_source(tmp_path, m
         load_qualification(predict)
     monkeypatch.setenv("N4M_COMPARISON_PREVIEW", "1")
     assert catalog.name not in load_qualification(predict)[1]
+
+
+def test_historical_benchmarks_remain_until_both_release_reports_pass():
+    from comparison_site import qualification_passed
+
+    catalog = {"status": "qualified"}
+    coverage = {"errors": [], "missing_methods": []}
+    companions = {"catalog-execution-v1.json": (catalog, None)}
+    assert not qualification_passed(companions)
+    companions["coverage-v1.json"] = (coverage, None)
+    assert qualification_passed(companions)
+    catalog["status"] = "incomplete"
+    assert not qualification_passed(companions)
+    catalog["status"] = "qualified"
+    coverage["errors"].append("Variant execution failed")
+    assert not qualification_passed(companions)
 
 
 def test_registry_retains_a_numeric_diagnostic_without_claiming_equivalence():

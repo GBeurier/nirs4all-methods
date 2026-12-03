@@ -204,10 +204,9 @@ def _write_seo_files(app, exception):
 
 def setup(app):
     """Wire the Methods-owned evidence artifact into the shared comparison browser."""
-    from comparison_site import configure_comparison, evidence_sets
+    from comparison_site import configure_comparison
 
     app.config.html_context = dict(app.config.html_context or {})
-    app.config.html_context["comparison_sets"] = evidence_sets()
     configure_comparison(app, _Path(__file__).parent)
     app.connect("html-page-context", _seo_page_context)
     app.connect("build-finished", _write_seo_files)

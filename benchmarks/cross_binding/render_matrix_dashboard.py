@@ -18,7 +18,7 @@ DOCS = ROOT / "docs"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(DOCS / "_extras"))
 from comparison_bindings import DEDICATED, ROLES
-from comparison_site import load_qualification, presentation
+from comparison_site import load_qualification, presentation, qualification_passed
 
 
 def script_json(value):
@@ -49,6 +49,9 @@ def main():
     if args.predict_evidence:
         raw["predict"], companions = load_qualification(args.predict_evidence, args.family_evidence, args.registry_evidence)
         sets.insert(0, ("predict", "Candidate qualification"))
+        if not args.csv and qualification_passed(companions):
+            raw.pop("archive")
+            sets.pop()
     base = "./" if args.local_docs else "https://methods.nirs4all.org/"
     data = {key: presentation(DOCS, obj, key, companions) for key, obj in raw.items()}
     raw.update({name: receipt for name, (receipt, _) in companions.items() if name not in {ROLES, DEDICATED}})
@@ -67,6 +70,7 @@ def main():
               "licenses": script_json({str(p.relative_to(args.ui_package)): p.read_text() for p in notices})}
     template = Environment(autoescape=True).from_string(args.template.read_text())
     page = template.render(comparison_sets=sets, inline=inline,
+                           comparison_primary_file=data[sets[0][0]]["source"],
                            validation_inventory=bool(companions.get("catalog-execution-v1.json")),
                            logo="data:image/svg+xml;base64," + base64.b64encode((DOCS / "_static/brand/horizontal.svg").read_bytes()).decode(),
                            pathto=lambda path, asset=False: base + path + ("" if asset else ".html"))
