@@ -45,6 +45,9 @@ from benchmarks.cross_binding.qualification_scenarios import (
     generate,
 )
 from benchmarks.cross_binding.qualify_predict import CATALOG_IDS, REFERENCE_TOLERANCE
+from benchmarks.cross_binding.qualify_registry_predictions import (
+    transfer_and_specialized_cases,
+)
 from benchmarks.parity_timing import registry as reference_registry
 from benchmarks.parity_timing._comparator import reference_parity
 from benchmarks.parity_timing.registry import (
@@ -54,15 +57,20 @@ from benchmarks.parity_timing.registry import (
     MatchedEnsemblePlsRReference,
     MbPlsEqualBlockNumPyReference,
     MbPlsMultiblockRReference,
+    NPlsNumPyReference,
     O2PlsNumPyReference,
     RidgePlsSklearnReference,
     RosaNumPyReference,
     SparseSimplsRReference,
     _BoostingPlsRReference,
     _CpplsRReference,
+    _EcrLibPlsReference,
+    _FusedPlsRReference,
+    _GroupShrinkPlsRReference,
     _KernelPlsKernlabReference,
     _MirPlsRReference,
     _OplsRoplsReference,
+    _PlsRglmReference,
 )
 
 EXTENDED_MODELS = {
@@ -146,7 +154,10 @@ R_LATENT_MODELS = {
         "binding": "BaggingPLS",
         "reference": "r_reference.BaggingPLS",
         "reference_label": "R pls::simpls.fit on matched bootstrap draws",
-        "settings": ({"n_estimators": 9, "seed": 813}, {"n_estimators": 13, "seed": 1427}),
+        "settings": (
+            {"n_estimators": 9, "seed": 813},
+            {"n_estimators": 13, "seed": 1427},
+        ),
     },
     "random_subspace_pls": {
         "id": "models.ensembles.random_subspace_pls",
@@ -163,7 +174,10 @@ R_LATENT_MODELS = {
         "binding": "BoostingPLS",
         "reference": "r_reference.BoostingPLS",
         "reference_label": "R pls::simpls.fit on centered successive residuals",
-        "settings": ({"n_estimators": 9, "learning_rate": 0.15}, {"n_estimators": 13, "learning_rate": 0.3}),
+        "settings": (
+            {"n_estimators": 9, "learning_rate": 0.15},
+            {"n_estimators": 13, "learning_rate": 0.3},
+        ),
     },
     "mb_pls_equal": {
         "id": "models.multiblock.mb_pls",
@@ -177,7 +191,10 @@ R_LATENT_MODELS = {
         "binding": "MBPLSStandardizedSIMPLS",
         "reference": "r_reference.StandardizedMBPLS",
         "reference_label": "R multiblock::mbpls with calibration-only scaling and sqrtnvar block weights",
-        "settings": ({"n_blocks": 2, "standardized": True}, {"n_blocks": 3, "standardized": True}),
+        "settings": (
+            {"n_blocks": 2, "standardized": True},
+            {"n_blocks": 3, "standardized": True},
+        ),
     },
     "rosa": {
         "id": "models.multiblock.rosa",
@@ -198,7 +215,51 @@ R_LATENT_MODELS = {
         "binding": "O2PLS",
         "reference": "numpy_reference.O2PLS",
         "reference_label": "NumPy joint SVD and orthogonal score correction",
-        "settings": ({"n_x_orthogonal": 1, "n_y_orthogonal": 1}, {"n_x_orthogonal": 1, "n_y_orthogonal": 1}),
+        "settings": (
+            {"n_x_orthogonal": 1, "n_y_orthogonal": 1},
+            {"n_x_orthogonal": 1, "n_y_orthogonal": 1},
+        ),
+    },
+}
+
+ADDITIONAL_MODELS = {
+    "ecr": {
+        "id": "models.specialized.ecr",
+        "binding": "ECR",
+        "reference": "octave_reference.ECR",
+        "reference_label": "libPLS::ecr (center)",
+        "settings": ({"alpha": 0.4}, {"alpha": 0.6}),
+    },
+    "tensor_pls": {
+        "id": "models.specialized.tensor_pls",
+        "binding": "NPLS",
+        "reference": "numpy_reference.NPLS",
+        "reference_label": "NumPy supervised tensor SVD and deflation",
+        "settings": ({}, {}),
+    },
+    "pls_glm": {
+        "id": "models.heads.pls_glm",
+        "binding": "PLSGLM",
+        "reference": "r_reference.PLSGLM",
+        "reference_label": "plsRglm::plsRglm",
+        "settings": ({"family": "gaussian"}, {"family": "poisson"}),
+    },
+    "fused_sparse_pls": {
+        "id": "models.sparse.fused_sparse_pls",
+        "binding": "FusedSparsePLS",
+        "reference": "r_reference.FusedSparsePLS",
+        "reference_label": "pls::simpls.fit and affine coefficient smoothing",
+        "settings": (
+            {"l1_lambda": 0.01, "fusion_lambda": 0.05},
+            {"l1_lambda": 0.03, "fusion_lambda": 0.2},
+        ),
+    },
+    "group_sparse_pls": {
+        "id": "models.sparse.group_sparse_pls",
+        "binding": "GroupSparsePLS",
+        "reference": "r_reference.GroupSparsePLS",
+        "reference_label": "pls::simpls.fit and group coefficient shrinkage",
+        "settings": ({"group_lambda": 0.05}, {"group_lambda": 0.1}),
     },
 }
 
@@ -211,9 +272,14 @@ R_LATENT_PACKAGES = {
     "r_reference.BoostingPLS": "pls",
     "r_reference.StandardizedMBPLS": "multiblock",
     "r_reference.MIRPLS": "pls",
+    "r_reference.PLSGLM": "plsRglm",
+    "r_reference.FusedSparsePLS": "pls",
+    "r_reference.GroupSparsePLS": "pls",
 }
 
-MATCHED_MODELS = EXTENDED_MODELS | KERNEL_CONTINUUM_MODELS | R_LATENT_MODELS
+MATCHED_MODELS = (
+    EXTENDED_MODELS | KERNEL_CONTINUUM_MODELS | R_LATENT_MODELS | ADDITIONAL_MODELS
+)
 
 REFERENCE_LABELS = {
     spec["reference"]: spec["reference_label"] for spec in MATCHED_MODELS.values()
@@ -249,20 +315,39 @@ SDK_SCENARIOS = (
                 if method in EXTENDED_MODELS
                 else "r-latent"
                 if method in R_LATENT_MODELS
+                else "additional-models"
+                if method in ADDITIONAL_MODELS
                 else "kernel-continuum",
             ),
         )
         for method in MATCHED_MODELS
+        if method != "pls_glm"
         for shape, rows, features, distribution, seed in (
             ("tall", 72, 12, "normal", 7001),
             ("wide", 48, 64, "student_t", 7007),
         )
         for components in ((2,) if method == "opls" else (1, 2))
     ),
+    *(
+        Scenario(
+            case.scenario.replace("/", "-"),
+            "pls_glm",
+            *case.train.shape,
+            1,
+            2,
+            case.params["family"],
+            case.seed,
+            profiles=("additional-models",),
+        )
+        for case in transfer_and_specialized_cases()
+        if case.method == "models.heads.pls_glm"
+    ),
 )
 
 
-def prediction_recipes(method: str, components: int, features: int) -> list[dict]:
+def prediction_recipes(
+    method: str, components: int, features: int, distribution: str | None = None
+) -> list[dict]:
     template = {
         "language": "Python",
         "engine": "legacy",
@@ -279,14 +364,28 @@ def prediction_recipes(method: str, components: int, features: int) -> list[dict
     if method in MATCHED_MODELS:
         spec = MATCHED_MODELS[method]
         params = {"n_components": components, **spec["settings"][components - 1]}
+        if method == "pls_glm" and distribution in {"gaussian", "poisson"}:
+            params["family"] = distribution
         reference = {"operator": spec["reference"], "params": params}
         binding = {"operator": f"n4m.roles.{spec['binding']}", "params": dict(params)}
         if "n_blocks" in params:
             count = params["n_blocks"]
             width, remainder = divmod(features, count)
-            binding["params"] = {"n_components": components, "blocks": [width] * (count - 1) + [width + remainder]}
+            binding["params"] = {
+                "n_components": components,
+                "blocks": [width] * (count - 1) + [width + remainder],
+            }
         if method == "o2pls":
             params["n_predictive"] = params.pop("n_components")
+            binding["params"] = dict(params)
+        if method == "tensor_pls":
+            mode_j = 4 if features == 12 else 8
+            params.update(mode_j=mode_j, mode_k=features // mode_j)
+            binding["params"] = dict(params)
+        if method == "group_sparse_pls":
+            params["feature_groups"] = [
+                index // (features // 4) for index in range(features)
+            ]
             binding["params"] = dict(params)
         if method == "ridge_pls":
             binding["params"].update(scale_x=False, scale_y=False)
@@ -387,6 +486,11 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 "numpy_reference.ROSA": RosaNumPyReference,
                 "r_reference.MIRPLS": _MirPlsRReference,
                 "numpy_reference.O2PLS": O2PlsNumPyReference,
+                "numpy_reference.NPLS": NPlsNumPyReference,
+                "octave_reference.ECR": _EcrLibPlsReference,
+                "r_reference.PLSGLM": _PlsRglmReference,
+                "r_reference.FusedSparsePLS": _FusedPlsRReference,
+                "r_reference.GroupSparsePLS": _GroupShrinkPlsRReference,
                 "sklearn_reference.RidgePLS": RidgePlsSklearnReference,
                 "sklearn_reference.WeightedLocalPLS": LwPlsSklearnReference,
                 "sklearn_reference.GaussianProcessPLS": GprPlsSklearnReference,
@@ -396,8 +500,13 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 parameters["kernel_type"] = {"rbf": 1, "polynomial": 2}[
                     parameters.pop("kernel")
                 ]
+            fit_inputs = {}
+            if self.symbol == "r_reference.PLSGLM":
+                parameters["poisson"] = parameters.pop("family") == "poisson"
+            if self.symbol == "r_reference.GroupSparsePLS":
+                fit_inputs["group_assignment"] = parameters.pop("feature_groups")
             self.estimator_ = factory(**parameters)
-            self.estimator_.fit(X, y)
+            self.estimator_.fit(X, y, **fit_inputs)
         return self
 
     def predict(self, X):
@@ -412,6 +521,7 @@ def sdk_model(step: dict):
             "numpy_reference.",
             "kernlab_pls_reference.",
             "r_reference.",
+            "octave_reference.",
         )
     ):
         return LatentReference(operator, parameters)
@@ -444,21 +554,35 @@ def sdk_model(step: dict):
         "n4m.roles.ROSA": roles.ROSA,
         "n4m.roles.MIRPLS": roles.MIRPLS,
         "n4m.roles.O2PLS": roles.O2PLS,
+        "n4m.roles.NPLS": roles.NPLS,
+        "n4m.roles.ECR": roles.ECR,
+        "n4m.roles.PLSGLM": roles.PLSGLM,
+        "n4m.roles.FusedSparsePLS": roles.FusedSparsePLS,
+        "n4m.roles.GroupSparsePLS": roles.GroupSparsePLS,
     }[operator]
-    return model(**{name: value for name, value in parameters.items() if name != "blocks"})
+    return model(
+        **{
+            name: value
+            for name, value in parameters.items()
+            if name not in {"blocks", "feature_groups"}
+        }
+    )
 
 
 class Float64Regressor(RegressorMixin, BaseEstimator):
     """Run both estimators with binary64 arithmetic on the same SDK input."""
 
-    def __init__(self, estimator, blocks=None):
+    def __init__(self, estimator, fit_inputs=None):
         self.estimator = estimator
-        self.blocks = blocks
+        self.fit_inputs = fit_inputs
 
     def fit(self, X, y):
-        fit_inputs = {"blocks": self.blocks} if self.blocks is not None else {}
+        fit_inputs = self.fit_inputs or {}
         self.estimator_ = clone(self.estimator).fit(
-            np.asarray(X, dtype=np.float64), np.asarray(y, dtype=np.float64), **fit_inputs)
+            np.asarray(X, dtype=np.float64),
+            np.asarray(y, dtype=np.float64),
+            **fit_inputs,
+        )
         return self
 
     def predict(self, X):
@@ -466,7 +590,11 @@ class Float64Regressor(RegressorMixin, BaseEstimator):
 
 
 def sdk_predictions(
-    case: str, inputs: dict, recipe: dict, *, model_factory: Callable = sdk_model,
+    case: str,
+    inputs: dict,
+    recipe: dict,
+    *,
+    model_factory: Callable = sdk_model,
 ) -> dict:
     """Return only the full-calibration refit prediction, joined by recorded sample IDs."""
     data = SpectroDataset(case)
@@ -484,11 +612,17 @@ def sdk_predictions(
         if stored.dtype != values.dtype or not np.array_equal(stored, values):
             raise ValueError(f"{case}: SDK changed the {role} input values or dtype")
 
+    data.set_task_type("regression")
     folds, learner = recipe["pipeline"]
     if recipe["compute_dtype"] != "float64":
         raise ValueError(
             f"{case}: this SDK protocol requires binary64 estimator arithmetic"
         )
+    fit_inputs = {
+        key: learner["params"][key]
+        for key in ("blocks", "feature_groups")
+        if learner["operator"].startswith("n4m.roles.") and key in learner["params"]
+    }
     with (
         TemporaryDirectory() as work,
         warnings.catch_warnings(record=True) as caught,
@@ -497,7 +631,10 @@ def sdk_predictions(
         warnings.simplefilter("always")
         started = perf_counter()
         result = nirs4all.run(
-            [KFold(**folds["params"]), {"model": Float64Regressor(model_factory(learner), learner["params"].get("blocks"))}],
+            [
+                KFold(**folds["params"]),
+                {"model": Float64Regressor(model_factory(learner), fit_inputs)},
+            ],
             data,
             engine=recipe["engine"],
             workspace_path=work,
@@ -559,7 +696,29 @@ def sdk_predictions(
 
 
 def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
-    arrays = generate(scenario)
+    if scenario.method == "pls_glm":
+        case = next(
+            case
+            for case in transfer_and_specialized_cases()
+            if case.method == "models.heads.pls_glm"
+            and case.scenario.replace("/", "-") == scenario.id
+        )
+        rng = np.random.default_rng(scenario.seed + 11)
+        response = (
+            np.sin(case.evaluate[:, 0])
+            + 0.7 * case.evaluate[:, 1]
+            + 0.4 * rng.standard_normal(len(case.evaluate))
+        )[:, None]
+        if scenario.distribution == "poisson":
+            response = rng.poisson(np.exp(0.6 + 0.25 * response)).astype(np.float64)
+        arrays = {
+            "x_train": case.train,
+            "x_eval": case.evaluate,
+            "y_train": case.target,
+            "y_eval": response,
+        }
+    else:
+        arrays = generate(scenario)
     inputs = {
         role: {
             "x": arrays[f"x_{suffix}"].astype(np.float32).tolist(),
@@ -573,7 +732,9 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
         for role, suffix in (("fit", "train"), ("evaluate", "eval"))
     }
     runs = []
-    for route in prediction_recipes(scenario.method, scenario.components, scenario.features):
+    for route in prediction_recipes(
+        scenario.method, scenario.components, scenario.features, scenario.distribution
+    ):
         result = sdk_predictions(scenario.id, inputs, route["recipe"])
         receipt = result.pop("engine_receipt")
         elapsed_ms = result.pop("elapsed_ms")
@@ -688,6 +849,8 @@ def reference_identity(symbol: str, runtime: dict) -> tuple[str, str]:
     if symbol == "kernlab_pls_reference.KernelPLS":
         pins = runtime["r_kernel_reference"]
         return "R", f"kernlab {pins['kernlab']} + pls {pins['pls']}"
+    if symbol == "octave_reference.ECR":
+        return "Octave", f"libPLS 1.95 / Octave {runtime['octave']}"
     if symbol.startswith("numpy_reference."):
         return "Python", f"NumPy {runtime['numpy']}"
     return "Python", runtime["scikit_learn"]
@@ -717,6 +880,7 @@ def preview_index(by_method: dict, runtime: dict) -> dict:
                             reference_symbol, reference_symbol
                         ),
                         "language": reference_language,
+                        "symbol": reference_symbol,
                         "version": reference_version,
                         "status": "measured",
                         "score": {
@@ -790,7 +954,20 @@ def main() -> int:
         action="store_true",
         help="Measure the independent R latent model profiles",
     )
+    parser.add_argument(
+        "--additional-models",
+        action="store_true",
+        help="Measure tensor, ECR, GLM and sparse regressors",
+    )
     args = parser.parse_args()
+    if args.additional_models and (
+        args.r_latent
+        or args.kernel_continuum
+        or args.extended_models
+        or args.scenario
+        or args.replay
+    ):
+        parser.error("--additional-models selects its own fresh campaign")
     if args.r_latent and (
         args.extended_models or args.kernel_continuum or args.scenario or args.replay
     ):
@@ -860,6 +1037,8 @@ def main() -> int:
         if args.kernel_continuum
         else "extended"
         if args.extended_models
+        else "additional-models"
+        if args.additional_models
         else "r-latent"
         if args.r_latent
         else "release"
@@ -868,17 +1047,32 @@ def main() -> int:
         item.startswith("kernel_pls-") for item in (args.scenario or [])
     ):
         runtime["r_kernel_reference"] = r_kernel_runtime()
+    if args.additional_models or any(
+        item.startswith("ecr-") for item in (args.scenario or [])
+    ):
+        octave, environment = reference_registry._resolve_octave()
+        if octave is None:
+            parser.error("libPLS ECR requires GNU Octave")
+        runtime["octave"] = subprocess.check_output(
+            [octave, "--no-gui", "--quiet", "--norc", "--eval", "disp(version())"],
+            env=environment,
+            text=True,
+        ).strip()
     r_methods = {
         case.method
         for case in SDK_SCENARIOS
-        if case.method in R_LATENT_MODELS
-        and R_LATENT_MODELS[case.method]["reference"] in R_LATENT_PACKAGES
-        and (args.r_latent or case.id in (args.scenario or []))
+        if case.method in MATCHED_MODELS
+        and MATCHED_MODELS[case.method]["reference"] in R_LATENT_PACKAGES
+        and (
+            active_profile in case.profiles
+            if not args.scenario
+            else case.id in args.scenario
+        )
     }
     if r_methods:
         runtime["r_latent_reference"] = r_latent_runtime(
             {
-                R_LATENT_PACKAGES[R_LATENT_MODELS[method]["reference"]]
+                R_LATENT_PACKAGES[MATCHED_MODELS[method]["reference"]]
                 for method in r_methods
             }
         )

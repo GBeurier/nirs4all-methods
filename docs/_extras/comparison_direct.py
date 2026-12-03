@@ -15,6 +15,7 @@ SCOPED_PROFILES = {
     "registry-splitter-evidence-v1.json": "Ordered split indices",
     "registry-model-observation-evidence-v1.json": "Matched model outputs",
     "hdbscan-reference-evidence-v1.json": "HDBSCAN partition and condensed tree",
+    "diagnostics-live-evidence-v1.json": "Live diagnostic and analysis results",
 }
 
 
@@ -110,7 +111,9 @@ def _comparison(edge, cell):
     has_axis = any(item.get("output") == "axis" for item in cell["comparisons"])
     label = ("Max absolute axis difference" if output == "axis" else
              "Max absolute value difference" if has_axis else "Max absolute difference")
-    value = edge.get("max_absolute_delta")
+    value = edge.get("max_absolute_delta", edge.get("max_absolute_error"))
+    if edge.get("field"):
+        label = f"Maximum absolute difference · {edge['field'].replace('_', ' ')}"
     if value is None and edge["left"] == "native_c_abi":
         if "different_columns" in cell:
             label, value = "Different columns", cell["different_columns"]

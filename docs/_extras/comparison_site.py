@@ -166,6 +166,11 @@ def presentation(docs, raw, key, companions=None):
                 if "validation" in row:
                     method["validation"] = row["validation"]
                     add_missing_bindings(method, row.get("missing_bindings", ()))
+                    limits = {item["scenario_id"]: item["reviewed_limit"] for item in row.get("observations", ())
+                              if item.get("reviewed_limit")}
+                    for case in method["scenarios"]:
+                        if case["id"] in limits:
+                            case["reviewedLimit"] = limits[case["id"]]
                     if row["validation"]["category"] == "reproducible_reference":
                         cases = method["scenarios"]
                         lead = next((i for i, case in enumerate(cases)
