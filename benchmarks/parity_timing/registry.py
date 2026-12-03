@@ -3692,46 +3692,82 @@ class _PlsSrRankReference(_PlsVarSelRReference):
         )
 
 
-class _FixedWindowPlsReference(_DiagnosticRAdapter):
-    """Scan equal-width windows and return the first minimum-CV-error mask."""
+class _IntervalPlsReference(_DiagnosticRAdapter):
+    """Score explicit feature sets by pooled held-out squared error."""
 
     library_name = "pls"
     library_version = "2.8.5"
-    notes = ("Independent R pls SIMPLS fits on identical contiguous folds. "
-             "All held-out squared errors are pooled for each window, and "
-             "the first minimum selects one fixed-width band.")
 
-    def __init__(self, n_components: int, interval_width: int, interval_step: int):
+    def __init__(self, n_components: int, interval_width: int):
         super().__init__()
         self._k = int(n_components)
         self._w = int(interval_width)
-        self._step = int(interval_step)
+
+    def _r_candidates(self) -> str:
+        raise NotImplementedError
 
     def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
         return f"""
-suppressPackageStartupMessages(library(pls))
 X <- as.matrix(read.csv('{x_path}', header=FALSE))
-y <- as.numeric(read.csv('{y_path}', header=FALSE)[, 1])
+Y <- as.matrix(read.csv('{y_path}', header=FALSE))
 rows <- seq_len(nrow(X))
 fold_size <- nrow(X) %/% 3L
 test_sets <- list(seq_len(fold_size), fold_size + seq_len(fold_size),
                   seq.int(2L * fold_size + 1L, nrow(X)))
-starts <- seq.int(1L, ncol(X) - {self._w} + 1L, by={self._step})
-window_sse <- function(start) {{
-  window <- X[, start + seq_len({self._w}) - 1L, drop=FALSE]
+{self._r_candidates()}
+stopifnot(length(candidates) > 0L, all(lengths(candidates) >= {self._k}))
+candidate_sse <- function(columns) {{
+  window <- X[, columns, drop=FALSE]
   sum(vapply(test_sets, function(test) {{
     train <- setdiff(rows, test)
-    fit <- pls::plsr(y ~ X, data=list(y=y[train], X=window[train, , drop=FALSE]),
-                     ncomp={self._k}, method='simpls', validation='none', scale=FALSE)
-    predicted <- as.numeric(predict(fit, newdata=list(X=window[test, , drop=FALSE]),
-                                    ncomp={self._k}))
-    sum((y[test] - predicted)^2)
+    fit <- pls::simpls.fit(window[train, , drop=FALSE], Y[train, , drop=FALSE],
+                           ncomp={self._k}, center=TRUE, stripped=TRUE)
+    B <- matrix(fit$coefficients[, , {self._k}], nrow=length(columns))
+    predicted <- sweep(sweep(window[test, , drop=FALSE], 2L, fit$Xmeans) %*% B,
+                       2L, fit$Ymeans, "+")
+    sum((Y[test, , drop=FALSE] - predicted)^2)
   }}, numeric(1)))
 }}
-selected_start <- starts[which.min(vapply(starts, window_sse, numeric(1)))]
+selected <- candidates[[which.min(vapply(candidates, candidate_sse, numeric(1)))]]
 mask <- numeric(ncol(X))
-mask[selected_start + seq_len({self._w}) - 1L] <- 1
+mask[selected] <- 1
 write.table(matrix(mask, nrow=1), file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
+class _FixedWindowPlsReference(_IntervalPlsReference):
+    """Scan equal-width windows and return the first minimum-CV-error mask."""
+
+    notes = ("Independent R pls SIMPLS fits on identical contiguous folds. "
+             "The first minimum of pooled held-out error selects one fixed-width band.")
+
+    def __init__(self, n_components: int, interval_width: int, interval_step: int):
+        super().__init__(n_components, interval_width)
+        self._step = int(interval_step)
+
+    def _r_candidates(self) -> str:
+        return f"""
+starts <- seq.int(1L, ncol(X) - {self._w} + 1L, by={self._step})
+candidates <- lapply(starts, function(start) seq.int(start, length.out={self._w}))
+"""
+
+
+class _SynergyPlsReference(_IntervalPlsReference):
+    """Exhaustive interval combinations scored by independent R SIMPLS fits."""
+
+    notes = ("R pls::simpls.fit on each interval combination and identical contiguous folds. "
+             "The first minimum of pooled held-out error selects the combination.")
+
+    def __init__(self, n_components: int, interval_width: int, combination_size: int):
+        super().__init__(n_components, interval_width)
+        self._combination_size = int(combination_size)
+
+    def _r_candidates(self) -> str:
+        return f"""
+starts <- seq.int(1L, ncol(X), by={self._w})
+intervals <- lapply(starts, function(start) seq.int(start, min(start + {self._w} - 1L, ncol(X))))
+combinations <- combn(seq_along(intervals), {self._combination_size}, simplify=FALSE)
+candidates <- lapply(combinations, function(indices) unlist(intervals[indices], use.names=FALSE))
 """
 
 
@@ -4896,16 +4932,12 @@ class _BaggingPlsSklearnReference(ReferenceAdapter):
 
 
 class _BoostingPlsMboostReference(RAdapter):
-    """R `mboost::glmboost` — componentwise L2-Boost with a univariate
-    linear base learner. pls4all's default boosting_pls path now reproduces
-    this convention bit-for-bit (centred X, empirical Y-mean offset, greedy
-    SSR-reduction feature selection)."""
+    """R `mboost::glmboost` componentwise L2 boosting."""
 
     library_name = "mboost"
     library_version = "2.9-11"
-    notes = ("R `mboost::glmboost(family=Gaussian())` — componentwise "
-             "L2-Boost with univariate linear weak learners. pls4all's "
-             "default mirrors this exactly; bit-for-bit parity gate.")
+    notes = ("R `mboost::glmboost(family=Gaussian())` uses univariate linear "
+             "weak learners. Methods fits PLS weak learners.")
 
     def __init__(self, n_estimators: int, learning_rate: float) -> None:
         super().__init__()
@@ -5982,7 +6014,8 @@ class _CarsLibPlsReference(_MaskReferenceAdapter):
     library_version = "1.95"
     language = "matlab"
     notes = ("Octave-bridged libPLS 1.95 `carspls(X, y, A, fold, "
-             "method, num)`. Different RNG than pls4all; mask metric.")
+             "method, num)`, simplified mode with five folds and MT19937 seed 0. "
+             "Methods uses different elimination, validation and random draws.")
 
     def __init__(self, n_components: int, n_iterations: int) -> None:
         super().__init__()
@@ -5994,6 +6027,7 @@ class _CarsLibPlsReference(_MaskReferenceAdapter):
         Y2 = Y.reshape(n, -1)[:, :1]
         # carspls(X, y, A, fold, method, num, selectLV, originalVersion, order)
         out = _octave_run_libpls(
+            "rng(0, 'twister'); "
             "res = carspls(X, Y, double(k), 5, 'center', double(num), 1, 0, 0); "
             "vsel = res.vsel;",
             {"X": np.ascontiguousarray(X, dtype=np.float64),
@@ -6184,6 +6218,132 @@ class _NplsTensorlyReference(ReferenceAdapter):
     def predict(self, X):
         # In-sample only (parity gate uses train==test for these specs).
         return self._lr.predict(self._scores).reshape(self._y_shape)
+
+
+class _AffineRPlsReference(RAdapter):
+    """Independent R SIMPLS coefficients with an explicit affine prediction rule."""
+
+    library_name = "pls"
+    library_version = "2.8.5"
+
+    def __init__(self, n_components: int) -> None:
+        super().__init__()
+        self._k = int(n_components)
+
+    def _r_coefficients(self) -> str:
+        raise NotImplementedError
+
+    def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
+        return f"""
+X <- as.matrix(read.csv('{x_path}', header=FALSE))
+Y <- as.matrix(read.csv('{y_path}', header=FALSE))
+query <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
+{self._r_coefficients()}
+prediction <- sweep(sweep(query, 2L, Xmean) %*% B, 2L, Ymean, "+")
+write.table(prediction, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
+class _MirPlsRReference(_AffineRPlsReference):
+    """Invert the independently fitted reverse SIMPLS coefficients."""
+
+    notes = ("R pls::simpls.fit fits X on Y; a linear solve evaluates the "
+             "regularized pseudoinverse used to predict Y from X.")
+
+    def _r_coefficients(self) -> str:
+        return f"""
+components <- min({self._k}, nrow(Y) - 1L, ncol(Y))
+fit <- pls::simpls.fit(Y, X, ncomp=components, center=TRUE, stripped=TRUE)
+reverse <- matrix(fit$coefficients[, , components], nrow=ncol(Y))
+B <- t(solve(tcrossprod(reverse) + diag(1e-6, ncol(Y)), reverse))
+Xmean <- fit$Ymeans
+Ymean <- fit$Xmeans
+"""
+
+
+class _GroupShrinkPlsRReference(_AffineRPlsReference):
+    """Apply the block soft-thresholding operator to independent SIMPLS coefficients."""
+
+    notes = "R pls::simpls.fit followed by block soft-thresholding of its coefficients."
+
+    def __init__(self, n_components: int, group_lambda: float) -> None:
+        super().__init__(n_components)
+        self._penalty = float(group_lambda)
+
+    def _r_coefficients(self) -> str:
+        groups = ",".join(str(int(group)) for group in self._extras["group_assignment"])
+        return f"""
+fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
+B <- matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))
+group_columns <- split(seq_len(nrow(B)), c({groups}))
+for (indices in group_columns) {{
+  block <- B[indices, , drop=FALSE]
+  magnitude <- sqrt(sum(block^2))
+  B[indices, ] <- if (magnitude > {self._penalty}) block * (1 - {self._penalty} / magnitude) else 0
+}}
+Xmean <- fit$Xmeans
+Ymean <- fit$Ymeans
+"""
+
+
+class _FusedPlsRReference(_AffineRPlsReference):
+    """Compute coefficient shrinkage and the four smoothing sweeps by a linear solve."""
+
+    notes = ("R pls::simpls.fit, one whole-matrix soft-threshold, and the fourth "
+             "power of the linear smoothing operator with fixed endpoints.")
+
+    def __init__(self, n_components: int, l1_lambda: float, fusion_lambda: float) -> None:
+        super().__init__(n_components)
+        self._penalty = float(l1_lambda)
+        self._fusion = float(fusion_lambda)
+
+    def _r_coefficients(self) -> str:
+        return f"""
+fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
+B <- matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))
+magnitude <- sqrt(sum(B^2))
+B <- if (magnitude > {self._penalty}) B * (1 - {self._penalty} / magnitude) else B * 0
+p <- nrow(B)
+if (p > 2L && {self._fusion} > 0) {{
+  interior <- seq.int(2L, p - 1L)
+  mix <- {self._fusion} / (1 + {self._fusion})
+  lhs <- rhs <- diag(p)
+  lhs[cbind(interior, interior - 1L)] <- -mix / 2
+  rhs[cbind(interior, interior)] <- 1 - mix
+  rhs[cbind(interior, interior + 1L)] <- mix / 2
+  sweep2 <- forwardsolve(lhs, rhs)
+  sweep2 <- sweep2 %*% sweep2
+  B <- sweep2 %*% sweep2 %*% B
+}}
+Xmean <- fit$Xmeans
+Ymean <- fit$Ymeans
+"""
+
+
+class _BoostingPlsRReference(_AffineRPlsReference):
+    """Independent SIMPLS weak learners fit to the current residuals."""
+
+    notes = "R pls::simpls.fit fits each centered residual before the shrinkage update."
+
+    def __init__(self, n_components: int, n_estimators: int, learning_rate: float) -> None:
+        super().__init__(n_components)
+        self._members = int(n_estimators)
+        self._rate = float(learning_rate)
+
+    def _r_coefficients(self) -> str:
+        return f"""
+Xmean <- colMeans(X)
+Ymean <- colMeans(Y)
+X_centered <- sweep(X, 2L, Xmean)
+residual <- sweep(Y, 2L, Ymean)
+B <- matrix(0, ncol(X), ncol(Y))
+for (member in seq_len({self._members})) {{
+  fit <- pls::simpls.fit(X_centered, residual, ncomp={self._k}, center=FALSE, stripped=TRUE)
+  update <- {self._rate} * matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))
+  residual <- residual - X_centered %*% update
+  B <- B + update
+}}
+"""
 
 
 class _GroupSparseNumpyReference(ReferenceAdapter):
@@ -7021,12 +7181,14 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "n_estimators": 10,
                       "learning_rate": 0.1},
         python_reference=None,
-        r_reference=(lambda **kw: _BoostingPlsMboostReference(
+        r_reference=lambda **kw: _BoostingPlsRReference(
+            n_components=kw["n_components"], n_estimators=kw["n_estimators"],
+            learning_rate=kw["learning_rate"]),
+        extra_references=(("mboost", lambda **kw: _BoostingPlsMboostReference(
             n_estimators=kw["n_estimators"],
             learning_rate=kw["learning_rate"])
-            if _R_HAS.get("mboost", False) else None),
-        rmse_rel_tol=1e-6,
-        notes="Related R mboost glmboost; native boosting uses PLS weak learners.",
+            if _R_HAS.get("mboost", False) else None),),
+        rmse_rel_tol=1e-10,
     ),
     MethodSpec(
         name="random_subspace_pls",
@@ -7119,13 +7281,8 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 30,
                       "n_components": 4},
         python_reference=None,
-        r_reference=None,
-        paper_only=("Sjöblom, J., Svensson, O., Josefson, M., Kullberg, "
-                    "H. & Wold, S. (1998). An evaluation of orthogonal "
-                    "signal correction applied to calibration transfer "
-                    "of near infrared spectra. Chemom. Intell. Lab. Syst. "
-                    "44(1-2), 229-244. (Inverse-regression PLS variant; "
-                    "no widely installable port.)"),
+        r_reference=lambda **kw: _MirPlsRReference(n_components=kw["n_components"]),
+        rmse_rel_tol=1e-10,
     ),
     MethodSpec(
         name="missing_aware_nipals",
@@ -7177,11 +7334,14 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_group_sparse_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 50,
                       "n_components": 4, "group_lambda": 0.1},
-        python_reference=lambda **kw: _GroupSparseNumpyReference(
-            n_components=kw["n_components"]),
-        r_reference=(lambda **kw: _GroupSparseSgplsReference(
-            n_components=kw["n_components"])
-            if _R_HAS.get("sgPLS", False) else None),
+        r_reference=lambda **kw: _GroupShrinkPlsRReference(
+            n_components=kw["n_components"], group_lambda=kw["group_lambda"]),
+        extra_references=(
+            ("sgpls_numpy", lambda **kw: _GroupSparseNumpyReference(
+                n_components=kw["n_components"])),
+            ("sgpls", lambda **kw: _GroupSparseSgplsReference(n_components=kw["n_components"])
+             if _R_HAS.get("sgPLS", False) else None),
+        ),
         needs_group_assignment=True,
         rmse_rel_tol=1e-8,
         notes="Related NumPy port of sgPLS; native group shrinkage is applied after SIMPLS.",
@@ -7194,12 +7354,10 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "l1_lambda": 0.05,
                       "fusion_lambda": 0.1},
         python_reference=None,
-        r_reference=None,
-        paper_only=("Yengo, L., Jacques, J., Biernacki, C. & Canouil, M. "
-                    "(2016). Variable clustering in high-dimensional "
-                    "linear regression: The R package `clere`. R Journal "
-                    "8(1), 92-106. (Fused-sparse PLS variants have no "
-                    "widely installable R / Python port.)"),
+        r_reference=lambda **kw: _FusedPlsRReference(
+            n_components=kw["n_components"], l1_lambda=kw["l1_lambda"],
+            fusion_lambda=kw["fusion_lambda"]),
+        rmse_rel_tol=1e-10,
     ),
     MethodSpec(
         name="pls_diagnostic_dmodx",
@@ -7455,15 +7613,11 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "interval_width": 5,
                       "combination_size": 2},
         python_reference=None,
-        r_reference=None,
+        r_reference=lambda **kw: _SynergyPlsReference(
+            n_components=kw["n_components"], interval_width=kw["interval_width"],
+            combination_size=kw["combination_size"]),
         prediction_key="mask",
-        rmse_rel_tol=0.7,
-        paper_only=("Nørgaard, L., Saudland, A., Wagner, J., Nielsen, "
-                    "J. P., Munck, L. & Engelsen, S. B. (2000). "
-                    "Interval partial least-squares regression (iPLS). "
-                    "Appl. Spectrosc. 54(3), 413-419. (No widely "
-                    "installable R / Python port of siPLS' synergistic "
-                    "combinations; smoke-tested only.)"),
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="stability_select",
@@ -7519,6 +7673,8 @@ METHODS: list[MethodSpec] = [
         r_reference=(lambda **kw: _CarsEnplsReference(
             n_components=kw["n_components"], top_k=kw["top_k"])
             if _R_HAS.get("enpls", False) else None),
+        extra_references=(("libpls", lambda **kw: _CarsLibPlsReference(
+            n_components=kw["n_components"], n_iterations=kw["n_iterations"])),),
         prediction_key="mask",
         rmse_rel_tol=0.0,
         notes="Related R enpls.fs importance ranking plus top-k. This adapter does not execute CARS.",
@@ -8032,6 +8188,12 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         elif method.name == "mb_pls" and ref["role"] == "mbpls":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "o2pls" and ref["role"] == "r":
+            out[cid]["comparison"] = "diagnostic"
+        elif method.name == "cars_select":
+            out[cid]["comparison"] = "diagnostic"
+        elif method.name == "group_sparse_pls" and ref["role"] != "r":
+            out[cid]["comparison"] = "diagnostic"
+        elif method.name == "boosting_pls" and ref["role"] == "mboost":
             out[cid]["comparison"] = "diagnostic"
     return out
 

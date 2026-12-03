@@ -52,8 +52,10 @@
       "paper_only": false,
       "has_python_reference": false,
       "has_r_reference": true,
-      "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-06,
+      "extra_reference_roles": [
+        "mboost"
+      ],
+      "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
     },
     {
@@ -70,7 +72,9 @@
       "paper_only": false,
       "has_python_reference": false,
       "has_r_reference": true,
-      "extra_reference_roles": [],
+      "extra_reference_roles": [
+        "libpls"
+      ],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -130,11 +134,11 @@
     },
     {
       "name": "fused_sparse_pls",
-      "paper_only": true,
+      "paper_only": false,
       "has_python_reference": false,
-      "has_r_reference": false,
+      "has_r_reference": true,
       "extra_reference_roles": [],
-      "rmse_rel_tol": 0.05,
+      "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
     },
     {
@@ -158,9 +162,12 @@
     {
       "name": "group_sparse_pls",
       "paper_only": false,
-      "has_python_reference": true,
+      "has_python_reference": false,
       "has_r_reference": true,
-      "extra_reference_roles": [],
+      "extra_reference_roles": [
+        "sgpls",
+        "sgpls_numpy"
+      ],
       "rmse_rel_tol": 1e-08,
       "prediction_key": "predictions"
     },
@@ -233,11 +240,11 @@
     },
     {
       "name": "mir_pls",
-      "paper_only": true,
+      "paper_only": false,
       "has_python_reference": false,
-      "has_r_reference": false,
+      "has_r_reference": true,
       "extra_reference_roles": [],
-      "rmse_rel_tol": 0.05,
+      "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
     },
     {
@@ -515,11 +522,11 @@
     },
     {
       "name": "sipls_select",
-      "paper_only": true,
+      "paper_only": false,
       "has_python_reference": false,
-      "has_r_reference": false,
+      "has_r_reference": true,
       "extra_reference_roles": [],
-      "rmse_rel_tol": 0.7,
+      "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {

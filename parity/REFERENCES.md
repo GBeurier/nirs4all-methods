@@ -184,7 +184,13 @@ if any **required** reference dependency is missing. `--json` for machine output
 
 | Donor (`reference_kind`) | Count | Examples |
 |---|---:|---|
-| external lib | 65 | sklearn (`pls`, `pcr`, `pls_lda`), R `pls` (`cppls`, solver variants), R `plsVarSel` (selectors), R `multiblock` (`so_pls`), matlab/libPLS (`ecr`, `cars`), `diPLSlib` (`di_pls`), `ikpls` (cross-check) |
+| external lib | 68 | sklearn (`pls`, `pcr`, `pls_lda`), R `pls` (`cppls`, solver variants, `sipls_select`, `mir_pls`, `group_sparse_pls`, `fused_sparse_pls`), R `plsVarSel` (selectors), R `multiblock` (`so_pls`), Octave/libPLS (`ecr`, `cars`), `diPLSlib` (`di_pls`), `ikpls` (cross-check) |
 | `nirs4all_sanctioned` | 5 | `aom_pls`, `aom_preprocess`, `lw_pls`, `mb_pls`, `pop_pls` |
-| `paper_only` (no reference) | 3 | `fused_sparse_pls`, `mir_pls`, `sipls_select` |
 | nirs4all (donor methods) | ≈135 | augmentation, preprocessing, filters, splitters, native `aom_pop` orchestration, direct Ridge, native multibranch regressor |
+
+The siPLS comparison enumerates the declared contiguous interval combinations
+and scores each on identical validation folds with R `pls::simpls.fit`. MIR
+uses the reversed R SIMPLS fit and a regularized linear solve. Group-sparse
+and fused PLS use independent R SIMPLS coefficients with the declared
+post-fit group shrinkage and smoothing rules. The separately configured sgPLS
+outputs and the simplified libPLS CARS output are measured diagnostics.

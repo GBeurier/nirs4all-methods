@@ -396,7 +396,7 @@ def main():
         stats, last_preds = time_runs_seeded(fit_predict, runs, seed_base)
     else:
         stats, last_preds = batched
-    from benchmarks.parity_timing.registry import R_PACKAGE_VERSIONS
+    from benchmarks.parity_timing.registry import R_PACKAGE_VERSIONS, _resolve_octave
 
     reference_version = reference.library_version
     if ref_id == "python_scikit_learn":
@@ -410,6 +410,16 @@ def main():
         reference_library=reference.library_name,
         reference_version=reference_version,
     )
+    if reference.language == "R" and R_PACKAGE_VERSIONS.get("base"):
+        versions["language"] = f"R {R_PACKAGE_VERSIONS['base']}"
+    elif reference.language == "matlab" and reference.library_name == "libPLS":
+        executable, env = _resolve_octave()
+        if executable is not None:
+            runtime = subprocess.check_output(
+                [executable, "--norc", "--quiet", "--eval", "printf('%s', version())"],
+                text=True, env=env, timeout=30,
+            ).strip()
+            versions["language"] = f"GNU Octave {runtime}"
     if reference.library_source_sha256 is not None:
         versions["reference_source_sha256"] = reference.library_source_sha256
     if reference.dependencies is not None:

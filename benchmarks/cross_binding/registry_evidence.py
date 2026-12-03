@@ -55,9 +55,11 @@ def operand(row: dict, out: Path) -> dict:
                 output = store_array(out, values)
                 output["absolute_path"] = str(out / output["path"])
     ms = finite(row.get("reported_ms"))
+    package_version = versions.get(row["tier"]) if row["kind"] == "external" else None
     return {
         "language": row["language"], "backend": row["backend"], "kind": row["kind"],
-        "versions": versions, "version": versions.get("reference_version") or versions.get("libn4m"),
+        "versions": versions,
+        "version": versions.get("reference_version") or package_version or versions.get("libn4m"),
         "build_slot": row["libp4a_build"], "requested_threads": row["threads"],
         "scope": "registry fit outputs", "output": output,
         "status": "measured" if output else "execution_error" if not row.get("ok") else "missing_output",

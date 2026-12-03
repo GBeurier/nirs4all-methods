@@ -62,14 +62,25 @@
     },
     "boosting_pls": {
       "ref.r_mboost": {
+        "comparison": "diagnostic",
         "id": "r_mboost",
         "language": "R",
         "library": "mboost",
-        "notes": "R `mboost::glmboost(family=Gaussian())` — componentwise L2-Boost with univariate linear weak learners. pls4all's default mirrors this exactly; bit-for-bit parity gate.",
+        "notes": "R `mboost::glmboost(family=Gaussian())` uses univariate linear weak learners. Methods fits PLS weak learners.",
+        "quality": "strict",
+        "role": "mboost",
+        "tolerance": 1e-10,
+        "version": "2.9-11"
+      },
+      "ref.r_pls": {
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit fits each centered residual before the shrinkage update.",
         "quality": "strict",
         "role": "r",
-        "tolerance": 1e-06,
-        "version": "2.9-11"
+        "tolerance": 1e-10,
+        "version": "2.8.5"
       }
     },
     "bve_select": {
@@ -85,7 +96,19 @@
       }
     },
     "cars_select": {
+      "ref.matlab_libpls": {
+        "comparison": "diagnostic",
+        "id": "matlab_libpls",
+        "language": "matlab",
+        "library": "libPLS",
+        "notes": "Octave-bridged libPLS 1.95 `carspls(X, y, A, fold, method, num)`, simplified mode with five folds and MT19937 seed 0. Methods uses different elimination, validation and random draws.",
+        "quality": "strict",
+        "role": "libpls",
+        "tolerance": 0.0,
+        "version": "1.95"
+      },
       "ref.r_enpls": {
+        "comparison": "diagnostic",
         "id": "r_enpls",
         "language": "R",
         "library": "enpls",
@@ -178,7 +201,18 @@
         "version": "0.10.0"
       }
     },
-    "fused_sparse_pls": {},
+    "fused_sparse_pls": {
+      "ref.r_pls": {
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit, one whole-matrix soft-threshold, and the fourth power of the linear smoothing operator with fixed endpoints.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 1e-10,
+        "version": "2.8.5"
+      }
+    },
     "ga_select": {
       "ref.r_plsvarsel": {
         "id": "r_plsvarsel",
@@ -205,22 +239,34 @@
     },
     "group_sparse_pls": {
       "ref.python_numpy": {
+        "comparison": "diagnostic",
         "id": "python_numpy",
         "language": "python",
         "library": "numpy",
         "notes": "In-tree NumPy port of Liquet et al. 2016 group sparse PLS (R `sgPLS::gPLS`, regression mode, scale=TRUE). The archived default Python reference uses that port. The opt-in native route uses post-SIMPLS coefficient shrinkage and is not numerically equivalent to sgPLS::gPLS.",
         "quality": "strict",
-        "role": "python",
+        "role": "sgpls_numpy",
         "tolerance": 1e-08,
         "version": "in-tree"
       },
+      "ref.r_pls": {
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit followed by block soft-thresholding of its coefficients.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 1e-08,
+        "version": "2.8.5"
+      },
       "ref.r_sgpls": {
+        "comparison": "diagnostic",
         "id": "r_sgpls",
         "language": "R",
         "library": "sgPLS",
         "notes": "R `sgPLS::gPLS(X, Y, ncomp, ind.block.x, keepX=length(bnd))` (regression, scale=TRUE). The pls4all default kernel is a deterministic NumPy port of this algorithm and agrees to 1e-14 against this reference.",
         "quality": "strict",
-        "role": "r",
+        "role": "sgpls",
         "tolerance": 1e-08,
         "version": "1.8.1"
       }
@@ -242,7 +288,7 @@
         "id": "r_pls",
         "language": "R",
         "library": "pls",
-        "notes": "Independent R pls SIMPLS fits on identical contiguous folds. All held-out squared errors are pooled for each window, and the first minimum selects one fixed-width band.",
+        "notes": "Independent R pls SIMPLS fits on identical contiguous folds. The first minimum of pooled held-out error selects one fixed-width band.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-06,
@@ -332,7 +378,18 @@
         "version": "1.26.4"
       }
     },
-    "mir_pls": {},
+    "mir_pls": {
+      "ref.r_pls": {
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit fits X on Y; a linear solve evaluates the regularized pseudoinverse used to predict Y from X.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 1e-10,
+        "version": "2.8.5"
+      }
+    },
     "missing_aware_nipals": {
       "ref.r_softimpute": {
         "id": "r_softimpute",
@@ -764,7 +821,18 @@
         "version": "0.10.0"
       }
     },
-    "sipls_select": {},
+    "sipls_select": {
+      "ref.r_pls": {
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit on each interval combination and identical contiguous folds. The first minimum of pooled held-out error selects the combination.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      }
+    },
     "so_pls": {
       "ref.r_multiblock": {
         "id": "r_multiblock",
@@ -984,6 +1052,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "239e503061b2e015b68c6d480995ad447f06244743da5c3bb00a0a1f30e55435"
+    "sha256": "4c6a725ef80711a5dfff8687de369143cdbae49f1bcda7f8d17ef0976dbe2203"
   }
 }
