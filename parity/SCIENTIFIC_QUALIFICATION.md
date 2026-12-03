@@ -39,14 +39,28 @@ runtime and implementation versions. Optional `metrics` and per-case
 `comparisons` come from the measurement producer.
 
 For JavaScript model roles, the SDK launcher executes the planned alternatives
-on one materialized case and emits detailed held-out predictions. A language
-driver for another SDK can produce the same results structure.
+on one materialized case and emits detailed held-out predictions. Each language
+driver produces the same results structure.
 
 ```sh
 node benchmarks/cross_binding/run_pipeline_qualification.mjs \
   --core-sdk "$NIRS4ALL_SDK_MODULE" --methods-sdk "$N4M_WASM_MODULE" \
   --plan planned-recipes.json --dataset input.json \
   --method models.pls.pls_regression --scenario tall-synthetic > measured-runs.json
+```
+
+The R driver qualifies SIMPLS through the R SDK's local-controller path. Its
+recipe declares `language: R` and `preprocessing: legacy`. It chains an input
+node and `nirs4all_snv` into either `nirs4all_pls` or `pls::plsr`. The learner
+node declares its library, installed version and complete parameters.
+Install the R SDK and the pinned `n4m`, `pls` and `jsonlite` packages before
+running it. The same command refits a saved R recipe when the plan has one
+alternative and the input is the saved dataset.
+
+```sh
+Rscript benchmarks/cross_binding/run_pipeline_qualification.R \
+  planned-r-recipes.json input.json models.pls.pls_regression tall-synthetic \
+  > measured-r-runs.json
 ```
 
 Collect the results with Node.js and the Core SDK module for the selected
