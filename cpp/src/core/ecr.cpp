@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "core/common/matrix_view.hpp"
+#include "core/common/svd.h"
 
 namespace n4m::core {
 
@@ -91,12 +92,16 @@ void subtract_means(std::vector<double>& mat, std::size_t rows,
     }
 }
 
-// Power-method dominant eigenvector of symmetric H (size p × p).
-// Returns w (length p) normalized to unit l2 norm.
-void power_method(const std::vector<double>& H, std::size_t p,
-                  std::vector<double>& w) {
+// Retain the libPLS power iteration when it resolves the dominant direction.
+// Otherwise solve the symmetric eigenproblem and keep the sign aligned with
+// the last iterate.
+n4m_status_t dominant_direction(const std::vector<double>& H, std::size_t p,
+                                std::vector<double>& w) {
     w.assign(p, 0.0);
-    if (p == 0) return;
+    double trace = 0.0;
+    for (std::size_t i = 0; i < p; ++i) trace += H[i * p + i];
+    const double rounding = 4.0 * std::numeric_limits<double>::epsilon() *
+        static_cast<double>(p) * trace;
     // Initialize with the first column of H — matches the MATLAB
     // `powermethod` helper used by libPLS, which seeds with H[:,1].
     double seed_norm_sq = 0.0;
@@ -105,19 +110,13 @@ void power_method(const std::vector<double>& H, std::size_t p,
         w[i] = v;
         seed_norm_sq += v * v;
     }
-    if (seed_norm_sq < kEps) {
-        // Fall back to e_0.
-        std::fill(w.begin(), w.end(), 0.0);
-        w[0] = 1.0;
-        seed_norm_sq = 1.0;
-    }
-    {
+    if (seed_norm_sq >= kEps) {
         const double s = 1.0 / std::sqrt(seed_norm_sq);
         for (double& v : w) v *= s;
     }
 
     std::vector<double> w_new(p, 0.0);
-    for (std::int32_t it = 0; it < kPowerMaxIter; ++it) {
+    for (std::int32_t it = 0; seed_norm_sq >= kEps && it < kPowerMaxIter; ++it) {
         // w_new = H * w
         for (std::size_t i = 0; i < p; ++i) {
             double s = 0.0;
@@ -128,10 +127,7 @@ void power_method(const std::vector<double>& H, std::size_t p,
         }
         double norm_sq = 0.0;
         for (double v : w_new) norm_sq += v * v;
-        if (norm_sq < kEps) {
-            // Degenerate; return current w.
-            return;
-        }
+        if (norm_sq < kEps) break;
         const double norm = std::sqrt(norm_sq);
         const double inv = 1.0 / norm;
         for (double& v : w_new) v *= inv;
@@ -144,19 +140,34 @@ void power_method(const std::vector<double>& H, std::size_t p,
         // Convergence on the RELATIVE EIGENVECTOR change, matching libPLS
         // powermethod.m (error = ||x1 - x0|| / ||x0|| <= 1e-10).
         double delta_sq = 0.0;
-        double prev_norm_sq = 0.0;
         for (std::size_t i = 0; i < p; ++i) {
             const double d = w_new[i] - w[i];
             delta_sq += d * d;
-            prev_norm_sq += w[i] * w[i];
         }
-        const bool converged =
-            std::sqrt(delta_sq) <= kPowerTol * std::sqrt(prev_norm_sq + kEps);
+        const double change = std::sqrt(delta_sq);
         w = w_new;
-        if (it > 0 && converged) {
-            return;
+        if (it > 0 && change <= kPowerTol) {
+            // H is positive semidefinite. For Rayleigh quotient rho,
+            // lambda_2 <= trace(H) - rho. The residual is bounded by the
+            // step size times ||H w||. These bounds certify the dominant
+            // direction even when a seed has no leading component.
+            const double gap = 2.0 * norm * dot - trace - rounding;
+            if (gap > 0.0 && norm * change <= kPowerTol * gap) return N4M_OK;
+            break;
         }
     }
+
+    std::vector<double> values(p), vectors(p * p);
+    const n4m_status_t status =
+        n4m_symmetric_eigh(H.data(), static_cast<std::int64_t>(p), values.data(), vectors.data());
+    if (status != N4M_OK) return status;
+    const auto leading =
+        static_cast<std::size_t>(std::max_element(values.begin(), values.end()) - values.begin());
+    double alignment = 0.0;
+    for (std::size_t j = 0; j < p; ++j) alignment += w[j] * vectors[j * p + leading];
+    const double sign = alignment < 0.0 ? -1.0 : 1.0;
+    for (std::size_t j = 0; j < p; ++j) w[j] = sign * vectors[j * p + leading];
+    return N4M_OK;
 }
 
 // Solve a linear system A * x = b for a small dense square A using
@@ -330,7 +341,11 @@ n4m_status_t fit_ecr(Context& ctx,
         }
 
         std::vector<double> w_vec;
-        power_method(H, p, w_vec);
+        status = dominant_direction(H, p, w_vec);
+        if (status != N4M_OK) {
+            ctx.set_error("ECR: dominant eigenvector computation failed");
+            return status;
+        }
 
         // t = X * w
         for (std::size_t r = 0; r < n; ++r) {

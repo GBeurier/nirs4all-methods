@@ -7943,15 +7943,11 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"], alpha=kw["alpha"]),
         r_reference=None,
         prediction_key="predictions",
-        # ECR is fully deterministic on both sides (centred fit, no RNG). After
-        # aligning the native power-method stopping rule to libPLS
-        # (relative-eigenvector-delta <= 1e-10, cpp/src/core/ecr.cpp), n4m matches
-        # the libPLS donor at machine epsilon (~6e-15 / 1.5e-14). Gated at the
-        # 1e-8 oracle contract (was a slack 1e-3 hiding a ~9e-7 convergence gap).
         rmse_rel_tol=1e-8,
         notes=("One-shot octave-cli libPLS 1.95 `ecr(X, y, A, 'center', "
-               "alpha)`. Deterministic; n4m's power-method convergence is "
-               "aligned to libPLS powermethod.m, matching it to ~1e-15."),
+               "alpha)`. Methods uses the libPLS relative convergence "
+               "criterion and solves the symmetric eigenproblem directly "
+               "when the bounded iteration leaves the dominant direction unresolved."),
     ),
     MethodSpec(
         name="iriv_select",

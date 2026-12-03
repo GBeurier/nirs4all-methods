@@ -6,7 +6,7 @@ _Group_: **Calibration transfer** · _Registry tolerance_: `1e-08`
 
 Elastic Component Regression (Phase 50)
 
-> **Registry note** — One-shot octave-cli libPLS 1.95 `ecr(X, y, A, 'center', alpha)`. Deterministic; n4m's power-method convergence is aligned to libPLS powermethod.m, matching it to ~1e-15.
+> **Registry note** — One-shot octave-cli libPLS 1.95 `ecr(X, y, A, 'center', alpha)`. Methods uses the libPLS relative convergence criterion and solves the symmetric eigenproblem directly when the bounded iteration leaves the dominant direction unresolved.
 
 ### Parameters
 
