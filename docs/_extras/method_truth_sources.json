@@ -28,14 +28,26 @@
     },
     "bipls_select": {
       "ref.r_mdatools": {
+        "comparison": "diagnostic",
         "id": "r_mdatools",
         "language": "R",
         "library": "mdatools",
         "notes": "R `mdatools::ipls(method='backward')` — biPLS elimination. Returns variables from intervals that survive the backward sweep.",
-        "quality": "qualitative",
-        "role": "r",
-        "tolerance": 0.7,
+        "quality": "strict",
+        "role": "mdatools",
+        "tolerance": 0.0,
         "version": "0.15.0"
+      },
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit on the greedy removal path with identical folds. The selected mask minimizes pooled validation error across visited subsets.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
       }
     },
     "boosting_pls": {
@@ -62,14 +74,26 @@
       }
     },
     "bve_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit on the greedy removal path with identical folds. The selected mask minimizes pooled validation error across visited subsets.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::bve_pls` — backward variable elimination with VIP filter.",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -866,14 +890,26 @@
       }
     },
     "shaving_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit with coefficient-magnitude trimming and pooled validation error along the prescribed shaving path.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
-        "notes": "R `plsVarSel::shaving(method='SR')` — iterative SR-shaving of low-importance features. Uses the same `set.seed(11)` as the pls4all wrapper so the CV fold assignments coincide.",
+        "notes": "R `plsVarSel::shaving(method='SR')` — iterative SR-shaving of low-importance features. The R CV policy is separate from the native contiguous-fold plan.",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -1018,14 +1054,26 @@
       }
     },
     "variable_select_sr": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit scores and X loadings define the reconstruction selectivity ratio.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::SR` selectivity ratio on a fitted `pls::plsr` model. Top-k indices.",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -1078,26 +1126,50 @@
       }
     },
     "wvc_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::oscorespls.fit on standardized X. The squared loading weights are pooled with each component's score energy times its fourth-power Y loading.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::WVC_pls` — weighted-variable-component scoring.",
-        "quality": "qualitative",
-        "role": "r",
-        "tolerance": 0.7,
+        "quality": "strict",
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
     "wvc_threshold_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::oscorespls.fit on standardized X. The squared loading weights are pooled with each component's score energy times its fourth-power Y loading.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::WVC_pls` with explicit threshold — picks features whose weighted-variable scores exceed the median × threshold-factor.",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     }
@@ -1108,6 +1180,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "48816f69856c909d0817b2c6fcfc8309ccc8b87fa259f40c3d8674690bd16c28"
+    "sha256": "60e79497cbb933dfbb0980fa3496e4445425fdc9101c08e0c53e311af7153383"
   }
 }

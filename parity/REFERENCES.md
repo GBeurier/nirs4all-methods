@@ -205,3 +205,16 @@ python -m benchmarks.cross_binding.qualify_mb_pls_r --out "$receipt_dir"
 The held-out receipt preserves input partitions, package versions, clock scope,
 predictions and measured differences. The locked `MBAnalysis` 2.1.1 release
 supports the R 4.3.3 donor environment.
+
+## Matched deterministic selection policies
+
+| Methods selection | Live R computation | Matched policy |
+| --- | --- | --- |
+| biPLS and BVE | `pls::simpls.fit` | Greedy interval or individual variable removal with pooled validation error on identical contiguous folds. biPLS also considers the full starting set. |
+| Shaving | `pls::simpls.fit` | Remove the specified fraction by coefficient magnitude, preserve the declared feature floor, and select the best visited set by pooled validation error. |
+| Selectivity ratio | `pls::simpls.fit` | Rank explained energy divided by residual energy using the fitted score/loading reconstruction. |
+| WVC top-k and threshold | `pls::oscorespls.fit` | Standardize X, weight squared loading weights by score energy and the fourth power of the response loading, then apply the declared ordering, threshold and feature floor. |
+
+The separately configured `mdatools` and `plsVarSel` procedures remain measured
+diagnostic comparisons. Controlled policies and the default registry cells
+compare selected feature masks exactly.

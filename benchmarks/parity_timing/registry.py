@@ -3703,30 +3703,97 @@ class _PlsSrRankReference(_PlsVarSelRReference):
         )
 
 
-class _IntervalPlsReference(_DiagnosticRAdapter):
-    """Score explicit feature sets by pooled held-out squared error."""
+class _PlsMaskReference(_DiagnosticRAdapter):
+    """Build a feature mask using an explicit selection policy and R PLS."""
 
     library_name = "pls"
     library_version = "2.8.5"
 
-    def __init__(self, n_components: int, interval_width: int):
+    def __init__(self, n_components: int):
         super().__init__()
         self._k = int(n_components)
-        self._w = int(interval_width)
 
-    def _r_candidates(self) -> str:
+    def _r_selection(self) -> str:
         raise NotImplementedError
 
     def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
         return f"""
 X <- as.matrix(read.csv('{x_path}', header=FALSE))
 Y <- as.matrix(read.csv('{y_path}', header=FALSE))
+{self._r_selection()}
+mask <- numeric(ncol(X))
+mask[selected] <- 1
+write.table(matrix(mask, nrow=1), file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
+class _SelectivityRatioPlsReference(_PlsMaskReference):
+    """Rank variables by the energy of the SIMPLS reconstruction and residual."""
+
+    notes = "R pls::simpls.fit scores and X loadings define the reconstruction selectivity ratio."
+
+    def __init__(self, n_components: int, top_k: int):
+        super().__init__(n_components)
+        self._top_k = int(top_k)
+
+    def _r_selection(self) -> str:
+        return f"""
+fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE)
+projected <- tcrossprod(fit$scores, fit$loadings)
+fitted_energy <- colSums(projected^2)
+residual_energy <- colSums((sweep(X, 2L, fit$Xmeans) - projected)^2)
+ratio <- ifelse(fitted_energy == 0, 0, fitted_energy / residual_energy)
+selected <- head(order(-ratio, seq_along(ratio)), {self._top_k})
+"""
+
+
+class _WvcScoresPlsReference(_PlsMaskReference):
+    """Use R PLS1 score energy and weights for the registered WVC policy."""
+
+    notes = ("R pls::oscorespls.fit on standardized X. The squared loading "
+             "weights are pooled with each component's score energy times its fourth-power Y loading.")
+
+    def __init__(self, n_components: int, normalize: bool, top_k: int | None = None,
+                 threshold_factor: float = 0.0, score_threshold: float = 0.0,
+                 min_selected: int = 1):
+        super().__init__(n_components)
+        self._normalize = bool(normalize)
+        self._top_k = None if top_k is None else int(top_k)
+        self._threshold_factor = float(threshold_factor)
+        self._score_threshold = float(score_threshold)
+        self._min_selected = int(min_selected)
+
+    def _r_selection(self) -> str:
+        normalize = "TRUE" if self._normalize else "FALSE"
+        if self._top_k is None:
+            policy = f"""
+threshold <- max({self._score_threshold}, {self._threshold_factor} * mean(score))
+selected <- ranked[score[ranked] >= threshold]
+if (length(selected) < {self._min_selected}) selected <- head(ranked, {self._min_selected})
+"""
+        else:
+            policy = f"selected <- head(ranked, {self._top_k})"
+        return f"""
+deviation <- apply(X, 2L, sd)
+deviation[deviation == 0] <- 1
+fit <- pls::oscorespls.fit(scale(X, scale=deviation), Y, ncomp={self._k}, center=TRUE)
+energy <- colSums(fit$scores^2) * as.numeric(fit$Yloadings)^4
+score <- as.numeric(sqrt(ncol(X) * (fit$loading.weights^2 %*% energy) / sum(energy)))
+if ({normalize}) score <- score / max(score)
+ranked <- order(-score, seq_along(score))
+{policy}
+"""
+
+
+class _ValidationPlsReference(_PlsMaskReference):
+    """Score proposed feature sets by pooled validation error."""
+
+    def _r_selection(self) -> str:
+        return f"""
 rows <- seq_len(nrow(X))
 fold_size <- nrow(X) %/% 3L
 test_sets <- list(seq_len(fold_size), fold_size + seq_len(fold_size),
                   seq.int(2L * fold_size + 1L, nrow(X)))
-{self._r_candidates()}
-stopifnot(length(candidates) > 0L, all(lengths(candidates) >= {self._k}))
 candidate_sse <- function(columns) {{
   window <- X[, columns, drop=FALSE]
   sum(vapply(test_sets, function(test) {{
@@ -3739,10 +3806,28 @@ candidate_sse <- function(columns) {{
     sum((Y[test, , drop=FALSE] - predicted)^2)
   }}, numeric(1)))
 }}
+{self._r_search()}
+"""
+
+    def _r_search(self) -> str:
+        raise NotImplementedError
+
+
+class _IntervalPlsReference(_ValidationPlsReference):
+    """Score explicitly enumerated interval feature sets."""
+
+    def __init__(self, n_components: int, interval_width: int):
+        super().__init__(n_components)
+        self._w = int(interval_width)
+
+    def _r_candidates(self) -> str:
+        raise NotImplementedError
+
+    def _r_search(self) -> str:
+        return f"""
+{self._r_candidates()}
+stopifnot(length(candidates) > 0L, all(lengths(candidates) >= {self._k}))
 selected <- candidates[[which.min(vapply(candidates, candidate_sse, numeric(1)))]]
-mask <- numeric(ncol(X))
-mask[selected] <- 1
-write.table(matrix(mask, nrow=1), file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
 """
 
 
@@ -3779,6 +3864,75 @@ starts <- seq.int(1L, ncol(X), by={self._w})
 intervals <- lapply(starts, function(start) seq.int(start, min(start + {self._w} - 1L, ncol(X))))
 combinations <- combn(seq_along(intervals), {self._combination_size}, simplify=FALSE)
 candidates <- lapply(combinations, function(indices) unlist(intervals[indices], use.names=FALSE))
+"""
+
+
+class _BackwardPlsReference(_ValidationPlsReference):
+    """Score the greedy removal of intervals or individual features."""
+
+    notes = ("R pls::simpls.fit on the greedy removal path with identical folds. "
+             "The selected mask minimizes pooled validation error across visited subsets.")
+
+    def __init__(self, n_components: int, interval_width: int, min_intervals: int,
+                 n_steps: int | None = None):
+        super().__init__(n_components)
+        self._width = int(interval_width)
+        self._minimum = int(min_intervals)
+        self._steps = None if n_steps is None else int(n_steps)
+
+    def _r_search(self) -> str:
+        steps = f"length(active) - {self._minimum}" if self._steps is None else str(self._steps)
+        baseline = "candidate_sse(selected)" if self._steps is None else "Inf"
+        return f"""
+intervals <- split(seq_len(ncol(X)), (seq_len(ncol(X)) - 1L) %/% {self._width})
+active <- seq_along(intervals)
+selected <- seq_len(ncol(X))
+best <- {baseline}
+steps <- {steps}
+stopifnot(steps >= 0L, steps <= length(active) - {self._minimum})
+for (step in seq_len(steps)) {{
+  candidates <- lapply(seq_along(active), function(position) unlist(intervals[active[-position]], use.names=FALSE))
+  errors <- vapply(candidates, candidate_sse, numeric(1))
+  chosen <- which.min(errors)
+  if (errors[chosen] < best) {{
+    best <- errors[chosen]
+    selected <- candidates[[chosen]]
+  }}
+  active <- active[-chosen]
+}}
+"""
+
+
+class _ShavingPlsReference(_ValidationPlsReference):
+    """Match the coefficient criterion, fractional removal and CV selection."""
+
+    notes = ("R pls::simpls.fit with coefficient-magnitude trimming and pooled "
+             "validation error along the prescribed shaving path.")
+
+    def __init__(self, n_components: int, n_steps: int, min_features: int, shave_fraction: float):
+        super().__init__(n_components)
+        self._steps = int(n_steps)
+        self._minimum = int(min_features)
+        self._fraction = float(shave_fraction)
+
+    def _r_search(self) -> str:
+        return f"""
+active <- seq_len(ncol(X))
+best <- Inf
+for (step in seq_len({self._steps})) {{
+  error <- candidate_sse(active)
+  if (error < best) {{
+    selected <- active
+    best <- error
+  }}
+  remove <- min(ceiling(length(active) * {self._fraction}), length(active) - {self._minimum})
+  if (remove <= 0L || step == {self._steps}) break
+  fit <- pls::simpls.fit(X[, active, drop=FALSE], Y, ncomp={self._k}, center=TRUE, stripped=TRUE)
+  B <- matrix(fit$coefficients[, , {self._k}], nrow=length(active))
+  importance <- apply(abs(B), 1L, max)
+  dropped <- head(order(importance, -active), remove)
+  active <- active[-dropped]
+}}
 """
 
 
@@ -7728,12 +7882,12 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
         python_reference=None,
-        r_reference=(lambda **kw: _PlsSrRankReference(
+        r_reference=lambda **kw: _SelectivityRatioPlsReference(kw["n_components"], kw["top_k"]),
+        extra_references=(("plsvarsel", lambda **kw: _PlsSrRankReference(
             n_components=kw["n_components"], top_k=kw["top_k"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R plsVarSel SR; native selectivity ratio uses score/loading reconstruction.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="interval_select",
@@ -7765,17 +7919,15 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "interval_width": 5,
                       "min_intervals": 2},
         python_reference=None,
-        r_reference=(lambda **kw: _IplsBackwardReference(
+        r_reference=lambda **kw: _BackwardPlsReference(
+            kw["n_components"], kw["interval_width"], kw["min_intervals"]),
+        extra_references=(("mdatools", lambda **kw: _IplsBackwardReference(
             n_components=kw["n_components"],
             interval_width=kw["interval_width"],
             min_intervals=kw["min_intervals"])
-            if _R_HAS.get("mdatools", False) else None),
+            if _R_HAS.get("mdatools", False) else None),),
         prediction_key="mask",
-        rmse_rel_tol=0.7,
-        notes=("R `mdatools::ipls(method='backward')`. Mask RMSE-rel "
-               "~0=perfect, ~1=half disagree, ~1.41=disjoint; tolerance "
-               "0.7 enforces ~50% overlap. Backward elimination is "
-               "order-sensitive."),
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="sipls_select",
@@ -7915,13 +8067,14 @@ METHODS: list[MethodSpec] = [
                       "n_components": 3, "n_steps": 12,
                       "min_features": 3, "shave_fraction": 0.2},
         python_reference=None,
-        r_reference=(lambda **kw: _ShavingReference(
+        r_reference=lambda **kw: _ShavingPlsReference(
+            kw["n_components"], kw["n_steps"], kw["min_features"], kw["shave_fraction"]),
+        extra_references=(("plsvarsel", lambda **kw: _ShavingReference(
             n_components=kw["n_components"], min_features=kw["min_features"],
             shave_fraction=kw["shave_fraction"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R plsVarSel shaving; native selection and cross-validation schedules differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="bve_select",
@@ -7931,12 +8084,13 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "n_steps": 35,
                       "min_features": 5},
         python_reference=None,
-        r_reference=(lambda **kw: _BvePlsReference(
+        r_reference=lambda **kw: _BackwardPlsReference(
+            kw["n_components"], 1, kw["min_features"], n_steps=kw["n_steps"]),
+        extra_references=(("plsvarsel", lambda **kw: _BvePlsReference(
             n_components=kw["n_components"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R plsVarSel BVE; the native elimination trajectory and criterion differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="t2_select",
@@ -7981,14 +8135,13 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
         python_reference=None,
-        r_reference=(lambda **kw: _WvcPlsReference(
+        r_reference=lambda **kw: _WvcScoresPlsReference(
+            kw["n_components"], kw.get("normalize", True), top_k=kw["top_k"]),
+        extra_references=(("plsvarsel", lambda **kw: _WvcPlsReference(
             n_components=kw["n_components"], top_k=kw["top_k"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None),),
         prediction_key="mask",
-        rmse_rel_tol=0.7,
-        notes=("R `plsVarSel::WVC_pls` top-k weighted-variable scoring. "
-               "Mask RMSE-rel ~0=perfect, ~1=half disagree, ~1.41="
-               "disjoint; tolerance 0.7 enforces ~50% overlap."),
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="wvc_threshold_select",
@@ -7998,13 +8151,15 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "threshold_factor": 0.5,
                       "min_selected": 5},
         python_reference=None,
-        r_reference=(lambda **kw: _WvcThresholdRReference(
+        r_reference=lambda **kw: _WvcScoresPlsReference(
+            kw["n_components"], kw.get("normalize", True), threshold_factor=kw["threshold_factor"],
+            score_threshold=kw.get("score_threshold", 0.0), min_selected=kw["min_selected"]),
+        extra_references=(("plsvarsel", lambda **kw: _WvcThresholdRReference(
             n_components=kw["n_components"],
             threshold_factor=kw["threshold_factor"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R plsVarSel WVC; native minimum-feature and threshold policy differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="emcuve_select",
@@ -8344,6 +8499,11 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "n_pls" and ref["role"] == "tensorly":
             out[cid]["comparison"] = "diagnostic"
+        elif method.name in {
+            "bipls_select", "bve_select", "shaving_select", "variable_select_sr", "wvc_select",
+            "wvc_threshold_select",
+        }:
+            out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
         elif method.name in {"pls_qda", "pls_logistic"} and ref["role"] == "sklearn":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "pls_cox" and ref["role"] == "numpy":
