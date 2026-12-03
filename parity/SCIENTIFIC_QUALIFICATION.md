@@ -165,12 +165,13 @@ compute-profile receipts, and catalog coverage for the same clean Git revision.
 ### Live spectral preprocessing
 
 Use the [separate spectral reference environment](environments/README.md#live-spectral-references)
-and the native library built above. The runner compiles a standalone C++ probe
-on Linux using the C++17 compiler selected by `CXX` (defaults to `c++`). The
-probe uses the public C ABI and generated headers from the native build.
+and the native Linux build. Configure its CMake preset with
+`-DN4M_BUILD_BENCH=ON` to build the standalone C ABI probe with the library.
 Run the measurement from the repository root.
 
 ```sh
+cmake --preset dev-release -DN4M_BUILD_BENCH=ON
+cmake --build --preset dev-release --target n4m_spectral_estimator_probe
 export PYTHONPATH="$PWD/bindings/python/src"
 export N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1

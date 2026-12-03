@@ -1,9 +1,8 @@
-"""Build and drive the standalone C ABI spectral estimator probe on Linux."""
+"""Locate and drive the standalone C ABI spectral estimator probe on Linux."""
 
 from __future__ import annotations
 
 import os
-import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -11,7 +10,6 @@ from pathlib import Path
 import numpy as np
 
 SOURCE = Path(__file__).with_suffix(".cpp")
-ROOT = SOURCE.parents[2]
 SYMBOL = "n4m_estimator_fit + n4m_estimator_transform"
 TIMING_SCOPE = "Native estimator construction, fit, transform and fitted-axis retrieval"
 
@@ -20,46 +18,19 @@ class UnsupportedProfile(RuntimeError):
     """The standalone probe does not implement this profile."""
 
 
-def build_probe(directory: Path, library: Path) -> Path:
-    """Link the probe against the same built library used by the Python binding."""
+def find_probe(library: Path) -> Path:
+    """Locate the probe in the same Linux CMake build as the shared library."""
     if sys.platform != "linux":
         raise RuntimeError(
             "The spectral C ABI probe currently requires a Linux release build"
         )
-    build = next(
-        (
-            parent
-            for parent in library.parents
-            if (parent / "generated/n4m/n4m_export.h").is_file()
-        ),
-        None,
-    )
-    if build is None:
+    build = library.parents[2]
+    probe = build / "bench/cpp/n4m_spectral_estimator_probe"
+    if not probe.is_file() or not os.access(probe, os.X_OK):
         raise RuntimeError(
-            f"No generated C API headers in the native build for {library}"
+            f"Missing executable {probe}. Configure the native preset with -DN4M_BUILD_BENCH=ON "
+            "and build its n4m_spectral_estimator_probe target."
         )
-    probe = directory / "spectral_estimator_probe"
-    subprocess.run(
-        [
-            *shlex.split(os.environ.get("CXX", "c++")),
-            "-std=c++17",
-            "-O2",
-            "-I",
-            str(ROOT / "cpp/include"),
-            "-I",
-            str(build / "generated"),
-            str(SOURCE),
-            str(library),
-            f"-Wl,-rpath,{library.parent}",
-            "-ldl",
-            "-o",
-            str(probe),
-        ],
-        check=True,
-        text=True,
-        capture_output=True,
-        timeout=120,
-    )
     return probe
 
 

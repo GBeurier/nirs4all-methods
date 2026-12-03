@@ -21,6 +21,15 @@ target_link_libraries(n4m_qualify_predict PRIVATE n4m_c)
 target_include_directories(n4m_qualify_predict PRIVATE ${PROJECT_BINARY_DIR}/generated)
 n4m_add_warnings(n4m_qualify_predict)
 
+# Direct C ABI estimator measurements share the library's compiler and linker.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(n4m_spectral_estimator_probe
+                   ${PROJECT_SOURCE_DIR}/benchmarks/cross_binding/spectral_estimator_probe.cpp)
+    target_link_libraries(n4m_spectral_estimator_probe PRIVATE n4m_c ${CMAKE_DL_LIBS})
+    target_include_directories(n4m_spectral_estimator_probe PRIVATE ${PROJECT_BINARY_DIR}/generated)
+    n4m_add_warnings(n4m_spectral_estimator_probe)
+endif()
+
 # A successful LAPACKE call in the real AOM Ridge route is witnessed separately
 # from performance measurement. This interposer is never part of libn4m.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND N4M_WITH_BLAS AND N4M_HAS_AOM_LAPACKE)

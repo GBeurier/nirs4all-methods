@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
@@ -275,6 +276,7 @@ def _live_spectral_receipts(
                 or receipt.get("source_sha256") != hashlib.sha256(producer.read_bytes()).hexdigest()
                 or receipt.get("native_probe_source_sha256")
                 != hashlib.sha256(NATIVE_PROBE_SOURCE.read_bytes()).hexdigest()
+                or not re.fullmatch(r"[a-f0-9]{64}", str(receipt.get("native_probe_sha256", "")))
                 or receipt.get("native_library_revision") != revision
                 or not portable_digest or receipt.get("native_library_sha256") != portable_digest
                 or receipt.get("cells") != cells):

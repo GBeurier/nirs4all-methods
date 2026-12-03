@@ -109,6 +109,7 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
         payload = {"schema_version": 1, "release_sha": REVISION, "source_dirty": False,
                    "source_sha256": sha256(producer.read_bytes()).hexdigest(),
                    "native_probe_source_sha256": sha256(gate.NATIVE_PROBE_SOURCE.read_bytes()).hexdigest(),
+                   "native_probe_sha256": "c" * 64,
                    "native_library_revision": REVISION, "native_library_sha256": BINARY, "cells": rows}
         (tmp_path / "live-spectral-v1.json").write_text(json.dumps(payload))
         return gate._live_spectral_receipts(tmp_path, rows, REVISION, BINARY)

@@ -1023,21 +1023,20 @@ def live_spectral_results(out: Path, method: str | None = None) -> list[dict]:
         ("periodization", "symmetric", "zero"),
         strict=True,
     )
-    with tempfile.TemporaryDirectory(prefix="n4m-spectral-probe-") as directory:
-        probe = native_probe.build_probe(Path(directory), library)
-        for (name, x, rng), family, mode in profiles:
-            for cases in (
-                baseline_cases(x),
-                wavelet_cases(x, rng, family, mode),
-                resampling_cases(x, rng),
-                conversion_cases(x, rng),
-                fitted_preprocessing_cases(x),
-            ):
-                rows.extend(
-                    measure(out, name, case, native_metadata, probe, library)
-                    for case in cases
-                    if method is None or case.method == method
-                )
+    probe = native_probe.find_probe(library)
+    for (name, x, rng), family, mode in profiles:
+        for cases in (
+            baseline_cases(x),
+            wavelet_cases(x, rng, family, mode),
+            resampling_cases(x, rng),
+            conversion_cases(x, rng),
+            fitted_preprocessing_cases(x),
+        ):
+            rows.extend(
+                measure(out, name, case, native_metadata, probe, library)
+                for case in cases
+                if method is None or case.method == method
+            )
     return rows
 
 
@@ -1058,13 +1057,15 @@ def main():
     source_dirty = subprocess.check_output(
         ["git", "status", "--porcelain"], cwd=REPO, text=True
     )
-    library_path = Path(library_path())
+    library_path = Path(library_path()).resolve()
+    probe = native_probe.find_probe(library_path)
     payload = {
         "schema_version": 1,
         "release_sha": release_sha.strip(),
         "source_dirty": bool(source_dirty),
         "source_sha256": digest(Path(__file__).read_bytes()),
         "native_probe_source_sha256": digest(native_probe.SOURCE.read_bytes()),
+        "native_probe_sha256": digest(probe.read_bytes()),
         "native_library_sha256": digest(library_path.read_bytes()),
         "native_library_revision": ctypes.string_at(
             lib.n4m_get_git_revision()
