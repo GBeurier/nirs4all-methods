@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import subprocess
 import time
@@ -44,7 +45,6 @@ def allclose_record(output: np.ndarray, expected: np.ndarray, rtol: float, atol:
 
 def spectral_results(out: Path) -> list[dict]:
     import n4m
-
     from pls4all._ffi import lib
 
     versions = json.loads((REPO / SPECTRAL).read_bytes())
@@ -266,11 +266,64 @@ def selector_results() -> list[dict]:
     return rows
 
 
+def _witness_measurement(property_value: str) -> dict:
+    """Read the exact per-dataset metrics recorded by an executed pytest witness."""
+    measurement = json.loads(property_value)
+    ref = measurement["reference"]
+    if (not measurement["label"] or not all(isinstance(ref[key], str) and ref[key]
+                                            for key in ("name", "language", "version"))
+            or not measurement["metrics"]):
+        raise ValueError("Missing parity witness identity, version, or measurements")
+    for metric in measurement["metrics"]:
+        if not isinstance(metric["name"], str) or not metric["name"]:
+            raise ValueError("Missing parity metric name")
+        if any(type(metric[key]) not in (int, float) or not math.isfinite(metric[key])
+               or metric[key] < 0 for key in ("value", "tolerance")):
+            raise ValueError(f"Invalid parity result for {metric['name']}")
+    return measurement
+
+
+def _witness_cases(xml: Path) -> dict[str, list[dict]]:
+    """Include explicit failures and portable numerical metadata from JUnit."""
+    from xml.etree import ElementTree
+
+    cases = {}
+    for case in ElementTree.parse(xml).iterfind(".//testcase"):
+        module = case.get("file", "")
+        testcase = case.get("name", "")
+        function = testcase.split("[", 1)[0]
+        key = f"{module}:{function}"
+        measurements = [
+            _witness_measurement(entry.attrib["value"])
+            for entry in case.findall("./properties/property[@name='n4m_case']")
+        ]
+        failure = case.find("failure")
+        error = case.find("error")
+        skipped = case.find("skipped")
+        reason = next(
+            (entry.get("message", "") for entry in (failure, error, skipped) if entry is not None),
+            None,
+        )
+        status = "pass"
+        if failure is not None or any(
+            metric["value"] > metric["tolerance"]
+            for measurement in measurements for metric in measurement["metrics"]
+        ):
+            status = "fail"
+        elif error is not None or skipped is not None:
+            status = "missing_or_failed"
+        for measurement in measurements:
+            measurement.update(test_case=testcase, status=status, reason=reason)
+        cases.setdefault(key, []).append({
+            "status": status, "reason": reason, "test_case": testcase, "measurements": measurements,
+        })
+    return cases
+
+
 def declared_python_results() -> list[dict]:
     """Run the exact owner-declared Python scientific witness functions."""
     import sys
     import tempfile
-    from xml.etree import ElementTree
 
     import yaml
 
@@ -299,26 +352,30 @@ def declared_python_results() -> list[dict]:
         )
         if not xml.exists():
             return [{"status": "suite_error", "exit_code": result.returncode}]
-        cases = {}
-        for case in ElementTree.parse(xml).iterfind(".//testcase"):
-            module = case.get("file", "")
-            function = case.get("name", "").split("[", 1)[0]
-            key = f"{module}:{function}"
-            cases.setdefault(key, []).append(not len(case))
+        cases = _witness_cases(xml)
 
     rows = []
     for method, profile, fixtures in declarations:
         tested = cases.get(profile["test"], [])
-        ok = bool(tested) and all(tested)
+        status = "missing_or_failed"
+        if tested:
+            statuses = {case["status"] for case in tested}
+            status = ("fail" if "fail" in statuses
+                      else "missing_or_failed" if "missing_or_failed" in statuses
+                      else "native_invariant" if profile["kind"] == "self_regression"
+                      else "pass")
         row = {
             "method": method, "operation": profile["operation"],
             "scenario": {"id": profile["id"], "description": profile["scenario"]},
             "source_kind": profile["kind"], "test": {"path": profile["test"]},
             "witness": profile["reference"], "metric": profile["metric"],
             "expected_output": profile["output"], "timing": None,
-            "status": "missing_or_failed" if not ok else
-            "native_invariant" if profile["kind"] == "self_regression" else "pass",
+            "status": status,
         }
+        if measured := [item for case in tested for item in case["measurements"]]:
+            row["measurements"] = measured
+        if failures := [case["reason"] or case["test_case"] for case in tested if case["status"] != "pass"]:
+            row["failures"] = failures
         if profile["kind"] == "frozen_output" and fixtures:
             row["fixtures"] = [fixture_metadata(Path(path)) for path in fixtures]
             if len(fixtures) == 1:

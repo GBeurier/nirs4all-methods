@@ -126,6 +126,7 @@ def _case(cell, revision, dirty):
         (
             _field(reference_label, cell.get("reference")),
             _field("Acceptance criterion", cell.get("metric")),
+            _field("Executed dataset measurements", cell.get("measurements")),
         )
     )
     criteria = []
@@ -152,6 +153,7 @@ def _case(cell, revision, dirty):
         str(reason)
         for reason in [
             cell.get("reason"),
+            *cell.get("failures", []),
             *(edge.get("reason") for edge in cell.get("comparisons", [])),
         ]
         if reason

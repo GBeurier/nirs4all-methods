@@ -32,6 +32,7 @@ REGISTRY_VARIANTS = "native-variant-registry-diagnostics-v1.json"
 MB_PLS = "mb-pls-r-heldout-evidence-v1.json"
 REQUIRED_BINDINGS = {"python", "r", "js_wasm", "octave", "rust_linked", "rust_dynamic"}
 REFERENCE_POLICY = "live-v1"
+BINDING_FAILURES = {"fail", "failure", "divergence", "error", "invalid_evidence"}
 OBSERVED_PASS = {"pass", "native_invariant", "expected_refusal"}
 
 
@@ -183,6 +184,8 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                         "test": row.get("test"),
                         "recorded_status": row["status"],
                         "status": status,
+                        "reason": row.get("reason"),
+                        "failures": row.get("failures", []),
                     }
                 )
 
@@ -193,6 +196,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             "A verified complete synthetic registry campaign is required for release"
         )
     binding_variants = defaultdict(set)
+    binding_observations = defaultdict(list)
     for name, binding_path, check in (
         (BINDINGS, directory / BINDINGS, "binding_check"),
         (DEDICATED, directory / "dedicated" / DEDICATED, "dedicated_check"),
@@ -202,39 +206,51 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             binding_bytes = binding_path.read_bytes()
             binding_digest = hashlib.sha256(binding_bytes).hexdigest()
             binding_data = json.loads(binding_bytes)
-            matching = (binding_data["source_revision"] == binding_data["native"]["revision"] == revision
-                        and not binding_data["source_status"] and binding_gate.get("sha256") == binding_digest)
-            artifacts[name] = {"sha256": binding_digest, "release_sha": binding_data["source_revision"],
-                               "status": "matching" if matching else "unverified", "source_dirty": bool(binding_data["source_status"])}
-            if matching:
+            same_source = (
+                binding_data["source_revision"] == binding_data["native"]["revision"] == revision
+                and not binding_data["source_status"]
+            )
+            matching = same_source and binding_gate.get("sha256") == binding_digest
+            artifacts[name] = {
+                "sha256": binding_digest, "release_sha": binding_data["source_revision"],
+                "status": "matching" if matching else "unverified",
+                "source_dirty": bool(binding_data["source_status"]),
+            }
+            if same_source:
                 for row in binding_data["cells"]:
-                    if row["status"] in {"pass", "baseline"}:
-                        binding_variants[row["method_id"]].add(row["route"])
-                if name == DEDICATED:
-                    for method, profiles in binding_data.get("scientific_profiles", {}).items():
-                        evidence = catalog[method]["evidence"]
-                        for profile in profiles:
-                            source = {**profile, "profile_id": profile["id"], "source_kind": profile["kind"]}
-                            matched = profile_id(evidence, source, {})
-                            observations[method].append(
-                                {
-                                    "artifact": name,
-                                    "operation": profile["operation"],
-                                    "scenario_id": profile["id"],
-                                    "scenario_ids": profile["case_ids"],
-                                    "source_kind": profile["kind"],
-                                    "matched_profile_id": matched,
-                                    "archived_reference": profile["kind"] == "frozen_output",
-                                    "direct_reference": matched is not None
-                                    and profile["kind"] == "independent_reference",
-                                    "required": True,
-                                    "variants": ["python"],
-                                    "registry_id": None,
-                                    "test": {"path": profile["test"]},
-                                    "recorded_status": "pass",
-                                    "status": "pass",
-                                }
-                            )
+                    method = row["method_id"]
+                    binding_observations[method].append({
+                        "artifact": name, "route": row["route"], "status": row["status"],
+                        "operation": row.get("operation"), "test": row.get("test"),
+                        "reason": row.get("reason"), "verified": matching,
+                    })
+                    if matching and row["status"] in {"pass", "baseline"}:
+                        binding_variants[method].add(row["route"])
+            if matching and name == DEDICATED:
+                for method, profiles in binding_data.get("scientific_profiles", {}).items():
+                    evidence = catalog[method]["evidence"]
+                    for profile in profiles:
+                        source = {**profile, "profile_id": profile["id"], "source_kind": profile["kind"]}
+                        matched = profile_id(evidence, source, {})
+                        observations[method].append(
+                            {
+                                "artifact": name,
+                                "operation": profile["operation"],
+                                "scenario_id": profile["id"],
+                                "scenario_ids": profile["case_ids"],
+                                "source_kind": profile["kind"],
+                                "matched_profile_id": matched,
+                                "archived_reference": profile["kind"] == "frozen_output",
+                                "direct_reference": matched is not None
+                                and profile["kind"] == "independent_reference",
+                                "required": True,
+                                "variants": ["python"],
+                                "registry_id": None,
+                                "test": {"path": profile["test"]},
+                                "recorded_status": "pass",
+                                "status": "pass",
+                            }
+                        )
         if artifacts.get(name, {}).get("status") != "matching":
             errors.append(f"A verified {name} receipt is required for release")
     variant_path = directory / REGISTRY_VARIANTS
@@ -278,8 +294,14 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         state["observed_pass"] += passed
         state["accepted_by_gate"] += identifier in eligible
         validation = method_validation(declaration, cells, identifier in eligible)
+        binding_checks = binding_observations[identifier]
+        failed_bindings = sorted({
+            check["route"] for check in binding_checks if check["status"] in BINDING_FAILURES
+        })
         missing_bindings = sorted(REQUIRED_BINDINGS - binding_variants[identifier])
-        if missing_bindings and validation["status"] == "validated":
+        if failed_bindings and validation["status"] != "failed":
+            validation.update(status="failed", reason=f"Binding checks failed: {', '.join(failed_bindings)}.")
+        elif missing_bindings and validation["status"] == "validated":
             validation.update(status="pending", reason="Binding conformance is incomplete.")
         validation["variants"] = sorted(set(validation["variants"]) | binding_variants[identifier])
         methods[identifier] = {
@@ -291,6 +313,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             "profile_ids": [profile["id"] for profile in evidence["profiles"]],
             "release_gate_accepted_method": identifier in eligible,
             "missing_bindings": missing_bindings,
+            "binding_checks": binding_checks,
             "observations": cells,
         }
 

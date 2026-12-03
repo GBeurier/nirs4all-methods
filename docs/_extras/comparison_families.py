@@ -44,45 +44,53 @@ def _reference_version(symbol, versions):
 def _replay(cell):
     case = cell["scenario"]
     operands = cell["operands"]
-    frozen = "frozen_external" in operands
-    reference = operands.get("frozen_external") or operands.get("r_stats")
-    binding = operands.get("python_roles") or operands.get("python_c_abi", {})
+    reference_key = cell.get("canonical_reference", "r_stats")
+    reference = operands.get(reference_key)
     if reference is None:
-        return {"id": case["id"], "label": f"{case['id']} · {cell['status']}", "libraries": [],
-                "variants": [{"name": "Scientific comparison", "status": cell["status"],
-                              "note": cell.get("reason")}]}
+        return {
+            "id": case["id"], "label": f"{case['id']} · {cell['status']}", "libraries": [],
+            "variants": [{"name": "Scientific comparison", "language": "Unrecorded",
+                          "status": cell["status"], "note": cell.get("reason")}],
+        }
     language, version = _reference_version(reference["symbol"], reference["versions"])
     shape = " × ".join(str(n) for n in next(iter(case["inputs"].values()))["shape"])
-    scenario = {"id": f"replay/{case['id']}" if frozen else case["id"],
-                "label": f"{case['id']} · {shape} · {cell['status']}",
-                "reference": {"name": reference["symbol"], "language": language, "version": version,
-                              "status": "Frozen external output" if frozen else "Measured"},
-                "variants": [], "libraries": []}
-    if measured := reference.get("timing"):
-        scenario["reference"].update(milliseconds=measured["value"], note=measured["scope"],
-                                     statistic=measured["statistic"], samples=measured["sample_count"])
-    # Each output has its own tolerance and can fail independently of the spectrum.
+    reference_row = {
+        "name": reference["symbol"], "language": reference.get("language", language),
+        "version": version or "; ".join(f"{key} {value}" for key, value in reference["versions"].items()),
+        "status": reference["status"],
+        "note": " · ".join(filter(None, (case.get("description"), reference.get("reason")))),
+    }
+    scenario = {
+        "id": case["id"], "label": f"{case['id']} · {shape} · {cell['status']}",
+        "reference": reference_row, "variants": [], "libraries": [],
+    }
+    if cell.get("profile_id"):
+        scenario["comparisonProtocol"] = cell["profile_id"]
+    measured = reference.get("timing")
+    if measured:
+        reference_row.update(milliseconds=measured["value"], statistic=measured["statistic"],
+                             samples=measured["sample_count"])
+        reference_row["note"] = " · ".join(filter(None, (reference_row["note"], measured["scope"])))
     for comparison in cell["comparisons"]:
-        product = comparison.get("output", "spectrum" if frozen else "adjusted probabilities")
-        row = {"name": f"Methods {'generic roles' if frozen else 'C ABI'} · {product}", "language": "Python",
-               "version": binding.get("version"), "status": comparison["status"],
-               "referenceCheck": check_outcome(comparison["status"]),
-               "note": comparison.get("reason") or
-                       f"Elementwise allclose · rtol {comparison['rtol']:g} · atol {comparison['atol']:g}"}
+        product = comparison.get("output", "adjusted probabilities")
+        operation = operands.get(comparison["left"], {})
+        row = {
+            "name": f"Methods Python · {product}", "language": "Python",
+            "version": operation.get("library_version") or operation.get("version"),
+            "status": comparison["status"],
+            "referenceCheck": check_outcome(comparison["status"]),
+            "implementationType": "binding", "primaryBinding": True,
+            "note": comparison.get("reason") or
+                    f"Elementwise allclose · rtol {comparison['rtol']:g} · atol {comparison['atol']:g}",
+        }
         if comparison.get("max_absolute_delta") is not None:
             row["referenceDelta"] = {"value": comparison["max_absolute_delta"], "metric": "max. absolute error"}
-        measured = binding.get("timing")
-        if measured and not scenario["variants"]:
-            if measured["unit"] != "ms":
-                raise ValueError(f"Unknown family timing unit for {case['id']}")
-            row.update(milliseconds=measured["value"], statistic=measured["statistic"],
-                       samples=measured["sample_count"])
-            row["note"] += f" · {measured['scope']} (shared by outputs)"
-        row["primaryBinding"] = True
         scenario["variants"].append(row)
     if not scenario["variants"]:
-        scenario["variants"].append({"name": "Methods generic roles" if frozen else "Methods C ABI", "language": "Python",
-                                     "status": cell["status"], "note": cell.get("reason")})
+        scenario["variants"].append({
+            "name": "Methods Python", "language": "Python", "primaryBinding": True,
+            "status": cell["status"], "note": cell.get("reason"),
+        })
     return scenario
 
 
@@ -114,6 +122,43 @@ def _receipt(cell):
     return scenario
 
 
+
+def _witness_scenarios(cell, method):
+    """Project the measured per-dataset outcomes of the declared Python witness."""
+    test = cell["test"]["path"]
+    protocol = cell["scenario"]["id"]
+    for index, result in enumerate(cell["measurements"]):
+        reference = {**result["reference"], "status": "Executed witness",
+                     "note": f"{cell['witness']} · {result['test_case']}"}
+        formal = (cell["source_kind"] == "independent_reference"
+                  and not is_owner_reference(reference["name"]))
+        products = []
+        for metric in result["metrics"]:
+            status = "divergence" if metric["value"] > metric["tolerance"] else "pass"
+            row = {
+                "name": f"Methods Python · {metric['name']}", "language": "Python",
+                "implementationType": "binding", "primaryBinding": True, "status": status,
+                "note": " · ".join(filter(None, (test, result.get("reason")))),
+            }
+            field = "reference" if formal else "diagnostic"
+            row[f"{field}Check"] = check_outcome(status) if formal else "informational"
+            row[f"{field}Delta"] = {"value": metric["value"], "metric": metric["name"],
+                                    "tolerance": metric["tolerance"], "acceptance": "maximum"}
+            products.append(row)
+        shape = " × ".join(str(size) for size in result.get("shape", []))
+        scenario = {
+            "id": f"witness/{method['id']}/{protocol}/{index}",
+            "label": " · ".join(filter(None, (result["label"], shape))),
+            "status": result["status"], "comparisonProtocol": protocol,
+            "variants": products, "libraries": [],
+            **seed_fields(method, result.get("parameters"), result.get("seed")),
+        }
+        if formal:
+            scenario["reference"] = reference
+        else:
+            scenario.update(libraries=[reference], diagnosticReferenceName=reference["name"])
+        yield scenario
+
 def add_family_evidence(view, evidence):
     if evidence["schema_version"] != 1:
         raise ValueError("Unsupported family evidence schema")
@@ -121,13 +166,21 @@ def add_family_evidence(view, evidence):
     count = 0
     for cell in evidence["cells"]:
         if "method" not in cell:
+            if cell["status"] == "suite_error":
+                continue
             raise ValueError(f"Unattributed family evidence: {cell['status']}")
         if archived_reference(cell):
             continue
         method = methods[cell["method"]]
+        if cell.get("measurements"):
+            scenarios = list(_witness_scenarios(cell, method))
+            method["scenarios"].extend(scenarios)
+            count += len(scenarios)
+            continue
         scenario = _replay(cell) if "operands" in cell else _receipt(cell)
         scenario["status"] = cell["status"]
-        scenario.update(seed_fields(method, cell.get("scenario", {}).get("parameters")))
+        raw_case = cell.get("scenario", {})
+        scenario.update(seed_fields(method, raw_case.get("parameters"), raw_case.get("seed")))
         method["scenarios"].append(scenario)
         count += 1
     view["scenarioCount"] += count
