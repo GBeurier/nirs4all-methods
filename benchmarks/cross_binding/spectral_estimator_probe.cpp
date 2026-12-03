@@ -549,8 +549,8 @@ void run(const char* method_id, int threads, const std::string& role) {
 
     const auto started = std::chrono::steady_clock::now();
     if (augmenter) {
-        if (output_axis || !targets.values.empty()) {
-            throw Unsupported("This augmentation probe profile expects spectra only");
+        if (output_axis) {
+            throw Unsupported("Augmentation does not publish an axis");
         }
         n4m_method_result_t* raw_result = nullptr;
         check(n4m_procedure_run(context.get(), method_index, params.get(), &fit, &raw_result),
@@ -565,7 +565,28 @@ void run(const char* method_id, int threads, const std::string& role) {
         if (rows != train.rows || cols != train.cols) {
             throw std::runtime_error("Augmentation changed the spectrum matrix shape");
         }
-        write_result({rows, cols, {values, values + matrix_size(rows, cols)}}, started);
+        if (targets.values.empty()) {
+            write_result({rows, cols, {values, values + matrix_size(rows, cols)}}, started);
+            return;
+        }
+
+        const double* mixed_y = nullptr;
+        int64_t y_rows = 0;
+        int64_t y_cols = 0;
+        check(n4m_method_result_get_double_matrix(result.get(), "Y", &mixed_y, &y_rows, &y_cols),
+              "n4m_method_result_get_double_matrix(Y)");
+        if (y_rows != rows || y_cols != targets.cols) {
+            throw std::runtime_error("Augmentation changed the target matrix shape");
+        }
+        Matrix combined{rows, cols + y_cols, {}};
+        combined.values.reserve(matrix_size(rows, combined.cols));
+        for (int64_t row = 0; row < rows; ++row) {
+            combined.values.insert(combined.values.end(), values + row * cols,
+                                   values + (row + 1) * cols);
+            combined.values.insert(combined.values.end(), mixed_y + row * y_cols,
+                                   mixed_y + (row + 1) * y_cols);
+        }
+        write_result(combined, started);
         return;
     }
     n4m_estimator_t* raw_estimator = nullptr;

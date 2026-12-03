@@ -879,7 +879,8 @@ def measure(out, name, case, native_metadata, probe, library):
             return mask[:, None]
         model = roles.method_class(case.method)(**parameters)
         if case.method.startswith("augmentation."):
-            return model.augment(case.x, **fit_inputs)
+            result = model.augment(case.x, case.target, **fit_inputs)
+            return np.column_stack(result) if case.target is not None else result
         model.fit(case.x, case.target, **fit_inputs)
         if case.method in native_probe.MASK_METHODS:
             return model.get_mask(evaluation, case.evaluation_target)[:, None]
@@ -2080,6 +2081,7 @@ def augmentation_cases(x):
         make_interp_spline,
     )
     from scipy.ndimage import gaussian_filter1d
+    from scipy.spatial.distance import cdist
 
     x = x.copy()
     x[0] = -0.5
@@ -2102,6 +2104,50 @@ def augmentation_cases(x):
             reference,
             {**params, "seed": seed},
             axis=axis,
+            seed=seed,
+            rtol=2e-13,
+            atol=2e-12,
+        )
+
+    mix_x = np.random.default_rng(921 + cols).normal(size=(rows + 9, 7))
+    mix_y = np.eye(len(mix_x))
+    neighbors = np.argsort(cdist(mix_x, mix_x, metric="sqeuclidean"), axis=1)
+    alpha = 0.65
+
+    def mixed(partners, weight):
+        weight = np.asarray(weight)[:, None]
+        return np.hstack(
+            (
+                weight * mix_x + (1 - weight) * mix_x[partners],
+                weight * mix_y + (1 - weight) * mix_y[partners],
+            )
+        )
+
+    def mix_reference(neighbor_count):
+        rng = np.random.default_rng(seed)
+        if neighbor_count is None:
+            partners = rng.permutation(len(mix_x))
+            return mixed(partners, rng.beta(alpha, alpha, len(mix_x)))
+        partners, weight = [], []
+        for candidates in neighbors[:, 1 : neighbor_count + 1]:
+            partners.append(rng.choice(candidates))
+            weight.append(rng.beta(alpha, alpha))
+        return mixed(partners, weight)
+
+    for count in (None, 2, 5):
+        method = "mixup" if count is None else "local_mixup"
+        params = {"alpha": alpha, "seed": seed}
+        if count is not None:
+            params["k_neighbors"] = count
+        yield Case(
+            f"augmentation.mixup.{method}",
+            "global" if count is None else f"neighbors-{count}",
+            mix_x,
+            "NumPy PCG64 beta and permutation; SciPy squared Euclidean neighbors",
+            ("numpy", "scipy"),
+            lambda count=count: mix_reference(count),
+            params,
+            target=mix_y,
             seed=seed,
             rtol=2e-13,
             atol=2e-12,

@@ -40,7 +40,8 @@ def transform_symbol(method: str, inputs: dict) -> str:
     if method == ENCODER_METHOD:
         return ENCODER_SYMBOL
     if method.startswith("augmentation."):
-        return "n4m_procedure_run + n4m_method_result_get_double_matrix(X)"
+        outputs = "X, Y" if "y" in inputs else "X"
+        return f"n4m_procedure_run + n4m_method_result_get_double_matrix({outputs})"
     if method == "filters.composite":
         return "n4m_outlier_detection_high_leverage_fit + n4m_outlier_detection_composite_apply"
     if method in MASK_METHODS:
