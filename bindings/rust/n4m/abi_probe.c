@@ -27,6 +27,14 @@ _Static_assert(alignof(n4m_matrix_view_t) == N4M_RUST_MATRIX_VIEW_ALIGN,
                "Rust MatrixView alignment is stale relative to the C header");
 _Static_assert(sizeof(n4m_optimizer_options_t) == N4M_RUST_OPTIMIZER_OPTIONS_SIZE,
                "Rust OptimizerOptions size is stale relative to the C header");
+_Static_assert(N4M_RANKING_AVERAGE_RANK == 0 && N4M_RANKING_ELO == 1 &&
+               N4M_RANKING_BRADLEY_TERRY == 2 && N4M_RANKING_TRUESKILL_1V1 == 3 &&
+               N4M_RANKING_WENG_LIN_BRADLEY_TERRY == 4,
+               "Rust ranking method discriminants drifted");
+_Static_assert(sizeof(n4m_ranking_options_v1_t) == 104 &&
+               offsetof(n4m_ranking_options_v1_t, tie_tolerance) == 16 &&
+               offsetof(n4m_ranking_options_v1_t, max_iterations) == 96,
+               "Rust ranking options layout drifted");
 _Static_assert(sizeof(n4m_multimodal_source_spec_v1_t) == 128,
                "Rust multimodal source spec layout drifted");
 _Static_assert(alignof(n4m_multimodal_source_spec_v1_t) == 8,
@@ -195,6 +203,14 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_decomposition_spectral_transform,
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_decomposition_spectral_export_affine,
     n4m_status_t (*)(const n4m_spectral_encoder_t*, n4m_matrix_view_t, n4m_matrix_view_t)),
     "Spectral affine export signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_ranking_options_init_v1,
+                                        n4m_status_t (*)(n4m_ranking_options_v1_t*)),
+               "n4m_ranking_options_init_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_ranking_compute_v1,
+                                        n4m_status_t (*)(const n4m_matrix_view_t*, const uint8_t*,
+                                                        const n4m_ranking_options_v1_t*, double*,
+                                                        int64_t, double*, int64_t)),
+               "n4m_ranking_compute_v1 signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_ranking_relative_gain_v1,
     n4m_status_t (*)(const double*, const double*, const uint8_t*, const double*, int64_t, double*, int64_t)),
     "Paired relative gain signature drifted");
