@@ -188,17 +188,17 @@ fixtures in `test_models_extra.cpp`, component/CV fixtures in
 `test_internal_cv.cpp`, and sweep/Ridge coverage in `test_sweep.cpp` /
 `test_ridge.cpp`.
 
-> **Remaining gap:** this is not yet a full-registry, multi-shape proof for every
-> method-result producer. The per-PR sklearn-oracle parity job and the
-> cross-binding parity harness still complement the compiled C++ fixture slice.
-> Do not treat this section as proof that all catalog methods are compiled into
-> C++ ctest coverage.
+These compiled fixture tests cover the cases recorded in each fixture. The
+registry and held-out campaigns exercise additional shapes and parameter
+configurations, while the catalog links each method to its applicable checks.
+Use the release report to inspect the scope and outcome for a particular
+method and operation.
 
 ## Reviewed historical preprocessing and filter replays
 
 [`fixtures/reviewed_native_replays_v1.json`](fixtures/reviewed_native_replays_v1.json)
-records 38 independent reference regenerations. Each review identifies the
-reference generator revision, actual package versions, input and case identity,
+lists the frozen outputs eligible for independent reference qualification.
+Each review identifies the generator revision, package versions, input and case identity,
 and both the original and regenerated file digests. The replay compares
 the current native output to the reviewed historical output at the tolerance
 asserted by its CTest case. No reference timings are available for this lane.
@@ -208,9 +208,8 @@ The generator sources are in `parity/donor_imports` at commit
 working tree, extract that directory with `git archive` into a temporary
 `parity/` directory, keeping the archived `python_generator/` and
 `nirs4all_source.py` paths directly under it. Set `NIRS4ALL_ROOT` to an SDK
-checkout at the manifest's `sdk_revision`, and run the named generator from
-the package versions recorded in the manifest. For FCK use the explicitly
-recorded SDK kernel revision together with the version metadata of the
-historical checkout. For KBins run the Phase 10 `kbins_disc_cases` and
-`write_fixture_stateful_int` functions with the two generator seeds under
-scikit-learn 1.4.2. The newer quantile convention can change bin membership.
+checkout at the manifest's `sdk_revision` to reproduce the original fixture
+metadata. Run the named independent generator with the recorded package
+versions. Tests generated from SDK operators are regression checks. Current
+FCK qualification uses the published spatial-kernel equations, and KBins
+qualification executes scikit-learn on common training and validation rows.
