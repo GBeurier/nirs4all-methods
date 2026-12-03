@@ -47,6 +47,24 @@ The inner and outer fold identities are part of the estimator contract. Meta-mod
 
 `n4m.ensemble.LinearRidgeStackRegressor` orchestrates native Ridge sweeps and `n4m_ensemble_linear_stack_compress`; it has no standalone fit C ABI symbol.
 
+### Portable fixed-view recipe
+
+The [fixed-role recipe and conformance fixture](../../parity/fixtures/linear_ridge_stack_fixed_roles_v1.json)
+records identity and zero-padded first-difference views in base-column order.
+Both native `aom_pop.aom_chain_sweep` base steps use the same explicit four
+calibration folds and a singleton alpha grid of 0.25. Singleton strengths
+fix the choice that nested CV would otherwise make. Fit
+`models.regularized.ridge` at alpha 0.01 on the two native OOF columns and
+calibration targets, with centering and without feature scaling. Predict on
+the two query columns from the separately full-calibration fitted bases.
+
+The [fixed Ridge and PLS recipe](models_ensembles_moment_stack.md#portable-fixed-ridge-and-pls-recipe)
+describes the same sample alignment and native fit/held-out prediction
+transport. For this fixed two-view Ridge recipe, the Python wrapper's
+compressed prediction agrees with the staged fitted predictors. Multi-value
+grids require the wrapper's nested base tuning inside each outer training
+fold. The fixed-view recipe does not qualify that selection mode.
+
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/linear_ridge_stack.py; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/linear_stack.cpp

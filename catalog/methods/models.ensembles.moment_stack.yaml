@@ -20,7 +20,8 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  fixtures: []
+  fixtures:
+    - "parity/fixtures/moment_stack_fixed_roles_v1.json"
   tolerance_row: "n4m/moment-stack-native-smoke"
   divergence_id: null
   references: []
@@ -34,6 +35,14 @@ parity:
       output: "Both base OOF columns and held-out predictions of the final stacked model."
       metric: "Absolute and relative tolerance 2e-8."
       test: "bindings/python/tests/test_catalog_aom_profiles.py:test_moment_stack_matches_independent_foldwise_bases_and_oof_meta_fit"
+    - id: "portable_fixed_ridge_pls_roles_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "scikit-learn SVD Ridge and one-component unscaled PLS; pinned seed, matrices and outputs in moment_stack_fixed_roles_v1.json."
+      scenario: "Four declared folds, one identity-chain Ridge candidate, one identity-chain PLS candidate, and fixed centered unscaled Ridge meta fit on the base OOF columns."
+      output: "Fold IDs, both base OOF columns, both final base predictions and final stack predictions on independent query rows."
+      metric: "Absolute and relative tolerance 2e-8."
+      test: "bindings/python/tests/test_catalog_aom_profiles.py:test_fixed_stack_roles_portable_recipes"
 bench:
   bench_id: "models.ensembles.moment_stack"
   registry_entry: "benchmarks/cross_binding/bench_moment_stack_timing.py"

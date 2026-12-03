@@ -1109,3 +1109,88 @@ fn replays_intrinsic_diagnostics_fixture() {
         }
     }
 }
+
+#[test]
+fn moment_stack_fixed_roles() {
+    fixed_stack_roles("moment_stack_fixed_roles_v1");
+}
+
+#[test]
+fn linear_ridge_stack_fixed_roles() {
+    fixed_stack_roles("linear_ridge_stack_fixed_roles_v1");
+}
+
+fn fixed_stack_roles(profile: &str) {
+    let source = std::fs::read_to_string(format!(
+        "{}/../../../parity/fixtures/{profile}.json",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap();
+    let case: Value = serde_json::from_str(&source).unwrap();
+    let ctx = Context::new().unwrap();
+    let x = Dense::new(&case["x_train"]);
+    let y = Dense::new(&case["y_train"]);
+    let query = Dense::new(&case["x_test"]);
+    let folds = ints(&case["fold_ids"]);
+    let base_specs = case["base_models"].as_array().unwrap();
+    let mut oof = vec![0.; x.rows * base_specs.len()];
+    let mut query_bases = vec![0.; query.rows * base_specs.len()];
+    for (column, base) in base_specs.iter().enumerate() {
+        let id = base["method_id"].as_str().unwrap();
+        let params = params_for(&ctx, id, &base["params"]);
+        let mut model = Estimator::new(&ctx, id, Some(&params)).unwrap();
+        model
+            .fit(&ctx, &FitInputs::new(x.view()).y(y.view()).fold_ids(&folds))
+            .unwrap();
+        let result = model.fit_result().unwrap().unwrap();
+        assert_eq!(
+            result
+                .int_vector("fold_ids")
+                .unwrap()
+                .iter()
+                .map(|&f| i64::from(f))
+                .collect::<Vec<_>>(),
+            folds
+        );
+        let prediction = result.double_matrix("oof_predictions").unwrap();
+        assert_eq!((prediction.rows, prediction.cols), (x.rows, 1));
+        for (row, value) in prediction.data.into_iter().enumerate() {
+            oof[row * base_specs.len() + column] = value;
+        }
+        let prediction = model.predict(&ctx, query.view()).unwrap();
+        assert_eq!((prediction.rows, prediction.cols), (query.rows, 1));
+        for (row, value) in prediction.data.into_iter().enumerate() {
+            query_bases[row * base_specs.len() + column] = value;
+        }
+    }
+    let spec = &case["meta_model"];
+    let id = spec["method_id"].as_str().unwrap();
+    let params = params_for(&ctx, id, &spec["params"]);
+    let mut meta = Estimator::new(&ctx, id, Some(&params)).unwrap();
+    let oof_view = MatrixRef::row_major(&oof, x.rows, base_specs.len()).unwrap();
+    meta.fit(&ctx, &FitInputs::new(oof_view).y(y.view()))
+        .unwrap();
+    let query_view = MatrixRef::row_major(&query_bases, query.rows, base_specs.len()).unwrap();
+    let prediction = meta.predict(&ctx, query_view).unwrap();
+    for (label, actual) in [
+        ("oof_predictions", oof.as_slice()),
+        ("base_predictions", query_bases.as_slice()),
+        ("predictions", prediction.data.as_slice()),
+    ] {
+        let expected = floats(&case[label]);
+        close(actual, &expected, 2e-8, label);
+        let max_error = actual
+            .iter()
+            .zip(expected)
+            .map(|(a, e)| (a - e).abs())
+            .fold(0., f64::max);
+        println!(
+            "{} {label} {max_error:.17e}",
+            if cfg!(feature = "dynamic") {
+                "rust_dynamic"
+            } else {
+                "rust_linked"
+            }
+        );
+    }
+}

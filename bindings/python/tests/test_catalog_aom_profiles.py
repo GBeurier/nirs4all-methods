@@ -388,3 +388,50 @@ def test_pop_pls_uses_paired_validation_predictions_for_single_target(
     np.testing.assert_allclose(
         result["predictions"].ravel(), expected_refit, rtol=1e-10, atol=1e-12
     )
+
+
+@pytest.mark.parametrize("profile", ["moment_stack", "linear_ridge_stack"])
+def test_fixed_stack_roles_portable_recipes(profile):
+    import json
+    from pathlib import Path
+
+    from n4m.ensemble import LinearRidgeStackRegressor
+    from n4m.roles import AOMChainSweep, Ridge as NativeRidge
+
+    recipe_path = Path(__file__).parents[3] / f"parity/fixtures/{profile}_fixed_roles_v1.json"
+    fixture = json.loads(recipe_path.read_text(encoding="utf-8"))
+    x = np.asarray(fixture["x_train"])
+    y = np.asarray(fixture["y_train"])
+    query = np.asarray(fixture["x_test"])
+    folds = np.asarray(fixture["fold_ids"], dtype=np.int32)
+    models = [
+        AOMChainSweep(**base["params"]).fit(x, y, fold_ids=folds)
+        for base in fixture["base_models"]
+    ]
+    diagnostics = [base.fit_result_ for base in models]
+    for result in diagnostics:
+        np.testing.assert_array_equal(result["fold_ids"], folds)
+    oof = np.column_stack([result["oof_predictions"] for result in diagnostics])
+    bases = np.column_stack([base.predict(query) for base in models])
+    meta = NativeRidge(**fixture["meta_model"]["params"]).fit(oof, y)
+    predictions = meta.predict(bases)
+    if profile == "moment_stack":
+        fitted = MomentStack(
+            base_models=("ridge", "pls"), cv=4, fold_ids=folds, inner_cv=3,
+            ridge_alpha=0.25, meta_alpha=0.01, n_components=1, scale_x=False,
+        ).fit(x, y)
+        wrapper_oof = fitted.base_oof_predictions_
+    else:
+        fitted = LinearRidgeStackRegressor(
+            operators=("identity", ("finite_difference", (1,))), cv=4, fold_ids=folds,
+            inner_cv=3, alphas=(0.25,), meta_alphas=(0.01,),
+        ).fit(x, y)
+        wrapper_oof = fitted.oof_predictions_
+    np.testing.assert_allclose(wrapper_oof, oof, rtol=2e-8, atol=2e-8)
+    np.testing.assert_allclose(fitted.predict(query), predictions, rtol=2e-8, atol=2e-8)
+    for name, actual in (
+        ("oof_predictions", oof), ("base_predictions", bases), ("predictions", predictions),
+    ):
+        expected = np.asarray(fixture[name])
+        np.testing.assert_allclose(actual, expected, rtol=2e-8, atol=2e-8)
+        print(f"python {name} {np.max(np.abs(actual - expected)):.17e}")

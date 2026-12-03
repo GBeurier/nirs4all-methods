@@ -112,8 +112,12 @@ mxArray* fold_result(const n4m_method_result_t* result, n4m_context_t* ctx) {
 
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     try {
-        require(nlhs == 1 && nrhs >= 2 && nrhs <= 6, "expected one result struct");
-        const bool fit = nrhs == 5 && mxIsLogicalScalarTrue(prhs[4]);
+        require(nrhs >= 2 && nrhs <= 7, "unexpected procedure or diagnostics arguments");
+        const bool fit = (nrhs == 5 && mxIsLogicalScalarTrue(prhs[4])) ||
+                         (nrhs >= 6 && mxIsChar(prhs[4]) && text(prhs[4]) == "fit_diagnostics");
+        const bool predict = fit && nrhs == 7;
+        require((nrhs < 7 || fit) && nlhs == (predict ? 2 : 1),
+                "expected a diagnostics result and, with a query matrix, predictions");
         check(n4m_check_abi_compatibility(N4M_ABI_VERSION_MAJOR, N4M_ABI_VERSION_MINOR),
               nullptr, "procedure ABI");
         const auto method = text(prhs[0]);
@@ -132,7 +136,7 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
         const auto* y = fit ? supplied_reference : nrhs >= 5 ? prhs[4] : nullptr;
         MxOwner empty_y(mxCreateDoubleMatrix(0, 0, mxREAL));
         MxOwner empty_aux(mxCreateStructMatrix(1, 1, 0, nullptr));
-        FitStorage storage(prhs[1], y ? y : empty_y.get(), nrhs == 6 ? prhs[5] : empty_aux.get());
+        FitStorage storage(prhs[1], y ? y : empty_y.get(), nrhs >= 6 ? prhs[5] : empty_aux.get());
         n4m_matrix_view_t reference{};
         if (!fit && supplied_reference && !mxIsEmpty(supplied_reference)) {
             require(!storage.inputs.X_target, "reference and aux.X_target both supply target rows");
@@ -142,6 +146,7 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
         std::unique_ptr<n4m_estimator_t, EstimatorDeleter> estimator;
         std::unique_ptr<n4m_method_result_t, ResultDeleter> result;
         const n4m_method_result_t* raw = nullptr;
+        MxOwner predictions;
         if (fit) {
             n4m_estimator_t* created = nullptr;
             check(n4m_estimator_create(entry.context, method.c_str(), params.get(), &created),
@@ -149,9 +154,21 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
             estimator.reset(created);
             check(n4m_estimator_fit(entry.context, estimator.get(), &storage.inputs),
                   entry.context, "estimator_fit");
+            if (predict) {
+                require(info.roles & N4M_ROLE_REGRESSOR, "query prediction requires a regressor");
+                const auto query = matrix(prhs[6]);
+                int64_t outputs = 0;
+                check(n4m_estimator_n_outputs(estimator.get(), &outputs), entry.context,
+                      "estimator_n_outputs");
+                predictions.reset(mxCreateDoubleMatrix(query.rows, outputs, mxREAL));
+                auto predicted = matrix(predictions.get());
+                check(n4m_estimator_predict(entry.context, estimator.get(), &query, &predicted),
+                      entry.context, "estimator_predict");
+            }
             const auto status = n4m_estimator_fit_result(estimator.get(), &raw);
             if (status == N4M_ERR_UNSUPPORTED) {
                 plhs[0] = mxCreateStructMatrix(1, 1, 0, nullptr);
+                if (predict) plhs[1] = predictions.release();
                 return;
             }
             check(status, entry.context, "estimator_fit_result");
@@ -181,6 +198,7 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
             mxSetField(output.get(), 0, name, result_entry(raw, name, kind, entry.context));
         }
         plhs[0] = output.release();
+        if (predict) plhs[1] = predictions.release();
     } catch (const std::exception& error) {
         mexErrMsgIdAndTxt("n4m:procedure", "%s", error.what());
     }

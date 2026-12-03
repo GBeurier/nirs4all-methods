@@ -14,7 +14,8 @@ parity:
   qualification:
     category: "original"
     reason: "This profile reconstructs the fixed-strength identity-view composition. The reference Ridge fits do not implement the owner nested-CV stack or its compressed deployment."
-  fixtures: []
+  fixtures:
+    - "parity/fixtures/linear_ridge_stack_fixed_roles_v1.json"
   tolerance_row: "n4m/linear_ridge_stack-contract"
   divergence_id: null
   references: []
@@ -28,6 +29,14 @@ parity:
       output: "Base OOF predictions and compressed, uncompressed and exported affine predictions agree with staged held-out scikit-learn predictions."
       metric: "Per-element absolute 1e-9 and relative 1e-8 tolerances for Ridge solver rounding."
       test: "bindings/python/tests/test_linear_ridge_stack.py:test_stack_against_independent_sklearn_fixed_alpha"
+    - id: "portable_fixed_views_roles_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "Independent zero-padded first differences and scikit-learn SVD Ridge; pinned seed, matrices and outputs in linear_ridge_stack_fixed_roles_v1.json."
+      scenario: "Four declared folds, identity and first-difference views, fixed single strengths in both base and meta grids."
+      output: "Fold IDs, both base OOF columns, both final base predictions and final stack predictions on independent query rows."
+      metric: "Absolute and relative tolerance 2e-8."
+      test: "bindings/python/tests/test_catalog_aom_profiles.py:test_fixed_stack_roles_portable_recipes"
 bench:
   bench_id: "aom_pop.linear_ridge_stack"
   registry_entry: "benchmarks/cross_binding/bench_aom_calibration_contract.py"
