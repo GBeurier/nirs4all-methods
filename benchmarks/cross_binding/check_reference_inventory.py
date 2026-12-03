@@ -9,9 +9,8 @@ from pathlib import Path
 import numpy as np
 
 from benchmarks.cross_binding.orchestrator import (
-    DATA_DIR, DEFAULT_SEED_BASE, RELATED_REGISTRY_RNG_COMPARISONS, load_existing_records,
+    DEFAULT_SEED_BASE, load_existing_records,
 )
-from benchmarks.parity_timing._comparator import align_outputs, rmse
 from benchmarks.parity_timing.registry import get_method
 
 METHODS = (
@@ -61,24 +60,7 @@ def validate(rows: list[dict]) -> list[str]:
         else:
             error = row.get("reference_parity_rmse_rel")
             tolerance = row.get("reference_parity_tolerance")
-            related = RELATED_REGISTRY_RNG_COMPARISONS.get(row["algorithm"])
-            accepted = (
-                row.get("reference_parity_ok") is None
-                and row.get("reference_parity_note") == f"cross_check {related[0]}: {related[1]}"
-                if related else row.get("reference_parity_ok") is True
-            )
-            if related:
-                try:
-                    csv = DATA_DIR / f"data_{row['n']}x{row['p']}_seed{row['prediction_seed']}.csv"
-                    observed = np.loadtxt(csv, delimiter=",", skiprows=1, usecols=row["p"])
-                    predicted, target = align_outputs(values, observed)
-                    # On the fixed informative signal, an ensemble must
-                    # improve on the best constant for these fit outputs.
-                    if rmse(predicted, target) >= rmse(np.full_like(target, target.mean()), target):
-                        raise ValueError("ensemble does not improve on the best constant fit")
-                except (OSError, ValueError) as exc:
-                    errors.append(f"{label}: {exc}")
-            if (not accepted
+            if (row.get("reference_parity_ok") is not True
                     or row.get("reference_parity_ref") != REFERENCE
                     or error is None or not math.isfinite(error)
                     or tolerance is None or not math.isfinite(tolerance)):
@@ -95,9 +77,7 @@ def main() -> int:
     if errors:
         print("\n".join(errors))
         return 1
-    related = set(METHODS) & RELATED_REGISTRY_RNG_COMPARISONS.keys()
-    print(f"PASS: {len(METHODS)} required comparisons against {REFERENCE} "
-          f"({len(METHODS) - len(related)} equivalent, {len(related)} related)")
+    print(f"PASS: {len(METHODS)} required comparisons against {REFERENCE}")
     return 0
 
 

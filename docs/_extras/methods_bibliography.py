@@ -419,7 +419,9 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "the CIs need to be."
         ),
         "implementation": (
-            "`n4m_bagging_pls_fit`. Reference: CRAN `enpls 6.1.1`."
+            "`n4m_bagging_pls_fit`. Centers the training data once, then fits "
+            "members on shared portable bootstrap draws. Independent scikit-learn "
+            "PLS1 and R SIMPLS compare the same draws."
         ),
     },
 
@@ -481,7 +483,8 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "every member on **its own subset** of features, so the "
             "feature-index map must be stored per member."
         ),
-        "implementation": "`n4m_random_subspace_pls_fit`.",
+        "implementation": "`n4m_random_subspace_pls_fit`. Independent scikit-learn PLS1 and "
+        "R SIMPLS compare the same portable feature draws.",
     },
 
     # ================================================================

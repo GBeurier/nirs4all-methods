@@ -135,7 +135,7 @@ def test_failed_live_oracle_cannot_pass_via_old_cache(tmp_path, monkeypatch):
     assert native["reference_parity_note"] == "reference execution failed: controlled oracle error"
 
 
-def test_synthetic_rng_cross_checks_keep_measured_deltas(tmp_path):
+def test_matched_random_ensembles_fail_when_exact_donors_disagree(tmp_path):
     for method in ("bagging_pls", "random_subspace_pls"):
         native = _record(tmp_path, "cpp", "n4m_core", np.array([3.0, 4.0, 5.0]))
         reference = _record(tmp_path, "ref_python_scikit_learn", "external",
@@ -147,8 +147,7 @@ def test_synthetic_rng_cross_checks_keep_measured_deltas(tmp_path):
         orchestrator.compute_parity([native, reference], allow_stored=False)
 
         assert native["reference_parity_rmse_rel"] > 0
-        assert native["reference_parity_ok"] is None
-        assert native["reference_parity_note"].startswith("cross_check predictions:")
+        assert native["reference_parity_ok"] is False
 
 
 def test_named_r_diagnostic_vector_preserves_its_output_axis():

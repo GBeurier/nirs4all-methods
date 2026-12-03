@@ -592,13 +592,6 @@ SELECTION_DIVERGENCE_ALLOWLIST = {
 }
 
 
-# These operands use different RNG algorithms throughout the registry design.
-RELATED_REGISTRY_RNG_COMPARISONS = {
-    "bagging_pls": ("predictions", "different bootstrap RNG and sample draw sequence"),
-    "random_subspace_pls": ("predictions", "different feature RNG and subspace draw sequence"),
-}
-
-
 def compute_parity(records: list[dict], *, allow_stored: bool = True,
                    write_oracles: bool = False) -> None:
     """In-place augment each record with TWO parity gates.
@@ -835,21 +828,8 @@ def compute_parity(records: list[dict], *, allow_stored: bool = True,
                         r["reference_parity_note"] = (
                             f"selection_mismatch jaccard={jac:.4f}")
                 elif is_pls4all:
-                    registry_cell = (
-                        (r.get("versions") or {}).get("registry_cell") is True
-                        and canonical_backend == "ref_python_scikit_learn"
-                        and (reference_ref or {}).get("versions", {}).get(
-                            "reference_version") in {"1.4.2", "1.9.1"})
-                    related = None
-                    if registry_cell:
-                        related = RELATED_REGISTRY_RNG_COMPARISONS.get(algo)
-                    if related and not rres.note and math.isfinite(rres.rmse_rel):
-                        operation, reason = related
-                        r["reference_parity_ok"] = None
-                        r["reference_parity_note"] = f"cross_check {operation}: {reason}"
-                    else:
-                        r["reference_parity_ok"] = rres.ok
-                        r["reference_parity_note"] = rres.note
+                    r["reference_parity_ok"] = rres.ok
+                    r["reference_parity_note"] = rres.note
                 else:
                     # A *secondary* external library scored against the donor
                     # oracle is an INFORMATIONAL cross-check, never a failure:

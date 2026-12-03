@@ -6,7 +6,7 @@ _Group_: **Ensemble** · _Registry tolerance_: `1e-06`
 
 Bagging PLS (§20)
 
-> **Registry note** — Related sklearn BaggingRegressor comparison; Methods uses its own bootstrap RNG.
+> **Registry note** — Strict comparisons use the same portable draws and global centering. Stock scikit-learn BaggingRegressor uses different draws and remains a diagnostic.
 
 ### Parameters
 
@@ -40,7 +40,7 @@ Bootstrap averaging does not correct systematic bias, and training cost grows wi
 
 ### Implementation
 
-`n4m_ensemble_bagging_pls_fit`. Reference: CRAN `enpls 6.1.1`.
+`n4m_ensemble_bagging_pls_fit`. Centers the training data once, then fits members on shared portable bootstrap draws. Independent scikit-learn PLS1 and R SIMPLS compare the same draws.
 
 ### Sources and provenance
 
@@ -66,7 +66,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.8.0 · strict (rmse_rel ≤ 1e-06) — sklearn `BaggingRegressor(PLSRegression(scale=False), bootstrap=True, max_samples=1.0)`. pls4all wraps the same sklearn objects, giving bit-for-bit parity.
+- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-06) — Matched portable row or feature draws and global centering. Symmetric training rows enforce zero centering in PLSRegression.
+
+- 📐 **`ref.python_scikit_learn_baggingregressor`** (python · stock_bagging) — `scikit-learn BaggingRegressor` 1.4.2 · diagnostic comparison — Stock BaggingRegressor with the library's bootstrap draws and per-member centering is a distinct diagnostic comparison.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-06) — R pls::simpls.fit fits each globally centered bootstrap or feature subspace without recentering. Portable draws match the native seed and ensemble recipe.
 
 :::
 

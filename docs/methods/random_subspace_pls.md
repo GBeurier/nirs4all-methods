@@ -6,7 +6,7 @@ _Group_: **Ensemble** · _Registry tolerance_: `1e-06`
 
 Random-subspace PLS (§20)
 
-> **Registry note** — Related sklearn BaggingRegressor comparison; Methods uses its own feature RNG.
+> **Registry note** — Strict comparisons use the same portable draws and global centering. Stock scikit-learn BaggingRegressor uses different draws and remains a diagnostic.
 
 ### Parameters
 
@@ -41,7 +41,7 @@ Small subspaces can omit important bands and large ensembles increase fitting co
 
 ### Implementation
 
-`n4m_ensemble_random_subspace_pls_fit`.
+`n4m_ensemble_random_subspace_pls_fit`. Independent scikit-learn PLS1 and R SIMPLS compare the same portable feature draws.
 
 ### Sources and provenance
 
@@ -67,7 +67,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.8.0 · strict (rmse_rel ≤ 1e-06) — sklearn `BaggingRegressor(PLSRegression(), max_features=…, bootstrap=False)`. Random feature subspaces with full sample rows, matching pls4all's sampling shape. RNG differs from pls4all; qualitative parity.
+- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-06) — Matched portable row or feature draws and global centering. Symmetric training rows enforce zero centering in PLSRegression.
+
+- 📐 **`ref.python_scikit_learn_baggingregressor`** (python · stock_bagging) — `scikit-learn BaggingRegressor` 1.4.2 · diagnostic comparison — Stock BaggingRegressor with full sample rows and the library's feature draws is a distinct diagnostic comparison.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-06) — R pls::simpls.fit fits each globally centered bootstrap or feature subspace without recentering. Portable draws match the native seed and ensemble recipe.
 
 :::
 

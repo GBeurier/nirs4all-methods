@@ -35,8 +35,10 @@
       "name": "bagging_pls",
       "paper_only": false,
       "has_python_reference": true,
-      "has_r_reference": false,
-      "extra_reference_roles": [],
+      "has_r_reference": true,
+      "extra_reference_roles": [
+        "stock_bagging"
+      ],
       "rmse_rel_tol": 1e-06,
       "prediction_key": "predictions"
     },
@@ -482,8 +484,10 @@
       "name": "random_subspace_pls",
       "paper_only": false,
       "has_python_reference": true,
-      "has_r_reference": false,
-      "extra_reference_roles": [],
+      "has_r_reference": true,
+      "extra_reference_roles": [
+        "stock_bagging"
+      ],
       "rmse_rel_tol": 1e-06,
       "prediction_key": "predictions"
     },

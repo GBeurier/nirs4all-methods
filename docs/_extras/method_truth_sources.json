@@ -30,11 +30,32 @@
         "id": "python_scikit_learn",
         "language": "python",
         "library": "scikit-learn",
-        "notes": "sklearn `BaggingRegressor(PLSRegression(scale=False), bootstrap=True, max_samples=1.0)`. pls4all wraps the same sklearn objects, giving bit-for-bit parity.",
+        "notes": "Matched portable row or feature draws and global centering. Symmetric training rows enforce zero centering in PLSRegression.",
         "quality": "strict",
         "role": "python",
         "tolerance": 1e-06,
-        "version": "1.8.0"
+        "version": "1.4.2"
+      },
+      "ref.python_scikit_learn_baggingregressor": {
+        "comparison": "diagnostic",
+        "id": "python_scikit_learn_baggingregressor",
+        "language": "python",
+        "library": "scikit-learn BaggingRegressor",
+        "notes": "Stock BaggingRegressor with the library's bootstrap draws and per-member centering is a distinct diagnostic comparison.",
+        "quality": "strict",
+        "role": "stock_bagging",
+        "tolerance": 1e-06,
+        "version": "1.4.2"
+      },
+      "ref.r_pls": {
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit fits each globally centered bootstrap or feature subspace without recentering. Portable draws match the native seed and ensemble recipe.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 1e-06,
+        "version": "2.8.5"
       }
     },
     "bipls_select": {
@@ -871,11 +892,32 @@
         "id": "python_scikit_learn",
         "language": "python",
         "library": "scikit-learn",
-        "notes": "sklearn `BaggingRegressor(PLSRegression(), max_features=…, bootstrap=False)`. Random feature subspaces with full sample rows, matching pls4all's sampling shape. RNG differs from pls4all; qualitative parity.",
+        "notes": "Matched portable row or feature draws and global centering. Symmetric training rows enforce zero centering in PLSRegression.",
         "quality": "strict",
         "role": "python",
         "tolerance": 1e-06,
-        "version": "1.8.0"
+        "version": "1.4.2"
+      },
+      "ref.python_scikit_learn_baggingregressor": {
+        "comparison": "diagnostic",
+        "id": "python_scikit_learn_baggingregressor",
+        "language": "python",
+        "library": "scikit-learn BaggingRegressor",
+        "notes": "Stock BaggingRegressor with full sample rows and the library's feature draws is a distinct diagnostic comparison.",
+        "quality": "strict",
+        "role": "stock_bagging",
+        "tolerance": 1e-06,
+        "version": "1.4.2"
+      },
+      "ref.r_pls": {
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit fits each globally centered bootstrap or feature subspace without recentering. Portable draws match the native seed and ensemble recipe.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 1e-06,
+        "version": "2.8.5"
       }
     },
     "randomization_select": {
@@ -1333,6 +1375,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "9bad6b9a251365b187455f24c290f1609301d6ce51742634421be6a447e92a47"
+    "sha256": "8b5b9b942a94aa5802b759f43d21c408eb3109116c5740573d0172426464f983"
   }
 }

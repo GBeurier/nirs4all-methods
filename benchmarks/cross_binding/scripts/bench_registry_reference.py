@@ -399,7 +399,7 @@ def main():
     from benchmarks.parity_timing.registry import R_PACKAGE_VERSIONS, _resolve_octave
 
     reference_version = reference.library_version
-    if ref_id == "python_scikit_learn":
+    if ref_id in {"python_scikit_learn", "python_scikit_learn_baggingregressor"}:
         reference_version = _safe_version("sklearn")
     elif reference.language == "R":
         reference_version = R_PACKAGE_VERSIONS.get(reference.library_name.lower(), reference_version)

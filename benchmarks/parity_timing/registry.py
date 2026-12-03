@@ -5717,18 +5717,116 @@ write.table(matrix(preds, ncol=1), file='{pred_path}',
 """
 
 
-class _BaggingPlsSklearnReference(ReferenceAdapter):
-    """sklearn `BaggingRegressor(PLSRegression(scale=False),
-    bootstrap=True, max_samples=1.0)`. pls4all's default wrapper composes
-    the same sklearn objects with identical kwargs, so the gate is
-    bit-for-bit."""
+class MatchedEnsemblePlsSklearnReference(ReferenceAdapter):
+    """Fit independent PLS1 members on the specified portable draws."""
 
     library_name = "scikit-learn"
-    library_version = "1.8.0"
+    library_version = "1.4.2"
     language = "python"
-    notes = ("sklearn `BaggingRegressor(PLSRegression(scale=False), "
-             "bootstrap=True, max_samples=1.0)`. pls4all wraps the same "
-             "sklearn objects, giving bit-for-bit parity.")
+    notes = ("Matched portable row or feature draws and global centering. "
+             "Symmetric training rows enforce zero centering in PLSRegression.")
+
+    def __init__(self, n_components: int, n_estimators: int, seed: int,
+                 features_per_subspace: int | None = None) -> None:
+        self._k = n_components
+        self._members = n_estimators
+        self._seed = seed
+        self._features = features_per_subspace
+
+    def fit(self, X, Y, **kwargs):
+        from sklearn.cross_decomposition import PLSRegression
+        from benchmarks.parity_timing.ensemble_draws import ensemble_draws
+
+        x = np.asarray(X, dtype=np.float64)
+        y = np.asarray(Y, dtype=np.float64).reshape(x.shape[0], -1)
+        if y.shape[1] != 1:
+            raise ValueError("the matched scikit-learn ensemble requires a scalar response")
+        n, p = x.shape
+        self._x_mean = x.mean(axis=0)
+        self._y_mean = y.mean(axis=0)
+        x = x - self._x_mean
+        y = y - self._y_mean
+        subspace = self._features is not None
+        width = min(p, self._features) if subspace else n
+        draws = ensemble_draws(p if subspace else n, width,
+                               self._members, self._seed, subspace=subspace)
+        self._models = []
+        for indices in draws:
+            columns = indices if subspace else slice(None)
+            x_member = x[:, columns] if subspace else x[indices]
+            y_member = y if subspace else y[indices]
+            a = min(self._k, n - 1, x_member.shape[1])
+            model = PLSRegression(n_components=a, scale=False)
+            model.fit(np.concatenate((x_member, -x_member)),
+                      np.concatenate((y_member, -y_member)))
+            self._models.append((columns, model))
+
+    def predict(self, X):
+        x = np.asarray(X, dtype=np.float64) - self._x_mean
+        predictions = [model.predict(x[:, columns]).reshape(-1, 1)
+                       for columns, model in self._models]
+        return self._y_mean + np.mean(predictions, axis=0)
+
+
+class MatchedEnsemblePlsRReference(RAdapter):
+    """Fit R SIMPLS members on the same portable row or feature draws."""
+
+    library_name = "pls"
+    library_version = "2.8.5"
+    notes = ("R pls::simpls.fit fits each globally centered bootstrap or "
+             "feature subspace without recentering. Portable draws match "
+             "the native seed and ensemble recipe.")
+
+    def __init__(self, n_components: int, n_estimators: int, seed: int,
+                 features_per_subspace: int | None = None) -> None:
+        super().__init__()
+        self._k = n_components
+        self._members = n_estimators
+        self._seed = seed
+        self._features = features_per_subspace
+
+    def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
+        from benchmarks.parity_timing.ensemble_draws import ensemble_draws
+
+        subspace = self._features is not None
+        width = min(p, self._features) if subspace else n
+        draws = ensemble_draws(p if subspace else n, width,
+                               self._members, self._seed, subspace=subspace)
+        draw_path = x_path.with_name("draws.csv")
+        np.savetxt(draw_path, np.asarray(list(draws), dtype=np.int64) + 1, fmt="%d", delimiter=",")
+        return f"""
+X <- as.matrix(read.csv('{x_path}', header=FALSE))
+Y <- as.matrix(read.csv('{y_path}', header=FALSE))
+Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
+draws <- as.matrix(read.csv('{draw_path}', header=FALSE))
+xm <- colMeans(X)
+ym <- colMeans(Y)
+X <- sweep(X, 2L, xm, '-')
+Y <- sweep(Y, 2L, ym, '-')
+Xn <- sweep(Xn, 2L, xm, '-')
+out <- matrix(0, nrow(Xn), ncol(Y))
+for (member in seq_len(nrow(draws))) {{
+  rows <- {('seq_len(nrow(X))' if subspace else 'draws[member, ]')}
+  columns <- {('draws[member, ]' if subspace else 'seq_len(ncol(X))')}
+  k <- min({self._k}, length(rows) - 1L, length(columns))
+  model <- pls::simpls.fit(X[rows, columns, drop=FALSE], Y[rows, , drop=FALSE],
+                           ncomp=k, center=FALSE, stripped=TRUE)
+  coefs <- matrix(model$coefficients[, , k], nrow=length(columns))
+  out <- out + Xn[, columns, drop=FALSE] %*% coefs
+}}
+out <- sweep(out / nrow(draws), 2L, ym, '+')
+write.table(out, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
+class _BaggingPlsSklearnReference(ReferenceAdapter):
+    """Stock scikit-learn ensemble with its independent bootstrap RNG."""
+
+    library_name = "scikit-learn BaggingRegressor"
+    library_version = "1.4.2"
+    language = "python"
+    notes = ("Stock BaggingRegressor with the library's bootstrap draws and "
+             "per-member centering is a distinct diagnostic comparison.")
 
     def __init__(self, n_components: int, n_estimators: int, seed: int,
                   **_) -> None:
@@ -5796,16 +5894,13 @@ write.table(matrix(preds, ncol=1), file='{pred_path}',
 
 
 class _RandomSubspacePlsSklearnReference(ReferenceAdapter):
-    """sklearn `BaggingRegressor(PLSRegression(), max_features=k)` —
-    random feature subsampling + PLS. RNG differs from pls4all."""
+    """Stock scikit-learn ensemble with its independent feature RNG."""
 
-    library_name = "scikit-learn"
-    library_version = "1.8.0"
+    library_name = "scikit-learn BaggingRegressor"
+    library_version = "1.4.2"
     language = "python"
-    notes = ("sklearn `BaggingRegressor(PLSRegression(), max_features=…, "
-             "bootstrap=False)`. Random feature subspaces with full sample "
-             "rows, matching pls4all's sampling shape. RNG differs from "
-             "pls4all; qualitative parity.")
+    notes = ("Stock BaggingRegressor with full sample rows and the library's "
+             "feature draws is a distinct diagnostic comparison.")
 
     def __init__(self, n_components: int, n_estimators: int,
                   features_per_subspace: int, seed: int, **_) -> None:
@@ -8142,13 +8237,13 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 30,
                       "n_components": 4, "n_estimators": 10,
                       "seed": 42},
-        python_reference=lambda **kw: _BaggingPlsSklearnReference(
-            n_components=kw["n_components"],
-            n_estimators=kw["n_estimators"],
-            seed=kw["seed"]),
-        r_reference=None,
+        python_reference=lambda **kw: MatchedEnsemblePlsSklearnReference(n_components=kw["n_components"], n_estimators=kw["n_estimators"], seed=kw["seed"]),
+        r_reference=lambda **kw: MatchedEnsemblePlsRReference(n_components=kw["n_components"], n_estimators=kw["n_estimators"], seed=kw["seed"]),
+        extra_references=(("stock_bagging", lambda **kw: _BaggingPlsSklearnReference(n_components=kw["n_components"], n_estimators=kw["n_estimators"], seed=kw["seed"])),),
         rmse_rel_tol=1e-6,
-        notes="Related sklearn BaggingRegressor comparison; Methods uses its own bootstrap RNG.",
+        notes=("Strict comparisons use the same portable draws and global "
+               "centering. Stock scikit-learn BaggingRegressor uses "
+               "different draws and remains a diagnostic."),
     ),
     MethodSpec(
         name="boosting_pls",
@@ -8174,14 +8269,16 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 30,
                       "n_components": 4, "n_estimators": 10,
                       "features_per_subspace": 20, "seed": 42},
-        python_reference=lambda **kw: _RandomSubspacePlsSklearnReference(
-            n_components=kw["n_components"],
-            n_estimators=kw["n_estimators"],
-            features_per_subspace=kw["features_per_subspace"],
-            seed=kw["seed"]),
-        r_reference=None,
+        python_reference=lambda **kw: MatchedEnsemblePlsSklearnReference(n_components=kw["n_components"], n_estimators=kw["n_estimators"], seed=kw["seed"],
+            features_per_subspace=kw["features_per_subspace"]),
+        r_reference=lambda **kw: MatchedEnsemblePlsRReference(n_components=kw["n_components"], n_estimators=kw["n_estimators"], seed=kw["seed"],
+            features_per_subspace=kw["features_per_subspace"]),
+        extra_references=(("stock_bagging", lambda **kw: _RandomSubspacePlsSklearnReference(n_components=kw["n_components"], n_estimators=kw["n_estimators"], seed=kw["seed"],
+            features_per_subspace=kw["features_per_subspace"])),),
         rmse_rel_tol=1e-6,
-        notes="Related sklearn BaggingRegressor comparison; Methods uses its own feature RNG.",
+        notes=("Strict comparisons use the same portable draws and global "
+               "centering. Stock scikit-learn BaggingRegressor uses "
+               "different draws and remains a diagnostic."),
     ),
     MethodSpec(
         name="pls_glm",
@@ -9176,6 +9273,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         }:
             out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
         elif method.name in {"pls_lda", "pls_qda", "pls_logistic"} and ref["role"] == "sklearn":
+            out[cid]["comparison"] = "diagnostic"
+        elif method.name in {"bagging_pls", "random_subspace_pls"} and ref["role"] == "stock_bagging":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "approximate_press" and ref["role"] == "pls_loo":
             out[cid]["comparison"] = "diagnostic"

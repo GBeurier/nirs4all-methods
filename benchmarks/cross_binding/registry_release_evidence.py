@@ -12,7 +12,6 @@ from benchmarks.cross_binding import cox_separation
 
 from benchmarks.cross_binding.orchestrator import (
     DEFAULT_SEED_BASE,
-    RELATED_REGISTRY_RNG_COMPARISONS,
     SELECTION_DIVERGENCE_ALLOWLIST,
 )
 from benchmarks.cross_binding.qualification_scenarios import generate
@@ -214,8 +213,7 @@ def _informational(row: dict, edge: dict) -> bool:
         return reason.startswith("selection_divergence_allowed ") and reason.endswith(
             SELECTION_DIVERGENCE_ALLOWLIST[method]
         )
-    related = RELATED_REGISTRY_RNG_COMPARISONS.get(method)
-    return related is not None and reason == f"cross_check {related[0]}: {related[1]}"
+    return False
 
 
 def _validate_cox_refusal(root: Path, row: dict, references: dict, case: Case | None) -> None:
