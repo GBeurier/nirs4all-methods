@@ -8,10 +8,10 @@ This generated index covers the scientific records rendered in the method pages.
 
 ## Source inputs
 
-- `docs/_extras/methods_bibliography.py` — SHA-256 `140554600e9d2f835e1d11a383d9d389c730d86c5205a5f742ea8465824e6d30`
+- `docs/_extras/methods_bibliography.py` — SHA-256 `1f7f9e4661a60f6847c140fac09fe732ce60ba5cf33d09e66b2f5dd599e21786`
 - `docs/_extras/scientific_aom.py` — SHA-256 `43aa30df6c782d2b4a407c09e734e8d1d5a53dbfc21fddae55b916dc16800f93`
-- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `477f2b1015411b97e3cb31eff82718f9db5249ce55e7d2faa5360ec312919e77`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `3af69f7019d1e2a246ddcfd3fb80511534eb848835ada276e96f037af726a547`
+- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `feb29582f452a0b4d985c0f7441012a2f0d1a39116a08286abaee47a2c46ef20`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `adc2a293a7cac4fff641f74e6dd78ccafedb9ca688ca9d7c4c0b955b313f20da`
 - `docs/_extras/scientific_remaining.py` — SHA-256 `bd6945437782e46f423372d1c007bad7ba32f52c6e39b88b1129249b4463c20a`
 
 ## References by documentation page
@@ -788,13 +788,13 @@ Hoerl, A. E. & Kennard, R. W. (1970). *Ridge Regression: Biased Estimation for N
 
 Bro, R. (1996). *Multiway calibration. Multilinear PLS*. Journal of Chemometrics 10(1), 47–61. Verified primary link: [https://doi.org/10.1002/(SICI)1099-128X(199601)10:1%3C47::AID-CEM400%3E3.0.CO;2-C](https://doi.org/10.1002/(SICI)1099-128X(199601)10:1%3C47::AID-CEM400%3E3.0.CO;2-C).
 
-**Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+**Provenance:** Current implementation: [cpp/src/core/tensor_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/tensor_pls.cpp).
 
 ### [`o2pls`](o2pls.md) — O2-PLS (two-way orthogonal)
 
 Trygg, J. & Wold, S. (2003). *O2-PLS, a two-block (X–Y) latent variable regression method with an integral OSC filter*. Journal of Chemometrics 17(1), 53–64. Verified primary link: [https://doi.org/10.1002/cem.775](https://doi.org/10.1002/cem.775).
 
-**Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+**Provenance:** Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp).
 
 ### [`on_pls`](on_pls.md) — OnPLS (Orthogonal N-block PLS)
 
@@ -1432,9 +1432,9 @@ Arthur & Vassilvitskii (2007), *k-means++: The Advantages of Careful Seeding*, S
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kmeans.h; https://dl.acm.org/doi/10.5555/1283383.1283494
 
-### [`split_split_splitter`](split_split_splitter.md) — SPlit sequential data-twinning split
+### [`split_split_splitter`](split_split_splitter.md) — Sequential data-twinning split
 
-Joseph & Vakayil (2021/2022), *SPlit: An Optimal Method for Data Splitting*, Technometrics 64, 166–176, DOI 10.1080/00401706.2021.1921037 (https://doi.org/10.1080/00401706.2021.1921037). The shipped routine is the paper-inspired sequential nearest-neighbor algorithm documented in source.
+Vakayil & Joseph (2022), *Data Twinning*. The external reference is [R twinning::twin](https://cran.r-project.org/web/packages/twinning/refman/twinning.html) with the same starting row. The earlier support-points split was published separately as [SPlit](https://doi.org/10.1080/00401706.2021.1921037).
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/split_splitter.h; https://doi.org/10.1080/00401706.2021.1921037
 

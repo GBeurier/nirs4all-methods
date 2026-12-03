@@ -2349,7 +2349,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/tensor_pls.cpp"
         }
       ],
       "page": "n_pls"
@@ -2366,7 +2366,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp"
         }
       ],
       "page": "o2pls"
@@ -4053,6 +4053,10 @@
         },
         {
           "kind": "url",
+          "value": "https://cran.r-project.org/web/packages/twinning/refman/twinning.html"
+        },
+        {
+          "kind": "url",
           "value": "https://doi.org/10.1080/00401706.2021.1921037"
         },
         {
@@ -4465,10 +4469,10 @@
   ],
   "schema": 1,
   "source_digests": {
-    "docs/_extras/methods_bibliography.py": "140554600e9d2f835e1d11a383d9d389c730d86c5205a5f742ea8465824e6d30",
+    "docs/_extras/methods_bibliography.py": "1f7f9e4661a60f6847c140fac09fe732ce60ba5cf33d09e66b2f5dd599e21786",
     "docs/_extras/scientific_aom.py": "43aa30df6c782d2b4a407c09e734e8d1d5a53dbfc21fddae55b916dc16800f93",
-    "docs/_extras/scientific_augmentation_filter_split.py": "477f2b1015411b97e3cb31eff82718f9db5249ce55e7d2faa5360ec312919e77",
-    "docs/_extras/scientific_legacy.py": "3af69f7019d1e2a246ddcfd3fb80511534eb848835ada276e96f037af726a547",
+    "docs/_extras/scientific_augmentation_filter_split.py": "feb29582f452a0b4d985c0f7441012a2f0d1a39116a08286abaee47a2c46ef20",
+    "docs/_extras/scientific_legacy.py": "adc2a293a7cac4fff641f74e6dd78ccafedb9ca688ca9d7c4c0b955b313f20da",
     "docs/_extras/scientific_remaining.py": "bd6945437782e46f423372d1c007bad7ba32f52c6e39b88b1129249b4463c20a"
   }
 }
