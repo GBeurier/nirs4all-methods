@@ -119,8 +119,8 @@ joined by held-out sample ID. The SDK receipt records the reference and binding
 versions, numerical runtime and tested scenario. The archives contain the
 dataset, recipe, execution receipt and prediction results.
 
-Run the same pipeline structure for preprocessing with `--profile scaling`
-or `--profile spectral`. Both alternatives receive the same input values and
+Run the same pipeline structure for preprocessing with `--profile scaling`,
+`--profile spectral` or `--profile scatter-signal`. Both alternatives receive the same input values and
 the observer records the complete held-out spectrum, sample IDs and axis.
 Gaussian and Savitzky–Golay cover padding modes and derivative settings.
 The gradient and Norris–Williams profiles exercise several step sizes,

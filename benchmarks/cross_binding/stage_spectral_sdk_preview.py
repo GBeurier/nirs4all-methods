@@ -26,7 +26,8 @@ def spectral_pair(directory, method, case, sdk, node):
             raise ValueError(f"{method}/{identifier}: expected a spectrum matrix")
         operator = evidence["recipe"]["pipeline"][0]["operator"]
         runtime = evidence["run"]["runtime"]
-        package = {"sklearn": "scikit-learn", "scipy": "SciPy", "numpy": "NumPy"}.get(operator.split(".")[0])
+        module = "numpy" if operator.endswith(" (NumPy)") else operator.split(".", 1)[0]
+        package = {"sklearn": "scikit-learn", "scipy": "SciPy", "numpy": "NumPy"}.get(module)
         if role == "reference" and package is None:
             raise ValueError(f"{method}/{identifier}: reference must identify an independent package")
         version_key = {"scikit-learn": "scikit_learn", "SciPy": "scipy", "NumPy": "numpy", None: "methods_version"}
