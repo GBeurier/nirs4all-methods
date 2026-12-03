@@ -43,6 +43,8 @@ def _operand(key, data):
     notes = [versions.get("reference_profile"), versions.get("runtime"), data.get("reason")]
     if implementation:
         record["implementationType"] = implementation
+        if implementation == "binding":
+            record["bindingRoute"] = key
         if key == "registry_pls4all":
             notes.append(f"Registry binding · requested threads {data['requested_threads']}")
         else:

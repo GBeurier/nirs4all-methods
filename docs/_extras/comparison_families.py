@@ -109,7 +109,7 @@ def _replay(cell):
         else:
             row.update(name=f"Methods Python · {product}", implementationName="Methods Python",
                        version=operation.get("library_version") or operation.get("version"),
-                       implementationType="binding", primaryBinding=basis == "reference")
+                       implementationType="binding", bindingRoute="python", primaryBinding=basis == "reference")
             scenario["variants"].append(row)
     if not scenario["variants"]:
         scenario["variants"].append({

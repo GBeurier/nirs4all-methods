@@ -130,7 +130,7 @@ class CatalogQualificationTest(unittest.TestCase):
             "operation": "fit_predict",
             "method": "example",
             "canonical_reference": "donor",
-            "operands": {"donor": {"output": {"sha256": "2" * 64}}},
+            "operands": {"donor": {"output": {"sha256": "2" * 64}, "status": "measured"}},
             "scenario": {"id": "example/registry"},
             "status": "pass",
         }
@@ -258,6 +258,22 @@ class CatalogQualificationTest(unittest.TestCase):
                 binding_receipt["cells"].append({"method_id": method, "route": route, "status": "pass"})
             bindings.write_text(json.dumps(binding_receipt), encoding="utf-8")
             gate["binding_check"]["sha256"] = hashlib.sha256(bindings.read_bytes()).hexdigest()
+            gate_path.write_text(json.dumps(gate), encoding="utf-8")
+            strict = subprocess.run(
+                [*command, "--strict"], capture_output=True, check=False
+            )
+            self.assertEqual(strict.returncode, 1, output.read_text())
+            pending = json.loads(output.read_text(encoding="utf-8"))["methods"][method]
+            self.assertFalse(pending["direct_native_reference"])
+            self.assertIn("direct native C ABI", pending["validation"]["reason"])
+
+            witness["operands"] = {**witness["operands"], "native_c_abi": {
+                "output": {"sha256": "3" * 64}, "status": "measured", "language": "C++",
+                "library_revision": SHA, "native_library_sha256": "4" * 64,
+            }}
+            witness["comparisons"] = [{"left": "native_c_abi", "right": "donor", "status": "pass"}]
+            registry.write_text(json.dumps(receipt), encoding="utf-8")
+            gate["registry_checks"][registry.name]["sha256"] = hashlib.sha256(registry.read_bytes()).hexdigest()
             gate_path.write_text(json.dumps(gate), encoding="utf-8")
             strict = subprocess.run(
                 [*command, "--strict"], capture_output=True, check=False

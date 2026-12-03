@@ -73,18 +73,23 @@ def reference_comparison(filename: str, row: dict, matched_profile: str | None) 
     return False
 
 
-def direct_native_reference(row: dict) -> bool:
+def direct_native_reference(row: dict, revision: str) -> bool:
     """Require a passing edge from the native C ABI to the selected external implementation."""
     if archived_reference(row):
         return False
     operands = row.get("operands", {})
-    if not operands.get("native_c_abi", {}).get("output"):
+    native = operands.get("native_c_abi", {})
+    if (native.get("language") != "C++" or native.get("status") != "measured"
+            or native.get("library_revision") != revision or not native.get("output")
+            or not (native.get("native_library_sha256") or native.get("library_sha256"))):
         return False
     reference = row.get("canonical_reference") or ("sklearn" if "sklearn" in operands else None)
     reference_operand = operands.get(reference, {})
-    if not reference_operand.get("output") or reference_operand.get("kind") in {"native", "binding", "pls4all_binding"}:
+    if (reference_operand.get("status") != "measured" or not reference_operand.get("output")
+            or reference_operand.get("kind") in {"native", "binding", "pls4all_binding"}):
         return False
-    if is_owner_reference(reference, reference_operand.get("library"),
+    if is_owner_reference(reference, reference_operand.get("library"), reference_operand.get("symbol"),
+                          reference_operand.get("predict_symbol"), reference_operand.get("fit_symbol"),
                           reference_operand.get("versions", {}).get("reference_library")):
         return False
     return any(edge["left"] == "native_c_abi" and edge["right"] == reference and edge["status"] == "pass"

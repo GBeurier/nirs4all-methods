@@ -49,18 +49,22 @@ def _led(state, detail):
     return {"state": state, "detail": detail}
 
 
-def _binding_led(route, report):
+def _binding_led(route, report, native_cases):
     checks = [check for check in report.get("binding_checks", ()) if check["route"] == route and check["verified"]]
     failed = [check for check in checks if check["status"] in {"fail", "failed", "failure"}]
     if failed:
         failures = ", ".join(dict.fromkeys(check.get("operation") or "dedicated conformance" for check in failed))
         return _led("fail", f"Failed · {failures}")
+    direct = [row.get("nativeCheck") for case in native_cases for row in case.get("variants", ())
+              if row.get("bindingRoute") == route and row.get("executionRoute") != "native_c_abi"]
+    if direct:
+        return _measurement_led(direct, "Binding versus direct native C++")
     if route in report.get("missing_bindings", ()) or not checks:
         return _led("pending", "Required conformance evidence is missing")
     executed = [check for check in checks if check["status"] in {"pass", "baseline"}]
     if executed:
         operations = ", ".join(dict.fromkeys(check.get("operation") or "dedicated conformance" for check in executed))
-        return _led("pass", f"Passed · {operations}")
+        return _led("caveat", f"Host conformance recorded for {operations}. Direct C++ comparison is missing.")
     return _led("pending", "No passing binding check was recorded")
 
 
@@ -95,9 +99,11 @@ def _matrix_cells(method, report):
     native = method.get("scenarios", ())
     direct = [(case, row) for case in native for row in (case.get("native") or {}, *case.get("variants", ()))
               if row.get("executionRoute") == "native_c_abi"]
+    direct_cases = {id(case) for case, _ in direct}
+    native_cases = [case for case in native if id(case) in direct_cases]
     cells = {"reference": _reference_led(method, direct)}
     for route, _, _ in BINDING_VALIDATION_ROUTES:
-        cells[route] = _binding_led(route, report)
+        cells[route] = _binding_led(route, report, native_cases)
     measured = [row for _, row in direct if row.get("status") == "measured"
                 or "referenceDelta" in row or "diagnosticDelta" in row]
     if measured:
@@ -108,13 +114,16 @@ def _matrix_cells(method, report):
         cells["native_c_abi"] = _led("pending", "Direct native output is missing")
     pipeline = method.get("pipelineScenarios", ())
     for scenarios, prefix, scope in ((native, "", "Native"), (pipeline, "sdk_", "SDK")):
-        tiers = [row.get("referenceCheck") or row.get("nativeCheck")
+        tiers = [row.get("referenceCheck") if case.get("reference")
+                 and method["validation"]["category"] != "nonreplayable_reference"
+                 else row.get("nativeCheck") if (prefix and case.get("native")) or id(case) in direct_cases else None
                  for case in scenarios for row in case.get("libraries", ())]
         variants = [row.get("nativeCheck") for case in scenarios for row in case.get("variants", ())
-                    if row.get("implementationType") == "build"]
+                    if row.get("implementationType") == "build"
+                    and ((prefix and case.get("native")) or id(case) in direct_cases)]
         cells[f"{prefix}third_party"] = _measurement_led(tiers, f"{scope} third-party comparisons")
         cells[f"{prefix}variants"] = _measurement_led(variants, f"{scope} CPU variants")
-    sdk = [(case.get("native") or {}).get("referenceCheck") for case in pipeline]
+    sdk = [(case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")]
     cells["n4a"] = _measurement_led(sdk, "Recorded SDK scenarios")
     cells["sdk_reference"] = _measurement_led(
         [(case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")],

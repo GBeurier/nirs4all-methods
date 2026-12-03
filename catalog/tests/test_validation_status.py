@@ -96,14 +96,21 @@ def test_an_archived_external_output_does_not_establish_live_parity():
 
 
 def test_native_reference_requires_a_direct_edge_to_the_independent_implementation():
+    revision = "a" * 40
     row = {
         "canonical_reference": "spectral_reference",
-        "operands": {"python_roles": {"output": True}, "native_c_abi": {"output": True},
-                     "spectral_reference": {"output": True, "library": "SciPy"}},
+        "operands": {"python_roles": {"output": True},
+                     "native_c_abi": {"output": True, "language": "C++", "status": "measured",
+                                        "library_revision": revision, "library_sha256": "b" * 64},
+                     "spectral_reference": {"output": True, "library": "SciPy", "status": "measured"}},
         "comparisons": [{"left": "python_roles", "right": "spectral_reference", "status": "pass"}],
     }
-    assert not direct_native_reference(row)
+    assert not direct_native_reference(row, revision)
     row["comparisons"][0]["left"] = "native_c_abi"
-    assert direct_native_reference(row)
+    assert direct_native_reference(row, revision)
+    assert not direct_native_reference(row, "0" * 40)
+    row["operands"]["native_c_abi"]["status"] = "execution_error"
+    assert not direct_native_reference(row, revision)
+    row["operands"]["native_c_abi"]["status"] = "measured"
     row["operands"]["spectral_reference"]["library"] = "n4m"
-    assert not direct_native_reference(row)
+    assert not direct_native_reference(row, revision)

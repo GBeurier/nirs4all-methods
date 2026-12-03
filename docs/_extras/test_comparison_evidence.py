@@ -289,8 +289,9 @@ def test_validation_matrix_keeps_native_and_sdk_provenance_separate():
               "validation": {"category": "reproducible_reference", "status": "pending", "reason": "R missing"},
               "scenarios": [{"id": "native", "label": "Native test", "reference": {"name": "pls"},
                              "native": {"executionRoute": "native_c_abi", "status": "measured", "referenceCheck": "fail"},
+                             "variants": [{"bindingRoute": "python", "nativeCheck": "pass"}],
                              "libraries": [{"referenceCheck": "informational"}]}],
-              "pipelineScenarios": [{"native": {"referenceCheck": "pass"}}]}
+              "pipelineScenarios": [{"reference": {"name": "pls"}, "native": {"referenceCheck": "pass"}}]}
     report = {"binding_checks": [{"route": "python", "operation": None, "status": "pass", "verified": True}],
               "missing_bindings": ["r"]}
     groups = validation_inventory({"methods": [method]}, {method["id"]: report})
@@ -307,6 +308,7 @@ def test_validation_matrix_keeps_native_and_sdk_provenance_separate():
     cells = groups[1]["rows"][0]["cells"]
     assert cells["reference"]["state"] == "pending"
     assert cells["native_c_abi"]["state"] == "pending"
+    assert cells["python"]["state"] == "caveat"
 
 
 def test_catalog_status_refuses_a_stale_receipt_from_the_same_source(tmp_path, monkeypatch):

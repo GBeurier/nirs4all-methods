@@ -175,7 +175,10 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                         "direct_reference": not archived_reference(row) and (
                             scenario_id in direct or reference_comparison(name, row, matched_profile)
                         ),
-                        "direct_native_reference": direct_native_reference(row),
+                        "direct_native_reference": (
+                            (name in {"predict-evidence-v1.json", "compute-variants-evidence-v1.json"}
+                             or scenario_id in direct) and direct_native_reference(row, revision)
+                        ),
                         "required": name not in {REGISTRY, SYNTHETIC}
                         or status
                         in {
@@ -290,7 +293,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                             "status": "matching" if matching else "unverified", "source_dirty": False}
         if matching:
             mb_pls_native = {cell["catalog_id"] for cell in json.loads(raw_mb_pls)["cells"]
-                             if cell["status"] == "pass" and direct_native_reference(cell)}
+                             if cell["status"] == "pass" and direct_native_reference(cell, revision)}
     methods = {}
     passing_methods = set()
     categories: dict[str, dict[str, int]] = defaultdict(

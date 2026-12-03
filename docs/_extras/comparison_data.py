@@ -195,6 +195,8 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
                 m["executionRoute"] = "native_c_abi"
             if key != "sklearn" and key != "native_c_abi":
                 m["implementationType"] = "build" if key.startswith(("native_", "variant_")) else "binding"
+                if m["implementationType"] == "binding":
+                    m["bindingRoute"] = key
             if op.get("linkage"):
                 m["name"] += f' ({op["linkage"]})'
             version = op.get("version") or op.get("library_version")
