@@ -87,8 +87,9 @@ PLS4ALL_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" OPENBLAS_NUM_THREADS
 ```
 
 The runner writes `live-spectral-v1.json` and shared `arrays/` with the
-generated inputs, both outputs, interpreter and package versions, timings,
-and measured differences. The process exits 1 if any comparison is outside
-tolerance or any case fails to execute. The family evidence runner accepts
+generated inputs, direct C ABI, Python binding and reference outputs, runtime
+versions, timings, and measured differences. The runner builds the C++17
+probe on Linux using the same library as the Python binding. The process exits 1 if any comparison is outside
+tolerance or any case fails to execute or is unsupported. The family evidence runner accepts
 `--live-spectral-python .venv-spectral/bin/python` to execute and merge these
 cases alongside its existing receipts.

@@ -21,6 +21,7 @@ from zipfile import ZipFile
 
 import numpy as np
 
+from benchmarks.cross_binding import spectral_estimator_probe as native_probe
 from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array, timing
 from benchmarks.cross_binding.replay_evidence import replay
 
@@ -782,7 +783,7 @@ def _inverse_km(f, percent):
     return result * (100 if percent else 1), versions
 
 
-def measure(out, name, case, native_metadata):
+def measure(out, name, case, native_metadata, probe, library):
     from n4m import roles
 
     parameters = case.params
@@ -819,7 +820,7 @@ def measure(out, name, case, native_metadata):
     if case.description:
         row["scenario"]["description"] = case.description
 
-    def native():
+    def python_binding():
         if case.method == "preprocessing.orthogonalization.epo":
             from n4m.domain_adaptation.orthogonalization import EPO
 
@@ -835,6 +836,28 @@ def measure(out, name, case, native_metadata):
             return output, np.asarray(model.fit_result_["axis"]).ravel()
         return output
 
+    def native():
+        if case.evaluation_target is not None:
+            raise native_probe.UnsupportedProfile(
+                "The generic C ABI transform has no evaluation-target input"
+            )
+        values, milliseconds = native_probe.probe_transform(
+            probe,
+            library,
+            native_metadata["library_revision"],
+            native_metadata["library_version"],
+            case.method,
+            parameters,
+            case.x,
+            evaluation,
+            case.target,
+            case.axis,
+            case.method.endswith("axis_unit_conversion"),
+        )
+        if case.method.endswith(("_pca", "_svd")):
+            values = canonical_scores(values)
+        return values, milliseconds
+
     symbol = (
         "n4m.domain_adaptation.orthogonalization.EPO.transform_with_d"
         if case.method == "preprocessing.orthogonalization.epo"
@@ -848,21 +871,21 @@ def measure(out, name, case, native_metadata):
             case.packages,
             {"symbol": case.symbol},
         ),
-        ("python_roles", native, "Python", (), {**native_metadata, "symbol": symbol}),
+        (
+            "python_roles",
+            python_binding,
+            "Python",
+            (),
+            {**native_metadata, "symbol": symbol},
+        ),
+        (
+            "native_c_abi",
+            native,
+            "C++",
+            (),
+            {**native_metadata, "symbol": native_probe.SYMBOL},
+        ),
     ]
-    if case.method == BEADS:
-        routes.append(
-            (
-                "native_c_abi",
-                lambda: native_beads(case.x, parameters),
-                "C++",
-                (),
-                {
-                    **native_metadata,
-                    "symbol": "n4m_transform_beads_transform",
-                },
-            )
-        )
     if third := case.third_party:
         routes.append(
             (third.key, third.call, "Python", third.packages, {"symbol": third.symbol})
@@ -884,6 +907,9 @@ def measure(out, name, case, native_metadata):
                 if in_process_clock:
                     values, versions, milliseconds = values
                     elapsed.append(milliseconds)
+                elif key == "native_c_abi":
+                    values, milliseconds = values
+                    elapsed.append(milliseconds)
                 else:
                     elapsed.append((perf_counter_ns() - started) / 1e6)
             runtime = platform.python_version()
@@ -900,7 +926,9 @@ def measure(out, name, case, native_metadata):
                     scope += " (includes interpreter launch and CSV transfer)"
                 metadata["versions"] = versions
                 runtime = versions[language]
-            if case.method == BEADS and key != "python_roles":
+            if key == "native_c_abi":
+                scope = native_probe.TIMING_SCOPE
+            elif case.method == BEADS and key != "python_roles":
                 scope = BEADS_TIMING_SCOPE
             values, *axis = values if isinstance(values, tuple) else (values,)
             operands[key] = {
@@ -919,23 +947,35 @@ def measure(out, name, case, native_metadata):
                 if isinstance(exc, subprocess.CalledProcessError)
                 else str(exc)
             )
+            status = (
+                "unsupported"
+                if isinstance(exc, native_probe.UnsupportedProfile)
+                else "execution_error"
+            )
             operands[key] = {
                 **metadata,
                 "language": language,
-                "status": "execution_error",
+                "status": status,
                 "reason": f"{type(exc).__name__}: {detail}",
             }
-            if case.third_party is None or key != case.third_party.key:
-                row["status"] = "execution_error"
+            if (case.third_party is None or key != case.third_party.key) and (
+                status == "execution_error" or "status" not in row
+            ):
+                row["status"] = status
 
     if "status" in row:
         return row
-    primary = "native_c_abi" if case.method == BEADS else "python_roles"
-    products = [(primary, "spectral_reference", "output")]
+    products = [
+        ("native_c_abi", "spectral_reference", "output"),
+        ("python_roles", "native_c_abi", "output"),
+    ]
     if "axis" in operands["spectral_reference"]:
-        products.append((primary, "spectral_reference", "axis"))
-    if case.method == BEADS:
-        products.append(("python_roles", "native_c_abi", "output"))
+        products.extend(
+            [
+                ("native_c_abi", "spectral_reference", "axis"),
+                ("python_roles", "native_c_abi", "axis"),
+            ]
+        )
     if third := case.third_party:
         products.append((third.key, "spectral_reference", "output"))
     for key, baseline, output in products:
@@ -975,6 +1015,7 @@ def live_spectral_results(out: Path, method: str | None = None) -> list[dict]:
         "library_sha256": digest(Path(library_path()).read_bytes()),
         "library_version": n4m_version(),
     }
+    library = Path(library_path()).resolve()
     rows = []
     profiles = zip(
         spectra(),
@@ -982,19 +1023,21 @@ def live_spectral_results(out: Path, method: str | None = None) -> list[dict]:
         ("periodization", "symmetric", "zero"),
         strict=True,
     )
-    for (name, x, rng), family, mode in profiles:
-        for cases in (
-            baseline_cases(x),
-            wavelet_cases(x, rng, family, mode),
-            resampling_cases(x, rng),
-            conversion_cases(x, rng),
-            fitted_preprocessing_cases(x),
-        ):
-            rows.extend(
-                measure(out, name, case, native_metadata)
-                for case in cases
-                if method is None or case.method == method
-            )
+    with tempfile.TemporaryDirectory(prefix="n4m-spectral-probe-") as directory:
+        probe = native_probe.build_probe(Path(directory), library)
+        for (name, x, rng), family, mode in profiles:
+            for cases in (
+                baseline_cases(x),
+                wavelet_cases(x, rng, family, mode),
+                resampling_cases(x, rng),
+                conversion_cases(x, rng),
+                fitted_preprocessing_cases(x),
+            ):
+                rows.extend(
+                    measure(out, name, case, native_metadata, probe, library)
+                    for case in cases
+                    if method is None or case.method == method
+                )
     return rows
 
 
@@ -1021,6 +1064,7 @@ def main():
         "release_sha": release_sha.strip(),
         "source_dirty": bool(source_dirty),
         "source_sha256": digest(Path(__file__).read_bytes()),
+        "native_probe_source_sha256": digest(native_probe.SOURCE.read_bytes()),
         "native_library_sha256": digest(library_path.read_bytes()),
         "native_library_revision": ctypes.string_at(
             lib.n4m_get_git_revision()

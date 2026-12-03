@@ -1,0 +1,225 @@
+// Standalone fit/transform probe. The driver serializes test data as whitespace-separated
+// text with round-trip float precision. Transfer and process startup are outside the clock.
+#include <n4m/estimator.h>
+
+#include <chrono>
+#include <dlfcn.h>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+
+struct Unsupported : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
+template <class T>
+T read() {
+    T value{};
+    if (!(std::cin >> value)) {
+        throw std::runtime_error("Invalid or truncated probe input");
+    }
+    return value;
+}
+
+void check(n4m_status_t status, const std::string& operation,
+           const n4m_context_t* context = nullptr) {
+    if (status != N4M_OK) {
+        const auto* detail = context ? n4m_context_last_error(context) : "";
+        throw std::runtime_error(operation + " returned status " + std::to_string(status) +
+                                 ": " + detail);
+    }
+}
+
+template <class T>
+std::vector<T> read_vector(std::size_t count) {
+    std::vector<T> result(count);
+    for (auto& value : result) {
+        value = read<T>();
+    }
+    return result;
+}
+
+struct Matrix {
+    int64_t rows;
+    int64_t cols;
+    std::vector<double> values;
+
+    n4m_matrix_view_t view() {
+        n4m_matrix_view_t result{};
+        check(n4m_matrix_view_init_rowmajor(&result, values.data(), rows, cols, N4M_DTYPE_F64),
+              "n4m_matrix_view_init_rowmajor");
+        return result;
+    }
+};
+
+std::size_t matrix_size(int64_t rows, int64_t cols) {
+    if (rows < 0 || cols < 0 ||
+        (cols != 0 && static_cast<uint64_t>(rows) > std::vector<double>().max_size() / cols)) {
+        throw std::runtime_error("Invalid probe matrix dimensions");
+    }
+    return static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
+}
+
+Matrix read_matrix() {
+    const auto rows = read<int64_t>();
+    const auto cols = read<int64_t>();
+    return {rows, cols, read_vector<double>(matrix_size(rows, cols))};
+}
+
+void read_param(n4m_params_t* params, int32_t method, int32_t count) {
+    const auto name = read<std::string>();
+    n4m_param_info_v1_t info{};
+    for (int32_t index = 0; index < count; ++index) {
+        info.struct_size = sizeof(info);
+        check(n4m_method_param_info_v1(method, index, &info), "n4m_method_param_info_v1");
+        if (name == info.name) {
+            break;
+        }
+    }
+    if (info.name == nullptr || name != info.name) {
+        throw std::runtime_error("Unknown estimator parameter " + name);
+    }
+
+    n4m_status_t status;
+    switch (info.type) {
+        case N4M_METHOD_PARAM_INT:
+            status = n4m_params_set_int(params, name.c_str(), read<int64_t>());
+            break;
+        case N4M_METHOD_PARAM_DOUBLE:
+            status = n4m_params_set_double(params, name.c_str(), read<double>());
+            break;
+        case N4M_METHOD_PARAM_BOOL:
+            status = n4m_params_set_bool(params, name.c_str(), read<int32_t>());
+            break;
+        case N4M_METHOD_PARAM_ENUM:
+            status = n4m_params_set_enum(params, name.c_str(), read<std::string>().c_str());
+            break;
+        case N4M_METHOD_PARAM_INT_ARRAY: {
+            const auto values = read_vector<int64_t>(read<std::size_t>());
+            status = n4m_params_set_int_array(params, name.c_str(), values.data(), values.size());
+            break;
+        }
+        case N4M_METHOD_PARAM_DOUBLE_ARRAY: {
+            const auto values = read_vector<double>(read<std::size_t>());
+            status = n4m_params_set_double_array(params, name.c_str(), values.data(), values.size());
+            break;
+        }
+        default:
+            throw Unsupported("Unsupported estimator parameter type for " + name);
+    }
+    check(status, "set parameter " + name);
+}
+
+void run(const char* method_id) {
+    int32_t method_index = -1;
+    if (n4m_method_find(method_id, &method_index) != N4M_OK) {
+        throw Unsupported("Method is absent from the estimator manifest");
+    }
+    n4m_method_info_v1_t method{};
+    method.struct_size = sizeof(method);
+    check(n4m_method_info_v1(method_index, &method), "n4m_method_info_v1");
+    if (!(method.capabilities & N4M_CAP_TRANSFORM)) {
+        throw Unsupported("Method has no generic transform capability");
+    }
+
+    auto train = read_matrix();
+    auto evaluation = read_matrix();
+    auto targets = read_matrix();
+    const auto axis = read_vector<double>(read<std::size_t>());
+    const bool output_axis = read<int>() != 0;
+    const auto parameter_count = read<std::size_t>();
+
+    n4m_context_t* raw_context = nullptr;
+    check(n4m_context_create(&raw_context), "n4m_context_create");
+    const std::unique_ptr<n4m_context_t, decltype(&n4m_context_destroy)> context(
+        raw_context, n4m_context_destroy);
+    n4m_params_t* raw_params = nullptr;
+    check(n4m_params_create(context.get(), method_index, &raw_params), "n4m_params_create",
+          context.get());
+    const std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)> params(raw_params,
+                                                                            n4m_params_destroy);
+    for (std::size_t index = 0; index < parameter_count; ++index) {
+        read_param(params.get(), method_index, method.n_params);
+    }
+    check(n4m_params_validate(context.get(), params.get()), "n4m_params_validate", context.get());
+
+    auto train_view = train.view();
+    auto eval_view = evaluation.view();
+    auto target_view = targets.view();
+    n4m_fit_inputs_v1_t fit{};
+    fit.struct_size = sizeof(fit);
+    fit.X = &train_view;
+    fit.Y = targets.values.empty() ? nullptr : &target_view;
+    fit.axis = axis.empty() ? nullptr : axis.data();
+    fit.n_axis = static_cast<int64_t>(axis.size());
+
+    const auto started = std::chrono::steady_clock::now();
+    n4m_estimator_t* raw_estimator = nullptr;
+    check(n4m_estimator_create(context.get(), method_id, params.get(), &raw_estimator),
+          "n4m_estimator_create", context.get());
+    const std::unique_ptr<n4m_estimator_t, decltype(&n4m_estimator_destroy)> estimator(
+        raw_estimator, n4m_estimator_destroy);
+    check(n4m_estimator_fit(context.get(), estimator.get(), &fit), "n4m_estimator_fit",
+          context.get());
+    int64_t columns = 0;
+    check(n4m_estimator_transform_cols(estimator.get(), &columns), "n4m_estimator_transform_cols");
+    Matrix output{evaluation.rows, columns,
+                  std::vector<double>(matrix_size(evaluation.rows, columns))};
+    auto output_view = output.view();
+    check(n4m_estimator_transform(context.get(), estimator.get(), &eval_view, &output_view),
+          "n4m_estimator_transform", context.get());
+
+    const double* axis_values = nullptr;
+    int64_t axis_rows = 0;
+    int64_t axis_columns = 0;
+    if (output_axis) {
+        const n4m_method_result_t* result = nullptr;
+        check(n4m_estimator_fit_result(estimator.get(), &result), "n4m_estimator_fit_result");
+        check(n4m_method_result_get_double_matrix(result, "axis", &axis_values, &axis_rows,
+                                                  &axis_columns),
+              "n4m_method_result_get_double_matrix(axis)");
+    }
+    const auto elapsed =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started)
+            .count();
+
+    const auto axis_size = matrix_size(axis_rows, axis_columns);
+    Dl_info library{};
+    if (dladdr(reinterpret_cast<const void*>(&n4m_get_version_string), &library) == 0) {
+        throw std::runtime_error("Cannot identify the loaded C ABI library");
+    }
+    std::cout << library.dli_fname << '\n';
+    std::cout << n4m_get_git_revision() << '\n' << n4m_get_version_string() << '\n';
+    std::cout << std::setprecision(std::numeric_limits<double>::max_digits10) << elapsed << ' '
+              << output.rows << ' ' << output.cols << ' ' << axis_size << '\n';
+    for (double value : output.values) {
+        std::cout << value << '\n';
+    }
+    for (std::size_t index = 0; index < axis_size; ++index) {
+        std::cout << axis_values[index] << '\n';
+    }
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    try {
+        if (argc != 2) {
+            throw std::runtime_error("Usage: spectral_estimator_probe METHOD_ID < case.txt");
+        }
+        run(argv[1]);
+        return 0;
+    } catch (const Unsupported& error) {
+        std::cerr << error.what() << '\n';
+        return 2;
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

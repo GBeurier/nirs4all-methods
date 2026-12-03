@@ -82,11 +82,11 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
                     "source_sha256": BEADS_TOOLBOX_SHA256,
                     "versions": {"Octave": "10.3.0", "BEADS toolbox": BEADS_TOOLBOX_VERSION},
                 },
-                "python_roles": {"status": "measured", "output": reference,
+                "python_roles": {"status": "measured", "output": reference, "language": "Python",
                                  "library_revision": REVISION, "library_sha256": BINARY},
-                "native_c_abi": {"status": "measured", "output": reference,
+                "native_c_abi": {"status": "measured", "output": reference, "language": "C++",
                                  "library_revision": REVISION, "library_sha256": BINARY,
-                                 "symbol": "n4m_transform_beads_transform"},
+                                 "symbol": gate.NATIVE_PROBE_SYMBOL},
                 "pybaselines": {"status": "measured", "output": divergence,
                                "symbol": "pybaselines.Baseline.beads",
                                "versions": {"pybaselines": "1.2.1", "numpy": "2.5.5", "scipy": "1.18.1"}},
@@ -108,12 +108,20 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
         producer = gate.REPO / "benchmarks/cross_binding/spectral_live_evidence.py"
         payload = {"schema_version": 1, "release_sha": REVISION, "source_dirty": False,
                    "source_sha256": sha256(producer.read_bytes()).hexdigest(),
+                   "native_probe_source_sha256": sha256(gate.NATIVE_PROBE_SOURCE.read_bytes()).hexdigest(),
                    "native_library_revision": REVISION, "native_library_sha256": BINARY, "cells": rows}
         (tmp_path / "live-spectral-v1.json").write_text(json.dumps(payload))
         return gate._live_spectral_receipts(tmp_path, rows, REVISION, BINARY)
 
     measured, issues = verified()
     assert len(measured) == 3 and not issues
+
+    direct = rows[0]["operands"]["native_c_abi"]
+    direct["language"] = "Python"
+    measured, issues = verified()
+    assert len(measured) == 2
+    assert "Missing or incompatible native" in issues[0]
+    direct["language"] = "C++"
 
     uniform = rows[-1]
     uniform["operands"]["python_roles"]["output"] = uniform["operands"]["pybaselines"]["output"]
@@ -129,7 +137,7 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
         operand["output"] = truncated
     measured, issues = verified()
     assert len(measured) == 2
-    assert "complete baseline-corrected spectra" in issues[0]
+    assert "complete spectral outputs for the evaluation rows" in issues[0]
 
     uniform["method"] = "preprocessing.baselines.detrend"
     uniform["profile_id"] = "live_spectral_v1/preprocessing.baselines.detrend"

@@ -54,6 +54,10 @@ from benchmarks.cross_binding.registry_variant_evidence import (
     verify as verify_registry_variants,
 )
 from benchmarks.cross_binding.replay_evidence import read_output, replay
+from benchmarks.cross_binding.spectral_estimator_probe import (
+    SOURCE as NATIVE_PROBE_SOURCE,
+    SYMBOL as NATIVE_PROBE_SYMBOL,
+)
 from benchmarks.cross_binding.spectral_live_evidence import (
     BEADS,
     BEADS_PARAMS,
@@ -269,6 +273,8 @@ def _live_spectral_receipts(
                 or receipt.get("release_sha") != revision
                 or receipt.get("source_dirty") is not False
                 or receipt.get("source_sha256") != hashlib.sha256(producer.read_bytes()).hexdigest()
+                or receipt.get("native_probe_source_sha256")
+                != hashlib.sha256(NATIVE_PROBE_SOURCE.read_bytes()).hexdigest()
                 or receipt.get("native_library_revision") != revision
                 or not portable_digest or receipt.get("native_library_sha256") != portable_digest
                 or receipt.get("cells") != cells):
@@ -297,43 +303,70 @@ def _live_spectral_receipts(
             expected_profile = BEADS_PROFILE if row["method"] == BEADS else f"live_spectral_v1/{row['method']}"
             if found[case] != 1 or row["profile_id"] != expected_profile:
                 raise ValueError("Invalid live spectral scenario identity")
-            native = row["operands"]["python_roles"]
-            reference = row["operands"]["spectral_reference"]
+            operands = row["operands"]
+            direct = operands["native_c_abi"]
+            binding = operands["python_roles"]
+            reference = operands["spectral_reference"]
             versions = reference.get("versions", {})
+            inputs = row["scenario"]["inputs"]
             if (
-                native.get("library_revision") != revision
-                or native.get("library_sha256") != portable_digest
-                or native.get("status") != "measured"
+                row["method"] == "preprocessing.orthogonalization.epo"
+                and "y_eval" in inputs
+                and row["status"] == direct["status"] == "unsupported"
+                and direct.get("reason")
+                and not row["comparisons"]
+            ):
+                continue
+            if (
+                any(
+                    operand.get("library_revision") != revision
+                    or operand.get("library_sha256") != portable_digest
+                    or operand.get("status") != "measured"
+                    for operand in (direct, binding)
+                )
+                or direct.get("symbol") != NATIVE_PROBE_SYMBOL
+                or direct.get("language") != "C++"
+                or binding.get("language") != "Python"
                 or reference.get("status") != "measured"
                 or not versions or any(dependencies.get(key.lower()) != value for key, value in versions.items())
             ):
-                raise ValueError("Missing or incompatible native or external versioned measurement")
-            required = {("python_roles", "spectral_reference", "output")}
-            if "axis" in reference:
-                required.add(("python_roles", "spectral_reference", "axis"))
+                raise ValueError("Missing or incompatible native, binding or external versioned measurement")
+            evaluation = read_output(directory, inputs.get("X_eval", inputs["X"]))
+            if any(
+                len(operand["output"]["shape"]) != 2 or operand["output"]["shape"][0] != evaluation.shape[0]
+                for operand in (direct, binding, reference)
+            ):
+                raise ValueError("Expected complete spectral outputs for the evaluation rows")
+            required = {
+                ("native_c_abi", "spectral_reference", "output"),
+                ("python_roles", "native_c_abi", "output"),
+            }
+            if row["method"] == "preprocessing.resampling.axis_unit_conversion" or "axis" in reference:
+                if any(
+                    operand["axis"]["shape"] != [direct["output"]["shape"][1]]
+                    for operand in (direct, binding, reference)
+                ):
+                    raise ValueError("Expected a complete fitted spectral axis from every operand")
+                required.update({
+                    ("native_c_abi", "spectral_reference", "axis"),
+                    ("python_roles", "native_c_abi", "axis"),
+                })
             if row["method"] == BEADS:
                 expected_shape = beads_shapes.get(case)
-                inputs = read_output(directory, row["scenario"]["inputs"]["X"])
+                beads_input = read_output(directory, inputs["X"])
                 third = row["operands"].get("pybaselines", {})
-                direct = row["operands"]["native_c_abi"]
-                if (inputs.shape != expected_shape or row["scenario"].get("parameters") != BEADS_PARAMS
+                if (beads_input.shape != expected_shape or row["scenario"].get("parameters") != BEADS_PARAMS
                         or reference.get("symbol") != "BEADS toolbox.beads"
                         or reference.get("source_sha256") != BEADS_TOOLBOX_SHA256
                         or set(versions) != {"Octave", "BEADS toolbox"}
-                        or direct.get("library_revision") != revision
-                        or direct.get("library_sha256") != portable_digest
-                        or direct.get("status") != "measured"
-                        or direct.get("symbol") != "n4m_transform_beads_transform"
                         or third.get("status") != "measured"
                         or third.get("symbol") != "pybaselines.Baseline.beads"
                         or third.get("versions") != {key: dependencies[key] for key in ("pybaselines", "numpy", "scipy")}):
                     raise ValueError("Invalid fixed-iteration BEADS protocol or reference provenance")
                 if any(tuple(operand["output"]["shape"]) != expected_shape
-                       for operand in (native, reference, direct, third)):
+                       for operand in (binding, reference, direct, third)):
                     raise ValueError("Expected the complete baseline-corrected spectra from all BEADS operands")
-                required = {("native_c_abi", "spectral_reference", "output"),
-                            ("pybaselines", "spectral_reference", "output"),
-                            ("python_roles", "native_c_abi", "output")}
+                required.add(("pybaselines", "spectral_reference", "output"))
             if Counter((edge["left"], edge["right"], edge["output"])
                        for edge in row["comparisons"]) != Counter(required):
                 raise ValueError("Missing or duplicate spectral output comparisons")
@@ -341,7 +374,8 @@ def _live_spectral_receipts(
                 expected_tolerance = (0, 0) if edge["right"] == "native_c_abi" else BEADS_TOLERANCE
                 if (edge["metric"] != "elementwise_allclose"
                         or not all(math.isfinite(edge[key]) and edge[key] >= 0 for key in ("atol", "rtol"))
-                        or (row["method"] == BEADS and (edge["rtol"], edge["atol"]) != expected_tolerance)):
+                        or ((row["method"] == BEADS or edge["right"] == "native_c_abi")
+                            and (edge["rtol"], edge["atol"]) != expected_tolerance)):
                     raise ValueError("Invalid spectral comparison rule")
                 observed = replay(directory, row, edge)
                 if (observed["status"] != edge["status"]

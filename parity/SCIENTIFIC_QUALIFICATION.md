@@ -165,7 +165,10 @@ compute-profile receipts, and catalog coverage for the same clean Git revision.
 ### Live spectral preprocessing
 
 Use the [separate spectral reference environment](environments/README.md#live-spectral-references)
-and the native library built above. Run the measurement from the repository root.
+and the native library built above. The runner compiles a standalone C++ probe
+on Linux using the C++17 compiler selected by `CXX` (defaults to `c++`). The
+probe uses the public C ABI and generated headers from the native build.
+Run the measurement from the repository root.
 
 ```sh
 export PYTHONPATH="$PWD/bindings/python/src"
@@ -175,13 +178,15 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
   --out /tmp/qualification-evidence
 ```
 
-The runner writes `live-spectral-v1.json` with both runtime versions, the
-loaded library's revision and digest, and the generated inputs and measured
-outputs in `arrays/`. The comparison checks matching array shapes and
-elementwise absolute and relative tolerances. An axis conversion includes
-separate output and axis checks. R and Octave timings include process launch
-and data transfer. Their timings have a different scope from the in-process
-Python measurements.
+The runner writes `live-spectral-v1.json` with runtime versions, the loaded
+library's revision and digest, and the inputs and outputs in `arrays/`.
+The probe measures fit and transform inside the native process. The receipt
+compares that output with the external reference and separately compares the
+Python binding with the direct C ABI output. Axis conversion records both
+comparisons for the returned axis as well. The EPO profile with evaluation
+targets reports an unsupported native operation because the generic transform
+ABI has no evaluation-target input. R and Octave timings include process launch
+and data transfer unless the reference records time inside its own process.
 
 To include freshly executed spectral comparisons in the family receipt, run
 the family command with its existing environment and the explicit spectral
