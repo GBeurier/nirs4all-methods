@@ -1,8 +1,13 @@
-"""Add frozen-reference replays and native test receipts to the qualification view."""
+"""Add executed scientific reference comparisons and native test receipts."""
 from pathlib import PurePosixPath
 
-from benchmarks.parity_timing.reference_identity import independent_implementation, is_owner_reference
 from comparison_data import check_outcome, seed_fields
+
+from benchmarks.parity_timing.reference_identity import (
+    independent_implementation,
+    is_owner_reference,
+)
+from catalog.scripts.validation_status import archived_reference
 
 
 def scientific_reference(cell):
@@ -73,6 +78,7 @@ def _replay(cell):
             row.update(milliseconds=measured["value"], statistic=measured["statistic"],
                        samples=measured["sample_count"])
             row["note"] += f" · {measured['scope']} (shared by outputs)"
+        row["primaryBinding"] = True
         scenario["variants"].append(row)
     if not scenario["variants"]:
         scenario["variants"].append({"name": "Methods generic roles" if frozen else "Methods C ABI", "language": "Python",
@@ -112,12 +118,16 @@ def add_family_evidence(view, evidence):
     if evidence["schema_version"] != 1:
         raise ValueError("Unsupported family evidence schema")
     methods = {m["id"]: m for m in view["methods"]}
+    count = 0
     for cell in evidence["cells"]:
         if "method" not in cell:
             raise ValueError(f"Unattributed family evidence: {cell['status']}")
+        if archived_reference(cell):
+            continue
         method = methods[cell["method"]]
         scenario = _replay(cell) if "operands" in cell else _receipt(cell)
         scenario["status"] = cell["status"]
         scenario.update(seed_fields(method, cell.get("scenario", {}).get("parameters")))
         method["scenarios"].append(scenario)
-    view["scenarioCount"] += len(evidence["cells"])
+        count += 1
+    view["scenarioCount"] += count

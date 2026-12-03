@@ -75,6 +75,23 @@ def add_binding_evidence(view, receipt):
         view["scenarioCount"] += 1
 
 
+
+def add_missing_bindings(method, routes):
+    """Keep uncovered routes visible next to actual binding results."""
+    if not routes:
+        return
+    variants = []
+    for route in routes:
+        name, language = ROUTES[route]
+        variants.append({
+            "name": name, "language": language, "implementationType": "binding",
+            "status": "No qualifying conformance run", "nativeCheck": "unavailable",
+        })
+    method["scenarios"].append({
+        "id": "missing-binding-conformance", "label": "Binding conformance still required",
+        "status": "unavailable", "libraries": [], "variants": variants,
+    })
+
 def add_dedicated_evidence(view, receipt):
     """Show actual routed dedicated tests and explicit build refusals."""
     methods = {row["id"]: row for row in view["methods"]}

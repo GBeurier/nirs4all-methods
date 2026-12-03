@@ -249,12 +249,25 @@ class CatalogQualificationTest(unittest.TestCase):
             strict = subprocess.run(
                 [*command, "--strict"], capture_output=True, check=False
             )
+            self.assertEqual(strict.returncode, 1, output.read_text())
+            partial = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(partial["methods"][method]["missing_bindings"],
+                             ["js_wasm", "octave", "r", "rust_dynamic", "rust_linked"])
+
+            for route in ("js_wasm", "octave", "r", "rust_dynamic", "rust_linked"):
+                binding_receipt["cells"].append({"method_id": method, "route": route, "status": "pass"})
+            bindings.write_text(json.dumps(binding_receipt), encoding="utf-8")
+            gate["binding_check"]["sha256"] = hashlib.sha256(bindings.read_bytes()).hexdigest()
+            gate_path.write_text(json.dumps(gate), encoding="utf-8")
+            strict = subprocess.run(
+                [*command, "--strict"], capture_output=True, check=False
+            )
             self.assertEqual(strict.returncode, 0, output.read_text())
             qualified = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(qualified["status"], "qualified")
             self.assertEqual(
                 qualified["methods"][method]["validation"]["variants"],
-                ["dev-release", "python"],
+                ["dev-release", "js_wasm", "octave", "python", "r", "rust_dynamic", "rust_linked"],
             )
 
             synth_cell["status"] = "oracle_error"

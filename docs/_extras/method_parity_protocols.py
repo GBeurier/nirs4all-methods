@@ -6,6 +6,8 @@ from urllib.parse import quote
 
 from comparison_families import scientific_reference
 
+from catalog.scripts.validation_status import archived_reference
+
 # Evidence producers used by the documentation workflow.
 PROTOCOLS = {
     "predict": (
@@ -178,6 +180,8 @@ def protocol_sections(receipts):
         dirty = receipt["source_dirty"]
         groups = defaultdict(list)
         for cell in receipt["cells"]:
+            if archived_reference(cell):
+                continue
             method = cell["method"] if name == "family" else cell.get("catalog_id")
             if method is None and name in {"registry", "synthetic-registry"}:
                 method = "registry." + cell["method"]

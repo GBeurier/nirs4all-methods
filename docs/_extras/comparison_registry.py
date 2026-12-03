@@ -81,7 +81,9 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
     if evidence["schema_version"] != 1:
         raise ValueError("Unsupported registry evidence schema")
     if evidence_dir is not None:
-        from benchmarks.cross_binding.registry_pairwise import compare_third_party_outputs
+        from benchmarks.cross_binding.registry_pairwise import (
+            compare_third_party_outputs,
+        )
 
     methods = {m["id"]: m for m in view["methods"]}
     featured_methods = set()
@@ -176,6 +178,8 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
             "reference": measurements.get(canonical),
             "diagnosticReferenceName": measurements[diagnostic]["name"] if diagnostic else None,
             "status": cell["status"],
+            "comparisonProtocol": (f"{evidence['profile']} · {case.get('profile_label') or cell['operation']}"
+                                   if case.get("distribution") else None),
             "libraries": libraries, "variants": variants,
             "thirdPartyPairs": [{**pair, "left": measurements[pair["left"]]["name"], "right": measurements[pair["right"]]["name"]}
                                 for pair in pairs if not any(is_owner_reference(pair[side], measurements[pair[side]]["name"])

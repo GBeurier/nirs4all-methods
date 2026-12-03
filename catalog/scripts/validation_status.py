@@ -46,22 +46,24 @@ def reviewed_replay_id(link: dict, row: dict) -> str | None:
     return None
 
 
+def archived_reference(row: dict) -> bool:
+    """Identify a stored external answer used as a comparator."""
+    return (
+        row.get("source_kind") in {"frozen_external", "frozen_output", "frozen_replay"}
+        or "frozen_external" in row.get("operands", {})
+    )
+
+
 def reference_comparison(filename: str, row: dict, matched_profile: str | None) -> bool:
-    """Identify a direct reference comparison or an attributed independently authored replay."""
+    """Identify external references executed during the measured run."""
+    operands = row.get("operands", {})
+    if archived_reference(row):
+        return False
     if filename == "predict-evidence-v1.json":
-        return bool(row.get("operands", {}).get("sklearn", {}).get("output"))
+        return bool(operands.get("sklearn", {}).get("output"))
     if filename == "family-evidence-v1.json":
-        return bool(
-            row.get("operands", {}).get("frozen_external", {}).get("output")
-        ) or (
-            matched_profile is not None
-            and row.get("source_kind")
-            in {
-                "independent_reference",
-                "frozen_output",
-                "frozen_external",
-                "frozen_replay",
-            }
+        return bool(operands.get("r_stats", {}).get("output")) or (
+            matched_profile is not None and row.get("source_kind") == "independent_reference"
         )
     return False
 
@@ -91,7 +93,8 @@ def method_validation(declaration: dict, cells: list[dict], accepted: bool) -> d
     classification = evidence.get("qualification") or {}
     category = classification.get("category")
     references = [row for row in cells if row["direct_reference"]]
-    if category is None and references:
+    had_archived_reference = any(row.get("archived_reference") for row in cells)
+    if category is None and (references or had_archived_reference):
         category = "reproducible_reference"
 
     required = {
@@ -126,7 +129,7 @@ def method_validation(declaration: dict, cells: list[dict], accepted: bool) -> d
             row["matched_profile_id"] is not None
             and row["status"] in {"pass", "native_invariant"}
             and row["source_kind"]
-            in {"analytic_original", "analytic_witness", "frozen_output"}
+            in {"analytic_original", "analytic_witness"}
             for row in cells
         )
     elif category == "nonreplayable_reference":
@@ -155,6 +158,8 @@ def method_validation(declaration: dict, cells: list[dict], accepted: bool) -> d
         status = "pending"
         if category is None:
             reason = "The comparison reference or validation route still needs review."
+        elif had_archived_reference and not supported and category == "reproducible_reference":
+            reason = "The external reference still needs to run on the qualification datasets."
         elif missing := required - passed_profiles:
             count = len(missing)
             reason = f"{count} required profile{'s' if count != 1 else ''} still need confirmed results."

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from validation_status import (
+    archived_reference,
     measured_variants,
     method_validation,
     reference_comparison,
@@ -29,6 +30,8 @@ BINDINGS = "binding-role-evidence-v1.json"
 DEDICATED = "binding-dedicated-evidence-v1.json"
 REGISTRY_VARIANTS = "native-variant-registry-diagnostics-v1.json"
 MB_PLS = "mb-pls-r-heldout-evidence-v1.json"
+REQUIRED_BINDINGS = {"python", "r", "js_wasm", "octave", "rust_linked", "rust_dynamic"}
+REFERENCE_POLICY = "live-v1"
 OBSERVED_PASS = {"pass", "native_invariant", "expected_refusal"}
 
 
@@ -156,7 +159,8 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                         "scenario_ids": row.get("scenario_ids"),
                         "source_kind": row.get("source_kind"),
                         "matched_profile_id": matched_profile,
-                        "direct_reference": scenario_id in direct
+                        "archived_reference": archived_reference(row),
+                        "direct_reference": scenario_id in direct and not archived_reference(row)
                         if name == REGISTRY
                         else reference_comparison(name, row, matched_profile),
                         "required": name not in {REGISTRY, SYNTHETIC}
@@ -220,8 +224,9 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                                     "scenario_ids": profile["case_ids"],
                                     "source_kind": profile["kind"],
                                     "matched_profile_id": matched,
+                                    "archived_reference": profile["kind"] == "frozen_output",
                                     "direct_reference": matched is not None
-                                    and profile["kind"] in {"independent_reference", "frozen_output"},
+                                    and profile["kind"] == "independent_reference",
                                     "required": True,
                                     "variants": ["python"],
                                     "registry_id": None,
@@ -273,6 +278,9 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         state["observed_pass"] += passed
         state["accepted_by_gate"] += identifier in eligible
         validation = method_validation(declaration, cells, identifier in eligible)
+        missing_bindings = sorted(REQUIRED_BINDINGS - binding_variants[identifier])
+        if missing_bindings and validation["status"] == "validated":
+            validation.update(status="pending", reason="Binding conformance is incomplete.")
         validation["variants"] = sorted(set(validation["variants"]) | binding_variants[identifier])
         methods[identifier] = {
             "family": declaration["family"],
@@ -282,6 +290,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             "declaration_review_remaining": evidence["remaining"],
             "profile_ids": [profile["id"] for profile in evidence["profiles"]],
             "release_gate_accepted_method": identifier in eligible,
+            "missing_bindings": missing_bindings,
             "observations": cells,
         }
 
@@ -303,6 +312,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
     )
     return {
         "schema_version": 1,
+        "reference_policy": REFERENCE_POLICY,
         "release_sha": revision,
         "catalog_method_count": len(catalog),
         "status": "qualified" if qualified else "incomplete",

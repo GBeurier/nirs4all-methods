@@ -9,19 +9,37 @@ import subprocess
 from pathlib import Path
 from urllib.parse import urlencode
 
-from comparison_bindings import DEDICATED, DEDICATED_SCENARIO, ROLES, SCENARIO, add_binding_evidence, add_dedicated_evidence
-from comparison_data import build_catalog_comparison, build_comparison, build_predict_comparison
+from comparison_bindings import (
+    DEDICATED,
+    ROLES,
+    add_binding_evidence,
+    add_dedicated_evidence,
+    add_missing_bindings,
+)
+from comparison_data import (
+    build_catalog_comparison,
+    build_comparison,
+    build_predict_comparison,
+)
 from comparison_families import add_family_evidence
-from comparison_registry import MB_PLS_RECEIPT, VARIANT_RECEIPT, add_registry_evidence, add_registry_variants
-from comparison_inventory import validation_inventory, write_validation_csv
 from comparison_hardware import add_thread_scaling, attach_hardware, timing_hardware
+from comparison_inventory import validation_inventory, write_validation_csv
+from comparison_registry import (
+    MB_PLS_RECEIPT,
+    VARIANT_RECEIPT,
+    add_registry_evidence,
+    add_registry_variants,
+)
 from method_parity_protocols import protocol_sections
+
+from catalog.scripts.report_profile_execution import REFERENCE_POLICY
 
 
 def qualification_passed(companions):
     catalog = companions.get("catalog-execution-v1.json", ({}, None))[0]
     coverage = companions.get("coverage-v1.json", ({}, None))[0]
-    return (catalog.get("status") == "qualified" and coverage.get("errors") == []
+    return (catalog.get("reference_policy") == REFERENCE_POLICY
+            and catalog.get("status") == "qualified" and coverage.get("errors") == []
             and coverage.get("missing_methods") == [])
 
 
@@ -118,6 +136,7 @@ def presentation(docs, raw, key, companions=None):
                 row = entries.get(method["id"], {})
                 if "validation" in row:
                     method["validation"] = row["validation"]
+                    add_missing_bindings(method, row.get("missing_bindings", ()))
                     if row["validation"]["category"] == "reproducible_reference":
                         cases = method["scenarios"]
                         lead = next((i for i, case in enumerate(cases)
@@ -171,9 +190,12 @@ def _render_documentation_tables(renderer, scenarios):
         )
     program = """
         import {readFileSync} from "node:fs";
-        const {renderDocumentationTable} = await import(process.argv[1]);
-        const scenarios = JSON.parse(readFileSync(0, "utf8"));
-        process.stdout.write(JSON.stringify(scenarios.map(scenario => renderDocumentationTable(scenario))));
+        const {renderMethodTable} = await import(process.argv[1]);
+        const methods = JSON.parse(readFileSync(0, "utf8"));
+        process.stdout.write(JSON.stringify(methods.map(method => renderMethodTable(
+            method.scenarios, "documentation", "delta",
+            method.validation?.category === "nonreplayable_reference"
+        ))));
     """
     result = subprocess.run(
         ["node", "--input-type=module", "-e", program, renderer.resolve().as_uri()],
@@ -189,42 +211,27 @@ def _raw_html(markup):
     return f"```{{raw}} html\n{markup}\n```"
 
 
-def _additional_comparison(scenarios):
-    """Keep the lead scenario and expose a separate table of external comparisons."""
-    if not scenarios or scenarios[0].get("thirdPartyPairs"):
-        return None
-    richest = max(scenarios, key=lambda case: len(case.get("thirdPartyPairs", ())))
-    return richest if richest.get("thirdPartyPairs") else None
-
-
 def _install_method_evidence(app, views, protocols, renderer):
     """Render the same recorded operands on scientific pages, including absent evidence."""
     from method_benchmark_tables import replace_benchmark_section
 
     by_page = {}
-    first_scenarios = {}
+    method_scenarios = {}
     for key, view in views.items():
         for method in view["methods"]:
             if method.get("documentation"):
                 page = method["documentation"][:-5]
                 by_page.setdefault(page, []).append((key, view["date"], method))
                 if method["scenarios"]:
-                    first_scenarios[(key, method["id"], "main")] = method["scenarios"][0]
-                    additional = _additional_comparison(method["scenarios"])
-                    if additional:
-                        first_scenarios[(key, method["id"], "external")] = additional
-                    binding_case = next((case for case in method["scenarios"]
-                                         if case["id"] in {SCENARIO, DEDICATED_SCENARIO}), None)
-                    if binding_case is not None and binding_case is not method["scenarios"][0]:
-                        first_scenarios[(key, method["id"], "binding")] = binding_case
+                    method_scenarios[(key, method["id"])] = method
 
     tables = {}
 
     def prepare(builder_app):
-        if builder_app.builder.format == "html" and first_scenarios:
+        if builder_app.builder.format == "html" and method_scenarios:
             tables.update(zip(
-                first_scenarios,
-                _render_documentation_tables(renderer, list(first_scenarios.values())),
+                method_scenarios,
+                _render_documentation_tables(renderer, list(method_scenarios.values())),
                 strict=True,
             ))
 
@@ -240,23 +247,9 @@ def _install_method_evidence(app, views, protocols, renderer):
                 blocks.append(f'<p>No measurements available in this build. <a href="{link}">Method catalog</a></p>')
             else:
                 blocks.append(f'<p><a href="{link}">Candidate qualification</a> · {html.escape(date)} · {len(scenarios)} scenarios</p>')
-            paired_case = first_scenarios.get((key, method["id"], "external")) or (
-                scenarios[0] if scenarios and scenarios[0].get("thirdPartyPairs") else None
-            )
-            if paired_case:
-                target = "../index.html?" + urlencode({
-                    "method": method["id"], "evidence": key, "scenario": paired_case["id"],
-                })
-                blocks.append(f'<p><a href="{html.escape(target, quote=True)}">Compare third-party implementations</a></p>')
-            table = tables.get((key, method["id"], "main"))
+            table = tables.get((key, method["id"]))
             if table:
                 blocks.append(_raw_html(table))
-            external_table = tables.get((key, method["id"], "external"))
-            if external_table:
-                blocks.extend(("#### Additional external comparisons", _raw_html(external_table)))
-            binding_table = tables.get((key, method["id"], "binding"))
-            if binding_table:
-                blocks.append(_raw_html(f"<details open><summary>Binding conformance</summary>{binding_table}</details>"))
         method_ids = dict.fromkeys(method["id"] for _, _, method in by_page[docname])
         blocks.extend(["### Parity test protocols", ""])
         for method_id in method_ids:

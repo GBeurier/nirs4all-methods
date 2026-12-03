@@ -218,6 +218,9 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
                 m.update(milliseconds=timing["value"], statistic=timing["statistic"], samples=timing["sample_count"])
                 scope = timing["scope"]
                 notes.append(scope)
+                if (key in {"native_c_abi", "sklearn"} and op.get("effective_threads") == 1
+                        and scope in {"native fit and predict", "reference fit and predict"}):
+                    m["timingScope"] = "fit and held-out predict by a loaded process, one thread"
 
             if op.get("score") and op["score"].get("value") is not None:
                 score = op["score"]
@@ -242,6 +245,7 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
         method["scenarios"].append({
             **seed_fields(method, case.get("parameters"), case["seed"]),
             "id": case["id"], "label": " · ".join(details), "status": cell["status"],
+            "comparisonProtocol": "Held-out prediction",
             "reference": measurements.get("sklearn"), "native": measurements.get("native_c_abi"),
             "libraries": [], "variants": [value for key, value in measurements.items() if key not in {"sklearn", "native_c_abi"}],
         })

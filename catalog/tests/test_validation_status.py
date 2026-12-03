@@ -1,6 +1,10 @@
 """Semantic checks for the catalog verdict and reference routes."""
 
-from catalog.scripts.validation_status import method_validation, reviewed_replay_id
+from catalog.scripts.validation_status import (
+    method_validation,
+    reference_comparison,
+    reviewed_replay_id,
+)
 
 
 def test_a_successful_diagnostic_does_not_replace_mandatory_profiles():
@@ -54,7 +58,7 @@ def test_seeded_regression_does_not_establish_a_reference_route():
 
 
 def test_review_binds_all_fixture_identity_and_output_cases():
-    review = {"id": "frozen_example", "generator_revision": "a" * 40}
+    review = {"id": "frozen_example", "implementation": "scipy", "generator_revision": "a" * 40}
     link = {
         "review": review,
         "case": "fixture_example",
@@ -77,3 +81,14 @@ def test_review_binds_all_fixture_identity_and_output_cases():
         reviewed_replay_id(link, {**row, "fixture": {"path": link["fixture"]}}) is None
     )
     assert reviewed_replay_id(link, {**row, "reference": None}) is None
+
+def test_an_archived_external_output_does_not_establish_live_parity():
+    name = "family-evidence-v1.json"
+    assert not reference_comparison(name, {"source_kind": "frozen_output"}, "spectral")
+    assert not reference_comparison(name, {
+        "source_kind": "independent_reference",
+        "operands": {"frozen_external": {"output": True}},
+    }, "spectral")
+    assert reference_comparison(name, {
+        "operands": {"r_stats": {"output": True}},
+    }, None)

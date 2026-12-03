@@ -44,13 +44,11 @@ def test_served_comparison_browser(published):
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         try:
             page.goto(f"{published}/matrix.html?evidence=predict")
-            pager = page.locator(".n4mc-page-tools")
-            pager.get_by_role("button", name="Next").click()
-            assert pager.get_by_role("button", name="Page 2", exact=True).get_attribute("aria-current") == "page"
-            pager.get_by_role("button", name="Page 4", exact=True).click()
-            assert pager.get_by_role("button", name="Page 4", exact=True).get_attribute("aria-current") == "page"
-            page.get_by_role("navigation", name="Catalog pages at end").get_by_role("button", name="Previous page").click()
-            assert pager.get_by_role("button", name="Page 3", exact=True).get_attribute("aria-current") == "page"
+            with urlopen(f"{published}/_static/comparison-{'predict' if has_receipts else 'catalog'}.json") as response:
+                method_count = len(json.load(response)["methods"])
+            page.locator(".n4mc-result").filter(has_text=f"{method_count} of").wait_for()
+            assert page.locator(".n4mc-card").count() == method_count
+            assert page.get_by_role("navigation", name="Catalog pages").count() == 0
             if has_receipts:
                 page.get_by_role("searchbox").fill("models.pls.pls_regression")
                 card = page.locator('article[data-algo="models.pls.pls_regression"]')
@@ -102,48 +100,34 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             assert "scikit-learn" in card.locator(".n4mc-card-reference").inner_text()
             assert "Native difference" in card.inner_text()
             assert " ms" not in card.inner_text()
-            assert card.locator(".n4mc-barcode i").count() > 5
+            assert card.locator(".n4mc-parity-bar").count() > 5
             card.get_by_role("button", name="Quick view for").click()
             popup = page.get_by_role("dialog")
-            assert popup.get_by_role("columnheader").filter(has_text="Score").is_visible()
-            help_link = popup.get_by_label("Timing hardware and protocol").first
+            table = popup.get_by_role("table", name="All parity comparisons")
+            assert table.is_visible()
+            assert popup.get_by_label("Comparison scenario").count() == 0
+            assert table.locator("tbody[data-scenario]").count() > 1
+            case = table.locator(f'tbody[data-scenario="{cell["scenario"]["id"]}"]')
+            native = case.locator(".role-native")
+            assert float(native.locator("td").nth(3).inner_text().split()[0]) == pytest.approx(value, rel=5e-4)
+            assert left["score"]["metric"] in native.inner_text()
             if show_time:
-                help_link.click()
-                assert popup.locator(".n4-ledger-timing[open]").is_visible()
-                assert f"{left['timing']['value']:.5g} ms" in popup.locator(".n4mc-row-native").inner_text()
+                case.get_by_label("Timing hardware and protocol").first.click()
+                assert case.locator(".n4-ledger-timing[open]").is_visible()
+                assert f"{left['timing']['value']:.5g} ms" in native.inner_text()
             else:
-                assert popup.locator(".n4mc-row-native .n4mc-ms").count() == 0
-            jump = popup.get_by_role("button", name="View scenario with")
-            if jump.count():
-                jump.click()
-                assert popup.locator(".n4-third-party[open] table").is_visible()
-                assert popup.get_by_label("Comparison scenario").evaluate(
-                    "(element) => element === document.activeElement"
-                )
-            page.goto(f"{published}/?evidence=predict&metric=score&method=models.pls.pls_regression&scenario={cell['scenario']['id']}")
-            text = page.locator(".n4mc-row-native .n4-ledger-num").first.inner_text()
-            assert float(text.split()[0].replace(",", "")) == pytest.approx(value, rel=5e-4)
-            assert left["score"]["metric"] in page.locator(".n4-ledger-key").inner_text()
+                assert " ms" not in native.inner_text()
             for key, op in cell["operands"].items():
-                assert page.locator(".n4-ledger-detail [data-implementation]").evaluate_all("(rows, name) => rows.some(r => r.dataset.implementation === name)", op.get("library", key))
-            scenario_select = page.get_by_label("Comparison scenario")
-            registry_option = scenario_select.locator("option").filter(has_text="Registry pls")
-            has_registry = registry_option.count() > 0
-            if has_registry:
-                scenario_select.select_option(registry_option.get_attribute("value"))
-                pairwise = page.locator(".n4-third-party")
-                assert pairwise.evaluate("(element) => element.open")
-                assert "ikpls" in pairwise.inner_text().lower()
-                assert "mixomics" in pairwise.inner_text().lower()
-                assert pairwise.locator("td[aria-label='Pass']").count() == 0
+                assert table.locator("[data-implementation]").evaluate_all("(rows, name) => rows.some(r => r.dataset.implementation === name)", op.get("library", key))
+            pairs = table.locator(".n4-ledger-pair")
+            if pairs.count():
+                assert "ikpls" in " ".join(pairs.all_inner_texts()).lower()
+                assert "mixomics" in " ".join(pairs.all_inner_texts()).lower()
+                assert pairs.get_by_label("Pass").count() == 0
             page.goto(f"{published}/methods/models_pls_pls_regression.html")
-            if has_registry:
-                assert page.locator(".n4-third-party[open] table").first.is_visible()
-            binding_section = page.locator("details").filter(
-                has=page.locator("summary", has_text="Binding conformance")
-            )
-            if binding_section.count():
-                assert binding_section.first.evaluate("(element) => element.open")
+            document_table = page.get_by_role("table", name="All parity comparisons")
+            assert document_table.is_visible()
+            assert document_table.locator("tbody[data-scenario]").count() > 1
             protocols = page.locator("#parity-test-protocols")
             prediction = protocols.locator("details").filter(has=page.locator("summary", has_text="Held-out prediction")).first
             prediction.locator("summary").first.click()
@@ -153,12 +137,11 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             assert str(cell["scenario"]["seed"]) in scenario.inner_text()
             assert "rmse_rel" in scenario.inner_text()
             assert prediction.get_by_role("link", name="Run record (JSON)").get_attribute("href") == "../_static/predict-evidence-v1.json"
-            table = page.locator(".n4-ledger-documentation table").filter(has_text=left["library"]).first
-            assert f"{value:.5g}" in table.inner_text()
+            assert f"{value:.5g}" in document_table.inner_text()
             if show_time:
-                assert f"{left['timing']['value']:.5g} ms" in table.inner_text()
+                assert f"{left['timing']['value']:.5g} ms" in document_table.inner_text()
             else:
-                assert table.locator(".n4mc-ms").count() == 0
+                assert " ms" not in document_table.locator(f'tbody[data-scenario="{cell["scenario"]["id"]}"] .role-native').inner_text()
         finally:
             browser.close()
 
