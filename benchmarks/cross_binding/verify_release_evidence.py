@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding import diagnostic_live_cases
 from benchmarks.cross_binding.adjustment_evidence import ADJUSTMENTS, adjustment_issues
 from benchmarks.cross_binding.adjustment_evidence import PROFILE as ADJUSTMENT_PROFILE
 from benchmarks.cross_binding.family_evidence import (
@@ -68,6 +69,9 @@ from benchmarks.cross_binding.registry_variant_evidence import (
     verify as verify_registry_variants,
 )
 from benchmarks.cross_binding.replay_evidence import read_output, replay
+from benchmarks.cross_binding.spectral_estimator_probe import (
+    DIAGNOSTIC_SYMBOLS,
+)
 from benchmarks.cross_binding.spectral_estimator_probe import (
     SOURCE as NATIVE_PROBE_SOURCE,
 )
@@ -292,6 +296,10 @@ def _live_spectral_receipts(
                 or receipt.get("release_sha") != revision
                 or receipt.get("source_dirty") is not False
                 or receipt.get("source_sha256") != hashlib.sha256(producer.read_bytes()).hexdigest()
+                or (any(row["method"] in DIAGNOSTIC_SYMBOLS for row in cells)
+                    and receipt.get("diagnostic_cases_source_sha256") != hashlib.sha256(
+                        Path(diagnostic_live_cases.__file__).read_bytes()
+                    ).hexdigest())
                 or receipt.get("native_probe_source_sha256")
                 != hashlib.sha256(NATIVE_PROBE_SOURCE.read_bytes()).hexdigest()
                 or not re.fullmatch(r"[a-f0-9]{64}", str(receipt.get("native_probe_sha256", "")))
@@ -350,7 +358,8 @@ def _live_spectral_receipts(
                 raise ValueError("Missing or incompatible native, binding or external versioned measurement")
             evaluation = read_output(directory, inputs.get("X_eval", inputs["X"]))
             if any(
-                len(operand["output"]["shape"]) != 2 or operand["output"]["shape"][0] != evaluation.shape[0]
+                len(operand["output"]["shape"]) != 2
+                or (row["method"] not in DIAGNOSTIC_SYMBOLS and operand["output"]["shape"][0] != evaluation.shape[0])
                 for operand in (direct, binding, reference)
             ):
                 raise ValueError("Expected complete spectral outputs for the evaluation rows")

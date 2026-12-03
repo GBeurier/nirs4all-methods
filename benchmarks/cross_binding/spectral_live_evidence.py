@@ -22,6 +22,7 @@ from zipfile import ZipFile
 
 import numpy as np
 
+from benchmarks.cross_binding import diagnostic_live_cases
 from benchmarks.cross_binding import spectral_estimator_probe as native_probe
 from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array, timing
 from benchmarks.cross_binding.replay_evidence import replay
@@ -799,6 +800,8 @@ def measure(out, name, case, native_metadata, probe, library):
         operation = "augment"
     elif case.method in native_probe.MASK_METHODS:
         operation = "get_mask"
+    if case.method in native_probe.DIAGNOSTIC_SYMBOLS:
+        operation = "diagnostic"
     inputs = {"X": store_array(out, case.x)}
     fit_inputs = {}
     if case.axis is not None:
@@ -836,6 +839,10 @@ def measure(out, name, case, native_metadata, probe, library):
         row["scenario"]["description"] = case.description
 
     def python_binding():
+        if case.method in native_probe.DIAGNOSTIC_SYMBOLS:
+            return diagnostic_live_cases.binding(
+                case.method, case.x, case.target, parameters
+            )
         if case.method == "preprocessing.orthogonalization.epo":
             from n4m.domain_adaptation.orthogonalization import EPO
 
@@ -932,6 +939,8 @@ def measure(out, name, case, native_metadata, probe, library):
             if case.method == "filters.composite"
             else "n4m.roles generic fit and get_mask"
         )
+    if case.method in native_probe.DIAGNOSTIC_SYMBOLS:
+        symbol = f"n4m.metrics.diagnostics.{case.method.split('.')[-1]}"
     direct_symbol = native_probe.transform_symbol(case.method, inputs)
     routes = [
         (
@@ -2829,6 +2838,7 @@ def live_spectral_results(
     scoped_preprocessing_only: bool = False,
     augmentation_only: bool = False,
     filters_only: bool = False,
+    diagnostics_only: bool = False,
 ) -> list[dict]:
     from n4m import version as n4m_version
     from n4m._ffi import lib, library_path
@@ -2847,6 +2857,16 @@ def live_spectral_results(
         strict=True,
     )
     probe = native_probe.find_probe(library)
+    if diagnostics_only or not (
+        scoped_preprocessing_only or augmentation_only or filters_only
+    ):
+        rows.extend(
+            measure(out, "diagnostic", case, native_metadata, probe, library)
+            for case in diagnostic_live_cases.cases(Case)
+            if method is None or case.method == method
+        )
+        if diagnostics_only:
+            return rows
     for (name, x, rng), family, mode in profiles:
         groups = [
             derivative_cases(x),
@@ -2898,6 +2918,11 @@ def main():
     parser.add_argument(
         "--filters-only", action="store_true", help="Measure the filter cases only"
     )
+    parser.add_argument(
+        "--diagnostics-only",
+        action="store_true",
+        help="Measure the diagnostic cases only",
+    )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     from n4m._ffi import lib, library_path
@@ -2908,6 +2933,7 @@ def main():
         scoped_preprocessing_only=args.scoped_preprocessing_only,
         augmentation_only=args.augmentation_only,
         filters_only=args.filters_only,
+        diagnostics_only=args.diagnostics_only,
     )
     if not results:
         parser.error(f"No live spectral cases for {args.method!r}")
@@ -2924,6 +2950,9 @@ def main():
         "release_sha": release_sha.strip(),
         "source_dirty": bool(source_dirty),
         "source_sha256": digest(Path(__file__).read_bytes()),
+        "diagnostic_cases_source_sha256": digest(
+            Path(diagnostic_live_cases.__file__).read_bytes()
+        ),
         "native_probe_source_sha256": digest(native_probe.SOURCE.read_bytes()),
         "native_probe_sha256": digest(probe.read_bytes()),
         "native_library_sha256": digest(library_path.read_bytes()),

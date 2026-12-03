@@ -17,6 +17,16 @@ EPO_SYMBOL = (
 )
 ENCODER_METHOD = "preprocessing.feature_selection.spectral_encoding"
 ENCODER_SYMBOL = "n4m_decomposition_spectral_fit + n4m_decomposition_spectral_transform"
+DIAGNOSTIC_SYMBOLS = {
+    "diagnostics.adjusted_rand_index": "n4m_preflight_adjusted_rand_index",
+    "diagnostics.bh_adjust": "n4m_stats_bh_adjust",
+    "diagnostics.cluster_jaccard_matrix": "n4m_cluster_jaccard_matrix",
+    "diagnostics.correlation_test": "n4m_stats_correlation_test",
+    "diagnostics.group_means": "n4m_stats_group_means",
+    "diagnostics.holm_adjust": "n4m_preflight_holm_adjust",
+    "diagnostics.linear_sum_assignment": "n4m_linear_sum_assignment",
+    "diagnostics.regression_scores": "n4m_stats_regression_scores",
+}
 MASK_METHODS = frozenset(
     {
         "filters.composite",
@@ -46,7 +56,7 @@ def transform_symbol(method: str, inputs: dict) -> str:
         return "n4m_outlier_detection_high_leverage_fit + n4m_outlier_detection_composite_apply"
     if method in MASK_METHODS:
         return "n4m_estimator_fit + n4m_estimator_apply_mask"
-    return SYMBOL
+    return DIAGNOSTIC_SYMBOLS.get(method, SYMBOL)
 
 
 def find_probe(library: Path) -> Path:

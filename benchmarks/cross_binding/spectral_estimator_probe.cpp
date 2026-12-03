@@ -4,10 +4,12 @@
 #include <n4m/domain_adaptation.h>
 #include <n4m/estimator.h>
 #include <n4m/feature_selection.h>
+#include <n4m/metrics.h>
 #include <n4m/outlier_detection.h>
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <dlfcn.h>
 #include <iomanip>
@@ -434,6 +436,134 @@ Operation operation_for(const std::string& role) {
     throw Unsupported("Unknown estimator role " + role);
 }
 
+void run_diagnostic(const std::string& method, Matrix& train, const Matrix& targets,
+                    std::size_t parameter_count) {
+    n4m_context_t* raw_context = nullptr;
+    check(n4m_context_create(&raw_context), "n4m_context_create");
+    const std::unique_ptr<n4m_context_t, decltype(&n4m_context_destroy)> context(
+        raw_context, n4m_context_destroy);
+    auto* ctx = context.get();
+    const auto started = std::chrono::steady_clock::now();
+
+    if (method == "diagnostics.bh_adjust" || method == "diagnostics.holm_adjust") {
+        Matrix output{train.rows, 1, std::vector<double>(matrix_size(train.rows, 1))};
+        const auto adjust = method == "diagnostics.bh_adjust"
+                                ? n4m_stats_bh_adjust : n4m_preflight_holm_adjust;
+        check(adjust(ctx, train.values.data(), train.rows, output.values.data()), method, ctx);
+        write_result(output, started);
+    } else if (method == "diagnostics.adjusted_rand_index") {
+        if (parameter_count != 2) throw Unsupported("Expected two partition label arrays");
+        const auto labels_a = read_vector<int64_t>(read_named<std::size_t>("labels_a"));
+        const auto labels_b = read_vector<int64_t>(read_named<std::size_t>("labels_b"));
+        if (labels_a.size() != labels_b.size() || labels_a.size() != matrix_size(train.rows, 1)) {
+            throw Unsupported("Partition label arrays must match the observation count");
+        }
+        double score = 0.0;
+        check(n4m_preflight_adjusted_rand_index(ctx, labels_a.data(), labels_b.data(),
+                                               train.rows, &score), method, ctx);
+        write_result({1, 1, {score}}, started);
+    } else if (method == "diagnostics.cluster_jaccard_matrix") {
+        if (parameter_count != 4) throw Unsupported("Expected label arrays and cluster counts");
+        const auto labels_a = read_vector<int64_t>(read_named<std::size_t>("labels_a"));
+        const auto labels_b = read_vector<int64_t>(read_named<std::size_t>("labels_b"));
+        const auto clusters_a = read_named<int64_t>("clusters_a");
+        const auto clusters_b = read_named<int64_t>("clusters_b");
+        if (labels_a.size() != labels_b.size() || labels_a.size() != matrix_size(train.rows, 1)) {
+            throw Unsupported("Partition label arrays must match the observation count");
+        }
+        const auto cells = matrix_size(clusters_a, clusters_b);
+        std::vector<double> scores(cells);
+        std::vector<int64_t> intersection(cells), sizes_a(matrix_size(clusters_a, 1)),
+            sizes_b(matrix_size(clusters_b, 1));
+        check(n4m_cluster_jaccard_matrix(ctx, labels_a.data(), labels_b.data(), train.rows,
+                                       clusters_a, clusters_b, scores.data(), intersection.data(),
+                                       sizes_a.data(), sizes_b.data()), method, ctx);
+        // Encode an undefined Jaccard coefficient outside its valid [0, 1] range.
+        for (auto& score : scores) {
+            if (std::isnan(score)) score = -1;
+        }
+        scores.insert(scores.end(), intersection.begin(), intersection.end());
+        scores.insert(scores.end(), sizes_a.begin(), sizes_a.end());
+        scores.insert(scores.end(), sizes_b.begin(), sizes_b.end());
+        const auto cols = static_cast<int64_t>(scores.size());
+        write_result({1, cols, std::move(scores)}, started);
+    } else if (method == "diagnostics.correlation_test") {
+        if (parameter_count != 3 || train.cols != 1 || targets.cols != 1 ||
+            train.rows != targets.rows) {
+            throw Unsupported("Correlation requires paired vectors and a permutation profile");
+        }
+        const auto kind = read_named<std::string>("method");
+        if (kind != "pearson" && kind != "spearman") {
+            throw Unsupported("Unknown correlation coefficient");
+        }
+        const auto draws = read_named<int32_t>("permutations");
+        const auto seed = read_named<uint64_t>("seed");
+        int64_t counts[2]{};
+        Matrix output{1, 7, std::vector<double>(7)};
+        check(n4m_stats_correlation_test(ctx, train.values.data(), targets.values.data(), train.rows,
+                                        kind == "pearson" ? 0 : 1, draws, seed,
+                                        output.values.data(), counts), method, ctx);
+        output.values[5] = static_cast<double>(counts[0]);
+        output.values[6] = static_cast<double>(counts[1]);
+        write_result(output, started);
+    } else if (method == "diagnostics.group_means") {
+        if (parameter_count != 2) throw Unsupported("Group means needs codes and a group count");
+        const auto codes = read_vector<int64_t>(read_named<std::size_t>("codes"));
+        const auto groups = read_named<int64_t>("n_groups");
+        if (codes.size() != matrix_size(train.rows, 1) || groups <= 0) {
+            throw Unsupported("Group codes must match the observation count");
+        }
+        auto x = train.view();
+        std::vector<double> means(matrix_size(groups, train.cols));
+        std::vector<int64_t> counts(matrix_size(groups, 1));
+        check(n4m_stats_group_means(ctx, &x, codes.data(), groups, means.data(), counts.data()),
+              method, ctx);
+        Matrix output{groups, train.cols + 1, {}};
+        output.values.reserve(matrix_size(output.rows, output.cols));
+        for (int64_t row = 0; row < groups; ++row) {
+            output.values.insert(output.values.end(), means.data() + row * train.cols,
+                                 means.data() + (row + 1) * train.cols);
+            output.values.push_back(static_cast<double>(counts[static_cast<std::size_t>(row)]));
+        }
+        write_result(output, started);
+    } else if (method == "diagnostics.linear_sum_assignment") {
+        if (parameter_count != 1) throw Unsupported("Assignment requires optimize direction");
+        const auto maximize = read_named<int32_t>("maximize");
+        std::vector<double> padded(2 * train.values.size());
+        for (std::size_t index = 0; index < train.values.size(); ++index) {
+            padded[2 * index] = train.values[index];
+        }
+        auto x = train.view();
+        x.data = padded.data();
+        x.row_stride *= 2;
+        x.col_stride *= 2;
+        const auto count = train.rows < train.cols ? train.rows : train.cols;
+        std::vector<int64_t> rows(matrix_size(count, 1)), cols(matrix_size(count, 1));
+        int64_t assigned = 0;
+        check(n4m_linear_sum_assignment(ctx, &x, maximize, rows.data(), cols.data(), &assigned),
+              method, ctx);
+        if (assigned != count) throw std::runtime_error("Incomplete assignment");
+        Matrix output{assigned, 2, {}};
+        output.values.reserve(matrix_size(assigned, 2));
+        for (std::size_t pair = 0; pair < rows.size(); ++pair) {
+            output.values.push_back(static_cast<double>(rows[pair]));
+            output.values.push_back(static_cast<double>(cols[pair]));
+        }
+        write_result(output, started);
+    } else if (method == "diagnostics.regression_scores") {
+        if (train.cols != 1 || targets.cols != 1 || train.rows != targets.rows) {
+            throw Unsupported("Regression scores need two matched vectors");
+        }
+        Matrix output{1, 4, std::vector<double>(4)};
+        check(n4m_stats_regression_scores(ctx, train.values.data(), targets.values.data(),
+                                         train.rows, output.values.data()),
+              method, ctx);
+        write_result(output, started);
+    } else {
+        throw Unsupported("No native diagnostic profile for " + method);
+    }
+}
+
 void run(const char* method_id, int threads, const std::string& role) {
     const auto operation = operation_for(role);
     auto train = read_matrix();
@@ -459,6 +589,11 @@ void run(const char* method_id, int threads, const std::string& role) {
             throw Unsupported("Spectral encoding uses only spectra");
         }
         run_encoder(train, evaluation, parameter_count);
+        return;
+    }
+
+    if (std::string(method_id).rfind("diagnostics.", 0) == 0) {
+        run_diagnostic(method_id, train, targets, parameter_count);
         return;
     }
 
