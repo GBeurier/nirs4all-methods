@@ -39,7 +39,7 @@ No canonical publication defines this exact n4m transform. It is an internal sco
 
 ### Mathematical principle
 
-Fit approximates leading source covariance eigenvectors by power iteration, computes centered source scores, appends `score_weight` times those scores to the original features, and fits a multi-output affine/ridge map to paired target spectra. Transform recomputes scores using the stored source mean and loadings before applying that map.
+Fit extracts the leading directions from the eigendecomposition of the centered source covariance, computes source scores, appends `score_weight` times those scores to the original features, and fits a multi-output affine/ridge map to paired target spectra. Transform recomputes scores using the stored source mean and loadings before applying that map.
 
 ### Appropriate uses
 
@@ -47,7 +47,7 @@ Paired-instrument transfer where a direct linear map benefits from explicit sour
 
 ### Limits and validation
 
-Power iteration is fixed at 30 steps per deflated component and is not a full robust PCA solver. It requires paired equal-shape data; component count, score weight, and ridge penalty can overfit.
+Fitting requires paired equal-shape data and stores a dense feature covariance during eigendecomposition. Component count, score weight, and ridge penalty can overfit. When equal eigenvalues straddle the retained component boundary, the leading subspace is not unique.
 
 ### Implementation
 

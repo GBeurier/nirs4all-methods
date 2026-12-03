@@ -257,3 +257,41 @@ def test_cow_exhaustive_correlation(n_segments, width, slack):
         reference=reference, interval_size=width, max_shift=slack
     )
     _check(model.fit([reference]).transform(data), expected)
+
+
+@pytest.mark.parametrize("rotate", [False, True])
+@pytest.mark.parametrize("components, intercept", [(1, False), (2, True)])
+def test_saps_leading_pca_ridge_numpy(rotate, components, intercept):
+    # The strongest diagonal direction is orthogonal to the old e1 start.
+    source = np.array(list(product([-1.0, 1.0], repeat=4))) * [0.5, 4.0, 2.0, 0.25]
+    rng = np.random.default_rng(814)
+    if rotate:
+        source = source @ np.linalg.qr(rng.normal(size=(4, 4)))[0]
+    source = source + [1.0, -0.5, 2.0, 0.25]
+    target = np.sin(source) + source @ rng.normal(size=(4, 4))
+    heldout = rng.normal(size=(5, 4))
+    center = source.mean(axis=0)
+    _, _, directions = np.linalg.svd(source - center, full_matrices=False)
+    score_weight, ridge = 2.4, 1.7
+
+    def augment(data):
+        scores = (data - center) @ directions[:components].T
+        columns = [data, score_weight * scores]
+        if intercept:
+            columns.append(np.ones((len(data), 1)))
+        return np.hstack(columns)
+
+    design = augment(source)
+    penalty = np.sqrt(ridge) * np.eye(design.shape[1])
+    coef = np.linalg.lstsq(
+        np.vstack((design, penalty)),
+        np.vstack((target, np.zeros((len(penalty), 4)))),
+        rcond=None,
+    )[0]
+    method = roles.ScoreAugmentedProjectionStandardization(
+        n_components=components,
+        score_weight=score_weight,
+        fit_intercept=intercept,
+        ridge=ridge,
+    ).fit(source, X_target=target)
+    _check(method.transform(heldout), augment(heldout) @ coef)

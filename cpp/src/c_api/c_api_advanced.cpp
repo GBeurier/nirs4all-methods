@@ -11,11 +11,13 @@
 #include <exception>
 #include <limits>
 #include <new>
+#include <numeric>
 #include <utility>
 #include <vector>
 
 #include "n4m/n4m.h"
 #include "core/common/matrix_view.hpp"
+#include "core/common/svd.h"
 #include "core/estimator/advanced_state.hpp"
 
 namespace {
@@ -431,7 +433,7 @@ std::int64_t saps_components(const SAPSState& s, std::int64_t cols) {
     return std::min<std::int64_t>(std::max<std::int32_t>(1, s.n_components), cols);
 }
 
-void fit_power_components(SAPSState& s, const MatrixIn& x) {
+n4m_status_t fit_saps_components(SAPSState& s, const MatrixIn& x) {
     const std::size_t rows = to_index(x.rows);
     const std::size_t cols = to_index(x.cols);
     s.mean.assign(cols, 0.0);
@@ -451,38 +453,22 @@ void fit_power_components(SAPSState& s, const MatrixIn& x) {
             }
         }
     }
+    std::vector<double> eigenvalues(cols);
+    std::vector<double> eigenvectors(cols * cols);
+    const auto status = n4m_symmetric_eigh(cov.data(), x.cols,
+                                           eigenvalues.data(), eigenvectors.data());
+    if (status != N4M_OK) return status;
+    std::vector<std::size_t> order(cols);
+    std::iota(order.begin(), order.end(), 0);
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+        return eigenvalues[a] > eigenvalues[b];
+    });
     for (std::size_t comp = 0; comp < components; ++comp) {
-        std::vector<double> v(cols, 0.0);
-        v[comp % cols] = 1.0;
-        for (int iter = 0; iter < 30; ++iter) {
-            std::vector<double> next(cols, 0.0);
-            for (std::size_t a = 0; a < cols; ++a) {
-                for (std::size_t b = 0; b < cols; ++b) {
-                    next[a] += cov[row_major(a, cols, b)] * v[b];
-                }
-            }
-            double norm = 0.0;
-            for (double value : next) norm += value * value;
-            norm = std::sqrt(norm);
-            if (norm <= 0.0) break;
-            for (double& value : next) value /= norm;
-            v.swap(next);
-        }
-        double lambda = 0.0;
-        for (std::size_t a = 0; a < cols; ++a) {
-            for (std::size_t b = 0; b < cols; ++b) {
-                lambda += v[a] * cov[row_major(a, cols, b)] * v[b];
-            }
-        }
-        for (std::size_t a = 0; a < cols; ++a) {
-            s.loadings[row_major(comp, cols, a)] = v[a];
-        }
-        for (std::size_t a = 0; a < cols; ++a) {
-            for (std::size_t b = 0; b < cols; ++b) {
-                cov[row_major(a, cols, b)] -= lambda * v[a] * v[b];
-            }
+        for (std::size_t col = 0; col < cols; ++col) {
+            s.loadings[row_major(comp, cols, col)] = eigenvectors[row_major(col, cols, order[comp])];
         }
     }
+    return N4M_OK;
 }
 
 std::vector<double> augmented_matrix(const SAPSState& s, const MatrixIn& x) {
@@ -517,12 +503,19 @@ n4m_status_t saps_fit(SAPSState& s, const n4m_matrix_view_t& source_v,
     if (st != N4M_OK) return st;
     st = require_same_shape(source, target);
     if (st != N4M_OK) return st;
-    fit_power_components(s, source);
-    std::vector<double> aug = augmented_matrix(s, source);
-    MatrixIn a{aug.data(), source.rows, source.cols + s.components};
-    s.coef = fit_ols(a, target, s.fit_intercept, s.ridge);
-    s.features = source.cols;
-    s.fitted = true;
+    SAPSState next;
+    next.n_components = s.n_components;
+    next.score_weight = s.score_weight;
+    next.fit_intercept = s.fit_intercept;
+    next.ridge = s.ridge;
+    st = fit_saps_components(next, source);
+    if (st != N4M_OK) return st;
+    std::vector<double> aug = augmented_matrix(next, source);
+    MatrixIn a{aug.data(), source.rows, source.cols + next.components};
+    next.coef = fit_ols(a, target, next.fit_intercept, next.ridge);
+    next.features = source.cols;
+    next.fitted = true;
+    s = std::move(next);
     return N4M_OK;
 }
 

@@ -20,6 +20,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The score-augmented projection and ridge transfer map form a distinct standardization operation. NumPy SVD and augmented least squares independently evaluate its definition."
   fixtures: []
   divergence_id: null
   references: []
@@ -33,6 +36,14 @@ parity:
       output: "Held-out two-feature transfer output using the analytically identified score augmentation."
       metric: "Per-element absolute and relative tolerances of 1e-12 for floating-point accumulation and solve."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_saps_augments_the_axis_aligned_first_principal_component"
+    - id: "leading_pca_ridge_v1"
+      operation: "transform"
+      kind: "analytic_original"
+      reference: "NumPy SVD on centered training spectra and an independent augmented least-squares representation of the exact ridge objective."
+      scenario: "Diagonal and rotated eigenspaces, nonzero training means, one and two leading components, and intercept enabled and disabled."
+      output: "Five held-out transformed spectra with four target channels each."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_saps_leading_pca_ridge_numpy"
 bench:
   bench_id: "preprocessing.baselines.saps"
   registry_entry: null
