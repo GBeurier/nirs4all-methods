@@ -44,3 +44,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND N4M_WITH_BLAS AND N4M_HAS_AOM_LAPACKE)
     n4m_add_warnings(n4m_lapacke_witness)
     add_dependencies(n4m_qualify_predict n4m_lapacke_witness)
 endif()
+
+# Standalone diagnostics and optional analysis against live references.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(n4m_diagnostics_live_native
+                   ${PROJECT_SOURCE_DIR}/benchmarks/cross_binding/qualification_drivers/diagnostics_live_native.cpp)
+    target_link_libraries(n4m_diagnostics_live_native PRIVATE n4m_c)
+    target_include_directories(n4m_diagnostics_live_native PRIVATE ${PROJECT_BINARY_DIR}/generated)
+    n4m_add_warnings(n4m_diagnostics_live_native)
+endif()

@@ -16,6 +16,12 @@ import numpy as np
 from benchmarks.cross_binding import diagnostic_live_cases
 from benchmarks.cross_binding.adjustment_evidence import ADJUSTMENTS, adjustment_issues
 from benchmarks.cross_binding.adjustment_evidence import PROFILE as ADJUSTMENT_PROFILE
+from benchmarks.cross_binding.diagnostics_live_evidence import (
+    ARTIFACT as DIAGNOSTICS_LIVE_ARTIFACT,
+)
+from benchmarks.cross_binding.diagnostics_live_evidence import (
+    verify as verify_diagnostics_live,
+)
 from benchmarks.cross_binding.family_evidence import (
     NATIVE_PROFILES,
     SPECTRAL,
@@ -671,6 +677,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
         (SPLITTER_ARTIFACT, verify_registry_splitters),
         (MODEL_OBSERVATION_ARTIFACT, verify_model_observations),
         (HDBSCAN_ARTIFACT, verify_hdbscan_reference),
+        (DIAGNOSTICS_LIVE_ARTIFACT, verify_diagnostics_live),
     ):
         if (directory / filename).is_file():
             checked, issues = verify_scoped(directory, revision, scoped_portable, local_probe)
