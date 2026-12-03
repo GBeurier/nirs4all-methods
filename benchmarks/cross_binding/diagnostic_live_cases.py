@@ -1004,6 +1004,138 @@ def cases(make_case):
             atol=1e-12,
         )
 
+    for pair in ((5.0, 8.0), (-7.0, 1.5)):
+        y = np.array(pair)
+        # Each leave-one-out fit has one row and no estimable latent direction.
+        difference = y[1] - y[0]
+        expected = np.array([[2 * difference**2, abs(difference), 1]])
+        yield case(
+            "approximate_press",
+            f"two-observations-{pair[0]}",
+            np.array([[1.0], [3.0]]),
+            "Analytic leave-one-out training means with a singleton fit",
+            lambda expected=expected: expected,
+            {"max_components": 1},
+            target=y,
+            atol=1e-12,
+        )
+
+    def one_se(fold_rmse):
+        means = fold_rmse.mean(axis=1)
+        best = means.argmin()
+        se = fold_rmse[best].std(ddof=1) / np.sqrt(fold_rmse.shape[1])
+        threshold = means[best] + se
+        selected = np.flatnonzero(means <= threshold)[0]
+        return np.r_[means, best + 1, selected + 1, se, threshold][None, :]
+
+    for variant, scores in (
+        (
+            "earlier-within-one-se",
+            [
+                [0.56, 0.61, 0.60, 0.59],
+                [0.42, 0.62, 0.51, 0.66],
+                [0.55, 0.56, 0.65, 0.57],
+                [0.52, 0.55, 0.68, 0.59],
+            ],
+        ),
+        (
+            "best-means-tied",
+            [[0.69, 0.75, 0.91], [0.43, 0.57, 0.79], [0.43, 0.57, 0.79]],
+        ),
+    ):
+        fold_rmse = np.array(scores)
+        yield case(
+            "model_selection",
+            variant,
+            fold_rmse,
+            "NumPy fold means and sample standard error at the first optimum",
+            lambda fold_rmse=fold_rmse: one_se(fold_rmse),
+            atol=1e-14,
+        )
+
+    def pls_phase_one(x, y, centered):
+        offset = x.mean(axis=0) if centered else np.zeros(x.shape[1])
+        scaled = x - offset
+        response = y - y.mean() if centered else y
+        direction = scaled.T @ response
+        direction /= np.linalg.norm(direction)
+        scores = scaled @ direction
+        loadings = scaled.T @ scores / (scores @ scores)
+        return offset, direction, loadings, scores.var(ddof=1)
+
+    def evaluate_pls(x, model):
+        offset, direction, loadings, variance = model
+        scaled = x - offset
+        scores = scaled @ direction
+        q = np.sum((scaled - scores[:, None] * loadings) ** 2, axis=1)
+        return scores**2 / variance, q
+
+    for seed, rows, features, centered in ((314, 18, 5, True), (332, 24, 4, False)):
+        rng = np.random.default_rng(seed)
+        x = rng.normal(size=(rows, features)) * np.geomspace(0.5, 2, features) + 1
+        y = 0.8 * x[:, 0] - 0.55 * x[:, 1] + rng.normal(0, 0.15, rows)
+        monitored = rng.normal(size=(7, features)) * np.linspace(0.5, 3, 7)[:, None] + 1
+        params = {
+            "n_components": 1,
+            "center_x": centered,
+            "scale_x": False,
+            "center_y": centered,
+            "scale_y": False,
+        }
+
+        def pls_diagnostics(x=x, y=y, centered=centered):
+            t2, q = evaluate_pls(x, pls_phase_one(x, y, centered))
+            dmodx = np.sqrt(q * (len(x) - 2) / q.sum())
+            return np.r_[t2, q, dmodx, 1, 1, x.shape[1], 0][None, :]
+
+        def pls_monitoring(x=x, y=y, monitored=monitored, centered=centered):
+            model = pls_phase_one(x, y, centered)
+            t2_ref, q_ref = evaluate_pls(x, model)
+            t2, q = evaluate_pls(monitored, model)
+            t2_limit = np.quantile(t2_ref, 0.9)
+            q_limit = np.quantile(q_ref, 0.9)
+            t2_alarm = t2 > t2_limit
+            q_alarm = q > q_limit
+            return np.r_[
+                t2,
+                q,
+                t2_ref,
+                q_ref,
+                t2_alarm,
+                q_alarm,
+                t2_alarm | q_alarm,
+                t2_limit,
+                q_limit,
+                0.1,
+            ][None, :]
+
+        yield case(
+            "pls_diagnostics",
+            f"rank-one-seed-{seed}",
+            x,
+            "Independent rank-one PLS direction, projection and normalized residual geometry",
+            pls_diagnostics,
+            params,
+            target=y,
+            seed=seed,
+            rtol=2e-12,
+            atol=2e-12,
+        )
+        yield make_case(
+            "diagnostics.pls_monitoring",
+            f"rank-one-seed-{seed}",
+            x,
+            "Independent rank-one PLS geometry and empirical phase-one quantiles",
+            ("numpy",),
+            pls_monitoring,
+            {**params, "alpha": 0.1},
+            target=y,
+            target_domain=monitored,
+            seed=seed,
+            rtol=2e-12,
+            atol=2e-12,
+        )
+
 
 def pack_moments(result):
     fields = (
@@ -1101,11 +1233,15 @@ def binding(method, x, target, params, target_domain=None):
         "diagnostics.spectral_noise_proxy",
         "diagnostics.spectral_population_events_qc",
         "diagnostics.spectral_reference_qc",
+        "diagnostics.approximate_press",
+        "diagnostics.model_selection",
+        "diagnostics.pls_diagnostics",
+        "diagnostics.pls_monitoring",
     ):
         from n4m.roles import method_class
 
         extra = {} if target_domain is None else {"X_target": target_domain}
-        result = method_class(method)(**params).run(x, **extra)
+        result = method_class(method)(**params).run(x, target, **extra)
         if method == "diagnostics.local_density":
             fields = ["lof_status"]
             if np.any(np.asarray(result["lof_status"]) == 0):
@@ -1151,6 +1287,43 @@ def binding(method, x, target, params, target_domain=None):
                 "sam_values",
                 "rms_p95",
                 "affine_abs_offset_p95",
+            )
+        elif method == "diagnostics.approximate_press":
+            fields = (
+                "press_per_component",
+                "rmse_per_component",
+                "selected_n_components",
+            )
+        elif method == "diagnostics.model_selection":
+            fields = (
+                "mean_rmse_per_component",
+                "best_n_components",
+                "one_se_n_components",
+                "one_se_standard_error",
+                "one_se_threshold",
+            )
+        elif method == "diagnostics.pls_diagnostics":
+            fields = (
+                "t2",
+                "q",
+                "dmodx",
+                "n_components",
+                "n_latent_directions",
+                "n_features",
+                "dmodx_reference_degenerate",
+            )
+        elif method == "diagnostics.pls_monitoring":
+            fields = (
+                "t2",
+                "q",
+                "t2_reference",
+                "q_reference",
+                "t2_alarms",
+                "q_alarms",
+                "any_alarms",
+                "t2_threshold",
+                "q_threshold",
+                "alpha",
             )
         else:
             fields = (

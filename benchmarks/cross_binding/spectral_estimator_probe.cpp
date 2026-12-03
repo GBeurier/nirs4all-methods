@@ -882,7 +882,9 @@ bool intrinsic_procedure(const std::string& method) {
     return method == "diagnostics.local_density" || method == "diagnostics.pca_reference_qc" ||
            method == "diagnostics.spectral_events_qc" || method == "diagnostics.spectral_noise_proxy" ||
            method == "diagnostics.spectral_population_events_qc" ||
-           method == "diagnostics.spectral_reference_qc";
+           method == "diagnostics.spectral_reference_qc" || method == "diagnostics.approximate_press" ||
+           method == "diagnostics.model_selection" || method == "diagnostics.pls_diagnostics" ||
+           method == "diagnostics.pls_monitoring";
 }
 
 Matrix intrinsic_outputs(const std::string& method, const n4m_method_result_t* result) {
@@ -935,6 +937,23 @@ Matrix intrinsic_outputs(const std::string& method, const n4m_method_result_t* r
         matrices({"rms_values", "affine_offset_values", "affine_gain_values",
                   "affine_residual_rms_values", "sam_values"});
         scalars({"rms_p95", "affine_abs_offset_p95"});
+    } else if (method == "diagnostics.approximate_press") {
+        matrices({"press_per_component", "rmse_per_component"});
+        integers("selected_n_components");
+    } else if (method == "diagnostics.model_selection") {
+        matrices({"mean_rmse_per_component"});
+        integers("best_n_components");
+        integers("one_se_n_components");
+        scalars({"one_se_standard_error", "one_se_threshold"});
+    } else if (method == "diagnostics.pls_diagnostics") {
+        matrices({"t2", "q", "dmodx"});
+        scalars({"n_components", "n_latent_directions", "n_features", "dmodx_reference_degenerate"});
+    } else if (method == "diagnostics.pls_monitoring") {
+        matrices({"t2", "q", "t2_reference", "q_reference"});
+        integers("t2_alarms");
+        integers("q_alarms");
+        integers("any_alarms");
+        scalars({"t2_threshold", "q_threshold", "alpha"});
     } else {
         matrices({"noise_sigma_values"});
         scalars({"global_noise_sigma", "global_signal_noise_ratio", "global_signal_noise_db"});

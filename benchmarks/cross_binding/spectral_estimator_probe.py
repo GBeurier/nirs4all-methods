@@ -25,6 +25,10 @@ INTRINSIC_PROCEDURES = frozenset(
         "diagnostics.spectral_noise_proxy",
         "diagnostics.spectral_population_events_qc",
         "diagnostics.spectral_reference_qc",
+        "diagnostics.approximate_press",
+        "diagnostics.model_selection",
+        "diagnostics.pls_diagnostics",
+        "diagnostics.pls_monitoring",
     }
 )
 DIAGNOSTIC_SYMBOLS = {
