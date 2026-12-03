@@ -69,7 +69,7 @@ def test_served_comparison_browser(published):
             assert card.get_by_role("link", name="Documentation for").is_visible()
             card.get_by_role("link", name="Documentation for").click()
             assert "/methods/models_pls_pls_regression.html" in page.url
-            assert "No measurements available" in page.locator("main").inner_text()
+            assert "No measurements available" in page.get_by_role("main").inner_text()
             page.go_back()
             page.get_by_role("searchbox").fill("unknown_test_method")
             assert page.locator(".n4mc-card").count() == 0
