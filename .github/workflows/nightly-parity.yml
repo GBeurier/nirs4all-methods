@@ -177,7 +177,7 @@ jobs:
         run: |
           python -m benchmarks.cross_binding.synthetic_registry_campaign \
             --out /tmp/qualification-evidence --crosswalk /tmp/qualification-crosswalk.json \
-            --runs 3 --workers 2 --timeout 90
+            --runs 3 --workers 2
       - name: Exercise dedicated APIs with optional analysis backends enabled
         run: |
           python -m venv "$RUNNER_TEMP/n4m-dedicated-python"

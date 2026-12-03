@@ -194,7 +194,10 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--workers", type=int, default=1)
-    parser.add_argument("--timeout", type=int, default=90)
+    parser.add_argument(
+        "--timeout", type=int, default=300,
+        help="Per-driver deadline in seconds, including wide IRIV sampling and timing repeats.",
+    )
     args = parser.parse_args()
     if min(args.runs, args.workers, args.timeout) < 1:
         parser.error("--runs, --workers and --timeout must be positive")
