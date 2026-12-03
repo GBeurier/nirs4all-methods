@@ -41,6 +41,14 @@ parity:
       output: "The complete input spectrum in the same feature order."
       metric: "Exact binary64 output; catches accidental clamping of zero to positive slack."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_cow_zero_slack_disables_warping_in_two_segments"
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Exhaustive enumeration of the summed segmentwise Pearson correlation objective from Nielsen et al. (https://doi.org/10.1016/S0021-9673(98)00021-1) using NumPy interpolation."
+      scenario: "Four query spectra per profile, two to four equal reference segments, slack 1 and 2, unique maximizing cuts."
+      output: "Entire held-out transformed spectra."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_cow_exhaustive_correlation"
 bench:
   bench_id: "preprocessing.alignment.cow_align"
   registry_entry: null

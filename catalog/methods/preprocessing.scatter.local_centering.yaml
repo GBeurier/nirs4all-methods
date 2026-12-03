@@ -33,6 +33,14 @@ parity:
       output: "Held-out spectrum plus exact offsets [2, 1]."
       metric: "Exact binary64 output."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_local_centering_uses_paired_training_means"
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy feature-wise arithmetic means of paired training matrices, applied as a fixed offset to held-out rows."
+      scenario: "Paired 8x11 and 12x14 calibration matrices with distinct nonlinear shifts, and held-out spectra."
+      output: "Entire held-out transformed spectra."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_paired_local_centering_numpy"
 bench:
   bench_id: "preprocessing.scatter.local_centering"
   registry_entry: null

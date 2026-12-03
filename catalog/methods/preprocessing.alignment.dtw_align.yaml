@@ -33,6 +33,14 @@ parity:
       output: "Exact reference plateau and interior values."
       metric: "Exact binary64 spectrum."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_dtw_recovers_a_zero_cost_plateau_warp"
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Exhaustive monotone paths for the absolute-intensity-distance DTW objective (https://doi.org/10.1016/j.aca.2013.03.048) with NumPy per-index averaging."
+      scenario: "Four query spectra on five- and six-channel grids with unique optimum on positive-cost matches."
+      output: "Entire held-out transformed spectra."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_dtw_exhaustive_absolute_distance"
 bench:
   bench_id: "preprocessing.alignment.dtw_align"
   registry_entry: null

@@ -33,6 +33,14 @@ parity:
       output: "Exact reference peak positions and amplitudes."
       metric: "Exact binary64 spectrum."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_icoshift_recovers_a_single_band_translation"
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "SciPy correlate implements the interval correlation objective of Savorani et al. (https://doi.org/10.1016/j.jmr.2009.11.012) with edge extension."
+      scenario: "Five 18-channel spectra with independent seven-channel intervals, a shorter tail interval, and shifts bounded to two channels."
+      output: "Entire held-out transformed spectra."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_interval_correlation_alignment_scipy"
 bench:
   bench_id: "preprocessing.alignment.icoshift_align"
   registry_entry: null

@@ -33,6 +33,14 @@ parity:
       output: "Recovery of the reference including edge features."
       metric: "Per-element absolute and relative tolerances of 1e-14 for floating-point evaluation."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_localized_msc_inverts_global_affine_scatter_in_overlapping_windows"
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy least squares independently solves each local multiplicative scatter correction with an intercept against the fitted training mean reference."
+      scenario: "Held-out nonlinear spectra, overlapping windows around each channel and shorter endpoint windows."
+      output: "Entire held-out transformed spectra."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_msc_windows_numpy"
 bench:
   bench_id: "preprocessing.scatter.localized_msc"
   registry_entry: null

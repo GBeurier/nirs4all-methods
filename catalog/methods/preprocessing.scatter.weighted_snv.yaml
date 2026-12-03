@@ -33,6 +33,14 @@ parity:
       output: "[-sqrt(3), 1/sqrt(3)] preserving row and feature order."
       metric: "Per-element absolute and relative tolerances of 1e-14 for floating-point evaluation."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_weighted_snv_respects_nonuniform_weights"
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy weighted mean and variance with the declared finite-channel ddof correction."
+      scenario: "Quadratically varying weights including zero, ddof 0 and 1, two calibration widths and held-out spectra."
+      output: "Entire held-out transformed spectra."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_weighted_snv_numpy"
 bench:
   bench_id: "preprocessing.scatter.weighted_snv"
   registry_entry: null

@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy pad and sliding_window_view with standard population variance in each centered window."
+      scenario: "Reflect, edge and constant padding with widths 3, 7 and 5, respectively, on two spectral widths."
+      output: "Entire held-out transformed spectra."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_local_snv_numpy"
 bench:
   bench_id: "preprocessing.scatter.local_snv"
   registry_entry: null

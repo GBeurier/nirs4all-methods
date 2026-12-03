@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "SciPy median_abs_deviation and NumPy medians, with zero-location median absolute deviations when centering is disabled."
+      scenario: "Two spectral widths, four centering and scaling flag combinations, a constant spectrum and a large isolated spike."
+      output: "Entire held-out transformed spectra."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_robust_snv_scipy"
 bench:
   bench_id: "preprocessing.scatter.robust_snv"
   registry_entry: null

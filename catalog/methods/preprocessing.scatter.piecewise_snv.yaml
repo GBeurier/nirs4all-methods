@@ -33,6 +33,14 @@ parity:
       output: "Exact [-1, 1, 1, -1, 0]."
       metric: "Exact binary64 values and shape."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_piecewise_snv_uses_independent_bands"
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy independent centering and standard deviation in each disjoint band, including the final short band."
+      scenario: "Two shapes, band widths 4 and 5, both ddof values, and a singleton band."
+      output: "Entire held-out transformed spectra."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_piecewise_snv_numpy"
 bench:
   bench_id: "preprocessing.scatter.piecewise_snv"
   registry_entry: null

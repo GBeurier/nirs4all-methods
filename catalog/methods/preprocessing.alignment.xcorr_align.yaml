@@ -33,6 +33,14 @@ parity:
       output: "Exact recovery of reference and refusal of wrong-width inputs."
       metric: "Exact output equality; exact SHAPE_MISMATCH status."
       test: "bindings/python/tests/test_catalog_linear_profiles.py:test_xcorr_realigns_unique_one_bin_shift"
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "SciPy correlate maximizes centered cross-correlation with explicit edge extension and bounded lag."
+      scenario: "Five 18-channel spectra with nonzero edge values and shifts bounded to two channels."
+      output: "Entire held-out transformed spectra."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_global_correlation_alignment_scipy"
 bench:
   bench_id: "preprocessing.alignment.xcorr_align"
   registry_entry: null

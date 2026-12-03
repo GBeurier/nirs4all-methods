@@ -20,6 +20,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "This variant uses a fitted absolute Pearson correlation to each spectrum's mean as its weighting rule. The Rabatel et al. VSN algorithm supplies motivation for variable weighting."
   fixtures: []
   divergence_id: null
   references: []
@@ -33,6 +36,14 @@ parity:
       output: "Held-out weighted centering and rescaling with normalized weights [4, 4, 1]/9."
       metric: "Per-element absolute and relative tolerances of 1e-14 for floating-point evaluation."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_vsn_retains_training_correlation_weights"
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "analytic_original"
+      reference: "NumPy correlation and weighted moments independently evaluate the shipped absolute-correlation weighting rule."
+      scenario: "Two training shapes with mixed correlation strengths and a constant column, held-out rows requiring the fitted weights."
+      output: "Entire held-out transformed spectra."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_vsn_correlation_weights_numpy"
 bench:
   bench_id: "preprocessing.scatter.vsn"
   registry_entry: null

@@ -16,6 +16,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The detector defines a fixed spectral-unit scoring protocol, including ambiguity thresholds and water-band cues. The exact protocol is qualified on cases with hand-calculated scores."
   fixtures: []
   divergence_id: null
   references: []
@@ -29,6 +32,22 @@ parity:
       output: "Signal type is UNKNOWN and confidence is bounded."
       metric: "Exact type enum and range check."
       test: "bindings/python/tests/test_catalog_linear_profiles.py:test_signal_type_heuristic_marks_centered_derivative_unavailable"
+    - id: "scoped_signal_score_v1"
+      operation: "detect"
+      kind: "analytic_original"
+      reference: "Hand-calculated class scores, normalized confidence and decision thresholds for the spectral-unit heuristic."
+      scenario: "Fractional and percent ranges, absorbance, mixed NaNs, all-NaN and centered data, and confidence-threshold suppression."
+      output: "Detected class and its confidence."
+      metric: "Exact class and absolute confidence tolerance 1e-12."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_signal_detector_scoring_contract"
+    - id: "water_band_scores_v1"
+      operation: "detect"
+      kind: "analytic_original"
+      reference: "Hand-calculated confidence for positive and negative departures from the local water-band mean."
+      scenario: "Two spectra on a 5 nm grid around 1450 nm, with one water-band peak or dip."
+      output: "Detected class and its confidence."
+      metric: "Exact class and absolute confidence tolerance 1e-12."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_signal_detector_water_band_cues"
 bench:
   bench_id: "utilities.signal_type_detector"
   registry_entry: null

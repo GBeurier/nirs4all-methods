@@ -1,0 +1,259 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Independent reference calculations for scoped preprocessing profiles."""
+
+from itertools import pairwise, product
+
+import numpy as np
+import pytest
+from n4m import roles
+from numpy.lib.stride_tricks import sliding_window_view
+from scipy.signal import correlate
+from scipy.stats import median_abs_deviation
+
+
+@pytest.fixture(params=[(8, 11), (12, 14)])
+def heldout(request):
+    rows, cols = request.param
+    rng = np.random.default_rng(411)
+    train = rng.normal(size=(rows, cols)) + np.linspace(-2, 2, cols)
+    x = rng.normal(size=(4, cols)) * np.arange(1, 5)[:, None] + train.mean(axis=0)
+    return train, x
+
+
+def _check(actual, expected):
+    np.testing.assert_allclose(actual, expected, rtol=2e-11, atol=2e-12)
+
+
+def test_paired_local_centering_numpy(heldout):
+    source, x = heldout
+    target = source * np.linspace(0.7, 1.4, x.shape[1]) + 0.3
+    target += np.sin(source)
+    model = roles.LocalCentering().fit(source, X_target=target)
+    _check(model.transform(x), x + target.mean(axis=0) - source.mean(axis=0))
+
+
+@pytest.mark.parametrize("ddof", [0, 1])
+def test_weighted_snv_numpy(heldout, ddof):
+    train, x = heldout
+    weights = np.linspace(0, 1, x.shape[1]) ** 2
+    centered = x - np.average(x, axis=1, weights=weights)[:, None]
+    variance = np.average(centered**2, axis=1, weights=weights)
+    variance *= x.shape[1] / (x.shape[1] - ddof)
+    model = roles.WeightedSNV(weights=weights, ddof=ddof).fit(train)
+    _check(model.transform(x), centered / np.sqrt(variance[:, None]))
+
+
+@pytest.mark.parametrize("window,pad", [(3, "reflect"), (7, "edge"), (5, "constant")])
+def test_local_snv_numpy(heldout, window, pad):
+    train, x = heldout
+    pad_width = ((0, 0), (window // 2, window // 2))
+    kwargs = {"constant_values": -0.75} if pad == "constant" else {}
+    windows = sliding_window_view(
+        np.pad(x, pad_width, mode=pad, **kwargs), window, axis=1
+    )
+    scale = windows.std(axis=-1)
+    model = roles.LSNV(window=window, pad_mode=pad, constant_value=-0.75).fit(train)
+    _check(model.transform(x), (x - windows.mean(axis=-1)) / scale)
+
+
+@pytest.mark.parametrize("center,scale", list(product([False, True], repeat=2)))
+def test_robust_snv_scipy(heldout, center, scale):
+    train, x = heldout
+    x[1, 3] = 100
+    x[2] = 2
+    expected = x - np.median(x, axis=1, keepdims=True) if center else x
+    if scale:
+        mad = (
+            median_abs_deviation(x, axis=1) if center else np.median(np.abs(x), axis=1)
+        )
+        expected = expected / np.where(mad == 0, 1, 1.37 * mad)[:, None]
+    model = roles.RNV(with_center=center, with_scale=scale, k=1.37).fit(train)
+    _check(model.transform(x), expected)
+
+
+@pytest.mark.parametrize("width,ddof", [(4, 0), (5, 1)])
+def test_piecewise_snv_numpy(heldout, width, ddof):
+    train, x = heldout
+    sections = np.split(x, np.arange(width, x.shape[1], width), axis=1)
+    result = []
+    for section in sections:
+        centered = section - section.mean(axis=1, keepdims=True)
+        local_ddof = ddof if section.shape[1] > ddof else 0
+        scale = np.maximum(section.std(axis=1, ddof=local_ddof, keepdims=True), 1e-6)
+        result.append(centered / scale)
+    model = roles.PiecewiseSNV(window_size=width, ddof=ddof).fit(train)
+    _check(model.transform(x), np.concatenate(result, axis=1))
+
+
+@pytest.mark.parametrize("localized", [False, True])
+def test_msc_windows_numpy(heldout, localized):
+    train, noise = heldout
+    reference = train.mean(axis=0)
+    x = 1.9 * reference + noise * 0.03 + np.arange(len(noise))[:, None]
+    width = 4
+    cols = x.shape[1]
+    constructor = roles.LocalizedMSC if localized else roles.PiecewiseMSC
+    expected = np.empty_like(x)
+    for channel in range(cols):
+        if localized:
+            lo, hi = max(0, channel - width // 2), min(cols, channel + width // 2 + 1)
+        else:
+            lo = channel // width * width
+            hi = min(cols, lo + width)
+        design = np.column_stack((reference[lo:hi], np.ones(hi - lo)))
+        slope, offset = np.linalg.lstsq(design, x[:, lo:hi].T, rcond=None)[0]
+        expected[:, channel] = (x[:, channel] - offset) / slope
+    model = constructor(window_size=width).fit(train)
+    _check(model.transform(x), expected)
+
+
+def test_vsn_correlation_weights_numpy(heldout):
+    train, x = heldout
+    train[:, 0] = 2.0
+    eps = 0.15
+    correlations = np.corrcoef(train[:, 1:].T, train.mean(axis=1))[:-1, -1]
+    weights = np.maximum(np.r_[0, np.abs(correlations)], eps)
+    centered = x - np.average(x, weights=weights, axis=1)[:, None]
+    variance = np.average(centered**2, weights=weights, axis=1)
+    model = roles.VariableSortingNormalization(eps=eps).fit(train)
+    _check(model.transform(x), centered / np.sqrt(np.maximum(variance, eps))[:, None])
+
+
+def _check_correlation_alignment_scipy(interval):
+    rng = np.random.default_rng(662)
+    reference = rng.normal(size=18) + 2.3
+    data = rng.normal(size=(5, 18)) + 0.8
+    width = interval or reference.size
+    expected = np.empty_like(data)
+    for start in range(0, len(reference), width):
+        segment = slice(start, start + width)
+        target = reference[segment]
+        for i, row in enumerate(data):
+            padded = np.pad(row[segment], 2, mode="edge")
+            scores = correlate(
+                padded, target - target.mean(), mode="valid", method="direct"
+            )
+            assert np.ptp(scores) > 0
+            offset = np.argmax(scores)
+            expected[i, segment] = padded[offset : offset + target.size]
+    if interval:
+        config = roles.IcoshiftAlignment(
+            reference=reference, interval_size=width, max_shift=2
+        )
+    else:
+        config = roles.CrossCorrelationAlignment(reference=reference, max_shift=2)
+    _check(config.fit(reference[None, :]).transform(data), expected)
+
+
+def test_global_correlation_alignment_scipy():
+    _check_correlation_alignment_scipy(interval=None)
+
+
+def test_interval_correlation_alignment_scipy():
+    _check_correlation_alignment_scipy(interval=7)
+
+
+@pytest.mark.parametrize(
+    "values,threshold,expected_type,confidence",
+    [
+        ([[0.2, 0.4, 0.5], [0.2, 0.4, np.nan]], 0.6, 0, 1.0 / 2.5),
+        ([[0.2, 0.4, 0.5], [0.2, 0.4, np.nan]], 0.3, 2, 1.0 / 2.5),
+        ([[20, 40, 50], [20, 40, 50]], 0.6, 3, 1.0 / 1.6),
+        ([[-0.1, 0.6, 1.5], [0.0, np.nan, 1.4]], 0.95, 1, 1.0),
+        ([[-2, 1, 1], [-3, 0, 3]], 0.95, 0, 0.9),
+        ([[np.nan, np.nan]], 0.7, 0, 0.0),
+    ],
+)
+def test_signal_detector_scoring_contract(values, threshold, expected_type, confidence):
+    result = roles.SignalTypeDetector(confidence_threshold=threshold).run(values)
+    assert result["signal_type"] == expected_type
+    assert result["confidence"] == pytest.approx(confidence, abs=1e-12, rel=0)
+
+
+def test_signal_detector_water_band_cues():
+    axis = 1400 + 5.0 * np.arange(21)
+    peak, dip = np.full((2, len(axis)), 0.4), np.full((2, len(axis)), 0.4)
+    peak[:, 10], dip[:, 10] = 0.5, 0.2
+    method = roles.SignalTypeDetector(confidence_threshold=0.3)
+    peak_result = method.run(peak, axis=axis)
+    dip_result = method.run(dip, axis=axis)
+    assert peak_result["signal_type"] == dip_result["signal_type"] == 2
+    assert peak_result["confidence"] == pytest.approx(0.98 / 2.52, abs=1e-12, rel=0)
+    assert dip_result["confidence"] == pytest.approx(1.04 / 1.66, abs=1e-12, rel=0)
+
+
+def _monotone_paths(width):
+    """Enumerate all admissible start-to-end paths for a small square grid."""
+    pending = [((0, 0),)]
+    while pending:
+        path = pending.pop()
+        i, j = path[-1]
+        if i == j == width - 1:
+            yield np.array(path)
+        else:
+            for di, dj in ((1, 0), (0, 1), (1, 1)):
+                if i + di < width and j + dj < width:
+                    pending.append((*path, (i + di, j + dj)))
+
+
+@pytest.mark.parametrize("width", [5, 6])
+def test_dtw_exhaustive_absolute_distance(width):
+    rng = np.random.default_rng(744)
+    reference = rng.normal(size=width)
+    data = rng.normal(size=(4, width))
+    expected = []
+    paths = list(_monotone_paths(width))
+    # Enumerating all paths gives the global optimum independently of the
+    # dynamic programming recurrence or its tie handling.
+    for row in data:
+        costs = [
+            np.abs(reference[path[:, 0]] - row[path[:, 1]]).sum() for path in paths
+        ]
+        best, second = np.argsort(costs)[:2]
+        assert costs[second] - costs[best] > 1e-10
+        i, j = paths[best].T
+        expected.append(np.bincount(i, weights=row[j]) / np.bincount(i))
+    model = roles.DynamicTimeWarpingAlignment(reference=reference).fit([reference])
+    _check(model.transform(data), expected)
+
+
+@pytest.mark.parametrize("n_segments,width,slack", [(2, 6, 2), (3, 5, 1), (4, 4, 1)])
+def test_cow_exhaustive_correlation(n_segments, width, slack):
+    rng = np.random.default_rng(410)
+    n = n_segments * width
+    reference = rng.normal(size=n)
+    data = rng.normal(size=(4, n))
+    widths = range(max(3, width - slack), width + slack + 1)
+    candidates = [
+        np.r_[0, np.cumsum(ws)]
+        for ws in product(widths, repeat=n_segments)
+        if sum(ws) == n
+    ]
+    target = reference.reshape(n_segments, width)
+    expected = []
+    for row in data:
+
+        def interpolated(row, boundaries):
+            return np.stack(
+                [
+                    np.interp(
+                        np.linspace(start, stop - 1, width),
+                        np.arange(start, stop),
+                        row[start:stop],
+                    )
+                    for start, stop in pairwise(boundaries)
+                ]
+            )
+
+        warped = [interpolated(row, cuts) for cuts in candidates]
+        scores = [
+            sum(np.corrcoef(ref, seg)[0, 1] for ref, seg in zip(target, option))
+            for option in warped
+        ]
+        best, second = np.argsort(scores)[-2:][::-1]
+        assert scores[best] - scores[second] > 1e-10
+        expected.append(warped[best].ravel())
+    model = roles.CorrelationOptimizedWarping(
+        reference=reference, interval_size=width, max_shift=slack
+    )
+    _check(model.fit([reference]).transform(data), expected)
