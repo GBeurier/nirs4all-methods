@@ -406,6 +406,34 @@ void run_interval_selection(n4m_context_t* context, Matrix& train, Matrix& targe
     write_column_mask(indices, count, train.cols, started);
 }
 
+void write_split(n4m_method_result_t* result, int64_t rows,
+                 std::chrono::steady_clock::time_point started) {
+    int32_t folds = 0;
+    check(n4m_method_result_get_n_folds(result, &folds), "n4m_method_result_get_n_folds");
+    if (folds != 1) {
+        throw Unsupported("This probe profile expects one train/test split");
+    }
+    const int64_t* train = nullptr;
+    const int64_t* test = nullptr;
+    int64_t n_train = 0;
+    int64_t n_test = 0;
+    const auto refusal = n4m_method_result_get_fold(result, folds, &train, &n_train, &test,
+                                                    &n_test);
+    if (refusal != N4M_ERR_INVALID_ARGUMENT) {
+        throw std::runtime_error("Splitter did not refuse an out-of-range fold");
+    }
+    check(n4m_method_result_get_fold(result, 0, &train, &n_train, &test, &n_test),
+          "n4m_method_result_get_fold");
+    if (n_train < 1 || n_test < 1 || n_train + n_test != rows) {
+        throw std::runtime_error("Split does not partition its input");
+    }
+    // Length prefix preserves the ordered train and test arrays in the probe response.
+    Matrix output{1, rows + 1, {static_cast<double>(n_train)}};
+    output.values.insert(output.values.end(), train, train + n_train);
+    output.values.insert(output.values.end(), test, test + n_test);
+    write_result(output, started);
+}
+
 using MatrixOperation = decltype(&n4m_estimator_transform);
 
 struct Operation {
@@ -430,6 +458,9 @@ Operation operation_for(const std::string& role) {
     }
     if (role == "selected_indices") {
         return {N4M_CAP_SELECTED_INDICES, nullptr, "n4m_estimator_selected_indices"};
+    }
+    if (role == "split") {
+        return {0, nullptr, "n4m_procedure_run"};
     }
     throw Unsupported("Unknown estimator role " + role);
 }
@@ -483,7 +514,8 @@ void run(const char* method_id, int threads, const std::string& role) {
     const bool augmenter = role == "transform" && (method.roles & N4M_ROLE_AUGMENTER) != 0;
     const bool sample_filter = role == "transform" &&
                                (method.capabilities & N4M_CAP_APPLY_MASK) != 0;
-    if ((!interval_scan && !augmenter && !sample_filter &&
+    const bool splitter = role == "split" && (method.roles & N4M_ROLE_SPLITTER) != 0;
+    if ((!interval_scan && !augmenter && !sample_filter && !splitter &&
          !(method.capabilities & operation.capability)) ||
         (output_axis && role != "transform")) {
         throw Unsupported(std::string("Method has no generic capability for ") + role);
@@ -548,8 +580,8 @@ void run(const char* method_id, int threads, const std::string& role) {
     fit.n_fold_ids = static_cast<int64_t>(fold_ids.size());
 
     const auto started = std::chrono::steady_clock::now();
-    if (augmenter) {
-        if (output_axis || !targets.values.empty()) {
+    if (augmenter || splitter) {
+        if (output_axis || (augmenter && !targets.values.empty())) {
             throw Unsupported("This augmentation probe profile expects spectra only");
         }
         n4m_method_result_t* raw_result = nullptr;
@@ -557,6 +589,10 @@ void run(const char* method_id, int threads, const std::string& role) {
               "n4m_procedure_run", context.get());
         const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)>
             result(raw_result, n4m_method_result_destroy);
+        if (splitter) {
+            write_split(result.get(), train.rows, started);
+            return;
+        }
         const double* values = nullptr;
         int64_t rows = 0;
         int64_t cols = 0;
