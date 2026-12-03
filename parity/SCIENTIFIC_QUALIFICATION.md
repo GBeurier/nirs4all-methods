@@ -7,6 +7,63 @@ independent held-out prediction, a replay of a frozen external output, or a
 native invariant. The registry sweep reports fit outputs. Predictive RMSE and
 its held-out sample/target counts appear in the separate prediction receipt.
 
+## SDK pipeline qualification
+
+Qualification keeps two execution modes. `out-n4a` exercises the native,
+binding and variant endpoints directly. `in-n4a` executes a recipe through a
+host SDK and retains its exact input, recipe, execution metadata and detailed
+results. A pass in either mode applies to that execution path. The SDK
+archive contains no fitted-state member.
+
+Generate the alternatives from one template per language. The template is a
+JSON recipe with a `language` and a `pipeline` array of nodes. Give the
+assembler the ID of the tested node and a JSON array with an `id`, a `role`
+and an `implementation` object for each alternative. For sequential recipes
+without node IDs, use the zero-based position of the tested node. The
+assembler keeps each node's links and leaves the other nodes unchanged.
+
+```sh
+python -m benchmarks.cross_binding.pipeline_qualification plan \
+  --template template.json --alternatives alternatives.json \
+  --tested-node learner --out planned-recipes.json
+```
+
+Execute the generated recipes with the SDK for the declared language, using
+the same materialized input and held-out sample IDs. The collector accepts a
+JSON file with a catalog `method_id` and a list of `cases`. Each case carries
+its `id`, the exact `inputs` grouped by `fit` and `evaluate`, and the
+executed `runs`. Each run carries the `mode`, `role`, resolved `runtime`,
+`recipe` and detailed `outputs`. Each output has a `name`, `sample_ids` and
+`values`, plus `axis` and `axis_unit` when needed. Record the observed
+runtime and implementation versions. Optional `metrics` and per-case
+`comparisons` come from the measurement producer.
+
+Collect the results with Node.js and the Core SDK module for the selected
+test cohort. Core verifies the archived members on read-back. The index
+includes both execution modes and links the SDK results to their archives.
+
+```sh
+python -m benchmarks.cross_binding.pipeline_qualification archive \
+  --results measured-runs.json --tested-node learner \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --out /tmp/qualification-pipelines
+```
+
+The JavaScript replay command refits a supported saved recipe with the
+public SDK and compares predictions by held-out sample ID. Additional
+reference archives must contain the same input bytes. A recipe written for
+another language needs an explicitly constructed SDK recipe for JavaScript.
+
+```sh
+node benchmarks/cross_binding/replay_pipeline_archive.mjs \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --methods-sdk "$N4M_WASM_MODULE" \
+  --archive "$WASM_RESULT" --reference "$R_RESULT" --tolerance 1e-8
+```
+
+This replay command covers single-output SDK prediction. The pilot also
+exercises spectral axes and detailed transform outputs through the Python
+SDK. Model-free transform replay in the DAG SDK and adapters for the rest
+of the catalog still need qualification.
+
 ## Reproduce the verifications
 
 Install the Python binding and the locked Python reference environment, and

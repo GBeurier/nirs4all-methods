@@ -1,0 +1,246 @@
+"""Build paired SDK recipes and collect measured pipeline comparison runs."""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import hashlib
+import json
+import re
+import subprocess
+from collections import defaultdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
+
+OWNER = "nirs4all-methods"
+MODES = {"in-n4a", "out-n4a"}
+NODE_STRUCTURE = ("id", "kind", "inputs")
+
+
+def write_json(path: Path, value: Any) -> None:
+    path.write_text(json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n",
+                    encoding="utf-8")
+
+
+def path_key(value: str) -> str:
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", value):
+        raise ValueError(f"Invalid filesystem identifier {value!r}")
+    return value
+
+
+def node_position(recipe: dict, tested_node: str) -> int:
+    pipeline = recipe["pipeline"]
+    matches = [
+        index for index, node in enumerate(pipeline)
+        if node.get("id") == tested_node
+    ]
+    if not matches and tested_node.isascii() and tested_node.isdecimal():
+        index = int(tested_node)
+        if index < len(pipeline) and all("id" not in node for node in pipeline):
+            return index
+    if len(matches) != 1:
+        raise ValueError(f"Expected one tested node {tested_node!r} in the recipe")
+    return matches[0]
+
+
+def recipe_alternatives(template: dict, tested_node: str, alternatives: list[dict]) -> list[dict]:
+    """Duplicate one language's recipe and replace only the tested implementation."""
+    if not template.get("language") or not alternatives:
+        raise ValueError("The plan requires a pipeline language and at least one alternative")
+    position = node_position(template, tested_node)
+    structure = {
+        key: template["pipeline"][position][key]
+        for key in NODE_STRUCTURE if key in template["pipeline"][position]
+    }
+    identifiers = set()
+    recipes = []
+    for variant in alternatives:
+        identifier = path_key(variant["id"])
+        if identifier in identifiers:
+            raise ValueError(f"Duplicate pipeline alternative {identifier!r}")
+        identifiers.add(identifier)
+        implementation = copy.deepcopy(variant["implementation"])
+        for key in NODE_STRUCTURE:
+            if key in implementation and (key not in structure or implementation[key] != structure[key]):
+                raise ValueError(f"Alternative {identifier!r} changes the tested node's {key}")
+        recipe = copy.deepcopy(template)
+        recipe["pipeline"][position] = {**implementation, **structure}
+        recipes.append({"id": identifier, "role": variant["role"], "recipe": recipe})
+    return recipes
+
+
+def graph_shape(recipe: dict, tested_node: str) -> dict:
+    position = node_position(recipe, tested_node)
+    graph = copy.deepcopy(recipe)
+    graph["pipeline"][position] = {
+        key: graph["pipeline"][position][key]
+        for key in NODE_STRUCTURE if key in graph["pipeline"][position]
+    }
+    return graph
+
+
+def output_axes(run: dict) -> dict:
+    """Identify spectral coordinates separately from row order and values."""
+    return {
+        output["name"]: (output.get("axis"), output.get("axis_unit"))
+        for output in run["outputs"]
+    }
+
+
+def verify_case(case: dict, tested_node: str) -> None:
+    """Check that saved runs share inputs, output identities and graph scope."""
+    expected = case["inputs"]["evaluate"]["sample_ids"]
+    fit_ids = case["inputs"]["fit"]["sample_ids"]
+    if not expected or len(set(expected)) != len(expected) or set(expected) & set(fit_ids):
+        raise ValueError(f"{case['id']}: invalid evaluation identities or fit/evaluation overlap")
+    if len(set(fit_ids)) != len(fit_ids):
+        raise ValueError(f"{case['id']}: duplicate fit identities")
+    if not case["runs"]:
+        raise ValueError(f"{case['id']}: no recorded runs")
+    scopes: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for run in case["runs"]:
+        mode, language = run["mode"], run["recipe"]["language"]
+        if mode not in MODES or not language:
+            raise ValueError(f"{case['id']}: unsupported execution mode or language")
+        scopes[mode, language].append(run)
+        names = set()
+        for output in run["outputs"]:
+            name, ids, values = output["name"], output["sample_ids"], output["values"]
+            if name in names or len(ids) != len(values) or len(set(ids)) != len(ids) or set(ids) != set(expected):
+                raise ValueError(f"{case['id']}/{mode}/{run['role']}: invalid {name!r} outputs")
+            names.add(name)
+        if not names:
+            raise ValueError(f"{case['id']}/{mode}/{run['role']}: missing detailed outputs")
+    for (mode, language), runs in scopes.items():
+        first = graph_shape(runs[0]["recipe"], tested_node)
+        if any(graph_shape(run["recipe"], tested_node) != first for run in runs[1:]):
+            raise ValueError(f"{case['id']}/{mode}/{language}: recipe differs outside {tested_node!r}")
+        axes = output_axes(runs[0])
+        if any(output_axes(run) != axes for run in runs[1:]):
+            raise ValueError(f"{case['id']}/{mode}/{language}: result names, axes or axis units differ")
+
+
+def archive_members(directory: Path, method: str, case: dict, run: dict, route: str) -> list[dict]:
+    directory.mkdir(parents=True)
+    records = {
+        "dataset": case["inputs"],
+        "recipe": run["recipe"],
+        "run": {
+            "method": method, "scenario": case["id"], "mode": run["mode"],
+            "role": run["role"], "runtime": run["runtime"],
+        },
+        "result": {"outputs": run["outputs"], "metrics": run.get("metrics", {})},
+    }
+    members, artifacts = [], []
+    for kind, record in records.items():
+        member = f"{kind}.json"
+        source = directory / member
+        write_json(source, record)
+        data = source.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        content = f"{OWNER}.pipeline-qualification.{kind}"
+        members.append({"path": member, "byte_length": len(data), "sha256": digest})
+        artifacts.append({
+            "id": kind, "kind": kind, "owner": OWNER,
+            "content_type": {"id": content, "version": 1},
+            "identity": {
+                "owner": OWNER, "schema": content, "schema_version": 1,
+                "fingerprint_profile": "sha256.raw.v1", "fingerprint": digest,
+            },
+            "storage": {"kind": "embedded", "root_member": member, "member_paths": [member]},
+            "requirements": None,
+        })
+    write_json(directory / "manifest.json", {
+        "schema": "nirs4all.n4a.container.v1", "schema_version": 1,
+        "minimum_reader_version": 1, "container_id": f"{method}:{case['id']}:{route}",
+        "physical_profile": "zip-stored.v1", "required_features": [],
+        "members": members, "artifacts": artifacts, "links": [], "entrypoints": [],
+    })
+    return members
+
+
+def collect(results: dict, tested_node: str, output: Path, sdk: Path, node: str) -> None:
+    """Verify SDK results and store recipe, inputs and observations with Core."""
+    method = path_key(results["method_id"])
+    if output.exists():
+        raise FileExistsError(output)
+    cases = results["cases"]
+    if not cases or len({case["id"] for case in cases}) != len(cases):
+        raise ValueError("Expected distinct scenario IDs")
+    with TemporaryDirectory(prefix="pipeline-qualification-", dir=output.parent) as temp:
+        stage = Path(temp)
+        published = stage / "output"
+        jobs = []
+        index = []
+        for case in cases:
+            verify_case(case, tested_node)
+            scenario = path_key(case["id"])
+            routes = []
+            identifiers = set()
+            for run in case["runs"]:
+                route = path_key(run.get("id", f"{run['recipe']['language']}-{run['role']}"))
+                mode = run["mode"]
+                if (mode, route) in identifiers:
+                    raise ValueError(f"{scenario}/{mode}: duplicate route {route!r}")
+                identifiers.add((mode, route))
+                recorded = {"id": route, "mode": mode, "role": run["role"], "runtime": run["runtime"]}
+                if mode == "in-n4a":
+                    location = Path(scenario) / f"{route}.n4a"
+                    directory = stage / scenario / route
+                    members = archive_members(directory, method, case, run, route)
+                    jobs.append({
+                        "manifest": str(directory / "manifest.json"),
+                        "members": [
+                            {"path": member["path"], "file": str(directory / member["path"])}
+                            for member in members
+                        ],
+                        "output": str(published / location),
+                        "receipt": str(published / location.with_suffix(".receipt.json")),
+                    })
+                    recorded["archive"] = location.as_posix()
+                else:
+                    # Direct runs retain their own execution mode and detailed outputs.
+                    recorded.update(recipe=run["recipe"], outputs=run["outputs"], metrics=run.get("metrics", {}))
+                routes.append(recorded)
+            index.append({"id": scenario, "runs": routes, "comparisons": case.get("comparisons", [])})
+        if not jobs:
+            raise ValueError("No pipeline runs to archive")
+        script = Path(__file__).with_name("pipeline_archive.mjs")
+        job_file = stage / "jobs.json"
+        write_json(job_file, jobs)
+        subprocess.run([node, str(script), str(sdk.resolve()), str(job_file)], check=True)
+        write_json(published / "comparison-index.json", {"method_id": method, "cases": index})
+        if output.exists():
+            raise FileExistsError(output)
+        published.rename(output)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    plan = commands.add_parser("plan", help="Replace a single pipeline node per alternative")
+    plan.add_argument("--template", required=True, type=Path)
+    plan.add_argument("--alternatives", required=True, type=Path)
+    archive = commands.add_parser("archive", help="Collect both modes and archive pipeline results")
+    archive.add_argument("--results", required=True, type=Path)
+    archive.add_argument("--core-sdk", required=True, type=Path, help="Local nirs4all JS SDK entry module")
+    archive.add_argument("--node", default="node", help="Node.js executable")
+    for command in (plan, archive):
+        command.add_argument("--tested-node", required=True)
+        command.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    if args.command == "plan":
+        recipes = recipe_alternatives(
+            json.loads(args.template.read_bytes()), args.tested_node,
+            json.loads(args.alternatives.read_bytes()),
+        )
+        with args.out.open("x", encoding="utf-8") as file:
+            json.dump(recipes, file, ensure_ascii=False, allow_nan=False, indent=2)
+            file.write("\n")
+    else:
+        collect(json.loads(args.results.read_bytes()), args.tested_node, args.out, args.core_sdk, args.node)
+
+
+if __name__ == "__main__":
+    main()
