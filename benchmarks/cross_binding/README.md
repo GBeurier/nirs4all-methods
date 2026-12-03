@@ -1241,3 +1241,10 @@ calibration row agrees between fit and apply.
 The archived recipe explicitly identifies the qualification controller,
 and the result contains all held-out values in their observed SDK order.
 Use this driver's `--replay` option to rerun both archived alternatives.
+
+Use `--axis-only` with that driver to qualify nanometre and wavenumber
+conversion, with and without density scaling, against Astropy. Set
+`N4M_ASTROPY_PYTHON` to an interpreter containing Astropy if needed. The
+qualification controller forwards the owner's fitted axis to SDK headers.
+Archives preserve the raw owner and reference coordinates as well as the
+common 12-significant-digit coordinates observed in the SDK dataset.

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import subprocess
 import sys
 import warnings
 from collections import defaultdict
@@ -41,6 +43,7 @@ from benchmarks.cross_binding.spectral_live_evidence import transfer_cases
 
 PAIRED = "qualification_paired_calibration"
 EXTERNAL = "qualification_external_parameter"
+AXIS_CONVERSION = "qualification_axis_conversion"
 
 
 class TransferReference:
@@ -150,6 +153,69 @@ class ExternalParameterReference:
         return X - np.outer(d - self.center_, self.coefficients_)
 
 
+_ASTROPY_SCRIPT = """
+from importlib.metadata import version
+import json
+import sys
+import astropy.units as u
+from astropy.constants import c
+import numpy as np
+
+record = json.load(sys.stdin)
+units = {"nm": u.nm, "cm-1": u.cm**-1}
+source, target = record["source_unit"], record["target_unit"]
+source_unit, target_unit = units[source], units[target]
+in_axis = np.array(record["axis"]) * source_unit
+out_axis = in_axis.to_value(target_unit, equivalencies=u.spectral())
+scale = np.ones(len(in_axis))
+if record["spectral_density"]:
+    flux = u.W / u.m**2
+    physical_flux = scale * flux / source_unit
+    equivalency = u.spectral_density(in_axis)
+    c_cm = c.to(u.cm / u.s)
+    if source == "cm-1":
+        physical_flux = (physical_flux / c_cm).to(flux / u.Hz)
+    if target == "cm-1":
+        physical_flux = physical_flux.to(flux / u.Hz, equivalencies=equivalency) * c_cm
+    scale = physical_flux.to_value(flux / target_unit, equivalencies=equivalency)
+order = np.argsort(out_axis)
+print(json.dumps({
+    "axis": out_axis[order].tolist(), "columns": order.tolist(),
+    "scale": scale.tolist(), "astropy": version("astropy"),
+}))
+"""
+
+
+class AstropyAxisReference:
+    """Compute physical conversion and optional density scaling with Astropy."""
+
+    def __init__(self, source_unit, target_unit, spectral_density):
+        self.source_unit = source_unit
+        self.target_unit = target_unit
+        self.spectral_density = spectral_density
+
+    def fit(self, X, *, axis):
+        python = os.environ.get("N4M_ASTROPY_PYTHON", sys.executable)
+        self.fit_result_ = json.loads(
+            subprocess.check_output(
+                [python, "-c", _ASTROPY_SCRIPT],
+                text=True,
+                input=json.dumps(
+                    {
+                        "axis": axis.tolist(),
+                        "source_unit": self.source_unit,
+                        "target_unit": self.target_unit,
+                        "spectral_density": self.spectral_density,
+                    }
+                ),
+            )
+        )
+        return self
+
+    def transform(self, X):
+        return (X * self.fit_result_["scale"])[:, self.fit_result_["columns"]]
+
+
 def aligned_values(ids, block, value_key):
     keys = block["source_sample_ids"]
     values = np.asarray(block[value_key], dtype=np.float64)
@@ -165,9 +231,11 @@ def aligned_values(ids, block, value_key):
 class QualificationDomainController(OperatorController):
     """Feed explicit, identity-aligned auxiliary inputs to a tested transform."""
 
+    raw_axis = None
+
     @classmethod
     def matches(cls, step, operator, keyword):
-        return keyword in {PAIRED, EXTERNAL}
+        return keyword in {PAIRED, EXTERNAL, AXIS_CONVERSION}
 
     @classmethod
     def use_multi_source(cls):
@@ -211,6 +279,23 @@ class QualificationDomainController(OperatorController):
             if target.shape != fit.shape:
                 raise ValueError("Paired calibration spectra must share shape")
             corrected = estimator.fit(fit, X_target=target).transform(source)
+        elif step_info.keyword == AXIS_CONVERSION:
+            params = step["params"]
+            unit = dataset.header_unit(0)
+            if unit != params["source_unit"]:
+                raise ValueError(
+                    f"Expected fitted input axis unit {params['source_unit']}, got {unit}"
+                )
+            axis = dataset.float_headers(0)
+            corrected = estimator.fit(fit, axis=axis).transform(source)
+            target_axis = np.asarray(
+                estimator.fit_result_["axis"], dtype=np.float64
+            ).ravel()
+            if target_axis.shape != axis.shape or not np.all(np.diff(target_axis) > 0):
+                raise ValueError(
+                    "Axis conversion must emit ascending physical coordinates of the fitted width"
+                )
+            type(self).raw_axis = target_axis.tolist()
         else:
             d_fit = aligned_values(fit_ids, config["calibration_d"], "values")
             d_all = aligned_values(all_ids, config["all_d"], "values")
@@ -228,6 +313,13 @@ class QualificationDomainController(OperatorController):
             )
         processing = dataset.features_processings(0)
         dataset.replace_features(processing, corrected, processing, source=0)
+        if step_info.keyword == AXIS_CONVERSION:
+            # Follow the SDK resampler's header update, retaining the raw fitted
+            # coordinates separately and using a common display precision.
+            headers = [f"{value:.12g}" for value in target_axis]
+            dataset._features.sources[0].set_headers(
+                headers, unit=params["target_unit"]
+            )
         return context, None
 
 
@@ -239,10 +331,12 @@ PAIRED_METHODS = {
     "preprocessing.baselines.saps": roles.ScoreAugmentedProjectionStandardization,
     "models.transfer.ds": roles.DS,
     "models.transfer.pds": roles.PDS,
+    "preprocessing.resampling.axis_unit_conversion": roles.AxisUnitConversion,
 }
 REFERENCE_FACTORIES = {
     "sklearn.linear_model (paired transfer)": TransferReference,
     "numpy.mean (paired local centering)": CenteringReference,
+    "astropy.units.spectral (physical axis conversion)": AstropyAxisReference,
     "sklearn.linear_model (external-parameter regression)": ExternalParameterReference,
 }
 
@@ -270,9 +364,12 @@ def sdk_run(scenario, inputs, recipe):
             "calibration_d": inputs["calibration_d"],
             "all_d": inputs["all_d"],
         }
+    elif route == AXIS_CONVERSION:
+        config = {"step": step}
     else:
         raise ValueError(f"Unknown SDK qualification controller {route}")
     CaptureSpectra.captured = None
+    QualificationDomainController.raw_axis = None
     with (
         TemporaryDirectory() as work,
         warnings.catch_warnings(record=True) as caught,
@@ -301,11 +398,17 @@ def sdk_run(scenario, inputs, recipe):
             "The explicit SDK legacy route did not capture held-out spectra"
         )
     result = CaptureSpectra.captured
-    if (
-        result["sample_ids"] != inputs["evaluate"]["sample_ids"]
-        or result["axis"] != inputs["evaluate"]["axis"]
+    if route == AXIS_CONVERSION:
+        raw = QualificationDomainController.raw_axis
+        if raw is None or result["axis_unit"] != step["params"]["target_unit"]:
+            raise ValueError("Missing or unusable SDK output axis")
+        result["raw_fitted_axis"] = raw
+    elif (
+        result["axis"] != inputs["evaluate"]["axis"]
         or result["axis_unit"] != inputs["evaluate"]["axis_unit"]
     ):
+        raise ValueError("SDK correction changed held-out coordinates")
+    if result["sample_ids"] != inputs["evaluate"]["sample_ids"]:
         raise ValueError("SDK correction changed held-out identities or coordinates")
     return result, receipts[0], elapsed
 
@@ -436,10 +539,45 @@ def epo_cases():
         )
 
 
-def collect_campaign(out, core_sdk, node):
+def axis_conversion_cases():
+    rng = np.random.default_rng(20261203)
+    fit = rng.uniform(0.1, 0.9, size=(12, 5))
+    evaluation = rng.uniform(0.1, 0.9, size=(4, 5))
+    method = "preprocessing.resampling.axis_unit_conversion"
+    source_axes = {
+        "nm": [975.0, 1200.0, 1640.0, 2115.0, 2450.0],
+        "cm-1": [4100.0, 4800.0, 5900.0, 6900.0, 8050.0],
+    }
+    for source, target in (("nm", "cm-1"), ("cm-1", "nm")):
+        for density in (False, True):
+            name = f"{source}-to-{target}-density-{str(density).lower()}"
+            inputs = observations(name, fit, evaluation)
+            for block in inputs.values():
+                block.update(axis=source_axes[source], axis_unit=source)
+            params = {
+                "source_unit": source,
+                "target_unit": target,
+                "spectral_density": density,
+            }
+            yield (
+                method,
+                name,
+                AXIS_CONVERSION,
+                inputs,
+                "astropy.units.spectral (physical axis conversion)",
+                params,
+                "n4m.roles.AxisUnitConversion",
+                params,
+            )
+
+
+def collect_campaign(out, core_sdk, node, *, axis_only):
     out.mkdir(parents=True, exist_ok=False)
     native, sdk = runtime_versions(Path(library_path()).resolve())
     by_method = defaultdict(list)
+    witnesses = (
+        axis_conversion_cases() if axis_only else [*paired_cases(), *epo_cases()]
+    )
     for (
         method,
         name,
@@ -449,7 +587,7 @@ def collect_campaign(out, core_sdk, node):
         donor_params,
         binding,
         binding_params,
-    ) in [*paired_cases(), *epo_cases()]:
+    ) in witnesses:
         template = {
             "language": "Python",
             "engine": "legacy",
@@ -481,11 +619,21 @@ def collect_campaign(out, core_sdk, node):
         runs = []
         for recipe in planned:
             result, receipt, elapsed = sdk_run(name, inputs, recipe["recipe"])
-            versions = (
-                native
-                if recipe["role"] == "binding"
-                else {"scikit_learn": version("scikit-learn")}
-            )
+            if recipe["role"] == "binding":
+                versions = native
+            elif controller == AXIS_CONVERSION:
+                python = os.environ.get("N4M_ASTROPY_PYTHON", sys.executable)
+                actual = subprocess.check_output(
+                    [
+                        python,
+                        "-c",
+                        "from importlib.metadata import version;print(version('astropy'))",
+                    ],
+                    text=True,
+                ).strip()
+                versions = {"astropy": actual}
+            else:
+                versions = {"scikit_learn": version("scikit-learn")}
             runs.append(
                 {
                     **recipe,
@@ -505,11 +653,33 @@ def collect_campaign(out, core_sdk, node):
             5e-7,
             record_failure=True,
         )
-        check["basis_note"] = (
-            "Both Python SDK recipes explicitly join only calibration rows to the separate target domain."
-            if controller == PAIRED
-            else "Both Python SDK recipes fit with calibration d and apply using the measured d for each sample."
-        )
+        if controller == AXIS_CONVERSION:
+            np.testing.assert_allclose(
+                result["raw_fitted_axis"],
+                reference["raw_fitted_axis"],
+                rtol=2e-15,
+                atol=0,
+            )
+            check["max_raw_axis_error"] = float(
+                np.max(
+                    np.abs(
+                        np.asarray(result["raw_fitted_axis"])
+                        - reference["raw_fitted_axis"]
+                    )
+                )
+            )
+            check["basis_note"] = (
+                "The SDK qualification controller publishes the fitted physical coordinates in the new unit. "
+                "Raw axes are retained and compared within 2e-15 relative tolerance; SDK headers use 12 significant digits."
+            )
+        elif controller == PAIRED:
+            check["basis_note"] = (
+                "Both Python SDK recipes explicitly join only calibration rows to the separate target domain."
+            )
+        else:
+            check["basis_note"] = (
+                "Both Python SDK recipes fit with calibration d and apply using the measured d for each sample."
+            )
         by_method[method].append(
             {"id": name, "inputs": inputs, "runs": runs, "comparisons": [check]}
         )
@@ -530,6 +700,7 @@ def main():
     operation.add_argument("--replay", type=Path, action="append")
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
+    parser.add_argument("--axis-only", action="store_true")
     args = parser.parse_args()
     if args.replay:
         report = []
@@ -540,6 +711,8 @@ def main():
                 run["scenario"], contents["dataset"], contents["recipe"]
             )
             (saved,) = contents["result"]["outputs"]
+            if result.get("raw_fitted_axis") != saved.get("raw_fitted_axis"):
+                raise ValueError("Replayed raw fitted axis differs")
             report.append(
                 {
                     "method": run["method"],
@@ -551,7 +724,7 @@ def main():
             )
         print(json.dumps(report, indent=2))
     else:
-        collect_campaign(args.out, args.core_sdk, args.node)
+        collect_campaign(args.out, args.core_sdk, args.node, axis_only=args.axis_only)
 
 
 if __name__ == "__main__":

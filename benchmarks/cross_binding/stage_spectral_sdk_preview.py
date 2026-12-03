@@ -21,6 +21,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.parity_timing._comparator import align_outputs, reference_parity, rmse
 
 REFERENCE_PACKAGES = {
+    "astropy": ("Astropy", "astropy"),
     "numpy": ("NumPy", "numpy"),
     "octave": ("Authors’ BEADS toolbox", "beads_toolbox"),
     "pybaselines": ("pybaselines", "pybaselines"),
@@ -105,6 +106,12 @@ def spectral_pair(directory, method, case, sdk, node):
             item for item in comparisons
             if (item.get("left"), item.get("right")) == ("python-binding", "python-reference")
         )
+    if "raw_fitted_axis" in left or "raw_fitted_axis" in right:
+        raw = list(zip(left["raw_fitted_axis"], right["raw_fitted_axis"], strict=True))
+        if (len(raw) != len(left["axis"]) or
+                any(not math.isclose(a, b, rel_tol=2e-15, abs_tol=0) for a, b in raw) or
+                max(abs(a - b) for a, b in raw) != comparison["max_raw_axis_error"]):
+            raise ValueError(f"{method}/{identifier}: invalid fitted-axis comparison")
     if comparison["rtol"] != 0:
         raise ValueError(f"{method}/{identifier}: unsupported absolute comparison profile")
     difference = max(abs(a - b) for row_a, row_b in zip(left["values"], right["values"], strict=True)
