@@ -274,7 +274,6 @@ def test_truth_source_snapshot_is_complete_and_host_independent() -> None:
     ).hexdigest()
     assert set(snapshot) == registry_names
     assert set(snapshot) == set(lock_by_name)
-    assert sum(len(sources) for sources in snapshot.values()) == 80
     assert TRUTH_SOURCES_JSON.is_file()
 
     required = {
@@ -294,6 +293,7 @@ def test_truth_source_snapshot_is_complete_and_host_independent() -> None:
             expected_roles.add("python")
         if lock_record["has_r_reference"]:
             expected_roles.add("r")
+        assert len(sources) == len(expected_roles)
         assert set(meta["role"] for meta in sources.values()) == expected_roles
         assert bool(sources) is not lock_record["paper_only"]
         for cid, metadata in sources.items():

@@ -60,7 +60,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_onpls`** (python · python) — `OnPLS` github tomlof/OnPLS · strict (rmse_rel ≤ 1e-06) — Python `OnPLS` (Löfstedt & Trygg 2011). Vendored from GitHub because R `multiblock 0.8.10` lacks `onpls`. Both impls return the joint-component reconstruction X̂_0.
+- 📐 **`ref.python_onpls`** (python · python) — `OnPLS` 0.0.1 · strict (rmse_rel ≤ 1e-06) — Vendored Python `OnPLS` (Löfstedt & Trygg 2011), with NumPy compatibility fixes. Both implementations return the joint-component reconstruction X̂_0.
 
 :::
 
