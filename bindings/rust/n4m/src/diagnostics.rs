@@ -62,6 +62,130 @@ pub fn holm_adjust(ctx: &Context, p_values: &[f64]) -> Result<Vec<f64>, Error> {
     Ok(result)
 }
 
+/// Native condensed-tree cluster selection policy.
+#[repr(i32)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HdbscanSelection {
+    ExcessOfMass = 0,
+    Leaf = 1,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct HdbscanOptions {
+    pub min_cluster_size: i64,
+    /// Includes the sample itself, as in scikit-learn.
+    pub min_samples: i64,
+    pub selection: HdbscanSelection,
+    pub allow_single_cluster: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct HdbscanTreeNode {
+    /// Zero-based index of the parent, or -1 for the root.
+    pub parent: i64,
+    pub size: i64,
+    /// Zero-based selected cluster or -1 for an unselected node.
+    pub label: i64,
+    pub lambda_birth: f64,
+    pub lambda_death: f64,
+    pub stability: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct HdbscanResult {
+    /// Sample-order labels. Noise has label -1.
+    pub labels: Vec<i64>,
+    /// Relative cluster membership strength in sample order.
+    pub membership: Vec<f64>,
+    /// GLOSH outlier scores. Undefined values retain the native NaN.
+    pub outlier_scores: Vec<f64>,
+    /// Persistence indexed by the nonnegative cluster label.
+    pub persistence: Vec<f64>,
+    /// Native condensed tree in parent-before-child order.
+    pub tree: Vec<HdbscanTreeNode>,
+}
+
+/// Fit Euclidean HDBSCAN through the native owner, including its condensed tree.
+pub fn hdbscan(
+    ctx: &Context,
+    x: MatrixRef<'_>,
+    options: HdbscanOptions,
+) -> Result<HdbscanResult, Error> {
+    let n = x.rows();
+    if n < 2 || x.cols() == 0 {
+        return Err(invalid("HDBSCAN needs at least two rows and one column"));
+    }
+    // Before reserving caller-owned output buffers, enforce the native
+    // distance-product limit. MatrixRef dimensions already fit i64.
+    if (n as u128) * (n as u128) > 2_500_000_000_u128 / (x.cols() as u128) {
+        return Err(Error {
+            kind: ErrorKind::Unsupported,
+            status: 10,
+            message: "HDBSCAN exceeds the native distance-product limit".into(),
+        });
+    }
+    let mut labels = vec![0; n];
+    let mut membership = vec![0.0; n];
+    let mut outlier_scores = vec![0.0; n];
+    let mut persistence = vec![0.0; n];
+    let mut parent = vec![0; n];
+    let mut size = vec![0; n];
+    let mut tree_label = vec![0; n];
+    let mut birth = vec![0.0; n];
+    let mut death = vec![0.0; n];
+    let mut stability = vec![0.0; n];
+    let (mut n_clusters, mut n_tree_nodes) = (0, 0);
+    check(
+        unsafe {
+            n4m_cluster_hdbscan(
+                ctx.ptr(),
+                &x.raw(),
+                options.min_cluster_size,
+                options.min_samples,
+                options.selection as i32,
+                i32::from(options.allow_single_cluster),
+                labels.as_mut_ptr(),
+                membership.as_mut_ptr(),
+                outlier_scores.as_mut_ptr(),
+                &mut n_clusters,
+                persistence.as_mut_ptr(),
+                &mut n_tree_nodes,
+                parent.as_mut_ptr(),
+                size.as_mut_ptr(),
+                tree_label.as_mut_ptr(),
+                birth.as_mut_ptr(),
+                death.as_mut_ptr(),
+                stability.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    let count = |value, minimum| {
+        usize::try_from(value)
+            .ok()
+            .filter(|count| (minimum..=n).contains(count))
+            .ok_or_else(|| corrupt("native HDBSCAN returned an invalid buffer length"))
+    };
+    persistence.truncate(count(n_clusters, 0)?);
+    let tree = (0..count(n_tree_nodes, 1)?)
+        .map(|i| HdbscanTreeNode {
+            parent: parent[i],
+            size: size[i],
+            label: tree_label[i],
+            lambda_birth: birth[i],
+            lambda_death: death[i],
+            stability: stability[i],
+        })
+        .collect();
+    Ok(HdbscanResult {
+        labels,
+        membership,
+        outlier_scores,
+        persistence,
+        tree,
+    })
+}
+
 /// Overlap between two clusterings. Intersections have the same row-major
 /// layout as the Jaccard matrix.
 #[derive(Debug)]

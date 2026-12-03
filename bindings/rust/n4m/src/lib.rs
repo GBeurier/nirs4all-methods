@@ -444,6 +444,26 @@ extern "C" {
         n: i64,
         scores: *mut f64,
     ) -> i32;
+    fn n4m_cluster_hdbscan(
+        ctx: *mut ContextRaw,
+        input: *const MatrixView,
+        min_cluster_size: i64,
+        min_samples: i64,
+        selection_method: i32,
+        allow_single_cluster: i32,
+        labels: *mut i64,
+        membership: *mut f64,
+        outlier_scores: *mut f64,
+        n_clusters: *mut i64,
+        persistence: *mut f64,
+        n_tree_nodes: *mut i64,
+        tree_parent: *mut i64,
+        tree_size: *mut i64,
+        tree_label: *mut i64,
+        tree_lambda_birth: *mut f64,
+        tree_lambda_death: *mut f64,
+        tree_stability: *mut f64,
+    ) -> i32;
     fn n4m_cluster_jaccard_matrix(
         ctx: *mut ContextRaw,
         labels_a: *const i64,
