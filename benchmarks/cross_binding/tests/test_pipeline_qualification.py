@@ -9,6 +9,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     recipe_alternatives,
     verify_case,
 )
+from benchmarks.cross_binding.stage_spectral_sdk_preview import verify_prediction_pair
 
 
 def recipe():
@@ -19,6 +20,29 @@ def recipe():
             {"id": "fit", "kind": "model", "inputs": ["spectra"], "call": "pls::plsr"},
         ],
     }
+
+
+def test_staged_prediction_verdict_is_replayed_from_core_results(tmp_path, monkeypatch):
+    def read_prediction(path, *_args):
+        native = path.name == "native.n4a"
+        return {
+            "run": {"method": "model", "scenario": "case", "role": "binding" if native else "reference"},
+            "datasetSha256": "same dataset",
+            "dataset": {"evaluate": {"sample_ids": ["sample"], "y": [3.0]}},
+            "result": {"outputs": [{"name": "prediction", "sample_ids": ["sample"],
+                                    "values": [2.0 if native else 3.0]}]},
+        }
+
+    monkeypatch.setattr("benchmarks.cross_binding.stage_spectral_sdk_preview.read_archive", read_prediction)
+    case = {"id": "case", "native": "model/case/native.n4a", "reference": "model/case/reference.n4a",
+            "tolerance": 0.1, "comparison": {"metric": "max_abs", "tolerance": 0.1,
+                                              "value": 1.0, "max_absolute_difference": 1.0, "status": "fail"}}
+    scenario = {"native": {"referenceCheck": "fail", "referenceDelta": {"value": 1.0, "tolerance": 0.1}},
+                "reference": {}}
+    verify_prediction_pair(tmp_path, "model", case, scenario, tmp_path, "node")
+    scenario["native"]["referenceCheck"] = "pass"
+    with pytest.raises(ValueError, match="verdict or measurements do not match"):
+        verify_prediction_pair(tmp_path, "model", case, scenario, tmp_path, "node")
 
 
 def test_alternative_changes_only_the_tested_node():

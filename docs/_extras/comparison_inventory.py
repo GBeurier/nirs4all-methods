@@ -95,6 +95,16 @@ def _measurement_led(checks, label):
     return _led("pending", f"{label} · measurements unavailable or incomplete")
 
 
+def _sdk_qualification_led(checks, label):
+    comparisons = [check for check in checks if check != "informational"]
+    result = _measurement_led(comparisons or checks, label)
+    caveats = len(checks) - len(comparisons)
+    if caveats and comparisons:
+        caption = "comparison" if caveats == 1 else "comparisons"
+        result["detail"] += f" · {caveats} additional {caption} with scientific caveats"
+    return result
+
+
 def _matrix_cells(method, report):
     native = method.get("scenarios", ())
     direct = [(case, row) for case in native for row in (case.get("native") or {}, *case.get("variants", ()))
@@ -128,16 +138,13 @@ def _matrix_cells(method, report):
             cells[f"{prefix}third_party"] = _led("caveat", f"{scope} external warning · different protocols")
         cells[f"{prefix}variants"] = _measurement_led(variants, f"{scope} CPU variants")
     sdk = [(case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")]
-    cells["n4a"] = _measurement_led(sdk, "Recorded SDK scenarios")
-    cells["sdk_reference"] = _measurement_led(
-        [(case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")],
-        "Independent SDK reference",
-    )
+    cells["n4a"] = _sdk_qualification_led(sdk, "Recorded SDK scenarios")
+    cells["sdk_reference"] = _sdk_qualification_led(sdk, "Independent SDK reference")
     for route, language in (("sdk_python", "Python"), ("sdk_r", "R"), ("sdk_wasm", "JavaScript")):
         checks = [row.get("nativeCheck") or row.get("referenceCheck") for case in pipeline
                   for row in [case.get("native") or {}, *case.get("variants", ())]
                   if row.get("language") == language]
-        cells[route] = _measurement_led(checks, f"{language} SDK")
+        cells[route] = _sdk_qualification_led(checks, f"{language} SDK")
     return cells
 
 

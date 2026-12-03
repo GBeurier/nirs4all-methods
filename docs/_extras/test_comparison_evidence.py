@@ -396,6 +396,20 @@ def test_inventory_links_the_failing_sdk_scenario_without_changing_the_native_ve
     assert row["sdk_first_failure"] == "./pipeline-replay.html?method=preprocessing.baselines.airpls&scenario=tall%2Fnormal"
 
 
+def test_inventory_keeps_pass_beside_sdk_scientific_caveat():
+    from comparison_inventory import validation_inventory
+
+    reference = {"name": "sklearn"}
+    method = {"name": "Grouped split", "id": "splitters.grouped", "family": "Splitters",
+              "validation": {"category": "reproducible_reference", "status": "validated", "reason": "Passed."},
+              "pipelineScenarios": [{"reference": reference, "native": {"language": "Python", "referenceCheck": result}}
+                                    for result in ("pass", "informational")]}
+    row, = validation_inventory({"methods": [method]})[1]["rows"]
+    for route in ("n4a", "sdk_reference", "sdk_python"):
+        assert row["cells"][route]["state"] == "pass"
+        assert "1 additional comparison with scientific caveats" in row["cells"][route]["detail"]
+
+
 def test_catalog_status_refuses_a_stale_receipt_from_the_same_source(tmp_path, monkeypatch):
     import hashlib
     import json

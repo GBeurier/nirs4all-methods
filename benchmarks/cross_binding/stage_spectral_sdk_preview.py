@@ -8,6 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import numpy as np
+
 from benchmarks.cross_binding.pipeline_qualification import (
     compare_fold_outputs,
     compare_retention,
@@ -16,6 +18,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archive,
     write_json,
 )
+from benchmarks.parity_timing._comparator import align_outputs, reference_parity, rmse
 
 REFERENCE_PACKAGES = {
     "numpy": ("NumPy", "numpy"),
@@ -184,7 +187,8 @@ def fold_pair(directory, method, case, sdk, node):
             name, release = {"numpy": "NumPy", "scipy": "SciPy"}.get(package, package), versions[package]
         operands[field] = {
             "name": name, "symbol": record["recipe"]["pipeline"][0]["operator"],
-            "version": release, "language": "Python", "status": "measured",
+            "version": release, "language": "R" if role == "reference" and "R" in versions else "Python",
+            "status": "measured",
             "note": f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
         }
 
@@ -200,7 +204,8 @@ def fold_pair(directory, method, case, sdk, node):
         raise ValueError(f"{method}/{identifier}: fold comparison disagrees with archive outputs")
 
     exploratory = scope == "exploratory_default_quantile"
-    note = "Compare train/validation membership and order by candidate sample ID."
+    note = ("The verdict uses train/validation membership by candidate sample ID. "
+            f"Within-fold order differences: {outcome['order_differences']}.")
     if exploratory:
         note += " Exploratory scikit-learn default uses averaged inverted CDF quantiles. Methods uses linear percentiles."
     check = "informational" if exploratory else ("pass" if outcome["passed"] else "fail")
@@ -352,31 +357,86 @@ def retention_pair(directory, method, case, sdk, node):
     return scenario, item
 
 
+def verify_prediction_pair(source, method, case, scenario, sdk, node):
+    label = f"{method}/{case['id']}"
+    paths = [Path(case[role]) for role in ("native", "reference")]
+    if (any(path.is_absolute() or path.suffix != ".n4a" or path.parts[0] != method
+            or ".." in path.parts for path in paths) or paths[0].parent != paths[1].parent):
+        raise ValueError(f"Invalid prediction archive paths for {label}")
+    native, reference = (read_archive(source / path, sdk, node) for path in paths)
+    archive_scenario = case.get("archiveScenario", case["id"])
+    if (any((record["run"]["method"], record["run"]["scenario"]) != (method, archive_scenario)
+            for record in (native, reference)) or native["datasetSha256"] != reference["datasetSha256"]
+            or native["run"]["role"] not in {"binding", "methods"} or reference["run"]["role"] != "reference"):
+        raise ValueError(f"Mismatched paired prediction archives for {label}")
+    evaluation = native["dataset"]["evaluate"]
+    predictions = []
+    for role, record in (("native", native), ("reference", reference)):
+        (output,) = record["result"]["outputs"]
+        if output["name"] != "prediction" or output["sample_ids"] != evaluation["sample_ids"]:
+            raise ValueError(f"{label}: incompatible ordered prediction outputs")
+        values, observed = align_outputs(output["values"], evaluation["y"])
+        score = scenario[role].get("score")
+        if score and (score["metric"] != "Held-out RMSE" or
+                      not math.isclose(score["value"], rmse(values, observed), rel_tol=1e-12, abs_tol=0)):
+            raise ValueError(f"{label}: held-out score does not match the archive")
+        predictions.append(values)
+    left, right = align_outputs(*predictions)
+    maximum = float(np.max(np.abs(left - right)))
+    comparison = case["comparison"]
+    tolerance = case["tolerance"]
+    if comparison["metric"] == "rmse_rel":
+        replay = reference_parity(left, right, tolerance)
+        value, passed = replay.rmse_rel, replay.ok
+    elif comparison["metric"] == "max_abs":
+        value, passed = maximum, maximum <= tolerance
+    else:
+        raise ValueError(f"{label}: unsupported prediction comparison metric")
+    delta = scenario["native"]["referenceDelta"]
+    status = "pass" if passed else "fail"
+    if (not math.isclose(value, comparison["value"], rel_tol=1e-12, abs_tol=0)
+            or not math.isclose(value, delta["value"], rel_tol=1e-12, abs_tol=0)
+            or maximum != comparison["max_absolute_difference"]
+            or comparison["status"] != status or scenario["native"]["referenceCheck"] != status
+            or not math.isfinite(tolerance) or tolerance < 0
+            or tolerance != comparison["tolerance"] or tolerance != delta["tolerance"]):
+        raise ValueError(f"{label}: prediction verdict or measurements do not match the archives")
+    return paths[0].parent, archive_scenario
+
+
 def stage_predictions(source, stage, catalog, sdk, node):
     methods = json.loads((source / "index.json").read_bytes())
     for key, entry in methods.items():
         method = path_key(key)
         target = catalog.setdefault(method, {"name": entry["name"], "scenarios": [], "cases": []})
         existing_ids = {case["id"] for case in target["cases"]}
+        scenarios = {scenario["id"]: scenario for scenario in entry["scenarios"]}
+        if len(scenarios) != len(entry["scenarios"]) or set(scenarios) != {case["id"] for case in entry["cases"]}:
+            raise ValueError(f"{method}: prediction archive index has inconsistent scenarios")
         for case in entry["cases"]:
-            if case["id"] in existing_ids or case.get("kind") == "spectra":
+            if case["id"] in existing_ids or case.get("kind") not in {None, "prediction"}:
                 raise ValueError(f"Invalid or duplicate prediction scenario for {method}/{case['id']}")
-            paths = [Path(case[role]) for role in ("native", "reference")]
-            if (any(path.is_absolute() or path.suffix != ".n4a" or path.parts[0] != method
-                    or any(part in {".", ".."} for part in path.parts) for path in paths)
-                    or paths[0].parent != paths[1].parent):
-                raise ValueError(f"Invalid prediction archive paths for {method}/{case['id']}")
-            directories = paths[0].parent
-            native, reference = [read_archive(source / path, sdk, node) for path in paths]
-            if (any(archive["run"]["method"] != method for archive in (native, reference)) or
-                    native["run"]["scenario"] != reference["run"]["scenario"] or
-                    native["datasetSha256"] != reference["datasetSha256"] or
-                    reference["run"]["role"] != "reference"):
-                raise ValueError(f"Mismatched paired prediction archives for {method}/{case['id']}")
+            directories, archive_scenario = verify_prediction_pair(source, method, case, scenarios[case["id"]], sdk, node)
             shutil.copytree(source / directories, stage / directories)
-            target["cases"].append({**case, "archiveScenario": native["run"]["scenario"]})
+            target["cases"].append({**case, "archiveScenario": archive_scenario})
             existing_ids.add(case["id"])
         target["scenarios"].extend(entry["scenarios"])
+
+
+def verify_preview_predictions(stage, catalog, sdk, node, executor):
+    def claims():
+        for method, entry in catalog.items():
+            scenarios = {scenario["id"]: scenario for scenario in entry["scenarios"]}
+            for case in entry["cases"]:
+                if case.get("kind") in {None, "prediction"}:
+                    yield method, case, scenarios[case["id"]]
+
+    def verify(claim):
+        method, case, scenario = claim
+        verify_prediction_pair(stage, method, case, scenario, sdk, node)
+
+    for _ in executor.map(verify, claims()):
+        pass
 
 
 def stage_local_timings(stage, catalog, machine, sdk, node, executor):
@@ -431,6 +491,7 @@ def main():
         shutil.copytree(args.preview, stage)
         index = stage / "index.json"
         catalog = json.loads(index.read_bytes())
+        verify_preview_predictions(stage, catalog, args.core_sdk, args.node, executor)
         for source in args.predictions:
             stage_predictions(source, stage, catalog, args.core_sdk, args.node)
         roots = [(root, "spectra", spectral_pair) for root in args.recorded]
