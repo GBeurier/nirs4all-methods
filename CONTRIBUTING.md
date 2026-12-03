@@ -20,18 +20,14 @@ change:
 | Report a numerical parity discrepancy | `parity-discrepancy.yml` | `parity-fix.md` |
 | Report a regular bug | `bug-report.yml` | (the generic PR template) |
 
-Each issue template links its matching PR template via a
-`?template=…` URL so the request → PR flow lands you on the right
-form automatically. Use the reviewer checklist in the selected template.
+Choose the matching PR template from the table and complete its checklist.
 
 ## Ground rules
 
-1. **The canonical specs are [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-   and [developer documentation](docs/dev/documentation.md).** Any PR that
-   violates one of their decisions (C ABI, zero mandatory deps, no
-   exceptions across the boundary, no STL in the public API, single
-   `libn4m` binary, etc.) will be rejected without further discussion.
-   Open an issue first if you think a spec itself needs to change.
+1. Follow the [architecture](docs/ARCHITECTURE.md) and
+   [developer documentation](docs/dev/documentation.md) for the public C ABI,
+   dependency policy and single `libn4m` binary. Open an issue to discuss
+   a proposed change to these contracts before implementation.
 2. **Exercise the affected scientific profile.** Run the portable C++
    entry point against the versioned live implementation for a reproducible
    reference. Update affected regression fixtures and keep their tolerances
