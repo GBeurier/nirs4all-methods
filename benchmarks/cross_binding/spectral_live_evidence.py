@@ -2971,6 +2971,9 @@ def main():
         "diagnostic_cases_source_sha256": digest(
             Path(diagnostic_live_cases.__file__).read_bytes()
         ),
+        "diagnostic_reference_sources": diagnostic_live_cases.reference_source_digests(
+            REPO, {row["method"] for row in results}
+        ),
         "native_probe_source_sha256": digest(native_probe.SOURCE.read_bytes()),
         "native_probe_sha256": digest(probe.read_bytes()),
         "native_library_sha256": digest(library_path.read_bytes()),

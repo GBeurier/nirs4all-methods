@@ -474,7 +474,7 @@ Operation operation_for(const std::string& role) {
 }
 
 void run_diagnostic(const std::string& method, Matrix& train, const Matrix& targets,
-                    std::size_t parameter_count) {
+                    Matrix& target_domain, std::size_t parameter_count) {
     n4m_context_t* raw_context = nullptr;
     check(n4m_context_create(&raw_context), "n4m_context_create");
     const std::unique_ptr<n4m_context_t, decltype(&n4m_context_destroy)> context(
@@ -587,6 +587,84 @@ void run_diagnostic(const std::string& method, Matrix& train, const Matrix& targ
             output.values.push_back(static_cast<double>(cols[pair]));
         }
         write_result(output, started);
+    } else if (method == "diagnostics.pca_monitor") {
+        if (parameter_count != 3) throw Unsupported("PCA monitoring requires rank, folds and alpha");
+        const auto components = read_named<int32_t>("max_components");
+        const auto folds = read_named<int32_t>("n_folds");
+        const auto alpha = read_named<double>("alpha");
+        std::vector<double> eigenvalues(matrix_size(components, 1));
+        std::vector<double> ref_t2(matrix_size(train.rows, 1)), ref_q(ref_t2.size());
+        std::vector<double> new_t2(matrix_size(target_domain.rows, 1)), new_q(new_t2.size());
+        int32_t effective = 0;
+        int64_t counts[6]{};
+        double summary[13]{};
+        auto x = train.view();
+        auto monitored = target_domain.view();
+        check(n4m_stats_pca_monitor(ctx, &x, &monitored, components, folds, alpha,
+                                   eigenvalues.data(), ref_t2.data(), ref_q.data(),
+                                   new_t2.data(), new_q.data(), &effective, counts, summary),
+              method, ctx);
+        for (const auto* values : {&ref_t2, &ref_q, &new_t2, &new_q}) {
+            eigenvalues.insert(eigenvalues.end(), values->begin(), values->end());
+        }
+        eigenvalues.insert(eigenvalues.end(), summary, summary + 5);
+        eigenvalues.insert(eigenvalues.end(), counts, counts + 6);
+        eigenvalues.push_back(effective);
+        const auto cols = static_cast<int64_t>(eigenvalues.size());
+        write_result({1, cols, std::move(eigenvalues)}, started);
+    } else if (method == "diagnostics.permanova") {
+        if (parameter_count != 5) throw Unsupported("Expected PERMANOVA permutation profile");
+        const auto scheme = read_named<std::string>("scheme");
+        const auto codes = read_vector<int64_t>(read_named<std::size_t>("codes"));
+        const auto strata = read_vector<int64_t>(read_named<std::size_t>("strata"));
+        const auto draws = read_named<int32_t>("permutations");
+        const auto seed = read_named<uint64_t>("seed");
+        if (codes.size() != matrix_size(train.rows, 1) ||
+            (!strata.empty() && strata.size() != codes.size())) {
+            throw Unsupported("PERMANOVA codes must match observations");
+        }
+        int64_t counts[2]{};
+        double summary[15]{};
+        int32_t scale = 0;
+        auto x = train.view();
+        const bool conditional = scheme == "freedman_lane";
+        const auto status = conditional
+            ? n4m_stats_permanova_freedman_lane(ctx, &x, codes.data(), strata.data(), 1, draws, seed,
+                                               summary, counts, &scale)
+            : n4m_stats_permanova(ctx, &x, codes.data(), strata.empty() ? nullptr : strata.data(),
+                                  draws, seed, summary, counts, &scale);
+        check(status, method, ctx);
+        Matrix output{1, 0, {}};
+        for (int i = 0; i < 4; ++i) output.values.push_back(std::ldexp(summary[i], scale));
+        output.values.insert(output.values.end(), summary + 6, summary + (conditional ? 10 : 11));
+        output.values.push_back(summary[conditional ? 10 : 11]);
+        output.values.push_back(summary[conditional ? 11 : 12]);
+        output.values.insert(output.values.end(), counts, counts + 2);
+        output.cols = static_cast<int64_t>(output.values.size());
+        write_result(output, started);
+    } else if (method == "diagnostics.permdisp") {
+        if (parameter_count != 3) throw Unsupported("Expected PERMDISP permutation profile");
+        const auto codes = read_vector<int64_t>(read_named<std::size_t>("codes"));
+        const auto draws = read_named<int32_t>("permutations");
+        const auto seed = read_named<uint64_t>("seed");
+        if (codes.size() != matrix_size(train.rows, 1)) {
+            throw Unsupported("PERMDISP codes must match observations");
+        }
+        std::vector<double> distances(codes.size()), means(codes.size());
+        int64_t counts[2]{};
+        double summary[8]{};
+        int32_t scale = 0;
+        auto x = train.view();
+        check(n4m_stats_permdisp(ctx, &x, codes.data(), draws, seed, distances.data(),
+                                means.data(), summary, counts, &scale), method, ctx);
+        for (auto& distance : distances) distance = std::ldexp(distance, scale);
+        for (std::size_t i = 0; i < static_cast<std::size_t>(summary[3]); ++i) {
+            distances.push_back(std::ldexp(means[i], scale));
+        }
+        distances.insert(distances.end(), summary, summary + 6);
+        distances.insert(distances.end(), counts, counts + 2);
+        const auto cols = static_cast<int64_t>(distances.size());
+        write_result({1, cols, std::move(distances)}, started);
     } else if (method == "diagnostics.energy_distance") {
         if (parameter_count != 4) throw Unsupported("Energy test needs codes, groups and permutation settings");
         const auto codes = read_vector<int64_t>(read_named<std::size_t>("codes"));
@@ -784,7 +862,7 @@ void run(const char* method_id, int threads) {
     if (std::string(method_id).rfind("diagnostics.", 0) == 0 ||
         std::string(method_id) == "utilities.hotelling_t2" ||
         std::string(method_id) == "utilities.q_residuals") {
-        run_diagnostic(method_id, train, targets, parameter_count);
+        run_diagnostic(method_id, train, targets, target_domain, parameter_count);
         return;
     }
 

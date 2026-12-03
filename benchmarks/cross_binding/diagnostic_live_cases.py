@@ -1,9 +1,25 @@
 """Versioned reference calculations for direct diagnostic C ABI profiles."""
 
+from hashlib import sha256
 from itertools import combinations, pairwise, product
 from math import factorial, prod
+from struct import unpack
 
 import numpy as np
+
+REFERENCE_SOURCES = {
+    "diagnostics.pca_monitor": "parity/generators/domain_shift_v1.py",
+    "diagnostics.permanova": "parity/generators/permanova_v1.py",
+    "diagnostics.permdisp": "parity/generators/permanova_v1.py",
+}
+
+
+def reference_source_digests(repo, methods):
+    return {
+        path: sha256((repo / path).read_bytes()).hexdigest()
+        for method, path in REFERENCE_SOURCES.items()
+        if method in methods
+    }
 
 
 def cases(make_case):
@@ -539,6 +555,155 @@ def cases(make_case):
             atol=1e-12,
         )
 
+    from fractions import Fraction
+
+    from parity.generators.domain_shift_v1 import monitor_case
+    from parity.generators.permanova_v1 import (
+        PERMUTATIONS,
+        decompose,
+        freedman_lane,
+        log10_distinct,
+        permanova_counts,
+        permdisp_reference,
+    )
+
+    def pca_monitor(train, monitored, components, folds):
+        result = monitor_case(
+            "live", train, monitored, components, folds, Fraction(1, 10)
+        )
+        fields = (
+            "eigenvalues",
+            "reference_t2",
+            "reference_q",
+            "monitored_t2",
+            "monitored_q",
+            "out",
+        )
+        values = [
+            unpack(">d", bytes.fromhex(value))[0]
+            for name in fields
+            for value in result[f"{name}_hex"]
+        ]
+        return np.r_[values, result["counts"], result["effective_k"]][None, :]
+
+    for seed, rows, cols, components, folds in (
+        (742, 30, 7, 3, 5),
+        (949, 15, 20, 2, 4),
+        (236, 36, 3, 3, 6),
+    ):
+        rng = np.random.default_rng(seed)
+        train = rng.normal(size=(rows, cols)) * np.linspace(0.5, 2, cols)
+        monitored = rng.normal(size=(10, cols)) + np.linspace(0.1, 1, cols)
+        yield make_case(
+            "diagnostics.pca_monitor",
+            f"{rows}x{cols}-folds-{folds}",
+            train,
+            "NumPy SVD and Fraction exact centering",
+            ("numpy",),
+            lambda train=train, monitored=monitored, components=components, folds=folds: (
+                pca_monitor(train, monitored, components, folds)
+            ),
+            {"max_components": components, "n_folds": folds, "alpha": 0.1},
+            target_domain=monitored,
+            seed=seed,
+            rtol=0,
+            atol=1e-10,
+        )
+
+    def permanova(x, codes, strata, scheme, seed):
+        if scheme == "freedman_lane":
+            expected = freedman_lane(x, codes, [strata], seed)
+            distinct = log10_distinct(np.arange(len(x)), np.zeros(len(x)))
+            exceed = expected["b"]
+            fields = ("ss_total", "ss_reduced", "ss_term", "ss_residual")
+            dimensions = [expected["rank_reduced"]]
+        else:
+            grouping = (
+                strata if scheme == "stratified" else np.zeros(len(x), dtype=np.int64)
+            )
+            expected = decompose(x, codes, grouping)
+            distinct = log10_distinct(codes, grouping)
+            exceed = permanova_counts(x, codes, grouping, seed)
+            fields = ("ss_total", "ss_strata", "ss_term", "ss_residual")
+            dimensions = [len(set(codes)), len(set(grouping))]
+        return np.r_[
+            [expected[field] for field in fields],
+            expected["pseudo_f"],
+            expected["df_term"],
+            expected["df_residual"],
+            dimensions,
+            distinct,
+            (1 + exceed) / (1 + PERMUTATIONS),
+            exceed,
+            PERMUTATIONS,
+        ][None, :]
+
+    for seed, rows, cols, scheme in (
+        (145, 18, 3, "unrestricted"),
+        (246, 30, 7, "stratified"),
+        (367, 24, 4, "freedman_lane"),
+    ):
+        rng = np.random.default_rng(seed)
+        codes = np.arange(rows) % 3
+        strata = np.repeat(np.arange(3), rows // 3)
+        x = rng.normal(size=(rows, cols)) + 0.3 * codes[:, None]
+        x += np.linspace(-1, 1, cols) * strata[:, None]
+        yield case(
+            "permanova",
+            scheme,
+            x,
+            "NumPy least squares and PCG64 permutations",
+            lambda x=x, codes=codes, strata=strata, scheme=scheme, seed=seed: permanova(
+                x, codes, strata, scheme, seed
+            ),
+            {
+                "scheme": scheme,
+                "codes": codes.tolist(),
+                "strata": strata.tolist() if scheme != "unrestricted" else [],
+                "permutations": PERMUTATIONS,
+                "seed": seed,
+            },
+            atol=1e-12,
+            seed=seed,
+        )
+
+    def permdisp(x, groups, seed):
+        result = permdisp_reference(x, groups, seed)
+        exceed = result["b"]
+        return np.r_[
+            result["distances"],
+            result["group_mean_distances"],
+            result["f"],
+            result["df1"],
+            result["df2"],
+            len(set(groups)),
+            result["log10_distinct"],
+            (1 + exceed) / (1 + PERMUTATIONS),
+            exceed,
+            PERMUTATIONS,
+        ][None, :]
+
+    for seed, sizes, cols in (
+        (387, [6, 9], 3),
+        (478, [5, 6, 8], 7),
+        (586, [21, 13, 9], 4),
+    ):
+        groups = np.repeat(np.arange(len(sizes)), sizes)
+        rng = np.random.default_rng(seed)
+        x = rng.normal(size=(len(groups), cols)) * (0.5 + groups[:, None] * 0.5)
+        x += groups[:, None]
+        yield case(
+            "permdisp",
+            f"{len(groups)}x{cols}-groups-{len(sizes)}",
+            x,
+            "NumPy centroid distances and residual permutation; SciPy one-way ANOVA",
+            lambda x=x, groups=groups, seed=seed: permdisp(x, groups, seed),
+            {"codes": groups.tolist(), "permutations": PERMUTATIONS, "seed": seed},
+            atol=1e-12,
+            packages=("numpy", "scipy"),
+            seed=seed,
+        )
+
 
 def pack_moments(result):
     fields = (
@@ -640,6 +805,62 @@ def binding(method, x, target, params, target_domain=None):
                 padded[:, ::2], maximize=params["maximize"]
             )
         )
+    if method == "diagnostics.pca_monitor":
+        result = diagnostics.pca_monitor(x, target_domain, **params)
+        return np.r_[
+            result.eigenvalues,
+            result.reference_t2,
+            result.reference_q,
+            result.monitored_t2,
+            result.monitored_q,
+            result.t2_limit,
+            result.q_limit,
+            result.reference_variance,
+            result.monitored_variance,
+            result.centroid_distance,
+            result.above_counts,
+            result.undetermined_counts,
+            result.effective_components,
+        ][None, :]
+    if method == "diagnostics.permanova":
+        kwargs = {"permutations": params["permutations"], "seed": params["seed"]}
+        if params["scheme"] == "freedman_lane":
+            kwargs["conditions"] = np.asarray(params["strata"])[:, None]
+        elif params["scheme"] == "stratified":
+            kwargs["strata"] = params["strata"]
+        result = diagnostics.permanova(x, params["codes"], **kwargs)
+        dimensions = (
+            [result.reduced_rank]
+            if result.reduced_rank is not None
+            else [result.n_term_levels, result.n_strata]
+        )
+        return np.r_[
+            np.ldexp(np.asarray(result[:4]), result.ss_exponent),
+            result.pseudo_f,
+            result.df_term,
+            result.df_residual,
+            dimensions,
+            result.log10_permutation_bound,
+            result.p_value,
+            result.exceedances,
+            result.permutations_executed,
+        ][None, :]
+    if method == "diagnostics.permdisp":
+        result = diagnostics.permdisp(
+            x, params["codes"], permutations=params["permutations"], seed=params["seed"]
+        )
+        return np.r_[
+            np.ldexp(result.distances, result.distance_exponent),
+            np.ldexp(result.group_mean_distances, result.distance_exponent),
+            result.f,
+            result.df_between,
+            result.df_within,
+            len(result.group_mean_distances),
+            result.log10_permutation_bound,
+            result.p_value,
+            result.exceedances,
+            result.permutations_executed,
+        ][None, :]
     if method == "diagnostics.energy_distance":
         result = diagnostics.energy_distance(
             x,

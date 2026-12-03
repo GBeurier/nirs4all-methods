@@ -300,9 +300,13 @@ def _live_spectral_receipts(
     try:
         receipt = json.loads(receipt_path.read_bytes())
         producer = REPO / "benchmarks/cross_binding/spectral_live_evidence.py"
+        expected_diagnostic_sources = diagnostic_live_cases.reference_source_digests(
+            REPO, {row["method"] for row in cells},
+        )
         if (receipt.get("schema_version") != 1
                 or receipt.get("release_sha") != revision
                 or receipt.get("source_dirty") is not False
+                or receipt.get("diagnostic_reference_sources", {}) != expected_diagnostic_sources
                 or receipt.get("source_sha256") != hashlib.sha256(producer.read_bytes()).hexdigest()
                 or (any(row["method"] in DIAGNOSTIC_SYMBOLS for row in cells)
                     and receipt.get("diagnostic_cases_source_sha256") != hashlib.sha256(
