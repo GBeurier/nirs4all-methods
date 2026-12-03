@@ -23,6 +23,29 @@ Use the live reference path for qualification. Examples and regression tests
 may replay a frozen result for its documented test scope. The release report
 identifies the executed scenario, source, versions, output and comparator.
 
+## Registry estimator held-out profiles
+
+Run the standalone prediction campaign in a Linux checkout with the
+[scikit-learn reference lock](../../parity/environments/env-py-sklearn-1.4/requirements.lock)
+and an R environment containing `pls` 2.8-5, `MASS` 7.3-60.0.1,
+`kernlab` 0.9-33 and `ropls` 1.34.0.
+
+```bash
+revision=$(git rev-parse HEAD)
+cmake --preset dev-release -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$revision"
+cmake --build --preset dev-release --target n4m_spectral_estimator_probe
+N4M_R_ENV="$REFERENCE_R" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  .venv/bin/python -m benchmarks.cross_binding.qualify_registry_predictions \
+  --library build/dev-release/cpp/src/libn4m.so --revision "$revision" \
+  --out /tmp/qualified-registry-predictions
+```
+
+The executable fits and evaluates through the generic C ABI. Each cell records
+the reference and its version, the separate calibration inputs and queries,
+the outputs, the comparison tolerance, and the wrong-width C ABI refusal.
+The JSON receipt identifies the loaded library and probe by SHA-256. The
+runner exits with status 1 when a cell fails its comparison or refusal check.
+
 ## Axis-aware SDK qualification
 
 Run the linear resampling profile from the Methods checkout. Supply an

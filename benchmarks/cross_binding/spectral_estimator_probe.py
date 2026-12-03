@@ -1,4 +1,4 @@
-"""Locate and drive the standalone C ABI spectral estimator probe on Linux."""
+"""Locate and drive the standalone C ABI estimator probe on Linux."""
 
 from __future__ import annotations
 
@@ -92,6 +92,9 @@ def probe_transform(
     target_domain: np.ndarray | None = None,
     env: dict[str, str] | None = None,
     threads: int | None = None,
+    role: str = "transform",
+    labels: np.ndarray | None = None,
+    sample_weights: np.ndarray | None = None,
 ) -> tuple[np.ndarray | tuple[np.ndarray, np.ndarray], float]:
     """Return native outputs and elapsed milliseconds measured inside the process."""
     axis_values = () if axis is None else axis
@@ -112,8 +115,18 @@ def probe_transform(
             tokens = [_scalar(value)]
         lines.append(" ".join([name, *tokens]))
     command = [str(probe), method]
+    if role != "transform":
+        if threads is None:
+            raise ValueError("Specify the context thread count for a prediction role")
+        for values in (labels, sample_weights):
+            encoded = [] if values is None else list(map(_scalar, values))
+            lines.append(" ".join([str(len(encoded)), *encoded]))
+    elif labels is not None or sample_weights is not None:
+        raise UnsupportedProfile("The transform protocol excludes labels and weights")
     if threads is not None:
         command.append(str(threads))
+    if role != "transform":
+        command.append(role)
     result = subprocess.run(
         command,
         env=env,

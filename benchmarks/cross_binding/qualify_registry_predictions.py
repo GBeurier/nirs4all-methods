@@ -1,0 +1,629 @@
+"""Measure standalone C ABI predictions against independent fitted references."""
+
+from __future__ import annotations
+
+import argparse
+import importlib.metadata
+import json
+import platform
+import subprocess
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from sklearn.cross_decomposition import PLSRegression
+from sklearn.linear_model import Ridge
+from threadpoolctl import threadpool_limits
+
+from benchmarks.cross_binding.qualify_predict import (
+    REFERENCE_VERSIONS,
+    REPO,
+    digest,
+    store_array,
+)
+from benchmarks.cross_binding.spectral_estimator_probe import (
+    SOURCE,
+    find_probe,
+    probe_transform,
+)
+from benchmarks.parity_timing import registry
+from benchmarks.parity_timing._comparator import reference_parity
+from benchmarks.parity_timing.registry import (
+    R_ENV,
+    R_PACKAGE_VERSIONS,
+    RSCRIPT,
+    ContinuumPyReference,
+    GprPlsSklearnReference,
+    LwPlsSklearnReference,
+    MatchedEnsemblePlsRReference,
+    PlsLdaMassReference,
+    PlsLogisticScipyReference,
+    PlsQdaMassReference,
+    RidgePlsSklearnReference,
+    WeightedPlsSklearnReference,
+    _BoostingPlsRReference,
+    _CpplsRReference,
+    _KernelPlsKernlabReference,
+    _OplsRoplsReference,
+)
+
+
+@dataclass(frozen=True)
+class Case:
+    method: str
+    scenario: str
+    seed: int
+    params: dict
+    train: np.ndarray
+    evaluate: np.ndarray
+    target: np.ndarray | None
+    reference: Callable[[], np.ndarray]
+    reference_name: str
+    package: str
+    tolerance: float
+    role: str = "predict"
+    labels: np.ndarray | None = None
+    elementwise: bool = False
+    sample_weights: np.ndarray | None = None
+
+
+def linear_cases():
+    """Reproduce the two existing tall/wide catalog regression witnesses."""
+    for rows, features in [(24, 6), (8, 24)]:
+        seed = 2027
+        rng = np.random.default_rng(seed)
+        x = rng.normal(size=(rows, features)) + 2.0
+        y = (5 + x[:, 1] - x[:, 2] + rng.normal(size=rows)).reshape(-1, 1)
+        query = rng.normal(size=(5, features))
+
+        def ridge(x=x, y=y, query=query):
+            return Ridge(alpha=0.75, solver="svd").fit(x, y).predict(query)
+
+        yield Case(
+            "models.regularized.ridge",
+            f"linear_witness_v1/{rows}x{features}",
+            seed,
+            {"alpha": 0.75, "scale_x": False},
+            x,
+            query,
+            y,
+            ridge,
+            "sklearn.linear_model.Ridge(solver=svd)",
+            "scikit-learn",
+            2e-10,
+            elementwise=True,
+        )
+
+    for seed, rows, features, components in [(2381, 63, 12, 1), (1042, 42, 57, 4)]:
+        rng = np.random.default_rng(seed)
+        scales = np.geomspace(0.1, 30, features)
+        offset = np.linspace(-12, 19, features)
+        x = rng.standard_t(7, (rows, features)) * scales + offset
+        query = rng.standard_t(7, (17, features)) * scales + offset
+        y = (17 + x[:, 2] - 3 * x[:, 4] + rng.normal(size=rows)).reshape(-1, 1)
+
+        def simple(x=x, y=y, query=query, components=components):
+            return (
+                PLSRegression(n_components=components, scale=True)
+                .fit(x, y)
+                .predict(query)
+            )
+
+        yield Case(
+            "models.pls.pls_fit_simple",
+            f"scaled_pls1_held_out_v1/{rows}x{features}",
+            seed,
+            {"n_components": components},
+            x,
+            query,
+            y,
+            simple,
+            "sklearn.cross_decomposition.PLSRegression(scale=True)",
+            "scikit-learn",
+            2e-10,
+            elementwise=True,
+        )
+
+
+def latent_regression_cases():
+    """Evaluate scalar-response latent regressors on independently drawn queries."""
+    for seed, rows, features in [(7001, 75, 12), (7007, 45, 28)]:
+        rng = np.random.default_rng(seed)
+        x = rng.normal(size=(rows, features))
+        query = rng.normal(size=(19, features))
+        y = (np.sin(x[:, 0]) + x[:, 1] - 0.7 * x[:, 2] + 0.2 * rng.normal(size=rows))[
+            :, None
+        ]
+        definitions = [
+            (
+                "models.local.lw_pls",
+                {"n_neighbors": 9},
+                LwPlsSklearnReference,
+                {"n_neighbors": 9},
+                "query-local weighted sklearn PLSRegression",
+                "scikit-learn",
+                1e-8,
+            ),
+            (
+                "models.specialized.gpr_pls",
+                {"length_scale": 0.5, "noise_level": 0.02},
+                GprPlsSklearnReference,
+                {"length_scale": 0.5, "noise_level": 0.02},
+                "sklearn PLSRegression + GaussianProcessRegressor",
+                "scikit-learn",
+                1e-8,
+            ),
+            (
+                "models.pls.cppls",
+                {"gamma": 0.5},
+                _CpplsRReference,
+                {},
+                "pls::cppls(lower=upper=0.5)",
+                "pls",
+                1e-8,
+            ),
+            (
+                "models.pls.kernel",
+                {"kernel": "rbf", "gamma": 0.06},
+                _KernelPlsKernlabReference,
+                {"kernel_type": 1, "gamma": 0.06, "coef0": 0.0, "degree": 3},
+                "kernlab::kernelMatrix + pls::plsr",
+                "kernlab+pls",
+                1e-8,
+            ),
+            (
+                "models.regularized.continuum_regression",
+                {"tau": 0.35},
+                ContinuumPyReference,
+                {"tau": 0.35},
+                "Stone and Brooks continuum regression (NumPy SVD)",
+                "numpy",
+                1e-6,
+            ),
+            (
+                "models.regularized.ridge_pls",
+                {"ridge_lambda": 0.1, "scale_x": False, "scale_y": False},
+                RidgePlsSklearnReference,
+                {"ridge_lambda": 0.1},
+                "ridge-augmented sklearn PLSRegression",
+                "scikit-learn",
+                1e-8,
+            ),
+            (
+                "models.ensembles.bagging_pls",
+                {"n_estimators": 9, "seed": 813},
+                MatchedEnsemblePlsRReference,
+                {"n_estimators": 9, "seed": 813},
+                "pls::simpls.fit on matched row draws",
+                "pls",
+                1e-6,
+            ),
+            (
+                "models.ensembles.random_subspace_pls",
+                {"n_estimators": 9, "seed": 813, "features_per_subspace": 6},
+                MatchedEnsemblePlsRReference,
+                {"n_estimators": 9, "seed": 813, "features_per_subspace": 6},
+                "pls::simpls.fit on matched feature draws",
+                "pls",
+                1e-6,
+            ),
+            (
+                "models.ensembles.boosting_pls",
+                {"n_estimators": 9, "learning_rate": 0.15},
+                _BoostingPlsRReference,
+                {"n_estimators": 9, "learning_rate": 0.15},
+                "pls::simpls.fit on centered residuals",
+                "pls",
+                1e-10,
+            ),
+        ]
+        for (
+            method,
+            params,
+            adapter,
+            ref_params,
+            symbol,
+            package,
+            tolerance,
+        ) in definitions:
+            params = {"n_components": 2, **params}
+
+            def reference(
+                adapter=adapter, ref_params=ref_params, x=x, y=y, query=query
+            ):
+                model = adapter(n_components=2, **ref_params)
+                model.fit(x, y)
+                return model.predict(query)
+
+            yield Case(
+                method,
+                f"latent_pls1_held_out_v1/{rows}x{features}",
+                seed,
+                params,
+                x,
+                query,
+                y,
+                reference,
+                symbol,
+                package,
+                tolerance,
+            )
+
+        def opls(x=x, y=y, query=query):
+            model = _OplsRoplsReference(n_components=1, n_orthogonal=1)
+            model.fit(x, y)
+            return model.predict(query)
+
+        yield Case(
+            "models.pls.opls",
+            f"latent_pls1_held_out_v1/{rows}x{features}",
+            seed,
+            {"n_components": 2, "scale_x": False, "scale_y": False},
+            x,
+            query,
+            y,
+            opls,
+            "ropls::opls(predI=1, orthoI=1, scaleC=center)",
+            "ropls",
+            1e-8,
+        )
+
+        def recursive(x=x, y=y, query=query):
+            return (
+                PLSRegression(n_components=2, scale=True)
+                .fit(x[-25:], y[-25:])
+                .predict(query)
+            )
+
+        yield Case(
+            "models.specialized.recursive",
+            f"final_window_heldout_v1/{rows}x{features}",
+            seed,
+            {"n_components": 2, "window_size": 25},
+            x,
+            query,
+            y,
+            recursive,
+            "sklearn PLSRegression(scale=True) on the last 25 calibration rows",
+            "scikit-learn",
+            1e-8,
+        )
+
+        # Paired rows with equal partner weights preserve weighted means when
+        # sklearn centers the square-root-weighted design a second time.
+        weights = rng.uniform(0.1, 2.0, rows)
+        weighted_x = np.concatenate((x, -x)) + 0.7
+        weighted_y = np.concatenate((y, -y)) + 1.2
+        weights = np.tile(weights, 2)
+
+        def weighted(x=weighted_x, y=weighted_y, weights=weights, query=query):
+            model = WeightedPlsSklearnReference(2)
+            model.fit(x, y, sample_weights=weights)
+            return model.predict(query)
+
+        yield Case(
+            "models.regularized.weighted_pls",
+            f"paired_weighted_pls1_holdout_v1/{rows * 2}x{features}",
+            seed,
+            {"n_components": 2, "scale_x": False, "scale_y": False},
+            weighted_x,
+            query,
+            weighted_y,
+            weighted,
+            "square-root weighted sklearn PLSRegression",
+            "scikit-learn",
+            1e-8,
+            sample_weights=weights,
+        )
+
+
+def classification_cases():
+    """Evaluate centered one-hot SIMPLS classifiers across two class balances."""
+    for seed, counts, components in [(1735, (25, 34, 41), 2), (1799, (50, 25, 13), 1)]:
+        rng = np.random.default_rng(seed)
+        n_classes = len(counts)
+        labels = np.repeat(np.arange(len(counts), dtype=np.int64), counts)
+        centers = rng.normal(scale=0.4, size=(len(counts), 10))
+        x = rng.normal(size=(len(labels), 10)) + centers[labels]
+        query = rng.normal(size=(23, x.shape[1]))
+        names = [
+            (
+                "pls_lda",
+                PlsLdaMassReference,
+                "pls::simpls.fit + MASS::lda",
+                "pls+MASS",
+                1e-8,
+                "decision_function",
+            ),
+            (
+                "pls_qda",
+                PlsQdaMassReference,
+                "pls::simpls.fit + MASS::qda",
+                "pls+MASS",
+                1e-6,
+                "predict_proba",
+            ),
+            (
+                "pls_logistic",
+                PlsLogisticScipyReference,
+                "SIMPLS + scipy.optimize.root",
+                "scipy",
+                1e-8,
+                "decision_function",
+            ),
+        ]
+        for method, adapter, symbol, package, tolerance, role in names:
+
+            def reference(
+                adapter=adapter,
+                x=x,
+                query=query,
+                labels=labels,
+                components=components,
+                n_classes=n_classes,
+            ):
+                model = adapter(components, n_classes)
+                model.fit(x, np.eye(n_classes)[labels], y_labels=labels)
+                return model.predict(query)
+
+            yield Case(
+                f"models.classification.{method}",
+                f"multiclass_holdout_v1/{seed}",
+                seed,
+                {"n_components": components},
+                x,
+                query,
+                None,
+                reference,
+                symbol,
+                package,
+                tolerance,
+                role,
+                labels,
+            )
+
+
+def run_case(
+    case: Case,
+    probe: Path,
+    library: Path,
+    revision: str,
+    version: str,
+    versions: dict,
+    out: Path,
+) -> dict:
+    inputs = {"x_train": case.train, "x_eval": case.evaluate}
+    if case.target is not None:
+        inputs["y_train"] = case.target
+    if case.labels is not None:
+        inputs["labels_train"] = case.labels
+    if case.sample_weights is not None:
+        inputs["sample_weights_train"] = case.sample_weights
+    cell = {
+        "method": case.method,
+        "operation": f"fit_{case.role}",
+        "scenario": {
+            "id": case.scenario,
+            "seed": case.seed,
+            "generator": "numpy PCG64",
+            "fit_scope": "training rows only",
+            "evaluation_scope": "independent held-out rows",
+            "parameters": case.params,
+            "inputs": {
+                name: store_array(out, values) for name, values in inputs.items()
+            },
+        },
+        "operands": {
+            "native_c_abi": {
+                "language": "C++",
+                "kind": "standalone_c_abi",
+                "symbols": ["n4m_estimator_fit", f"n4m_estimator_{case.role}"],
+            },
+            "reference": {
+                "kind": "external",
+                "implementation": case.reference_name,
+                "versions": versions[case.package],
+            },
+        },
+    }
+    native = cell["operands"]["native_c_abi"]
+    reference = cell["operands"]["reference"]
+
+    def predict(query):
+        return probe_transform(
+            probe,
+            library,
+            revision,
+            version,
+            case.method,
+            case.params,
+            case.train,
+            query,
+            case.target,
+            None,
+            False,
+            threads=1,
+            role=case.role,
+            labels=case.labels,
+            sample_weights=case.sample_weights,
+        )
+
+    try:
+        actual, elapsed = predict(case.evaluate)
+        native.update(
+            status="measured", output=store_array(out, actual), fit_and_role_ms=elapsed
+        )
+    except (RuntimeError, subprocess.SubprocessError) as error:
+        native.update(
+            status="error", reason=getattr(error, "stderr", None) or str(error)
+        )
+
+    try:
+        with threadpool_limits(limits=1):
+            expected = case.reference()
+        reference.update(status="measured", output=store_array(out, expected))
+    except (RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        reference.update(status="error", reason=str(error))
+
+    if any(operand["status"] != "measured" for operand in (native, reference)):
+        return {**cell, "status": "error"}
+    if (
+        actual.shape != expected.shape
+        or not np.isfinite(actual).all()
+        or not np.isfinite(expected).all()
+    ):
+        return {
+            **cell,
+            "status": "fail",
+            "reason": "inconsistent output shape or nonfinite values",
+        }
+
+    metrics = reference_parity(actual, expected, case.tolerance)
+    max_abs = float(np.max(np.abs(actual - expected)))
+    passed = metrics.ok
+    tolerance = {"rmse_rel": case.tolerance}
+    if case.elementwise:
+        passed = bool(
+            np.allclose(actual, expected, rtol=case.tolerance, atol=case.tolerance)
+        )
+        tolerance = {"rtol": case.tolerance, "atol": case.tolerance}
+
+    try:
+        predict(case.evaluate[:, :-1])
+        refusal = {"status": "fail", "reason": "wrong-width prediction succeeded"}
+    except subprocess.CalledProcessError as error:
+        detail = error.stderr.strip()
+        correct = error.returncode == 1 and detail.startswith(
+            f"n4m_estimator_{case.role} returned status 3:"
+        )
+        refusal = {
+            "status": "pass" if correct else "fail",
+            "reason": detail,
+            "expected_abi_status": "N4M_ERR_SHAPE_MISMATCH (3)",
+            "query": store_array(out, case.evaluate[:, :-1]),
+        }
+    return {
+        **cell,
+        "status": "pass" if passed and refusal["status"] == "pass" else "fail",
+        "metrics": {
+            "rmse_abs": metrics.rmse_abs,
+            "rmse_rel": metrics.rmse_rel,
+            "max_abs": max_abs,
+        },
+        "tolerance": tolerance,
+        "wrong_width_refusal": refusal,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--library", required=True, type=Path)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    library = args.library.resolve()
+    probe = find_probe(library)
+    identity = subprocess.check_output(
+        [probe, "--identity"], text=True, timeout=30
+    ).splitlines()
+    loaded, revision, version, *build = identity
+    if library != Path(loaded).resolve() or revision != args.revision:
+        parser.error(
+            "The loaded library path or its embedded revision differs from the requested build"
+        )
+
+    git = ["git", "-C", str(REPO)]
+    source_revision = subprocess.check_output(
+        [*git, "rev-parse", "HEAD"], text=True, timeout=30
+    ).strip()
+    if source_revision != revision:
+        parser.error("The checkout and native library revisions differ")
+    source_dirty = bool(
+        subprocess.check_output([*git, "status", "--porcelain"], timeout=30)
+    )
+
+    versions = {name: importlib.metadata.version(name) for name in REFERENCE_VERSIONS}
+    if versions != REFERENCE_VERSIONS:
+        parser.error(
+            f"The Python reference environment differs from the lock: {versions}"
+        )
+    r_pins = {
+        "pls": "2.8-5",
+        "mass": "7.3-60.0.1",
+        "kernlab": "0.9-33",
+        "ropls": "1.34.0",
+    }
+    r_packages = {name: R_PACKAGE_VERSIONS.get(name) for name in r_pins}
+    if r_packages != r_pins:
+        parser.error(
+            f"The R reference environment differs from the catalog pins: {r_packages}"
+        )
+    r_version = subprocess.check_output(
+        [RSCRIPT, "--vanilla", "-e", "cat(as.character(getRversion()))"],
+        text=True,
+        env=R_ENV,
+        timeout=30,
+    )
+    case_versions = {
+        "scikit-learn": {**versions, "python": platform.python_version()},
+        "scipy": {**versions, "python": platform.python_version()},
+        "numpy": {
+            "numpy": versions["numpy"],
+            "adapter": "stone-brooks-1990-py 1.0",
+            "python": platform.python_version(),
+        },
+        "pls": {"pls": r_packages["pls"], "R": r_version},
+        "kernlab+pls": {
+            "kernlab": r_packages["kernlab"],
+            "pls": r_packages["pls"],
+            "R": r_version,
+        },
+        "ropls": {"ropls": r_packages["ropls"], "R": r_version},
+        "pls+MASS": {
+            "pls": r_packages["pls"],
+            "MASS": r_packages["mass"],
+            "R": r_version,
+        },
+    }
+    cases = [*linear_cases(), *latent_regression_cases(), *classification_cases()]
+    cells = [
+        run_case(case, probe, library, revision, version, case_versions, args.out)
+        for case in cases
+    ]
+    report = {
+        "schema_version": 1,
+        "profile": "direct-c-abi-registry-heldout-v1",
+        "release_sha": revision,
+        "source_dirty": source_dirty,
+        "source_sha256": {
+            path.relative_to(REPO).as_posix(): digest(path.read_bytes())
+            for path in (
+                Path(__file__).resolve(),
+                SOURCE,
+                Path(registry.__file__).resolve(),
+            )
+        },
+        "native_build": {
+            "platform": platform.platform(),
+            "library": str(library),
+            "library_sha256": digest(library.read_bytes()),
+            "binary": str(probe),
+            "binary_sha256": digest(probe.read_bytes()),
+            "version": version,
+            "build_info": "\n".join(build).strip(),
+            "threads": 1,
+        },
+        "cells": cells,
+    }
+    args.out.mkdir(parents=True, exist_ok=True)
+    path = args.out / "registry-heldout-evidence-v1.json"
+    path.write_text(
+        json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+    print(path)
+    return 0 if all(cell["status"] == "pass" for cell in cells) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

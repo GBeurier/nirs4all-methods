@@ -1,4 +1,4 @@
-// Standalone fit/transform probe. The driver serializes test data as whitespace-separated
+// Standalone estimator probe. The driver serializes test data as whitespace-separated
 // text with round-trip float precision. Transfer and process startup are outside the clock.
 #include <n4m/decomposition.h>
 #include <n4m/domain_adaptation.h>
@@ -236,7 +236,33 @@ void run_encoder(Matrix& train, Matrix& evaluation, std::size_t parameter_count)
     write_result(output, started);
 }
 
-void run(const char* method_id, int threads) {
+using MatrixOperation = decltype(&n4m_estimator_transform);
+
+struct Operation {
+    uint64_t capability;
+    MatrixOperation execute;
+    const char* symbol;
+};
+
+Operation operation_for(const std::string& role) {
+    if (role == "transform") {
+        return {N4M_CAP_TRANSFORM, n4m_estimator_transform, "n4m_estimator_transform"};
+    }
+    if (role == "predict") {
+        return {N4M_CAP_PREDICT, n4m_estimator_predict, "n4m_estimator_predict"};
+    }
+    if (role == "decision_function") {
+        return {N4M_CAP_DECISION_FUNCTION, n4m_estimator_decision_function,
+                "n4m_estimator_decision_function"};
+    }
+    if (role == "predict_proba") {
+        return {N4M_CAP_PREDICT_PROBA, n4m_estimator_predict_proba, "n4m_estimator_predict_proba"};
+    }
+    throw Unsupported("Unknown estimator role " + role);
+}
+
+void run(const char* method_id, int threads, const std::string& role) {
+    const auto operation = operation_for(role);
     auto train = read_matrix();
     auto evaluation = read_matrix();
     auto targets = read_matrix();
@@ -247,8 +273,9 @@ void run(const char* method_id, int threads) {
     const auto parameter_count = read<std::size_t>();
 
     if (eval_targets.cols != 0) {
-        if (std::string(method_id) != "preprocessing.orthogonalization.epo" || !axis.empty() ||
-            output_axis || !target_domain.values.empty()) {
+        if (role != "transform" ||
+            std::string(method_id) != "preprocessing.orthogonalization.epo" ||
+            !axis.empty() || output_axis || !target_domain.values.empty()) {
             throw Unsupported("The probe has no dedicated C ABI for this evaluation-target profile");
         }
         run_epo(train, evaluation, targets, eval_targets, parameter_count);
@@ -256,7 +283,8 @@ void run(const char* method_id, int threads) {
     }
 
     if (std::string(method_id) == "preprocessing.feature_selection.spectral_encoding") {
-        if (!targets.values.empty() || !target_domain.values.empty() || !axis.empty() || output_axis) {
+        if (role != "transform" || !targets.values.empty() || !target_domain.values.empty() ||
+            !axis.empty() || output_axis) {
             throw Unsupported("Spectral encoding uses only spectra");
         }
         run_encoder(train, evaluation, parameter_count);
@@ -270,8 +298,8 @@ void run(const char* method_id, int threads) {
     n4m_method_info_v1_t method{};
     method.struct_size = sizeof(method);
     check(n4m_method_info_v1(method_index, &method), "n4m_method_info_v1");
-    if (!(method.capabilities & N4M_CAP_TRANSFORM)) {
-        throw Unsupported("Method has no generic transform capability");
+    if (!(method.capabilities & operation.capability) || (output_axis && role != "transform")) {
+        throw Unsupported(std::string("Method has no generic capability for ") + role);
     }
 
     n4m_context_t* raw_context = nullptr;
@@ -296,6 +324,12 @@ void run(const char* method_id, int threads) {
     for (std::size_t index = 0; index < parameter_count; ++index) {
         read_param(params.get(), method_index, method.n_params);
     }
+    const auto labels = role == "transform"
+                            ? std::vector<int64_t>{}
+                            : read_vector<int64_t>(read<std::size_t>());
+    const auto sample_weights = role == "transform"
+                                    ? std::vector<double>{}
+                                    : read_vector<double>(read<std::size_t>());
     check(n4m_params_validate(context.get(), params.get()), "n4m_params_validate", context.get());
 
     auto train_view = train.view();
@@ -307,6 +341,10 @@ void run(const char* method_id, int threads) {
     fit.X = &train_view;
     fit.Y = targets.values.empty() ? nullptr : &target_view;
     fit.X_target = target_domain.values.empty() ? nullptr : &target_domain_view;
+    fit.labels = labels.empty() ? nullptr : labels.data();
+    fit.n_labels = static_cast<int64_t>(labels.size());
+    fit.sample_weight = sample_weights.empty() ? nullptr : sample_weights.data();
+    fit.n_sample_weight = static_cast<int64_t>(sample_weights.size());
     fit.axis = axis.empty() ? nullptr : axis.data();
     fit.n_axis = static_cast<int64_t>(axis.size());
 
@@ -319,12 +357,17 @@ void run(const char* method_id, int threads) {
     check(n4m_estimator_fit(context.get(), estimator.get(), &fit), "n4m_estimator_fit",
           context.get());
     int64_t columns = 0;
-    check(n4m_estimator_transform_cols(estimator.get(), &columns), "n4m_estimator_transform_cols");
+    if (role == "transform") {
+        check(n4m_estimator_transform_cols(estimator.get(), &columns),
+              "n4m_estimator_transform_cols");
+    } else {
+        check(n4m_estimator_n_outputs(estimator.get(), &columns), "n4m_estimator_n_outputs");
+    }
     Matrix output{evaluation.rows, columns,
                   std::vector<double>(matrix_size(evaluation.rows, columns))};
     auto output_view = output.view();
-    check(n4m_estimator_transform(context.get(), estimator.get(), &eval_view, &output_view),
-          "n4m_estimator_transform", context.get());
+    check(operation.execute(context.get(), estimator.get(), &eval_view, &output_view),
+          operation.symbol, context.get());
 
     const double* axis_values = nullptr;
     int64_t axis_rows = 0;
@@ -348,14 +391,15 @@ int main(int argc, char** argv) {
             std::cout << n4m_get_build_info() << '\n';
             return 0;
         }
-        if (argc != 2 && argc != 3) {
-            throw std::runtime_error("Usage: spectral_estimator_probe METHOD_ID [THREADS] < case.txt");
+        if (argc < 2 || argc > 4) {
+            throw std::runtime_error(
+                "Usage: spectral_estimator_probe METHOD_ID [THREADS [ROLE]] < case.txt");
         }
-        const int threads = argc == 3 ? std::stoi(argv[2]) : 0;
-        if (argc == 3 && threads < 1) {
+        const int threads = argc >= 3 ? std::stoi(argv[2]) : 0;
+        if (argc >= 3 && threads < 1) {
             throw std::runtime_error("Expected a positive context thread count");
         }
-        run(argv[1], threads);
+        run(argv[1], threads, argc == 4 ? argv[3] : "transform");
         return 0;
     } catch (const Unsupported& error) {
         std::cerr << error.what() << '\n';
