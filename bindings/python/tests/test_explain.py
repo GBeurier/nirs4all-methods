@@ -301,11 +301,11 @@ def test_linear_parity_with_shap(estimator):
     )
     B, c = _affine_from_predict(model.predict, 8)
     explained, background = X[:5], X[10:50]
-    np.testing.assert_allclose(explained @ B + c, np.reshape(model.predict(explained), (5, -1)), atol=1e-10)
+    np.testing.assert_allclose(explained @ B + c, np.reshape(model.predict(explained), (5, -1)), atol=1e-10, rtol=0)
     ours = ex.linear_shap(explained, B, reference=background.mean(axis=0), intercept=c)
     reference = shap.LinearExplainer((B[:, 0], c[0]), background)
-    np.testing.assert_allclose(ours.attributions[:, :, 0], reference.shap_values(explained), atol=1e-10)
-    np.testing.assert_allclose(ours.expected[:, 0], np.ravel(reference.expected_value)[0], atol=1e-10)
+    np.testing.assert_allclose(ours.attributions[:, :, 0], reference.shap_values(explained), atol=1e-10, rtol=0)
+    np.testing.assert_allclose(ours.expected[:, 0], np.ravel(reference.expected_value)[0], atol=1e-10, rtol=0)
 
 
 def _sklearn_tree_arrays(trees):
@@ -357,10 +357,10 @@ def test_tree_parity_with_shap(kind):
                                base_offset=[base])
     explained = X[:10]
     ours = ex.tree_shap(explained, flat)
-    np.testing.assert_allclose(ours.predictions[:, 0], model.predict(explained), atol=1e-9)
+    np.testing.assert_allclose(ours.predictions[:, 0], model.predict(explained), atol=1e-9, rtol=0)
     reference = shap.TreeExplainer(model, feature_perturbation="tree_path_dependent")
-    np.testing.assert_allclose(ours.attributions[:, :, 0], reference.shap_values(explained), atol=1e-7)
-    np.testing.assert_allclose(ours.expected[:, 0], np.ravel(reference.expected_value)[0], atol=1e-7)
+    np.testing.assert_allclose(ours.attributions[:, :, 0], reference.shap_values(explained), atol=1e-7, rtol=0)
+    np.testing.assert_allclose(ours.expected[:, 0], np.ravel(reference.expected_value)[0], atol=1e-7, rtol=0)
 
 
 def test_permutation_parity_with_shap_permutation_explainer():
@@ -374,8 +374,8 @@ def test_permutation_parity_with_shap_permutation_explainer():
     masker = shap.maskers.Independent(background, max_samples=len(background))
     reference = shap.PermutationExplainer(model.predict, masker)(explained, max_evals=20 * (2 * 7 + 1))
     # Permutation SHAP is exact for an additive model, whatever the sampled orders.
-    np.testing.assert_allclose(ours.attributions[:, :, 0], reference.values, atol=1e-9)
-    np.testing.assert_allclose(ours.expected[:, 0], reference.base_values, atol=1e-9)
+    np.testing.assert_allclose(ours.attributions[:, :, 0], reference.values, atol=1e-9, rtol=0)
+    np.testing.assert_allclose(ours.expected[:, 0], reference.base_values, atol=1e-9, rtol=0)
 
 
 def test_exact_and_sampled_parity_with_shap_exact_explainer():
@@ -389,8 +389,12 @@ def test_exact_and_sampled_parity_with_shap_exact_explainer():
     masker = shap.maskers.Independent(background, max_samples=len(background))
     reference = shap.ExactExplainer(f, masker)(explained)
     exact = ex.explain(f, explained, background=background, method="exact_shap")
-    np.testing.assert_allclose(exact.attributions[:, :, 0], reference.values, atol=1e-10)
-    np.testing.assert_allclose(exact.expected[:, 0], reference.base_values, atol=1e-10)
+    np.testing.assert_allclose(exact.attributions[:, :, 0], reference.values, atol=1e-10, rtol=0)
+    np.testing.assert_allclose(exact.expected[:, 0], reference.base_values, atol=1e-10, rtol=0)
+    kernel = ex.explain(f, explained, background=background, method="kernel_shap")
+    assert kernel.exactness == "exact"
+    np.testing.assert_allclose(kernel.attributions[:, :, 0], reference.values, atol=1e-8, rtol=0)
+    np.testing.assert_allclose(kernel.expected[:, 0], reference.base_values, atol=1e-10, rtol=0)
     # Sampled permutation SHAP converges to the exact values within its own
     # Monte-Carlo standard error (statistical tolerance, fixed seed).
     sampled = ex.explain(f, explained, background=background, n_permutations=200, seed=1)

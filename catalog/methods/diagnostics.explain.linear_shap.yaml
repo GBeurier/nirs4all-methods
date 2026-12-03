@@ -26,6 +26,14 @@ parity:
       output: "Exact linear contributions and predictions; the subset of assertions against NumPy qualifies this profile."
       metric: "Absolute tolerance 1e-12 for analytic comparisons."
       test: "bindings/python/tests/test_explain.py:test_permutation_matches_linear_shap"
+    - id: "interventional_affine_shap_v1"
+      operation: "explain"
+      kind: "independent_reference"
+      reference: "SHAP 0.48.0 LinearExplainer with the same feature game and background. https://shap.readthedocs.io/en/stable/generated/shap.LinearExplainer.html"
+      scenario: "Fitted Ridge and PLS models with eight features, five explanation rows and forty background rows."
+      output: "Attributions and expected value for the same affine predictor and background mean."
+      metric: "Absolute tolerance 1e-10."
+      test: "bindings/python/tests/test_explain.py:test_linear_parity_with_shap"
 bench:
   bench_id: "diagnostics.explain.linear_shap"
   registry_entry: null

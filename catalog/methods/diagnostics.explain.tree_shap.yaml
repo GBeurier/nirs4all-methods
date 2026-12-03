@@ -26,6 +26,14 @@ parity:
       output: "Feature contributions, expectation, prediction and additivity, plus grouped attribution sums."
       metric: "Absolute tolerance 1e-12."
       test: "bindings/python/tests/test_explain.py:test_tree_shap_hand_computed"
+    - id: "path_dependent_tree_explainer_v1"
+      operation: "explain"
+      kind: "independent_reference"
+      reference: "SHAP 0.48.0 TreeExplainer with the same feature game and background. https://shap.readthedocs.io/en/stable/generated/shap.TreeExplainer.html"
+      scenario: "Scikit-learn regression tree, random forest and boosted trees with the same leaf values, path covers, ensemble scales and base offset."
+      output: "Raw predictions, path-dependent attributions and expected values on ten rows."
+      metric: "Absolute tolerance 1e-7."
+      test: "bindings/python/tests/test_explain.py:test_tree_parity_with_shap"
 bench:
   bench_id: "diagnostics.explain.tree_shap"
   registry_entry: null

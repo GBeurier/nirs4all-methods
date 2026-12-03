@@ -24,6 +24,8 @@ python -m pip install -r parity/environments/env-py-registry-v1/requirements.loc
 python -m pip install --no-deps -r parity/environments/env-py-registry-v1/source-references.lock
 ```
 
+For live SHAP scientific witnesses, also install `parity/environments/shap-references.lock` alongside either Python base lock used by the cross-binding or nightly qualification workflow.
+
 ```
 parity/environments/<env_id>/
   meta.yaml          # machine-readable descriptor (schema below)

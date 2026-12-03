@@ -57,7 +57,7 @@ jobs:
           cmake --build --preset ci-linux-gcc12-release --parallel
       - name: Install locked references and Python binding
         run: |
-          python -m pip install -r parity/environments/env-py-registry-v1/requirements.lock
+          python -m pip install -r parity/environments/env-py-registry-v1/requirements.lock -r parity/environments/shap-references.lock
           python -m pip install --no-deps -r parity/environments/env-py-registry-v1/source-references.lock
           python -m pip install -e bindings/python pytest
 
