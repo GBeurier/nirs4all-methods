@@ -571,3 +571,72 @@ fn normalize_loss() {
     assert!(normalize_loss(&[1e308], &[1e-308]).is_err());
     println!("N4M_DIAGNOSTIC_DELTA model_selection.normalize_loss {max_error:.17e}");
 }
+
+#[test]
+fn energy_distance() {
+    use n4m::diagnostics::energy_distance;
+
+    print_runtime();
+    let fixture = diagnostic_fixture();
+    let case = &fixture["energy_distance"];
+    let matrix_values = |key: &str| {
+        case[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|row| row.as_array().unwrap().iter())
+            .map(|value| value.as_f64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let x = matrix_values("x");
+    let groups: Vec<i64> = case["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_i64().unwrap())
+        .collect();
+    let ctx = n4m::Context::new().unwrap();
+    let result = energy_distance(
+        &ctx,
+        MatrixRef::row_major(&x, groups.len(), 2).unwrap(),
+        &groups,
+        2,
+        case["draws"].as_i64().unwrap().try_into().unwrap(),
+        case["seed"].as_str().unwrap().parse().unwrap(),
+    )
+    .unwrap();
+    assert!(result.energy_bounds.data.iter().all(|value| *value >= 0.0));
+    assert!(result.statistic_bound >= 0.0);
+    assert_eq!(result.conservative_p_value, case["p_value"].as_f64().unwrap());
+    for (count, expect) in [result.exceedances, result.permutations_executed, result.undecidable]
+        .into_iter()
+        .zip(case["counts"].as_array().unwrap())
+    {
+        assert_eq!(count, expect.as_i64().unwrap());
+    }
+    let mut max_error: f64 = 0.0;
+    for (values, key) in [
+        (result.energy.data, "energy"),
+        (result.mean_distances.data, "mean_distances"),
+    ] {
+        for (value, expected) in values.iter().zip(matrix_values(key)) {
+            let error = (value - expected).abs();
+            assert!(error <= 1e-14);
+            max_error = max_error.max(error);
+        }
+    }
+    for (value, key) in [
+        (result.statistic, "statistic"),
+        (result.log10_permutation_bound, "log10_permutation_bound"),
+        (result.p_value, "p_value"),
+    ] {
+        let error = (value - case[key].as_f64().unwrap()).abs();
+        assert!(error <= 1e-14);
+        max_error = max_error.max(error);
+    }
+    let wide = [1.0, 2_f64.powi(33)];
+    let outside = MatrixRef::row_major(&wide, 2, 1).unwrap();
+    let error = energy_distance(&ctx, outside, &[0, 1], 2, 0, 0).unwrap_err();
+    assert_eq!(error.kind, n4m::ErrorKind::Unsupported);
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.energy_distance {max_error:.17e}");
+}

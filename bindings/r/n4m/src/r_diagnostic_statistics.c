@@ -197,7 +197,7 @@ SEXP r_n4m_regression_scores(SEXP actual, SEXP forecast) {
     return result;
 }
 
-static uint64_t correlation_seed(SEXP seed) {
+static uint64_t diagnostic_seed(SEXP seed) {
     if (XLENGTH(seed) != 1) Rf_error("Expected one uint64 seed");
     if (TYPEOF(seed) == STRSXP && STRING_ELT(seed, 0) != NA_STRING) {
         const unsigned char* p = (const unsigned char*)CHAR(STRING_ELT(seed, 0));
@@ -225,7 +225,7 @@ SEXP r_n4m_correlation_test(SEXP x, SEXP y, SEXP method, SEXP permutations, SEXP
     if (TYPEOF(x) != REALSXP || TYPEOF(y) != REALSXP || n < 2 || XLENGTH(y) != n)
         Rf_error("Expected paired numeric vectors of length at least two");
     const int kind = Rf_asInteger(method), draws = Rf_asInteger(permutations);
-    const uint64_t rng_seed = correlation_seed(seed);
+    const uint64_t rng_seed = diagnostic_seed(seed);
     const double* xp = REAL(x);
     const double* yp = REAL(y);
     SEXP result = PROTECT(Rf_allocVector(REALSXP, 7));
@@ -275,6 +275,43 @@ SEXP r_n4m_normalize_loss(SEXP values, SEXP baselines) {
     SEXP result = PROTECT(Rf_allocVector(REALSXP, n));
     const n4m_status_t status = n4m_component_normalize_loss_v1(losses, reference, n, REAL(result));
     if (status != N4M_OK) Rf_error("%s", n4m_status_to_string(status));
+    UNPROTECT(1);
+    return result;
+}
+
+SEXP r_n4m_energy_distance(SEXP x, SEXP groups, SEXP n_groups, SEXP permutations, SEXP seed) {
+    if (TYPEOF(x) != REALSXP || !Rf_isMatrix(x)) Rf_error("Expected a numeric matrix");
+    const int* shape = INTEGER(Rf_getAttrib(x, R_DimSymbol));
+    const int rows = shape[0], cols = shape[1], n = Rf_asInteger(n_groups);
+    if (XLENGTH(groups) != rows || n < 2 || n > rows || (int64_t)n * n > 10000000)
+        Rf_error("Expected one code per row and a supported group count");
+    const int64_t* codes = label_data(groups);
+    const int draws = Rf_asInteger(permutations);
+    const uint64_t rng_seed = diagnostic_seed(seed);
+    const n4m_matrix_view_t view = {REAL(x), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 11));
+    /* The three native result matrices are symmetric. Their row-major
+       storage is identical to R's column-major representation. */
+    for (int i = 0; i < 3; ++i) SET_VECTOR_ELT(result, i, Rf_allocMatrix(REALSXP, n, n));
+    double* energy = REAL(VECTOR_ELT(result, 0));
+    double* bounds = REAL(VECTOR_ELT(result, 1));
+    double* distances = REAL(VECTOR_ELT(result, 2));
+    double summary[5];
+    int64_t counts[3];
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_energy_distance(ctx, &view, codes, n, draws, rng_seed,
+                                           energy, bounds, distances, summary, counts);
+    finish(ctx, status);
+    for (int i = 0; i < 5; ++i) SET_VECTOR_ELT(result, 3 + i, Rf_ScalarReal(summary[i]));
+    for (int i = 0; i < 3; ++i) SET_VECTOR_ELT(result, 8 + i, Rf_ScalarReal((double)counts[i]));
+    const char* const names[] = {"energy", "energy_bounds", "mean_distances", "statistic",
+                                 "statistic_bound", "log10_permutation_bound", "p_value",
+                                 "conservative_p_value", "exceedances", "permutations_executed",
+                                 "undecidable"};
+    set_names(result, names, 11);
     UNPROTECT(1);
     return result;
 }

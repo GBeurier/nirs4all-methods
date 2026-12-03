@@ -347,3 +347,78 @@ pub fn normalize_loss(values: &[f64], baselines: &[f64]) -> Result<Vec<f64>, Err
     )?;
     Ok(output)
 }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EnergyDistance {
+    pub energy: Matrix,
+    pub energy_bounds: Matrix,
+    pub mean_distances: Matrix,
+    pub statistic: f64,
+    pub statistic_bound: f64,
+    pub log10_permutation_bound: f64,
+    pub p_value: f64,
+    pub conservative_p_value: f64,
+    pub exceedances: i64,
+    pub permutations_executed: i64,
+    pub undecidable: i64,
+}
+
+/// Compare Euclidean distributions with the energy V-statistic and optional permutations.
+pub fn energy_distance(
+    ctx: &Context,
+    x: MatrixRef<'_>,
+    groups: &[i64],
+    n_groups: i32,
+    permutations: i32,
+    seed: u64,
+) -> Result<EnergyDistance, Error> {
+    if groups.len() != x.rows() || n_groups < 2 || n_groups as usize > x.rows() {
+        return Err(invalid("expected one code per row and a valid group count"));
+    }
+    let n = n_groups as usize;
+    let cells = i64::from(n_groups).pow(2);
+    if cells > 10_000_000 {
+        return Err(invalid("energy distance supports at most ten million group pairs"));
+    }
+    let new_matrix = || Matrix {
+        rows: n,
+        cols: n,
+        data: vec![0.0; cells as usize],
+    };
+    let mut energy = new_matrix();
+    let mut energy_bounds = new_matrix();
+    let mut mean_distances = new_matrix();
+    let mut summary = [0.0; 5];
+    let mut counts = [0; 3];
+    check(
+        unsafe {
+            n4m_stats_energy_distance(
+                ctx.ptr(),
+                &x.raw(),
+                groups.as_ptr(),
+                n_groups,
+                permutations,
+                seed,
+                energy.data.as_mut_ptr(),
+                energy_bounds.data.as_mut_ptr(),
+                mean_distances.data.as_mut_ptr(),
+                summary.as_mut_ptr(),
+                counts.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok(EnergyDistance {
+        energy,
+        energy_bounds,
+        mean_distances,
+        statistic: summary[0],
+        statistic_bound: summary[1],
+        log10_permutation_bound: summary[2],
+        p_value: summary[3],
+        conservative_p_value: summary[4],
+        exceedances: counts[0],
+        permutations_executed: counts[1],
+        undecidable: counts[2],
+    })
+}

@@ -42,6 +42,19 @@
     "baselines": [2, 2, 4, 8],
     "expected": [0, 1.5, 2, 0.125]
   },
+  "energy_distance": {
+    "reference": "3-4-5 rectangle with exact distance means; sum over NumPy PCG64 label permutations.",
+    "x": [[0, 0], [0, 4], [3, 0], [3, 4]],
+    "groups": [0, 0, 1, 1],
+    "seed": "18446744073709551615",
+    "draws": 31,
+    "energy": [[0, 4], [4, 0]],
+    "mean_distances": [[2, 4], [4, 2]],
+    "statistic": 4,
+    "log10_permutation_bound": 0.7781512503836436,
+    "p_value": 0.6875,
+    "counts": [21, 31, 0]
+  },
   "factor_association_exact": {
     "groups": [-4, -4, 9, 9],
     "cases": [

@@ -323,6 +323,20 @@ extern "C" {
         output: *mut f64,
     ) -> i32;
 
+    fn n4m_stats_energy_distance(
+        ctx: *mut ContextRaw,
+        input: *const MatrixView,
+        groups: *const i64,
+        n_groups: i32,
+        permutations: i32,
+        seed: u64,
+        energy: *mut f64,
+        energy_bounds: *mut f64,
+        mean_distances: *mut f64,
+        summary: *mut f64,
+        counts: *mut i64,
+    ) -> i32;
+
     fn n4m_stats_factor_association_exact(
         ctx: *mut ContextRaw,
         factor_codes: *const i64,

@@ -125,6 +125,25 @@ expect_refusal(@() n4m.normalize_loss(1e308, 1e-308));
 fprintf('N4M_DIAGNOSTIC_DELTA model_selection.normalize_loss %.17g\n', max_error);
 fprintf('N4M_DIAGNOSTIC_PASS model_selection.normalize_loss\n');
 
+energy = fixture.energy_distance;
+seed = uint64(0);
+for digit = energy.seed
+    seed = uint64(10) * seed + uint64(digit - '0');
+end
+actual = n4m.energy_distance(energy.x, energy.groups, 2, energy.draws, seed);
+values = [actual.energy(:); actual.mean_distances(:); actual.statistic; ...
+    actual.log10_permutation_bound; actual.p_value];
+expected = [energy.energy(:); energy.mean_distances(:); energy.statistic; ...
+    energy.log10_permutation_bound; energy.p_value];
+assert(all(isfinite(values)));
+max_error = max(abs(values - expected));
+assert(max_error <= 1e-14 && actual.conservative_p_value == energy.p_value);
+assert(all(actual.energy_bounds(:) >= 0) && actual.statistic_bound >= 0);
+assert(isequal([actual.exceedances; actual.permutations_executed; actual.undecidable], energy.counts(:)));
+expect_refusal(@() n4m.energy_distance([1; 2^33], [0, 1], 2));
+fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.energy_distance %.17g\n', max_error);
+fprintf('N4M_DIAGNOSTIC_PASS diagnostics.energy_distance\n');
+
 end
 
 function max_error = verify_adjustment(adjust, p_values, expected)

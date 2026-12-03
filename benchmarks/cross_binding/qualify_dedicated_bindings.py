@@ -101,13 +101,17 @@ DIAGNOSTIC_TESTS = {
     "diagnostics.bh_adjust": "bh_adjust",
     "diagnostics.cluster_jaccard_matrix": "cluster_jaccard_matrix",
     "diagnostics.correlation_test": "correlation_test",
+    "diagnostics.energy_distance": "energy_distance",
     "diagnostics.factor_association_exact": "factor_association_exact",
     "diagnostics.group_means": "group_means",
     "diagnostics.regression_scores": "regression_scores",
     "diagnostics.holm_adjust": "holm_adjust",
     "diagnostics.linear_sum_assignment": "linear_sum_assignment",
 }
-DIAGNOSTIC_REFERENCES = {"diagnostics.correlation_test": "scipy_numpy_fixture"}
+DIAGNOSTIC_REFERENCES = {
+    "diagnostics.correlation_test": "scipy_numpy_fixture",
+    "diagnostics.energy_distance": "analytic_numpy_pcg64_fixture",
+}
 DIAGNOSTIC_DRIVERS = {
     "r": "r_diagnostic_statistics",
     "octave": "octave_diagnostic_statistics",

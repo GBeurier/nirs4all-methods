@@ -1000,6 +1000,20 @@ for (const c of permanovaFixture.cases) {
         assert.equal(d.nAtLeastObserved, c.permdisp.b, c.name);
     }
 }
+{
+    const fixture = diagnosticFixture.energy_distance;
+    const x = { data: Float64Array.from(fixture.x.flat()), rows: fixture.x.length, cols: fixture.x[0].length };
+    const result = statsEnergyDistance(x, fixture.groups, 2, fixture.draws, BigInt(fixture.seed));
+    assert.deepEqual([result.nAtLeastObserved, result.nPermutationsExecuted, result.nUndecidable], fixture.counts);
+    assert.ok(result.energyBounds.every(value => value >= 0) && result.statisticBound >= 0);
+    assert.equal(result.pValueConservative, fixture.p_value);
+    const actual = [...result.energy, ...result.meanDistances, result.statistic, result.log10DistinctPermutations, result.pValue];
+    const expected = [...fixture.energy.flat(), ...fixture.mean_distances.flat(), fixture.statistic,
+        fixture.log10_permutation_bound, fixture.p_value];
+    const maxError = Math.max(...actual.map((value, i) => Math.abs(value - expected[i])));
+    assert.ok(maxError <= 1e-14);
+    console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.energy_distance ${maxError}`);
+}
 // Energy distance and PCA monitoring gate shared with n4m_domain_shift_tests.
 {
     const hexd = (h) => Buffer.from(h, "hex").readDoubleBE(0);

@@ -129,3 +129,17 @@ stopifnot(all(actual == losses$expected),
 max_error <- max(abs(actual - losses$expected))
 cat(sprintf("N4M_DIAGNOSTIC_DELTA model_selection.normalize_loss %.17g\n", max_error))
 cat("N4M_DIAGNOSTIC_PASS model_selection.normalize_loss\n")
+
+energy <- fixture$energy_distance
+actual <- energy_distance(matrix_rows(energy$x), energy$groups, 2L, energy$draws, energy$seed)
+max_error <- max(abs(actual$energy - matrix_rows(energy$energy)),
+                 abs(actual$mean_distances - matrix_rows(energy$mean_distances)),
+                 abs(actual$statistic - energy$statistic),
+                 abs(actual$log10_permutation_bound - energy$log10_permutation_bound),
+                 abs(actual$p_value - energy$p_value))
+stopifnot(max_error <= 1e-14, actual$conservative_p_value == energy$p_value,
+          all(actual$energy_bounds >= 0), actual$statistic_bound >= 0,
+          all(c(actual$exceedances, actual$permutations_executed, actual$undecidable) == energy$counts),
+          inherits(try(energy_distance(matrix(c(1, 2^33)), 0:1, 2), silent = TRUE), "try-error"))
+cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.energy_distance %.17g\n", max_error))
+cat("N4M_DIAGNOSTIC_PASS diagnostics.energy_distance\n")

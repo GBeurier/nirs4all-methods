@@ -133,6 +133,9 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_spectral_quality_dest
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_component_normalize_loss_v1,
     n4m_status_t (*)(const double*, const double*, int64_t, double*)),
     "Loss normalization signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_energy_distance,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const int64_t*, int32_t, int32_t, uint64_t, double*, double*, double*, double*, int64_t*)),
+    "Energy distance signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_factor_association_exact,
     n4m_status_t (*)(n4m_context_t*, const int64_t*, const double*, int64_t, int32_t, int64_t, double*)),
     "Exact factor association signature drifted");

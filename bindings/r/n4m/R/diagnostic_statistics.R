@@ -87,3 +87,17 @@ normalize_loss <- function(values, baselines) {
   .Call(r_n4m_normalize_loss, diagnostic_numeric_vector(values),
         diagnostic_numeric_vector(baselines))
 }
+
+energy_distance <- function(x, groups, n_groups, permutations = 0L, seed = 0L) {
+  if (!is.matrix(x) || !is.numeric(x) ||
+      !is.numeric(n_groups) || length(n_groups) != 1L || !is.finite(n_groups) ||
+      n_groups < 2 || n_groups > nrow(x) || n_groups != trunc(n_groups) ||
+      !is.numeric(permutations) || length(permutations) != 1L || !is.finite(permutations) ||
+      permutations < 0 || permutations > 1000000 || permutations != trunc(permutations)) {
+    stop("Expected a numeric matrix, integral group count and permutation count", call. = FALSE)
+  }
+  if (is.object(seed)) stop("Expected a numeric seed or decimal string", call. = FALSE)
+  storage.mode(x) <- "double"
+  .Call(r_n4m_energy_distance, x, diagnostic_numeric_vector(groups),
+        as.integer(n_groups), as.integer(permutations), seed)
+}

@@ -30,6 +30,20 @@ def _matrix(case, field="input_hex"):
 
 
 def test_energy_distance():
+    fixture = json.loads((FIXTURES / "diagnostic_statistics_v1.json").read_bytes())[
+        "energy_distance"
+    ]
+    actual = d.energy_distance(
+        fixture["x"], fixture["groups"], 2,
+        permutations=fixture["draws"], seed=int(fixture["seed"]),
+    )
+    fields = ("energy", "mean_distances", "statistic", "log10_permutation_bound", "p_value")
+    max_error = max(np.max(np.abs(getattr(actual, key) - fixture[key])) for key in fields)
+    assert max_error <= 1e-14
+    assert actual.conservative_p_value == fixture["p_value"]
+    assert np.all(actual.energy_bounds >= 0) and actual.statistic_bound >= 0
+    assert [actual.exceedances, actual.permutations_executed, actual.undecidable] == fixture["counts"]
+    print(f"N4M_DIAGNOSTIC_DELTA diagnostics.energy_distance {max_error:.17g}")
     for case in _cases("domain_shift"):
         if case["kind"] != "energy":
             continue
