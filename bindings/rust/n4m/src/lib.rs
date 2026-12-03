@@ -277,6 +277,26 @@ const _: () = assert!(mem::offset_of!(RolePipelineStepInfoV1Raw, n_features_in) 
 #[cfg(all(feature = "linked", not(feature = "dynamic")))]
 #[link(name = "n4m")]
 extern "C" {
+    fn n4m_cluster_jaccard_matrix(
+        ctx: *mut ContextRaw,
+        labels_a: *const i64,
+        labels_b: *const i64,
+        n: i64,
+        n_a: i64,
+        n_b: i64,
+        scores: *mut f64,
+        intersections: *mut i64,
+        sizes_a: *mut i64,
+        sizes_b: *mut i64,
+    ) -> i32;
+    fn n4m_linear_sum_assignment(
+        ctx: *mut ContextRaw,
+        cost: *const MatrixView,
+        maximize: i32,
+        rows: *mut i64,
+        cols: *mut i64,
+        assigned: *mut i64,
+    ) -> i32;
     fn n4m_preflight_adjusted_rand_index(
         ctx: *mut ContextRaw,
         labels_a: *const i64,

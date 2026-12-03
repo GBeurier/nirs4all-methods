@@ -94,6 +94,20 @@ def test_cluster_jaccard_matches_set_overlap_with_empty_and_unassigned_labels():
     with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
         diagnostics.cluster_jaccard_matrix(a, b, 3, 3)
 
+    case = _BINDING_FIXTURE["cluster_overlap"]
+    actual = diagnostics.cluster_jaccard_matrix(
+        case["labels_a"], case["labels_b"], len(case["sizes_a"]), len(case["sizes_b"])
+    )
+    defined = np.array(case["defined"])
+    assert_array_equal(np.isnan(actual.jaccard), ~defined)
+    assert_array_equal(actual.intersections, case["intersections"])
+    assert_array_equal(actual.sizes_a, case["sizes_a"])
+    assert_array_equal(actual.sizes_b, case["sizes_b"])
+    expected = np.array(case["jaccard"])
+    assert_array_equal(actual.jaccard[defined], expected[defined])
+    delta = np.max(np.abs(actual.jaccard[defined] - expected[defined]))
+    print(f"N4M_DIAGNOSTIC_DELTA diagnostics.cluster_jaccard_matrix {delta:.17g}")
+
 
 @pytest.mark.parametrize("shape", [(72, 5), (21, 21), (11, 48)])
 @pytest.mark.parametrize("scale", [1e-12, 1.0, 1e12])
@@ -139,6 +153,22 @@ def test_rectangular_assignment_matches_scipy_and_refuses_infeasible_cost(maximi
         linear_sum_assignment(cost, maximize=maximize)
     with pytest.raises(N4MError, match="NUMERICAL_FAILURE"):
         diagnostics.linear_sum_assignment(cost, maximize=maximize)
+
+    if not maximize:
+        case = _BINDING_FIXTURE["assignment"]
+        max_error = 0
+        for direction, key in [(False, "min_columns"), (True, "max_columns")]:
+            actual_rows, actual_cols = diagnostics.linear_sum_assignment(
+                case["cost"], maximize=direction
+            )
+            assert_array_equal(actual_rows, case["rows"])
+            assert_array_equal(actual_cols, case[key])
+            max_error = max(
+                max_error,
+                np.max(np.abs(actual_rows - case["rows"])),
+                np.max(np.abs(actual_cols - case[key])),
+            )
+        print(f"N4M_DIAGNOSTIC_DELTA diagnostics.linear_sum_assignment {max_error}")
 
 
 def test_bh_adjust_closed_form_checks_ties_order_and_subnormal_domain():

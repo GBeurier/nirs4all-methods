@@ -28,12 +28,115 @@ static int64_t* copy_labels(const mxArray* labels, size_t count) {
     return output;
 }
 
+static mwSize cluster_count(const mxArray* value) {
+    if (!mxIsDouble(value) || mxIsComplex(value) || mxIsSparse(value) ||
+        mxGetNumberOfElements(value) != 1)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected a scalar cluster count");
+    const double n = mxGetScalar(value);
+    if (!(n >= 0 && n <= INT32_MAX) || n != (double)(mwSize)n)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected a nonnegative integer cluster count");
+    return (mwSize)n;
+}
+
+static mxArray* cluster_overlap(const mxArray* const inputs[]) {
+    const mwSize size = mxGetNumberOfElements(inputs[0]);
+    if (!mxIsInt64(inputs[0]) || !mxIsInt64(inputs[1]) || !is_vector(inputs[0]) ||
+        !is_vector(inputs[1]) || mxGetNumberOfElements(inputs[1]) != size)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected equal-length int64 vectors");
+    const mwSize n_a = cluster_count(inputs[2]), n_b = cluster_count(inputs[3]);
+    const uint64_t cells = (uint64_t)n_a * (uint64_t)n_b;
+    if (cells > 100000000)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Cluster overlap exceeds the native limit of 100 million cells");
+    int64_t* a = copy_labels(inputs[0], (size_t)size);
+    int64_t* b = copy_labels(inputs[1], (size_t)size);
+    double* scores = (double*)mxCalloc(cells ? (size_t)cells : 1, sizeof(*scores));
+    int64_t* counts = (int64_t*)mxCalloc(cells ? (size_t)cells : 1, sizeof(*counts));
+    int64_t* sizes_a = (int64_t*)mxCalloc(n_a ? (size_t)n_a : 1, sizeof(*sizes_a));
+    int64_t* sizes_b = (int64_t*)mxCalloc(n_b ? (size_t)n_b : 1, sizeof(*sizes_b));
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_cluster_jaccard_matrix(ctx, a, b, (int64_t)size, n_a, n_b, scores, counts, sizes_a, sizes_b);
+    finish(ctx, status);
+    mxFree(a);
+    mxFree(b);
+
+    mxArray* jac = mxCreateDoubleMatrix(n_a, n_b, mxREAL);
+    mxArray* inter = mxCreateNumericMatrix(n_a, n_b, mxINT64_CLASS, mxREAL);
+    mxArray* margins_a = mxCreateNumericMatrix(n_a, 1, mxINT64_CLASS, mxREAL);
+    mxArray* margins_b = mxCreateNumericMatrix(n_b, 1, mxINT64_CLASS, mxREAL);
+    double* jac_data = mxGetPr(jac);
+    int64_t* inter_data = (int64_t*)mxGetData(inter);
+    for (mwSize j = 0; j < n_b; ++j) {
+        for (mwSize i = 0; i < n_a; ++i) {
+            jac_data[i + (size_t)n_a * j] = scores[(size_t)i * n_b + j];
+            inter_data[i + (size_t)n_a * j] = counts[(size_t)i * n_b + j];
+        }
+    }
+    if (n_a) memcpy(mxGetData(margins_a), sizes_a, (size_t)n_a * sizeof(*sizes_a));
+    if (n_b) memcpy(mxGetData(margins_b), sizes_b, (size_t)n_b * sizeof(*sizes_b));
+    mxFree(scores);
+    mxFree(counts);
+    mxFree(sizes_a);
+    mxFree(sizes_b);
+
+    const char* names[] = {"jaccard", "intersections", "sizes_a", "sizes_b"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 4, names);
+    mxSetFieldByNumber(result, 0, 0, jac);
+    mxSetFieldByNumber(result, 0, 1, inter);
+    mxSetFieldByNumber(result, 0, 2, margins_a);
+    mxSetFieldByNumber(result, 0, 3, margins_b);
+    return result;
+}
+
+static mxArray* linear_assignment(const mxArray* cost, const mxArray* maximize) {
+    if (!mxIsDouble(cost) || mxIsComplex(cost) || mxIsSparse(cost) ||
+        mxGetNumberOfDimensions(cost) != 2 || !mxIsLogicalScalar(maximize))
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected a full real cost matrix and a logical flag");
+    const mwSize rows = mxGetM(cost), cols = mxGetN(cost), count = rows < cols ? rows : cols;
+    n4m_matrix_view_t view = {mxGetPr(cost), (int64_t)rows, (int64_t)cols, 1,
+                              rows ? (int64_t)rows : 1, N4M_DTYPE_F64, 0};
+    int64_t* row_indices = (int64_t*)mxCalloc(count ? (size_t)count : 1, sizeof(*row_indices));
+    int64_t* col_indices = (int64_t*)mxCalloc(count ? (size_t)count : 1, sizeof(*col_indices));
+    int64_t assigned = 0;
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_linear_sum_assignment(ctx, &view, mxIsLogicalScalarTrue(maximize),
+                                           row_indices, col_indices, &assigned);
+    finish(ctx, status);
+
+    mxArray* rows_out = mxCreateNumericMatrix((mwSize)assigned, 1, mxINT64_CLASS, mxREAL);
+    mxArray* cols_out = mxCreateNumericMatrix((mwSize)assigned, 1, mxINT64_CLASS, mxREAL);
+    int64_t* rows_data = (int64_t*)mxGetData(rows_out);
+    int64_t* cols_data = (int64_t*)mxGetData(cols_out);
+    for (int64_t i = 0; i < assigned; ++i) {
+        rows_data[i] = row_indices[i] + 1;
+        cols_data[i] = col_indices[i] + 1;
+    }
+    mxFree(row_indices);
+    mxFree(col_indices);
+    const char* names[] = {"rows", "columns"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 2, names);
+    mxSetFieldByNumber(result, 0, 0, rows_out);
+    mxSetFieldByNumber(result, 0, 1, cols_out);
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
-    if (nlhs != 1 || nrhs < 2 || nrhs > 3 || !mxIsChar(prhs[0]) ||
+    if (nlhs != 1 || nrhs < 2 || nrhs > 5 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "jaccard") == 0 && nrhs == 5) {
+        plhs[0] = cluster_overlap(prhs + 1);
+        return;
+    }
+    if (strcmp(operation, "assign") == 0 && nrhs == 3) {
+        plhs[0] = linear_assignment(prhs[1], prhs[2]);
+        return;
+    }
     const mxArray* input = prhs[1];
     const mwSize size = mxGetNumberOfElements(input);
     if (!is_vector(input))

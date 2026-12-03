@@ -2,7 +2,7 @@ library(n4m)
 
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 1L)
-fixture <- jsonlite::fromJSON(args[[1L]], simplifyDataFrame = FALSE)
+fixture <- jsonlite::fromJSON(args[[1L]], simplifyDataFrame = FALSE, simplifyMatrix = FALSE)
 
 ari_errors <- vapply(fixture$partitions, function(partition) {
   actual <- adjusted_rand_index(partition$a, partition$b)
@@ -33,3 +33,33 @@ for (name in names(methods)) {
   cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.%s %.17g\n", name, max_error))
   cat("N4M_DIAGNOSTIC_PASS diagnostics.", name, "\n", sep = "")
 }
+
+matrix_rows <- function(rows) do.call(rbind, rows)
+overlap <- fixture$cluster_overlap
+actual <- cluster_jaccard_matrix(overlap$labels_a, overlap$labels_b,
+                                 length(overlap$sizes_a), length(overlap$sizes_b))
+defined <- matrix_rows(overlap$defined)
+stopifnot(identical(is.nan(actual$jaccard), !defined),
+          all(actual$intersections == matrix_rows(overlap$intersections)),
+          all(actual$sizes_a == overlap$sizes_a), all(actual$sizes_b == overlap$sizes_b))
+max_error <- max(abs(actual$jaccard[defined] - matrix_rows(overlap$jaccard)[defined]))
+stopifnot(max_error < 1e-14,
+          inherits(try(cluster_jaccard_matrix(3, 0, 3, 4), silent = TRUE), "try-error"))
+cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.cluster_jaccard_matrix %.17g\n", max_error))
+cat("N4M_DIAGNOSTIC_PASS diagnostics.cluster_jaccard_matrix\n")
+
+assignment <- fixture$assignment
+cost <- matrix_rows(assignment$cost)
+max_error <- 0
+for (maximize in c(FALSE, TRUE)) {
+  actual <- linear_sum_assignment(cost, maximize)
+  columns <- if (maximize) assignment$max_columns else assignment$min_columns
+  stopifnot(length(actual$rows) == length(assignment$rows),
+            length(actual$columns) == length(columns))
+  max_error <- max(max_error, abs(actual$rows - 1L - assignment$rows),
+                   abs(actual$columns - 1L - columns))
+}
+stopifnot(max_error == 0,
+          inherits(try(linear_sum_assignment(rbind(c(Inf, Inf), c(0, 1))), silent = TRUE), "try-error"))
+cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.linear_sum_assignment %.17g\n", max_error))
+cat("N4M_DIAGNOSTIC_PASS diagnostics.linear_sum_assignment\n")

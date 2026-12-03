@@ -95,6 +95,12 @@ _Static_assert(offsetof(n4m_optimizer_options_t, reserved) == 64,
 #define N4M_RUST_SIGNATURE_IS(function_name, expected_type) \
     _Generic(&(function_name), expected_type: 1, default: 0)
 
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_cluster_jaccard_matrix,
+    n4m_status_t (*)(n4m_context_t*, const int64_t*, const int64_t*, int64_t, int64_t, int64_t, double*, int64_t*, int64_t*, int64_t*)),
+    "Cluster Jaccard signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_linear_sum_assignment,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, int32_t, int64_t*, int64_t*, int64_t*)),
+    "Linear assignment signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_adjusted_rand_index,
     n4m_status_t (*)(n4m_context_t*, const int64_t*, const int64_t*, int64_t, double*)),
     "Adjusted Rand index signature drifted");

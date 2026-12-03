@@ -68,3 +68,82 @@ SEXP r_n4m_adjusted_rand_index(SEXP labels_a, SEXP labels_b) {
     finish(ctx, status);
     return Rf_ScalarReal(result);
 }
+
+static void set_names(SEXP result, const char* const* names, int count) {
+    SEXP labels = PROTECT(Rf_allocVector(STRSXP, count));
+    for (int i = 0; i < count; ++i) SET_STRING_ELT(labels, i, Rf_mkChar(names[i]));
+    Rf_setAttrib(result, R_NamesSymbol, labels);
+    UNPROTECT(1);
+}
+
+SEXP r_n4m_cluster_jaccard_matrix(SEXP labels_a, SEXP labels_b, SEXP count_a, SEXP count_b) {
+    const R_xlen_t size = XLENGTH(labels_a);
+    const int n_a = Rf_asInteger(count_a), n_b = Rf_asInteger(count_b);
+    if (XLENGTH(labels_b) != size || n_a < 0 || n_b < 0 || (int64_t)n_a * n_b > 100000000)
+        Rf_error("Expected equal-length labels and a supported cluster matrix shape");
+    const int64_t* a = label_data(labels_a);
+    const int64_t* b = label_data(labels_b);
+    const size_t cells = (size_t)n_a * (size_t)n_b;
+    double* scores = (double*)R_alloc(cells ? cells : 1, sizeof(*scores));
+    int64_t* counts = (int64_t*)R_alloc(cells ? cells : 1, sizeof(*counts));
+    int64_t* sizes_a = (int64_t*)R_alloc(n_a ? (size_t)n_a : 1, sizeof(*sizes_a));
+    int64_t* sizes_b = (int64_t*)R_alloc(n_b ? (size_t)n_b : 1, sizeof(*sizes_b));
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_cluster_jaccard_matrix(ctx, a, b, size, n_a, n_b, scores, counts, sizes_a, sizes_b);
+    finish(ctx, status);
+
+    SEXP jaccard = PROTECT(Rf_allocMatrix(REALSXP, n_a, n_b));
+    SEXP intersections = PROTECT(Rf_allocMatrix(REALSXP, n_a, n_b));
+    for (int j = 0; j < n_b; ++j) {
+        for (int i = 0; i < n_a; ++i) {
+            REAL(jaccard)[i + (size_t)n_a * j] = scores[(size_t)i * n_b + j];
+            REAL(intersections)[i + (size_t)n_a * j] = (double)counts[(size_t)i * n_b + j];
+        }
+    }
+    SEXP margins_a = PROTECT(Rf_allocVector(REALSXP, n_a));
+    SEXP margins_b = PROTECT(Rf_allocVector(REALSXP, n_b));
+    for (int i = 0; i < n_a; ++i) REAL(margins_a)[i] = (double)sizes_a[i];
+    for (int i = 0; i < n_b; ++i) REAL(margins_b)[i] = (double)sizes_b[i];
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 4));
+    SET_VECTOR_ELT(result, 0, jaccard);
+    SET_VECTOR_ELT(result, 1, intersections);
+    SET_VECTOR_ELT(result, 2, margins_a);
+    SET_VECTOR_ELT(result, 3, margins_b);
+    const char* const names[] = {"jaccard", "intersections", "sizes_a", "sizes_b"};
+    set_names(result, names, 4);
+    UNPROTECT(5);
+    return result;
+}
+
+SEXP r_n4m_linear_sum_assignment(SEXP cost, SEXP maximize) {
+    if (TYPEOF(cost) != REALSXP || !Rf_isMatrix(cost))
+        Rf_error("Expected a numeric cost matrix");
+    const int* shape = INTEGER(Rf_getAttrib(cost, R_DimSymbol));
+    const int rows = shape[0], cols = shape[1], count = rows < cols ? rows : cols;
+    n4m_matrix_view_t view = {REAL(cost), rows, cols, 1, rows ? rows : 1, N4M_DTYPE_F64, 0};
+    int64_t* row_indices = (int64_t*)R_alloc(count ? (size_t)count : 1, sizeof(*row_indices));
+    int64_t* col_indices = (int64_t*)R_alloc(count ? (size_t)count : 1, sizeof(*col_indices));
+    int64_t assigned = 0;
+    n4m_context_t* ctx = NULL;
+    const int maximize_value = Rf_asLogical(maximize);
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_linear_sum_assignment(ctx, &view, maximize_value, row_indices, col_indices, &assigned);
+    finish(ctx, status);
+
+    SEXP rows_out = PROTECT(Rf_allocVector(INTSXP, assigned));
+    SEXP cols_out = PROTECT(Rf_allocVector(INTSXP, assigned));
+    for (int64_t i = 0; i < assigned; ++i) {
+        INTEGER(rows_out)[i] = (int)(row_indices[i] + 1);
+        INTEGER(cols_out)[i] = (int)(col_indices[i] + 1);
+    }
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 2));
+    SET_VECTOR_ELT(result, 0, rows_out);
+    SET_VECTOR_ELT(result, 1, cols_out);
+    const char* const names[] = {"rows", "columns"};
+    set_names(result, names, 2);
+    UNPROTECT(3);
+    return result;
+}

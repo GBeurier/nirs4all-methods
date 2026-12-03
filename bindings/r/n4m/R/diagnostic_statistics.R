@@ -19,3 +19,24 @@ adjusted_rand_index <- function(labels_a, labels_b) {
   .Call(r_n4m_adjusted_rand_index, diagnostic_numeric_vector(labels_a),
         diagnostic_numeric_vector(labels_b))
 }
+
+cluster_jaccard_matrix <- function(labels_a, labels_b, n_clusters_a, n_clusters_b) {
+  count <- function(x) {
+    if (!is.numeric(x) || is.complex(x) || length(x) != 1L || !is.finite(x) ||
+        x < 0 || x > .Machine$integer.max || x != floor(x)) {
+      stop("Cluster counts must be nonnegative integers", call. = FALSE)
+    }
+    as.integer(x)
+  }
+  .Call(r_n4m_cluster_jaccard_matrix, diagnostic_numeric_vector(labels_a),
+        diagnostic_numeric_vector(labels_b), count(n_clusters_a), count(n_clusters_b))
+}
+
+linear_sum_assignment <- function(cost, maximize = FALSE) {
+  if (!is.matrix(cost) || !is.numeric(cost) || is.complex(cost) || !is.logical(maximize) ||
+      length(maximize) != 1L || is.na(maximize)) {
+    stop("Expected a numeric cost matrix and a logical maximize flag", call. = FALSE)
+  }
+  storage.mode(cost) <- "double"
+  .Call(r_n4m_linear_sum_assignment, cost, maximize)
+}

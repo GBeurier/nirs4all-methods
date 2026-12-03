@@ -49,6 +49,41 @@ const ariErrors = diagnosticFixture.partitions.map(({a, b, adjusted_rand}) =>
     Math.abs(preflightAdjustedRandIndex(a, b) - adjusted_rand));
 assert.equal(Math.max(...ariErrors), 0);
 console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.adjusted_rand_index ${Math.max(...ariErrors)}`);
+{
+    const fixture = diagnosticFixture.cluster_overlap;
+    const overlap = clusterJaccardMatrix(fixture.labels_a, fixture.labels_b,
+        fixture.sizes_a.length, fixture.sizes_b.length);
+    assert.deepEqual(overlap.sizesA, fixture.sizes_a);
+    assert.deepEqual(overlap.sizesB, fixture.sizes_b);
+    assert.deepEqual(overlap.intersections, fixture.intersections.flat());
+    assert.equal(overlap.jaccard.rows, fixture.sizes_a.length);
+    assert.equal(overlap.jaccard.cols, fixture.sizes_b.length);
+    const defined = fixture.defined.flat();
+    const expected = fixture.jaccard.flat();
+    let maxError = 0;
+    overlap.jaccard.data.forEach((value, i) => {
+        if (defined[i]) {
+            assert.equal(value, expected[i]);
+            maxError = Math.max(maxError, Math.abs(value - expected[i]));
+        } else {
+            assert.ok(Number.isNaN(value));
+        }
+    });
+    console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.cluster_jaccard_matrix ${maxError}`);
+}
+{
+    const fixture = diagnosticFixture.assignment;
+    const cost = {data: Float64Array.from(fixture.cost.flat()), rows: 2, cols: 3};
+    let maxError = 0;
+    for (const [maximize, columns] of [[false, fixture.min_columns], [true, fixture.max_columns]]) {
+        const {rowInd, colInd} = linearSumAssignment(cost, maximize);
+        assert.deepEqual(rowInd, fixture.rows);
+        assert.deepEqual(colInd, columns);
+        maxError = Math.max(maxError, ...rowInd.map((row, i) => Math.abs(row - fixture.rows[i])),
+            ...colInd.map((col, i) => Math.abs(col - columns[i])));
+    }
+    console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.linear_sum_assignment ${maxError}`);
+}
 const pca = preflightPca({
     data: new Float64Array([2, 1, 2, -1, -2, 1, -2, -1]), rows: 4, cols: 2,
 }, 1);

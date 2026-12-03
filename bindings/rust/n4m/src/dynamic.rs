@@ -18,6 +18,8 @@ static UNCONFIGURED_STATUS: &[u8] = b"libn4m dynamic runtime is not configured\0
 macro_rules! n4m_symbols {
     ($macro:ident) => {
         $macro! {
+            n4m_cluster_jaccard_matrix(ctx: *mut ContextRaw, a: *const i64, b: *const i64, n: i64, n_a: i64, n_b: i64, scores: *mut f64, intersections: *mut i64, sizes_a: *mut i64, sizes_b: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_linear_sum_assignment(ctx: *mut ContextRaw, cost: *const MatrixView, maximize: i32, rows: *mut i64, cols: *mut i64, assigned: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_preflight_adjusted_rand_index(ctx: *mut ContextRaw, labels_a: *const i64, labels_b: *const i64, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_preflight_holm_adjust(ctx: *mut ContextRaw, p_values: *const f64, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_stats_bh_adjust(ctx: *mut ContextRaw, p_values: *const f64, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;

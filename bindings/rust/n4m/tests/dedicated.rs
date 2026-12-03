@@ -174,3 +174,114 @@ fn adjusted_rand_index() {
     println!("N4M_DIAGNOSTIC_DELTA diagnostics.adjusted_rand_index {max_error:.17e}");
     assert!(adjusted_rand_index(&ctx, &[1, 2], &[1]).is_err());
 }
+
+#[test]
+fn cluster_jaccard_matrix() {
+    print_runtime();
+    use n4m::diagnostics::cluster_jaccard_matrix;
+    let ctx = n4m::Context::new().unwrap();
+    let fixture = diagnostic_fixture();
+    let case = &fixture["cluster_overlap"];
+    let labels = |key: &str| {
+        case[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_i64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let a = labels("labels_a");
+    let b = labels("labels_b");
+    let sizes_a = labels("sizes_a");
+    let sizes_b = labels("sizes_b");
+    let actual = cluster_jaccard_matrix(&ctx, &a, &b, sizes_a.len(), sizes_b.len()).unwrap();
+    assert_eq!(
+        (actual.jaccard.rows, actual.jaccard.cols),
+        (sizes_a.len(), sizes_b.len())
+    );
+    assert_eq!(actual.sizes_a, sizes_a);
+    assert_eq!(actual.sizes_b, sizes_b);
+    let flatten = |key: &str| {
+        case[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|row| row.as_array().unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        actual.intersections,
+        flatten("intersections")
+            .iter()
+            .map(|value| value.as_i64().unwrap())
+            .collect::<Vec<_>>()
+    );
+    let mut max_error: f64 = 0.0;
+    for ((value, expected), defined) in actual
+        .jaccard
+        .data
+        .iter()
+        .zip(flatten("jaccard"))
+        .zip(flatten("defined"))
+    {
+        if defined.as_bool().unwrap() {
+            assert_eq!(*value, expected.as_f64().unwrap());
+            max_error = max_error.max((value - expected.as_f64().unwrap()).abs());
+        } else {
+            assert!(value.is_nan());
+        }
+    }
+    assert!(cluster_jaccard_matrix(&ctx, &[3], &[0], 3, 4).is_err());
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.cluster_jaccard_matrix {max_error:.17e}");
+}
+
+#[test]
+fn linear_sum_assignment() {
+    print_runtime();
+    use n4m::diagnostics::linear_sum_assignment;
+    let ctx = n4m::Context::new().unwrap();
+    let fixture = diagnostic_fixture();
+    let case = &fixture["assignment"];
+    let row_major: Vec<f64> = case["cost"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|row| row.as_array().unwrap())
+        .map(|x| x.as_f64().unwrap())
+        .collect();
+    let by_column = [
+        row_major[0],
+        row_major[3],
+        row_major[1],
+        row_major[4],
+        row_major[2],
+        row_major[5],
+    ];
+    let cost = MatrixRef::strided(&by_column, 2, 3, 1, 2).unwrap();
+    let indices = |key: &str| {
+        case[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_i64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let mut max_error = 0;
+    for (maximize, key) in [(false, "min_columns"), (true, "max_columns")] {
+        let (rows, cols) = linear_sum_assignment(&ctx, cost, maximize).unwrap();
+        let expected_rows = indices("rows");
+        let expected_cols = indices(key);
+        assert_eq!(rows, expected_rows);
+        assert_eq!(cols, expected_cols);
+        for (actual, expected) in rows
+            .iter()
+            .chain(&cols)
+            .zip(expected_rows.iter().chain(&expected_cols))
+        {
+            max_error = max_error.max((actual - expected).abs());
+        }
+    }
+    let impossible = MatrixRef::row_major(&[f64::INFINITY, f64::INFINITY, 0.0, 1.0], 2, 2).unwrap();
+    assert!(linear_sum_assignment(&ctx, impossible, false).is_err());
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.linear_sum_assignment {max_error}");
+}

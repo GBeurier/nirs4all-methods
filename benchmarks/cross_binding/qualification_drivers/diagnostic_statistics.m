@@ -23,6 +23,36 @@ fprintf('N4M_DIAGNOSTIC_PASS diagnostics.bh_adjust\n');
 max_error = verify_adjustment(@n4m.holm_adjust, fixture.p_values, fixture.holm_adjusted);
 fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.holm_adjust %.17g\n', max_error);
 fprintf('N4M_DIAGNOSTIC_PASS diagnostics.holm_adjust\n');
+
+overlap = fixture.cluster_overlap;
+actual = n4m.cluster_jaccard_matrix(overlap.labels_a, overlap.labels_b, ...
+    numel(overlap.sizes_a), numel(overlap.sizes_b));
+defined = overlap.defined;
+assert(isequal(isnan(actual.jaccard), ~defined));
+assert(isequal(double(actual.intersections), overlap.intersections));
+assert(isequal(double(actual.sizes_a(:)), overlap.sizes_a(:)));
+assert(isequal(double(actual.sizes_b(:)), overlap.sizes_b(:)));
+max_error = max(abs(actual.jaccard(defined) - overlap.jaccard(defined)));
+assert(max_error < 1e-14);
+expect_refusal(@() n4m.cluster_jaccard_matrix(3, 0, 3, 4));
+fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.cluster_jaccard_matrix %.17g\n', max_error);
+fprintf('N4M_DIAGNOSTIC_PASS diagnostics.cluster_jaccard_matrix\n');
+
+assignment = fixture.assignment;
+columns = {assignment.min_columns, assignment.max_columns};
+max_error = 0;
+for maximize = [false true]
+    actual = n4m.linear_sum_assignment(assignment.cost, maximize);
+    expected_columns = columns{1 + maximize};
+    assert(numel(actual.rows) == numel(assignment.rows));
+    assert(numel(actual.columns) == numel(expected_columns));
+    max_error = max([max_error; abs(double(actual.rows(:)) - 1 - assignment.rows(:)); ...
+        abs(double(actual.columns(:)) - 1 - expected_columns(:))]);
+end
+assert(max_error == 0);
+expect_refusal(@() n4m.linear_sum_assignment([Inf Inf; 0 1]));
+fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.linear_sum_assignment %.17g\n', max_error);
+fprintf('N4M_DIAGNOSTIC_PASS diagnostics.linear_sum_assignment\n');
 end
 
 function max_error = verify_adjustment(adjust, p_values, expected)
