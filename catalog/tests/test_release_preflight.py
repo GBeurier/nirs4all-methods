@@ -225,13 +225,36 @@ class CatalogQualificationTest(unittest.TestCase):
                 "expected_cell_count": 1,
                 "observed_cell_count": 1,
             }
+            binding_receipt = {
+                "source_revision": SHA,
+                "native": {"revision": SHA},
+                "source_status": [],
+                "cells": [{"method_id": method, "route": "python", "status": "pass"}],
+            }
+            dedicated = root / "dedicated" / "binding-dedicated-evidence-v1.json"
+            dedicated.parent.mkdir()
+            bindings = root / "binding-role-evidence-v1.json"
+            variants = root / "native-variant-registry-diagnostics-v1.json"
+            variant_receipt = {
+                "cells": [{"catalog_id": method, "operands": {"dev-release": {}}}],
+            }
+            for path, key, payload in (
+                (bindings, "binding_check", binding_receipt),
+                (dedicated, "dedicated_check", binding_receipt),
+                (variants, "registry_variant_check", variant_receipt),
+            ):
+                path.write_text(json.dumps(payload), encoding="utf-8")
+                gate[key] = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
             gate_path.write_text(json.dumps(gate), encoding="utf-8")
             strict = subprocess.run(
                 [*command, "--strict"], capture_output=True, check=False
             )
-            self.assertEqual(strict.returncode, 0, strict.stderr)
+            self.assertEqual(strict.returncode, 0, output.read_text())
+            qualified = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(qualified["status"], "qualified")
             self.assertEqual(
-                json.loads(output.read_text(encoding="utf-8"))["status"], "qualified"
+                qualified["methods"][method]["validation"]["variants"],
+                ["dev-release", "python"],
             )
 
             synth_cell["status"] = "oracle_error"
