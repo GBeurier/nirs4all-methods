@@ -28,8 +28,8 @@ alongside the per-platform export snapshots. Follow the
 ## Declare evidence
 
 Use an operation and profile ID with its witness in `parity.profiles`.
-[SNV](methods/preprocessing.scatter.snv.yaml) names a frozen reference and its
-native replay. [Block RMS](methods/preprocessing.scaling.block_rms.yaml)
+[SNV](methods/preprocessing.scatter.snv.yaml) names a historical regression
+fixture and its native replay. [Block RMS](methods/preprocessing.scaling.block_rms.yaml)
 names a train/held-out analytic witness. For a live independent reference,
 record the library, language, symbol and pinned version or revision. Document
 any adaptation and the license or permitted fixture provenance. Include
@@ -45,10 +45,11 @@ identify what can be run and what still needs scientific review. An actual
 execution produces a separate observed result.
 
 A method added after the fixed 1.5.2 baseline needs a qualifying
-`parity.profiles` entry with its test source and callable. A related
-comparison or self-regression can supplement an independent reference, frozen
-output or analytic witness. CI requires a passing case in the normal Python
-binding or native CTest suite for qualifying profiles added with new methods. Use `--require-profiles` to enforce the
+`parity.profiles` entry with its test source and callable. For reproducible
+references, record a live comparison with the portable C++ entry point.
+Related comparisons and stored outputs supplement the independent reference
+or analytic witness. Add the relevant Python binding and native CTest cases
+to the normal suites. Use `--require-profiles` to enforce the
 full-catalog declaration target, including the 1.5.2 methods.
 
 The `catalog-execution-v1.json` artifact from the qualification workflow

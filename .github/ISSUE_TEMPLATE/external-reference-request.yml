@@ -6,16 +6,15 @@ body:
   - type: markdown
     attributes:
       value: |
-        Use this to suggest a new entry under `reference.alternates[]` in an existing
-        method's catalog YAML, or to pin a newer version of a reference already
-        declared. Once triaged, land via
+        Suggest an independent implementation for an existing method, or update
+        the pinned version of a declared reference. Use the
         [`external-reference.md`](https://github.com/GBeurier/nirs4all-methods/blob/main/.github/PULL_REQUEST_TEMPLATE/external-reference.md).
 
   - type: input
     id: method_id
     attributes:
       label: Method id
-      placeholder: "e.g. pls_simpls"
+      placeholder: "e.g. models.pls.pls_regression"
     validations:
       required: true
 
@@ -24,8 +23,8 @@ body:
     attributes:
       label: Add or pin?
       options:
-        - Add new external implementation under alternates[]
-        - Bump pinned_version of an existing reference
+        - Add an independent implementation
+        - Update the pinned version of an existing reference
         - Replace canonical reference
     validations:
       required: true
@@ -71,10 +70,10 @@ body:
   - type: textarea
     id: env_recipe
     attributes:
-      label: Environment recipe (if new)
+      label: Live setup and example
       description: |
-        If this introduces a framework / version not yet under `parity/environments/`,
-        outline the Dockerfile + lockfile we'll need. Skip if reusing an existing env_id.
+        Give the package source and license, setup command, a small reproducible call,
+        and any parameter, RNG or output adaptation needed for a direct comparison.
 
   - type: textarea
     id: rationale

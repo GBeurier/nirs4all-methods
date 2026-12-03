@@ -1,45 +1,22 @@
-<!-- .github/PULL_REQUEST_TEMPLATE/external-reference.md -->
+## External reference
 
-## External reference: <method_id> ← <framework>:<package>@<version>
+Link the accepted issue and give the stable method ID. Identify the
+implementation's language, package, public symbol, version or revision,
+and license. Explain why it matches the method and document any adapter
+or replay limitation. For a replacement, explain the selection and how
+the previous reference is tracked.
 
-Closes #<issue_number>
+## Executed comparison
 
-### Catalog change
+- [ ] The method catalog and scientific profile point to the executable test.
+- [ ] The reference runs in its pinned environment on the same inputs and parameters.
+- [ ] The canonical comparison uses direct portable C++. Third-party alternatives are compared against the selected reference.
+- [ ] Relevant parameter configurations, output metrics and tolerances are recorded.
+- [ ] The test commands, observed differences, runtime versions and known limitations appear below.
+- [ ] Related regression fixtures and the generated documentation are current.
 
-- [ ] Entry added to `reference.alternates[]` (or `reference.canonical` updated) in `catalog/methods/<method_id>.yaml`
-- [ ] `env_id` resolved (existing or new)
-- [ ] `parity.tolerances:` extended with the new `(method, reference)` pair
+## Results and limitations
 
-### Environment recipe (if new env_id)
-
-- [ ] `parity/environments/<env_id>/Dockerfile` + lockfile added
-- [ ] `parity-env-build.yml` ran clean (image pushed to GHCR with `<env_id>-<short_lock_hash>` tag)
-- [ ] Recipe reuses an upstream base image where possible (no hand-crafted deps)
-
-### Snapshot regeneration
-
-- [ ] `make snapshot METHOD=<method_id> REF=<ref_alias>` ran clean
-- [ ] New snapshots committed under `parity/snapshots/current/<method_id>/`
-- [ ] Every committed snapshot carries `env_lock_hash` + `host_card_id`
-
-### Cross-reference verification
-
-- [ ] Where this is an `alternates[]` addition, the cross-reference verdict
-      vs the canonical was computed and committed under
-      `parity/snapshots/current/<method_id>/_cross_reference/`
-- [ ] For a `pinned_version` bump, the drift vs the previous pinned version is
-      summarised in the PR description below
-
-<details>
-<summary>Drift / cross-reference report</summary>
-
-```
-(paste comparator output: rmse_rel, max_abs, sign_agreement vs canonical / previous version)
-```
-</details>
-
-### Reviewer checklist
-
-- [ ] No new external symbol introduced outside the catalog YAML
-- [ ] No tolerance loosened without an explicit rationale
-- [ ] `CHANGELOG.md` entry added under the next unreleased section
+Record differences by scenario, the reason for any tolerance changes, and
+what happens on refusal. For timings, include the machine, scope and thread
+counts when measured locally.

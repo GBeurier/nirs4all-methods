@@ -197,7 +197,7 @@ method and operation.
 ## Reviewed historical preprocessing and filter replays
 
 [`fixtures/reviewed_native_replays_v1.json`](fixtures/reviewed_native_replays_v1.json)
-lists the frozen outputs eligible for independent reference qualification.
+lists the historical outputs retained for native regression checks.
 Each review identifies the generator revision, package versions, input and case identity,
 and both the original and regenerated file digests. The replay compares
 the current native output to the reviewed historical output at the tolerance

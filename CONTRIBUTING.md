@@ -32,13 +32,11 @@ form automatically. Use the reviewer checklist in the selected template.
    exceptions across the boundary, no STL in the public API, single
    `libn4m` binary, etc.) will be rejected without further discussion.
    Open an issue first if you think a spec itself needs to change.
-2. **The parity gate is non-negotiable.** Any PR that changes a
-   numerical path MUST update the relevant fixtures/snapshots and keep
-   the per-method tolerance (declared alongside its `MethodSpec` in
-   `benchmarks/parity_timing/registry.py`) green — verify with
-   `parity/scripts/per_method_parity.py <id>`. Paper-only methods use
-   the self-consistency gate (`make parity-paper-only METHOD=<id>`)
-   instead of an external reference.
+2. **Exercise the affected scientific profile.** Run the portable C++
+   entry point against the versioned live implementation for a reproducible
+   reference. Update affected regression fixtures and keep their tolerances
+   reviewable. Original methods use an analytic or metamorphic check.
+   Follow the [scientific qualification guide](parity/SCIENTIFIC_QUALIFICATION.md).
 3. **The ABI surface is monitored.** Any PR that adds, removes or
    renames an exported `n4m_*` symbol must regenerate
    `cpp/abi/expected_symbols_*.txt` for all three platforms and
@@ -121,13 +119,16 @@ and the [development workflow](docs/dev/workflow.md) for build and fixture comma
    [catalog generation commands](catalog/README.md) and review the result.
    If a C ABI declaration changes, follow the
    [ABI policy](docs/abi/stability_policy.md) and record the change in the ABI log.
-3. Add a small executable reference case. Supply an independent reference
-   with its pinned version/symbol, or use licensed, immutable frozen outputs.
-   For an original, give a specification and an analytic, limiting or
-   metamorphic witness and say what incorrect result it catches. Ensure a
-   relevant invalid input refuses. Record the operation, scenario, output,
-   metric and tolerance with its test. A self-regression can supplement the
-   reference or original witness.
+3. Declare the validation route and add an executable case. Compare portable
+   C++ with the independent implementation from a pinned, live environment.
+   Record the reference version, symbol and license. Exercise multiple
+   parameter configurations when they change the algorithm. For an original
+   method, cite the specification and give an analytic, limiting or
+   metamorphic witness that catches a concrete incorrect result. If the
+   reference has a demonstrated replay limitation, record the barrier and
+   the profile that can still be tested. Include an expected refusal and
+   record the operation, scenario, outputs, metric and tolerance. Keep stored
+   outputs as regression fixtures.
 4. Register the scientific explanation in the appropriate
    [method documentation source](docs/dev/documentation.md), regenerate
    the pages and index, then check the rendered method link. Add a registry
