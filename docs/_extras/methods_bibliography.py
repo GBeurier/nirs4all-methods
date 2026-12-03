@@ -1191,10 +1191,11 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "PLS-QDA or PLS-logistic."
         ),
         "implementation": (
-            "`n4m_pls_lda_fit`. The reference is composite "
-            "(sklearn `PLSRegression` + sklearn "
-            "`LinearDiscriminantAnalysis`); no library exposes a "
-            "single PLS-LDA call."
+            "The public estimator centers X and the one-hot response, extracts "
+            "unscaled SIMPLS scores, and fits a shared-covariance LDA with "
+            "empirical class priors. Qualification compares R "
+            "`pls::simpls.fit` and `MASS::lda(method='moment')`. The scikit-learn "
+            "default NIPALS pipeline is measured as a diagnostic."
         ),
     },
 

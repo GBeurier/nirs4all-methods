@@ -2290,29 +2290,12 @@ def _lw_pls_pls4all(ctx, cfg, X, Y, *, n_components, n_neighbors, **_):
 
 def _pls_lda_pls4all(ctx, cfg, X, Y, *, n_components, n_classes,
                       legacy: bool = False, **kwargs):
-    """PLS-LDA kernel wrapper.
-
-    Default path (``legacy=False``) matches the sklearn reference convention:
-    ``PLSRegression(scale=False)`` (NIPALS, no scaling) on the one-hot label
-    matrix produces latent scores in the same column space as sklearn, and the
-    C-side LDA head (pooled within-class covariance + log-prior intercept)
-    then reproduces sklearn's ``LinearDiscriminantAnalysis.decision_function``
-    bit-for-bit on those scores.
-
-    Opt-in legacy path (``legacy=True``) keeps the historical SIMPLS + scaled
-    behaviour. The latent decomposition is genuinely different from sklearn's,
-    so parity with ``ref_python_scikit_learn`` is not expected in this mode.
-    """
+    """Run the public centered SIMPLS profile, with historical scaling opt-in."""
     import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    if legacy:
-        cfg.solver = pls4all.Solver.SIMPLS
-        cfg.scale_x = True
-        cfg.scale_y = True
-    else:
-        cfg.solver = pls4all.Solver.NIPALS
-        cfg.scale_x = False
-        cfg.scale_y = False
+    cfg.algorithm = pls4all.Algorithm.PLS_DA
+    cfg.solver = pls4all.Solver.SIMPLS
+    cfg.scale_x = legacy
+    cfg.scale_y = legacy
     cfg.deflation = pls4all.Deflation.REGRESSION
     cfg.n_components = n_components
     cfg.center_x = True
@@ -3361,20 +3344,50 @@ class LwPlsSklearnReference(ReferenceAdapter):
         return predictions
 
 
+class PlsLdaMassReference(RAdapter):
+    """R SIMPLS scores with the MASS moment LDA discriminant."""
+
+    library_name = "pls+MASS"
+    library_version = "2.8.5+7.3.60.0.1"
+    notes = ("R pls::simpls.fit fits centered one-hot targets, then MASS::lda "
+             "estimates the shared within-class covariance and empirical priors.")
+
+    def __init__(self, n_components: int, n_classes: int) -> None:
+        super().__init__()
+        self._k = n_components
+        self._n_classes = n_classes
+        if {"pls", "mass"} <= R_PACKAGE_VERSIONS.keys():
+            self.library_version = "+".join(
+                R_PACKAGE_VERSIONS[package].replace("-", ".") for package in ("pls", "mass")
+            )
+
+    def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
+        labels_path = x_path.with_name(x_path.stem + "_labels.csv")
+        np.savetxt(labels_path, np.asarray(self._extras["y_labels"], dtype=np.int64), fmt="%d")
+        return f"""
+X <- as.matrix(read.csv('{x_path}', header=FALSE))
+Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
+labels <- factor(scan('{labels_path}', quiet=TRUE), levels=seq_len({self._n_classes}) - 1L)
+latent <- pls::simpls.fit(X, model.matrix(~ labels - 1L), ncomp={self._k}, center=TRUE)
+lda <- MASS::lda(latent$scores, labels, method='moment')
+scores <- sweep(Xn, 2L, latent$Xmeans, '-') %*% latent$projection
+# MASS whitens the discriminating subspace. Centered SIMPLS gives zero
+# weighted grand mean; omitted within-class axes have zero class means.
+whitened_means <- lda$means %*% lda$scaling
+decision <- (scores %*% lda$scaling) %*% t(whitened_means)
+decision <- sweep(decision, 2L, log(lda$prior) - rowSums(whitened_means^2) / 2, '+')
+write.table(decision, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
 class _PlsLdaSklearnReference(ReferenceAdapter):
-    """Pipeline reference: sklearn `LinearDiscriminantAnalysis` on PLS
-    scores. Mirrors plsVarSel::lda_from_pls but uses sklearn so the
-    parity gate runs without an R round-trip."""
+    """Diagnostic scikit-learn LDA on the library's default NIPALS scores."""
 
     library_name = "scikit-learn"
-    library_version = "1.8.0"
+    library_version = "1.4.2"
     language = "python"
-    notes = ("sklearn `PLSRegression -> LinearDiscriminantAnalysis` "
-             "pipeline. pls4all's PLS-LDA uses a single SIMPLS pass with "
-             "an internal LDA head; sklearn fits PLS on dummy-encoded "
-             "targets and feeds the scores into LDA — both are LDA on PLS "
-             "scores but the latent bases diverge. We compare class "
-             "boundaries via one-hot decision scores.")
+    notes = ("Scikit-learn PLSRegression uses NIPALS with its default iteration "
+             "tolerance. The public Methods PLS-LDA profile uses SIMPLS.")
 
     def __init__(self, n_components: int, n_classes: int) -> None:
         self._k = int(n_components)
@@ -8167,13 +8180,15 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_pls_lda_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 3, "n_classes": 3},
-        python_reference=lambda **kw: _PlsLdaSklearnReference(
+        python_reference=None,
+        r_reference=lambda **kw: PlsLdaMassReference(
             n_components=kw["n_components"], n_classes=kw["n_classes"]),
-        r_reference=None,
+        extra_references=(("sklearn", lambda **kw: _PlsLdaSklearnReference(
+            n_components=kw["n_components"], n_classes=kw["n_classes"])),),
         prediction_key="decision_scores",
         rmse_rel_tol=1e-8,
         needs_labels=True,
-        notes="Related sklearn PLSRegression + LDA comparison; NIPALS iteration policy and LDA covariance conventions can differ.",
+        notes="Centered unscaled SIMPLS followed by shared-covariance moment LDA with empirical priors.",
     ),
     MethodSpec(
         name="pls_logistic",
@@ -8924,7 +8939,7 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             "randomization_select", "cars_select", "pso_select", "ga_select",
         }:
             out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
-        elif method.name in {"pls_qda", "pls_logistic"} and ref["role"] == "sklearn":
+        elif method.name in {"pls_lda", "pls_qda", "pls_logistic"} and ref["role"] == "sklearn":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "pls_cox" and ref["role"] == "numpy":
             out[cid]["comparison"] = "diagnostic"

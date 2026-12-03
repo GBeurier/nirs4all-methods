@@ -6,7 +6,7 @@ _Group_: **Classification & GLM** · _Registry tolerance_: `1e-08`
 
 PLS-LDA — LDA on PLS scores (§17 Phase 4)
 
-> **Registry note** — Related sklearn PLSRegression + LDA comparison; NIPALS iteration policy and LDA covariance conventions can differ.
+> **Registry note** — Centered unscaled SIMPLS followed by shared-covariance moment LDA with empirical priors.
 
 ### Parameters
 
@@ -39,7 +39,7 @@ LDA covariance assumptions apply in score space; score extraction and class imba
 
 ### Implementation
 
-`n4m_estimators_pls_lda_fit`. The reference is composite (sklearn `PLSRegression` + sklearn `LinearDiscriminantAnalysis`); no library exposes a single PLS-LDA call.
+The public estimator centers X and the one-hot response, extracts unscaled SIMPLS scores, and fits a shared-covariance LDA with empirical class priors. Qualification compares R `pls::simpls.fit` and `MASS::lda(method='moment')`. The scikit-learn default NIPALS pipeline is measured as a diagnostic.
 
 ### Sources and provenance
 
@@ -65,7 +65,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.8.0 · strict (rmse_rel ≤ 1e-08) — sklearn `PLSRegression -> LinearDiscriminantAnalysis` pipeline. pls4all's PLS-LDA uses a single SIMPLS pass with an internal LDA head; sklearn fits PLS on dummy-encoded targets and feeds the scores into LDA — both are LDA on PLS scores but the latent bases diverge. We compare class boundaries via one-hot decision scores.
+- 📐 **`ref.python_scikit_learn`** (python · sklearn) — `scikit-learn` 1.4.2 · diagnostic comparison — Scikit-learn PLSRegression uses NIPALS with its default iteration tolerance. The public Methods PLS-LDA profile uses SIMPLS.
+
+- 📐 **`ref.r_pls_mass`** (R · r) — `pls+MASS` 2.8.5+7.3.60.0.1 · strict (rmse_rel ≤ 1e-08) — R pls::simpls.fit fits centered one-hot targets, then MASS::lda estimates the shared within-class covariance and empirical priors.
 
 :::
 

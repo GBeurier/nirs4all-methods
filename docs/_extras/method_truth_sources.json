@@ -183,7 +183,7 @@
         "id": "r_base",
         "language": "R",
         "library": "base",
-        "notes": "Base R `lm` per spectral band — closest installable analog to Wang 1991 Piecewise Direct Standardization. With window_half_width=0 this reduces to Direct Standardization.",
+        "notes": "Base R QR solves the same fixed ridge penalty (1e-6) as this fit route. DS centers all bands and restores the target means, while PDS uses a local band window through the origin.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,
@@ -267,7 +267,7 @@
         "id": "python_scikit_learn",
         "language": "python",
         "library": "scikit-learn",
-        "notes": "sklearn GP head on the same PLS training scores pls4all produces. PLS rotation conventions diverge per-component; comparing the GP head on shared T isolates the novel stage.",
+        "notes": "Independent sklearn PLS1 + GP; the train score columns have unit L2 norm.",
         "quality": "strict",
         "role": "python",
         "tolerance": 1e-08,
@@ -575,7 +575,7 @@
         "quality": "strict",
         "role": "python",
         "tolerance": 1e-06,
-        "version": "1.7.2"
+        "version": "1.4.2"
       },
       "ref.r_pls": {
         "id": "r_pls",
@@ -593,7 +593,7 @@
         "id": "r_base",
         "language": "R",
         "library": "base",
-        "notes": "Base R `lm` per spectral band — closest installable analog to Wang 1991 Piecewise Direct Standardization. With window_half_width=0 this reduces to Direct Standardization.",
+        "notes": "Base R QR solves the same fixed ridge penalty (1e-6) as this fit route. DS centers all bands and restores the target means, while PDS uses a local band window through the origin.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,
@@ -609,7 +609,7 @@
         "quality": "strict",
         "role": "ikpls",
         "tolerance": 1e-08,
-        "version": "MISSING"
+        "version": "1.2.2.post1"
       },
       "ref.python_scikit_learn": {
         "id": "python_scikit_learn",
@@ -619,7 +619,7 @@
         "quality": "strict",
         "role": "python",
         "tolerance": 1e-08,
-        "version": "1.7.2"
+        "version": "1.4.2"
       },
       "ref.r_mixomics": {
         "id": "r_mixomics",
@@ -715,14 +715,25 @@
     },
     "pls_lda": {
       "ref.python_scikit_learn": {
+        "comparison": "diagnostic",
         "id": "python_scikit_learn",
         "language": "python",
         "library": "scikit-learn",
-        "notes": "sklearn `PLSRegression -> LinearDiscriminantAnalysis` pipeline. pls4all's PLS-LDA uses a single SIMPLS pass with an internal LDA head; sklearn fits PLS on dummy-encoded targets and feeds the scores into LDA — both are LDA on PLS scores but the latent bases diverge. We compare class boundaries via one-hot decision scores.",
+        "notes": "Scikit-learn PLSRegression uses NIPALS with its default iteration tolerance. The public Methods PLS-LDA profile uses SIMPLS.",
         "quality": "strict",
-        "role": "python",
+        "role": "sklearn",
         "tolerance": 1e-08,
-        "version": "1.8.0"
+        "version": "1.4.2"
+      },
+      "ref.r_pls_mass": {
+        "id": "r_pls_mass",
+        "language": "R",
+        "library": "pls+MASS",
+        "notes": "R pls::simpls.fit fits centered one-hot targets, then MASS::lda estimates the shared within-class covariance and empirical priors.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 1e-08,
+        "version": "2.8.5+7.3.60.0.1"
       }
     },
     "pls_logistic": {
@@ -923,7 +934,7 @@
         "quality": "strict",
         "role": "python",
         "tolerance": 1e-06,
-        "version": "2.2.6"
+        "version": "1.26.4"
       },
       "ref.r_multiblock": {
         "id": "r_multiblock",
@@ -1263,6 +1274,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "a51f9fc8497a0471ba86887140dafabbe2bde30403a8b6e9fec3a507ab43cb12"
+    "sha256": "6691b9dd9c3d5124549253055868a1f5263fcbcf94e1645e198ca5d6bcb77771"
   }
 }
