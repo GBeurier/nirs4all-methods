@@ -97,67 +97,46 @@ timing. It also reproduces Jaccard overlap for selector masks. Different
 registry backends have different measured time boundaries. Such cells carry
 their individual boundaries and cannot support an end-to-end speed ratio.
 
-## Reproduced registry differences
+## Complete release checks
 
-The original 1.5.2 PLS-LDA and PLS-logistic rows were reproduced with the
-audit seed `1234567890`, 200 × 40 inputs, balanced sorted-target class labels,
-and the actual three-class/two-component adapted parameters. With
-scikit-learn 1.9.1 the respective relative RMSEs were about 0.007431 and
-0.002991. scikit-learn 1.4.2 gives about 0.001242 for LDA. On the same native
-latent array, the native LDA coefficients match an independent NumPy
-pooled-covariance calculation using `n - classes`. The 1.9.1 sklearn
-slopes differ on that array by the factor `200 / 197`. The latent arrays
-also differ under the two solvers' stopping/certification policies.
-Classification agreement on this specific cell is not score equivalence.
+The [nightly pipeline](../.github/workflows/nightly-parity.yml) records the
+environment and commands for each stage. Run the same stages on the local
+measurement host to prepare evidence for the public site. Use GNU Octave for
+the shared MATLAB/Octave package and select R 4.3.3 with the versions in
+[the R reference lock](environments/registry-r-v1.R).
 
-The old logistic registry wrapper fitted the sklearn head itself, so the
-0.002991 figure described different latent arrays fed into a shared head.
-The corrected route measures native baseline-class IRLS and compares it
-informationally to sklearn's different penalty and score convention. The
-QDA comparison used to compare native log decision scores to probabilities.
-It now normalizes the native scores before comparing posterior probabilities;
-a finite discrepancy of about 0.007514 remains on the 200 × 30 registry cell.
-
-The seven required sklearn cells include five equivalent profiles and two
-explicitly related ensembles. Bagging and random subspace use different
-sample/feature RNGs throughout the registry's synthetic shape and distribution
-design. Their measured deltas remain descriptive in each valid cell. The
-fit-output control must beat the best constant for
-the declared informative cell. The independent holdout controls recover a
-known affine rank-one signal on disjoint rows for three seeds. Neither
-control upgrades a related comparison into numerical parity.
-
-Native selector paths now report actual Methods outputs. A batch R
-diagnostic originally dropped its row-vector axes while loading a single
-CSV column. The R adapter now makes that declared transformation in both
-its batched and standalone routes. Other incompatible shapes fail.
-Mask comparisons preserve feature identity and report Jaccard rather than
-relative RMSE. The registry receipt lists residual selector divergences;
-sampling, candidate searches, cutoffs, and fold choices need independent
-family witnesses before they can qualify as equivalent. The source-only
-AUSWAHL adapters for VISSA, Random Frog, Interval Random Frog and VIP-SPA
-run against the pinned source in `parity/environments/env-py-registry-v1/source-references.lock`.
-The drivers record the loaded source digest and scikit-learn version.
-A common seed alone does not align distinct random streams, and an exact
-mask on one cell does not establish equivalence across configurations.
-The registry receipt includes a direct Methods comparison to each measured
-reference and also records failed or unavailable reference roles as diagnostics.
-O2PLS with OmicsPLS 2.1.0 produced
-about 3.79e-10 relative RMSE against a 1e-10 declaration. That highlighted
-discrepancy needs a targeted conditioning investigation before the
-original threshold can be relabeled.
-
-For a concrete method, select its reference from the registry receipt and
-rerun the documented per-method command:
+The synthetic registry challenge crosses tall, square and wide arrays with
+normal, heavy-tailed Student-t and latent reflectance distributions. Additional
+controls vary the analytical input scale and offset. Separate held-out
+scenarios cover predictor parameters. The dedicated binding and family
+receipts record method-specific randomness, analytical checks and refusals.
 
 ```sh
-python parity/scripts/per_method_parity.py pls_qda \
-  --reference ref_python_scikit_learn --sizes 200x30 --seed 1234567890
-python parity/scripts/per_method_parity.py interval_select \
-  --reference ref_r_pls --sizes 200x40 --seed 1234567890
-python parity/scripts/per_method_parity.py o2pls \
-  --reference ref_r_omicspls --sizes 200x30 --seed 1234567890
+evidence=/tmp/qualification-evidence
+revision=$(git rev-parse HEAD)
+crosswalk=/tmp/qualification-crosswalk.json
+python -m benchmarks.cross_binding.synthetic_registry_campaign \
+  --out "$evidence" --crosswalk "$crosswalk" --runs 3 --workers 2
+python -m benchmarks.cross_binding.qualify_mb_pls_r --out "$evidence"
+bash scripts/qualify_analysis_bindings.sh "$evidence/dedicated"
 ```
+
+After collecting all stages, verify the receipts and build the validation report.
+
+```sh
+python -m benchmarks.cross_binding.verify_release_evidence "$evidence" \
+  --crosswalk "$crosswalk" --revision "$revision"
+python catalog/scripts/report_profile_execution.py \
+  --crosswalk "$crosswalk" --evidence-dir "$evidence" --revision "$revision" \
+  --output "$evidence/catalog-execution-v1.json" --strict
+```
+
+The report names unresolved comparisons by method and scenario. A documented
+refusal for inputs outside a scientific domain is an executed check. A
+related third-party comparison records its divergence and scope separately
+from the declared reproducible reference. When ready, follow the
+[release procedure](../docs/dev/release_process.md) to review and stage the
+site from the local receipts.
 
 ## Local CPU timing
 
