@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import json
 import platform
@@ -16,7 +17,7 @@ from tempfile import TemporaryDirectory
 import n4m
 import nirs4all
 import numpy as np
-from n4m._ffi import lib
+from n4m._ffi import lib, library_path
 from n4m.roles import Resampler as MethodsResampler
 from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
@@ -24,6 +25,12 @@ from nirs4all.operators.transforms import Resampler
 from scipy.interpolate import make_interp_spline
 
 from benchmarks.cross_binding.pipeline_qualification import collect, recipe_alternatives
+from benchmarks.cross_binding.spectral_estimator_probe import (
+    SYMBOL,
+    TIMING_SCOPE,
+    find_probe,
+    probe_transform,
+)
 
 METHOD = "preprocessing.resampling.resampler"
 UNIT = "cm-1"
@@ -168,6 +175,8 @@ def measure(
     test: list[list[float]],
     native_runtime: dict,
     sdk_runtime: dict,
+    probe: Path,
+    library: Path,
 ) -> dict:
     inputs = {
         role: {
@@ -188,11 +197,27 @@ def measure(
         "SciPy evaluation coordinates",
     )
     method = MethodsResampler(**params).fit(train, axis=source)
-    native = spectra(
+    binding = spectra(
         ids,
         method.get_params()["target_wavelengths"],
         method.transform(test),
         "Methods Resampler declared target grid",
+    )
+    (values, native_axis), elapsed = probe_transform(
+        probe,
+        library,
+        native_runtime["library_revision"],
+        n4m.version(),
+        METHOD,
+        params,
+        np.asarray(train),
+        np.asarray(test),
+        None,
+        np.asarray(source),
+        True,
+    )
+    native = spectra(
+        ids, native_axis, values, "Fitted axis returned by the direct C ABI resampler"
     )
     runs = [
         {
@@ -200,16 +225,17 @@ def measure(
             "role": role,
             "runtime": {**runtime, "implementation": operator},
             "recipe": {
-                "language": "Python",
+                "language": language,
                 "pipeline": [
                     {"id": "transform", "operator": operator, "params": parameters}
                 ],
             },
             "outputs": [output],
         }
-        for role, operator, parameters, runtime, output in (
+        for role, language, operator, parameters, runtime, output in (
             (
                 "reference",
+                "Python",
                 "scipy.interpolate.make_interp_spline",
                 {"target_wavelengths": target, "k": 1, "axis": 1, "extrapolate": False},
                 {
@@ -219,7 +245,31 @@ def measure(
                 },
                 reference,
             ),
-            ("native", "n4m.roles.Resampler", params, native_runtime, native),
+            (
+                "native",
+                "C++",
+                SYMBOL,
+                params,
+                {
+                    **native_runtime,
+                    "endpoint_sha256": hashlib.sha256(probe.read_bytes()).hexdigest(),
+                    "elapsed_ms": elapsed,
+                    "timing_scope": TIMING_SCOPE,
+                },
+                native,
+            ),
+            (
+                "binding",
+                "Python",
+                "n4m.roles.Resampler",
+                params,
+                {
+                    **native_runtime,
+                    "python": platform.python_version(),
+                    "numpy": version("numpy"),
+                },
+                binding,
+            ),
         )
     ]
     template = {
@@ -262,8 +312,8 @@ def measure(
                 "outputs": [sdk_output],
             }
         )
-    sdk_reference, sdk_native = (run["outputs"][0] for run in runs[-2:])
-    if sdk_reference["axis"] != target or sdk_native["sample_ids"] != ids:
+    sdk_reference, sdk_binding = (run["outputs"][0] for run in runs[-2:])
+    if sdk_reference["axis"] != target or sdk_binding["sample_ids"] != ids:
         raise ValueError(
             "SDK result axis or identities differ from the requested evaluation"
         )
@@ -273,30 +323,28 @@ def measure(
         "runs": runs,
         "comparisons": [
             compare(
-                reference,
                 native,
-                "Direct SciPy spline vs Methods C ABI via Python",
+                reference,
+                "Native C++ vs SciPy spline",
                 1e-12,
             ),
+            compare(binding, native, "Methods Python binding vs native C++", 0),
             compare(
-                sdk_reference, sdk_native, "SDK Resampler vs SDK-hosted Methods", 5e-7
+                sdk_binding, sdk_reference, "SDK-hosted Methods vs SDK Resampler", 5e-7
             ),
-            compare(
-                reference, sdk_native, "Direct SciPy spline vs SDK-hosted Methods", 5e-7
-            ),
+            compare(sdk_binding, native, "SDK-hosted Methods vs native C++", 5e-7),
         ],
     }
 
 
 def collect_resampler(output: Path, core_sdk: Path, node: str) -> None:
+    library = Path(library_path()).resolve()
+    probe = find_probe(library)
     native_runtime = {
-        "python": platform.python_version(),
-        "numpy": version("numpy"),
         "methods_version": n4m.version(),
         "abi_version": list(n4m.abi_version()),
-        "native_library_sha256": hashlib.sha256(
-            Path(lib._name).read_bytes()
-        ).hexdigest(),
+        "library_revision": ctypes.string_at(lib.n4m_get_git_revision()).decode(),
+        "native_library_sha256": hashlib.sha256(library.read_bytes()).hexdigest(),
     }
     sdk_package = Path(nirs4all.__file__).resolve().parent
     head = subprocess.run(
@@ -340,6 +388,8 @@ def collect_resampler(output: Path, core_sdk: Path, node: str) -> None:
             [[3.0, 1.0, 6.0, 8.0], [9.0, -2.0, 1.0, 4.0], [0.0, 2.0, 4.0, 2.0]],
             native_runtime,
             sdk_runtime,
+            probe,
+            library,
         ),
         measure(
             "linear-nonuniform-expanding",
@@ -353,6 +403,8 @@ def collect_resampler(output: Path, core_sdk: Path, node: str) -> None:
             [[2.0, 6.0, 1.0, 8.0, 4.0], [1.0, -3.0, 5.0, 8.0, 2.0]],
             native_runtime,
             sdk_runtime,
+            probe,
+            library,
         ),
     ]
     collect({"method_id": METHOD, "cases": cases}, "transform", output, core_sdk, node)

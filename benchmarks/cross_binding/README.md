@@ -1,112 +1,27 @@
-# Cross-binding benchmark
+# Cross-binding qualification
 
-This runner is the operational benchmark for full pls4all binding coverage.
-It exercises the canonical method catalog across C++/Python/R/MATLAB
-bindings and the external references that are actually valid for each
-method.
+The Native profile compares the portable n4m C ABI from a standalone C++
+executable with a live independent reference. Host bindings and accelerated
+CPU builds compare their outputs with the portable C++ output on matching
+inputs. Other libraries compare with the independent reference, or with
+portable C++ when no comparable external reference is available.
 
-## Registry
+Follow the [scientific qualification guide](../../parity/SCIENTIFIC_QUALIFICATION.md)
+for the checked profiles, environment locks and release evidence commands.
+The [methodology](../../docs/benchmarks/methodology.md) describes the published
+measurements and their timing boundaries.
 
-`benchmarks/parity_timing/registry.py` is the source of truth. For each
-method it declares:
+## Registry and direct profiles
 
-- canonical benchmark parameters and dataset shape;
-- the pls4all call path and prediction key;
-- supported external references, when an external library exists;
-- tolerance and method-specific notes.
+[`registry.py`](../parity_timing/registry.py) declares reference adapters,
+parameters and tolerances for the registry campaign. The registry runner
+records the actual execution route and each external implementation. Its
+Python results provide host evidence. The standalone C++ prediction and
+spectral probes run through the owner C ABI and record their own outputs.
 
-`run_overnight.sh` sets `REFERENCE_BACKENDS=registry` by default. The
-lower-level `orchestrator.py` still defaults to `all` for legacy audits, so
-pass `--reference-backends registry` explicitly when calling it directly.
-Registry mode runs only the external references declared for the method
-under test, so unsupported library/method combinations are not scheduled.
-
-`--reference-backends fixed` and `--reference-backends all` are legacy
-cross-product audit modes. They intentionally try fixed sklearn/R/MATLAB
-scripts against broad algorithm sets. `NOT_IMPLEMENTED` rows in those
-modes usually mean the external library does not support the algorithm, not
-that a pls4all binding is missing.
-
-## Run
-
-```bash
-# Canonical clean sweep. Defaults:
-# CANONICAL_ONLY=1 REGISTRY_CELLS=1 REFERENCE_BACKENDS=registry
-# LIBP4A_BUILD=blas-omp RESUME=1
-benchmarks/cross_binding/run_overnight.sh
-
-# Internal pls4all smoke across the complete catalog.
-python benchmarks/cross_binding/orchestrator.py \
-  --algorithms all --sizes 100x50 --threads 1 \
-  --libp4a-build blas-omp --n-runs 2 --only-pls4all \
-  --timeout 120 \
-  --out-csv /tmp/pls4all_only.csv
-
-# Registry-declared external references at canonical cells.
-python benchmarks/cross_binding/orchestrator.py \
-  --algorithms all --registry-cells --canonical-pls4all-only \
-  --reference-backends registry --threads 1 \
-  --libp4a-build blas-omp --n-runs 2 \
-  --timeout 180 \
-  --out-csv /tmp/pls4all_registry_refs.csv
-
-# Legacy fixed-reference audit, expected to include NOT_IMPLEMENTED rows.
-FULL_MATRIX=1 REFERENCE_BACKENDS=all \
-  benchmarks/cross_binding/run_overnight.sh
-```
-
-For R/Octave-backed references, either activate the conda environment that
-contains `Rscript` and `octave`, or set `PLS4ALL_R_ENV=/path/to/env`.
-Several registry helpers still contain workstation-specific fallback paths;
-the release-quality path is to make every reference resolve from the active
-environment or from a pinned package.
-
-## Oracle snapshots
-
-External reference predictions are treated as method oracles, not as
-throwaway timing by-products. When a canonical `ref_*` backend succeeds,
-the orchestrator snapshots its prediction vector under
-`benchmarks/cross_binding/data/.reference_oracles/`, keyed by algorithm,
-reference id, canonical cell and prediction seed.
-
-Later `--only-pls4all` runs still evaluate reference parity by loading
-that stored oracle. If no snapshot exists yet, `reference_parity_ok=False`
-with `reference oracle missing; run canonical reference backend`. Refresh
-the snapshot only when the reference library, oracle code, benchmark cell
-or fixture seed is intentionally updated.
-
-## Dashboard refresh rows
-
-The dashboard builder reads `results/full_matrix.csv` first and then any
-`results/dashboard_refresh_*.csv` files. Refresh files are small deltas
-keyed by `(algorithm, backend, libp4a_build, n, p, threads)`; later rows
-replace stale cells without rewriting the full historical timing matrix.
-Use them for targeted gate fixes such as a corrected oracle snapshot or a
-binding adapter repair, and regenerate the full matrix when publishing a
-new benchmark baseline.
-
-Refresh rows used for the dashboard must be produced by the current
-`adaptive-v1` timing schema. Do not keep old `n_runs=1` cold-start or
-`warmup-v*` refresh rows in these files: they measure a different
-protocol and can make fast C++ cells look hundreds of milliseconds
-slower than the actual warm fit/predict path.
-
-## Standalone interactive matrix
-
-For local inspection of a single orchestrator CSV, render a standalone HTML
-dashboard without rebuilding Sphinx:
-
-```bash
-python benchmarks/cross_binding/render_matrix_dashboard.py \
-  --csv /tmp/n4m_full_parity.csv \
-  --out build/cross_binding_dashboard/index.html
-```
-
-Stage the UI package first with `bash scripts/stage_comparison_ui.sh` or pass
-`--ui-package` pointing to its extracted npm package. The HTML embeds the data,
-shared browser component, styles and licensing. Method links open the public
-documentation. Add `--predict-evidence path/to/predict-evidence-v1.json` to
-include an independently selectable held-out qualification result.
+Use the live reference path for qualification. Examples and regression tests
+may replay a frozen result for its documented test scope. The release report
+identifies the executed scenario, source, versions, output and comparator.
 
 ## Axis-aware SDK qualification
 
@@ -116,6 +31,8 @@ and SciPy. The Python SDK checkout at
 `3af160054dbd337ba397271e214d58ecd51e9c83` exercises the explicit axis-aware
 legacy controller. Supply a local Core JavaScript SDK exposing
 `writeN4aContainer` and `openN4aContainer`, and Node.js 22.
+Build the `n4m_spectral_estimator_probe` target in the same Linux portable
+CMake preset as `METHODS_LIBRARY`, with `N4M_BUILD_BENCH=ON`.
 
 ```bash
 PYTHONPATH="bindings/python/src:$SDK_CHECKOUT" \
@@ -126,15 +43,17 @@ N4M_LIB_PATH="$METHODS_LIBRARY" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
 ```
 
 The two named scenarios contract or expand an irregular ascending source grid
-in cm⁻¹. Each scenario pairs a direct Methods estimator call through the Python
-binding with an independent SciPy degree-one spline. The SDK pair replaces
+in cm⁻¹. Each scenario compares the standalone C++ probe with an independent
+SciPy degree-one spline, then checks the Methods Python binding against C++.
+The SDK pair replaces
 only the transform in the same graph. It runs the SDK's built-in Resampler
 and a Methods role adapter through `nirs4all.run(engine="legacy")`. A terminal
 observer captures the held-out spectra, sample IDs and actual output axis.
 The SDK emits its expected no-predictions diagnostic for this model-free graph.
 
 The comparisons require exact axes, units, ordered sample IDs and shapes.
-Direct float64 values allow an absolute error of `1e-12`. Comparisons with
+The SciPy and C++ float64 values allow an absolute error of `1e-12`. The
+Python binding must reproduce the C++ values exactly. Comparisons with
 the SDK's float32 output allow `5e-7`. The output is a comparison index with
 direct results and one archive and Core write receipt for each SDK alternative.
 Core reopens the four result archives and verifies the bytes of their inputs,

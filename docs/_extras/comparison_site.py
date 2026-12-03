@@ -385,7 +385,7 @@ def configure_comparison(app, docs):
     inventory = validation_inventory(views.get("predict", {"methods": []}), reports)
     if any(group["rows"] for group in inventory):
         app.config.html_context["validation_inventory"] = inventory
-        app.config.html_context["validation_routes"] = VALIDATION_ROUTES[:-1]
+        app.config.html_context["validation_routes"] = VALIDATION_ROUTES
         app.config.html_context["sdk_validation_routes"] = SDK_VALIDATION_ROUTES
     package = Path(os.environ.get("N4M_UI_PACKAGE_DIR") or docs / "_build/ui/node_modules/nirs4all-ui")
     renderer = package / "dist/methodComparison/comparisonSummaryTable.js"
