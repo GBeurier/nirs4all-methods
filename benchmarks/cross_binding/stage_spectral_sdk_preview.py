@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 from benchmarks.cross_binding.pipeline_qualification import (
     compare_fold_outputs,
+    compare_retention,
     compare_selection,
     path_key,
     read_archive,
@@ -269,6 +270,62 @@ def selection_pair(directory, method, case, sdk, node):
     return scenario, item
 
 
+def retention_pair(directory, method, case, sdk, node):
+    """Project verified calibration masks and retained identities into the preview catalog."""
+    identifier = path_key(case["id"])
+    records, outputs, operands, paths = {}, {}, {}, {}
+    for role, field in (("binding", "native"), ("reference", "reference")):
+        filename = f"python-{role}.n4a"
+        record = read_archive(directory / identifier / filename, sdk, node)
+        if (record["run"]["method"], record["run"]["scenario"], record["run"]["role"]) != (method, identifier, role):
+            raise ValueError(f"{method}/{identifier}: unmatched {role} archive")
+        (output,) = record["result"]["outputs"]
+        candidates = record["dataset"]["fit"]["sample_ids"]
+        if (output["name"] != "calibration-keep-mask" or output["input_partition"] != "fit"
+                or output["sample_ids"] != candidates or len(output["values"]) != len(candidates)
+                or not all(type(keep) is bool for keep in output["values"])
+                or output["retained_ids"] != [key for key, keep in zip(candidates, output["values"], strict=True) if keep]):
+            raise ValueError(f"{method}/{identifier}: invalid calibration mask")
+        records[role] = record
+        outputs[role] = output
+        paths[field] = f"{method}/{identifier}/{filename}"
+        runtime = record["run"]["runtime"]
+        if role == "binding":
+            name, release = "n4m (Python SDK)", runtime["methods_version"]
+        else:
+            name, release = "NumPy", runtime["reference_versions"]["numpy"]
+            if method == "filters.y_outlier":
+                name = "NumPy and SciPy"
+                release += f" / {runtime['reference_versions']['scipy']}"
+        operands[field] = {
+            "name": name, "symbol": record["recipe"]["pipeline"][0]["operator"],
+            "version": release, "language": "Python", "status": "measured",
+            "note": f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
+        }
+
+    if records["binding"]["datasetSha256"] != records["reference"]["datasetSha256"]:
+        raise ValueError(f"{method}/{identifier}: filter inputs differ")
+    outcome = compare_retention(outputs["binding"], outputs["reference"])
+    (comparison,) = case["comparisons"]
+    if comparison != outcome:
+        raise ValueError(f"{method}/{identifier}: calibration mask comparison disagrees with archive outputs")
+    check = "pass" if outcome["passed"] else "fail"
+    metric = "Different retained sample assignments"
+    difference = outcome["membership_differences"]
+    operands["native"].update(referenceCheck=check,
+                              referenceDelta={"metric": metric, "value": difference, "tolerance": 0})
+    scenario = {
+        "id": identifier, "label": identifier, "comparisonProtocol": "python-sdk-calibration-exclusion-v1",
+        "status": check, **operands, "libraries": [], "variants": [],
+        "basisNote": "Compare the SDK's retained calibration sample IDs and exact keep masks.",
+    }
+    item = {
+        "id": identifier, "label": identifier, "kind": "retention", "language": "Python",
+        "comparison": {"metric": metric, "value": difference, "status": check}, "tolerance": 0, **paths,
+    }
+    return scenario, item
+
+
 def stage_predictions(source, stage, catalog, sdk, node):
     methods = json.loads((source / "index.json").read_bytes())
     for key, entry in methods.items():
@@ -333,6 +390,7 @@ def main():
     parser.add_argument("--recorded", action="append", type=Path, default=[])
     parser.add_argument("--fold-recorded", action="append", type=Path, default=[])
     parser.add_argument("--selection-recorded", action="append", type=Path, default=[])
+    parser.add_argument("--retention-recorded", action="append", type=Path, default=[])
     parser.add_argument("--predictions", action="append", type=Path, default=[])
     parser.add_argument("--preview", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -352,6 +410,7 @@ def main():
         roots = [(root, "spectra", spectral_pair) for root in args.recorded]
         roots += [(root, "folds", fold_pair) for root in args.fold_recorded]
         roots += [(root, "selection", selection_pair) for root in args.selection_recorded]
+        roots += [(root, "retention", retention_pair) for root in args.retention_recorded]
         for root, output_kind, pair in roots:
             for path in sorted(root.glob("*/comparison-index.json")):
                 receipt = json.loads(path.read_bytes())

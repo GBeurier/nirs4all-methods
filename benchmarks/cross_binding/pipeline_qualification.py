@@ -207,6 +207,25 @@ def compare_selection(left: dict, right: dict) -> dict:
     }
 
 
+def compare_retention(left: dict, right: dict) -> dict:
+    if left["sample_ids"] != right["sample_ids"]:
+        raise ValueError(
+            "Exclusion results have different calibration candidate identities"
+        )
+    changed = [
+        identifier
+        for identifier, a, b in zip(
+            left["sample_ids"], left["values"], right["values"], strict=True
+        )
+        if a != b
+    ]
+    return {
+        "different_ids": changed,
+        "membership_differences": len(changed),
+        "passed": not changed,
+    }
+
+
 def archive_members(directory: Path, method: str, case: dict, run: dict, route: str) -> list[dict]:
     directory.mkdir(parents=True)
     records = {

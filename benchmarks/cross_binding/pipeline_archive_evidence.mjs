@@ -139,3 +139,27 @@ export function selectionComparison(binding, reference) {
     }))),
   };
 }
+
+export function retentionComparison(binding, reference) {
+  verifyReference(binding, reference);
+  const ids = binding.dataset.fit.sample_ids;
+  requireEvidence(ids.length > 0 && new Set(ids).size === ids.length, "Invalid archived calibration IDs.");
+  const mask = record => {
+    const [result] = record.result.outputs;
+    requireEvidence(record.result.outputs.length === 1 && result.name === "calibration-keep-mask"
+      && result.input_partition === "fit" && result.sample_ids.length === ids.length
+      && result.sample_ids.every((id, i) => id === ids[i])
+      && result.values.length === ids.length && result.values.every(value => typeof value === "boolean"),
+    "Invalid archived calibration keep mask.");
+    const retained = ids.filter((_, i) => result.values[i]);
+    requireEvidence(retained.length === result.retained_ids.length
+      && retained.every((id, i) => id === result.retained_ids[i]), "Invalid archived retained IDs.");
+    return result.values;
+  };
+  const native = mask(binding);
+  const independent = mask(reference);
+  return {
+    rows: ids.map((id, i) => ({ id, native: native[i], reference: independent[i] })),
+    membershipDifferences: ids.filter((_, i) => native[i] !== independent[i]).length,
+  };
+}

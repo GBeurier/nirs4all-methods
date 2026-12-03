@@ -293,7 +293,9 @@ async function startSpectra(entry) {
   await load();
 }
 
-async function startResultTable(entry, selections = false) {
+async function startResultTable(entry, kind) {
+  const selections = kind === "selection";
+  const retention = kind === "retention";
   const selector = (labelText, values) => {
     const group = document.createElement("div");
     group.className = "spectral-replay-field";
@@ -310,7 +312,8 @@ async function startResultTable(entry, selections = false) {
   const observations = selector(selections ? "Held-out sample" : "Fold", []);
   const controls = document.createElement("div");
   controls.className = "spectral-replay-controls";
-  controls.append(scenarios.group, observations.group);
+  controls.append(scenarios.group);
+  if (!retention) controls.append(observations.group);
   const links = document.createElement("div");
   links.className = "spectral-replay-controls";
   const table = document.createElement("table");
@@ -319,6 +322,7 @@ async function startResultTable(entry, selections = false) {
   const head = table.createTHead().insertRow();
   const columns = selections
     ? ["Spectral coordinate", "n4m Python SDK value", "Reference value"]
+    : retention ? ["Sample ID", "n4m Python SDK", "Reference"]
     : ["Sample ID", "n4m Python SDK role and rank", "Reference role and rank"];
   for (const title of columns) {
     const heading = document.createElement("th");
@@ -338,9 +342,10 @@ async function startResultTable(entry, selections = false) {
   function renderObservation() {
     const format = selections
       ? value => value === undefined ? "Excluded" : String(value)
-      : rank => `${rank > 0 ? "Train" : "Validation"} ${Math.abs(rank)}`;
+      : retention ? kept => kept ? "Retained" : "Excluded"
+        : rank => `${rank > 0 ? "Train" : "Validation"} ${Math.abs(rank)}`;
     const fragment = document.createDocumentFragment();
-    for (const item of rows[observations.input.selectedIndex]) {
+    for (const item of rows[retention ? 0 : observations.input.selectedIndex]) {
       const row = document.createElement("tr");
       for (const value of [selections ? item.coordinate : item.id, format(item.native), format(item.reference)]) {
         row.insertCell().textContent = value;
@@ -355,24 +360,34 @@ async function startResultTable(entry, selections = false) {
     observations.input.disabled = true;
     table.hidden = true;
     links.replaceChildren();
-    feedback.textContent = selections ? "Verifying archived selections…" : "Verifying archived fold assignments…";
+    const resultLabel = selections ? "selections" : retention ? "calibration masks" : "fold assignments";
+    feedback.textContent = `Verifying archived ${resultLabel}…`;
     try {
       const current = entry.cases[scenarios.input.selectedIndex];
       const paths = [current.native, current.reference];
       const [binding, reference] = await Promise.all(paths.map(async path =>
         evidence.readEvidence(core.openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
       if (request !== loadRequest) return;
-      const profile = selections ? "python-sdk-supervised-selection-v1" : "sdk-fold-membership-v1";
+      const profile = {
+        selection: "python-sdk-supervised-selection-v1",
+        retention: "python-sdk-calibration-exclusion-v1",
+        folds: "sdk-fold-membership-v1",
+      }[kind];
       evidence.requireEvidence(binding.run.method === method && binding.run.scenario === current.id
         && binding.run.role === "binding" && binding.recipe.profile === profile
         && reference.recipe.profile === profile, "The archive does not belong to this scenario.");
-      const outcome = selections ? evidence.selectionComparison(binding, reference) : evidence.foldComparison(binding, reference);
+      const compare = {
+        selection: evidence.selectionComparison, retention: evidence.retentionComparison, folds: evidence.foldComparison,
+      }[kind];
+      const outcome = compare(binding, reference);
       evidence.requireEvidence(outcome.membershipDifferences === current.comparison.value
-        && (selections || outcome.orderDifferences === current.orderDifferences), "Measured differences disagree with the catalog.");
+        && (kind !== "folds" || outcome.orderDifferences === current.orderDifferences), "Measured differences disagree with the catalog.");
       if (selections) {
         rows = outcome.observations;
         head.cells[0].textContent = `Spectral coordinate (${outcome.unit})`;
         observations.input.replaceChildren(...outcome.ids.map((id, i) => new Option(id, i)));
+      } else if (retention) {
+        rows = [outcome.rows];
       } else {
         rows = outcome.folds;
         observations.input.replaceChildren(...rows.map((_, i) => new Option(`Fold ${i + 1}`, i)));
@@ -387,12 +402,14 @@ async function startResultTable(entry, selections = false) {
       }));
       if (selections) {
         feedback.textContent = `${rows.length} held-out samples and ${outcome.membershipDifferences} different selected columns. Re-run these recipes through the Python SDK.`;
+      } else if (retention) {
+        feedback.textContent = `${rows[0].length} calibration samples and ${outcome.membershipDifferences} different retained sample assignments. Re-run these recipes through the Python SDK.`;
       } else {
         const scope = current.exploratory ? "Scientific caveat. This exploratory comparison uses scikit-learn’s default averaged inverted CDF quantiles and Methods’ linear percentiles. " : "";
         feedback.textContent = `${scope}${rows.length} fold(s), ${rows[0].length} samples per fold. ${outcome.membershipDifferences} membership differences and ${outcome.orderDifferences} signed-rank differences. Re-run these recipes through the Python SDK.`;
       }
     } catch (error) {
-      if (request === loadRequest) feedback.textContent = `Cannot load archived ${selections ? "selections" : "folds"}. ${error.message}`;
+      if (request === loadRequest) feedback.textContent = `Cannot load archived ${resultLabel}. ${error.message}`;
     }
   }
   scenarios.input.addEventListener("change", load);
@@ -413,8 +430,9 @@ try {
     });
   }
   if (entry?.cases[0]?.kind === "spectra") await startSpectra(entry);
-  else if (entry?.cases[0]?.kind === "folds") await startResultTable(entry);
-  else if (entry?.cases[0]?.kind === "selection") await startResultTable(entry, true);
+  else if (["folds", "selection", "retention"].includes(entry?.cases[0]?.kind)) {
+    await startResultTable(entry, entry.cases[0].kind);
+  }
   else if (entry?.cases?.length) await start(entry);
   else feedback.textContent = "No executable SDK comparison is available for this method.";
 } catch (error) {

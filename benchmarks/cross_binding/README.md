@@ -210,6 +210,28 @@ executable entrypoint. To browse the pair, pass the receipt root to
 `stage_spectral_sdk_preview --selection-recorded`. The table shows both
 operands' selected columns and projected values for each held-out sample.
 
+## Calibration sample exclusion in the Python SDK
+
+Run `benchmarks.cross_binding.run_filter_qualification` with the same
+Python SDK and Core arguments and `--method filters.<id>`. The supported
+profiles are target outliers, feature outliers, high leverage, spectral
+quality, and composite filters. Both graphs execute the Python SDK's
+`exclude` controller on the calibration partition. The native sample
+filter roles use the SDK's built-in role adapter. The composite profile
+uses the public Methods composite fit/apply API through a small SDK
+`SampleFilter` protocol adapter.
+
+The observer reads calibration and retained-partition IDs after exclusion,
+checks the exact computed keep mask and retained rows, and verifies that the
+declared test partition is unchanged. The two variants compare exact mask
+membership and retained order. Spectral quality cases encode missing
+spectral values as JSON null and decode them to NaN on both routes.
+
+Use `--replay` to verify and rerun either result-only archive through the
+Python SDK. Pass the receipt root to
+`stage_spectral_sdk_preview --retention-recorded` to inspect both masks,
+keyed by stable calibration sample IDs.
+
 ## Matched latent models in the Python SDK
 
 Run `benchmarks.cross_binding.run_prediction_qualification --extended-models`
