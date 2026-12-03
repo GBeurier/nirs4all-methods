@@ -378,3 +378,65 @@ fn regression_scores() {
         .is_nan());
     println!("N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores {error:.17e}");
 }
+
+#[test]
+fn correlation_test() {
+    print_runtime();
+    use n4m::diagnostics::{correlation_test, CorrelationMethod};
+    let ctx = n4m::Context::new().unwrap();
+    let fixture = diagnostic_fixture();
+    let profile = &fixture["correlation_test"];
+    let vector = |key: &str| {
+        profile[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_f64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let x = vector("x");
+    let y = vector("y");
+    let draws = profile["draws"].as_i64().unwrap() as i32;
+    let mut max_error: f64 = 0.0;
+    for case in profile["cases"].as_array().unwrap() {
+        let method = match case["method"].as_str().unwrap() {
+            "pearson" => CorrelationMethod::Pearson,
+            "spearman" => CorrelationMethod::Spearman,
+            other => panic!("unknown method {other}"),
+        };
+        let seed = case["seed"].as_str().unwrap().parse::<u64>().unwrap();
+        let actual = correlation_test(&ctx, &x, &y, method, draws, seed).unwrap();
+        let exceedances = case["exceedances"].as_i64().unwrap();
+        assert_eq!(actual.exceedances, exceedances);
+        assert_eq!(actual.permutations_executed, i64::from(draws));
+        assert_eq!(actual.distinct_x, profile["distinct_x"].as_i64().unwrap());
+        assert_eq!(actual.distinct_y, profile["distinct_y"].as_i64().unwrap());
+        for (observed, expected) in [
+            (actual.coefficient, case["coefficient"].as_f64().unwrap()),
+            (
+                actual.log10_permutation_bound,
+                profile["log10_distinct_permutations"].as_f64().unwrap(),
+            ),
+            (
+                actual.p_value,
+                (exceedances + 1) as f64 / (draws + 1) as f64,
+            ),
+        ] {
+            let error = (observed - expected).abs();
+            assert!(error <= 1e-14);
+            max_error = max_error.max(error);
+        }
+    }
+    let constant = correlation_test(
+        &ctx,
+        &[1.0; 6],
+        &y,
+        CorrelationMethod::Spearman,
+        draws,
+        u64::MAX,
+    )
+    .unwrap();
+    assert!(constant.coefficient.is_nan() && constant.p_value.is_nan());
+    assert_eq!(constant.permutations_executed, 0);
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.correlation_test {max_error:.17e}");
+}

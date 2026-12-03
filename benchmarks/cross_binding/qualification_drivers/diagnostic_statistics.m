@@ -76,6 +76,32 @@ constant = n4m.regression_scores([1, 1], [2, 2]);
 assert(isnan(constant.r2_significand));
 fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores %.17g\n', max_error);
 fprintf('N4M_DIAGNOSTIC_PASS diagnostics.regression_scores\n');
+
+correlation = fixture.correlation_test;
+max_error = 0;
+for k = 1:numel(correlation.cases)
+    profile = correlation.cases(k);
+    seed = uint64(0);
+    for digit = profile.seed
+        seed = uint64(10) * seed + uint64(digit - '0');
+    end
+    actual = n4m.correlation_test(correlation.x, correlation.y, profile.method, correlation.draws, seed);
+    values = [actual.coefficient, actual.distinct_x, actual.distinct_y, ...
+        actual.log10_permutation_bound, actual.p_value, actual.exceedances, actual.permutations_executed];
+    expected = [profile.coefficient, correlation.distinct_x, correlation.distinct_y, ...
+        correlation.log10_distinct_permutations, (1 + profile.exceedances) / (1 + correlation.draws), ...
+        profile.exceedances, correlation.draws];
+    assert(all(isfinite(values)));
+    max_error = max(max_error, max(abs(values - expected)));
+end
+assert(max_error <= 1e-14);
+constant = n4m.correlation_test(ones(size(correlation.x)), correlation.y, ...
+    'spearman', correlation.draws, intmax('uint64'));
+assert(isnan(constant.coefficient) && isnan(constant.p_value) && constant.permutations_executed == 0);
+expect_refusal(@() n4m.correlation_test(correlation.x, correlation.y, ...
+    'pearson', correlation.draws, double(intmax('uint64'))));
+fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.correlation_test %.17g\n', max_error);
+fprintf('N4M_DIAGNOSTIC_PASS diagnostics.correlation_test\n');
 end
 
 function max_error = verify_adjustment(adjust, p_values, expected)

@@ -88,11 +88,13 @@ DIAGNOSTIC_TESTS = {
     "diagnostics.adjusted_rand_index": "adjusted_rand_index",
     "diagnostics.bh_adjust": "bh_adjust",
     "diagnostics.cluster_jaccard_matrix": "cluster_jaccard_matrix",
+    "diagnostics.correlation_test": "correlation_test",
     "diagnostics.group_means": "group_means",
     "diagnostics.regression_scores": "regression_scores",
     "diagnostics.holm_adjust": "holm_adjust",
     "diagnostics.linear_sum_assignment": "linear_sum_assignment",
 }
+DIAGNOSTIC_REFERENCES = {"diagnostics.correlation_test": "scipy_numpy_fixture"}
 DIAGNOSTIC_DRIVERS = {
     "r": "r_diagnostic_statistics",
     "octave": "octave_diagnostic_statistics",
@@ -357,7 +359,7 @@ def verify_dedicated_bindings(
             ).read_text(encoding="utf-8")
             difference = diagnostic_difference(log, method)
             if difference is None or cell.get("diagnostic_comparison") != {
-                "reference": "analytic_fixture",
+                "reference": DIAGNOSTIC_REFERENCES.get(method, "analytic_fixture"),
                 "max_absolute_difference": difference,
             }:
                 raise ValueError(f"Missing or mismatched diagnostic comparison: {key}")
@@ -682,7 +684,7 @@ def main() -> int:
                     cell["status"] = "incomplete_test_execution"
                 else:
                     cell["diagnostic_comparison"] = {
-                        "reference": "analytic_fixture",
+                        "reference": DIAGNOSTIC_REFERENCES.get(method, "analytic_fixture"),
                         "max_absolute_difference": difference,
                     }
             rows.append(cell)

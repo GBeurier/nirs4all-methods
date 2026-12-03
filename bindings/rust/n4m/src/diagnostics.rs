@@ -225,3 +225,62 @@ pub fn regression_scores(
         r2_exponent: scores[3] as i32,
     })
 }
+
+#[derive(Debug, Clone, Copy)]
+#[repr(i32)]
+pub enum CorrelationMethod {
+    Pearson = 0,
+    Spearman = 1,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CorrelationTest {
+    pub coefficient: f64,
+    pub distinct_x: i64,
+    pub distinct_y: i64,
+    pub log10_permutation_bound: f64,
+    pub p_value: f64,
+    pub exceedances: i64,
+    pub permutations_executed: i64,
+}
+
+/// Correlate paired observations with optional seeded, unrestricted permutations.
+pub fn correlation_test(
+    ctx: &Context,
+    x: &[f64],
+    y: &[f64],
+    method: CorrelationMethod,
+    permutations: i32,
+    seed: u64,
+) -> Result<CorrelationTest, Error> {
+    if x.len() != y.len() {
+        return Err(invalid("expected paired observations"));
+    }
+    let mut values = [0.0; 5];
+    let mut counts = [0; 2];
+    check(
+        unsafe {
+            n4m_stats_correlation_test(
+                ctx.ptr(),
+                x.as_ptr(),
+                y.as_ptr(),
+                x.len() as i64,
+                method as i32,
+                permutations,
+                seed,
+                values.as_mut_ptr(),
+                counts.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok(CorrelationTest {
+        coefficient: values[0],
+        distinct_x: values[1] as i64,
+        distinct_y: values[2] as i64,
+        log10_permutation_bound: values[3],
+        p_value: values[4],
+        exceedances: counts[0],
+        permutations_executed: counts[1],
+    })
+}

@@ -84,3 +84,26 @@ stopifnot(max_error <= 1e-14,
           is.nan(regression_scores(c(1, 1), c(2, 2))[["r2_significand"]]))
 cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores %.17g\n", max_error))
 cat("N4M_DIAGNOSTIC_PASS diagnostics.regression_scores\n")
+
+correlation <- fixture$correlation_test
+max_error <- 0
+for (case in correlation$cases) {
+  seed <- if (case$seed == "193") 193 else case$seed
+  actual <- correlation_test(correlation$x, correlation$y, case$method, correlation$draws, seed)
+  expected <- c(case$coefficient, correlation$distinct_x, correlation$distinct_y,
+                correlation$log10_distinct_permutations,
+                (1 + case$exceedances) / (1 + correlation$draws),
+                case$exceedances, correlation$draws)
+  max_error <- max(max_error, abs(actual - expected))
+}
+stopifnot(max_error <= 1e-14)
+constant <- correlation_test(rep(1, length(correlation$x)), correlation$y, "spearman",
+                             correlation$draws, "18446744073709551615")
+stopifnot(is.nan(constant[["coefficient"]]), is.nan(constant[["p_value"]]),
+          constant[["permutations_executed"]] == 0)
+for (seed in list(2^53, "18446744073709551616", -1, "1.5")) {
+  stopifnot(inherits(try(correlation_test(correlation$x, correlation$y, seed = seed),
+                         silent = TRUE), "try-error"))
+}
+cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.correlation_test %.17g\n", max_error))
+cat("N4M_DIAGNOSTIC_PASS diagnostics.correlation_test\n")

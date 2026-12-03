@@ -240,6 +240,42 @@ def test_correlation_matches_scipy_ties_and_replays_seeded_permutations(method, 
     with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
         diagnostics.correlation_test(x, y, **options)
 
+    if method == 0:
+        case = _BINDING_FIXTURE["correlation_test"]
+        max_error = 0.0
+        for profile in case["cases"]:
+            oracle = pearsonr if profile["method"] == "pearson" else spearmanr
+            observed = oracle(case["x"], case["y"]).statistic
+            rng = np.random.default_rng(int(profile["seed"]))
+            cutoff = abs(observed) - np.sqrt(np.finfo(np.float64).eps)
+            exceedances = sum(
+                abs(oracle(case["x"], rng.permutation(case["y"])).statistic) >= cutoff
+                for _ in range(case["draws"])
+            )
+            assert exceedances == profile["exceedances"]
+            assert_allclose(observed, profile["coefficient"], rtol=0, atol=1e-14)
+            values = diagnostics.correlation_test(
+                case["x"],
+                case["y"],
+                method=profile["method"],
+                permutations=case["draws"],
+                seed=int(profile["seed"]),
+            )
+            expected = [
+                profile["coefficient"],
+                case["distinct_x"],
+                case["distinct_y"],
+                case["log10_distinct_permutations"],
+                (1 + profile["exceedances"]) / (1 + case["draws"]),
+                profile["exceedances"],
+                case["draws"],
+            ]
+            error = np.max(np.abs(np.array(values) - expected))
+            assert error <= 1e-14
+            max_error = max(max_error, error)
+        assert max_error <= 1e-14
+        print(f"N4M_DIAGNOSTIC_DELTA diagnostics.correlation_test {max_error:.17g}")
+
 
 @pytest.mark.parametrize(
     ("target", "categorical", "maximum"),

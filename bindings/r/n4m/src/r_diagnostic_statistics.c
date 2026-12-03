@@ -195,3 +195,50 @@ SEXP r_n4m_regression_scores(SEXP actual, SEXP forecast) {
     UNPROTECT(1);
     return result;
 }
+
+static uint64_t correlation_seed(SEXP seed) {
+    if (XLENGTH(seed) != 1) Rf_error("Expected one uint64 seed");
+    if (TYPEOF(seed) == STRSXP && STRING_ELT(seed, 0) != NA_STRING) {
+        const unsigned char* p = (const unsigned char*)CHAR(STRING_ELT(seed, 0));
+        if (!*p) Rf_error("Expected a decimal uint64 seed");
+        uint64_t value = 0;
+        for (; *p; ++p) {
+            if (*p < '0' || *p > '9') Rf_error("Expected a decimal uint64 seed");
+            const uint64_t digit = (uint64_t)(*p - '0');
+            if (value > (UINT64_MAX - digit) / 10) Rf_error("Seed exceeds uint64");
+            value = value * 10 + digit;
+        }
+        return value;
+    }
+    if (TYPEOF(seed) == INTSXP || TYPEOF(seed) == REALSXP) {
+        const double value = Rf_asReal(seed);
+        if (value >= 0 && value <= 9007199254740991.0 && value == trunc(value))
+            return (uint64_t)value;
+    }
+    Rf_error("Use an exact nonnegative numeric seed or a decimal uint64 string");
+    return 0;
+}
+
+SEXP r_n4m_correlation_test(SEXP x, SEXP y, SEXP method, SEXP permutations, SEXP seed) {
+    const R_xlen_t n = XLENGTH(x);
+    if (TYPEOF(x) != REALSXP || TYPEOF(y) != REALSXP || n < 2 || XLENGTH(y) != n)
+        Rf_error("Expected paired numeric vectors of length at least two");
+    const int kind = Rf_asInteger(method), draws = Rf_asInteger(permutations);
+    const uint64_t rng_seed = correlation_seed(seed);
+    const double* xp = REAL(x);
+    const double* yp = REAL(y);
+    SEXP result = PROTECT(Rf_allocVector(REALSXP, 7));
+    int64_t counts[2];
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_correlation_test(ctx, xp, yp, n, kind, draws, rng_seed, REAL(result), counts);
+    finish(ctx, status);
+    REAL(result)[5] = (double)counts[0];
+    REAL(result)[6] = (double)counts[1];
+    const char* const names[] = {"coefficient", "distinct_x", "distinct_y", "log10_permutation_bound",
+                                  "p_value", "exceedances", "permutations_executed"};
+    set_names(result, names, 7);
+    UNPROTECT(1);
+    return result;
+}

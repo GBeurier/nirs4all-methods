@@ -167,12 +167,43 @@ static mxArray* regression_scores(const mxArray* actual, const mxArray* forecast
     return result;
 }
 
+static mxArray* correlation_test(const mxArray* const inputs[]) {
+    const mxArray *x = inputs[0], *y = inputs[1], *method = inputs[2],
+                  *draws = inputs[3], *seed = inputs[4];
+    const mwSize n = mxGetNumberOfElements(x);
+    if (!mxIsDouble(x) || !mxIsDouble(y) || !is_vector(x) || !is_vector(y) ||
+        n < 2 || mxGetNumberOfElements(y) != n ||
+        !mxIsInt32(method) || !is_vector(method) || mxGetNumberOfElements(method) != 1 ||
+        !mxIsInt32(draws) || !is_vector(draws) || mxGetNumberOfElements(draws) != 1 ||
+        !mxIsUint64(seed) || !is_vector(seed) || mxGetNumberOfElements(seed) != 1)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected paired vectors, method, draws and uint64 seed");
+    uint64_t rng_seed;
+    memcpy(&rng_seed, mxGetData(seed), sizeof(rng_seed));
+    mxArray* result = mxCreateDoubleMatrix(1, 7, mxREAL);
+    double* values = mxGetPr(result);
+    int64_t counts[2];
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_correlation_test(ctx, mxGetPr(x), mxGetPr(y), n,
+                                           (int32_t)mxGetScalar(method), (int32_t)mxGetScalar(draws),
+                                           rng_seed, values, counts);
+    finish(ctx, status);
+    values[5] = (double)counts[0];
+    values[6] = (double)counts[1];
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
-    if (nlhs != 1 || nrhs < 2 || nrhs > 5 || !mxIsChar(prhs[0]) ||
+    if (nlhs != 1 || nrhs < 2 || nrhs > 6 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "corr") == 0 && nrhs == 6) {
+        plhs[0] = correlation_test(prhs + 1);
+        return;
+    }
     if (strcmp(operation, "jaccard") == 0 && nrhs == 5) {
         plhs[0] = cluster_overlap(prhs + 1);
         return;

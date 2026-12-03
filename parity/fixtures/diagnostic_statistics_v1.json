@@ -36,5 +36,22 @@
     "scaled_y_exponent": -255,
     "scaled_forecast_exponent": 255,
     "scaled_r2": [-0.5, 1023]
+  },
+  "correlation_test": {
+    "reference": "SciPy 1.11.4 Pearson and Spearman coefficients and NumPy 1.26.4 PCG64 seeded permutations on paired vectors with ties",
+    "x": [1, 1, 2, 2, 3, 3],
+    "y": [3, 1, 4, 1, 5, 5],
+    "distinct_x": 3,
+    "distinct_y": 4,
+    "log10_distinct_permutations": 1.9542425094393248,
+    "draws": 31,
+    "cases": [
+      {"seed": "193", "method": "pearson", "coefficient": 0.7312000173321487, "exceedances": 5},
+      {"seed": "193", "method": "spearman", "coefficient": 0.8000946913656627, "exceedances": 4},
+      {"seed": "18446744073709551614", "method": "pearson", "coefficient": 0.7312000173321487, "exceedances": 5},
+      {"seed": "18446744073709551614", "method": "spearman", "coefficient": 0.8000946913656627, "exceedances": 3},
+      {"seed": "18446744073709551615", "method": "pearson", "coefficient": 0.7312000173321487, "exceedances": 3},
+      {"seed": "18446744073709551615", "method": "spearman", "coefficient": 0.8000946913656627, "exceedances": 0}
+    ]
   }
 }

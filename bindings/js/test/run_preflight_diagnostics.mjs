@@ -110,6 +110,22 @@ console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.adjusted_rand_index ${Math.max(...
     assert.ok(Number.isNaN(score([1, 1], [2, 2]).r2));
     console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores ${maxError}`);
 }
+{
+    const fixture = diagnosticFixture.correlation_test;
+    const x = Float64Array.from(fixture.x), y = Float64Array.from(fixture.y);
+    let maxError = 0;
+    for (const profile of fixture.cases) {
+        const actual = statsCorrelationTest(x, y, profile.method, fixture.draws, BigInt(profile.seed));
+        const values = [actual.coefficient, actual.nDistinctX, actual.nDistinctY,
+            actual.log10DistinctPermutations, actual.pValue, actual.nAtLeastObserved, actual.nPermutationsExecuted];
+        const expected = [profile.coefficient, fixture.distinct_x, fixture.distinct_y,
+            fixture.log10_distinct_permutations, (1 + profile.exceedances) / (1 + fixture.draws),
+            profile.exceedances, fixture.draws];
+        maxError = Math.max(maxError, ...values.map((value, i) => Math.abs(value - expected[i])));
+    }
+    assert.ok(maxError <= 1e-14);
+    console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.correlation_test ${maxError}`);
+}
 const pca = preflightPca({
     data: new Float64Array([2, 1, 2, -1, -2, 1, -2, -1]), rows: 4, cols: 2,
 }, 1);

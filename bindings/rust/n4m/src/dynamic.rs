@@ -18,6 +18,7 @@ static UNCONFIGURED_STATUS: &[u8] = b"libn4m dynamic runtime is not configured\0
 macro_rules! n4m_symbols {
     ($macro:ident) => {
         $macro! {
+            n4m_stats_correlation_test(ctx: *mut ContextRaw, x: *const f64, y: *const f64, n: i64, method: i32, draws: i32, seed: u64, values: *mut f64, counts: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_stats_group_means(ctx: *mut ContextRaw, x: *const MatrixView, groups: *const i64, n_groups: i64, means: *mut f64, counts: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_stats_regression_scores(ctx: *mut ContextRaw, actual: *const f64, forecast: *const f64, n: i64, scores: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_cluster_jaccard_matrix(ctx: *mut ContextRaw, a: *const i64, b: *const i64, n: i64, n_a: i64, n_b: i64, scores: *mut f64, intersections: *mut i64, sizes_a: *mut i64, sizes_b: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;

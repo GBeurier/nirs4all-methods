@@ -56,3 +56,16 @@ regression_scores <- function(actual, forecast) {
   .Call(r_n4m_regression_scores, diagnostic_numeric_vector(actual),
         diagnostic_numeric_vector(forecast))
 }
+
+correlation_test <- function(x, y, method = "pearson", permutations = 0L, seed = 0L) {
+  method_id <- match(method, c("pearson", "spearman"))
+  if (length(method_id) != 1L || is.na(method_id) ||
+      !is.numeric(permutations) || is.complex(permutations) || length(permutations) != 1L ||
+      !is.finite(permutations) || permutations < 0 || permutations > 1000000 ||
+      permutations != floor(permutations)) {
+    stop("Expected pearson or spearman and an integral permutation count", call. = FALSE)
+  }
+  if (is.object(seed)) stop("Expected a numeric seed or decimal string", call. = FALSE)
+  .Call(r_n4m_correlation_test, diagnostic_numeric_vector(x), diagnostic_numeric_vector(y),
+        method_id - 1L, as.integer(permutations), seed)
+}
