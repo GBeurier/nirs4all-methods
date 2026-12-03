@@ -1,19 +1,11 @@
-"""Read the preserved Markdown snapshot and replace benchmark sections in Sphinx."""
+"""Replace the generated source slot with qualified method evidence."""
 
-import json
 import re
-from pathlib import Path
-
-SNAPSHOT_PATH = Path(__file__).with_name("method-benchmarks.json")
 
 _SECTION_RE = re.compile(
     r"^### Benchmarks\b.*?(?=\n---\s*\n\s*_See also_:|\Z)",
     re.MULTILINE | re.DOTALL,
 )
-
-def load_snapshot(path: Path = SNAPSHOT_PATH) -> dict[str, str]:
-    """Load historical blocks for the reproducible scientific Markdown generator."""
-    return json.loads(path.read_text(encoding="utf-8"))["blocks"]
 
 
 def replace_benchmark_section(markdown: str, new_block: str) -> str:

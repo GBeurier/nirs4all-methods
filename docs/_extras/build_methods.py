@@ -7,8 +7,6 @@ Reads:
     `leaf` / `fq_name` per method; drives the catalogue index total + grouping.
   * `benchmarks/parity_timing/registry.py` (AST-parsed) — the 73 PLS/selection
     methods with descriptions, notes, parity-reference flags, parity tolerance.
-  * `benchmarks/cross_binding/results/full_matrix.csv` — parity + timing
-    cells per method and per backend.
   * `proposals/namespace/_rename_map.tsv` — old→new (ABI-1→ABI-2) C symbol
     map. It is the source of truth for every C symbol rendered on the pages:
     each method's symbol is resolved through it, a final substitution pass
@@ -27,7 +25,7 @@ without touching hand-written content.
 Usage:
     python docs/_extras/build_methods.py
     python docs/_extras/build_methods.py --strict      # fail on missing data
-    python docs/_extras/build_methods.py --no-bench    # skip parity tables
+    python docs/_extras/build_methods.py --no-bench    # compatible source-only invocation
 """
 from __future__ import annotations
 
@@ -50,13 +48,6 @@ from public_api_docs import (
     scan_public_api,
     scan_r_public_api,
 )
-from selection_parity_policy import (
-    binding_cross_check_reason,
-    dependency_unavailable_reason,
-    jaccard_from_note,
-    selection_bydesign_reason,
-)
-
 from method_param_docs import lookup as _param_doc_lookup
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -64,13 +55,11 @@ REGISTRY_PY = ROOT / "benchmarks" / "parity_timing" / "registry.py"
 # Per-method registry declarations supply current IDs, roles and C symbols.
 METHODS_CATALOG_DIR = ROOT / "catalog" / "methods"
 RENAME_MAP_TSV = ROOT / "proposals" / "namespace" / "_rename_map.tsv"
-CSV_PATH = ROOT / "benchmarks" / "cross_binding" / "results" / "full_matrix.csv"
 METHODS_DIR = ROOT / "docs" / "methods"
 # Rich benchmark-reference labels must be reproducible from a clean docs
 # environment.  The live registry resolves optional R/Python adapters, so its
 # result varies with the packages installed on the builder.  This reviewed
-# snapshot preserves the resolved references, versions and notes that were
-# used for the committed benchmark corpus.
+# snapshot preserves documented reference identities, versions and notes.
 TRUTH_SOURCES_JSON = ROOT / "docs" / "_extras" / "method_truth_sources.json"
 TRUTH_SOURCES_LOCK_JSON = ROOT / "benchmarks" / "parity_timing" / "truth_sources.lock.json"
 
@@ -396,72 +385,6 @@ def parse_registry(path: Path) -> list[dict]:
     return out
 
 
-# ---------------------------------------------------------------------------
-# Tier-2 catalog parser (sklearn_tier2.yaml)
-# ---------------------------------------------------------------------------
-
-# ---------------------------------------------------------------------------
-# CSV parser — group rows per method
-# ---------------------------------------------------------------------------
-
-BACKEND_DISPLAY = {
-    "cpp":              "pls4all.cpp",          # +build suffix
-    "registry_pls4all": "pls4all.registry",
-    "python_tier1":     "pls4all.python",
-    "python_tier2":     "pls4all.sklearn",
-    "r_tier1":          "pls4all.R",
-    "r_tier2":          "pls4all.R.formula",
-    "matlab_tier1":     "pls4all.matlab",
-    "matlab_tier2":     "pls4all.matlab.classdef",
-    "sklearn":          "sklearn",
-    "ikpls":            "ikpls",
-    "r_pls":            "pls",
-    "r_ropls":          "ropls",
-    "r_mixomics":       "mixOmics",
-    "matlab_pls":       "plsregress",
-    # pls4all-side R facade packages (mimic upstream `pls` / `mdatools`
-    # APIs without depending on those packages). They are
-    # `kind="pls4all_binding"` in the orchestrator, so they belong in
-    # the R · pls4all band, not Other.
-    "r_pls_compat":      "pls4all.R.pls",
-    "r_mdatools_compat": "pls4all.R.mdatools",
-}
-
-# Editorial filter rules for the published parity tables. The CSV still
-# carries these rows for the benchmark gate; we just keep them out of
-# the docs to reduce noise.
-#
-#   DOC_HIDDEN_BACKENDS: always dropped. `registry_pls4all` is an
-#   internal MethodSpec harness (bench_registry_pls4all.py) that calls
-#   `MethodSpec.pls4all_fn` through pls4all.Context/Config — useful for
-#   the parity gate, not a user-facing API surface.
-#
-#   FIXED_EXTERNAL_LIBRARY: when a method declares a registry parity
-#   reference for the same (language, library) pair, the fixed cross-
-#   binding row that runs the same external is hidden — its `ref.*`
-#   sibling carries the parity story and the 📐 truth-source mark.
-DOC_HIDDEN_BACKENDS = {"registry_pls4all"}
-FIXED_EXTERNAL_LIBRARY: dict[str, tuple[str, str]] = {
-    "sklearn":     ("python", "scikit-learn"),
-    "ikpls":       ("python", "ikpls"),
-    "r_pls":       ("r", "pls"),
-    "r_ropls":     ("r", "ropls"),
-    "r_mixomics":  ("r", "mixomics"),
-    "matlab_pls":  ("matlab", "plsregress"),
-}
-# Static (cid -> (language, library)) fallback. `load_truth_source_metadata()`
-# is host-sensitive — it omits refs when optional resolution factories fail
-# (e.g. no `mixOmics` installed on the docs build host). The collapse rule
-# must still fire when the `ref.*` row is in the CSV, so we map the canonical
-# reference CIDs to their (language, library) pair directly. Used in
-# parity_table() in addition to truth_sources.
-REF_CID_LIBRARY: dict[str, tuple[str, str]] = {
-    "ref.python_scikit_learn": ("python", "scikit-learn"),
-    "ref.python_ikpls":        ("python", "ikpls"),
-    "ref.r_pls":               ("r", "pls"),
-    "ref.r_ropls":             ("r", "ropls"),
-    "ref.r_mixomics":          ("r", "mixomics"),
-}
 REF_DISPLAY_OVERRIDE = {
     "ref_python_nirs4all":                                  "nirs4all",
     "ref_python_nirs4all_operators_models_sklearn_aom_pls": "nirs4all",
@@ -477,222 +400,6 @@ def canonical_truth_source_cid(cid: str) -> str:
         return cid
     backend = "ref_" + cid[len("ref."):]
     return REF_DISPLAY_OVERRIDE.get(backend, cid)
-
-
-CPP_BUILD_SUFFIX = {
-    "dev-release": "ref",
-    "blas-on":     "blas",
-    "omp-on":      "omp",
-    "blas-omp":    "blas+omp",
-    "cuda-on":     "cuda",
-}
-
-
-def column_id(backend: str, build: str) -> str:
-    if backend == "cpp":
-        return f"pls4all.cpp.{CPP_BUILD_SUFFIX.get(build, build)}"
-    if backend.startswith("ref_"):
-        return canonical_truth_source_cid("ref." + backend[len("ref_"):])
-    return BACKEND_DISPLAY.get(backend, backend)
-
-
-def is_true(v: Any) -> bool:
-    return str(v).lower() == "true"
-
-
-def _failure_verdict(row: dict) -> str:
-    if not is_true(row.get("ok")):
-        algo = row.get("algorithm") or row.get("algo") or ""
-        backend = row.get("backend") or ""
-        raw_reason = row.get("reason") or ""
-        if (dependency_unavailable_reason(algo, raw_reason)
-                or binding_cross_check_reason(algo, backend)):
-            return "not_available"
-        reason = raw_reason.lower()
-        if "timeout" in reason:
-            return "not_run"
-        if ("not implemented by" in reason or "unsupported algo" in reason
-                or "unsupported algorithm" in reason):
-            return "not_available"
-        if any(k in reason for k in (
-                "modulenotfounderror", "importerror", "notimplemented",
-                "error", "exception", "crash", "traceback", "segfault")):
-            return "error"
-        return "not_run"
-    return ""
-
-
-def _uses_reference_parity(row: dict, cid: str) -> bool:
-    return (
-        cid.startswith("pls4all.cpp.")
-        or cid.startswith("ref.")
-        or row.get("kind") == "external"
-    )
-
-
-def verdict(row: dict, cid: str = "") -> str:
-    failure = _failure_verdict(row)
-    if failure:
-        return failure
-    if _uses_reference_parity(row, cid):
-        kind = (row.get("reference_kind") or "").lower()
-        if kind == "paper_only":
-            return "not_available"
-        # Secondary external lib vs the donor oracle, or an allowed selection
-        # divergence -> informational cross-check (not n4m pass/fail); a real
-        # selection mismatch is divergent. (Mirrors build_landing.)
-        note = (row.get("reference_parity_note") or "").lower()
-        if note.startswith("cross_check") or note.startswith("selection_divergence_allowed"):
-            return "cross_check"
-        if note.startswith("selection_mismatch"):
-            algo = row.get("algorithm") or row.get("algo") or ""
-            if selection_bydesign_reason(algo, note):
-                return "cross_check"
-            return "divergent"
-        # A missing reference oracle is "no truth to compare", not a drift —
-        # mirror build_landing so the same CSV renders identically on both pages.
-        if "oracle missing" in note or "run canonical reference backend" in note:
-            return "not_available"
-        ref_ok = row.get("reference_parity_ok")
-        if ref_ok in (None, "", "None"):
-            return "not_available"
-        if is_true(ref_ok):
-            return "exact"
-        try:
-            d = float(row.get("reference_parity_rmse_rel", "nan"))
-            tol = float(row.get("reference_parity_tolerance", "nan"))
-        except (TypeError, ValueError):
-            return "drift"
-        if d != d or tol != tol:
-            return "drift"
-        return "drift" if d < 10 * tol else "divergent"
-
-    parity_ok = row.get("binding_parity_ok", row.get("parity_ok"))
-    if is_true(parity_ok):
-        return "exact"
-    algo = row.get("algorithm") or row.get("algo") or ""
-    ref_note = row.get("reference_parity_note") or ""
-    if selection_bydesign_reason(algo, ref_note):
-        return "cross_check"
-    if binding_cross_check_reason(algo, row.get("backend")):
-        return "cross_check"
-    try:
-        d = float(row.get("binding_parity_max_diff",
-                          row.get("parity_max_diff", "nan")))
-    except (TypeError, ValueError):
-        return "drift"
-    if d != d:
-        return "drift"
-    return "drift" if d < 1e-3 else "divergent"
-
-
-def parity_metric(row: dict, cid: str) -> tuple[str, str]:
-    note = (
-        row.get("reference_parity_note")
-        or row.get("binding_parity_note")
-        or row.get("parity_note")
-        or ""
-    )
-    jac = jaccard_from_note(note)
-    if jac is not None:
-        return "jaccard", str(jac)
-    if _uses_reference_parity(row, cid):
-        return (
-            "reference",
-            row.get("reference_parity_rmse_rel")
-            or row.get("reference_parity_rmse_abs")
-            or "",
-        )
-    return (
-        "binding",
-        row.get("binding_parity_max_diff")
-        or row.get("parity_max_diff")
-        or "",
-    )
-
-
-def fmt_ms(s: str) -> str:
-    try:
-        f = float(s)
-    except (TypeError, ValueError):
-        return "—"
-    if f >= 1000:
-        return f"{f / 1000:.1f} s"
-    if f >= 10:
-        return f"{f:.1f} ms"
-    return f"{f:.2f} ms"
-
-
-VERDICT_ICON = {
-    "exact": "✓", "drift": "≈", "divergent": "✗",
-    "not_available": "⊘", "not_run": "—", "error": "⚠",
-    "cross_check": "⇄",
-}
-
-
-def _timing_schema(row: dict) -> str:
-    try:
-        versions = json.loads(row.get("versions_json") or "{}")
-    except json.JSONDecodeError:
-        return ""
-    return str(versions.get("timing_schema") or "")
-
-
-def parse_csv(path: Path) -> dict[str, list[dict]]:
-    """Group benchmark CSV rows by algorithm.
-
-    Method pages should agree with the dashboard: `full_matrix.csv` is the
-    baseline, while `dashboard_refresh_*.csv` files can supersede stale cells.
-    Prefer the current adaptive timing schema over old warmup/cold-run rows,
-    then the newest source
-    file. Non-C++ bindings collapse to the production blas-omp row for their
-    displayed column.
-    """
-    if not path.exists():
-        return {}
-    paths = [path]
-    if path.name == "full_matrix.csv":
-        paths.extend(sorted(path.parent.glob("dashboard_refresh_*.csv")))
-
-    seen: dict[tuple, dict] = {}
-    for source_index, csv_path in enumerate(paths):
-        if not csv_path.exists():
-            continue
-        source_mtime = csv_path.stat().st_mtime
-        with csv_path.open() as f:
-            for r in csv.DictReader(f):
-                algo = r.get("algorithm")
-                if not algo:
-                    continue
-                try:
-                    n = int(r["n"])
-                    p = int(r["p"])
-                    t = int(r["threads"])
-                except (KeyError, TypeError, ValueError):
-                    continue
-                cid = column_id(r.get("backend", ""),
-                                r.get("libp4a_build", ""))
-                key = (algo, cid, n, p, t)
-                build = r.get("libp4a_build", "")
-                rank = (
-                    {"adaptive-v1": 3, "warmup-v3": 2,
-                     "warmup-v2": 1}.get(
-                        _timing_schema(r), 0),
-                    1 if build == "blas-omp" else 0,
-                    float(source_mtime),
-                    int(source_index),
-                )
-                old = seen.get(key)
-                if old is None or rank >= old["_rank"]:
-                    row = dict(r)
-                    row["_rank"] = rank
-                    seen[key] = row
-
-    out: dict[str, list[dict]] = defaultdict(list)
-    for r in seen.values():
-        r.pop("_rank", None)
-        out[r["algorithm"]].append(r)
-    return dict(out)
 
 
 # ---------------------------------------------------------------------------
@@ -961,231 +668,6 @@ def method_group(name: str) -> str:
     return "other"
 
 
-# ---------------------------------------------------------------------------
-# Language-band classification for the benchmark rows.
-#
-# Rendered in this order from top to bottom; the C++ native libn4m row
-# is always first, then the pls4all language bindings, then external
-# reference libraries.
-# ---------------------------------------------------------------------------
-
-BAND_ORDER = [
-    ("cpp",            "C++ native · libn4m"),
-    ("python-pls4all", "Python · archived pls4all benchmark"),
-    ("r-pls4all",      "R · archived pls4all benchmark"),
-    ("matlab-pls4all", "MATLAB · archived pls4all benchmark"),
-    ("python-ext",     "Python · external"),
-    ("r-ext",          "R · external"),
-    ("matlab-ext",     "MATLAB · external"),
-    ("other",          "Other"),
-]
-BAND_LANG = {
-    "cpp": "cpp", "python-pls4all": "python", "r-pls4all": "r",
-    "matlab-pls4all": "matlab", "python-ext": "python",
-    "r-ext": "r", "matlab-ext": "matlab", "other": "ext",
-}
-
-
-def _band_of(cid: str) -> str:
-    if cid.startswith("pls4all.cpp."):
-        return "cpp"
-    if cid in ("pls4all.python", "pls4all.sklearn", "pls4all.registry"):
-        return "python-pls4all"
-    # Prefix match so future compat shims (pls4all.R.pls, pls4all.R.mdatools,
-    # pls4all.R.formula, …) all land in the R · pls4all band without
-    # needing a new explicit branch.
-    if cid == "pls4all.R" or cid.startswith("pls4all.R."):
-        return "r-pls4all"
-    if cid in ("pls4all.matlab", "pls4all.matlab.classdef"):
-        return "matlab-pls4all"
-    if cid.startswith("ref.python_") or cid in ("sklearn", "ikpls", "nirs4all"):
-        return "python-ext"
-    if (cid.startswith("ref.r_")
-            or cid in ("pls", "mixOmics", "ropls")):
-        return "r-ext"
-    if (cid.startswith("ref.matlab_")
-            or cid in ("plsregress",)):
-        return "matlab-ext"
-    return "other"
-
-
-def _truth_quality_class(quality: str) -> str:
-    """CSS row-class suffix for a quality band."""
-    return {
-        "strict":      "truth-source-strict",
-        "relaxed":     "truth-source-relaxed",
-        "qualitative": "truth-source-qualitative",
-    }.get(quality, "truth-source")
-
-
-def _quality_from_tol(tol):
-    """Tolerance-band classifier — kept aligned with the registry's
-    `_truth_source_quality()` in `parity_timing/registry.py`. Used both
-    for the per-row badge styling and for the method-level legend chip.
-    """
-    if tol is None:
-        return "unknown"
-    try:
-        t = float(tol)
-    except (TypeError, ValueError):
-        return "unknown"
-    if t != t:  # NaN
-        return "unknown"
-    if t <= 1e-6:
-        return "strict"
-    if t < 1e-1:
-        return "relaxed"
-    return "qualitative"
-
-
-def _format_diff(diff_str):
-    """Format `1.23e-04` → `1e-04`. Returns (formatted_or_empty, abs_value)."""
-    if not diff_str:
-        return "", 0.0
-    try:
-        d = float(diff_str)
-    except (TypeError, ValueError):
-        return "", 0.0
-    if d != d:
-        return "", 0.0
-    if d == 0:
-        return "", 0.0
-    return f"{d:.0e}", abs(d)
-
-
-def _row_worst_diff(cells_in_row, cid):
-    """Aggregate `parity_metric()` across visible sizes for one row.
-
-    The single parity badge per row should reflect the WORST observed
-    metric across the columns shown, not just the first cell. Keeps
-    the basis from the first valid cell since basis is invariant per
-    row.
-    """
-    basis = ""
-    worst_str = ""
-    worst_abs = -1.0
-    for r in cells_in_row:
-        if r is None:
-            continue
-        b, d = parity_metric(r, cid)
-        if not basis:
-            basis = b
-        try:
-            raw = float(d) if d else 0.0
-        except (TypeError, ValueError):
-            continue
-        if raw != raw:  # NaN
-            continue
-        # RMSE δ: worst is the largest absolute delta. Jaccard: worst is the
-        # smallest overlap, so score it by negative value for the same max scan.
-        score = (1.0 - raw) if b == "jaccard" else abs(raw)
-        if score > worst_abs:
-            worst_abs = score
-            worst_str = d
-    return basis, worst_str
-
-
-# Verdict severity ladder for REAL outcomes only (test ran, has a
-# result). `not_run` and `not_available` are absence-of-data, not
-# failure modes — they must NOT outrank an "exact" pass on another
-# size for the same row. Otherwise a row that passed at 100×50 and
-# wasn't measured at 100×500 would render as "not run", erasing the
-# real verdict.
-_REAL_VERDICT_RANK = {
-    "exact":      0,
-    "drift":      1,
-    "cross_check": 2,
-    "error":      4,
-    "divergent":  5,
-}
-
-
-def _row_worst_verdict(cells_in_row, cid):
-    """Worst-severity verdict across visible sizes.
-
-    Prefers the worst REAL outcome (exact/drift/divergent/error) so a
-    row with any real result is judged by its weakest cell. Falls back
-    to the first cell's absence-of-data verdict only when no size has
-    a real outcome.
-    """
-    real_worst = None
-    real_rank = -1
-    fallback = "not_available"
-    fallback_set = False
-    for r in cells_in_row:
-        if r is None:
-            continue
-        v = verdict(r, cid)
-        if not fallback_set:
-            fallback = v
-            fallback_set = True
-        if v in _REAL_VERDICT_RANK:
-            rk = _REAL_VERDICT_RANK[v]
-            if rk > real_rank:
-                real_rank = rk
-                real_worst = v
-    return real_worst if real_worst is not None else fallback
-
-
-def _parity_badge_html(verdict_, basis, diff, quality, is_self):
-    """Compose one parity-cell HTML, accounting for tolerance band.
-
-    For non-exact verdicts the badge keeps its existing icon+signed-diff
-    format. For "exact" verdicts the rendering splits by:
-      - reference parity + canonical-self        → `source`
-      - reference parity + strict tolerance      → ✓ ref (phosphor)
-      - reference parity + relaxed tolerance     → ≈ ref (amber)
-      - reference parity + qualitative tolerance → ~ shape (grey)
-      - reference parity + unknown tolerance     → ? ref (grey, italic)
-      - binding parity (pls4all binding ↔ C++)   → ✓ bind (phosphor)
-    so a tol ≥ 1 "pass" no longer looks identical to a bit-exact one.
-
-    The `is_self` short-circuit must happen *after* the failure paths so
-    a canonical reference row whose self-run errored or diverged still
-    shows the failure, not a confident grey "source".
-    """
-    if basis == "jaccard":
-        try:
-            jac = float(diff) if diff else 1.0
-        except (TypeError, ValueError):
-            jac = 1.0
-        label = f"J {jac:.2f}"
-        if verdict_ == "exact":
-            return "parity parity-exact", f"✓ {label}"
-        icon = VERDICT_ICON[verdict_]
-        return f"parity parity-{verdict_}", f"{icon} {label}"
-    if verdict_ != "exact":
-        icon = VERDICT_ICON[verdict_]
-        fmt, _ = _format_diff(diff)
-        if fmt:
-            sign = "+" if diff and not str(diff).startswith("-") else ""
-            return f"parity parity-{verdict_}", f"{icon} {sign}{fmt}"
-        return f"parity parity-{verdict_}", icon
-    if is_self and basis == "reference":
-        return "parity parity-ref-source", "source"
-    fmt, _ = _format_diff(diff)
-    if basis == "binding":
-        # Binding parity = pls4all binding vs C++ binding. ABI-level
-        # consistency, not the loose reference gate — always phosphor.
-        label = fmt if fmt else "bind"
-        return "parity parity-exact", f"✓ {label}"
-    # Reference-gate exact pass — quality-aware split.
-    if quality == "strict":
-        return ("parity parity-ref-strict",
-                f"✓ ref {fmt}" if fmt else "✓ ref")
-    if quality == "relaxed":
-        return ("parity parity-ref-relaxed",
-                f"≈ ref {fmt}" if fmt else "≈ ref")
-    if quality == "qualitative":
-        return ("parity parity-ref-qualitative",
-                f"~ shape {fmt}" if fmt else "~ shape")
-    # `quality == "unknown"`: missing or non-finite registry tolerance.
-    # Don't lend phosphor authority to a row whose gate strength we
-    # can't classify — render a neutral grey badge with the diff value.
-    return ("parity parity-ref-unknown",
-            f"? ref {fmt}" if fmt else "? ref")
-
-
 def _truth_quality_label(quality: str, tol: float) -> str:
     """Human label for the 📐 tooltip."""
     rounded = f"{tol:.0e}"
@@ -1204,400 +686,6 @@ def _truth_source_label(meta: dict) -> str:
         return "exact selected-variable set (Jaccard = 1)"
     return _truth_quality_label(meta.get("quality", "qualitative"),
                                 float(meta.get("tolerance") or 0.0))
-
-
-def _truth_mark_html(meta: dict) -> str:
-    """Build the 📐 <span> for a truth-source row."""
-    label = _truth_source_label(meta)
-    title = (f"Registry parity reference ({meta.get('role', '?')}): "
-             f"{meta.get('library', '?')} {meta.get('version', '')} "
-             f"— {label}")
-    # Replace double quotes so we don't break the surrounding attribute.
-    title_safe = title.replace('"', "&quot;").strip()
-    return (f'<span class="truth-mark" title="{title_safe}">'
-            f'{TRUTH_SOURCE_ICON}</span>')
-
-
-def parity_table(method: str, rows: list[dict],
-                  truth_sources: dict[str, dict] | None = None) -> str:
-    """Build a parity + timing block grouped by language band.
-
-    Emits raw HTML so we can:
-      * insert language-section header rows,
-      * highlight the per-column fastest cell across all backends,
-      * mark every row that is also a registry parity reference for
-        this method with a 📐 icon and a quality-banded row class.
-
-    `truth_sources` is `{cid -> metadata}` from
-    `benchmarks.parity_timing.registry.truth_source_metadata_for(method)`.
-    Rows whose cid matches a key get the icon; the metadata feeds the
-    tooltip and the CSS class.
-    """
-    truth_sources = truth_sources or {}
-    if not rows:
-        return "_No benchmark rows recorded for this method._"
-
-    # Editorial filter (see DOC_HIDDEN_BACKENDS / FIXED_EXTERNAL_LIBRARY).
-    # First pass: which (language, library) ref.* rows are actually
-    # present for this method? That set controls which fixed-external
-    # cross-binding rows we collapse — we only hide a duplicate when
-    # its sibling reference row is genuinely in the table.
-    #
-    # We seed the set from two sources to stay robust against
-    # host-sensitive metadata: (a) the registry's resolved truth-source
-    # entries (truth_sources, which may be partial if optional packages
-    # don't resolve on the docs host), and (b) a static REF_CID_LIBRARY
-    # fallback keyed by the rendered ref.* CID.
-    rows_cids = {column_id(r["backend"], r.get("libp4a_build", ""))
-                 for r in rows}
-    present_ref_pairs: set[tuple[str, str]] = set()
-    for cid, meta in truth_sources.items():
-        if cid not in rows_cids:
-            continue
-        lang = str(meta.get("language") or "").strip().lower()
-        lib = str(meta.get("library") or "").strip().lower()
-        if lang and lib:
-            present_ref_pairs.add((lang, lib))
-    for cid, pair in REF_CID_LIBRARY.items():
-        if cid in rows_cids:
-            present_ref_pairs.add(pair)
-
-    def _is_doc_hidden(r: dict) -> bool:
-        backend = r.get("backend", "")
-        if backend in DOC_HIDDEN_BACKENDS:
-            return True
-        pair = FIXED_EXTERNAL_LIBRARY.get(backend)
-        if pair and pair in present_ref_pairs:
-            return True
-        return False
-
-    rows = [r for r in rows if not _is_doc_hidden(r)]
-    if not rows:
-        return "_No benchmark rows recorded for this method._"
-
-    # Pre-filter: drop rows for backends that don't implement this
-    # method at all (every measured cell is `not_available`). If
-    # that empties the entire set we render a friendlier note rather
-    # than an empty table — `_row_is_present()` below uses the same
-    # rule per-thread.
-    def _is_unsupported_only(r: dict) -> bool:
-        cid = column_id(r["backend"], r.get("libp4a_build", ""))
-        return verdict(r, cid) == "not_available"
-    if rows and all(_is_unsupported_only(r) for r in rows):
-        return ("_No backend implements this method yet — only "
-                "registry-declared parity references exist._")
-
-    cells: dict[tuple[str, int, int, int], dict] = {}
-    for r in rows:
-        try:
-            n = int(r["n"])
-            p = int(r["p"])
-            t = int(r["threads"])
-        except (KeyError, ValueError):
-            continue
-        cid = column_id(r["backend"], r.get("libp4a_build", ""))
-        cells[(cid, n, p, t)] = r
-
-    cids = sorted({c for (c, _, _, _) in cells.keys()})
-    sizes = sorted({(n, p) for (_, n, p, _) in cells.keys()})
-    threads = sorted({t for (_, _, _, t) in cells.keys()})
-
-    # Group cids into language bands, preserving the canonical band
-    # order. Within a band, sort by cid for determinism (cpp tiers will
-    # naturally sort by build suffix).
-    grouped: dict[str, list[str]] = {b: [] for b, _ in BAND_ORDER}
-    for cid in cids:
-        grouped[_band_of(cid)].append(cid)
-    for b in grouped:
-        grouped[b].sort()
-
-    def _row_verdict(r: dict | None, cid: str = "") -> str:
-        return verdict(r, cid) if r is not None else "not_run"
-
-    def _row_ms(r: dict | None) -> float:
-        if r is None:
-            return float("nan")
-        try:
-            return float(r.get("reported_ms") or r.get("median_ms") or "nan")
-        except (TypeError, ValueError):
-            return float("nan")
-
-    # Method-level reference tolerance — used to band the parity badge
-    # (strict / relaxed / qualitative). Prefer the registry's truth-source
-    # metadata; fall back to the first row that records a finite
-    # `reference_parity_tolerance` so the badge stays honest even when
-    # `load_truth_source_metadata()` produced an empty dict.
-    method_tol = None
-    for meta in truth_sources.values():
-        try:
-            method_tol = float(meta.get("tolerance"))
-            if method_tol == method_tol:
-                break
-        except (TypeError, ValueError):
-            continue
-    if method_tol is None or method_tol != method_tol:
-        for r in rows:
-            try:
-                t = float(r.get("reference_parity_tolerance"))
-                if t == t:
-                    method_tol = t
-                    break
-            except (TypeError, ValueError):
-                continue
-    method_quality = _quality_from_tol(method_tol)
-
-    lines: list[str] = []
-    lines.append("### Benchmarks\n")
-    legend_lines = [
-        "**Archived measurement identity.** Backend labels in this table are the raw IDs recorded when the "
-        "benchmark ran (including historical `pls4all.*` IDs). They preserve measurement provenance and do not "
-        "describe a current public Python, R, or MATLAB binding; use the source-verified **API and bindings** "
-        "section above for current entry points.",
-        "",
-        "Adaptive wall-clock per cell measured against "
-        "[`full_matrix.csv`](../benchmarks/overview.md). "
-        "Only backends that implement this method are listed; "
-        "libraries without the method are omitted.",
-        "",
-        "**Verdict** &nbsp;·&nbsp; ✓ ref / ≈ ref / ~ shape mark a "
-        "reference-gate pass at strict / relaxed / qualitative "
-        "tolerance &nbsp;·&nbsp; ✓ bind = archived binding-harness result agrees "
-        "with the C++ baseline &nbsp;·&nbsp; ⇄ cross-check = documented "
-        "by-design selector/RNG/model, noncanonical API/facade convention, "
-        "or secondary oracle "
-        "&nbsp;·&nbsp; ✗ divergent "
-        "&nbsp;·&nbsp; ⚠ error &nbsp;·&nbsp; — not run. The "
-        "fastest backend per column is marked 🏆.",
-    ]
-    if method_tol is not None and method_tol == method_tol:
-        if method_quality == "strict":
-            legend_lines += [
-                "",
-                f"**Reference gate**: strict — numeric equivalence "
-                f"(`rmse_rel_tol ≤ {method_tol:.0e}`).",
-            ]
-        elif method_quality == "relaxed":
-            legend_lines += [
-                "",
-                f"**Reference gate**: relaxed — known algorithmic "
-                f"drift between the archived benchmark harness and the external reference "
-                f"(`rmse_rel_tol ≤ {method_tol:.0e}`).",
-            ]
-        elif method_quality == "qualitative":
-            legend_lines += [
-                "",
-                f"**Reference gate**: qualitative — shape/smoke "
-                f"comparison only. The external library and archived benchmark harness "
-                f"do not produce numerically equivalent output for "
-                f"this method (see the MethodSpec notes); the "
-                f"`rmse_rel_tol ≤ {method_tol:.0e}` budget is set "
-                f"wide on purpose. Treat ~ shape as *“we ran both, "
-                f"both finished”*, not as numerical agreement.",
-            ]
-    if truth_sources:
-        legend_lines += [
-            "",
-            f"Rows tagged with **{TRUTH_SOURCE_ICON}** are the "
-            "canonical parity references for this method "
-            "(declared in "
-            "[`parity_timing.registry`](../benchmarks/methodology.md)). "
-            "C++ and external rows show reference parity; archived "
-            "language-harness rows show binding parity against the C++ "
-            "backend. Hover the icon for role and tolerance band.",
-        ]
-    legend_lines.append("")
-    lines.append("\n".join(legend_lines))
-
-    lines.append("::::{tab-set}\n:class: parity-tabs\n")
-    for t in threads:
-        sync = f"threads-{t}"
-        lines.append(_tab_open(
-            f"{t} thread{'s' if t != 1 else ''}", sync))
-
-        # Compute per-column best (lowest ms) across all valid backends
-        # for this thread count. "Valid" means the cell ran successfully
-        # (verdict ∈ {exact, drift}) — divergent / error / skip rows are
-        # not eligible for the medal.
-        column_min: dict[tuple[int, int], tuple[float, str]] = {}
-        for (n, p_) in sizes:
-            for cid in cids:
-                r = cells.get((cid, n, p_, t))
-                if r is None:
-                    continue
-                v = _row_verdict(r, cid)
-                if v not in ("exact", "drift", "cross_check"):
-                    continue
-                ms = _row_ms(r)
-                if ms != ms:  # NaN
-                    continue
-                cur = column_min.get((n, p_))
-                if cur is None or ms < cur[0]:
-                    column_min[(n, p_)] = (ms, cid)
-
-        # Header
-        size_headers = "".join(
-            f'<th class="size-col" scope="col">{n}×{p_} (ms)</th>'
-            for (n, p_) in sizes
-        )
-        html: list[str] = [
-            '<table class="docutils parity-grouped">',
-            '<thead><tr>'
-            '<th scope="col">Backend</th>'
-            '<th scope="col">Parity</th>'
-            f'{size_headers}'
-            '</tr></thead>',
-        ]
-
-        # Pre-scan rows so we can drop backends that don't implement
-        # this method (or that simply didn't run any size). A row is
-        # "present" only when at least one of its visible cells has a
-        # REAL outcome — exact/drift/cross_check/divergent/error. Cells whose
-        # verdict is `not_available` (library doesn't ship the method)
-        # or `not_run` (size deferred / timeout / not scheduled) are
-        # absence-of-data, not evidence of presence.
-        _PRESENCE_VERDICTS = {"exact", "drift", "cross_check",
-                              "divergent", "error"}
-        def _row_is_present(cid: str) -> bool:
-            for (n, p_) in sizes:
-                r = cells.get((cid, n, p_, t))
-                if r is None:
-                    continue
-                if _row_verdict(r, cid) in _PRESENCE_VERDICTS:
-                    return True
-            return False
-
-        for band_key, band_label in BAND_ORDER:
-            band_cids = [c for c in grouped[band_key]
-                         if _row_is_present(c)]
-            if not band_cids:
-                continue
-            lang_tag = BAND_LANG[band_key]
-            ncols = 2 + len(sizes)
-            html.append(
-                f'<tbody class="lang-band lang-{lang_tag}">'
-                f'<tr class="lang-band-row" data-lang="{lang_tag}">'
-                f'<th colspan="{ncols}" scope="rowgroup">'
-                f'<span class="lang-band-dot"></span>{band_label}'
-                f'</th></tr>'
-            )
-            for cid in band_cids:
-                cells_in_row = [cells.get((cid, n, p_, t))
-                                for (n, p_) in sizes]
-                primary = next((r for r in cells_in_row if r is not None),
-                               None)
-                if primary is None:
-                    continue
-                # Use the worst |diff| AND worst verdict across visible
-                # sizes so the single badge reflects the whole row, not
-                # just the first cell. A row whose first cell passed
-                # but a later size diverged must render as divergent.
-                v = _row_worst_verdict(cells_in_row, cid)
-                basis, diff = _row_worst_diff(cells_in_row, cid)
-                is_self = is_true(primary.get("is_canonical_reference"))
-                p_class, p_cell = _parity_badge_html(
-                    v, basis, diff, method_quality, is_self)
-                truth_meta = truth_sources.get(cid)
-                bk_row_class = "bk-row"
-                if truth_meta:
-                    bk_row_class += (
-                        " truth-source "
-                        + _truth_quality_class(truth_meta.get("quality",
-                                                                "qualitative"))
-                    )
-                    truth_mark = _truth_mark_html(truth_meta)
-                    bk_name_cell = (
-                        f'<td class="bk-name">{truth_mark}'
-                        f'<code>{cid}</code></td>'
-                    )
-                else:
-                    bk_name_cell = f'<td class="bk-name"><code>{cid}</code></td>'
-                row = [
-                    f'<tr class="{bk_row_class}">',
-                    bk_name_cell,
-                    f'<td class="{p_class}">{p_cell}</td>',
-                ]
-                for ((n, p_), r) in zip(sizes, cells_in_row):
-                    if r is None:
-                        row.append('<td class="ms ms-empty">—</td>')
-                        continue
-                    ms = _row_ms(r)
-                    fmt = fmt_ms(r.get("reported_ms") or r.get("median_ms", "")) \
-                        if ms == ms else "—"
-                    best = column_min.get((n, p_))
-                    is_best = (best is not None and best[1] == cid)
-                    cls = "ms" + (" ms-best" if is_best else "")
-                    medal = '<span class="medal" title="fastest">🏆</span>' \
-                        if is_best else ""
-                    row.append(f'<td class="{cls}">{fmt}{medal}</td>')
-                row.append('</tr>')
-                html.append("".join(row))
-            html.append('</tbody>')
-        html.append('</table>')
-
-        # MyST passes raw HTML through. Wrap in a div so it gets the
-        # tab content padding consistently.
-        lines.append('<div class="parity-table-wrap">')
-        lines.append("\n".join(html))
-        lines.append('</div>')
-        lines.append("")
-        lines.append(_tab_close())
-    lines.append("::::\n")
-    return "\n".join(lines)
-
-
-_ARCHIVED_BENCHMARK_DISCLOSURE = (
-    "**Archived measurement identity.** Backend labels in this table are the raw IDs recorded when the "
-    "benchmark ran (including historical `pls4all.*` IDs). They preserve measurement provenance and do not "
-    "describe a current public Python, R, or MATLAB binding; use the source-verified **API and bindings** "
-    "section above for current entry points."
-)
-
-
-def normalize_benchmark_snapshot(block: str) -> str:
-    """Qualify legacy snapshots without changing timing or parity values.
-
-    Snapshot JSON contains pre-rendered historical benchmark blocks. Both a
-    clean ``--no-bench`` generation and Sphinx's source-read hook load those
-    blocks directly, bypassing :func:`parity_table`. This normalizes only the
-    captions and explanation, preserving raw backend IDs and every measured
-    timing/parity cell as historical provenance.
-    """
-    if "### Benchmarks" not in block:
-        return block
-    text = block
-    if _ARCHIVED_BENCHMARK_DISCLOSURE not in text:
-        text = text.replace(
-            "### Benchmarks\n",
-            "### Benchmarks\n\n" + _ARCHIVED_BENCHMARK_DISCLOSURE + "\n",
-            1,
-        )
-    replacements = {
-        "✓ bind = pls4all binding agrees": "✓ bind = archived binding-harness result agrees",
-        "drift between pls4all and the external reference": (
-            "drift between the archived benchmark harness and the external reference"),
-        "The external library and pls4all do not": (
-            "The external library and archived benchmark harness do not"),
-        "C++ and external rows show reference parity; pls4all language bindings": (
-            "C++ and external rows show reference parity; archived language-harness rows"),
-        "Python · pls4all": "Python · archived pls4all benchmark",
-        "R · pls4all": "R · archived pls4all benchmark",
-        "MATLAB · pls4all": "MATLAB · archived pls4all benchmark",
-    }
-    for old, new in replacements.items():
-        text = text.replace(old, new)
-    return text
-
-
-def _tab_open(label: str, sync: str, cls: str = "") -> str:
-    """Open a sphinx-design tab-item with sync key + optional class."""
-    line = f":::{{tab-item}} {label}\n:sync: {sync}"
-    if cls:
-        line += f"\n:class-label: lang-{cls}"
-    return line + "\n"
-
-
-def _tab_close() -> str:
-    return ":::\n"
 
 
 def _current_python_binding(cat: dict | None, public_api: Any,
@@ -1862,15 +950,13 @@ def _legacy_science_record(name: str) -> dict[str, str]:
 
 
 def render_method_page(spec: dict, cat: dict | None,
-                       bench_rows: list[dict],
                        py_docs: dict, r_docs: dict, m_docs: dict,
                        public_api: Any,
                        r_public_api: Any,
                        matlab_public_api: Any,
                        truth_sources: dict[str, dict] | None = None,
                        old_to_new: dict[str, str] | None = None,
-                       rename_pattern: re.Pattern[str] | None = None,
-                       benchmark_snapshot: str | None = None) -> str:
+                       rename_pattern: re.Pattern[str] | None = None) -> str:
     """Build the full markdown for one method."""
     name = spec["name"]
     truth_sources = truth_sources or {}
@@ -1920,12 +1006,9 @@ def render_method_page(spec: dict, cat: dict | None,
                                 truth_sources=truth_sources,
                                 old_to_new=old_to_new))
 
-    # A strict source-only regeneration must retain the committed parity
-    # snapshot when the benchmark CSV is deliberately absent.  Sphinx later
-    # refreshes this same section from live CSV data when it is available.
-    parts.append(parity_table(name, bench_rows, truth_sources=truth_sources)
-                 if bench_rows else (benchmark_snapshot or parity_table(
-                     name, [], truth_sources=truth_sources)))
+    parts.append("### Benchmarks\n\n"
+                 "_This source page has no benchmark results. Qualified documentation "
+                 "builds add the recorded scenarios here._")
     parts.append("")
     parts.append("---")
     parts.append("\n_See also_: "
@@ -2863,7 +1946,6 @@ def _operator_param_example(spec: dict) -> str:
 def render_operator_page(spec: dict, science: dict[str, str],
                          cat: dict | None, public_api: Any,
                          r_public_api: Any, matlab_public_api: Any,
-                         bench_rows: list[dict] | None = None,
                          prefix_old_to_new: dict[str, str] | None = None) -> str:
     """Render a current n4m operator page from a curated scientific record."""
     name = spec["name"]
@@ -2929,10 +2011,6 @@ def render_operator_page(spec: dict, science: dict[str, str],
         f"The ABI-2 implementation is the `{c_prefix}_*` lifecycle in libn4m."
     ).strip()
     _append_scientific_sections(p, record)
-
-    if bench_rows:
-        p.append("")
-        p.append(parity_table(name, bench_rows))
 
     p.append("")
     p.append("---")
@@ -3058,9 +2136,9 @@ def main() -> None:
     ap.add_argument("--out", default=str(METHODS_DIR),
                      help="output directory (default docs/methods)")
     ap.add_argument("--no-bench", action="store_true",
-                     help="skip the parity + timing tables")
+                     help="compatibility flag for source-only generation")
     ap.add_argument("--strict", action="store_true",
-                     help="fail if registry / catalog / CSV missing")
+                     help="require complete scientific inputs and validate generated pages")
     args = ap.parse_args()
 
     out_dir = Path(args.out)
@@ -3094,22 +2172,6 @@ def main() -> None:
     r_docs = parse_r_signatures(R_DIR)
     m_docs = parse_matlab(MATLAB_DIR)
     truth_sources = load_truth_source_metadata(strict=args.strict)
-
-    if args.no_bench or not CSV_PATH.exists():
-        if args.strict and not args.no_bench and not CSV_PATH.exists():
-            raise SystemExit(f"missing CSV: {CSV_PATH}")
-        bench_rows: dict[str, list[dict]] = {}
-    else:
-        bench_rows = parse_csv(CSV_PATH)
-
-    # This module intentionally loads JSON only. It does not import the
-    # generator back, so it is safe to use here and makes --no-bench
-    # regeneration lossless for committed parity tables.
-    from method_benchmark_tables import load_snapshot
-    benchmark_snapshots = {
-        name: normalize_benchmark_snapshot(block)
-        for name, block in load_snapshot().items()
-    }
 
     # Match registry methods to the current catalog, never the retired
     # tier-2 catalog.  It provides the ABI-2 C surface, current public
@@ -3147,14 +2209,12 @@ def main() -> None:
     # Render registry methods
     method_names = {m["name"] for m in methods}
     for m in methods:
-        rows = bench_rows.get(m["name"], [])
         page = render_method_page(
-            m, method_to_cat.get(m["name"]), rows,
+            m, method_to_cat.get(m["name"]),
             py_docs, r_docs, m_docs, public_api,
             r_public_api, matlab_public_api,
             truth_sources=truth_sources.get(m["name"], {}),
-            old_to_new=old_to_new, rename_pattern=rename_pattern,
-            benchmark_snapshot=benchmark_snapshots.get(m["name"]))
+            old_to_new=old_to_new, rename_pattern=rename_pattern)
         (out_dir / f"{m['name']}.md").write_text(page, encoding="utf-8")
 
     # Render C++ operator pages from the current ABI-2 implementation layer.
@@ -3197,7 +2257,6 @@ def main() -> None:
         page = render_operator_page(op, record,
                                     matching_catalog[0] if matching_catalog else None,
                                     public_api, r_public_api, matlab_public_api,
-                                    bench_rows.get(op["name"]),
                                     prefix_old_to_new=prefix_old_to_new)
         (out_dir / f"{op['name']}.md").write_text(page, encoding="utf-8")
 

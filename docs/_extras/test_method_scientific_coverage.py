@@ -49,6 +49,7 @@ from build_methods import (  # noqa: E402
     validate_scientific_records,
 )
 from generate_scientific_reference_index import _links, validate_records  # noqa: E402
+from method_benchmark_tables import replace_benchmark_section  # noqa: E402
 from public_api_docs import (  # noqa: E402
     binding_for_catalog,
     cross_bindings_for_catalog,
@@ -142,13 +143,13 @@ class GeneratedCorpus:
     second: Path
 
 
-def _run_generator(out: Path) -> None:
+def _run_generator(out: Path, *, no_bench: bool = True) -> None:
     process = subprocess.run(
         [
             sys.executable,
             str(BUILD_METHODS),
             "--strict",
-            "--no-bench",
+            *(["--no-bench"] if no_bench else []),
             "--out",
             str(out),
         ],
@@ -204,7 +205,7 @@ def corpus(tmp_path_factory: pytest.TempPathFactory) -> GeneratedCorpus:
     first = tmp_path_factory.mktemp("methods-clean-a")
     second = tmp_path_factory.mktemp("methods-clean-b")
     _run_generator(first)
-    _run_generator(second)
+    _run_generator(second, no_bench=False)
     assert _files(first) == _files(second), "method generation is not byte-idempotent"
     return GeneratedCorpus(first=first, second=second)
 
@@ -412,10 +413,6 @@ def test_truth_source_snapshot_refresh_uses_renderer_cids_and_lock_provenance(
         }
 
     registry.truth_source_metadata_for = truth_source_metadata_for
-    benchmarks = types.ModuleType("benchmarks")
-    parity_timing = types.ModuleType("benchmarks.parity_timing")
-    monkeypatch.setitem(sys.modules, "benchmarks", benchmarks)
-    monkeypatch.setitem(sys.modules, "benchmarks.parity_timing", parity_timing)
     monkeypatch.setitem(sys.modules, "benchmarks.parity_timing.registry", registry)
     target = tmp_path / "method_truth_sources.json"
     monkeypatch.setattr(truth_source_refresh, "TARGET", target)
@@ -622,7 +619,7 @@ def test_clean_catalog_corpus_has_complete_science_and_current_bindings(
     assert rendered_matlab >= MIN_MATLAB_VERIFIED
 
 
-def test_no_bench_generation_preserves_all_registry_snapshots(
+def test_source_generation_leaves_a_slot_for_qualified_benchmarks(
     corpus: GeneratedCorpus,
 ) -> None:
     registry = parse_registry(REGISTRY_PY)
@@ -630,17 +627,22 @@ def test_no_bench_generation_preserves_all_registry_snapshots(
     for spec in registry:
         path = corpus.first / f"{spec['name']}.md"
         assert path.is_file(), f"registry page missing: {spec['name']}"
-        assert "### Benchmarks" in path.read_text(encoding="utf-8"), (
-            f"--no-bench dropped committed benchmark snapshot: {spec['name']}"
+        page = path.read_text(encoding="utf-8")
+        section = page.split("### Benchmarks", 1)[1].split("\n---", 1)[0].strip()
+        assert section == (
+            "_This source page has no benchmark results. Qualified documentation "
+            "builds add the recorded scenarios here._"
         )
 
-    # Snapshot tables retain their recorded raw IDs and measurements, but
-    # their captions must not advertise a retired package as a live binding.
-    pls = (corpus.first / "pls.md").read_text(encoding="utf-8")
-    assert "**Archived measurement identity.**" in pls
-    assert "Python · archived pls4all benchmark" in pls
-    assert "<code>pls4all.sklearn</code>" in pls
-    assert "1.97 ms" in pls
+
+def test_qualified_benchmark_replaces_source_slot(corpus: GeneratedCorpus) -> None:
+    page = (corpus.first / "pls.md").read_text(encoding="utf-8")
+    before, remainder = page.split("### Benchmarks", 1)
+    footer = remainder[remainder.index("\n---"):]
+    block = "### Benchmarks\n\nQualified held-out comparison."
+    rendered = replace_benchmark_section(page, block)
+    assert rendered == before + block + "\n" + footer
+    assert replace_benchmark_section("# Methods index\n", block) == "# Methods index\n"
 
 
 def test_union_parameter_annotations_do_not_split_markdown_table_cells(

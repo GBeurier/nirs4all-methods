@@ -48,7 +48,9 @@ Python-only reference; no exported C symbol.
 
 :::
 
-_No benchmark rows recorded for this method._
+### Benchmarks
+
+_This source page has no benchmark results. Qualified documentation builds add the recorded scenarios here._
 
 ---
 
