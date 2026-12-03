@@ -6,7 +6,7 @@ _Group_: **Calibration transfer** · _Registry tolerance_: `1e-08`
 
 PDS — Piecewise Direct Standardization (§13)
 
-> **Registry note** — Base R per-band `lm.fit` over a window of source bands — the canonical Wang 1991 PDS algorithm with no extra deps. Same algorithm as pls4all's pds_fit modulo CSV-roundtrip precision.
+> **Registry note** — Base R augmented QR with the native benchmark's fixed 1e-6 ridge penalty for each window of source bands and no intercept.
 
 ### Parameters
 

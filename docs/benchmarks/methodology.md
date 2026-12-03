@@ -273,7 +273,8 @@ heavy-tailed and smooth synthetic reflectance matrices. It crosses tall,
 square and wide shapes, then repeats the tall Gaussian data under small
 and large units and an additive shift. Each record identifies its input,
 parameters, recorded outputs and applicable versions. Per-scenario timings
-are elapsed times under the recorded procedure. This challenge compares the
+are elapsed times under the recorded procedure and host concurrency. Compare
+them only when timing boundaries and execution conditions match. The challenge compares the
 output contract of each operation. The held-out prediction protocol above
 measures predictive accuracy on separate data.
 

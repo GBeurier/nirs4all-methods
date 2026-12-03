@@ -6,7 +6,7 @@ _Group_: **Calibration transfer** · _Registry tolerance_: `1e-08`
 
 DS — Direct Standardization (§13)
 
-> **Registry note** — Base R per-band `lm.fit` with window_half_width=0 — Direct Standardization is just per-band linear regression.
+> **Registry note** — Base R augmented QR on all centered bands with the native benchmark's fixed 1e-6 ridge penalty, then restore target means.
 
 _No tunable parameters declared at the binding level._
 

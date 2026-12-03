@@ -94,6 +94,9 @@ def presentation(docs, raw, key, companions=None):
         data["methods"].sort(key=lambda m: (m["id"] != "models.pls.pls_regression", not m["scenarios"], m["name"], m["id"]))
         prefix = "Development preview" if raw["source_dirty"] else f"Source {raw['release_sha'][:12]}"
         data["caption"] = f"{prefix} · {data['date'][:10]} · {raw.get('profile', 'unspecified')} profile · {data['scenarioCount']} scenario records"
+        challenge = (companions or {}).get("synthetic-registry-evidence-v1.json")
+        if challenge and challenge[0].get("status") != "complete":
+            data["caption"] += " · synthetic challenge in progress"
         coverage = (companions or {}).get("coverage-v1.json")
         if coverage:
             report = coverage[0]
