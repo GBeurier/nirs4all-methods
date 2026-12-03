@@ -44,6 +44,7 @@ BINDINGS = "binding-role-evidence-v1.json"
 DEDICATED = "binding-dedicated-evidence-v1.json"
 REGISTRY_VARIANTS = "native-variant-registry-diagnostics-v1.json"
 MB_PLS = "mb-pls-r-heldout-evidence-v1.json"
+FIXED_STACK_ROLES = "fixed-stack-roles-evidence-v1.json"
 REQUIRED_BINDINGS = {"python", "r", "js_wasm", "octave", "rust_linked", "rust_dynamic"}
 REFERENCE_POLICY = "live-native-c-abi-v2"
 BINDING_FAILURES = {"fail", "failure", "divergence", "error", "invalid_evidence"}
@@ -316,6 +317,25 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         if matching:
             mb_pls_native = {cell["catalog_id"] for cell in json.loads(raw_mb_pls)["cells"]
                              if cell["status"] == "pass" and direct_native_reference(cell, revision)}
+    portable_profiles = defaultdict(list)
+    fixed_stack_path = directory / FIXED_STACK_ROLES
+    if fixed_stack_path.is_file():
+        raw_fixed_stack = fixed_stack_path.read_bytes()
+        fixed_stack_digest = hashlib.sha256(raw_fixed_stack).hexdigest()
+        matching = gate_match and gate.get("fixed_stack_roles_check", {}).get("sha256") == fixed_stack_digest
+        artifacts[FIXED_STACK_ROLES] = {
+            "sha256": fixed_stack_digest, "release_sha": revision,
+            "status": "matching" if matching else "unverified", "source_dirty": False,
+        }
+        if matching:
+            for row in json.loads(raw_fixed_stack)["cells"]:
+                portable_profiles[row["method_id"]].append({
+                    "artifact": FIXED_STACK_ROLES,
+                    "profile_id": row["profile_id"],
+                    "route": row["route"],
+                    "status": row["status"],
+                    "max_absolute_differences": row["max_absolute_differences"],
+                })
     methods = {}
     passing_methods = set()
     categories: dict[str, dict[str, int]] = defaultdict(
@@ -365,6 +385,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             "direct_native_reference": native_reference,
             "missing_bindings": missing_bindings,
             "binding_checks": binding_checks,
+            "portable_binding_profiles": portable_profiles[identifier],
             "observations": cells,
         }
 

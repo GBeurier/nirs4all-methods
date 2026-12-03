@@ -48,6 +48,10 @@ from benchmarks.cross_binding.qualify_dedicated_bindings import (
     OPTIONAL_BACKENDS,
     verify_dedicated_bindings,
 )
+from benchmarks.cross_binding.qualify_fixed_stack_roles import (
+    ARTIFACT as FIXED_STACK_ROLES_ARTIFACT,
+)
+from benchmarks.cross_binding.qualify_fixed_stack_roles import verify as verify_fixed_stack_roles
 from benchmarks.cross_binding.qualify_mb_pls_r import ARTIFACT as MB_PLS_ARTIFACT
 from benchmarks.cross_binding.qualify_mb_pls_r import CATALOG_IDS as MB_PLS_IDS
 from benchmarks.cross_binding.qualify_mb_pls_r import verify as verify_mb_pls
@@ -771,6 +775,11 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
             qualified.update(mb_pls_catalog)
             mb_pls_check = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
+    fixed_stack_roles_check = {}
+    if (directory / FIXED_STACK_ROLES_ARTIFACT).is_file():
+        fixed_stack_roles_check, issues = verify_fixed_stack_roles(directory, revision, scoped_portable)
+        errors.extend(f"{FIXED_STACK_ROLES_ARTIFACT}: {issue}" for issue in issues)
+
     missing = sorted(catalog - qualified)
     return {
         "schema_version": 1, "release_sha": revision, "catalog_method_count": len(catalog),
@@ -784,6 +793,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
         "dedicated_check": dedicated_check,
         "registry_variant_check": native_variant_check,
         "mb_pls_check": mb_pls_check,
+        "fixed_stack_roles_check": fixed_stack_roles_check,
     }
 
 
