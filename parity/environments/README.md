@@ -59,3 +59,25 @@ The lock hash referenced by snapshots is computed from `requirements.lock`.
 2. Pin `requirements.lock` exactly (no ranges). For Python, `pip-compile`.
 3. Fill `meta.yaml`.
 4. Link it from the comparison profile that needs the environment.
+
+### Live spectral references
+
+Use Python 3.14 and `spectral-live-python.lock` for the separate spectral
+reference process. The measured environment also used R 4.3.3 with
+`mdatools` 0.15.0 and GNU Octave 10.3.0. Put `Rscript` and `octave-cli`
+on `PATH`. Conda installations may need `OCTAVE_HOME` and their library path.
+
+```sh
+uv venv --python 3.14 .venv-spectral
+uv pip sync --python .venv-spectral/bin/python parity/environments/spectral-live-python.lock
+PYTHONPATH=bindings/python/src N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" \
+PLS4ALL_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" OPENBLAS_NUM_THREADS=1 \
+.venv-spectral/bin/python -m benchmarks.cross_binding.spectral_live_evidence --out /path/to/receipts
+```
+
+The runner writes `live-spectral-v1.json` and shared `arrays/` with the
+generated inputs, both outputs, interpreter and package versions, timings,
+and measured differences. The process exits 1 if any comparison is outside
+tolerance or any case fails to execute. The family evidence runner accepts
+`--live-spectral-python .venv-spectral/bin/python` to execute and merge these
+cases alongside its existing receipts.

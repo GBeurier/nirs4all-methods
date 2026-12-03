@@ -391,6 +391,8 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--preset", default="dev-release")
     parser.add_argument("--crosswalk", type=Path)
+    parser.add_argument("--live-spectral-python", type=Path,
+                        help="Interpreter from the separate live spectral reference environment")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     if args.crosswalk is None:
@@ -408,6 +410,17 @@ def main() -> int:
         crosswalk = json.loads(args.crosswalk.read_bytes())
     rows = [*spectral_results(args.out), *adjustment_results(args.out), *native_results(args.preset, crosswalk),
             *selector_results(), *declared_python_results()]
+    if args.live_spectral_python is not None:
+        spectral = args.out / "live-spectral-v1.json"
+        spectral.unlink(missing_ok=True)
+        measured = subprocess.run(
+            [str(args.live_spectral_python.resolve()), "-m",
+             "benchmarks.cross_binding.spectral_live_evidence", "--out", str(args.out.resolve())],
+            cwd=REPO, check=False,
+        )
+        if measured.returncode not in (0, 1) or not spectral.is_file():
+            raise RuntimeError(f"Live spectral evidence did not run (exit {measured.returncode})")
+        rows.extend(json.loads(spectral.read_bytes())["cells"])
     release_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO, text=True))
     payload = {"schema_version": 1, "release_sha": release_sha, "source_dirty": dirty, "host": execution_host(), "cells": rows}
