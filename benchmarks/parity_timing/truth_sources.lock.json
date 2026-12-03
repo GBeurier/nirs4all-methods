@@ -225,7 +225,9 @@
       "paper_only": false,
       "has_python_reference": true,
       "has_r_reference": false,
-      "extra_reference_roles": [],
+      "extra_reference_roles": [
+        "mbpls"
+      ],
       "rmse_rel_tol": 1e-08,
       "prediction_key": "predictions"
     },

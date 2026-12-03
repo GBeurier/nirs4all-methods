@@ -3133,91 +3133,133 @@ def _st_select_pls4all(ctx, cfg, X, Y, *, n_components, thresholds,
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
-# ---- §17 Python reference adapters (in-tree sklearn implementations) ----
+# ---- §17 Python reference adapters ---------------------------------------
 
-class _Nirs4allMbplsReference(ReferenceAdapter):
-    """In-tree MB-PLS implementation from
-    `nirs4all.operators.models.sklearn.mbpls.MBPLS`."""
+class MbPlsEqualBlockNumPyReference(ReferenceAdapter):
+    """Orthogonal projection reference for the equal-block-score MB-PLS variant."""
 
-    library_name = "nirs4all"
-    library_version = "in-tree"
+    library_name = "numpy"
+    library_version = np.__version__
     language = "python"
-    notes = ("In-tree Python MB-PLS (sanctioned external reference). "
-             "The mbpls PyPI package is broken against sklearn 1.8 (uses "
-             "the deprecated `force_all_finite` kwarg). nirs4all's "
-             "implementation is a clean re-derivation of Westerhuis 1998.")
+    notes = ("An independent NumPy reconstruction using sequential orthogonal "
+             "projections and equally weighted, block-normalized score directions.")
 
     def __init__(self, n_components: int, n_blocks: int) -> None:
         self._k = int(n_components)
         self._n_blocks = int(n_blocks)
-        self._fit = None
 
     def fit(self, X, Y, **kwargs):
         X = np.asarray(X, dtype=np.float64)
         Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
-        cols = X.shape[1] // self._n_blocks
-        blocks = []
-        for b in range(self._n_blocks):
-            start = b * cols
-            end = (b + 1) * cols if b < self._n_blocks - 1 else X.shape[1]
-            blocks.append(np.ascontiguousarray(X[:, start:end]))
-        self._blocks_shape = [b.shape[1] for b in blocks]
-        mod = _load_intree_module("nirs4all_mbpls",
-                                   _NIRS4ALL_SKLEARN_DIR / "mbpls.py")
-        self._fit = mod.MBPLS(n_components=self._k, method="NIPALS",
-                               standardize=False, backend="numpy")
-        self._fit.fit(blocks, Y)
+        self._x_mean = X.mean(axis=0)
+        self._y_mean = Y.mean(axis=0)
+        residual = X - self._x_mean
+        y_residual = Y - self._y_mean
+        self._components = []
+        for _ in range(self._k):
+            block_directions = []
+            for block in _split_into_blocks(residual, self._n_blocks):
+                direction = block.T @ y_residual[:, 0]
+                norm = np.linalg.norm(direction)
+                block_directions.append(direction / norm if norm else direction)
+            direction = np.concatenate(block_directions)
+            score = residual @ direction
+            norm = np.linalg.norm(score)
+            if norm == 0.0:
+                break
+            score /= norm
+            x_loading = score @ residual
+            y_loading = score @ y_residual
+            self._components.append((direction / norm, x_loading, y_loading))
+            residual -= np.outer(score, x_loading)
+            y_residual -= np.outer(score, y_loading)
 
     def predict(self, X):
-        X = np.asarray(X, dtype=np.float64)
-        blocks = []
-        col = 0
-        for s in self._blocks_shape:
-            blocks.append(np.ascontiguousarray(X[:, col:col + s]))
-            col += s
-        pred = self._fit.predict(blocks)
-        pred = np.asarray(pred, dtype=np.float64)
-        if pred.ndim == 1:
-            pred = pred.reshape(-1, 1)
-        return pred
+        residual = np.asarray(X, dtype=np.float64) - self._x_mean
+        prediction = np.tile(self._y_mean, (residual.shape[0], 1))
+        for direction, x_loading, y_loading in self._components:
+            score = residual @ direction
+            prediction += np.outer(score, y_loading)
+            residual -= np.outer(score, x_loading)
+        return prediction
 
 
-class _Nirs4allLwplsReference(ReferenceAdapter):
-    """In-tree LW-PLS implementation."""
+class MbPlsPackageReference(ReferenceAdapter):
+    """Published mbpls with regression-derived superweights and matched centering."""
 
-    library_name = "nirs4all"
-    library_version = "in-tree"
+    library_name = "mbpls"
+    library_version = "1.0.4"
     language = "python"
-    notes = ("In-tree Python LW-PLS (sanctioned external reference). "
-             "Locally-weighted PLS (Naes 1990 / Centner 1998). pls4all's "
-             "default solver (NIPALS) implements the same Gaussian-weighted "
-             "local PLS as the nirs4all reference, deriving the kernel "
-             "bandwidth `lambda = max(1.0, 0.5 * n_neighbors)`. The legacy "
-             "k-NN cutoff variant remains available via cfg.solver = SIMPLS.")
+    notes = ("Related MB-PLS variant: mbpls 1.0.4 uses regression-derived "
+             "superweights, while Methods uses the equal mean of block scores.")
+
+    def __init__(self, n_components: int, n_blocks: int) -> None:
+        self._k = int(n_components)
+        self._n_blocks = int(n_blocks)
+
+    def fit(self, X, Y, **kwargs):
+        from importlib.metadata import version
+
+        from mbpls.mbpls import MBPLS
+
+        self.library_version = version(self.library_name)
+        X = np.asarray(X, dtype=np.float64)
+        Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
+        self._x_mean = X.mean(axis=0)
+        self._y_mean = Y.mean(axis=0)
+        blocks = _split_into_blocks(X - self._x_mean, self._n_blocks)
+        self._fit = MBPLS(n_components=self._k, method="NIPALS", standardize=False)
+        self._fit.fit(blocks, Y - self._y_mean)
+
+    def predict(self, X):
+        blocks = _split_into_blocks(np.asarray(X, dtype=np.float64) - self._x_mean, self._n_blocks)
+        return np.asarray(self._fit.predict(blocks), dtype=np.float64) + self._y_mean
+
+
+class LwPlsSklearnReference(ReferenceAdapter):
+    """Distance-weighted PLS using the external scikit-learn latent variable fit."""
+
+    library_name = "scikit-learn"
+    library_version = "1.4.2"
+    language = "python"
+    notes = ("Query-local weighted centering and square-root row scaling, "
+             "followed by scikit-learn PLSRegression for each response.")
 
     def __init__(self, n_components: int, n_neighbors: int) -> None:
         self._k = int(n_components)
-        self._n_neighbors = int(n_neighbors)
-        self._fit = None
+        self._bandwidth = max(1.0, 0.5 * n_neighbors)
 
     def fit(self, X, Y, **kwargs):
-        X = np.asarray(X, dtype=np.float64)
-        Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
-        mod = _load_intree_module("nirs4all_lwpls",
-                                   _NIRS4ALL_SKLEARN_DIR / "lwpls.py")
-        lam = max(1.0, 0.5 * self._n_neighbors)
-        self._fit = mod.LWPLS(n_components=self._k,
-                               lambda_in_similarity=lam,
-                               scale=False, backend="numpy")
-        self._fit.fit(X, Y)
+        self._X = np.asarray(X, dtype=np.float64)
+        self._Y = np.asarray(Y, dtype=np.float64).reshape(self._X.shape[0], -1)
 
     def predict(self, X):
-        X = np.asarray(X, dtype=np.float64)
-        pred = self._fit.predict(X)
-        pred = np.asarray(pred, dtype=np.float64)
-        if pred.ndim == 1:
-            pred = pred.reshape(-1, 1)
-        return pred
+        from sklearn.cross_decomposition import PLSRegression
+
+        queries = np.asarray(X, dtype=np.float64)
+        predictions = np.empty((len(queries), self._Y.shape[1]))
+        for row, query in enumerate(queries):
+            distance = np.linalg.norm(self._X - query, axis=1)
+            spread = distance.std(ddof=1) if distance.size > 1 else 0.0
+            if not np.isfinite(spread) or spread == 0.0:
+                spread = 1.0
+            weights = np.exp(-distance / (spread * self._bandwidth))
+            if weights.sum() <= 1e-10:
+                weights.fill(1.0 / weights.size)
+            x_mean = np.average(self._X, axis=0, weights=weights)
+            y_mean = np.average(self._Y, axis=0, weights=weights)
+            sqrt_weight = np.sqrt(weights)[:, None]
+            x_weighted = (self._X - x_mean) * sqrt_weight
+            y_weighted = (self._Y - y_mean) * sqrt_weight
+            # Mirroring preserves weighted cross-products up to a common
+            # factor and prevents sklearn re-centering the weighted rows.
+            x_fit = np.concatenate((x_weighted, -x_weighted))
+            y_fit = np.concatenate((y_weighted, -y_weighted))
+            for col in range(self._Y.shape[1]):
+                model = PLSRegression(n_components=self._k, scale=False)
+                model.fit(x_fit, y_fit[:, col])
+                predictions[row, col] = y_mean[col] + model.predict((query - x_mean)[None]).item()
+        return predictions
 
 
 class _AomPreprocessOracleReference(ReferenceAdapter):
@@ -7154,16 +7196,15 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_mb_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 60,
                       "n_components": 3, "n_blocks": 3},
-        python_reference=lambda **kw: _Nirs4allMbplsReference(
+        python_reference=lambda **kw: MbPlsEqualBlockNumPyReference(
             n_components=kw["n_components"], n_blocks=kw["n_blocks"]),
         r_reference=None,
+        extra_references=(("mbpls", lambda **kw: MbPlsPackageReference(
+            n_components=kw["n_components"], n_blocks=kw["n_blocks"])),),
         rmse_rel_tol=1e-8,
-        notes=("In-tree `nirs4all.operators.models.sklearn.mbpls.MBPLS` "
-               "is the sanctioned external reference (the mbpls PyPI "
-               "package is broken against sklearn 1.8). pls4all's MB-PLS "
-               "default now mirrors nirs4all NIPALS multi-block "
-               "(standardize=False); the legacy block-balanced SIMPLS "
-               "path is opt-in via cfg.scale_x=True."),
+        notes=("Strict parity uses the NumPy reference for centered, "
+               "equal-block-score MB-PLS. The mbpls package uses a related "
+               "regression-weighted variant."),
     ),
     MethodSpec(
         name="lw_pls",
@@ -7171,16 +7212,13 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_lw_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 3, "n_neighbors": 30},
-        python_reference=lambda **kw: _Nirs4allLwplsReference(
-            n_components=kw["n_components"],
-            n_neighbors=kw["n_neighbors"]),
+        python_reference=lambda **kw: LwPlsSklearnReference(
+            n_components=kw["n_components"], n_neighbors=kw["n_neighbors"]),
         r_reference=None,
         rmse_rel_tol=1e-8,
-        notes=("In-tree `nirs4all.operators.models.sklearn.lwpls.LWPLS` "
-               "is the sanctioned external reference. pls4all defaults to "
-               "the Gaussian-weighted local PLS that matches nirs4all "
-               "bit-for-bit (max_abs < 1e-13); the legacy k-NN cutoff "
-               "variant is opt-in via cfg.solver = SIMPLS."),
+        notes=("Strict parity uses scikit-learn PLSRegression on the "
+               "query-local, distance-weighted designs. The k-NN cutoff "
+               "variant is available via cfg.solver = SIMPLS."),
     ),
     MethodSpec(
         name="pls_lda",
@@ -7963,6 +8001,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         }
         if method.name == "interval_select":
             out[cid]["comparison"] = "diagnostic" if ref["role"] == "mdatools" else "exact_mask"
+        elif method.name == "mb_pls" and ref["role"] == "mbpls":
+            out[cid]["comparison"] = "diagnostic"
     return out
 
 
