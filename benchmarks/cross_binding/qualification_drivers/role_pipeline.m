@@ -7,6 +7,12 @@ function qualified = role_pipeline(fixture_path)
     else
         fixture = jsondecode(fileread(fixture_path));
     end
+    runtime = struct('language', 'MATLAB', 'language_version', version(), ...
+                     'binding', 'n4m', 'native_version', n4m.version());
+    if exist('OCTAVE_VERSION', 'builtin')
+        runtime.language = 'Octave';
+    end
+    fprintf('%s\n', jsonencode(struct('runtime', runtime)));
     cases = as_cells(fixture.cases);
     qualified = true;
     for i = 1:numel(cases)

@@ -60,7 +60,11 @@ def run_route(out: Path, name: str, command: list[str], env: dict) -> tuple[dict
 
 
 def json_lines(stdout: str) -> list[dict]:
-    return [json.loads(line) for line in stdout.splitlines() if line.startswith("{")]
+    return [
+        json.loads(line)
+        for line in stdout.splitlines()
+        if line.startswith('{"method_id":')
+    ]
 
 
 def rust_lines(stdout: str) -> list[dict]:
@@ -79,7 +83,7 @@ def r_results(stdout: str) -> list[dict]:
         "R procedure reproduces the Python run: ": "run",
     }
     cells = []
-    for test in json.loads(stdout):
+    for test in json.loads(stdout)["tests"]:
         for prefix, operation in prefixes.items():
             if test["test"].startswith(prefix) and not test["skipped"]:
                 cells.append(
@@ -231,6 +235,16 @@ def verify_binding_roles(
             raise ValueError(f"Failed binding route: {route}")
         log = verify_artifact(root, receipt["log"])
         verify_artifact(root, receipt["stderr"])
+        runtime = receipt["runtime"]
+        if not runtime.get("language"):
+            raise ValueError(f"Missing language runtime for {route}")
+        if route != "octave" and not runtime.get("package_version"):
+            raise ValueError(f"Missing package version for {route}")
+        if (
+            route in {"r", "octave", "js_wasm"}
+            and runtime["native_version"] != report["native"]["version"]
+        ):
+            raise ValueError(f"Native package version mismatch for {route}")
         if route == "python":
             continue
         artifacts = [verify_artifact(root, value) for value in receipt["artifacts"]]
@@ -302,11 +316,14 @@ def wasm_runtime(env: dict) -> dict:
         "-e",
         """
         import {abiVersion, getModule, loadModule, version} from "./bindings/js/dist/index.js";
+        import {readFileSync} from "node:fs";
+        const pkg = JSON.parse(readFileSync("./bindings/js/package.json"));
         await loadModule();
         const wasm = getModule();
         const pointer = wasm.ccall("n4m_get_git_revision", "number", [], []);
-        console.log(JSON.stringify({version: version(), abi: abiVersion().join("."),
-            revision: wasm.UTF8ToString(pointer)}));
+        console.log(JSON.stringify({native_version: version(), abi: abiVersion().join("."),
+            revision: wasm.UTF8ToString(pointer), language: "Node.js", language_version: process.version,
+            package: pkg.name, package_version: pkg.version}));
         """,
     ]
     return json.loads(capture(command, env))
@@ -393,7 +410,25 @@ def main() -> int:
         for key, operation in case_groups.items()
         for row in fixture[key]
     ]
-    routes = {"python": {**python, "interpreter": platform.python_version()}}
+    python_metadata = (ROOT / "bindings/python/pyproject.toml").read_text()
+    python_package = re.search(
+        r'^name = "([^"]+)"$', python_metadata, re.MULTILINE
+    ).group(1)
+    python_version = re.search(
+        r'^version = "([^"]+)"$', python_metadata, re.MULTILINE
+    ).group(1)
+    routes = {
+        "python": {
+            **python,
+            "runtime": {
+                "language": platform.python_implementation(),
+                "language_version": platform.python_version(),
+                "package": python_package,
+                "package_version": python_version,
+                "package_kind": "source tree",
+            },
+        }
+    }
     octave_dir = args.octave_package / "+n4m"
     r_dll = Path(
         capture(
@@ -414,7 +449,11 @@ def main() -> int:
         )
     octave_artifacts = [
         octave_dir / filename
-        for filename in ("n4m_role_pipeline_mex.mex", "n4m_procedure_mex.mex")
+        for filename in (
+            "n4m_role_pipeline_mex.mex",
+            "n4m_procedure_mex.mex",
+            "n4m_version_mex.mex",
+        )
     ]
     jobs = (
         (
@@ -464,7 +503,32 @@ def main() -> int:
             routes[route]["linked_libraries"] = libraries
         if route == "js_wasm":
             routes[route]["runtime"] = wasm
+        elif route == "r":
+            routes[route]["runtime"] = json.loads(stdout)["runtime"]
+        elif route == "octave":
+            routes[route]["runtime"] = next(
+                json.loads(line)["runtime"]
+                for line in stdout.splitlines()
+                if line.startswith('{"runtime":')
+            )
         else:
+            mode, package_version = next(
+                line.split()[1:]
+                for line in stdout.splitlines()
+                if line.startswith("N4M_BINDING_RUNTIME ")
+            )
+            if route != f"rust_{mode}":
+                raise ValueError(
+                    f"{route} launched a binary built for the {mode} feature"
+                )
+            routes[route]["runtime"] = {
+                "language": "Rust",
+                "link_mode": mode,
+                "package": "n4m",
+                "package_version": package_version,
+                "verification_host_compiler": capture(["rustc", "--version"], env),
+            }
+        if route != "js_wasm":
             routes[route]["operands"] = (
                 "Comparison assertions recorded in the route transcript."
             )

@@ -521,6 +521,14 @@ fn procedures_split_augment_and_run() {
 fn replays_the_cross_language_fixture() {
     let ctx = Context::new().unwrap();
     let fresh_path = std::env::var_os("N4M_ROLE_FIXTURE");
+    if fresh_path.is_some() {
+        let mode = if cfg!(feature = "dynamic") {
+            "dynamic"
+        } else {
+            "linked"
+        };
+        println!("N4M_BINDING_RUNTIME {mode} {}", env!("CARGO_PKG_VERSION"));
+    }
     let fx = fresh_path.as_ref().map_or_else(fixture, |path| {
         serde_json::from_slice(&std::fs::read(path).expect("fresh fixture")).expect("fresh JSON")
     });
