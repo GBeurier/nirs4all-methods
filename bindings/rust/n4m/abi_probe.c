@@ -172,6 +172,11 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_group_means,
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_regression_scores,
     n4m_status_t (*)(n4m_context_t*, const double*, const double*, int64_t, double*)),
     "Regression scores signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_cluster_hdbscan,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, int64_t, int64_t,
+                     int32_t, int32_t, int64_t*, double*, double*, int64_t*, double*,
+                     int64_t*, int64_t*, int64_t*, int64_t*, double*, double*, double*)),
+    "HDBSCAN signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_cluster_jaccard_matrix,
     n4m_status_t (*)(n4m_context_t*, const int64_t*, const int64_t*, int64_t, int64_t, int64_t, double*, int64_t*, int64_t*, int64_t*)),
     "Cluster Jaccard signature drifted");

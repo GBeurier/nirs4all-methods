@@ -477,6 +477,56 @@ static mxArray* permanova(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* hdbscan(const mxArray* const inputs[]) {
+    const mxArray* data = inputs[0];
+    if (!mxIsDouble(data) || mxIsComplex(data) || mxIsSparse(data) ||
+        mxGetNumberOfDimensions(data) != 2 || !mxIsLogicalScalar(inputs[3]) ||
+        !mxIsLogicalScalar(inputs[4]))
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected a real observation matrix and logical HDBSCAN flags");
+    const mwSize rows = mxGetM(data), cols = mxGetN(data);
+    if (rows < 2 || cols < 1 || (long double)rows * rows * cols > 2500000000.0L)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "HDBSCAN shape exceeds the native input contract");
+    for (int i = 1; i <= 2; ++i) {
+        if (!mxIsDouble(inputs[i]) || mxIsComplex(inputs[i]) || mxIsSparse(inputs[i]) ||
+            mxGetNumberOfElements(inputs[i]) != 1)
+            mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected scalar HDBSCAN cluster and sample counts");
+    }
+    const double mcs = mxGetScalar(inputs[1]), ms = mxGetScalar(inputs[2]);
+    if (!(mcs >= 2 && mcs <= 0x1p53) || mcs != (double)(int64_t)mcs ||
+        !(ms >= 1 && ms <= (double)rows) || ms != (double)(int64_t)ms)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Invalid HDBSCAN cluster and sample counts");
+    const n4m_matrix_view_t view = {mxGetPr(data), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+
+    const char* names[] = {"labels", "membership", "outlier_scores", "persistence",
+                           "tree_parent", "tree_size", "tree_label", "tree_lambda_birth",
+                           "tree_lambda_death", "tree_stability", "counts"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 11, names);
+    mxArray* fields[11];
+    for (int i = 0; i < 10; ++i) {
+        fields[i] = mxCreateNumericMatrix(rows, 1, (i == 0 || (i >= 4 && i <= 6))
+                                          ? mxINT64_CLASS : mxDOUBLE_CLASS, mxREAL);
+        mxSetFieldByNumber(result, 0, i, fields[i]);
+    }
+    fields[10] = mxCreateDoubleMatrix(1, 2, mxREAL);
+    mxSetFieldByNumber(result, 0, 10, fields[10]);
+    int64_t n_clusters = 0, n_nodes = 0;
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_cluster_hdbscan(
+            ctx, &view, (int64_t)mcs, (int64_t)ms, mxIsLogicalScalarTrue(inputs[3]),
+            mxIsLogicalScalarTrue(inputs[4]), (int64_t*)mxGetData(fields[0]),
+            mxGetPr(fields[1]), mxGetPr(fields[2]), &n_clusters, mxGetPr(fields[3]),
+            &n_nodes, (int64_t*)mxGetData(fields[4]), (int64_t*)mxGetData(fields[5]),
+            (int64_t*)mxGetData(fields[6]), mxGetPr(fields[7]), mxGetPr(fields[8]),
+            mxGetPr(fields[9]));
+    if (status != N4M_OK) mxDestroyArray(result);
+    finish(ctx, status);
+    mxGetPr(fields[10])[0] = (double)n_clusters;
+    mxGetPr(fields[10])[1] = (double)n_nodes;
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
     if (nlhs != 1 || nrhs < 2 || nrhs > 7 || !mxIsChar(prhs[0]) ||
@@ -513,6 +563,10 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     }
     if (strcmp(operation, "corr") == 0 && nrhs == 6) {
         plhs[0] = correlation_test(prhs + 1);
+        return;
+    }
+    if (strcmp(operation, "hdbscan") == 0 && nrhs == 6) {
+        plhs[0] = hdbscan(prhs + 1);
         return;
     }
     if (strcmp(operation, "jaccard") == 0 && nrhs == 5) {
