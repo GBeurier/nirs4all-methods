@@ -30,6 +30,7 @@ a:focus-visible, summary:focus-visible, select:focus-visible { outline: 3px soli
 .intro h1 { font: 720 clamp(24px, 2.8vw, 37px)/1.08 var(--font); letter-spacing: -.045em; margin: 0; color: #173c49; }
 .intro p { margin: 4px 0 0; color: #48606a; font-size: 13px; }
 .evidence-select { display: flex; align-items: center; gap: 8px; }
+.evidence-select[hidden] { display: none; }
 .evidence-select label, .evidence { font-size: 12px; color: #476069; }
 .evidence-select select { font: 600 12px var(--font); padding: 5px 8px; color: #12474a; background: white; border: 1px solid #aebfc2; border-radius: 5px; }
 .evidence { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 4px 0 10px; }
