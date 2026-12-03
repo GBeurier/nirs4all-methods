@@ -1322,3 +1322,26 @@ receipt and held-out results before the driver reruns the saved route. Each
 SDK replay also repeats the held-out target perturbation. Affine export is
 evaluated in memory, and the archive contains its declared input maps and
 held-out predictions.
+
+## Joint spectra and target augmentation in the Python SDK
+
+Run `python -m benchmarks.cross_binding.run_mixup_qualification` with
+`--out`, `--core-sdk`, and the SDK interpreter and Methods library settings
+used by the other Python profiles. It covers Mixup with a seeded
+permutation and LocalMixup with two and five eligible neighbors.
+
+Both recipes execute an explicit qualification controller in
+`nirs4all.run`. The two-parent operation receives the actual scalar target
+and an audit-only identity basis in separate columns. The returned basis
+weights identify the two calibration parents without affecting spectral
+distances. The controller adds a distinct SDK row with the actual mixed
+target and both parent IDs and weights. A second SDK step reads back the
+new rows and verifies that the original calibration and held-out records
+are preserved.
+
+The reference uses NumPy PCG64 and SciPy squared Euclidean distances.
+Core archives preserve generated spectra, scalar targets and the two
+weighted parents. Use `--replay` to verify and recompute each archive.
+Use `stage_spectral_sdk_preview --recorded <output>` to stage the paired
+recipes locally. This qualification route is separate from the SDK's
+single-origin `sample_augmentation` controller.

@@ -196,8 +196,10 @@ async function startSpectra(entry) {
     return control;
   }
   const scenarioSelect = select("Scenario");
-  const generated = entry.cases.every(item => item.partition === "generated_calibration");
-  const sampleSelect = select(generated ? "Generated row and calibration origin" : "Held-out sample");
+  const mixture = entry.cases.every(item => item.partition === "generated_calibration_mixture");
+  const generated = mixture || entry.cases.every(item => item.partition === "generated_calibration");
+  const sampleSelect = select(mixture ? "Generated row and calibration parents" :
+    generated ? "Generated row and calibration origin" : "Held-out sample");
   scenarioSelect.replaceChildren(...entry.cases.map(item => new Option(item.label, item.id)));
   if (entry.cases.some(item => item.id === initialScenario)) scenarioSelect.value = initialScenario;
   const [core, evidence] = await Promise.all([
@@ -241,7 +243,30 @@ async function startSpectra(entry) {
           && output.sample_ids.length === ids.length && output.sample_ids.every((id, i) => id === ids[i])
           && output.values.length === ids.length && output.values.every(row =>
             row.length === output.axis.length && row.every(Number.isFinite)), "Invalid archived spectral output.");
-        if (generated) {
+        if (mixture) {
+          const inputs = binding.dataset.fit;
+          const fitIndices = new Map(fitIds.map((id, i) => [id, i]));
+          evidence.requireEvidence(output.partition === "generated_calibration_mixture"
+            && ids.length === fitIds.length && output.parent_ids.length === ids.length
+            && new Set(output.parent_ids.map(pair => pair[0])).size === ids.length
+            && output.parent_weights.length === ids.length && output.y.length === ids.length
+            && output.y.every(Number.isFinite)
+            && ids.every(id => !fitIndices.has(id) && !binding.dataset.evaluate.sample_ids.includes(id)),
+          "Invalid generated mixture partition or parent identities.");
+          output.parent_ids.forEach(([first, second], i) => {
+            const a = fitIndices.get(first), b = fitIndices.get(second);
+            const [wa, wb] = output.parent_weights[i];
+            evidence.requireEvidence(output.parent_ids[i].length === 2
+              && output.parent_weights[i].length === 2 && first !== second
+              && a !== undefined && b !== undefined && wa > 0 && wb > 0
+              && Math.abs(wa + wb - 1) <= 1e-14
+              && first === bindingOutput.parent_ids[i][0] && second === bindingOutput.parent_ids[i][1]
+              && Math.abs(output.y[i] - (wa * inputs.y[a] + wb * inputs.y[b])) <= 5e-7
+              && output.values[i].every((value, j) =>
+                Math.abs(value - (wa * inputs.x[a][j] + wb * inputs.x[b][j])) <= 5e-7),
+            "Mixed spectra or target values disagree with the recorded calibration parents.");
+          });
+        } else if (generated) {
           evidence.requireEvidence(output.partition === "generated_calibration"
             && output.origin_ids.length === fitIds.length && output.origin_ids.length === ids.length
             && new Set(output.origin_ids).size === fitIds.length
@@ -270,13 +295,15 @@ async function startSpectra(entry) {
         link.href = new URL(path, root).href;
         return link;
       }));
+      const originLabel = index => mixture ? left.parent_ids[index].join(" + ") : left.origin_ids[index];
       sampleSelect.replaceChildren(...ids.map((id, index) =>
-        new Option(generated ? `${id} from ${left.origin_ids[index]}` : id, index)));
+        new Option(generated ? `${id} from ${originLabel(index)}` : id, index)));
       sampleSelect.disabled = false;
       sampleSelect.onchange = () => {
         const row = sampleSelect.selectedIndex;
-        const title = generated ? `Generated row ${ids[row]} from ${left.origin_ids[row]}` :
-          `Held-out ${featureLabel ?? "spectra"}`;
+        const title = mixture ? `Mixed row ${ids[row]} · target ${left.y[row].toPrecision(5)}` :
+          generated ? `Generated row ${ids[row]} from ${originLabel(row)}` :
+            `Held-out ${featureLabel ?? "spectra"}`;
         const props = { title, axis: left.axis, axisUnit: left.axis_unit,
           yLabel: "Transformed value", locale: "en", series: [
             { id: "reference", label: "Independent reference", color: "#6454a1", values: right.values[row] },

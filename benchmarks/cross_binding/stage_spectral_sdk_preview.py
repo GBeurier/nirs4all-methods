@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    MIXED_CALIBRATION,
     compare_classification,
     compare_diagnostic_outputs,
     compare_fold_outputs,
@@ -18,6 +19,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     compare_selection,
     path_key,
     read_archive,
+    validate_mixed_calibration,
     write_json,
 )
 from benchmarks.cross_binding.validation_limits import SDK_LIMITS
@@ -51,20 +53,23 @@ def spectral_pair(directory, method, case, sdk, node):
             "filter_bank_features", "positional_features",
         }:
             raise ValueError(f"{method}/{identifier}: expected an observed feature matrix")
-        generated = output.get("partition") == "generated_calibration"
+        generated = output.get("partition") in {"generated_calibration", MIXED_CALIBRATION}
         if generated:
             (step,) = (node for node in evidence["recipe"]["pipeline"] if node["id"] == "augmenter")
             operator = step["operator"]
             symbol = step.get("reference_symbol", operator)
-            fit = evidence["dataset"]["fit"]
-            fit_ids = fit["sample_ids"]
-            indices = output["origin_sample_indices"]
-            if (len(output["origin_ids"]) != len(output["sample_ids"]) or
-                    sorted(output["origin_ids"]) != sorted(fit_ids) or
-                    any(type(index) is not int or not 0 <= index < len(fit_ids) for index in indices) or
-                    output["origin_ids"] != [fit_ids[index] for index in indices] or
-                    output["y"] != [fit["y"][index] for index in indices]):
-                raise ValueError(f"{method}/{identifier}: invalid calibration origins")
+            if output["partition"] == MIXED_CALIBRATION:
+                validate_mixed_calibration(output, evidence["dataset"])
+            else:
+                fit = evidence["dataset"]["fit"]
+                fit_ids = fit["sample_ids"]
+                indices = output["origin_sample_indices"]
+                if (len(output["origin_ids"]) != len(output["sample_ids"]) or
+                        sorted(output["origin_ids"]) != sorted(fit_ids) or
+                        any(type(index) is not int or not 0 <= index < len(fit_ids) for index in indices) or
+                        output["origin_ids"] != [fit_ids[index] for index in indices] or
+                        output["y"] != [fit["y"][index] for index in indices]):
+                    raise ValueError(f"{method}/{identifier}: invalid calibration origins")
         else:
             operator = symbol = evidence["recipe"]["pipeline"][0]["operator"]
         runtime = evidence["run"]["runtime"]
@@ -98,7 +103,7 @@ def spectral_pair(directory, method, case, sdk, node):
     if (left_record["datasetSha256"] != right_record["datasetSha256"] or
             any(left.get(key) != right.get(key) for key in (
                 "name", "axis", "axis_unit", "sample_ids", "shape", "partition",
-                "origin_ids", "origin_sample_indices", "y",
+                "origin_ids", "origin_sample_indices", "parent_ids",
             ))):
         raise ValueError(f"{method}/{identifier}: incompatible archived spectra")
     comparisons = case["comparisons"]
@@ -109,6 +114,16 @@ def spectral_pair(directory, method, case, sdk, node):
             item for item in comparisons
             if (item.get("left"), item.get("right")) == ("python-binding", "python-reference")
         )
+    if left.get("partition") == MIXED_CALIBRATION:
+        mixed_max = {
+            field: float(np.max(np.abs(np.asarray(left[key]) - right[key])))
+            for key, field in (("y", "max_target_error"), ("parent_weights", "max_weight_error"))
+        }
+        if any(value != comparison[field] or value > comparison["atol"]
+               for field, value in mixed_max.items()):
+            raise ValueError(f"{method}/{identifier}: invalid mixed target or parent weight comparison")
+    elif left.get("y") != right.get("y"):
+        raise ValueError(f"{method}/{identifier}: incompatible archived targets")
     if "raw_fitted_axis" in left or "raw_fitted_axis" in right:
         raw = list(zip(left["raw_fitted_axis"], right["raw_fitted_axis"], strict=True))
         if (len(raw) != len(left["axis"]) or
@@ -130,8 +145,11 @@ def spectral_pair(directory, method, case, sdk, node):
         delta["tolerance"] = tolerance
     operands["binding"].update(referenceCheck=check,
                                 referenceDelta=delta)
-    generated = left.get("partition") == "generated_calibration"
-    if generated:
+    generated = left.get("partition") in {"generated_calibration", MIXED_CALIBRATION}
+    if left.get("partition") == MIXED_CALIBRATION:
+        protocol = "python-sdk-generated-mixture-v1"
+        basis_note = "Compare joint spectra and target mixtures by generated row and both calibration parent IDs."
+    elif generated:
         protocol = "python-sdk-generated-calibration-v1"
         basis_note = "Compare each generated calibration spectrum and inherited target by its recorded SDK row and origin IDs."
     elif left["name"] != "spectra":

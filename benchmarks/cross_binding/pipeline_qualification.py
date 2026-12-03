@@ -181,6 +181,44 @@ def output_coordinates(run: dict) -> dict:
     }
 
 
+MIXED_CALIBRATION = "generated_calibration_mixture"
+MIXTURE_VALUE_TOLERANCE = 5e-7
+
+
+def validate_mixed_calibration(output: dict, inputs: dict) -> None:
+    """Verify that both parents of each mixed SDK record are calibration rows."""
+    fit, evaluate = inputs["fit"], inputs["evaluate"]
+    fit_ids = set(fit["sample_ids"])
+    ids = output["sample_ids"]
+    rows = dict(zip(fit["sample_ids"], zip(fit["x"], fit["y"], strict=True), strict=True))
+    parents = output["parent_ids"]
+    if (
+        output["name"] != "spectra"
+        or output["partition"] != MIXED_CALIBRATION
+        or "input_partition" in output
+        or len(ids) != len(fit_ids)
+        or len(set(ids)) != len(ids)
+        or bool(set(ids) & (fit_ids | set(evaluate["sample_ids"])))
+        or output["axis"] != fit["axis"]
+        or output["axis_unit"] != fit["axis_unit"]
+        or {pair[0] for pair in parents if len(pair) == 2} != fit_ids
+    ):
+        raise ValueError("Invalid generated mixture partition or anchor identities")
+    for pair, weights, target, spectrum, sid in zip(
+        parents, output["parent_weights"], output["y"], output["values"], ids, strict=True
+    ):
+        if (len(pair) != 2 or pair[0] == pair[1] or any(parent not in fit_ids for parent in pair)
+                or len(weights) != 2 or not all(0 < weight < 1 for weight in weights)
+                or not math.isclose(sum(weights), 1, abs_tol=1e-14, rel_tol=0)):
+            raise ValueError(f"{sid}: invalid mixture parents or convex weights")
+        ((x0, y0), (x1, y1)), (a, b) = [rows[parent] for parent in pair], weights
+        expected = [a * left + b * right for left, right in zip(x0, x1, strict=True)]
+        if (not math.isclose(target, a * y0 + b * y1, abs_tol=MIXTURE_VALUE_TOLERANCE, rel_tol=0)
+                or any(not math.isclose(got, wanted, abs_tol=MIXTURE_VALUE_TOLERANCE, rel_tol=0)
+                       for got, wanted in zip(spectrum, expected, strict=True))):
+            raise ValueError(f"{sid}: mixed values disagree with the recorded parents and weights")
+
+
 def verify_case(case: dict, tested_node: str, language_nodes: dict[str, str] | None = None) -> None:
     """Check that saved runs share inputs, output identities and graph scope."""
     expected = case["inputs"].get("evaluate", {}).get("sample_ids", [])
@@ -212,7 +250,10 @@ def verify_case(case: dict, tested_node: str, language_nodes: dict[str, str] | N
                 names.add(name)
                 continue
             name, ids, values = output["name"], output["sample_ids"], output["values"]
-            if output.get("partition") == "generated_calibration":
+            if output.get("partition") == MIXED_CALIBRATION:
+                validate_mixed_calibration(output, case["inputs"])
+                invalid_partition = False
+            elif output.get("partition") == "generated_calibration":
                 origins = output["origin_ids"]
                 references = output["origin_sample_indices"]
                 identity = list(zip(ids, origins, references, strict=True))
