@@ -53,6 +53,29 @@ assert(max_error == 0);
 expect_refusal(@() n4m.linear_sum_assignment([Inf Inf; 0 1]));
 fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.linear_sum_assignment %.17g\n', max_error);
 fprintf('N4M_DIAGNOSTIC_PASS diagnostics.linear_sum_assignment\n');
+
+groups = fixture.group_means;
+actual = n4m.group_means(groups.x, groups.groups, numel(groups.counts));
+assert(isequal(size(actual.means), size(groups.means)));
+assert(isequal(double(actual.counts(:)), groups.counts(:)));
+max_error = max(abs(actual.means(:) - groups.means(:)));
+assert(max_error < 1e-14);
+expect_refusal(@() n4m.group_means(groups.x, groups.groups, 4));
+fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.group_means %.17g\n', max_error);
+fprintf('N4M_DIAGNOSTIC_PASS diagnostics.group_means\n');
+
+scores = fixture.regression_scores;
+actual = n4m.regression_scores(scores.actual, scores.forecast);
+values = [actual.rmse, actual.mae, actual.r2_significand, actual.r2_exponent];
+max_error = max(abs(values(:) - scores.expected(:)));
+large = 2 ^ scores.scaled_forecast_exponent;
+scaled = n4m.regression_scores([0, 2 ^ scores.scaled_y_exponent], [large, large]);
+assert(max_error <= 1e-14);
+assert(isequal([scaled.r2_significand; scaled.r2_exponent], scores.scaled_r2(:)));
+constant = n4m.regression_scores([1, 1], [2, 2]);
+assert(isnan(constant.r2_significand));
+fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores %.17g\n', max_error);
+fprintf('N4M_DIAGNOSTIC_PASS diagnostics.regression_scores\n');
 end
 
 function max_error = verify_adjustment(adjust, p_values, expected)

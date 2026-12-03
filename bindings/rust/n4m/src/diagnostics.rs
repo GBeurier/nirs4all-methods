@@ -149,3 +149,79 @@ pub fn linear_sum_assignment(
     cols.truncate(assigned as usize);
     Ok((rows, cols))
 }
+
+/// Compute group-wise column means and counts. Every group must have a row.
+pub fn group_means(
+    ctx: &Context,
+    x: MatrixRef<'_>,
+    groups: &[i64],
+    n_groups: usize,
+) -> Result<(Matrix, Vec<i64>), Error> {
+    if groups.len() != x.rows() || n_groups == 0 || n_groups > x.rows() {
+        return Err(invalid("expected one code per row and a valid group count"));
+    }
+    let cells = n_groups
+        .checked_mul(x.cols())
+        .ok_or_else(|| invalid("group means dimensions overflow"))?;
+    let mut means = vec![0.0; cells];
+    let mut counts = vec![0; n_groups];
+    check(
+        unsafe {
+            n4m_stats_group_means(
+                ctx.ptr(),
+                &x.raw(),
+                groups.as_ptr(),
+                n_groups as i64,
+                means.as_mut_ptr(),
+                counts.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok((
+        Matrix {
+            rows: n_groups,
+            cols: x.cols(),
+            data: means,
+        },
+        counts,
+    ))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RegressionScores {
+    pub rmse: f64,
+    pub mae: f64,
+    pub r2_significand: f64,
+    pub r2_exponent: i32,
+}
+
+/// Compute RMSE, MAE and R². R² is its significand times 2 to its exponent.
+pub fn regression_scores(
+    ctx: &Context,
+    actual: &[f64],
+    forecast: &[f64],
+) -> Result<RegressionScores, Error> {
+    if actual.len() != forecast.len() {
+        return Err(invalid("actual and forecast lengths must match"));
+    }
+    let mut scores = [0.0; 4];
+    check(
+        unsafe {
+            n4m_stats_regression_scores(
+                ctx.ptr(),
+                actual.as_ptr(),
+                forecast.as_ptr(),
+                actual.len() as i64,
+                scores.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok(RegressionScores {
+        rmse: scores[0],
+        mae: scores[1],
+        r2_significand: scores[2],
+        r2_exponent: scores[3] as i32,
+    })
+}

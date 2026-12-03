@@ -40,3 +40,19 @@ linear_sum_assignment <- function(cost, maximize = FALSE) {
   storage.mode(cost) <- "double"
   .Call(r_n4m_linear_sum_assignment, cost, maximize)
 }
+
+group_means <- function(x, groups, n_groups) {
+  if (!is.matrix(x) || !is.numeric(x) || is.complex(x) ||
+      !is.numeric(n_groups) || is.complex(n_groups) || length(n_groups) != 1L ||
+      !is.finite(n_groups) || n_groups < 1 || n_groups > nrow(x) ||
+      n_groups != floor(n_groups)) {
+    stop("Expected a numeric matrix and a valid group count", call. = FALSE)
+  }
+  storage.mode(x) <- "double"
+  .Call(r_n4m_group_means, x, diagnostic_numeric_vector(groups), as.integer(n_groups))
+}
+
+regression_scores <- function(actual, forecast) {
+  .Call(r_n4m_regression_scores, diagnostic_numeric_vector(actual),
+        diagnostic_numeric_vector(forecast))
+}

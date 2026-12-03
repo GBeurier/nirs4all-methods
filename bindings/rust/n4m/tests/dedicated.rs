@@ -285,3 +285,96 @@ fn linear_sum_assignment() {
     assert!(linear_sum_assignment(&ctx, impossible, false).is_err());
     println!("N4M_DIAGNOSTIC_DELTA diagnostics.linear_sum_assignment {max_error}");
 }
+
+#[test]
+fn group_means() {
+    print_runtime();
+    use n4m::diagnostics::group_means;
+    let ctx = n4m::Context::new().unwrap();
+    let fixture = diagnostic_fixture();
+    let case = &fixture["group_means"];
+    let flatten = |key: &str| {
+        case[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|row| row.as_array().unwrap())
+            .map(|value| value.as_f64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let counts = case["counts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_i64().unwrap())
+        .collect::<Vec<_>>();
+    let groups = case["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_i64().unwrap())
+        .collect::<Vec<_>>();
+    let padded = flatten("x")
+        .chunks_exact(3)
+        .flat_map(|row| [row[0], row[1], row[2], f64::NAN])
+        .collect::<Vec<_>>();
+    let x = MatrixRef::strided(&padded, groups.len(), 3, 4, 1).unwrap();
+    let (means, actual_counts) = group_means(&ctx, x, &groups, counts.len()).unwrap();
+    assert_eq!((means.rows, means.cols), (counts.len(), 3));
+    assert_eq!(actual_counts, counts);
+    let error = means
+        .data
+        .iter()
+        .zip(flatten("means"))
+        .map(|(a, b)| {
+            assert_eq!(*a, b);
+            (a - b).abs()
+        })
+        .fold(0.0, f64::max);
+    assert!(group_means(&ctx, x, &groups, counts.len() + 1).is_err());
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.group_means {error:.17e}");
+}
+
+#[test]
+fn regression_scores() {
+    print_runtime();
+    use n4m::diagnostics::regression_scores;
+    let ctx = n4m::Context::new().unwrap();
+    let fixture = diagnostic_fixture();
+    let case = &fixture["regression_scores"];
+    let list = |key: &str| {
+        case[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_f64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let scores = regression_scores(&ctx, &list("actual"), &list("forecast")).unwrap();
+    let values = [
+        scores.rmse,
+        scores.mae,
+        scores.r2_significand,
+        f64::from(scores.r2_exponent),
+    ];
+    let error = values
+        .into_iter()
+        .zip(list("expected"))
+        .map(|(a, b)| {
+            assert!((a - b).abs() <= 1e-14);
+            (a - b).abs()
+        })
+        .fold(0.0, f64::max);
+    let small = 2.0_f64.powi(case["scaled_y_exponent"].as_i64().unwrap() as i32);
+    let large = 2.0_f64.powi(case["scaled_forecast_exponent"].as_i64().unwrap() as i32);
+    let scaled = regression_scores(&ctx, &[0.0, small], &[large, large]).unwrap();
+    assert_eq!(
+        [scaled.r2_significand, f64::from(scaled.r2_exponent)],
+        list("scaled_r2").as_slice()
+    );
+    assert!(regression_scores(&ctx, &[1.0, 1.0], &[2.0, 2.0])
+        .unwrap()
+        .r2_significand
+        .is_nan());
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores {error:.17e}");
+}

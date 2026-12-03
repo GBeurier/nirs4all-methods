@@ -119,6 +119,8 @@ SEXP r_n4m_optimizer_trials(SEXP, SEXP);
 SEXP r_n4m_paired_relative_gain(SEXP baseline, SEXP candidate, SEXP present, SEXP variances);
 SEXP r_n4m_holm_adjust(SEXP);
 SEXP r_n4m_bh_adjust(SEXP);
+SEXP r_n4m_group_means(SEXP x, SEXP groups, SEXP n_groups);
+SEXP r_n4m_regression_scores(SEXP actual, SEXP forecast);
 SEXP r_n4m_cluster_jaccard_matrix(SEXP labels_a, SEXP labels_b, SEXP count_a, SEXP count_b);
 SEXP r_n4m_linear_sum_assignment(SEXP cost, SEXP maximize);
 SEXP r_n4m_adjusted_rand_index(SEXP, SEXP);
@@ -167,6 +169,8 @@ static const R_CallMethodDef callMethods[] = {
     {"r_n4m_paired_relative_gain", (DL_FUNC)&r_n4m_paired_relative_gain, 4},
     {"r_n4m_holm_adjust", (DL_FUNC)&r_n4m_holm_adjust, 1},
     {"r_n4m_bh_adjust", (DL_FUNC)&r_n4m_bh_adjust, 1},
+    {"r_n4m_group_means", (DL_FUNC)&r_n4m_group_means, 3},
+    {"r_n4m_regression_scores", (DL_FUNC)&r_n4m_regression_scores, 2},
     {"r_n4m_cluster_jaccard_matrix", (DL_FUNC)&r_n4m_cluster_jaccard_matrix, 4},
     {"r_n4m_linear_sum_assignment", (DL_FUNC)&r_n4m_linear_sum_assignment, 2},
     {"r_n4m_adjusted_rand_index", (DL_FUNC)&r_n4m_adjusted_rand_index, 2},

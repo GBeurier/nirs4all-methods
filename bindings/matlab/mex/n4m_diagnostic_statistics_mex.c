@@ -123,6 +123,50 @@ static mxArray* linear_assignment(const mxArray* cost, const mxArray* maximize) 
     return result;
 }
 
+static mxArray* group_means(const mxArray* x, const mxArray* group_codes, const mxArray* count) {
+    const mwSize rows = mxGetM(x), cols = mxGetN(x), n = cluster_count(count);
+    if (!mxIsDouble(x) || mxIsComplex(x) || mxIsSparse(x) || mxGetNumberOfDimensions(x) != 2 ||
+        !mxIsInt64(group_codes) || !is_vector(group_codes) || mxGetNumberOfElements(group_codes) != rows ||
+        n < 1 || n > rows)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected a full real matrix and one code per row");
+    n4m_matrix_view_t view = {mxGetPr(x), (int64_t)rows, (int64_t)cols, 1,
+                              (int64_t)rows, N4M_DTYPE_F64, 0};
+    int64_t* groups = copy_labels(group_codes, (size_t)rows);
+    double* means = (double*)mxCalloc(cols ? (size_t)n * cols : 1, sizeof(*means));
+    mxArray* count_vector = mxCreateNumericMatrix(n, 1, mxINT64_CLASS, mxREAL);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_group_means(ctx, &view, groups, n, means, (int64_t*)mxGetData(count_vector));
+    finish(ctx, status);
+    mxFree(groups);
+    mxArray* mean_matrix = mxCreateDoubleMatrix(n, cols, mxREAL);
+    double* mean_data = mxGetPr(mean_matrix);
+    for (mwSize j = 0; j < cols; ++j)
+        for (mwSize i = 0; i < n; ++i)
+            mean_data[i + (size_t)n * j] = means[(size_t)i * cols + j];
+    mxFree(means);
+    const char* names[] = {"means", "counts"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 2, names);
+    mxSetFieldByNumber(result, 0, 0, mean_matrix);
+    mxSetFieldByNumber(result, 0, 1, count_vector);
+    return result;
+}
+
+static mxArray* regression_scores(const mxArray* actual, const mxArray* forecast) {
+    const mwSize n = mxGetNumberOfElements(actual);
+    if (!mxIsDouble(actual) || !mxIsDouble(forecast) || !is_vector(actual) ||
+        !is_vector(forecast) || n == 0 || mxGetNumberOfElements(forecast) != n)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected paired nonempty numeric vectors");
+    mxArray* result = mxCreateDoubleMatrix(1, 4, mxREAL);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_regression_scores(ctx, mxGetPr(actual), mxGetPr(forecast), n, mxGetPr(result));
+    finish(ctx, status);
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
     if (nlhs != 1 || nrhs < 2 || nrhs > 5 || !mxIsChar(prhs[0]) ||
@@ -135,6 +179,14 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     }
     if (strcmp(operation, "assign") == 0 && nrhs == 3) {
         plhs[0] = linear_assignment(prhs[1], prhs[2]);
+        return;
+    }
+    if (strcmp(operation, "means") == 0 && nrhs == 4) {
+        plhs[0] = group_means(prhs[1], prhs[2], prhs[3]);
+        return;
+    }
+    if (strcmp(operation, "scores") == 0 && nrhs == 3) {
+        plhs[0] = regression_scores(prhs[1], prhs[2]);
         return;
     }
     const mxArray* input = prhs[1];

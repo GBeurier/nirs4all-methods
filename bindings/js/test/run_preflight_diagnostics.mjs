@@ -84,6 +84,32 @@ console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.adjusted_rand_index ${Math.max(...
     }
     console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.linear_sum_assignment ${maxError}`);
 }
+{
+    const fixture = diagnosticFixture.group_means;
+    const {means, counts} = statsGroupMeans({
+        data: Float64Array.from(fixture.x.flat()), rows: fixture.x.length, cols: fixture.x[0].length,
+    }, fixture.groups, fixture.counts.length);
+    assert.deepEqual(counts, fixture.counts);
+    assert.equal(means.rows, fixture.means.length);
+    assert.equal(means.cols, fixture.means[0].length);
+    const expected = fixture.means.flat();
+    const maxError = Math.max(...means.data.map((value, i) => Math.abs(value - expected[i])));
+    assert.ok(maxError < 1e-14);
+    console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.group_means ${maxError}`);
+}
+{
+    const fixture = diagnosticFixture.regression_scores;
+    const score = (a, b) => statsRegressionScores(Float64Array.from(a), Float64Array.from(b));
+    const actual = score(fixture.actual, fixture.forecast);
+    const values = [actual.rmse, actual.mae, actual.r2, actual.r2Exponent];
+    const maxError = Math.max(...values.map((value, i) => Math.abs(value - fixture.expected[i])));
+    assert.ok(maxError <= 1e-14);
+    const large = 2 ** fixture.scaled_forecast_exponent;
+    const scaled = score([0, 2 ** fixture.scaled_y_exponent], [large, large]);
+    assert.deepEqual([scaled.r2, scaled.r2Exponent], fixture.scaled_r2);
+    assert.ok(Number.isNaN(score([1, 1], [2, 2]).r2));
+    console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores ${maxError}`);
+}
 const pca = preflightPca({
     data: new Float64Array([2, 1, 2, -1, -2, 1, -2, -1]), rows: 4, cols: 2,
 }, 1);

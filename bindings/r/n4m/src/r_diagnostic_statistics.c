@@ -147,3 +147,51 @@ SEXP r_n4m_linear_sum_assignment(SEXP cost, SEXP maximize) {
     UNPROTECT(3);
     return result;
 }
+
+SEXP r_n4m_group_means(SEXP x, SEXP group_codes, SEXP group_count) {
+    if (TYPEOF(x) != REALSXP || !Rf_isMatrix(x)) Rf_error("Expected a numeric matrix");
+    const int* shape = INTEGER(Rf_getAttrib(x, R_DimSymbol));
+    const int rows = shape[0], cols = shape[1], n = Rf_asInteger(group_count);
+    if (XLENGTH(group_codes) != rows || n < 1 || n > rows)
+        Rf_error("Expected one code per row and a valid group count");
+    const int64_t* groups = label_data(group_codes);
+    n4m_matrix_view_t view = {REAL(x), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+    double* means = (double*)R_alloc(cols ? (size_t)n * cols : 1, sizeof(*means));
+    int64_t* counts = (int64_t*)R_alloc(n, sizeof(*counts));
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK) status = n4m_stats_group_means(ctx, &view, groups, n, means, counts);
+    finish(ctx, status);
+
+    SEXP mean_matrix = PROTECT(Rf_allocMatrix(REALSXP, n, cols));
+    SEXP count_vector = PROTECT(Rf_allocVector(INTSXP, n));
+    for (int j = 0; j < cols; ++j)
+        for (int i = 0; i < n; ++i)
+            REAL(mean_matrix)[i + (size_t)n * j] = means[(size_t)i * cols + j];
+    for (int i = 0; i < n; ++i) INTEGER(count_vector)[i] = (int)counts[i];
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 2));
+    SET_VECTOR_ELT(result, 0, mean_matrix);
+    SET_VECTOR_ELT(result, 1, count_vector);
+    const char* const names[] = {"means", "counts"};
+    set_names(result, names, 2);
+    UNPROTECT(3);
+    return result;
+}
+
+SEXP r_n4m_regression_scores(SEXP actual, SEXP forecast) {
+    const R_xlen_t n = XLENGTH(actual);
+    if (TYPEOF(actual) != REALSXP || TYPEOF(forecast) != REALSXP ||
+        n == 0 || XLENGTH(forecast) != n)
+        Rf_error("Expected paired nonempty numeric vectors");
+    SEXP result = PROTECT(Rf_allocVector(REALSXP, 4));
+    const double* a = REAL(actual);
+    const double* b = REAL(forecast);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK) status = n4m_stats_regression_scores(ctx, a, b, n, REAL(result));
+    finish(ctx, status);
+    const char* const names[] = {"rmse", "mae", "r2_significand", "r2_exponent"};
+    set_names(result, names, 4);
+    UNPROTECT(1);
+    return result;
+}

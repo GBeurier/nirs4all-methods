@@ -120,6 +120,16 @@ def test_group_means_against_numpy_by_group(shape, scale):
     assert_array_equal(counts, np.bincount(groups))
     assert_allclose(result, expected, rtol=2e-13, atol=8e-15 * scale)
 
+    if shape == (72, 5) and scale == 1.0:
+        case = _BINDING_FIXTURE["group_means"]
+        means, counts = diagnostics.group_means(
+            case["x"], case["groups"], len(case["counts"])
+        )
+        assert_array_equal(counts, case["counts"])
+        assert_array_equal(means, case["means"])
+        delta = np.max(np.abs(means - case["means"]))
+        print(f"N4M_DIAGNOSTIC_DELTA diagnostics.group_means {delta:.17g}")
+
 
 @pytest.mark.parametrize("count", [3, 64, 257])
 @pytest.mark.parametrize("scale", [1e-12, 1.0, 1e12])
@@ -135,6 +145,19 @@ def test_regression_scores_against_sklearn(count, scale):
     result = diagnostics.regression_scores(actual, forecast)
     assert result[3] == 0
     assert_allclose(result[:3], expected, rtol=2e-13, atol=0.0)
+
+    if count == 3 and scale == 1.0:
+        case = _BINDING_FIXTURE["regression_scores"]
+        values = diagnostics.regression_scores(case["actual"], case["forecast"])
+        delta = np.max(np.abs(np.array(values) - case["expected"]))
+        assert delta <= 1e-14
+        large = 2.0 ** case["scaled_forecast_exponent"]
+        scaled = diagnostics.regression_scores(
+            [0, 2.0 ** case["scaled_y_exponent"]], [large, large]
+        )
+        assert_array_equal(scaled[2:], case["scaled_r2"])
+        assert np.isnan(diagnostics.regression_scores([1, 1], [2, 2]).r2_significand)
+        print(f"N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores {delta:.17g}")
 
 
 @pytest.mark.parametrize("maximize", [False, True])

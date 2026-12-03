@@ -88,6 +88,8 @@ DIAGNOSTIC_TESTS = {
     "diagnostics.adjusted_rand_index": "adjusted_rand_index",
     "diagnostics.bh_adjust": "bh_adjust",
     "diagnostics.cluster_jaccard_matrix": "cluster_jaccard_matrix",
+    "diagnostics.group_means": "group_means",
+    "diagnostics.regression_scores": "regression_scores",
     "diagnostics.holm_adjust": "holm_adjust",
     "diagnostics.linear_sum_assignment": "linear_sum_assignment",
 }

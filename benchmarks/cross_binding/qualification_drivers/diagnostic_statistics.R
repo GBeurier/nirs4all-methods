@@ -63,3 +63,24 @@ stopifnot(max_error == 0,
           inherits(try(linear_sum_assignment(rbind(c(Inf, Inf), c(0, 1))), silent = TRUE), "try-error"))
 cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.linear_sum_assignment %.17g\n", max_error))
 cat("N4M_DIAGNOSTIC_PASS diagnostics.linear_sum_assignment\n")
+
+groups <- fixture$group_means
+actual <- group_means(matrix_rows(groups$x), groups$groups, length(groups$counts))
+stopifnot(identical(dim(actual$means), dim(matrix_rows(groups$means))),
+          all(actual$counts == groups$counts))
+max_error <- max(abs(actual$means - matrix_rows(groups$means)))
+stopifnot(max_error < 1e-14,
+          inherits(try(group_means(matrix_rows(groups$x), groups$groups, 4L), silent = TRUE), "try-error"))
+cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.group_means %.17g\n", max_error))
+cat("N4M_DIAGNOSTIC_PASS diagnostics.group_means\n")
+
+scores <- fixture$regression_scores
+actual <- regression_scores(scores$actual, scores$forecast)
+max_error <- max(abs(actual - scores$expected))
+large <- 2 ^ scores$scaled_forecast_exponent
+scaled <- regression_scores(c(0, 2 ^ scores$scaled_y_exponent), c(large, large))
+stopifnot(max_error <= 1e-14,
+          all(scaled[c("r2_significand", "r2_exponent")] == scores$scaled_r2),
+          is.nan(regression_scores(c(1, 1), c(2, 2))[["r2_significand"]]))
+cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores %.17g\n", max_error))
+cat("N4M_DIAGNOSTIC_PASS diagnostics.regression_scores\n")
