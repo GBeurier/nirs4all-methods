@@ -4,9 +4,9 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-08`
 
 ## Description
 
-MB-PLS — Multi-block PLS (§17 Phase 4)
+MB-PLS with equal block scores
 
-> **Registry note** — Strict parity uses the NumPy reference for centered, equal-block-score MB-PLS. The mbpls package uses a related regression-weighted variant.
+> **Registry note** — Strict parity uses the NumPy reference for centered, equal-block-score MB-PLS. Python mbpls and the R packages use separately weighted block score profiles.
 
 ### Parameters
 
@@ -14,6 +14,7 @@ MB-PLS — Multi-block PLS (§17 Phase 4)
 |------|------|---------|-------|
 | `n_components` | `int` | `3` | registry benchmark cell value |
 | `n_blocks` | `int` | `3` | registry benchmark cell value |
+| `standardized` | `bool` | `False` | registry benchmark cell value |
 
 ## Explanations
 
@@ -39,7 +40,7 @@ Block scaling determines influence; concatenation-compatible outputs should not 
 
 ### Implementation
 
-`n4m_estimators_mb_pls_fit` — requires a `block_sizes` integer vector summing to $p$. The C ABI materialises the intercept directly (no separate $\bar{\mathbf{y}}$ key) because the block scaling changes the centring semantics. Comparisons name the block weighting, centering, scaling and latent solver for each implementation.
+`n4m_estimators_mb_pls_fit` — requires a `block_sizes` integer vector summing to $p$. The C ABI materialises the intercept directly (no separate $\bar{\mathbf{y}}$ key) because the block scaling changes the centring semantics. The standardized SIMPLS profile uses [R `multiblock::mbpls`](https://cran.r-project.org/web/packages/multiblock/refman/multiblock.html) with `scale=TRUE`, `blockScale='sqrtnvar'` and `method='simpls'`. The equal-block-score profile uses an independent NumPy reconstruction. The other R and Python profiles report their measured differences in the benchmark table.
 
 ### Sources and provenance
 
@@ -68,6 +69,12 @@ The source signature has additional required inputs, so no example call is fabri
 - 📐 **`ref.python_mbpls`** (python · mbpls) — `mbpls` 1.0.4 · diagnostic comparison — Related MB-PLS variant: mbpls 1.0.4 uses regression-derived superweights, while Methods uses the equal mean of block scores.
 
 - 📐 **`ref.python_numpy`** (python · python) — `numpy` 1.26.4 · strict (rmse_rel ≤ 1e-08) — An independent NumPy reconstruction using sequential orthogonal projections and equally weighted, block-normalized score directions.
+
+- 📐 **`ref.r_ade4`** (R · ade4_uniform) — `ade4` 1.7-24 · diagnostic comparison — R ade4::mbpls(option='uniform', scale=FALSE), with covariance-derived block scores.
+
+- 📐 **`ref.r_mbanalysis`** (R · mbanalysis_unscaled) — `MBAnalysis` 2.1.1 · diagnostic comparison — R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE).
+
+- 📐 **`ref.r_multiblock`** (R · multiblock_unscaled) — `multiblock` 0.8.10 · diagnostic comparison — R multiblock::mbpls with calibration-only centering and scaling. The fitted coefficients predict on the explicitly transformed query blocks.
 
 :::
 

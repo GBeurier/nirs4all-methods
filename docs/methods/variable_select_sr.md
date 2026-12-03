@@ -1,12 +1,10 @@
 # `variable_select_sr` — Selectivity Ratio
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 Selectivity-Ratio top-k (§18 Phase 5a, method=2)
-
-> **Registry note** — Related R plsVarSel SR; native selectivity ratio uses score/loading reconstruction.
 
 ### Parameters
 
@@ -61,7 +59,9 @@ Current implementation: [cpp/src/core/variable_selection.cpp](https://github.com
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_plsvarsel`** (R · r) — `plsVarSel` 0.10.0 · strict (rmse_rel ≤ 1e-06) — R `plsVarSel::SR` selectivity ratio on a fitted `pls::plsr` model. Top-k indices.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit scores and X loadings define the reconstruction selectivity ratio.
+
+- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::SR` selectivity ratio on a fitted `pls::plsr` model. Top-k indices.
 
 :::
 

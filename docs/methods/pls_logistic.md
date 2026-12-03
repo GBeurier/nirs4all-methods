@@ -46,7 +46,7 @@ Current implementation: [cpp/src/core/pls_logistic.cpp](https://github.com/GBeur
 
 **C ABI (ABI 2):** [`n4m_estimators_pls_logistic_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L86). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** `n4m.roles.PLSLogistic(n_components=3).fit(X, labels)` exposes predictions, baseline-relative decision scores and probabilities.
+**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
 **R (source-verified):** [`pls_logistic_fit(X, y_labels, n_components, n_classes = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
@@ -61,8 +61,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scipy`** (Python) — SciPy 1.11.4 · strict (rmse_rel ≤ 1e-08). Independent SIMPLS rotations and a root solve of the penalized score equations.
-- **`ref.python_scikit_learn`** (Python) — scikit-learn 1.4.2 · secondary comparison. NIPALS scores with a class-symmetric penalty.
+- 📐 **`ref.python_scikit_learn`** (python · sklearn) — `scikit-learn` 1.4.2 · diagnostic comparison — sklearn `PLSRegression -> LogisticRegression` pipeline. Scikit-learn uses NIPALS scores and a class-symmetric penalty. Its decision scores are expressed relative to class zero.
+
+- 📐 **`ref.python_scipy`** (python · python) — `scipy` 1.11.4 · strict (rmse_rel ≤ 1e-08) — Independent SIMPLS rotations followed by scipy.optimize.root on the baseline-class softmax score equations. The slope penalty is 1e-4 and intercepts are free.
 
 :::
 

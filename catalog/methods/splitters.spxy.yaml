@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_split_v1"
+      operation: "split"
+      kind: "independent_reference"
+      reference: "SciPy 1.11.4 cdist for X and Y, combined by the maximum-distance normalization and farthest-pair maximin sequence specified by Galvão et al."
+      scenario: "Tall, square and wide Student-t spectral matrices with offset 35 and feature scales from 0.01 to 100. Two target dimensions and two test fractions."
+      output: "Exactly the same row indices in selection order and same test complement."
+      metric: "Exact integer row indices."
+      test: "bindings/python/tests/test_catalog_splitter_references.py:test_spxy_matches_scipy_distances_and_farthest_sequence"
 bench:
   bench_id: "splitters.spxy"
   registry_entry: null

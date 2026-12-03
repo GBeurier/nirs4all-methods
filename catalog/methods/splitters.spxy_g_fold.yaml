@@ -19,10 +19,22 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The group-representative maximin adaptation and expansion to sample folds are defined by the Methods implementation family."
   fixtures: []
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_split_v1"
+      operation: "split"
+      kind: "analytic_original"
+      reference: "NumPy 1.26.4 group means or medians, SciPy 1.11.4 cdist and independent group-level maximin assignment."
+      scenario: "Tall, square and wide spectra with shuffled nonconsecutive signed group IDs, unequal memberships, and both aggregation choices."
+      output: "Exact fold memberships with every group intact and each training set the exact complement."
+      metric: "Exact integer row indices."
+      test: "bindings/python/tests/test_catalog_splitter_references.py:test_spxy_group_fold_matches_independent_group_representatives"
 bench:
   bench_id: "splitters.spxy_g_fold"
   registry_entry: null

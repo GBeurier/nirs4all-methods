@@ -141,6 +141,7 @@ kernel_pls_rbf
 lhs
 lw_pls
 mb_pls
+mb_pls_standardized_simpls
 median_pruner
 mir_pls
 missing_aware_nipals

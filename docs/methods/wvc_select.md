@@ -1,12 +1,10 @@
 # `wvc_select` — WVC — Weighted Variable Contribution
 
-_Group_: **Variable selector** · _Registry tolerance_: `0.7`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 WVC weighted-variable-component top-k
-
-> **Registry note** — R `plsVarSel::WVC_pls` top-k weighted-variable scoring. Mask RMSE-rel ~0=perfect, ~1=half disagree, ~1.41=disjoint; tolerance 0.7 enforces ~50% overlap.
 
 ### Parameters
 
@@ -68,7 +66,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_plsvarsel`** (R · r) — `plsVarSel` 0.10.0 · qualitative (rmse_rel ≤ 7e-01) — R `plsVarSel::WVC_pls` — weighted-variable-component scoring.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::oscorespls.fit on standardized X. The squared loading weights are pooled with each component's score energy times its fourth-power Y loading.
+
+- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::WVC_pls` — weighted-variable-component scoring.
 
 :::
 

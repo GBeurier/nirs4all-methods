@@ -1,12 +1,10 @@
 # `bve_select` — BVE — Backward Variable Elimination
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 Backward Variable Elimination (§18 Phase 5k)
-
-> **Registry note** — Related R plsVarSel BVE; the native elimination trajectory and criterion differ.
 
 ### Parameters
 
@@ -69,7 +67,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_plsvarsel`** (R · r) — `plsVarSel` 0.10.0 · strict (rmse_rel ≤ 1e-06) — R `plsVarSel::bve_pls` — backward variable elimination with VIP filter.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit on the greedy removal path with identical folds. The selected mask minimizes pooled validation error across visited subsets.
+
+- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::bve_pls` — backward variable elimination with VIP filter.
 
 :::
 

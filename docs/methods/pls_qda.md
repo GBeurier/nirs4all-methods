@@ -23,7 +23,7 @@ Pérez-Enciso, M. & Tenenhaus, M. (2003). *Prediction of clinical outcome with m
 
 ### Mathematical principle
 
-PLS first supplies a low-dimensional supervised score space. QDA then estimates a separate mean and regularized covariance for each class and compares Gaussian discriminant scores including the empirical log class prior.
+PLS first supplies a low-dimensional supervised score space. QDA then estimates a separate mean and sample covariance for each class and compares Gaussian discriminant scores including the empirical log class prior.
 
 ### Appropriate uses
 
@@ -46,7 +46,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 **C ABI (ABI 2):** [`n4m_estimators_pls_qda_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L48). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** `n4m.roles.PLSQDA(n_components=4).fit(X, labels)` exposes predictions, decision scores and posterior probabilities.
+**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
 **R (source-verified):** [`pls_qda_fit(X, y_labels, n_components)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
@@ -61,8 +61,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls_mass`** (R) — pls 2.8.5 and MASS 7.3.60.0.1 · strict (rmse_rel ≤ 1e-06). SIMPLS scores followed by moment-based QDA.
-- **`ref.python_scikit_learn`** (Python) — scikit-learn 1.4.2 · secondary comparison. Scikit-learn uses NIPALS to construct the latent space.
+- 📐 **`ref.python_scikit_learn`** (python · sklearn) — `scikit-learn` 1.4.2 · diagnostic comparison — sklearn PLSRegression(scale=False) and unregularized QuadraticDiscriminantAnalysis.predict_proba. Scikit-learn uses NIPALS to construct the latent space.
+
+- 📐 **`ref.r_pls_mass`** (R · r) — `pls+MASS` 2.8.5+7.3.60.0.1 · strict (rmse_rel ≤ 1e-06) — R pls::simpls.fit on centered one-hot targets and MASS::qda with empirical priors and moment-based class covariance.
 
 :::
 

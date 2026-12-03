@@ -37,7 +37,7 @@ No canonical paper defines this exact rotate-and-systematically-sample implement
 
 ### Mathematical principle
 
-Sort sample indices by y, draw a seeded circular offset, rotate that order, and choose `n_train` positions at approximately equal spacing $step=n/n_{train}$ using rounded $step\,i$. The remaining rotated positions form the test set; the engine sorts both final index arrays for stable output.
+Sort sample indices by y, draw a seeded circular offset, rotate that order, and choose `n_train` positions at approximately equal spacing $step=n/n_{train}$ using rounded $step\,i$. The remaining rotated positions form the test set. Both returned index arrays retain their order from the rotated sequence.
 
 ### Appropriate uses
 

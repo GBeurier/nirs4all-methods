@@ -1166,7 +1166,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "principle": (
             "Build normalized X-plus-Y pairwise distances (or X alone). The engine seeds each fold with one of the "
-            "`n_splits` samples having the largest mean distance, then cycles through folds. On each turn it assigns "
+            "`n_splits` samples having the largest mean distance, in ascending order within that set, then cycles "
+            "through folds. Hamming adds one to the normalized X distance when any Y coordinate differs. On each turn it assigns "
             "to that fold the remaining sample whose minimum distance to members already in that same fold is largest, "
             "up to `ceil(n/n_splits)`. Each requested fold returns that assignment as test and its complement as train."
         ),
@@ -1189,7 +1190,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             f"10.1016/j.talanta.2005.03.025, {_SPXY}); no canonical paper defines its representative aggregation."
         ),
         "principle": (
-            "Aggregate every integer-labeled group columnwise by mean or median in X and Y. Run the same alternating "
+            "Aggregate every integer-labeled group in order of first appearance, columnwise by mean or median in X and Y. Run the same alternating "
             "per-fold maximin SPXY assignment on group representatives, then expand each group assignment back to all member rows."
         ),
         "use_cases": "Preventing replicates, batches, subjects, or lots from crossing train/test folds while spreading representatives.",
@@ -1282,7 +1283,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "principle": (
             "Sort sample indices by y, draw a seeded circular offset, rotate that order, and choose `n_train` positions at "
             "approximately equal spacing $step=n/n_{train}$ using rounded $step\\,i$. The remaining rotated positions form "
-            "the test set; the engine sorts both final index arrays for stable output."
+            "the test set. Both returned index arrays retain their order from the rotated sequence."
         ),
         "use_cases": "Spreading calibration samples across the ordered response range without bin boundaries.",
         "limitations": (

@@ -38,7 +38,7 @@ This is an internal grouped extension of SPXY (Galvão et al., 2005, DOI 10.1016
 
 ### Mathematical principle
 
-Aggregate every integer-labeled group columnwise by mean or median in X and Y. Run the same alternating per-fold maximin SPXY assignment on group representatives, then expand each group assignment back to all member rows.
+Aggregate every integer-labeled group in order of first appearance, columnwise by mean or median in X and Y. Run the same alternating per-fold maximin SPXY assignment on group representatives, then expand each group assignment back to all member rows.
 
 ### Appropriate uses
 

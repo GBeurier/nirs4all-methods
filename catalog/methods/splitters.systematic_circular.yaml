@@ -18,10 +18,22 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "This seeded target-order circular splitter is defined by the Methods implementation family. The reference applies its sampling rule using independent NumPy primitives."
   fixtures: []
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_split_v1"
+      operation: "split"
+      kind: "analytic_original"
+      reference: "NumPy 1.26.4 PCG64, stable target ordering, circular rotation and ties-to-even spacing."
+      scenario: "Three population sizes, tied target values and two seeds."
+      output: "Exact calibration ordering and rotated test ordering."
+      metric: "Exact integer row indices."
+      test: "bindings/python/tests/test_catalog_splitter_references.py:test_systematic_circular_uses_pcg64_offset_and_even_spacing"
 bench:
   bench_id: "splitters.systematic_circular"
   registry_entry: null

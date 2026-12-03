@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_split_v1"
+      operation: "split"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 KBinsDiscretizer with three bins and StratifiedShuffleSplit with explicit test_size and random_state."
+      scenario: "Three sample counts, uniform and quantile binning, two seeds and positively shifted skewed targets."
+      output: "Exact calibration and test index arrays including their shuffled ordering."
+      metric: "Exact integer row indices."
+      test: "bindings/python/tests/test_catalog_splitter_references.py:test_kbins_matches_sklearn_stratification"
 bench:
   bench_id: "splitters.kbins_stratified"
   registry_entry: null

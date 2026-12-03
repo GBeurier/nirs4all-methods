@@ -1,12 +1,10 @@
 # `shaving_select` — Shaving (recursive elimination)
 
-_Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 Shaving iterative variable trimming
-
-> **Registry note** — Related R plsVarSel shaving; native selection and cross-validation schedules differ.
 
 ### Parameters
 
@@ -72,7 +70,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_plsvarsel`** (R · r) — `plsVarSel` 0.10.0 · strict (rmse_rel ≤ 1e-06) — R `plsVarSel::shaving(method='SR')` — iterative SR-shaving of low-importance features. Uses the same `set.seed(11)` as the pls4all wrapper so the CV fold assignments coincide.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with coefficient-magnitude trimming and pooled validation error along the prescribed shaving path.
+
+- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::shaving(method='SR')` — iterative SR-shaving of low-importance features. The R CV policy is separate from the native contiguous-fold plan.
 
 :::
 

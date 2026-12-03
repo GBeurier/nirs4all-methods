@@ -19,10 +19,22 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The alternating maximin SPXY fold assignment is an adaptation in the Methods implementation family. Published SPXY references define a single calibration split."
   fixtures: []
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_split_v1"
+      operation: "split"
+      kind: "analytic_original"
+      reference: "SciPy 1.11.4 cdist and explicit round-robin maximin assignment from the declared policy."
+      scenario: "Tall, square and wide spectra with three folds, plus X-only, Euclidean target and row-mismatch target distances."
+      output: "Exact fold memberships and complementary training indices."
+      metric: "Exact integer row indices."
+      test: "bindings/python/tests/test_catalog_splitter_references.py:test_spxy_fold_matches_independent_distance_assignment"
 bench:
   bench_id: "splitters.spxy_fold"
   registry_entry: null

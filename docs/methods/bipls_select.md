@@ -1,12 +1,10 @@
 # `bipls_select` — biPLS — Backward Interval PLS
 
-_Group_: **Variable selector** · _Registry tolerance_: `0.7`
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
 
 ## Description
 
 biPLS backward interval elimination (§18 Phase 5p)
-
-> **Registry note** — R `mdatools::ipls(method='backward')`. Mask RMSE-rel ~0=perfect, ~1=half disagree, ~1.41=disjoint; tolerance 0.7 enforces ~50% overlap. Backward elimination is order-sensitive.
 
 ### Parameters
 
@@ -73,7 +71,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_mdatools`** (R · r) — `mdatools` 0.15.0 · qualitative (rmse_rel ≤ 7e-01) — R `mdatools::ipls(method='backward')` — biPLS elimination. Returns variables from intervals that survive the backward sweep.
+- 📐 **`ref.r_mdatools`** (R · mdatools) — `mdatools` 0.15.0 · diagnostic comparison — R `mdatools::ipls(method='backward')` — biPLS elimination. Returns variables from intervals that survive the backward sweep.
+
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit on the greedy removal path with identical folds. The selected mask minimizes pooled validation error across visited subsets.
 
 :::
 

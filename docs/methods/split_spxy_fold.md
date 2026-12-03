@@ -37,7 +37,7 @@ This is an internal K-fold extension of Galvão et al.'s SPXY criterion (2005), 
 
 ### Mathematical principle
 
-Build normalized X-plus-Y pairwise distances (or X alone). The engine seeds each fold with one of the `n_splits` samples having the largest mean distance, then cycles through folds. On each turn it assigns to that fold the remaining sample whose minimum distance to members already in that same fold is largest, up to `ceil(n/n_splits)`. Each requested fold returns that assignment as test and its complement as train.
+Build normalized X-plus-Y pairwise distances (or X alone). The engine seeds each fold with one of the `n_splits` samples having the largest mean distance, in ascending order within that set, then cycles through folds. Hamming adds one to the normalized X distance when any Y coordinate differs. On each turn it assigns to that fold the remaining sample whose minimum distance to members already in that same fold is largest, up to `ceil(n/n_splits)`. Each requested fold returns that assignment as test and its complement as train.
 
 ### Appropriate uses
 
