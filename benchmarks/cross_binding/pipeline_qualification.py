@@ -6,6 +6,7 @@ import argparse
 import copy
 import hashlib
 import json
+import math
 import re
 import subprocess
 from collections import defaultdict
@@ -224,6 +225,48 @@ def compare_retention(left: dict, right: dict) -> dict:
         "membership_differences": len(changed),
         "passed": not changed,
     }
+
+
+def compare_classification(left: list[dict], right: list[dict], tolerance: float) -> list[dict]:
+    """Compare labels and any declared raw per-class output separately."""
+    if not math.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("Invalid classification tolerance")
+    result = []
+    for a, b in zip(left, right, strict=True):
+        field = a["name"]
+        if any(a[key] != b[key] for key in ("name", "sample_ids", "classes")):
+            raise ValueError("Class output field, sample IDs or class order differs")
+        classes = a["classes"]
+        if len(set(classes)) != len(classes) or not classes:
+            raise ValueError("Invalid classification class order")
+        values_a, values_b = a["values"], b["values"]
+        if len(values_a) != len(a["sample_ids"]) or len(values_b) != len(b["sample_ids"]):
+            raise ValueError("Class output row count differs from the evaluation cohort")
+        if field == "prediction_labels":
+            if not set(values_a + values_b).issubset(classes):
+                raise ValueError("Predicted class is absent from the archived class order")
+            difference = sum(x != y for x, y in zip(values_a, values_b, strict=True))
+            result.append({"field": field, "different_labels": difference, "passed": difference == 0})
+            continue
+        if field not in {"prediction_probabilities", "decision_scores"}:
+            raise ValueError(f"Unknown classification field {field}")
+        for row in values_a + values_b:
+            if len(row) != len(classes) or not all(math.isfinite(value) for value in row):
+                raise ValueError(f"Invalid {field} row")
+            if field == "prediction_probabilities" and (
+                any(value < 0 or value > 1 for value in row)
+                or not math.isclose(sum(row), 1.0, abs_tol=1e-12, rel_tol=0)
+            ):
+                raise ValueError("Class probabilities do not normalize row-wise")
+        pairs = [(x, y) for row_a, row_b in zip(values_a, values_b, strict=True)
+                 for x, y in zip(row_a, row_b, strict=True)]
+        result.append({
+            "field": field,
+            "maximum_absolute_difference": max(abs(x - y) for x, y in pairs),
+            "atol": tolerance, "rtol": tolerance,
+            "passed": all(abs(x - y) <= tolerance + tolerance * abs(y) for x, y in pairs),
+        })
+    return result
 
 
 def archive_members(directory: Path, method: str, case: dict, run: dict, route: str) -> list[dict]:

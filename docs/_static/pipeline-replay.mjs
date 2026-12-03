@@ -307,6 +307,7 @@ async function startSpectra(entry) {
 async function startResultTable(entry, kind) {
   const selections = kind === "selection";
   const retention = kind === "retention";
+  const classification = kind === "classification";
   const selector = (labelText, values) => {
     const group = document.createElement("div");
     group.className = "spectral-replay-field";
@@ -320,7 +321,7 @@ async function startResultTable(entry, kind) {
     return { group, input };
   };
   const scenarios = selector("Scenario", entry.cases);
-  const observations = selector(selections ? "Held-out sample" : "Fold", []);
+  const observations = selector(selections || classification ? "Held-out sample" : "Fold", []);
   const controls = document.createElement("div");
   controls.className = "spectral-replay-controls";
   controls.append(scenarios.group);
@@ -333,7 +334,7 @@ async function startResultTable(entry, kind) {
   const head = table.createTHead().insertRow();
   const columns = selections
     ? ["Spectral coordinate", "n4m Python SDK value", "Reference value"]
-    : retention ? ["Sample ID", "n4m Python SDK", "Reference"]
+    : retention || classification ? [classification ? "Output field" : "Sample ID", "n4m Python SDK", "Reference"]
     : ["Sample ID", "n4m Python SDK role and rank", "Reference role and rank"];
   for (const title of columns) {
     const heading = document.createElement("th");
@@ -354,6 +355,7 @@ async function startResultTable(entry, kind) {
     const format = selections
       ? value => value === undefined ? "Excluded" : String(value)
       : retention ? kept => kept ? "Retained" : "Excluded"
+        : classification ? value => String(value)
         : rank => `${rank > 0 ? "Train" : "Validation"} ${Math.abs(rank)}`;
     const fragment = document.createDocumentFragment();
     for (const item of rows[retention ? 0 : observations.input.selectedIndex]) {
@@ -371,7 +373,9 @@ async function startResultTable(entry, kind) {
     observations.input.disabled = true;
     table.hidden = true;
     links.replaceChildren();
-    const resultLabel = selections ? "selections" : retention ? "calibration masks" : "fold assignments";
+    const resultLabel = {
+      selection: "selections", retention: "calibration masks", classification: "classification", folds: "fold assignments",
+    }[kind];
     feedback.textContent = `Verifying archived ${resultLabel}…`;
     try {
       const current = entry.cases[scenarios.input.selectedIndex];
@@ -382,13 +386,15 @@ async function startResultTable(entry, kind) {
       const profile = {
         selection: ["python-sdk-supervised-selection-v1", "python-sdk-column-filter-v1"],
         retention: ["python-sdk-calibration-exclusion-v1"],
+        classification: ["python-sdk-classification-v1"],
         folds: ["sdk-fold-membership-v1"],
       }[kind];
       evidence.requireEvidence(binding.run.method === method && binding.run.scenario === current.id
         && binding.run.role === "binding" && profile.includes(binding.recipe.profile)
         && reference.recipe.profile === binding.recipe.profile, "The archive does not belong to this scenario.");
       const compare = {
-        selection: evidence.selectionComparison, retention: evidence.retentionComparison, folds: evidence.foldComparison,
+        selection: evidence.selectionComparison, retention: evidence.retentionComparison,
+        classification: evidence.classificationComparison, folds: evidence.foldComparison,
       }[kind];
       const outcome = compare(binding, reference);
       evidence.requireEvidence(outcome.membershipDifferences === current.comparison.value
@@ -397,6 +403,14 @@ async function startResultTable(entry, kind) {
         rows = outcome.observations;
         head.cells[0].textContent = `Spectral coordinate (${outcome.unit})`;
         observations.input.replaceChildren(...outcome.ids.map((id, i) => new Option(id, i)));
+      } else if (classification) {
+        rows = outcome.observations;
+        const numeric = current.classOutputs[1];
+        evidence.requireEvidence(outcome.field === numeric?.field
+          && (!numeric || outcome.numericDelta === numeric.maximum_absolute_difference),
+        "Measured class output differences disagree with the catalog.");
+        observations.input.replaceChildren(...outcome.ids.map((id, index) =>
+          new Option(`${id} · observed ${outcome.expected[index]}`, index)));
       } else if (retention) {
         rows = [outcome.rows];
       } else {
@@ -413,6 +427,9 @@ async function startResultTable(entry, kind) {
       }));
       if (selections) {
         feedback.textContent = `${rows.length} held-out samples and ${outcome.membershipDifferences} different selected columns. Re-run these recipes through the Python SDK.`;
+      } else if (classification) {
+        const numeric = outcome.field ? ` Maximum absolute ${outcome.field.replaceAll("_", " ")} difference ${outcome.numericDelta.toExponential(2)}.` : "";
+        feedback.textContent = `${rows.length} held-out samples and ${outcome.membershipDifferences} different predicted class labels.${numeric}`;
       } else if (retention) {
         feedback.textContent = `${rows[0].length} calibration samples and ${outcome.membershipDifferences} different retained sample assignments. Re-run these recipes through the Python SDK.`;
       } else {
@@ -448,7 +465,7 @@ try {
     });
   }
   if (entry?.cases[0]?.kind === "spectra") await startSpectra(entry);
-  else if (["folds", "selection", "retention"].includes(entry?.cases[0]?.kind)) {
+  else if (["folds", "selection", "retention", "classification"].includes(entry?.cases[0]?.kind)) {
     await startResultTable(entry, entry.cases[0].kind);
   }
   else if (entry?.cases?.length) await start(entry);

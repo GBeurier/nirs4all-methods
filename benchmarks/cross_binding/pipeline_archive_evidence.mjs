@@ -163,3 +163,60 @@ export function retentionComparison(binding, reference) {
     membershipDifferences: ids.filter((_, i) => native[i] !== independent[i]).length,
   };
 }
+
+export function classificationComparison(binding, reference) {
+  verifyReference(binding, reference);
+  const { classes, evaluate } = binding.dataset;
+  const ids = evaluate.sample_ids;
+  requireEvidence(classes.length > 0 && new Set(classes).size === classes.length
+    && ids.length > 0 && new Set(ids).size === ids.length && evaluate.y.length === ids.length
+    && evaluate.y.every(code => Number.isSafeInteger(code) && code >= 0 && code < classes.length),
+  "Invalid archived classifier class or evaluation identities.");
+  const output = record => {
+    const [labels, numeric] = record.result.outputs;
+    requireEvidence(record.result.outputs.length <= 2 && labels.name === "prediction_labels"
+      && labels.values.every(value => classes.includes(value)), "Invalid archived predicted classes.");
+    for (const row of record.result.outputs) {
+      requireEvidence(row.sample_ids.length === ids.length && row.sample_ids.every((id, i) => id === ids[i])
+        && row.classes.length === classes.length && row.classes.every((value, i) => value === classes[i])
+        && row.values.length === ids.length, "Archived classification outputs have different sample IDs or class order.");
+    }
+    if (numeric) {
+      requireEvidence(["decision_scores", "prediction_probabilities"].includes(numeric.name)
+        && numeric.values.every(values => values.length === classes.length && values.every(Number.isFinite)),
+      "Invalid archived per-class output.");
+      if (numeric.name === "prediction_probabilities") {
+        requireEvidence(numeric.values.every(values => values.every(value => value >= 0 && value <= 1)
+          && Math.abs(values.reduce((sum, value) => sum + value, 0) - 1) <= 1e-12),
+        "Invalid archived class probability normalization.");
+      }
+    }
+    return { labels, numeric };
+  };
+  const native = output(binding);
+  const independent = output(reference);
+  const field = native.numeric?.name;
+  requireEvidence(field === independent.numeric?.name, "The compared classifier result fields differ.");
+  let numericDelta = 0;
+  const fieldLabel = field === "decision_scores" ? "Decision score" : "Probability";
+  const observations = ids.map((_, sample) => {
+    const rows = [{
+      id: "Predicted class", native: native.labels.values[sample], reference: independent.labels.values[sample],
+    }];
+    if (field) {
+      classes.forEach((name, column) => {
+        const a = native.numeric.values[sample][column];
+        const b = independent.numeric.values[sample][column];
+        numericDelta = Math.max(numericDelta, Math.abs(a - b));
+        rows.push({ id: `${fieldLabel} · ${name}`, native: a, reference: b });
+      });
+    }
+    return rows;
+  });
+  return {
+    observations, ids,
+    expected: evaluate.y.map(code => classes[code]),
+    membershipDifferences: ids.filter((_, i) => native.labels.values[i] !== independent.labels.values[i]).length,
+    numericDelta, field,
+  };
+}

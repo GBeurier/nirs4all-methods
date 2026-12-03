@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    compare_classification,
     compare_fold_outputs,
     compare_retention,
     compare_selection,
@@ -411,6 +412,78 @@ def verify_prediction_pair(source, method, case, scenario, sdk, node):
     return paths[0].parent, archive_scenario
 
 
+CLASSIFICATION_NAMES = {
+    "models.classification.pls_lda": "PLS-LDA",
+    "models.classification.pls_qda": "PLS-QDA",
+    "models.classification.pls_logistic": "PLS logistic",
+    "models.sparse.sparse_pls_da": "Sparse PLS-DA",
+}
+
+
+def classification_pair(directory, method, case, sdk, node):
+    """Project verified SDK class labels and the named matching output into the catalog."""
+    identifier = path_key(case["id"])
+    records, operands, paths = {}, {}, {}
+    for role, field in (("binding", "native"), ("reference", "reference")):
+        filename = f"python-{role}.n4a"
+        record = read_archive(directory / identifier / filename, sdk, node)
+        if (record["run"]["method"], record["run"]["scenario"], record["run"]["role"]) != (method, identifier, role):
+            raise ValueError(f"{method}/{identifier}: unmatched {role} archive")
+        records[role] = record
+        paths[field] = f"{method}/{identifier}/{filename}"
+        runtime = record["run"]["runtime"]
+        versions = runtime.get("reference_versions", {})
+        if role == "binding":
+            name, release = "n4m (Python SDK)", runtime["methods_version"]
+        elif "R" in versions:
+            name, release = "R pls and MASS", f"{versions['pls']} / {versions['MASS']}"
+        elif "scipy" in versions:
+            name, release = "SciPy", versions["scipy"]
+        else:
+            name, release = "NumPy", versions["numpy"]
+        operands[field] = {
+            "name": name, "symbol": record["recipe"]["pipeline"][-1]["operator"],
+            "version": release, "language": "R" if role == "reference" and "R" in versions else "Python",
+            "status": "measured", "note": f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
+        }
+
+    binding, reference = records["binding"], records["reference"]
+    if binding["datasetSha256"] != reference["datasetSha256"]:
+        raise ValueError(f"{method}/{identifier}: classifier inputs differ")
+    ids = binding["dataset"]["evaluate"]["sample_ids"]
+    classes = binding["dataset"]["classes"]
+    left, right = (row["result"]["outputs"] for row in (binding, reference))
+    if (len(left) not in {1, 2} or left[0]["name"] != "prediction_labels"
+            or any(output["sample_ids"] != ids or output["classes"] != classes for output in left)):
+        raise ValueError(f"{method}/{identifier}: invalid classifier output identity")
+    tolerance = case["comparisons"][-1].get("atol", 0)
+    outcome = compare_classification(left, right, tolerance)
+    if outcome != case["comparisons"]:
+        raise ValueError(f"{method}/{identifier}: classification comparisons disagree with archive outputs")
+    check = "pass" if all(item["passed"] for item in outcome) else "fail"
+    metric = "Different predicted class labels"
+    difference = outcome[0]["different_labels"]
+    operands["native"].update(referenceCheck=check,
+                              referenceDelta={"metric": metric, "value": difference, "tolerance": 0})
+    if len(outcome) == 2:
+        observation = outcome[1]["field"].replace("_", " ")
+        delta = outcome[1]["maximum_absolute_difference"]
+        operands["native"]["note"] += (
+            f" · Maximum absolute {observation} difference {delta:.6g} (tolerance {tolerance:.6g})"
+        )
+    scenario = {
+        "id": identifier, "label": identifier, "comparisonProtocol": "python-sdk-classification-v1",
+        "status": check, **operands, "libraries": [], "variants": [],
+        "basisNote": "Compare held-out class labels and any declared per-class output in the recorded class order.",
+    }
+    item = {
+        "id": identifier, "label": identifier, "kind": "classification", "language": "Python",
+        "comparison": {"metric": metric, "value": difference, "status": check},
+        "classOutputs": outcome, "tolerance": 0, **paths,
+    }
+    return scenario, item
+
+
 def stage_predictions(source, stage, catalog, sdk, node):
     methods = json.loads((source / "index.json").read_bytes())
     for key, entry in methods.items():
@@ -484,6 +557,7 @@ def main():
     parser.add_argument("--fold-recorded", action="append", type=Path, default=[])
     parser.add_argument("--selection-recorded", action="append", type=Path, default=[])
     parser.add_argument("--retention-recorded", action="append", type=Path, default=[])
+    parser.add_argument("--classification-recorded", action="append", type=Path, default=[])
     parser.add_argument("--predictions", action="append", type=Path, default=[])
     parser.add_argument("--preview", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -505,12 +579,13 @@ def main():
         roots += [(root, "folds", fold_pair) for root in args.fold_recorded]
         roots += [(root, "selection", selection_pair) for root in args.selection_recorded]
         roots += [(root, "retention", retention_pair) for root in args.retention_recorded]
+        roots += [(root, "classification", classification_pair) for root in args.classification_recorded]
         for root, output_kind, pair in roots:
             for path in sorted(root.glob("*/comparison-index.json")):
                 receipt = json.loads(path.read_bytes())
                 method = path_key(receipt["method_id"])
                 entry = catalog.setdefault(method, {
-                    "name": FOLD_METHOD_NAMES.get(method, method), "scenarios": [], "cases": [],
+                    "name": FOLD_METHOD_NAMES.get(method, CLASSIFICATION_NAMES.get(method, method)), "scenarios": [], "cases": [],
                 })
                 if any(item.get("kind") != output_kind for item in entry["cases"]):
                     raise ValueError(f"Preview already contains a different output type for {method}")

@@ -1,0 +1,413 @@
+"""Measure four classifiers through explicit Python SDK execution and archive their outputs."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import warnings
+from collections.abc import Iterator
+from contextlib import redirect_stdout
+from importlib.metadata import version
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import perf_counter
+
+import nirs4all
+import numpy as np
+from n4m.roles import PLSLDA, PLSQDA, PLSLogistic, SparsePLSDA
+from nirs4all.data.dataset import SpectroDataset
+from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.model_selection import StratifiedKFold, train_test_split
+from sklearn.utils.metaestimators import available_if
+
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    compare_classification,
+    read_archive,
+)
+from benchmarks.cross_binding.qualify_registry_predictions import (
+    classification_cases,
+    transfer_and_specialized_cases,
+)
+from benchmarks.cross_binding.run_transform_qualification import runtime_versions
+from benchmarks.parity_timing.registry import (
+    R_PACKAGE_VERSIONS,
+    PlsLdaMassReference,
+    PlsLogisticScipyReference,
+    PlsQdaMassReference,
+    SparsePlsDaPythonReference,
+)
+
+PROFILE = "python-sdk-classification-v1"
+CLASSES = ["cedar", "fir", "spruce"]
+ROLE_TO_FIELD = {
+    "decision_function": "decision_scores",
+    "predict_proba": "prediction_probabilities",
+    "predict_labels": "prediction_labels",
+}
+CLASSIFIERS = {
+    cls._method_id: cls for cls in (PLSLDA, PLSLogistic, PLSQDA, SparsePLSDA)
+}
+REFERENCES = {
+    PLSLDA._method_id: PlsLdaMassReference,
+    PLSLogistic._method_id: PlsLogisticScipyReference,
+    PLSQDA._method_id: PlsQdaMassReference,
+    SparsePLSDA._method_id: SparsePlsDaPythonReference,
+}
+
+
+class QualifiedClassifier(ClassifierMixin, BaseEstimator):
+    """Use a matched owner or reference classifier without changing its observation field."""
+
+    fit_data: tuple[np.ndarray, np.ndarray] | None = None
+    evaluation_data: np.ndarray | None = None
+    captured_scores: np.ndarray | None = None
+    observed_full_fit: bool = False
+
+    def __init__(self, method: str, params: dict, operand: str, observation: str):
+        self.method = method
+        self.params = params
+        self.operand = operand
+        self.observation = observation
+
+    def fit(self, X: np.ndarray, y: np.ndarray):
+        x = np.asarray(X, dtype=np.float64)
+        targets = np.asarray(y).ravel()
+        labels = targets.astype(np.int64)
+        self.classes_ = np.arange(len(CLASSES), dtype=np.int64)
+        if not np.array_equal(labels, targets) or not np.array_equal(
+            np.unique(labels), self.classes_
+        ):
+            raise ValueError(f"{self.method}: expected all three recorded class codes")
+        fit_x, fit_y = type(self).fit_data
+        self.is_full_refit_ = np.array_equal(x, fit_x) and np.array_equal(labels, fit_y)
+        type(self).observed_full_fit |= self.is_full_refit_
+        if self.operand == "binding":
+            self.estimator_ = CLASSIFIERS[self.method](**self.params).fit(x, labels)
+            if not np.array_equal(self.estimator_.classes_, self.classes_):
+                raise ValueError(
+                    f"{self.method}: native class order differs from the declared code order"
+                )
+        else:
+            self.estimator_ = REFERENCES[self.method](
+                n_classes=len(self.classes_), **self.params
+            )
+            self.estimator_.fit(x, np.eye(len(self.classes_))[labels], y_labels=labels)
+        return self
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        x = np.asarray(X, dtype=np.float64)
+        observed = self.is_full_refit_ and np.array_equal(x, type(self).evaluation_data)
+        if self.operand == "binding":
+            labels = self.estimator_.predict(x)
+            if observed and self.observation == "decision_scores":
+                type(self).captured_scores = self.estimator_.decision_function(x)
+            return labels
+        values = self.estimator_.predict(x)
+        if observed and self.observation == "decision_scores":
+            type(self).captured_scores = values
+        # The reference's argmax rule supplies labels to the SDK; the
+        # independent matrices remain in their declared score/probability field.
+        return self.classes_[np.argmax(values, axis=1)]
+
+    @available_if(lambda self: self.observation == "prediction_probabilities")
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        x = np.asarray(X, dtype=np.float64)
+        if self.operand == "binding":
+            return self.estimator_.predict_proba(x)
+        return self.estimator_.predict(x)
+
+
+def sdk_classify(
+    scenario: str, inputs: dict, recipe: dict
+) -> tuple[list[dict], dict, float]:
+    """Get full-refit SDK class predictions, indexed by original sample ID."""
+    data = SpectroDataset(scenario)
+    sample_ids = []
+    for role, partition in (("fit", "train"), ("evaluate", "test")):
+        block = inputs[role]
+        values = np.asarray(block["x"], dtype=np.float32)
+        data.add_samples(values, indexes={"partition": partition})
+        data.add_targets(np.asarray(block["y"], dtype=np.int64))
+        data.add_metadata(np.array(block["sample_ids"])[:, None], ["sample_id"])
+        sample_ids.extend(block["sample_ids"])
+        if not np.array_equal(data.x({"partition": partition}), values):
+            raise ValueError(f"{scenario}: SDK changed its input spectra")
+    data.set_task_type("multiclass_classification")
+    class_order = inputs["classes"]
+    if class_order != CLASSES:
+        raise ValueError("Unexpected class code order")
+    folds, step = recipe["pipeline"]
+    classifier = QualifiedClassifier(
+        step["method"], step["params"], step["operand"], step["observation"]
+    )
+    QualifiedClassifier.fit_data = (
+        np.array(inputs["fit"]["x"]),
+        np.array(inputs["fit"]["y"]),
+    )
+    QualifiedClassifier.evaluation_data = np.array(inputs["evaluate"]["x"])
+    QualifiedClassifier.captured_scores = None
+    QualifiedClassifier.observed_full_fit = False
+    with (
+        TemporaryDirectory() as work,
+        warnings.catch_warnings(record=True) as caught,
+        redirect_stdout(sys.stderr),
+    ):
+        warnings.simplefilter("always")
+        started = perf_counter()
+        result = nirs4all.run(
+            [StratifiedKFold(**folds["params"]), {"model": classifier}],
+            data,
+            engine=recipe["engine"],
+            workspace_path=work,
+            save_artifacts=False,
+            save_charts=False,
+            refit=True,
+            verbose=0,
+        )
+        elapsed = (perf_counter() - started) * 1000
+        predictions = result.predictions.filter_predictions(
+            partition="test", fold_id="final"
+        )
+    receipts = [
+        json.loads(str(warning.message))
+        for warning in caught
+        if warning.category.__name__ == "LegacyEngineUsageWarning"
+    ]
+    engine = recipe["engine"]
+    if engine == "legacy":
+        if (
+            len(receipts) != 1
+            or receipts[0]["engine"] != engine
+            or result.execution_engine not in {None, engine}
+        ):
+            raise ValueError(
+                f"{scenario}: the SDK did not report the explicit legacy route"
+            )
+        receipt = receipts[0]
+    else:
+        if result.execution_engine != engine or receipts:
+            raise ValueError(
+                f"{scenario}: the SDK did not report the requested strict execution engine"
+            )
+        receipt = {"engine": result.execution_engine, "lane": result.execution_lane}
+    if len(predictions) != 1 or not QualifiedClassifier.observed_full_fit:
+        raise ValueError(
+            f"{scenario}: expected the requested SDK route and one verified full-calibration refit"
+        )
+    [record] = predictions
+    expected_ids = inputs["evaluate"]["sample_ids"]
+    indices = record["sample_indices"]
+    if len(indices) != len(expected_ids) or any(
+        index < 0 or index >= len(sample_ids) for index in indices
+    ):
+        raise ValueError(f"{scenario}: invalid SDK evaluation indices")
+    observed_ids = [sample_ids[index] for index in indices]
+    if set(observed_ids) != set(expected_ids):
+        raise ValueError(f"{scenario}: SDK evaluation sample IDs differ")
+    index_by_id = {key: i for i, key in enumerate(observed_ids)}
+    order = [index_by_id[key] for key in expected_ids]
+    observed = np.asarray(record["y_true"]).reshape(-1)[order]
+    if not np.array_equal(observed, inputs["evaluate"]["y"]):
+        raise ValueError(f"{scenario}: SDK evaluation target identities differ")
+    labels = np.asarray(record["y_pred"]).reshape(-1)[order]
+    codes = labels.astype(np.int64)
+    if (
+        not np.array_equal(labels, codes)
+        or not np.isin(codes, np.arange(len(class_order))).all()
+    ):
+        raise ValueError(f"{scenario}: SDK did not return valid class codes")
+    blocks = [
+        {
+            "name": "prediction_labels",
+            "sample_ids": expected_ids,
+            "classes": class_order,
+            "values": [class_order[code] for code in codes],
+        },
+    ]
+    field = step["observation"]
+    if field != "prediction_labels":
+        if field == "prediction_probabilities":
+            probabilities = np.asarray(record["y_proba"])
+            if probabilities.shape != (len(expected_ids), len(class_order)):
+                raise ValueError(
+                    f"{scenario}: SDK final test record does not expose class probabilities"
+                )
+            values = probabilities[order]
+        else:
+            # The SDK store has no decision-score field. These are the
+            # classifier's raw scores observed during full-refit inference.
+            values = np.asarray(QualifiedClassifier.captured_scores)
+        if (
+            values.shape != (len(expected_ids), len(class_order))
+            or not np.isfinite(values).all()
+        ):
+            raise ValueError(f"{scenario}: malformed {field}")
+        if field == "prediction_probabilities" and (
+            np.any(values < 0)
+            or np.any(values > 1)
+            or not np.allclose(values.sum(axis=1), 1.0, atol=1e-12, rtol=0)
+        ):
+            raise ValueError(
+                f"{scenario}: prediction probabilities do not normalize row-wise"
+            )
+        blocks.append(
+            {
+                "name": field,
+                "sample_ids": expected_ids,
+                "classes": class_order,
+                "values": values.tolist(),
+            }
+        )
+    return blocks, receipt, elapsed
+
+
+def scenarios(method: str) -> Iterator:
+    source = (
+        transfer_and_specialized_cases()
+        if method == SparsePLSDA._method_id
+        else classification_cases()
+    )
+    yield from (case for case in source if case.method == method)
+
+
+def experiment(method: str, library: Path, engine: str) -> dict:
+    native_runtime, sdk_runtime = runtime_versions(library)
+    sdk_runtime["engine"] = engine
+    native_runtime["qualification_source_sha256"] = hashlib.sha256(
+        Path(__file__).read_bytes()
+    ).hexdigest()
+    rows = []
+    for case in scenarios(method):
+        fit, evaluate = train_test_split(
+            np.arange(len(case.train)),
+            test_size=0.25,
+            stratify=case.labels,
+            random_state=case.seed + 1,
+        )
+        inputs = {"classes": CLASSES}
+        for role, order in (("fit", np.sort(fit)), ("evaluate", np.sort(evaluate))):
+            inputs[role] = {
+                "x": case.train[order].astype(np.float32).tolist(),
+                "y": case.labels[order].tolist(),
+                "sample_ids": [f"{case.seed}-specimen-{13 * i + 7}" for i in order],
+            }
+        if case.package == "pls+MASS":
+            versions = {
+                "R": R_PACKAGE_VERSIONS["base"],
+                "pls": R_PACKAGE_VERSIONS["pls"],
+                "MASS": R_PACKAGE_VERSIONS["mass"],
+            }
+        else:
+            packages = ("numpy", "scipy") if case.package == "scipy" else ("numpy",)
+            versions = {key: version(key) for key in packages}
+        identifier = case.scenario.replace("/", "-")
+        runs = []
+        for operand, operator, runtime in (
+            (
+                "binding",
+                f"n4m.roles.{CLASSIFIERS[method].__name__}",
+                {**sdk_runtime, **native_runtime},
+            ),
+            (
+                "reference",
+                case.reference_name,
+                {**sdk_runtime, "reference_versions": versions},
+            ),
+        ):
+            recipe = {
+                "language": "python",
+                "profile": PROFILE,
+                "engine": engine,
+                "pipeline": [
+                    {
+                        "id": "folds",
+                        "kind": "cross_validation",
+                        "params": {"n_splits": 3, "shuffle": True, "random_state": 43},
+                    },
+                    {
+                        "id": "test",
+                        "kind": "classifier",
+                        "method": method,
+                        "operator": operator,
+                        "params": case.params,
+                        "operand": operand,
+                        "observation": ROLE_TO_FIELD[case.role],
+                    },
+                ],
+            }
+            outputs, receipt, elapsed = sdk_classify(identifier, inputs, recipe)
+            runs.append(
+                {
+                    "role": operand,
+                    "mode": "in-n4a",
+                    "recipe": recipe,
+                    "outputs": outputs,
+                    "runtime": {
+                        **runtime,
+                        "engine_receipt": receipt,
+                        "elapsed_ms": elapsed,
+                        "timing_scope": "Full Python SDK stratified CV, refit and classification output capture",
+                    },
+                }
+            )
+        comparisons = compare_classification(
+            *(run["outputs"] for run in runs), case.tolerance
+        )
+        rows.append(
+            {
+                "id": identifier,
+                "inputs": inputs,
+                "runs": runs,
+                "comparisons": comparisons,
+            }
+        )
+    return {"method_id": method, "cases": rows}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--core-sdk", required=True, type=Path)
+    parser.add_argument("--node", default="node")
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--method", choices=sorted(CLASSIFIERS))
+    parser.add_argument("--engine", choices=("dag-ml", "legacy"))
+    parser.add_argument("--replay", type=Path, action="append")
+    args = parser.parse_args()
+    if args.replay:
+        report = []
+        for archive in args.replay:
+            archived = read_archive(archive, args.core_sdk, args.node)
+            recipe = archived["recipe"]
+            if recipe.get("profile") != PROFILE:
+                raise ValueError("Unsupported classification qualification recipe")
+            fresh, _, _ = sdk_classify(
+                archived["run"]["scenario"], archived["dataset"], recipe
+            )
+            report.append(
+                {
+                    "archive": str(archive),
+                    "exact_replay": fresh == archived["result"]["outputs"],
+                }
+            )
+        print(json.dumps(report, indent=2))
+        return int(not all(item["exact_replay"] for item in report))
+    if args.out is None or args.method is None:
+        parser.error("--method and --out are required for new experiments")
+    engine = args.engine or ("legacy" if args.method == PLSQDA._method_id else "dag-ml")
+    results = experiment(args.method, Path(os.environ["N4M_LIB_PATH"]), engine)
+    collect(results, "test", args.out, args.core_sdk, args.node)
+    return int(
+        any(
+            not item["passed"]
+            for case in results["cases"]
+            for item in case["comparisons"]
+        )
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

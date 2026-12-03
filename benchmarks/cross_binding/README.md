@@ -248,6 +248,34 @@ Python SDK. Pass the receipt root to
 `stage_spectral_sdk_preview --retention-recorded` to inspect both masks,
 keyed by stable calibration sample IDs.
 
+## Held-out classification in the Python SDK
+
+Run `benchmarks.cross_binding.run_classification_qualification` with the
+usual Core SDK arguments and one of `models.classification.pls_lda`,
+`models.classification.pls_qda`, `models.classification.pls_logistic` or
+`models.sparse.sparse_pls_da`. Each scenario uses disjoint stratified
+calibration and evaluation partitions of the labeled fixture. Both
+graphs run stratified CV and the full-calibration refit. The observer
+joins the SDK's final test records by sample ID and verifies the declared
+class order.
+
+PLS-LDA, PLS logistic and sparse PLS-DA use the strict DAG-ML host-callback
+lane. PLS-QDA uses the explicitly selected legacy route for the SDK's
+persisted posterior probability matrix. The strict DAG-ML test record
+contains its labels and an empty probability field. PLS-LDA and PLS
+logistic retain raw decision scores observed at the SDK-hosted classifier
+inference call. Sparse PLS-DA retains the SDK's predicted class labels.
+The reference recipe applies its declared argmax rule to return labels to
+the SDK and retains the original named numerical output beside them.
+
+R `pls` and MASS supply the LDA/QDA references. The other references use
+the existing SciPy softmax gradient root and NumPy Chun–Keles sparse
+SIMPLS implementations. Compare class labels exactly and raw per-class
+values using the recorded absolute and relative tolerances. Use
+`--replay` to verify Core V1 and rerun either result-only archive. Supply
+a receipt root as `stage_spectral_sdk_preview --classification-recorded`
+to inspect each classifier output by held-out sample.
+
 ## Matched latent models in the Python SDK
 
 Run `benchmarks.cross_binding.run_prediction_qualification --extended-models`
