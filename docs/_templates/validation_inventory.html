@@ -35,6 +35,8 @@
   <span>{{ indicator("pending", "Pending SDK evidence") }} <strong>{{ (rows | length) - (sdk_passed | length) - (sdk_failed | length) }}</strong> pending</span>
   <span>{{ indicator("fail", "Failed SDK evidence") }} <strong>{{ sdk_failed | length }}</strong> failed</span>
 </div>
+{% if sdk_failed %}<details class="n4-validation-failures" data-evidence-mode="n4a" hidden><summary>Failed SDK comparisons ({{ sdk_failed | length }})</summary>
+<ul>{% for row in sdk_failed %}<li><a href="{{ (row.sdk_first_failure or row.documentation) | e }}">{{ row.name | e }}</a> · {{ row.sdk_failed_scenarios }} failed {{ 'scenario' if row.sdk_failed_scenarios == 1 else 'scenarios' }}</li>{% endfor %}</ul></details>{% endif %}
 <div class="n4-validation-controls">
   <div class="n4-validation-modes" role="group" aria-label="Validation execution mode">
     <button type="button" data-mode="native" aria-pressed="true">Native</button>

@@ -375,6 +375,27 @@ def test_validation_matrix_keeps_native_and_sdk_provenance_separate():
     assert cells["python"]["state"] == "caveat"
 
 
+def test_inventory_links_the_failing_sdk_scenario_without_changing_the_native_verdict():
+    from comparison_inventory import validation_inventory
+
+    method = {
+        "name": "AirPLS", "id": "preprocessing.baselines.airpls", "family": "Baselines",
+        "validation": {"category": "reproducible_reference", "status": "validated", "reason": "Native passes."},
+        "pipelineScenarios": [
+            {"id": "wide", "status": "pass", "reference": {"name": "pybaselines"},
+             "native": {"referenceCheck": "pass"}},
+            {"id": "tall/normal", "status": "fail", "reference": {"name": "pybaselines"},
+             "native": {"referenceCheck": "fail"}},
+        ],
+    }
+    row, = validation_inventory({"methods": [method]})[1]["rows"]
+    assert row["status_id"] == "validated"
+    assert row["failed_scenarios"] == 0
+    assert row["cells"]["n4a"]["state"] == "fail"
+    assert row["sdk_failed_scenarios"] == 1
+    assert row["sdk_first_failure"] == "./pipeline-replay.html?method=preprocessing.baselines.airpls&scenario=tall%2Fnormal"
+
+
 def test_catalog_status_refuses_a_stale_receipt_from_the_same_source(tmp_path, monkeypatch):
     import hashlib
     import json

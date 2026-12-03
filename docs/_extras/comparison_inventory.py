@@ -159,6 +159,8 @@ def validation_inventory(view, reports=None):
             continue
         category = validation["category"]
         failures = _failed_scenarios(method)
+        sdk_failures = [case for case in method.get("pipelineScenarios", ())
+                        if case.get("status") in FAILED_CASES or (case.get("native") or {}).get("referenceCheck") == "fail"]
         groups[category].append({
             "name": method["name"],
             "id": method["id"],
@@ -170,6 +172,10 @@ def validation_inventory(view, reports=None):
             "reason": validation["reason"],
             "failed_scenarios": len(failures),
             "first_failure": _first_failure_url(method, failures),
+            "sdk_failed_scenarios": len(sdk_failures),
+            "sdk_first_failure": "./pipeline-replay.html?" + urlencode({
+                "method": method["id"], "scenario": sdk_failures[0]["id"],
+            }) if sdk_failures else None,
             "variants": ", ".join(validation.get("variants", [])),
             "cells": _matrix_cells(method, (reports or {}).get(method["id"], {})),
         })
@@ -178,7 +184,7 @@ def validation_inventory(view, reports=None):
 
 def write_validation_csv(path, groups):
     fields = ("name", "id", "family", "category", "status", "reason", "variants", "failed_scenarios", "first_failure", "documentation",
-              "n4a",
+              "n4a", "sdk_failed_scenarios", "sdk_first_failure",
               *(route for route, _, _ in (*VALIDATION_ROUTES, *SDK_VALIDATION_ROUTES)))
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")

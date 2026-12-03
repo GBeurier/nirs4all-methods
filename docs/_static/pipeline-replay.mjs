@@ -2,7 +2,9 @@ const host = document.querySelector("#pipeline-replay");
 const root = new URL(host.dataset.root, document.baseURI);
 const target = document.querySelector("#pipeline-controls");
 const feedback = document.querySelector("#pipeline-status");
-const method = new URLSearchParams(location.search).get("method");
+const query = new URLSearchParams(location.search);
+const method = query.get("method");
+const initialScenario = query.get("scenario");
 
 async function fetchFile(path) {
   const url = new URL(path, root);
@@ -53,7 +55,7 @@ function diagnostics(label, partition, predictions, references, comparisons) {
 }
 
 async function start(entry) {
-  let selected = entry.cases[0].id;
+  let selected = entry.cases.find(item => item.id === initialScenario)?.id ?? entry.cases[0].id;
   let status = "Loading archived pipeline runs…";
   let busy = true;
   let archive, local, result, ui;
@@ -196,6 +198,7 @@ async function startSpectra(entry) {
   const scenarioSelect = select("Scenario");
   const sampleSelect = select("Held-out sample");
   scenarioSelect.replaceChildren(...entry.cases.map(item => new Option(item.label, item.id)));
+  if (entry.cases.some(item => item.id === initialScenario)) scenarioSelect.value = initialScenario;
   const [core, evidence] = await Promise.all([
     import(new URL("runtime/core/src/index.js", root)),
     import(new URL("pipeline_archive_evidence.mjs", root)),
