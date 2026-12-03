@@ -23,6 +23,49 @@ Use the live reference path for qualification. Examples and regression tests
 may replay a frozen result for its documented test scope. The release report
 identifies the executed scenario, source, versions, output and comparator.
 
+## Registry estimator held-out profiles
+
+Run the standalone prediction campaign in a Linux checkout with the
+[scikit-learn reference lock](../../parity/environments/env-py-sklearn-1.4/requirements.lock)
+and an R environment containing `pls` 2.8-5, `MASS` 7.3-60.0.1,
+`kernlab` 0.9-33 and `ropls` 1.34.0.
+
+```bash
+revision=$(git rev-parse HEAD)
+cmake --preset dev-release -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$revision"
+cmake --build --preset dev-release --target n4m_spectral_estimator_probe
+N4M_R_ENV="$REFERENCE_R" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  .venv/bin/python -m benchmarks.cross_binding.qualify_registry_predictions \
+  --library build/dev-release/cpp/src/libn4m.so --revision "$revision" \
+  --out /tmp/qualified-registry-predictions
+```
+
+The executable fits and evaluates through the generic C ABI. Each cell records
+the reference and its version, the separate calibration inputs and queries,
+the outputs, the comparison tolerance, and the wrong-width C ABI refusal.
+The JSON receipt identifies the loaded library and probe by SHA-256. The
+runner exits with status 1 when a cell fails its comparison or refusal check.
+
+## Registry feature-selection profiles
+
+Use the same Linux build and an R environment with `pls` 2.8-5. The campaign
+compares exact feature masks from selected column indices on two calibration
+designs. The reference fits with the same three contiguous folds for CV
+selectors and the same specified random draws for stochastic selectors.
+The supervised interval scan calls `n4m_feature_selection_interval_select`.
+
+```bash
+N4M_R_ENV="$REFERENCE_R" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  .venv/bin/python -m benchmarks.cross_binding.qualify_registry_selectors \
+  --library build/dev-release/cpp/src/libn4m.so --out /tmp/qualified-registry-selectors
+```
+
+The receipt identifies each reference implementation and selection variant.
+Supply the receipt and its content-addressed arrays to
+`verify_release_evidence` to replay the masks. The verifier accepts
+`--native-library` to tie a scoped run to its local probe and library while
+the full release receipts are still pending.
+
 ## Axis-aware SDK qualification
 
 Run the linear resampling profile from the Methods checkout. Supply an
@@ -812,3 +855,20 @@ Fixture generation still has a separate dependency on the historical
 `AOM_v0` bench oracle path. A clean CI/release gate must either vendor that
 oracle, pin it through nirs4all, or skip those fixtures with an explicit
 policy marker.
+
+## Seeded augmentation qualification
+
+The live spectral campaign uses the standalone C++ probe for the public
+augmentation procedure and compares every output channel with independently
+generated NumPy or SciPy values. The data and seeded draws are reproducible.
+The spline smoothing profile uses its catalog reference, SciPy 1.11.4 with
+NumPy 1.26.4. Set `N4M_SCIPY_FITPACK_PYTHON` to an interpreter containing
+those versions. Other cases use the spectral environment lock.
+
+```bash
+PYTHONPATH="bindings/python/src:$PWD" N4M_LIB_PATH="$METHODS_LIBRARY" \
+N4M_SCIPY_FITPACK_PYTHON="$FITPACK_PYTHON" \
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+"$SPECTRAL_PYTHON" -m benchmarks.cross_binding.spectral_live_evidence \
+  --augmentation-only --out /tmp/qualified-augmentation
+```

@@ -1,4 +1,4 @@
-"""Locate and drive the standalone C ABI spectral estimator probe on Linux."""
+"""Locate and drive the standalone C ABI estimator probe on Linux."""
 
 from __future__ import annotations
 
@@ -15,11 +15,37 @@ EPO_METHOD = "preprocessing.orthogonalization.epo"
 EPO_SYMBOL = (
     "n4m_domain_adaptation_epo_fit + n4m_domain_adaptation_epo_transform_with_d"
 )
+ENCODER_METHOD = "preprocessing.feature_selection.spectral_encoding"
+ENCODER_SYMBOL = "n4m_decomposition_spectral_fit + n4m_decomposition_spectral_transform"
+MASK_METHODS = frozenset(
+    {
+        "filters.composite",
+        "filters.high_leverage",
+        "filters.spectral_quality",
+        "filters.x_outlier",
+        "filters.y_outlier",
+    }
+)
 TIMING_SCOPE = "Native estimator construction, fit, transform and fitted-axis retrieval when requested"
 
 
 class UnsupportedProfile(RuntimeError):
     """The standalone probe does not implement this profile."""
+
+
+def transform_symbol(method: str, inputs: dict) -> str:
+    """Identify the native lifecycle used by the transform probe."""
+    if method == EPO_METHOD and "y_eval" in inputs:
+        return EPO_SYMBOL
+    if method == ENCODER_METHOD:
+        return ENCODER_SYMBOL
+    if method.startswith("augmentation."):
+        return "n4m_procedure_run + n4m_method_result_get_double_matrix(X)"
+    if method == "filters.composite":
+        return "n4m_outlier_detection_high_leverage_fit + n4m_outlier_detection_composite_apply"
+    if method in MASK_METHODS:
+        return "n4m_estimator_fit + n4m_estimator_apply_mask"
+    return SYMBOL
 
 
 def find_probe(library: Path) -> Path:
@@ -72,14 +98,19 @@ def probe_transform(
     method: str,
     parameters: dict,
     train: np.ndarray,
-    evaluation: np.ndarray,
+    evaluation: np.ndarray | None,
     target: np.ndarray | None,
     axis: np.ndarray | None,
     output_axis: bool,
     evaluation_target: np.ndarray | None = None,
     *,
+    target_domain: np.ndarray | None = None,
     env: dict[str, str] | None = None,
     threads: int | None = None,
+    role: str = "transform",
+    labels: np.ndarray | None = None,
+    sample_weights: np.ndarray | None = None,
+    fold_ids: np.ndarray | None = None,
 ) -> tuple[np.ndarray | tuple[np.ndarray, np.ndarray], float]:
     """Return native outputs and elapsed milliseconds measured inside the process."""
     axis_values = () if axis is None else axis
@@ -88,6 +119,7 @@ def probe_transform(
         _matrix(evaluation),
         _matrix(target),
         _matrix(evaluation_target),
+        _matrix(target_domain),
         f"{len(axis_values)} " + " ".join(map(str, axis_values)),
         str(int(output_axis)),
         str(len(parameters)),
@@ -99,8 +131,27 @@ def probe_transform(
             tokens = [_scalar(value)]
         lines.append(" ".join([name, *tokens]))
     command = [str(probe), method]
+    if role != "transform":
+        if threads is None:
+            raise ValueError("Specify the context thread count for a prediction role")
+        fit_vectors = (labels, sample_weights)
+        if role == "selected_indices":
+            fit_vectors = (*fit_vectors, fold_ids)
+        elif fold_ids is not None:
+            raise UnsupportedProfile(
+                "The probe accepts fold IDs for selected-index profiles"
+            )
+        for values in fit_vectors:
+            encoded = [] if values is None else list(map(_scalar, values))
+            lines.append(" ".join([str(len(encoded)), *encoded]))
+    elif labels is not None or sample_weights is not None or fold_ids is not None:
+        raise UnsupportedProfile(
+            "The transform protocol excludes labels, weights and fold IDs"
+        )
     if threads is not None:
         command.append(str(threads))
+    if role != "transform":
+        command.append(role)
     result = subprocess.run(
         command,
         env=env,

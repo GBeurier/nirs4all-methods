@@ -86,7 +86,7 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
                                  "library_revision": REVISION, "library_sha256": BINARY},
                 "native_c_abi": {"status": "measured", "output": reference, "language": "C++",
                                  "library_revision": REVISION, "library_sha256": BINARY,
-                                 "symbol": gate.NATIVE_PROBE_SYMBOL},
+                                 "symbol": gate.native_probe_transform_symbol(BEADS, {"X": reference})},
                 "pybaselines": {"status": "measured", "output": divergence,
                                "symbol": "pybaselines.Baseline.beads",
                                "versions": {"pybaselines": "1.2.1", "numpy": "2.5.5", "scipy": "1.18.1"}},

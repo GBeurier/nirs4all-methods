@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import re
+import subprocess
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
@@ -45,21 +46,34 @@ from benchmarks.cross_binding.qualify_predict import (
     REPO,
     SCENARIOS,
 )
+from benchmarks.cross_binding.registry_prediction_evidence import (
+    ARTIFACT as HELDOUT_ARTIFACT,
+)
+from benchmarks.cross_binding.registry_prediction_evidence import (
+    verify as verify_registry_predictions,
+)
 from benchmarks.cross_binding.registry_release_evidence import (
     binary_digest,
     check_cell,
     check_reference_inventory,
     synthetic_cells,
 )
+from benchmarks.cross_binding.registry_selector_evidence import (
+    ARTIFACT as SELECTOR_ARTIFACT,
+)
+from benchmarks.cross_binding.registry_selector_evidence import (
+    verify as verify_registry_selectors,
+)
 from benchmarks.cross_binding.registry_variant_evidence import (
     verify as verify_registry_variants,
 )
 from benchmarks.cross_binding.replay_evidence import read_output, replay
 from benchmarks.cross_binding.spectral_estimator_probe import (
-    EPO_METHOD as NATIVE_PROBE_EPO_METHOD,
-    EPO_SYMBOL as NATIVE_PROBE_EPO_SYMBOL,
     SOURCE as NATIVE_PROBE_SOURCE,
-    SYMBOL as NATIVE_PROBE_SYMBOL,
+)
+from benchmarks.cross_binding.spectral_estimator_probe import find_probe
+from benchmarks.cross_binding.spectral_estimator_probe import (
+    transform_symbol as native_probe_transform_symbol,
 )
 from benchmarks.cross_binding.spectral_live_evidence import (
     BEADS,
@@ -68,6 +82,8 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     BEADS_TOLERANCE,
     BEADS_TOOLBOX_SHA256,
     BEADS_TOOLBOX_VERSION,
+    SPLINE_REFERENCE_PACKAGES,
+    SPLINE_SMOOTHING,
 )
 from benchmarks.cross_binding.synthetic_registry_campaign import (
     REPORT as SYNTHETIC_ARTIFACT,
@@ -312,12 +328,11 @@ def _live_spectral_receipts(
             binding = operands["python_roles"]
             reference = operands["spectral_reference"]
             versions = reference.get("versions", {})
-            inputs = row["scenario"]["inputs"]
-            direct_symbol = (
-                NATIVE_PROBE_EPO_SYMBOL
-                if row["method"] == NATIVE_PROBE_EPO_METHOD and "y_eval" in inputs
-                else NATIVE_PROBE_SYMBOL
+            reference_dependencies = (
+                SPLINE_REFERENCE_PACKAGES if row["method"] == SPLINE_SMOOTHING else dependencies
             )
+            inputs = row["scenario"]["inputs"]
+            direct_symbol = native_probe_transform_symbol(row["method"], inputs)
             if (
                 any(
                     operand.get("library_revision") != revision
@@ -329,7 +344,8 @@ def _live_spectral_receipts(
                 or direct.get("language") != "C++"
                 or binding.get("language") != "Python"
                 or reference.get("status") != "measured"
-                or not versions or any(dependencies.get(key.lower()) != value for key, value in versions.items())
+                or not versions or any(reference_dependencies.get(key.lower()) != value for key, value in versions.items())
+                or (row["method"] == SPLINE_SMOOTHING and versions != SPLINE_REFERENCE_PACKAGES)
             ):
                 raise ValueError("Missing or incompatible native, binding or external versioned measurement")
             evaluation = read_output(directory, inputs.get("X_eval", inputs["X"]))
@@ -444,7 +460,8 @@ def _variant_issues(row: dict, primary: dict[str, dict], revision: str) -> list[
     return [f"{VARIANT_ARTIFACT}: {case_id}: {error}" for error in errors]
 
 
-def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
+def audit(directory: Path, crosswalk: dict, revision: str, *,
+          local_build: tuple[str, str] | None = None) -> dict:
     """Return exact missing coverage and failed cell IDs with evidence integrity."""
     catalog = set(crosswalk["methods"])
     qualified: set[str] = set()
@@ -590,6 +607,40 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
                         errors.append(f"{filename}: missing or corrupt {relative}")
                     verified_arrays.add(digest)
 
+    portable = next(iter(portable_digests)) if len(portable_digests) == 1 else None
+    local_portable, local_probe = local_build or (None, None)
+    if portable and local_portable and portable != local_portable:
+        errors.append("The local portable build differs from the release prediction operands")
+        local_portable, local_probe = None, None
+    scoped_portable = portable or local_portable
+    for filename, verify_scoped in (
+        (HELDOUT_ARTIFACT, verify_registry_predictions),
+        (SELECTOR_ARTIFACT, verify_registry_selectors),
+    ):
+        if (directory / filename).is_file():
+            checked, issues = verify_scoped(directory, revision, scoped_portable, local_probe)
+            registry_checks[filename] = checked
+            errors.extend(f"{filename}: {issue}" for issue in issues)
+            if not issues:
+                rows = json.loads((directory / filename).read_bytes())["cells"]
+                qualified.update(row["method"] for row in rows if row["method"] in catalog)
+    spectral_check = {}
+    spectral_path = directory / "live-spectral-v1.json"
+    if spectral_path.is_file() and not family_reference_check and local_build:
+        raw = spectral_path.read_bytes()
+        spectral = json.loads(raw)
+        rows = spectral["cells"]
+        if local_probe and spectral.get("native_probe_sha256") == local_probe:
+            direct, issues = _live_spectral_receipts(directory, rows, revision, scoped_portable)
+            passing = {row["method"] for row in rows if row["status"] == "pass"
+                       and row["scenario"]["id"] in direct}
+            qualified.update(passing & catalog)
+            spectral_check = {"sha256": hashlib.sha256(raw).hexdigest(),
+                              "direct_reference_scenario_ids": direct}
+            errors.extend(f"live-spectral-v1.json: {issue}" for issue in issues)
+        else:
+            errors.append("live-spectral-v1.json: spectral probe digest differs from the local build")
+
     binding_check = {}
     role_report = {}
     try:
@@ -657,6 +708,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
         "qualified_method_count": len(qualified), "qualified_methods": sorted(qualified),
         "missing_methods": missing, "observations": observations, "errors": errors,
         "registry_checks": registry_checks,
+        "spectral_check": spectral_check,
         "family_reference_check": family_reference_check,
         "binding_check": binding_check,
         "dedicated_check": dedicated_check,
@@ -671,8 +723,22 @@ def main() -> int:
     parser.add_argument("--crosswalk", type=Path, required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--report-only", action="store_true")
+    parser.add_argument("--native-library", type=Path,
+                        help="Verify scoped receipts against this local CMake build")
     args = parser.parse_args()
-    coverage = audit(args.directory, json.loads(args.crosswalk.read_bytes()), args.revision)
+    local_build = None
+    if args.native_library is not None:
+        library = args.native_library.resolve()
+        probe = find_probe(library)
+        loaded, revision, *_ = subprocess.check_output(
+            [probe, "--identity"], text=True, timeout=30
+        ).splitlines()
+        if Path(loaded).resolve() != library or revision != args.revision:
+            parser.error("The loaded library and revision must match the requested local build")
+        local_build = (hashlib.sha256(library.read_bytes()).hexdigest(),
+                       hashlib.sha256(probe.read_bytes()).hexdigest())
+    coverage = audit(args.directory, json.loads(args.crosswalk.read_bytes()), args.revision,
+                     local_build=local_build)
     target = args.directory / "coverage-v1.json"
     target.write_text(json.dumps(coverage, indent=2) + "\n")
     print(f"{coverage['qualified_method_count']}/{coverage['catalog_method_count']} catalog methods "

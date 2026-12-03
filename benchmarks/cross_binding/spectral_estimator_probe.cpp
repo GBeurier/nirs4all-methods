@@ -1,8 +1,12 @@
-// Standalone fit/transform probe. The driver serializes test data as whitespace-separated
+// Standalone estimator probe. The driver serializes test data as whitespace-separated
 // text with round-trip float precision. Transfer and process startup are outside the clock.
+#include <n4m/decomposition.h>
 #include <n4m/domain_adaptation.h>
 #include <n4m/estimator.h>
+#include <n4m/feature_selection.h>
+#include <n4m/outlier_detection.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <dlfcn.h>
@@ -193,21 +197,277 @@ void run_epo(Matrix& train, Matrix& evaluation, const Matrix& targets, const Mat
     write_result(output, started);
 }
 
-void run(const char* method_id, int threads) {
+void run_encoder(Matrix& train, Matrix& evaluation, std::size_t parameter_count) {
+    // The qualification profile uses the default preprocessing for both encoders.
+    if (parameter_count != 5 || read<std::string>() != "kind") {
+        throw Unsupported("Expected spectral encoder profile parameters");
+    }
+    const auto kind = read<int32_t>();
+    if (read<std::string>() != "width") {
+        throw Unsupported("Expected encoder width");
+    }
+    const auto width = read<int32_t>();
+    if (read<std::string>() != "rank") {
+        throw Unsupported("Expected encoder rank");
+    }
+    const auto rank = read<int32_t>();
+    if (read<std::string>() != "max_iter") {
+        throw Unsupported("Expected encoder iteration limit");
+    }
+    const auto iterations = read<int32_t>();
+    if (read<std::string>() != "tol") {
+        throw Unsupported("Expected encoder tolerance");
+    }
+    const auto tolerance = read<double>();
+
+    const auto started = std::chrono::steady_clock::now();
+    n4m_spectral_encoder_t* raw = nullptr;
+    check(n4m_decomposition_spectral_create(kind, width, rank, 0.0, 1, 0, iterations, tolerance,
+                                           &raw),
+          "n4m_decomposition_spectral_create");
+    const std::unique_ptr<n4m_spectral_encoder_t, decltype(&n4m_decomposition_spectral_destroy)>
+        encoder(raw, n4m_decomposition_spectral_destroy);
+    check(n4m_decomposition_spectral_fit(encoder.get(), train.view()),
+          "n4m_decomposition_spectral_fit");
+    int64_t columns = 0;
+    check(n4m_decomposition_spectral_output_cols(encoder.get(), &columns),
+          "n4m_decomposition_spectral_output_cols");
+    Matrix output{evaluation.rows, columns,
+                  std::vector<double>(matrix_size(evaluation.rows, columns))};
+    check(n4m_decomposition_spectral_transform(encoder.get(), evaluation.view(), output.view()),
+          "n4m_decomposition_spectral_transform");
+    write_result(output, started);
+}
+
+template <class T>
+T read_named(const char* parameter) {
+    if (read<std::string>() != parameter) {
+        throw Unsupported(std::string("Expected filter parameter ") + parameter);
+    }
+    return read<T>();
+}
+
+void run_composite(Matrix& train, Matrix& evaluation, std::size_t parameter_count) {
+    if (parameter_count != 7) {
+        throw Unsupported("Composite profile requires two filters with seven parameters");
+    }
+    const auto mode = read_named<std::string>("mode");
+    if (mode != "any" && mode != "all") {
+        throw Unsupported("Unknown composite mode");
+    }
+    const auto threshold = read_named<double>("absolute_threshold");
+    const auto max_nan_ratio = read_named<double>("max_nan_ratio");
+    const auto max_zero_ratio = read_named<double>("max_zero_ratio");
+    const auto min_variance = read_named<double>("min_variance");
+    const auto min_value = read_named<double>("min_value");
+    const auto max_value = read_named<double>("max_value");
+
+    const auto started = std::chrono::steady_clock::now();
+    n4m_filter_leverage_handle_t* raw_leverage = nullptr;
+    check(n4m_outlier_detection_high_leverage_create(&raw_leverage, 0, 2, 1, threshold, 0, 1),
+          "n4m_outlier_detection_high_leverage_create");
+    const std::unique_ptr<n4m_filter_leverage_handle_t,
+                          decltype(&n4m_outlier_detection_high_leverage_destroy)>
+        leverage(raw_leverage, n4m_outlier_detection_high_leverage_destroy);
+    check(n4m_outlier_detection_high_leverage_fit(leverage.get(), train.view()),
+          "n4m_outlier_detection_high_leverage_fit");
+
+    n4m_filter_quality_handle_t* raw_quality = nullptr;
+    check(n4m_outlier_detection_spectral_quality_create(
+              &raw_quality, max_nan_ratio, max_zero_ratio, min_variance, 1, max_value, 1,
+              min_value, 1),
+          "n4m_outlier_detection_spectral_quality_create");
+    const std::unique_ptr<n4m_filter_quality_handle_t,
+                          decltype(&n4m_outlier_detection_spectral_quality_destroy)>
+        quality(raw_quality, n4m_outlier_detection_spectral_quality_destroy);
+
+    n4m_filter_composite_handle_t* raw_composite = nullptr;
+    check(n4m_outlier_detection_composite_create(
+              &raw_composite, mode == "any" ? N4M_COMPOSITE_ANY : N4M_COMPOSITE_ALL),
+          "n4m_outlier_detection_composite_create");
+    const std::unique_ptr<n4m_filter_composite_handle_t,
+                          decltype(&n4m_outlier_detection_composite_destroy)>
+        composite(raw_composite, n4m_outlier_detection_composite_destroy);
+    check(n4m_outlier_detection_composite_add_leverage(composite.get(), leverage.get()),
+          "n4m_outlier_detection_composite_add_leverage");
+    check(n4m_outlier_detection_composite_add_quality(composite.get(), quality.get()),
+          "n4m_outlier_detection_composite_add_quality");
+
+    std::vector<uint8_t> mask(matrix_size(evaluation.rows, 1));
+    n4m_filter_stats_t stats{};
+    check(n4m_outlier_detection_composite_apply(composite.get(), evaluation.view(), mask.data(),
+                                               &stats),
+          "n4m_outlier_detection_composite_apply");
+    const auto kept = std::count(mask.begin(), mask.end(), 1);
+    if (stats.n_samples != evaluation.rows || stats.n_kept != kept ||
+        stats.n_excluded != evaluation.rows - kept) {
+        throw std::runtime_error("Composite filter counts do not match its mask");
+    }
+    write_result({evaluation.rows, 1, {mask.begin(), mask.end()}}, started);
+}
+
+void write_column_mask(const int64_t* indices, int64_t count, int64_t columns,
+                       std::chrono::steady_clock::time_point started) {
+    if (count < 1 || count > columns) {
+        throw std::runtime_error("Invalid selected column count");
+    }
+    Matrix mask{1, columns, std::vector<double>(static_cast<std::size_t>(columns), 0.0)};
+    for (int64_t position = 0; position < count; ++position) {
+        const auto index = indices[position];
+        if (index < 0 || index >= columns || mask.values[static_cast<std::size_t>(index)] != 0.0) {
+            throw std::runtime_error("Invalid selected column index");
+        }
+        mask.values[static_cast<std::size_t>(index)] = 1.0;
+    }
+    write_result(mask, started);
+}
+void write_selection(n4m_estimator_t* estimator, int64_t columns,
+                     std::chrono::steady_clock::time_point started) {
+    int64_t count = 0;
+    check(n4m_estimator_selected_indices(estimator, nullptr, 0, &count),
+          "n4m_estimator_selected_indices(count)");
+    if (count < 1 || count > columns) {
+        throw std::runtime_error("Invalid selected column count");
+    }
+    std::vector<int64_t> indices(static_cast<std::size_t>(count), -1);
+    int64_t required = 0;
+    const auto refusal = n4m_estimator_selected_indices(estimator, indices.data(), count - 1,
+                                                        &required);
+    if (refusal != N4M_ERR_INVALID_ARGUMENT || required != count ||
+        !std::all_of(indices.begin(), indices.end(), [](int64_t value) { return value == -1; })) {
+        throw std::runtime_error("Selection did not reject short index storage");
+    }
+    check(n4m_estimator_selected_indices(estimator, indices.data(), count, &count),
+          "n4m_estimator_selected_indices");
+    write_column_mask(indices.data(), count, columns, started);
+}
+
+void run_interval_selection(n4m_context_t* context, Matrix& train, Matrix& targets,
+                            std::size_t parameter_count) {
+    if (parameter_count != 3 || read<std::string>() != "n_components") {
+        throw Unsupported("Expected the supervised interval-scan parameters");
+    }
+    const auto components = read<int32_t>();
+    if (read<std::string>() != "interval_width") {
+        throw Unsupported("Expected interval_width");
+    }
+    const auto width = read<int32_t>();
+    if (read<std::string>() != "interval_step") {
+        throw Unsupported("Expected interval_step");
+    }
+    const auto step = read<int32_t>();
+    if (read<std::size_t>() != 0 || read<std::size_t>() != 0) {
+        throw Unsupported("Interval selection accepts continuous targets");
+    }
+    const auto fold_ids = read_vector<int64_t>(read<std::size_t>());
+    if (fold_ids.size() != static_cast<std::size_t>(train.rows)) {
+        throw Unsupported("Expected a fold ID for each calibration row");
+    }
+
+    auto x = train.view();
+    auto y = targets.view();
+    const auto started = std::chrono::steady_clock::now();
+    n4m_config_t* raw_config = nullptr;
+    check(n4m_config_create(&raw_config), "n4m_config_create");
+    const std::unique_ptr<n4m_config_t, decltype(&n4m_config_destroy)> config(
+        raw_config, n4m_config_destroy);
+    check(n4m_config_set_solver(config.get(), N4M_SOLVER_SIMPLS), "set SIMPLS solver");
+    check(n4m_config_set_n_components(config.get(), components), "set component count");
+    check(n4m_config_set_scale_x(config.get(), 0), "set X scale");
+    check(n4m_config_set_scale_y(config.get(), 0), "set Y scale");
+
+    n4m_validation_plan_t* raw_plan = nullptr;
+    check(n4m_validation_plan_create(&raw_plan), "n4m_validation_plan_create");
+    const std::unique_ptr<n4m_validation_plan_t, decltype(&n4m_validation_plan_destroy)> plan(
+        raw_plan, n4m_validation_plan_destroy);
+    check(n4m_validation_plan_set_n_samples(plan.get(), train.rows), "set plan sample count");
+    for (int64_t fold = 0; fold < 3; ++fold) {
+        std::vector<int64_t> calibration;
+        std::vector<int64_t> validation;
+        for (int64_t row = 0; row < train.rows; ++row) {
+            (fold_ids[static_cast<std::size_t>(row)] == fold ? validation : calibration)
+                .push_back(row);
+        }
+        check(n4m_validation_plan_add_fold(
+                  plan.get(), calibration.data(), static_cast<int64_t>(calibration.size()),
+                  validation.data(), static_cast<int64_t>(validation.size())),
+              "n4m_validation_plan_add_fold");
+    }
+    n4m_method_result_t* raw_result = nullptr;
+    check(n4m_feature_selection_interval_select(context, config.get(), &x, &y, plan.get(),
+                                                width, step, &raw_result),
+          "n4m_feature_selection_interval_select", context);
+    const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)> result(
+        raw_result, n4m_method_result_destroy);
+    const int64_t* indices = nullptr;
+    int64_t count = 0;
+    check(n4m_method_result_get_int64_vector(result.get(), "selected_indices", &indices, &count),
+          "n4m_method_result_get_int64_vector(selected_indices)");
+    write_column_mask(indices, count, train.cols, started);
+}
+
+using MatrixOperation = decltype(&n4m_estimator_transform);
+
+struct Operation {
+    uint64_t capability;
+    MatrixOperation execute;
+    const char* symbol;
+};
+
+Operation operation_for(const std::string& role) {
+    if (role == "transform") {
+        return {N4M_CAP_TRANSFORM, n4m_estimator_transform, "n4m_estimator_transform"};
+    }
+    if (role == "predict") {
+        return {N4M_CAP_PREDICT, n4m_estimator_predict, "n4m_estimator_predict"};
+    }
+    if (role == "decision_function") {
+        return {N4M_CAP_DECISION_FUNCTION, n4m_estimator_decision_function,
+                "n4m_estimator_decision_function"};
+    }
+    if (role == "predict_proba") {
+        return {N4M_CAP_PREDICT_PROBA, n4m_estimator_predict_proba, "n4m_estimator_predict_proba"};
+    }
+    if (role == "selected_indices") {
+        return {N4M_CAP_SELECTED_INDICES, nullptr, "n4m_estimator_selected_indices"};
+    }
+    throw Unsupported("Unknown estimator role " + role);
+}
+
+void run(const char* method_id, int threads, const std::string& role) {
+    const auto operation = operation_for(role);
     auto train = read_matrix();
     auto evaluation = read_matrix();
     auto targets = read_matrix();
-    const auto eval_targets = read_matrix();
+    auto eval_targets = read_matrix();
+    auto target_domain = read_matrix();
     const auto axis = read_vector<double>(read<std::size_t>());
     const bool output_axis = read<int>() != 0;
     const auto parameter_count = read<std::size_t>();
 
-    if (eval_targets.cols != 0) {
-        if (std::string(method_id) != "preprocessing.orthogonalization.epo" || !axis.empty() ||
-            output_axis) {
+    if (eval_targets.cols != 0 && std::string(method_id) == "preprocessing.orthogonalization.epo") {
+        if (role != "transform" || !axis.empty() || output_axis || !target_domain.values.empty()) {
             throw Unsupported("The probe has no dedicated C ABI for this evaluation-target profile");
         }
         run_epo(train, evaluation, targets, eval_targets, parameter_count);
+        return;
+    }
+
+    if (std::string(method_id) == "preprocessing.feature_selection.spectral_encoding") {
+        if (role != "transform" || !targets.values.empty() || !target_domain.values.empty() ||
+            !axis.empty() || output_axis) {
+            throw Unsupported("Spectral encoding uses only spectra");
+        }
+        run_encoder(train, evaluation, parameter_count);
+        return;
+    }
+
+    if (std::string(method_id) == "filters.composite") {
+        if (role != "transform" || !eval_targets.values.empty() || !axis.empty() ||
+            output_axis || !target_domain.values.empty()) {
+            throw Unsupported("The composite filter probe accepts only spectra");
+        }
+        run_composite(train, evaluation, parameter_count);
         return;
     }
 
@@ -218,8 +478,18 @@ void run(const char* method_id, int threads) {
     n4m_method_info_v1_t method{};
     method.struct_size = sizeof(method);
     check(n4m_method_info_v1(method_index, &method), "n4m_method_info_v1");
-    if (!(method.capabilities & N4M_CAP_TRANSFORM)) {
-        throw Unsupported("Method has no generic transform capability");
+    const bool interval_scan =
+        role == "selected_indices" && std::string(method_id) == "selection.interval";
+    const bool augmenter = role == "transform" && (method.roles & N4M_ROLE_AUGMENTER) != 0;
+    const bool sample_filter = role == "transform" &&
+                               (method.capabilities & N4M_CAP_APPLY_MASK) != 0;
+    if ((!interval_scan && !augmenter && !sample_filter &&
+         !(method.capabilities & operation.capability)) ||
+        (output_axis && role != "transform")) {
+        throw Unsupported(std::string("Method has no generic capability for ") + role);
+    }
+    if (!sample_filter && !eval_targets.values.empty()) {
+        throw Unsupported("Evaluation targets require a sample filter");
     }
 
     n4m_context_t* raw_context = nullptr;
@@ -236,6 +506,10 @@ void run(const char* method_id, int threads) {
             throw std::runtime_error("Context thread count differs from the requested value");
         }
     }
+    if (interval_scan) {
+        run_interval_selection(context.get(), train, targets, parameter_count);
+        return;
+    }
     n4m_params_t* raw_params = nullptr;
     check(n4m_params_create(context.get(), method_index, &raw_params), "n4m_params_create",
           context.get());
@@ -244,19 +518,56 @@ void run(const char* method_id, int threads) {
     for (std::size_t index = 0; index < parameter_count; ++index) {
         read_param(params.get(), method_index, method.n_params);
     }
+    const auto labels = role == "transform"
+                            ? std::vector<int64_t>{}
+                            : read_vector<int64_t>(read<std::size_t>());
+    const auto sample_weights = role == "transform"
+                                    ? std::vector<double>{}
+                                    : read_vector<double>(read<std::size_t>());
+    const auto fold_ids = role == "selected_indices"
+                              ? read_vector<int64_t>(read<std::size_t>())
+                              : std::vector<int64_t>{};
     check(n4m_params_validate(context.get(), params.get()), "n4m_params_validate", context.get());
 
     auto train_view = train.view();
     auto eval_view = evaluation.view();
     auto target_view = targets.view();
+    auto target_domain_view = target_domain.view();
     n4m_fit_inputs_v1_t fit{};
     fit.struct_size = sizeof(fit);
     fit.X = &train_view;
     fit.Y = targets.values.empty() ? nullptr : &target_view;
+    fit.X_target = target_domain.values.empty() ? nullptr : &target_domain_view;
+    fit.labels = labels.empty() ? nullptr : labels.data();
+    fit.n_labels = static_cast<int64_t>(labels.size());
+    fit.sample_weight = sample_weights.empty() ? nullptr : sample_weights.data();
+    fit.n_sample_weight = static_cast<int64_t>(sample_weights.size());
     fit.axis = axis.empty() ? nullptr : axis.data();
     fit.n_axis = static_cast<int64_t>(axis.size());
+    fit.fold_ids = fold_ids.empty() ? nullptr : fold_ids.data();
+    fit.n_fold_ids = static_cast<int64_t>(fold_ids.size());
 
     const auto started = std::chrono::steady_clock::now();
+    if (augmenter) {
+        if (output_axis || !targets.values.empty()) {
+            throw Unsupported("This augmentation probe profile expects spectra only");
+        }
+        n4m_method_result_t* raw_result = nullptr;
+        check(n4m_procedure_run(context.get(), method_index, params.get(), &fit, &raw_result),
+              "n4m_procedure_run", context.get());
+        const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)>
+            result(raw_result, n4m_method_result_destroy);
+        const double* values = nullptr;
+        int64_t rows = 0;
+        int64_t cols = 0;
+        check(n4m_method_result_get_double_matrix(result.get(), "X", &values, &rows, &cols),
+              "n4m_method_result_get_double_matrix(X)");
+        if (rows != train.rows || cols != train.cols) {
+            throw std::runtime_error("Augmentation changed the spectrum matrix shape");
+        }
+        write_result({rows, cols, {values, values + matrix_size(rows, cols)}}, started);
+        return;
+    }
     n4m_estimator_t* raw_estimator = nullptr;
     check(n4m_estimator_create(context.get(), method_id, params.get(), &raw_estimator),
           "n4m_estimator_create", context.get());
@@ -264,13 +575,32 @@ void run(const char* method_id, int threads) {
         raw_estimator, n4m_estimator_destroy);
     check(n4m_estimator_fit(context.get(), estimator.get(), &fit), "n4m_estimator_fit",
           context.get());
+    if (role == "selected_indices") {
+        write_selection(estimator.get(), train.cols, started);
+        return;
+    }
+    if (sample_filter) {
+        auto y_view = eval_targets.view();
+        std::vector<uint8_t> mask(matrix_size(evaluation.rows, 1));
+        check(n4m_estimator_apply_mask(context.get(), estimator.get(), &eval_view,
+                                       eval_targets.values.empty() ? nullptr : &y_view,
+                                       mask.data(), evaluation.rows),
+              "n4m_estimator_apply_mask", context.get());
+        write_result({evaluation.rows, 1, {mask.begin(), mask.end()}}, started);
+        return;
+    }
     int64_t columns = 0;
-    check(n4m_estimator_transform_cols(estimator.get(), &columns), "n4m_estimator_transform_cols");
+    if (role == "transform") {
+        check(n4m_estimator_transform_cols(estimator.get(), &columns),
+              "n4m_estimator_transform_cols");
+    } else {
+        check(n4m_estimator_n_outputs(estimator.get(), &columns), "n4m_estimator_n_outputs");
+    }
     Matrix output{evaluation.rows, columns,
                   std::vector<double>(matrix_size(evaluation.rows, columns))};
     auto output_view = output.view();
-    check(n4m_estimator_transform(context.get(), estimator.get(), &eval_view, &output_view),
-          "n4m_estimator_transform", context.get());
+    check(operation.execute(context.get(), estimator.get(), &eval_view, &output_view),
+          operation.symbol, context.get());
 
     const double* axis_values = nullptr;
     int64_t axis_rows = 0;
@@ -294,14 +624,15 @@ int main(int argc, char** argv) {
             std::cout << n4m_get_build_info() << '\n';
             return 0;
         }
-        if (argc != 2 && argc != 3) {
-            throw std::runtime_error("Usage: spectral_estimator_probe METHOD_ID [THREADS] < case.txt");
+        if (argc < 2 || argc > 4) {
+            throw std::runtime_error(
+                "Usage: spectral_estimator_probe METHOD_ID [THREADS [ROLE]] < case.txt");
         }
-        const int threads = argc == 3 ? std::stoi(argv[2]) : 0;
-        if (argc == 3 && threads < 1) {
+        const int threads = argc >= 3 ? std::stoi(argv[2]) : 0;
+        if (argc >= 3 && threads < 1) {
             throw std::runtime_error("Expected a positive context thread count");
         }
-        run(argv[1], threads);
+        run(argv[1], threads, argc == 4 ? argv[3] : "transform");
         return 0;
     } catch (const Unsupported& error) {
         std::cerr << error.what() << '\n';
