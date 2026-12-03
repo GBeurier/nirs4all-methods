@@ -181,6 +181,27 @@ receipt records the loaded build and library hashes, OpenBLAS configuration,
 and the worker affinities reported in an untimed probe when available.
 
 Each fixed PLS, PCR and AOM case verifies output agreement before timing.
+
+Run the all-operation CPU-build matrix after the live registry run and
+receipt export. Build `dev-release`, `blas-on`, `omp-on` and `blas-omp`
+with the same release revision. Give the matrix its own data directory
+and use the seed of the live registry receipt.
+
+```sh
+N4M_BENCH_DATA_DIR="$variant_data" python -m benchmarks.cross_binding.orchestrator \
+  --algorithms all --registry-cells --threads 1 2 --libn4m-build all-cpu \
+  --canonical-pls4all-only --reference-backends none --n-runs 1 \
+  --out-csv "$variant_csv" --force
+python -m benchmarks.cross_binding.registry_variant_evidence \
+  --csv "$variant_csv" --registry "$evidence/registry-evidence-v1.json" \
+  --data-dir "$variant_data" --out "$evidence" --threads 1 2
+```
+
+`native-variant-registry-diagnostics-v1.json` records same-input native-build
+parity against the portable library at allocation 1. It repeats accepted
+canonical foreign comparisons where the live registry supplies one. These
+are registry fit outputs, with requested thread allocations and loaded build
+identity. The held-out compute profile above records acceleration witnesses.
 The run alternates single, four, four, then single CPU blocks. Each block
 warms up once and retains seven fit-and-predict elapsed samples by default.
 The speed ratio is the single-CPU median divided by the four-CPU median for

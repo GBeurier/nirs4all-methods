@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from benchmarks.cross_binding import verify_release_evidence as gate
+from benchmarks.cross_binding import registry_variant_evidence as variants
 from benchmarks.cross_binding.qualify_predict import REFERENCE_VERSIONS, store_array
 from benchmarks.cross_binding.registry_evidence import reference_diagnostics
 from benchmarks.cross_binding.registry_release_evidence import (
@@ -200,6 +201,44 @@ def test_registry_pass_requires_replayable_operands_and_release_library(
         native["output"] = store_array(tmp_path, np.ones((200, 1)))
     with pytest.raises(ValueError):
         check_cell(tmp_path, registry_row, metadata, REVISION, BINARY, None)
+
+
+def test_cpu_build_evidence_requires_same_inputs_and_actual_build_provenance(tmp_path, registry_row,
+                                                                      monkeypatch):
+    monkeypatch.setattr(variants, "method_names", lambda: ["pls"])
+    path = tmp_path / "registry-evidence-v1.json"
+    path.write_text(json.dumps({"profile": "registry-fit-output-diagnostic",
+                                "source_dirty": False, "release_sha": REVISION,
+                                "cells": [registry_row]}))
+    scenario = registry_row["scenario"]
+    arrays = [np.load(tmp_path / scenario["inputs"][key]["path"]) for key in ("X", "Y")]
+    data = np.column_stack(arrays)
+    inputs = tmp_path / f"data_200x50_seed{SEED}.csv"
+    np.savetxt(inputs, data, header="data", comments="", delimiter=",")
+    native = registry_row["operands"][NATIVE]
+    binaries = {build: str(i + 1) * 64 for i, build in enumerate(variants.CAPABILITIES)}
+    rows = []
+    for build, (blas, openmp) in variants.CAPABILITIES.items():
+        version = {**native["versions"], "native_library_sha256": binaries[build],
+                   "build": f"n4m-build-capabilities-v1;blas={blas};openmp={openmp};cuda=0"}
+        rows.append({"algorithm": "pls", "backend": NATIVE, "language": "Python",
+                     "kind": "pls4all_binding", "tier": "canonical", "libp4a_build": build,
+                     "n": 200, "p": 50, "prediction_seed": SEED, "threads": 1,
+                     "ok": True, "versions": version,
+                     "predictions_path": tmp_path / native["output"]["path"]})
+    report = variants.export(rows, path, tmp_path, tmp_path, binaries, {1})
+    assert report["status"] == "pass"
+    assert len(report["cells"][0]["same_input_native_build_parity"]) == 3
+    assert len(report["cells"][0]["canonical_reference_comparisons"]) == 4
+    rows[-1]["versions"]["native_library_sha256"] = binaries["dev-release"]
+    report = variants.export(rows, path, tmp_path, tmp_path, binaries, {1})
+    assert report["status"] == "fail"
+    assert report["cells"][0]["operands"]["blas-omp@1"]["status"] == "provenance_error"
+    data[0, 0] += 1
+    np.savetxt(inputs, data, header="data", comments="", delimiter=",")
+    variants.read_data.cache_clear()
+    with pytest.raises(ValueError, match="variant X differs"):
+        variants.export(rows, path, tmp_path, tmp_path, binaries, {1})
 
 
 def test_registry_audit_keeps_unverified_pass_visible_without_qualifying(
