@@ -97,10 +97,12 @@ def graph_shape(recipe: dict, tested_node: str) -> dict:
     return graph
 
 
-def output_axes(run: dict) -> dict:
-    """Identify spectral coordinates separately from row order and values."""
+def output_coordinates(run: dict) -> dict:
+    """Identify each output's input partition and spectral coordinates."""
     return {
-        output["name"]: (output.get("axis"), output.get("axis_unit"))
+        output["name"]: (
+            output.get("input_partition", "evaluate"), output.get("axis"), output.get("axis_unit")
+        )
         for output in run["outputs"]
     }
 
@@ -124,7 +126,11 @@ def verify_case(case: dict, tested_node: str, language_nodes: dict[str, str] | N
         names = set()
         for output in run["outputs"]:
             name, ids, values = output["name"], output["sample_ids"], output["values"]
-            if name in names or len(ids) != len(values) or len(set(ids)) != len(ids) or set(ids) != set(expected):
+            partition = output.get("input_partition", "evaluate")
+            if partition not in {"fit", "evaluate"}:
+                raise ValueError(f"{case['id']}: unsupported output input partition")
+            output_ids = fit_ids if partition == "fit" else expected
+            if name in names or len(ids) != len(values) or len(set(ids)) != len(ids) or set(ids) != set(output_ids):
                 raise ValueError(f"{case['id']}/{mode}/{run['role']}: invalid {name!r} outputs")
             names.add(name)
         if not names:
@@ -134,9 +140,38 @@ def verify_case(case: dict, tested_node: str, language_nodes: dict[str, str] | N
         first = graph_shape(runs[0]["recipe"], selector)
         if any(graph_shape(run["recipe"], selector) != first for run in runs[1:]):
             raise ValueError(f"{case['id']}/{mode}/{language}: recipe differs outside {selector!r}")
-        axes = output_axes(runs[0])
-        if any(output_axes(run) != axes for run in runs[1:]):
-            raise ValueError(f"{case['id']}/{mode}/{language}: result names, axes or axis units differ")
+        coordinates = output_coordinates(runs[0])
+        if any(output_coordinates(run) != coordinates for run in runs[1:]):
+            raise ValueError(f"{case['id']}/{mode}/{language}: result names, partitions, axes or axis units differ")
+
+
+def compare_fold_outputs(observed: list[dict], expected: list[dict]) -> dict:
+    """Compare exact membership and report order differences separately."""
+    if len(observed) != len(expected):
+        raise ValueError("Fold counts differ")
+    membership_differences = order_differences = 0
+    for left, right in zip(observed, expected, strict=True):
+        if left["name"] != right["name"] or any(
+            output["input_partition"] != "fit" for output in (left, right)
+        ):
+            raise ValueError("Fold names or candidate partitions differ")
+        lhs = dict(zip(left["sample_ids"], left["values"], strict=True))
+        rhs = dict(zip(right["sample_ids"], right["values"], strict=True))
+        if (
+            lhs.keys() != rhs.keys()
+            or len(lhs) != len(left["sample_ids"])
+            or len(rhs) != len(right["sample_ids"])
+        ):
+            raise ValueError("Fold sample identities differ or repeat")
+        membership_differences += sum(
+            (rank > 0) != (rhs[key] > 0) for key, rank in lhs.items()
+        )
+        order_differences += sum(rank != rhs[key] for key, rank in lhs.items())
+    return {
+        "membership_differences": membership_differences,
+        "order_differences": order_differences,
+        "passed": membership_differences == 0,
+    }
 
 
 def archive_members(directory: Path, method: str, case: dict, run: dict, route: str) -> list[dict]:

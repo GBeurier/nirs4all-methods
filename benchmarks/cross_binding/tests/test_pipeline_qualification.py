@@ -91,3 +91,19 @@ def test_languages_can_select_different_nodes_in_the_same_case():
         "runs": [r_run, javascript],
     }
     verify_case(case, "fit", {"JavaScript": "1"})
+
+
+def test_fold_output_identifies_fit_rows_and_rejects_retained_rows():
+    fold = measured_run()
+    fold["outputs"] = [
+        {"name": "fold-0", "input_partition": "fit", "sample_ids": ["b", "a"], "values": [1, -1]},
+    ]
+    case = {
+        "id": "test-fold",
+        "inputs": {"evaluate": {"sample_ids": ["retained"]}, "fit": {"sample_ids": ["a", "b"]}},
+        "runs": [fold],
+    }
+    verify_case(case, "fit")
+    fold["outputs"][0]["sample_ids"][0] = "retained"
+    with pytest.raises(ValueError, match="invalid 'fold-0' outputs"):
+        verify_case(case, "fit")

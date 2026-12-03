@@ -1,0 +1,462 @@
+"""Measure standalone fold assignment through the Python SDK and seal results with Core."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import warnings
+from collections.abc import Iterator
+from contextlib import redirect_stdout
+from importlib.metadata import version
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import perf_counter
+
+import nirs4all
+import numpy as np
+from n4m.roles import (
+    SPXY,
+    KBinsStratified,
+    KennardStone,
+    KMeans,
+    SPXYFold,
+    SystematicCircular,
+)
+from nirs4all.controllers.controller import OperatorController
+from nirs4all.controllers.registry import register_controller
+from nirs4all.data.dataset import SpectroDataset
+from scipy.spatial.distance import cdist
+
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    compare_fold_outputs,
+    read_archive,
+)
+from benchmarks.cross_binding.qualify_registry_splitters import (
+    REFS,
+    Case,
+    cases,
+    kennard_stone,
+    scipy_spxy,
+    sklearn_kbins,
+    sklearn_kmeans,
+)
+from benchmarks.cross_binding.run_transform_qualification import runtime_versions
+
+CAPTURE = "qualification_capture_folds"
+METHODS = {
+    cls._method_id.split(".")[-1]: cls
+    for cls in (
+        SPXY,
+        KBinsStratified,
+        KennardStone,
+        KMeans,
+        SPXYFold,
+        SystematicCircular,
+    )
+}
+
+
+class IndependentSplitter:
+    """Expose the independent reference through the SDK splitter protocol."""
+
+    def __init__(
+        self, method: str, params: dict, quantile_method: str | None = None
+    ) -> None:
+        self.method = method
+        self.params = params
+        self.quantile_method = quantile_method
+
+    def split(self, X: np.ndarray, y: np.ndarray) -> Iterator[tuple]:
+        params = self.params
+        X = X.astype(np.float64)
+        y = y.astype(np.float64).reshape(len(X), -1)
+        if self.method == "kennard_stone":
+            yield kennard_stone(X, params["n_train"])
+        elif self.method == "spxy":
+            yield scipy_spxy(X, y, params["test_size"])
+        elif self.method == "kmeans":
+            count = len(X) - int(np.ceil(len(X) * params["test_size"]))
+            yield sklearn_kmeans(X, count, params["seed"])
+        elif self.method == "kbins_stratified":
+            yield sklearn_kbins(
+                X,
+                y,
+                params["strategy"],
+                params["seed"],
+                quantile_method=self.quantile_method,
+            )
+        elif self.method == "systematic_circular":
+            yield systematic_split(y, params["test_size"], params["seed"])
+        elif self.method == "spxy_fold":
+            yield from spxy_folds(X, y, params["n_splits"], params["y_metric"])
+        else:
+            raise ValueError(f"Unknown independent splitter {self.method}")
+
+
+@register_controller
+class CaptureFolds(OperatorController):
+    captured: list[dict] | None = None
+
+    @classmethod
+    def matches(cls, step, operator, keyword):
+        return keyword == CAPTURE
+
+    @classmethod
+    def use_multi_source(cls):
+        return True
+
+    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
+        selector = {"partition": "train"}
+        row_ids = dataset.index_column("sample", selector)
+        sample_ids = dataset.metadata(selector, columns=["sample_id"])[
+            "sample_id"
+        ].to_list()
+        by_row = dict(zip(row_ids, sample_ids, strict=True))
+        outputs = []
+        for fold_index, (train, validation) in enumerate(dataset.folds):
+            ranks = {
+                by_row[row]: sign * rank
+                for rows, sign in ((train, 1), (validation, -1))
+                for rank, row in enumerate(rows, start=1)
+            }
+            if len(train) + len(validation) != len(by_row) or set(ranks) != set(
+                sample_ids
+            ):
+                raise ValueError("Fold must partition the candidate cohort")
+            outputs.append(
+                {
+                    "name": f"fold-{fold_index}",
+                    "input_partition": "fit",
+                    "sample_ids": sample_ids,
+                    "values": [ranks[sample_id] for sample_id in sample_ids],
+                }
+            )
+        type(self).captured = outputs
+        return context, None
+
+
+class XOnlyMethodsSplitter:
+    """Expose the owner splitter's X-only inputs to the SDK signature inspection."""
+
+    def __init__(self, splitter) -> None:
+        self.splitter = splitter
+
+    def split(self, X: np.ndarray) -> Iterator[tuple]:
+        yield from self.splitter.split(X)
+
+
+def systematic_split(y: np.ndarray, fraction: float, seed: int) -> tuple:
+    count = len(y) - int(np.ceil(len(y) * fraction))
+    offset = int(np.random.default_rng(seed).random() * len(y))
+    order = np.roll(np.argsort(y[:, 0], kind="stable"), offset)
+    positions = np.rint(np.arange(count) * (len(y) / count)).astype(np.int64)
+    return order[positions], np.delete(order, positions)
+
+
+def spxy_folds(
+    X: np.ndarray, y: np.ndarray, count: int, metric: str
+) -> Iterator[tuple]:
+    distance = cdist(X, X)
+    distance /= distance.max()
+    if metric == "euclidean":
+        dy = cdist(y, y)
+        distance += dy / dy.max()
+    elif metric == "hamming":
+        distance += cdist(y, y, metric="hamming") > 0
+    seeds = np.argsort(distance.mean(axis=1), kind="stable")[-count:]
+    folds = [[seed] for seed in seeds]
+    remaining = set(range(len(X))) - set(seeds)
+    while remaining:
+        for fold in folds:
+            if not remaining:
+                break
+            sample = max(remaining, key=lambda row: distance[row, fold].min())
+            remaining.remove(sample)
+            fold.append(sample)
+    for fold in folds:
+        yield np.setdiff1d(np.arange(len(X)), fold), np.sort(fold)
+
+
+def sdk_split(
+    scenario: str, inputs: dict, recipe: dict
+) -> tuple[list[dict], dict, float]:
+    """Capture SDK fold assignments; positive ordinal is train, negative is validation."""
+    split, observer = recipe["pipeline"]
+    method = split["method"]
+    native = METHODS[method]
+    operator = {
+        f"n4m.roles.{native.__name__}": lambda: native(**split["params"]),
+        REFERENCES[method][0]: lambda: IndependentSplitter(
+            method, split["params"], split.get("quantile_method")
+        ),
+    }[split["operator"]]()
+    if split["adapter"] == "x-only":
+        operator = XOnlyMethodsSplitter(operator)
+    dataset = SpectroDataset(scenario)
+    for role, partition in (("fit", "train"), ("evaluate", "test")):
+        block = inputs[role]
+        x = np.asarray(block["x"], dtype=np.float32)
+        y = np.asarray(block["y"], dtype=np.float32)
+        dataset.add_samples(x, indexes={"partition": partition})
+        dataset.add_targets(y)
+        dataset.add_metadata(np.array(block["sample_ids"])[:, None], ["sample_id"])
+        selector = {"partition": partition}
+        for saved, original in ((dataset.x(selector), x), (dataset.y(selector), y)):
+            if saved.dtype != original.dtype or not np.array_equal(saved, original):
+                raise ValueError(
+                    f"{scenario}: SDK changed the {partition} input {original.shape} {original.dtype} to {saved.shape} {saved.dtype}"
+                )
+    CaptureFolds.captured = None
+    with (
+        TemporaryDirectory() as workspace,
+        warnings.catch_warnings(record=True) as caught,
+        redirect_stdout(sys.stderr),
+    ):
+        warnings.simplefilter("always")
+        started = perf_counter()
+        nirs4all.run(
+            [operator, {observer["operator"]: True}],
+            dataset,
+            engine="legacy",
+            workspace_path=workspace,
+            save_artifacts=False,
+            save_charts=False,
+            refit=False,
+            verbose=0,
+        )
+        elapsed_ms = (perf_counter() - started) * 1000
+    receipts = [
+        json.loads(str(warning.message))
+        for warning in caught
+        if warning.category.__name__ == "LegacyEngineUsageWarning"
+    ]
+    if (
+        len(receipts) != 1
+        or receipts[0]["engine"] != "legacy"
+        or not CaptureFolds.captured
+    ):
+        raise RuntimeError(
+            f"{scenario}: explicit SDK splitter did not produce any folds"
+        )
+    return CaptureFolds.captured, receipts[0], elapsed_ms
+
+
+def split_cases(method: str) -> Iterator[Case]:
+    if method == "systematic_circular":
+        for n in (17, 40, 59):
+            for seed in (0, 17):
+                y = (
+                    np.random.default_rng(227)
+                    .permutation(np.arange(n) // 2)
+                    .reshape(-1, 1)
+                )
+                yield Case(
+                    method,
+                    f"{n}-seed{seed}",
+                    np.zeros_like(y),
+                    {"test_size": 0.3, "seed": seed},
+                    systematic_split,
+                    y,
+                )
+    elif method == "spxy_fold":
+        for n, p in ((48, 9), (24, 24), (15, 42)):
+            rng = np.random.default_rng(413)
+            x = rng.standard_t(4, size=(n, p)) * np.geomspace(0.01, 100, p) + 35
+            y = np.column_stack((x[:, 2] + rng.normal(size=n), rng.normal(size=n)))
+            for metric in ("x_only", "euclidean", "hamming"):
+                targets = y >= np.median(y, axis=0) if metric == "hamming" else y
+                yield Case(
+                    method,
+                    f"{n}x{p}-{metric}",
+                    x,
+                    {"n_splits": 3, "y_metric": metric},
+                    spxy_folds,
+                    targets,
+                )
+    else:
+        yield from (case for case in cases() if case.method == method)
+
+
+REFERENCES = {
+    **REFS,
+    "systematic_circular": (
+        "NumPy circular offset and evenly spaced ranks",
+        "numpy",
+        "numpy-circular-v1",
+    ),
+    "spxy_fold": (
+        "SciPy distances and round-robin maximin",
+        "scipy",
+        "scipy-maximin-fold-v1",
+    ),
+}
+
+
+def experiment(method: str, library: Path, *, default_quantile: bool = False) -> dict:
+    native_runtime, sdk_runtime = runtime_versions(library)
+    native_runtime["qualification_source_sha256"] = hashlib.sha256(
+        Path(__file__).read_bytes()
+    ).hexdigest()
+    reference, package, profile = REFERENCES[method]
+    if package == "prospectr":
+        from benchmarks.parity_timing.registry import _r_package_versions
+
+        versions = _r_package_versions()
+        reference_versions = {"R": versions["base"], package: versions[package]}
+    else:
+        dependencies = {
+            "scikit-learn": ("numpy", "scipy", "scikit-learn"),
+            "scipy": ("numpy", "scipy"),
+            "numpy": ("numpy",),
+        }
+        reference_versions = {dep: version(dep) for dep in dependencies[package]}
+    rows = []
+    for case in split_cases(method):
+        if default_quantile and case.params["strategy"] != "quantile":
+            continue
+        scenario = case.label.replace("/", "-")
+        if default_quantile:
+            scenario += "-sklearn-default"
+        x = case.x.astype(np.float32)
+        y = (
+            case.y
+            if case.y is not None
+            else np.arange(len(x), dtype=float).reshape(-1, 1)
+        )
+        y = y.astype(np.float32)
+        inputs = {
+            "fit": {
+                "x": x.tolist(),
+                "y": y.tolist(),
+                "sample_ids": [f"specimen-{31 * i + 17}" for i in range(len(x))],
+            },
+            # A declared test partition keeps SDK's single holdout assignment in CV form.
+            # Its sentinel never participates in the split or appears in the fold output.
+            "evaluate": {
+                "x": [x[0].tolist()],
+                "y": [y[0].tolist()],
+                "sample_ids": ["retained-sentinel"],
+            },
+        }
+        runs = []
+        for role, operator, runtime in (
+            (
+                "binding",
+                f"n4m.roles.{METHODS[method].__name__}",
+                {**sdk_runtime, **native_runtime},
+            ),
+            (
+                "reference",
+                reference,
+                {**sdk_runtime, "reference_versions": reference_versions},
+            ),
+        ):
+            recipe = {
+                "language": "python",
+                "profile": "sdk-fold-membership-v1",
+                "comparison_scope": "exploratory_default_quantile"
+                if default_quantile
+                else "matched",
+                "pipeline": [
+                    {
+                        "id": "test",
+                        "kind": "splitter",
+                        "method": method,
+                        "operator": operator,
+                        "adapter": "x-only"
+                        if role == "binding" and method in {"kennard_stone", "kmeans"}
+                        else "y",
+                        "params": case.params,
+                    },
+                    {"id": "observe", "kind": "fold_observer", "operator": CAPTURE},
+                ],
+            }
+            if (
+                role == "reference"
+                and not default_quantile
+                and method == "kbins_stratified"
+                and case.params["strategy"] == "quantile"
+            ):
+                # Methods computes linear percentiles. Recent sklearn changed its default.
+                recipe["pipeline"][0]["quantile_method"] = "linear"
+            outputs, receipt, elapsed_ms = sdk_split(scenario, inputs, recipe)
+            runs.append(
+                {
+                    "mode": "in-n4a",
+                    "role": role,
+                    "recipe": recipe,
+                    "outputs": outputs,
+                    "runtime": {
+                        **runtime,
+                        "engine_receipt": receipt,
+                        "reference_profile": profile,
+                        "elapsed_ms": elapsed_ms,
+                        "timing_scope": "Full Python SDK split and fold capture",
+                    },
+                    "metrics": {"elapsed_ms": elapsed_ms},
+                }
+            )
+        comparisons = [
+            {
+                "name": "SDK-hosted Methods and SDK-hosted independent reference",
+                **compare_fold_outputs(runs[0]["outputs"], runs[1]["outputs"]),
+            }
+        ]
+        rows.append(
+            {"id": scenario, "inputs": inputs, "runs": runs, "comparisons": comparisons}
+        )
+    return {"method_id": f"splitters.{method}", "cases": rows}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--core-sdk", required=True, type=Path)
+    parser.add_argument("--node", default="node")
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--method", choices=METHODS)
+    parser.add_argument("--replay", type=Path, action="append")
+    parser.add_argument(
+        "--default-quantile",
+        action="store_true",
+        help="Archive the exploratory sklearn default quantile comparison",
+    )
+    args = parser.parse_args()
+    if args.replay:
+        report = []
+        for archive in args.replay:
+            archived = read_archive(archive, args.core_sdk, args.node)
+            recipe = archived["recipe"]
+            if recipe.get("profile") != "sdk-fold-membership-v1":
+                raise ValueError("Unsupported splitter qualification recipe")
+            fresh, _, _ = sdk_split(
+                archived["run"]["scenario"], archived["dataset"], recipe
+            )
+            outcome = compare_fold_outputs(fresh, archived["result"]["outputs"])
+            report.append(
+                {
+                    "archive": str(archive),
+                    "exact_replay": outcome["order_differences"] == 0,
+                    **outcome,
+                }
+            )
+        print(json.dumps(report, indent=2))
+        return int(not all(item["exact_replay"] for item in report))
+    if args.out is None or args.method is None:
+        parser.error("--method and --out are required for new experiments")
+    if args.default_quantile and args.method != "kbins_stratified":
+        parser.error("--default-quantile requires --method kbins_stratified")
+    results = experiment(
+        args.method,
+        Path(os.environ["N4M_LIB_PATH"]),
+        default_quantile=args.default_quantile,
+    )
+    collect(results, "test", args.out, args.core_sdk, args.node)
+    return int(any(not row["comparisons"][0]["passed"] for row in results["cases"]))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

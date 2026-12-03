@@ -143,6 +143,41 @@ The timing records measure one full Python SDK call, including fitting,
 transformation and result capture. Dataset construction, archive I/O and
 replay are outside the measured interval.
 
+## Splitter fold assignments in the Python SDK
+
+Run `benchmarks.cross_binding.run_splitter_qualification` with the same Python
+SDK and Core arguments as the archive pilots. Select one of
+`kennard_stone`, `kmeans`, `kbins_stratified`, `spxy`, `spxy_fold`, or
+`systematic_circular` with `--method`. Supply `N4M_R_ENV` or `Rscript` on
+`PATH` with `prospectr` for the Kennard–Stone reference. Use scikit-learn
+with explicit `quantile_method` support for the matched KBins comparison.
+
+Both graphs execute the Python SDK's explicit legacy splitter controller.
+They share identical float32 SDK input matrices and targets and replace one
+splitter at a time. A distinct retained row keeps the SDK's single holdout
+output in the existing cross-validation form. The controller splits only
+the candidate training rows. The observer maps the SDK's stored fold
+indices to archived sample IDs and records each sample's role and order.
+Signed ranks are positive for training and negative for validation.
+
+Compare fold count, membership and within-partition order. Use `--replay`
+with either archive to verify its Core V1 members and rerun the documented
+Python SDK recipe. The archive stores inputs and observations with an empty
+entrypoint inventory. The timing covers one call to `nirs4all.run`, including
+fold capture.
+
+Methods uses linear percentile edges for quantile stratification. The
+matched reference explicitly passes `quantile_method="linear"`. Run
+`--method kbins_stratified --default-quantile` in a separate output directory
+to archive the exploratory comparison with scikit-learn's installed
+default. Scikit-learn 1.9.1 defaults to averaged inverted CDF and differs by
+four sample memberships in each of the two 20-row quantile cases. The
+exploratory command archives differences before returning a nonzero status.
+
+To browse either comparison, pass its receipt root to
+`stage_spectral_sdk_preview --fold-recorded`. The root contains one child
+directory per run, each with a `comparison-index.json`.
+
 ## Matched latent models in the Python SDK
 
 Run `benchmarks.cross_binding.run_prediction_qualification --extended-models`

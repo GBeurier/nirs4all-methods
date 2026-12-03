@@ -70,3 +70,38 @@ export function verifyReference(archived, reference) {
   requireEvidence(reference.datasetSha256 === archived.datasetSha256,
     "The compared archive does not contain the exact same input data.");
 }
+
+export function foldComparison(binding, reference) {
+  verifyReference(binding, reference);
+  const ids = binding.dataset.fit.sample_ids;
+  const left = binding.result.outputs;
+  const right = reference.result.outputs;
+  requireEvidence(ids.length > 0 && new Set(ids).size === ids.length
+    && left.length > 0 && left.length === right.length, "Invalid archived fold counts.");
+  const folds = left.map((output, i) => {
+    const ranks = record => {
+      const byId = new Map(record.sample_ids.map((id, row) => [id, record.values[row]]));
+      requireEvidence(record.name === `fold-${i}` && record.input_partition === "fit"
+        && byId.size === ids.length && byId.size === record.sample_ids.length
+        && record.values.length === ids.length && ids.every(id => byId.has(id))
+        && record.values.every(rank => Number.isSafeInteger(rank) && rank !== 0),
+      "Invalid archived fold membership.");
+      for (const sign of [-1, 1]) {
+        const scope = record.values.filter(rank => Math.sign(rank) === sign)
+          .map(Math.abs).sort((a, b) => a - b);
+        requireEvidence(scope.length > 0 && scope.every((rank, index) => rank === index + 1),
+          "Invalid archived order within fold.");
+      }
+      return byId;
+    };
+    const native = ranks(output);
+    const independent = ranks(right[i]);
+    return ids.map(id => ({ id, native: native.get(id), reference: independent.get(id) }));
+  });
+  const samples = folds.flat();
+  return {
+    folds,
+    membershipDifferences: samples.filter(row => Math.sign(row.native) !== Math.sign(row.reference)).length,
+    orderDifferences: samples.filter(row => row.native !== row.reference).length,
+  };
+}

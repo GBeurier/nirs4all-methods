@@ -178,9 +178,12 @@ def sklearn_kmeans(
     return train, np.setdiff1d(np.arange(len(x)), train)
 
 
-def sklearn_kbins(x: np.ndarray, y: np.ndarray, strategy: str, seed: int):
+def sklearn_kbins(
+    x: np.ndarray, y: np.ndarray, strategy: str, seed: int, *, quantile_method: str | None = None
+):
+    options = {} if quantile_method is None else {"quantile_method": quantile_method}
     bins = KBinsDiscretizer(
-        n_bins=3, encode="ordinal", strategy=strategy, subsample=None
+        n_bins=3, encode="ordinal", strategy=strategy, subsample=None, **options
     )
     strata = bins.fit_transform(y).ravel()
     return next(

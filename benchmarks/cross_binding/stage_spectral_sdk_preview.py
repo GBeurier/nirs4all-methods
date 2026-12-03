@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    compare_fold_outputs,
     path_key,
     read_archive,
     write_json,
@@ -94,6 +95,73 @@ def spectral_pair(directory, method, case, sdk, node):
     return scenario, item
 
 
+FOLD_METHOD_NAMES = {
+    "splitters.kbins_stratified": "KBins stratified split",
+    "splitters.kennard_stone": "Kennard–Stone",
+    "splitters.kmeans": "KMeans splitting",
+    "splitters.spxy": "SPXY",
+    "splitters.spxy_fold": "SPXY folds",
+    "splitters.systematic_circular": "Systematic circular split",
+}
+
+
+def fold_pair(directory, method, case, sdk, node):
+    """Project a verified pair of SDK fold archives into the comparison catalog."""
+    identifier = path_key(case["id"])
+    records, operands, paths = {}, {}, {}
+    for role, field in (("binding", "native"), ("reference", "reference")):
+        filename = f"python-{role}.n4a"
+        record = read_archive(directory / identifier / filename, sdk, node)
+        if (record["run"]["method"], record["run"]["scenario"], record["run"]["role"]) != (method, identifier, role):
+            raise ValueError(f"{method}/{identifier}: unmatched {role} archive")
+        records[role] = record
+        paths[field] = f"{method}/{identifier}/{filename}"
+        runtime = record["run"]["runtime"]
+        versions = runtime.get("reference_versions", {})
+        if role == "binding":
+            name, release = "n4m (Python SDK)", runtime["methods_version"]
+        else:
+            package = next(key for key in ("prospectr", "scikit-learn", "scipy", "numpy") if key in versions)
+            name, release = {"numpy": "NumPy", "scipy": "SciPy"}.get(package, package), versions[package]
+        operands[field] = {
+            "name": name, "symbol": record["recipe"]["pipeline"][0]["operator"],
+            "version": release, "language": "Python", "status": "measured",
+            "note": f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
+        }
+
+    binding, reference = records["binding"], records["reference"]
+    if binding["datasetSha256"] != reference["datasetSha256"]:
+        raise ValueError(f"{method}/{identifier}: splitter inputs differ")
+    scope = binding["recipe"]["comparison_scope"]
+    if scope != reference["recipe"]["comparison_scope"]:
+        raise ValueError(f"{method}/{identifier}: splitter comparison scopes differ")
+    outcome = compare_fold_outputs(binding["result"]["outputs"], reference["result"]["outputs"])
+    (comparison,) = case["comparisons"]
+    if any(comparison[key] != value for key, value in outcome.items()):
+        raise ValueError(f"{method}/{identifier}: fold comparison disagrees with archive outputs")
+
+    exploratory = scope == "exploratory_default_quantile"
+    note = "Compare train/validation membership and order by candidate sample ID."
+    if exploratory:
+        note += " Exploratory scikit-learn default uses averaged inverted CDF quantiles. Methods uses linear percentiles."
+    check = "pass" if outcome["passed"] else "fail"
+    metric = "Different fold memberships"
+    difference = outcome["membership_differences"]
+    operands["native"].update(referenceCheck=check,
+                              referenceDelta={"metric": metric, "value": difference, "tolerance": 0})
+    scenario = {
+        "id": identifier, "label": identifier, "comparisonProtocol": "python-sdk-fold-membership-v1",
+        "status": check, **operands, "libraries": [], "variants": [], "basisNote": note,
+    }
+    item = {
+        "id": identifier, "label": identifier, "kind": "folds", "language": "Python",
+        "comparison": {"metric": metric, "value": difference, "status": check},
+        "orderDifferences": outcome["order_differences"], "exploratory": exploratory,
+        "tolerance": 0, **paths,
+    }
+    return scenario, item
+
+
 def stage_predictions(source, stage, catalog, sdk, node):
     methods = json.loads((source / "index.json").read_bytes())
     for key, entry in methods.items():
@@ -152,6 +220,7 @@ def stage_local_timings(stage, catalog, machine, sdk, node, executor):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recorded", action="append", type=Path, default=[])
+    parser.add_argument("--fold-recorded", action="append", type=Path, default=[])
     parser.add_argument("--predictions", action="append", type=Path, default=[])
     parser.add_argument("--preview", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -168,14 +237,18 @@ def main():
         catalog = json.loads(index.read_bytes())
         for source in args.predictions:
             stage_predictions(source, stage, catalog, args.core_sdk, args.node)
-        for root in args.recorded:
+        roots = [(root, "spectra", spectral_pair) for root in args.recorded]
+        roots += [(root, "folds", fold_pair) for root in args.fold_recorded]
+        for root, output_kind, pair in roots:
             for path in sorted(root.glob("*/comparison-index.json")):
                 receipt = json.loads(path.read_bytes())
                 method = path_key(receipt["method_id"])
-                entry = catalog.setdefault(method, {"name": method, "scenarios": [], "cases": []})
-                if any(item.get("kind") != "spectra" for item in entry["cases"]):
+                entry = catalog.setdefault(method, {
+                    "name": FOLD_METHOD_NAMES.get(method, method), "scenarios": [], "cases": [],
+                })
+                if any(item.get("kind") != output_kind for item in entry["cases"]):
                     raise ValueError(f"Preview already contains a different output type for {method}")
-                jobs = [executor.submit(spectral_pair, path.parent, method, case, args.core_sdk, args.node)
+                jobs = [executor.submit(pair, path.parent, method, case, args.core_sdk, args.node)
                         for case in receipt["cases"]]
                 directory = stage / method
                 directory.mkdir(exist_ok=True)

@@ -269,6 +269,93 @@ async function startSpectra(entry) {
   await load();
 }
 
+async function startFolds(entry) {
+  const selector = (labelText, values) => {
+    const label = document.createElement("label");
+    label.className = "spectral-replay-field";
+    label.textContent = labelText;
+    const input = document.createElement("select");
+    input.replaceChildren(...values.map(({ label, id }) => new Option(label, id)));
+    label.append(input);
+    return { label, input };
+  };
+  const scenarios = selector("Scenario", entry.cases);
+  const folds = selector("Fold", []);
+  const controls = document.createElement("div");
+  controls.className = "spectral-replay-controls";
+  controls.append(scenarios.label, folds.label);
+  const links = document.createElement("div");
+  links.className = "spectral-replay-controls";
+  const table = document.createElement("table");
+  table.className = "docutils align-default";
+  const head = table.createTHead().insertRow();
+  for (const title of ["Sample ID", "n4m Python SDK role and rank", "Reference role and rank"]) {
+    const heading = document.createElement("th");
+    heading.scope = "col";
+    heading.textContent = title;
+    head.append(heading);
+  }
+  const body = table.createTBody();
+  target.append(controls, links, table);
+  if (entry.cases.some(item => item.id === initialScenario)) scenarios.input.value = initialScenario;
+  const [core, evidence] = await Promise.all([
+    import(new URL("runtime/core/src/index.js", root)),
+    import(new URL("pipeline_archive_evidence.mjs", root)),
+  ]);
+  let loadRequest = 0;
+  let rows = [];
+  function renderFold() {
+    const format = rank => `${rank > 0 ? "Train" : "Validation"} ${Math.abs(rank)}`;
+    const fragment = document.createDocumentFragment();
+    for (const item of rows[folds.input.selectedIndex]) {
+      const row = document.createElement("tr");
+      for (const value of [item.id, format(item.native), format(item.reference)]) {
+        row.insertCell().textContent = value;
+      }
+      fragment.append(row);
+    }
+    body.replaceChildren(fragment);
+    table.hidden = false;
+  }
+  async function load() {
+    const request = ++loadRequest;
+    folds.input.disabled = true;
+    table.hidden = true;
+    links.replaceChildren();
+    feedback.textContent = "Verifying archived fold assignments…";
+    try {
+      const current = entry.cases[scenarios.input.selectedIndex];
+      const paths = [current.native, current.reference];
+      const [binding, reference] = await Promise.all(paths.map(async path =>
+        evidence.readEvidence(core.openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
+      if (request !== loadRequest) return;
+      evidence.requireEvidence(binding.run.method === method && binding.run.scenario === current.id
+        && binding.run.role === "binding" && binding.recipe.profile === "sdk-fold-membership-v1"
+        && reference.recipe.profile === binding.recipe.profile, "The fold archive does not belong to this scenario.");
+      const outcome = evidence.foldComparison(binding, reference);
+      evidence.requireEvidence(outcome.membershipDifferences === current.comparison.value
+        && outcome.orderDifferences === current.orderDifferences, "Fold differences disagree with the catalog.");
+      rows = outcome.folds;
+      folds.input.replaceChildren(...rows.map((_, i) => new Option(`Fold ${i + 1}`, i)));
+      folds.input.disabled = false;
+      renderFold();
+      links.replaceChildren(...paths.map((path, i) => {
+        const link = document.createElement("a");
+        link.textContent = ["n4m Python SDK archive", "Independent reference archive"][i];
+        link.href = new URL(path, root).href;
+        return link;
+      }));
+      const scope = current.exploratory ? "Scikit-learn default quantiles compared with Methods linear percentiles. " : "";
+      feedback.textContent = `${scope}${rows.length} fold(s), ${rows[0].length} samples per fold. ${outcome.membershipDifferences} membership differences and ${outcome.orderDifferences} signed-rank differences. Re-run these recipes through the Python SDK.`;
+    } catch (error) {
+      if (request === loadRequest) feedback.textContent = `Cannot load archived folds. ${error.message}`;
+    }
+  }
+  scenarios.input.addEventListener("change", load);
+  folds.input.addEventListener("change", renderFold);
+  await load();
+}
+
 try {
   const catalog = await (await fetchFile("index.json")).json();
   const entry = Object.hasOwn(catalog, method) && catalog[method];
@@ -282,6 +369,7 @@ try {
     });
   }
   if (entry?.cases[0]?.kind === "spectra") await startSpectra(entry);
+  else if (entry?.cases[0]?.kind === "folds") await startFolds(entry);
   else if (entry?.cases?.length) await start(entry);
   else feedback.textContent = "No executable SDK comparison is available for this method.";
 } catch (error) {
