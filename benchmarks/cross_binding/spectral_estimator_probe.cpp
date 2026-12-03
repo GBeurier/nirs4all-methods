@@ -1,5 +1,6 @@
 // Standalone fit/transform probe. The driver serializes test data as whitespace-separated
 // text with round-trip float precision. Transfer and process startup are outside the clock.
+#include <n4m/domain_adaptation.h>
 #include <n4m/estimator.h>
 
 #include <chrono>
@@ -72,7 +73,8 @@ struct Matrix {
 
 std::size_t matrix_size(int64_t rows, int64_t cols) {
     if (rows < 0 || cols < 0 ||
-        (cols != 0 && static_cast<uint64_t>(rows) > std::vector<double>().max_size() / cols)) {
+        (cols != 0 && static_cast<uint64_t>(rows) >
+                          std::vector<double>().max_size() / static_cast<uint64_t>(cols))) {
         throw std::runtime_error("Invalid probe matrix dimensions");
     }
     return static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
@@ -114,12 +116,14 @@ void read_param(n4m_params_t* params, int32_t method, int32_t count) {
             break;
         case N4M_METHOD_PARAM_INT_ARRAY: {
             const auto values = read_vector<int64_t>(read<std::size_t>());
-            status = n4m_params_set_int_array(params, name.c_str(), values.data(), values.size());
+            status = n4m_params_set_int_array(params, name.c_str(), values.data(),
+                                              static_cast<int64_t>(values.size()));
             break;
         }
         case N4M_METHOD_PARAM_DOUBLE_ARRAY: {
             const auto values = read_vector<double>(read<std::size_t>());
-            status = n4m_params_set_double_array(params, name.c_str(), values.data(), values.size());
+            status = n4m_params_set_double_array(params, name.c_str(), values.data(),
+                                                 static_cast<int64_t>(values.size()));
             break;
         }
         default:
@@ -128,7 +132,82 @@ void read_param(n4m_params_t* params, int32_t method, int32_t count) {
     check(status, "set parameter " + name);
 }
 
+void write_result(const Matrix& output, std::chrono::steady_clock::time_point started,
+                  const double* axis_values = nullptr, std::size_t axis_size = 0) {
+    const auto elapsed =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started)
+            .count();
+
+    Dl_info library{};
+    if (dladdr(reinterpret_cast<const void*>(&n4m_get_version_string), &library) == 0) {
+        throw std::runtime_error("Cannot identify the loaded C ABI library");
+    }
+    std::cout << library.dli_fname << '\n';
+    std::cout << n4m_get_git_revision() << '\n' << n4m_get_version_string() << '\n';
+    std::cout << std::setprecision(std::numeric_limits<double>::max_digits10) << elapsed << ' '
+              << output.rows << ' ' << output.cols << ' ' << axis_size << '\n';
+    for (double value : output.values) {
+        std::cout << value << '\n';
+    }
+    for (std::size_t index = 0; index < axis_size; ++index) {
+        std::cout << axis_values[index] << '\n';
+    }
+}
+
+void run_epo(Matrix& train, Matrix& evaluation, const Matrix& targets, const Matrix& eval_targets,
+             std::size_t parameter_count) {
+    if (targets.cols != 1 || eval_targets.cols != 1) {
+        throw std::runtime_error(
+            "EPO requires a single external parameter per train and evaluation row");
+    }
+    int scale = 1;
+    if (parameter_count != 0) {
+        if (parameter_count != 1 || read<std::string>() != "scale") {
+            throw Unsupported("The dedicated EPO lifecycle accepts only the scale parameter");
+        }
+        scale = read<int>();
+        if (scale != 0 && scale != 1) {
+            throw std::runtime_error("EPO scale must be a boolean");
+        }
+    }
+
+    auto train_view = train.view();
+    auto eval_view = evaluation.view();
+    const auto started = std::chrono::steady_clock::now();
+    n4m_pp_epo_handle_t* raw_estimator = nullptr;
+    check(n4m_domain_adaptation_epo_create(&raw_estimator, scale),
+          "n4m_domain_adaptation_epo_create");
+    const std::unique_ptr<n4m_pp_epo_handle_t, decltype(&n4m_domain_adaptation_epo_destroy)> estimator(
+        raw_estimator, n4m_domain_adaptation_epo_destroy);
+    check(n4m_domain_adaptation_epo_fit(estimator.get(), train_view, targets.values.data(),
+                                       targets.rows),
+          "n4m_domain_adaptation_epo_fit");
+    Matrix output{evaluation.rows, evaluation.cols, std::vector<double>(evaluation.values.size())};
+    check(n4m_domain_adaptation_epo_transform_with_d(
+              estimator.get(), eval_view, eval_targets.values.data(), eval_targets.rows,
+              output.view()),
+          "n4m_domain_adaptation_epo_transform_with_d");
+    write_result(output, started);
+}
+
 void run(const char* method_id) {
+    auto train = read_matrix();
+    auto evaluation = read_matrix();
+    auto targets = read_matrix();
+    const auto eval_targets = read_matrix();
+    const auto axis = read_vector<double>(read<std::size_t>());
+    const bool output_axis = read<int>() != 0;
+    const auto parameter_count = read<std::size_t>();
+
+    if (eval_targets.cols != 0) {
+        if (std::string(method_id) != "preprocessing.orthogonalization.epo" || !axis.empty() ||
+            output_axis) {
+            throw Unsupported("The probe has no dedicated C ABI for this evaluation-target profile");
+        }
+        run_epo(train, evaluation, targets, eval_targets, parameter_count);
+        return;
+    }
+
     int32_t method_index = -1;
     if (n4m_method_find(method_id, &method_index) != N4M_OK) {
         throw Unsupported("Method is absent from the estimator manifest");
@@ -139,13 +218,6 @@ void run(const char* method_id) {
     if (!(method.capabilities & N4M_CAP_TRANSFORM)) {
         throw Unsupported("Method has no generic transform capability");
     }
-
-    auto train = read_matrix();
-    auto evaluation = read_matrix();
-    auto targets = read_matrix();
-    const auto axis = read_vector<double>(read<std::size_t>());
-    const bool output_axis = read<int>() != 0;
-    const auto parameter_count = read<std::size_t>();
 
     n4m_context_t* raw_context = nullptr;
     check(n4m_context_create(&raw_context), "n4m_context_create");
@@ -197,25 +269,7 @@ void run(const char* method_id) {
                                                   &axis_columns),
               "n4m_method_result_get_double_matrix(axis)");
     }
-    const auto elapsed =
-        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started)
-            .count();
-
-    const auto axis_size = matrix_size(axis_rows, axis_columns);
-    Dl_info library{};
-    if (dladdr(reinterpret_cast<const void*>(&n4m_get_version_string), &library) == 0) {
-        throw std::runtime_error("Cannot identify the loaded C ABI library");
-    }
-    std::cout << library.dli_fname << '\n';
-    std::cout << n4m_get_git_revision() << '\n' << n4m_get_version_string() << '\n';
-    std::cout << std::setprecision(std::numeric_limits<double>::max_digits10) << elapsed << ' '
-              << output.rows << ' ' << output.cols << ' ' << axis_size << '\n';
-    for (double value : output.values) {
-        std::cout << value << '\n';
-    }
-    for (std::size_t index = 0; index < axis_size; ++index) {
-        std::cout << axis_values[index] << '\n';
-    }
+    write_result(output, started, axis_values, matrix_size(axis_rows, axis_columns));
 }
 
 }  // namespace

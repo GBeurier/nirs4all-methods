@@ -56,6 +56,8 @@ from benchmarks.cross_binding.registry_variant_evidence import (
 )
 from benchmarks.cross_binding.replay_evidence import read_output, replay
 from benchmarks.cross_binding.spectral_estimator_probe import (
+    EPO_METHOD as NATIVE_PROBE_EPO_METHOD,
+    EPO_SYMBOL as NATIVE_PROBE_EPO_SYMBOL,
     SOURCE as NATIVE_PROBE_SOURCE,
     SYMBOL as NATIVE_PROBE_SYMBOL,
 )
@@ -311,14 +313,11 @@ def _live_spectral_receipts(
             reference = operands["spectral_reference"]
             versions = reference.get("versions", {})
             inputs = row["scenario"]["inputs"]
-            if (
-                row["method"] == "preprocessing.orthogonalization.epo"
-                and "y_eval" in inputs
-                and row["status"] == direct["status"] == "unsupported"
-                and direct.get("reason")
-                and not row["comparisons"]
-            ):
-                continue
+            direct_symbol = (
+                NATIVE_PROBE_EPO_SYMBOL
+                if row["method"] == NATIVE_PROBE_EPO_METHOD and "y_eval" in inputs
+                else NATIVE_PROBE_SYMBOL
+            )
             if (
                 any(
                     operand.get("library_revision") != revision
@@ -326,7 +325,7 @@ def _live_spectral_receipts(
                     or operand.get("status") != "measured"
                     for operand in (direct, binding)
                 )
-                or direct.get("symbol") != NATIVE_PROBE_SYMBOL
+                or direct.get("symbol") != direct_symbol
                 or direct.get("language") != "C++"
                 or binding.get("language") != "Python"
                 or reference.get("status") != "measured"

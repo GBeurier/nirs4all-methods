@@ -837,10 +837,6 @@ def measure(out, name, case, native_metadata, probe, library):
         return output
 
     def native():
-        if case.evaluation_target is not None:
-            raise native_probe.UnsupportedProfile(
-                "The generic C ABI transform has no evaluation-target input"
-            )
         values, milliseconds = native_probe.probe_transform(
             probe,
             library,
@@ -853,6 +849,7 @@ def measure(out, name, case, native_metadata, probe, library):
             case.target,
             case.axis,
             case.method.endswith("axis_unit_conversion"),
+            case.evaluation_target,
         )
         if case.method.endswith(("_pca", "_svd")):
             values = canonical_scores(values)
@@ -862,6 +859,11 @@ def measure(out, name, case, native_metadata, probe, library):
         "n4m.domain_adaptation.orthogonalization.EPO.transform_with_d"
         if case.method == "preprocessing.orthogonalization.epo"
         else "n4m.roles generic fit and transform"
+    )
+    direct_symbol = (
+        native_probe.EPO_SYMBOL
+        if case.method == native_probe.EPO_METHOD and case.evaluation_target is not None
+        else native_probe.SYMBOL
     )
     routes = [
         (
@@ -883,7 +885,7 @@ def measure(out, name, case, native_metadata, probe, library):
             native,
             "C++",
             (),
-            {**native_metadata, "symbol": native_probe.SYMBOL},
+            {**native_metadata, "symbol": direct_symbol},
         ),
     ]
     if third := case.third_party:

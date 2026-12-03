@@ -11,6 +11,10 @@ import numpy as np
 
 SOURCE = Path(__file__).with_suffix(".cpp")
 SYMBOL = "n4m_estimator_fit + n4m_estimator_transform"
+EPO_METHOD = "preprocessing.orthogonalization.epo"
+EPO_SYMBOL = (
+    "n4m_domain_adaptation_epo_fit + n4m_domain_adaptation_epo_transform_with_d"
+)
 TIMING_SCOPE = "Native estimator construction, fit, transform and fitted-axis retrieval"
 
 
@@ -72,6 +76,7 @@ def probe_transform(
     target: np.ndarray | None,
     axis: np.ndarray | None,
     output_axis: bool,
+    evaluation_target: np.ndarray | None = None,
 ) -> tuple[np.ndarray | tuple[np.ndarray, np.ndarray], float]:
     """Run one native measurement, returning values and in-process elapsed milliseconds."""
     axis_values = () if axis is None else axis
@@ -79,6 +84,7 @@ def probe_transform(
         _matrix(train),
         _matrix(evaluation),
         _matrix(target),
+        _matrix(evaluation_target),
         f"{len(axis_values)} " + " ".join(map(str, axis_values)),
         str(int(output_axis)),
         str(len(parameters)),

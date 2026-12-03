@@ -184,9 +184,8 @@ library's revision and digest, and the inputs and outputs in `arrays/`.
 The probe measures fit and transform inside the native process. The receipt
 compares that output with the external reference and separately compares the
 Python binding with the direct C ABI output. Axis conversion records both
-comparisons for the returned axis as well. The EPO profile with evaluation
-targets reports an unsupported native operation because the generic transform
-ABI has no evaluation-target input. R and Octave timings include process launch
+comparisons for the returned axis as well. The EPO profile passes its train and
+evaluation parameters to the dedicated public EPO C ABI. R and Octave timings include process launch
 and data transfer unless the reference records time inside its own process.
 
 To include freshly executed spectral comparisons in the family receipt, run
