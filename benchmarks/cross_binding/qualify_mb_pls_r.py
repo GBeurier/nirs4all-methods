@@ -3,16 +3,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import subprocess
 from pathlib import Path
 from time import perf_counter_ns
 
 import numpy as np
-import pls4all
-from pls4all._ffi import lib
 
 from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.qualification_scenarios import Scenario, generate
-from benchmarks.cross_binding.qualify_predict import digest, store_array
+from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array
+from benchmarks.cross_binding.replay_evidence import read_output
 from benchmarks.parity_timing._comparator import reference_parity
 from benchmarks.parity_timing.registry import (
     R_PACKAGE_VERSIONS,
@@ -36,13 +37,29 @@ def timing(started: int, measurement_source: str) -> dict | None:
             "statistic": "single", "sample_count": 1, "warmup_included": False}
 
 
-def qualify(method, scenario: Scenario, n_blocks: int, out: Path, measurement_source: str) -> dict:
+def scenarios():
+    for key in METHODS:
+        for n, p, blocks, q, distribution, seed in DESIGNS:
+            for k in (1, 3):
+                yield Scenario(f"{key}-{distribution}-seed{seed}-components{k}-v1",
+                               key, n, p, q, k, distribution, seed), blocks
+
+
+def paired_data(scenario: Scenario) -> dict[str, np.ndarray]:
     x = generate(scenario)
     width = scenario.features
     scale = np.linspace(0.35, 4.0, width)
     offset = np.linspace(-4.0, 3.5, width)
     x["x_train"] = x["x_train"] * scale + offset
     x["x_eval"] = x["x_eval"] * scale + offset + 2.0
+    return x
+
+
+def qualify(method, scenario: Scenario, n_blocks: int, out: Path, measurement_source: str) -> dict:
+    import pls4all
+    from pls4all._ffi import lib
+
+    x = paired_data(scenario)
     params = {"n_components": scenario.components, "n_blocks": n_blocks,
               "standardized": method.cell_params["standardized"]}
     operands = {}
@@ -97,20 +114,82 @@ def qualify(method, scenario: Scenario, n_blocks: int, out: Path, measurement_so
             "operands": operands, "comparisons": comparisons}
 
 
+def verify(path: Path, revision: str, native_sha: str | None) -> list[str]:
+    """Replay both MB-PLS profiles and each measured R/Python comparator."""
+    try:
+        data = json.loads(path.read_bytes())
+        if (data.get("schema_version") != 1 or data.get("profile") != "mb-pls-r-heldout-v1"
+                or data.get("release_sha") != revision or data.get("source_dirty") is not False
+                or not native_sha or data.get("native_library_sha256") != native_sha):
+            raise ValueError("required clean source revision and portable native digest")
+        expected = {scenario.id: (scenario, blocks) for scenario, blocks in scenarios()}
+        actual = {row["scenario"]["id"]: row for row in data["cells"]}
+        if actual.keys() != expected.keys() or len(actual) != len(data["cells"]):
+            raise ValueError("missing or duplicate held-out scenarios")
+        metadata = json.loads((REPO / "docs/_extras/method_truth_sources.json").read_bytes())["methods"]
+        for ident, (scenario, n_blocks) in expected.items():
+            row = actual[ident]
+            method = get_method(scenario.method)
+            inputs = paired_data(scenario)
+            case = row["scenario"]
+            declared = {"ref_" + info["id"]: info for info in metadata[method.name].values()}
+            reference = next(backend for backend, info in declared.items()
+                             if info.get("comparison") != "diagnostic")
+            params = {"n_components": scenario.components, "n_blocks": n_blocks,
+                      "standardized": method.cell_params["standardized"]}
+            if (row["method"] != method.name or row["catalog_id"] != CATALOG_ID or row["operation"] != "fit_predict"
+                    or row["canonical_reference"] != reference or row["status"] != "pass"
+                    or case["parameters"] != params or case["inputs"].keys() != inputs.keys()
+                    or any(not np.allclose(read_output(path.parent, case["inputs"][key]), value,
+                                           rtol=1e-13, atol=1e-12) for key, value in inputs.items())):
+                raise ValueError(f"{ident}: held-out input or profile mismatch")
+            native_key = "registry_pls4all"
+            operands = row["operands"]
+            if operands.keys() != (declared.keys() | {native_key}):
+                raise ValueError(f"{ident}: missing declared independent operands")
+            comparisons = {edge["right"]: edge for edge in row["comparisons"]}
+            if comparisons.keys() != declared.keys() or len(comparisons) != len(row["comparisons"]):
+                raise ValueError(f"{ident}: missing or duplicate comparator edges")
+            native_output = read_output(path.parent, operands[native_key]["output"])
+            if operands[native_key]["status"] != "measured" or native_output.shape != inputs["y_eval"].shape:
+                raise ValueError(f"{ident}: missing native prediction or wrong held-out shape")
+            for backend, info in declared.items():
+                operand = operands[backend]
+                versions = operand["versions"]
+                edge = comparisons[backend]
+                strict = backend == reference
+                if (operand["status"] != "measured" or versions["reference_library"] != info["library"]
+                        or operand["language"].lower() != info["language"].lower()
+                        or operand["version"].replace("-", ".") != info["version"].replace("-", ".")
+                        or (info["language"].lower() == "r" and versions["runtime"] != "R 4.3.3")
+                        or edge["metric"] != "rmse_rel" or edge["left"] != native_key
+                        or edge["status"] != ("pass" if strict else "related_comparison")
+                        or edge["tolerance"] != (method.rmse_rel_tol if strict else None)):
+                    raise ValueError(f"{ident}/{backend}: unqualified library, configuration or comparison")
+                result = reference_parity(native_output, read_output(path.parent, operand["output"]), method.rmse_rel_tol)
+                if (result.note or (strict and not result.ok)
+                        or not math.isclose(edge["value"], result.rmse_rel, rel_tol=1e-13)
+                        or not math.isclose(edge["rmse_abs"], result.rmse_abs, rel_tol=1e-13)):
+                    raise ValueError(f"{ident}/{backend}: numerical comparison does not replay")
+        return []
+    except (OSError, KeyError, TypeError, ValueError, StopIteration) as error:
+        return [str(error)]
+
+
 def main() -> int:
+    from pls4all._ffi import lib
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     host = execution_host()
-    rows = []
-    for key in METHODS:
-        method = get_method(key)
-        for n, p, blocks, q, distribution, seed in DESIGNS:
-            for k in (1, 3):
-                scenario = Scenario(f"{key}-{distribution}-seed{seed}-components{k}-v1",
-                                    key, n, p, q, k, distribution, seed)
-                rows.append(qualify(method, scenario, blocks, args.out, host["measurement_source"]))
-    report = {"schema_version": 1, "release_sha": lib.n4m_get_git_revision().decode(),
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+    dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO))
+    if lib.n4m_get_git_revision().decode() != revision:
+        raise ValueError("The MB-PLS release profile requires a native build from this checkout")
+    rows = [qualify(get_method(case.method), case, blocks, args.out, host["measurement_source"])
+            for case, blocks in scenarios()]
+    report = {"schema_version": 1, "release_sha": revision, "source_dirty": dirty,
               "profile": "mb-pls-r-heldout-v1", "host": host,
               "native_library_sha256": digest(Path(lib._name).read_bytes()), "cells": rows}
     (args.out / ARTIFACT).write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")

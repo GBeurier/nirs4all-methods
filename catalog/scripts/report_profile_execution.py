@@ -28,6 +28,7 @@ SYNTHETIC = "synthetic-registry-evidence-v1.json"
 BINDINGS = "binding-role-evidence-v1.json"
 DEDICATED = "binding-dedicated-evidence-v1.json"
 REGISTRY_VARIANTS = "native-variant-registry-diagnostics-v1.json"
+MB_PLS = "mb-pls-r-heldout-evidence-v1.json"
 OBSERVED_PASS = {"pass", "native_invariant", "expected_refusal"}
 
 
@@ -219,6 +220,13 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                 binding_variants[row["catalog_id"]].update(row["operands"])
     if artifacts.get(REGISTRY_VARIANTS, {}).get("status") != "matching":
         errors.append(f"A verified {REGISTRY_VARIANTS} receipt is required for release")
+    mb_pls_path = directory / MB_PLS
+    if mb_pls_path.is_file():
+        raw_mb_pls = mb_pls_path.read_bytes()
+        mb_pls_digest = hashlib.sha256(raw_mb_pls).hexdigest()
+        matching = gate_match and gate.get("mb_pls_check", {}).get("sha256") == mb_pls_digest
+        artifacts[MB_PLS] = {"sha256": mb_pls_digest, "release_sha": revision,
+                            "status": "matching" if matching else "unverified", "source_dirty": False}
     methods = {}
     passing_methods = set()
     categories: dict[str, dict[str, int]] = defaultdict(

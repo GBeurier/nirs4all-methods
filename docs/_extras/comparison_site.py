@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 from comparison_bindings import DEDICATED, DEDICATED_SCENARIO, ROLES, SCENARIO, add_binding_evidence, add_dedicated_evidence
 from comparison_data import build_comparison, build_predict_comparison
 from comparison_families import add_family_evidence
-from comparison_registry import VARIANT_RECEIPT, add_registry_evidence, add_registry_variants
+from comparison_registry import MB_PLS_RECEIPT, VARIANT_RECEIPT, add_registry_evidence, add_registry_variants
 from comparison_inventory import validation_inventory, write_validation_csv
 from comparison_hardware import add_thread_scaling, attach_hardware, timing_hardware
 from method_parity_protocols import protocol_sections
@@ -89,6 +89,9 @@ def presentation(docs, raw, key, companions=None):
             elif source == "synthetic-registry-evidence-v1.json":
                 add_registry_evidence(data, receipt, path.parent)
                 label = "Synthetic challenge measurements"
+            elif source == MB_PLS_RECEIPT:
+                add_registry_evidence(data, receipt, path.parent)
+                label = "MB-PLS held-out predictions"
             elif source == "compute-variants-evidence-v1.json":
                 label = "CPU build variant receipts"
             elif source == VARIANT_RECEIPT:
@@ -105,7 +108,7 @@ def presentation(docs, raw, key, companions=None):
                 continue
             else:
                 label = "Catalog qualification report"
-            if source in {"family-evidence-v1.json", "registry-evidence-v1.json", "synthetic-registry-evidence-v1.json", VARIANT_RECEIPT}:
+            if source in {"family-evidence-v1.json", "registry-evidence-v1.json", "synthetic-registry-evidence-v1.json", VARIANT_RECEIPT, MB_PLS_RECEIPT}:
                 attach_hardware(data, receipt)
             data["sources"].append({"name": label, "path": source})
         catalog_report = (companions or {}).get("catalog-execution-v1.json")
@@ -279,6 +282,7 @@ def load_qualification(path, families=None, registry=None):
         ("synthetic-registry-evidence-v1.json", None),
         ("thread-scaling-evidence-v1.json", None),
         (VARIANT_RECEIPT, None),
+        (MB_PLS_RECEIPT, None),
         (ROLES, None),
         (DEDICATED, path.parent / "dedicated" / DEDICATED if (path.parent / "dedicated" / DEDICATED).is_file() else None),
     ):
@@ -298,7 +302,8 @@ def load_qualification(path, families=None, registry=None):
     if catalog:
         recorded = catalog[0]["artifacts"]
         inputs = ("predict-evidence-v1.json", "family-evidence-v1.json", "registry-evidence-v1.json",
-                  "compute-variants-evidence-v1.json", "synthetic-registry-evidence-v1.json", ROLES, DEDICATED, VARIANT_RECEIPT)
+                  "compute-variants-evidence-v1.json", "synthetic-registry-evidence-v1.json", ROLES, DEDICATED,
+                  VARIANT_RECEIPT, MB_PLS_RECEIPT)
         stale = [name for name in inputs if hashes.get(name) != recorded.get(name, {}).get("sha256")]
         if stale:
             if os.environ.get("N4M_COMPARISON_PREVIEW") == "1":

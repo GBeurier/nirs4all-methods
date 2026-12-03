@@ -124,6 +124,9 @@ jobs:
             --rust-dynamic /tmp/n4m-rust-dynamic/debug/examples/qualify_predict \
             --out /tmp/qualification-evidence
 
+      - name: Compare both MB-PLS profiles on held-out rows
+        run: python -m benchmarks.cross_binding.qualify_mb_pls_r --out /tmp/qualification-evidence
+
       - name: Qualify portable, BLAS, OpenMP and BLAS + OpenMP CPU builds
         env:
           CC: gcc-12

@@ -6,6 +6,7 @@ from comparison_data import check_outcome, seed_fields
 from benchmarks.parity_timing.reference_identity import is_owner_reference
 
 VARIANT_RECEIPT = "native-variant-registry-diagnostics-v1.json"
+MB_PLS_RECEIPT = "mb-pls-r-heldout-evidence-v1.json"
 BUILD_LABELS = {"dev-release": "Portable", "blas-on": "BLAS", "omp-on": "OpenMP",
                 "blas-omp": "BLAS + OpenMP"}
 
@@ -23,7 +24,7 @@ def _operand(key, data):
         name = versions.get("reference_library") or data.get("library") or package or backend
         version = data.get("version") or (versions.get(package) if package else None)
     record = {"name": name, "language": data.get("language", "Unrecorded"), "version": version, "status": data["status"]}
-    notes = [versions.get("reference_profile"), data.get("reason")]
+    notes = [versions.get("reference_profile"), versions.get("runtime"), data.get("reason")]
     if native:
         notes.append(f"Registry binding · requested threads {data['requested_threads']}")
     timing = data.get("timing")

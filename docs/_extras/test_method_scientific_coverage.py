@@ -59,7 +59,7 @@ from public_api_docs import (  # noqa: E402
 
 CATALOG = parse_methods_catalog(ROOT / "catalog" / "methods")
 CATALOG_IDS = {method["method_id"] for method in CATALOG}
-REGISTRY_SIZE = 73
+REGISTRY_SIZE = len(json.loads(TRUTH_SOURCES_LOCK_JSON.read_bytes())["methods"])
 # Compatibility floors for the existing verified bindings. Adding a method or a
 # binding only changes the owner declaration and generated corpus.
 MIN_PYTHON_VERIFIED = 208

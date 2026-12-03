@@ -32,6 +32,9 @@ from benchmarks.cross_binding.qualify_compute_variants import (
 from benchmarks.cross_binding.qualify_dedicated_bindings import (
     verify_dedicated_bindings,
 )
+from benchmarks.cross_binding.qualify_mb_pls_r import ARTIFACT as MB_PLS_ARTIFACT
+from benchmarks.cross_binding.qualify_mb_pls_r import CATALOG_ID as MB_PLS_ID
+from benchmarks.cross_binding.qualify_mb_pls_r import verify as verify_mb_pls
 from benchmarks.cross_binding.qualify_predict import (
     BINDING_TOLERANCE,
     CATALOG_IDS,
@@ -452,6 +455,17 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
     else:
         errors.append(f"missing receipt {REGISTRY_VARIANTS}")
 
+    mb_pls_check = {}
+    if MB_PLS_ID in catalog:
+        path = directory / MB_PLS_ARTIFACT
+        portable = next(iter(portable_digests)) if len(portable_digests) == 1 else None
+        issues = verify_mb_pls(path, revision, portable)
+        errors.extend(f"{MB_PLS_ARTIFACT}: {issue}" for issue in issues)
+        if issues:
+            qualified.discard(MB_PLS_ID)
+        else:
+            mb_pls_check = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
     missing = sorted(catalog - qualified)
     return {
         "schema_version": 1, "release_sha": revision, "catalog_method_count": len(catalog),
@@ -461,6 +475,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
         "binding_check": binding_check,
         "dedicated_check": dedicated_check,
         "registry_variant_check": native_variant_check,
+        "mb_pls_check": mb_pls_check,
     }
 
 
