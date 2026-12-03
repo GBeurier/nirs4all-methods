@@ -70,7 +70,9 @@ async function start(entry) {
     const canRun = archive?.saved.recipe.language === "JavaScript";
     const bindingLabel = { Python: "Python SDK archive", R: "R SDK archive" }[scenario.language] ?? "WASM archive";
     const props = { scenarios, selected, status, busy, canRun, result, sourceName: local?.name,
-      archives: [[bindingLabel, scenario.native], ["Reference archive", scenario.reference]].map(([label, path]) => ({ label, href: new URL(path, root).href })),
+      archives: [[bindingLabel, scenario.native], ["Reference archive", scenario.reference],
+        ...(scenario.variantArchives ?? []).map(({ label, path }) => [label, path]),
+      ].map(([label, path]) => ({ label, href: new URL(path, root).href })),
       onSelect: load, onRun: run, onDataset: setDataset, onDownloadDataset: downloadDataset };
     if (ui) ui.update(props);
     else ui = window.Nirs4allUIBrowser.mountPipelineReplay(target, props);
@@ -222,7 +224,7 @@ async function startSpectra(entry) {
         evidence.readEvidence(core.openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
       if (request !== loadRequest) return;
       evidence.verifyReference(binding, reference);
-      evidence.requireEvidence(binding.run.method === method && binding.run.scenario === current.id
+      evidence.requireEvidence(binding.run.method === method && binding.run.scenario === (current.archiveScenario ?? current.id)
         && binding.run.role === "binding", "The archive does not belong to this method and dataset.");
       const [bindingOutput] = binding.result.outputs;
       const outputKind = current.outputKind ?? "spectra";
@@ -289,9 +291,13 @@ async function startSpectra(entry) {
       evidence.requireEvidence(difference === current.comparison.value,
         "The measured spectral difference disagrees with the catalog.");
       const archiveLabel = ["n4m Python SDK archive", "Independent reference archive"];
-      links.replaceChildren(...paths.map((path, i) => {
+      const archiveLinks = [
+        ...paths.map((path, i) => ({ path, label: archiveLabel[i] })),
+        ...(current.variantArchives ?? []),
+      ];
+      links.replaceChildren(...archiveLinks.map(({ path, label }) => {
         const link = document.createElement("a");
-        link.textContent = archiveLabel[i];
+        link.textContent = label;
         link.href = new URL(path, root).href;
         return link;
       }));
