@@ -8,7 +8,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from benchmarks.cross_binding.pipeline_qualification import path_key, read_archive, write_json
+from benchmarks.cross_binding.pipeline_qualification import (
+    path_key,
+    read_archive,
+    write_json,
+)
 
 
 def spectral_pair(directory, method, case, sdk, node):
@@ -27,10 +31,11 @@ def spectral_pair(directory, method, case, sdk, node):
         operator = evidence["recipe"]["pipeline"][0]["operator"]
         runtime = evidence["run"]["runtime"]
         module = "numpy" if operator.endswith(" (NumPy)") else operator.split(".", 1)[0]
-        package = {"sklearn": "scikit-learn", "scipy": "SciPy", "numpy": "NumPy"}.get(module)
+        package = {"sklearn": "scikit-learn", "scipy": "SciPy", "numpy": "NumPy", "pybaselines": "pybaselines"}.get(module)
         if role == "reference" and package is None:
             raise ValueError(f"{method}/{identifier}: reference must identify an independent package")
-        version_key = {"scikit-learn": "scikit_learn", "SciPy": "scipy", "NumPy": "numpy", None: "methods_version"}
+        version_key = {"scikit-learn": "scikit_learn", "SciPy": "scipy", "NumPy": "numpy",
+                       "pybaselines": "pybaselines", None: "methods_version"}
         operands[role] = {
             "name": package or "n4m (Python SDK)", "symbol": operator,
             "version": runtime[version_key[package]], "language": "Python", "status": "measured",

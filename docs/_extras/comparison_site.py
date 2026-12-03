@@ -30,7 +30,12 @@ from comparison_direct import (
 )
 from comparison_families import add_family_evidence, add_spectral_cpu_evidence
 from comparison_hardware import add_thread_scaling, attach_hardware, timing_hardware
-from comparison_inventory import SDK_VALIDATION_ROUTES, VALIDATION_ROUTES, validation_inventory, write_validation_csv
+from comparison_inventory import (
+    SDK_VALIDATION_ROUTES,
+    VALIDATION_ROUTES,
+    validation_inventory,
+    write_validation_csv,
+)
 from comparison_pipeline import configure_pipeline_preview, stage_pipeline_preview
 from comparison_registry import (
     MB_PLS_RECEIPT,
@@ -41,7 +46,6 @@ from comparison_registry import (
 from method_parity_protocols import protocol_sections
 
 from catalog.scripts.report_profile_execution import REFERENCE_POLICY
-
 
 SPECTRAL_CPU = "spectral-cpu-variants-evidence-v1.json"
 
