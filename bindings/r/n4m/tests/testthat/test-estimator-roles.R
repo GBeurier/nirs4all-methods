@@ -3,6 +3,9 @@ fresh_fixture <- Sys.getenv("N4M_ROLE_FIXTURE_R")
 source(if (nzchar(fresh_fixture)) fresh_fixture else testthat::test_path("fixture-estimator-roles.R"))
 
 fx <- estimator_roles_fixture
+refits <- new.env()
+source(testthat::test_path("fixture-estimator-roles-refits.R"), local = refits)
+refits <- refits$estimator_role_refits
 # Fixture outputs come from Linux x86-64; iterative kernels drift by a few ulps
 # on other platforms, so replays compare at 1e-9.
 replay_tol <- 1e-9
@@ -195,11 +198,15 @@ for (case in fx$cases) {
     })
 
     testthat::test_that(paste("R fit reproduces the Python fit:", case$method_id), {
-      spec <- do.call(constructors[[case$method_id]], case$params)
-      target <- if (!is.null(case[["y"]])) fx[[case[["y"]]]] else
-        if (is.null(case$classes)) fx$y_train else fx$labels_train
-      fitted <- do.call(n4m_estimator_fit, c(list(spec, fx$x_train, target),
-                                             fit_inputs(case$fit_inputs)))
+      control <- if (!nzchar(fresh_fixture)) refits[[case$method_id]]
+      params <- if (is.null(control$params)) case$params else control$params
+      train <- if (is.null(control$x_train)) fx$x_train else control$x_train
+      evaluate <- if (is.null(control$x_test)) fx$x_test else control$x_test
+      spec <- do.call(constructors[[case$method_id]], params)
+      target <- if (!is.null(control$y_train)) control$y_train else
+        if (!is.null(case[["y"]])) fx[[case[["y"]]]] else
+          if (is.null(case$classes)) fx$y_train else fx$labels_train
+      fitted <- do.call(n4m_estimator_fit, c(list(spec, train, target), fit_inputs(case$fit_inputs)))
       if (!is.null(case$mask)) {
         testthat::expect_identical(n4m_sample_mask(fitted, fx$x_test, fx$y_test), case$mask == 1)
       }
@@ -208,7 +215,7 @@ for (case in fx$cases) {
       saveRDS(fitted, path)
       restored <- readRDS(path)
       if (!is.null(case[["predict"]])) {
-        expected <- case[["predict"]]
+        expected <- if (is.null(control[["predict"]])) case[["predict"]] else control[["predict"]]
         if (!nzchar(fresh_fixture) && identical(case$method_id, "models.multiblock.mb_pls")) {
           # case$predict is the LEGACY historical MBPLS expectation (kept for the
           # old N4ME replay above). A fresh generic fit is the canonical
@@ -220,9 +227,9 @@ for (case in fx$cases) {
             params = list(block_sizes = fx$blocks))
           expected <- predict(reference, fx$x_test)
         }
-        check_numeric(predict(fitted, fx$x_test), expected, 1e-9,
+        check_numeric(predict(fitted, evaluate), expected, 1e-9,
                       case$method_id, "fit", "prediction")
-        testthat::expect_identical(predict(restored, fx$x_test), predict(fitted, fx$x_test))
+        testthat::expect_identical(predict(restored, evaluate), predict(fitted, evaluate))
       }
       if (!is.null(case$selected_indices)) {
         testthat::expect_equal(n4m_selected_indices(fitted), case$selected_indices + 1)

@@ -532,6 +532,14 @@ fn replays_the_cross_language_fixture() {
     let fx = fresh_path.as_ref().map_or_else(fixture, |path| {
         serde_json::from_slice(&std::fs::read(path).expect("fresh fixture")).expect("fresh JSON")
     });
+    let refits: Value = if fresh_path.is_none() {
+        serde_json::from_str(include_str!(
+            "../../../../parity/fixtures/estimator_roles_refits.json"
+        ))
+        .expect("canonical refit fixture")
+    } else {
+        Value::Null
+    };
     let x_train = Dense::new(&fx["x_train"]);
     let x_test = Dense::new(&fx["x_test"]);
     let y_train = Dense::new(&fx["y_train"]);
@@ -607,7 +615,7 @@ fn replays_the_cross_language_fixture() {
             );
         }
     };
-    let check = |est: &Estimator, case: &Value, tol: f64, label: &str| {
+    let check = |est: &Estimator, case: &Value, tol: f64, label: &str, evaluate: MatrixRef<'_>| {
         let caps = est.capabilities().unwrap();
         assert_eq!(
             case.get("predict").is_some(),
@@ -616,14 +624,14 @@ fn replays_the_cross_language_fixture() {
         );
         if let Some(expected) = case.get("predict") {
             close(
-                &est.predict(&ctx, xtest).unwrap().data,
+                &est.predict(&ctx, evaluate).unwrap().data,
                 &floats(expected),
                 tol,
                 label,
             );
         } else {
             assert_eq!(
-                est.predict(&ctx, xtest).unwrap_err().kind,
+                est.predict(&ctx, evaluate).unwrap_err().kind,
                 ErrorKind::Unsupported
             );
         }
@@ -634,7 +642,7 @@ fn replays_the_cross_language_fixture() {
         );
         if let Some(expected) = case.get("transform") {
             close(
-                &est.transform(&ctx, xtest).unwrap().data,
+                &est.transform(&ctx, evaluate).unwrap().data,
                 &floats(expected),
                 tol,
                 label,
@@ -646,7 +654,7 @@ fn replays_the_cross_language_fixture() {
         if let Some(expected) = case.get("mask") {
             let mask: Vec<bool> = ints(expected).into_iter().map(|v| v == 1).collect();
             assert_eq!(
-                est.apply_mask(&ctx, xtest, Some(y_test.view())).unwrap(),
+                est.apply_mask(&ctx, evaluate, Some(y_test.view())).unwrap(),
                 mask,
                 "{label} mask"
             );
@@ -654,25 +662,25 @@ fn replays_the_cross_language_fixture() {
         if let Some(expected) = case.get("classes") {
             assert_eq!(est.classes().unwrap(), ints(expected), "{label}");
             assert_eq!(
-                est.predict_labels(&ctx, xtest).unwrap(),
+                est.predict_labels(&ctx, evaluate).unwrap(),
                 ints(&case["predict_labels"]),
                 "{label}"
             );
             close(
-                &est.decision_function(&ctx, xtest).unwrap().data,
+                &est.decision_function(&ctx, evaluate).unwrap().data,
                 &floats(&case["decision_function"]),
                 tol,
                 label,
             );
             match case.get("predict_proba") {
                 Some(expected) => close(
-                    &est.predict_proba(&ctx, xtest).unwrap().data,
+                    &est.predict_proba(&ctx, evaluate).unwrap().data,
                     &floats(expected),
                     tol,
                     label,
                 ),
                 None => assert_eq!(
-                    est.predict_proba(&ctx, xtest).unwrap_err().kind,
+                    est.predict_proba(&ctx, evaluate).unwrap_err().kind,
                     ErrorKind::Unsupported,
                     "{label} must not define probabilities"
                 ),
@@ -683,17 +691,27 @@ fn replays_the_cross_language_fixture() {
     let mut imported = 0;
     for case in cases {
         let method_id = case["method_id"].as_str().unwrap();
-        let params = params_for(&ctx, method_id, &case["params"]);
+        let control = &refits[method_id];
+        let params = params_for(
+            &ctx,
+            method_id,
+            control.get("params").unwrap_or(&case["params"]),
+        );
         let mut fitted = Estimator::new(&ctx, method_id, Some(&params)).unwrap();
-        let response = case
-            .get("y")
-            .map(|name| Dense::new(&fx[name.as_str().unwrap()]));
+        let train = control.get("x_train").map(Dense::new);
+        let evaluate = control.get("x_test").map(Dense::new);
+        let x_fit = train.as_ref().map_or(xt, Dense::view);
+        let x_eval = evaluate.as_ref().map_or(xtest, Dense::view);
+        let response = control.get("y_train").map(Dense::new).or_else(|| {
+            case.get("y")
+                .map(|name| Dense::new(&fx[name.as_str().unwrap()]))
+        });
         let base = if case.get("classes").is_some() {
-            FitInputs::new(xt).labels(&labels)
+            FitInputs::new(x_fit).labels(&labels)
         } else if let Some(response) = &response {
-            FitInputs::new(xt).y(response.view())
+            FitInputs::new(x_fit).y(response.view())
         } else {
-            FitInputs::new(xt).y(y_train.view())
+            FitInputs::new(x_fit).y(y_train.view())
         };
         fitted
             .fit(&ctx, &extra.add(base, &case["fit_inputs"]))
@@ -709,10 +727,21 @@ fn replays_the_cross_language_fixture() {
             with_literal["predict"] = serde_json::json!(MBPLS_FRESH_CANONICAL_PREDICT);
             fresh_case = with_literal;
             &fresh_case
+        } else if let Some(predict) = control.get("predict") {
+            let mut with_literal = case.clone();
+            with_literal["predict"] = predict.clone();
+            fresh_case = with_literal;
+            &fresh_case
         } else {
             case
         };
-        check(&fitted, fresh, 1e-9, &format!("{method_id} Rust fit"));
+        check(
+            &fitted,
+            fresh,
+            1e-9,
+            &format!("{method_id} Rust fit"),
+            x_eval,
+        );
 
         let Some(encoded) = case["n4me_base64"].as_str() else {
             if fresh_path.is_some() {
@@ -723,7 +752,7 @@ fn replays_the_cross_language_fixture() {
         let payload = STANDARD.decode(encoded).unwrap();
         let est = Estimator::from_n4me(&ctx, &payload).unwrap();
         assert_eq!(est.method_id().unwrap(), method_id);
-        check(&est, case, REPLAY_TOL, method_id);
+        check(&est, case, REPLAY_TOL, method_id, xtest);
         let reexported = est.to_n4me(&ctx, true).unwrap();
         if fresh_path.is_some() {
             assert!(payload == reexported, "{method_id} changed on re-export");

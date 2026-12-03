@@ -1,0 +1,56 @@
+{
+  "aom_pop.pop_pls": {
+    "reference": "Paired-validation CPU generic role fit with the immutable estimator_roles_n4me.json operands and parameters on libn4m 1.6.0+abi.2.25.0, Git 4aecf844db42f0674bb1c1e1f7bcb4cd973d7809. Same-engine transport check; independent POP scientific qualification is separate.",
+    "predict": [0.3235688109838726, 1.9590972773695354, -1.112161987138823, -3.2717789390010266, 1.8414220850946186, -2.573852692994513, 0.10272728106075246, 2.5173157351104782, 0.41505399838079926, 1.3898077249533614, 1.86543203672406, 0.24612010419739128]
+  },
+  "models.multiblock.o2pls": {
+    "reference": "Balanced four-column orthogonal sign design, two joint directions, zero orthogonal components. The exact four-target map is (x0, 2*x1, x0+x1, x0-x1), including held-out probes outside training bounds.",
+    "params": {"n_predictive": 2, "n_x_orthogonal": 0, "n_y_orthogonal": 0},
+    "x_train": [
+      [-1, -1, -1, -1],
+      [1, -1, -1, -1],
+      [-1, 1, -1, -1],
+      [1, 1, -1, -1],
+      [-1, -1, 1, -1],
+      [1, -1, 1, -1],
+      [-1, 1, 1, -1],
+      [1, 1, 1, -1],
+      [-1, -1, -1, 1],
+      [1, -1, -1, 1],
+      [-1, 1, -1, 1],
+      [1, 1, -1, 1],
+      [-1, -1, 1, 1],
+      [1, -1, 1, 1],
+      [-1, 1, 1, 1],
+      [1, 1, 1, 1]
+    ],
+    "y_train": [
+      [-1, -2, -2, 0],
+      [1, -2, 0, 2],
+      [-1, 2, 0, -2],
+      [1, 2, 2, 0],
+      [-1, -2, -2, 0],
+      [1, -2, 0, 2],
+      [-1, 2, 0, -2],
+      [1, 2, 2, 0],
+      [-1, -2, -2, 0],
+      [1, -2, 0, 2],
+      [-1, 2, 0, -2],
+      [1, 2, 2, 0],
+      [-1, -2, -2, 0],
+      [1, -2, 0, 2],
+      [-1, 2, 0, -2],
+      [1, 2, 2, 0]
+    ],
+    "x_test": [
+      [0.25, -2, 7, -4],
+      [2, 1, -1, 0.25],
+      [-3, 4, 9, 10]
+    ],
+    "predict": [
+      [0.25, -4, -1.75, 2.25],
+      [2, 2, 3, 1],
+      [-3, 8, 1, -7]
+    ]
+  }
+}

@@ -17,6 +17,11 @@ const freshFixture = process.env.N4M_ROLE_FIXTURE;
 const fixture = JSON.parse(readFileSync(freshFixture ??
     new URL("../../../parity/fixtures/estimator_roles_n4me.json", import.meta.url), "utf-8"));
 
+// Imported states keep their original, release-specific behavior. Refit controls
+// for corrected algorithms are targeted independently of their archived state.
+const refits = freshFixture ? {} : JSON.parse(readFileSync(
+    new URL("../../../parity/fixtures/estimator_roles_refits.json", import.meta.url), "utf-8"));
+
 const matrix = (rows) => ({
     data: Float64Array.from(rows.flat()), rows: rows.length, cols: rows[0].length,
 });
@@ -134,12 +139,16 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
         est.dispose();
     }
 
-    const target = c.y ? matrix(fixture[c.y]) : c.classes ? fixture.labels_train : yTrain;
-    const fitted = new Cls(c.params).fit(xTrain, target, inputsFor(c.fit_inputs));
+    const control = refits[c.method_id];
+    const fitTrain = control?.x_train ? matrix(control.x_train) : xTrain;
+    const fitEval = control?.x_test ? matrix(control.x_test) : xTest;
+    const target = control?.y_train ? matrix(control.y_train)
+        : c.y ? matrix(fixture[c.y]) : c.classes ? fixture.labels_train : yTrain;
+    const fitted = new Cls(control?.params ?? c.params).fit(fitTrain, target, inputsFor(c.fit_inputs));
     try {
         if (c.classes) checkClassifier(fitted, c, 1e-9, `${c.method_id} JS fit`);
         checkMask(fitted, c, `${c.method_id} JS fit`);
-        let expectedPredict = c.predict?.flat();
+        let expectedPredict = (control?.predict ?? c.predict)?.flat();
         if (!freshFixture && c.method_id === "models.multiblock.mb_pls") {
             // c.predict is the LEGACY historical MBPLS expectation, kept for the old N4ME
             // replay above. A fresh generic fit is the canonical scale_x = 0 configuration;
@@ -151,7 +160,7 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
                 fixture.blocks);
             expectedPredict = n4m.predictModel(reference, xTest).data;
         }
-        if (c.predict) close(fitted.predict(xTest).data, expectedPredict, 1e-9, `${c.method_id} JS fit`);
+        if (c.predict) close(fitted.predict(fitEval).data, expectedPredict, 1e-9, `${c.method_id} JS fit`);
         if (c.selected_indices) {
             assert.deepEqual(fitted.selectedIndices(), c.selected_indices, `${c.method_id} JS fit`);
         }

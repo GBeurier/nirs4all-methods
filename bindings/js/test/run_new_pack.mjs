@@ -46,21 +46,22 @@ ok(finite(ecr.coefficients), 'ECR coefficients finite')
 const ecrPred = n4m.predictModel(ecr, X)
 ok(finite(ecrPred.data) && corr(ecrPred.data) > 0.8, `ECR predictions correlate (r=${corr(ecrPred.data).toFixed(3)})`)
 
-// Canonical OmicsPLS requires a genuinely multivariate Y for two predictive
-// and one Y-orthogonal component; a one-column regression is not this case.
-const YmultiData = new Float64Array(n * 3)
+// Two predictive and one Y-orthogonal direction need a target block with
+// residual variation after the three-direction bootstrap. Four independent
+// targets exercise that path without relying on numerical null directions.
+const q = 4
+const YmultiData = new Float64Array(n * q)
 for (let i = 0; i < n; i++) {
-  YmultiData[3 * i] = Yd[i]
-  YmultiData[3 * i + 1] = 0.3 + 0.5 * Xd[i * p + 2] - 0.2 * Xd[i * p + 6]
-  YmultiData[3 * i + 2] = -0.7 + 0.4 * Xd[i * p + 3] + 0.6 * Xd[i * p + 9]
+  YmultiData[q * i] = Yd[i]
+  YmultiData[q * i + 1] = 0.3 + 0.5 * Xd[i * p + 2] - 0.2 * Xd[i * p + 6]
+  YmultiData[q * i + 2] = -0.7 + 0.4 * Xd[i * p + 3] + 0.6 * Xd[i * p + 9]
+  YmultiData[q * i + 3] = 0.2 - 0.6 * Xd[i * p + 7] + 0.4 * Xd[i * p + 11]
 }
-const o2 = n4m.fitModel('O2PLS', X, { data: YmultiData, rows: n, cols: 3 }, 2, [2, 1, 1])
+const o2 = n4m.fitModel('O2PLS', X, { data: YmultiData, rows: n, cols: q }, 2, [2, 1, 1])
 ok(finite(o2.coefficients), 'O2PLS coefficients finite')
 const o2Pred = n4m.predictModel(o2, X)
-// OmicsPLS estimates joint structure rather than optimising first-target
-// regression accuracy. This smoke only guards against a degenerate output;
-// the native O2PLS parity test checks its numerical contract directly.
-const o2FirstTarget = Array.from({ length: n }, (_, i) => o2Pred.data[3 * i])
+// The native O2PLS parity test checks its numerical contract directly.
+const o2FirstTarget = Array.from({ length: n }, (_, i) => o2Pred.data[q * i])
 ok(finite(o2Pred.data) && corr(o2FirstTarget) > 0.1, `O2PLS predictions are nondegenerate (r=${corr(o2FirstTarget).toFixed(3)})`)
 
 // MB-PLS must preserve the declared block partition. This fixture is the
