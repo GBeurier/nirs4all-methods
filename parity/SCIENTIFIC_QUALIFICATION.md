@@ -38,6 +38,17 @@ executed `runs`. Each run carries the `mode`, `role`, resolved `runtime`,
 runtime and implementation versions. Optional `metrics` and per-case
 `comparisons` come from the measurement producer.
 
+For JavaScript model roles, the SDK launcher executes the planned alternatives
+on one materialized case and emits detailed held-out predictions. A language
+driver for another SDK can produce the same results structure.
+
+```sh
+node benchmarks/cross_binding/run_pipeline_qualification.mjs \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --methods-sdk "$N4M_WASM_MODULE" \
+  --plan planned-recipes.json --dataset input.json \
+  --method models.pls.pls_regression --scenario tall-synthetic > measured-runs.json
+```
+
 Collect the results with Node.js and the Core SDK module for the selected
 test cohort. Core verifies the archived members on read-back. The index
 includes both execution modes and links the SDK results to their archives.

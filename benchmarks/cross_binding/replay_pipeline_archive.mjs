@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { sdkPredictions } from "./sdk_pipeline_prediction.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -63,15 +64,6 @@ async function readEvidence(path) {
   }
 }
 
-function matrix(partition) {
-  const { x, sample_ids: ids, feature_names: featureNames } = partition;
-  requireEvidence(x.length === ids.length && new Set(ids).size === ids.length
-    && featureNames.length > 0 && x.every(row => row.length === featureNames.length
-      && row.every(Number.isFinite)),
-  "Archived input rows, feature names or sample IDs are invalid.");
-  return { X: x, rows: x.length, cols: featureNames.length, featureNames };
-}
-
 function compare(ids, values, evidence) {
   const outputs = evidence.result.outputs;
   requireEvidence(outputs.length === 1 && outputs[0].name === "prediction",
@@ -97,43 +89,25 @@ for (const reference of references) {
   requireEvidence(reference.datasetSha256 === archived.datasetSha256,
     "The compared archive does not contain the exact same input data.");
 }
-const { language, ...recipe } = archived.recipe;
-requireEvidence(language === "JavaScript",
-  "This replay executes JavaScript SDK recipes. Import or convert other languages explicitly.");
 const { fit, evaluate } = archived.dataset;
-const fitInput = matrix(fit);
-const evaluation = matrix(evaluate);
-const fittedIds = new Set(fit.sample_ids);
-requireEvidence(evaluate.sample_ids.every(id => !fittedIds.has(id)),
-  "Held-out sample IDs overlap the fit partition.");
-requireEvidence(fit.y.length === fitInput.rows && fit.y.every(Number.isFinite),
-  "Expected one finite training target per fit sample.");
-
-const pipeline = await N4mRolePipeline.fit({ ...recipe }, { ...fitInput, y: fit.y }, { methods });
-try {
-  const prediction = pipeline.predict(evaluation);
-  requireEvidence(prediction.rows === evaluation.rows && prediction.cols === 1,
-    "The replay profile requires one prediction per held-out sample.");
-  const comparisons = [archived, ...references].map(evidence => ({
-    archiveSha256: evidence.sha256,
-    role: evidence.run.role,
-    ...compare(evaluate.sample_ids, prediction.data, evidence),
-  }));
-  console.log(JSON.stringify({
-    mode: "in-n4a",
-    operation: "refit and predict",
-    method: archived.run.method,
-    scenario: archived.run.scenario,
-    sourceArchiveSha256: archived.sha256,
-    datasetSha256: archived.datasetSha256,
-    runtime: { node: process.version, n4m: methods.version() },
-    fitRows: fitInput.rows,
-    sampleIds: evaluate.sample_ids,
-    predictions: Array.from(prediction.data),
-    tolerance,
-    comparisons,
-  }, null, 2));
-  process.exitCode = Number(comparisons.some(comparison => !comparison.passed));
-} finally {
-  pipeline.dispose();
-}
+const predictions = await sdkPredictions(N4mRolePipeline, methods, archived.recipe, archived.dataset);
+const comparisons = [archived, ...references].map(evidence => ({
+  archiveSha256: evidence.sha256,
+  role: evidence.run.role,
+  ...compare(evaluate.sample_ids, predictions, evidence),
+}));
+console.log(JSON.stringify({
+  mode: "in-n4a",
+  operation: "refit and predict",
+  method: archived.run.method,
+  scenario: archived.run.scenario,
+  sourceArchiveSha256: archived.sha256,
+  datasetSha256: archived.datasetSha256,
+  runtime: { node: process.version, n4m: methods.version() },
+  fitRows: fit.x.length,
+  sampleIds: evaluate.sample_ids,
+  predictions,
+  tolerance,
+  comparisons,
+}, null, 2));
+process.exitCode = Number(comparisons.some(comparison => !comparison.passed));
