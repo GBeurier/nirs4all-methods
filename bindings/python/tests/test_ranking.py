@@ -151,6 +151,30 @@ def test_relative_gain_variance_units_and_dl_reference():
     json.dumps(meta, allow_nan=False)
 
 
+@pytest.mark.parametrize("count", [7, 37, 128])
+@pytest.mark.parametrize("distribution", ["normal", "student"])
+def test_relative_gain_against_statsmodels(count, distribution):
+    statsmodels = pytest.importorskip("statsmodels")
+    meta = pytest.importorskip("statsmodels.stats.meta_analysis")
+    assert statsmodels.__version__ == "0.14.6"
+    rng = np.random.default_rng(763)
+    baseline = np.exp(rng.uniform(-14, 14, size=count))
+    sample = rng.normal(size=count) if distribution == "normal" else rng.standard_t(3, size=count)
+    candidate = baseline * np.exp(0.45 * sample)
+    variances = np.exp(rng.uniform(-8, -5, size=count))
+    gains = (baseline - candidate) / baseline
+    expected = meta.combine_effects(gains, variances, method_re="dl")
+    assert expected.tau2 > 0
+    measured = ranking.paired_relative_gain(baseline, candidate, variances=variances)
+    np.testing.assert_allclose(
+        [measured[key] for key in ("mean_gain", "sample_sd", "pooled_gain", "standard_error",
+                                  "tau_squared", "q", "i_squared")],
+        [gains.mean(), gains.std(ddof=1), expected.mean_effect_re, expected.sd_eff_w_re,
+         expected.tau2, expected.q, expected.i2],
+        rtol=1e-12, atol=1e-14,
+    )
+
+
 def test_relative_gain_preserves_near_equal_large_positive_losses():
     baseline = np.float64(1e308)
     candidate = np.nextafter(baseline, 0)

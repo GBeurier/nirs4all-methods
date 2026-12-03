@@ -21,6 +21,14 @@ parity:
   references: []
   tolerances: []
   profiles:
+    - id: "statsmodels_dl_live_v1"
+      operation: "score"
+      kind: "independent_reference"
+      reference: "Python statsmodels 0.14.6 combine_effects(method_re='dl') on precomputed paired loss gains."
+      scenario: "Normal and Student-t loss ratios at 7, 37 and 128 pairs, with baseline losses spanning twelve orders of magnitude and heterogeneous known variances."
+      output: "Mean, sample SD, inverse-variance pooled gain, standard error, tau squared, Q and I squared."
+      metric: "Elementwise absolute tolerance 1e-14 plus relative tolerance 1e-12 for all seven outputs."
+      test: "bindings/python/tests/test_ranking.py:test_relative_gain_against_statsmodels"
     - id: "numerical_witness_v1"
       operation: "score"
       kind: "analytic_witness"
