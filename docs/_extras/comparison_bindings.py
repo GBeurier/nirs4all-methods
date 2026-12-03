@@ -70,7 +70,7 @@ def add_binding_evidence(view, receipt):
             "status": "pass" if all(row["status"] == "pass" for row in variants) else "fail",
             "native": {"name": "Methods portable via Python", "language": "Python",
                        "version": versions["python"].get("package_version") or receipt["native"]["version"],
-                       "status": baseline["status"], "primaryBinding": True},
+                       "status": baseline["status"], "primaryBinding": True, "bindingRoute": "python"},
             "basisNote": "Each host processes the same fixture as the portable Methods build, through the actual binding.",
             "variants": variants,
         })

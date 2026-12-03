@@ -140,6 +140,7 @@ def _receipt(cell):
     if native_test:
         scenario["native"] = row
     else:
+        row["bindingRoute"] = "python"
         scenario["variants"].append(row)
     if reference := scientific_reference(cell):
         if cell["status"] in {"fail", "missing_or_failed"}:
@@ -182,6 +183,8 @@ def _witness_scenarios(cell, method):
                 "implementationType": "binding", "primaryBinding": True, "status": status,
                 "note": " · ".join(filter(None, (test, result.get("reason")))),
             }
+            if not native_probe:
+                row["bindingRoute"] = "python"
             field = "reference" if formal else "diagnostic"
             row[f"{field}Check"] = check_outcome(status) if formal else "informational"
             row[f"{field}Delta"] = {"value": metric["value"], "metric": metric["name"],
@@ -207,7 +210,8 @@ def _witness_scenarios(cell, method):
                   and not is_owner_reference(witness["name"]))
         row = {
             "name": "Methods Python · witness verdict", "language": "Python",
-            "implementationType": "binding", "primaryBinding": True, "status": cell["status"],
+            "implementationType": "binding", "bindingRoute": "python",
+            "primaryBinding": True, "status": cell["status"],
             "note": " · ".join(cell.get("failures", [])) or cell["test"]["path"],
         }
         if formal:
