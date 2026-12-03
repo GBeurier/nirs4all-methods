@@ -299,7 +299,8 @@ def stage_predictions(source, stage, catalog, sdk, node):
 def stage_local_timings(stage, catalog, machine, sdk, node, executor):
     """Project full SDK call times with explicitly supplied local host provenance."""
     def measure(job):
-        method, case, role, row = job
+        method, case, role, scenario = job
+        row = scenario[role]
         relative = Path(case[role])
         if relative.is_absolute() or ".." in relative.parts or relative.parts[0] != method:
             raise ValueError(f"Invalid timing archive path for {method}/{case['id']}")
@@ -309,19 +310,22 @@ def stage_local_timings(stage, catalog, machine, sdk, node, executor):
         runtime = run["runtime"]
         elapsed, scope = runtime.get("elapsed_ms"), runtime.get("timing_scope")
         if isinstance(elapsed, (int, float)) and math.isfinite(elapsed) and elapsed > 0 and scope:
-            return row, {"milliseconds": elapsed, "timingScope": scope, "statistic": "single run",
-                         "samples": 1, "timingComparable": False}
-        return row, {}
+            return scenario, row, {"milliseconds": elapsed, "timingScope": scope, "statistic": "single run",
+                                   "samples": 1, "timingComparable": False}
+        return scenario, row, {}
 
-    for method, entry in catalog.items():
-        cases = {case["id"]: case for case in entry["cases"]}
-        for scenario in entry["scenarios"]:
-            case = cases[scenario["id"]]
-            jobs = ((method, case, role, scenario[role]) for role in ("reference", "native"))
-            for row, timing in executor.map(measure, jobs):
-                if timing:
-                    row.update(timing)
-                    scenario["hardware"] = {"source": "local", "cpu": machine}
+    def jobs():
+        for method, entry in catalog.items():
+            cases = {case["id"]: case for case in entry["cases"]}
+            for scenario in entry["scenarios"]:
+                for role in ("reference", "native"):
+                    if scenario[role].get("milliseconds") is None:
+                        yield method, cases[scenario["id"]], role, scenario
+
+    for scenario, row, timing in executor.map(measure, jobs()):
+        if timing:
+            row.update(timing)
+            scenario["hardware"] = {"source": "local", "cpu": machine}
 
 
 def main():
