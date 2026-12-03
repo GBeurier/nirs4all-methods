@@ -46,6 +46,26 @@ the outputs, the comparison tolerance, and the wrong-width C ABI refusal.
 The JSON receipt identifies the loaded library and probe by SHA-256. The
 runner exits with status 1 when a cell fails its comparison or refusal check.
 
+## Registry feature-selection profiles
+
+Use the same Linux build and an R environment with `pls` 2.8-5. The campaign
+compares exact feature masks from selected column indices on two calibration
+designs. The reference fits with the same three contiguous folds for CV
+selectors and the same specified random draws for stochastic selectors.
+The supervised interval scan calls `n4m_feature_selection_interval_select`.
+
+```bash
+N4M_R_ENV="$REFERENCE_R" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  .venv/bin/python -m benchmarks.cross_binding.qualify_registry_selectors \
+  --library build/dev-release/cpp/src/libn4m.so --out /tmp/qualified-registry-selectors
+```
+
+The receipt identifies each reference implementation and selection variant.
+Supply the receipt and its content-addressed arrays to
+`verify_release_evidence` to replay the masks. The verifier accepts
+`--native-library` to tie a scoped run to its local probe and library while
+the full release receipts are still pending.
+
 ## Axis-aware SDK qualification
 
 Run the linear resampling profile from the Methods checkout. Supply an

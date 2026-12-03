@@ -3,7 +3,9 @@
 #include <n4m/decomposition.h>
 #include <n4m/domain_adaptation.h>
 #include <n4m/estimator.h>
+#include <n4m/feature_selection.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <dlfcn.h>
@@ -236,6 +238,106 @@ void run_encoder(Matrix& train, Matrix& evaluation, std::size_t parameter_count)
     write_result(output, started);
 }
 
+void write_column_mask(const int64_t* indices, int64_t count, int64_t columns,
+                       std::chrono::steady_clock::time_point started) {
+    if (count < 1 || count > columns) {
+        throw std::runtime_error("Invalid selected column count");
+    }
+    Matrix mask{1, columns, std::vector<double>(static_cast<std::size_t>(columns), 0.0)};
+    for (int64_t position = 0; position < count; ++position) {
+        const auto index = indices[position];
+        if (index < 0 || index >= columns || mask.values[static_cast<std::size_t>(index)] != 0.0) {
+            throw std::runtime_error("Invalid selected column index");
+        }
+        mask.values[static_cast<std::size_t>(index)] = 1.0;
+    }
+    write_result(mask, started);
+}
+void write_selection(n4m_estimator_t* estimator, int64_t columns,
+                     std::chrono::steady_clock::time_point started) {
+    int64_t count = 0;
+    check(n4m_estimator_selected_indices(estimator, nullptr, 0, &count),
+          "n4m_estimator_selected_indices(count)");
+    if (count < 1 || count > columns) {
+        throw std::runtime_error("Invalid selected column count");
+    }
+    std::vector<int64_t> indices(static_cast<std::size_t>(count), -1);
+    int64_t required = 0;
+    const auto refusal = n4m_estimator_selected_indices(estimator, indices.data(), count - 1,
+                                                        &required);
+    if (refusal != N4M_ERR_INVALID_ARGUMENT || required != count ||
+        !std::all_of(indices.begin(), indices.end(), [](int64_t value) { return value == -1; })) {
+        throw std::runtime_error("Selection did not reject short index storage");
+    }
+    check(n4m_estimator_selected_indices(estimator, indices.data(), count, &count),
+          "n4m_estimator_selected_indices");
+    write_column_mask(indices.data(), count, columns, started);
+}
+
+void run_interval_selection(n4m_context_t* context, Matrix& train, Matrix& targets,
+                            std::size_t parameter_count) {
+    if (parameter_count != 3 || read<std::string>() != "n_components") {
+        throw Unsupported("Expected the supervised interval-scan parameters");
+    }
+    const auto components = read<int32_t>();
+    if (read<std::string>() != "interval_width") {
+        throw Unsupported("Expected interval_width");
+    }
+    const auto width = read<int32_t>();
+    if (read<std::string>() != "interval_step") {
+        throw Unsupported("Expected interval_step");
+    }
+    const auto step = read<int32_t>();
+    if (read<std::size_t>() != 0 || read<std::size_t>() != 0) {
+        throw Unsupported("Interval selection accepts continuous targets");
+    }
+    const auto fold_ids = read_vector<int64_t>(read<std::size_t>());
+    if (fold_ids.size() != static_cast<std::size_t>(train.rows)) {
+        throw Unsupported("Expected a fold ID for each calibration row");
+    }
+
+    auto x = train.view();
+    auto y = targets.view();
+    const auto started = std::chrono::steady_clock::now();
+    n4m_config_t* raw_config = nullptr;
+    check(n4m_config_create(&raw_config), "n4m_config_create");
+    const std::unique_ptr<n4m_config_t, decltype(&n4m_config_destroy)> config(
+        raw_config, n4m_config_destroy);
+    check(n4m_config_set_solver(config.get(), N4M_SOLVER_SIMPLS), "set SIMPLS solver");
+    check(n4m_config_set_n_components(config.get(), components), "set component count");
+    check(n4m_config_set_scale_x(config.get(), 0), "set X scale");
+    check(n4m_config_set_scale_y(config.get(), 0), "set Y scale");
+
+    n4m_validation_plan_t* raw_plan = nullptr;
+    check(n4m_validation_plan_create(&raw_plan), "n4m_validation_plan_create");
+    const std::unique_ptr<n4m_validation_plan_t, decltype(&n4m_validation_plan_destroy)> plan(
+        raw_plan, n4m_validation_plan_destroy);
+    check(n4m_validation_plan_set_n_samples(plan.get(), train.rows), "set plan sample count");
+    for (int64_t fold = 0; fold < 3; ++fold) {
+        std::vector<int64_t> calibration;
+        std::vector<int64_t> validation;
+        for (int64_t row = 0; row < train.rows; ++row) {
+            (fold_ids[static_cast<std::size_t>(row)] == fold ? validation : calibration)
+                .push_back(row);
+        }
+        check(n4m_validation_plan_add_fold(
+                  plan.get(), calibration.data(), static_cast<int64_t>(calibration.size()),
+                  validation.data(), static_cast<int64_t>(validation.size())),
+              "n4m_validation_plan_add_fold");
+    }
+    n4m_method_result_t* raw_result = nullptr;
+    check(n4m_feature_selection_interval_select(context, config.get(), &x, &y, plan.get(),
+                                                width, step, &raw_result),
+          "n4m_feature_selection_interval_select", context);
+    const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)> result(
+        raw_result, n4m_method_result_destroy);
+    const int64_t* indices = nullptr;
+    int64_t count = 0;
+    check(n4m_method_result_get_int64_vector(result.get(), "selected_indices", &indices, &count),
+          "n4m_method_result_get_int64_vector(selected_indices)");
+    write_column_mask(indices, count, train.cols, started);
+}
+
 using MatrixOperation = decltype(&n4m_estimator_transform);
 
 struct Operation {
@@ -257,6 +359,9 @@ Operation operation_for(const std::string& role) {
     }
     if (role == "predict_proba") {
         return {N4M_CAP_PREDICT_PROBA, n4m_estimator_predict_proba, "n4m_estimator_predict_proba"};
+    }
+    if (role == "selected_indices") {
+        return {N4M_CAP_SELECTED_INDICES, nullptr, "n4m_estimator_selected_indices"};
     }
     throw Unsupported("Unknown estimator role " + role);
 }
@@ -298,7 +403,10 @@ void run(const char* method_id, int threads, const std::string& role) {
     n4m_method_info_v1_t method{};
     method.struct_size = sizeof(method);
     check(n4m_method_info_v1(method_index, &method), "n4m_method_info_v1");
-    if (!(method.capabilities & operation.capability) || (output_axis && role != "transform")) {
+    const bool interval_scan =
+        role == "selected_indices" && std::string(method_id) == "selection.interval";
+    if ((!interval_scan && !(method.capabilities & operation.capability)) ||
+        (output_axis && role != "transform")) {
         throw Unsupported(std::string("Method has no generic capability for ") + role);
     }
 
@@ -316,6 +424,10 @@ void run(const char* method_id, int threads, const std::string& role) {
             throw std::runtime_error("Context thread count differs from the requested value");
         }
     }
+    if (interval_scan) {
+        run_interval_selection(context.get(), train, targets, parameter_count);
+        return;
+    }
     n4m_params_t* raw_params = nullptr;
     check(n4m_params_create(context.get(), method_index, &raw_params), "n4m_params_create",
           context.get());
@@ -330,6 +442,9 @@ void run(const char* method_id, int threads, const std::string& role) {
     const auto sample_weights = role == "transform"
                                     ? std::vector<double>{}
                                     : read_vector<double>(read<std::size_t>());
+    const auto fold_ids = role == "selected_indices"
+                              ? read_vector<int64_t>(read<std::size_t>())
+                              : std::vector<int64_t>{};
     check(n4m_params_validate(context.get(), params.get()), "n4m_params_validate", context.get());
 
     auto train_view = train.view();
@@ -347,6 +462,8 @@ void run(const char* method_id, int threads, const std::string& role) {
     fit.n_sample_weight = static_cast<int64_t>(sample_weights.size());
     fit.axis = axis.empty() ? nullptr : axis.data();
     fit.n_axis = static_cast<int64_t>(axis.size());
+    fit.fold_ids = fold_ids.empty() ? nullptr : fold_ids.data();
+    fit.n_fold_ids = static_cast<int64_t>(fold_ids.size());
 
     const auto started = std::chrono::steady_clock::now();
     n4m_estimator_t* raw_estimator = nullptr;
@@ -356,6 +473,10 @@ void run(const char* method_id, int threads, const std::string& role) {
         raw_estimator, n4m_estimator_destroy);
     check(n4m_estimator_fit(context.get(), estimator.get(), &fit), "n4m_estimator_fit",
           context.get());
+    if (role == "selected_indices") {
+        write_selection(estimator.get(), train.cols, started);
+        return;
+    }
     int64_t columns = 0;
     if (role == "transform") {
         check(n4m_estimator_transform_cols(estimator.get(), &columns),

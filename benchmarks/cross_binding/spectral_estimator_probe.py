@@ -83,7 +83,7 @@ def probe_transform(
     method: str,
     parameters: dict,
     train: np.ndarray,
-    evaluation: np.ndarray,
+    evaluation: np.ndarray | None,
     target: np.ndarray | None,
     axis: np.ndarray | None,
     output_axis: bool,
@@ -95,6 +95,7 @@ def probe_transform(
     role: str = "transform",
     labels: np.ndarray | None = None,
     sample_weights: np.ndarray | None = None,
+    fold_ids: np.ndarray | None = None,
 ) -> tuple[np.ndarray | tuple[np.ndarray, np.ndarray], float]:
     """Return native outputs and elapsed milliseconds measured inside the process."""
     axis_values = () if axis is None else axis
@@ -118,11 +119,20 @@ def probe_transform(
     if role != "transform":
         if threads is None:
             raise ValueError("Specify the context thread count for a prediction role")
-        for values in (labels, sample_weights):
+        fit_vectors = (labels, sample_weights)
+        if role == "selected_indices":
+            fit_vectors = (*fit_vectors, fold_ids)
+        elif fold_ids is not None:
+            raise UnsupportedProfile(
+                "The probe accepts fold IDs for selected-index profiles"
+            )
+        for values in fit_vectors:
             encoded = [] if values is None else list(map(_scalar, values))
             lines.append(" ".join([str(len(encoded)), *encoded]))
-    elif labels is not None or sample_weights is not None:
-        raise UnsupportedProfile("The transform protocol excludes labels and weights")
+    elif labels is not None or sample_weights is not None or fold_ids is not None:
+        raise UnsupportedProfile(
+            "The transform protocol excludes labels, weights and fold IDs"
+        )
     if threads is not None:
         command.append(str(threads))
     if role != "transform":

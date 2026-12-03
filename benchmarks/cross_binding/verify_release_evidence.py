@@ -58,6 +58,12 @@ from benchmarks.cross_binding.registry_release_evidence import (
     check_reference_inventory,
     synthetic_cells,
 )
+from benchmarks.cross_binding.registry_selector_evidence import (
+    ARTIFACT as SELECTOR_ARTIFACT,
+)
+from benchmarks.cross_binding.registry_selector_evidence import (
+    verify as verify_registry_selectors,
+)
 from benchmarks.cross_binding.registry_variant_evidence import (
     verify as verify_registry_variants,
 )
@@ -601,13 +607,17 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
         errors.append("The local portable build differs from the release prediction operands")
         local_portable, local_probe = None, None
     scoped_portable = portable or local_portable
-    if (directory / HELDOUT_ARTIFACT).is_file():
-        heldout, issues = verify_registry_predictions(directory, revision, scoped_portable, local_probe)
-        registry_checks[HELDOUT_ARTIFACT] = heldout
-        errors.extend(f"{HELDOUT_ARTIFACT}: {issue}" for issue in issues)
-        if not issues:
-            rows = json.loads((directory / HELDOUT_ARTIFACT).read_bytes())["cells"]
-            qualified.update(row["method"] for row in rows if row["method"] in catalog)
+    for filename, verify_scoped in (
+        (HELDOUT_ARTIFACT, verify_registry_predictions),
+        (SELECTOR_ARTIFACT, verify_registry_selectors),
+    ):
+        if (directory / filename).is_file():
+            checked, issues = verify_scoped(directory, revision, scoped_portable, local_probe)
+            registry_checks[filename] = checked
+            errors.extend(f"{filename}: {issue}" for issue in issues)
+            if not issues:
+                rows = json.loads((directory / filename).read_bytes())["cells"]
+                qualified.update(row["method"] for row in rows if row["method"] in catalog)
     spectral_check = {}
     spectral_path = directory / "live-spectral-v1.json"
     if spectral_path.is_file() and not family_reference_check and local_build:
