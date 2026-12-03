@@ -41,7 +41,7 @@ Choose joint and orthogonal ranks within the resolved singular subspaces. The jo
 
 ### Implementation
 
-`n4m_estimators_o2pls_fit`. The joint-SVD profile uses orthogonal complement coordinates and solves score regressions directly. Strict parity uses NumPy full-basis SVD and dense least squares. CRAN OmicsPLS 2.1.0 provides a secondary comparison.
+`n4m_estimators_o2pls_fit`. The joint-SVD profile uses orthogonal complement coordinates and solves score regressions directly. New generic estimator fits use this profile, with enough columns in both blocks for the requested dimensions. Existing serialized affine estimators replay their saved coefficients. The direct C API accepts `N4M_SOLVER_NIPALS` for the older centered peel-and-fit algorithm. Strict parity uses NumPy full-basis SVD and dense least squares. CRAN OmicsPLS 2.1.0 provides a secondary comparison.
 
 ### Sources and provenance
 
@@ -52,7 +52,7 @@ Implementation in [cpp/src/core/multiblock_extensions.cpp](https://github.com/GB
 
 **C ABI (ABI 2):** [`n4m_estimators_o2pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L24). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
+**Python:** `n4m.roles.O2PLS(n_predictive=2, n_x_orthogonal=1, n_y_orthogonal=1).fit(X, Y)` fits the generic regressor. Both inputs are matrices.
 
 **R (source-verified):** [`o2pls(formula, data, n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
 

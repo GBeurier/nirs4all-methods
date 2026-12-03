@@ -498,6 +498,8 @@ std::unique_ptr<Adapter> make_affine_o2pls(const MethodSpec&) {
         return n4m_estimators_o2pls_fit(ctx, cfg, in.X, in.Y, narrow(p.get_int("n_predictive")),
                                         narrow(p.get_int("n_x_orthogonal")),
                                         narrow(p.get_int("n_y_orthogonal")), out);
+    }, [](const Params&, n4m_config_t* cfg) {
+        return n4m_config_set_solver(cfg, N4M_SOLVER_SVD);
     });
 }
 

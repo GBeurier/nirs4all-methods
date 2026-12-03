@@ -3,6 +3,7 @@
 
 import numpy as np
 import pytest
+from n4m import roles
 from pls4all import Config, Context, Pls4allError, Solver, o2pls_fit
 
 
@@ -21,6 +22,8 @@ def test_o2pls_is_invariant_to_predictor_units():
             scaled = (scale * query) @ model.matrix("coefficients")
 
     np.testing.assert_allclose(scaled, reference, rtol=1e-12, atol=1e-12)
+    role = roles.O2PLS().fit(scale * train, target)
+    np.testing.assert_allclose(role.predict(scale * query), reference, rtol=1e-12, atol=1e-12)
 
 
 def test_o2pls_refuses_an_orthogonal_count_without_residual_dimensions():

@@ -146,11 +146,15 @@ def test_fit_predict_roundtrip(cls, data):
         if cls is roles.PLSCox
         else y
     )
+    if cls is roles.O2PLS:
+        target = np.column_stack((y, 0.5 * y[:, None] + 0.1 * X[:, :3]))
     est = build(cls).fit(X, target, **fit_kwargs(cls, X_target))
     pred = est.predict(X_test)
-    assert pred.shape == (X_test.shape[0],)
+    expected_shape = (X_test.shape[0], 4) if cls is roles.O2PLS else (X_test.shape[0],)
+    assert pred.shape == expected_shape
     assert np.all(np.isfinite(pred))
-    assert np.corrcoef(pred, y_test)[0, 1] > 0.9
+    response = pred[:, 0] if cls is roles.O2PLS else pred
+    assert np.corrcoef(response, y_test)[0, 1] > 0.9
 
     payload = est.to_n4me(allow_training_rows=True)
     restored = roles.NativeEstimator.from_n4me(payload)
