@@ -28,7 +28,7 @@ function qualified = role_pipeline(fixture_path)
         end
         row = struct('method_id', item.method_id, 'operation', operation, 'status', 'pass');
         try
-            compare_case(fixture, item, operation);
+            row.operands = compare_case(fixture, item, operation);
         catch problem
             qualified = false;
             row.status = 'failure';
@@ -41,7 +41,7 @@ function qualified = role_pipeline(fixture_path)
         item = procedures{i};
         row = struct('method_id', item.method_id, 'operation', 'run', 'status', 'pass');
         try
-            compare_procedure(fixture, item);
+            row.operands = compare_procedure(fixture, item);
         catch problem
             qualified = false;
             row.status = 'failure';
@@ -63,7 +63,7 @@ function answer = has_value(item, field)
     answer = isfield(item, field) && ~isempty(item.(field));
 end
 
-function compare_case(fixture, item, operation)
+function operands = compare_case(fixture, item, operation)
     steps = {struct('method_id', item.method_id, 'params', item.params)};
     if ~strcmp(operation, 'terminal_fit')
         steps{2} = struct('method_id', 'models.regularized.ridge');
@@ -90,13 +90,15 @@ function compare_case(fixture, item, operation)
         y = fixture.(item.y);
     end
     pipeline.fit(fixture.x_train, y, aux);
-    assert_outputs(pipeline, fixture.x_test, item, operation);
+    fit = assert_outputs(pipeline, fixture.x_test, item, operation, 'fit');
     states = pipeline.exportStates(true);
     pipeline.importStates(states);
-    assert_outputs(pipeline, fixture.x_test, item, operation);
+    replay = assert_outputs(pipeline, fixture.x_test, item, operation, 'replay');
+    operands = [fit, replay];
 end
 
-function compare_procedure(fixture, item)
+function operands = compare_procedure(fixture, item)
+    operands = {};
     y = [];
     reference = [];
     aux = struct();
@@ -124,9 +126,9 @@ function compare_procedure(fixture, item)
             assert(isequal(actual.folds(fold).test(:), test), 'Testing fold indices differ');
         end
     elseif has_value(item, 'X')
-        assert_close(actual.X, item.X);
+        operands{end + 1} = assert_close(actual.X, item.X, 'augmented X');
         if has_value(item, 'Y')
-            assert_close(actual.Y, item.Y);
+            operands{end + 1} = assert_close(actual.Y, item.Y, 'augmented Y');
         end
     else
         assert(isequal(sort(fieldnames(actual)), sort(fieldnames(item.outputs))), 'Named outputs differ');
@@ -137,34 +139,43 @@ function compare_procedure(fixture, item)
             if isinteger(a)
                 assert(isequal(double(a(:)), e(:)), 'Integer-vector output differs');
             else
-                assert_close(a, e);
+                operands{end + 1} = assert_close(a, e, names{i});
             end
         end
     end
 end
 
-function assert_outputs(pipeline, x, item, operation)
+function operands = assert_outputs(pipeline, x, item, operation, stage)
+    operands = {};
     if strcmp(operation, 'intermediate_fit_transform')
-        assert_close(pipeline.transform(x), item.transform);
+        operands{end + 1} = assert_close(pipeline.transform(x), item.transform, [stage ' transform']);
     elseif has_value(item, 'predict_labels')
         assert(isequal(pipeline.predictLabels(x), int64(item.predict_labels)));
         classes = pipeline.classes();
         assert(isequal(classes(:), int64(item.classes(:))));
-        assert_close(pipeline.decisionFunction(x), item.decision_function);
+        operands{end + 1} = assert_close(pipeline.decisionFunction(x), item.decision_function, [stage ' decision']);
         if has_value(item, 'predict_proba')
-            assert_close(pipeline.predictProba(x), item.predict_proba);
+            operands{end + 1} = assert_close(pipeline.predictProba(x), item.predict_proba, [stage ' probabilities']);
         end
     elseif has_value(item, 'filtered_predict')
-        assert_close(pipeline.predict(x), item.filtered_predict);
+        operands{end + 1} = assert_close(pipeline.predict(x), item.filtered_predict, [stage ' filtered prediction']);
     else
-        assert_close(pipeline.predict(x), item.predict);
+        operands{end + 1} = assert_close(pipeline.predict(x), item.predict, [stage ' prediction']);
     end
 end
 
-function assert_close(actual, expected)
+function operand = assert_close(actual, expected, label)
     assert(isequal(size(actual), size(expected)), 'Output shapes differ');
     assert(all(isfinite(actual(:))) && all(isfinite(expected(:))), 'Output is nonfinite');
+    % Record the same row-major values as the shared fixture and other bindings.
     error_by_element = abs(actual - expected) ./ (1 + abs(expected));
-    assert(all(error_by_element(:) <= 1e-9), ...
-           'Maximum scaled absolute error %.17g exceeds 1e-9', max(error_by_element(:)));
+    maximum = max([0; error_by_element(:)]);
+    assert(maximum <= 1e-9, 'Maximum scaled absolute error %.17g exceeds 1e-9', maximum);
+    % The runtime JSON encoder may round adjacent binary64 values together.
+    % Encode their decimal representations explicitly for the report verifier.
+    decimal = @(v) sprintf('%.17g', v);
+    operand = struct('label', label, 'samples', numel(actual), 'max_scaled_error', decimal(maximum), ...
+                     'tolerance', decimal(1e-9), ...
+                     'actual', {arrayfun(decimal, reshape(actual.', [], 1), 'UniformOutput', false)}, ...
+                     'reference', {arrayfun(decimal, reshape(expected.', [], 1), 'UniformOutput', false)});
 end

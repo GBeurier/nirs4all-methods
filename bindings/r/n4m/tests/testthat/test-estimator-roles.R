@@ -23,18 +23,38 @@ hex_to_raw <- function(hex) {
   as.raw(strtoi(substring(hex, seq(1, nchar(hex), 2), seq(2, nchar(hex), 2)), 16L))
 }
 
-check_classifier <- function(est, case, tolerance) {
+check_numeric <- function(actual, expected, tolerance, method, operation, label) {
+  testthat::expect_equal(actual, expected, tolerance = tolerance, label = label)
+  destination <- Sys.getenv("N4M_ROLE_OPERANDS_R")
+  if (!nzchar(destination)) return(invisible())
+  row_major <- function(x) if (is.matrix(x)) as.vector(t(x)) else as.vector(x)
+  a <- row_major(actual)
+  e <- row_major(expected)
+  delta <- max(c(0, abs(a - e) / (1 + abs(e))))
+  testthat::expect_true(is.finite(delta) && delta <= tolerance, info = label)
+  # Keep 17 significant digits explicitly; jsonlite can coalesce adjacent doubles.
+  decimal <- function(x) sprintf("%.17g", x)
+  operand <- list(label = label, samples = length(a), max_scaled_error = decimal(delta),
+                  tolerance = decimal(tolerance), actual = as.list(decimal(a)),
+                  reference = as.list(decimal(e)))
+  record <- list(method_id = method, operation = operation, operand = operand)
+  cat(jsonlite::toJSON(record, auto_unbox = TRUE, digits = NA), "\n",
+      sep = "", file = destination, append = TRUE)
+}
+
+check_classifier <- function(est, case, tolerance, operation) {
   testthat::expect_s3_class(est, "n4m_classifier")
   testthat::expect_equal(n4m_classes(est), case$classes)
   testthat::expect_equal(predict(est, fx$x_test), case$predict_labels)
   decision <- predict(est, fx$x_test, type = "decision")
-  testthat::expect_equal(unname(decision), case$decision_function, tolerance = tolerance)
+  check_numeric(unname(decision), case$decision_function, tolerance,
+                case$method_id, operation, "decision")
   testthat::expect_identical(colnames(decision), as.character(case$classes))
   if (is.null(case$predict_proba)) {
     testthat::expect_error(predict(est, fx$x_test, type = "prob"), "unsupported")
   } else {
-    testthat::expect_equal(unname(predict(est, fx$x_test, type = "prob")), case$predict_proba,
-                           tolerance = tolerance)
+    check_numeric(unname(predict(est, fx$x_test, type = "prob")), case$predict_proba, tolerance,
+                  case$method_id, operation, "probabilities")
   }
 }
 
@@ -145,19 +165,20 @@ for (case in fx$cases) {
       est <- n4m_estimator_import(bytes)
       testthat::expect_equal(inherits(est, "n4m_regressor"), !is.null(case[["predict"]]))
       if (!is.null(case[["predict"]])) {
-        testthat::expect_equal(predict(est, fx$x_test), case[["predict"]], tolerance = replay_tol)
+        check_numeric(predict(est, fx$x_test), case[["predict"]], replay_tol,
+                      case$method_id, "replay", "prediction")
       }
       if (!is.null(case$selected_indices)) {
         testthat::expect_s3_class(est, "n4m_selector")
         testthat::expect_equal(n4m_selected_indices(est), case$selected_indices + 1)
       }
       if (!is.null(case$transform)) {
-        testthat::expect_equal(n4m_estimator_transform(est, fx$x_test), case$transform,
-                               tolerance = replay_tol)
+        check_numeric(n4m_estimator_transform(est, fx$x_test), case$transform, replay_tol,
+                      case$method_id, "replay", "transform")
       } else {
         testthat::expect_false(inherits(est, "n4m_transformer"))
       }
-      if (!is.null(case$classes)) check_classifier(est, case, replay_tol)
+      if (!is.null(case$classes)) check_classifier(est, case, replay_tol, "replay")
       if (!is.null(case$mask)) {
         testthat::expect_identical(n4m_sample_mask(est, fx$x_test, fx$y_test), case$mask == 1)
       }
@@ -199,7 +220,8 @@ for (case in fx$cases) {
             params = list(block_sizes = fx$blocks))
           expected <- predict(reference, fx$x_test)
         }
-        testthat::expect_equal(predict(fitted, fx$x_test), expected, tolerance = 1e-9)
+        check_numeric(predict(fitted, fx$x_test), expected, 1e-9,
+                      case$method_id, "fit", "prediction")
         testthat::expect_identical(predict(restored, fx$x_test), predict(fitted, fx$x_test))
       }
       if (!is.null(case$selected_indices)) {
@@ -207,11 +229,11 @@ for (case in fx$cases) {
         testthat::expect_identical(n4m_selected_indices(restored), n4m_selected_indices(fitted))
       }
       if (!is.null(case$transform)) {
-        testthat::expect_equal(n4m_estimator_transform(fitted, fx$x_test), case$transform,
-                               tolerance = 1e-9)
+        check_numeric(n4m_estimator_transform(fitted, fx$x_test), case$transform, 1e-9,
+                      case$method_id, "fit", "transform")
       }
       if (!is.null(case$classes)) {
-        check_classifier(fitted, case, 1e-9)
+        check_classifier(fitted, case, 1e-9, "fit")
         testthat::expect_identical(predict(restored, fx$x_test, type = "decision"),
                                    predict(fitted, fx$x_test, type = "decision"))
       }
@@ -269,10 +291,11 @@ for (case in fx$procedures) {
       }
       if (!is.null(case[["Y"]])) {
         out <- n4m_augment(spec, X, y, axis = axis)
-        testthat::expect_equal(out$X, case[["X"]], tolerance = replay_tol)
-        testthat::expect_equal(out$Y, case[["Y"]], tolerance = replay_tol)
+        check_numeric(out$X, case[["X"]], replay_tol, case$method_id, "run", "augmented X")
+        check_numeric(out$Y, case[["Y"]], replay_tol, case$method_id, "run", "augmented Y")
       } else if (!is.null(case[["X"]])) {
-        testthat::expect_equal(n4m_augment(spec, X, axis = axis), case[["X"]], tolerance = replay_tol)
+        check_numeric(n4m_augment(spec, X, axis = axis), case[["X"]], replay_tol,
+                      case$method_id, "run", "augmented X")
       }
       if (!is.null(case$outputs)) {
         args <- list(spec, X, y)
@@ -280,8 +303,8 @@ for (case in fx$procedures) {
         out <- do.call(n4m_run, args)
         testthat::expect_setequal(names(out), names(case$outputs))
         for (name in names(case$outputs)) {
-          testthat::expect_equal(unname(out[[name]]), case$outputs[[name]], tolerance = 1e-9,
-                                 label = name)
+          check_numeric(unname(out[[name]]), case$outputs[[name]], 1e-9,
+                        case$method_id, "run", name)
         }
       }
     })

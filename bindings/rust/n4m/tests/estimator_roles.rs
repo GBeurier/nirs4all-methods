@@ -586,6 +586,27 @@ fn replays_the_cross_language_fixture() {
             .collect::<BTreeSet<_>>()
     );
 
+    let close = |actual: &[f64], expected: &[f64], tol: f64, label: &str| {
+        close(actual, expected, tol, label);
+        if fresh_path.is_some() {
+            let maximum = actual
+                .iter()
+                .zip(expected)
+                .map(|(a, e)| (a - e).abs() / (1.0 + e.abs()))
+                .fold(0.0, f64::max);
+            println!(
+                "BINDING_ROLE_OPERAND {}",
+                serde_json::json!({
+                    "label": label,
+                    "samples": actual.len(),
+                    "max_scaled_error": maximum,
+                    "tolerance": tol,
+                    "actual": actual,
+                    "reference": expected,
+                })
+            );
+        }
+    };
     let check = |est: &Estimator, case: &Value, tol: f64, label: &str| {
         let caps = est.capabilities().unwrap();
         assert_eq!(

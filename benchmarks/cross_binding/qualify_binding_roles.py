@@ -59,20 +59,47 @@ def run_route(out: Path, name: str, command: list[str], env: dict) -> tuple[dict
     }, result.stdout
 
 
+def numeric_operand(operand: dict) -> dict:
+    return {
+        **operand,
+        "actual": list(map(float, operand["actual"])),
+        "reference": list(map(float, operand["reference"])),
+        "max_scaled_error": float(operand["max_scaled_error"]),
+        "tolerance": float(operand["tolerance"]),
+    }
+
+
 def json_lines(stdout: str) -> list[dict]:
-    return [
+    rows = [
         json.loads(line)
         for line in stdout.splitlines()
         if line.startswith('{"method_id":')
     ]
+    for row in rows:
+        if "operands" in row:
+            row["operands"] = [numeric_operand(operand) for operand in row["operands"]]
+    return rows
 
 
 def rust_lines(stdout: str) -> list[dict]:
     rows = []
+    operands = []
     for line in stdout.splitlines():
+        if line.startswith("BINDING_ROLE_OPERAND "):
+            operands.append(json.loads(line.removeprefix("BINDING_ROLE_OPERAND ")))
         if line.startswith("BINDING_ROLE_PASS "):
             _, method, operation = line.split()
-            rows.append({"method_id": method, "operation": operation, "status": "pass"})
+            rows.append(
+                {
+                    "method_id": method,
+                    "operation": operation,
+                    "status": "pass",
+                    "operands": operands,
+                }
+            )
+            operands = []
+    if operands:
+        raise ValueError("Incomplete Rust operand transcript")
     return rows
 
 
@@ -83,7 +110,12 @@ def r_results(stdout: str) -> list[dict]:
         "R procedure reproduces the Python run: ": "run",
     }
     cells = []
-    for test in json.loads(stdout)["tests"]:
+    data = json.loads(stdout)
+    operands = {}
+    for item in data["operands"]:
+        key = (item["method_id"], item["operation"])
+        operands.setdefault(key, []).append(numeric_operand(item["operand"]))
+    for test in data["tests"]:
         for prefix, operation in prefixes.items():
             if test["test"].startswith(prefix) and not test["skipped"]:
                 cells.append(
@@ -94,6 +126,9 @@ def r_results(stdout: str) -> list[dict]:
                         if test["failed"] or test["error"]
                         else "pass",
                         "assertions": test["nb"],
+                        "operands": operands.get(
+                            (test["test"].removeprefix(prefix), operation), []
+                        ),
                     }
                 )
     return cells
@@ -465,13 +500,13 @@ def main() -> int:
         ("r", ["Rscript", str(DRIVERS / "role_report.R")], r_results, [r_dll]),
         (
             "rust_linked",
-            [str(args.rust_linked.resolve()), "--nocapture"],
+            [str(args.rust_linked.resolve()), "--nocapture", "--test-threads=1"],
             rust_lines,
             [args.rust_linked],
         ),
         (
             "rust_dynamic",
-            [str(args.rust_dynamic.resolve()), "--nocapture"],
+            [str(args.rust_dynamic.resolve()), "--nocapture", "--test-threads=1"],
             rust_lines,
             [args.rust_dynamic],
         ),
@@ -512,11 +547,10 @@ def main() -> int:
                 if line.startswith('{"runtime":')
             )
         else:
-            mode, package_version = next(
-                line.split()[1:]
-                for line in stdout.splitlines()
-                if line.startswith("N4M_BINDING_RUNTIME ")
-            )
+            marker = re.search(r"N4M_BINDING_RUNTIME (linked|dynamic) (\S+)", stdout)
+            if marker is None:
+                raise ValueError(f"{route} did not identify its runtime")
+            mode, package_version = marker.groups()
             if route != f"rust_{mode}":
                 raise ValueError(
                     f"{route} launched a binary built for the {mode} feature"
@@ -528,10 +562,9 @@ def main() -> int:
                 "package_version": package_version,
                 "verification_host_compiler": capture(["rustc", "--version"], env),
             }
-        if route != "js_wasm":
-            routes[route]["operands"] = (
-                "Comparison assertions recorded in the route transcript."
-            )
+        routes[route]["operand_metric"] = (
+            "max(abs(actual - reference) / (1 + abs(reference)))"
+        )
         try:
             actual = decode(stdout)
         except (ValueError, KeyError) as error:
