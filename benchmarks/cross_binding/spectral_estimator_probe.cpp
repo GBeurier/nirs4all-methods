@@ -3,11 +3,8 @@
 #include <n4m/decomposition.h>
 #include <n4m/domain_adaptation.h>
 #include <n4m/estimator.h>
-<<<<<<< HEAD
 #include <n4m/feature_selection.h>
-=======
 #include <n4m/lowlevel.h>
->>>>>>> baaa34c3 (test(methods): measure remaining native scientific utilities)
 #include <n4m/metrics.h>
 #include <n4m/model_selection.h>
 #include <n4m/outlier_detection.h>
@@ -735,10 +732,6 @@ void run_diagnostic(const std::string& method, Matrix& train, const Matrix& targ
     }
 }
 
-<<<<<<< HEAD
-void run(const char* method_id, int threads, const std::string& role) {
-    const auto operation = operation_for(role);
-=======
 Matrix result_matrix(const n4m_method_result_t* result, const char* name) {
     const double* values = nullptr;
     int64_t rows = 0;
@@ -834,8 +827,8 @@ void run_utility(const std::string& method, Matrix& train, Matrix& targets, Matr
     write_result(output, started);
 }
 
-void run(const char* method_id, int threads) {
->>>>>>> baaa34c3 (test(methods): measure remaining native scientific utilities)
+void run(const char* method_id, int threads, const std::string& role) {
+    const auto operation = operation_for(role);
     auto train = read_matrix();
     auto evaluation = read_matrix();
     auto targets = read_matrix();
@@ -892,24 +885,18 @@ void run(const char* method_id, int threads) {
     n4m_method_info_v1_t method{};
     method.struct_size = sizeof(method);
     check(n4m_method_info_v1(method_index, &method), "n4m_method_info_v1");
-<<<<<<< HEAD
     const bool interval_scan =
         role == "selected_indices" && std::string(method_id) == "selection.interval";
     const bool augmenter = role == "transform" && (method.roles & N4M_ROLE_AUGMENTER) != 0;
     const bool sample_filter = role == "transform" &&
                                (method.capabilities & N4M_CAP_APPLY_MASK) != 0;
     const bool splitter = role == "split" && (method.roles & N4M_ROLE_SPLITTER) != 0;
-    if ((!interval_scan && !augmenter && !sample_filter && !splitter &&
+    const bool ragged_summary = role == "transform" &&
+                                std::string(method_id) == "utilities.ragged_summary";
+    if ((!ragged_summary && !interval_scan && !augmenter && !sample_filter && !splitter &&
          !(method.capabilities & operation.capability)) ||
         (output_axis && role != "transform")) {
         throw Unsupported(std::string("Method has no generic capability for ") + role);
-=======
-    const bool augmenter = (method.roles & N4M_ROLE_AUGMENTER) != 0;
-    const bool sample_filter = (method.capabilities & N4M_CAP_APPLY_MASK) != 0;
-    const bool ragged_summary = std::string(method_id) == "utilities.ragged_summary";
-    if (!augmenter && !ragged_summary && !sample_filter && !(method.capabilities & N4M_CAP_TRANSFORM)) {
-        throw Unsupported("Method has no generic transform, augmentation or mask capability");
->>>>>>> baaa34c3 (test(methods): measure remaining native scientific utilities)
     }
     if (!sample_filter && !eval_targets.values.empty()) {
         throw Unsupported("Evaluation targets require a sample filter");
@@ -981,11 +968,7 @@ void run(const char* method_id, int threads) {
     fit.n_fold_ids = static_cast<int64_t>(fold_ids.size());
 
     const auto started = std::chrono::steady_clock::now();
-<<<<<<< HEAD
-    if (augmenter || splitter) {
-=======
-    if (augmenter || ragged_summary) {
->>>>>>> baaa34c3 (test(methods): measure remaining native scientific utilities)
+    if (augmenter || splitter || ragged_summary) {
         if (output_axis) {
             throw Unsupported("This procedure does not publish an axis");
         }
@@ -994,10 +977,10 @@ void run(const char* method_id, int threads) {
               "n4m_procedure_run", context.get());
         const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)>
             result(raw_result, n4m_method_result_destroy);
-<<<<<<< HEAD
         if (splitter) {
             write_split(result.get(), train.rows, started);
-=======
+            return;
+        }
         if (ragged_summary) {
             auto output = result_matrix(result.get(), "features");
             const int64_t* presence = nullptr;
@@ -1010,7 +993,6 @@ void run(const char* method_id, int threads) {
             output.rows = 1;
             output.cols = static_cast<int64_t>(output.values.size());
             write_result(output, started);
->>>>>>> baaa34c3 (test(methods): measure remaining native scientific utilities)
             return;
         }
         const double* values = nullptr;
