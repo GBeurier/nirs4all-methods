@@ -94,15 +94,6 @@
         "scipy": "1.17.1",
         "scikit-learn": "1.9.1"
       }
-    },
-    "21": {
-      "generator": "parity/donor_imports/python_generator/scripts/generate_phase21_fixtures.py",
-      "implementation": "NumPy convolution and nirs4all FCK kernel from commit e1ece5a57071c3c85d2199154845f03da29fb68a",
-      "environment": {
-        "numpy": "2.4.6",
-        "scipy": "1.17.1",
-        "scikit-learn": "1.9.1"
-      }
     }
   },
   "methods": {
@@ -295,12 +286,6 @@
       "fixture_sha256": "8bad8a2809012d3637c2eeec578a67fd921f3dc2e2ca669d30d7f2946c2d14a1",
       "regenerated_sha256": "003378ffc9b085b94312a92b90f8a7504f770d59d6697dc3b18a0fe6b283f1f2",
       "generator": "4",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.specialized.fck_static": {
-      "fixture_sha256": "331db4866864dd6475904101f0201944ee40902db9bfe89ae801969581c90b3d",
-      "regenerated_sha256": "3a73e72a6ac58d9fa054dc84f607cf6b344663e5482d04f3ed13876f0a279b48",
-      "generator": "21",
       "max_absolute_reproduction_error": 0.0
     },
     "preprocessing.wavelets.haar": {

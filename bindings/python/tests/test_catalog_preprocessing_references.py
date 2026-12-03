@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from n4m import roles
 from numpy.lib.stride_tricks import sliding_window_view
+from scipy.ndimage import convolve1d
 from scipy.signal import correlate
 from scipy.stats import median_abs_deviation
 
@@ -341,3 +342,39 @@ def test_log_transform_numpy(base, auto_offset):
         base=base, offset=offset, auto_offset=auto_offset, min_value=replacement
     ).fit(train)
     _check(method.transform(query), expected)
+
+
+@pytest.mark.parametrize(
+    "shape,kernel_size,alphas,scales",
+    [
+        ((4, 13), 3, (0.0, 0.1, 0.55), (0.75, 2.0)),
+        ((7, 5), 9, (1.3, 0.09, 2.0), (3.0, 1.0, 0.4)),
+        ((4, 1), 5, (0.0, 1.0), (1.5,)),
+    ],
+)
+def test_fck_static_spatial_kernel_bank(shape, kernel_size, alphas, scales):
+    x = np.random.default_rng(349).normal(size=shape)
+    x[0] = 2.5
+    x[1] = np.linspace(-1, 2, shape[1])
+    x[2] = 0.0
+    x[2, 0] = 1.0
+
+    # A positive-offset half-kernel determines all weights by symmetry.
+    # The fractional branch is antisymmetric and therefore already centered.
+    offsets = np.arange(1, kernel_size // 2 + 1)
+    bands = []
+    for order, scale in product(alphas, scales):
+        distances = offsets * scale
+        envelope = np.exp(-(distances**2) / 18)
+        if order < 0.1:
+            kernel = np.r_[envelope[::-1], 1.0, envelope]
+        else:
+            positive = envelope * (distances + 1e-8) ** order
+            kernel = np.r_[-positive[::-1], 0.0, positive]
+        weights = kernel / (np.linalg.norm(kernel, ord=1) + 1e-8)
+        bands.append(convolve1d(x, weights, axis=1, mode="nearest"))
+
+    model = roles.FCKStaticTransformer(
+        kernel_size=kernel_size, alphas=alphas, sigmas=scales
+    )
+    _check(model.fit_transform(x), np.concatenate(bands, axis=1))

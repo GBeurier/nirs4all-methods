@@ -19,10 +19,22 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The fixed-sigma fractional kernel bank is defined by this operator's spatial equation and switch from even Gaussian to odd fractional kernels. Its historical same-lineage replay is a regression fixture."
   fixtures: []
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "spatial_fractional_kernel_bank_v1"
+      operation: "transform"
+      kind: "analytic_original"
+      reference: "Independent NumPy evaluation of symmetric Gaussian and antisymmetric fractional kernel weights with a fixed Gaussian width of 3, followed by SciPy nearest-edge convolution."
+      scenario: "Three binary64 input shapes, including single-channel spectra and spectra shorter than the kernel, with constants, ramps, an edge impulse and seeded random rows. Three kernel sizes and varied scales cover orders on both sides of the 0.1 switch and at the switch."
+      output: "Complete transformed spectra with bands flattened in fractional-order-major, scale-minor order."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_fck_static_spatial_kernel_bank"
 bench:
   bench_id: "preprocessing.specialized.fck_static"
   registry_entry: null
