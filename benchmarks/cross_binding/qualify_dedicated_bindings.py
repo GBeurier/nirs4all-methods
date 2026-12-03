@@ -88,6 +88,8 @@ def _optional_case_ids(method: str, fixtures: list[str]) -> list[str]:
     if method == "model_selection.fanova":
         return ["False-31", "False-227", "True-31", "True-227"]
     if method == "model_selection.mixed_effects":
+        if not fixtures:
+            return ["ml-crossed", "ml-nested", "reml-crossed", "reml-nested"]
         return [
             case["name"]
             for fixture in fixtures

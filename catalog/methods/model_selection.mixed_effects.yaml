@@ -28,6 +28,14 @@ parity:
       output: "Fixed effects, residual and random-effect variances, conditional GLS covariance and standard errors, and likelihood."
       metric: "Fixed effects rtol 1e-4 and atol 1e-5. Components, covariance and standard errors rtol 2e-3 and atol 3e-5. Likelihood atol 1e-4."
       test: "bindings/python/tests/test_catalog_optional_analysis.py:test_mixed_effects_against_statsmodels"
+    - id: "live_statsmodels_crossed_nested_ml_reml_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "Statsmodels 0.14.6 MixedLM with VCSpec and L-BFGS; NumPy 1.26.4 conditional plug-in GLS covariance."
+      scenario: "Crossed and nested random-intercept designs with balanced replication, three fixed effects and identifiable interior variances, under ML and REML."
+      output: "Fixed effects, residual and ordered random-effect variances, conditional GLS covariance and standard errors, and log likelihood."
+      metric: "Fixed effects rtol=1e-4 and atol=1e-5; variances, covariance and standard errors rtol=2e-3 and atol=3e-5; likelihood atol=1e-4."
+      test: "bindings/python/tests/test_catalog_optional_analysis.py:test_mixed_effects_live_statsmodels"
 bench:
   bench_id: "model_selection.mixed_effects"
   registry_entry: null

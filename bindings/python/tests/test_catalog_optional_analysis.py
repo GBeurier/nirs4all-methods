@@ -115,3 +115,69 @@ def test_fanova_uniform_factorial_integration(seed, higher_order):
     )
     assert diagnostics["total_variance_mean"] == pytest.approx(total, abs=2e-12, rel=0)
     assert diagnostics["validation_rmse"] < 2e-12
+
+
+@pytest.mark.skipif(
+    not lib.n4m_mixed_effects_backend_available_v1(),
+    reason="requires the mixed-effects backend",
+)
+@pytest.mark.parametrize("kind", ["crossed", "nested"])
+@pytest.mark.parametrize("likelihood", ["ml", "reml"])
+def test_mixed_effects_live_statsmodels(kind, likelihood, record_property):
+    from importlib.metadata import version
+
+    from parity.generate_mixed_effects_reference import (
+        design,
+        live_mixed_effects_reference,
+    )
+
+    x, y, groups = design(kind)
+    reml = likelihood == "reml"
+    expected = live_mixed_effects_reference(x, y, groups, reml)
+    result = ca.mixed_effects(
+        x, y, groups, reml=reml, tolerance=1e-10, max_evaluations=3000
+    )
+    assert result["state"] == "ready", result
+
+    actual_likelihood = result["diagnostics"]["log_likelihood"]
+    expected["standard_errors"] = np.sqrt(np.diag(expected["covariance"]))
+    metrics = []
+    comparisons = []
+    for field in ("beta", "variances", "covariance", "standard_errors"):
+        atol, rtol = (1e-5, 1e-4) if field == "beta" else (3e-5, 2e-3)
+        difference = np.abs(result[field] - np.asarray(expected[field]))
+        limit = atol + rtol * np.abs(expected[field])
+        metrics.append(
+            {
+                "name": f"{field} max. fraction of tolerance",
+                "value": float(np.max(difference / limit)),
+                "tolerance": 1,
+            }
+        )
+        comparisons.append((field, atol, rtol))
+    likelihood_error = abs(actual_likelihood - expected["log_likelihood"])
+    metrics.append(
+        {
+            "name": "absolute log-likelihood error",
+            "value": likelihood_error,
+            "tolerance": 1e-4,
+        }
+    )
+    record_property(
+        "n4m_case",
+        json.dumps(
+            {
+                "label": f"{kind} random intercepts / {likelihood.upper()}",
+                "shape": list(x.shape),
+                "reference": {
+                    "name": "statsmodels MixedLM VCSpec and NumPy GLS",
+                    "language": "Python",
+                    "version": f"statsmodels {version('statsmodels')}, NumPy {np.__version__}",
+                },
+                "metrics": metrics,
+            }
+        ),
+    )
+    for field, atol, rtol in comparisons:
+        np.testing.assert_allclose(result[field], expected[field], atol=atol, rtol=rtol)
+    assert likelihood_error <= 1e-4
