@@ -218,3 +218,12 @@ supports the R 4.3.3 donor environment.
 The separately configured `mdatools` and `plsVarSel` procedures remain measured
 diagnostic comparisons. Controlled policies and the default registry cells
 compare selected feature masks exactly.
+
+The live coefficient-stability, UVE, EMCUVE and randomization profiles use
+`pls::simpls.fit` with common calibration folds or supplied response
+permutations. UVE uses independently generated SplitMix64 noise and sample
+standardization before foldwise fits. EMCUVE uses the same member noise and
+vote cutoff. The related `plsVarSel::mcuve_pls` profiles use its own Monte Carlo
+calibration, component selection and noise conventions. The Base R sample
+permutation profile uses R's RNG and a strict p-value cutoff. These procedures
+remain measured diagnostics.

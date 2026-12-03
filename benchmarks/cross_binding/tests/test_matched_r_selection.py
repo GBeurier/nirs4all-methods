@@ -21,6 +21,19 @@ pytestmark = pytest.mark.skipif("pls" not in R_PACKAGE_VERSIONS, reason="R pls i
                                     "shave_fraction": 0.1}),
         ("shaving_select", 41, 29, {"n_components": 3, "n_steps": 10, "min_features": 6,
                                     "shave_fraction": 0.75}),
+        ("stability_select", 58, 18, {"n_components": 2, "top_k": 5, "n_targets": 2}),
+        ("stability_select", 42, 16, {"n_components": 3, "top_k": 7}),
+        ("uve_select", 59, 19, {"n_components": 3, "noise_features": 2,
+                                "noise_seed": (1 << 64) - 2, "n_targets": 2}),
+        ("uve_select", 41, 12, {"n_components": 2, "noise_features": 6, "noise_seed": 13}),
+        ("emcuve_select", 55, 16, {"n_components": 2, "noise_features": 2, "noise_seed": 13,
+                                   "n_ensembles": 3, "vote_threshold": 1.0}),
+        ("emcuve_select", 41, 12, {"n_components": 2, "noise_features": 6, "noise_seed": 19,
+                                   "n_ensembles": 4, "vote_threshold": 0.25, "n_targets": 2}),
+        ("randomization_select", 57, 17, {"n_components": 3, "n_permutations": 19,
+                                          "alpha": 0.05, "randomization_seed": 13}),
+        ("randomization_select", 41, 29, {"n_components": 2, "n_permutations": 29,
+                                          "alpha": 0.1, "randomization_seed": 27, "n_targets": 2}),
         ("variable_select_sr", 57, 17, {"n_components": 1, "top_k": 4}),
         ("variable_select_sr", 41, 29, {"n_components": 3, "top_k": 9}),
         ("wvc_select", 57, 17, {"n_components": 3, "top_k": 5, "normalize": True}),
@@ -34,7 +47,8 @@ pytestmark = pytest.mark.skipif("pls" not in R_PACKAGE_VERSIONS, reason="R pls i
 )
 def test_r_selection_masks_on_matched_policies(method_name, n, p, configuration):
     method = get_method(method_name)
-    scenario = Scenario(method_name, method_name, n, p, 1, configuration["n_components"],
+    scenario = Scenario(method_name, method_name, n, p, configuration.get("n_targets", 1),
+                        configuration["n_components"],
                         "student_t", seed=1729 + p)
     inputs = generate(scenario)
     x, y = inputs["x_train"], inputs["y_train"]

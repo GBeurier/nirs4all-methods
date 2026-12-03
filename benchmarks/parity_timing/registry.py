@@ -3716,14 +3716,185 @@ class _PlsMaskReference(_DiagnosticRAdapter):
     def _r_selection(self) -> str:
         raise NotImplementedError
 
+    def _r_inputs(self, directory: Path, n: int, p: int) -> str:
+        return ""
+
     def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
         return f"""
 X <- as.matrix(read.csv('{x_path}', header=FALSE))
 Y <- as.matrix(read.csv('{y_path}', header=FALSE))
+{self._r_inputs(x_path.parent, n, p)}
 {self._r_selection()}
 mask <- numeric(ncol(X))
 mask[selected] <- 1
 write.table(matrix(mask, nrow=1), file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
+_SPLITMIX64_INCREMENT = 0x9E3779B97F4A7C15
+_UINT64_MASK = (1 << 64) - 1
+
+
+def _splitmix64_draws(seed: int):
+    """Yield standard SplitMix64 output words in unsigned 64-bit arithmetic."""
+    state = int(seed) & _UINT64_MASK
+    while True:
+        state = (state + _SPLITMIX64_INCREMENT) & _UINT64_MASK
+        z = ((state ^ (state >> 30)) * 0xBF58476D1CE4E5B9) & _UINT64_MASK
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & _UINT64_MASK
+        yield z ^ (z >> 31)
+
+
+def _randomization_draws(n: int, count: int, seed: int) -> np.ndarray:
+    draws = np.empty((count, n), dtype=np.int64)
+    for member in range(count):
+        rng = _splitmix64_draws(seed + (member + 1) * _SPLITMIX64_INCREMENT)
+        order = np.arange(1, n + 1)
+        for upper in range(n, 1, -1):
+            swap = next(rng) % upper
+            order[upper - 1], order[swap] = order[swap], order[upper - 1]
+        draws[member] = order
+    return draws
+
+
+def _uve_noise(n: int, count: int, seed: int) -> np.ndarray:
+    rng = _splitmix64_draws(seed)
+    return np.fromiter(
+        (2.0 * (next(rng) >> 11) * 2.0**-53 - 1.0 for _ in range(n * count)),
+        dtype=np.float64, count=n * count,
+    ).reshape(n, count)
+
+
+class _StabilityPlsReference(_PlsMaskReference):
+    """Rank the foldwise R SIMPLS coefficients by absolute stability."""
+
+    notes = ("R pls::simpls.fit on the shared three contiguous calibration folds. "
+             "Scores are the maximum over responses of absolute mean divided by sample SD.")
+
+    def __init__(self, n_components: int, top_k: int | None):
+        super().__init__(n_components)
+        self._top_k = None if top_k is None else int(top_k)
+
+    def _r_preprocess(self) -> str:
+        return "Z <- X"
+
+    def _r_rank(self) -> str:
+        return f"selected <- head(order(-score, seq_along(score)), {self._top_k})"
+
+    def _r_stability(self) -> str:
+        return f"""
+rows <- seq_len(nrow(X))
+fold_size <- nrow(X) %/% 3L
+test_sets <- list(seq_len(fold_size), fold_size + seq_len(fold_size),
+                  seq.int(2L * fold_size + 1L, nrow(X)))
+stability <- function(Z) {{
+coefs <- vapply(test_sets, function(test) {{
+  train <- setdiff(rows, test)
+  fit <- pls::simpls.fit(Z[train, , drop=FALSE], Y[train, , drop=FALSE],
+                         ncomp={self._k}, center=TRUE, stripped=TRUE)
+  as.numeric(fit$coefficients[, , {self._k}])
+}}, numeric(ncol(Z) * ncol(Y)))
+ratio <- abs(rowMeans(coefs)) / pmax(apply(coefs, 1L, sd), .Machine$double.eps)
+apply(matrix(ratio, nrow=ncol(Z)), 1L, max)
+}}
+"""
+
+    def _r_selection(self) -> str:
+        return f"""
+{self._r_stability()}
+{self._r_preprocess()}
+score <- stability(Z)
+{self._r_rank()}
+"""
+
+
+class _UveNoisePlsReference(_StabilityPlsReference):
+    """Use independently calculated R coefficient stability with shared noise."""
+
+    notes = ("R pls::simpls.fit with common calibration folds and SplitMix64 noise. "
+             "Real variables must exceed the most stable sample-standardized noise column.")
+
+    def __init__(self, n_components: int, noise_features: int, noise_seed: int):
+        super().__init__(n_components, top_k=None)
+        self._noise_features = int(noise_features)
+        self._noise_seed = int(noise_seed)
+
+    def _r_inputs(self, directory: Path, n: int, p: int) -> str:
+        noise_path = directory / "noise.csv"
+        np.savetxt(noise_path, _uve_noise(n, self._noise_features, self._noise_seed), delimiter=",")
+        return f"noise <- as.matrix(read.csv('{noise_path}', header=FALSE))"
+
+    def _r_preprocess(self) -> str:
+        return "Z <- cbind(X, scale(noise))"
+
+    def _r_rank(self) -> str:
+        return "selected <- which(head(score, ncol(X)) > max(tail(score, ncol(noise))))"
+
+
+class _EmcuveNoisePlsReference(_UveNoisePlsReference):
+    """Vote on independently fitted UVE masks with common member noise."""
+
+    notes = ("R pls::simpls.fit with common calibration folds and SplitMix64 noise "
+             "for each UVE member. Features at or above the vote cutoff survive.")
+
+    def __init__(self, n_components: int, noise_features: int, noise_seed: int,
+                 n_ensembles: int, vote_threshold: float):
+        super().__init__(n_components, noise_features, noise_seed)
+        self._ensemble = int(n_ensembles)
+        self._threshold = float(vote_threshold)
+
+    def _r_inputs(self, directory: Path, n: int, p: int) -> str:
+        noise_path = directory / "member-noise.csv"
+        noise = np.column_stack([
+            _uve_noise(n, self._noise_features, self._noise_seed + i * _SPLITMIX64_INCREMENT)
+            for i in range(self._ensemble)
+        ])
+        np.savetxt(noise_path, noise, delimiter=",")
+        return f"noise <- as.matrix(read.csv('{noise_path}', header=FALSE))"
+
+    def _r_selection(self) -> str:
+        return f"""
+{self._r_stability()}
+votes <- vapply(seq_len({self._ensemble}), function(member) {{
+  cols <- (member - 1L) * {self._noise_features} + seq_len({self._noise_features})
+  score <- stability(cbind(X, scale(noise[, cols, drop=FALSE])))
+  head(score, ncol(X)) > max(tail(score, {self._noise_features}))
+}}, logical(ncol(X)))
+selected <- which(rowMeans(votes) >= {self._threshold})
+"""
+
+
+class _SharedPermutationPlsReference(_PlsMaskReference):
+    """Measure the null coefficient distribution on common row permutations."""
+
+    notes = ("R pls::simpls.fit with shared SplitMix64 response permutations. "
+             "The maximum coefficient magnitude across responses defines the feature statistic.")
+
+    def __init__(self, n_components: int, n_permutations: int, alpha: float, seed: int):
+        super().__init__(n_components)
+        self._n_perm = int(n_permutations)
+        self._alpha = float(alpha)
+        self._seed = int(seed)
+
+    def _r_inputs(self, directory: Path, n: int, p: int) -> str:
+        perm_path = directory / "permutations.csv"
+        np.savetxt(perm_path, _randomization_draws(n, self._n_perm, self._seed),
+                   delimiter=",", fmt="%d")
+        return f"permutations <- as.matrix(read.csv('{perm_path}', header=FALSE))"
+
+    def _r_selection(self) -> str:
+        return f"""
+coefficient_magnitude <- function(response) {{
+  fit <- pls::simpls.fit(X, response, ncomp={self._k}, center=TRUE, stripped=TRUE)
+  apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))), 1L, max)
+}}
+observed <- coefficient_magnitude(Y)
+null <- vapply(seq_len(nrow(permutations)), function(i) {{
+  coefficient_magnitude(Y[permutations[i, ], , drop=FALSE])
+}}, numeric(ncol(X)))
+counts <- rowSums(null >= observed)
+pvals <- (counts + 1) / (nrow(permutations) + 1)
+selected <- which(pvals <= {self._alpha})
 """
 
 
@@ -7950,12 +8121,12 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
         python_reference=None,
-        r_reference=(lambda **kw: _StabilityMcuveReference(
+        r_reference=lambda **kw: _StabilityPlsReference(kw["n_components"], kw["top_k"]),
+        extra_references=(("plsvarsel", (lambda **kw: _StabilityMcuveReference(
             n_components=kw["n_components"], top_k=kw["top_k"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None)),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R enpls; native resampling and selection conventions differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="uve_select",
@@ -7965,12 +8136,13 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "noise_features": 5,
                       "noise_seed": 11},
         python_reference=None,
-        r_reference=(lambda **kw: _UveThresholdReference(
+        r_reference=lambda **kw: _UveNoisePlsReference(
+            kw["n_components"], kw["noise_features"], kw["noise_seed"]),
+        extra_references=(("plsvarsel", (lambda **kw: _UveThresholdReference(
             n_components=kw["n_components"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None)),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R plsVarSel MCUVE; seed interpretation and stability calculation differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="spa_select",
@@ -8170,14 +8342,16 @@ METHODS: list[MethodSpec] = [
                       "n_ensembles": 5, "vote_threshold": 0.5,
                       "noise_seed": 11},
         python_reference=None,
-        r_reference=(lambda **kw: _EmcuvePlsVarSelReference(
+        r_reference=lambda **kw: _EmcuveNoisePlsReference(
+            kw["n_components"], kw["noise_features"], kw["noise_seed"],
+            kw["n_ensembles"], kw["vote_threshold"]),
+        extra_references=(("plsvarsel", (lambda **kw: _EmcuvePlsVarSelReference(
             n_components=kw["n_components"],
             n_ensembles=kw["n_ensembles"],
             vote_threshold=kw["vote_threshold"])
-            if _R_HAS.get("plsVarSel", False) else None),
+            if _R_HAS.get("plsVarSel", False) else None)),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R plsVarSel UVE ensemble; seed and vote conventions differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="randomization_select",
@@ -8187,14 +8361,15 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "n_permutations": 50,
                       "alpha": 0.05, "randomization_seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _RandomizationPermuteReference(
+        r_reference=lambda **kw: _SharedPermutationPlsReference(
+            kw["n_components"], kw["n_permutations"], kw["alpha"], kw["randomization_seed"]),
+        extra_references=(("r_sample", lambda **kw: _RandomizationPermuteReference(
             n_components=kw["n_components"],
             n_permutations=kw["n_permutations"],
             alpha=kw["alpha"],
-            seed=kw["randomization_seed"]),
+            seed=kw["randomization_seed"])),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related R randomization selector; the permutation policy and RNG differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="rep_select",
@@ -8501,7 +8676,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             out[cid]["comparison"] = "diagnostic"
         elif method.name in {
             "bipls_select", "bve_select", "shaving_select", "variable_select_sr", "wvc_select",
-            "wvc_threshold_select",
+            "wvc_threshold_select", "stability_select", "uve_select", "emcuve_select",
+            "randomization_select",
         }:
             out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
         elif method.name in {"pls_qda", "pls_logistic"} and ref["role"] == "sklearn":

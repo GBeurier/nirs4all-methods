@@ -192,14 +192,26 @@
       }
     },
     "emcuve_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit with common calibration folds and SplitMix64 noise for each UVE member. Features at or above the vote cutoff survive.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::mcuve_pls` repeated N times with different seeds, then vote-aggregated. Same algorithm family as pls4all's EMCUVE. RNGs differ; mask metric ~0=perfect.",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -786,14 +798,26 @@
       }
     },
     "randomization_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit with shared SplitMix64 response permutations. The maximum coefficient magnitude across responses defines the feature statistic.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_pls_stats": {
+        "comparison": "diagnostic",
         "id": "r_pls_stats",
         "language": "R",
         "library": "pls+stats",
         "notes": "Base R: SIMPLS coefficients vs permuted-Y null distribution. Selects features with empirical p-value < alpha. Same idea as pls4all's randomization_test selector.",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "r_sample",
+        "tolerance": 0.0,
         "version": "R 4.3.3"
       }
     },
@@ -1006,14 +1030,26 @@
       }
     },
     "stability_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit on the shared three contiguous calibration folds. Scores are the maximum over responses of absolute mean divided by sample SD.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::mcuve_pls` Monte-Carlo UVE. Returns the selected indices (no separate score buffer is exposed by the package; we just use the survivor list).",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -1030,14 +1066,26 @@
       }
     },
     "uve_select": {
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit with common calibration folds and SplitMix64 noise. Real variables must exceed the most stable sample-standardized noise column.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
+      },
       "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
         "id": "r_plsvarsel",
         "language": "R",
         "library": "plsVarSel",
         "notes": "R `plsVarSel::mcuve_pls` with a noise threshold — UVE elimination of low-stability features.",
         "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
+        "role": "plsvarsel",
+        "tolerance": 0.0,
         "version": "0.10.0"
       }
     },
@@ -1180,6 +1228,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "60e79497cbb933dfbb0980fa3496e4445425fdc9101c08e0c53e311af7153383"
+    "sha256": "21076a9d5c05008ca3a24ab3d86ea0b094ddb1450af1827fc5648237efd55258"
   }
 }

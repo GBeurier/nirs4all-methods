@@ -132,8 +132,10 @@
       "paper_only": false,
       "has_python_reference": false,
       "has_r_reference": true,
-      "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-06,
+      "extra_reference_roles": [
+        "plsvarsel"
+      ],
+      "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
@@ -477,8 +479,10 @@
       "paper_only": false,
       "has_python_reference": false,
       "has_r_reference": true,
-      "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-06,
+      "extra_reference_roles": [
+        "r_sample"
+      ],
+      "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
@@ -605,8 +609,10 @@
       "paper_only": false,
       "has_python_reference": false,
       "has_r_reference": true,
-      "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-06,
+      "extra_reference_roles": [
+        "plsvarsel"
+      ],
+      "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
@@ -623,8 +629,10 @@
       "paper_only": false,
       "has_python_reference": false,
       "has_r_reference": true,
-      "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-06,
+      "extra_reference_roles": [
+        "plsvarsel"
+      ],
+      "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
