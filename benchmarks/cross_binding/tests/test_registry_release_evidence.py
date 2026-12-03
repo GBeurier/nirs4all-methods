@@ -62,6 +62,9 @@ def test_mb_pls_timing_summary_must_match_raw_samples():
 
 
 def test_beads_release_distinguishes_native_failure_from_third_party_divergence(tmp_path):
+    assert gate._live_spectral_receipts(tmp_path, [], REVISION, BINARY) == (
+        [], ["Missing live spectral evidence for the authors’ BEADS reference"],
+    )
     rtol, atol = BEADS_TOLERANCE
     rows = []
     for name, shape in (("gaussian", (8, 48)), ("laplace", (11, 63)), ("uniform", (15, 96))):
@@ -114,6 +117,13 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
     measured, issues = verified()
     assert len(measured) == 3
     assert issues == [f"{uniform['scenario']['id']}: n4m exceeds the tolerance against the authors’ BEADS reference"]
+
+    truncated = store_array(tmp_path, np.zeros((1, 96)))
+    for operand in uniform["operands"].values():
+        operand["output"] = truncated
+    measured, issues = verified()
+    assert len(measured) == 2
+    assert "complete baseline-corrected spectra" in issues[0]
 
 
 def test_reference_inventory_keeps_unavailable_roles_and_measures_secondary_directly(tmp_path):

@@ -18,6 +18,10 @@ binding advances to `n4m` 0.6.0.
   sample and its corresponding target. For a single target, the earlier
   cross-sample broadcast could change the selected operator and prefix.
 
+- BEADS uses banded QR for the iterative fit, improving numerical stability on
+  ill-conditioned spectra. The C ABI remains unchanged. Live validation uses
+  the authors’ BEADS toolbox in GNU Octave.
+
 ## [1.5.2] - 2026-11-26
 
 ABI 2.24.0 unchanged; existing numerical results and fitted-state formats are

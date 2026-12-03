@@ -65,6 +65,12 @@ python -m benchmarks.cross_binding.spectral_live_evidence \
   --method preprocessing.baselines.beads --out /tmp/n4m-live-spectral
 ```
 
+The uniform case stresses the reweighted linear system. The native solver uses banded QR, which avoids forming the normal equations. The authors’ Octave result is sensitive to its sparse solver on this case, and the published validation retains the measured deviation. To check the cause independently, install `mpmath==1.3.0` in the same environment and run the numerical diagnostic on the freshly generated receipt. It solves the published recurrence at 50 and 80 decimal digits with banded Cholesky and reports each implementation’s deviation from that result.
+
+```bash
+python -m parity.scripts.beads_precision_diagnostic /tmp/n4m-live-spectral/live-spectral-v1.json
+```
+
 ### Implementation
 
 `n4m.transform.baseline.BEADS` wraps `n4m_transform_beads_*`; the shipped solver is `cpp/src/core/preprocessing/baselines/beads.c`.

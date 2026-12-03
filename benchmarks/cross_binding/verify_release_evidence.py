@@ -260,7 +260,7 @@ def _live_spectral_receipts(
     """Replay only measured spectral outputs from the bound native build."""
     cells = [row for row in rows if row.get("canonical_reference") == "spectral_reference"]
     if not cells:
-        return [], []
+        return [], ["Missing live spectral evidence for the authors’ BEADS reference"]
     receipt_path = directory / "live-spectral-v1.json"
     try:
         receipt = json.loads(receipt_path.read_bytes())
@@ -321,6 +321,9 @@ def _live_spectral_receipts(
                         or third.get("symbol") != "pybaselines.Baseline.beads"
                         or third.get("versions") != {key: dependencies[key] for key in ("pybaselines", "numpy", "scipy")}):
                     raise ValueError("Invalid fixed-iteration BEADS protocol or reference provenance")
+                if any(tuple(operand["output"]["shape"]) != expected_shape
+                       for operand in (native, reference, third)):
+                    raise ValueError("Expected the complete baseline-corrected spectra from all BEADS operands")
                 required.add(("pybaselines", "output"))
             if Counter((edge["left"], edge["output"]) for edge in row["comparisons"]) != Counter(required):
                 raise ValueError("Missing or duplicate spectral output comparisons")
