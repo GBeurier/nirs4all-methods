@@ -29,6 +29,8 @@ from benchmarks.cross_binding.replay_evidence import replay
 
 SPLINE_SMOOTHING = "augmentation.splines.spline_smoothing"
 SPLINE_REFERENCE_PACKAGES = {"numpy": "1.26.4", "scipy": "1.11.4"}
+Q_RESIDUALS = "utilities.q_residuals"
+Q_RESIDUALS_LIMIT_ATOL = 1e-6
 
 BEADS = "preprocessing.baselines.beads"
 BEADS_PROFILE = "beads_authors_octave_v1"
@@ -940,7 +942,13 @@ def measure(out, name, case, native_metadata, probe, library):
             else "n4m.roles generic fit and get_mask"
         )
     if case.method in native_probe.DIAGNOSTIC_SYMBOLS:
-        symbol = f"n4m.metrics.diagnostics.{case.method.split('.')[-1]}"
+        leaf = case.method.split(".")[-1]
+        if case.method.startswith("utilities."):
+            symbol = f"n4m.outlier_detection.{leaf}"
+        elif leaf == "regression_metrics":
+            symbol = "n4m.metrics.scoring.nirs_metrics"
+        else:
+            symbol = f"n4m.metrics.diagnostics.{leaf}"
     direct_symbol = native_probe.transform_symbol(case.method, inputs)
     routes = [
         (
@@ -1081,6 +1089,8 @@ def measure(out, name, case, native_metadata, probe, library):
             "atol": 0 if baseline == "native_c_abi" else case.atol,
             "status": "unmeasured",
         }
+        if case.method == Q_RESIDUALS and baseline == "spectral_reference":
+            edge["last_column_atol"] = Q_RESIDUALS_LIMIT_ATOL
         try:
             edge.update(replay(out, row, edge))
         except ValueError as exc:

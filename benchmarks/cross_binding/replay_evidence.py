@@ -4,14 +4,18 @@ from __future__ import annotations
 import argparse
 import hashlib
 import io
+import json
 import math
 import re
-import json
 from pathlib import Path
 
 import numpy as np
 
-from benchmarks.parity_timing._comparator import align_outputs, reference_parity, selection_jaccard
+from benchmarks.parity_timing._comparator import (
+    align_outputs,
+    reference_parity,
+    selection_jaccard,
+)
 
 
 def read_output(root: Path, receipt: dict) -> np.ndarray:
@@ -55,7 +59,12 @@ def replay(root: Path, cell: dict, edge: dict) -> dict:
             raise ValueError(f"expected matching axes: {a.shape} vs {b.shape}")
         a, b = align_outputs(a, b)
         diff = np.abs(a - b)
-        ok = bool(np.all(diff <= edge["atol"] + edge["rtol"] * np.abs(b)))
+        limit = edge["atol"] + edge["rtol"] * np.abs(b)
+        if "last_column_atol" in edge:
+            if b.ndim != 2 or b.shape[1] < 2:
+                raise ValueError("A separate final-column tolerance requires a matrix")
+            limit[:, -1] = edge["last_column_atol"] + edge["rtol"] * np.abs(b[:, -1])
+        ok = bool(np.all(diff <= limit))
         return {**result, "max_absolute_delta": float(diff.max()),
                 "status": "pass" if ok else "divergence"}
     if edge["metric"] == "jaccard_overlap":

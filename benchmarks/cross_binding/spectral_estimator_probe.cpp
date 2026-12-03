@@ -18,6 +18,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -581,6 +582,59 @@ void run_diagnostic(const std::string& method, Matrix& train, const Matrix& targ
             output.values.push_back(static_cast<double>(cols[pair]));
         }
         write_result(output, started);
+    } else if (method == "diagnostics.energy_distance") {
+        if (parameter_count != 4) throw Unsupported("Energy test needs codes, groups and permutation settings");
+        const auto codes = read_vector<int64_t>(read_named<std::size_t>("codes"));
+        const auto groups = read_named<int32_t>("n_groups");
+        const auto draws = read_named<int32_t>("permutations");
+        const auto seed = read_named<uint64_t>("seed");
+        if (codes.size() != matrix_size(train.rows, 1)) {
+            throw Unsupported("Group codes must match the observation count");
+        }
+        const auto cells = matrix_size(groups, groups);
+        std::vector<double> energy(cells), bounds(cells), distances(cells);
+        double summary[5]{};
+        int64_t counts[3]{};
+        auto x = train.view();
+        check(n4m_stats_energy_distance(ctx, &x, codes.data(), groups, draws, seed,
+                                        energy.data(), bounds.data(), distances.data(),
+                                        summary, counts), method, ctx);
+        energy.insert(energy.end(), distances.begin(), distances.end());
+        energy.insert(energy.end(), {summary[0], summary[2], summary[3],
+                                     static_cast<double>(counts[0]), static_cast<double>(counts[1])});
+        const auto cols = static_cast<int64_t>(energy.size());
+        write_result({1, cols, std::move(energy)}, started);
+    } else if (method == "utilities.hotelling_t2" || method == "utilities.q_residuals") {
+        if (parameter_count != 2) throw Unsupported("PCA diagnostic requires rank and alpha");
+        const auto components = read_named<int32_t>("n_components");
+        const auto alpha = read_named<double>("alpha");
+        Matrix output{1, train.rows + 1, std::vector<double>(matrix_size(1, train.rows + 1))};
+        const auto statistic = method == "utilities.hotelling_t2"
+                                   ? n4m_outlier_detection_hotelling_t2
+                                   : n4m_outlier_detection_q_residuals;
+        check(statistic(train.view(), components, alpha, output.values.data(), train.rows,
+                        &output.values.back()), method);
+        write_result(output, started);
+    } else if (method == "diagnostics.regression_metrics") {
+        if (train.cols != 1 || targets.cols != 1 || train.rows != targets.rows) {
+            throw Unsupported("Regression metrics need two matched vectors");
+        }
+        const decltype(&n4m_metrics_regression_metrics_rmse) metrics[]{
+            n4m_metrics_regression_metrics_rmse, n4m_metrics_regression_metrics_mae,
+            n4m_metrics_regression_metrics_bias, n4m_metrics_regression_metrics_sep,
+            n4m_metrics_regression_metrics_rpd, n4m_metrics_regression_metrics_rpiq,
+            n4m_metrics_regression_metrics_r2, n4m_metrics_regression_metrics_nrmse,
+        };
+        Matrix output{1, 8, std::vector<double>(8)};
+        for (std::size_t i = 0; i < output.values.size(); ++i) {
+            check(metrics[i](train.values.data(), targets.values.data(), train.rows,
+                             &output.values[i]), method);
+        }
+        // Positive infinite RPD/RPIQ on perfect fits is encoded outside their range.
+        for (const std::size_t i : {4u, 5u}) {
+            if (std::isinf(output.values[i]) && output.values[i] > 0) output.values[i] = -1;
+        }
+        write_result(output, started);
     } else if (method == "diagnostics.regression_scores") {
         if (train.cols != 1 || targets.cols != 1 || train.rows != targets.rows) {
             throw Unsupported("Regression scores need two matched vectors");
@@ -623,7 +677,9 @@ void run(const char* method_id, int threads, const std::string& role) {
         return;
     }
 
-    if (std::string(method_id).rfind("diagnostics.", 0) == 0) {
+    if (std::string(method_id).rfind("diagnostics.", 0) == 0 ||
+        std::string(method_id) == "utilities.hotelling_t2" ||
+        std::string(method_id) == "utilities.q_residuals") {
         run_diagnostic(method_id, train, targets, parameter_count);
         return;
     }

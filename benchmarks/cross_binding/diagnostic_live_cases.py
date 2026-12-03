@@ -1,6 +1,6 @@
 """Versioned reference calculations for direct diagnostic C ABI profiles."""
 
-from itertools import product
+from itertools import combinations, product
 from math import factorial, prod
 
 import numpy as np
@@ -8,7 +8,8 @@ import numpy as np
 
 def cases(make_case):
     from scipy.optimize import linear_sum_assignment
-    from scipy.stats import pearsonr, spearmanr
+    from scipy.spatial.distance import cdist
+    from scipy.stats import f, norm, pearsonr, spearmanr
     from sklearn.metrics import (
         adjusted_rand_score,
         mean_absolute_error,
@@ -31,7 +32,7 @@ def cases(make_case):
         packages=("numpy",),
     ):
         return make_case(
-            f"diagnostics.{method}",
+            method if method.startswith("utilities.") else f"diagnostics.{method}",
             variant,
             x,
             symbol,
@@ -200,6 +201,163 @@ def cases(make_case):
             packages=("scipy",),
         )
 
+    def energy(x, codes, n_groups, draws, seed):
+        distances = cdist(x, x)
+        groups = range(n_groups)
+        counts = np.bincount(codes)
+        rng = np.random.default_rng(seed)
+
+        def evaluate(labels):
+            m = np.array(
+                [
+                    [
+                        distances[np.ix_(labels == left, labels == right)].mean()
+                        for right in groups
+                    ]
+                    for left in groups
+                ]
+            )
+            diagonal = m.diagonal()
+            e = 2 * m - diagonal[:, None] - diagonal
+            statistic = sum(
+                counts[i] * counts[j] / (counts[i] + counts[j]) * e[i, j]
+                for i, j in combinations(groups, 2)
+            )
+            return m, e, statistic
+
+        m, e, observed = evaluate(codes)
+        cutoff = observed - np.sqrt(np.finfo(float).eps) * abs(observed)
+        exceeds = sum(
+            evaluate(rng.permutation(codes))[2] >= cutoff for _ in range(draws)
+        )
+        arrangements = factorial(len(x)) // prod(map(factorial, counts))
+        return np.r_[
+            e.ravel(),
+            m.ravel(),
+            observed,
+            np.log10(arrangements),
+            (1 + exceeds) / (1 + draws),
+            exceeds,
+            draws,
+        ][None, :]
+
+    for seed, sizes, features, shift in (
+        (342, [7, 11], 1, 0.3),
+        (518, [8, 11, 6], 4, 1.0),
+        (619, [6, 9], 7, 2.0),
+    ):
+        rng = np.random.default_rng(seed)
+        codes = np.repeat(np.arange(len(sizes)), sizes)
+        x = rng.normal(size=(len(codes), features)) + shift * codes[:, None]
+        yield case(
+            "energy_distance",
+            f"{features}-features-seed-{seed}",
+            x,
+            "SciPy Euclidean distances, NumPy group V-statistics and seeded permutations",
+            lambda x=x, codes=codes, sizes=sizes, seed=seed: energy(
+                x, codes, len(sizes), 149, seed
+            ),
+            {
+                "codes": codes.tolist(),
+                "n_groups": len(sizes),
+                "permutations": 149,
+                "seed": seed,
+            },
+            atol=1e-11,
+            packages=("numpy", "scipy"),
+            seed=seed,
+        )
+
+    def pca_score(x, components, alpha, hotelling):
+        centered = x - x.mean(axis=0)
+        u, singular, vt = np.linalg.svd(centered, full_matrices=False)
+        rows = len(x)
+        if hotelling:
+            scores = (rows - 1) * np.sum(u[:, :components] ** 2, axis=1)
+            limit = components * (rows**2 - 1) / (rows * (rows - components))
+            limit *= f.isf(alpha, components, rows - components)
+        else:
+            basis = vt[:components]
+            scores = np.sum((centered - centered @ basis.T @ basis) ** 2, axis=1)
+            eig = singular[components:] ** 2 / (rows - 1)
+            t1, t2, t3 = (np.sum(eig**k) for k in (1, 2, 3))
+            h = 1 - 2 * t1 * t3 / (3 * t2**2)
+            normal_quantile = norm.isf(alpha) if h > 0 else norm.ppf(alpha)
+            base = 1 + h * (
+                normal_quantile * np.sqrt(2 * t2) / t1 + (h - 1) * t2 / t1**2
+            )
+            limit = t1 * base ** (1 / h)
+        return np.r_[scores, limit][None, :]
+
+    for hotelling, configurations in (
+        (True, [(715, 26, 7, 2, 0.05), (826, 13, 19, 3, 0.1), (937, 32, 4, 1, 0.01)]),
+        (False, [(712, 35, 7, 2, 0.1), (824, 12, 16, 3, 0.12), (936, 32, 4, 1, 0.05)]),
+    ):
+        for seed, rows, columns, components, alpha in configurations:
+            x = np.random.default_rng(seed).normal(size=(rows, columns)) * np.linspace(
+                0.5, 3, columns
+            )
+            yield case(
+                "utilities.hotelling_t2" if hotelling else "utilities.q_residuals",
+                f"{rows}x{columns}-rank-{components}",
+                x,
+                "NumPy SVD and scipy.stats.f.isf"
+                if hotelling
+                else "NumPy SVD and Jackson–Mudholkar normal quantile",
+                lambda x=x, components=components, alpha=alpha, hotelling=hotelling: (
+                    pca_score(x, components, alpha, hotelling)
+                ),
+                {"n_components": components, "alpha": alpha},
+                atol=1e-10 if hotelling else 1e-9,
+                packages=("numpy", "scipy"),
+                seed=seed,
+            )
+
+    def nirs(y, prediction):
+        error = prediction - y
+        dispersion = error.std()
+        rmse = np.sqrt(mean_squared_error(y, prediction))
+        q1, q3 = np.quantile(y, [0.25, 0.75])
+        return np.array(
+            [
+                [
+                    rmse,
+                    mean_absolute_error(y, prediction),
+                    error.mean(),
+                    dispersion,
+                    y.std() / dispersion if dispersion else -1,
+                    (q3 - q1) / rmse if rmse else -1,
+                    r2_score(y, prediction),
+                    rmse / y.mean(),
+                ]
+            ]
+        )
+
+    for seed, rows, kind in (
+        (614, 11, "biased"),
+        (615, 38, "heteroscedastic"),
+        (616, 23, "perfect"),
+    ):
+        rng = np.random.default_rng(seed)
+        truth = rng.lognormal(mean=1.2, sigma=0.5, size=rows)
+        if kind == "biased":
+            prediction = truth + rng.normal(0.7, 0.9, rows)
+        elif kind == "heteroscedastic":
+            prediction = truth + truth * rng.normal(size=rows)
+        else:
+            prediction = truth.copy()
+        yield case(
+            "regression_metrics",
+            kind,
+            truth[:, None],
+            "scikit-learn regression metrics and NumPy moments",
+            lambda truth=truth, prediction=prediction: nirs(truth, prediction),
+            target=prediction,
+            atol=1e-12,
+            packages=("numpy", "scikit-learn"),
+            seed=seed,
+        )
+
     def scores(y, forecast):
         return np.array(
             [
@@ -267,6 +425,35 @@ def binding(method, x, target, params):
                 padded[:, ::2], maximize=params["maximize"]
             )
         )
+    if method == "diagnostics.energy_distance":
+        result = diagnostics.energy_distance(
+            x,
+            params["codes"],
+            params["n_groups"],
+            permutations=params["permutations"],
+            seed=params["seed"],
+        )
+        return np.r_[
+            result.energy.ravel(),
+            result.mean_distances.ravel(),
+            result.statistic,
+            result.log10_permutation_bound,
+            result.p_value,
+            result.exceedances,
+            result.permutations_executed,
+        ][None, :]
+    if method in ("utilities.hotelling_t2", "utilities.q_residuals"):
+        from n4m.outlier_detection import hotelling_t2, q_residuals
+
+        evaluate = hotelling_t2 if method == "utilities.hotelling_t2" else q_residuals
+        scores, limit = evaluate(x, **params)
+        return np.r_[scores, limit][None, :]
+    if method == "diagnostics.regression_metrics":
+        from n4m.metrics.scoring import nirs_metrics
+
+        result = nirs_metrics(x[:, 0], target)
+        result[4:6] = np.where(np.isposinf(result[4:6]), -1, result[4:6])
+        return result[None, :]
     if method == "diagnostics.regression_scores":
         return np.array([diagnostics.regression_scores(x[:, 0], target)])
     raise ValueError(f"No diagnostic binding profile for {method}")

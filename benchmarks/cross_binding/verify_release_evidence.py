@@ -92,6 +92,8 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     BEADS_TOLERANCE,
     BEADS_TOOLBOX_SHA256,
     BEADS_TOOLBOX_VERSION,
+    Q_RESIDUALS,
+    Q_RESIDUALS_LIMIT_ATOL,
     SPLINE_REFERENCE_PACKAGES,
     SPLINE_SMOOTHING,
 )
@@ -409,6 +411,11 @@ def _live_spectral_receipts(
                         or ((row["method"] == BEADS or edge["right"] == "native_c_abi")
                             and (edge["rtol"], edge["atol"]) != expected_tolerance)):
                     raise ValueError("Invalid spectral comparison rule")
+                if row["method"] == Q_RESIDUALS and edge["right"] == "spectral_reference":
+                    if (edge["rtol"], edge["atol"], edge.get("last_column_atol")) != (0, 1e-9, Q_RESIDUALS_LIMIT_ATOL):
+                        raise ValueError("Invalid Q residual or control-limit tolerance")
+                elif "last_column_atol" in edge:
+                    raise ValueError("Unexpected final-column tolerance")
                 observed = replay(directory, row, edge)
                 if (observed["status"] != edge["status"]
                         or not math.isclose(observed["max_absolute_delta"], edge["max_absolute_delta"],
