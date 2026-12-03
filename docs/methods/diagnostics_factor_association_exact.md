@@ -6,9 +6,26 @@ _Namespace_: **`n4m.metrics.statistics`** · _Fully-qualified_: `n4m.metrics.sta
 
 **C ABI (ABI 2):** [`n4m_stats_factor_association_exact`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L510). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R:** no current source-verified entry point was found for this catalog method.
+**Python (verified public re-export):** `from n4m.metrics.diagnostics import factor_association_exact`
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**Signature:** [`factor_association_exact(factor_codes: ArrayLike, target: ArrayLike, *, categorical: bool = False, max_arrangements: int = 10000000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L300)
+
+**R (source-verified):** [`factor_association_exact(factor_codes, target, categorical = FALSE, max_arrangements = 10000000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`factor_association_exact(factor_codes, target, categorical, max_arrangements)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/factor_association_exact.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
+
+### Parameters
+
+| Name | Type | Default |
+|---|---|---|
+| `factor_codes` | `ArrayLike` | `required` |
+| `target` | `ArrayLike` | `required` |
+| `categorical` | `bool` | `False` |
+| `max_arrangements` | `int` | `10000000` |
 
 ## Explanations
 

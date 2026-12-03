@@ -6,9 +6,26 @@ _Namespace_: **`n4m.cluster`** · _Fully-qualified_: `n4m.cluster.jaccard_matrix
 
 **C ABI (ABI 2):** [`n4m_cluster_jaccard_matrix`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L258). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R:** no current source-verified entry point was found for this catalog method.
+**Python (verified public re-export):** `from n4m.metrics.diagnostics import cluster_jaccard_matrix`
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**Signature:** [`cluster_jaccard_matrix(labels_a: ArrayLike, labels_b: ArrayLike, n_clusters_a: int, n_clusters_b: int)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L132)
+
+**R (source-verified):** [`cluster_jaccard_matrix(labels_a, labels_b, n_clusters_a, n_clusters_b)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`cluster_jaccard_matrix(labels_a, labels_b, n_clusters_a, n_clusters_b)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/cluster_jaccard_matrix.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
+
+### Parameters
+
+| Name | Type | Default |
+|---|---|---|
+| `labels_a` | `ArrayLike` | `required` |
+| `labels_b` | `ArrayLike` | `required` |
+| `n_clusters_a` | `int` | `required` |
+| `n_clusters_b` | `int` | `required` |
 
 ## Explanations
 

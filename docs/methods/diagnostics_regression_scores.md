@@ -6,9 +6,24 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.regression_scores`
 
 **C ABI (ABI 2):** [`n4m_stats_regression_scores`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L835). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R:** no current source-verified entry point was found for this catalog method.
+**Python (verified public re-export):** `from n4m.metrics.diagnostics import regression_scores`
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**Signature:** [`regression_scores(y_true: ArrayLike, y_pred: ArrayLike)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L193)
+
+**R (source-verified):** [`regression_scores(actual, forecast)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`regression_scores(actual, forecast)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/regression_scores.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
+
+### Parameters
+
+| Name | Type | Default |
+|---|---|---|
+| `y_true` | `ArrayLike` | `required` |
+| `y_pred` | `ArrayLike` | `required` |
 
 ## Explanations
 

@@ -10,9 +10,13 @@ _Namespace_: **`n4m.component_analysis`** · _Fully-qualified_: `n4m.component_a
 
 **Signature:** [`normalize_loss(values: ArrayLike, baselines: ArrayLike)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/component_analysis.py#L92)
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R (source-verified):** [`normalize_loss(values, baselines)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`normalize_loss(values, baselines)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/normalize_loss.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

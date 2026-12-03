@@ -21,10 +21,10 @@ Standard Normal Variate normalisation.
 **Python (verified public re-export):**
 
 ```python
-from n4m.transform.scatter import SNV
+from n4m.metrics.preflight import snv
 ```
 
-Source signature: [`SNV(with_mean: bool = True, with_std: bool = True, ddof: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L22).
+Source signature: [`snv(x: ArrayLike, *, groups: ArrayLike | None = None, n_groups: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/preflight.py#L283).
 
 **R (source-verified):** [`snv_transform(X, with_mean = TRUE, with_std = TRUE, ddof = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preprocessing.R).
 

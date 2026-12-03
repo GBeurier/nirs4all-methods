@@ -6,9 +6,24 @@ _Namespace_: **`n4m.optimize`** · _Fully-qualified_: `n4m.optimize.linear_sum_a
 
 **C ABI (ABI 2):** [`n4m_linear_sum_assignment`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L285). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R:** no current source-verified entry point was found for this catalog method.
+**Python (verified public re-export):** `from n4m.metrics.diagnostics import linear_sum_assignment`
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**Signature:** [`linear_sum_assignment(cost: ArrayLike, *, maximize: bool = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L210)
+
+**R (source-verified):** [`linear_sum_assignment(cost, maximize = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`linear_sum_assignment(cost, maximize)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/linear_sum_assignment.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
+
+### Parameters
+
+| Name | Type | Default |
+|---|---|---|
+| `cost` | `ArrayLike` | `required` |
+| `maximize` | `bool` | `False` |
 
 ## Explanations
 

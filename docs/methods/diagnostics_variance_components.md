@@ -6,9 +6,21 @@ _Namespace_: **`n4m.stats.variance_components`** · _Fully-qualified_: `n4m.stat
 
 **C ABI (ABI 2):** [`n4m_stats_variance_components_intervals`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L744) · [`n4m_stats_variance_components_reml`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L715). Use the linked public header for the exact signature, configuration, and result handles.
 
+**Python (verified public re-export):** `from n4m.metrics.diagnostics import variance_components`
+
+**Signature:** [`variance_components(x: ArrayLike, groups: ArrayLike, *, valid_mask: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L659)
+
 **R:** no current source-verified entry point was found for this catalog method.
 
 **MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+
+### Parameters
+
+| Name | Type | Default |
+|---|---|---|
+| `x` | `ArrayLike` | `required` |
+| `groups` | `ArrayLike` | `required` |
+| `valid_mask` | `ArrayLike \| None` | `None` |
 
 ## Explanations
 

@@ -6,9 +6,23 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.pca_monitor` · _C
 
 **C ABI (ABI 2):** [`n4m_stats_pca_monitor`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L750). Use the linked public header for the exact signature, configuration, and result handles.
 
+**Python (verified public re-export):** `from n4m.metrics.diagnostics import pca_monitor`
+
+**Signature:** [`pca_monitor(reference: ArrayLike, monitored: ArrayLike, max_components: int, n_folds: int, *, alpha: float = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L594)
+
 **R:** no current source-verified entry point was found for this catalog method.
 
 **MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+
+### Parameters
+
+| Name | Type | Default |
+|---|---|---|
+| `reference` | `ArrayLike` | `required` |
+| `monitored` | `ArrayLike` | `required` |
+| `max_components` | `int` | `required` |
+| `n_folds` | `int` | `required` |
+| `alpha` | `float` | `0.05` |
 
 ## Explanations
 

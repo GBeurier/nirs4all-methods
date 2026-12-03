@@ -6,9 +6,23 @@ _Namespace_: **`n4m.cluster`** · _Fully-qualified_: `n4m.cluster.hdbscan` · _C
 
 **C ABI (ABI 2):** [`n4m_cluster_hdbscan`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L224). Use the linked public header for the exact signature, configuration, and result handles.
 
+**Python (verified public re-export):** `from n4m.metrics.diagnostics import hdbscan`
+
+**Signature:** [`hdbscan(x: ArrayLike, min_cluster_size: int, min_samples: int, *, selection: str = 'eom', allow_single_cluster: bool = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L752)
+
 **R:** no current source-verified entry point was found for this catalog method.
 
 **MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+
+### Parameters
+
+| Name | Type | Default |
+|---|---|---|
+| `x` | `ArrayLike` | `required` |
+| `min_cluster_size` | `int` | `required` |
+| `min_samples` | `int` | `required` |
+| `selection` | `str` | `'eom'` |
+| `allow_single_cluster` | `bool` | `False` |
 
 ## Explanations
 

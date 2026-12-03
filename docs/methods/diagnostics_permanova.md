@@ -6,9 +6,24 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.permanova` · _Cat
 
 **C ABI (ABI 2):** [`n4m_stats_permanova`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L600) · [`n4m_stats_permanova_freedman_lane`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L543). Use the linked public header for the exact signature, configuration, and result handles.
 
+**Python (verified public re-export):** `from n4m.metrics.diagnostics import permanova`
+
+**Signature:** [`permanova(x: ArrayLike, groups: ArrayLike, *, strata: ArrayLike | None = None, conditions: ArrayLike | None = None, permutations: int = 0, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L483)
+
 **R:** no current source-verified entry point was found for this catalog method.
 
 **MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+
+### Parameters
+
+| Name | Type | Default |
+|---|---|---|
+| `x` | `ArrayLike` | `required` |
+| `groups` | `ArrayLike` | `required` |
+| `strata` | `ArrayLike \| None` | `None` |
+| `conditions` | `ArrayLike \| None` | `None` |
+| `permutations` | `int` | `0` |
+| `seed` | `int` | `0` |
 
 ## Explanations
 

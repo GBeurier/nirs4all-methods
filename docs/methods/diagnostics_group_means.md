@@ -6,9 +6,25 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.group_means` · _C
 
 **C ABI (ABI 2):** [`n4m_stats_group_means`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L834). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R:** no current source-verified entry point was found for this catalog method.
+**Python (verified public re-export):** `from n4m.metrics.diagnostics import group_means`
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**Signature:** [`group_means(x: ArrayLike, groups: ArrayLike, n_groups: int)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L167)
+
+**R (source-verified):** [`group_means(x, groups, n_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`group_means(x, groups, n_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/group_means.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
+
+### Parameters
+
+| Name | Type | Default |
+|---|---|---|
+| `x` | `ArrayLike` | `required` |
+| `groups` | `ArrayLike` | `required` |
+| `n_groups` | `int` | `required` |
 
 ## Explanations
 

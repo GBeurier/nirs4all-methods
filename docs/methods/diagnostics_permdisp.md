@@ -6,9 +6,22 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.permdisp` · _Cata
 
 **C ABI (ABI 2):** [`n4m_stats_permdisp`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L544). Use the linked public header for the exact signature, configuration, and result handles.
 
+**Python (verified public re-export):** `from n4m.metrics.diagnostics import permdisp`
+
+**Signature:** [`permdisp(x: ArrayLike, groups: ArrayLike, *, permutations: int = 0, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L546)
+
 **R:** no current source-verified entry point was found for this catalog method.
 
 **MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+
+### Parameters
+
+| Name | Type | Default |
+|---|---|---|
+| `x` | `ArrayLike` | `required` |
+| `groups` | `ArrayLike` | `required` |
+| `permutations` | `int` | `0` |
+| `seed` | `int` | `0` |
 
 ## Explanations
 

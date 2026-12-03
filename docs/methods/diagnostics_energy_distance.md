@@ -6,9 +6,27 @@ _Namespace_: **`n4m.stats`** Â· _Fully-qualified_: `n4m.stats.energy_distance` Â
 
 **C ABI (ABI 2):** [`n4m_stats_energy_distance`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L749). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R:** no current source-verified entry point was found for this catalog method.
+**Python (verified public re-export):** `from n4m.metrics.diagnostics import energy_distance`
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**Signature:** [`energy_distance(x: ArrayLike, groups: ArrayLike, n_groups: int, *, permutations: int = 0, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L442)
+
+**R (source-verified):** [`energy_distance(x, groups, n_groups, permutations = 0L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
+
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`energy_distance(x, groups, n_groups, permutations, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/energy_distance.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
+
+### Parameters
+
+| Name | Type | Default |
+|---|---|---|
+| `x` | `ArrayLike` | `required` |
+| `groups` | `ArrayLike` | `required` |
+| `n_groups` | `int` | `required` |
+| `permutations` | `int` | `0` |
+| `seed` | `int` | `0` |
 
 ## Explanations
 

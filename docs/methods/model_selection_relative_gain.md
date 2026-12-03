@@ -10,9 +10,13 @@ _Namespace_: **`n4m.ranking`** · _Fully-qualified_: `n4m.ranking.paired_relativ
 
 **Signature:** [`paired_relative_gain(baseline: ArrayLike, candidate: ArrayLike, *, present: ArrayLike | None = None, variances: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/ranking.py#L214)
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R (source-verified):** [`paired_relative_gain(baseline, candidate, present, variances = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/ranking.R).
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`paired_relative_gain(baseline, candidate, present, variances)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/paired_relative_gain.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 
