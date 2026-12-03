@@ -288,16 +288,25 @@ def test_validation_matrix_keeps_native_and_sdk_provenance_separate():
     method = {"name": "PLS", "id": "test.pls", "family": "models",
               "validation": {"category": "reproducible_reference", "status": "pending", "reason": "R missing"},
               "scenarios": [{"id": "native", "label": "Native test", "reference": {"name": "pls"},
-                             "native": {"referenceCheck": "fail"}}],
+                             "native": {"executionRoute": "native_c_abi", "status": "measured", "referenceCheck": "fail"},
+                             "libraries": [{"referenceCheck": "informational"}]}],
               "pipelineScenarios": [{"native": {"referenceCheck": "pass"}}]}
     report = {"binding_checks": [{"route": "python", "operation": None, "status": "pass", "verified": True}],
               "missing_bindings": ["r"]}
     groups = validation_inventory({"methods": [method]}, {method["id"]: report})
     cells = groups[1]["rows"][0]["cells"]
     assert cells["reference"]["state"] == "fail"
+    assert cells["native_c_abi"]["state"] == "pass"
+    assert cells["third_party"]["state"] == "caveat"
     assert cells["n4a"]["state"] == "pass"
     assert cells["python"]["state"] == "pass"
     assert cells["r"]["state"] == "pending"
+
+    method["scenarios"][0]["native"] = {"language": "Python", "status": "measured", "referenceCheck": "pass"}
+    groups = validation_inventory({"methods": [method]}, {method["id"]: report})
+    cells = groups[1]["rows"][0]["cells"]
+    assert cells["reference"]["state"] == "pending"
+    assert cells["native_c_abi"]["state"] == "pending"
 
 
 def test_catalog_status_refuses_a_stale_receipt_from_the_same_source(tmp_path, monkeypatch):

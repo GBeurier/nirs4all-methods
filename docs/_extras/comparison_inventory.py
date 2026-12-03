@@ -20,22 +20,28 @@ FAILED_CASES = {"divergence", "invalid_output", "native_error", "execution_error
                 "missing_native", "missing_native_output", "missing_or_failed", "oracle_error"}
 
 
-VALIDATION_ROUTES = (
-    ("reference", "Ref", "Independent reference"),
+BINDING_VALIDATION_ROUTES = (
     ("python", "Py", "Python binding"),
     ("r", "R", "R binding"),
     ("js_wasm", "WASM", "JavaScript and WebAssembly binding"),
     ("octave", "Oct", "GNU Octave binding"),
     ("rust_linked", "Rust", "Statically linked Rust binding"),
     ("rust_dynamic", "Dyn", "Dynamically linked Rust binding"),
+)
+VALIDATION_ROUTES = (
+    ("reference", "Ref", "Independent reference"),
+    ("native_c_abi", "C++", "Direct native C ABI"),
+    ("third_party", "Third", "Third-party implementations"),
+    *BINDING_VALIDATION_ROUTES,
     ("variants", "CPU", "Native CPU build variants"),
-    ("n4a", "n4a", "nirs4all SDK pipeline evidence"),
 )
 SDK_VALIDATION_ROUTES = (
     ("sdk_reference", "Ref", "Independent SDK reference"),
+    ("sdk_third_party", "Third", "Third-party pipelines"),
     ("sdk_python", "Py", "Python SDK"),
     ("sdk_r", "R", "R SDK"),
     ("sdk_wasm", "WASM", "WebAssembly SDK"),
+    ("sdk_variants", "CPU", "SDK CPU variants"),
 )
 
 
@@ -58,28 +64,21 @@ def _binding_led(route, report):
     return _led("pending", "No passing binding check was recorded")
 
 
-def _reference_led(method, report):
+def _reference_led(method, native):
     category = method["validation"]["category"]
     if category == "original":
         return _led("na", "Original or theory-based method · no independent implementation")
     if category == "nonreplayable_reference":
         return _led("caveat", "An independent implementation exists with a documented replay limit")
-    probes = [probe for probe in report.get("observations", ()) if probe.get("direct_reference")]
-    if failed := next((probe for probe in probes if probe["status"] in FAILED_CASES), None):
-        return _led("fail", f"Outside tolerance · {failed['scenario_id']}")
-    for case in method.get("scenarios", ()):
-        primary = [case["native"]] if case.get("native") else [
-            row for row in case.get("variants", ()) if row.get("primaryBinding")
-        ]
-        if case.get("reference") and any(
-            row.get("referenceCheck") == "fail" for row in primary
-        ):
+    checks = []
+    for case, row in native:
+        if case.get("reference") is None:
+            continue
+        check = row.get("referenceCheck")
+        if check == "fail":
             return _led("fail", f"Outside tolerance · {case['label']}")
-    if any(probe["status"] == "pass" for probe in probes) and not any(
-        probe.get("reference_assertion") and not probe.get("direct_reference") for probe in report.get("observations", ())
-    ):
-        return _led("pass", "Measured independent reference agreement")
-    return _led("pending", "Independent reference measurements are incomplete")
+        checks.append(check)
+    return _measurement_led(checks, "Direct native versus independent reference")
 
 
 def _measurement_led(checks, label):
@@ -93,13 +92,28 @@ def _measurement_led(checks, label):
 
 
 def _matrix_cells(method, report):
-    cells = {"reference": _reference_led(method, report)}
-    for route, _, _ in VALIDATION_ROUTES[1:-2]:
+    native = method.get("scenarios", ())
+    direct = [(case, row) for case in native for row in (case.get("native") or {}, *case.get("variants", ()))
+              if row.get("executionRoute") == "native_c_abi"]
+    cells = {"reference": _reference_led(method, direct)}
+    for route, _, _ in BINDING_VALIDATION_ROUTES:
         cells[route] = _binding_led(route, report)
-    variants = [row.get("nativeCheck") for case in method.get("scenarios", ()) for row in case.get("variants", ())
-                if row.get("implementationType") == "build"]
-    cells["variants"] = _measurement_led(variants, "Native CPU builds")
+    measured = [row for _, row in direct if row.get("status") == "measured"
+                or "referenceDelta" in row or "diagnosticDelta" in row]
+    if measured:
+        cells["native_c_abi"] = _led("pass", f"{len(measured)} direct execution records with measured outputs")
+    elif any(row.get("status") in FAILED_CASES for _, row in direct):
+        cells["native_c_abi"] = _led("fail", "Direct execution did not produce the required output")
+    else:
+        cells["native_c_abi"] = _led("pending", "Direct native output is missing")
     pipeline = method.get("pipelineScenarios", ())
+    for scenarios, prefix, scope in ((native, "", "Native"), (pipeline, "sdk_", "SDK")):
+        tiers = [row.get("referenceCheck") or row.get("nativeCheck")
+                 for case in scenarios for row in case.get("libraries", ())]
+        variants = [row.get("nativeCheck") for case in scenarios for row in case.get("variants", ())
+                    if row.get("implementationType") == "build"]
+        cells[f"{prefix}third_party"] = _measurement_led(tiers, f"{scope} third-party comparisons")
+        cells[f"{prefix}variants"] = _measurement_led(variants, f"{scope} CPU variants")
     sdk = [(case.get("native") or {}).get("referenceCheck") for case in pipeline]
     cells["n4a"] = _measurement_led(sdk, "Recorded SDK scenarios")
     cells["sdk_reference"] = _measurement_led(
@@ -155,6 +169,7 @@ def validation_inventory(view, reports=None):
 
 def write_validation_csv(path, groups):
     fields = ("name", "id", "family", "category", "status", "reason", "variants", "failed_scenarios", "first_failure", "documentation",
+              "n4a",
               *(route for route, _, _ in (*VALIDATION_ROUTES, *SDK_VALIDATION_ROUTES)))
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")

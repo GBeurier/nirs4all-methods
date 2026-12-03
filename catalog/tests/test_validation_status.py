@@ -1,6 +1,7 @@
 """Semantic checks for the catalog verdict and reference routes."""
 
 from catalog.scripts.validation_status import (
+    direct_native_reference,
     method_validation,
     reference_comparison,
     reviewed_replay_id,
@@ -92,3 +93,17 @@ def test_an_archived_external_output_does_not_establish_live_parity():
     assert reference_comparison(name, {
         "operands": {"r_stats": {"output": True}},
     }, None)
+
+
+def test_native_reference_requires_a_direct_edge_to_the_independent_implementation():
+    row = {
+        "canonical_reference": "spectral_reference",
+        "operands": {"python_roles": {"output": True}, "native_c_abi": {"output": True},
+                     "spectral_reference": {"output": True, "library": "SciPy"}},
+        "comparisons": [{"left": "python_roles", "right": "spectral_reference", "status": "pass"}],
+    }
+    assert not direct_native_reference(row)
+    row["comparisons"][0]["left"] = "native_c_abi"
+    assert direct_native_reference(row)
+    row["operands"]["spectral_reference"]["library"] = "n4m"
+    assert not direct_native_reference(row)

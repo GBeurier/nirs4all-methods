@@ -16,6 +16,7 @@ if not __package__:
 
 from catalog.scripts.validation_status import (
     archived_reference,
+    direct_native_reference,
     measured_variants,
     method_validation,
     reference_comparison,
@@ -35,7 +36,7 @@ DEDICATED = "binding-dedicated-evidence-v1.json"
 REGISTRY_VARIANTS = "native-variant-registry-diagnostics-v1.json"
 MB_PLS = "mb-pls-r-heldout-evidence-v1.json"
 REQUIRED_BINDINGS = {"python", "r", "js_wasm", "octave", "rust_linked", "rust_dynamic"}
-REFERENCE_POLICY = "live-v1"
+REFERENCE_POLICY = "live-native-c-abi-v2"
 BINDING_FAILURES = {"fail", "failure", "divergence", "error", "invalid_evidence"}
 OBSERVED_PASS = {"pass", "native_invariant", "expected_refusal"}
 
@@ -174,6 +175,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                         "direct_reference": not archived_reference(row) and (
                             scenario_id in direct or reference_comparison(name, row, matched_profile)
                         ),
+                        "direct_native_reference": direct_native_reference(row),
                         "required": name not in {REGISTRY, SYNTHETIC}
                         or status
                         in {
@@ -279,12 +281,16 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
     if artifacts.get(REGISTRY_VARIANTS, {}).get("status") != "matching":
         errors.append(f"A verified {REGISTRY_VARIANTS} receipt is required for release")
     mb_pls_path = directory / MB_PLS
+    mb_pls_native = set()
     if mb_pls_path.is_file():
         raw_mb_pls = mb_pls_path.read_bytes()
         mb_pls_digest = hashlib.sha256(raw_mb_pls).hexdigest()
         matching = gate_match and gate.get("mb_pls_check", {}).get("sha256") == mb_pls_digest
         artifacts[MB_PLS] = {"sha256": mb_pls_digest, "release_sha": revision,
                             "status": "matching" if matching else "unverified", "source_dirty": False}
+        if matching:
+            mb_pls_native = {cell["catalog_id"] for cell in json.loads(raw_mb_pls)["cells"]
+                             if cell["status"] == "pass" and direct_native_reference(cell)}
     methods = {}
     passing_methods = set()
     categories: dict[str, dict[str, int]] = defaultdict(
@@ -307,6 +313,9 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         state["observed_pass"] += passed
         state["accepted_by_gate"] += identifier in eligible
         validation = method_validation(declaration, cells, identifier in eligible)
+        native_reference = identifier in mb_pls_native or any(
+            cell["status"] == "pass" and cell.get("direct_native_reference") for cell in cells
+        )
         binding_checks = binding_observations[identifier]
         failed_bindings = sorted({
             check["route"] for check in binding_checks if check["status"] in BINDING_FAILURES
@@ -316,6 +325,9 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             validation.update(status="failed", reason=f"Binding checks failed: {', '.join(failed_bindings)}.")
         elif missing_bindings and validation["status"] == "validated":
             validation.update(status="pending", reason="Binding conformance is incomplete.")
+        elif (validation["status"] == "validated" and validation["category"] == "reproducible_reference"
+              and not native_reference):
+            validation.update(status="pending", reason="The direct native C ABI comparison against the external reference is missing.")
         validation["variants"] = sorted(set(validation["variants"]) | binding_variants[identifier])
         methods[identifier] = {
             "family": declaration["family"],
@@ -325,6 +337,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             "declaration_review_remaining": evidence["remaining"],
             "profile_ids": [profile["id"] for profile in evidence["profiles"]],
             "release_gate_accepted_method": identifier in eligible,
+            "direct_native_reference": native_reference,
             "missing_bindings": missing_bindings,
             "binding_checks": binding_checks,
             "observations": cells,

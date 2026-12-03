@@ -11,7 +11,7 @@
 {% set nav_active = 'validation' %}{% include 'comparison_nav.html' %}
 </div></header>
 <main class="shell n4-validation">
-<div class="intro"><div><h1>Validation matrix</h1><p>Validation for the tested settings. Open a method to inspect its measurements and protocols.</p></div>
+<div class="intro"><div><h1>Validation matrix</h1><p>Each mode has its own evidence. The C++ column records direct native execution. Open a method to inspect its actual comparisons and protocols.</p></div>
 {% if validation_inventory %}<a class="n4-validation-download" href="{{ pathto('_static/method-validation.csv', 1) }}" download>Download CSV ↓</a>{% endif %}</div>
 {% if validation_inventory %}
 {% set rows = validation_inventory | map(attribute="rows") | sum(start=[]) %}
@@ -21,7 +21,7 @@
 {% macro indicator(state, label) %}<span class="n4-validation-led is-{{ state }}" role="img" title="{{ label | e }}" aria-label="{{ label | e }}"><span aria-hidden="true">{{ marks[state] }}</span></span>{% endmacro %}
 {% set marks = {"pass":"✓", "fail":"×", "pending":"·", "caveat":"≈", "na":"–"} %}
 <div class="n4-validation-totals" data-evidence-mode="native">
-  <span>{{ indicator("pass", "Validated") }} <strong>{{ passed | length }}</strong> validated</span>
+  <span>{{ indicator("pass", "Validated Native profiles") }} <strong>{{ passed | length }}</strong> validated in Native profiles</span>
   <span>{{ indicator("pending", "Pending") }} <strong>{{ pending | length }}</strong> pending</span>
   <span>{{ indicator("fail", "Failed") }} <strong>{{ failed | length }}</strong> failed</span>
   <a href="{{ pathto('benchmarks/methodology') }}#native-and-n4a">Native and n4a evidence ↗</a>
@@ -49,7 +49,7 @@
 </div>
 <p id="validation-count" role="status">{{ rows | length }} methods</p>
 <div class="n4-validation-scroll" role="region" aria-label="Validation matrix" tabindex="0">
-<table class="n4-validation-matrix" aria-label="Validation matrix matrix">
+<table class="n4-validation-matrix" aria-label="Method validation matrix">
 <thead><tr><th scope="col">Method</th><th scope="col" data-evidence-mode="native" title="Overall Native validation">Native</th>{% for key, short, name in validation_routes %}
 <th scope="col" data-evidence-mode="native"><abbr title="{{ name | e }}">{{ short }}</abbr></th>{% endfor %}
 <th scope="col" data-evidence-mode="n4a" hidden>n4a</th>

@@ -8,7 +8,10 @@ from pathlib import Path
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from benchmarks.parity_timing.reference_identity import independent_implementation
+from benchmarks.parity_timing.reference_identity import (
+    independent_implementation,
+    is_owner_reference,
+)
 
 REQUIRED_FAILURES = {
     "comparison_missing",
@@ -68,6 +71,24 @@ def reference_comparison(filename: str, row: dict, matched_profile: str | None) 
             and bool(row.get("measurements"))
         )
     return False
+
+
+def direct_native_reference(row: dict) -> bool:
+    """Require a passing edge from the native C ABI to the selected external implementation."""
+    if archived_reference(row):
+        return False
+    operands = row.get("operands", {})
+    if not operands.get("native_c_abi", {}).get("output"):
+        return False
+    reference = row.get("canonical_reference") or ("sklearn" if "sklearn" in operands else None)
+    reference_operand = operands.get(reference, {})
+    if not reference_operand.get("output") or reference_operand.get("kind") in {"native", "binding", "pls4all_binding"}:
+        return False
+    if is_owner_reference(reference, reference_operand.get("library"),
+                          reference_operand.get("versions", {}).get("reference_library")):
+        return False
+    return any(edge["left"] == "native_c_abi" and edge["right"] == reference and edge["status"] == "pass"
+               for edge in row.get("comparisons", ()))
 
 
 def measured_variants(row: dict) -> list[str]:
