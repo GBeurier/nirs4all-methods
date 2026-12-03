@@ -985,3 +985,62 @@ SEXP r_n4m_fanova(SEXP x, SEXP y, SEXP feature_types, SEXP bounds,
     UNPROTECT(5);
     return result;
 }
+
+SEXP r_n4m_tree_shap(SEXP x, SEXP tree, SEXP feature_group, SEXP n_groups) {
+    const n4m_matrix_view_t x_view = preflight_matrix_view(x);
+    if (TYPEOF(tree) != VECSXP || XLENGTH(tree) != 11) Rf_error("Expected a flat tree ensemble");
+    const SEXP offsets = VECTOR_ELT(tree, 0), feature = VECTOR_ELT(tree, 1);
+    const SEXP threshold = VECTOR_ELT(tree, 2), left = VECTOR_ELT(tree, 3), right = VECTOR_ELT(tree, 4);
+    const SEXP cover = VECTOR_ELT(tree, 5), values = VECTOR_ELT(tree, 6);
+    const SEXP defaults = VECTOR_ELT(tree, 7), base = VECTOR_ELT(tree, 8);
+    const n4m_matrix_view_t transposed_values = preflight_matrix_view(values);
+    const int64_t nodes = XLENGTH(feature), trees = XLENGTH(offsets) - 1;
+    const int count = Rf_asInteger(n_groups), outputs = (int)transposed_values.rows;
+    if (trees < 1 || nodes < 1 || transposed_values.cols != nodes ||
+        XLENGTH(left) != nodes || XLENGTH(right) != nodes ||
+        TYPEOF(threshold) != REALSXP || XLENGTH(threshold) != nodes ||
+        TYPEOF(cover) != REALSXP || XLENGTH(cover) != nodes ||
+        (defaults != R_NilValue && (TYPEOF(defaults) != RAWSXP || XLENGTH(defaults) != nodes)) ||
+        (base != R_NilValue && (TYPEOF(base) != REALSXP || XLENGTH(base) != outputs)) ||
+        count < 1 || count > x_view.cols || (feature_group == R_NilValue && count != x_view.cols))
+        Rf_error("Incompatible TreeSHAP inputs");
+    const int64_t* tree_offsets = label_data(offsets);
+    if (tree_offsets[trees] != nodes) Rf_error("Final tree offset must equal the node count");
+    const int64_t* features = label_data(feature);
+    const int64_t* children_l = label_data(left);
+    const int64_t* children_r = label_data(right);
+    const int64_t* groups = preflight_optional_groups(feature_group, x_view.cols);
+    const int64_t n_predictions = x_view.rows * outputs;
+    if (n_predictions > R_XLEN_T_MAX / count)
+        Rf_error("TreeSHAP attribution dimensions exceed the R vector limit");
+    const int64_t n_attributions = n_predictions * count;
+
+    SEXP dims = PROTECT(Rf_allocVector(INTSXP, 3));
+    INTEGER(dims)[0] = outputs;
+    INTEGER(dims)[1] = count;
+    INTEGER(dims)[2] = (int)x_view.rows;
+    SEXP attributions = PROTECT(Rf_allocArray(REALSXP, dims));
+    SEXP expected = PROTECT(Rf_allocMatrix(REALSXP, outputs, (int)x_view.rows));
+    SEXP predictions = PROTECT(Rf_allocMatrix(REALSXP, outputs, (int)x_view.rows));
+    const int decision = Rf_asInteger(VECTOR_ELT(tree, 9));
+    const double scale = Rf_asReal(VECTOR_ELT(tree, 10));
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_explain_tree_path_dependent_v1(
+            ctx, &x_view, trees, tree_offsets, features, REAL(threshold),
+            children_l, children_r, defaults == R_NilValue ? NULL : RAW(defaults),
+            REAL(cover), REAL(values), outputs, decision,
+            base == R_NilValue ? NULL : REAL(base), scale, groups, count,
+            REAL(attributions), n_attributions, REAL(expected), n_predictions,
+            REAL(predictions), n_predictions);
+    finish(ctx, status);
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 3));
+    SET_VECTOR_ELT(result, 0, attributions);
+    SET_VECTOR_ELT(result, 1, expected);
+    SET_VECTOR_ELT(result, 2, predictions);
+    const char* const names[] = {"attributions", "expected", "predictions"};
+    set_names(result, names, 3);
+    UNPROTECT(5);
+    return result;
+}

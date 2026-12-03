@@ -122,6 +122,7 @@ SEXP r_n4m_holm_adjust(SEXP);
 SEXP r_n4m_bh_adjust(SEXP);
 SEXP r_n4m_composite_filter(SEXP train, SEXP probe, SEXP options, SEXP mode);
 SEXP r_n4m_normalize_loss(SEXP values, SEXP baselines);
+SEXP r_n4m_tree_shap(SEXP x, SEXP tree, SEXP feature_group, SEXP n_groups);
 SEXP r_n4m_linear_shap(SEXP x, SEXP coefficients, SEXP reference, SEXP intercept, SEXP groups, SEXP n_groups);
 SEXP r_n4m_pca_monitor(SEXP reference, SEXP monitored, SEXP max_components, SEXP folds, SEXP alpha);
 SEXP r_n4m_preflight_repeatability(SEXP x, SEXP groups, SEXP mask);
@@ -195,6 +196,7 @@ static const R_CallMethodDef callMethods[] = {
     {"r_n4m_bh_adjust", (DL_FUNC)&r_n4m_bh_adjust, 1},
     {"r_n4m_composite_filter", (DL_FUNC)&r_n4m_composite_filter, 4},
     {"r_n4m_normalize_loss", (DL_FUNC)&r_n4m_normalize_loss, 2},
+    {"r_n4m_tree_shap", (DL_FUNC)&r_n4m_tree_shap, 4},
     {"r_n4m_linear_shap", (DL_FUNC)&r_n4m_linear_shap, 6},
     {"r_n4m_pca_monitor", (DL_FUNC)&r_n4m_pca_monitor, 5},
     {"r_n4m_preflight_repeatability", (DL_FUNC)&r_n4m_preflight_repeatability, 3},

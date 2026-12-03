@@ -947,12 +947,78 @@ static mxArray* fanova(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* tree_shap(const mxArray* const inputs[]) {
+    const n4m_matrix_view_t x = preflight_matrix_view(inputs[0]);
+    const mxArray *tree = inputs[1], *group_codes = inputs[2];
+    if (!mxIsCell(tree) || mxGetNumberOfElements(tree) != 11)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected a flat tree ensemble");
+    const mxArray *offsets = mxGetCell(tree, 0), *feature = mxGetCell(tree, 1);
+    const mxArray *threshold = mxGetCell(tree, 2), *left = mxGetCell(tree, 3), *right = mxGetCell(tree, 4);
+    const mxArray *cover = mxGetCell(tree, 5), *values = mxGetCell(tree, 6);
+    const mxArray *defaults = mxGetCell(tree, 7), *base = mxGetCell(tree, 8), *scale = mxGetCell(tree, 10);
+    const mwSize nodes = mxGetNumberOfElements(feature), n_offsets = mxGetNumberOfElements(offsets);
+    const n4m_matrix_view_t transposed_values = preflight_matrix_view(values);
+    const mwSize outputs = transposed_values.rows, count = cluster_count(inputs[3]);
+    const mwSize decision = cluster_count(mxGetCell(tree, 9));
+    if (n_offsets < 2 || !nodes || (uint64_t)transposed_values.cols != nodes ||
+        !mxIsDouble(threshold) || !is_vector(threshold) || mxGetNumberOfElements(threshold) != nodes ||
+        !mxIsDouble(cover) || !is_vector(cover) || mxGetNumberOfElements(cover) != nodes ||
+        (!mxIsEmpty(defaults) && (!mxIsUint8(defaults) || !is_vector(defaults) ||
+                                  mxGetNumberOfElements(defaults) != nodes)) ||
+        (!mxIsEmpty(base) && (!mxIsDouble(base) || !is_vector(base) || mxGetNumberOfElements(base) != outputs)) ||
+        !mxIsDouble(scale) || !is_vector(scale) || mxGetNumberOfElements(scale) != 1 ||
+        decision > 1 || !count || count > (uint64_t)x.cols ||
+        (mxIsEmpty(group_codes) && count != (uint64_t)x.cols))
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Incompatible TreeSHAP inputs");
+    const int64_t* trees = preflight_groups(offsets, n_offsets);
+    const int64_t* features = preflight_groups(feature, nodes);
+    const int64_t* children_l = preflight_groups(left, nodes);
+    const int64_t* children_r = preflight_groups(right, nodes);
+    if (trees[n_offsets - 1] < 0 || (uint64_t)trees[n_offsets - 1] != nodes)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Final tree offset must equal the node count");
+    const int64_t* groups = mxIsEmpty(group_codes) ? NULL : preflight_groups(group_codes, x.cols);
+    if ((uint64_t)x.rows > (uint64_t)(PTRDIFF_MAX / sizeof(double)) / outputs / count)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "TreeSHAP attribution dimensions overflow");
+    const int64_t n_predictions = x.rows * (int64_t)outputs;
+    const int64_t n_attributions = n_predictions * (int64_t)count;
+    const mwSize dims[] = {outputs, count, x.rows};
+    mxArray* attributions = mxCreateNumericArray(3, dims, mxDOUBLE_CLASS, mxREAL);
+    mxArray* expected = mxCreateDoubleMatrix(outputs, x.rows, mxREAL);
+    mxArray* predictions = mxCreateDoubleMatrix(outputs, x.rows, mxREAL);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_explain_tree_path_dependent_v1(
+            ctx, &x, (int64_t)n_offsets - 1, trees, features, mxGetPr(threshold),
+            children_l, children_r, mxIsEmpty(defaults) ? NULL : (const uint8_t*)mxGetData(defaults),
+            mxGetPr(cover), mxGetPr(values), outputs, (int32_t)decision,
+            mxIsEmpty(base) ? NULL : mxGetPr(base), mxGetScalar(scale), groups, count,
+            mxGetPr(attributions), n_attributions, mxGetPr(expected), n_predictions,
+            mxGetPr(predictions), n_predictions);
+    if (status != N4M_OK) {
+        mxDestroyArray(attributions);
+        mxDestroyArray(expected);
+        mxDestroyArray(predictions);
+    }
+    finish(ctx, status);
+    const char* names[] = {"attributions", "expected", "predictions"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 3, names);
+    mxSetFieldByNumber(result, 0, 0, attributions);
+    mxSetFieldByNumber(result, 0, 1, expected);
+    mxSetFieldByNumber(result, 0, 2, predictions);
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
     if (nlhs != 1 || nrhs < 2 || nrhs > 9 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "treeshp") == 0 && nrhs == 5) {
+        plhs[0] = tree_shap(prhs + 1);
+        return;
+    }
     if (strcmp(operation, "fanova") == 0 && nrhs == 9) {
         plhs[0] = fanova(prhs + 1);
         return;

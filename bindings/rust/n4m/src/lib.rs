@@ -323,6 +323,31 @@ extern "C" {
         output: *mut f64,
     ) -> i32;
 
+    fn n4m_explain_tree_path_dependent_v1(
+        ctx: *mut ContextRaw,
+        x: *const MatrixView,
+        trees: i64,
+        offsets: *const i64,
+        feature: *const i64,
+        threshold: *const f64,
+        left: *const i64,
+        right: *const i64,
+        defaults: *const u8,
+        cover: *const f64,
+        value: *const f64,
+        outputs: i64,
+        decision: i32,
+        base: *const f64,
+        scale: f64,
+        groups: *const i64,
+        n_groups: i64,
+        attributions: *mut f64,
+        n_attributions: i64,
+        expected: *mut f64,
+        n_expected: i64,
+        predictions: *mut f64,
+        n_predictions: i64,
+    ) -> i32;
     fn n4m_explain_linear_v1(
         ctx: *mut ContextRaw,
         input: *const MatrixView,

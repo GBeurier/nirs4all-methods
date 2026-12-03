@@ -158,6 +158,14 @@ EXACT_REPLAYS = {
         "REVISION ",
         3,
     ),
+    "diagnostics.explain.tree_shap": (
+        "treeshap",
+        None,
+        DRIVERS / "treeshap_native.cpp",
+        "TREESHAP ",
+        "REVISION ",
+        2,
+    ),
     "diagnostics.preflight_qualification": (
         "preflight",
         None,  # The direct driver embeds these small deterministic inputs.
@@ -183,6 +191,7 @@ RUST_TESTS = {
     "model_selection.mixed_effects": "mixed_effects_witness::native_witness",
     "model_selection.fanova": "fanova_witness::native_witness",
     "diagnostics.preflight_qualification": "preflight_witness::native_witness",
+    "diagnostics.explain.tree_shap": "tree_shap_witness::native_witness",
     "diagnostics.hdbscan": "hdbscan::hdbscan_native_witness",
     "diagnostics.variance_components": "variance_components::variance_components_native_witness",
     **DIAGNOSTIC_TESTS,
@@ -343,7 +352,7 @@ def exact_rows(log: str, prefix: str, count: int) -> list:
     if prefix == "VARIANCE ":
         rows = [value.split() for value in values]
         ids = [row[0] for row in rows if len(row) == 37]
-    elif prefix in {"PREFLIGHT ", "MIXED ", "FANOVA "}:
+    elif prefix in {"PREFLIGHT ", "MIXED ", "FANOVA ", "TREESHAP "}:
         rows = [value.split() for value in values]
         ids = [
             row[0] for row in rows

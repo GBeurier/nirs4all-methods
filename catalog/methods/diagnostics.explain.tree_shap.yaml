@@ -47,6 +47,9 @@ bindings:
   js:
     function: "treeShap"
     legacy_aliases: []
+  r:
+    function: "tree_shap"
+    legacy_aliases: []
 publications: []
 notes: "Path-dependent TreeSHAP (Lundberg et al. 2020, Algorithm 2) over a generic flat multi-output tree ensemble with cover-consistent zero fractions; grouped values are sums of per-feature values."
 c_surface:

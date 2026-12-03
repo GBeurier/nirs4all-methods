@@ -583,3 +583,11 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_fanova_fit_v1,
                     const uint32_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*,
                     const n4m_fanova_options_v1_t*, double*, int64_t, double*, int64_t,
                     n4m_fanova_summary_v1_t*)), "fANOVA fit signature drifted");
+
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_tree_path_dependent_v1,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, int64_t, const int64_t*,
+                    const int64_t*, const double*, const int64_t*, const int64_t*,
+                    const uint8_t*, const double*, const double*, int64_t, int32_t,
+                    const double*, double, const int64_t*, int64_t, double*, int64_t,
+                    double*, int64_t, double*, int64_t)),
+    "TreeSHAP signature drifted");

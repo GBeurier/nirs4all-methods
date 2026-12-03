@@ -6,6 +6,8 @@ mod fanova_witness;
 mod mixed_effects_witness;
 #[path = "dedicated/preflight.rs"]
 mod preflight_witness;
+#[path = "dedicated/tree_shap.rs"]
+mod tree_shap_witness;
 #[path = "dedicated/variance_components.rs"]
 mod variance_components;
 
