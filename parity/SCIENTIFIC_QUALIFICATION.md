@@ -93,7 +93,9 @@ a finite discrepancy of about 0.007514 remains on the 200 × 30 registry cell.
 
 The seven required sklearn cells include five equivalent profiles and two
 explicitly related ensembles. Bagging and random subspace use different
-sample/feature RNGs. The fit-output control must beat the best constant for
+sample/feature RNGs throughout the registry's synthetic shape and distribution
+design. Their measured deltas remain descriptive in each valid cell. The
+fit-output control must beat the best constant for
 the declared informative cell. The independent holdout controls recover a
 known affine rank-one signal on disjoint rows for three seeds. Neither
 control upgrades a related comparison into numerical parity.

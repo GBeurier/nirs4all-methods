@@ -600,11 +600,15 @@ SELECTION_DIVERGENCE_ALLOWLIST = {
 }
 
 
-# Related numerical comparisons scoped to the registry shape, component
-# adaptation and default seed. See parity/SCIENTIFIC_QUALIFICATION.md.
+# Related numerical comparisons scoped to the certified registry shape,
+# component adaptation and default seed. See parity/SCIENTIFIC_QUALIFICATION.md.
 RELATED_REGISTRY_COMPARISONS = {
     "pls_lda": ("decision_scores", "certified NIPALS direction and pooled covariance convention"),
     "pls_logistic": ("decision_scores", "SIMPLS and baseline-class IRLS versus sklearn multinomial L-BFGS"),
+}
+
+# These operands use different RNG algorithms throughout the registry design.
+RELATED_REGISTRY_RNG_COMPARISONS = {
     "bagging_pls": ("predictions", "different bootstrap RNG and sample draw sequence"),
     "random_subspace_pls": ("predictions", "different feature RNG and subspace draw sequence"),
 }
@@ -846,16 +850,19 @@ def compute_parity(records: list[dict], *, allow_stored: bool = True,
                         r["reference_parity_note"] = (
                             f"selection_mismatch jaccard={jac:.4f}")
                 elif is_pls4all:
-                    related = RELATED_REGISTRY_COMPARISONS.get(algo)
                     registry_cell = (
                         (r.get("versions") or {}).get("registry_cell") is True
                         and canonical_backend == "ref_python_scikit_learn"
-                        and (n, p, prediction_seed) == (method.cell_params["n_samples"],
-                                                        method.cell_params["n_features"],
-                                                        DEFAULT_SEED_BASE)
                         and (reference_ref or {}).get("versions", {}).get(
                             "reference_version") in {"1.4.2", "1.9.1"})
-                    if related and registry_cell and not rres.note and math.isfinite(rres.rmse_rel):
+                    related = None
+                    if registry_cell:
+                        related = RELATED_REGISTRY_RNG_COMPARISONS.get(algo)
+                        if (n, p, prediction_seed) == (method.cell_params["n_samples"],
+                                                        method.cell_params["n_features"],
+                                                        DEFAULT_SEED_BASE):
+                            related = related or RELATED_REGISTRY_COMPARISONS.get(algo)
+                    if related and not rres.note and math.isfinite(rres.rmse_rel):
                         operation, reason = related
                         r["reference_parity_ok"] = None
                         r["reference_parity_note"] = f"cross_check {operation}: {reason}"
