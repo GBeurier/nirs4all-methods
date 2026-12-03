@@ -61,6 +61,9 @@ def _replay(cell):
         "status": reference["status"],
         "note": " · ".join(filter(None, (case.get("description"), reference.get("reason")))),
     }
+    if reference.get("source_sha256") and reference.get("version"):
+        reference_row["symbol"] = reference["symbol"]
+        reference_row["note"] += f" · GNU Octave {reference['version']}"
     scenario = {
         "id": case["id"], "label": f"{case['id']} · {shape} · {cell['status']}",
         "reference": reference_row, "variants": [], "libraries": [],
@@ -72,21 +75,36 @@ def _replay(cell):
         reference_row.update(milliseconds=measured["value"], statistic=measured["statistic"],
                              samples=measured["sample_count"])
         reference_row["note"] = " · ".join(filter(None, (reference_row["note"], measured["scope"])))
+        if "pybaselines" in operands:
+            reference_row["timingScope"] = measured["scope"]
     for comparison in cell["comparisons"]:
         product = comparison.get("output", "adjusted probabilities")
         operation = operands.get(comparison["left"], {})
+        third_party = comparison["left"] == "pybaselines"
         row = {
-            "name": f"Methods Python · {product}", "implementationName": "Methods Python", "language": "Python",
-            "version": operation.get("library_version") or operation.get("version"),
+            "language": operation.get("language", "Python"),
             "status": comparison["status"],
             "referenceCheck": check_outcome(comparison["status"]),
-            "implementationType": "binding", "primaryBinding": True,
             "note": comparison.get("reason") or
                     f"Elementwise allclose · rtol {comparison['rtol']:g} · atol {comparison['atol']:g}",
         }
         if comparison.get("max_absolute_delta") is not None:
             row["referenceDelta"] = {"value": comparison["max_absolute_delta"], "metric": "max. absolute error"}
-        scenario["variants"].append(row)
+        if third_party:
+            row.update(name="pybaselines", implementationName="pybaselines", symbol=operation["symbol"],
+                       version=operation.get("versions", {}).get("pybaselines"))
+            if comparison["status"] == "divergence":
+                row["referenceCheck"] = "informational"
+                row["note"] = "Third-party output differs from the authors’ reference. " + row["note"]
+            if measured := operation.get("timing"):
+                row.update(milliseconds=measured["value"], statistic=measured["statistic"],
+                           samples=measured["sample_count"], timingScope=measured["scope"])
+            scenario["libraries"].append(row)
+        else:
+            row.update(name=f"Methods Python · {product}", implementationName="Methods Python",
+                       version=operation.get("library_version") or operation.get("version"),
+                       implementationType="binding", primaryBinding=True)
+            scenario["variants"].append(row)
     if not scenario["variants"]:
         scenario["variants"].append({
             "name": "Methods Python", "language": "Python", "primaryBinding": True,

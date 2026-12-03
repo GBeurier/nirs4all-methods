@@ -3,22 +3,32 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
 
 import numpy as np
 import pytest
 
-from benchmarks.cross_binding import verify_release_evidence as gate
-from benchmarks.cross_binding import registry_variant_evidence as variants
 from benchmarks.cross_binding import cox_separation
+from benchmarks.cross_binding import registry_variant_evidence as variants
+from benchmarks.cross_binding import verify_release_evidence as gate
+from benchmarks.cross_binding.qualify_mb_pls_r import valid_timing_summary
 from benchmarks.cross_binding.qualify_predict import REFERENCE_VERSIONS, store_array
 from benchmarks.cross_binding.qualify_predict import timing as prediction_timing
-from benchmarks.cross_binding.qualify_mb_pls_r import valid_timing_summary
 from benchmarks.cross_binding.registry_evidence import reference_diagnostics
 from benchmarks.cross_binding.registry_release_evidence import (
     NATIVE,
     check_cell,
     check_reference_inventory,
     synthetic_cells,
+)
+from benchmarks.cross_binding.replay_evidence import replay
+from benchmarks.cross_binding.spectral_live_evidence import (
+    BEADS,
+    BEADS_PARAMS,
+    BEADS_PROFILE,
+    BEADS_TOLERANCE,
+    BEADS_TOOLBOX_SHA256,
+    BEADS_TOOLBOX_VERSION,
 )
 from benchmarks.cross_binding.synthetic_registry_campaign import (
     CASES,
@@ -49,6 +59,61 @@ def test_mb_pls_timing_summary_must_match_raw_samples():
     for field, value in (("value", 999.0), ("statistic", "single"),
                          ("mad_ms", 0.0), ("warmup_ms", -1.0), ("unit", "s")):
         assert not valid_timing_summary({**observed, field: value}, scope)
+
+
+def test_beads_release_distinguishes_native_failure_from_third_party_divergence(tmp_path):
+    rtol, atol = BEADS_TOLERANCE
+    rows = []
+    for name, shape in (("gaussian", (8, 48)), ("laplace", (11, 63)), ("uniform", (15, 96))):
+        reference = store_array(tmp_path, np.zeros(shape))
+        divergence = store_array(tmp_path, np.ones(shape))
+        row = {
+            "method": BEADS,
+            "canonical_reference": "spectral_reference",
+            "profile_id": BEADS_PROFILE,
+            "scenario": {"id": f"live-spectral/{BEADS}/{name}/beads", "parameters": BEADS_PARAMS,
+                         "inputs": {"X": reference}},
+            "operands": {
+                "spectral_reference": {
+                    "symbol": "BEADS toolbox.beads", "status": "measured", "output": reference,
+                    "source_sha256": BEADS_TOOLBOX_SHA256,
+                    "versions": {"Octave": "10.3.0", "BEADS toolbox": BEADS_TOOLBOX_VERSION},
+                },
+                "python_roles": {"status": "measured", "output": reference,
+                                 "library_revision": REVISION, "library_sha256": BINARY},
+                "pybaselines": {"status": "measured", "output": divergence,
+                               "symbol": "pybaselines.Baseline.beads",
+                               "versions": {"pybaselines": "1.2.1", "numpy": "2.5.5", "scipy": "1.18.1"}},
+            },
+            "status": "pass",
+            "comparisons": [],
+        }
+        for left in ("python_roles", "pybaselines"):
+            edge = {"left": left, "right": "spectral_reference", "output": "output",
+                    "metric": "elementwise_allclose", "status": "unmeasured", "rtol": rtol, "atol": atol}
+            observed = replay(tmp_path, row, edge)
+            row["comparisons"].append({**edge, "status": observed["status"],
+                                       "max_absolute_delta": observed["max_absolute_delta"]})
+        rows.append(row)
+
+    def verified():
+        producer = gate.REPO / "benchmarks/cross_binding/spectral_live_evidence.py"
+        payload = {"schema_version": 1, "release_sha": REVISION, "source_dirty": False,
+                   "source_sha256": sha256(producer.read_bytes()).hexdigest(),
+                   "native_library_revision": REVISION, "native_library_sha256": BINARY, "cells": rows}
+        (tmp_path / "live-spectral-v1.json").write_text(json.dumps(payload))
+        return gate._live_spectral_receipts(tmp_path, rows, REVISION, BINARY)
+
+    measured, issues = verified()
+    assert len(measured) == 3 and not issues
+
+    uniform = rows[-1]
+    uniform["operands"]["python_roles"]["output"] = uniform["operands"]["pybaselines"]["output"]
+    uniform["comparisons"][0].update(status="divergence", max_absolute_delta=1.0)
+    uniform["status"] = "fail"
+    measured, issues = verified()
+    assert len(measured) == 3
+    assert issues == [f"{uniform['scenario']['id']}: n4m exceeds the tolerance against the authors’ BEADS reference"]
 
 
 def test_reference_inventory_keeps_unavailable_roles_and_measures_secondary_directly(tmp_path):

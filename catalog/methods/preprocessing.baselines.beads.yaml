@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "beads_authors_octave_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "Ning, Selesnick and Duval’s BEADS toolbox (2014-10-29), beads.m in GNU Octave 10.3.0."
+      scenario: "Gaussian 8 × 48, Laplace 11 × 63 and uniform 15 × 96 amplitude-scaled spectra, shared endpoint adjustment, 30 iterations."
+      output: "Complete baseline-corrected spectra."
+      metric: "Elementwise allclose with rtol 1e-7 and atol 1e-6."
+      test: "benchmarks/cross_binding/spectral_live_evidence.py:live_spectral_results"
 bench:
   bench_id: "preprocessing.baselines.beads"
   registry_entry: null
@@ -29,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "pybaselines is measured separately against the authors’ reference."
 c_surface:
   - "n4m_transform_beads_create"
   - "n4m_transform_beads_destroy"

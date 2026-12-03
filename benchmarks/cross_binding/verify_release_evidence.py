@@ -54,6 +54,14 @@ from benchmarks.cross_binding.registry_variant_evidence import (
     verify as verify_registry_variants,
 )
 from benchmarks.cross_binding.replay_evidence import read_output, replay
+from benchmarks.cross_binding.spectral_live_evidence import (
+    BEADS,
+    BEADS_PARAMS,
+    BEADS_PROFILE,
+    BEADS_TOLERANCE,
+    BEADS_TOOLBOX_SHA256,
+    BEADS_TOOLBOX_VERSION,
+)
 from benchmarks.cross_binding.synthetic_registry_campaign import (
     REPORT as SYNTHETIC_ARTIFACT,
 )
@@ -272,14 +280,20 @@ def _live_spectral_receipts(
         (REPO / "parity/environments/spectral-live-python.lock").read_text().splitlines()
         if line.strip()
     )
-    dependencies.update({"r": "4.3.3", "octave": "10.3.0", "mdatools": "0.15.0"})
+    dependencies.update({"r": "4.3.3", "octave": "10.3.0", "mdatools": "0.15.0",
+                         "beads toolbox": BEADS_TOOLBOX_VERSION})
     found = Counter(row["scenario"]["id"] for row in cells)
     valid = []
     issues = []
+    beads_shapes = {f"live-spectral/{BEADS}/{name}/beads": shape for name, shape in (
+        ("gaussian", (8, 48)), ("laplace", (11, 63)), ("uniform", (15, 96)),
+    )}
+    issues.extend(f"{case}: missing required BEADS comparison" for case in sorted(beads_shapes.keys() - found.keys()))
     for row in cells:
         case = row["scenario"]["id"]
         try:
-            if found[case] != 1 or row["profile_id"] != f"live_spectral_v1/{row['method']}":
+            expected_profile = BEADS_PROFILE if row["method"] == BEADS else f"live_spectral_v1/{row['method']}"
+            if found[case] != 1 or row["profile_id"] != expected_profile:
                 raise ValueError("Invalid live spectral scenario identity")
             native = row["operands"]["python_roles"]
             reference = row["operands"]["spectral_reference"]
@@ -292,21 +306,42 @@ def _live_spectral_receipts(
                 or not versions or any(dependencies.get(key.lower()) != value for key, value in versions.items())
             ):
                 raise ValueError("Missing or incompatible native or external versioned measurement")
-            required = {"output", "axis"} if "axis" in reference else {"output"}
-            if Counter(edge["output"] for edge in row["comparisons"]) != Counter(required):
+            required = {("python_roles", "output")}
+            if "axis" in reference:
+                required.add(("python_roles", "axis"))
+            if row["method"] == BEADS:
+                expected_shape = beads_shapes.get(case)
+                inputs = read_output(directory, row["scenario"]["inputs"]["X"])
+                third = row["operands"].get("pybaselines", {})
+                if (inputs.shape != expected_shape or row["scenario"].get("parameters") != BEADS_PARAMS
+                        or reference.get("symbol") != "BEADS toolbox.beads"
+                        or reference.get("source_sha256") != BEADS_TOOLBOX_SHA256
+                        or set(versions) != {"Octave", "BEADS toolbox"}
+                        or third.get("status") != "measured"
+                        or third.get("symbol") != "pybaselines.Baseline.beads"
+                        or third.get("versions") != {key: dependencies[key] for key in ("pybaselines", "numpy", "scipy")}):
+                    raise ValueError("Invalid fixed-iteration BEADS protocol or reference provenance")
+                required.add(("pybaselines", "output"))
+            if Counter((edge["left"], edge["output"]) for edge in row["comparisons"]) != Counter(required):
                 raise ValueError("Missing or duplicate spectral output comparisons")
             for edge in row["comparisons"]:
-                if ((edge["left"], edge["right"], edge["metric"]) !=
-                        ("python_roles", "spectral_reference", "elementwise_allclose")
-                        or not all(math.isfinite(edge[key]) and edge[key] >= 0 for key in ("atol", "rtol"))):
+                if ((edge["right"], edge["metric"]) != ("spectral_reference", "elementwise_allclose")
+                        or not all(math.isfinite(edge[key]) and edge[key] >= 0 for key in ("atol", "rtol"))
+                        or (row["method"] == BEADS and (edge["rtol"], edge["atol"]) != BEADS_TOLERANCE)):
                     raise ValueError("Invalid spectral comparison rule")
                 observed = replay(directory, row, edge)
                 if (observed["status"] != edge["status"]
                         or not math.isclose(observed["max_absolute_delta"], edge["max_absolute_delta"],
                                             rel_tol=1e-13, abs_tol=0.0)):
                     raise ValueError("Spectral outcome does not replay")
-            if row["status"] == "pass" and all(edge["status"] == "pass" for edge in row["comparisons"]):
-                valid.append(case)
+            native_passed = all(
+                edge["status"] == "pass" for edge in row["comparisons"] if edge["left"] == "python_roles"
+            )
+            if row["status"] != ("pass" if native_passed else "fail"):
+                raise ValueError("Spectral verdict disagrees with the native comparison")
+            valid.append(case)
+            if not native_passed and row["method"] == BEADS:
+                issues.append(f"{case}: n4m exceeds the tolerance against the authors’ BEADS reference")
         except (KeyError, OSError, TypeError, ValueError) as exc:
             issues.append(f"{case}: {exc}")
     return sorted(valid), issues

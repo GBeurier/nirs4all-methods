@@ -5,19 +5,45 @@ from __future__ import annotations
 import argparse
 import ctypes
 import json
+import os
 import platform
 import subprocess
+import tempfile
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from importlib.metadata import version
+from io import BytesIO
 from pathlib import Path
 from time import perf_counter_ns
+from zipfile import ZipFile
 
 import numpy as np
 
 from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array, timing
 from benchmarks.cross_binding.replay_evidence import replay
+
+BEADS = "preprocessing.baselines.beads"
+BEADS_PROFILE = "beads_authors_octave_v1"
+BEADS_TOOLBOX_VERSION = "2014-10-29"
+BEADS_TOOLBOX_SHA256 = (
+    "e4536acb5586e9874e17ad3254c4a5d278725669db4f8da84775ff83609cf8f5"
+)
+BEADS_PARAMS = {"lam_0": 0.15, "lam_1": 0.5, "lam_2": 0.5, "max_iter": 29, "tol": 0.0}
+BEADS_TOLERANCE = (1e-7, 1e-6)
+BEADS_PROTOCOL = (
+    "Ning, Selesnick and Duval’s BEADS toolbox. The same endpoint-parabola "
+    "adjustment precedes 30 iterations with filter order 1, cutoff 0.005 and asymmetry 6."
+)
+BEADS_TIMING_SCOPE = "Endpoint adjustment, 30 BEADS iterations and baseline subtraction"
+
+
+@dataclass(frozen=True)
+class ThirdParty:
+    key: str
+    symbol: str
+    packages: tuple[str, ...]
+    call: Callable
 
 
 @dataclass(frozen=True)
@@ -36,6 +62,8 @@ class Case:
     language: str = "Python"
     target: np.ndarray | None = None
     evaluation_target: np.ndarray | None = None
+    third_party: ThirdParty | None = None
+    description: str | None = None
 
 
 def canonical_scores(scores: np.ndarray) -> np.ndarray:
@@ -69,15 +97,39 @@ def baseline_cases(x):
         "arpls": ({"lam": 7_000}, {}),
         "airpls": ({"lam": 4_000}, {"normalize_weights": False}),
         "iasls": ({"lam": 5000, "p": 0.02}, {}),
-        "beads": (
-            {"lam_0": 0.15, "lam_1": 0.5, "lam_2": 0.5, "tol": 0.001},
-            {"freq_cutoff": 0.005, "fit_parabola": True},
-        ),
         "modpoly": ({"polyorder": 2}, {}),
         "imodpoly": ({"polyorder": 2}, {"mask_initial_peaks": False}),
         "snip": ({"max_half_window": 5}, {}),
     }
     prefix = "preprocessing.baselines."
+    beads = Baseline().beads
+    yield Case(
+        BEADS,
+        "beads",
+        x,
+        "BEADS toolbox.beads",
+        (),
+        lambda: octave_beads(x),
+        BEADS_PARAMS,
+        rtol=BEADS_TOLERANCE[0],
+        atol=BEADS_TOLERANCE[1],
+        language="Octave",
+        third_party=ThirdParty(
+            "pybaselines",
+            "pybaselines.Baseline.beads",
+            ("pybaselines", "numpy", "scipy"),
+            lambda: np.array(
+                [
+                    row
+                    - beads(row, freq_cutoff=0.005, fit_parabola=True, **BEADS_PARAMS)[
+                        0
+                    ]
+                    for row in x
+                ]
+            ),
+        ),
+        description=BEADS_PROTOCOL,
+    )
     yield Case(
         prefix + "detrend",
         "linear",
@@ -128,10 +180,8 @@ def baseline_cases(x):
                 [row - donor(row, **ref_params)[0] for row in x]
             ),
             params,
-            # BEADS uses the pre-existing owner fixture tolerance for the
-            # independently implemented banded and sparse iterative solvers.
-            rtol=1e-7 if method == "beads" else 2e-8,
-            atol=1e-6 if method == "beads" else 2e-9,
+            rtol=2e-8,
+            atol=2e-9,
         )
 
 
@@ -469,6 +519,63 @@ def octave_detrend(x):
     return np.loadtxt(values, delimiter=",", ndmin=2), {"Octave": runtime}
 
 
+_OCTAVE_BEADS = """
+addpath(getenv('N4M_BEADS_REFERENCE_DIR'));
+x = dlmread('/dev/stdin', ',');
+[rows, cols] = size(x);
+corrected = zeros(rows, cols);
+started = tic();
+coordinate = -1 + (2 / (cols - 1)) * (0:cols-1);
+for i = 1:rows
+    signal = x(i, :);
+    ymin = min(signal);
+    left = signal(1) - ymin;
+    right = signal(end) - ymin;
+    c = 0.5 * (right + left);
+    b = c - left;
+    parabola = ymin + b * coordinate + (c * coordinate) .* coordinate;
+    [~, baseline] = beads(signal - parabola, 1, 0.005, 6, 0.15, 0.5, 0.5);
+    corrected(i, :) = signal - (baseline.' + parabola);
+end
+printf('%.17g\\n', 1000 * toc(started));
+disp(OCTAVE_VERSION);
+dlmwrite(stdout, corrected, 'precision', '%.17g');
+"""
+
+
+def octave_beads(x):
+    archive_path = os.environ.get("N4M_BEADS_TOOLBOX")
+    if not archive_path:
+        raise ValueError("Set N4M_BEADS_TOOLBOX to the authors’ BEADS_toolbox.zip")
+    archive = Path(archive_path).read_bytes()
+    if digest(archive) != BEADS_TOOLBOX_SHA256:
+        raise ValueError("The authors’ BEADS toolbox archive has an unexpected SHA-256")
+    with ZipFile(BytesIO(archive)) as source, tempfile.TemporaryDirectory() as work:
+        Path(work, "beads.m").write_bytes(source.read("BEADS_toolbox/beads.m"))
+        result = subprocess.run(
+            [
+                "octave-cli",
+                "--quiet",
+                "--norc",
+                "--no-history",
+                "--eval",
+                _OCTAVE_BEADS,
+            ],
+            input=csv_matrix(x),
+            env={**os.environ, "N4M_BEADS_REFERENCE_DIR": work},
+            check=True,
+            text=True,
+            capture_output=True,
+            timeout=60,
+        )
+    elapsed, runtime, *values = result.stdout.splitlines()
+    return (
+        np.loadtxt(values, delimiter=",", ndmin=2),
+        {"Octave": runtime, "BEADS toolbox": BEADS_TOOLBOX_VERSION},
+        float(elapsed),
+    )
+
+
 def r_km(x, mode):
     result = subprocess.run(
         ["Rscript", "--vanilla", "-e", _R_KM, mode],
@@ -639,7 +746,9 @@ def measure(out, name, case, native_metadata):
         "operation": "fit_transform",
         "source_kind": "independent_reference",
         "canonical_reference": "spectral_reference",
-        "profile_id": f"live_spectral_v1/{case.method}",
+        "profile_id": BEADS_PROFILE
+        if case.method == BEADS
+        else f"live_spectral_v1/{case.method}",
         "scenario": {
             "id": f"live-spectral/{case.method}/{name}/{case.variant}",
             "parameters": parameters,
@@ -649,6 +758,8 @@ def measure(out, name, case, native_metadata):
         "operands": operands,
         "comparisons": [],
     }
+    if case.description:
+        row["scenario"]["description"] = case.description
 
     def native():
         if case.method == "preprocessing.orthogonalization.epo":
@@ -666,38 +777,58 @@ def measure(out, name, case, native_metadata):
             return output, np.asarray(model.fit_result_["axis"]).ravel()
         return output
 
-    for key, call in (("spectral_reference", case.reference), ("python_roles", native)):
-        reference = key == "spectral_reference"
-        language = case.language if reference else "Python"
+    symbol = (
+        "n4m.domain_adaptation.orthogonalization.EPO.transform_with_d"
+        if case.method == "preprocessing.orthogonalization.epo"
+        else "n4m.roles generic fit and transform"
+    )
+    routes = [
+        (
+            "spectral_reference",
+            case.reference,
+            case.language,
+            case.packages,
+            {"symbol": case.symbol},
+        ),
+        ("python_roles", native, "Python", (), {**native_metadata, "symbol": symbol}),
+    ]
+    if third := case.third_party:
+        routes.append(
+            (third.key, third.call, "Python", third.packages, {"symbol": third.symbol})
+        )
+    for key, call, language, packages, metadata in routes:
         external_process = language != "Python"
-        if reference:
-            metadata = {"symbol": case.symbol}
-        else:
-            symbol = (
-                "n4m.domain_adaptation.orthogonalization.EPO.transform_with_d"
-                if case.method == "preprocessing.orthogonalization.epo"
-                else "n4m.roles generic fit and transform"
-            )
-            metadata = {**native_metadata, "symbol": symbol}
+        in_process_clock = case.method == BEADS and key == "spectral_reference"
+        if in_process_clock:
+            metadata["source_sha256"] = BEADS_TOOLBOX_SHA256
         try:
-            if reference and not external_process:
+            if packages:
                 metadata["versions"] = {
-                    package: version(package) for package in case.packages
+                    package: version(package) for package in packages
                 }
             elapsed = []
-            for _ in range(2 if external_process else 4):
+            for _ in range(2 if external_process and not in_process_clock else 4):
                 started = perf_counter_ns()
                 values = call()
-                elapsed.append((perf_counter_ns() - started) / 1e6)
+                if in_process_clock:
+                    values, versions, milliseconds = values
+                    elapsed.append(milliseconds)
+                else:
+                    elapsed.append((perf_counter_ns() - started) / 1e6)
             runtime = platform.python_version()
-            scope = "Python binding fit and transform"
-            if reference:
-                scope = case.symbol
+            scope = (
+                "Python binding fit and transform"
+                if key == "python_roles"
+                else metadata["symbol"]
+            )
             if external_process:
-                values, versions = values
+                if not in_process_clock:
+                    values, versions = values
+                    scope += " (includes interpreter launch and CSV transfer)"
                 metadata["versions"] = versions
                 runtime = versions[language]
-                scope += " (includes interpreter launch and CSV transfer)"
+            if case.method == BEADS and key != "python_roles":
+                scope = BEADS_TIMING_SCOPE
             values, *axis = values if isinstance(values, tuple) else (values,)
             operands[key] = {
                 **metadata,
@@ -721,16 +852,19 @@ def measure(out, name, case, native_metadata):
                 "status": "execution_error",
                 "reason": f"{type(exc).__name__}: {detail}",
             }
-            row["status"] = "execution_error"
+            if case.third_party is None or key != case.third_party.key:
+                row["status"] = "execution_error"
 
     if "status" in row:
         return row
-    outputs = ["output"] + (
-        ["axis"] if "axis" in operands["spectral_reference"] else []
-    )
-    for output in outputs:
+    products = [("python_roles", "output")]
+    if "axis" in operands["spectral_reference"]:
+        products.append(("python_roles", "axis"))
+    if third := case.third_party:
+        products.append((third.key, "output"))
+    for key, output in products:
         edge = {
-            "left": "python_roles",
+            "left": key,
             "right": "spectral_reference",
             "output": output,
             "metric": "elementwise_allclose",
@@ -746,13 +880,17 @@ def measure(out, name, case, native_metadata):
         row["comparisons"].append(edge)
     row["status"] = (
         "pass"
-        if all(edge["status"] == "pass" for edge in row["comparisons"])
+        if all(
+            edge["status"] == "pass"
+            for edge in row["comparisons"]
+            if edge["left"] == "python_roles"
+        )
         else "fail"
     )
     return row
 
 
-def live_spectral_results(out: Path) -> list[dict]:
+def live_spectral_results(out: Path, method: str | None = None) -> list[dict]:
     from n4m import version as n4m_version
     from n4m._ffi import lib, library_path
 
@@ -776,18 +914,25 @@ def live_spectral_results(out: Path) -> list[dict]:
             conversion_cases(x, rng),
             fitted_preprocessing_cases(x),
         ):
-            rows.extend(measure(out, name, case, native_metadata) for case in cases)
+            rows.extend(
+                measure(out, name, case, native_metadata)
+                for case in cases
+                if method is None or case.method == method
+            )
     return rows
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--method", help="Run only the cases for this catalog ID")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     from n4m._ffi import lib, library_path
 
-    results = live_spectral_results(args.out)
+    results = live_spectral_results(args.out, args.method)
+    if not results:
+        parser.error(f"No live spectral cases for {args.method!r}")
     release_sha = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=REPO, text=True
     )
