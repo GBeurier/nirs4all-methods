@@ -9,23 +9,44 @@ import hashlib
 import json
 import platform
 import subprocess
+import sys
 import warnings
+from contextlib import redirect_stdout
+from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
 
 import n4m
 import nirs4all
 import numpy as np
 from n4m._ffi import lib, library_path
-from n4m.roles import BaselineCenter, Normalize, RowL2Normalize, StandardScale
+from n4m.roles import (
+    BaselineCenter,
+    FirstDerivative,
+    Gaussian,
+    Normalize,
+    NorrisWilliams,
+    RowL2Normalize,
+    SavitzkyGolay,
+    SecondDerivative,
+    StandardScale,
+)
 from n4m.roles import Resampler as MethodsResampler
 from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
 from nirs4all.operators.transforms import Resampler
 from scipy.interpolate import make_interp_spline
+from scipy.ndimage import convolve1d, gaussian_filter1d, uniform_filter1d
+from scipy.signal import savgol_filter
 from sklearn.base import BaseEstimator, TransformerMixin, clone
-from sklearn.preprocessing import MinMaxScaler, Normalizer, StandardScaler
+from sklearn.preprocessing import (
+    FunctionTransformer,
+    MinMaxScaler,
+    Normalizer,
+    StandardScaler,
+)
 
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
@@ -81,6 +102,31 @@ class Float64Transformer(TransformerMixin, BaseEstimator):
         return self.transformer_.transform(np.asarray(X, dtype=np.float64))
 
 
+def gradient(X, *, order, delta, edge_order, axis):
+    """Apply the NumPy gradient operator once per requested derivative order."""
+    for _ in range(order):
+        X = np.gradient(X, delta, axis=axis, edge_order=edge_order)
+    return X
+
+
+def norris_williams(X, *, segment, gap, derivative_order, delta, axis):
+    """Independent nearest-boundary segment smoothing and centered gap derivative."""
+    stencil = np.zeros(2 * gap + 1)
+    stencil[[0, -1]] = np.array([1.0, -1.0]) / (2 * gap * delta)
+    for _ in range(derivative_order):
+        X = uniform_filter1d(X, size=segment, axis=axis, mode="nearest")
+        X = convolve1d(X, stencil, axis=axis, mode="nearest")
+    return X
+
+
+REFERENCE_FUNCTIONS = {
+    "scipy.ndimage.gaussian_filter1d": gaussian_filter1d,
+    "scipy.signal.savgol_filter": savgol_filter,
+    "numpy.gradient": gradient,
+    "scipy.ndimage.uniform_filter1d+scipy.ndimage.convolve1d": norris_williams,
+}
+
+
 @register_controller
 class CaptureSpectra(OperatorController):
     captured = None
@@ -125,7 +171,9 @@ def spectra(ids: list[str], axis, values, axis_provenance: str) -> dict:
     }
 
 
-def sdk_transform(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict]:
+def sdk_transform(
+    scenario: str, inputs: dict, recipe: dict
+) -> tuple[dict, dict, float]:
     dataset = SpectroDataset(scenario)
     for partition, role in (("train", "fit"), ("test", "evaluate")):
         block = inputs[role]
@@ -147,26 +195,40 @@ def sdk_transform(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict
                 )
 
     transform, observer = recipe["pipeline"]
-    operator = {
-        "nirs4all.operators.transforms.Resampler": Resampler,
-        "MethodsSdkResampler": MethodsSdkResampler,
-        "sklearn.preprocessing.StandardScaler": StandardScaler,
-        "sklearn.preprocessing.MinMaxScaler": MinMaxScaler,
-        "sklearn.preprocessing.Normalizer": Normalizer,
-        "n4m.roles.StandardScale": StandardScale,
-        "n4m.roles.BaselineCenter": BaselineCenter,
-        "n4m.roles.Normalize": Normalize,
-        "n4m.roles.RowL2Normalize": RowL2Normalize,
-    }[transform["operator"]]
-    estimator = operator(**transform["params"])
+    symbol = transform["operator"]
+    params = transform["params"]
+    if symbol in REFERENCE_FUNCTIONS:
+        estimator = FunctionTransformer(
+            REFERENCE_FUNCTIONS[symbol], kw_args={**params, "axis": 1}
+        )
+    else:
+        operator = {
+            "nirs4all.operators.transforms.Resampler": Resampler,
+            "MethodsSdkResampler": MethodsSdkResampler,
+            "sklearn.preprocessing.StandardScaler": StandardScaler,
+            "sklearn.preprocessing.MinMaxScaler": MinMaxScaler,
+            "sklearn.preprocessing.Normalizer": Normalizer,
+            "n4m.roles.StandardScale": StandardScale,
+            "n4m.roles.BaselineCenter": BaselineCenter,
+            "n4m.roles.Normalize": Normalize,
+            "n4m.roles.RowL2Normalize": RowL2Normalize,
+            "n4m.roles.Gaussian": Gaussian,
+            "n4m.roles.SavitzkyGolay": SavitzkyGolay,
+            "n4m.roles.FirstDerivative": FirstDerivative,
+            "n4m.roles.SecondDerivative": SecondDerivative,
+            "n4m.roles.NorrisWilliams": NorrisWilliams,
+        }[symbol]
+        estimator = operator(**params)
     if recipe.get("compute_dtype") == "float64":
         estimator = Float64Transformer(estimator)
     CaptureSpectra.captured = None
     with (
         TemporaryDirectory() as workspace,
         warnings.catch_warnings(record=True) as caught,
+        redirect_stdout(sys.stderr),
     ):
         warnings.simplefilter("always")
+        started = perf_counter()
         nirs4all.run(
             [estimator, {observer["operator"]: True}],
             dataset,
@@ -177,6 +239,7 @@ def sdk_transform(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict
             refit=False,
             verbose=0,
         )
+    elapsed_ms = (perf_counter() - started) * 1000
     routes = [
         json.loads(str(warning.message))
         for warning in caught
@@ -188,7 +251,7 @@ def sdk_transform(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict
         or CaptureSpectra.captured is None
     ):
         raise RuntimeError("The explicit legacy route did not collect held-out spectra")
-    return CaptureSpectra.captured, routes[0]
+    return CaptureSpectra.captured, routes[0], elapsed_ms
 
 
 def compare(left: dict, right: dict, label: str, atol: float) -> dict:
@@ -340,7 +403,7 @@ def measure(
         )
     ]
     for planned in recipe_alternatives(template, "transform", alternatives):
-        sdk_output, route = sdk_transform(scenario, inputs, planned["recipe"])
+        sdk_output, route, elapsed = sdk_transform(scenario, inputs, planned["recipe"])
         if planned["role"] == "binding":
             runtime = {**sdk_runtime, **native_runtime}
         else:
@@ -349,7 +412,7 @@ def measure(
             {
                 **planned,
                 "mode": "in-n4a",
-                "runtime": {**runtime, "route": route},
+                "runtime": sdk_run_runtime(runtime, route, elapsed),
                 "outputs": [sdk_output],
             }
         )
@@ -385,6 +448,19 @@ def runtime_versions(library: Path) -> tuple[dict, dict]:
         "library_revision": ctypes.string_at(lib.n4m_get_git_revision()).decode(),
         "native_library_sha256": hashlib.sha256(library.read_bytes()).hexdigest(),
     }
+    runner = Path(__file__).resolve()
+    native_runtime["qualification_source_sha256"] = hashlib.sha256(
+        runner.read_bytes()
+    ).hexdigest()
+    runner_git = ["git", "-C", str(runner.parent)]
+    runner_revision = subprocess.run(
+        [*runner_git, "rev-parse", "HEAD"], capture_output=True, text=True, check=False
+    )
+    if runner_revision.returncode == 0:
+        native_runtime["qualification_git_commit"] = runner_revision.stdout.strip()
+        native_runtime["qualification_source_dirty"] = bool(
+            subprocess.check_output([*runner_git, "status", "--porcelain"], text=True)
+        )
     sdk_package = Path(nirs4all.__file__).resolve().parent
     head = subprocess.run(
         ["git", "-C", str(sdk_package), "rev-parse", "--show-prefix"],
@@ -456,24 +532,18 @@ def collect_resampler(output: Path, core_sdk: Path, node: str) -> None:
     collect({"method_id": METHOD, "cases": cases}, "transform", output, core_sdk, node)
 
 
-def collect_scaling(output: Path, core_sdk: Path, node: str) -> None:
-    """Run same-width spectral transformations through actual Python SDK recipes."""
-    methods = {
-        "standard_scale": ("StandardScaler", {}, "StandardScale", {"ddof": 0}),
-        "baseline": ("StandardScaler", {"with_std": False}, "BaselineCenter", {}),
-        "normalize": (
-            "MinMaxScaler",
-            {"feature_range": (-1, 2)},
-            "Normalize",
-            {"feature_min": -1, "feature_max": 2},
-        ),
-        "row_l2_normalize": ("Normalizer", {"norm": "l2"}, "RowL2Normalize", {}),
-    }
-    native, sdk = runtime_versions(Path(library_path()).resolve())
-    output.mkdir(parents=True, exist_ok=False)
-    for leaf, (ref_symbol, ref_params, native_symbol, native_params) in methods.items():
-        method = f"preprocessing.scaling.{leaf}"
-        alternatives = recipe_alternatives(
+@dataclass(frozen=True)
+class TransformProfile:
+    method: str
+    reference: str
+    reference_params: dict
+    binding: str
+    binding_params: dict
+    reference_versions: dict
+    variant: str | None = None
+
+    def alternatives(self) -> list[dict]:
+        return recipe_alternatives(
             {
                 "language": "Python",
                 "engine": "legacy",
@@ -489,24 +559,53 @@ def collect_scaling(output: Path, core_sdk: Path, node: str) -> None:
                     "id": "python-reference",
                     "role": "reference",
                     "implementation": {
-                        "operator": f"sklearn.preprocessing.{ref_symbol}",
-                        "params": ref_params,
+                        "operator": self.reference,
+                        "params": self.reference_params,
                     },
                 },
                 {
                     "id": "python-binding",
                     "role": "binding",
                     "implementation": {
-                        "operator": f"n4m.roles.{native_symbol}",
-                        "params": native_params,
+                        "operator": self.binding,
+                        "params": self.binding_params,
                     },
                 },
             ],
         )
-        cases = []
+
+
+def sdk_run_runtime(runtime: dict, route: dict, elapsed_ms: float) -> dict:
+    return {
+        **runtime,
+        "route": route,
+        "elapsed_ms": elapsed_ms,
+        "timing_scope": (
+            "One nirs4all.run call including SDK setup, fitting, transform, "
+            "capture and report generation; excludes dataset construction and archive I/O"
+        ),
+    }
+
+
+def collect_same_width(
+    profiles: list[TransformProfile], output: Path, core_sdk: Path, node: str
+) -> None:
+    native, sdk = runtime_versions(Path(library_path()).resolve())
+    output.mkdir(parents=True, exist_ok=False)
+    cases_by_method = {}
+    for profile in profiles:
+        alternatives = profile.alternatives()
         for scenario in SCENARIOS[:3]:
             design = generate(scenario)
-            axis = np.linspace(4100.0, 6200.0, scenario.features).tolist()
+            scenario_id = (
+                f"{scenario.id}-{profile.variant}" if profile.variant else scenario.id
+            )
+            delta = profile.binding_params.get("delta")
+            axis = (
+                4100.0 + np.arange(scenario.features) * delta
+                if delta is not None
+                else np.linspace(4100.0, 6200.0, scenario.features)
+            ).tolist()
             inputs = {
                 role: {
                     "sample_ids": [
@@ -524,20 +623,30 @@ def collect_scaling(output: Path, core_sdk: Path, node: str) -> None:
             }
             runs = []
             for recipe in alternatives:
-                result, route = sdk_transform(scenario.id, inputs, recipe["recipe"])
+                result, route, elapsed = sdk_transform(
+                    scenario_id, inputs, recipe["recipe"]
+                )
+                if (
+                    result["axis"] != axis
+                    or result["sample_ids"] != inputs["evaluate"]["sample_ids"]
+                    or result["axis_unit"] != UNIT
+                ):
+                    raise ValueError(
+                        f"{scenario_id}: altered evaluation coordinates or identities"
+                    )
                 runtime = {
                     **sdk,
                     **(
                         native
                         if recipe["role"] == "binding"
-                        else {"scikit_learn": version("scikit-learn")}
+                        else profile.reference_versions
                     ),
                 }
                 runs.append(
                     {
                         **recipe,
                         "mode": "in-n4a",
-                        "runtime": {**runtime, "route": route},
+                        "runtime": sdk_run_runtime(runtime, route, elapsed),
                         "outputs": [result],
                     }
                 )
@@ -545,17 +654,18 @@ def collect_scaling(output: Path, core_sdk: Path, node: str) -> None:
             comparison = compare(
                 binding,
                 reference,
-                "Methods Python SDK vs scikit-learn Python SDK",
+                f"SDK-hosted Methods vs {profile.reference}",
                 5e-7,
             )
-            cases.append(
+            cases_by_method.setdefault(profile.method, []).append(
                 {
-                    "id": scenario.id,
+                    "id": scenario_id,
                     "inputs": inputs,
                     "runs": runs,
                     "comparisons": [comparison],
                 }
             )
+    for method, cases in cases_by_method.items():
         collect(
             {"method_id": method, "cases": cases},
             "transform",
@@ -565,10 +675,135 @@ def collect_scaling(output: Path, core_sdk: Path, node: str) -> None:
         )
 
 
+def collect_scaling(output: Path, core_sdk: Path, node: str) -> None:
+    """Run same-width scaling through actual Python SDK recipes."""
+    methods = {
+        "standard_scale": ("StandardScaler", {}, "StandardScale", {"ddof": 0}),
+        "baseline": ("StandardScaler", {"with_std": False}, "BaselineCenter", {}),
+        "normalize": (
+            "MinMaxScaler",
+            {"feature_range": (-1, 2)},
+            "Normalize",
+            {"feature_min": -1, "feature_max": 2},
+        ),
+        "row_l2_normalize": ("Normalizer", {"norm": "l2"}, "RowL2Normalize", {}),
+    }
+    profiles = [
+        TransformProfile(
+            f"preprocessing.scaling.{leaf}",
+            f"sklearn.preprocessing.{ref_symbol}",
+            ref_params,
+            f"n4m.roles.{native_symbol}",
+            native_params,
+            {"scikit_learn": version("scikit-learn")},
+        )
+        for leaf, (
+            ref_symbol,
+            ref_params,
+            native_symbol,
+            native_params,
+        ) in methods.items()
+    ]
+    collect_same_width(profiles, output, core_sdk, node)
+
+
+def collect_spectral(output: Path, core_sdk: Path, node: str) -> None:
+    """Exercise smoothing and derivative recipes with independently matched boundary rules."""
+    profiles = []
+    scipy_version = {"scipy": version("scipy")}
+    for sigma, order, mode, truncate in (
+        (0.6, 0, "reflect", 4.0),
+        (1.3, 1, "nearest", 2.5),
+        (1.7, 2, "constant", 3.0),
+        (2.1, 3, "mirror", 4.0),
+        (0.9, 0, "wrap", 2.0),
+    ):
+        params = {
+            "sigma": sigma,
+            "order": order,
+            "mode": mode,
+            "truncate": truncate,
+            "cval": -0.5,
+        }
+        profiles.append(
+            TransformProfile(
+                "preprocessing.smoothing.gaussian",
+                "scipy.ndimage.gaussian_filter1d",
+                params,
+                "n4m.roles.Gaussian",
+                params,
+                scipy_version,
+                mode,
+            )
+        )
+    for window, degree, order, delta, mode in (
+        (5, 2, 0, 1.0, "mirror"),
+        (7, 3, 2, 0.5, "interp"),
+        (4, 2, 1, 1.7, "constant"),
+        (5, 2, 1, 1.3, "nearest"),
+        (6, 3, 0, 1.0, "wrap"),
+    ):
+        params = {
+            "window_length": window,
+            "polyorder": degree,
+            "deriv": order,
+            "delta": delta,
+            "mode": mode,
+            "cval": -0.25,
+        }
+        profiles.append(
+            TransformProfile(
+                "preprocessing.derivatives.savitzky_golay",
+                "scipy.signal.savgol_filter",
+                params,
+                "n4m.roles.SavitzkyGolay",
+                params,
+                scipy_version,
+                mode,
+            )
+        )
+    for order, leaf, role in (
+        (1, "first_derivative", "FirstDerivative"),
+        (2, "second_derivative", "SecondDerivative"),
+    ):
+        for edge_order, delta in ((1, 0.5), (2, 1.7)):
+            params = {"delta": delta, "edge_order": edge_order}
+            profiles.append(
+                TransformProfile(
+                    f"preprocessing.derivatives.{leaf}",
+                    "numpy.gradient",
+                    {"order": order, **params},
+                    f"n4m.roles.{role}",
+                    params,
+                    {"numpy": version("numpy")},
+                    f"edge-{edge_order}",
+                )
+            )
+    for segment, gap, order, delta in ((1, 1, 1, 1.0), (3, 2, 1, 0.6), (5, 3, 2, 1.3)):
+        params = {
+            "segment": segment,
+            "gap": gap,
+            "derivative_order": order,
+            "delta": delta,
+        }
+        profiles.append(
+            TransformProfile(
+                "preprocessing.derivatives.norris_williams",
+                "scipy.ndimage.uniform_filter1d+scipy.ndimage.convolve1d",
+                params,
+                "n4m.roles.NorrisWilliams",
+                params,
+                scipy_version,
+                f"segment-{segment}",
+            )
+        )
+    collect_same_width(profiles, output, core_sdk, node)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--profile", choices=["resampler", "scaling"], default="resampler"
+        "--profile", choices=["resampler", "scaling", "spectral"], default="resampler"
     )
     operation = parser.add_mutually_exclusive_group(required=True)
     operation.add_argument("--out", type=Path)
@@ -588,7 +823,7 @@ def main() -> None:
         for path in args.replay:
             evidence = read_archive(path, args.core_sdk, args.node)
             run = evidence["run"]
-            fresh, _ = sdk_transform(
+            fresh, _, _ = sdk_transform(
                 run["scenario"], evidence["dataset"], evidence["recipe"]
             )
             (saved,) = evidence["result"]["outputs"]
@@ -604,7 +839,11 @@ def main() -> None:
             )
         print(json.dumps(replays, indent=2))
         return
-    collect_profile = {"resampler": collect_resampler, "scaling": collect_scaling}
+    collect_profile = {
+        "resampler": collect_resampler,
+        "scaling": collect_scaling,
+        "spectral": collect_spectral,
+    }
     collect_profile[args.profile](args.out, args.core_sdk, args.node)
 
 

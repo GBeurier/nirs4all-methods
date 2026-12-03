@@ -119,6 +119,30 @@ forwarding an axis. Those SDK routes do not execute this axis-aware
 transform-only profile. The Methods R and WASM binding-level tests are a
 separate qualification.
 
+## Same-width spectral SDK qualification
+
+The `spectral` profile exercises Gaussian, Savitzky–Golay, first and
+second NumPy-gradient derivatives, and Norris–Williams segment-gap
+transforms. Its paired Python SDK graphs replace the Methods estimator with
+an independently computed SciPy or NumPy transform. The five Gaussian
+boundary modes and five Savitzky–Golay boundary modes include derivative
+and smoothing configurations. The Norris–Williams comparator uses SciPy's
+nearest-boundary segment smoothing followed by a centered gap stencil, the
+same profile used in the direct spectral campaign.
+
+Use the same Python SDK and Core inputs as the resampler profile, and
+select the spectral run with `--profile spectral`. Calibration and
+evaluation IDs are disjoint. Both pipelines compute in float64 on identical
+float32 SDK inputs and compare all ordered held-out values, coordinates and
+units. The derivative grid spacing follows each configuration's `delta`.
+Pass `--replay` for each archived result to reopen it through Core, execute
+its recipe again through the Python SDK and compare the entire saved
+result exactly.
+
+The timing records measure one full Python SDK call, including fitting,
+transformation and result capture. Dataset construction, archive I/O and
+replay are outside the measured interval.
+
 ## Timing protocol
 
 Every scheduled cell starts with run #1 as a timed warmstart. If this
