@@ -1,0 +1,404 @@
+"""Measure non-generic catalog methods through their existing public host routes."""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import json
+import os
+import sys
+from pathlib import Path
+
+from benchmarks.cross_binding.qualify_binding_roles import (
+    DRIVERS,
+    ROOT,
+    artifact,
+    capture,
+    linked_library,
+    load_methods,
+    run_route,
+    verify_artifact,
+    wasm_runtime,
+)
+
+JS_TESTS = {
+    "run_preflight_diagnostics": (
+        "diagnostics.adjusted_rand_index",
+        "diagnostics.bh_adjust",
+        "diagnostics.cluster_jaccard_matrix",
+        "diagnostics.correlation_test",
+        "diagnostics.energy_distance",
+        "diagnostics.factor_association_exact",
+        "diagnostics.group_means",
+        "diagnostics.hdbscan",
+        "diagnostics.holm_adjust",
+        "diagnostics.linear_sum_assignment",
+        "diagnostics.pca_monitor",
+        "diagnostics.permanova",
+        "diagnostics.permdisp",
+        "diagnostics.preflight_qualification",
+        "diagnostics.regression_scores",
+        "diagnostics.variance_components",
+    ),
+    "run_explain": (
+        "diagnostics.explain.linear_shap",
+        "diagnostics.explain.model_agnostic",
+        "diagnostics.explain.tree_shap",
+    ),
+    "run_ranking": ("model_selection.ranking",),
+    "run_component_analysis": (
+        "model_selection.fanova",
+        "model_selection.mixed_effects",
+        "model_selection.normalize_loss",
+    ),
+    "run_spectral_encoding": ("preprocessing.feature_selection.spectral_encoding",),
+}
+PYTHON_TESTS = {
+    "aom_pop.aom_chain_screen_refit": "test_moment_model_wrappers.py::test_aom_moment_screen_refit_campaign_fast_defaults_match_explicit_campaign",
+    "aom_pop.aom_staged_chain_campaign": "test_aom_staged_campaign.py::test_staged_campaign_runs_and_reports_stage_structure",
+    "aom_pop.linear_ridge_stack": "test_linear_ridge_stack.py",
+    "diagnostics.explain.linear_shap": "test_explain.py::test_permutation_matches_linear_shap",
+    "diagnostics.explain.model_agnostic": "test_explain.py::test_exact_shap_matches_analytic_shapley",
+    "diagnostics.explain.tree_shap": "test_explain.py::test_tree_shap_hand_computed",
+    "filters.composite": "test_composite_filter_binding.py",
+    "model_selection.fanova": "test_component_analysis.py::test_fanova_binding_additive_interaction_and_constant",
+    "model_selection.mixed_effects": "test_component_analysis.py::test_mixed_binding_analytic_and_refusal",
+    "model_selection.normalize_loss": "test_component_analysis.py::test_native_normalization_and_atomic_alias",
+    "model_selection.ranking": "test_ranking.py::test_independent_reference_parity",
+    "model_selection.relative_gain": "test_ranking.py::test_relative_gain_variance_units_and_dl_reference",
+    "models.ensembles.moment_stack": "test_catalog_aom_profiles.py::test_moment_stack_matches_independent_foldwise_bases_and_oof_meta_fit",
+    "preprocessing.feature_selection.spectral_encoding": "test_spectral_encoding.py::test_lvse_affine_and_independent_local_subspaces",
+}
+SPECTRAL = "preprocessing.feature_selection.spectral_encoding"
+OPTIONAL_BACKENDS = {
+    "model_selection.fanova": "n4m_fanova_backend_available_v1",
+    "model_selection.mixed_effects": "n4m_mixed_effects_backend_available_v1",
+}
+
+
+def expected_routes() -> dict[tuple[str, str], str]:
+    expected = {
+        (method, "js_wasm"): f"js_{test}"
+        for test, methods in JS_TESTS.items()
+        for method in methods
+    }
+    expected.update({(method, "python"): f"python_{method}" for method in PYTHON_TESTS})
+    expected[("model_selection.relative_gain", "wasm_c_abi")] = "wasm_relative_gain"
+    expected[(SPECTRAL, "r")] = "r_spectral"
+    expected[(SPECTRAL, "octave")] = "octave_spectral"
+    return expected
+
+
+def verify_dedicated_bindings(
+    path: Path,
+    revision: str,
+    *,
+    artifact_revision: str | None = None,
+    require_optional: bool = True,
+) -> dict:
+    """Verify every declared dedicated host route and its sealed evidence files."""
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(
+            "Dedicated binding verification requires a regular report file"
+        )
+    root = path.parent.resolve()
+    data = json.loads(path.read_text(encoding="utf-8"))
+    native_revision = artifact_revision or revision
+    if (
+        data["schema_version"] != 1
+        or data["profile"] != "dedicated_catalog_binding_v1"
+        or data["source_revision"] != revision
+        or data["native"]["revision"] != native_revision
+        or data["wasm"]["revision"] != native_revision
+        or (artifact_revision is None and data["source_status"])
+    ):
+        raise ValueError(
+            "Wrong revision or incomplete dedicated binding evidence format"
+        )
+    native_path = verify_artifact(root, data["native"])
+    wasm_path = verify_artifact(root, data["wasm"])
+    if any(
+        native_revision.encode() not in binary.read_bytes()
+        for binary in (native_path, wasm_path)
+    ):
+        raise ValueError(
+            "Dedicated binding runtime revision is missing from a staged binary"
+        )
+    for route, receipt in data["runtime_packages"].items():
+        for artifact_info in receipt["artifacts"]:
+            verify_artifact(root, artifact_info)
+        if (
+            route in {"r", "octave"}
+            and verify_artifact(root, receipt["native_dependency"]) != native_path
+        ):
+            raise ValueError(f"{route} loads a different dedicated native runtime")
+
+    catalog = {
+        method["method_id"]: method
+        for method in load_methods()
+        if not method.get("estimator")
+    }
+    inventory = {row["method_id"]: row for row in data["inventory"]}
+    planned = expected_routes()
+    if inventory.keys() != catalog.keys() or len(inventory) != len(data["inventory"]):
+        raise ValueError("Dedicated catalog method inventory drift")
+    for method, doc in catalog.items():
+        declared = doc["bindings"]
+        symbol_names = doc["c_surface"] if isinstance(doc["c_surface"], list) else []
+        if (
+            inventory[method]["declared"] != declared
+            or inventory[method]["native_symbols"] != dict.fromkeys(symbol_names, True)
+            or not inventory[method]["execution_present"]
+        ):
+            raise ValueError(
+                f"Missing advertised native or host capabilities for {method}"
+            )
+        for language in declared:
+            route = {"js": "js_wasm"}.get(language, language)
+            if (method, route) not in planned:
+                raise ValueError(
+                    f"No test covers the declared {language} endpoint of {method}"
+                )
+
+    seen = set()
+    for cell in data["cells"]:
+        key = (cell["method_id"], cell["route"])
+        method, route = key
+        if key in seen or key not in planned or planned[key] != cell["test"]:
+            raise ValueError(f"Unexpected or duplicate dedicated binding cell: {key}")
+        seen.add(key)
+        feature = OPTIONAL_BACKENDS.get(method)
+        if feature:
+            enabled_symbols = data["optional_backends"][
+                "js_wasm" if route == "js_wasm" else "native"
+            ]
+            expected = "pass" if feature in enabled_symbols else "backend_not_compiled"
+        else:
+            expected = "pass"
+        if cell["status"] != expected or (require_optional and expected != "pass"):
+            raise ValueError(
+                f"Unqualified dedicated binding cell: {key} {cell['status']}"
+            )
+    if seen != planned.keys() or data["receipts"].keys() != set(planned.values()):
+        raise ValueError("Missing dedicated binding test receipts")
+    for receipt in data["receipts"].values():
+        verify_artifact(root, receipt["log"])
+        verify_artifact(root, receipt["stderr"])
+        if receipt["exit"] != 0:
+            raise ValueError("Unsuccessful dedicated binding test")
+    return data
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--native", type=Path, required=True)
+    parser.add_argument("--runtime-revision", required=True)
+    parser.add_argument("--octave-package", type=Path, required=True)
+    args = parser.parse_args()
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    native = args.native.resolve()
+    library = ctypes.CDLL(str(native))
+    library.n4m_get_git_revision.restype = ctypes.c_char_p
+    revision = library.n4m_get_git_revision().decode()
+    if revision != args.runtime_revision:
+        raise ValueError(f"{native} has unexpected Git revision {revision}")
+    octave_package = args.octave_package.resolve()
+    env = {
+        **os.environ,
+        "N4M_LIB_PATH": str(native),
+        "LD_LIBRARY_PATH": str(native.parent)
+        + os.pathsep
+        + os.environ.get("LD_LIBRARY_PATH", ""),
+        "PYTHONPATH": os.pathsep.join((str(ROOT / "bindings/python/src"), str(ROOT))),
+        "OCTAVE_PATH": str(octave_package),
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+    }
+    wasm = wasm_runtime(env)
+    if wasm["revision"] != revision:
+        raise ValueError("Dedicated WASM and native runtime revisions differ")
+
+    jobs = [
+        (f"js_{name}", "js_wasm", methods, ["node", f"bindings/js/test/{name}.mjs"])
+        for name, methods in JS_TESTS.items()
+    ]
+    ranking = next(job for job in jobs if job[0] == "js_run_ranking")
+    jobs.append(
+        (
+            "wasm_relative_gain",
+            "wasm_c_abi",
+            ("model_selection.relative_gain",),
+            ranking[3],
+        )
+    )
+    jobs.extend(
+        (
+            f"python_{method}",
+            "python",
+            (method,),
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-q",
+                "-rs",
+                "-p",
+                "no:cacheprovider",
+                f"bindings/python/tests/{test}",
+            ],
+        )
+        for method, test in PYTHON_TESTS.items()
+    )
+    jobs.extend(
+        [
+            (
+                "r_spectral",
+                "r",
+                (SPECTRAL,),
+                ["Rscript", str(DRIVERS / "spectral_encoding.R")],
+            ),
+            (
+                "octave_spectral",
+                "octave",
+                (SPECTRAL,),
+                [
+                    "octave-cli",
+                    "--quiet",
+                    "--norc",
+                    "--eval",
+                    "addpath('bindings/matlab/test'); test_spectral_encoding",
+                ],
+            ),
+        ]
+    )
+    symbols_json = json.dumps(list(OPTIONAL_BACKENDS.values()))
+    enabled_wasm = json.loads(
+        capture(
+            [
+                "node",
+                "--input-type=module",
+                "-e",
+                f"""
+        import {{getModule, loadModule}} from "./bindings/js/dist/index.js";
+        await loadModule();
+        console.log(JSON.stringify({symbols_json}.filter(
+            symbol => getModule().ccall(symbol, "number", [], []) === 1)));
+        """,
+            ],
+            env,
+        )
+    )
+    enabled_native = [
+        symbol for symbol in OPTIONAL_BACKENDS.values() if getattr(library, symbol)()
+    ]
+    r_dll = Path(
+        capture(
+            [
+                "Rscript",
+                "-e",
+                'library(n4m); cat(getLoadedDLLs()[["n4m"]][["path"]])',
+            ],
+            env,
+        )
+    )
+    octave_mex = Path(
+        capture(
+            [
+                "octave-cli",
+                "--quiet",
+                "--norc",
+                "--eval",
+                "printf('%s', which('n4m.n4m_spectral_mex'));",
+            ],
+            env,
+        )
+    )
+    runtime_packages = {
+        "r": {
+            "artifacts": [artifact(out, r_dll)],
+            "native_dependency": linked_library(out, r_dll, env),
+        },
+        "octave": {
+            "artifacts": [artifact(out, octave_mex)],
+            "native_dependency": linked_library(out, octave_mex, env),
+        },
+        "js_wasm": {
+            "artifacts": [
+                artifact(out, path)
+                for path in sorted((ROOT / "bindings/js/dist").glob("*.js"))
+            ],
+        },
+    }
+    rows, receipts = [], {}
+    for name, route, methods, command in jobs:
+        receipt, stdout = run_route(out, name, command, env)
+        receipts[name] = receipt
+        for method in methods:
+            feature = OPTIONAL_BACKENDS.get(method)
+            enabled = not feature or (
+                feature in enabled_wasm
+                if route == "js_wasm"
+                else feature in enabled_native
+            )
+            status = "failure" if receipt["exit"] else "pass"
+            if status == "pass" and not enabled:
+                status = "backend_not_compiled"
+            if route == "python" and " skipped" in stdout:
+                status = "incomplete_test_execution"
+            rows.append(
+                {"method_id": method, "route": route, "status": status, "test": name}
+            )
+
+    inventory = []
+    observed = {row["method_id"] for row in rows}
+    for method in load_methods():
+        if method.get("estimator"):
+            continue
+        surface = method.get("c_surface")
+        exported = (
+            {name: hasattr(library, name) for name in surface if isinstance(name, str)}
+            if isinstance(surface, list)
+            else {}
+        )
+        inventory.append(
+            {
+                "method_id": method["method_id"],
+                "declared": method["bindings"],
+                "native_symbols": exported,
+                "execution_present": method["method_id"] in observed,
+            }
+        )
+    unused = observed - {row["method_id"] for row in inventory}
+    if unused:
+        raise ValueError(
+            f"Dedicated drivers incorrectly reference generic methods: {sorted(unused)}"
+        )
+
+    report = {
+        "schema_version": 1,
+        "profile": "dedicated_catalog_binding_v1",
+        "source_revision": capture(["git", "rev-parse", "HEAD"]),
+        "source_status": capture(["git", "status", "--short"]),
+        "runtime_packages": runtime_packages,
+        "optional_backends": {"native": enabled_native, "js_wasm": enabled_wasm},
+        "native": {**artifact(out, native), "revision": revision},
+        "wasm": {**artifact(out, ROOT / "bindings/js/dist/n4m.wasm"), **wasm},
+        "inventory": inventory,
+        "cells": rows,
+        "receipts": receipts,
+    }
+    output = out / "binding-dedicated-evidence-v1.json"
+    output.write_text(
+        json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+    print(output)
+    return int(
+        any(row["status"] in {"failure", "incomplete_test_execution"} for row in rows)
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
