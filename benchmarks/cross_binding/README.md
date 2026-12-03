@@ -189,8 +189,12 @@ directory per run, each with a `comparison-index.json`.
 Run `benchmarks.cross_binding.run_selector_qualification` with the same
 Python SDK and Core arguments and `--method selection.<id>`. Set
 `N4M_R_ENV` or put R and `pls` on `PATH` for the live independent R
-references. The command exposes the selection profiles with a native
-`NativeSelector` role and a matching R reference in the registry.
+references. The command exposes selection profiles with a native selector and a
+matching R reference in the registry. The fixed-window
+`selection.interval` profile calls
+`n4m.feature_selection.Selector("interval_select", ...)` and compares its
+selected window with exhaustive R SIMPLS scoring under the same three
+contiguous calibration folds.
 
 The two recipes differ only in the selector. A shared qualification
 adapter uses the SDK's supervised transform controller for both. It

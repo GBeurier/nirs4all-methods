@@ -17,6 +17,7 @@ from time import perf_counter
 import nirs4all
 import numpy as np
 from n4m import roles
+from n4m.feature_selection import Selector
 from n4m.roles._base import NativeSelector
 from nirs4all.controllers.controller import OperatorController
 from nirs4all.controllers.registry import register_controller
@@ -38,6 +39,8 @@ UNIT = "cm-1"
 CAPTURE = "qualification_capture_selection"
 PROFILE = "python-sdk-supervised-selection-v1"
 COLUMN_FILTER_PROFILE = "python-sdk-column-filter-v1"
+INTERVAL_METHOD = "selection.interval"
+INTERVAL_OPERATOR = "n4m.feature_selection.Selector(interval_select)"
 COLUMN_REFERENCES = {
     "filters.correlation": ("scipy.stats.pearsonr", "scipy"),
     "filters.variance": ("sklearn.feature_selection.VarianceThreshold", "scikit-learn"),
@@ -77,7 +80,24 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
                 "The selection qualification profile expects one calibration fit"
             )
         type(self).fit_rows = (X.copy(), y.reshape(-1, 1).copy())
-        if self.role == "binding":
+        if self.role == "binding" and self.method == INTERVAL_METHOD:
+            # The public fixed-window selector uses three contiguous validation
+            # folds on these fixtures rather than accepting a fold vector.
+            expected = np.minimum(np.arange(len(X)) // (len(X) // 3), 2).tolist()
+            if self.fold_ids != expected:
+                raise ValueError(
+                    "Archived interval folds differ from the public selector policy"
+                )
+            self.selector_ = Selector(
+                method="interval_select",
+                n_components=self.params["n_components"],
+                method_params={
+                    "interval_width": self.params["interval_width"],
+                    "step": self.params["interval_step"],
+                },
+            ).fit(X, y.ravel())
+            support = self.selector_.get_support(indices=False)
+        elif self.role == "binding":
             folds = (
                 {}
                 if self.fold_ids is None
@@ -316,7 +336,9 @@ def experiment(method: str, library: Path) -> dict:
         for role, operator, params, runtime in (
             (
                 "binding",
-                f"n4m.roles.{SELECTORS[method].__name__}",
+                INTERVAL_OPERATOR
+                if method == INTERVAL_METHOD
+                else f"n4m.roles.{SELECTORS[method].__name__}",
                 case.parameters,
                 {**sdk_runtime, **native_runtime},
             ),
@@ -385,7 +407,7 @@ def main() -> int:
     parser.add_argument("--core-sdk", required=True, type=Path)
     parser.add_argument("--node", default="node")
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--method", choices=sorted(available))
+    parser.add_argument("--method", choices=sorted(available | {INTERVAL_METHOD}))
     parser.add_argument("--replay", type=Path, action="append")
     args = parser.parse_args()
     if args.replay:
