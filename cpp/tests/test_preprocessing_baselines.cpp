@@ -18,7 +18,7 @@
 //   * SNIP / RollingBall:
 //                   1e-12 abs / 1e-13 rel.  Pure arithmetic / morphology.
 //   * IAsLS       : 1e-7 abs / 1e-8 rel.  Banded LDLT.
-//   * BEADS       : 1e-6 abs / 1e-7 rel.  Banded LDLT with reweighting.
+//   * BEADS       : 1e-6 abs / 1e-7 rel.  Reweighted banded least squares.
 
 #include <cmath>
 #include <cstddef>
@@ -272,6 +272,34 @@ void test_beads_smoke() {
     n4m_transform_beads_destroy(h);
     N4M_TEST_REQUIRE(n4m_transform_beads_create(&h, -1.0, 0.5, 0.5, 50, 1e-3)
                      == N4M_ERR_INVALID_ARGUMENT);
+}
+
+void test_beads_ill_conditioned_step() {
+    // This nonnegative synthetic row has exactly zero endpoint detrending.
+    // The test probes the 30-step Table 3 recurrence of Ning et al.
+    // (doi:10.1016/j.chemolab.2014.09.014). Its independently evaluated
+    // outputs agree to binary64 rounding at 50 and 80 decimal digits.
+    constexpr int width = 96;
+    double input[width] = {};
+    for (int i = 1; i < width - 1; ++i) {
+        input[i] = (100 + (37 * i * i + 17 * i) % 101) / 8.0;
+    }
+
+    n4m_pp_beads_handle_t* handle = nullptr;
+    N4M_TEST_REQUIRE(n4m_transform_beads_create(&handle, 0.15, 0.5, 0.5, 29, 0.0) == N4M_OK);
+    double output[width] = {};
+    const auto status = n4m_transform_beads_transform(
+        handle, make_rowmajor_view(input, 1, width), make_rowmajor_view(output, 1, width));
+    n4m_transform_beads_destroy(handle);
+    N4M_TEST_REQUIRE(status == N4M_OK);
+    const int columns[] = {0, 1, 27, 48, 94, 95};
+    const double expected[] = {
+        -0.012856799202985358, 19.224034543878535, 19.849021209717023,
+        13.658866846182638, 22.224528708384020, -0.012856453431833385,
+    };
+    for (int i = 0; i < 6; ++i) {
+        N4M_TEST_REQUIRE(std::abs(output[columns[i]] - expected[i]) < 1e-8);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -557,5 +585,6 @@ void register_preprocessing_baselines_tests(n4m_testing::Runner& r) {
     r.run("pp_iasls_smoke",         test_iasls_smoke);
     r.run("pp_iasls_parity",        verify_iasls_parity);
     r.run("pp_beads_smoke",         test_beads_smoke);
+    r.run("pp_beads_ill_conditioned_step", test_beads_ill_conditioned_step);
     r.run("pp_beads_parity",        verify_beads_parity);
 }
