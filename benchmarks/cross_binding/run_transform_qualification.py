@@ -25,10 +25,13 @@ import nirs4all
 import numpy as np
 from n4m._ffi import lib, library_path
 from n4m.roles import (
+    LSNV,
+    MSC,
     RNV,
     SNIP,
     SNV,
     AirPLS,
+    AreaNormalization,
     ArPLS,
     AsLS,
     BaselineCenter,
@@ -45,6 +48,7 @@ from n4m.roles import (
     Normalize,
     NorrisWilliams,
     PercentToFraction,
+    PiecewiseSNV,
     RollingBall,
     RowL2Normalize,
     SavitzkyGolay,
@@ -57,7 +61,10 @@ from n4m.roles import Resampler as MethodsResampler
 from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
 from nirs4all.operators.transforms import Resampler
+from numpy.lib.stride_tricks import sliding_window_view
+from scipy.integrate import trapezoid
 from scipy.interpolate import make_interp_spline
+from scipy.linalg import lstsq
 from scipy.ndimage import convolve1d, gaussian_filter1d, grey_opening, uniform_filter1d
 from scipy.signal import detrend, savgol_filter
 from scipy.stats import median_abs_deviation
@@ -188,6 +195,56 @@ def km_to_reflectance(X, *, is_percent, axis):
     return reflectance * (100 if is_percent else 1)
 
 
+class LeastSquaresMSC(TransformerMixin, BaseEstimator):
+    """Fit the mean calibration spectrum and regress each evaluation spectrum on it."""
+
+    def fit(self, X, y=None):
+        center = X.mean(axis=0)
+        self.design_ = np.column_stack((np.ones(center.size), center))
+        return self
+
+    def transform(self, X):
+        offset, slope = lstsq(self.design_, X.T, lapack_driver="gelsd")[0]
+        return (X - offset[:, None]) / slope[:, None]
+
+
+def local_snv_reference(X, *, window, pad_mode, constant_value, axis):
+    half = window // 2
+    kwargs = {"constant_values": constant_value} if pad_mode == "constant" else {}
+    padded = np.pad(X, ((0, 0), (half, half)), mode=pad_mode, **kwargs)
+    windows = sliding_window_view(padded, window, axis=axis)
+    scales = windows.std(axis=-1)
+    return (X - windows.mean(axis=-1)) / np.where(scales == 0, 1, scales)
+
+
+def piecewise_snv_reference(X, *, window_size, ddof, eps, axis):
+    bands = np.split(X, np.arange(window_size, X.shape[axis], window_size), axis=axis)
+    return np.concatenate(
+        [
+            (band - band.mean(axis=axis, keepdims=True))
+            / np.maximum(
+                band.std(
+                    axis=axis,
+                    ddof=ddof if band.shape[axis] > ddof else 0,
+                    keepdims=True,
+                ),
+                eps,
+            )
+            for band in bands
+        ],
+        axis=axis,
+    )
+
+
+def area_normalization_reference(X, *, method, axis):
+    area = (
+        trapezoid(X, axis=axis)
+        if method == "trapz"
+        else (np.abs(X) if method == "abs_sum" else X).sum(axis=axis)
+    )
+    return X / np.expand_dims(np.where(np.abs(area) < 1e-10, 1, area), axis)
+
+
 PYBASELINES_METHODS = {
     f"pybaselines.Baseline.{method}": method
     for method in ("asls", "arpls", "airpls", "iasls", "modpoly", "imodpoly", "snip")
@@ -213,6 +270,11 @@ def subtract_rolling_ball(X, *, half_window, smooth_half_window, axis):
 
 
 REFERENCE_FUNCTIONS = {
+    "numpy.pad+numpy.lib.stride_tricks.sliding_window_view": local_snv_reference,
+    "numpy.split+numpy.mean+numpy.std": piecewise_snv_reference,
+    "numpy.sum": area_normalization_reference,
+    "numpy.abs+numpy.sum": area_normalization_reference,
+    "scipy.integrate.trapezoid": area_normalization_reference,
     "scipy.ndimage.gaussian_filter1d": gaussian_filter1d,
     "scipy.signal.savgol_filter": savgol_filter,
     "numpy.gradient": gradient,
@@ -329,6 +391,11 @@ def sdk_transform(
             "n4m.roles.Normalize": Normalize,
             "n4m.roles.RowL2Normalize": RowL2Normalize,
             "n4m.roles.SNV": SNV,
+            "n4m.roles.LSNV": LSNV,
+            "n4m.roles.PiecewiseSNV": PiecewiseSNV,
+            "n4m.roles.AreaNormalization": AreaNormalization,
+            "n4m.roles.MSC": MSC,
+            "scipy.linalg.lstsq (gelsd, MSC)": LeastSquaresMSC,
             "n4m.roles.RNV": RNV,
             "n4m.roles.SimpleScale": SimpleScale,
             "n4m.roles.FractionToPercent": FractionToPercent,
@@ -1252,6 +1319,92 @@ def collect_baseline_windows(output: Path, core_sdk: Path, node: str) -> None:
     )
 
 
+def collect_scatter_windows(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare local/segmented scatter correction and calibration-based MSC."""
+    numpy_version = {"numpy": version("numpy")}
+    scipy_version = {**numpy_version, "scipy": version("scipy")}
+    profiles = []
+    for window, mode in ((3, "reflect"), (7, "edge"), (5, "constant")):
+        params = {"window": window, "pad_mode": mode, "constant_value": -0.75}
+        profiles.append(
+            TransformProfile(
+                "preprocessing.scatter.local_snv",
+                "numpy.pad+numpy.lib.stride_tricks.sliding_window_view",
+                params,
+                "n4m.roles.LSNV",
+                params,
+                numpy_version,
+                variant=f"window-{window}-{mode}",
+                input_domain="finite spectra with nonconstant local windows",
+            )
+        )
+    for window_size, ddof in ((4, 0), (5, 1)):
+        params = {"window_size": window_size, "ddof": ddof, "eps": 1e-12}
+        profiles.append(
+            TransformProfile(
+                "preprocessing.scatter.piecewise_snv",
+                "numpy.split+numpy.mean+numpy.std",
+                params,
+                "n4m.roles.PiecewiseSNV",
+                params,
+                numpy_version,
+                variant=f"window-{window_size}-ddof-{ddof}",
+                input_domain="finite spectra segmented into contiguous blocks, including the final partial block",
+            )
+        )
+
+    def cancelling_rows(X):
+        prepared = X.copy()
+        prepared[:2] = 0
+        prepared[1, 1:3] = [1, -1]
+        return prepared
+
+    area_symbols = {
+        "sum": "numpy.sum",
+        "abs_sum": "numpy.abs+numpy.sum",
+        "trapz": "scipy.integrate.trapezoid",
+    }
+    for method, symbol in area_symbols.items():
+        params = {"method": method}
+        profiles.append(
+            TransformProfile(
+                "preprocessing.scatter.area_normalization",
+                symbol,
+                params,
+                "n4m.roles.AreaNormalization",
+                params,
+                scipy_version if method == "trapz" else numpy_version,
+                variant=method,
+                input_domain="finite signed spectra with zero and cancellation rows; unit channel spacing for integration",
+                prepare_input=cancelling_rows,
+            )
+        )
+
+    def msc_blends(X):
+        wavelengths = np.linspace(0, 1, X.shape[1])
+        common_spectrum = (
+            0.7 + 0.25 * wavelengths + np.exp(-(((wavelengths - 0.45) / 0.15) ** 2))
+        )
+        offsets = np.linspace(-0.2, 0.3, len(X))
+        slopes = np.resize([0.6, 1.25, 2.4, -0.8], len(X))
+        return offsets[:, None] + slopes[:, None] * common_spectrum + 0.01 * np.tanh(X)
+
+    profiles.append(
+        TransformProfile(
+            "preprocessing.scatter.msc",
+            "scipy.linalg.lstsq (gelsd, MSC)",
+            {},
+            "n4m.roles.MSC",
+            {},
+            scipy_version,
+            variant="fitted-reference",
+            input_domain="finite blends of a shared spectrum with signed slopes, offsets and bounded perturbations",
+            prepare_input=msc_blends,
+        )
+    )
+    collect_same_width(profiles, output, core_sdk, node, record_failure=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -1264,6 +1417,7 @@ def main() -> None:
             "simple-scale-constant",
             "baselines",
             "baseline-windows",
+            "scatter-windows",
         ],
         default="resampler",
     )
@@ -1309,6 +1463,7 @@ def main() -> None:
         "simple-scale-constant": collect_simple_scale_constant,
         "baselines": collect_baselines,
         "baseline-windows": collect_baseline_windows,
+        "scatter-windows": collect_scatter_windows,
     }
     collect_profile[args.profile](args.out, args.core_sdk, args.node)
 

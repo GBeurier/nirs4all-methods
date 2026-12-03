@@ -189,6 +189,20 @@ the same absolute tolerance of 5e-7 and archives both resulting spectra.
 Use `--replay` to verify each archive independently. Exact archive replay
 checks reproducibility even if the two implementations disagree.
 
+## Scatter windows and fitted MSC in the Python SDK
+
+Select `--profile scatter-windows` to compare local SNV (reflect, edge and
+constant padding), piecewise SNV (two block widths and sample-variance
+conventions), area normalization (signed sum, absolute sum and unit-spacing
+trapezoids) and calibration-mean MSC. The first three use live NumPy and
+SciPy array operations. MSC fits the calibration mean and solves each
+evaluation row's intercept and slope with `scipy.linalg.lstsq` (GELSD).
+
+The profile compares complete held-out arrays in the SDK's captured
+float32 representation after float64 computation. Archives retain coordinates,
+sample IDs, and both results even when a pair exceeds the 5e-7 absolute
+tolerance. Use `--replay` to verify each stored route independently.
+
 ## Timing protocol
 
 Every scheduled cell starts with run #1 as a timed warmstart. If this
