@@ -136,7 +136,8 @@ def _stats(samples: list[float], *, statistic: str, warmup_ms: float,
     }
 
 
-def time_runs_seeded(fit_predict_seeded, n_runs: int, seed_base: int):
+def time_runs_seeded(fit_predict_seeded, n_runs: int, seed_base: int,
+                     *, auxiliary_refusal=None):
     """Run the adaptive timing protocol.
 
     Protocol:
@@ -163,6 +164,9 @@ def time_runs_seeded(fit_predict_seeded, n_runs: int, seed_base: int):
 
       `fit_predict_seeded(seed)` must return a numpy.ndarray of predictions
       (any shape, will be flattened for parity comparison).
+      Optional auxiliary_refusal recognizes a specified fit-domain error
+      on later timing seeds. It ends timing while preserving the original
+      successful parity prediction and completed timing samples.
     """
     max_runs = max(1, int(n_runs))
 
@@ -201,7 +205,14 @@ def time_runs_seeded(fit_predict_seeded, n_runs: int, seed_base: int):
     for i in range(1, target_samples):
         seed = seed_base + i
         t0 = time.perf_counter()
-        fit_predict_seeded(seed)
+        try:
+            fit_predict_seeded(seed)
+        except Exception as error:
+            if auxiliary_refusal is None or not auxiliary_refusal(error):
+                raise
+            statistic = "single" if len(samples) == 1 else statistic
+            decision = f"auxiliary_seed_{seed}_domain_refusal"
+            break
         samples.append((time.perf_counter() - t0) * 1000.0)
 
     return _stats(samples, statistic=statistic, warmup_ms=warmup_ms,

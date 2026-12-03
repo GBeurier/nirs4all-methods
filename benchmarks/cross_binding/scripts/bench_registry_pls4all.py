@@ -51,11 +51,16 @@ def main():
                                   native_library_sha256=native_library_sha256,
                                   numpy=_safe_version("numpy"),
                                   registry_method=algo)
+    def cox_separation(error):
+        return (algo == "pls_cox" and isinstance(error, pls4all.Pls4allError)
+                and error.status == pls4all.Status.ERR_CONVERGENCE_FAILED
+                and error.last_error == COX_REFUSAL)
+
     try:
-        stats, last_preds = time_runs_seeded(fit_predict, runs, seed_base)
+        stats, last_preds = time_runs_seeded(
+            fit_predict, runs, seed_base, auxiliary_refusal=cox_separation)
     except pls4all.Pls4allError as error:
-        if (algo != "pls_cox" or error.status != pls4all.Status.ERR_CONVERGENCE_FAILED
-                or error.last_error != COX_REFUSAL or last_seed != seed_base):
+        if not cox_separation(error) or last_seed != seed_base:
             raise
         versions["native_status"] = error.status
         print(json.dumps({"ok": False, "reason": error.last_error, "versions": versions,
