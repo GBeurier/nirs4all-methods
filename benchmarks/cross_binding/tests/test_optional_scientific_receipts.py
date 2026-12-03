@@ -11,10 +11,13 @@ from benchmarks.cross_binding.qualify_binding_roles import artifact
 @pytest.mark.parametrize(
     ("method", "cases"),
     [
-        ("model_selection.fanova", ["False-31", "False-227", "True-31", "True-227"]),
+        ("model_selection.fanova", [["False-31", "False-227", "True-31", "True-227"]]),
         (
             "model_selection.mixed_effects",
-            ["crossed_ml", "crossed_reml", "nested_ml", "nested_reml"],
+            [
+                ["crossed_ml", "crossed_reml", "nested_ml", "nested_reml"],
+                ["ml-crossed", "ml-nested", "reml-crossed", "reml-nested"],
+            ],
         ),
     ],
 )
@@ -24,27 +27,30 @@ from benchmarks.cross_binding.qualify_binding_roles import artifact
 def test_enabled_profiles_require_every_case_once(tmp_path, method, cases, case):
     enabled = [dedicated.OPTIONAL_BACKENDS[method]]
     profiles = dedicated.optional_scientific_profiles(enabled)
-    profile = profiles[method][0]
-    test_node = profile["test"].replace(":", "::", 1)
-    results = [(case_id, "PASSED") for case_id in cases]
+    nodes = [profile["test"].replace(":", "::", 1) for profile in profiles[method]]
+    results = [[(case_id, "PASSED") for case_id in group] for group in cases]
+    tested = results[-1]
     if case == "subset":
-        results.pop()
+        tested.pop()
     elif case == "duplicate":
-        results.append(results[0])
+        tested.append(tested[0])
     elif case == "extra":
-        results.append(("not_registered", "PASSED"))
+        tested.append(("not_registered", "PASSED"))
     elif case == "skipped":
-        results[0] = (cases[0], "SKIPPED")
+        tested[0] = (cases[-1][0], "SKIPPED")
     log = tmp_path / "execution.log"
     log.write_text(
         "".join(
-            f"{test_node}[{node_id}] {status} [100%]\n" for node_id, status in results
+            f"{node}[{node_id}] {status} [100%]\n"
+            for node, rows in zip(nodes, results, strict=True)
+            for node_id, status in rows
         )
     )
     data = {
         "scientific_profiles": profiles,
         "scientific_fixtures": {
             fixture: artifact(tmp_path, dedicated.ROOT / fixture)
+            for profile in profiles[method]
             for fixture in profile["fixtures"]
         },
         "receipts": {
@@ -54,7 +60,8 @@ def test_enabled_profiles_require_every_case_once(tmp_path, method, cases, case)
                     "-m",
                     "pytest",
                     "-vv",
-                    "test_other.py" if case == "wrong_command" else test_node,
+                    *nodes[:-1],
+                    "test_other.py" if case == "wrong_command" else nodes[-1],
                 ],
                 "log": artifact(tmp_path, log),
             },
