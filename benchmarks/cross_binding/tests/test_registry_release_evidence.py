@@ -206,6 +206,11 @@ def test_registry_pass_requires_replayable_operands_and_release_library(
 def test_cpu_build_evidence_requires_same_inputs_and_actual_build_provenance(tmp_path, registry_row,
                                                                       monkeypatch):
     monkeypatch.setattr(variants, "method_names", lambda: ["pls"])
+    binaries = {build: str(i + 1) * 64 for i, build in enumerate(variants.CAPABILITIES)}
+    native = registry_row["operands"][NATIVE]
+    native.update(build_slot="dev-release", requested_threads=1)
+    native["versions"].update(native_library_sha256=binaries["dev-release"],
+                              build="n4m-build-capabilities-v1;blas=0;openmp=0;cuda=0")
     path = tmp_path / "registry-evidence-v1.json"
     path.write_text(json.dumps({"profile": "registry-fit-output-diagnostic",
                                 "source_dirty": False, "release_sha": REVISION,
@@ -215,8 +220,6 @@ def test_cpu_build_evidence_requires_same_inputs_and_actual_build_provenance(tmp
     data = np.column_stack(arrays)
     inputs = tmp_path / f"data_200x50_seed{SEED}.csv"
     np.savetxt(inputs, data, header="data", comments="", delimiter=",")
-    native = registry_row["operands"][NATIVE]
-    binaries = {build: str(i + 1) * 64 for i, build in enumerate(variants.CAPABILITIES)}
     rows = []
     for build, (blas, openmp) in variants.CAPABILITIES.items():
         version = {**native["versions"], "native_library_sha256": binaries[build],
@@ -230,6 +233,14 @@ def test_cpu_build_evidence_requires_same_inputs_and_actual_build_provenance(tmp
     assert report["status"] == "pass"
     assert len(report["cells"][0]["same_input_native_build_parity"]) == 3
     assert len(report["cells"][0]["canonical_reference_comparisons"]) == 4
+    artifact = tmp_path / variants.ARTIFACT
+    artifact.write_text(json.dumps(report))
+    assert variants.verify(artifact, path, REVISION, binaries, (1,)) == []
+    report["cells"][0]["same_input_native_build_parity"][0]["value"] += 1e-10
+    artifact.write_text(json.dumps(report))
+    assert variants.verify(artifact, path, REVISION, binaries, (1,)) == [
+        "pls: same-input native build comparisons are incomplete or fail replay"
+    ]
     rows[-1]["versions"]["native_library_sha256"] = binaries["dev-release"]
     report = variants.export(rows, path, tmp_path, tmp_path, binaries, {1})
     assert report["status"] == "fail"

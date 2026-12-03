@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import re
 from collections import defaultdict
 from functools import cache
 from itertools import product
@@ -10,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.orchestrator import LIBP4A_BUILDS, load_existing_records
 from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array
 from benchmarks.cross_binding.registry_evidence import operand
@@ -30,6 +33,7 @@ CAPABILITIES = {
     "dev-release": (0, 0), "blas-on": (1, 0), "omp-on": (0, 1), "blas-omp": (1, 1),
 }
 ABS_TOLERANCE = 1e-12
+THREADS = (1, 2)
 
 
 @cache
@@ -97,25 +101,39 @@ def compare_to_portable(out: Path, key: str, operands: dict, mask: bool) -> dict
             "reason": result.note or None}
 
 
-def canonical_edges(row: dict, source: Path, out: Path, operands: dict, references: dict
-                    ) -> tuple[list[dict], dict | None]:
-    """Repeat exact accepted registry comparisons against the same foreign output."""
+def portable_matches_registry(variant: dict, registry: dict, revision: str,
+                              binaries: dict[str, str]) -> bool:
+    original = registry["operands"].get(NATIVE, {})
+    raw = {"libp4a_build": "dev-release", "algorithm": registry["method"],
+           "versions": original.get("versions", {})}
+    return (variant["status"] == "measured" and original.get("status") == "measured"
+            and original.get("build_slot") == "dev-release" and original.get("requested_threads") == 1
+            and verify_provenance(raw, revision, binaries) is None
+            and variant["output"] == original.get("output"))
+
+
+def canonical_policy(row: dict, source: Path, references: dict) -> tuple[str, dict, dict] | None:
+    """Recover a qualifying canonical edge and its operand from a live receipt."""
     name = row.get("canonical_reference")
     if not name or row.get("status") != "pass":
-        return [], None
+        return None
     reference = references.get("ref." + name.removeprefix("ref_"), {})
     if not reference or reference.get("comparison") == "diagnostic" or is_owner_reference(name, reference["library"]):
-        return [], None
+        return None
     reference_row = row["operands"].get(name, {})
     expected = reference_row.get("output")
     policy = next((edge for edge in row["comparisons"]
                    if edge["left"] == NATIVE and edge["right"] == name and edge["status"] == "pass"), None)
     if not expected or not policy or replay(source, row, policy)["status"] != "pass":
         raise ValueError(f"{row['method']}: canonical reference comparison does not replay")
-    witness = store_array(out, read_output(source, expected))
+    return name, policy, reference_row
+
+
+def canonical_edges(out: Path, operands: dict, name: str, policy: dict, witness: dict) -> list[dict]:
+    """Apply the replayed canonical policy to every measured CPU build."""
     edges = [replay(out, {"operands": {name: {"output": witness}, key: item}}, {**policy, "left": key})
              for key, item in operands.items() if item["status"] == "measured"]
-    return [{**edge, "tolerance": policy["tolerance"]} for edge in edges], {**reference_row, "output": witness}
+    return [{**edge, "tolerance": policy["tolerance"]} for edge in edges]
 
 
 def export(rows: list[dict], registry: Path, data_dir: Path, out: Path, binaries: dict[str, str],
@@ -129,6 +147,7 @@ def export(rows: list[dict], registry: Path, data_dir: Path, out: Path, binaries
             or len(baseline) != len(reference_data["cells"]) or baseline.keys() != set(method_names())):
         raise ValueError("a complete live registry receipt is required")
     declarations = json.loads((REPO / "docs/_extras/method_truth_sources.json").read_bytes())["methods"]
+    host = execution_host()
     configurations = {f"{build}@{allocation}": (build, allocation)
                       for build, allocation in product(CAPABILITIES, sorted(threads))}
     measured: dict[str, dict[str, dict]] = defaultdict(dict)
@@ -143,6 +162,8 @@ def export(rows: list[dict], registry: Path, data_dir: Path, out: Path, binaries
         if (row["n"], row["p"], row["prediction_seed"]) != (scenario["rows"], scenario["features"], scenario["seed"]):
             raise ValueError(f"{method}/{key}: variant case differs from the registry receipt")
         item = operand(row, out)
+        if host["measurement_source"] == "ci":
+            item["timing"] = None
         if item.get("output"):
             item["output"].pop("absolute_path")
         issue = verify_provenance(row, revision, binaries)
@@ -157,19 +178,133 @@ def export(rows: list[dict], registry: Path, data_dir: Path, out: Path, binaries
                     for key in configurations}
         consistency = [compare_to_portable(out, key, operands, row["operation"] == "mask")
                        for key in configurations if key != BASELINE]
-        exact_edges, exact_reference = canonical_edges(row, registry.parent, out, operands,
-                                                       declarations.get(method, {}))
+        canonical = canonical_policy(row, registry.parent, declarations.get(method, {}))
+        exact_edges, exact_reference = [], None
+        if canonical is not None:
+            name, policy, reference_row = canonical
+            witness = store_array(out, read_output(registry.parent, reference_row["output"]))
+            exact_edges = canonical_edges(out, operands, name, policy, witness)
+            exact_reference = {**reference_row, "output": witness, "timing": None}
+        same_portable = portable_matches_registry(operands[BASELINE], row, revision, binaries)
         ok = (all(item["status"] == "measured" for item in operands.values())
+              and same_portable
               and all(edge["status"] == "pass" for edge in consistency + exact_edges))
         cells.append({"method": method, "catalog_id": row.get("catalog_id"),
                       "catalog_ids": row.get("catalog_ids", []), "operation": row["operation"],
                       "scenario": scenario, "status": "pass" if ok else "fail", "operands": operands,
+                      "portable_output_matches_registry": same_portable,
                       "same_input_native_build_parity": consistency,
                       "canonical_reference_comparisons": exact_edges,
                       "canonical_reference_operand": exact_reference})
-    return {"schema_version": 1, "profile": PROFILE, "release_sha": revision,
+    return {"schema_version": 1, "profile": PROFILE, "release_sha": revision, "source_dirty": False,
+            "host": host,
             "builds": binaries, "threads": sorted(threads), "native_baseline": BASELINE,
             "status": "pass" if all(cell["status"] == "pass" for cell in cells) else "fail", "cells": cells}
+
+
+def matching_edges(recorded: list[dict], expected: list[dict]) -> bool:
+    """Check every directed edge and its independently recomputed metric."""
+    recorded_by_key = {(edge["left"], edge["right"]): edge for edge in recorded}
+    if len(recorded_by_key) != len(recorded) or len(recorded_by_key) != len(expected):
+        return False
+    for wanted in expected:
+        actual = recorded_by_key.get((wanted["left"], wanted["right"]))
+        if actual is None or actual.keys() != wanted.keys() or wanted["status"] != "pass":
+            return False
+        for key, value in wanted.items():
+            got = actual[key]
+            if key in {"value", "rmse_abs"} and isinstance(value, float):
+                if type(got) not in (int, float) or not math.isclose(got, value, rel_tol=1e-13):
+                    return False
+            elif got != value:
+                return False
+    return True
+
+
+def verify(path: Path, registry: Path, revision: str, binaries: dict[str, str],
+           threads: tuple[int, ...] = THREADS) -> list[str]:
+    """Replay the artifact against an independently verified CPU build digest map."""
+    try:
+        report = json.loads(path.read_bytes())
+        live = json.loads(registry.read_bytes())
+        if (report.get("schema_version") != 1 or report.get("profile") != PROFILE
+                or report.get("release_sha") != revision or report.get("source_dirty") is not False
+                or live.get("profile") != "registry-fit-output-diagnostic"
+                or live.get("release_sha") != revision or live.get("source_dirty") is not False):
+            raise ValueError("variant and registry receipts must name the same clean release revision")
+        if (report.get("builds") != binaries or binaries.keys() != CAPABILITIES.keys()
+                or any(not re.fullmatch(r"[0-9a-f]{64}", value) for value in binaries.values())):
+            raise ValueError("variant build digests differ from the verified compute builds")
+        if report.get("threads") != sorted(threads) or report.get("native_baseline") != BASELINE:
+            raise ValueError("variant thread allocations or portable baseline differ from the requested profile")
+        host = report.get("host", {})
+        measurement = host.get("measurement_source")
+        if measurement not in {"local", "ci"} or host.get("device") != "CPU":
+            raise ValueError("variant receipt lacks CPU measurement host metadata")
+        declared = json.loads((REPO / "docs/_extras/method_truth_sources.json").read_bytes())["methods"]
+        variants = {row["method"]: row for row in report["cells"]}
+        baseline = {row["method"]: row for row in live["cells"]}
+        if (variants.keys() != set(method_names()) or variants.keys() != baseline.keys()
+                or len(variants) != len(report["cells"]) or len(baseline) != len(live["cells"])):
+            raise ValueError("incomplete or duplicate registry method IDs")
+        slots = {f"{build}@{allocation}": (build, allocation)
+                 for build, allocation in product(CAPABILITIES, threads)}
+        issues = []
+        for method, row in variants.items():
+            try:
+                compare = baseline[method]
+                metadata = ("scenario", "operation", "catalog_id", "catalog_ids")
+                if any(row.get(key) != compare.get(key, [] if key == "catalog_ids" else None)
+                       for key in metadata):
+                    raise ValueError("scenario or catalog mapping differs from the live registry receipt")
+                for array in row["scenario"]["inputs"].values():
+                    read_output(path.parent, array)
+                operands = row["operands"]
+                if operands.keys() != slots.keys():
+                    raise ValueError("incomplete or extra build/allocation slots")
+                mask = row["operation"] == "mask"
+                for key, item in operands.items():
+                    build, allocation = slots[key]
+                    if (item.get("status") != "measured" or item.get("backend") != NATIVE
+                            or item.get("kind") != "pls4all_binding" or item.get("build_slot") != build
+                            or item.get("requested_threads") != allocation):
+                        raise ValueError(f"{key}: missing measured variant build/allocation")
+                    if measurement == "ci" and item.get("timing") is not None:
+                        raise ValueError(f"{key}: CI timing must be omitted")
+                    raw = {"libp4a_build": build, "algorithm": method, "versions": item["versions"]}
+                    message = verify_provenance(raw, revision, binaries)
+                    if message:
+                        raise ValueError(f"{key}: {message}")
+                    if mask and math.prod(item["output"]["shape"]) != row["scenario"]["features"]:
+                        raise ValueError(f"{key}: mask does not describe the input feature space")
+                if (row.get("portable_output_matches_registry") is not True
+                        or not portable_matches_registry(operands[BASELINE], compare, revision, binaries)):
+                    raise ValueError("portable output or build differs from the live registry receipt")
+                expected = [compare_to_portable(path.parent, key, operands, mask)
+                            for key in slots if key != BASELINE]
+                if not matching_edges(row["same_input_native_build_parity"], expected):
+                    raise ValueError("same-input native build comparisons are incomplete or fail replay")
+                reference = row.get("canonical_reference_operand")
+                canonical = canonical_policy(compare, registry.parent, declared.get(method, {}))
+                expected = []
+                if canonical is not None:
+                    name, policy, source_operand = canonical
+                    if reference != {**source_operand, "timing": None}:
+                        raise ValueError("canonical reference operand differs from the live registry receipt")
+                    expected = canonical_edges(path.parent, operands, name, policy, reference["output"])
+                elif reference is not None:
+                    raise ValueError("undeclared canonical reference operand")
+                if not matching_edges(row["canonical_reference_comparisons"], expected):
+                    raise ValueError("canonical reference comparisons are incomplete or fail replay")
+                if row.get("status") != "pass":
+                    raise ValueError("variant operation did not pass")
+            except (OSError, KeyError, TypeError, ValueError) as error:
+                issues.append(f"{method}: {error}")
+        if report.get("status") != "pass":
+            issues.append("variant matrix did not pass")
+        return issues
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        return [str(error)]
 
 
 def main() -> int:
@@ -178,7 +313,7 @@ def main() -> int:
     parser.add_argument("--registry", type=Path, required=True)
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--threads", nargs="+", type=int, default=[1, 2])
+    parser.add_argument("--threads", nargs="+", type=int, default=list(THREADS))
     parser.add_argument("--binary", action="append", default=[], metavar="BUILD=PATH",
                         help="override a build's shared library path")
     args = parser.parse_args()
