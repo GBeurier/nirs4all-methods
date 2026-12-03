@@ -148,9 +148,12 @@ replay are outside the measured interval.
 Run `benchmarks.cross_binding.run_splitter_qualification` with the same Python
 SDK and Core arguments as the archive pilots. Select one of
 `kennard_stone`, `kmeans`, `kbins_stratified`, `spxy`, `spxy_fold`, or
-`systematic_circular` with `--method`. Supply `N4M_R_ENV` or `Rscript` on
-`PATH` with `prospectr` for the Kennard–Stone reference. Use scikit-learn
-with explicit `quantile_method` support for the matched KBins comparison.
+`systematic_circular`, `split_splitter`, `binned_strat_group_kfold` or
+`spxy_g_fold` with `--method`. Supply `N4M_R_ENV` or `Rscript` on
+`PATH` with `prospectr` for Kennard–Stone and `twinning` for SPlit.
+SPlit uses a shared initial row from the recorded PCG64 seed. Use
+scikit-learn with explicit `quantile_method` support for the matched
+KBins comparison.
 
 Both graphs execute the Python SDK's explicit legacy splitter controller.
 They share identical float32 SDK input matrices and targets and replace one
@@ -159,6 +162,9 @@ output in the existing cross-validation form. The controller splits only
 the candidate training rows. The observer maps the SDK's stored fold
 indices to archived sample IDs and records each sample's role and order.
 Signed ranks are positive for training and negative for validation.
+The two grouped profiles send archived dataset metadata through the SDK's
+`group_by` route. Each group stays intact in every fold, and each
+calibration sample appears in validation exactly once.
 
 Compare fold count, membership and within-partition order. Use `--replay`
 with either archive to verify its Core V1 members and rerun the documented

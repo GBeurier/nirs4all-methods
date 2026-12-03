@@ -152,6 +152,9 @@ def spectral_pair(directory, method, case, sdk, node):
 
 
 FOLD_METHOD_NAMES = {
+    "splitters.binned_strat_group_kfold": "Binned stratified grouped K-fold",
+    "splitters.split_splitter": "SPlit data twinning",
+    "splitters.spxy_g_fold": "SPXY group fold",
     "splitters.kbins_stratified": "KBins stratified split",
     "splitters.kennard_stone": "Kennard–Stone",
     "splitters.kmeans": "KMeans splitting",
@@ -177,7 +180,7 @@ def fold_pair(directory, method, case, sdk, node):
         if role == "binding":
             name, release = "n4m (Python SDK)", runtime["methods_version"]
         else:
-            package = next(key for key in ("prospectr", "scikit-learn", "scipy", "numpy") if key in versions)
+            package = next(key for key in ("prospectr", "twinning", "scikit-learn", "scipy", "numpy") if key in versions)
             name, release = {"numpy": "NumPy", "scipy": "SciPy"}.get(package, package), versions[package]
         operands[field] = {
             "name": name, "symbol": record["recipe"]["pipeline"][0]["operator"],

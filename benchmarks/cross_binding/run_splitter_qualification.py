@@ -10,6 +10,7 @@ import sys
 import warnings
 from collections.abc import Iterator
 from contextlib import redirect_stdout
+from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -19,10 +20,13 @@ import nirs4all
 import numpy as np
 from n4m.roles import (
     SPXY,
+    BinnedStratifiedGroupKFold,
     KBinsStratified,
     KennardStone,
     KMeans,
+    SPlitSplitter,
     SPXYFold,
+    SPXYGroupFold,
     SystematicCircular,
 )
 from nirs4all.controllers.controller import OperatorController
@@ -43,6 +47,7 @@ from benchmarks.cross_binding.qualify_registry_splitters import (
     scipy_spxy,
     sklearn_kbins,
     sklearn_kmeans,
+    twinning,
 )
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 
@@ -51,13 +56,25 @@ METHODS = {
     cls._method_id.split(".")[-1]: cls
     for cls in (
         SPXY,
+        BinnedStratifiedGroupKFold,
         KBinsStratified,
         KennardStone,
         KMeans,
         SPXYFold,
+        SPXYGroupFold,
+        SPlitSplitter,
         SystematicCircular,
     )
 }
+
+
+GROUPED_METHODS = {"binned_strat_group_kfold", "spxy_g_fold"}
+X_ONLY_METHODS = {"kennard_stone", "kmeans", "split_splitter"}
+
+
+@dataclass(frozen=True, kw_only=True)
+class GroupedCase(Case):
+    groups: np.ndarray
 
 
 class IndependentSplitter:
@@ -70,7 +87,12 @@ class IndependentSplitter:
         self.params = params
         self.quantile_method = quantile_method
 
-    def split(self, X: np.ndarray, y: np.ndarray) -> Iterator[tuple]:
+    def input_requirements(self) -> dict[str, str]:
+        return {"groups": "required" if self.method in GROUPED_METHODS else "none"}
+
+    def split(
+        self, X: np.ndarray, y: np.ndarray, groups: np.ndarray | None = None
+    ) -> Iterator[tuple]:
         params = self.params
         X = X.astype(np.float64)
         y = y.astype(np.float64).reshape(len(X), -1)
@@ -89,6 +111,13 @@ class IndependentSplitter:
                 params["seed"],
                 quantile_method=self.quantile_method,
             )
+        elif self.method == "split_splitter":
+            start = int(np.random.default_rng(params["seed"]).random() * len(X))
+            yield twinning(X, params["test_size"], start)
+        elif self.method == "binned_strat_group_kfold":
+            yield from binned_group_folds(y, groups, params)
+        elif self.method == "spxy_g_fold":
+            yield from spxy_group_folds(X, y, groups, params)
         elif self.method == "systematic_circular":
             yield systematic_split(y, params["test_size"], params["seed"])
         elif self.method == "spxy_fold":
@@ -181,6 +210,53 @@ def spxy_folds(
         yield np.setdiff1d(np.arange(len(X)), fold), np.sort(fold)
 
 
+def binned_group_folds(
+    y: np.ndarray, groups: np.ndarray, params: dict
+) -> Iterator[tuple]:
+    """Independently allocate first-observed group strata to the recorded folds."""
+    target = y.ravel()
+    bins = params["n_bins"]
+    count = params["n_splits"]
+    if params["strategy"] == "uniform":
+        edges = np.linspace(target.min(), target.max(), bins + 1)[1:-1]
+        strata = np.searchsorted(edges, target, side="right")
+    else:
+        ranks = np.argsort(np.argsort(target, kind="stable"))
+        strata = ranks * bins // len(target)
+    first_stratum = {}
+    for group, stratum in zip(groups, strata, strict=True):
+        first_stratum.setdefault(group, stratum)
+    assignment = {}
+    draws = np.random.default_rng(params["seed"])
+    for stratum in range(bins):
+        members = [
+            group for group, observed in first_stratum.items() if observed == stratum
+        ]
+        if params["shuffle"]:
+            for i in range(len(members) - 1, 0, -1):
+                j = int(draws.random() * (i + 1))
+                members[i], members[j] = members[j], members[i]
+        assignment.update({group: pos % count for pos, group in enumerate(members)})
+    fold_ids = np.array([assignment[group] for group in groups])
+    for fold in range(count):
+        yield np.flatnonzero(fold_ids != fold), np.flatnonzero(fold_ids == fold)
+
+
+def spxy_group_folds(
+    X: np.ndarray, y: np.ndarray, groups: np.ndarray, params: dict
+) -> Iterator[tuple]:
+    """Apply the independent SPXY reference to one representative per group."""
+    order = np.array(list(dict.fromkeys(groups)))
+    statistic = np.mean if params["aggregation"] == "mean" else np.median
+    x_group = np.stack([statistic(X[groups == label], axis=0) for label in order])
+    y_group = np.stack([statistic(y[groups == label], axis=0) for label in order])
+    for _, validation in spxy_folds(
+        x_group, y_group, params["n_splits"], params["y_metric"]
+    ):
+        membership = np.isin(groups, order[validation])
+        yield np.flatnonzero(~membership), np.flatnonzero(membership)
+
+
 def sdk_split(
     scenario: str, inputs: dict, recipe: dict
 ) -> tuple[list[dict], dict, float]:
@@ -203,7 +279,12 @@ def sdk_split(
         y = np.asarray(block["y"], dtype=np.float32)
         dataset.add_samples(x, indexes={"partition": partition})
         dataset.add_targets(y)
-        dataset.add_metadata(np.array(block["sample_ids"])[:, None], ["sample_id"])
+        columns = ["sample_id"]
+        metadata = [block["sample_ids"]]
+        if "groups" in block:
+            columns.append("cv_group")
+            metadata.append(block["groups"])
+        dataset.add_metadata(np.array(metadata).T, columns)
         selector = {"partition": partition}
         for saved, original in ((dataset.x(selector), x), (dataset.y(selector), y)):
             if saved.dtype != original.dtype or not np.array_equal(saved, original):
@@ -219,7 +300,12 @@ def sdk_split(
         warnings.simplefilter("always")
         started = perf_counter()
         nirs4all.run(
-            [operator, {observer["operator"]: True}],
+            [
+                {"split": operator, "group_by": split["group_by"]}
+                if split.get("group_by")
+                else operator,
+                {observer["operator"]: True},
+            ],
             dataset,
             engine="legacy",
             workspace_path=workspace,
@@ -242,6 +328,28 @@ def sdk_split(
         raise RuntimeError(
             f"{scenario}: explicit SDK splitter did not produce any folds"
         )
+    if split.get("group_by"):
+        cohort = inputs["fit"]
+        group_by_id = dict(zip(cohort["sample_ids"], cohort["groups"], strict=True))
+        validation_counts = dict.fromkeys(group_by_id, 0)
+        for fold in CaptureFolds.captured:
+            train_groups, validation_groups = set(), set()
+            for identifier, rank in zip(
+                fold["sample_ids"], fold["values"], strict=True
+            ):
+                if rank > 0:
+                    train_groups.add(group_by_id[identifier])
+                else:
+                    validation_counts[identifier] += 1
+                    validation_groups.add(group_by_id[identifier])
+            if train_groups & validation_groups:
+                raise ValueError(
+                    f"{scenario}: a group appears in both train and validation"
+                )
+        if any(count != 1 for count in validation_counts.values()):
+            raise ValueError(
+                f"{scenario}: grouped K-fold validation must cover every sample once"
+            )
     return CaptureFolds.captured, receipts[0], elapsed_ms
 
 
@@ -277,12 +385,64 @@ def split_cases(method: str) -> Iterator[Case]:
                     spxy_folds,
                     targets,
                 )
+    elif method == "binned_strat_group_kfold":
+        rng = np.random.default_rng(43)
+        groups = rng.permutation(np.arange(210) % 70) * 7 - 111
+        y = rng.permutation(np.arange(len(groups)) // 2).reshape(-1, 1)
+        for count in (2, 4):
+            for strategy in ("uniform", "quantile"):
+                for shuffle in (False, True):
+                    yield GroupedCase(
+                        method,
+                        f"{count}fold-{strategy}-shuffle{int(shuffle)}",
+                        np.zeros_like(y),
+                        {
+                            "n_splits": count,
+                            "n_bins": 3,
+                            "strategy": strategy,
+                            "shuffle": shuffle,
+                            "seed": 43,
+                        },
+                        binned_group_folds,
+                        y,
+                        groups=groups,
+                    )
+    elif method == "spxy_g_fold":
+        for n, p in ((52, 9), (24, 24), (15, 42)):
+            rng = np.random.default_rng(413)
+            x = rng.standard_t(4, size=(n, p)) * np.geomspace(0.01, 100, p) + 35
+            y = np.column_stack((x[:, 2] + rng.normal(size=n), rng.normal(size=n)))
+            groups = np.random.default_rng(815).permutation(np.arange(n) % 8) * 4 - 15
+            for aggregation in ("mean", "median"):
+                yield GroupedCase(
+                    method,
+                    f"{n}x{p}-{aggregation}",
+                    x,
+                    {
+                        "n_splits": 3,
+                        "y_metric": "euclidean",
+                        "aggregation": aggregation,
+                    },
+                    spxy_group_folds,
+                    y,
+                    groups=groups,
+                )
     else:
         yield from (case for case in cases() if case.method == method)
 
 
 REFERENCES = {
     **REFS,
+    "binned_strat_group_kfold": (
+        "NumPy seeded group allocation",
+        "numpy",
+        "numpy-binned-group-fold-v1",
+    ),
+    "spxy_g_fold": (
+        "SciPy distances and round-robin maximin group representatives",
+        "scipy",
+        "scipy-spxy-group-fold-v1",
+    ),
     "systematic_circular": (
         "NumPy circular offset and evenly spaced ranks",
         "numpy",
@@ -302,7 +462,7 @@ def experiment(method: str, library: Path, *, default_quantile: bool = False) ->
         Path(__file__).read_bytes()
     ).hexdigest()
     reference, package, profile = REFERENCES[method]
-    if package == "prospectr":
+    if package in {"prospectr", "twinning"}:
         from benchmarks.parity_timing.registry import _r_package_versions
 
         versions = _r_package_versions()
@@ -342,6 +502,10 @@ def experiment(method: str, library: Path, *, default_quantile: bool = False) ->
                 "sample_ids": ["retained-sentinel"],
             },
         }
+        if isinstance(case, GroupedCase):
+            groups = case.groups.tolist()
+            inputs["fit"]["groups"] = groups
+            inputs["evaluate"]["groups"] = [max(groups) + 1]
         runs = []
         for role, operator, runtime in (
             (
@@ -368,7 +532,7 @@ def experiment(method: str, library: Path, *, default_quantile: bool = False) ->
                         "method": method,
                         "operator": operator,
                         "adapter": "x-only"
-                        if role == "binding" and method in {"kennard_stone", "kmeans"}
+                        if role == "binding" and method in X_ONLY_METHODS
                         else "y",
                         "params": case.params,
                     },
@@ -383,6 +547,8 @@ def experiment(method: str, library: Path, *, default_quantile: bool = False) ->
             ):
                 # Methods computes linear percentiles. Recent sklearn changed its default.
                 recipe["pipeline"][0]["quantile_method"] = "linear"
+            if method in GROUPED_METHODS:
+                recipe["pipeline"][0]["group_by"] = "cv_group"
             outputs, receipt, elapsed_ms = sdk_split(scenario, inputs, recipe)
             runs.append(
                 {
