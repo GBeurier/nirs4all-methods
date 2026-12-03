@@ -520,3 +520,12 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_variance_components_intervals,
     n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const int64_t*,
                      const int64_t*, const uint8_t*, double, int32_t, uint64_t, double*, int64_t*)),
     "Variance components intervals signature drifted");
+
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_pca_compute_resolved,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, int32_t,
+                    const n4m_matrix_view_t*, const n4m_matrix_view_t*, double*, double*,
+                    double*, uint8_t*)),
+    "Resolved Preflight PCA signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_summary_compute,
+    n4m_status_t (*)(n4m_context_t*, const double*, const uint8_t*, int64_t, double*)),
+    "Preflight finite summary signature drifted");

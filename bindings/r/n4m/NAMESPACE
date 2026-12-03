@@ -542,3 +542,6 @@ S3method(n4m_export_state,n4m_multimodal_classifier)
 S3method(n4m_close,n4m_multimodal_classifier)
 
 export(variance_components)
+
+export(preflight_pca)
+export(preflight_summary)

@@ -122,13 +122,13 @@ impl Drop for SpectralEncoder {
     }
 }
 
-fn output_matrix(rows: usize, cols: usize) -> Result<(Matrix, MatrixView), Error> {
+pub(super) fn output_matrix(rows: usize, cols: usize) -> Result<(Matrix, MatrixView), Error> {
     let count = rows
         .checked_mul(cols)
         .ok_or_else(|| invalid("matrix dimensions overflow"))?;
     let mut data = Vec::new();
     data.try_reserve_exact(count)
-        .map_err(|err| invalid(format!("spectral output allocation: {err}")))?;
+        .map_err(|err| invalid(format!("matrix output allocation: {err}")))?;
     data.resize(count, 0.0);
     let view = MatrixView {
         data: data.as_mut_ptr().cast(),

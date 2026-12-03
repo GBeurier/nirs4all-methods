@@ -124,6 +124,8 @@ SEXP r_n4m_composite_filter(SEXP train, SEXP probe, SEXP options, SEXP mode);
 SEXP r_n4m_normalize_loss(SEXP values, SEXP baselines);
 SEXP r_n4m_linear_shap(SEXP x, SEXP coefficients, SEXP reference, SEXP intercept, SEXP groups, SEXP n_groups);
 SEXP r_n4m_pca_monitor(SEXP reference, SEXP monitored, SEXP max_components, SEXP folds, SEXP alpha);
+SEXP r_n4m_preflight_pca(SEXP x, SEXP components);
+SEXP r_n4m_preflight_summary(SEXP values, SEXP mask);
 SEXP r_n4m_variance_components(SEXP x, SEXP groups, SEXP clusters, SEXP mask, SEXP confidence, SEXP bootstrap, SEXP seed);
 SEXP r_n4m_permanova(SEXP x, SEXP groups, SEXP extra, SEXP n_conditions, SEXP permutations, SEXP seed);
 SEXP r_n4m_permdisp(SEXP x, SEXP groups, SEXP permutations, SEXP seed);
@@ -186,6 +188,8 @@ static const R_CallMethodDef callMethods[] = {
     {"r_n4m_normalize_loss", (DL_FUNC)&r_n4m_normalize_loss, 2},
     {"r_n4m_linear_shap", (DL_FUNC)&r_n4m_linear_shap, 6},
     {"r_n4m_pca_monitor", (DL_FUNC)&r_n4m_pca_monitor, 5},
+    {"r_n4m_preflight_pca", (DL_FUNC)&r_n4m_preflight_pca, 2},
+    {"r_n4m_preflight_summary", (DL_FUNC)&r_n4m_preflight_summary, 2},
     {"r_n4m_variance_components", (DL_FUNC)&r_n4m_variance_components, 7},
     {"r_n4m_permanova", (DL_FUNC)&r_n4m_permanova, 6},
     {"r_n4m_permdisp", (DL_FUNC)&r_n4m_permdisp, 4},

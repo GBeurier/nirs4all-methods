@@ -570,12 +570,80 @@ static mxArray* variance_components(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* preflight_pca(const mxArray* x, const mxArray* components) {
+    if (!mxIsDouble(x) || mxIsSparse(x) || mxIsComplex(x) || mxGetNumberOfDimensions(x) != 2)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected a full real matrix");
+    const mwSize rows = mxGetM(x), cols = mxGetN(x), k = cluster_count(components);
+    if (rows < 2 || !k || k > rows || k > cols)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Invalid PCA component count");
+    const char* names[] = {
+        "scores", "loadings", "eigenvalues", "full_moments", "resolution", "unresolved"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 6, names);
+    mxArray* scores = mxCreateDoubleMatrix(rows, k, mxREAL);
+    mxArray* loadings = mxCreateDoubleMatrix(k, cols, mxREAL);
+    mxArray* eigenvalues = mxCreateDoubleMatrix(k, 1, mxREAL);
+    mxArray* moments = mxCreateDoubleMatrix(2, 1, mxREAL);
+    mxArray* resolution = mxCreateDoubleMatrix(1, 1, mxREAL);
+    mxArray* flags = mxCreateLogicalMatrix(k, 1);
+    mxArray* outputs[] = {scores, loadings, eigenvalues, moments, resolution, flags};
+    for (int i = 0; i < 6; ++i) mxSetFieldByNumber(result, 0, i, outputs[i]);
+    uint8_t* unresolved = (uint8_t*)mxCalloc(k, sizeof(*unresolved));
+    const n4m_matrix_view_t input = {mxGetPr(x), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+    const n4m_matrix_view_t score_view = {
+        mxGetPr(scores), rows, k, 1, rows, N4M_DTYPE_F64, 0};
+    const n4m_matrix_view_t loading_view = {
+        mxGetPr(loadings), k, cols, 1, k, N4M_DTYPE_F64, 0};
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_pca_compute_resolved(
+            ctx, &input, (int32_t)k, &score_view, &loading_view, mxGetPr(eigenvalues),
+            mxGetPr(moments), mxGetPr(resolution), unresolved);
+    if (status == N4M_OK) {
+        mxLogical* output = (mxLogical*)mxGetData(flags);
+        for (mwSize i = 0; i < k; ++i) output[i] = unresolved[i] != 0;
+    }
+    mxFree(unresolved);
+    finish(ctx, status);
+    return result;
+}
+
+static mxArray* preflight_summary(const mxArray* values, const mxArray* mask) {
+    const mwSize n = mxGetNumberOfElements(values), mask_size = mxGetNumberOfElements(mask);
+    if (!mxIsDouble(values) || !is_vector(values) || !mxIsLogical(mask) || !is_vector(mask) ||
+        (mask_size && mask_size != n))
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected numeric values and an optional matching mask");
+    uint8_t* valid = mask_size ? (uint8_t*)mxCalloc(n, sizeof(*valid)) : NULL;
+    if (valid) {
+        const mxLogical* input = (const mxLogical*)mxGetData(mask);
+        for (mwSize i = 0; i < n; ++i) valid[i] = input[i] != 0;
+    }
+    mxArray* result = mxCreateDoubleMatrix(8, 1, mxREAL);
+    const double empty = 0.0;
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_summary_compute(
+            ctx, n ? mxGetPr(values) : &empty, valid, (int64_t)n, mxGetPr(result));
+    mxFree(valid);
+    finish(ctx, status);
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
     if (nlhs != 1 || nrhs < 2 || nrhs > 8 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "pf_pca") == 0 && nrhs == 3) {
+        plhs[0] = preflight_pca(prhs[1], prhs[2]);
+        return;
+    }
+    if (strcmp(operation, "pf_sum") == 0 && nrhs == 3) {
+        plhs[0] = preflight_summary(prhs[1], prhs[2]);
+        return;
+    }
     if (strcmp(operation, "varcomp") == 0 && nrhs == 8) {
         plhs[0] = variance_components(prhs + 1);
         return;

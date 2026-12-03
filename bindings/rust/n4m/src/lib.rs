@@ -504,6 +504,24 @@ extern "C" {
         cols: *mut i64,
         assigned: *mut i64,
     ) -> i32;
+    fn n4m_preflight_pca_compute_resolved(
+        ctx: *mut ContextRaw,
+        x: *const MatrixView,
+        k: i32,
+        scores: *const MatrixView,
+        loadings: *const MatrixView,
+        eigenvalues: *mut f64,
+        moments: *mut f64,
+        resolution: *mut f64,
+        unresolved: *mut u8,
+    ) -> i32;
+    fn n4m_preflight_summary_compute(
+        ctx: *mut ContextRaw,
+        values: *const f64,
+        mask: *const u8,
+        n: i64,
+        out: *mut f64,
+    ) -> i32;
     fn n4m_preflight_adjusted_rand_index(
         ctx: *mut ContextRaw,
         labels_a: *const i64,
@@ -1336,6 +1354,7 @@ c_enum!(TrialStatus { Running=0, Completed=1, Pruned=2, Failed=3, Cancelled=4 })
 
 pub mod decomposition;
 pub mod diagnostics;
+pub mod preflight;
 pub mod explain;
 pub mod filters;
 use filters::{CompositeRaw, FilterStats, LeverageRaw, QualityRaw};

@@ -586,3 +586,54 @@ SEXP r_n4m_variance_components(SEXP x, SEXP groups, SEXP clusters, SEXP mask,
     UNPROTECT(5);
     return result;
 }
+
+SEXP r_n4m_preflight_pca(SEXP x, SEXP components) {
+    if (TYPEOF(x) != REALSXP || !Rf_isMatrix(x)) Rf_error("Expected a numeric matrix");
+    const int* shape = INTEGER(Rf_getAttrib(x, R_DimSymbol));
+    const int rows = shape[0], cols = shape[1], k = Rf_asInteger(components);
+    if (rows < 2 || k < 1 || k > rows || k > cols) Rf_error("Invalid PCA component count");
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 6));
+    SET_VECTOR_ELT(result, 0, Rf_allocMatrix(REALSXP, rows, k));
+    SET_VECTOR_ELT(result, 1, Rf_allocMatrix(REALSXP, k, cols));
+    SET_VECTOR_ELT(result, 2, Rf_allocVector(REALSXP, k));
+    SET_VECTOR_ELT(result, 3, Rf_allocVector(REALSXP, 2));
+    SET_VECTOR_ELT(result, 4, Rf_allocVector(REALSXP, 1));
+    SET_VECTOR_ELT(result, 5, Rf_allocVector(LGLSXP, k));
+    uint8_t* unresolved = (uint8_t*)R_alloc(k, sizeof(*unresolved));
+    const n4m_matrix_view_t input = {REAL(x), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+    const n4m_matrix_view_t scores = {
+        REAL(VECTOR_ELT(result, 0)), rows, k, 1, rows, N4M_DTYPE_F64, 0};
+    const n4m_matrix_view_t loadings = {
+        REAL(VECTOR_ELT(result, 1)), k, cols, 1, k, N4M_DTYPE_F64, 0};
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_pca_compute_resolved(
+            ctx, &input, k, &scores, &loadings, REAL(VECTOR_ELT(result, 2)),
+            REAL(VECTOR_ELT(result, 3)), REAL(VECTOR_ELT(result, 4)), unresolved);
+    finish(ctx, status);
+    for (int i = 0; i < k; ++i) LOGICAL(VECTOR_ELT(result, 5))[i] = unresolved[i] != 0;
+    const char* const names[] = {
+        "scores", "loadings", "eigenvalues", "full_moments", "resolution", "unresolved"};
+    set_names(result, names, 6);
+    UNPROTECT(1);
+    return result;
+}
+
+SEXP r_n4m_preflight_summary(SEXP values, SEXP mask) {
+    const R_xlen_t size = XLENGTH(values);
+    if (TYPEOF(values) != REALSXP ||
+        (mask != R_NilValue && (TYPEOF(mask) != RAWSXP || XLENGTH(mask) != size)))
+        Rf_error("Expected numeric values and an optional matching mask");
+    SEXP result = PROTECT(Rf_allocVector(REALSXP, 8));
+    const double empty = 0.0;
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_summary_compute(
+            ctx, size ? REAL(values) : &empty, mask != R_NilValue ? RAW(mask) : NULL,
+            size, REAL(result));
+    finish(ctx, status);
+    UNPROTECT(1);
+    return result;
+}
