@@ -91,6 +91,13 @@ def main() -> int:
     assert_round_trip(multiline)
 
     assert_abi_ownership(methods)
+    snv = deepcopy(next(method for method in methods if method["method_id"] == "preprocessing.scatter.snv"))
+    snv["parity"]["profiles"][0]["reference"] = "nirs4all 0.9.1"
+    output = StringIO()
+    with redirect_stdout(output):
+        failures, _ = validate_methods([snv], strict_abi=False)
+    assert failures
+    assert "qualification profile requires an independent reference" in output.getvalue()
     print(f"PASS: catalog parser/emitter round-trip ({len(methods)} methods)")
     print("PASS: shared ABI ownership, unique coverage and negative ownership checks")
     return 0

@@ -1,14 +1,6 @@
 {
   "schema_version": 1,
   "methods": {
-    "preprocessing.scatter.snv": {
-      "suite": "n4m_tests",
-      "case": "pp_snv_parity",
-      "fixture": "parity/fixtures/snv_v1.json",
-      "kind": "frozen_output",
-      "profile_id": "native_snv_frozen_v1",
-      "operation": "transform"
-    },
     "preprocessing.scatter.local_snv": {
       "suite": "n4m_tests",
       "case": "pp_lsnv_parity",

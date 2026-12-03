@@ -431,7 +431,6 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
 
     binding_check = {}
     role_report = {}
-    role_report = {}
     try:
         binding_path = directory / BINDING_ARTIFACT
         if len(portable_digests) != 1:

@@ -112,7 +112,8 @@ def optional_scientific_profiles(enabled_native: list[str]) -> dict[str, list[di
             profiles.append(
                 {
                     **{
-                        key: profile[key] for key in ("id", "operation", "test", "kind")
+                        key: profile[key]
+                        for key in ("id", "operation", "test", "kind", "reference", "metric")
                     },
                     "fixtures": fixtures,
                     "case_ids": cases,

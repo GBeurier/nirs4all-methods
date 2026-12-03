@@ -118,6 +118,12 @@ def presentation(docs, raw, key, companions=None):
                 row = entries.get(method["id"], {})
                 if "validation" in row:
                     method["validation"] = row["validation"]
+                    if row["validation"]["category"] == "reproducible_reference":
+                        cases = method["scenarios"]
+                        lead = next((i for i, case in enumerate(cases)
+                                     if case.get("reference") and case.get("status") == "pass"), 0)
+                        if lead:
+                            cases.insert(0, cases.pop(lead))
         data["methods"].sort(key=lambda m: (m["id"] != "models.pls.pls_regression", not m["scenarios"], m["name"], m["id"]))
         prefix = "Development preview" if raw["source_dirty"] else f"Source {raw['release_sha'][:12]}"
         data["caption"] = f"{prefix} · {data['date'][:10]} · {raw.get('profile', 'unspecified')} profile · {data['scenarioCount']} scenario records"
@@ -183,6 +189,14 @@ def _raw_html(markup):
     return f"```{{raw}} html\n{markup}\n```"
 
 
+def _additional_comparison(scenarios):
+    """Keep the lead scenario and expose a separate table of external comparisons."""
+    if not scenarios or scenarios[0].get("thirdPartyPairs"):
+        return None
+    richest = max(scenarios, key=lambda case: len(case.get("thirdPartyPairs", ())))
+    return richest if richest.get("thirdPartyPairs") else None
+
+
 def _install_method_evidence(app, views, protocols, renderer):
     """Render the same recorded operands on scientific pages, including absent evidence."""
     from method_benchmark_tables import replace_benchmark_section
@@ -196,6 +210,9 @@ def _install_method_evidence(app, views, protocols, renderer):
                 by_page.setdefault(page, []).append((key, view["date"], method))
                 if method["scenarios"]:
                     first_scenarios[(key, method["id"], "main")] = method["scenarios"][0]
+                    additional = _additional_comparison(method["scenarios"])
+                    if additional:
+                        first_scenarios[(key, method["id"], "external")] = additional
                     binding_case = next((case for case in method["scenarios"]
                                          if case["id"] in {SCENARIO, DEDICATED_SCENARIO}), None)
                     if binding_case is not None and binding_case is not method["scenarios"][0]:
@@ -223,7 +240,9 @@ def _install_method_evidence(app, views, protocols, renderer):
                 blocks.append(f'<p>No measurements available in this build. <a href="{link}">Method catalog</a></p>')
             else:
                 blocks.append(f'<p><a href="{link}">Candidate qualification</a> · {html.escape(date)} · {len(scenarios)} scenarios</p>')
-            paired_case = next((case for case in scenarios if case.get("thirdPartyPairs")), None)
+            paired_case = first_scenarios.get((key, method["id"], "external")) or (
+                scenarios[0] if scenarios and scenarios[0].get("thirdPartyPairs") else None
+            )
             if paired_case:
                 target = "../index.html?" + urlencode({
                     "method": method["id"], "evidence": key, "scenario": paired_case["id"],
@@ -232,9 +251,12 @@ def _install_method_evidence(app, views, protocols, renderer):
             table = tables.get((key, method["id"], "main"))
             if table:
                 blocks.append(_raw_html(table))
+            external_table = tables.get((key, method["id"], "external"))
+            if external_table:
+                blocks.extend(("#### Additional external comparisons", _raw_html(external_table)))
             binding_table = tables.get((key, method["id"], "binding"))
             if binding_table:
-                blocks.append(_raw_html(f"<details><summary>Binding conformance</summary>{binding_table}</details>"))
+                blocks.append(_raw_html(f"<details open><summary>Binding conformance</summary>{binding_table}</details>"))
         method_ids = dict.fromkeys(method["id"] for _, _, method in by_page[docname])
         blocks.extend(["### Parity test protocols", ""])
         for method_id in method_ids:

@@ -2,6 +2,8 @@
 
 from collections import defaultdict
 
+from comparison_families import add_family_evidence
+
 ROLES = "binding-role-evidence-v1.json"
 DEDICATED = "binding-dedicated-evidence-v1.json"
 SCENARIO = "generic-binding-conformance-v1"
@@ -77,12 +79,15 @@ def add_dedicated_evidence(view, receipt):
     """Show actual routed dedicated tests and explicit build refusals."""
     methods = {row["id"]: row for row in view["methods"]}
     groups = defaultdict(list)
+    python_status = {}
     for cell in receipt["cells"]:
         name, language = ROUTES[cell["route"]]
         groups[cell["method_id"]].append({
             "name": name, "language": language, "implementationType": "binding",
             "status": cell["status"], "note": cell["test"].replace("_", " "),
         })
+        if cell["route"] == "python":
+            python_status[cell["method_id"]] = cell["status"]
     for method, variants in groups.items():
         methods[method]["scenarios"].append({
             "id": DEDICATED_SCENARIO, "label": "Binding conformance · dedicated APIs", "libraries": [],
@@ -91,3 +96,12 @@ def add_dedicated_evidence(view, receipt):
             "variants": variants,
         })
         view["scenarioCount"] += 1
+    scientific_cells = [
+        {"method": method, "operation": profile["operation"], "source_kind": profile["kind"],
+         "profile_id": profile["id"], "witness": profile["reference"], "metric": profile["metric"],
+         "scenario_ids": profile["case_ids"], "test": {"path": profile["test"]},
+         "status": python_status[method]}
+        for method, profiles in receipt.get("scientific_profiles", {}).items()
+        for profile in profiles if method in python_status and profile.get("reference")
+    ]
+    add_family_evidence(view, {"schema_version": 1, "cells": scientific_cells})

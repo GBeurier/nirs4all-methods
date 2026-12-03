@@ -31,6 +31,14 @@ parity:
       output: "Full-width filtered spectra including both boundaries."
       metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
       test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_savitzky_golay_scipy"
+    - id: "savitzky_golay_r_prospectr_interior_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "R 4.3.3 prospectr 0.2.8 savitzkyGolay, which outputs only the full-window interior."
+      scenario: "Smoothing with seven channels and first differentiation with five channels, on held-out spectra of two widths."
+      output: "Interior columns whose windows are fully supported. The separate SciPy profile tests the padded or interpolated edges."
+      metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_savitzky_golay_r_prospectr_interior"
 bench:
   bench_id: "preprocessing.derivatives.savitzky_golay"
   registry_entry: null

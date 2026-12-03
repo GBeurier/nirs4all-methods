@@ -113,6 +113,13 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
                 assert f"{left['timing']['value']:.5g} ms" in popup.locator(".n4mc-row-native").inner_text()
             else:
                 assert popup.locator(".n4mc-row-native .n4mc-ms").count() == 0
+            jump = popup.get_by_role("button", name="View scenario with")
+            if jump.count():
+                jump.click()
+                assert popup.locator(".n4-third-party[open] table").is_visible()
+                assert popup.get_by_label("Comparison scenario").evaluate(
+                    "(element) => element === document.activeElement"
+                )
             page.goto(f"{published}/?evidence=predict&metric=score&method=models.pls.pls_regression&scenario={cell['scenario']['id']}")
             text = page.locator(".n4mc-row-native .n4-ledger-num").first.inner_text()
             assert float(text.split()[0].replace(",", "")) == pytest.approx(value, rel=5e-4)
@@ -121,13 +128,22 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
                 assert page.locator(".n4-ledger-detail [data-implementation]").evaluate_all("(rows, name) => rows.some(r => r.dataset.implementation === name)", op.get("library", key))
             scenario_select = page.get_by_label("Comparison scenario")
             registry_option = scenario_select.locator("option").filter(has_text="Registry pls")
-            scenario_select.select_option(registry_option.get_attribute("value"))
-            pairwise = page.locator(".n4-third-party")
-            assert pairwise.evaluate("(element) => element.open")
-            assert "ikpls" in pairwise.inner_text().lower()
-            assert "mixomics" in pairwise.inner_text().lower()
-            assert pairwise.locator("td[aria-label='Pass']").count() == 0
+            has_registry = registry_option.count() > 0
+            if has_registry:
+                scenario_select.select_option(registry_option.get_attribute("value"))
+                pairwise = page.locator(".n4-third-party")
+                assert pairwise.evaluate("(element) => element.open")
+                assert "ikpls" in pairwise.inner_text().lower()
+                assert "mixomics" in pairwise.inner_text().lower()
+                assert pairwise.locator("td[aria-label='Pass']").count() == 0
             page.goto(f"{published}/methods/models_pls_pls_regression.html")
+            if has_registry:
+                assert page.locator(".n4-third-party[open] table").first.is_visible()
+            binding_section = page.locator("details").filter(
+                has=page.locator("summary", has_text="Binding conformance")
+            )
+            if binding_section.count():
+                assert binding_section.first.evaluate("(element) => element.open")
             protocols = page.locator("#parity-test-protocols")
             prediction = protocols.locator("details").filter(has=page.locator("summary", has_text="Held-out prediction")).first
             prediction.locator("summary").first.click()

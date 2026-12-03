@@ -22,7 +22,7 @@ Use this guide to take a contribution from a fresh clone to a pull request.
 - For a new operation, add one `catalog/methods/<method_id>.yaml` file with the
   declared role or standalone C surface. Update the implementation and relevant
   host entry points. Use [SNV](catalog/methods/preprocessing.scatter.snv.yaml)
-  for a frozen-reference example and [Block RMS](catalog/methods/preprocessing.scaling.block_rms.yaml)
+  for a live independent reference and [Block RMS](catalog/methods/preprocessing.scaling.block_rms.yaml)
   for an original with a closed-form witness.
 - For a concrete Python witness, fit `n4m.roles.SNV()` on
   `np.array([[1., 2., 3.]])`. Transforming that row returns

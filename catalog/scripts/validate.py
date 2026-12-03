@@ -18,6 +18,7 @@ from catalog_loader import (
     load_yaml_file,
 )
 from validate_catalog import validate_schema
+from validation_status import independent_implementation
 
 SCHEMA_DIR = CATALOG / "schema"
 SUBSET_DIR = CATALOG / "subsets"
@@ -410,6 +411,11 @@ def validate_methods(
         for profile in parity.get("profiles") or []:
             if not isinstance(profile, dict):
                 continue  # The schema reports invalid profile entries.
+            if profile.get("kind") in {"independent_reference", "frozen_output"} and not (
+                independent_implementation({"implementation": profile.get("reference")})
+            ):
+                print(f"  FAIL: {method_id}: qualification profile requires an independent reference")
+                fail_count += 1
             key = (profile.get("operation"), profile.get("id"))
             if not all(isinstance(part, str) for part in key):
                 continue

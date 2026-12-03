@@ -37,6 +37,14 @@ parity:
       output: "Whole held-out spectra after subtracting their fitted offsets and dividing by fitted slopes against the training mean reference."
       metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
       test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_msc_scipy_numpy"
+    - id: "msc_r_prospectr_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "R 4.3.3 prospectr 0.2.8 msc with the calibration mean supplied as ref_spectrum."
+      scenario: "Held-out rows with offsets, signed slopes and residual noise, across two calibration widths."
+      output: "The complete held-out sample-by-feature matrix."
+      metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_msc_r_prospectr"
 bench:
   bench_id: "preprocessing.scatter.msc"
   registry_entry: null

@@ -12,11 +12,13 @@ def scientific_reference(cell):
         review = cell.get("reference")
         if isinstance(review, dict) and review.get("id"):
             return independent_implementation(review)
-    if kind == "independent_reference":
-        witness = cell.get("witness")
-        if witness and not is_owner_reference(witness):
-            return witness
-    if kind in {"frozen_output", "frozen_external"} and "fixture" in cell:
+    if kind == "independent_reference" or (kind == "frozen_output" and cell.get("profile_id")):
+        witness = cell.get("witness") or cell.get("reference")
+        if isinstance(witness, str) and witness:
+            return None if is_owner_reference(witness) else witness
+    if "fixture" in cell and (
+        kind == "frozen_external" or (kind == "frozen_output" and cell.get("profile_id"))
+    ):
         return PurePosixPath(cell["fixture"]["path"]).name
     return None
 
@@ -94,7 +96,9 @@ def _receipt(cell):
     if reference := scientific_reference(cell):
         if cell["status"] in {"pass", "fail", "missing_or_failed"}:
             row["referenceCheck"] = {"pass": "pass", "fail": "fail", "missing_or_failed": "unavailable"}[cell["status"]]
-        language = "Python" if kind == "independent_reference" else "Fixture"
+        language = ("R" if reference.startswith("R ") else "Python") if (
+            cell.get("witness") or kind == "independent_reference"
+        ) else "Fixture"
         scenario["reference"] = {"name": reference, "language": language, "status": kind.replace("_", " ")}
         if kind == "frozen_replay":
             scenario["reference"]["version"] = ", ".join(

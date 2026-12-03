@@ -8,6 +8,13 @@ versions <- c(pls = "2.8-5", OmicsPLS = "2.1.0", mdatools = "0.15.0",
               twinning = "1.1", JICO = "0.1", kernlab = "0.9-33",
               spls = "2.3-2", sgPLS = "1.8.1")
 bioc <- c(mixOmics = "6.26.0", ropls = "1.34.0")
+requested <- commandArgs(trailingOnly = TRUE)
+if (length(requested)) {
+  unknown <- setdiff(requested, names(c(versions, bioc)))
+  if (length(unknown)) stop("Unknown locked references: ", paste(unknown, collapse = ", "))
+  versions <- versions[names(versions) %in% requested]
+  bioc <- bioc[names(bioc) %in% requested]
+}
 repos <- "https://cloud.r-project.org"
 options(repos = c(CRAN = repos))
 has_version <- function(name, version) {
@@ -16,12 +23,14 @@ has_version <- function(name, version) {
 tools <- c("jsonlite", "remotes")
 missing <- tools[!vapply(tools, requireNamespace, logical(1), quietly = TRUE)]
 if (length(missing)) install.packages(missing, repos = repos)
-if (!has_version("BiocManager", "1.30.27")) {
-  remotes::install_version("BiocManager", "1.30.27", repos = repos, upgrade = "never")
-}
-missing_bioc <- names(bioc)[!mapply(has_version, names(bioc), bioc)]
-if (length(missing_bioc)) {
-  BiocManager::install(missing_bioc, version = "3.18", ask = FALSE, update = FALSE)
+if (length(bioc)) {
+  if (!has_version("BiocManager", "1.30.27")) {
+    remotes::install_version("BiocManager", "1.30.27", repos = repos, upgrade = "never")
+  }
+  missing_bioc <- names(bioc)[!mapply(has_version, names(bioc), bioc)]
+  if (length(missing_bioc)) {
+    BiocManager::install(missing_bioc, version = "3.18", ask = FALSE, update = FALSE)
+  }
 }
 for (name in names(versions)) {
   if (!has_version(name, versions[[name]])) {

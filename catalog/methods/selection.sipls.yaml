@@ -28,7 +28,7 @@ parity:
     - id: "numerical_witness_v1"
       operation: "select"
       kind: "frozen_output"
-      reference: "Independent exhaustive NumPy/scikit-learn PLSRegression oracle: pls4all_parity.suites._sipls_selection_expected v1. Frozen fixture SHA-256 72e6d960b379ac184c0a33b1e2b6a2aa174937985ec771f6945823e014ca1262. No dedicated third-party siPLS package is needed."
+      reference: "Independent exhaustive NumPy and scikit-learn PLSRegression oracle with stored calibration folds. Frozen fixture SHA-256 72e6d960b379ac184c0a33b1e2b6a2aa174937985ec771f6945823e014ca1262."
       scenario: "Frozen binary64 matrix and response, contiguous four-fold CV, two NIPALS components and all two-interval combinations of equal-width candidate bands."
       output: "Exact interval boundaries, candidate and selected indices and winning combination ID; candidate RMSE vector."
       metric: "Exact indices and best-combination ID, absolute/relative RMSE vector tolerance 1e-8 for same-solver rounding."

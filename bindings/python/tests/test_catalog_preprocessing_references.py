@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Independent reference calculations for scoped preprocessing profiles."""
 
+import subprocess
 from itertools import pairwise, product
 
 import numpy as np
@@ -31,6 +32,66 @@ def test_paired_local_centering_numpy(heldout):
     target += np.sin(source)
     model = roles.LocalCentering().fit(source, X_target=target)
     _check(model.transform(x), x + target.mean(axis=0) - source.mean(axis=0))
+
+
+@pytest.mark.parametrize("with_mean,with_std,ddof", [
+    (True, True, 0), (True, True, 1), (True, False, 0), (False, True, 1),
+])
+def test_snv_numpy(heldout, with_mean, with_std, ddof):
+    train, x = heldout
+    expected = x - x.mean(axis=1, keepdims=True) if with_mean else x.copy()
+    if with_std:
+        expected /= x.std(axis=1, ddof=ddof, keepdims=True)
+    model = roles.SNV(with_mean=with_mean, with_std=with_std, ddof=ddof).fit(train)
+    _check(model.transform(x), expected)
+
+
+def _prospectr_transform(train, x, tmp_path, expression):
+    from benchmarks.parity_timing.registry import R_ENV, R_PACKAGE_VERSIONS, RSCRIPT
+
+    if R_PACKAGE_VERSIONS.get("base") != "4.3.3" or R_PACKAGE_VERSIONS.get("prospectr") != "0.2.8":
+        pytest.skip("This profile requires R 4.3.3 and prospectr 0.2.8")
+    calibration = tmp_path / "training.txt"
+    inputs = tmp_path / "input.txt"
+    outputs = tmp_path / "output.txt"
+    np.savetxt(calibration, train)
+    np.savetxt(inputs, x)
+    subprocess.run(
+        [RSCRIPT, "--vanilla", "-e",
+         ("paths <- commandArgs(TRUE); train <- as.matrix(read.table(paths[1])); "
+          "x <- as.matrix(read.table(paths[2])); "
+          f"write.table({expression}, paths[3], row.names=FALSE, col.names=FALSE)"),
+         str(calibration), str(inputs), str(outputs)],
+        env=R_ENV, timeout=30, check=True, capture_output=True, text=True,
+    )
+    return np.loadtxt(outputs, ndmin=2)
+
+
+def test_snv_r_prospectr(heldout, tmp_path):
+    train, x = heldout
+    expected = _prospectr_transform(train, x, tmp_path, "prospectr::standardNormalVariate(x)")
+    _check(roles.SNV(ddof=1).fit(train).transform(x), expected)
+
+
+def test_msc_r_prospectr(heldout, tmp_path):
+    train, noise = heldout
+    reference = train.mean(axis=0)
+    x = np.array([0.6, 1.25, 2.4, -0.8])[:, None] * reference + 0.05 * noise
+    x += np.array([2.0, -1.0, 3.0, 0.0])[:, None]
+    expected = _prospectr_transform(train, x, tmp_path, "prospectr::msc(x, ref_spectrum=colMeans(train))")
+    _check(roles.MSC().fit(train).transform(x), expected)
+
+
+@pytest.mark.parametrize("window,degree,derivative,spacing", [(5, 2, 1, 0.5), (7, 3, 0, 1.0)])
+def test_savitzky_golay_r_prospectr_interior(heldout, tmp_path, window, degree, derivative, spacing):
+    train, x = heldout
+    expected = _prospectr_transform(
+        train, x, tmp_path,
+        f"prospectr::savitzkyGolay(x, m={derivative}, p={degree}, w={window}, delta.wav={spacing})",
+    )
+    model = roles.SavitzkyGolay(window_length=window, polyorder=degree, deriv=derivative, delta=spacing, mode="interp")
+    half = window // 2
+    _check(model.fit(train).transform(x)[:, half:-half], expected)
 
 
 @pytest.mark.parametrize("ddof", [0, 1])
