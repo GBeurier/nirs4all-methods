@@ -377,6 +377,17 @@
       }
     },
     "irf_select": {
+      "ref.matlab_libpls": {
+        "comparison": "diagnostic",
+        "id": "matlab_libpls",
+        "language": "matlab",
+        "library": "libPLS",
+        "notes": "Stock libPLS irf with the same window and iteration counts and its own CV and random stream.",
+        "quality": "strict",
+        "role": "libpls",
+        "tolerance": 0.0,
+        "version": "1.95"
+      },
       "ref.python_auswahl": {
         "comparison": "diagnostic",
         "id": "python_auswahl",
@@ -401,15 +412,38 @@
       }
     },
     "iriv_select": {
+      "ref.matlab_libpls": {
+        "comparison": "diagnostic",
+        "id": "matlab_libpls",
+        "language": "matlab",
+        "library": "libPLS",
+        "notes": "Stock libPLS iriv chooses components by CV and finishes with backward elimination.",
+        "quality": "strict",
+        "role": "libpls",
+        "tolerance": 0.0,
+        "version": "1.95"
+      },
       "ref.python_iriv_numpy_port": {
+        "comparison": "diagnostic",
         "id": "python_iriv_numpy_port",
         "language": "python",
         "library": "iriv_numpy_port",
         "notes": "NumPy port of libPLS `iriv` (Yun 2014). Mann-Whitney U test via `scipy.stats.mannwhitneyu`; binary-matrix sampler keyed to `np.random.default_rng(seed)` for bit-exact reproducibility.",
         "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-06,
+        "role": "numpy",
+        "tolerance": 0.0,
         "version": "1.0.0"
+      },
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit and tie-adjusted Mann–Whitney ranks on shared balanced masks. Each variable contrast compares pooled validation RMSE with and without that variable.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
       }
     },
     "kernel_pls_rbf": {
@@ -864,6 +898,17 @@
       }
     },
     "random_frog_select": {
+      "ref.matlab_libpls": {
+        "comparison": "diagnostic",
+        "id": "matlab_libpls",
+        "language": "matlab",
+        "library": "libPLS",
+        "notes": "Stock libPLS randomfrog_pls with Gaussian proposals and its component-selection policy.",
+        "quality": "strict",
+        "role": "libpls",
+        "tolerance": 0.0,
+        "version": "1.95"
+      },
       "ref.python_auswahl": {
         "comparison": "diagnostic",
         "id": "python_auswahl",
@@ -1026,14 +1071,26 @@
     },
     "scars_select": {
       "ref.python_scars_numpy_port": {
+        "comparison": "diagnostic",
         "id": "python_scars_numpy_port",
         "language": "python",
         "library": "scars_numpy_port",
         "notes": "NumPy port of Stability CARS (Zheng 2014) — Monte-Carlo subsampling + stability scoring + CARS exponential shrinkage. Pinned `np.random.default_rng(seed)` for bit-exact reproducibility.",
         "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-06,
+        "role": "numpy",
+        "tolerance": 0.0,
         "version": "1.0.0"
+      },
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit on the shared SplitMix64-ranked row subsets. Normalized coefficient magnitudes accumulate before exponential pruning.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
       }
     },
     "shaving_select": {
@@ -1375,6 +1432,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "8b5b9b942a94aa5802b759f43d21c408eb3109116c5740573d0172426464f983"
+    "sha256": "b99ff61b71d3596f2e83a1c990e9fe35eddc2f4e5ad4dbabf2016c761795ea99"
   }
 }

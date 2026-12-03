@@ -7,6 +7,7 @@ binding entry points share native ownership and do not provide external parity.
 
 from __future__ import annotations
 
+import math
 import os
 import shutil
 import subprocess
@@ -3973,12 +3974,16 @@ ranked <- order(-score, seq_along(score))
 class _ValidationPlsReference(_PlsMaskReference):
     """Score proposed feature sets by pooled validation error."""
 
+    _fold = 3
+
     def _r_selection(self) -> str:
         return f"""
 rows <- seq_len(nrow(X))
-fold_size <- nrow(X) %/% 3L
-test_sets <- list(seq_len(fold_size), fold_size + seq_len(fold_size),
-                  seq.int(2L * fold_size + 1L, nrow(X)))
+fold_size <- nrow(X) %/% {self._fold}L
+test_sets <- lapply(seq_len({self._fold}), function(fold) {{
+  end <- if (fold == {self._fold}) nrow(X) else fold * fold_size
+  seq.int((fold - 1L) * fold_size + 1L, end)
+}})
 candidate_sse <- function(columns, components={self._k}) {{
   window <- X[, columns, drop=FALSE]
   sum(vapply(test_sets, function(test) {{
@@ -4404,6 +4409,76 @@ for (step in seq_len(min({self._top_k} - 1L, length(eligible)))) {{
 """
 
 
+class _IrivPathPlsReference(_SplitMixSearchPlsReference):
+    """Use R SIMPLS and Mann–Whitney ranks on the same variable contrasts."""
+
+    notes = ("R pls::simpls.fit and tie-adjusted Mann–Whitney ranks on shared balanced masks. "
+             "Each variable contrast compares pooled validation RMSE with and without that variable.")
+
+    def __init__(self, n_components: int, max_rounds: int, fold: int, seed: int):
+        super().__init__(n_components, seed or 0xC2B2AE3D27D4EB4F)
+        self._rounds = int(max_rounds)
+        self._fold = int(fold)
+
+    def _draw_count(self, p: int) -> int:
+        mask_rows = [20, 50, 100, 200, 300, 500][sum(p >= x for x in (10, 50, 100, 300, 500))]
+        return 8 * self._rounds * p * (mask_rows - 1)
+
+    def _r_search(self) -> str:
+        return f"""
+active <- seq_len(ncol(X))
+rmse <- function(cols) {{
+  if (length(cols) == 0L) return(Inf)
+  sqrt(candidate_sse(cols, min({self._k}, length(cols))) / length(Y))
+}}
+balanced_masks <- function(p) {{
+  rows <- c(20L, 50L, 100L, 200L, 300L, 500L)[1L + sum(p >= c(10L, 50L, 100L, 300L, 500L))]
+  indices <- seq_len(rows)
+  for (attempt in seq_len(8L)) {{
+    masks <- vapply(seq_len(p), function(col) {{
+      perm <- indices
+      for (upper in rev(indices[-1L])) {{
+        swap <- bounded(upper)
+        perm[c(upper, swap)] <- perm[c(swap, upper)]
+      }}
+      perm > rows %/% 2L
+    }}, logical(rows))
+    if (all(rowSums(masks) >= 2L)) return(masks)
+  }}
+  masks[, 1:2] <- TRUE
+  masks
+}}
+for (round in seq_len({self._rounds})) {{
+  if (length(active) < 2L) break
+  masks <- balanced_masks(length(active))
+  baseline <- apply(masks, 1L, function(mask) rmse(active[mask]))
+  drop <- vapply(seq_along(active), function(col) {{
+    toggled <- apply(masks, 1L, function(mask) {{
+      mask[col] <- !mask[col]
+      rmse(active[mask])
+    }})
+    included <- ifelse(masks[, col], baseline, toggled)
+    excluded <- ifelse(masks[, col], toggled, baseline)
+    # Keep infinite error for an empty subset in the rank comparison.
+    # This profile applies a half-unit correction to the smaller U.
+    rank_values <- rank(c(excluded, included))
+    group <- length(excluded)
+    sizes <- as.numeric(table(rank_values))
+    total <- length(rank_values)
+    u <- sum(head(rank_values, group)) - group * (group + 1) / 2
+    centered <- min(u, group^2 - u) - group^2 / 2
+    variance <- group^2 / 12 * (total + 1 - sum(sizes^3 - sizes) / (total * (total - 1)))
+    p_value <- if (variance > 0) 2 * pnorm(-abs(centered + 0.5) / sqrt(variance)) else 1
+    if (isTRUE(mean(excluded) < mean(included))) p_value <- p_value + 1
+    p_value >= 1
+  }}, logical(1L))
+  if (!any(drop)) break
+  active <- active[!drop]
+}}
+selected <- active
+"""
+
+
 class _IntervalPlsReference(_ValidationPlsReference):
     """Score explicitly enumerated interval feature sets."""
 
@@ -4550,6 +4625,58 @@ for (keep in retained) {{
   B <- matrix(fit$coefficients[, , {self._k}], nrow=length(active))
   magnitude <- apply(abs(B), 1L, max)
   active <- sort(head(active[order(-magnitude, active)], keep))
+  error <- candidate_sse(active)
+  if (error < best) {{
+    selected <- active
+    best <- error
+  }}
+}}
+"""
+
+
+class _ScarsPathPlsReference(_ValidationPlsReference):
+    """Validate the running normalized coefficient stability path."""
+
+    notes = ("R pls::simpls.fit on the shared SplitMix64-ranked row subsets. "
+             "Normalized coefficient magnitudes accumulate before exponential pruning.")
+
+    def __init__(self, n_components: int, n_iterations: int, min_features: int,
+                 sample_fraction: float, seed: int):
+        super().__init__(n_components)
+        self._iterations = int(n_iterations)
+        self._minimum = int(min_features)
+        self._fraction = float(sample_fraction)
+        self._seed = int(seed)
+
+    def _r_inputs(self, directory: Path, n: int, p: int) -> str:
+        count = min(n, max(2, self._k, math.ceil(n * self._fraction)))
+        rng = _splitmix64_draws(self._seed)
+        samples = []
+        for _ in range(self._iterations):
+            ranked = sorted(range(1, n + 1), key=lambda _: next(rng))
+            samples.append(sorted(ranked[:count]))
+        path = directory / "samples.csv"
+        np.savetxt(path, samples, fmt="%d", delimiter=",")
+        return f"samples <- as.matrix(read.csv('{path}', header=FALSE))"
+
+    def _r_search(self) -> str:
+        return f"""
+active <- seq_len(ncol(X))
+stability <- numeric(ncol(X))
+fraction <- seq(0, 1, length.out=max(2L, nrow(samples)))
+retained <- if (nrow(samples) == 1L) {self._minimum} else
+  pmax({self._minimum}, ceiling(ncol(X) * ({self._minimum} / ncol(X))^fraction))
+best <- Inf
+for (iteration in seq_len(nrow(samples))) {{
+  sample <- samples[iteration, ]
+  fit <- pls::simpls.fit(X[sample, active, drop=FALSE], Y[sample, , drop=FALSE],
+                         ncomp={self._k}, center=TRUE, stripped=TRUE)
+  B <- matrix(fit$coefficients[, , {self._k}], nrow=length(active))
+  magnitude <- apply(abs(B), 1L, max)
+  if (sum(magnitude) > .Machine$double.eps)
+    stability[active] <- stability[active] + magnitude / sum(magnitude)
+  ranked <- order(-stability[active], -magnitude, active)
+  active <- sort(head(active[ranked], retained[iteration]))
   error <- candidate_sse(active)
   if (error < best) {{
     selected <- active
@@ -6998,6 +7125,71 @@ class _CarsLibPlsReference(_MaskReferenceAdapter):
         return np.empty(0, dtype=np.int64)
 
 
+class _LibPlsSelectorReference(_MaskReferenceAdapter):
+    """Run a stock libPLS selector on Octave and expose its feature mask."""
+
+    library_name = "libPLS"
+    library_version = "1.95"
+    language = "matlab"
+
+    def __init__(self, expression: str, inputs: dict, seed: int, notes: str):
+        super().__init__()
+        self._expression = expression
+        self._inputs = inputs
+        self._seed = int(seed) % 2**32
+        self.notes = notes
+
+    def _compute_indices(self, X, Y, **kwargs):
+        output = _octave_run_libpls(
+            f"rng({self._seed}, 'twister'); {self._expression}",
+            {"X": np.asarray(X, dtype=np.float64),
+             "Y": np.asarray(Y[:, :1], dtype=np.float64),
+             **self._inputs},
+            ["selected"],
+        )
+        if output is None:
+            raise RuntimeError("Octave/libPLS is unavailable")
+        return np.asarray(output["selected"], dtype=np.int64).ravel() - 1
+
+
+def _random_frog_libpls(**kw):
+    return _LibPlsSelectorReference(
+        "res = randomfrog_pls(X, Y, k, 'center', runs, initial, 'regcoef'); "
+        "selected = res.Vrank(1:keep);",
+        {"k": kw["n_components"], "runs": kw["n_iterations"],
+         "initial": kw["initial_size"], "keep": kw["top_k"]},
+        kw["seed"],
+        "Stock libPLS randomfrog_pls with Gaussian proposals and its component-selection policy.",
+    )
+
+
+def _irf_libpls(**kw):
+    return _LibPlsSelectorReference(
+        "res = irf(X, Y, runs, width, initial, k, 'center'); "
+        "ranking = res.Intervalsrank(1:keep); "
+        "selected = unique(bsxfun(@plus, ranking(:), 0:(width-1)));",
+        {"k": kw["n_components"], "runs": kw["n_iterations"], "width": kw["window_size"],
+         "initial": kw["initial_intervals"], "keep": kw["top_k"]},
+        kw["seed"],
+        "Stock libPLS irf with the same window and iteration counts and its own CV and random stream.",
+    )
+
+
+def _iriv_libpls(**kw):
+    global _OCTAVE_HAS_STATS
+    if _OCTAVE_HAS_STATS is None:
+        _OCTAVE_HAS_STATS = _octave_has_statistics()
+    if not _OCTAVE_HAS_STATS:
+        return None
+    return _LibPlsSelectorReference(
+        "pkg load statistics; res = iriv(X, Y, k, folds, 'center'); "
+        "selected = res.SelectedVariables;",
+        {"k": kw["n_components"], "folds": kw["fold"]},
+        kw["seed"],
+        "Stock libPLS iriv chooses components by CV and finishes with backward elimination.",
+    )
+
+
 class _EcrLibPlsReference(ReferenceAdapter):
     """libPLS (Octave/MATLAB) `ecr` — canonical Elastic Component
     Regression (Liu 2009/2010). Centred fit, returns predictions on the
@@ -8778,7 +8970,7 @@ METHODS: list[MethodSpec] = [
             n_iterations=kw["n_iterations"],
             initial_size=kw["initial_size"],
             top_k=kw["top_k"],
-            seed=kw["seed"])),),
+            seed=kw["seed"])), ("libpls", _random_frog_libpls)),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -8790,16 +8982,18 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "n_iterations": 8,
                       "min_features": 5, "sample_fraction": 0.5,
                       "seed": 11},
-        python_reference=lambda **kw: _ScarsNumpyReference(
+        python_reference=None,
+        r_reference=lambda **kw: _ScarsPathPlsReference(
+            kw["n_components"], kw["n_iterations"], kw["min_features"],
+            kw["sample_fraction"], kw["seed"]),
+        extra_references=(("numpy", lambda **kw: _ScarsNumpyReference(
             n_components=kw["n_components"],
             n_iterations=kw["n_iterations"],
             min_features=kw["min_features"],
             sample_fraction=kw["sample_fraction"],
-            seed=kw["seed"]),
-        r_reference=None,
+            seed=kw["seed"])),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related NumPy stability-CARS reference; native RNG and resampling differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="ga_select",
@@ -9038,15 +9232,16 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 80, "n_features": 25,
                       "n_components": 4, "max_rounds": 3,
                       "fold": 3, "seed": 11},
-        python_reference=lambda **kw: _IrivNumpyReference(
+        python_reference=None,
+        r_reference=lambda **kw: _IrivPathPlsReference(
+            kw["n_components"], kw["max_rounds"], kw["fold"], kw["seed"]),
+        extra_references=(("numpy", lambda **kw: _IrivNumpyReference(
             n_components=kw["n_components"],
             max_rounds=kw["max_rounds"],
             fold=kw["fold"],
-            seed=kw["seed"]),
-        r_reference=None,
+            seed=kw["seed"])), ("libpls", _iriv_libpls)),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related NumPy IRIV reference; native RNG and resampling differ.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="irf_select",
@@ -9065,7 +9260,7 @@ METHODS: list[MethodSpec] = [
             initial_intervals=kw["initial_intervals"],
             n_components=kw["n_components"],
             top_k=kw["top_k"],
-            seed=kw["seed"])),),
+            seed=kw["seed"])), ("libpls", _irf_libpls)),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -9269,7 +9464,7 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             "bipls_select", "bve_select", "shaving_select", "variable_select_sr", "wvc_select",
             "wvc_threshold_select", "stability_select", "uve_select", "emcuve_select",
             "randomization_select", "cars_select", "pso_select", "ga_select", "vissa_select",
-            "random_frog_select", "irf_select", "vip_spa_select",
+            "random_frog_select", "irf_select", "vip_spa_select", "scars_select", "iriv_select",
         }:
             out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
         elif method.name in {"pls_lda", "pls_qda", "pls_logistic"} and ref["role"] == "sklearn":

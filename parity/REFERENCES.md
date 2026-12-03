@@ -249,3 +249,10 @@ Random Frog uses its own interval ranking and validation loss. VIP-SPA in
 the matched profile uses maximum VIP as its start and QR residual
 projections. AUSWAHL VIP-SPA uses its own supervised SPA search. The
 AUSWAHL outputs therefore remain measured diagnostics.
+
+SCARS uses the same keyed SplitMix64 row samples in the R SIMPLS control and
+accumulates normalized coefficient magnitudes before exponential pruning.
+IRIV compares the same balanced variable masks with R SIMPLS and tie-adjusted
+Mann–Whitney ranks. The original libPLS Random Frog, IRF and IRIV run as
+diagnostics, using their own latent-component and validation policies.
+Original libPLS IRIV also performs a final backward-elimination stage.

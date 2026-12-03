@@ -210,7 +210,8 @@
       "has_python_reference": false,
       "has_r_reference": true,
       "extra_reference_roles": [
-        "auswahl"
+        "auswahl",
+        "libpls"
       ],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
@@ -218,10 +219,13 @@
     {
       "name": "iriv_select",
       "paper_only": false,
-      "has_python_reference": true,
-      "has_r_reference": false,
-      "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-06,
+      "has_python_reference": false,
+      "has_r_reference": true,
+      "extra_reference_roles": [
+        "libpls",
+        "numpy"
+      ],
+      "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
@@ -475,7 +479,8 @@
       "has_python_reference": false,
       "has_r_reference": true,
       "extra_reference_roles": [
-        "auswahl"
+        "auswahl",
+        "libpls"
       ],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
@@ -550,10 +555,12 @@
     {
       "name": "scars_select",
       "paper_only": false,
-      "has_python_reference": true,
-      "has_r_reference": false,
-      "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-06,
+      "has_python_reference": false,
+      "has_r_reference": true,
+      "extra_reference_roles": [
+        "numpy"
+      ],
+      "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
