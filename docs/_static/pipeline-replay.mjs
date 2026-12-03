@@ -196,7 +196,8 @@ async function startSpectra(entry) {
     return control;
   }
   const scenarioSelect = select("Scenario");
-  const sampleSelect = select("Held-out sample");
+  const generated = entry.cases.every(item => item.partition === "generated_calibration");
+  const sampleSelect = select(generated ? "Generated row and calibration origin" : "Held-out sample");
   scenarioSelect.replaceChildren(...entry.cases.map(item => new Option(item.label, item.id)));
   if (entry.cases.some(item => item.id === initialScenario)) scenarioSelect.value = initialScenario;
   const [core, evidence] = await Promise.all([
@@ -221,7 +222,10 @@ async function startSpectra(entry) {
       evidence.verifyReference(binding, reference);
       evidence.requireEvidence(binding.run.method === method && binding.run.scenario === current.id
         && binding.run.role === "binding", "The archive does not belong to this method and dataset.");
-      const ids = binding.dataset.evaluate.sample_ids;
+      const [bindingOutput] = binding.result.outputs;
+      const ids = generated ? bindingOutput.sample_ids : binding.dataset.evaluate.sample_ids;
+      const fitIds = binding.dataset.fit.sample_ids;
+      evidence.requireEvidence(ids.length > 0 && new Set(ids).size === ids.length, "Invalid spectral row identities.");
       const spectra = [binding, reference].map(record => {
         const [output] = record.result.outputs;
         evidence.requireEvidence(record.result.outputs.length === 1 && output.name === "spectra"
@@ -229,6 +233,17 @@ async function startSpectra(entry) {
           && output.sample_ids.length === ids.length && output.sample_ids.every((id, i) => id === ids[i])
           && output.values.length === ids.length && output.values.every(row =>
             row.length === output.axis.length && row.every(Number.isFinite)), "Invalid archived spectral output.");
+        if (generated) {
+          evidence.requireEvidence(output.partition === "generated_calibration"
+            && output.origin_ids.length === fitIds.length && output.origin_ids.length === ids.length
+            && new Set(output.origin_ids).size === fitIds.length
+            && output.origin_sample_indices.length === ids.length
+            && output.y.length === ids.length && output.y.every(Number.isFinite)
+            && output.origin_ids.every((id, i) => id === bindingOutput.origin_ids[i]
+              && id === fitIds[output.origin_sample_indices[i]]
+              && output.y[i] === binding.dataset.fit.y[output.origin_sample_indices[i]]),
+            "Invalid generated calibration row origins or inherited targets.");
+        }
         return output;
       });
       const [left, right] = spectra;
@@ -247,11 +262,13 @@ async function startSpectra(entry) {
         link.href = new URL(path, root).href;
         return link;
       }));
-      sampleSelect.replaceChildren(...ids.map((id, index) => new Option(id, index)));
+      sampleSelect.replaceChildren(...ids.map((id, index) =>
+        new Option(generated ? `${id} from ${left.origin_ids[index]}` : id, index)));
       sampleSelect.disabled = false;
       sampleSelect.onchange = () => {
         const row = sampleSelect.selectedIndex;
-        const props = { title: "Held-out spectra", axis: left.axis, axisUnit: left.axis_unit,
+        const title = generated ? `Generated row ${ids[row]} from ${left.origin_ids[row]}` : "Held-out spectra";
+        const props = { title, axis: left.axis, axisUnit: left.axis_unit,
           yLabel: "Transformed value", locale: "en", series: [
             { id: "reference", label: "Independent reference", color: "#6454a1", values: right.values[row] },
             { id: "binding", label: "n4m · Python SDK", color: "#087b70", values: left.values[row] },
@@ -260,7 +277,8 @@ async function startSpectra(entry) {
         else plot = window.Nirs4allUIBrowser.mountSpectraExplorer(plotHost, props);
       };
       sampleSelect.onchange();
-      feedback.textContent = `${ids.length} spectra · ${left.axis.length} bands · maximum |Δ| ${difference.toExponential(1)} · ${difference <= current.tolerance ? "within" : "outside"} tolerance ${current.tolerance.toExponential(1)}. Re-run these recipes through the Python SDK.`;
+      const cohort = generated ? "generated calibration spectra" : "held-out spectra";
+      feedback.textContent = `${ids.length} ${cohort} · ${left.axis.length} bands · maximum |Δ| ${difference.toExponential(1)} · ${difference <= current.tolerance ? "within" : "outside"} tolerance ${current.tolerance.toExponential(1)}. Re-run these recipes through the Python SDK.`;
     } catch (error) {
       if (request === loadRequest) feedback.textContent = `Cannot load archived spectra. ${error.message}`;
     }

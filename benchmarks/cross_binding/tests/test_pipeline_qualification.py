@@ -107,3 +107,28 @@ def test_fold_output_identifies_fit_rows_and_rejects_retained_rows():
     fold["outputs"][0]["sample_ids"][0] = "retained"
     with pytest.raises(ValueError, match="invalid 'fold-0' outputs"):
         verify_case(case, "fit")
+
+
+def test_generated_calibration_rows_require_truthful_origin_and_target():
+    run = measured_run()
+    generated = {
+        "name": "spectra", "sample_ids": ["sample:2"], "values": [[0.75]],
+        "partition": "generated_calibration", "origin_ids": ["train"],
+        "origin_sample_indices": [0], "y": [-1.25],
+    }
+    run["outputs"] = [generated]
+    case = {
+        "id": "test-calibration",
+        "inputs": {
+            "evaluate": {"sample_ids": ["held-out"]},
+            "fit": {"sample_ids": ["train"], "y": [-1.25]},
+        },
+        "runs": [run],
+    }
+    verify_case(case, "fit")
+    for field, corrupt in [
+        ("sample_ids", ["held-out"]), ("origin_ids", ["held-out"]), ("y", [1.25]),
+    ]:
+        run["outputs"] = [{**generated, field: corrupt}]
+        with pytest.raises(ValueError, match="invalid 'spectra' outputs"):
+            verify_case(case, "fit")

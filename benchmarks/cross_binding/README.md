@@ -1092,3 +1092,16 @@ gamma, sparse SIMPLS at two penalties, and OPLS with one predictive and one
 orthogonal component. Both recipes use the Python SDK's full calibration
 refit. The reference recipe calls the named R package (`pls`, `spls` or
 `ropls`), so the runtime must include those packages.
+
+## Sample augmentation in the Python SDK
+
+Run `python -m benchmarks.cross_binding.run_augmentation_qualification` with
+the same Core and Python SDK arguments. Both recipes run the SDK
+`sample_augmentation` controller with one generated row per calibration
+sample. The binding route uses native Methods augmenter roles. The reference
+recipe uses NumPy PCG64 and the matched independent augmentation equation.
+
+Each archive records the SDK's generated row IDs, calibration origin IDs and
+inherited targets. The observer verifies that the held-out spectra, identities
+and targets are unchanged. Replay these archives with this augmentation
+driver's `--replay` option.

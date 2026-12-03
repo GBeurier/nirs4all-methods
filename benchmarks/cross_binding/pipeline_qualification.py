@@ -101,7 +101,8 @@ def output_coordinates(run: dict) -> dict:
     """Identify each output's input partition and spectral coordinates."""
     return {
         output["name"]: (
-            output.get("input_partition", "evaluate"), output.get("axis"), output.get("axis_unit")
+            output.get("partition", output.get("input_partition", "evaluate")),
+            output.get("axis"), output.get("axis_unit"),
         )
         for output in run["outputs"]
     }
@@ -118,6 +119,7 @@ def verify_case(case: dict, tested_node: str, language_nodes: dict[str, str] | N
     if not case["runs"]:
         raise ValueError(f"{case['id']}: no recorded runs")
     scopes: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    generated_identity = {}
     for run in case["runs"]:
         mode, language = run["mode"], run["recipe"]["language"]
         if mode not in MODES or not language:
@@ -126,11 +128,31 @@ def verify_case(case: dict, tested_node: str, language_nodes: dict[str, str] | N
         names = set()
         for output in run["outputs"]:
             name, ids, values = output["name"], output["sample_ids"], output["values"]
-            partition = output.get("input_partition", "evaluate")
-            if partition not in {"fit", "evaluate"}:
-                raise ValueError(f"{case['id']}: unsupported output input partition")
-            output_ids = fit_ids if partition == "fit" else expected
-            if name in names or len(ids) != len(values) or len(set(ids)) != len(ids) or set(ids) != set(output_ids):
+            if output.get("partition") == "generated_calibration":
+                origins = output["origin_ids"]
+                references = output["origin_sample_indices"]
+                identity = list(zip(ids, origins, references, strict=True))
+                invalid_partition = (
+                    name != "spectra"
+                    or not ids
+                    or "input_partition" in output
+                    or bool(set(ids) & (set(fit_ids) | set(expected)))
+                    or any(
+                        type(index) is not int or not 0 <= index < len(fit_ids)
+                        or fit_ids[index] != origin
+                        or case["inputs"]["fit"]["y"][index] != target
+                        for origin, index, target in zip(origins, references, output["y"], strict=True)
+                    )
+                    or len(output["y"]) != len(ids)
+                    or generated_identity.setdefault((mode, language, name), identity) != identity
+                )
+            else:
+                partition = output.get("input_partition", "evaluate")
+                output_ids = fit_ids if partition == "fit" else expected
+                invalid_partition = (
+                    "partition" in output or partition not in {"fit", "evaluate"} or set(ids) != set(output_ids)
+                )
+            if name in names or len(ids) != len(values) or len(set(ids)) != len(ids) or invalid_partition:
                 raise ValueError(f"{case['id']}/{mode}/{run['role']}: invalid {name!r} outputs")
             names.add(name)
         if not names:

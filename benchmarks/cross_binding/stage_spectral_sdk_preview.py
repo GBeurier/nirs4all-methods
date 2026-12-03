@@ -37,9 +37,25 @@ def spectral_pair(directory, method, case, sdk, node):
         (output,) = evidence["result"]["outputs"]
         if output["name"] != "spectra":
             raise ValueError(f"{method}/{identifier}: expected a spectrum matrix")
-        operator = evidence["recipe"]["pipeline"][0]["operator"]
+        generated = output.get("partition") == "generated_calibration"
+        if generated:
+            (step,) = (node for node in evidence["recipe"]["pipeline"] if node["id"] == "augmenter")
+            operator = step["operator"]
+            fit = evidence["dataset"]["fit"]
+            fit_ids = fit["sample_ids"]
+            indices = output["origin_sample_indices"]
+            if (len(output["origin_ids"]) != len(output["sample_ids"]) or
+                    sorted(output["origin_ids"]) != sorted(fit_ids) or
+                    any(type(index) is not int or not 0 <= index < len(fit_ids) for index in indices) or
+                    output["origin_ids"] != [fit_ids[index] for index in indices] or
+                    output["y"] != [fit["y"][index] for index in indices]):
+                raise ValueError(f"{method}/{identifier}: invalid calibration origins")
+        else:
+            operator = evidence["recipe"]["pipeline"][0]["operator"]
         runtime = evidence["run"]["runtime"]
-        if operator == "nirs4all.operators.transforms.Resampler":
+        if generated and operator.startswith("numpy_reference."):
+            module = "numpy"
+        elif operator == "nirs4all.operators.transforms.Resampler":
             module = "scipy"
         else:
             module = "numpy" if operator.endswith(" (NumPy)") else operator.split(".", 1)[0]
@@ -58,7 +74,10 @@ def spectral_pair(directory, method, case, sdk, node):
     left_record, left = records["binding"]
     right_record, right = records["reference"]
     if (left_record["datasetSha256"] != right_record["datasetSha256"] or
-            any(left[key] != right[key] for key in ("axis", "axis_unit", "sample_ids", "shape"))):
+            any(left.get(key) != right.get(key) for key in (
+                "axis", "axis_unit", "sample_ids", "shape", "partition",
+                "origin_ids", "origin_sample_indices", "y",
+            ))):
         raise ValueError(f"{method}/{identifier}: incompatible archived spectra")
     comparisons = case["comparisons"]
     if len(comparisons) == 1:
@@ -79,12 +98,18 @@ def spectral_pair(directory, method, case, sdk, node):
     label = "Max absolute spectral difference"
     operands["binding"].update(referenceCheck=check,
                                 referenceDelta={"metric": label, "value": difference, "tolerance": tolerance})
-    scenario = {"id": identifier, "label": identifier, "comparisonProtocol": "python-sdk-spectra-v1",
+    generated = left.get("partition") == "generated_calibration"
+    protocol = "python-sdk-generated-calibration-v1" if generated else "python-sdk-spectra-v1"
+    basis_note = (
+        "Compare each generated calibration spectrum and inherited target by its recorded SDK row and origin IDs."
+        if generated else "Compare all held-out values on the same recorded axis and ordered sample IDs."
+    )
+    scenario = {"id": identifier, "label": identifier, "comparisonProtocol": protocol,
                 "status": check, "reference": operands["reference"], "native": operands["binding"],
                 "libraries": [], "variants": [],
                 "basisNote": comparison.get(
                     "basis_note",
-                    "Compare all held-out values on the same recorded axis and ordered sample IDs.",
+                    basis_note,
                 )}
     item = {"id": identifier, "label": identifier, "kind": "spectra", "language": "Python",
             "comparison": {"metric": label, "value": difference, "status": check},
@@ -92,6 +117,8 @@ def spectral_pair(directory, method, case, sdk, node):
                 field: f"{method}/{identifier}/{archives[role].name}"
                 for field, role in (("native", "binding"), ("reference", "reference"))
             }}
+    if generated:
+        item["partition"] = left["partition"]
     return scenario, item
 
 
