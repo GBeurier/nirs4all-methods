@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from _reference_measurements import absolute_error, exact_mismatch, record_reference
 from n4m import component_analysis as ca
 from n4m._ffi import lib
 
@@ -61,7 +62,7 @@ def test_mixed_effects_against_statsmodels(case):
 )
 @pytest.mark.parametrize("seed", [31, 227])
 @pytest.mark.parametrize("higher_order", [False, True])
-def test_fanova_uniform_factorial_integration(seed, higher_order):
+def test_fanova_uniform_factorial_integration(seed, higher_order, record_property):
     assert lib.n4m_fanova_backend_available_v1()
     cardinalities = (2, 3, 2)
     grid = np.array(list(product(*(range(n) for n in cardinalities))), dtype=float)
@@ -82,8 +83,9 @@ def test_fanova_uniform_factorial_integration(seed, higher_order):
     }
     # Replicates make the finite factorial available in each bootstrap tree.
     repetitions = 128
+    train = np.tile(grid, (repetitions, 1))
     result = ca.fanova(
-        np.tile(grid, (repetitions, 1)),
+        train,
         np.tile(response, repetitions),
         cardinalities,
         [[0, 1], [0, 2], [0, 1]],
@@ -96,24 +98,39 @@ def test_fanova_uniform_factorial_integration(seed, higher_order):
     )
     assert result["state"] == "ready", result
     diagnostics = result["diagnostics"]
-    assert diagnostics["informative_trees"] == 16
-    for component in result["feature_importance"]:
-        assert component["fraction"] == pytest.approx(
-            main[component["index"]] / total,
-            abs=2e-12,
-            rel=0,
-        )
-    for component in result["interactions"]:
-        assert component["fraction"] == pytest.approx(
-            pairs[tuple(component["indices"])] / total,
-            abs=2e-12,
-            rel=0,
-        )
     remainder = 1 - (sum(main.values()) + sum(pairs.values())) / total
-    assert diagnostics["remaining_fraction"] == pytest.approx(
-        remainder, abs=2e-12, rel=0
+    comparisons = [
+        (
+            "first-order variance fractions",
+            [component["fraction"] for component in result["feature_importance"]],
+            [main[component["index"]] / total for component in result["feature_importance"]],
+        ),
+        (
+            "pairwise variance fractions",
+            [component["fraction"] for component in result["interactions"]],
+            [pairs[tuple(component["indices"])] / total for component in result["interactions"]],
+        ),
+        ("remaining variance fraction", diagnostics["remaining_fraction"], remainder),
+        ("mean total variance", diagnostics["total_variance_mean"], total),
+    ]
+    metrics = [
+        exact_mismatch("unequal informative-tree count", diagnostics["informative_trees"], 16)
+    ]
+    for name, actual, expected in comparisons:
+        metrics.extend(absolute_error(f"maximum absolute error in {name}", actual, expected, 2e-12))
+    metrics.extend(absolute_error("validation RMSE", diagnostics["validation_rmse"], 0, 2e-12))
+    record_reference(
+        record_property,
+        f"Complete 2×3×2 factorial (three-way interaction={higher_order})",
+        train,
+        "Independent NumPy integration of Hutter, Hoos and Leyton-Brown's fANOVA (2014)",
+        f"NumPy {np.__version__}",
+        metrics,
+        seed=seed,
     )
-    assert diagnostics["total_variance_mean"] == pytest.approx(total, abs=2e-12, rel=0)
+    assert diagnostics["informative_trees"] == 16
+    for _, actual, expected in comparisons:
+        assert actual == pytest.approx(expected, abs=2e-12, rel=0)
     assert diagnostics["validation_rmse"] < 2e-12
 
 

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from _reference_measurements import absolute_error, record_reference
 from n4m import N4MError, ranking
 
 _FIXTURE = json.loads(
@@ -153,7 +154,7 @@ def test_relative_gain_variance_units_and_dl_reference():
 
 @pytest.mark.parametrize("count", [7, 37, 128])
 @pytest.mark.parametrize("distribution", ["normal", "student"])
-def test_relative_gain_against_statsmodels(count, distribution):
+def test_relative_gain_against_statsmodels(count, distribution, record_property):
     statsmodels = pytest.importorskip("statsmodels")
     meta = pytest.importorskip("statsmodels.stats.meta_analysis")
     assert statsmodels.__version__ == "0.14.6"
@@ -166,12 +167,33 @@ def test_relative_gain_against_statsmodels(count, distribution):
     expected = meta.combine_effects(gains, variances, method_re="dl")
     assert expected.tau2 > 0
     measured = ranking.paired_relative_gain(baseline, candidate, variances=variances)
+    reference = {
+        "mean_gain": gains.mean(),
+        "sample_sd": gains.std(ddof=1),
+        "pooled_gain": expected.mean_effect_re,
+        "standard_error": expected.sd_eff_w_re,
+        "tau_squared": expected.tau2,
+        "q": expected.q,
+        "i_squared": expected.i2,
+    }
+    atol, rtol = 1e-14, 1e-12
+    record_reference(
+        record_property,
+        f"DerSimonian–Laird paired gains ({distribution}, {count} pairs)",
+        np.column_stack((baseline, candidate, variances)),
+        "statsmodels.stats.meta_analysis.combine_effects (method_re='dl') and NumPy paired gains",
+        f"statsmodels {statsmodels.__version__}; NumPy {np.__version__}",
+        [
+            metric
+            for key, value in reference.items()
+            for metric in absolute_error(
+                f"absolute {key} error", measured[key], value, atol + rtol * abs(value)
+            )
+        ],
+        seed=763,
+    )
     np.testing.assert_allclose(
-        [measured[key] for key in ("mean_gain", "sample_sd", "pooled_gain", "standard_error",
-                                  "tau_squared", "q", "i_squared")],
-        [gains.mean(), gains.std(ddof=1), expected.mean_effect_re, expected.sd_eff_w_re,
-         expected.tau2, expected.q, expected.i2],
-        rtol=1e-12, atol=1e-14,
+        [measured[key] for key in reference], list(reference.values()), atol=atol, rtol=rtol
     )
 
 

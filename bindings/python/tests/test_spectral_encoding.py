@@ -6,6 +6,8 @@ import pickle
 
 import numpy as np
 import pytest
+import sklearn
+from _reference_measurements import absolute_error, record_reference
 from n4m._errors import N4MError
 from n4m.decomposition import GCU, LVSE
 from n4m.model_selection.aom_calibration import (
@@ -40,7 +42,7 @@ def test_fitted_handle_cannot_be_copied_or_pickled(cls):
     model.close()
 
 
-def test_lvse_affine_and_independent_local_subspaces():
+def test_lvse_affine_and_independent_local_subspaces(record_property):
     rng = np.random.default_rng(81)
     x, query = rng.normal(size=(45, 19)), rng.normal(size=(8, 19))
     model = LVSE(width=8, rank=2).fit(np.asfortranarray(x))
@@ -57,7 +59,24 @@ def test_lvse_affine_and_independent_local_subspaces():
         reference.append(((query[:, sl] - x[:, sl].mean(0)) / scale[sl]) @ vt[:2].T)
     reference = np.hstack(reference)
     # SVD signs are arbitrary; inner products are invariant.
-    assert_allclose(encoded @ encoded.T, reference @ reference.T, rtol=1e-9, atol=1e-10)
+    actual_gram = encoded @ encoded.T
+    expected_gram = reference @ reference.T
+    atol, rtol = 1e-10, 1e-9
+    record_reference(
+        record_property,
+        "LVSE rank-two local subspace on held-out spectra",
+        query,
+        "numpy.linalg.svd in independently standardized nonoverlapping windows",
+        f"NumPy {np.__version__}",
+        absolute_error(
+            "maximum absolute error in the held-out Gram matrix",
+            actual_gram,
+            expected_gram,
+            atol + rtol * np.abs(expected_gram),
+        ),
+        seed=81,
+    )
+    assert_allclose(actual_gram, expected_gram, rtol=rtol, atol=atol)
     assert clone(model).get_params() == model.get_params()
 
 
@@ -78,7 +97,7 @@ def test_lvse_overlap_snv_and_failed_refit():
         model.transform(x)
 
 
-def test_gcu_matches_nmf_rank_one_and_fixed_query_basis():
+def test_gcu_matches_nmf_rank_one_and_fixed_query_basis(record_property):
     # Rank one avoids approximate/randomized initialization differences.
     rng = np.random.default_rng(9)
     x = rng.normal(size=(30, 12))
@@ -93,13 +112,25 @@ def test_gcu_matches_nmf_rank_one_and_fixed_query_basis():
         tol=1e-8,
         random_state=0,
     ).fit(positive)
-    assert_allclose(
-        model.transform(query),
-        reference.transform(np.maximum((query - x.min(0)) / x.std(), 0)),
-        rtol=2e-5,
-        atol=2e-6,
+    actual = model.transform(query)
+    expected = reference.transform(np.maximum((query - x.min(0)) / x.std(), 0))
+    atol, rtol = 2e-6, 2e-5
+    record_reference(
+        record_property,
+        "GCU rank-one encoding with a fixed basis on held-out spectra",
+        query,
+        "sklearn.decomposition.NMF (NNDSVDa, coordinate descent, 100-iteration cap)",
+        f"scikit-learn {sklearn.__version__}; NumPy {np.__version__}",
+        absolute_error(
+            "maximum absolute error in held-out codes",
+            actual,
+            expected,
+            atol + rtol * np.abs(expected),
+        ),
+        seed=9,
     )
-    assert np.all(model.transform(query) >= 0)
+    assert_allclose(actual, expected, rtol=rtol, atol=atol)
+    assert np.all(actual >= 0)
     one = model.transform(query[:1])
     assert_allclose(
         model.transform(np.vstack((query[:1], query[1:] * 100)))[:1],
