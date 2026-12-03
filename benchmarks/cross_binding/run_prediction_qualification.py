@@ -14,6 +14,7 @@ import warnings
 from collections import Counter, defaultdict
 from contextlib import redirect_stdout
 from dataclasses import replace
+from functools import cache
 from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -46,9 +47,11 @@ from benchmarks.cross_binding.qualify_predict import CATALOG_IDS, REFERENCE_TOLE
 from benchmarks.parity_timing import registry as reference_registry
 from benchmarks.parity_timing._comparator import reference_parity
 from benchmarks.parity_timing.registry import (
+    ContinuumPyReference,
     GprPlsSklearnReference,
     LwPlsSklearnReference,
     RidgePlsSklearnReference,
+    _KernelPlsKernlabReference,
 )
 
 EXTENDED_MODELS = {
@@ -85,8 +88,30 @@ EXTENDED_MODELS = {
     },
 }
 
+KERNEL_CONTINUUM_MODELS = {
+    "kernel_pls": {
+        "id": "models.pls.kernel",
+        "binding": "KernelPLS",
+        "reference": "kernlab_pls_reference.KernelPLS",
+        "reference_label": "kernlab kernelMatrix and pls::plsr on the centered Gram design",
+        "settings": (
+            {"kernel": "rbf", "gamma": 0.06, "coef0": 0.0, "degree": 3},
+            {"kernel": "polynomial", "gamma": 0.03, "coef0": 1.0, "degree": 2},
+        ),
+    },
+    "continuum": {
+        "id": "models.regularized.continuum_regression",
+        "binding": "ContinuumRegression",
+        "reference": "numpy_reference.ContinuumRegression",
+        "reference_label": "Stone–Brooks NumPy SVD witness",
+        "settings": ({"tau": 0.2}, {"tau": 0.65}),
+    },
+}
+
+MATCHED_MODELS = EXTENDED_MODELS | KERNEL_CONTINUUM_MODELS
+
 REFERENCE_LABELS = {
-    spec["reference"]: spec["reference_label"] for spec in EXTENDED_MODELS.values()
+    spec["reference"]: spec["reference_label"] for spec in MATCHED_MODELS.values()
 }
 
 
@@ -94,7 +119,7 @@ METHOD_IDS = {
     **CATALOG_IDS,
     "ridge": "models.regularized.ridge",
     "simple_pls": "models.pls.pls_fit_simple",
-    **{key: spec["id"] for key, spec in EXTENDED_MODELS.items()},
+    **{key: spec["id"] for key, spec in MATCHED_MODELS.items()},
 }
 SDK_SCENARIOS = (
     *SCENARIOS,
@@ -114,9 +139,9 @@ SDK_SCENARIOS = (
             components,
             distribution,
             seed,
-            profiles=("extended",),
+            profiles=("extended" if method in EXTENDED_MODELS else "kernel-continuum",),
         )
-        for method in EXTENDED_MODELS
+        for method in MATCHED_MODELS
         for shape, rows, features, distribution, seed in (
             ("tall", 72, 12, "normal", 7001),
             ("wide", 48, 64, "student_t", 7007),
@@ -140,8 +165,8 @@ def prediction_recipes(method: str, components: int) -> list[dict]:
             {"id": "learner"},
         ],
     }
-    if method in EXTENDED_MODELS:
-        spec = EXTENDED_MODELS[method]
+    if method in MATCHED_MODELS:
+        spec = MATCHED_MODELS[method]
         params = {"n_components": components, **spec["settings"][components - 1]}
         reference = {"operator": spec["reference"], "params": params}
         binding = {"operator": f"n4m.roles.{spec['binding']}", "params": dict(params)}
@@ -209,8 +234,8 @@ def prediction_recipes(method: str, components: int) -> list[dict]:
     )
 
 
-class SklearnLatentReference(RegressorMixin, BaseEstimator):
-    """Expose the independent sklearn profiles as cloneable SDK learners."""
+class LatentReference(RegressorMixin, BaseEstimator):
+    """Expose the independently fitted profiles as cloneable SDK learners."""
 
     def __init__(self, symbol, parameters):
         self.symbol = symbol
@@ -228,11 +253,18 @@ class SklearnLatentReference(RegressorMixin, BaseEstimator):
             ).fit(X[-size:], y[-size:])
         else:
             factory = {
+                "numpy_reference.ContinuumRegression": ContinuumPyReference,
+                "kernlab_pls_reference.KernelPLS": _KernelPlsKernlabReference,
                 "sklearn_reference.RidgePLS": RidgePlsSklearnReference,
                 "sklearn_reference.WeightedLocalPLS": LwPlsSklearnReference,
                 "sklearn_reference.GaussianProcessPLS": GprPlsSklearnReference,
             }[self.symbol]
-            self.estimator_ = factory(**self.parameters)
+            parameters = dict(self.parameters)
+            if self.symbol == "kernlab_pls_reference.KernelPLS":
+                parameters["kernel_type"] = {"rbf": 1, "polynomial": 2}[
+                    parameters.pop("kernel")
+                ]
+            self.estimator_ = factory(**parameters)
             self.estimator_.fit(X, y)
         return self
 
@@ -242,8 +274,10 @@ class SklearnLatentReference(RegressorMixin, BaseEstimator):
 
 def sdk_model(step: dict):
     operator, parameters = step["operator"], step["params"]
-    if operator.startswith("sklearn_reference."):
-        return SklearnLatentReference(operator, parameters)
+    if operator.startswith(
+        ("sklearn_reference.", "numpy_reference.", "kernlab_pls_reference.")
+    ):
+        return LatentReference(operator, parameters)
     if operator == "sklearn.pipeline.Pipeline":
         return make_pipeline(
             PCA(**parameters["pca"]),
@@ -260,6 +294,8 @@ def sdk_model(step: dict):
         "n4m.roles.LWPLS": roles.LWPLS,
         "n4m.roles.GPRPLS": roles.GPRPLS,
         "n4m.roles.RecursivePLS": roles.RecursivePLS,
+        "n4m.roles.KernelPLS": roles.KernelPLS,
+        "n4m.roles.ContinuumRegression": roles.ContinuumRegression,
     }[operator]
     return model(**parameters)
 
@@ -427,6 +463,13 @@ def replay_archive(archive: Path, core_sdk: Path, node: str) -> dict:
     """Verify all archived members with Core and rerun the recorded SDK recipe."""
     evidence = read_archive(archive, core_sdk, node)
     run = evidence["run"]
+    if (
+        run["method"] == "models.pls.kernel"
+        and r_kernel_runtime() != run["runtime"]["r_kernel_reference"]
+    ):
+        raise ValueError(
+            f"{archive.name}: the R reference runtime differs from the original run"
+        )
     fresh = sdk_predictions(run["scenario"], evidence["dataset"], evidence["recipe"])[
         "outputs"
     ][0]
@@ -451,6 +494,33 @@ def replay_archive(archive: Path, core_sdk: Path, node: str) -> dict:
     }
 
 
+@cache
+def r_kernel_runtime() -> dict:
+    versions = subprocess.check_output(
+        [
+            reference_registry.RSCRIPT,
+            "--vanilla",
+            "-e",
+            (
+                'cat(getRversion() |> as.character(), packageVersion("kernlab") |> as.character(), '
+                'packageVersion("pls") |> as.character(), sep = "\n")'
+            ),
+        ],
+        text=True,
+        env=reference_registry.R_ENV,
+    ).splitlines()
+    return dict(zip(("r", "kernlab", "pls"), versions, strict=True))
+
+
+def reference_identity(symbol: str, runtime: dict) -> tuple[str, str]:
+    if symbol == "kernlab_pls_reference.KernelPLS":
+        pins = runtime["r_kernel_reference"]
+        return "R", f"kernlab {pins['kernlab']} + pls {pins['pls']}"
+    if symbol == "numpy_reference.ContinuumRegression":
+        return "Python", f"witness 1.0 / NumPy {runtime['numpy']}"
+    return "Python", runtime["scikit_learn"]
+
+
 def preview_index(by_method: dict, runtime: dict) -> dict:
     """Project the paired receipts to the local catalog without copying result arrays."""
     catalog = {}
@@ -462,6 +532,9 @@ def preview_index(by_method: dict, runtime: dict) -> dict:
             label = case["id"]
             reference_symbol = reference["recipe"]["pipeline"][-1]["operator"]
             archive_dir = f"{method}/{label}"
+            reference_language, reference_version = reference_identity(
+                reference_symbol, runtime
+            )
             scenarios.append(
                 {
                     "id": label,
@@ -471,8 +544,8 @@ def preview_index(by_method: dict, runtime: dict) -> dict:
                         "name": REFERENCE_LABELS.get(
                             reference_symbol, reference_symbol
                         ),
-                        "language": "Python",
-                        "version": runtime["scikit_learn"],
+                        "language": reference_language,
+                        "version": reference_version,
                         "status": "measured",
                         "score": {
                             "value": reference["metrics"]["heldout_rmse"],
@@ -535,7 +608,16 @@ def main() -> int:
         action="store_true",
         help="Measure the matched RidgePLS, LWPLS, GPRPLS and recursive PLS profiles",
     )
+    parser.add_argument(
+        "--kernel-continuum",
+        action="store_true",
+        help="Measure the independent kernel PLS and continuum regression profiles",
+    )
     args = parser.parse_args()
+    if args.kernel_continuum and (args.extended_models or args.scenario or args.replay):
+        parser.error(
+            "--kernel-continuum selects a fresh campaign and cannot be combined with other selections"
+        )
     if args.extended_models and (args.scenario or args.replay):
         parser.error(
             "--extended-models selects a fresh campaign and cannot be combined with --scenario or --replay"
@@ -590,7 +672,17 @@ def main() -> int:
     }
     by_method = defaultdict(list)
     observations = []
-    active_profile = "extended" if args.extended_models else "release"
+    active_profile = (
+        "kernel-continuum"
+        if args.kernel_continuum
+        else "extended"
+        if args.extended_models
+        else "release"
+    )
+    if args.kernel_continuum or any(
+        item.startswith("kernel_pls-") for item in (args.scenario or [])
+    ):
+        runtime["r_kernel_reference"] = r_kernel_runtime()
     for scenario in SDK_SCENARIOS:
         if (args.scenario and scenario.id not in args.scenario) or (
             not args.scenario and active_profile not in scenario.profiles

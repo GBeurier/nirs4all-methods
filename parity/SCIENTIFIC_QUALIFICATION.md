@@ -52,6 +52,27 @@ node benchmarks/cross_binding/run_pipeline_qualification.mjs \
   --method models.pls.pls_regression --scenario tall-synthetic > measured-runs.json
 ```
 
+Run the Python SDK kernel PLS and continuum regression campaign with
+`--kernel-continuum`. Each method covers tall Gaussian and wide Student-t
+calibration data at one and two components. Kernel PLS uses an RBF or
+polynomial kernel and compares against `kernlab::kernelMatrix` and
+`pls::plsr` on the centered calibration Gram design. Set `N4M_R_ENV`
+to the pinned R environment containing kernlab and pls. Continuum regression
+uses two `tau` settings and compares against the independent Stone–Brooks
+NumPy SVD witness. Both alternatives run through the Python SDK recipe on
+shared data and fixed calibration folds.
+
+```sh
+python -m benchmarks.cross_binding.run_prediction_qualification \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --kernel-continuum \
+  --out /tmp/qualification-kernel-continuum
+```
+
+Replay each archived recipe with the same driver, `--core-sdk` and
+`--replay <archive>`. Kernel PLS replay checks the recorded R runtime
+versions before refitting. The archives capture calibrated prediction
+evidence for the declared SDK pipeline and dataset split.
+
 The R driver qualifies SIMPLS and PCR through the R SDK's local-controller path. Its
 recipe declares `language: R` and `preprocessing: legacy`. It chains an input
 node and `nirs4all_snv` into a Methods learner or an independent R learner.
