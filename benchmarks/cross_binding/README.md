@@ -1029,7 +1029,19 @@ The `binning-alignment` profile compares ordinal uniform and quantile bins with
 scikit-learn, fixed-edge binning with NumPy, and whole-spectrum and interval
 cross-correlation with SciPy. The fixed-edge cases contain each exact edge
 and its adjacent binary32 values. The Icoshift interval lengths divide the
-input widths; lag ties for short final intervals are outside this profile.
+input widths.
+
+The separate `icoshift-short-tail` profile retains a failing comparison. A
+50-channel spectrum ends in a two-channel interval. Four nonzero lags tie at
+zero and the unshifted score is negative. Methods enumerates shifts from
+negative to positive and its first maximizing shift repeats the right-edge
+value. The SciPy recipe takes the first maximum in ascending window-index
+order, which corresponds to the opposite shift and repeats the left-edge
+value. In evaluation row 11, the last two values are
+`[-0.9081272482872009, 0.952563464641571]`. The output repeats
+`0.952563464641571` in Methods and `-0.9081272482872009` in the reference.
+The maximum difference is `1.860690712928772` across 30 cells in 15 held-out
+spectra. Both archived recipes replay exactly.
 
 Use the same SDK and Core arguments as the other transform profiles. Replay
 each archive with `--replay` to refit from its stored calibration partition

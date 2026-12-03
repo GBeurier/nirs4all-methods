@@ -81,7 +81,10 @@ def spectral_pair(directory, method, case, sdk, node):
     scenario = {"id": identifier, "label": identifier, "comparisonProtocol": "python-sdk-spectra-v1",
                 "status": check, "reference": operands["reference"], "native": operands["binding"],
                 "libraries": [], "variants": [],
-                "basisNote": "Compare all held-out values on the same recorded axis and ordered sample IDs."}
+                "basisNote": comparison.get(
+                    "basis_note",
+                    "Compare all held-out values on the same recorded axis and ordered sample IDs.",
+                )}
     item = {"id": identifier, "label": identifier, "kind": "spectra", "language": "Python",
             "comparison": {"metric": label, "value": difference, "status": check},
             "tolerance": tolerance, **{

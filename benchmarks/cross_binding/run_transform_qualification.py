@@ -1011,6 +1011,7 @@ def collect_same_width(
     node: str,
     *,
     record_failure: bool = False,
+    comparison_note: str | None = None,
 ) -> None:
     native, sdk = runtime_versions(Path(library_path()).resolve())
     output.mkdir(parents=True, exist_ok=False)
@@ -1093,6 +1094,8 @@ def collect_same_width(
                 5e-7,
                 record_failure=record_failure,
             )
+            if comparison_note is not None:
+                comparison["basis_note"] = comparison_note
             cases_by_method.setdefault(profile.method, []).append(
                 {
                     "id": scenario_id,
@@ -1821,6 +1824,38 @@ def collect_binning_alignment(output: Path, core_sdk: Path, node: str) -> None:
     collect_same_width(profiles, output, core_sdk, node)
 
 
+def collect_icoshift_short_tail(output: Path, core_sdk: Path, node: str) -> None:
+    """Archive the observed discrepancy for a tied two-channel final interval."""
+    params = {
+        "reference": np.random.default_rng(50).laplace(size=50).tolist(),
+        "max_shift": 2,
+        "interval_size": 6,
+    }
+    profile = TransformProfile(
+        "preprocessing.alignment.icoshift_align",
+        "scipy.signal.correlate",
+        params,
+        "n4m.roles.IcoshiftAlignment",
+        params,
+        {"scipy": version("scipy")},
+        variant="icoshift-short-tail-lag-tie",
+        feature_count=50,
+    )
+    collect_same_width(
+        [profile],
+        output,
+        core_sdk,
+        node,
+        record_failure=True,
+        comparison_note=(
+            "The methods choose opposite maximizing lags in the final two-channel interval. "
+            "Four nonzero lags tie at zero correlation while the unshifted score is negative. "
+            "Methods selects the right-edge value and the SciPy recipe selects the left-edge value "
+            "for 15 of 25 held-out spectra."
+        ),
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -1837,6 +1872,7 @@ def main() -> None:
             "wavelet-denoise",
             "calibration-transforms",
             "binning-alignment",
+            "icoshift-short-tail",
         ],
         default="resampler",
     )
@@ -1886,6 +1922,7 @@ def main() -> None:
         "wavelet-denoise": collect_wavelet_denoise,
         "calibration-transforms": collect_calibration_transforms,
         "binning-alignment": collect_binning_alignment,
+        "icoshift-short-tail": collect_icoshift_short_tail,
     }
     collect_profile[args.profile](args.out, args.core_sdk, args.node)
 
