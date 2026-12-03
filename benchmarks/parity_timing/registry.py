@@ -729,7 +729,8 @@ q <- ncol(Y)
 window_size <- {self._w}
 k <- {self._k}
 out <- matrix(0.0, nrow=n, ncol=q)
-for (i in (window_size + 1):n) {{
+rows <- which(seq_len(n) > window_size)
+for (i in rows) {{
   Xw <- X[(i - window_size):(i - 1), , drop=FALSE]
   Yw <- Y[(i - window_size):(i - 1), , drop=FALSE]
   df <- data.frame(Y=I(Yw), X=I(Xw))
