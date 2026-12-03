@@ -28,6 +28,7 @@ from n4m.roles import (
     EMSC,
     LSNV,
     MSC,
+    OSC,
     RNV,
     SNIP,
     SNV,
@@ -82,6 +83,8 @@ from scipy.ndimage import convolve1d, gaussian_filter1d, grey_opening, uniform_f
 from scipy.signal import correlate, detrend, savgol_filter
 from scipy.stats import median_abs_deviation
 from sklearn.base import BaseEstimator, TransformerMixin, clone
+from sklearn.cross_decomposition import PLSRegression
+from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import (
     FunctionTransformer,
     KBinsDiscretizer,
@@ -89,6 +92,7 @@ from sklearn.preprocessing import (
     Normalizer,
     StandardScaler,
 )
+from sklearn.utils import get_tags
 
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
@@ -133,6 +137,11 @@ class Float64Transformer(TransformerMixin, BaseEstimator):
 
     def __init__(self, transformer):
         self.transformer = transformer
+
+    def __sklearn_tags__(self):
+        tags = super().__sklearn_tags__()
+        tags.target_tags.required = get_tags(self.transformer).target_tags.required
+        return tags
 
     def fit(self, X, y=None):
         self.transformer_ = clone(self.transformer).fit(
@@ -220,6 +229,43 @@ class LeastSquaresMSC(TransformerMixin, BaseEstimator):
     def transform(self, X):
         offset, slope = lstsq(self.design_, X.T, lapack_driver="gelsd")[0]
         return (X - offset[:, None]) / slope[:, None]
+
+
+class OSCReference(TransformerMixin, BaseEstimator):
+    """Fit supervised orthogonal projections using PLS1 and least squares."""
+
+    def __init__(self, n_components):
+        self.n_components = n_components
+
+    def __sklearn_tags__(self):
+        tags = super().__sklearn_tags__()
+        tags.target_tags.required = True
+        return tags
+
+    def fit(self, X, y):
+        self.mean_ = X.mean(axis=0)
+        self.scale_ = X.std(axis=0, ddof=1)
+        train = (X - self.mean_) / self.scale_
+        pls = PLSRegression(n_components=1, scale=False).fit(train, y)
+        predictive = pls.x_weights_[:, 0]
+        self.projections_ = []
+        for iteration in range(self.n_components):
+            if iteration:
+                pls.fit(train, y)
+            loading = pls.x_loadings_[:, 0]
+            orthogonal = loading - np.dot(loading, predictive) * predictive
+            orthogonal /= np.linalg.norm(orthogonal)
+            scores = (train @ orthogonal)[:, None]
+            coef = LinearRegression(fit_intercept=False).fit(scores, train).coef_[:, 0]
+            train -= scores * coef
+            self.projections_.append((orthogonal, coef))
+        return self
+
+    def transform(self, X):
+        test = (X - self.mean_) / self.scale_
+        for orthogonal, coef in self.projections_:
+            test -= (test @ orthogonal)[:, None] * coef
+        return test * self.scale_ + self.mean_
 
 
 class BlockRmsReference(TransformerMixin, BaseEstimator):
@@ -538,8 +584,13 @@ def sdk_transform(
             headers=[str(v) for v in block["axis"]],
             header_unit=block["axis_unit"],
         )
-        # The SDK requires bookkeeping targets. The graph contains no model or scoring.
-        dataset.add_targets(np.arange(len(block["x"]), dtype=float))
+        # Unsupervised graphs still require bookkeeping targets in the SDK.
+        target = block.get("y")
+        dataset.add_targets(
+            np.asarray(target, dtype=float)
+            if target is not None
+            else np.arange(len(block["x"]), dtype=float)
+        )
         dataset.add_metadata(np.array(block["sample_ids"])[:, None], ["sample_id"])
         if "x_dtype" in block:
             stored = dataset.x({"partition": partition})
@@ -572,6 +623,8 @@ def sdk_transform(
             "sklearn.preprocessing.StandardScaler": StandardScaler,
             "sklearn.preprocessing.MinMaxScaler": MinMaxScaler,
             "sklearn.preprocessing.Normalizer": Normalizer,
+            "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)": OSCReference,
+            "n4m.roles.OSC": OSC,
             "numpy.linalg.norm (block RMS)": BlockRmsReference,
             "numpy.log (fitted offset)": LogReference,
             "scipy.linalg.lstsq (windowed MSC)": WindowedMSCReference,
@@ -958,6 +1011,7 @@ class TransformProfile:
 
     prepare_evaluation: Callable[[np.ndarray], np.ndarray] | None = None
     feature_count: int | None = None
+    supervised: bool = False
 
     def alternatives(self) -> list[dict]:
         return recipe_alternatives(
@@ -1054,6 +1108,9 @@ def collect_same_width(
                     "axis": axis,
                     "axis_unit": UNIT,
                 }
+            if profile.supervised:
+                inputs["fit"]["y"] = design["y_train"][:, 0].tolist()
+                inputs["evaluate"]["y"] = design["y_eval"][:, 0].tolist()
             if profile.input_domain is not None:
                 for block in inputs.values():
                     block["signal_domain"] = profile.input_domain
@@ -1856,6 +1913,24 @@ def collect_icoshift_short_tail(output: Path, core_sdk: Path, node: str) -> None
     )
 
 
+def collect_supervised_osc(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare OSC fit with aligned calibration targets and held-out spectra."""
+    profiles = [
+        TransformProfile(
+            "preprocessing.orthogonalization.osc",
+            "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)",
+            {"n_components": count},
+            "n4m.roles.OSC",
+            {"n_components": count, "scale": True},
+            {"scikit_learn": version("scikit-learn")},
+            variant=f"{count}-orthogonal-components",
+            supervised=True,
+        )
+        for count in (1, 2)
+    ]
+    collect_same_width(profiles, output, core_sdk, node)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -1873,6 +1948,7 @@ def main() -> None:
             "calibration-transforms",
             "binning-alignment",
             "icoshift-short-tail",
+            "supervised-osc",
         ],
         default="resampler",
     )
@@ -1923,6 +1999,7 @@ def main() -> None:
         "calibration-transforms": collect_calibration_transforms,
         "binning-alignment": collect_binning_alignment,
         "icoshift-short-tail": collect_icoshift_short_tail,
+        "supervised-osc": collect_supervised_osc,
     }
     collect_profile[args.profile](args.out, args.core_sdk, args.node)
 

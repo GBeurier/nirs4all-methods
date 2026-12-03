@@ -1081,3 +1081,14 @@ spectra. Both archived recipes replay exactly.
 Use the same SDK and Core arguments as the other transform profiles. Replay
 each archive with `--replay` to refit from its stored calibration partition
 and compare the complete saved evaluation spectra, sample IDs and axes.
+
+Use `--profile supervised-osc` to compare one and two orthogonal signal
+correction components using the archived calibration targets. Both recipes
+use the SDK's supervised transform controller. An independent scikit-learn
+PLS1 fit and least-squares projections supply the reference.
+
+Run the paired prediction driver with `--r-latent` for scalar CPPLS at default
+gamma, sparse SIMPLS at two penalties, and OPLS with one predictive and one
+orthogonal component. Both recipes use the Python SDK's full calibration
+refit. The reference recipe calls the named R package (`pls`, `spls` or
+`ropls`), so the runtime must include those packages.

@@ -51,7 +51,10 @@ from benchmarks.parity_timing.registry import (
     GprPlsSklearnReference,
     LwPlsSklearnReference,
     RidgePlsSklearnReference,
+    SparseSimplsRReference,
+    _CpplsRReference,
     _KernelPlsKernlabReference,
+    _OplsRoplsReference,
 )
 
 EXTENDED_MODELS = {
@@ -108,7 +111,37 @@ KERNEL_CONTINUUM_MODELS = {
     },
 }
 
-MATCHED_MODELS = EXTENDED_MODELS | KERNEL_CONTINUUM_MODELS
+R_LATENT_MODELS = {
+    "cppls": {
+        "id": "models.pls.cppls",
+        "binding": "CPPLS",
+        "reference": "r_reference.CPPLS",
+        "reference_label": "R pls::cppls at default gamma",
+        "settings": ({}, {}),
+    },
+    "sparse_simpls": {
+        "id": "models.sparse.sparse_simpls",
+        "binding": "SparseSIMPLS",
+        "reference": "r_reference.SparseSIMPLS",
+        "reference_label": "R spls::spls with SIMPLS",
+        "settings": ({"sparsity_lambda": 0.1}, {"sparsity_lambda": 0.25}),
+    },
+    "opls": {
+        "id": "models.pls.opls",
+        "binding": "OPLS",
+        "reference": "r_reference.OPLS",
+        "reference_label": "R ropls::opls with one predictive and one orthogonal component",
+        "settings": ({}, {}),
+    },
+}
+
+R_LATENT_PACKAGES = {
+    "r_reference.CPPLS": "pls",
+    "r_reference.SparseSIMPLS": "spls",
+    "r_reference.OPLS": "ropls",
+}
+
+MATCHED_MODELS = EXTENDED_MODELS | KERNEL_CONTINUUM_MODELS | R_LATENT_MODELS
 
 REFERENCE_LABELS = {
     spec["reference"]: spec["reference_label"] for spec in MATCHED_MODELS.values()
@@ -139,14 +172,20 @@ SDK_SCENARIOS = (
             components,
             distribution,
             seed,
-            profiles=("extended" if method in EXTENDED_MODELS else "kernel-continuum",),
+            profiles=(
+                "extended"
+                if method in EXTENDED_MODELS
+                else "r-latent"
+                if method in R_LATENT_MODELS
+                else "kernel-continuum",
+            ),
         )
         for method in MATCHED_MODELS
         for shape, rows, features, distribution, seed in (
             ("tall", 72, 12, "normal", 7001),
             ("wide", 48, 64, "student_t", 7007),
         )
-        for components in (1, 2)
+        for components in ((2,) if method == "opls" else (1, 2))
     ),
 )
 
@@ -171,6 +210,9 @@ def prediction_recipes(method: str, components: int) -> list[dict]:
         reference = {"operator": spec["reference"], "params": params}
         binding = {"operator": f"n4m.roles.{spec['binding']}", "params": dict(params)}
         if method == "ridge_pls":
+            binding["params"].update(scale_x=False, scale_y=False)
+        if method == "opls":
+            reference["params"] = {"n_components": 1, "n_orthogonal": components - 1}
             binding["params"].update(scale_x=False, scale_y=False)
     elif method == "ridge":
         reference = {
@@ -255,6 +297,9 @@ class LatentReference(RegressorMixin, BaseEstimator):
             factory = {
                 "numpy_reference.ContinuumRegression": ContinuumPyReference,
                 "kernlab_pls_reference.KernelPLS": _KernelPlsKernlabReference,
+                "r_reference.CPPLS": _CpplsRReference,
+                "r_reference.SparseSIMPLS": SparseSimplsRReference,
+                "r_reference.OPLS": _OplsRoplsReference,
                 "sklearn_reference.RidgePLS": RidgePlsSklearnReference,
                 "sklearn_reference.WeightedLocalPLS": LwPlsSklearnReference,
                 "sklearn_reference.GaussianProcessPLS": GprPlsSklearnReference,
@@ -275,7 +320,12 @@ class LatentReference(RegressorMixin, BaseEstimator):
 def sdk_model(step: dict):
     operator, parameters = step["operator"], step["params"]
     if operator.startswith(
-        ("sklearn_reference.", "numpy_reference.", "kernlab_pls_reference.")
+        (
+            "sklearn_reference.",
+            "numpy_reference.",
+            "kernlab_pls_reference.",
+            "r_reference.",
+        )
     ):
         return LatentReference(operator, parameters)
     if operator == "sklearn.pipeline.Pipeline":
@@ -296,6 +346,9 @@ def sdk_model(step: dict):
         "n4m.roles.RecursivePLS": roles.RecursivePLS,
         "n4m.roles.KernelPLS": roles.KernelPLS,
         "n4m.roles.ContinuumRegression": roles.ContinuumRegression,
+        "n4m.roles.CPPLS": roles.CPPLS,
+        "n4m.roles.SparseSIMPLS": roles.SparseSIMPLS,
+        "n4m.roles.OPLS": roles.OPLS,
     }[operator]
     return model(**parameters)
 
@@ -512,7 +565,28 @@ def r_kernel_runtime() -> dict:
     return dict(zip(("r", "kernlab", "pls"), versions, strict=True))
 
 
+def r_latent_runtime(packages: set[str]) -> dict:
+    versions = subprocess.check_output(
+        [
+            reference_registry.RSCRIPT,
+            "--vanilla",
+            "-e",
+            (
+                "cat(getRversion() |> as.character(), vapply(commandArgs(TRUE), "
+                'function(pkg) as.character(packageVersion(pkg)), character(1)), sep = "\n")'
+            ),
+            *sorted(packages),
+        ],
+        text=True,
+        env=reference_registry.R_ENV,
+    ).splitlines()
+    return dict(zip(("r", *sorted(packages)), versions, strict=True))
+
+
 def reference_identity(symbol: str, runtime: dict) -> tuple[str, str]:
+    if symbol in R_LATENT_PACKAGES:
+        package = R_LATENT_PACKAGES[symbol]
+        return "R", runtime["r_latent_reference"][package]
     if symbol == "kernlab_pls_reference.KernelPLS":
         pins = runtime["r_kernel_reference"]
         return "R", f"kernlab {pins['kernlab']} + pls {pins['pls']}"
@@ -613,7 +687,18 @@ def main() -> int:
         action="store_true",
         help="Measure the independent kernel PLS and continuum regression profiles",
     )
+    parser.add_argument(
+        "--r-latent",
+        action="store_true",
+        help="Measure the independent R latent model profiles",
+    )
     args = parser.parse_args()
+    if args.r_latent and (
+        args.extended_models or args.kernel_continuum or args.scenario or args.replay
+    ):
+        parser.error(
+            "--r-latent selects a fresh campaign and cannot be combined with other selections"
+        )
     if args.kernel_continuum and (args.extended_models or args.scenario or args.replay):
         parser.error(
             "--kernel-continuum selects a fresh campaign and cannot be combined with other selections"
@@ -677,12 +762,27 @@ def main() -> int:
         if args.kernel_continuum
         else "extended"
         if args.extended_models
+        else "r-latent"
+        if args.r_latent
         else "release"
     )
     if args.kernel_continuum or any(
         item.startswith("kernel_pls-") for item in (args.scenario or [])
     ):
         runtime["r_kernel_reference"] = r_kernel_runtime()
+    r_methods = {
+        case.method
+        for case in SDK_SCENARIOS
+        if case.method in R_LATENT_MODELS
+        and (args.r_latent or case.id in (args.scenario or []))
+    }
+    if r_methods:
+        runtime["r_latent_reference"] = r_latent_runtime(
+            {
+                R_LATENT_PACKAGES[R_LATENT_MODELS[method]["reference"]]
+                for method in r_methods
+            }
+        )
     for scenario in SDK_SCENARIOS:
         if (args.scenario and scenario.id not in args.scenario) or (
             not args.scenario and active_profile not in scenario.profiles
