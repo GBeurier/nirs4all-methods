@@ -1137,3 +1137,16 @@ Each archive records the SDK's generated row IDs, calibration origin IDs and
 inherited targets. The observer verifies that the held-out spectra, identities
 and targets are unchanged. Replay these archives with this augmentation
 driver's `--replay` option.
+
+Add `--shared-oracles` to reuse the independent native qualification
+equations through the SDK on tall and wide calibration cohorts. This covers
+wavelength drift and alignment of the augmentation grid, scattering,
+dropout, spike noise, band perturbations, and spline transforms. The SDK
+receives the original physical axis for wavelength-dependent equations.
+Where the equation uses channel units and the SDK supplies a physical axis,
+a uniform one-nanometre grid makes the units coincide.
+
+The dedicated `--shared-oracles --method augmentation.splines.spline_smoothing`
+profile uses the pinned SciPy 1.11.4 FITPACK reference. Point
+`N4M_SCIPY_FITPACK_PYTHON` to that reference interpreter for both collection
+and replay.

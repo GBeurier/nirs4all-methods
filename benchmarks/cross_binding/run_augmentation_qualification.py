@@ -7,8 +7,10 @@ import argparse
 import json
 import sys
 import warnings
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import redirect_stdout
+from dataclasses import dataclass
+from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -25,6 +27,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
     recipe_alternatives,
+    write_json,
 )
 from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
 from benchmarks.cross_binding.run_transform_qualification import (
@@ -33,6 +36,11 @@ from benchmarks.cross_binding.run_transform_qualification import (
     runtime_versions,
     sdk_run_runtime,
     spectra,
+)
+from benchmarks.cross_binding.spectral_live_evidence import (
+    SPLINE_REFERENCE_PACKAGES,
+    SPLINE_SMOOTHING,
+    augmentation_cases,
 )
 
 CAPTURE = "qualification_capture_augmented_calibration"
@@ -103,6 +111,32 @@ class AugmentationReference(TransformerMixin, BaseEstimator):
         raise ValueError(f"Unknown independent augmentation equation {self.symbol!r}")
 
 
+class SharedReference(TransformerMixin, BaseEstimator):
+    """Reuse the independent augmentation equation on the SDK's calibration rows."""
+
+    def __init__(self, method, variant, parameters):
+        self.method = method
+        self.variant = variant
+        self.parameters = parameters
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        X = np.asarray(X, dtype=np.float64)
+        (oracle,) = (
+            case
+            for case in augmentation_cases(X)
+            if (case.method, case.variant) == (self.method, self.variant)
+        )
+        if oracle.params != self.parameters or not np.array_equal(oracle.x, X):
+            raise ValueError(
+                f"{self.method}/{self.variant}: calibration or reference parameters changed"
+            )
+        result = oracle.reference()
+        return result[0] if oracle.external_reference else result
+
+
 @register_controller
 class CaptureAugmentedCalibration(OperatorController):
     captured = None
@@ -126,14 +160,26 @@ class CaptureAugmentedCalibration(OperatorController):
         origin_labels = dataset.metadata(train, columns=["sample_id"])[
             "sample_id"
         ].to_list()
-        if dataset.header_unit(0) != UNIT:
-            raise ValueError(f"Expected augmented spectra in {UNIT}")
+        axis_unit = dataset.header_unit(0)
+        if axis_unit == UNIT:
+            axis, provenance = (
+                dataset.wavelengths_cm1(),
+                "SDK SpectroDataset.wavelengths_cm1()",
+            )
+        elif axis_unit == "nm":
+            axis, provenance = (
+                dataset.wavelengths_nm(),
+                "SDK SpectroDataset.wavelengths_nm()",
+            )
+        else:
+            raise ValueError(f"Unexpected augmented spectra unit {axis_unit}")
         output = spectra(
             [f"sample:{row}" for row in rows[generated]],
-            dataset.wavelengths_cm1(),
+            axis,
             dataset.x(train)[generated],
-            "SDK SpectroDataset.wavelengths_cm1()",
+            provenance,
         )
+        output["axis_unit"] = axis_unit
         output.update(
             partition="generated_calibration",
             origin_ids=[
@@ -170,7 +216,23 @@ def sdk_augmentation(
         data.add_metadata(np.asarray(block["sample_ids"])[:, None], ["sample_id"])
     control, transform, observer = recipe["pipeline"]
     namespace, _, symbol = transform["operator"].rpartition(".")
-    if namespace == "n4m.roles":
+    if "shared_profile" in transform:
+        method_id, variant = transform["shared_profile"]
+        if not method_id.startswith("augmentation."):
+            raise ValueError(f"Unknown augmentation method {method_id!r}")
+        if namespace == "n4m.roles":
+            factory = roles.method_class(method_id)
+            if (
+                not issubclass(factory, roles.NativeAugmenter)
+                or factory.__name__ != symbol
+            ):
+                raise ValueError(f"Unknown native augmentation {symbol!r}")
+            estimator = factory(**transform["params"])
+        elif namespace in {"numpy_reference", "scipy_reference"}:
+            estimator = SharedReference(method_id, variant, transform["params"])
+        else:
+            raise ValueError(f"Unknown augmentation namespace {namespace!r}")
+    elif namespace == "n4m.roles":
         allowed = {name for name, _ in PROFILES.values()}
         if symbol not in allowed:
             raise ValueError(f"Unknown native augmentation {symbol!r}")
@@ -240,101 +302,217 @@ def sdk_augmentation(
     return output, receipts[0], elapsed
 
 
-def compare_augmentation(left: dict, right: dict, label: str, tolerance: float) -> dict:
+def compare_augmentation(
+    left: dict,
+    right: dict,
+    label: str,
+    tolerance: float,
+    *,
+    record_failure: bool = False,
+) -> dict:
     for key in ("partition", "origin_ids", "origin_sample_indices", "y"):
         if left[key] != right[key]:
             raise ValueError(f"{label}: generated output {key} differs")
-    return compare(left, right, label, tolerance)
+    return compare(left, right, label, tolerance, record_failure=record_failure)
 
 
-def collect_profiles(output: Path, core_sdk: Path, node: str) -> None:
+@dataclass(frozen=True)
+class Witness:
+    method: str
+    scenario: str
+    inputs: dict
+    alternatives: list[dict]
+    seed: int
+    reference_versions: dict
+
+
+def augmentation_inputs(case, design, axis, unit) -> dict:
+    return {
+        role: {
+            "sample_ids": [
+                f"{case}-{role}-{i + 1}" for i in range(len(design[f"x_{suffix}"]))
+            ],
+            "x": design[f"x_{suffix}"].astype(np.float32).tolist(),
+            "y": design[f"y_{suffix}"][:, 0].astype(np.float32).tolist(),
+            "x_dtype": "float32",
+            "axis": axis.tolist(),
+            "axis_unit": unit,
+        }
+        for role, suffix in (("fit", "train"), ("evaluate", "eval"))
+    }
+
+
+def plan_alternatives(reference, binding) -> list[dict]:
+    template = {
+        "language": "Python",
+        "engine": "legacy",
+        "compute_dtype": "float64",
+        "pipeline": [
+            {
+                "id": "sample-control",
+                "operator": "sample_augmentation",
+                "params": {"count": 1, "selection": "all", "variation_scope": "batch"},
+            },
+            {"id": "augmenter"},
+            {"id": "observer", "operator": CAPTURE},
+        ],
+    }
+    return recipe_alternatives(
+        template,
+        "augmenter",
+        [
+            {"id": f"python-{role}", "role": role, "implementation": implementation}
+            for role, implementation in (("reference", reference), ("binding", binding))
+        ],
+    )
+
+
+def starter_witnesses():
+    for method, (symbol, params) in PROFILES.items():
+        for seed, scenario in zip((107, 619, 719), SCENARIOS[:3], strict=True):
+            case = f"{scenario.id}-augmentation-seed{seed}"
+            inputs = augmentation_inputs(
+                case,
+                generate(scenario),
+                np.linspace(4100.0, 6200.0, scenario.features),
+                UNIT,
+            )
+            settings = {**params, "seed": seed}
+            alternatives = plan_alternatives(
+                {"operator": f"numpy_reference.{symbol}", "params": settings},
+                {"operator": f"n4m.roles.{symbol}", "params": settings},
+            )
+            yield Witness(
+                method, case, inputs, alternatives, seed, {"numpy": version("numpy")}
+            )
+
+
+def shared_witnesses(methods: list[str]):
+    for scenario in SCENARIOS[:2]:
+        design = generate(scenario)
+        for oracle in augmentation_cases(
+            design["x_train"].astype(np.float32).astype(np.float64)
+        ):
+            method = oracle.method
+            if methods and method not in methods:
+                continue
+            if method in PROFILES or oracle.target is not None:
+                continue
+            if oracle.external_reference and method not in methods:
+                continue
+            factory = roles.method_class(method)
+            case = f"{scenario.id}-augmentation-{oracle.variant}-seed{oracle.seed}"
+            if oracle.axis is not None:
+                axis, unit = oracle.axis, "nm"
+            elif factory(**oracle.params).input_requirements()["axis"] == "optional":
+                # These references work in band coordinates. A one-nm spacing
+                # is the same grid when the SDK forwards physical coordinates.
+                axis, unit = 950.0 + np.arange(scenario.features), "nm"
+            else:
+                axis, unit = np.linspace(4100.0, 6200.0, scenario.features), UNIT
+            inputs = augmentation_inputs(
+                case, {**design, "x_train": oracle.x}, axis, unit
+            )
+            selector = {
+                "params": oracle.params,
+                "shared_profile": [method, oracle.variant],
+            }
+            versions = (
+                SPLINE_REFERENCE_PACKAGES
+                if method == SPLINE_SMOOTHING
+                else {package: version(package) for package in oracle.packages}
+            )
+            reference_module = (
+                "scipy_reference" if "scipy" in versions else "numpy_reference"
+            )
+            alternatives = plan_alternatives(
+                {
+                    "operator": f"{reference_module}.{factory.__name__}",
+                    **selector,
+                    "reference_symbol": oracle.symbol,
+                },
+                {"operator": f"n4m.roles.{factory.__name__}", **selector},
+            )
+            yield Witness(
+                method,
+                case,
+                inputs,
+                alternatives,
+                oracle.seed,
+                versions,
+            )
+
+
+def collect_profiles(
+    output: Path, core_sdk: Path, node: str, *, shared: bool, methods: list[str]
+) -> int:
     native, sdk = runtime_versions(Path(library_path()).resolve())
     output.mkdir(parents=True, exist_ok=False)
-    for method, (symbol, params) in PROFILES.items():
-        template = {
-            "language": "Python",
-            "engine": "legacy",
-            "compute_dtype": "float64",
-            "pipeline": [
-                {
-                    "id": "sample-control",
-                    "operator": "sample_augmentation",
-                    "params": {
-                        "count": 1,
-                        "selection": "all",
-                        "variation_scope": "batch",
-                    },
-                },
-                {"id": "augmenter"},
-                {"id": "observer", "operator": CAPTURE},
-            ],
-        }
-        cases = []
-        for seed, scenario in zip((107, 619, 719), SCENARIOS[:3], strict=True):
-            design = generate(scenario)
-            case = f"{scenario.id}-augmentation-seed{seed}"
-            inputs = {
-                role: {
-                    "sample_ids": [
-                        f"{case}-{role}-{i + 1}"
-                        for i in range(len(design[f"x_{suffix}"]))
-                    ],
-                    "x": design[f"x_{suffix}"].astype(np.float32).tolist(),
-                    "y": design[f"y_{suffix}"][:, 0].astype(np.float32).tolist(),
-                    "x_dtype": "float32",
-                    "axis": np.linspace(4100.0, 6200.0, scenario.features).tolist(),
-                    "axis_unit": UNIT,
-                }
-                for role, suffix in (("fit", "train"), ("evaluate", "eval"))
-            }
+    cases = defaultdict(list)
+    observations = []
+    for witness in shared_witnesses(methods) if shared else starter_witnesses():
+        report = {"method": witness.method, "scenario": witness.scenario}
+        try:
             runs = []
-            for planned in recipe_alternatives(
-                template,
-                "augmenter",
-                [
-                    {
-                        "id": f"python-{role}",
-                        "role": role,
-                        "implementation": {
-                            "operator": f"{namespace}.{symbol}",
-                            "params": {**params, "seed": seed},
-                        },
-                    }
-                    for role, namespace in (
-                        ("reference", "numpy_reference"),
-                        ("binding", "n4m.roles"),
-                    )
-                ],
-            ):
+            for planned in witness.alternatives:
                 result, receipt, elapsed = sdk_augmentation(
-                    case, inputs, planned["recipe"]
+                    witness.scenario, witness.inputs, planned["recipe"]
                 )
-                runtime = {**sdk, **(native if planned["role"] == "binding" else {})}
+                versions = (
+                    native
+                    if planned["role"] == "binding"
+                    else witness.reference_versions
+                )
                 runs.append(
                     {
                         **planned,
                         "mode": "in-n4a",
                         "outputs": [result],
                         "runtime": {
-                            **sdk_run_runtime(runtime, receipt, elapsed),
-                            "seed": seed,
+                            **sdk_run_runtime({**sdk, **versions}, receipt, elapsed),
+                            "seed": witness.seed,
                         },
                     }
                 )
             reference, binding = (run["outputs"][0] for run in runs)
             check = compare_augmentation(
-                binding, reference, "Methods and independent NumPy PCG64 equation", 5e-7
+                binding,
+                reference,
+                "Methods and independent augmentation equation",
+                5e-7,
+                record_failure=True,
             )
-            cases.append(
-                {"id": case, "inputs": inputs, "runs": runs, "comparisons": [check]}
+            report.update(check)
+            cases[witness.method].append(
+                {
+                    "id": witness.scenario,
+                    "inputs": witness.inputs,
+                    "runs": runs,
+                    "comparisons": [check],
+                }
             )
+        except (ArithmeticError, RuntimeError, TypeError, ValueError) as error:
+            report.update(
+                status="execution_error", reason=f"{type(error).__name__}: {error}"
+            )
+        print(
+            f"{witness.method}/{witness.scenario}: {report['status']}",
+            file=sys.stderr,
+            flush=True,
+        )
+        observations.append(report)
+    for method, runs in cases.items():
         collect(
-            {"method_id": method, "cases": cases},
+            {"method_id": method, "cases": runs},
             "augmenter",
             output / method,
             core_sdk,
             node,
         )
+    if not observations:
+        raise ValueError(f"No augmentation witnesses for {methods!r}")
+    write_json(output / "augmentation-campaign.json", observations)
+    return int(any(row["status"] != "pass" for row in observations))
 
 
 def main() -> None:
@@ -344,7 +522,11 @@ def main() -> None:
     operation.add_argument("--replay", type=Path, action="append")
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
+    parser.add_argument("--shared-oracles", action="store_true")
+    parser.add_argument("--method", action="append", default=[])
     args = parser.parse_args()
+    if args.method and (not args.shared_oracles or args.replay):
+        parser.error("--method selects measurements from --shared-oracles")
     if args.replay:
         report = []
         for archive in args.replay:
@@ -368,7 +550,15 @@ def main() -> None:
             )
         print(json.dumps(report, indent=2))
     else:
-        collect_profiles(args.out, args.core_sdk, args.node)
+        raise SystemExit(
+            collect_profiles(
+                args.out,
+                args.core_sdk,
+                args.node,
+                shared=args.shared_oracles,
+                methods=args.method,
+            )
+        )
 
 
 if __name__ == "__main__":

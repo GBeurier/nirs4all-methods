@@ -42,6 +42,7 @@ def spectral_pair(directory, method, case, sdk, node):
         if generated:
             (step,) = (node for node in evidence["recipe"]["pipeline"] if node["id"] == "augmenter")
             operator = step["operator"]
+            symbol = step.get("reference_symbol", operator)
             fit = evidence["dataset"]["fit"]
             fit_ids = fit["sample_ids"]
             indices = output["origin_sample_indices"]
@@ -52,11 +53,11 @@ def spectral_pair(directory, method, case, sdk, node):
                     output["y"] != [fit["y"][index] for index in indices]):
                 raise ValueError(f"{method}/{identifier}: invalid calibration origins")
         else:
-            operator = evidence["recipe"]["pipeline"][0]["operator"]
+            operator = symbol = evidence["recipe"]["pipeline"][0]["operator"]
         runtime = evidence["run"]["runtime"]
         if generated and operator.startswith("numpy_reference."):
             module = "numpy"
-        elif operator == "nirs4all.operators.transforms.Resampler":
+        elif generated and operator.startswith("scipy_reference.") or operator == "nirs4all.operators.transforms.Resampler":
             module = "scipy"
         else:
             module = "numpy" if operator.endswith(" (NumPy)") else operator.split(".", 1)[0]
@@ -66,9 +67,13 @@ def spectral_pair(directory, method, case, sdk, node):
             package, version_key = REFERENCE_PACKAGES[module]
         else:
             package, version_key = "n4m (Python SDK)", "methods_version"
+        version = runtime[version_key]
+        if generated and role == "reference" and module == "scipy":
+            package = "NumPy and SciPy"
+            version = f"{runtime['numpy']} / {version}"
         operands[role] = {
-            "name": package, "symbol": operator,
-            "version": runtime[version_key], "language": "Python", "status": "measured",
+            "name": package, "symbol": symbol,
+            "version": version, "language": "Python", "status": "measured",
             "note": f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
         }
         records[role] = (evidence, output)
