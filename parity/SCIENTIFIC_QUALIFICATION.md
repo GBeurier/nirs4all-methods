@@ -99,8 +99,10 @@ SDK. Model-free transform replay in the DAG SDK and adapters for the rest
 of the catalog still need qualification.
 
 The Python SDK regression campaign runs PLS, PCR, Ridge and SimplePLS from
-matched recipes. Use an installed Python SDK, the Methods binding and its
-matching native library, and the Core SDK module for archive storage.
+matched recipes. Use `--profile latent` for RidgePLS, locally weighted PLS,
+Gaussian process PLS and final-window RecursivePLS. Use an installed Python
+SDK, the Methods binding and its matching native library, and the Core SDK
+module for archive storage.
 
 ```sh
 python -m benchmarks.cross_binding.run_prediction_qualification \
@@ -117,12 +119,31 @@ joined by held-out sample ID. The SDK receipt records the reference and binding
 versions, numerical runtime and tested scenario. The archives contain the
 dataset, recipe, execution receipt and prediction results.
 
+Run the same pipeline structure for preprocessing with `--profile scaling`
+or `--profile spectral`. Both alternatives receive the same input values and
+the observer records the complete held-out spectrum, sample IDs and axis.
+Gaussian and Savitzky–Golay cover padding modes and derivative settings.
+The gradient and Norris–Williams profiles exercise several step sizes,
+and the scaling profiles use tall, wide and square matrices. The transform
+receipt compares the stored SDK outputs at the recorded precision. It also
+records the elapsed SDK call when available, including scheduling and output
+capture.
+
+```sh
+python -m benchmarks.cross_binding.run_transform_qualification --profile spectral \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --out /tmp/qualification-python-spectra
+python -m benchmarks.cross_binding.run_transform_qualification \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --replay "$PYTHON_RESULT"
+```
+
 When a documentation build includes the relevant browser receipts, open the
 method's n4a view to inspect its predictions, residuals and RMSE. The replay
 page can refit the saved JavaScript recipe on the test data or a local JSON
 input with separate fit and evaluation partitions. A local upload produces
 measurements on that input. Archived reference comparisons pair results from
-the same saved dataset by evaluation sample ID.
+the same saved dataset by evaluation sample ID. Spectral runs show an overlay
+for a selected sample, the maximum difference across the whole evaluation
+partition, and both archived results.
 
 ## Reproduce the verifications
 
