@@ -11,30 +11,52 @@ BUILD_LABELS = {"dev-release": "Portable", "blas-on": "BLAS", "omp-on": "OpenMP"
                 "blas-omp": "BLAS + OpenMP"}
 
 
+def _implementation_type(key, operand):
+    if key == "native_c_abi" or operand.get("kind") == "native":
+        return "build"
+    if key == "registry_pls4all" or operand.get("kind") in {"binding", "pls4all_binding"}:
+        return "binding"
+    return None
+
+
 def _operand(key, data):
     versions = data.get("versions", {})
-    native = key == "registry_pls4all"
+    implementation = _implementation_type(key, data)
     backend = key.removeprefix("ref_")
     package_key = backend.removeprefix("r_").removeprefix("python_").lower()
     package = next((name for name in versions if name.lower() == package_key), None)
-    if native:
+    if key == "registry_pls4all":
         name = "Methods · " + data["build_slot"]
         version = versions.get("pls4all") or versions.get("libn4m") or data.get("version")
     else:
         name = versions.get("reference_library") or data.get("library") or package or backend
-        version = data.get("version") or (versions.get(package) if package else None)
+        version = (data.get("version") or data.get("library_version") or versions.get("libn4m")
+                   or data.get("native_version") or (versions.get(package) if package else None))
+    if data.get("linkage"):
+        name += f' ({data["linkage"]})'
     record = {"name": name, "language": data.get("language", "Unrecorded"), "version": version, "status": data["status"]}
     notes = [versions.get("reference_profile"), versions.get("runtime"), data.get("reason")]
-    if native:
-        notes.append(f"Registry binding · requested threads {data['requested_threads']}")
+    if implementation:
+        record["implementationType"] = implementation
+        if key == "registry_pls4all":
+            notes.append(f"Registry binding · requested threads {data['requested_threads']}")
+        else:
+            notes.extend([data.get("fit_symbol"), data.get("predict_symbol")])
+            if data.get("language_version"):
+                notes.append(f'{record["language"]} {data["language_version"]}')
+            if data.get("effective_threads") is not None:
+                notes.append(f'Context threads {data["effective_threads"]}')
     timing = data.get("timing")
     if timing:
         if timing["unit"] != "ms":
             raise ValueError(f"Unknown timing unit for {key}")
         record.update(milliseconds=timing["value"], statistic=timing["statistic"], samples=timing["sample_count"])
         notes.append(timing["scope"])
-        if timing["warmup_included"]:
+        if timing.get("warmup_included"):
             notes.append("warm-up included")
+    score = data.get("score")
+    if score and score.get("value") is not None:
+        record["score"] = {"value": score["value"], "metric": f'{score["metric"]} ({score["unit"]})'}
     record["note"] = " · ".join(filter(None, notes))
     return record
 
@@ -46,12 +68,13 @@ def _active_reference(cell, native_key):
         if edge["left"] == native_key and edge["right"] is not None
         and check_outcome(edge["status"]) in {"pass", "fail"}
         and cell["operands"][edge["right"]]["status"] == "measured"
+        and not _implementation_type(edge["right"], cell["operands"][edge["right"]])
         and not is_owner_reference(edge["right"], cell["operands"][edge["right"]].get("library"),
                                    cell["operands"][edge["right"]].get("versions", {}).get("reference_library"))
     ]
     if canonical in candidates:
         return canonical
-    return next(iter(candidates), None)
+    return None if native_key == "native_c_abi" else next(iter(candidates), None)
 
 
 def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_reference=None):
@@ -77,14 +100,14 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
             methods[method["id"]] = method
         case = cell["scenario"]
         measurements = {k: _operand(k, data) for k, data in cell["operands"].items()}
-        native_key = "registry_pls4all"
+        standalone = "native_c_abi" in measurements
+        native_key = "native_c_abi" if standalone else "registry_pls4all"
         canonical = _active_reference(cell, native_key)
         former = cell.get("canonical_reference")
         if former and former != canonical and former in measurements:
             measurements[former]["note"] += " · Recorded reference is not qualified as a comparison basis for this scenario."
         native = measurements.get(native_key)
-        if native:
-            native["implementationType"] = "binding"
+        if native and not standalone:
             native["primaryBinding"] = True
         diagnostic = former if not canonical and former in measurements and not is_owner_reference(
             former, measurements[former]["name"],
@@ -100,6 +123,9 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
             if right == canonical and canonical and comp["left"] != canonical:
                 row["referenceCheck"] = check_outcome(comp["status"])
                 field = "referenceDelta"
+            elif standalone and right == native_key and comp["left"] != native_key:
+                row["nativeCheck"] = check_outcome(comp["status"])
+                field = "nativeDelta"
             elif diagnostic and right == diagnostic and comp["status"] == "related_comparison":
                 row["diagnosticCheck"] = "informational"
                 field = "diagnosticDelta"
@@ -110,7 +136,7 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
                 if comp.get("direction") == "higher_is_better":
                     metric += " (higher is better)"
                 row[field] = {"value": comp["value"], "metric": metric}
-                if field == "referenceDelta" and row["referenceCheck"] in {"pass", "fail"}:
+                if field != "diagnosticDelta" and check_outcome(comp["status"]) in {"pass", "fail"}:
                     row[field].update(
                         tolerance=comp.get("tolerance"),
                         acceptance="minimum" if comp.get("direction") == "higher_is_better" else "maximum",
@@ -126,12 +152,12 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
             if sum(value == name for value in names.values()) > 1:
                 measurements[operand]["name"] = f"{name} ({operand.removeprefix('ref_')})"
         libraries = []
-        variants = [native] if native else []
+        variants = [native] if native and not standalone else []
         for operand, record in measurements.items():
             if operand in (canonical, native_key):
                 continue
-            if is_owner_reference(operand, record["name"]):
-                record["implementationType"] = "binding"
+            if "implementationType" in record or is_owner_reference(operand, record["name"]):
+                record.setdefault("implementationType", "binding")
                 variants.append(record)
             else:
                 libraries.append(record)
@@ -154,11 +180,16 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
             "thirdPartyPairs": [{**pair, "left": measurements[pair["left"]]["name"], "right": measurements[pair["right"]]["name"]}
                                 for pair in pairs if not any(is_owner_reference(pair[side], measurements[pair[side]]["name"])
                                                              for side in ("left", "right"))],
-            "basisNote": "This registry run used the Methods Python binding." if native else "Methods measurement missing."
+            "basisNote": ("Each operand uses the recorded calibration and held-out prediction rows." if standalone
+                          else "This registry run used the Methods Python binding." if native
+                          else "Methods measurement missing.")
         }
+        if standalone:
+            scenario["native"] = native
         # A combined catalog method may have multiple numerical profiles. Let
         # an explicitly chosen held-out reference lead without hiding the rest.
-        if (featured_reference and canonical == featured_reference and cell["status"] == "pass"
+        featured = canonical and (canonical == featured_reference or (standalone and featured_reference))
+        if (featured and cell["status"] == "pass"
                 and method["id"] not in featured_methods):
             method["scenarios"].insert(0, scenario)
             featured_methods.add(method["id"])
@@ -168,7 +199,7 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
 
 
 def add_registry_variants(view, evidence):
-    """Show exact inputs through the four native CPU builds and recorded thread counts."""
+    """Show exact inputs through the Python binding over the four CPU builds."""
     methods = {method["id"]: method for method in view["methods"]}
     for cell in evidence["cells"]:
         method = methods.get(cell["catalog_id"])
@@ -177,9 +208,10 @@ def add_registry_variants(view, evidence):
         measurements = {}
         for key, operand in cell["operands"].items():
             build, threads = key.split("@", 1)
-            label = f"Methods {BUILD_LABELS[build]} · {threads} thread" + ("" if threads == "1" else "s")
-            row = _operand("registry_pls4all", operand) if operand.get("build_slot") else {"status": operand["status"]}
-            measurements[key] = {**row, "name": label, "language": "C++", "implementationType": "build"}
+            label = f"Methods Python · {BUILD_LABELS[build]} · {threads} thread" + ("" if threads == "1" else "s")
+            row = (_operand("registry_pls4all", operand) if operand.get("build_slot")
+                   else {"status": operand["status"], "language": "Python"})
+            measurements[key] = {**row, "name": label, "implementationType": "build"}
         reference = cell["canonical_reference_operand"]
         edges = cell["canonical_reference_comparisons"] if reference else cell["same_input_native_build_parity"]
         field = "reference" if reference else "native"

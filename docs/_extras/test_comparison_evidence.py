@@ -353,6 +353,86 @@ def test_mb_pls_features_the_successful_r_holdout_and_keeps_other_profiles():
     assert scenarios[0]["reference"]["name"] == "multiblock"
 
 
+
+def test_mb_pls_projects_same_input_native_bindings_scores_and_third_party_pairs(tmp_path):
+    import numpy as np
+
+    from comparison_registry import add_registry_evidence
+    from benchmarks.cross_binding.qualify_predict import store_array
+
+    methods = ["models.multiblock.mb_pls", "models.multiblock.mb_pls_standardized_simpls"]
+    view = {"methods": [{"id": method, "scenarios": [{"id": "registry"}]} for method in methods],
+            "scenarioCount": 2}
+    outputs = {"native_c_abi": [1.0, 3.0], "native_blas": [1.0, 3.0], "rust_dynamic": [1.0, 3.0],
+               "js_wasm": [1.0, 3.0], "ref_python_numpy": [1.0, 3.0], "ref_r_multiblock": [1.0, 3.1]}
+    roles = {
+        "native_c_abi": {"library": "libn4m portable", "language": "C++", "kind": "native"},
+        "native_blas": {"library": "libn4m BLAS", "language": "C++", "kind": "native"},
+        "rust_dynamic": {"library": "n4m", "language": "Rust", "kind": "pls4all_binding", "linkage": "dynamic"},
+        "js_wasm": {"library": "@nirs4all/methods", "language": "JS/WASM", "kind": "pls4all_binding"},
+        "ref_python_numpy": {"library": "NumPy", "language": "Python", "kind": "external"},
+        "ref_r_multiblock": {"library": "multiblock", "language": "R", "kind": "external"},
+    }
+    inputs = []
+    for method, canonical in zip(methods, ["ref_python_numpy", "ref_r_multiblock"], strict=True):
+        operands = {
+            key: {**role, "status": "measured", "version": "1.2.3",
+                  "output": store_array(tmp_path, np.array(outputs[key])[:, None]),
+                  "score": {"value": 0.25, "metric": "heldout_rmse", "unit": "synthetic target units"}}
+            for key, role in roles.items()
+        }
+        operands["rust_dynamic"]["predict_symbol"] = "n4m_estimator_predict"
+        measured_keys = ["native_c_abi", "native_blas", "rust_dynamic", "js_wasm"]
+        references = [{"left": key, "right": canonical, "status": "pass", "value": 1e-14,
+                        "metric": "rmse_rel", "tolerance": 1e-8} for key in measured_keys[:-1]]
+        controls = [{"left": key, "right": "native_c_abi", "status": "pass", "value": 0.0,
+                      "metric": "rmse_rel", "tolerance": 1e-8} for key in measured_keys[1:]]
+        inputs.append({"method": method.rsplit(".", 1)[-1], "catalog_id": method, "operation": "fit_predict",
+                       "canonical_reference": canonical, "scenario": {"id": "held-out", "rows": 80,
+                                                                      "features": 61, "seed": 612},
+                       "status": "pass", "operands": operands, "comparisons": references + controls})
+
+    add_registry_evidence(view, {"schema_version": 1, "cells": inputs}, tmp_path,
+                          featured_reference="ref_r_multiblock")
+    assert view["scenarioCount"] == 4
+    for method, expected in zip(view["methods"], ["NumPy", "multiblock"], strict=True):
+        scenario, legacy = method["scenarios"]
+        assert legacy["id"] == "registry"
+        assert scenario["id"] == "held-out"
+        assert scenario["native"]["name"] == "libn4m portable"
+        assert scenario["native"]["referenceDelta"]["value"] == 1e-14
+        assert scenario["reference"]["name"] == expected
+        assert scenario["reference"]["score"]["value"] == 0.25
+        variants = scenario["variants"]
+        assert [row["implementationType"] for row in variants] == ["build", "binding", "binding"]
+        assert [row["language"] for row in variants] == ["C++", "Rust", "JS/WASM"]
+        assert variants[1]["name"] == "n4m (dynamic)"
+        assert "n4m_estimator_predict" in variants[1]["note"]
+        assert variants[1]["referenceCheck"] == "pass"
+        assert variants[1]["nativeDelta"]["value"] == 0.0
+        assert "referenceDelta" not in variants[2]  # No measured edge to the reference.
+        assert len(scenario["libraries"]) == 1
+        assert {(p["left"], p["right"]) for p in scenario["thirdPartyPairs"]} == {
+            ("NumPy", "multiblock"), ("multiblock", "NumPy"),
+        }
+
+
+def test_registry_cpu_builds_keep_the_python_binding_label():
+    from comparison_registry import add_registry_variants
+
+    method = {"id": "example", "scenarios": []}
+    view = {"methods": [method], "scenarioCount": 0}
+    portable = {"language": "Python", "build_slot": "dev-release", "requested_threads": 1, "status": "measured"}
+    operands = {"dev-release@1": portable, "blas-on@1": {**portable, "build_slot": "blas-on"}}
+    cell = {"catalog_id": "example", "method": "test", "canonical_reference_operand": None,
+            "same_input_native_build_parity": [], "status": "pass", "operands": operands,
+            "scenario": {"id": "fixed", "rows": 42, "features": 13}}
+    add_registry_variants(view, {"native_baseline": "dev-release@1", "cells": [cell]})
+    scenario = method["scenarios"][0]
+    assert scenario["native"]["language"] == "Python"
+    assert scenario["native"]["name"] == "Methods Python · Portable · 1 thread"
+    assert scenario["variants"][0]["language"] == "Python"
+
 def test_timing_provenance_requires_local_or_labeled_historical_hardware(monkeypatch):
     from comparison_hardware import timing_hardware
 
