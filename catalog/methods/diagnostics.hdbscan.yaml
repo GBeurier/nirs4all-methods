@@ -45,7 +45,11 @@ bench:
 feature_flags: []
 vendored_licenses:
   - "scikit-learn-hdbscan (BSD-3-Clause)"
-bindings: {}
+bindings:
+  python:
+    module: "n4m.metrics.diagnostics"
+    class: "hdbscan"
+    legacy_aliases: []
 publications: []
 notes: "Euclidean HDBSCAN* ported from scikit-learn 1.9.1 sklearn.cluster.HDBSCAN, with GLOSH outlier scores and cluster persistence from scikit-learn-contrib/hdbscan 0.8.44 (BSD-3-Clause, cpp/src/core/clustering/_vendored). Reference gate: parity/generators/hdbscan_v1.py -> parity/fixtures/hdbscan_v1.json, cpp/tests/test_hdbscan.cpp; reuse assessment in docs/dev/hdbscan.md."
 c_surface:
