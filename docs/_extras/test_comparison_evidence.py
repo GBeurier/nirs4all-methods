@@ -43,7 +43,14 @@ def test_sibling_receipts_must_match_revision(tmp_path: Path):
 def test_live_scientific_comparison_keeps_axis_separate():
     from comparison_families import add_family_evidence
     view = {"methods": [{"id": "test", "scenarios": []}], "scenarioCount": 0}
-    compare = {"left": "python_roles", "rtol": 1e-8, "atol": 0, "max_absolute_delta": 0.0, "status": "pass"}
+    compare = {
+        "left": "python_roles",
+        "right": "r_stats",
+        "rtol": 1e-8,
+        "atol": 0,
+        "max_absolute_delta": 0.0,
+        "status": "pass",
+    }
     cell = {"method": "test", "scenario": {"id": "case", "inputs": {"X": {"shape": [2, 5]}}},
             "canonical_reference": "r_stats",
             "operands": {"r_stats": {"symbol": "photobiology::A2T", "status": "measured",
