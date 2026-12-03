@@ -1,0 +1,460 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""SDK profiles for diagnostics outside the generic live diagnostic campaign."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from dataclasses import dataclass
+from functools import lru_cache
+from struct import pack
+
+import numpy as np
+
+from benchmarks.cross_binding.diagnostics_live_evidence import PINS
+from benchmarks.cross_binding.hdbscan_reference_evidence import (
+    FIXTURE,
+    FLOAT_FIELDS,
+    TREE_FIELDS,
+    decode,
+    reference_pins,
+)
+from benchmarks.cross_binding.hdbscan_reference_evidence import (
+    compare as compare_hdbscan,
+)
+from benchmarks.cross_binding.qualify_predict import REPO
+
+HDBSCAN = "diagnostics.hdbscan"
+SHAP = "diagnostics.explain.model_agnostic"
+NORMALIZE = "model_selection.normalize_loss"
+QUANTILES = "utilities.finite_column_quantiles"
+SIGNAL = "utilities.signal_type_detector"
+INTEGER_FIELDS = {
+    "finite_counts",
+    "labels",
+    "signal_type",
+    "status",
+    *TREE_FIELDS,
+}
+
+
+@dataclass(frozen=True)
+class Profile:
+    method: str
+    label: str
+    inputs: dict
+    parameters: dict
+    implementation: str
+    reference_versions: dict
+    tolerance: dict
+
+
+def profile(
+    method,
+    label,
+    inputs,
+    parameters,
+    implementation,
+    *,
+    atol=0.0,
+    fields=None,
+    packages=("numpy",),
+):
+    tolerance = {"rtol": 0.0, "atol": atol}
+    if fields:
+        tolerance["field_overrides"] = {
+            name: {"rtol": 0.0, "atol": value} for name, value in fields.items()
+        }
+    return Profile(
+        method,
+        label,
+        inputs,
+        parameters,
+        implementation,
+        reference_pins()
+        if method == HDBSCAN
+        else {name: PINS[name] for name in packages},
+        tolerance,
+    )
+
+
+def cases():
+    fixture = json.loads(
+        (REPO / "parity/fixtures/diagnostic_statistics_v1.json").read_bytes()
+    )["normalize_loss"]
+    for label, losses, baselines, invalid in (
+        ("exact-ratios", fixture["losses"], fixture["baselines"], False),
+        ("zero-baseline", [1.0], [0.0], True),
+        ("overflowing-quotient", [1e308], [1e-308], True),
+        ("negative-loss", [-1.0], [1.0], True),
+    ):
+        yield profile(
+            NORMALIZE,
+            label,
+            {
+                "X": np.asarray(losses, dtype=float),
+                "baselines": np.asarray(baselines, dtype=float),
+            },
+            {"invalid": invalid},
+            "Independent positive baseline division and domain checks",
+        )
+    probabilities = [0.1, 0.5, 0.9, 0.0, 1.0, 0.5]
+    huge = np.finfo(float).max
+    for label, x, probability in (
+        (
+            "finite-and-missing",
+            [
+                [3, 7, np.nan, np.inf],
+                [1, np.inf, np.nan, 2],
+                [4, -np.inf, np.inf, np.nan],
+                [2, np.nan, -np.inf, 6],
+            ],
+            probabilities,
+        ),
+        ("singleton", [[9, np.nan]], probabilities),
+        ("extreme-endpoints", [[-huge], [huge]], [1.0, 0.0]),
+    ):
+        yield profile(
+            QUANTILES,
+            label,
+            {"X": np.asarray(x, dtype=float)},
+            {"probabilities": probability},
+            "NumPy finite-only Type-7 quantiles and exact endpoints",
+            atol=1e-12,
+        )
+    for label, x, threshold, kind, confidence in (
+        ("fraction-suppressed", [[0.2, 0.4, 0.5], [0.2, 0.4, np.nan]], 0.6, 0, 1 / 2.5),
+        ("fraction", [[0.2, 0.4, 0.5], [0.2, 0.4, np.nan]], 0.3, 2, 1 / 2.5),
+        ("percent", [[20, 40, 50], [20, 40, 50]], 0.6, 3, 1 / 1.6),
+        ("absorbance", [[-0.1, 0.6, 1.5], [0.0, np.nan, 1.4]], 0.95, 1, 1.0),
+        ("centered", [[-2, 1, 1], [-3, 0, 3]], 0.95, 0, 0.9),
+        ("all-missing", [[np.nan, np.nan]], 0.7, 0, 0.0),
+        ("water-band-peak", [], 0.3, 2, 0.98 / 2.52),
+        ("water-band-dip", [], 0.3, 2, 1.04 / 1.66),
+    ):
+        extra = {}
+        if label.startswith("water-band-"):
+            axis = 1400 + 5.0 * np.arange(21)
+            x = np.full((2, len(axis)), 0.4)
+            x[:, 10] = 0.5 if label == "water-band-peak" else 0.2
+            extra["axis"] = axis
+        yield profile(
+            SIGNAL,
+            label,
+            {"X": np.asarray(x, dtype=float), **extra},
+            {
+                "confidence_threshold": threshold,
+                "expected_type": kind,
+                "expected_confidence": confidence,
+            },
+            "Closed-form score, confidence and threshold equations",
+            atol=1e-12,
+        )
+    for mode in ("exact_shap", "kernel_shap"):
+        yield profile(
+            SHAP,
+            f"three-feature-{mode}",
+            {
+                "X": np.array([[1.5, -2.0, 0.5], [0.25, 3.0, -1.0]]),
+                "background": np.array([[0.5, 1.0, 0.0], [-1.0, 0.5, 2.0]]),
+            },
+            {"method": mode, "model": "three-feature"},
+            "Analytic Shapley values for the three-feature empirical-background interaction",
+            atol=1e-12,
+            fields={"attributions": 1e-8} if mode == "kernel_shap" else None,
+        )
+    rng = np.random.default_rng(4)
+    background, queries = rng.normal(size=(5, 5)), rng.normal(size=(3, 5))
+    for mode in ("exact_shap", "kernel_shap"):
+        yield profile(
+            SHAP,
+            f"nonlinear-{mode}",
+            {"X": queries, "background": background},
+            {"method": mode, "model": "nonlinear"},
+            "SHAP ExactExplainer on the empirical background",
+            atol=1e-10,
+            fields={"attributions": 1e-8} if mode == "kernel_shap" else None,
+            packages=("shap", "numpy"),
+        )
+    yield profile(
+        SHAP,
+        "nonlinear-sampled-permutation",
+        {"X": queries, "background": background},
+        {
+            "method": "permutation_shap",
+            "model": "nonlinear",
+            "n_permutations": 200,
+            "seed": 1,
+        },
+        "SHAP ExactExplainer on the empirical background",
+        atol=1e-10,
+        packages=("shap", "numpy"),
+    )
+    rng = np.random.default_rng(2)
+    x = rng.normal(size=(40, 7))
+    yield profile(
+        SHAP,
+        "additive-permutation",
+        {
+            "X": x[30:34],
+            "background": x[:20],
+            "train_x": x,
+            "train_y": x @ rng.normal(size=7),
+        },
+        {
+            "method": "permutation_shap",
+            "model": "ridge",
+            "n_permutations": 20,
+            "seed": 0,
+        },
+        "SHAP PermutationExplainer on the same additive Ridge predictor",
+        atol=1e-9,
+        packages=("shap", "scikit-learn", "numpy"),
+    )
+    for case in json.loads(FIXTURE.read_bytes())["cases"]:
+        x = decode(case["input_hex"]).reshape(case["rows"], case["cols"])
+        yield profile(
+            HDBSCAN,
+            case["name"],
+            {"X": x},
+            case["params"],
+            "scikit-learn stable minimum spanning tree and hdbscan condensed tree",
+        )
+
+
+@lru_cache(maxsize=1)
+def profiles() -> dict[tuple[str, str], Profile]:
+    return {(case.method, case.label): case for case in cases()}
+
+
+def shap_outputs(profile: Profile, data: dict, reference: bool) -> dict:
+    from n4m.explain import explain
+
+    kind = profile.parameters["model"]
+    x, background = data["X"], data["background"]
+
+    def simple(rows):
+        return rows[:, 0] * rows[:, 1] + 2.0 * rows[:, 2]
+
+    def nonlinear(rows):
+        return (
+            rows[:, 0] * rows[:, 1] + np.sin(rows[:, 2]) * rows[:, 3] + rows[:, 4] ** 2
+        )
+
+    if kind == "ridge":
+        from sklearn.linear_model import Ridge
+
+        predictor = Ridge(alpha=1.0).fit(data["train_x"], data["train_y"]).predict
+    else:
+        predictor = simple if kind == "three-feature" else nonlinear
+    sampled = kind == "nonlinear" and profile.parameters["method"] == "permutation_shap"
+    if not reference:
+        opts = {
+            key: value for key, value in profile.parameters.items() if key != "model"
+        }
+        actual = explain(predictor, x, background=background, **opts)
+        if opts["method"] in {"exact_shap", "kernel_shap"} and (
+            actual.exactness != "exact"
+            or not actual.additive
+            or actual.std_error is not None
+        ):
+            raise ValueError(
+                "Fully enumerated explanation did not report exact additive output"
+            )
+        fields = {
+            "attributions": actual.attributions[:, :, 0],
+            "expected": actual.expected[:, 0],
+            "predictions": actual.predictions[:, 0],
+        }
+        if sampled:
+            fields["attribution_standard_error"] = actual.std_error[:, :, 0]
+        return fields
+    if kind == "three-feature":
+        delta = x[:, None, :] - background[None, :, :]
+        total = x[:, None, :] + background[None, :, :]
+        contributions = np.column_stack(
+            (
+                (0.5 * delta[:, :, 0] * total[:, :, 1]).mean(axis=1),
+                (0.5 * delta[:, :, 1] * total[:, :, 0]).mean(axis=1),
+                2 * delta[:, :, 2].mean(axis=1),
+            )
+        )
+        expected = np.full(len(x), predictor(background).mean())
+    else:
+        import shap
+
+        masker = shap.maskers.Independent(background, max_samples=len(background))
+        if kind == "ridge":
+            result = shap.PermutationExplainer(predictor, masker, seed=0)(
+                x, max_evals=20 * (2 * x.shape[1] + 1)
+            )
+        else:
+            result = shap.ExactExplainer(predictor, masker)(x)
+        contributions, expected = result.values, result.base_values
+    fields = {
+        "attributions": contributions,
+        "expected": expected,
+        "predictions": predictor(x),
+    }
+    if sampled:
+        fields["attribution_standard_error"] = np.zeros_like(contributions)
+    return fields
+
+
+HDBSCAN_REFERENCE = """
+import importlib.metadata
+import json
+import sys
+
+pinned = json.loads(sys.argv[1])
+installed = {name: importlib.metadata.version(name) for name in pinned}
+if installed != pinned:
+    raise SystemExit(f"HDBSCAN reference versions differ: {installed}")
+import numpy as np
+from parity.generators.hdbscan_v1 import reference
+payload = json.load(sys.stdin)
+params = payload["params"]
+result = reference(np.asarray(payload["x"], dtype=float), params["min_cluster_size"],
+                   params["min_samples"], "leaf" if params["selection_method"] else "eom",
+                   bool(params["allow_single_cluster"]))
+print(json.dumps(result, allow_nan=False))
+"""
+
+
+def hdbscan_outputs(profile: Profile, x: np.ndarray, reference: bool) -> dict:
+    from n4m.metrics.diagnostics import hdbscan
+
+    params = profile.parameters
+    if reference:
+        runtime = os.environ.get("N4M_HDBSCAN_REFERENCE_DIR")
+        if runtime is None:
+            raise ValueError(
+                "Set N4M_HDBSCAN_REFERENCE_DIR to the pinned reference environment"
+            )
+        raw = json.loads(
+            subprocess.check_output(
+                [
+                    sys.executable,
+                    "-c",
+                    HDBSCAN_REFERENCE,
+                    json.dumps(profile.reference_versions),
+                ],
+                input=json.dumps({"x": x.tolist(), "params": params}),
+                text=True,
+                timeout=60,
+                cwd=REPO,
+                env={**os.environ, "PYTHONPATH": str(runtime)},
+            )
+        )
+        return {
+            **{
+                name: np.asarray(raw[name], dtype=np.int64)
+                for name in ("labels", *TREE_FIELDS)
+            },
+            **{name: decode(raw[f"{name}_hex"]) for name in FLOAT_FIELDS},
+        }
+    result = hdbscan(
+        x,
+        params["min_cluster_size"],
+        params["min_samples"],
+        selection="leaf" if params["selection_method"] else "eom",
+        allow_single_cluster=bool(params["allow_single_cluster"]),
+    )
+    return {
+        **{
+            name: getattr(result, name)
+            for name in ("labels", "membership", "outlier_scores", "persistence")
+        },
+        **{f"tree_{name}": getattr(result.tree, name) for name in result.tree._fields},
+    }
+
+
+def hdbscan_checks(left: dict, right: dict) -> list[dict]:
+    def record(values: dict, expected: bool) -> dict:
+        labels = values["labels"]
+        sizes = np.bincount(labels[labels >= 0]).tolist()
+        suffix = "_hex" if expected else ""
+        return {
+            "labels": labels.tolist(),
+            "cluster_sizes": sizes,
+            "n_clusters": len(sizes),
+            "rows": len(labels),
+            **{name: values[name].tolist() for name in TREE_FIELDS},
+            **{
+                name + suffix: [pack(">d", value).hex() for value in values[name]]
+                for name in FLOAT_FIELDS
+            },
+        }
+
+    return [
+        {
+            "field": edge["metric"],
+            "metric": "hdbscan_structural_or_scaled_error",
+            "atol": edge["tolerance"],
+            "rtol": 0.0,
+            "max_absolute_error": edge["value"],
+            "status": edge["status"],
+        }
+        for edge in compare_hdbscan(record(left, False), record(right, True))
+    ]
+
+
+def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
+    from n4m import roles
+    from n4m._errors import N4MError
+    from n4m.component_analysis import normalize_loss
+
+    if data.keys() != profile.inputs.keys():
+        raise ValueError(f"{profile.method}: direct profile input fields differ")
+    for name, expected in profile.inputs.items():
+        np.testing.assert_array_equal(data[name], expected, err_msg=name)
+    params = profile.parameters
+    x = data["X"]
+    if profile.method == SHAP:
+        return shap_outputs(profile, data, reference)
+    if profile.method == HDBSCAN:
+        return hdbscan_outputs(profile, x, reference)
+    if profile.method == SIGNAL:
+        if reference:
+            return {
+                "signal_type": params["expected_type"],
+                "confidence": params["expected_confidence"],
+            }
+        result = roles.SignalTypeDetector(
+            confidence_threshold=params["confidence_threshold"]
+        ).run(x, **({"axis": data["axis"]} if "axis" in data else {}))
+        return {key: result[key] for key in ("signal_type", "confidence")}
+    if profile.method == QUANTILES:
+        probabilities = params["probabilities"]
+        if not reference:
+            result = roles.FiniteColumnQuantiles(probabilities=probabilities).run(x)
+            return {key: result[key] for key in ("quantiles", "finite_counts")}
+        quantiles = np.full((len(probabilities), x.shape[1]), np.nan)
+        for column, band in enumerate(x.T):
+            valid = band[np.isfinite(band)]
+            if len(valid):
+                quantiles[:, column] = [
+                    valid.min()
+                    if q == 0
+                    else valid.max()
+                    if q == 1
+                    else np.quantile(valid, q, method="linear")
+                    for q in probabilities
+                ]
+        return {"quantiles": quantiles, "finite_counts": np.isfinite(x).sum(axis=0)}
+    if profile.method == NORMALIZE:
+        if reference:
+            return (
+                {"status": 1}
+                if params["invalid"]
+                else {"loss_ratios": x / data["baselines"]}
+            )
+        try:
+            return {"loss_ratios": normalize_loss(x, data["baselines"])}
+        except N4MError as error:
+            if not params["invalid"]:
+                raise
+            return {"status": error.status}
+    raise ValueError(f"Unknown SDK diagnostic {profile.method}")

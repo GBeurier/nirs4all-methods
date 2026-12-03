@@ -505,6 +505,11 @@ def classification_pair(directory, method, case, sdk, node):
 
 
 DIAGNOSTIC_METHOD_NAMES = {
+    "diagnostics.explain.model_agnostic": "Model-agnostic explanations",
+    "diagnostics.hdbscan": "HDBSCAN",
+    "model_selection.normalize_loss": "Loss normalization",
+    "utilities.finite_column_quantiles": "Finite column quantiles",
+    "utilities.signal_type_detector": "Signal type detector",
     "diagnostics.explain.tree_shap": "TreeSHAP",
     "diagnostics.preflight_qualification": "Preflight qualification",
     "model_selection.fanova": "Functional ANOVA",

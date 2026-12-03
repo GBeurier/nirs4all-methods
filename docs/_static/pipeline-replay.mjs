@@ -353,7 +353,7 @@ async function startDiagnosticTable(entry) {
   const table = document.createElement("table");
   table.className = "docutils align-default";
   const head = table.createTHead().insertRow();
-  for (const title of ["Field", "Maximum absolute difference", "Tolerance (abs / rel)", "Verdict"]) {
+  for (const title of ["Field", "Measured difference", "Tolerance (abs / rel)", "Verdict"]) {
     const cell = document.createElement("th");
     cell.scope = "col";
     cell.textContent = title;
@@ -386,7 +386,9 @@ async function startDiagnosticTable(entry) {
       "The archived diagnostics differ from the verified comparison.");
       const rows = current.diagnosticFields.map(field => {
         const row = document.createElement("tr");
-        const tolerance = `${field.atol.toPrecision(3)} / ${field.rtol.toPrecision(3)}`;
+        const tolerance = field.standard_error_multiplier === undefined
+          ? `${field.atol.toPrecision(3)} / ${field.rtol.toPrecision(3)}`
+          : `${field.standard_error_multiplier} × standard error + ${field.atol.toPrecision(3)}`;
         for (const value of [field.field.replaceAll("_", " "), field.max_absolute_error.toPrecision(4),
           tolerance, field.status === "pass" ? "Pass" : "Divergence"]) {
           row.insertCell().textContent = value;

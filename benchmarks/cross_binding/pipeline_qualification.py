@@ -114,7 +114,7 @@ def diagnostic_fields(output: dict) -> dict:
                 or any(value is None for value in values) and dtype.kind != "f"):
             raise ValueError(f"{name}: invalid diagnostic tensor")
         array = np.asarray(values, dtype=dtype).reshape(shape)
-        if np.isinf(array).any():
+        if np.isinf(array).any() and output["operation"] != "diagnostics.hdbscan":
             raise ValueError(f"{name}: infinite diagnostic value")
         fields[name] = array
     return fields
@@ -134,11 +134,24 @@ def compare_diagnostic_outputs(left: dict, right: dict) -> list[dict]:
     tolerance = left.get("comparison_tolerance")
     if tolerance != right.get("comparison_tolerance"):
         raise ValueError("Compared diagnostics have different tolerances")
-    if tolerance is None:
+    if left["operation"] == "diagnostics.hdbscan":
+        from benchmarks.cross_binding.sdk_diagnostic_supplements import hdbscan_checks
+
+        edges = hdbscan_checks(actual, reference)
+    elif tolerance is None:
         edges = compare(left["operation"], actual, reference)
     else:
         import numpy as np
 
+        standard_error = None
+        if left["operation"] == "diagnostics.explain.model_agnostic" and "attribution_standard_error" in actual:
+            standard_error = actual.pop("attribution_standard_error")
+            if (
+                standard_error.shape != actual["attributions"].shape
+                or not np.isfinite(standard_error).all() or np.any(standard_error < 0)
+                or np.any(reference.pop("attribution_standard_error") != 0)
+            ):
+                raise ValueError("Invalid sampled or exact attribution uncertainty")
         default = {key: tolerance[key] for key in ("atol", "rtol")}
         overrides = tolerance.get("field_overrides", {})
         if set(overrides) - actual.keys():
@@ -156,8 +169,15 @@ def compare_diagnostic_outputs(left: dict, right: dict) -> list[dict]:
             delta = np.abs(a[present] - b[present]).max(initial=0)
             passed = (np.array_equal(a, b) if exact
                       else np.allclose(a, b, equal_nan=True, **thresholds))
+            metric = "elementwise_allclose"
+            comparison = {}
+            if field == "attributions" and standard_error is not None:
+                metric = "elementwise_monte_carlo_error"
+                thresholds = {"atol": 1e-9, "rtol": 0.0}
+                comparison["standard_error_multiplier"] = 5.0
+                passed = np.all(np.abs(a - b) <= 5.0 * standard_error + thresholds["atol"])
             edges.append({
-                "metric": "elementwise_allclose", "field": field, **thresholds,
+                "metric": metric, "field": field, **thresholds, **comparison,
                 "max_absolute_error": float(delta), "status": "pass" if passed else "divergence",
             })
     return [

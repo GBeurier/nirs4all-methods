@@ -26,6 +26,7 @@ from nirs4all.data.dataset import SpectroDataset
 from threadpoolctl import threadpool_limits
 
 from benchmarks.cross_binding import live_preflight_cases, sdk_diagnostic_profiles
+from benchmarks.cross_binding import sdk_diagnostic_supplements as supplements
 from benchmarks.cross_binding.diagnostics_live_evidence import (
     INTEGER_FIELDS,
     PINS,
@@ -362,7 +363,12 @@ class DiagnosticController(OperatorController):
                     f"Unsupported diagnostic implementation {implementation}"
                 )
         else:
-            profile = sdk_diagnostic_profiles.profiles()[entry, label]
+            group = (
+                supplements
+                if (entry, label) in supplements.profiles()
+                else sdk_diagnostic_profiles
+            )
+            profile = group.profiles()[entry, label]
             if params != profile.parameters or implementation not in {
                 BINDING,
                 profile.implementation,
@@ -370,10 +376,8 @@ class DiagnosticController(OperatorController):
                 raise ValueError(
                     f"{entry}/{label}: archived diagnostic parameters or implementation differ"
                 )
-            output = sdk_diagnostic_profiles.evaluate(
-                profile, arrays, implementation != BINDING
-            )
-            integer_fields = sdk_diagnostic_profiles.INTEGER_FIELDS
+            output = group.evaluate(profile, arrays, implementation != BINDING)
+            integer_fields = group.INTEGER_FIELDS
             extra["comparison_tolerance"] = profile.tolerance
         fields = {}
         for key, value in output.items():
@@ -382,7 +386,7 @@ class DiagnosticController(OperatorController):
                 integers = array.astype(np.int64)
                 np.testing.assert_array_equal(array, integers, err_msg=key)
                 array = integers
-            fields[key] = tensor(array)
+            fields[key] = tensor(array, input_data=entry == supplements.HDBSCAN)
         type(self).captured = {
             "name": "diagnostic",
             "kind": "diagnostic_fields",
@@ -410,7 +414,7 @@ def sdk_run(inputs: dict, recipe: dict) -> tuple[dict, dict, float]:
         x = raw.reshape(len(raw), -1)
         partition = "train" if role == "fit" else "test"
         dataset.add_samples(
-            np.where(np.isinf(x), 0, x),
+            np.where(np.abs(x) <= np.finfo(np.float32).max, x, 0),
             indexes={"partition": partition},
             header_unit="index",
         )
@@ -496,6 +500,19 @@ def runtime() -> dict:
 
 
 def suite_cases(suite: str, selected: set[str]):
+    if suite == "supplemental":
+        for (entry, label), item in supplements.profiles().items():
+            if not selected or entry in selected:
+                yield (
+                    label,
+                    entry,
+                    entry,
+                    item.inputs,
+                    item.parameters,
+                    item.implementation,
+                    item.reference_versions,
+                )
+        return
     if suite == "extended":
         for (entry, label), item in sdk_diagnostic_profiles.profiles().items():
             if not selected or entry in selected:
@@ -626,13 +643,19 @@ def main() -> int:
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument("--entry", action="append", default=[])
-    parser.add_argument("--suite", choices=["initial", "extended"], default="initial")
-    args = parser.parse_args()
-    available = (
-        set(REF_GENERATORS)
-        if args.suite == "initial"
-        else {entry for entry, _ in sdk_diagnostic_profiles.profiles()}
+    parser.add_argument(
+        "--suite", choices=["initial", "extended", "supplemental"], default="initial"
     )
+    args = parser.parse_args()
+    if args.suite == "initial":
+        available = set(REF_GENERATORS)
+    else:
+        profiles = (
+            supplements.profiles()
+            if args.suite == "supplemental"
+            else sdk_diagnostic_profiles.profiles()
+        )
+        available = {entry for entry, _ in profiles}
     if set(args.entry) - available:
         parser.error(f"Unknown operation selection in the {args.suite} suite")
     installed = {key: importlib.metadata.version(key) for key in PINS}
