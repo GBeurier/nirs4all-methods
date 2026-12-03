@@ -52,11 +52,11 @@ def test_served_comparison_browser(published):
             if has_receipts:
                 page.get_by_role("searchbox").fill("models.pls.pls_regression")
                 card = page.locator('article[data-algo="models.pls.pls_regression"]')
-                eye = card.get_by_role("button", name="Quick view for")
-                eye.click()
+                grid = card.get_by_role("button", name="Quick view for")
+                grid.click()
                 assert page.get_by_role("dialog").get_by_role("table").first.is_visible()
                 page.keyboard.press("Escape")
-                page.wait_for_function("(el) => el === document.activeElement", arg=eye.element_handle())
+                page.wait_for_function("(el) => el === document.activeElement", arg=grid.element_handle())
                 page.set_viewport_size({"width": 390, "height": 844})
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
                 return
@@ -102,10 +102,21 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             page.goto(f"{published}/?evidence=predict")
             page.get_by_role("searchbox").fill("models.pls.pls_regression")
             card = page.locator('[data-algo="models.pls.pls_regression"]')
-            assert "scikit-learn" in card.locator(".n4mc-card-reference").inner_text()
-            assert "Native difference" in card.inner_text()
+            reference = card.locator(".n4mc-reference-name")
+            symbol = cell["operands"]["sklearn"]["predict_symbol"]
+            assert symbol in reference.get_attribute("title")
+            assert symbol.split("(", 1)[0].split(".")[-1] in reference.inner_text()
+            assert "Δ" in card.locator(".n4mc-reference-delta").inner_text()
             assert " ms" not in card.inner_text()
-            assert card.locator(".n4mc-parity-bar").count() > 5
+            assert card.locator(".n4mc-card-checks .n4mc-parity-ref").count() > 5
+            native_tab = card.get_by_role("tab", name="Native", exact=True)
+            native_tab.press("ArrowDown")
+            sdk_tab = card.get_by_role("tab", name="nirs4all", exact=True)
+            assert sdk_tab.get_attribute("aria-selected") == "true"
+            assert card.get_by_role("link", name="Replay nirs4all comparisons for").get_attribute("href") == (
+                "pipeline-replay.html?method=models.pls.pls_regression"
+            )
+            sdk_tab.press("ArrowUp")
             card.get_by_role("button", name="Quick view for").click()
             popup = page.get_by_role("dialog")
             table = popup.get_by_role("table", name="All parity comparisons")
@@ -130,6 +141,9 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
                 assert "mixomics" in " ".join(pairs.all_inner_texts()).lower()
                 assert pairs.get_by_label("Pass").count() == 0
             page.goto(f"{published}/methods/models_pls_pls_regression.html")
+            assert page.get_by_role("link", name="Replay nirs4all comparisons").get_attribute("href") == (
+                "../pipeline-replay.html?method=models.pls.pls_regression"
+            )
             document_table = page.get_by_role("table", name="All parity comparisons")
             assert document_table.is_visible()
             assert document_table.locator("tbody[data-scenario]").count() > 1
