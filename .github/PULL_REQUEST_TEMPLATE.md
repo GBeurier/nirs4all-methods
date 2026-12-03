@@ -19,18 +19,18 @@
 
 <!--
   Concrete commands to run / files to look at. e.g.
-    cmake --preset dev-release && ctest --preset dev-release
-    make parity METHOD=<id>
+    cmake --preset dev-release
+    cmake --build --preset dev-release
+    ctest --preset dev-release --output-on-failure
 -->
 
 ## Linked issues
 
 Closes #
 
-## Reviewer checklist — Phase A §2.10 invariants
+## Reviewer checklist
 
-- [ ] No new hand-written per-(method × idiomatic-profile) code (all wrappers from `render_api.py`)
-- [ ] No new entry duplicates a fact that lives in `catalog/methods/`
-- [ ] `cpp/abi/expected_symbols_*.txt` snapshots regenerated automatically (not hand-edited) if the ABI surface changed
-- [ ] CHANGELOG entry added under the next unreleased section
-- [ ] CI matrix green
+- [ ] The affected public entry points were exercised and commands and results are recorded.
+- [ ] Catalog declarations and generated code match the changed behavior.
+- [ ] Any scientific change includes the method profile, measured outcome and justified tolerance.
+- [ ] Any public ABI change includes regenerated ABI snapshots and a compatibility note.

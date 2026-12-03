@@ -7,14 +7,14 @@ body:
     id: method
     attributes:
       label: Stable method ID, operation and named profile
-      placeholder: preprocessing.scatter.snv / transform / native_snv_frozen_v1
+      placeholder: preprocessing.baselines.beads / fit_transform / beads_authors_octave_v1
     validations:
       required: true
   - type: textarea
     id: reference
     attributes:
       label: Compared implementations
-      description: Give the Methods binding or preset and exact version or revision. Identify the reference language, package, symbol and version or fixture digest. Include adaptations and fixture license when applicable.
+      description: Give the Methods route, build and exact revision. For a live reference give its language, package, symbol, version and adaptations. For a regression fixture give the digest and license.
     validations:
       required: true
   - type: textarea

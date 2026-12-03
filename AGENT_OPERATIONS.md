@@ -21,9 +21,10 @@ Use this guide to take a contribution from a fresh clone to a pull request.
 
 - For a new operation, add one `catalog/methods/<method_id>.yaml` file with the
   declared role or standalone C surface. Update the implementation and relevant
-  host entry points. Use [SNV](catalog/methods/preprocessing.scatter.snv.yaml)
-  for a live independent reference and [Block RMS](catalog/methods/preprocessing.scaling.block_rms.yaml)
-  for an original with a closed-form witness.
+  host entry points. See the [live spectral runner](parity/SCIENTIFIC_QUALIFICATION.md#live-spectral-preprocessing)
+  for direct C++ and independent-reference measurements, and
+  [Block RMS](catalog/methods/preprocessing.scaling.block_rms.yaml) for an
+  original with a closed-form witness.
 - To exercise the Python binding, fit `n4m.roles.BlockRms()` on
   `np.array([[3., 4.], [0., 0.]])`. Transforming the unseen row
   `[[3000., 4000.]]` divides both values by the training scalar
@@ -31,8 +32,10 @@ Use this guide to take a contribution from a fresh clone to a pull request.
   raises `n4m.N4MError` with `status_name == "SHAPE_MISMATCH"`.
 - Record the operation and parameterization, exact reference and license,
   data/fixture lineage, fit and evaluation scope, output shape and meaning,
-  metric/tolerance and executable test. Add qualifying coverage in a collected
-  Python binding test or a registered CTest case. CI requires its pass receipt. Add a refusal for an invalid input.
+  metric/tolerance and executable test. Record direct C++ versus the live
+  reference separately from binding and build comparisons. Add focused
+  binding conformance, a registered CTest case where appropriate, and
+  an expected refusal for invalid input.
   For an original, specify a known result or invariant and name an incorrect
   result that it would detect. Link the original specification or owner source
   from the scientific entry so the reference index can resolve its provenance.
