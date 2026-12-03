@@ -17,15 +17,18 @@ set(_n4m_gnu_clang_warnings
     -Wformat=2
     -Wmissing-declarations
     -Wmissing-include-dirs
-    -Wnon-virtual-dtor
     -Wnull-dereference
-    -Wold-style-cast
-    -Woverloaded-virtual
     -Wshadow
     -Wsign-conversion
     -Wundef
     -Wuninitialized
     -Wunused
+)
+
+set(_n4m_gnu_clang_cpp_warnings
+    -Wnon-virtual-dtor
+    -Wold-style-cast
+    -Woverloaded-virtual
     -Wzero-as-null-pointer-constant
 )
 
@@ -52,6 +55,7 @@ function(n4m_add_warnings target)
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
         target_compile_options(${target} PRIVATE
             $<$<NOT:$<COMPILE_LANGUAGE:CUDA>>:${_n4m_gnu_clang_warnings}>
+            $<$<COMPILE_LANGUAGE:CXX>:${_n4m_gnu_clang_cpp_warnings}>
             $<$<NOT:$<COMPILE_LANGUAGE:CUDA>>:${_n4m_gnu_clang_disables}>)
     elseif(MSVC)
         target_compile_options(${target} PRIVATE
