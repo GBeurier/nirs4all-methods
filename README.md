@@ -107,7 +107,7 @@ disp(Xt);
 Cross-binding parity: every binding's SIMPLS predictions match the
 shared fixture within `rmse_rel < 1e-12` for the committed smoke matrix. See
 [`docs/parity/`](docs/parity/) and the
-[cross-binding benchmark](docs/benchmarks/cross_binding.md).
+[benchmark guide](docs/benchmarks/index.md).
 
 ---
 
@@ -203,7 +203,7 @@ implementation.
 
 - 🌐 **Sphinx site** : (configurer GitHub Pages — voir
   [`.github/workflows/docs.yml`](.github/workflows/docs.yml))
-- 📊 **[Cross-binding benchmarks](docs/benchmarks/cross_binding.md)** — parity + timing matrix generated from the canonical method registry
+- 📊 **[Cross-binding benchmarks](docs/benchmarks/index.md)** — local runs and release evidence
 - 🧪 **[Cross-binding runbook](benchmarks/cross_binding/README.md)** — registry refs, clean sweeps, git-pinned refs, and legacy fixed-reference modes
 - 🔬 **[Methodology](docs/benchmarks/methodology.md)** — reference policy, tolerances, threading, hardware
 - 🏗️ **[Architecture](docs/architecture/overview.md)** — memory model · error model · threading · serialization
@@ -260,8 +260,9 @@ CUDA) plug in via CMake presets without changing the ABI.
 ## Run the cross-binding benchmark
 
 ```bash
-# Install git-only external refs not released on PyPI yet.
-python -m pip install -r benchmarks/cross_binding/requirements-git.txt
+# Install registry references into the benchmark environment.
+python -m pip install -r parity/environments/env-py-registry-v1/requirements.lock
+python -m pip install --no-deps -r parity/environments/env-py-registry-v1/source-references.lock
 
 # Complete overnight canonical method/reference matrix.
 # Default: registry cells + registry-declared external references only.
@@ -283,20 +284,16 @@ FULL_MATRIX=1 REFERENCE_BACKENDS=all benchmarks/cross_binding/run_overnight.sh
 # Include the CUDA build too when CUDA is available.
 FULL_MATRIX=1 LIBP4A_BUILD=all benchmarks/cross_binding/run_overnight.sh
 
-# On the Pages branch (main), commit/push web data and trigger GitHub Pages.
-PUBLISH_WEB=1 benchmarks/cross_binding/run_overnight.sh
-
-# Exhaustive run, then publish the refreshed dashboard from main.
-FULL_MATRIX=1 PUBLISH_WEB=1 benchmarks/cross_binding/run_overnight.sh
-
-# From a work branch, publish the source files without deploying live Pages.
-PUBLISH_WEB=1 DEPLOY_PAGES=0 benchmarks/cross_binding/run_overnight.sh
-
 # Render an existing CSV only
 python benchmarks/cross_binding/combine_and_render.py \
   --csvs benchmarks/cross_binding/results/full_matrix.csv \
-  --out docs/benchmarks/cross_binding.md
+  --out benchmarks/cross_binding/results/cross_binding.md
 ```
+
+The overnight sweep writes local CSVs, logs and Markdown reports under
+`benchmarks/cross_binding/results/`. The release comparison site uses
+qualified evidence for the exact source revision and requires local visual
+approval before publication.
 
 Full re-run commands in
 [`docs/benchmarks/methodology.md`](docs/benchmarks/methodology.md).

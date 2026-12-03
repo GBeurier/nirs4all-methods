@@ -18,7 +18,7 @@ DOCS = ROOT / "docs"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(DOCS / "_extras"))
 from comparison_bindings import DEDICATED, ROLES
-from comparison_site import load_qualification, presentation, qualification_passed
+from comparison_site import load_qualification, presentation
 
 
 def script_json(value):
@@ -29,29 +29,30 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--local-docs", action="store_true", help="Link to the Sphinx site beside the exported HTML.")
-    parser.add_argument("--csv", type=Path, help="Single orchestrator CSV; defaults to the archived dashboard JSON.")
+    parser.add_argument("--csv", type=Path, help="Orchestrator CSV for offline benchmark diagnostics.")
     parser.add_argument("--template", type=Path, default=DOCS / "_templates/comparison.html")
     parser.add_argument("--predict-evidence", type=Path)
     parser.add_argument("--family-evidence", type=Path)
     parser.add_argument("--registry-evidence", type=Path)
     parser.add_argument("--ui-package", type=Path, default=os.environ.get("N4M_UI_PACKAGE_DIR", DOCS / "_build/ui/node_modules/nirs4all-ui"))
     args = parser.parse_args()
+    raw = {}
+    sets = []
+    companions = {}
+    if args.predict_evidence:
+        raw["predict"], companions = load_qualification(
+            args.predict_evidence, args.family_evidence, args.registry_evidence
+        )
+        sets.append(("predict", "Candidate qualification"))
     if args.csv:
         from build_landing import build_payload
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copyfile(args.csv, Path(tmp) / "full_matrix.csv")
-            archive = build_payload(Path(tmp))["payload"]
-    else:
-        archive = json.loads((DOCS / "_static/bench-data.json").read_text())
-    raw = {"archive": archive}
-    sets = [("archive", "Benchmark CSV" if args.csv else "Archived benchmark matrix")]
-    companions = {}
-    if args.predict_evidence:
-        raw["predict"], companions = load_qualification(args.predict_evidence, args.family_evidence, args.registry_evidence)
-        sets.insert(0, ("predict", "Candidate qualification"))
-        if not args.csv and qualification_passed(companions):
-            raw.pop("archive")
-            sets.pop()
+            raw["archive"] = build_payload(Path(tmp))["payload"]
+        sets.append(("archive", "Benchmark CSV"))
+    if not sets:
+        raw["catalog"] = None
+        sets.append(("catalog", "Method catalog"))
     base = "./" if args.local_docs else "https://methods.nirs4all.org/"
     data = {key: presentation(DOCS, obj, key, companions) for key, obj in raw.items()}
     raw.update({name: receipt for name, (receipt, _) in companions.items() if name not in {ROLES, DEDICATED}})

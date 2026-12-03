@@ -21,15 +21,20 @@ successful implementation against the registry-declared external oracle.
 
 ## Pages
 
-- [Cross-binding parity + timing](cross_binding.md)
 - [Overview](overview.md)
 - [Methodology](methodology.md)
 
 ## Reproducing the benchmarks
 
+The overnight sweep writes its CSV, logs and Markdown reports under
+`benchmarks/cross_binding/results/`. Supply `OUT_CSV` or `REPORT_DIR` to
+choose a different local destination. The release comparison site uses
+qualified evidence for the exact source revision. Review the built site
+locally against that evidence before approving publication.
+
 ```bash
-# Canonical method/reference matrix, including build + docs render.
-# Existing cells in results/full_matrix.csv are skipped by default.
+# Canonical method/reference matrix, including build and local report.
+# Existing cells in benchmarks/cross_binding/results/full_matrix.csv are skipped by default.
 benchmarks/cross_binding/run_overnight.sh
 
 # Exhaustive stress matrix with registry-declared references.
@@ -41,19 +46,10 @@ FULL_MATRIX=1 REFERENCE_BACKENDS=all benchmarks/cross_binding/run_overnight.sh
 # Include CUDA too when that preset is available.
 FULL_MATRIX=1 LIBP4A_BUILD=all benchmarks/cross_binding/run_overnight.sh
 
-# On the Pages branch (main), also publish the refreshed dashboard.
-PUBLISH_WEB=1 benchmarks/cross_binding/run_overnight.sh
-
-# Exhaustive run, then publish the refreshed dashboard from main.
-FULL_MATRIX=1 PUBLISH_WEB=1 benchmarks/cross_binding/run_overnight.sh
-
-# From a work branch, commit/push dashboard sources without live deploy.
-PUBLISH_WEB=1 DEPLOY_PAGES=0 benchmarks/cross_binding/run_overnight.sh
-
 # Render an existing CSV only.
 python benchmarks/cross_binding/combine_and_render.py \
   --csvs benchmarks/cross_binding/results/full_matrix.csv \
-  --out docs/benchmarks/cross_binding.md
+  --out benchmarks/cross_binding/results/cross_binding.md
 ```
 
 See [overview.md](overview.md) for the gate semantics and

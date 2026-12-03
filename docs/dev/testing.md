@@ -121,16 +121,18 @@ but the Linux symbol diff failed because the current shared library
 exports additional public `n4m_*` symbols not present in
 `cpp/abi/expected_symbols_linux.txt`.
 
-## Docs and dashboard
+## Review the documentation locally
+
+Place the qualified receipts and their arrays in a local evidence directory.
+Point Sphinx at the prediction receipt and the checked-out revision. The
+builder loads the companion receipts from the same directory.
 
 ```bash
-python -m json.tool docs/_static/bench-data.json >/dev/null
-python docs/_extras/build_landing.py \
-  --results benchmarks/cross_binding/results \
-  --out /tmp/bench-data.json
-python -m sphinx -b html docs docs/_build/html --keep-going
+N4M_PREDICT_EVIDENCE=/path/to/qualified-evidence/predict-evidence-v1.json \
+N4M_EVIDENCE_SHA="$(git rev-parse HEAD)" \
+N4M_REQUIRE_RELEASE_EVIDENCE=1 \
+python -m sphinx -W -b html docs docs/_build/html --keep-going
 ```
 
-The dashboard page embeds benchmark JSON at Sphinx build time. Updating
-only `docs/_static/bench-data.json` does not refresh an already-built
-`index.html`.
+Open the built comparison and method pages and review the displayed
+scenarios, validation results and timings before approving publication.

@@ -23,49 +23,14 @@ SIZES="${SIZES:-}"
 THREADS="${THREADS:-1 3 10}"
 N_RUNS="${N_RUNS:-40}"
 TIMEOUT="${TIMEOUT:-86400}"
-REFERENCE_BACKENDS="${REFERENCE_BACKENDS:-all}"
+REFERENCE_BACKENDS="${REFERENCE_BACKENDS:-registry}"
 OUT_CSV="${OUT_CSV:-benchmarks/cross_binding/results/full_matrix.csv}"
-LOG_DIR="${LOG_DIR:-benchmarks/cross_binding/results/logs}"
-RENDER_DOCS="${RENDER_DOCS:-auto}"
-BUILD_SITE="${BUILD_SITE:-auto}"
-SITE_DIR="${SITE_DIR:-docs/_build/html}"
+REPORT_DIR="${REPORT_DIR:-$(dirname -- "${OUT_CSV}")}"
+LOG_DIR="${LOG_DIR:-${REPORT_DIR}/logs}"
+RENDER_REPORT="${RENDER_REPORT:-1}"
 RESUME="${RESUME:-1}"
 FORCE="${FORCE:-0}"
 RERUN_FAILED="${RERUN_FAILED:-0}"
-PUBLISH_WEB="${PUBLISH_WEB:-0}"
-COMMIT_WEB="${COMMIT_WEB:-0}"
-PUSH_WEB="${PUSH_WEB:-0}"
-DEPLOY_PAGES="${DEPLOY_PAGES:-auto}"
-PAGES_BRANCH="${PAGES_BRANCH:-main}"
-WEB_COMMIT_MESSAGE="${WEB_COMMIT_MESSAGE:-Update benchmark web data}"
-CURRENT_BRANCH="$(git branch --show-current)"
-
-if [[ "${RENDER_DOCS}" == "auto" ]]; then
-  if [[ "${OUT_CSV}" == "benchmarks/cross_binding/results/full_matrix.csv" ]]; then
-    RENDER_DOCS=1
-  else
-    RENDER_DOCS=0
-  fi
-fi
-if [[ "${BUILD_SITE}" == "auto" ]]; then
-  BUILD_SITE="${RENDER_DOCS}"
-fi
-if [[ "${PUBLISH_WEB}" == "1" ]]; then
-  COMMIT_WEB=1
-  PUSH_WEB=1
-  if [[ "${DEPLOY_PAGES}" == "auto" ]]; then
-    DEPLOY_PAGES=0
-  fi
-elif [[ "${DEPLOY_PAGES}" == "auto" ]]; then
-  DEPLOY_PAGES=0
-fi
-
-if [[ "${DEPLOY_PAGES}" == "1" && "${CURRENT_BRANCH}" != "${PAGES_BRANCH}" ]]; then
-  echo "ERROR: GitHub Pages deployment is restricted to ${PAGES_BRANCH} in this repository." >&2
-  echo "Current branch is ${CURRENT_BRANCH:-detached HEAD}." >&2
-  echo "Run from ${PAGES_BRANCH} after merging, set PAGES_BRANCH if repository settings allow this branch, or use DEPLOY_PAGES=0 to only commit/push web source." >&2
-  exit 2
-fi
 
 required_build_presets=()
 case "${LIBP4A_BUILD}" in
@@ -102,10 +67,6 @@ if ! command -v cmake >/dev/null 2>&1; then
 fi
 if ! command -v ninja >/dev/null 2>&1; then
   echo "ERROR: ninja is not in PATH. Activate the conda env or install ninja." >&2
-  exit 2
-fi
-if [[ "${DEPLOY_PAGES}" == "1" ]] && ! command -v gh >/dev/null 2>&1; then
-  echo "ERROR: gh is required when DEPLOY_PAGES=1." >&2
   exit 2
 fi
 
@@ -162,7 +123,7 @@ fi
 {
   echo "# $(date -u +%Y-%m-%dT%H:%M:%SZ) starting pls4all overnight benchmark"
   echo "# build_presets=${build_presets[*]} clean_build=${CLEAN_BUILD} libn4m=${LIBP4A_BUILD} algorithms=${ALGORITHMS} registry_cells=${REGISTRY_CELLS} sizes=${SIZES:-default} threads=${THREADS} adaptive_max_total_runs=${N_RUNS}"
-  echo "# references=${REFERENCE_BACKENDS} canonical_only=${CANONICAL_ONLY} full_matrix=${FULL_MATRIX} resume=${RESUME} force=${FORCE} rerun_failed=${RERUN_FAILED} render_docs=${RENDER_DOCS} build_site=${BUILD_SITE} publish_web=${PUBLISH_WEB} deploy_pages=${DEPLOY_PAGES} pages_branch=${PAGES_BRANCH} timeout=${TIMEOUT}"
+  echo "# references=${REFERENCE_BACKENDS} canonical_only=${CANONICAL_ONLY} full_matrix=${FULL_MATRIX} resume=${RESUME} force=${FORCE} rerun_failed=${RERUN_FAILED} render_report=${RENDER_REPORT} timeout=${TIMEOUT}"
 
   for preset in "${build_presets[@]}"; do
     if [[ "${CLEAN_BUILD}" == "1" ]]; then
@@ -187,39 +148,11 @@ fi
     --reference-backends "${REFERENCE_BACKENDS}" \
     --out-csv "${OUT_CSV}"
 
-  if [[ "${RENDER_DOCS}" == "1" ]]; then
+  if [[ "${RENDER_REPORT}" == "1" ]]; then
+    mkdir -p "${REPORT_DIR}"
     python benchmarks/cross_binding/combine_and_render.py \
       --csvs "${OUT_CSV}" \
-      --out docs/benchmarks/cross_binding.md
-
-    python docs/_extras/build_landing.py \
-      --results benchmarks/cross_binding/results \
-      --out docs/_static/bench-data.json
-  fi
-
-  if [[ "${BUILD_SITE}" == "1" ]]; then
-    python -m sphinx -b html docs "${SITE_DIR}" --keep-going
-    echo "# HTML: ${SITE_DIR}/index.html"
-  fi
-
-  if [[ "${COMMIT_WEB}" == "1" ]]; then
-    git add docs/_static/bench-data.json \
-            docs/benchmarks/cross_binding.md \
-            docs/benchmarks/cross_binding_threads.md
-    if git diff --cached --quiet; then
-      echo "# No web source changes to commit"
-    else
-      git commit -m "${WEB_COMMIT_MESSAGE}"
-    fi
-  fi
-
-  if [[ "${PUSH_WEB}" == "1" ]]; then
-    git push
-  fi
-
-  if [[ "${DEPLOY_PAGES}" == "1" ]]; then
-    gh workflow run docs.yml --ref "${CURRENT_BRANCH}"
-    echo "# Triggered GitHub Pages workflow on ${CURRENT_BRANCH}"
+      --out "${REPORT_DIR}/cross_binding.md"
   fi
 
   echo "# $(date -u +%Y-%m-%dT%H:%M:%SZ) done"

@@ -191,16 +191,21 @@ rendered Markdown. Empty / failed cells are marked `—`.
 
 ## Hardware context
 
-Captured per run in the rendered Markdown header (host platform string,
-BLAS impl + version, run date). For the headline runs documented in
-this repo, the host is reproducible from the commit SHA + the
-`results/full_matrix.csv` `versions_json` column.
+The local Markdown report records the host platform, BLAS implementation
+and version, and run date. The CSV retains the per-row `versions_json`.
+The release site displays performance timings from the approved local
+qualification bundle for the exact source revision. Hosted checks supply
+numerical and diagnostic evidence.
 
 ## Re-running
 
+The overnight sweep writes local CSV, log and Markdown output. Set
+`OUT_CSV`, `REPORT_DIR` or `LOG_DIR` to select destinations, or set
+`RENDER_REPORT=0` for CSV and logs only.
+
 ```bash
-# Complete canonical method/reference matrix, including build + docs render.
-# Existing cells in results/full_matrix.csv are skipped by default.
+# Complete canonical method/reference matrix, including build and local report.
+# Existing cells in benchmarks/cross_binding/results/full_matrix.csv are skipped by default.
 benchmarks/cross_binding/run_overnight.sh
 
 # Exhaustive stress matrix with registry-declared references.
@@ -211,16 +216,6 @@ FULL_MATRIX=1 REFERENCE_BACKENDS=all benchmarks/cross_binding/run_overnight.sh
 
 # Include the CUDA libn4m build too when CUDA is available.
 FULL_MATRIX=1 LIBP4A_BUILD=all benchmarks/cross_binding/run_overnight.sh
-
-# Same run on the Pages branch (main), then commit/push docs/_static +
-# benchmark markdown and trigger the GitHub Pages docs workflow.
-PUBLISH_WEB=1 benchmarks/cross_binding/run_overnight.sh
-
-# Exhaustive run, then publish the refreshed dashboard from main.
-FULL_MATRIX=1 PUBLISH_WEB=1 benchmarks/cross_binding/run_overnight.sh
-
-# From a work branch, commit/push the web sources but skip live Pages deploy.
-PUBLISH_WEB=1 DEPLOY_PAGES=0 benchmarks/cross_binding/run_overnight.sh
 
 # Recompute after a pls4all optimization or dependency update.
 FORCE=1 CLEAN_BUILD=1 benchmarks/cross_binding/run_overnight.sh
@@ -238,8 +233,19 @@ python benchmarks/cross_binding/orchestrator.py \
 # Render
 python benchmarks/cross_binding/combine_and_render.py \
   --csvs benchmarks/cross_binding/results/full_matrix.csv \
-  --out docs/benchmarks/cross_binding.md
+  --out benchmarks/cross_binding/results/cross_binding.md
 ```
+
+To inspect a run in the standalone browser, pass its CSV explicitly and
+point to a built UI package:
+
+```bash
+python benchmarks/cross_binding/render_matrix_dashboard.py \
+  --csv benchmarks/cross_binding/results/full_matrix.csv \
+  --out benchmarks/cross_binding/results/comparison.html \
+  --ui-package /path/to/built/nirs4all-ui
+```
+
 
 ## Held-out prediction qualification
 

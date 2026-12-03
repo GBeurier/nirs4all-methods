@@ -33,8 +33,10 @@ and [release process](release_process.md).
 Sphinx builds **Parity test protocols** from the same qualification records used by the
 catalog. Each method page groups its executed cases by procedure. Expand a case to
 inspect its configuration, comparison basis, acceptance criteria and outcome.
-A method without a matching record displays its evidence gap. Historical benchmark
-timings remain available in the separate benchmark section.
+A method without a matching record displays its evidence gap. Release
+comparison pages display qualification evidence for the exact source
+revision. Review the local build against the qualified evidence before
+approving publication.
 
 When adding a parity test, include its stable catalog ID, operation, checked output,
 reference or mathematical expectation, parameters, comparison rule and observed
@@ -53,5 +55,5 @@ identified as a binding, including its recorded build profile.
 
 The optional third-party matrix compares raw outputs from the same registry
 scenario. Its row is the left operand, and its column is the right operand.
-These diagnostics do not assign a scientific pass. Historical snapshots show
-only the comparisons with an identifiable recorded operand.
+These diagnostics show comparisons with recorded operands. The method
+qualification record supplies the scientific verdict.

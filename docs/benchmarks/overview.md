@@ -147,13 +147,11 @@ canonical oracle for each method. It is provenance, not a timed backend.
 
 ## Current caveats
 
-The May 2026 stabilization work fixed the main dual-gate reporting issues:
-external rows no longer carry a binding-parity verdict, dashboard/static
-tables render only the relevant gate per cell, and `--only-pls4all` runs
-evaluate Gate 2 from a stored oracle snapshot. Remaining caveats:
+Local benchmark CSVs carry execution and timing diagnostics. The public
+site reads qualified evidence for the exact source revision, with local
+visual approval before publication. Older CSVs can contain legacy
+external `parity_*` values.
 
-- Older CSVs may still contain legacy external `parity_*` values. Regenerate
-  benchmark CSVs before treating dashboard totals as release evidence.
 - A missing `.reference_oracles` snapshot is a setup failure. Run the
   canonical reference backend after intentional reference-library updates;
   do not skip Gate 2 for pls4all-only runs.
@@ -195,5 +193,5 @@ FULL_MATRIX=1 REFERENCE_BACKENDS=all \
 # Render an existing CSV only.
 python benchmarks/cross_binding/combine_and_render.py \
   --csvs benchmarks/cross_binding/results/full_matrix.csv \
-  --out docs/benchmarks/cross_binding.md
+  --out benchmarks/cross_binding/results/cross_binding.md
 ```
