@@ -1,20 +1,30 @@
-"""Diagnose BEADS solver sensitivity using the paper's Table 3 recurrence."""
+"""Reproduce the BEADS iteration, solver and precision comparisons."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import platform
+from importlib.metadata import version
+from itertools import combinations
 from pathlib import Path
 
-import mpmath
 import numpy as np
+from mpmath import __version__ as mpmath_version
 from mpmath import mp
 
+from benchmarks.cross_binding.execution_host import execution_host
+from benchmarks.cross_binding.qualify_predict import digest
 from benchmarks.cross_binding.replay_evidence import read_output
 from benchmarks.cross_binding.spectral_live_evidence import (
     BEADS,
     BEADS_PARAMS,
     BEADS_TOLERANCE,
+    BEADS_TOOLBOX_SHA256,
+    native_beads,
+    octave_beads,
+    pybaselines_beads,
 )
 
 
@@ -55,7 +65,8 @@ def solve(factor, vector, width):
     return result
 
 
-def corrected_spectra(spectra, digits):
+def corrected_spectra(spectra, digits, *, estimate_condition=False):
+    max_condition = None
     with mp.workdps(digits):
         size = spectra.shape[1]
         cutoff = mp.tan(mp.pi * mp.mpf("0.005")) ** 2
@@ -131,6 +142,14 @@ def corrected_spectra(spectra, digits):
                     }
                     for i in range(size)
                 ]
+                if estimate_condition:
+                    matrix = np.zeros((size, size))
+                    for i, row in enumerate(normal):
+                        for j, value in row.items():
+                            matrix[i, j] = matrix[j, i] = float(value)
+                    max_condition = max(
+                        max_condition or 0, float(np.linalg.cond(matrix))
+                    )
                 peaks = product(a, solve(cholesky(normal, 4), rhs, 4))
             residual = high_pass(
                 [value - peak for value, peak in zip(y, peaks, strict=True)]
@@ -141,41 +160,166 @@ def corrected_spectra(spectra, digits):
                     for peak, noise in zip(peaks, residual, strict=True)
                 ]
             )
-    return np.array(corrected)
+    return np.array(corrected), max_condition
+
+
+def compare(left, right, outputs):
+    reference = outputs[right]
+    delta = np.abs(outputs[left] - reference)
+    rtol, atol = BEADS_TOLERANCE
+    return {
+        "left": left,
+        "right": right,
+        "max_absolute_delta": float(delta.max()),
+        "relative_l2": float(np.linalg.norm(delta) / np.linalg.norm(reference)),
+        "outside_tolerance": int(
+            np.count_nonzero(delta > atol + rtol * np.abs(reference))
+        ),
+        "values_compared": delta.size,
+    }
+
+
+def diagnose(directory, row):
+    descriptor = row["scenario"]["inputs"]["X"]
+    spectra = read_output(directory, descriptor)
+    outputs = {}
+    cases = []
+    for iterations in (2, 3, 30):
+        params = {**BEADS_PARAMS, "max_iter": iterations - 1}
+        native, octave, python = (
+            f"{name} ({iterations})" for name in ("n4m", "Octave", "pybaselines")
+        )
+        outputs[native] = native_beads(spectra, params)
+        outputs[octave], octave_versions, _ = octave_beads(
+            spectra, iterations=iterations
+        )
+        outputs[python] = pybaselines_beads(spectra, params)
+        cases.extend(combinations((native, octave, python), 2))
+    cases.extend(
+        (f"{name} (2)", f"{name} (30)") for name in ("n4m", "Octave", "pybaselines")
+    )
+    outputs["Octave (30, QR)"], _, _ = octave_beads(spectra, solver="qr")
+    cases.append(("Octave (30, QR)", "n4m (30)"))
+
+    result = {
+        "scenario": row["scenario"]["id"],
+        "input": descriptor,
+        "seed": row["scenario"]["seed"],
+        "parameters": row["scenario"]["parameters"],
+        "octave_versions": octave_versions,
+    }
+    if row["scenario"]["id"].endswith("/uniform/beads"):
+        outputs["Octave (30, bandden=1)"], _, _ = octave_beads(
+            spectra, solver="no_banded"
+        )
+        precision50, _ = corrected_spectra(spectra, 50)
+        precision80, max_condition = corrected_spectra(
+            spectra, 80, estimate_condition=True
+        )
+        if not np.array_equal(precision50, precision80):
+            raise ValueError(
+                "The 50- and 80-digit results disagree after rounding to float64"
+            )
+        outputs["mpmath (80 digits)"] = precision80
+        result.update(
+            precision_digits_agree_after_rounding=[50, 80],
+            max_normal_condition_2=max_condition,
+        )
+        cases.append(("Octave (30, bandden=1)", "Octave (30)"))
+        cases.extend(
+            (name, "mpmath (80 digits)")
+            for name in (
+                "n4m (30)",
+                "Octave (30)",
+                "Octave (30, bandden=1)",
+                "Octave (30, QR)",
+                "pybaselines (30)",
+            )
+        )
+    if any(
+        output.shape != spectra.shape or not np.isfinite(output).all()
+        for output in outputs.values()
+    ):
+        raise ValueError(
+            "The implementations must return complete finite corrected spectra"
+        )
+    result["comparisons"] = [compare(left, right, outputs) for left, right in cases]
+    return result
 
 
 def main() -> None:
+    from n4m._ffi import library_path
+    from pybaselines.misc import _HAS_NUMBA
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "receipt", type=Path, help="Live spectral evidence JSON from the BEADS campaign"
     )
-    args = parser.parse_args()
-    scenario = f"live-spectral/{BEADS}/uniform/beads"
-    cells = json.loads(args.receipt.read_bytes())["cells"]
-    row = next((cell for cell in cells if cell["scenario"]["id"] == scenario), None)
-    if row is None or row["scenario"]["parameters"] != BEADS_PARAMS:
-        parser.error(
-            "The receipt must contain the fixed-iteration uniform BEADS scenario"
-        )
-    directory = args.receipt.parent
-    spectra = read_output(directory, row["scenario"]["inputs"]["X"])
-    precision50 = corrected_spectra(spectra, 50)
-    precision80 = corrected_spectra(spectra, 80)
-    if not np.array_equal(precision50, precision80):
-        raise ValueError(
-            "The 50- and 80-digit results disagree after rounding to float64"
-        )
-    print(
-        f"mpmath {mpmath.__version__}: 50- and 80-digit solves agree after rounding to float64."
+    parser.add_argument(
+        "--json", type=Path, help="Write the diagnostic results and provenance to JSON"
     )
-    rtol, atol = BEADS_TOLERANCE
-    for key in ("spectral_reference", "native_c_abi", "pybaselines"):
-        operand = row["operands"][key]
-        error = np.abs(read_output(directory, operand["output"]) - precision80)
-        misses = np.count_nonzero(error > atol + rtol * np.abs(precision80))
-        print(
-            f"{operand['symbol']}: maximum absolute difference {error.max():.17g}, {misses} outside tolerance"
+    args = parser.parse_args()
+    receipt = json.loads(args.receipt.read_bytes())
+    native_sha256 = digest(Path(library_path()).read_bytes())
+    if receipt["native_library_sha256"] != native_sha256:
+        parser.error("The loaded n4m library must match the receipt")
+    rows = {
+        cell["scenario"]["id"]: cell
+        for cell in receipt["cells"]
+        if cell["method"] == BEADS
+    }
+    expected_cases = [
+        f"live-spectral/{BEADS}/{name}/beads"
+        for name in ("gaussian", "laplace", "uniform")
+    ]
+    if any(
+        case not in rows or rows[case]["scenario"]["parameters"] != BEADS_PARAMS
+        for case in expected_cases
+    ):
+        parser.error(
+            "The receipt must contain the three fixed-iteration BEADS scenarios"
         )
+    report = {
+        "source_revision": receipt["release_sha"],
+        "diagnostic_source_sha256": digest(Path(__file__).read_bytes()),
+        "native_library_sha256": native_sha256,
+        "toolbox_sha256": BEADS_TOOLBOX_SHA256,
+        "host": execution_host(),
+        "thread_environment": {
+            key: os.environ.get(key)
+            for key in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
+        },
+        "python": platform.python_version(),
+        "dependencies": {
+            **{key: version(key) for key in ("numpy", "scipy", "pybaselines")},
+            "mpmath": mpmath_version,
+        },
+        "pybaselines_solver": "banded" if _HAS_NUMBA else "sparse",
+        "rtol": BEADS_TOLERANCE[0],
+        "atol": BEADS_TOLERANCE[1],
+        "scenarios": [
+            diagnose(args.receipt.parent, rows[case]) for case in expected_cases
+        ],
+    }
+    if args.json:
+        args.json.write_text(
+            json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
+    for scenario in report["scenarios"]:
+        print(f"\n{scenario['scenario']}")
+        print(
+            "| Compared | Reference | Max absolute delta | Relative L2 | Outside tolerance |"
+        )
+        print("| --- | --- | ---: | ---: | ---: |")
+        for check in scenario["comparisons"]:
+            print(
+                f"| {check['left']} | {check['right']} | {check['max_absolute_delta']:.6g} | "
+                f"{check['relative_l2']:.3%} | {check['outside_tolerance']}/{check['values_compared']} |"
+            )
+        if condition := scenario.get("max_normal_condition_2"):
+            print(
+                f"\n50 and 80 decimal digits agree after rounding to binary64. Maximum normal-system condition estimate: {condition:.3g}."
+            )
 
 
 if __name__ == "__main__":

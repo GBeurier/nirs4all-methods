@@ -16,6 +16,7 @@ from importlib.metadata import version
 from io import BytesIO
 from pathlib import Path
 from time import perf_counter_ns
+from typing import Literal
 from zipfile import ZipFile
 
 import numpy as np
@@ -102,7 +103,6 @@ def baseline_cases(x):
         "snip": ({"max_half_window": 5}, {}),
     }
     prefix = "preprocessing.baselines."
-    beads = Baseline().beads
     yield Case(
         BEADS,
         "beads",
@@ -118,15 +118,7 @@ def baseline_cases(x):
             "pybaselines",
             "pybaselines.Baseline.beads",
             ("pybaselines", "numpy", "scipy"),
-            lambda: np.array(
-                [
-                    row
-                    - beads(row, freq_cutoff=0.005, fit_parabola=True, **BEADS_PARAMS)[
-                        0
-                    ]
-                    for row in x
-                ]
-            ),
+            lambda: pybaselines_beads(x, BEADS_PARAMS),
         ),
         description=BEADS_PROTOCOL,
     )
@@ -542,8 +534,18 @@ disp(OCTAVE_VERSION);
 dlmwrite(stdout, corrected, 'precision', '%.17g');
 """
 
+_OCTAVE_BEADS_NORMAL_SOLVE = rb"    x = A * ((BTB + A'*M*A)\d);"
+_OCTAVE_BEADS_QR_SOLVE = rb"""    a = sqrt(2 * lam0 * gamma);
+    K = [B; spdiags(a, 0, N, N) * A; sqrt(Lambda) * D * A];
+    z = [H(y); -lam0 * b ./ a; zeros(2*N-3, 1)];
+    [Q, R] = qr(full(K), 0);
+    x = A * (R \ (Q' * z));"""
 
-def octave_beads(x):
+
+def octave_beads(
+    x, *, iterations=30, solver: Literal["default", "no_banded", "qr"] = "default"
+):
+    """Run the author's source, optionally adapting it for a diagnostic."""
     archive_path = os.environ.get("N4M_BEADS_TOOLBOX")
     if not archive_path:
         raise ValueError("Set N4M_BEADS_TOOLBOX to the authors’ BEADS_toolbox.zip")
@@ -551,7 +553,17 @@ def octave_beads(x):
     if digest(archive) != BEADS_TOOLBOX_SHA256:
         raise ValueError("The authors’ BEADS toolbox archive has an unexpected SHA-256")
     with ZipFile(BytesIO(archive)) as source, tempfile.TemporaryDirectory() as work:
-        Path(work, "beads.m").write_bytes(source.read("BEADS_toolbox/beads.m"))
+        beads = source.read("BEADS_toolbox/beads.m")
+        if iterations != 30:
+            beads = beads.replace(b"Nit = 30;", f"Nit = {iterations:d};".encode(), 1)
+        if solver == "qr":
+            beads = beads.replace(_OCTAVE_BEADS_NORMAL_SOLVE, _OCTAVE_BEADS_QR_SOLVE, 1)
+        Path(work, "beads.m").write_bytes(beads)
+        command = (
+            "spparms('bandden', 1);\n" + _OCTAVE_BEADS
+            if solver == "no_banded"
+            else _OCTAVE_BEADS
+        )
         result = subprocess.run(
             [
                 "octave-cli",
@@ -559,7 +571,7 @@ def octave_beads(x):
                 "--norc",
                 "--no-history",
                 "--eval",
-                _OCTAVE_BEADS,
+                command,
             ],
             input=csv_matrix(x),
             env={**os.environ, "N4M_BEADS_REFERENCE_DIR": work},
@@ -573,6 +585,19 @@ def octave_beads(x):
         np.loadtxt(values, delimiter=",", ndmin=2),
         {"Octave": runtime, "BEADS toolbox": BEADS_TOOLBOX_VERSION},
         float(elapsed),
+    )
+
+
+def pybaselines_beads(x, params):
+    """Return the baseline-corrected signal from the pybaselines public API."""
+    from pybaselines import Baseline
+
+    beads = Baseline().beads
+    return np.array(
+        [
+            row - beads(row, freq_cutoff=0.005, fit_parabola=True, **params)[0]
+            for row in x
+        ]
     )
 
 
