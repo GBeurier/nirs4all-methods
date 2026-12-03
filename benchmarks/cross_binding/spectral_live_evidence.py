@@ -806,7 +806,10 @@ def measure(out, name, case, native_metadata, probe, library):
         operation = "diagnostic"
     if case.method == diagnostic_live_cases.RELATIVE_GAIN:
         operation = "score"
-    elif case.method == diagnostic_live_cases.SO_PLS:
+    elif case.method in (
+        diagnostic_live_cases.SO_PLS,
+        diagnostic_live_cases.MISSING_NIPALS,
+    ):
         operation = "fit_predict"
     inputs = {"X": store_array(out, case.x)}
     fit_inputs = {}
@@ -968,6 +971,8 @@ def measure(out, name, case, native_metadata, probe, library):
             symbol = "n4m.ranking.paired_relative_gain"
         elif leaf == "so_pls":
             symbol = "n4m.roles.SOPLS"
+        elif leaf == "missing_aware_nipals":
+            symbol = "pls4all.missing_aware_nipals_fit + n4m.roles.MissingAwareNIPALS"
         elif leaf == "linear_shap":
             symbol = "n4m.explain.linear_shap"
         elif leaf == "regression_metrics":

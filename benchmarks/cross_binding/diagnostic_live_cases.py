@@ -17,6 +17,7 @@ import numpy as np
 RELATIVE_GAIN = "model_selection.relative_gain"
 RELATIVE_GAIN_REFERENCE_PACKAGES = {"numpy": "1.26.4", "statsmodels": "0.14.6"}
 SO_PLS = "models.multiblock.so_pls"
+MISSING_NIPALS = "models.specialized.missing_aware_nipals"
 
 REFERENCE_SOURCES = {
     "diagnostics.pca_monitor": "parity/generators/domain_shift_v1.py",
@@ -1217,6 +1218,70 @@ def cases(make_case):
             atol=1e-10,
         )
 
+    def missing_aware(train, target, query):
+        def observed_means(values):
+            observed = np.isfinite(values)
+            counts = observed.sum(axis=0)
+            sums = np.where(observed, values, 0).sum(axis=0)
+            return np.divide(sums, counts, out=np.zeros_like(sums), where=counts != 0)
+
+        x_mean = observed_means(train)
+        y_mean = observed_means(target)
+        centered_x = np.where(np.isfinite(train), train - x_mean, 0)
+        centered_y = np.where(np.isfinite(target), target - y_mean, 0)
+        direction = centered_x.T @ centered_y
+        scores = centered_x @ direction
+        denominator = (scores * scores).sum()
+        coefficients = (
+            direction * (scores.T @ centered_y)[0, 0] / denominator
+            if denominator
+            else np.zeros_like(direction)
+        )
+        calibration = centered_x @ coefficients + y_mean
+        heldout = (
+            np.where(np.isfinite(query), query - x_mean, 0) @ coefficients + y_mean
+        )
+        return np.r_[
+            calibration.ravel(), coefficients.ravel(), x_mean, y_mean, heldout.ravel()
+        ][None, :]
+
+    for seed, rows, columns, variant in (
+        (613, 24, 5, "partially-missing"),
+        (681, 13, 19, "wide-with-unobserved-column"),
+        (705, 9, 7, "all-calibration-features-absent"),
+        (749, 15, 4, "all-calibration-targets-absent"),
+    ):
+        rng = np.random.default_rng(seed)
+        train = rng.normal(size=(rows, columns)) * np.linspace(0.5, 2, columns) + 2.0
+        y = 0.8 * train[:, [0]] - 0.3 * train[:, [1]] + rng.normal(0, 0.1, (rows, 1))
+        query = rng.laplace(size=(8, columns)) + 6
+        train[rng.random(train.shape) < 0.24] = np.nan
+        query[rng.random(query.shape) < 0.30] = np.nan
+        query[0] = np.nan
+        y[[2, 6]] = np.nan
+        if variant == "wide-with-unobserved-column":
+            train[:, -1] = np.nan
+        if variant == "all-calibration-features-absent":
+            train[:] = np.nan
+        if variant == "all-calibration-targets-absent":
+            y[:] = np.nan
+        yield make_case(
+            MISSING_NIPALS,
+            variant,
+            train,
+            "NumPy observed calibration means, zero fallback, independent rank-one PLS least squares",
+            ("numpy",),
+            lambda train=train, y=y, query=query: missing_aware(train, y, query),
+            {"n_components": 1},
+            target=y,
+            evaluation=query,
+            seed=seed,
+            rtol=2e-12,
+            atol=2e-12,
+            description="Dedicated training outputs and public estimator predictions on incomplete held-out rows. "
+            "Native refusals checked for pre-fit prediction, absent targets, mismatched target rows, and wrong feature width.",
+        )
+
 
 def sopls_holdout(train, y, query, widths):
     residual = y - y.mean()
@@ -1377,6 +1442,25 @@ def pack_moments(result):
 def binding(method, x, target, params, target_domain=None, evaluation=None):
     from n4m.metrics import diagnostics
 
+    if method == MISSING_NIPALS:
+        from n4m.roles import MissingAwareNIPALS
+        from pls4all import Config, Context, missing_aware_nipals_fit
+
+        estimator = MissingAwareNIPALS(**params).fit(x, target)
+        with Context() as context, Config() as config:
+            config.n_components = params["n_components"]
+            with missing_aware_nipals_fit(context, config, x, target) as result:
+                calibration = result.matrix("predictions").ravel().copy()
+                coefficients = result.matrix("coefficients").ravel().copy()
+                x_mean = result.matrix("x_mean").ravel().copy()
+                y_mean = result.matrix("y_mean").ravel().copy()
+        return np.r_[
+            calibration,
+            coefficients,
+            x_mean,
+            y_mean,
+            estimator.predict(evaluation).ravel(),
+        ][None, :]
     if method == RELATIVE_GAIN:
         from n4m.ranking import paired_relative_gain
 

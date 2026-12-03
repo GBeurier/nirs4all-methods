@@ -932,3 +932,11 @@ under R 4.3.3. The held-out cases use an independent NumPy implementation
 of sequential rank-one block projections and reuse calibration scores
 and projections for the held-out rows. The R comparator is scoped to
 calibration because its prediction method uses a different algorithm.
+
+The Missing-aware NIPALS profile uses one component and compares native
+fit outputs and held-out predictions with an independent mean-imputation
+and rank-one PLS least-squares calculation. It covers tall and wide
+partially observed calibration data, an unobserved feature, all-absent
+calibration features or targets, and all-absent query rows. The benchmark
+checks the native statuses for prediction before fit, missing or mismatched
+calibration targets, and incompatible prediction width.

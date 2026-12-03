@@ -2,10 +2,9 @@
 // text with round-trip float precision. Transfer and process startup are outside the clock.
 #include <n4m/decomposition.h>
 #include <n4m/domain_adaptation.h>
-#include <n4m/estimators/multiblock.h>
-#include <n4m/estimators/regression.h>
 #include <n4m/estimator.h>
 #include <n4m/estimators/multiblock.h>
+#include <n4m/estimators/regression.h>
 #include <n4m/explain.h>
 #include <n4m/feature_selection.h>
 #include <n4m/lowlevel.h>
@@ -573,6 +572,8 @@ Operation operation_for(const std::string& role) {
     throw Unsupported("Unknown estimator role " + role);
 }
 
+Matrix result_matrix(const n4m_method_result_t* result, const char* name);
+
 void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
                     Matrix& target_domain, Matrix& evaluation, std::size_t parameter_count) {
     n4m_context_t* raw_context = nullptr;
@@ -750,6 +751,88 @@ void run_diagnostic(const std::string& method, Matrix& train, Matrix& targets,
         auto prediction = output.view();
         check(n4m_model_predict(ctx, model.get(), &query, &prediction), "n4m_model_predict", ctx);
         write_result(output, started);
+    } else if (method == "models.specialized.missing_aware_nipals") {
+        if (parameter_count != 1 || train.rows != targets.rows || train.cols != evaluation.cols) {
+            throw Unsupported("Missing-aware fit requires paired calibration and matching query width");
+        }
+        const auto components = read_named<int32_t>("n_components");
+        auto x = train.view();
+        auto y = targets.view();
+        auto query = evaluation.view();
+
+        n4m_config_t* raw_config = nullptr;
+        check(n4m_config_create(&raw_config), "n4m_config_create");
+        const std::unique_ptr<n4m_config_t, decltype(&n4m_config_destroy)> config(
+            raw_config, n4m_config_destroy);
+        check(n4m_config_set_n_components(config.get(), components), "n4m_config_set_n_components");
+        n4m_method_result_t* raw_result = nullptr;
+        check(n4m_estimators_missing_aware_nipals_fit(ctx, config.get(), &x, &y, &raw_result),
+              "n4m_estimators_missing_aware_nipals_fit", ctx);
+        const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)>
+            result(raw_result, n4m_method_result_destroy);
+
+        int32_t index = -1;
+        check(n4m_method_find(method.c_str(), &index), "n4m_method_find");
+        n4m_params_t* raw_params = nullptr;
+        check(n4m_params_create(ctx, index, &raw_params), "n4m_params_create", ctx);
+        const std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)>
+            params(raw_params, n4m_params_destroy);
+        check(n4m_params_set_int(params.get(), "n_components", components),
+              "n4m_params_set_int(n_components)", ctx);
+        n4m_estimator_t* raw_model = nullptr;
+        check(n4m_estimator_create(ctx, method.c_str(), params.get(), &raw_model),
+              "n4m_estimator_create", ctx);
+        const std::unique_ptr<n4m_estimator_t, decltype(&n4m_estimator_destroy)>
+            model(raw_model, n4m_estimator_destroy);
+        Matrix heldout{evaluation.rows, targets.cols,
+                       std::vector<double>(matrix_size(evaluation.rows, targets.cols))};
+        auto heldout_output = heldout.view();
+
+        auto expect = [](n4m_status_t actual, n4m_status_t required, const char* operation) {
+            if (actual != required) {
+                throw std::runtime_error(std::string(operation) + " returned status " +
+                                         std::to_string(actual) + " instead of " +
+                                         std::to_string(required));
+            }
+        };
+        expect(n4m_estimator_predict(ctx, model.get(), &query, &heldout_output),
+               N4M_ERR_NOT_FITTED, "predict before fit");
+        n4m_fit_inputs_v1_t fit{};
+        fit.struct_size = sizeof(fit);
+        fit.X = &x;
+        expect(n4m_estimator_fit(ctx, model.get(), &fit), N4M_ERR_INVALID_ARGUMENT, "fit without Y");
+        fit.Y = &y;
+        check(n4m_estimator_fit(ctx, model.get(), &fit), "n4m_estimator_fit", ctx);
+
+        auto wrong_query = query;
+        --wrong_query.cols;
+        expect(n4m_estimator_predict(ctx, model.get(), &wrong_query, &heldout_output),
+               N4M_ERR_SHAPE_MISMATCH, "predict with wrong feature width");
+        auto wrong_y = y;
+        --wrong_y.rows;
+        fit.Y = &wrong_y;
+        expect(n4m_estimator_fit(ctx, model.get(), &fit), N4M_ERR_SHAPE_MISMATCH,
+               "refit with unmatched target rows");
+        check(n4m_estimator_predict(ctx, model.get(), &query, &heldout_output),
+              "n4m_estimator_predict after refused refit", ctx);
+
+        Matrix calibration{train.rows, targets.cols,
+                           std::vector<double>(matrix_size(train.rows, targets.cols))};
+        auto calibration_output = calibration.view();
+        check(n4m_estimator_predict(ctx, model.get(), &x, &calibration_output),
+              "n4m_estimator_predict on calibration", ctx);
+        const auto dedicated = result_matrix(result.get(), "predictions");
+        if (calibration.values != dedicated.values) {
+            throw std::runtime_error("Dedicated fit and estimator disagree on calibration predictions");
+        }
+        for (const char* field : {"coefficients", "x_mean", "y_mean"}) {
+            const auto part = result_matrix(result.get(), field);
+            calibration.values.insert(calibration.values.end(), part.values.begin(), part.values.end());
+        }
+        calibration.values.insert(calibration.values.end(), heldout.values.begin(), heldout.values.end());
+        calibration.rows = 1;
+        calibration.cols = static_cast<int64_t>(calibration.values.size());
+        write_result(calibration, started);
     } else if (method == "diagnostics.explain.linear_shap") {
         if (parameter_count != 3 || targets.rows != train.cols ||
             target_domain.cols != train.cols || target_domain.rows <= 0) {
@@ -1156,7 +1239,8 @@ void run(const char* method_id, int threads, const std::string& role) {
         std::string(method_id) == "utilities.hotelling_t2" ||
         std::string(method_id) == "utilities.q_residuals" ||
         std::string(method_id) == "model_selection.relative_gain" ||
-        std::string(method_id) == "models.multiblock.so_pls") {
+        std::string(method_id) == "models.multiblock.so_pls" ||
+        std::string(method_id) == "models.specialized.missing_aware_nipals") {
         run_diagnostic(method_id, train, targets, target_domain, evaluation, parameter_count);
         return;
     }
