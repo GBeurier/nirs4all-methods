@@ -1,0 +1,498 @@
+"""Generate fresh generic-role parity evidence from the public host bindings."""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import hashlib
+import json
+import os
+import platform
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DRIVERS = Path(__file__).parent / "qualification_drivers"
+sys.path.insert(0, str(ROOT / "catalog/scripts"))
+from catalog_loader import load_methods
+
+
+def artifact(path: Path) -> dict:
+    return {
+        "path": str(path.resolve()),
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+    }
+
+
+def capture(command: list[str], env: dict | None = None) -> str:
+    return subprocess.check_output(
+        command, cwd=ROOT, env=env, text=True, timeout=30
+    ).strip()
+
+
+def run_route(out: Path, name: str, command: list[str], env: dict) -> tuple[dict, str]:
+    result = subprocess.run(
+        command,
+        cwd=ROOT,
+        env=env,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    log = out / f"{name}.log"
+    log.write_text(result.stdout, encoding="utf-8")
+    stderr = out / f"{name}.stderr.log"
+    stderr.write_text(result.stderr, encoding="utf-8")
+    return {
+        "command": command,
+        "log": artifact(log),
+        "stderr": artifact(stderr),
+        "exit": result.returncode,
+    }, result.stdout
+
+
+def json_lines(stdout: str) -> list[dict]:
+    return [json.loads(line) for line in stdout.splitlines() if line.startswith("{")]
+
+
+def rust_lines(stdout: str) -> list[dict]:
+    rows = []
+    for line in stdout.splitlines():
+        if line.startswith("BINDING_ROLE_PASS "):
+            _, method, operation = line.split()
+            rows.append({"method_id": method, "operation": operation, "status": "pass"})
+    return rows
+
+
+def r_results(stdout: str) -> list[dict]:
+    prefixes = {
+        "Python N4ME state predicts identically in R: ": "replay",
+        "R fit reproduces the Python fit: ": "fit",
+        "R procedure reproduces the Python run: ": "run",
+    }
+    cells = []
+    for test in json.loads(stdout):
+        for prefix, operation in prefixes.items():
+            if test["test"].startswith(prefix) and not test["skipped"]:
+                cells.append(
+                    {
+                        "method_id": test["test"].removeprefix(prefix),
+                        "operation": operation,
+                        "status": "failure"
+                        if test["failed"] or test["error"]
+                        else "pass",
+                        "assertions": test["nb"],
+                    }
+                )
+    return cells
+
+
+CONSUMER_DECODERS = {
+    "js_wasm": json_lines,
+    "r": r_results,
+    "rust_linked": rust_lines,
+    "rust_dynamic": rust_lines,
+    "octave": json_lines,
+}
+
+
+def verify_artifact(description: dict) -> Path:
+    path = Path(description["path"])
+    if artifact(path)["sha256"] != description["sha256"]:
+        raise ValueError(f"Binding evidence artifact digest mismatch: {path}")
+    return path
+
+
+def case_sha256(case: dict) -> str:
+    encoded = json.dumps(case, sort_keys=True, allow_nan=False).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def expected_keys(fixture: dict) -> set[tuple[str, str, str]]:
+    expected = set()
+    for case in fixture["procedures"]:
+        method_id = case["method_id"]
+        expected.update(
+            (method_id, route, "run") for route in ["python", *CONSUMER_DECODERS]
+        )
+    for case in fixture["cases"]:
+        method_id = case["method_id"]
+        serializable = case["n4me_base64"] is not None
+        fit_and_replay = "fit_and_replay" if serializable else "fit"
+        if "predict" in case or "predict_labels" in case:
+            octave_operation = "terminal_fit"
+        elif "transform" in case:
+            octave_operation = "intermediate_fit_transform"
+        else:
+            octave_operation = "training_filter_ridge_prediction"
+        expected.update((method_id, route, "fit") for route in ("python", "r"))
+        if serializable:
+            expected.add((method_id, "r", "replay"))
+        expected.update(
+            (method_id, route, fit_and_replay)
+            for route in ("js_wasm", "rust_linked", "rust_dynamic")
+        )
+        expected.add((method_id, "octave", octave_operation))
+    return expected
+
+
+def verify_binding_roles(
+    path: Path, revision: str, *, artifact_revision: str | None = None
+) -> dict:
+    """Verify packages, case inventory and saved numeric/comparison transcripts."""
+    report = json.loads(path.read_text(encoding="utf-8"))
+    native_revision = artifact_revision or revision
+    if (
+        report["schema_version"] != 1
+        or report["profile"] != "generic_role_binding_parity_v1"
+        or report["source_revision"] != revision
+        or report["native"]["revision"] != native_revision
+        or report["status"] != "pass"
+    ):
+        raise ValueError("Wrong or unsuccessful binding role qualification")
+    if artifact_revision is None and report["source_status"]:
+        raise ValueError("Binding qualification source had local changes")
+    native_path = verify_artifact(report["native"])
+    native = ctypes.CDLL(str(native_path))
+    native.n4m_get_git_revision.restype = ctypes.c_char_p
+    if native.n4m_get_git_revision().decode() != native_revision:
+        raise ValueError("Native binding library has the wrong embedded revision")
+    fixture = json.loads(verify_artifact(report["reference"]["fixture"]).read_text())
+    verify_artifact(report["reference"]["r_fixture"])
+    if fixture["abi"] != report["native"]["abi"]:
+        raise ValueError("Fixture ABI differs from the native version")
+    cases = {
+        case["method_id"]: case
+        for group in ("cases", "procedures")
+        for case in fixture[group]
+    }
+    catalog = {method["method_id"]: method for method in load_methods()}
+    if cases.keys() != {
+        name for name, method in catalog.items() if method.get("estimator")
+    }:
+        raise ValueError(
+            "Role fixture does not match the catalog generic-role method inventory"
+        )
+    if (
+        len(fixture["cases"]) + len(fixture["procedures"]) != len(cases)
+        or {item["method_id"] for item in report["dedicated_catalog_routes"]}
+        != catalog.keys() - cases.keys()
+    ):
+        raise ValueError(
+            "Duplicate fixture case or missing non-generic catalog evidence entry"
+        )
+    expected = expected_keys(fixture)
+    recorded = set()
+    by_route = {name: [] for name in ["python", *CONSUMER_DECODERS]}
+    for cell in report["cells"]:
+        key = (cell["method_id"], cell["route"], cell["operation"])
+        if key in recorded or key not in expected:
+            raise ValueError(f"Unexpected or duplicate binding cell: {key}")
+        required_status = "baseline" if cell["route"] == "python" else "pass"
+        if cell["status"] != required_status or cell[
+            "reference_case_sha256"
+        ] != case_sha256(cases[key[0]]):
+            raise ValueError(f"Unsuccessful or mismatched binding cell: {key}")
+        recorded.add(key)
+        by_route[cell["route"]].append(cell)
+    if expected != recorded or by_route.keys() != report["routes"].keys():
+        raise ValueError("Generic binding role coverage is incomplete")
+    for route, receipt in report["routes"].items():
+        if receipt["exit"] != 0:
+            raise ValueError(f"Failed binding route: {route}")
+        log = verify_artifact(receipt["log"])
+        verify_artifact(receipt["stderr"])
+        if route == "python":
+            continue
+        artifacts = [verify_artifact(value) for value in receipt["artifacts"]]
+        if not artifacts or receipt["runtime_revision"] != native_revision:
+            raise ValueError(f"Unqualified package revision for {route}")
+        if route == "js_wasm" and {path.name for path in artifacts} < {
+            "index.js",
+            "n4m.js",
+            "n4m.wasm",
+        }:
+            raise ValueError("WASM package is missing qualification artifacts")
+        if route in {"r", "rust_linked", "octave"}:
+            for endpoint in receipt["linked_libraries"]:
+                if verify_artifact(endpoint) != native_path:
+                    raise ValueError(f"Wrong native dependency for {route}")
+        actual = CONSUMER_DECODERS[route](log.read_text(encoding="utf-8"))
+        projected = [
+            {
+                k: v
+                for k, v in cell.items()
+                if k not in {"route", "reference_case_sha256"}
+            }
+            for cell in by_route[route]
+        ]
+        if actual != projected:
+            raise ValueError(
+                f"{route} binding cells differ from the execution transcript"
+            )
+        for cell in actual:
+            for operand in cell.get("operands", []):
+                ref = operand["reference"]
+                got = operand["actual"]
+                if not len(ref) == len(got) == operand["samples"]:
+                    raise ValueError("Binding numeric operand size mismatch")
+                err = max(
+                    (abs(a - b) / (1 + abs(b)) for a, b in zip(got, ref)), default=0
+                )
+                if err > operand["tolerance"] or err != operand["max_scaled_error"]:
+                    raise ValueError("Binding numeric operand comparison mismatch")
+    return report
+
+
+def linked_library(path: Path, env: dict) -> dict:
+    output = capture(["ldd", str(path.resolve())], env)
+    match = re.search(
+        r"^\s*libn4m\.so[^ ]* => (.+?) \(0x[0-9a-f]+\)$", output, re.MULTILINE
+    )
+    if not match:
+        raise ValueError(f"{path} does not resolve a linked libn4m")
+    return artifact(Path(match[1]))
+
+
+def wasm_runtime(env: dict) -> dict:
+    command = [
+        "node",
+        "--input-type=module",
+        "-e",
+        """
+        import {abiVersion, getModule, loadModule, version} from "./bindings/js/dist/index.js";
+        await loadModule();
+        const wasm = getModule();
+        const pointer = wasm.ccall("n4m_get_git_revision", "number", [], []);
+        console.log(JSON.stringify({version: version(), abi: abiVersion().join("."),
+            revision: wasm.UTF8ToString(pointer)}));
+        """,
+    ]
+    return json.loads(capture(command, env))
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--native", type=Path, required=True)
+    parser.add_argument(
+        "--runtime-revision", required=True, help="Expected embedded native Git SHA"
+    )
+    parser.add_argument("--rust-linked", type=Path, required=True)
+    parser.add_argument("--rust-dynamic", type=Path, required=True)
+    parser.add_argument("--octave-package", type=Path, required=True)
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    args.out = args.out.resolve()
+    args.out.mkdir(parents=True, exist_ok=False)
+    native = args.native.resolve()
+    fixture_path = args.out / "fresh-roles.json"
+    r_fixture = args.out / "fresh-roles.R"
+    env = {
+        **os.environ,
+        "N4M_LIB_PATH": str(native),
+        "N4M_LIBRARY_PATH": str(native),
+        "N4M_ROLE_FIXTURE": str(fixture_path),
+        "N4M_ROLE_FIXTURE_R": str(r_fixture),
+        "OCTAVE_PATH": str(args.octave_package.resolve()),
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "LD_LIBRARY_PATH": os.pathsep.join(
+            filter(
+                None,
+                (
+                    str(native.parent),
+                    os.environ.get("LD_LIBRARY_PATH"),
+                ),
+            )
+        ),
+        "PYTHONPATH": os.pathsep.join((str(ROOT / "bindings/python/src"), str(ROOT))),
+    }
+    library = ctypes.CDLL(str(native))
+    library.n4m_get_git_revision.restype = ctypes.c_char_p
+    library.n4m_get_version_string.restype = ctypes.c_char_p
+    native_revision = library.n4m_get_git_revision().decode()
+    if native_revision != args.runtime_revision:
+        raise ValueError(
+            f"{native} reports native revision {native_revision}, expected {args.runtime_revision}"
+        )
+
+    python, _ = run_route(
+        args.out,
+        "python",
+        [
+            sys.executable,
+            "scripts/generate_estimator_fixtures.py",
+            "--out",
+            str(fixture_path),
+            "--r-out",
+            str(r_fixture),
+        ],
+        env,
+    )
+    if python["exit"]:
+        raise RuntimeError(f"Fixture generation failed. See {python['stderr']['path']}")
+    fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+    case_groups = {"cases": "fit", "procedures": "run"}
+    cases = {case["method_id"]: case for key in case_groups for case in fixture[key]}
+    rows = [
+        {
+            "method_id": row["method_id"],
+            "route": "python",
+            "operation": operation,
+            "status": "baseline",
+        }
+        for key, operation in case_groups.items()
+        for row in fixture[key]
+    ]
+    routes = {"python": {**python, "interpreter": platform.python_version()}}
+    octave_dir = args.octave_package / "+n4m"
+    r_dll = Path(
+        capture(
+            [
+                "Rscript",
+                "-e",
+                'library(n4m); cat(getLoadedDLLs()[["n4m"]][["path"]])',
+            ],
+            env,
+        )
+    )
+    dist = ROOT / "bindings/js/dist"
+    wasm_artifacts = [*sorted(dist.glob("*.js")), dist / "n4m.wasm"]
+    wasm = wasm_runtime(env)
+    if wasm["revision"] != native_revision or wasm["abi"] != fixture["abi"]:
+        raise ValueError(
+            "WASM package revision/ABI differs from the native qualification build"
+        )
+    octave_artifacts = [
+        octave_dir / filename
+        for filename in ("n4m_role_pipeline_mex.mex", "n4m_procedure_mex.mex")
+    ]
+    jobs = (
+        (
+            "js_wasm",
+            ["node", "bindings/js/test/run_estimator_roles.mjs"],
+            json_lines,
+            wasm_artifacts,
+        ),
+        ("r", ["Rscript", str(DRIVERS / "role_report.R")], r_results, [r_dll]),
+        (
+            "rust_linked",
+            [str(args.rust_linked.resolve()), "--nocapture"],
+            rust_lines,
+            [args.rust_linked],
+        ),
+        (
+            "rust_dynamic",
+            [str(args.rust_dynamic.resolve()), "--nocapture"],
+            rust_lines,
+            [args.rust_dynamic],
+        ),
+        (
+            "octave",
+            [
+                "octave-cli",
+                "--quiet",
+                "--norc",
+                "--eval",
+                f"addpath('{DRIVERS}'); exit(!role_pipeline(getenv('N4M_ROLE_FIXTURE')))",
+            ],
+            json_lines,
+            octave_artifacts,
+        ),
+    )
+    all_good = True
+    for route, command, decode, paths in jobs:
+        receipt, stdout = run_route(args.out, route, command, env)
+        routes[route] = {
+            **receipt,
+            "artifacts": [artifact(path) for path in paths],
+            "runtime_revision": native_revision,
+        }
+        if route in {"r", "rust_linked", "octave"}:
+            libraries = [linked_library(path, env) for path in paths]
+            if any(path["sha256"] != artifact(native)["sha256"] for path in libraries):
+                raise ValueError(f"{route} loads a different native library")
+            routes[route]["linked_libraries"] = libraries
+        if route == "js_wasm":
+            routes[route]["runtime"] = wasm
+        else:
+            routes[route]["operands"] = (
+                "Comparison assertions recorded in the route transcript."
+            )
+        try:
+            actual = decode(stdout)
+        except (ValueError, KeyError) as error:
+            actual = []
+            routes[route]["decode_error"] = str(error)
+        measured = {row["method_id"] for row in actual}
+        if measured - cases.keys():
+            raise ValueError(
+                f"{route} reported methods outside the fixture: {measured - cases.keys()}"
+            )
+        rows.extend({"route": route, **row} for row in actual)
+        rows.extend(
+            {
+                "method_id": method,
+                "route": route,
+                "status": "pending",
+                "operation": None,
+            }
+            for method in sorted(cases.keys() - measured)
+        )
+        all_good &= (
+            receipt["exit"] == 0
+            and measured == cases.keys()
+            and all(row["status"] == "pass" for row in actual)
+        )
+
+    for row in rows:
+        row["reference_case_sha256"] = case_sha256(cases[row["method_id"]])
+
+    report = {
+        "schema_version": 1,
+        "profile": "generic_role_binding_parity_v1",
+        "host": platform.platform(),
+        "source_revision": capture(["git", "rev-parse", "HEAD"]),
+        "source_status": capture(["git", "status", "--short"]),
+        "native": {
+            **artifact(native),
+            "revision": native_revision,
+            "version": library.n4m_get_version_string().decode(),
+            "abi": fixture["abi"],
+        },
+        "reference": {
+            "fixture": artifact(fixture_path),
+            "r_fixture": artifact(r_fixture),
+        },
+        "routes": routes,
+        "cells": rows,
+        "dedicated_catalog_routes": [
+            {
+                "method_id": method["method_id"],
+                "c_surface": method.get("c_surface"),
+                "binding_declarations": method["bindings"],
+                "status": "requires_dedicated_evidence",
+            }
+            for method in load_methods()
+            if method["method_id"] not in cases
+        ],
+        "status": "pass" if all_good else "failure",
+    }
+    path = args.out / "binding-role-evidence-v1.json"
+    path.write_text(
+        json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+    print(f"{report['status']}: {path}")
+    return 0 if all_good else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -8,11 +8,13 @@ labels, decision scores and probabilities). The R
 and JS/WASM suites import the same bytes and must reproduce these outputs
 (Level 2, trained-state portability), then refit and match the Python fit.
 
-    N4M_LIB_PATH=... PYTHONPATH=bindings/python/src python scripts/generate_estimator_fixtures.py
+    N4M_LIB_PATH=... PYTHONPATH=bindings/python/src python scripts/generate_estimator_fixtures.py \
+        --out /tmp/qualification-roles.json --r-out /tmp/qualification-roles.R
 """
 
 from __future__ import annotations
 
+import argparse
 import base64
 import json
 from pathlib import Path
@@ -82,7 +84,11 @@ def dataset():
     # Paired transfer methods need one target row per training row. The noise
     # keeps it full rank: subspace metrics on a rank-2 target would compare
     # null-space directions that rounding alone decides.
-    X_target = rng.normal(size=(36, 2)) @ loadings + 0.3 + 0.05 * rng.normal(size=(36, N_FEATURES))
+    X_target = (
+        rng.normal(size=(36, 2)) @ loadings
+        + 0.3
+        + 0.05 * rng.normal(size=(36, N_FEATURES))
+    )
     # Strictly positive, reflectance-like values keep every conversion defined.
     shift = 1.0 - min(X.min(), X_target.min())
     X, X_target = (X + shift) / (2 * shift), (X_target + shift) / (2 * shift)
@@ -138,7 +144,7 @@ def procedure_case(cls, data: dict) -> dict:
     x_name = PROCEDURE_X.get(method_id, "x_train")
     X = np.asarray(data[x_name])
     kw = {n: np.asarray(data[INPUT_DATA[n]]) for n in names}
-    params = explicit_params(cls)
+    params = qualification_params(cls)
     proc = cls(**params)
     case = {"method_id": method_id, "x": x_name, "inputs": names, "params": params}
     if issubclass(cls, roles.NativeSplitter):
@@ -158,7 +164,18 @@ def procedure_case(cls, data: dict) -> dict:
     return case
 
 
-def main() -> None:
+def qualification_params(cls) -> dict:
+    params = explicit_params(cls)
+    required = {
+        roles.ReflectanceFromReferences: {"white_reference": [1.0] * N_FEATURES},
+        roles.SpliceCorrection: {"splices": [AXIS[4], AXIS[8]]},
+        roles.FiniteColumnQuantiles: {"probabilities": [0.1, 0.5, 0.9]},
+        roles.RaggedSummary: {"offsets": [0, 7, 18, 36]},
+    }
+    return {**params, **required.get(cls, {})}
+
+
+def build_fixture() -> dict:
     X, y, X_test, X_target, y_test = dataset()
     labels = class_labels(y)
     data = {
@@ -180,7 +197,7 @@ def main() -> None:
         cls = _REGISTRY[method_id]
         if not issubclass(cls, roles.NativeEstimator):
             continue  # procedures have no fitted state
-        params = explicit_params(cls)
+        params = qualification_params(cls)
         target = labels if issubclass(cls, roles.NativeClassifier) else y
         if method_id in TARGETS:
             target = survival(y)
@@ -206,6 +223,12 @@ def main() -> None:
             case["selected_indices"] = est.selected_indices_.tolist()
         if isinstance(est, roles.NativeSampleFilter):
             case["mask"] = est.get_mask(X_test, y_test).astype(int).tolist()
+            keep = est.get_mask(X, y)
+            # MATLAB/Octave exposes filters only as training pipeline steps.
+            # The direct mask gives a manually filtered reference ridge fit.
+            case["filtered_predict"] = (
+                roles.Ridge().fit(X[keep], y[keep]).predict(X_test).tolist()
+            )
         if isinstance(est, roles.NativeClassifier):
             case["classes"] = est.classes_.tolist()
             case["predict_labels"] = est.predict(X_test).tolist()
@@ -213,7 +236,7 @@ def main() -> None:
             if hasattr(est, "predict_proba"):
                 case["predict_proba"] = est.predict_proba(X_test).tolist()
         cases.append(case)
-    doc = {
+    return {
         "abi": ".".join(map(str, n4m.abi_version())),
         "x_train": X.tolist(),
         "y_train": y.tolist(),
@@ -230,11 +253,26 @@ def main() -> None:
         "cases": cases,
         "procedures": procedures,
     }
-    OUTPUT.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
-    R_OUTPUT.write_text(render_r(doc), encoding="utf-8")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--r-out", type=Path, required=True)
+    args = parser.parse_args()
+    outputs = {args.out.resolve(), args.r_out.resolve()}
+    if len(outputs) != 2 or outputs & {OUTPUT.resolve(), R_OUTPUT.resolve()}:
+        parser.error(
+            "Use two distinct output paths outside the checked-in replay fixtures"
+        )
+    doc = build_fixture()
+    args.out.write_text(
+        json.dumps(doc, indent=1, allow_nan=False) + "\n", encoding="utf-8"
+    )
+    args.r_out.write_text(render_r(doc), encoding="utf-8")
     print(
-        f"wrote {OUTPUT.relative_to(REPO)} and {R_OUTPUT.relative_to(REPO)} "
-        f"({len(cases)} estimators, {len(procedures)} procedures)"
+        f"wrote {args.out} and {args.r_out} "
+        f"({len(doc['cases'])} estimators, {len(doc['procedures'])} procedures)"
     )
 
 

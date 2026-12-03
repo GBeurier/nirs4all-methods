@@ -13,7 +13,8 @@ import { checkSpectralConversions } from "./run_spectral_conversions.mjs";
 import { checkFiniteColumnQuantiles } from "./run_finite_column_quantiles.mjs";
 
 await n4m.loadModule();
-const fixture = JSON.parse(readFileSync(
+const freshFixture = process.env.N4M_ROLE_FIXTURE;
+const fixture = JSON.parse(readFileSync(freshFixture ??
     new URL("../../../parity/fixtures/estimator_roles_n4me.json", import.meta.url), "utf-8"));
 
 const matrix = (rows) => ({
@@ -22,13 +23,18 @@ const matrix = (rows) => ({
 // Fixture outputs come from Linux x86-64; iterative kernels drift by a few
 // ulps on other platforms, so replays compare at 1e-9.
 const REPLAY_TOL = 1e-9;
+let operandErrors;
 const close = (actual, expected, tol, label) => {
     assert.equal(actual.length, expected.length, label);
+    let maxScaledError = 0;
     for (let i = 0; i < expected.length; ++i) {
         const scale = 1 + Math.abs(expected[i]);
-        assert.ok(Math.abs(actual[i] - expected[i]) <= tol * scale,
-                  `${label}[${i}]: ${actual[i]} vs ${expected[i]}`);
+        const error = Math.abs(actual[i] - expected[i]) / scale;
+        assert.ok(error <= tol, `${label}[${i}]: ${actual[i]} vs ${expected[i]}`);
+        maxScaledError = Math.max(maxScaledError, error);
     }
+    operandErrors?.push({ label, samples: expected.length, max_scaled_error: maxScaledError,
+        tolerance: tol, actual: Array.from(actual).flat(), reference: Array.from(expected).flat() });
 };
 
 const xTest = matrix(fixture.x_test);
@@ -63,8 +69,8 @@ const newProcedures = ["utilities.finite_column_quantiles", "utilities.ragged_su
     "diagnostics.spectral_population_events_qc",
     "diagnostics.spectral_noise_proxy", "diagnostics.local_density", "diagnostics.pca_reference_qc"];
 const legacyMethods = fixture.cases.map((c) => c.method_id);
-assert.ok(newMethods.every((id) => !legacyMethods.includes(id)));
-assert.deepEqual([...byMethod.keys()].sort(), [...legacyMethods, ...newMethods].sort());
+if (!freshFixture) assert.ok(newMethods.every((id) => !legacyMethods.includes(id)));
+assert.deepEqual([...byMethod.keys()].sort(), [...new Set([...legacyMethods, ...newMethods])].sort());
 
 checkStandardScale();
 checkRowL2Normalize();
@@ -76,67 +82,91 @@ const checkMask = (est, c, label) => {
     if (c.mask) assert.deepEqual(est.getMask(xTest, yTest), c.mask.map((v) => v === 1), `${label} mask`);
 };
 
-for (const c of fixture.cases) {
+let failures = 0;
+const checkCase = (c, operation, run) => {
+    if (freshFixture) operandErrors = [];
+    try {
+        run();
+        if (freshFixture) console.log(JSON.stringify({
+            method_id: c.method_id, operation, status: "pass", operands: operandErrors,
+        }));
+    } catch (error) {
+        if (!freshFixture) throw error;
+        ++failures;
+        console.log(JSON.stringify({ method_id: c.method_id, operation, status: "failure", reason: error.message }));
+    } finally {
+        operandErrors = undefined;
+    }
+};
+
+for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fit_and_replay", () => {
     const Cls = byMethod.get(c.method_id);
     if (c.n4me_base64 === null) {
         // Train-only filter without a serializable state: refit only.
         const fitted = new Cls(c.params).fit(xTrain, yTrain, inputsFor(c.fit_inputs));
         checkMask(fitted, c, `${c.method_id} JS fit`);
         fitted.dispose();
-        continue;
+        return;
     }
     const payload = Uint8Array.from(Buffer.from(c.n4me_base64, "base64"));
     const est = n4m.NativeEstimator.fromN4me(payload);
-    assert.equal(est.methodId, c.method_id);
-    if (c.predict) {
-        close(est.predict(xTest).data, c.predict, REPLAY_TOL, `${c.method_id} predict`);
-    } else {
-        assert.equal(typeof est.predict, "undefined", `${c.method_id} must not predict`);
+    try {
+        assert.equal(est.methodId, c.method_id);
+        if (c.predict) {
+            close(est.predict(xTest).data, c.predict, REPLAY_TOL, `${c.method_id} predict`);
+        } else {
+            assert.equal(typeof est.predict, "undefined", `${c.method_id} must not predict`);
+        }
+        if (c.selected_indices) assert.deepEqual(est.selectedIndices(), c.selected_indices);
+        if (c.classes) checkClassifier(est, c, REPLAY_TOL, c.method_id);
+        checkMask(est, c, c.method_id);
+        if (c.transform) {
+            close(est.transform(xTest).data, c.transform.flat(), REPLAY_TOL, `${c.method_id} transform`);
+        } else {
+            assert.equal(typeof est.transform, "undefined", `${c.method_id} must not transform`);
+        }
+        // Training rows leave only with the explicit opt-in.
+        if (est.containsTrainingRows()) assert.throws(() => est.toN4me(), /training rows/);
+        const reexported = est.toN4me({ allowTrainingRows: true });
+        if (freshFixture) assert.deepEqual(reexported, payload, `${c.method_id} re-export`);
+        else assertN4meReexportEquivalent(n4m, payload, reexported, `${c.method_id} re-export`);
+    } finally {
+        est.dispose();
     }
-    if (c.selected_indices) assert.deepEqual(est.selectedIndices(), c.selected_indices);
-    if (c.classes) checkClassifier(est, c, REPLAY_TOL, c.method_id);
-    checkMask(est, c, c.method_id);
-    if (c.transform) {
-        close(est.transform(xTest).data, c.transform.flat(), REPLAY_TOL, `${c.method_id} transform`);
-    } else {
-        assert.equal(typeof est.transform, "undefined", `${c.method_id} must not transform`);
-    }
-    // Training rows leave only with the explicit opt-in.
-    if (est.containsTrainingRows()) assert.throws(() => est.toN4me(), /training rows/);
-    assertN4meReexportEquivalent(n4m, payload,
-        est.toN4me({ allowTrainingRows: true }), `${c.method_id} re-export`);
-    est.dispose();
 
     const target = c.y ? matrix(fixture[c.y]) : c.classes ? fixture.labels_train : yTrain;
     const fitted = new Cls(c.params).fit(xTrain, target, inputsFor(c.fit_inputs));
-    if (c.classes) checkClassifier(fitted, c, 1e-9, `${c.method_id} JS fit`);
-    checkMask(fitted, c, `${c.method_id} JS fit`);
-    let expectedPredict = c.predict;
-    if (c.method_id === "models.multiblock.mb_pls") {
-        // c.predict is the LEGACY historical MBPLS expectation, kept for the old N4ME
-        // replay above. A fresh generic fit is the canonical scale_x = 0 configuration;
-        // its same-engine reference is the public low-level fitModel("MBPLS", ...)
-        // (center_x = 1, scale_x = 0) + predictModel. Same-kernel interoperability,
-        // not an independent oracle. fitModel returns plain arrays: nothing to dispose.
-        const reference = n4m.fitModel("MBPLS", xTrain,
-            { data: yTrain, rows: xTrain.rows, cols: 1 }, c.params.n_components ?? 2,
-            fixture.blocks);
-        expectedPredict = n4m.predictModel(reference, xTest).data;
+    try {
+        if (c.classes) checkClassifier(fitted, c, 1e-9, `${c.method_id} JS fit`);
+        checkMask(fitted, c, `${c.method_id} JS fit`);
+        let expectedPredict = c.predict;
+        if (!freshFixture && c.method_id === "models.multiblock.mb_pls") {
+            // c.predict is the LEGACY historical MBPLS expectation, kept for the old N4ME
+            // replay above. A fresh generic fit is the canonical scale_x = 0 configuration;
+            // its same-engine reference is the public low-level fitModel("MBPLS", ...)
+            // (center_x = 1, scale_x = 0) + predictModel. Same-kernel interoperability,
+            // not an independent oracle. fitModel returns plain arrays: nothing to dispose.
+            const reference = n4m.fitModel("MBPLS", xTrain,
+                { data: yTrain, rows: xTrain.rows, cols: 1 }, c.params.n_components ?? 2,
+                fixture.blocks);
+            expectedPredict = n4m.predictModel(reference, xTest).data;
+        }
+        if (c.predict) close(fitted.predict(xTest).data, expectedPredict, 1e-9, `${c.method_id} JS fit`);
+        if (c.selected_indices) {
+            assert.deepEqual(fitted.selectedIndices(), c.selected_indices, `${c.method_id} JS fit`);
+        }
+        if (c.transform) close(fitted.transform(xTest).data, c.transform.flat(), 1e-9, `${c.method_id} JS fit`);
+    } finally {
+        fitted.dispose();
     }
-    if (c.predict) close(fitted.predict(xTest).data, expectedPredict, 1e-9, `${c.method_id} JS fit`);
-    if (c.selected_indices) {
-        assert.deepEqual(fitted.selectedIndices(), c.selected_indices, `${c.method_id} JS fit`);
-    }
-    if (c.transform) close(fitted.transform(xTest).data, c.transform.flat(), 1e-9, `${c.method_id} JS fit`);
-    fitted.dispose();
-}
+});
 
 // Procedures: the same parameters give the Python run's folds, augmented rows
 // and named outputs.
 const data = {
     x_train: xTrain, x_predictions: matrix(fixture.x_predictions),
 };
-for (const c of fixture.procedures) {
+for (const c of fixture.procedures) checkCase(c, "run", () => {
     const proc = new (n4m.methodClass(c.method_id))(c.params);
     assert.ok(proc instanceof n4m.NativeProcedure, c.method_id);
     const X = data[c.x];
@@ -166,10 +196,13 @@ for (const c of fixture.procedures) {
             else close(got, expected, 1e-9, `${c.method_id}.${name}`);
         }
     }
-}
+});
 assert.throws(() => n4m.methodClass("models.pls.missing"), /no n4m role class/);
 const native = n4m.manifest();
-assert.equal(native.methods.length, fixture.cases.length + fixture.procedures.length + newMethods.length + newProcedures.length);
+const measuredOrTargeted = new Set([...legacyMethods, ...fixture.procedures.map(c => c.method_id),
+    ...newMethods, ...newProcedures]);
+assert.equal(native.methods.length, measuredOrTargeted.size);
+if (failures) process.exitCode = 1;
 for (const m of native.methods) assert.ok(n4m.methodClass(m.method_id), m.method_id);
 
 assert.throws(() => new n4m.GroupSparsePLS().fit(xTrain, yTrain), /feature_groups/);

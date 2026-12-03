@@ -1,5 +1,6 @@
 # Generic estimator roles (ABI 2.13, 2.14): R facade and cross-language N4ME states.
-source(testthat::test_path("fixture-estimator-roles.R"))
+fresh_fixture <- Sys.getenv("N4M_ROLE_FIXTURE_R")
+source(if (nzchar(fresh_fixture)) fresh_fixture else testthat::test_path("fixture-estimator-roles.R"))
 
 fx <- estimator_roles_fixture
 # Fixture outputs come from Linux x86-64; iterative kernels drift by a few ulps
@@ -44,7 +45,11 @@ fit_inputs <- function(names) {
 }
 
 testthat::test_that("writer ABI comparison retains checksum and learned state refusals", {
-  case <- Filter(function(item) item$method_id == "models.regularized.ridge", fx$cases)[[1L]]
+  # This helper validates the historical writer header and its checksum.
+  historical <- new.env()
+  source(testthat::test_path("fixture-estimator-roles.R"), local = historical)
+  cases <- historical$estimator_roles_fixture$cases
+  case <- Filter(function(item) item$method_id == "models.regularized.ridge", cases)[[1L]]
   original <- hex_to_raw(case$n4me)
   current <- n4m_estimator_export(n4m_estimator_import(original))
   testthat::expect_true(assert_n4me_reexport_equivalent(original, current))
@@ -69,7 +74,7 @@ testthat::test_that("writer ABI comparison retains checksum and learned state re
 testthat::test_that("every manifest estimator has a generated R constructor", {
   testthat::expect_setequal(names(constructors), names(n4m:::.n4m_method_roles))
   testthat::expect_setequal(names(constructors),
-                            c(vapply(fx$cases, `[[`, "", "method_id"),
+                            unique(c(vapply(fx$cases, `[[`, "", "method_id"),
                               vapply(fx$procedures, `[[`, "", "method_id"),
                               "preprocessing.scaling.standard_scale",
                               "preprocessing.scaling.row_l2_normalize",
@@ -85,7 +90,7 @@ testthat::test_that("every manifest estimator has a generated R constructor", {
                               "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
                               "diagnostics.spectral_population_events_qc",
                               "diagnostics.spectral_noise_proxy", "diagnostics.local_density",
-                              "diagnostics.pca_reference_qc"))
+                              "diagnostics.pca_reference_qc")))
 })
 
 testthat::test_that("StandardScale fits population moments on training rows only", {
@@ -160,7 +165,12 @@ for (case in fx$cases) {
       if (n4m_contains_training_rows(est)) {
         testthat::expect_error(n4m_estimator_export(est), "training rows")
       }
-      testthat::expect_true(assert_n4me_reexport_equivalent(bytes, n4m_estimator_export(est, allow_training_rows = TRUE)))
+      reexported <- n4m_estimator_export(est, allow_training_rows = TRUE)
+      if (nzchar(fresh_fixture)) {
+        testthat::expect_identical(reexported, bytes)
+      } else {
+        testthat::expect_true(assert_n4me_reexport_equivalent(bytes, reexported))
+      }
     })
 
     testthat::test_that(paste("R fit reproduces the Python fit:", case$method_id), {
@@ -178,7 +188,7 @@ for (case in fx$cases) {
       restored <- readRDS(path)
       if (!is.null(case[["predict"]])) {
         expected <- case[["predict"]]
-        if (identical(case$method_id, "models.multiblock.mb_pls")) {
+        if (!nzchar(fresh_fixture) && identical(case$method_id, "models.multiblock.mb_pls")) {
           # case$predict is the LEGACY historical MBPLS expectation (kept for the
           # old N4ME replay above). A fresh generic fit is the canonical
           # scale_x = 0 configuration, whose same-engine reference is the public

@@ -520,7 +520,10 @@ fn procedures_split_augment_and_run() {
 #[test]
 fn replays_the_cross_language_fixture() {
     let ctx = Context::new().unwrap();
-    let fx = fixture();
+    let fresh_path = std::env::var_os("N4M_ROLE_FIXTURE");
+    let fx = fresh_path.as_ref().map_or_else(fixture, |path| {
+        serde_json::from_slice(&std::fs::read(path).expect("fresh fixture")).expect("fresh JSON")
+    });
     let x_train = Dense::new(&fx["x_train"]);
     let x_test = Dense::new(&fx["x_test"]);
     let y_train = Dense::new(&fx["y_train"]);
@@ -538,32 +541,34 @@ fn replays_the_cross_language_fixture() {
         .chain(procedures)
         .map(|c| c["method_id"].as_str().unwrap())
         .collect();
-    assert!(listed.insert("preprocessing.scaling.standard_scale"));
-    // RowL2Normalize postdates the frozen fixture; it is qualified by the native analytic
-    // contract (test_estimator.cpp::test_row_l2_normalize) and the real-WASM witness.
-    assert!(listed.insert("preprocessing.scaling.row_l2_normalize"));
-    // Train-fitted block RMS scaling postdates the frozen state fixture; the
-    // native role sweep owns its fit/transform/portable-state contract.
-    assert!(listed.insert("preprocessing.scaling.block_rms"));
-    // The multibranch neural regressor postdates the frozen fixture; it is qualified by the
-    // native probe (cpp/tests/test_multibranch_regressor.cpp) and the generic conformance sweep.
-    assert!(listed.insert("models.neural.multibranch_regressor"));
-    // The spectral conversions postdate the frozen fixture; the native analytic contract
-    // (test_estimator.cpp::test_spectral_conversions) and external-reference parity cover them.
-    assert!(listed.insert("preprocessing.signal_conversion.reflectance_from_references"));
-    assert!(listed.insert("preprocessing.signal_conversion.from_kubelka_munk"));
-    assert!(listed.insert("preprocessing.resampling.axis_unit_conversion"));
-    assert!(listed.insert("preprocessing.signal_conversion.splice_correction"));
-    assert!(listed.insert("utilities.ragged_summary"));
-    // OPLS and finite-column quantiles postdate the frozen fixture: they are not waived,
-    // each is accounted for by its own explicit test below.
-    assert!(listed.insert("models.pls.opls"));
-    assert!(listed.insert("utilities.finite_column_quantiles"));
     let intrinsic = intrinsic_fixture();
-    let intrinsic_cases = intrinsic["cases"].as_array().unwrap();
-    assert_eq!(intrinsic_cases.len(), 6);
-    for case in intrinsic_cases {
-        assert!(listed.insert(case["method_id"].as_str().unwrap()));
+    if fresh_path.is_none() {
+        assert!(listed.insert("preprocessing.scaling.standard_scale"));
+        // RowL2Normalize postdates the frozen fixture; it is qualified by the native analytic
+        // contract (test_estimator.cpp::test_row_l2_normalize) and the real-WASM witness.
+        assert!(listed.insert("preprocessing.scaling.row_l2_normalize"));
+        // Train-fitted block RMS scaling postdates the frozen state fixture; the
+        // native role sweep owns its fit/transform/portable-state contract.
+        assert!(listed.insert("preprocessing.scaling.block_rms"));
+        // The multibranch neural regressor postdates the frozen fixture; it is qualified by the
+        // native probe (cpp/tests/test_multibranch_regressor.cpp) and the generic conformance sweep.
+        assert!(listed.insert("models.neural.multibranch_regressor"));
+        // The spectral conversions postdate the frozen fixture; the native analytic contract
+        // (test_estimator.cpp::test_spectral_conversions) and external-reference parity cover them.
+        assert!(listed.insert("preprocessing.signal_conversion.reflectance_from_references"));
+        assert!(listed.insert("preprocessing.signal_conversion.from_kubelka_munk"));
+        assert!(listed.insert("preprocessing.resampling.axis_unit_conversion"));
+        assert!(listed.insert("preprocessing.signal_conversion.splice_correction"));
+        assert!(listed.insert("utilities.ragged_summary"));
+        // OPLS and finite-column quantiles postdate the frozen fixture: they are not waived,
+        // each is accounted for by its own explicit test below.
+        assert!(listed.insert("models.pls.opls"));
+        assert!(listed.insert("utilities.finite_column_quantiles"));
+        let intrinsic_cases = intrinsic["cases"].as_array().unwrap();
+        assert_eq!(intrinsic_cases.len(), 6);
+        for case in intrinsic_cases {
+            assert!(listed.insert(case["method_id"].as_str().unwrap()));
+        }
     }
     assert_eq!(
         listed,
@@ -670,7 +675,7 @@ fn replays_the_cross_language_fixture() {
         // packet mbpls-native-fresh-packet.json fit_count 1, same fixture inputs): same-engine
         // cross-language interoperability, not independent math.
         let fresh_case;
-        let fresh: &Value = if method_id == "models.multiblock.mb_pls" {
+        let fresh: &Value = if fresh_path.is_none() && method_id == "models.multiblock.mb_pls" {
             let mut with_literal = case.clone();
             with_literal["predict"] = serde_json::json!(MBPLS_FRESH_CANONICAL_PREDICT);
             fresh_case = with_literal;
@@ -681,18 +686,22 @@ fn replays_the_cross_language_fixture() {
         check(&fitted, fresh, 1e-9, &format!("{method_id} Rust fit"));
 
         let Some(encoded) = case["n4me_base64"].as_str() else {
+            if fresh_path.is_some() {
+                println!("BINDING_ROLE_PASS {method_id} fit");
+            }
             continue; // train-only filter without a serializable state
         };
         let payload = STANDARD.decode(encoded).unwrap();
         let est = Estimator::from_n4me(&ctx, &payload).unwrap();
         assert_eq!(est.method_id().unwrap(), method_id);
         check(&est, case, REPLAY_TOL, method_id);
-        n4me_compat::assert_reexport_equivalent(
-            &ctx,
-            &payload,
-            &est.to_n4me(&ctx, true).unwrap(),
-            method_id,
-        );
+        let reexported = est.to_n4me(&ctx, true).unwrap();
+        if fresh_path.is_some() {
+            assert!(payload == reexported, "{method_id} changed on re-export");
+            println!("BINDING_ROLE_PASS {method_id} fit_and_replay");
+        } else {
+            n4me_compat::assert_reexport_equivalent(&ctx, &payload, &reexported, method_id);
+        }
         imported += 1;
     }
 
@@ -773,6 +782,9 @@ fn replays_the_cross_language_fixture() {
                 );
             }
             runs += 1;
+        }
+        if fresh_path.is_some() {
+            println!("BINDING_ROLE_PASS {method_id} run");
         }
     }
     assert_eq!(folds + augmented + runs, procedures.len());
