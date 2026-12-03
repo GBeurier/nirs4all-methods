@@ -475,7 +475,9 @@ def configure_comparison(app, docs):
         out = Path(app.outdir) / "_static"
         out.mkdir(exist_ok=True)
         _stage_ui(package, out)
-        stage_pipeline_preview(pipeline_preview, docs.parent, out)
+        documentation = {method["id"]: method["documentation"] for view in views.values()
+                         for method in view["methods"] if method.get("documentation")}
+        stage_pipeline_preview(pipeline_preview, docs.parent, out, documentation)
         for name in ("bench-data.json", "comparison-archive.json"):
             (out / name).unlink(missing_ok=True)
         for key in {"catalog", "predict"} - views.keys():

@@ -431,7 +431,14 @@ async function startResultTable(entry, kind) {
 try {
   const catalog = await (await fetchFile("index.json")).json();
   const entry = Object.hasOwn(catalog, method) && catalog[method];
-  document.querySelector("#pipeline-method").textContent = entry?.name ?? method ?? "";
+  const heading = document.querySelector("#pipeline-method");
+  heading.textContent = entry?.name ?? method ?? "";
+  if (entry?.documentation) {
+    const documentation = document.createElement("a");
+    documentation.href = entry.documentation;
+    documentation.textContent = heading.textContent;
+    heading.replaceChildren(documentation);
+  }
   if (entry?.scenarios?.length) {
     const summary = document.createElement("div");
     target.after(summary);

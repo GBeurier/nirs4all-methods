@@ -22,10 +22,16 @@ def configure_pipeline_preview(views):
     return root
 
 
-def stage_pipeline_preview(root, repository, out):
+def stage_pipeline_preview(root, repository, out, documentation):
     if root is None:
         return
     destination = out / "pipeline-preview"
     shutil.copytree(root, destination, dirs_exist_ok=True)
+    index = destination / "index.json"
+    entries = json.loads(index.read_bytes())
+    for method, entry in entries.items():
+        if method in documentation:
+            entry["documentation"] = documentation[method]
+    index.write_text(json.dumps(entries, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
     for name in ("sdk_pipeline_prediction.mjs", "pipeline_archive_evidence.mjs"):
         shutil.copyfile(repository / "benchmarks/cross_binding" / name, destination / name)
