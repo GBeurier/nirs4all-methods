@@ -127,11 +127,12 @@ def verify_dedicated_bindings(
     for route, receipt in data["runtime_packages"].items():
         for artifact_info in receipt["artifacts"]:
             verify_artifact(root, artifact_info)
-        if (
-            route in {"r", "octave"}
-            and verify_artifact(root, receipt["native_dependency"]) != native_path
-        ):
-            raise ValueError(f"{route} loads a different dedicated native runtime")
+        if route in {"r", "octave"}:
+            # Spectral shims may link the portable build while Python loads
+            # analysis-all. Each actual dependency must match the candidate revision.
+            dependency = verify_artifact(root, receipt["native_dependency"])
+            if native_revision.encode() not in dependency.read_bytes():
+                raise ValueError(f"{route} loads a different dedicated native revision")
 
     catalog = {
         method["method_id"]: method
