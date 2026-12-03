@@ -3,6 +3,7 @@
 
 #include "n4m/component_analysis.h"
 #include "n4m/mixed_effects.h"
+#include "n4m/fanova.h"
 #include "n4m/explain.h"
 #include "n4m/n4m.h"
 #include "n4m/optimization.h"
@@ -570,3 +571,15 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_mixed_effects_fit_v1,
                     const n4m_mixed_effects_options_v1_t*, double*, int64_t, double*, int64_t,
                     double*, int64_t, double*, int64_t, n4m_mixed_effects_summary_v1_t*)),
     "Mixed-effects fit signature drifted");
+
+_Static_assert(sizeof(n4m_fanova_options_v1_t) == 48, "fANOVA options layout drifted");
+_Static_assert(sizeof(n4m_fanova_summary_v1_t) == 96, "fANOVA summary layout drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_fanova_options_init_v1,
+    n4m_status_t (*)(n4m_fanova_options_v1_t*)), "fANOVA option signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_fanova_backend_available_v1, int (*)(void)),
+    "fANOVA availability signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_fanova_fit_v1,
+    n4m_status_t (*)(const n4m_matrix_view_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*,
+                    const uint32_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*,
+                    const n4m_fanova_options_v1_t*, double*, int64_t, double*, int64_t,
+                    n4m_fanova_summary_v1_t*)), "fANOVA fit signature drifted");

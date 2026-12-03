@@ -142,6 +142,14 @@ EXACT_REPLAYS = {
         "N4M_HDBSCAN_NATIVE_REVISION ",
         8,
     ),
+    "model_selection.fanova": (
+        "fanova",
+        None,
+        DRIVERS / "fanova_native.cpp",
+        "FANOVA ",
+        "REVISION ",
+        3,
+    ),
     "model_selection.mixed_effects": (
         "mixed",
         None,
@@ -173,6 +181,7 @@ RUST_TESTS = {
     RELATIVE_GAIN: "relative_gain",
     "model_selection.ranking": "ranking_native_witness",
     "model_selection.mixed_effects": "mixed_effects_witness::native_witness",
+    "model_selection.fanova": "fanova_witness::native_witness",
     "diagnostics.preflight_qualification": "preflight_witness::native_witness",
     "diagnostics.hdbscan": "hdbscan::hdbscan_native_witness",
     "diagnostics.variance_components": "variance_components::variance_components_native_witness",
@@ -334,7 +343,7 @@ def exact_rows(log: str, prefix: str, count: int) -> list:
     if prefix == "VARIANCE ":
         rows = [value.split() for value in values]
         ids = [row[0] for row in rows if len(row) == 37]
-    elif prefix in {"PREFLIGHT ", "MIXED "}:
+    elif prefix in {"PREFLIGHT ", "MIXED ", "FANOVA "}:
         rows = [value.split() for value in values]
         ids = [
             row[0] for row in rows

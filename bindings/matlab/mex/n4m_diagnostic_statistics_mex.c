@@ -6,6 +6,7 @@
 #include "mex.h"
 #include "n4m/component_analysis.h"
 #include "n4m/mixed_effects.h"
+#include "n4m/fanova.h"
 #include "n4m/explain.h"
 #include "n4m/n4m.h"
 
@@ -885,12 +886,77 @@ static mxArray* mixed_effects(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* fanova(const mxArray* const inputs[]) {
+    if (!n4m_fanova_backend_available_v1()) return mxCreateDoubleMatrix(0, 0, mxREAL);
+    const n4m_matrix_view_t x = preflight_matrix_view(inputs[0]);
+    const n4m_matrix_view_t bounds = preflight_matrix_view(inputs[3]);
+    const mxArray *y = inputs[1], *types = inputs[2], *y_val = inputs[5];
+    const mxArray *settings = inputs[6], *seed = inputs[7];
+    const mwSize n = x.rows, p = x.cols;
+    const int validate = !mxIsEmpty(inputs[4]);
+    if (n < 2 || n > 8192 || p > 32 || !mxIsDouble(y) || !is_vector(y) ||
+        mxGetNumberOfElements(y) != n || !mxIsUint32(types) || !is_vector(types) ||
+        mxGetNumberOfElements(types) != p || validate == mxIsEmpty(y_val) ||
+        !mxIsDouble(settings) || !is_vector(settings) || mxGetNumberOfElements(settings) != 6 ||
+        (!mxIsEmpty(seed) && (!mxIsUint64(seed) || mxIsSparse(seed) || mxGetNumberOfElements(seed) != 1)))
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Incompatible fANOVA inputs");
+    const n4m_matrix_view_t y_view = {mxGetPr(y), n, 1, 1, n, N4M_DTYPE_F64, 0};
+    n4m_matrix_view_t vx = {0}, vy = {0};
+    if (validate) {
+        vx = preflight_matrix_view(inputs[4]);
+        if (!mxIsDouble(y_val) || !is_vector(y_val) || mxGetNumberOfElements(y_val) != (uint64_t)vx.rows)
+            mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected one target per validation observation");
+        vy = (n4m_matrix_view_t){mxGetPr(y_val), vx.rows, 1, 1, vx.rows, N4M_DTYPE_F64, 0};
+    }
+    n4m_fanova_options_v1_t options;
+    finish(NULL, n4m_fanova_options_init_v1(&options));
+    const double* selected = mxGetPr(settings);
+    for (int i = 0; i < 6; ++i)
+        if (!isnan(selected[i]) && (!(selected[i] >= 0 && selected[i] <= INT32_MAX) ||
+                                   floor(selected[i]) != selected[i]))
+            mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Invalid fANOVA option count");
+    if (!isnan(selected[0])) options.num_trees = (int32_t)selected[0];
+    if (!isnan(selected[1])) options.max_depth = (int32_t)selected[1];
+    if (!isnan(selected[2])) options.min_samples_leaf = (int32_t)selected[2];
+    if (!isnan(selected[3])) options.max_features = (int32_t)selected[3];
+    if (!isnan(selected[4])) options.max_order = (int32_t)selected[4];
+    if (!isnan(selected[5])) options.max_marginal_evaluations = (int64_t)selected[5];
+    if (!mxIsEmpty(seed)) options.seed = *(const uint64_t*)mxGetData(seed);
+
+    const char* names[] = {"main_effects", "pair_effects", "diagnostics"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 3, names);
+    mxArray* main = mxCreateDoubleMatrix(2, p, mxREAL);
+    const mwSize dims[] = {2, p, p};
+    mxArray* pairs = mxCreateNumericArray(3, dims, mxDOUBLE_CLASS, mxREAL);
+    mxArray* diagnostics = mxCreateDoubleMatrix(1, 11, mxREAL);
+    mxSetFieldByNumber(result, 0, 0, main);
+    mxSetFieldByNumber(result, 0, 1, pairs);
+    mxSetFieldByNumber(result, 0, 2, diagnostics);
+    n4m_fanova_summary_v1_t info = {0};
+    info.struct_size = sizeof(info);
+    const n4m_status_t status = n4m_fanova_fit_v1(
+        &x, &y_view, &bounds, (const uint32_t*)mxGetData(types), validate ? &vx : NULL,
+        validate ? &vy : NULL, &options, mxGetPr(main), p * 2, mxGetPr(pairs), p * p * 2, &info);
+    if (status != N4M_OK) mxDestroyArray(result);
+    finish(NULL, status);
+    const double summary[] = {
+        info.fit_state, (double)info.observations, (double)info.features, (double)info.trees,
+        (double)info.informative_trees, (double)info.marginal_evaluations, info.mean_tree_variance,
+        info.remainder_fraction, info.train_rmse, info.validation_rmse, info.validation_r2};
+    memcpy(mxGetPr(diagnostics), summary, sizeof(summary));
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
-    if (nlhs != 1 || nrhs < 2 || nrhs > 8 || !mxIsChar(prhs[0]) ||
+    if (nlhs != 1 || nrhs < 2 || nrhs > 9 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "fanova") == 0 && nrhs == 9) {
+        plhs[0] = fanova(prhs + 1);
+        return;
+    }
     if (strcmp(operation, "mixed") == 0 && nrhs == 5) {
         plhs[0] = mixed_effects(prhs + 1);
         return;

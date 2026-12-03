@@ -504,6 +504,24 @@ extern "C" {
         cols: *mut i64,
         assigned: *mut i64,
     ) -> i32;
+    fn n4m_fanova_options_init_v1(
+        options: *mut component_analysis::FanovaOptions,
+    ) -> i32;
+    fn n4m_fanova_backend_available_v1() -> i32;
+    fn n4m_fanova_fit_v1(
+        x: *const MatrixView,
+        y: *const MatrixView,
+        bounds: *const MatrixView,
+        types: *const u32,
+        validation_x: *const MatrixView,
+        validation_y: *const MatrixView,
+        options: *const component_analysis::FanovaOptions,
+        main_effects: *mut f64,
+        main_size: i64,
+        pair_effects: *mut f64,
+        pair_size: i64,
+        summary: *mut component_analysis::FanovaDiagnostics,
+    ) -> i32;
     fn n4m_mixed_effects_options_init_v1(
         options: *mut component_analysis::MixedEffectsOptions,
     ) -> i32;

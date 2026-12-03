@@ -8,6 +8,7 @@
 
 #include "n4m/component_analysis.h"
 #include "n4m/mixed_effects.h"
+#include "n4m/fanova.h"
 #include "n4m/explain.h"
 #include "n4m/n4m.h"
 
@@ -917,5 +918,70 @@ SEXP r_n4m_mixed_effects(SEXP x, SEXP y, SEXP groups, SEXP options) {
     const char* const names[] = {"beta", "covariance", "standard_errors", "variances", "diagnostics"};
     set_names(result, names, 5);
     UNPROTECT(6);
+    return result;
+}
+
+SEXP r_n4m_fanova(SEXP x, SEXP y, SEXP feature_types, SEXP bounds,
+                  SEXP x_validation, SEXP y_validation, SEXP counts, SEXP seed) {
+    if (!n4m_fanova_backend_available_v1()) return R_NilValue;
+    const n4m_matrix_view_t x_view = preflight_matrix_view(x);
+    const n4m_matrix_view_t b_view = preflight_matrix_view(bounds);
+    const int n = (int)x_view.rows, p = (int)x_view.cols;
+    if (n < 2 || n > 8192 || p > 32 || TYPEOF(y) != REALSXP || XLENGTH(y) != n ||
+        TYPEOF(feature_types) != REALSXP || XLENGTH(feature_types) != p ||
+        TYPEOF(counts) != VECSXP || XLENGTH(counts) != 6 ||
+        ((x_validation == R_NilValue) != (y_validation == R_NilValue)))
+        Rf_error("Incompatible fANOVA inputs");
+    uint32_t types[32];
+    const double* selected_types = REAL(feature_types);
+    for (int i = 0; i < p; ++i) {
+        const double type = selected_types[i];
+        if (!(type >= 0 && type <= 128) || trunc(type) != type)
+            Rf_error("Expected feature codes from 0 to 128");
+        types[i] = (uint32_t)type;
+    }
+    const n4m_matrix_view_t y_view = {REAL(y), n, 1, 1, n, N4M_DTYPE_F64, 0};
+    n4m_matrix_view_t vx = {0}, vy = {0};
+    const int validate = x_validation != R_NilValue;
+    if (validate) {
+        vx = preflight_matrix_view(x_validation);
+        if (TYPEOF(y_validation) != REALSXP || XLENGTH(y_validation) != vx.rows)
+            Rf_error("Expected one target per validation observation");
+        vy = (n4m_matrix_view_t){REAL(y_validation), vx.rows, 1, 1, vx.rows, N4M_DTYPE_F64, 0};
+    }
+    n4m_fanova_options_v1_t options;
+    finish(NULL, n4m_fanova_options_init_v1(&options));
+    if (VECTOR_ELT(counts, 0) != R_NilValue) options.num_trees = Rf_asInteger(VECTOR_ELT(counts, 0));
+    if (VECTOR_ELT(counts, 1) != R_NilValue) options.max_depth = Rf_asInteger(VECTOR_ELT(counts, 1));
+    if (VECTOR_ELT(counts, 2) != R_NilValue) options.min_samples_leaf = Rf_asInteger(VECTOR_ELT(counts, 2));
+    if (VECTOR_ELT(counts, 3) != R_NilValue) options.max_features = Rf_asInteger(VECTOR_ELT(counts, 3));
+    if (VECTOR_ELT(counts, 4) != R_NilValue) options.max_order = Rf_asInteger(VECTOR_ELT(counts, 4));
+    if (VECTOR_ELT(counts, 5) != R_NilValue) options.max_marginal_evaluations = Rf_asInteger(VECTOR_ELT(counts, 5));
+    if (seed != R_NilValue) options.seed = diagnostic_seed(seed);
+
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 3));
+    SEXP main = PROTECT(Rf_allocMatrix(REALSXP, 2, p));
+    SEXP shape = PROTECT(Rf_allocVector(INTSXP, 3));
+    INTEGER(shape)[0] = 2;
+    INTEGER(shape)[1] = p;
+    INTEGER(shape)[2] = p;
+    SEXP pairs = PROTECT(Rf_allocArray(REALSXP, shape));
+    SEXP diagnostics = PROTECT(Rf_allocVector(REALSXP, 11));
+    n4m_fanova_summary_v1_t info = {0};
+    info.struct_size = sizeof(info);
+    finish(NULL, n4m_fanova_fit_v1(
+        &x_view, &y_view, &b_view, types, validate ? &vx : NULL, validate ? &vy : NULL,
+        &options, REAL(main), p * 2, REAL(pairs), p * p * 2, &info));
+    const double summary[] = {
+        info.fit_state, (double)info.observations, (double)info.features, (double)info.trees,
+        (double)info.informative_trees, (double)info.marginal_evaluations, info.mean_tree_variance,
+        info.remainder_fraction, info.train_rmse, info.validation_rmse, info.validation_r2};
+    for (int i = 0; i < 11; ++i) REAL(diagnostics)[i] = summary[i];
+    SET_VECTOR_ELT(result, 0, main);
+    SET_VECTOR_ELT(result, 1, pairs);
+    SET_VECTOR_ELT(result, 2, diagnostics);
+    const char* const names[] = {"main_effects", "pair_effects", "diagnostics"};
+    set_names(result, names, 3);
+    UNPROTECT(5);
     return result;
 }

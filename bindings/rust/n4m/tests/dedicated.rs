@@ -1,5 +1,7 @@
 #[path = "dedicated/hdbscan.rs"]
 mod hdbscan;
+#[path = "dedicated/fanova.rs"]
+mod fanova_witness;
 #[path = "dedicated/mixed_effects.rs"]
 mod mixed_effects_witness;
 #[path = "dedicated/preflight.rs"]

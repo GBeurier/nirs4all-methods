@@ -44,6 +44,9 @@ bindings:
   js:
     function: "fanova"
     legacy_aliases: []
+  r:
+    function: "fanova"
+    legacy_aliases: []
 publications: []
 notes: "Exact per-tree marginal integration under explicit independent uniform product domains. Native forest surrogate; first-order and pairwise variance fractions averaged after per-tree normalization; tree dispersion is not CI. Optional static backend, no Python fanova code."
 c_surface:
