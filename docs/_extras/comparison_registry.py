@@ -35,12 +35,16 @@ def _operand(key, data):
                    or data.get("native_version") or (versions.get(package) if package else None))
     if data.get("linkage"):
         name += f' ({data["linkage"]})'
-    record = {"name": name, "language": data.get("language", "Unrecorded"), "version": version, "status": data["status"]}
+    runtime = versions.get("language") or ""
+    language = "Octave" if runtime.startswith("GNU Octave ") else data.get("language", "Unrecorded")
+    record = {"name": name, "language": language, "version": version, "status": data["status"]}
     if key == "native_c_abi":
         record["executionRoute"] = "native_c_abi"
     if symbol := data.get("fit_symbol") or data.get("predict_symbol") or data.get("symbol"):
         record["symbol"] = symbol
     notes = [versions.get("reference_profile"), versions.get("runtime"), data.get("reason")]
+    if language == "Octave":
+        notes.append(runtime)
     if implementation:
         record["implementationType"] = implementation
         if implementation == "binding":

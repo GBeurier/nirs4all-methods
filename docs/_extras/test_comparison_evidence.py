@@ -40,6 +40,18 @@ def test_sibling_receipts_must_match_revision(tmp_path: Path):
         load_qualification(predict)
 
 
+def test_registry_operands_render_the_measured_octave_runtime():
+    from comparison_registry import _operand
+
+    data = {"language": "matlab", "kind": "external", "status": "measured",
+            "version": "1.95", "versions": {"reference_library": "libPLS",
+                                             "language": "GNU Octave 10.3.0"}}
+    row = _operand("ref_matlab_libpls", data)
+    assert row["language"] == "Octave"
+    assert row["version"] == "1.95"
+    assert "GNU Octave 10.3.0" in row["note"]
+
+
 def test_live_scientific_comparison_keeps_axis_separate():
     from comparison_families import add_family_evidence
     view = {"methods": [{"id": "test", "scenarios": []}], "scenarioCount": 0}
