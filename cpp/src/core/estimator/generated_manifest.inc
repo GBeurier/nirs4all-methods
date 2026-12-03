@@ -1036,6 +1036,10 @@ const std::int64_t kDefault_models_multiblock_mb_pls_n_components[] = {2};
 const ParamSpec kParams_models_multiblock_mb_pls[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_multiblock_mb_pls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
 };
+const std::int64_t kDefault_models_multiblock_mb_pls_standardized_simpls_n_components[] = {2};
+const ParamSpec kParams_models_multiblock_mb_pls_standardized_simpls[] = {
+    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_multiblock_mb_pls_standardized_simpls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+};
 const std::int64_t kDefault_models_multiblock_mir_pls_n_components[] = {2};
 const ParamSpec kParams_models_multiblock_mir_pls[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_multiblock_mir_pls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
@@ -2250,6 +2254,7 @@ const MethodSpec kMethods[] = {
     {"models.heads.pls_glm", "n4m.estimators.regression.glm.pls_glm", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_heads_pls_glm, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "pls_glm", &make_pls_glm, nullptr},
     {"models.local.lw_pls", "n4m.estimators.regression.local.lw_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_local_lw_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "training_rows", &make_lw_pls, nullptr},
     {"models.multiblock.mb_pls", "n4m.estimators.multiblock.mb_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_mb_pls, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_mb_pls, nullptr},
+    {"models.multiblock.mb_pls_standardized_simpls", "n4m.estimators.multiblock.mb_pls_standardized_simpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_mb_pls_standardized_simpls, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_mb_pls, nullptr},
     {"models.multiblock.mir_pls", "n4m.estimators.multiblock.mir_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_mir_pls, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_mir_pls, nullptr},
     {"models.multiblock.o2pls", "n4m.estimators.multiblock.o2pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_o2pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_o2pls, nullptr},
     {"models.multiblock.on_pls", "n4m.estimators.multiblock.on_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_multiblock_on_pls, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "on_pls", &make_tr_on_pls, nullptr},

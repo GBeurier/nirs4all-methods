@@ -114,7 +114,6 @@ REGISTRY_NAME_ALIASES = {
 
 REGISTRY_ADDITIONAL_IDS = {
     "diagnostics.pls_diagnostics": ("pls_diagnostic_q", "pls_diagnostic_dmodx"),
-    "models.multiblock.mb_pls": ("mb_pls_standardized_simpls",),
     "selection.variable_select": ("variable_select_coef", "variable_select_sr"),
 }
 

@@ -306,6 +306,7 @@ def test_cross_language_fixture_states_replay():
     new_methods = {
         "preprocessing.scaling.standard_scale",
         "models.pls.opls",
+        "models.multiblock.mb_pls_standardized_simpls",
         "preprocessing.scaling.row_l2_normalize",
         "preprocessing.scaling.block_rms",
         "models.neural.multibranch_regressor",

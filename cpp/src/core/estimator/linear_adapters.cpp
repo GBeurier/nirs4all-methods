@@ -509,21 +509,22 @@ std::unique_ptr<Adapter> make_affine_mir_pls(const MethodSpec&) {
     });
 }
 
-// The role selects the genuine multi-block NIPALS kernel (scale_x = 0): per-block
-// centering, no block scaling, block weights w_b = X_b^T y / |X_b^T y| on the
-// deflated residuals (first response column), and an equal-weight super score
-// (normalized mean of the block scores), matching nirs4all
-// MBPLS(standardize=False). This is not the super-weighted Westerhuis variant,
-// whose single-response predictions equal concatenated PLS. The legacy
-// block-scaled concatenated-PLS path (scale_x != 0) stays reachable only
-// through an explicit low-level configuration.
-std::unique_ptr<Adapter> make_affine_mb_pls(const MethodSpec&) {
+// The original estimator ID retains the equal-block-score NIPALS profile
+// and its existing fitted-state parameter schema. The separate standardized
+// profile selects the block-scaled SIMPLS kernel on the same fit interface.
+std::unique_ptr<Adapter> make_affine_mb_pls(const MethodSpec& spec) {
+    const bool standardized =
+        std::strcmp(spec.method_id, "models.multiblock.mb_pls_standardized_simpls") == 0;
     return affine(
         [](auto ctx, auto cfg, const Params&, const FitInputs& in, auto out) {
             return n4m_estimators_mb_pls_fit(ctx, cfg, in.X, in.Y, in.block_sizes, in.n_blocks,
                                              out);
         },
-        [](const Params&, n4m_config_t* cfg) { return n4m_config_set_scale_x(cfg, 0); });
+        [standardized](const Params&, n4m_config_t* cfg) {
+            const n4m_status_t st = n4m_config_set_scale_x(cfg, standardized ? 1 : 0);
+            if (st != N4M_OK || !standardized) return st;
+            return n4m_config_set_solver(cfg, N4M_SOLVER_SIMPLS);
+        });
 }
 
 std::unique_ptr<Adapter> make_affine_ecr(const MethodSpec&) {

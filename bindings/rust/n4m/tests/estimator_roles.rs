@@ -579,6 +579,8 @@ fn replays_the_cross_language_fixture() {
         // OPLS and finite-column quantiles postdate the frozen fixture: they are not waived,
         // each is accounted for by its own explicit test below.
         assert!(listed.insert("models.pls.opls"));
+        // The separate standardized profile postdates the historical replay packet.
+        assert!(listed.insert("models.multiblock.mb_pls_standardized_simpls"));
         assert!(listed.insert("utilities.finite_column_quantiles"));
         let intrinsic_cases = intrinsic["cases"].as_array().unwrap();
         assert_eq!(intrinsic_cases.len(), 6);

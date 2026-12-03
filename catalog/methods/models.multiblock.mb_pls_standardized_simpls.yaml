@@ -1,0 +1,57 @@
+catalog_version: 1
+method_id: "models.multiblock.mb_pls_standardized_simpls"
+family: "models.multiblock"
+category: "models"
+subcategory: "multiblock"
+since_abi: "2.25.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/mb_pls.cpp"
+headers:
+  - "cpp/include/n4m/estimators/multiblock.h"
+carry_along_tu:
+  - "cpp/src/core/common/context.cpp"
+  - "cpp/src/core/common/status.cpp"
+  - "cpp/src/core/common/matrix_view.cpp"
+  - "cpp/src/core/common/version.cpp"
+parity:
+  fixtures: []
+  divergence_id: null
+  references: []
+  tolerances: []
+  profiles:
+    - id: "multiblock_simpls_holdout_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "R 4.3.3 multiblock 0.8.10, mbpls with standardized predictors, square-root block-width scaling, and the SIMPLS solver."
+      scenario: "The public standardized MB-PLS role fits on six calibration designs with one or three components, unequal blocks and one or two responses. Predictions use disjoint shifted input rows."
+      output: "The complete held-out response matrix."
+      metric: "Relative RMSE at most 1e-8 with the registered near-zero absolute bound."
+      test: "bindings/python/tests/test_catalog_mb_pls_profiles.py:test_standardized_mb_pls_matches_multiblock"
+bench:
+  bench_id: "models.multiblock.mb_pls_standardized_simpls"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications: []
+notes: "Standardized SIMPLS. Center and standardize each calibration block, divide by the square root of its width, and fit SIMPLS on the concatenated blocks. The fitted calibration transform is applied to held-out rows."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "affine_mb_pls"
+  roles: "[regressor]"
+  state: "n4mm"
+  inputs:
+    y: "required"
+    blocks: "required"
+  params:
+    - name: "n_components"
+      type: "int"
+      default: 2
+      min: 1
+fq_name: "n4m.estimators.multiblock.mb_pls_standardized_simpls"
+leaf: "mb_pls_standardized_simpls"
+legacy_ids:
+  - "models.multiblock.mb_pls_standardized_simpls"
+namespace: "estimators.multiblock"

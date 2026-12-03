@@ -64,7 +64,7 @@ def timing(samples_ms: list[float], scope: str) -> dict:
     }
 
 
-def native_library_sha256(binary: Path, env: dict[str, str] | None = None) -> str | None:
+def linked_native_library(binary: Path, env: dict[str, str] | None = None) -> Path | None:
     """Identify the libn4m resolved by the standalone ELF endpoint."""
     if platform.system() != "Linux":
         return None
@@ -72,7 +72,12 @@ def native_library_sha256(binary: Path, env: dict[str, str] | None = None) -> st
     match = re.search(r"^\s*libn4m\.so[^ ]* => (.+?) \(0x[0-9a-f]+\)$", linked, re.MULTILINE)
     if not match:
         raise ValueError("native endpoint did not resolve libn4m")
-    return digest(Path(match[1]).read_bytes())
+    return Path(match[1])
+
+
+def native_library_sha256(binary: Path, env: dict[str, str] | None = None) -> str | None:
+    library = linked_native_library(binary, env)
+    return digest(library.read_bytes()) if library else None
 
 
 def native_request(scenario: Scenario, inputs: dict, repeats: int) -> str:
@@ -185,7 +190,8 @@ def sklearn_run(scenario: Scenario, inputs: dict, repeats: int):
     }
 
 
-def language_run(route: str, scenario: Scenario, inputs: dict, repeats: int, rust: dict):
+def language_run(route: str, scenario: Scenario, inputs: dict, repeats: int, rust: dict,
+                 *, request_extra: dict | None = None):
     """Drive the normal binding entry points with the same serialized doubles."""
     drivers = Path(__file__).with_name("qualification_drivers")
     commands = {
@@ -201,7 +207,8 @@ def language_run(route: str, scenario: Scenario, inputs: dict, repeats: int, rus
         commands[route] = [rust[route]]
     if route not in commands or not shutil.which(commands[route][0]):
         raise FileNotFoundError(f"{route} binding driver or runtime unavailable")
-    request = {"method": scenario.method, "components": scenario.components, "repeats": repeats}
+    request = {"method": scenario.method, "components": scenario.components, "repeats": repeats,
+               **(request_extra or {})}
     for key in ("x_train", "y_train", "x_eval"):
         value = inputs[key]
         request[key] = {"data": value.ravel().tolist(), "rows": value.shape[0],

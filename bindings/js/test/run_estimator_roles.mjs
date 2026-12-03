@@ -66,6 +66,7 @@ const classes = Object.values(n4m).filter(
     (c) => typeof c === "function" && c.prototype instanceof n4m.NativeEstimator);
 const byMethod = new Map(classes.map((c) => [new c().methodId, c]));
 const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
+    "models.multiblock.mb_pls_standardized_simpls",
     "preprocessing.scaling.row_l2_normalize", "preprocessing.scaling.block_rms", "models.neural.multibranch_regressor",
     "preprocessing.signal_conversion.reflectance_from_references", "preprocessing.signal_conversion.from_kubelka_munk", "preprocessing.resampling.axis_unit_conversion",
     "preprocessing.signal_conversion.splice_correction"];

@@ -3092,6 +3092,30 @@ export class MBPLS extends NativeEstimator implements Regressor {
 }
 NativeMethod.register("models.multiblock.mb_pls", MBPLS);
 
+/** Parameters of MBPLSStandardizedSIMPLS; unset values take the native defaults. */
+export interface MBPLSStandardizedSIMPLSParams {
+    /** Default 2. */
+    n_components?: number;
+}
+
+/** Native `models.multiblock.mb_pls_standardized_simpls` (regressor). Required fit inputs: blocks. */
+export class MBPLSStandardizedSIMPLS extends NativeEstimator implements Regressor {
+    readonly methodId = "models.multiblock.mb_pls_standardized_simpls";
+    readonly paramTypes = {
+        n_components: "int",
+    } as const;
+
+    constructor(params: MBPLSStandardizedSIMPLSParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+}
+NativeMethod.register("models.multiblock.mb_pls_standardized_simpls", MBPLSStandardizedSIMPLS);
+
 /** Parameters of MIRPLS; unset values take the native defaults. */
 export interface MIRPLSParams {
     /** Default 2. */

@@ -19,22 +19,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or_else(|| io::Error::other("missing scenario JSON path"))?;
     let request: Value = serde_json::from_slice(&std::fs::read(path)?)?;
     let pls = request["method"] == "pls";
-    let method = if pls {
+    let mb_role = request["method_id"].as_str();
+    let method = mb_role.unwrap_or(if pls {
         "models.pls.pls_regression"
     } else {
         "models.pls.pcr"
-    };
+    });
     let ctx = Context::new()?;
     let mut params = Params::new(&ctx, method)?;
-    params
-        .set_int("n_components", request["components"].as_i64().unwrap())?
-        .set_bool("center_x", true)?
-        .set_bool("center_y", true)?
-        .set_bool("scale_x", false)?
-        .set_bool("scale_y", false)?;
+    params.set_int("n_components", request["components"].as_i64().unwrap())?;
+    if mb_role.is_none() {
+        params
+            .set_bool("center_x", true)?
+            .set_bool("center_y", true)?
+            .set_bool("scale_x", false)?
+            .set_bool("scale_y", false)?;
+    }
     if pls {
         params.set_enum("solver", "simpls")?;
     }
+    let blocks: Option<Vec<i64>> = if mb_role.is_some() {
+        Some(serde_json::from_value(request["blocks"].clone())?)
+    } else {
+        None
+    };
 
     let train = &request["x_train"];
     let y = &request["y_train"];
@@ -53,7 +61,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for _ in 0..=request["repeats"].as_u64().unwrap() {
         let start = Instant::now();
         let mut estimator = Estimator::new(&ctx, method, Some(&params))?;
-        estimator.fit(&ctx, &FitInputs::new(x).y(y))?;
+        let mut fit_inputs = FitInputs::new(x).y(y);
+        if let Some(sizes) = &blocks {
+            fit_inputs = fit_inputs.blocks(sizes);
+        }
+        estimator.fit(&ctx, &fit_inputs)?;
         output = Some(estimator.predict(&ctx, x_eval)?);
         runs.push(start.elapsed().as_secs_f64() * 1000.0);
     }

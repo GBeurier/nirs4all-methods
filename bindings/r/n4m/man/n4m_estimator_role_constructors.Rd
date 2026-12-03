@@ -85,6 +85,7 @@
 \alias{n4m_pls_glm}
 \alias{n4m_lw_pls}
 \alias{n4m_mb_pls}
+\alias{n4m_mb_pls_standardized_simpls}
 \alias{n4m_mir_pls}
 \alias{n4m_o2pls}
 \alias{n4m_on_pls}
@@ -312,6 +313,7 @@ n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)
 n4m_pls_glm(n_components = 2L, family = "gaussian", max_iter = 100L, tol = 1e-10)
 n4m_lw_pls(n_components = 2L, n_neighbors = NULL, mode = "weighted")
 n4m_mb_pls(n_components = 2L)
+n4m_mb_pls_standardized_simpls(n_components = 2L)
 n4m_mir_pls(n_components = 2L)
 n4m_o2pls(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)
 n4m_on_pls(n_joint = 1L, n_unique_per_block = NULL)
@@ -912,6 +914,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_pls_glm}: \code{models.heads.pls_glm} (regressor)
 \item \code{n4m_lw_pls}: \code{models.local.lw_pls} (regressor)
 \item \code{n4m_mb_pls}: \code{models.multiblock.mb_pls} (regressor)
+\item \code{n4m_mb_pls_standardized_simpls}: \code{models.multiblock.mb_pls_standardized_simpls} (regressor)
 \item \code{n4m_mir_pls}: \code{models.multiblock.mir_pls} (regressor)
 \item \code{n4m_o2pls}: \code{models.multiblock.o2pls} (regressor)
 \item \code{n4m_on_pls}: \code{models.multiblock.on_pls} (transformer)
