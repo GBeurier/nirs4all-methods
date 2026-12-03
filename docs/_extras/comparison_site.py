@@ -180,9 +180,12 @@ def presentation(docs, raw, key, companions=None):
                 else "release criteria unmet"
             )
             catalog_validation = (catalog_report[0].get("validation_summary") if catalog_report else None)
-            if catalog_validation:
+            if catalog_validation and qualification_passed(companions):
                 validated = catalog_validation["by_status"].get("validated", 0)
                 data["caption"] += f" · {validated}/{total} validated for the tested settings · {result}"
+            elif catalog_report:
+                direct = sum(bool(method.get("direct_native_reference")) for method in catalog_report[0]["methods"].values())
+                data["caption"] += f" · {direct} methods with direct C++ reference comparisons · {result}"
             else:
                 data["caption"] += f" · {accepted}/{total} methods with qualifying evidence · {result}"
         data["source"] = "predict-evidence-v1.json"
@@ -403,7 +406,7 @@ def configure_comparison(app, docs):
             if name in SCOPED_PROFILES:
                 cells = verified_cases(name, receipt, path, companions["coverage-v1.json"][0])
                 recorded[name] = {**receipt, "cells": cells}
-        protocols = protocol_sections(recorded)
+        protocols = protocol_sections(recorded, link_source=os.environ.get("N4M_COMPARISON_PREVIEW") != "1")
         views["predict"] = presentation(docs, evidence, "predict", companions)
     qualified = qualification_passed(companions)
     if os.environ.get("N4M_REQUIRE_RELEASE_EVIDENCE") == "1" and not qualified:
