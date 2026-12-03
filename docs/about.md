@@ -68,6 +68,7 @@ bindings/js
 parity/methodology
 parity/tolerances
 parity/estimator_roles_coverage
+parity/beads_solver_sensitivity
 parity/preflight_pca_weak_scores
 ranking_external_probes/README
 dev/index

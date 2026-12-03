@@ -381,8 +381,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Spectra or chromatograms needing simultaneous smooth-background removal and sparse "
         "peak denoising.",
         "Its sparsity assumptions suit isolated peaks better than broad overlapping bands; "
-        "three penalties and the convergence budget need tuning. The native implementation "
-        "is an iterative approximation of the published formulation.",
+        "three penalties and the convergence budget need tuning. The native solver applies "
+        "banded QR to the stacked least-squares system. See the "
+        "[BEADS solver sensitivity study](../parity/beads_solver_sensitivity.md) "
+        "for the Octave comparison, independent controls and reproduction commands.",
         "`n4m.transform.baseline.BEADS` wraps `n4m_transform_beads_*`; the shipped solver is "
         "`cpp/src/core/preprocessing/baselines/beads.c`.",
         "https://doi.org/10.1016/j.chemolab.2014.09.014; "
