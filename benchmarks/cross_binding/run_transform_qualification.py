@@ -26,11 +26,13 @@ import numpy as np
 from n4m._ffi import lib, library_path
 from n4m.roles import (
     RNV,
+    SNIP,
     SNV,
     AirPLS,
     ArPLS,
     AsLS,
     BaselineCenter,
+    Detrend,
     FirstDerivative,
     FractionToPercent,
     FromAbsorbance,
@@ -43,6 +45,7 @@ from n4m.roles import (
     Normalize,
     NorrisWilliams,
     PercentToFraction,
+    RollingBall,
     RowL2Normalize,
     SavitzkyGolay,
     SecondDerivative,
@@ -55,8 +58,8 @@ from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
 from nirs4all.operators.transforms import Resampler
 from scipy.interpolate import make_interp_spline
-from scipy.ndimage import convolve1d, gaussian_filter1d, uniform_filter1d
-from scipy.signal import savgol_filter
+from scipy.ndimage import convolve1d, gaussian_filter1d, grey_opening, uniform_filter1d
+from scipy.signal import detrend, savgol_filter
 from scipy.stats import median_abs_deviation
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.preprocessing import (
@@ -187,7 +190,7 @@ def km_to_reflectance(X, *, is_percent, axis):
 
 PYBASELINES_METHODS = {
     f"pybaselines.Baseline.{method}": method
-    for method in ("asls", "arpls", "airpls", "iasls", "modpoly", "imodpoly")
+    for method in ("asls", "arpls", "airpls", "iasls", "modpoly", "imodpoly", "snip")
 }
 
 
@@ -197,6 +200,16 @@ def subtract_pybaselines(X, *, method, params):
 
     fit = getattr(Baseline(), method)
     return np.array([row - fit(row, **params)[0] for row in X])
+
+
+def subtract_rolling_ball(X, *, half_window, smooth_half_window, axis):
+    """Use a grayscale opening and average over the available bands at each edge."""
+    window = 2 * half_window + 1
+    opening = grey_opening(X, size=(1, window), mode="nearest", axes=(0, axis))
+    smooth_width = 2 * smooth_half_window + 1
+    support = uniform_filter1d(np.ones(X.shape[axis]), smooth_width, mode="constant")
+    baseline = uniform_filter1d(opening, smooth_width, axis=axis, mode="constant")
+    return X - baseline / support
 
 
 REFERENCE_FUNCTIONS = {
@@ -211,6 +224,8 @@ REFERENCE_FUNCTIONS = {
     "Kubelka–Munk equation (NumPy)": reflectance_to_km,
     "Inverse Kubelka–Munk equation (NumPy)": km_to_reflectance,
     "scipy.ndimage.uniform_filter1d+scipy.ndimage.convolve1d": norris_williams,
+    "scipy.ndimage.grey_opening+scipy.ndimage.uniform_filter1d": subtract_rolling_ball,
+    "scipy.signal.detrend": detrend,
 }
 
 
@@ -308,6 +323,9 @@ def sdk_transform(
             "n4m.roles.IAsLS": IAsLS,
             "n4m.roles.ModPoly": ModPoly,
             "n4m.roles.IModPoly": IModPoly,
+            "n4m.roles.Detrend": Detrend,
+            "n4m.roles.RollingBall": RollingBall,
+            "n4m.roles.SNIP": SNIP,
             "n4m.roles.Normalize": Normalize,
             "n4m.roles.RowL2Normalize": RowL2Normalize,
             "n4m.roles.SNV": SNV,
@@ -1167,6 +1185,73 @@ def collect_baselines(output: Path, core_sdk: Path, node: str) -> None:
     )
 
 
+def collect_baseline_windows(output: Path, core_sdk: Path, node: str) -> None:
+    """Qualify additional same-width baseline corrections across parameter settings."""
+    scipy_versions = {name: version(name) for name in ("numpy", "scipy")}
+    settings = [
+        (
+            "detrend",
+            "scipy.signal.detrend",
+            {"type": kind},
+            "Detrend",
+            {"polyorder": degree},
+            scipy_versions,
+            kind,
+        )
+        for degree, kind in enumerate(("constant", "linear"))
+    ]
+    for half_window, smooth_half_window in ((3, 0), (5, 3)):
+        params = {"half_window": half_window, "smooth_half_window": smooth_half_window}
+        settings.append(
+            (
+                "rolling_ball",
+                "scipy.ndimage.grey_opening+scipy.ndimage.uniform_filter1d",
+                params,
+                "RollingBall",
+                params,
+                scipy_versions,
+                f"window-{half_window}-smooth-{smooth_half_window}",
+            )
+        )
+    snip_versions = {**scipy_versions, "pybaselines": version("pybaselines")}
+    for width in (3, 8):
+        settings.append(
+            (
+                "snip",
+                "pybaselines.Baseline.snip",
+                {
+                    "max_half_window": width,
+                    "decreasing": False,
+                    "smooth_half_window": None,
+                    "filter_order": 2,
+                },
+                "SNIP",
+                {"max_half_window": width},
+                snip_versions,
+                f"window-{width}",
+            )
+        )
+    collect_same_width(
+        [
+            TransformProfile(
+                f"preprocessing.baselines.{method}",
+                reference,
+                reference_params,
+                f"n4m.roles.{binding}",
+                binding_params,
+                versions,
+                variant,
+                input_domain="independent finite spectra on a regular grid, including both boundaries",
+            )
+            for method, reference, reference_params, binding, binding_params, versions, variant in settings
+        ],
+        output,
+        core_sdk,
+        node,
+        record_failure=True,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -1178,6 +1263,7 @@ def main() -> None:
             "scatter-signal",
             "simple-scale-constant",
             "baselines",
+            "baseline-windows",
         ],
         default="resampler",
     )
@@ -1222,6 +1308,7 @@ def main() -> None:
         "scatter-signal": collect_scatter_signal,
         "simple-scale-constant": collect_simple_scale_constant,
         "baselines": collect_baselines,
+        "baseline-windows": collect_baseline_windows,
     }
     collect_profile[args.profile](args.out, args.core_sdk, args.node)
 
