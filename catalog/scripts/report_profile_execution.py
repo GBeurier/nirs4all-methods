@@ -210,14 +210,14 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                     for method, profiles in binding_data.get("scientific_profiles", {}).items():
                         evidence = catalog[method]["evidence"]
                         for profile in profiles:
-                            source = {**profile, "source_kind": profile["kind"]}
+                            source = {**profile, "profile_id": profile["id"], "source_kind": profile["kind"]}
                             matched = profile_id(evidence, source, {})
                             observations[method].append(
                                 {
                                     "artifact": name,
                                     "operation": profile["operation"],
                                     "scenario_id": profile["id"],
-                                    "scenario_ids": None,
+                                    "scenario_ids": profile["case_ids"],
                                     "source_kind": profile["kind"],
                                     "matched_profile_id": matched,
                                     "direct_reference": matched is not None

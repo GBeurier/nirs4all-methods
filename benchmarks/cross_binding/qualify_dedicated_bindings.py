@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 from benchmarks.cross_binding.qualify_binding_roles import (
@@ -77,21 +78,48 @@ OPTIONAL_BACKENDS = {
 }
 
 
+def _optional_case_ids(method: str, fixtures: list[str]) -> list[str]:
+    if method == "model_selection.fanova":
+        return ["False-31", "False-227", "True-31", "True-227"]
+    if method == "model_selection.mixed_effects":
+        return [
+            case["name"]
+            for fixture in fixtures
+            for case in json.loads((ROOT / fixture).read_bytes())["cases"]
+        ]
+    raise ValueError(f"No required scientific cases for optional method {method}")
+
+
 def optional_scientific_profiles(enabled_native: list[str]) -> dict[str, list[dict]]:
     """Select the scientific pytest nodes assigned to an enabled native route."""
-    return {
-        method["method_id"]: [
-            {
-                **{key: profile[key] for key in ("id", "operation", "test", "kind")},
-                "fixtures": method["parity"].get("fixtures", [])
+    profiles_by_method = {}
+    for method in load_methods():
+        identifier = method["method_id"]
+        if OPTIONAL_BACKENDS.get(identifier) not in enabled_native:
+            continue
+        profiles = []
+        for profile in method["parity"].get("profiles", []):
+            fixtures = (
+                method["parity"].get("fixtures", [])
                 if profile["kind"] == "frozen_output"
-                else [],
-            }
-            for profile in method["parity"].get("profiles", [])
-        ]
-        for method in load_methods()
-        if OPTIONAL_BACKENDS.get(method["method_id"]) in enabled_native
-    }
+                else []
+            )
+            cases = _optional_case_ids(identifier, fixtures)
+            if not cases or len(set(cases)) != len(cases):
+                raise ValueError(
+                    f"Missing or duplicate required cases for {identifier}"
+                )
+            profiles.append(
+                {
+                    **{
+                        key: profile[key] for key in ("id", "operation", "test", "kind")
+                    },
+                    "fixtures": fixtures,
+                    "case_ids": cases,
+                }
+            )
+        profiles_by_method[identifier] = profiles
+    return profiles_by_method
 
 
 def _pytest_node(profile: dict) -> str:
@@ -125,13 +153,16 @@ def verify_optional_scientific_profiles(
         log = verify_artifact(root, receipt["log"]).read_text(encoding="utf-8")
         for profile in profiles:
             node = _pytest_node(profile)
-            if node not in receipt["command"] or not re.search(
-                rf"^{re.escape(node)}(?:\[[^\n]+\])? PASSED\b",
+            observed = re.findall(
+                rf"^{re.escape(node)}\[([^\]\n]+)\][ \t]+(\w+)\b",
                 log,
                 re.MULTILINE,
-            ):
+            )
+            expected_cases = Counter((case, "PASSED") for case in profile["case_ids"])
+            if node not in receipt["command"] or Counter(observed) != expected_cases:
                 raise ValueError(
-                    f"Missing enabled execution of scientific profile: {method}/{profile['id']}"
+                    f"Incomplete, duplicate, or unsuccessful execution of scientific profile: "
+                    f"{method}/{profile['id']}"
                 )
 
 

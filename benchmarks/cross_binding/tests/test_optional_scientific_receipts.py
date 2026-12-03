@@ -9,31 +9,44 @@ from benchmarks.cross_binding.qualify_binding_roles import artifact
 
 
 @pytest.mark.parametrize(
-    ("case", "error"),
+    ("method", "cases"),
     [
-        ("passing", None),
-        ("skipped", "Missing enabled execution"),
-        ("wrong_command", "Missing enabled execution"),
-        ("wrong_fixture", "fixture bytes differ"),
+        ("model_selection.fanova", ["False-31", "False-227", "True-31", "True-227"]),
+        (
+            "model_selection.mixed_effects",
+            ["crossed_ml", "crossed_reml", "nested_ml", "nested_reml"],
+        ),
     ],
 )
-def test_enabled_profiles_require_executed_reference_tests(tmp_path, case, error):
-    method = "model_selection.mixed_effects"
+@pytest.mark.parametrize(
+    "case", ["passing", "skipped", "subset", "duplicate", "extra", "wrong_command"]
+)
+def test_enabled_profiles_require_every_case_once(tmp_path, method, cases, case):
     enabled = [dedicated.OPTIONAL_BACKENDS[method]]
     profiles = dedicated.optional_scientific_profiles(enabled)
     profile = profiles[method][0]
-    fixture = profile["fixtures"][0]
     test_node = profile["test"].replace(":", "::", 1)
-    result = "SKIPPED" if case == "skipped" else "PASSED"
+    results = [(case_id, "PASSED") for case_id in cases]
+    if case == "subset":
+        results.pop()
+    elif case == "duplicate":
+        results.append(results[0])
+    elif case == "extra":
+        results.append(("not_registered", "PASSED"))
+    elif case == "skipped":
+        results[0] = (cases[0], "SKIPPED")
     log = tmp_path / "execution.log"
-    log.write_text(f"{test_node}[crossed_ml] {result} [100%]\n", encoding="utf-8")
-    oracle = dedicated.ROOT / fixture
-    if case == "wrong_fixture":
-        oracle = tmp_path / "altered-reference.json"
-        oracle.write_bytes(b"[]\n")
+    log.write_text(
+        "".join(
+            f"{test_node}[{node_id}] {status} [100%]\n" for node_id, status in results
+        )
+    )
     data = {
         "scientific_profiles": profiles,
-        "scientific_fixtures": {fixture: artifact(tmp_path, oracle)},
+        "scientific_fixtures": {
+            fixture: artifact(tmp_path, dedicated.ROOT / fixture)
+            for fixture in profile["fixtures"]
+        },
         "receipts": {
             f"python_{method}": {
                 "command": [
@@ -47,8 +60,23 @@ def test_enabled_profiles_require_executed_reference_tests(tmp_path, case, error
             },
         },
     }
-    if error is None:
+    if case == "passing":
         dedicated.verify_optional_scientific_profiles(tmp_path, data, enabled)
     else:
-        with pytest.raises(ValueError, match=error):
+        with pytest.raises(ValueError, match="execution of scientific profile"):
             dedicated.verify_optional_scientific_profiles(tmp_path, data, enabled)
+
+
+def test_enabled_profile_rejects_replaced_frozen_input(tmp_path):
+    method = "model_selection.mixed_effects"
+    enabled = [dedicated.OPTIONAL_BACKENDS[method]]
+    profiles = dedicated.optional_scientific_profiles(enabled)
+    fixture = profiles[method][0]["fixtures"][0]
+    altered = tmp_path / "altered-reference.json"
+    altered.write_bytes(b"[]\n")
+    data = {
+        "scientific_profiles": profiles,
+        "scientific_fixtures": {fixture: artifact(tmp_path, altered)},
+    }
+    with pytest.raises(ValueError, match="fixture bytes differ"):
+        dedicated.verify_optional_scientific_profiles(tmp_path, data, enabled)
