@@ -20,8 +20,8 @@ from benchmarks.cross_binding.qualify_compute_variants import (
 from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array, timing
 from benchmarks.cross_binding.replay_evidence import read_output, replay
 from benchmarks.cross_binding.spectral_estimator_probe import (
-    SOURCE,
     EPO_SYMBOL,
+    SOURCE,
     SYMBOL,
     TIMING_SCOPE,
     find_probe,

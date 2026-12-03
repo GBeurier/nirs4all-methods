@@ -105,7 +105,12 @@ def _replay(cell):
         elif direct_native:
             row.update(name="n4m", version=operation["library_version"], symbol=operation["symbol"],
                        executionRoute="native_c_abi")
-            scenario["native"] = row
+            if product in {"output", "adjusted probabilities"}:
+                scenario["native"] = row
+            else:
+                row["name"] += f" · {product}"
+                row.pop("milliseconds", None)
+                scenario["variants"].append(row)
         else:
             row.update(name=f"Methods Python · {product}", implementationName="Methods Python",
                        version=operation.get("library_version") or operation.get("version"),
