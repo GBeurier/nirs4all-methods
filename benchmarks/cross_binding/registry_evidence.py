@@ -109,7 +109,11 @@ def comparison_record(row: dict, ref: str | None, compared: dict, status: str, m
     }
 
 
-def export(rows: list[dict], out: Path, seed: int) -> dict:
+def export(
+    rows: list[dict], out: Path, seed: int, *, data_dir: Path = DATA_DIR,
+    scenario: dict | None = None,
+) -> dict:
+    """Export one live registry sweep, with declared data provenance for synthetic challenges."""
     catalog = {}
     declared = json.loads((REPO / "docs/_extras/method_truth_sources.json").read_bytes())["methods"]
     external = {}
@@ -126,11 +130,16 @@ def export(rows: list[dict], out: Path, seed: int) -> dict:
         method = get_method(name)
         key = (name, seed)
         n, p = (int(method.cell_params[k]) for k in ("n_samples", "n_features"))
+        if scenario is not None:
+            n, p = scenario["rows"], scenario["features"]
+            case = {**scenario, "id": f"{name}/synthetic-registry/{scenario['id']}"}
+        else:
+            case = {"id": f"{name}/registry/{n}x{p}/{seed}", "rows": n, "features": p,
+                    "seed": seed, "generator": "registry normal float64 v1, PCG64",
+                    "fit_scope": "same rows for fit and reported output"}
         cell = {
             "method": name, "operation": method.prediction_key, "status": "missing_native",
-            "scenario": {"id": f"{name}/registry/{n}x{p}/{seed}", "rows": n, "features": p,
-                         "seed": seed, "generator": "registry normal float64 v1, PCG64",
-                         "fit_scope": "same rows for fit and reported output"},
+            "scenario": case,
             "operands": {}, "comparisons": [],
         }
         catalog[name] = cell
@@ -141,10 +150,11 @@ def export(rows: list[dict], out: Path, seed: int) -> dict:
             raise ValueError(f"{name}: missing --registry-cells execution receipt")
         if (row["n"], row["p"]) != (n, p):
             raise ValueError(f"incompatible registry cell shape for {name}")
-        expected_file = DATA_DIR / f"data_{n}x{p}_seed{seed}.csv"
+        expected_file = data_dir / f"data_{n}x{p}_seed{seed}.csv"
         if expected_file.exists():
             data = np.loadtxt(expected_file, delimiter=",", skiprows=1)
-            params = adapted_params(method, n, p, method.cell_params.get("n_components", 5),
+            components = case["requested_components"] if scenario is not None else method.cell_params.get("n_components", 5)
+            params = adapted_params(method, n, p, components,
                                     registry_cell=True)
             target, extras = benchmark_inputs(method, data[:, :p], data[:, p], params, seed)
             cell["scenario"]["parameters"] = {
@@ -195,6 +205,21 @@ def export(rows: list[dict], out: Path, seed: int) -> dict:
     return catalog
 
 
+def attribute_catalog_ids(rows: dict, crosswalk: Path) -> None:
+    methods = json.loads(crosswalk.read_bytes())["methods"]
+    catalog_ids: dict[str, list[str]] = {}
+    for method_id, method in methods.items():
+        evidence = method["evidence"]
+        registry_ids = evidence.get("registry_ids") or [evidence.get("registry_id")]
+        for registry_id in filter(None, registry_ids):
+            catalog_ids.setdefault(registry_id, []).append(method_id)
+    for registry_id, cell in rows.items():
+        cell["catalog_ids"] = sorted(catalog_ids.get(registry_id, ()))
+        cell["catalog_id"] = CATALOG_IDS.get(registry_id) or (
+            cell["catalog_ids"][0] if len(cell["catalog_ids"]) == 1 else None
+        )
+
+
 def main() -> int:
     import os
 
@@ -208,17 +233,7 @@ def main() -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     rows = export(load_existing_records(args.csv), args.out, args.seed)
     if args.crosswalk:
-        methods = json.loads(args.crosswalk.read_bytes())["methods"]
-        catalog_ids: dict[str, list[str]] = {}
-        for method_id, method in methods.items():
-            evidence = method["evidence"]
-            registry_ids = evidence.get("registry_ids") or [evidence.get("registry_id")]
-            for registry_id in filter(None, registry_ids):
-                catalog_ids.setdefault(registry_id, []).append(method_id)
-        for registry_id, cell in rows.items():
-            cell["catalog_ids"] = sorted(catalog_ids.get(registry_id, ()))
-            cell["catalog_id"] = CATALOG_IDS.get(registry_id) or (
-                cell["catalog_ids"][0] if len(cell["catalog_ids"]) == 1 else None)
+        attribute_catalog_ids(rows, args.crosswalk)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO, text=True))
     payload = {

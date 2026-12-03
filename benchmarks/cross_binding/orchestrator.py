@@ -44,10 +44,10 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 from benchmarks.parity_timing._comparator import selection_jaccard as _selection_jaccard  # noqa: E402
 
-DATA_DIR = HERE / "data"
-PREDS_DIR = HERE / "data" / ".predictions"
-ORACLES_DIR = HERE / "data" / ".reference_oracles"
-X_TARGET_DIR = HERE / "data" / ".x_target"
+DATA_DIR = Path(os.environ.get("N4M_BENCH_DATA_DIR", HERE / "data")).resolve()
+PREDS_DIR = DATA_DIR / ".predictions"
+ORACLES_DIR = DATA_DIR / ".reference_oracles"
+X_TARGET_DIR = DATA_DIR / ".x_target"
 RESULTS_DIR = HERE / "results"
 SCRIPTS_DIR = HERE / "scripts"
 for d in (DATA_DIR, PREDS_DIR, ORACLES_DIR, X_TARGET_DIR,
@@ -1115,6 +1115,8 @@ def main():
                               "(n_samples, n_features) cell instead of the "
                               "global --sizes sweep. This is the complete "
                               "method-catalog mode.")
+    parser.add_argument("--registry-shape", metavar="NxP",
+                        help="Override the registry data shape while retaining registry parameters.")
     parser.add_argument("--reference-backends",
                          choices=["none", "fixed", "registry", "all"],
                          default="all",
@@ -1158,6 +1160,8 @@ def main():
     args = parser.parse_args()
     if args.live_reference_only and args.resume_existing:
         parser.error("--live-reference-only requires fresh execution; remove --resume-existing")
+    if args.registry_shape and not args.registry_cells:
+        parser.error("--registry-shape requires --registry-cells")
     if args.registry_cells:
         os.environ["BENCH_REGISTRY_CELLS"] = "1"
     defer_rules = load_defer_rules(args.defer_cells_file)
@@ -1170,6 +1174,7 @@ def main():
         algos = method_names()
 
     sizes = parse_sizes(args.sizes)
+    registry_sizes = parse_sizes([args.registry_shape]) if args.registry_shape else None
     threads = list(args.threads)
     if args.libp4a_build == "both":
         builds = ["dev-release", "blas-omp"]
@@ -1202,6 +1207,8 @@ def main():
     def sizes_for_algo(algo: str):
         if not args.registry_cells:
             return sizes
+        if registry_sizes:
+            return registry_sizes
         try:
             spec = get_method(algo)
         except KeyError:
