@@ -3,8 +3,13 @@
 #include <n4m/decomposition.h>
 #include <n4m/domain_adaptation.h>
 #include <n4m/estimator.h>
+<<<<<<< HEAD
 #include <n4m/feature_selection.h>
+=======
+#include <n4m/lowlevel.h>
+>>>>>>> baaa34c3 (test(methods): measure remaining native scientific utilities)
 #include <n4m/metrics.h>
+#include <n4m/model_selection.h>
 #include <n4m/outlier_detection.h>
 
 #include <algorithm>
@@ -649,8 +654,107 @@ void run_diagnostic(const std::string& method, Matrix& train, const Matrix& targ
     }
 }
 
+<<<<<<< HEAD
 void run(const char* method_id, int threads, const std::string& role) {
     const auto operation = operation_for(role);
+=======
+Matrix result_matrix(const n4m_method_result_t* result, const char* name) {
+    const double* values = nullptr;
+    int64_t rows = 0;
+    int64_t cols = 0;
+    check(n4m_method_result_get_double_matrix(result, name, &values, &rows, &cols), name);
+    return {rows, cols, {values, values + matrix_size(rows, cols)}};
+}
+
+void run_utility(const std::string& method, Matrix& train, Matrix& targets, Matrix& target_domain,
+                 std::size_t parameter_count) {
+    const auto started = std::chrono::steady_clock::now();
+    if (method == "utilities.transfer_metrics") {
+        if (parameter_count != 3) throw Unsupported("Expected transfer metric parameters");
+        const auto components = read_named<int32_t>("n_components");
+        const auto neighbors = read_named<int32_t>("k_neighbors");
+        const auto seed = read_named<uint64_t>("seed");
+        n4m_transfer_metrics_t metrics{};
+        check(n4m_domain_adaptation_transfer_metrics_compute(train.view(), target_domain.view(),
+                                                             components, neighbors, seed, &metrics),
+              "n4m_domain_adaptation_transfer_metrics_compute");
+        write_result({1, 7, {metrics.grassmann_distance, metrics.evr_source, metrics.evr_target,
+                             metrics.cka_similarity, metrics.rv_coefficient, metrics.trustworthiness,
+                             metrics.procrustes_disparity}}, started);
+        return;
+    }
+
+    n4m_context_t* raw_context = nullptr;
+    check(n4m_context_create(&raw_context), "n4m_context_create");
+    const std::unique_ptr<n4m_context_t, decltype(&n4m_context_destroy)> context(
+        raw_context, n4m_context_destroy);
+    auto* ctx = context.get();
+    auto x = train.view();
+    auto y = targets.view();
+
+    n4m_method_result_t* raw_result = nullptr;
+    if (method == "utilities.moments") {
+        if (parameter_count == 0) {
+            check(n4m_lowlevel_moments_compute(ctx, &x, &y, &raw_result), method, ctx);
+        } else if (parameter_count == 1) {
+            const auto indices = read_vector<int64_t>(read_named<std::size_t>("row_indices"));
+            check(n4m_lowlevel_moments_subset_compute(ctx, &x, &y, indices.data(),
+                                                      static_cast<int64_t>(indices.size()), &raw_result),
+                  method, ctx);
+        } else {
+            throw Unsupported("Moments accepts only a row selection");
+        }
+        const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)>
+            result(raw_result, n4m_method_result_destroy);
+        Matrix output{1, 0, {}};
+        for (const char* name : {"n_samples", "n_features", "n_targets"}) {
+            double value = 0;
+            check(n4m_method_result_get_scalar(result.get(), name, &value), name);
+            output.values.push_back(value);
+        }
+        for (const char* name : {"x_sum", "y_sum", "xtx", "xty", "yty", "x_mean", "y_mean",
+                                 "cxx", "cxy", "cyy"}) {
+            auto values = result_matrix(result.get(), name).values;
+            output.values.insert(output.values.end(), values.begin(), values.end());
+        }
+        output.cols = static_cast<int64_t>(output.values.size());
+        write_result(output, started);
+        return;
+    }
+
+    if (parameter_count != 3) throw Unsupported("Expected ridge sweep parameters");
+    const auto folds = read_vector<int32_t>(read_named<std::size_t>("fold_ids"));
+    const auto penalties = read_vector<double>(read_named<std::size_t>("ridge_lambdas"));
+    const auto score_only = read_named<int32_t>("score_only");
+    n4m_config_t* raw_config = nullptr;
+    check(n4m_config_create(&raw_config), "n4m_config_create");
+    const std::unique_ptr<n4m_config_t, decltype(&n4m_config_destroy)> config(raw_config,
+                                                                           n4m_config_destroy);
+    check(n4m_config_set_center_x(config.get(), 0), "n4m_config_set_center_x");
+    check(n4m_config_set_center_y(config.get(), 0), "n4m_config_set_center_y");
+    check(n4m_config_set_scale_x(config.get(), 0), "n4m_config_set_scale_x");
+    check(n4m_config_set_scale_y(config.get(), 0), "n4m_config_set_scale_y");
+    check(n4m_config_set_aom_score_only(config.get(), score_only), "n4m_config_set_aom_score_only");
+    constexpr int32_t ridge_head = 1;
+    check(n4m_model_selection_sweep_run(ctx, config.get(), &x, &y, 0, folds.data(),
+                                       static_cast<int64_t>(folds.size()), penalties.data(),
+                                       static_cast<int64_t>(penalties.size()), nullptr, 0, ridge_head,
+                                       &raw_result), method, ctx);
+    const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)>
+        result(raw_result, n4m_method_result_destroy);
+    const auto candidates = result_matrix(result.get(), "candidate_scores");
+    if (candidates.cols != 4 || matrix_size(candidates.rows, 1) != penalties.size()) {
+        throw std::runtime_error("Ridge sweep returned an incompatible candidate matrix");
+    }
+    Matrix output{1, candidates.rows, {}};
+    for (std::size_t index = 0; index < penalties.size(); ++index) {
+        output.values.push_back(candidates.values[4 * index + 3]);
+    }
+    write_result(output, started);
+}
+
+void run(const char* method_id, int threads) {
+>>>>>>> baaa34c3 (test(methods): measure remaining native scientific utilities)
     auto train = read_matrix();
     auto evaluation = read_matrix();
     auto targets = read_matrix();
@@ -684,6 +788,13 @@ void run(const char* method_id, int threads, const std::string& role) {
         return;
     }
 
+    if (std::string(method_id) == "utilities.moments" ||
+        std::string(method_id) == "utilities.sweep" ||
+        std::string(method_id) == "utilities.transfer_metrics") {
+        run_utility(method_id, train, targets, target_domain, parameter_count);
+        return;
+    }
+
     if (std::string(method_id) == "filters.composite") {
         if (role != "transform" || !eval_targets.values.empty() || !axis.empty() ||
             output_axis || !target_domain.values.empty()) {
@@ -700,6 +811,7 @@ void run(const char* method_id, int threads, const std::string& role) {
     n4m_method_info_v1_t method{};
     method.struct_size = sizeof(method);
     check(n4m_method_info_v1(method_index, &method), "n4m_method_info_v1");
+<<<<<<< HEAD
     const bool interval_scan =
         role == "selected_indices" && std::string(method_id) == "selection.interval";
     const bool augmenter = role == "transform" && (method.roles & N4M_ROLE_AUGMENTER) != 0;
@@ -710,6 +822,13 @@ void run(const char* method_id, int threads, const std::string& role) {
          !(method.capabilities & operation.capability)) ||
         (output_axis && role != "transform")) {
         throw Unsupported(std::string("Method has no generic capability for ") + role);
+=======
+    const bool augmenter = (method.roles & N4M_ROLE_AUGMENTER) != 0;
+    const bool sample_filter = (method.capabilities & N4M_CAP_APPLY_MASK) != 0;
+    const bool ragged_summary = std::string(method_id) == "utilities.ragged_summary";
+    if (!augmenter && !ragged_summary && !sample_filter && !(method.capabilities & N4M_CAP_TRANSFORM)) {
+        throw Unsupported("Method has no generic transform, augmentation or mask capability");
+>>>>>>> baaa34c3 (test(methods): measure remaining native scientific utilities)
     }
     if (!sample_filter && !eval_targets.values.empty()) {
         throw Unsupported("Evaluation targets require a sample filter");
@@ -771,7 +890,11 @@ void run(const char* method_id, int threads, const std::string& role) {
     fit.n_fold_ids = static_cast<int64_t>(fold_ids.size());
 
     const auto started = std::chrono::steady_clock::now();
+<<<<<<< HEAD
     if (augmenter || splitter) {
+=======
+    if (augmenter || ragged_summary) {
+>>>>>>> baaa34c3 (test(methods): measure remaining native scientific utilities)
         if (output_axis) {
             throw Unsupported("This procedure does not publish an axis");
         }
@@ -780,8 +903,23 @@ void run(const char* method_id, int threads, const std::string& role) {
               "n4m_procedure_run", context.get());
         const std::unique_ptr<n4m_method_result_t, decltype(&n4m_method_result_destroy)>
             result(raw_result, n4m_method_result_destroy);
+<<<<<<< HEAD
         if (splitter) {
             write_split(result.get(), train.rows, started);
+=======
+        if (ragged_summary) {
+            auto output = result_matrix(result.get(), "features");
+            const int64_t* presence = nullptr;
+            int64_t count = 0;
+            check(n4m_method_result_get_int64_vector(result.get(), "presence", &presence, &count),
+                  "n4m_method_result_get_int64_vector(presence)");
+            if (count != output.rows) throw std::runtime_error("Ragged presence length mismatch");
+            // Publish the exact flags alongside the numerically compared features.
+            output.values.insert(output.values.end(), presence, presence + count);
+            output.rows = 1;
+            output.cols = static_cast<int64_t>(output.values.size());
+            write_result(output, started);
+>>>>>>> baaa34c3 (test(methods): measure remaining native scientific utilities)
             return;
         }
         const double* values = nullptr;

@@ -843,7 +843,7 @@ def measure(out, name, case, native_metadata, probe, library):
     def python_binding():
         if case.method in native_probe.DIAGNOSTIC_SYMBOLS:
             return diagnostic_live_cases.binding(
-                case.method, case.x, case.target, parameters
+                case.method, case.x, case.target, parameters, case.target_domain
             )
         if case.method == "preprocessing.orthogonalization.epo":
             from n4m.domain_adaptation.orthogonalization import EPO
@@ -943,7 +943,15 @@ def measure(out, name, case, native_metadata, probe, library):
         )
     if case.method in native_probe.DIAGNOSTIC_SYMBOLS:
         leaf = case.method.split(".")[-1]
-        if case.method.startswith("utilities."):
+        utility_bindings = {
+            "moments": "n4m.lowlevel.moments.moments",
+            "sweep": "n4m.model_selection.sweep.sweep_run",
+            "ragged_summary": "n4m.roles.RaggedSummary",
+            "transfer_metrics": "n4m.roles.TransferMetrics",
+        }
+        if leaf in utility_bindings:
+            symbol = utility_bindings[leaf]
+        elif case.method.startswith("utilities."):
             symbol = f"n4m.outlier_detection.{leaf}"
         elif leaf == "regression_metrics":
             symbol = "n4m.metrics.scoring.nirs_metrics"

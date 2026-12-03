@@ -1,6 +1,6 @@
 """Versioned reference calculations for direct diagnostic C ABI profiles."""
 
-from itertools import combinations, product
+from itertools import combinations, pairwise, product
 from math import factorial, prod
 
 import numpy as np
@@ -384,10 +384,225 @@ def cases(make_case):
             rtol=2e-13,
         )
 
+    rng = np.random.default_rng(44)
+    design = rng.standard_normal((28, 10))
+    observed = design[:, 0] - 0.5 * design[:, 2] + 0.05 * rng.standard_normal(28)
+    paired = np.column_stack((observed, 0.5 * observed + 0.1))
 
-def binding(method, x, target, params):
+    for variant, indices in (
+        ("all", None),
+        ("noncontiguous", [0, 3, 4, 9, 10]),
+    ):
+
+        def moments(indices=indices):
+            x = design if indices is None else design[indices]
+            y = paired if indices is None else paired[indices]
+            xc = x - x.mean(axis=0)
+            yc = y - y.mean(axis=0)
+            results = {
+                "n_samples": len(x),
+                "n_features": x.shape[1],
+                "n_targets": y.shape[1],
+                "x_sum": x.sum(axis=0),
+                "y_sum": y.sum(axis=0),
+                "xtx": x.T @ x,
+                "xty": x.T @ y,
+                "yty": y.T @ y,
+                "x_mean": x.mean(axis=0),
+                "y_mean": y.mean(axis=0),
+                "cxx": xc.T @ xc,
+                "cxy": xc.T @ yc,
+                "cyy": yc.T @ yc,
+            }
+            return pack_moments(results)
+
+        yield case(
+            "utilities.moments",
+            variant,
+            design,
+            "NumPy raw and centered cross-products",
+            moments,
+            {"row_indices": indices} if indices is not None else {},
+            target=paired,
+            seed=44,
+            rtol=1e-12,
+            atol=1e-12,
+        )
+
+    folds = np.arange(len(design)) % 4
+
+    def ridge_scores(penalties):
+        scores = []
+        for penalty in penalties:
+            squared = []
+            for fold in np.unique(folds):
+                held_out = folds == fold
+                local_x, local_y = design[~held_out], observed[~held_out]
+                coef = np.linalg.solve(
+                    local_x.T @ local_x + penalty * np.eye(design.shape[1]),
+                    local_x.T @ local_y,
+                )
+                squared.extend((observed[held_out] - design[held_out] @ coef) ** 2)
+            scores.append(np.sqrt(np.mean(squared)))
+        return np.array([scores])
+
+    for score_only, penalties in (
+        (False, [0.001, 0.01, 0.1, 1.0, 10.0]),
+        (True, [0.1]),
+    ):
+        yield case(
+            "utilities.sweep",
+            "single-score-only" if score_only else "four-fold-grid",
+            design,
+            "NumPy fold-local ridge systems and pooled held-out squared errors",
+            lambda penalties=penalties: ridge_scores(penalties),
+            {
+                "fold_ids": folds.tolist(),
+                "ridge_lambdas": penalties,
+                "score_only": score_only,
+            },
+            target=observed,
+            seed=44,
+            rtol=1e-8,
+            atol=1e-10,
+        )
+
+    for seed, offsets, presence in (
+        (71, [0, 2, 2, 7, 9], [1, 0, 1, 1]),
+        (73, [0, 1, 3, 7, 7, 9], [1, 1, 1, 0, 1]),
+    ):
+        rng = np.random.default_rng(seed)
+        x = rng.normal(size=(9, 3))
+        time = np.array([0.0, 0.25, 1.0, 1.5, 2.0, 4.0, 6.0, 8.0, 9.0])
+
+        def ragged(x=x, offsets=offsets, presence=presence, time=time):
+            output = np.zeros((len(presence), 4 * x.shape[1] + 3))
+            for i, (start, end) in enumerate(pairwise(offsets)):
+                if presence[i]:
+                    rows = x[start:end]
+                    output[i, :-3] = np.column_stack(
+                        [rows.mean(0), rows.std(0), rows.min(0), rows.max(0)]
+                    ).ravel()
+                    output[i, -3:] = [end - start, time[end - 1] - time[start], 1]
+            return np.r_[output.ravel(), presence][None, :]
+
+        yield case(
+            "utilities.ragged_summary",
+            f"irregular-time-seed-{seed}",
+            x,
+            "NumPy per-series population moments and endpoint durations",
+            ragged,
+            {
+                "offsets": offsets,
+                "presence": presence,
+                "time_coordinates": time.tolist(),
+                "missing_policy": "zero_with_indicator",
+            },
+            seed=seed,
+            rtol=1e-14,
+            atol=1e-14,
+        )
+
+    def transfer(source, target, components):
+        def subspace(x):
+            _, singular, directions = np.linalg.svd(
+                x - x.mean(axis=0), full_matrices=False
+            )
+            explained = np.sum(singular[:components] ** 2) / np.sum(singular**2)
+            return directions[:components], explained
+
+        src, evr_source = subspace(source)
+        dst, evr_target = subspace(target)
+        cosines = np.linalg.svd(src @ dst.T, compute_uv=False)
+        distance = np.linalg.norm(np.arccos(np.clip(cosines, 0, 1)))
+        return np.array([[distance, evr_source, evr_target, 1, 1, 1, 0]])
+
+    for seed, rows, scales, components in (
+        (42, 30, [4, 3, 2, 1], 2),
+        (43, 41, [5, 4, 3, 2, 1], 2),
+    ):
+        source = np.random.default_rng(seed).normal(size=(rows, len(scales))) * scales
+        target = np.ascontiguousarray(source[:, ::-1])
+        yield make_case(
+            "utilities.transfer_metrics",
+            f"reverse-features-seed-{seed}",
+            source,
+            "NumPy SVD principal angles and isometric score identities",
+            ("numpy",),
+            lambda source=source, target=target, components=components: transfer(
+                source, target, components
+            ),
+            {"n_components": components, "k_neighbors": 3, "seed": 3},
+            target_domain=target,
+            seed=seed,
+            rtol=0,
+            atol=1e-12,
+        )
+
+
+def pack_moments(result):
+    fields = (
+        "n_samples",
+        "n_features",
+        "n_targets",
+        "x_sum",
+        "y_sum",
+        "xtx",
+        "xty",
+        "yty",
+        "x_mean",
+        "y_mean",
+        "cxx",
+        "cxy",
+        "cyy",
+    )
+    return np.concatenate([np.asarray(result[name]).ravel() for name in fields])[
+        None, :
+    ]
+
+
+def binding(method, x, target, params, target_domain=None):
     from n4m.metrics import diagnostics
 
+    if method == "utilities.moments":
+        from n4m.lowlevel.moments import moments
+
+        return pack_moments(moments(x, target, **params))
+    if method == "utilities.sweep":
+        from n4m.model_selection.sweep import sweep_run
+
+        result = sweep_run(
+            x,
+            target,
+            cv=4,
+            pls_components=[],
+            heads=("ridge",),
+            center_x=False,
+            center_y=False,
+            scale_x=False,
+            scale_y=False,
+            **params,
+        )
+        return result["candidate_scores"][:, 3][None, :]
+    if method == "utilities.ragged_summary":
+        from n4m.roles import RaggedSummary
+
+        result = RaggedSummary(**params).run(x)
+        return np.r_[result["features"].ravel(), result["presence"]][None, :]
+    if method == "utilities.transfer_metrics":
+        from n4m.roles import TransferMetrics
+
+        result = TransferMetrics(**params).run(x, X_target=target_domain)
+        fields = (
+            "grassmann_distance",
+            "evr_source",
+            "evr_target",
+            "cka_similarity",
+            "rv_coefficient",
+            "trustworthiness",
+            "procrustes_disparity",
+        )
+        return np.array([[result[name] for name in fields]])
     if method == "diagnostics.adjusted_rand_index":
         return np.array(
             [[diagnostics.adjusted_rand_index(params["labels_a"], params["labels_b"])]]
