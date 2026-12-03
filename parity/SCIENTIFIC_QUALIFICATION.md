@@ -129,6 +129,15 @@ receipt compares the stored SDK outputs at the recorded precision. It also
 records the elapsed SDK call when available, including scheduling and output
 capture.
 
+The `pybaselines` profile runs the independent library inside the paired Python
+SDK recipe. In `pls-normal-tall-v1`, AirPLS agrees through the fourth solve to
+`1.28e-11` in binary64. Two residuals change sign between the banded solvers,
+so Methods stops after counting one negative residual and pybaselines 1.2.1
+continues after counting three. The recorded maximum output difference is
+`0.09337` in that scenario. The two archives replay exactly, and the standalone
+C++ probe reproduces the Methods SDK result. The failed comparison remains in
+the method's n4a evidence.
+
 ```sh
 python -m benchmarks.cross_binding.run_transform_qualification --profile spectral \
   --core-sdk "$NIRS4ALL_SDK_MODULE" --out /tmp/qualification-python-spectra
