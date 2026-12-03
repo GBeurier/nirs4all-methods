@@ -545,3 +545,44 @@ SEXP r_n4m_permanova(SEXP x, SEXP groups, SEXP extra, SEXP n_conditions,
     UNPROTECT(1);
     return result;
 }
+
+SEXP r_n4m_variance_components(SEXP x, SEXP groups, SEXP clusters, SEXP mask,
+                              SEXP confidence, SEXP bootstrap, SEXP seed) {
+    if (TYPEOF(x) != REALSXP || !Rf_isMatrix(x)) Rf_error("Expected a numeric matrix");
+    const int* shape = INTEGER(Rf_getAttrib(x, R_DimSymbol));
+    const int rows = shape[0], cols = shape[1], draws = Rf_asInteger(bootstrap);
+    if (rows < 1 || cols < 1 || XLENGTH(groups) != rows ||
+        (clusters != R_NilValue && XLENGTH(clusters) != rows) ||
+        (mask != R_NilValue && (TYPEOF(mask) != RAWSXP || XLENGTH(mask) != XLENGTH(x))) ||
+        draws == NA_INTEGER)
+        Rf_error("Incompatible variance components inputs");
+    const int64_t* ids = label_data(groups);
+    const int64_t* units = clusters == R_NilValue ? NULL : label_data(clusters);
+    const uint8_t* flags = mask == R_NilValue ? NULL : RAW(mask);
+    const double level = Rf_asReal(confidence);
+    const uint64_t rng_seed = diagnostic_seed(seed);
+    const n4m_matrix_view_t view = {REAL(x), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 4));
+    SEXP estimates = PROTECT(Rf_allocMatrix(REALSXP, 8, cols));
+    SEXP bounds = PROTECT(Rf_allocMatrix(REALSXP, 8, cols));
+    SEXP bands = PROTECT(Rf_allocVector(INTSXP, cols));
+    SEXP counts = PROTECT(Rf_allocVector(INTSXP, cols));
+    int64_t* valid = (int64_t*)R_alloc(cols, sizeof(*valid));
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_variance_components_reml(ctx, &view, ids, flags, REAL(estimates), INTEGER(bands));
+    if (status == N4M_OK)
+        status = n4m_stats_variance_components_intervals(ctx, &view, ids, units, flags, level,
+                                                        draws, rng_seed, REAL(bounds), valid);
+    finish(ctx, status);
+    for (int col = 0; col < cols; ++col) INTEGER(counts)[col] = (int)valid[col];
+    SET_VECTOR_ELT(result, 0, estimates);
+    SET_VECTOR_ELT(result, 1, bounds);
+    SET_VECTOR_ELT(result, 2, bands);
+    SET_VECTOR_ELT(result, 3, counts);
+    const char* const names[] = {"estimates", "bounds", "band_status", "valid_replicates"};
+    set_names(result, names, 4);
+    UNPROTECT(5);
+    return result;
+}

@@ -794,3 +794,99 @@ pub fn permanova(
         ss_exponent,
     })
 }
+
+/// Per-feature REML estimates and their native diagnostic statuses.
+#[derive(Clone, Debug)]
+pub struct VarianceComponents {
+    /// Between variance, within variance, ICC, log-likelihood, group count,
+    /// observation count, candidate count and bisection iteration count.
+    pub estimates: Vec<[f64; 8]>,
+    /// Native per-feature status codes from `n4m_stats_variance_components_reml`.
+    pub band_status: Vec<i32>,
+}
+
+/// Confidence and cluster-bootstrap options for one-way random effects.
+#[derive(Clone, Copy, Debug)]
+pub struct VarianceIntervalOptions<'a> {
+    /// Optional cluster codes, one per observation. Groups may not span clusters.
+    pub clusters: Option<&'a [i64]>,
+    pub confidence: f64,
+    /// Zero skips the bootstrap.
+    pub bootstrap_draws: i32,
+    pub seed: u64,
+}
+
+#[derive(Clone, Debug)]
+pub struct VarianceComponentIntervals {
+    /// Lower and upper bounds for exact within-group SD, balanced ANOVA ICC,
+    /// bootstrap within-group SD and bootstrap REML ICC, in that order.
+    pub bounds: Vec<[f64; 8]>,
+    pub valid_replicates: Vec<i64>,
+}
+
+fn variance_inputs(
+    x: MatrixRef<'_>,
+    groups: &[i64],
+    mask: Option<&[u8]>,
+) -> Result<(), Error> {
+    if groups.len() != x.rows()
+        || mask.is_some_and(|mask| x.rows().checked_mul(x.cols()) != Some(mask.len()))
+    {
+        return Err(invalid("expected a group code per row and a row-major validity mask matching X"));
+    }
+    Ok(())
+}
+
+/// Fit one-way REML per feature. Nonzero row-major mask bytes mark valid cells.
+pub fn variance_components(
+    ctx: &Context,
+    x: MatrixRef<'_>,
+    groups: &[i64],
+    mask: Option<&[u8]>,
+) -> Result<VarianceComponents, Error> {
+    variance_inputs(x, groups, mask)?;
+    let raw = x.raw();
+    let mut estimates = vec![[0.0; 8]; x.cols()];
+    let mut band_status = vec![0; x.cols()];
+    check(
+        unsafe {
+            n4m_stats_variance_components_reml(
+                ctx.ptr(), &raw, groups.as_ptr(),
+                mask.map_or(ptr::null(), |mask| mask.as_ptr()),
+                estimates.as_mut_ptr().cast(), band_status.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok(VarianceComponents { estimates, band_status })
+}
+
+/// Compute exact and optional cluster-bootstrap intervals per feature.
+pub fn variance_component_intervals(
+    ctx: &Context,
+    x: MatrixRef<'_>,
+    groups: &[i64],
+    mask: Option<&[u8]>,
+    options: VarianceIntervalOptions<'_>,
+) -> Result<VarianceComponentIntervals, Error> {
+    variance_inputs(x, groups, mask)?;
+    if options.clusters.is_some_and(|clusters| clusters.len() != x.rows()) {
+        return Err(invalid("expected a cluster code per row"));
+    }
+    let raw = x.raw();
+    let mut bounds = vec![[0.0; 8]; x.cols()];
+    let mut valid_replicates = vec![0; x.cols()];
+    check(
+        unsafe {
+            n4m_stats_variance_components_intervals(
+                ctx.ptr(), &raw, groups.as_ptr(),
+                options.clusters.map_or(ptr::null(), |clusters| clusters.as_ptr()),
+                mask.map_or(ptr::null(), |mask| mask.as_ptr()),
+                options.confidence, options.bootstrap_draws, options.seed,
+                bounds.as_mut_ptr().cast(), valid_replicates.as_mut_ptr(),
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    Ok(VarianceComponentIntervals { bounds, valid_replicates })
+}
