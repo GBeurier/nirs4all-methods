@@ -332,6 +332,7 @@ pub fn normalize_loss(values: &[f64], baselines: &[f64]) -> Result<Vec<f64>, Err
     if values.is_empty() || values.len() != baselines.len() {
         return Err(invalid("expected paired nonempty loss vectors"));
     }
+    ensure_abi()?;
     let mut output = vec![0.0; values.len()];
     check(
         unsafe {
