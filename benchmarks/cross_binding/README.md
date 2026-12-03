@@ -1248,3 +1248,9 @@ conversion, with and without density scaling, against Astropy. Set
 qualification controller forwards the owner's fitted axis to SDK headers.
 Archives preserve the raw owner and reference coordinates as well as the
 common 12-significant-digit coordinates observed in the SDK dataset.
+
+Use `--profile banks-intervals` for the scoped AOM identity/first-difference
+operator bank and ordered positional interval slices. The AOM comparison
+covers hard selection and the soft equal-weight combination. The interval
+comparison covers contiguous and overlapping intervals, including a final
+short interval.

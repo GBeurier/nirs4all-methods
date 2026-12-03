@@ -35,6 +35,7 @@ from n4m.roles import (
     SNIP,
     SNV,
     AirPLS,
+    AOMPreprocessing,
     AreaNormalization,
     ArPLS,
     AsLS,
@@ -59,6 +60,7 @@ from n4m.roles import (
     IcoshiftAlignment,
     IModPoly,
     IntegerKBinsDiscretizer,
+    IntervalGenerator,
     KubelkaMunk,
     LocalizedMSC,
     LogTransform,
@@ -635,6 +637,25 @@ def align_reference(X, *, reference, max_shift, interval_size=None, axis, tie_br
     return np.hstack(bands)
 
 
+def gate_reference(X, *, gating_mode, axis):
+    if gating_mode == "hard":
+        return X.copy()
+    padded = np.pad(X, ((0, 0), (1, 1)))
+    centered = (padded[:, 2:] - padded[:, :-2]) / 2
+    return (X + centered) / 2
+
+
+def intervals_reference(X, *, interval_size, step, axis):
+    stride = step or interval_size
+    return np.concatenate(
+        [
+            X[:, start : start + interval_size]
+            for start in range(0, X.shape[axis], stride)
+        ],
+        axis=axis,
+    )
+
+
 def finite_difference_reference(X, *, order, delta, axis):
     return np.diff(X, n=order, axis=axis) / delta**order
 
@@ -736,6 +757,8 @@ def beads_toolbox_reference(X, *, axis):
 
 
 REFERENCE_FUNCTIONS = {
+    "numpy.pad (hard/soft operator gate)": gate_reference,
+    "numpy.concatenate (ordered interval slices)": intervals_reference,
     "numpy.diff": finite_difference_reference,
     "numpy slicing (NumPy)": positional_crop_reference,
     "scipy.interpolate.interp1d (normalized position)": positional_resample_reference,
@@ -916,6 +939,8 @@ def sdk_transform(
             "n4m.roles.Derivate": Derivate,
             "n4m.roles.ResampleTransformer": ResampleTransformer,
             "n4m.roles.FCKStaticTransformer": FCKStaticTransformer,
+            "n4m.roles.AOMPreprocessing": AOMPreprocessing,
+            "n4m.roles.IntervalGenerator": IntervalGenerator,
             "n4m.roles.BaselineCenter": BaselineCenter,
             "sklearn.decomposition.PCA": PCA,
             "sklearn.decomposition.TruncatedSVD": TruncatedSVD,
@@ -2566,6 +2591,44 @@ def collect_positional_features(output: Path, core_sdk: Path, node: str) -> None
     collect_same_width(profiles, output, core_sdk, node)
 
 
+def collect_banks_intervals(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare two AOM gate rules and ordered interval flattening."""
+    numpy = {"numpy": version("numpy")}
+    profiles = [
+        TransformProfile(
+            "aom_pop.aom_preprocessing",
+            "numpy.pad (hard/soft operator gate)",
+            {"gating_mode": mode},
+            "n4m.roles.AOMPreprocessing",
+            {
+                "op_kinds": [0, 15],
+                "param_offsets": [0, 0, 1],
+                "op_params": [1],
+                "gating_mode": mode,
+            },
+            numpy,
+            variant=mode,
+        )
+        for mode in ("hard", "soft")
+    ]
+    for interval, step in ((7, 0), (9, 5)):
+        params = {"interval_size": interval, "step": step}
+        profiles.append(
+            TransformProfile(
+                "selection.interval",
+                "numpy.concatenate (ordered interval slices)",
+                params,
+                "n4m.roles.IntervalGenerator",
+                params,
+                numpy,
+                variant=f"interval{interval}-step{step}",
+                output_kind="positional_features",
+                input_unit="index",
+            )
+        )
+    collect_same_width(profiles, output, core_sdk, node)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -2589,6 +2652,7 @@ def main() -> None:
             "wavelet-coefficients",
             "splice-slope",
             "positional-features",
+            "banks-intervals",
         ],
         default="resampler",
     )
@@ -2645,6 +2709,7 @@ def main() -> None:
         "wavelet-coefficients": collect_wavelet_coefficients,
         "splice-slope": collect_splice_slope,
         "positional-features": collect_positional_features,
+        "banks-intervals": collect_banks_intervals,
     }
     collect_profile[args.profile](args.out, args.core_sdk, args.node)
 
