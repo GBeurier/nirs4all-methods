@@ -789,7 +789,11 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "vector summing to $p$. The C ABI materialises the "
             "intercept directly (no separate $\\bar{\\mathbf{y}}$ "
             "key) because the block scaling changes the centring "
-            "semantics. Comparisons name the block weighting, centering, scaling and latent solver for each implementation."
+            "semantics. The standardized SIMPLS profile uses "
+            "[R `multiblock::mbpls`](https://cran.r-project.org/web/packages/multiblock/refman/multiblock.html) "
+            "with `scale=TRUE`, `blockScale='sqrtnvar'` and `method='simpls'`. "
+            "The equal-block-score profile uses an independent NumPy reconstruction. "
+            "The other R and Python profiles report their measured differences in the benchmark table."
         ),
     },
 

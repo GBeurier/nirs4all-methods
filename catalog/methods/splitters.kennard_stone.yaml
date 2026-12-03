@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "prospectr_euclidean_v1"
+      operation: "split"
+      kind: "independent_reference"
+      reference: "R 4.3.3 prospectr 0.2.8 kenStone with Euclidean distance on raw columns."
+      scenario: "Tall, square and wide calibration populations from normal, shifted Student-t and latent reflectance designs, with two train counts."
+      output: "Identical calibration and test memberships, and identical sequential choices after ordering the initial farthest pair by row ID."
+      metric: "Exact index equality after normalizing only the order of the first pair."
+      test: "bindings/python/tests/test_catalog_splitter_references.py:test_kennard_stone_against_prospectr"
 bench:
   bench_id: "splitters.kennard_stone"
   registry_entry: null
