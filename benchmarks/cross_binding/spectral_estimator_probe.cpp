@@ -1234,20 +1234,20 @@ void run(const char* method_id, int threads, const std::string& role) {
         return;
     }
 
-    const bool intrinsic = intrinsic_procedure(method_id);
-    if ((std::string(method_id).rfind("diagnostics.", 0) == 0 && !intrinsic) ||
-        std::string(method_id) == "utilities.hotelling_t2" ||
-        std::string(method_id) == "utilities.q_residuals" ||
-        std::string(method_id) == "model_selection.relative_gain" ||
-        std::string(method_id) == "models.multiblock.so_pls" ||
-        std::string(method_id) == "models.specialized.missing_aware_nipals") {
+    const std::string method_name(method_id);
+    const bool intrinsic = role == "transform" && intrinsic_procedure(method_name);
+    if (role == "transform" &&
+        ((method_name.rfind("diagnostics.", 0) == 0 && !intrinsic) ||
+         method_name == "utilities.hotelling_t2" || method_name == "utilities.q_residuals" ||
+         method_name == "model_selection.relative_gain" || method_name == "models.multiblock.so_pls" ||
+         method_name == "models.specialized.missing_aware_nipals")) {
         run_diagnostic(method_id, train, targets, target_domain, evaluation, parameter_count);
         return;
     }
 
-    if (std::string(method_id) == "utilities.moments" ||
-        std::string(method_id) == "utilities.sweep" ||
-        std::string(method_id) == "utilities.transfer_metrics") {
+    if (role == "transform" &&
+        (method_name == "utilities.moments" || method_name == "utilities.sweep" ||
+         method_name == "utilities.transfer_metrics")) {
         run_utility(method_id, train, targets, target_domain, parameter_count);
         return;
     }
