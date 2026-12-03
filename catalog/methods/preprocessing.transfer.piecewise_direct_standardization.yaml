@@ -33,6 +33,14 @@ parity:
       output: "Expected row [13, -14]."
       metric: "Per-element absolute and relative tolerances of 1e-12 for the least-squares solve."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_piecewise_direct_standardization_window_one_is_columnwise_affine"
+    - id: "independent_holdout_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 Ridge(solver=svd, alpha=0.25, fit_intercept=False) independently per band. Explicit constant columns match the Methods intercept penalty."
+      scenario: "Paired instruments in tall, square and wide matrices. Normal, shifted heavy-tailed and bounded spectra, clipped local windows of one and five bands, with and without the intercept."
+      output: "Held-out spectra in the target instrument units, including the edge bands."
+      metric: "Absolute tolerance 1e-7 and relative tolerance 1e-9."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_piecewise_standardization_matches_sklearn_ridge"
 bench:
   bench_id: "preprocessing.transfer.piecewise_direct_standardization"
   registry_entry: null

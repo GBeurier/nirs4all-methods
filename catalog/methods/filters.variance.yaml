@@ -34,6 +34,14 @@ parity:
       output: "Selected index 2 and its held-out value 7. The invalid width is refused."
       metric: "Exact indices and values; exact SHAPE_MISMATCH exception class."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_variance_threshold_keeps_only_columns_above_population_variance"
+    - id: "sklearn_holdout_v1"
+      operation: "select"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 sklearn.feature_selection.VarianceThreshold."
+      scenario: "Normal, shifted heavy-tailed and bounded spectra in tall, square and wide matrices with a constant channel and two population variance thresholds."
+      output: "The same feature indices in input order and the same transformed held-out values."
+      metric: "Exact equality of indices and values."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_variance_filter_matches_sklearn_on_held_out_rows"
 bench:
   bench_id: "filters.variance"
   registry_entry: null

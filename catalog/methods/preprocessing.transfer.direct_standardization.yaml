@@ -33,6 +33,14 @@ parity:
       output: "Both outputs match the planted affine map; wrong input width is refused."
       metric: "Absolute and relative tolerance 1e-12; exact SHAPE_MISMATCH status."
       test: "bindings/python/tests/test_catalog_linear_profiles.py:test_standardization_recovers_multivariate_affine_instrument_map"
+    - id: "independent_holdout_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 Ridge(solver=svd, alpha=0.25, fit_intercept=False). A constant input column matches the Methods choice to penalize the intercept coefficient."
+      scenario: "Paired instruments with cross-channel transfer in tall, square and wide matrices. Normal, shifted heavy-tailed and bounded spectra, with and without the penalized intercept."
+      output: "Held-out spectra in the target instrument units."
+      metric: "Absolute tolerance 1e-7 and relative tolerance 1e-9."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_direct_standardization_matches_sklearn_ridge"
 bench:
   bench_id: "preprocessing.transfer.direct_standardization"
   registry_entry: null

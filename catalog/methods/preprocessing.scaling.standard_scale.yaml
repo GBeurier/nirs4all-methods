@@ -24,6 +24,14 @@ parity:
       output: "Elementwise centered and scaled rows, unit scale for the constant column and exact persisted-state replay."
       metric: "Absolute and relative tolerance 1e-12 on predictions and byte-exact persisted-state replay."
       test: "bindings/python/tests/test_standard_scale_ddof.py:test_standard_scale_ddof_analytic_state"
+    - id: "sklearn_holdout_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 sklearn.preprocessing.StandardScaler."
+      scenario: "Normal, shifted heavy-tailed and bounded spectra in tall, square and wide matrices with a constant channel; all four center/scale settings with population variance."
+      output: "Centered and/or scaled held-out spectra."
+      metric: "Absolute tolerance 1e-10 and relative tolerance 2e-10."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_standard_scale_matches_sklearn_on_held_out_rows"
 bench:
   bench_id: "preprocessing.scaling.standard_scale"
   registry_entry: null

@@ -591,19 +591,37 @@ n4m_status_t slope_fit(SlopeBiasState& s, const double* source,
                        const double* target, std::int64_t n) {
     if (source == nullptr || target == nullptr) return N4M_ERR_NULL_POINTER;
     if (n < 1) return N4M_ERR_INVALID_ARGUMENT;
-    double sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
+    const double source_origin = source[0];
+    const double target_origin = target[0];
+    double source_sum = 0.0;
+    double target_sum = 0.0;
     for (std::int64_t i = 0; i < n; ++i) {
-        sx += source[i];
-        sy += target[i];
-        sxx += source[i] * source[i];
-        sxy += source[i] * target[i];
+        if (!std::isfinite(source[i]) || !std::isfinite(target[i])) {
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        source_sum += source[i] - source_origin;
+        target_sum += target[i] - target_origin;
     }
-    const double denom = static_cast<double>(n) * sxx - sx * sx;
-    if (std::fabs(denom) <= std::numeric_limits<double>::epsilon()) {
+    const double source_offset = source_sum / static_cast<double>(n);
+    const double target_offset = target_sum / static_cast<double>(n);
+    double variance = 0.0;
+    double covariance = 0.0;
+    for (std::int64_t i = 0; i < n; ++i) {
+        const double x = (source[i] - source_origin) - source_offset;
+        const double y = (target[i] - target_origin) - target_offset;
+        variance += x * x;
+        covariance += x * y;
+    }
+    if (!(variance > 0.0) || !std::isfinite(variance)) {
         return N4M_ERR_NUMERICAL_FAILURE;
     }
-    s.slope = (static_cast<double>(n) * sxy - sx * sy) / denom;
-    s.bias = (sy - s.slope * sx) / static_cast<double>(n);
+    const double slope = covariance / variance;
+    const double bias = std::fma(-slope, source_origin + source_offset, target_origin + target_offset);
+    if (!std::isfinite(slope) || !std::isfinite(bias)) {
+        return N4M_ERR_NUMERICAL_FAILURE;
+    }
+    s.slope = slope;
+    s.bias = bias;
     s.fitted = true;
     return N4M_OK;
 }

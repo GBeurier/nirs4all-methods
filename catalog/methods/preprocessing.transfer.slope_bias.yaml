@@ -33,6 +33,14 @@ parity:
       output: "Prediction values [25, 31] in input row order."
       metric: "Exact binary64 values and shape."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_slope_bias_applies_fitted_affine_correction"
+    - id: "sklearn_holdout_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 sklearn.linear_model.LinearRegression."
+      scenario: "Univariate affine transfer using independent holdout pairs from normal, shifted heavy-tailed and bounded designs. The shifted case has offset 500 with spread near 0.01."
+      output: "Held-out values in the target instrument units."
+      metric: "Absolute tolerance 1e-10 and relative tolerance 1e-12."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_slope_bias_matches_sklearn_on_held_out_rows"
 bench:
   bench_id: "preprocessing.transfer.slope_bias"
   registry_entry: null

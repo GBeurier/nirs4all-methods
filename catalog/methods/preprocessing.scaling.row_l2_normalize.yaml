@@ -25,6 +25,14 @@ parity:
       output: "Unit-normalized first row, unchanged zero row and exact serialized replay."
       metric: "Absolute tolerance 4e-15, exact equality for replay."
       test: "bindings/python/tests/test_row_l2_normalize.py:test_row_l2_constructor_and_state"
+    - id: "sklearn_holdout_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 sklearn.preprocessing.normalize(norm=l2, axis=1)."
+      scenario: "Normal, shifted heavy-tailed and bounded spectra in tall, square and wide matrices; include a held-out zero vector."
+      output: "Per-row normalized spectra with the zero vector preserved exactly."
+      metric: "Absolute tolerance 1e-15 and relative tolerance 1e-14."
+      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_row_l2_normalize_matches_sklearn_on_held_out_rows"
 bench:
   bench_id: "preprocessing.scaling.row_l2_normalize"
   registry_entry: null

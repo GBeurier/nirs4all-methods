@@ -5,7 +5,111 @@ import numpy as np
 import pytest
 from n4m import N4MError, roles
 from scipy.ndimage import gaussian_filter1d
-from sklearn.linear_model import Ridge
+from scipy.stats import pearsonr
+from sklearn.feature_selection import VarianceThreshold
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.preprocessing import StandardScaler, normalize
+
+
+@pytest.fixture(params=[(48, 9), (24, 24), (11, 40)])
+def spectral_grid(request):
+    n, p = request.param
+    rng = np.random.default_rng(8641)
+    spectra = (
+        rng.normal(size=(n + 4, p)),
+        500 + rng.standard_t(3, size=(n + 4, p)) * np.geomspace(0.01, 100, p),
+        rng.uniform(0.3, 0.9, size=(n + 4, p)),
+    )
+    return [(x[:n].copy(), x[n:].copy()) for x in spectra]
+
+
+@pytest.mark.parametrize("center", [False, True])
+@pytest.mark.parametrize("scale", [False, True])
+def test_standard_scale_matches_sklearn_on_held_out_rows(spectral_grid, center, scale):
+    for training, held_out in spectral_grid:
+        training[:, 0] = 15.0
+        expected = StandardScaler(with_mean=center, with_std=scale).fit(training)
+        actual = roles.StandardScale(with_mean=center, with_std=scale, ddof=0).fit(training)
+        np.testing.assert_allclose(actual.transform(held_out), expected.transform(held_out),
+                                   atol=1e-10, rtol=2e-10)
+
+
+def test_row_l2_normalize_matches_sklearn_on_held_out_rows(spectral_grid):
+    for training, held_out in spectral_grid:
+        held_out[0, :] = 0.0
+        expected = normalize(held_out, norm="l2", axis=1)
+        actual = roles.RowL2Normalize().fit(training).transform(held_out)
+        np.testing.assert_allclose(actual, expected, atol=1e-15, rtol=1e-14)
+        np.testing.assert_array_equal(actual[0], held_out[0])
+
+
+@pytest.mark.parametrize("threshold", [0.0, 0.02])
+def test_variance_filter_matches_sklearn_on_held_out_rows(spectral_grid, threshold):
+    for training, held_out in spectral_grid:
+        training[:, 0] = -20.0
+        expected = VarianceThreshold(threshold=threshold).fit(training)
+        actual = roles.VarianceFilter(threshold=threshold).fit(training)
+        np.testing.assert_array_equal(actual.selected_indices_, expected.get_support(indices=True))
+        np.testing.assert_array_equal(actual.transform(held_out), expected.transform(held_out))
+
+
+def test_slope_bias_matches_sklearn_on_held_out_rows(spectral_grid):
+    for training, held_out in spectral_grid:
+        source = training[:, :1]
+        target = 20.0 - 0.875 * source[:, 0] + np.linspace(-0.02, 0.01, len(source))
+        expected = LinearRegression().fit(source, target).predict(held_out[:, :1])
+        actual = roles.SlopeBiasCorrection().fit(source, y=target).transform(held_out[:, :1])
+        np.testing.assert_allclose(actual.ravel(), expected, atol=1e-10, rtol=1e-12)
+
+
+@pytest.mark.parametrize("threshold", [0.2, 0.6])
+def test_correlation_filter_matches_scipy_on_held_out_rows(spectral_grid, threshold):
+    for training, held_out in spectral_grid:
+        y = 2 * training[:, 1] + training[:, 2]
+        training[:, 0] = 4.0
+        correlations = np.array([pearsonr(col, y).statistic for col in training[:, 1:].T])
+        selected = np.flatnonzero(np.abs(correlations) >= threshold) + 1
+        model = roles.CorrelationFilter(threshold=threshold).fit(training, y)
+        np.testing.assert_array_equal(model.selected_indices_, selected)
+        np.testing.assert_array_equal(model.transform(held_out), held_out[:, selected])
+
+
+@pytest.mark.parametrize("intercept", [False, True])
+def test_direct_standardization_matches_sklearn_ridge(spectral_grid, intercept):
+    for training, held_out in spectral_grid:
+        target = 0.75 * training + 0.2 * np.roll(training, 1, axis=1)
+        if intercept:
+            target += np.linspace(-0.02, 0.02, target.shape[1])
+        expected = _ridge_transfer(training, held_out, target, intercept)
+        model = roles.DirectStandardization(fit_intercept=intercept, ridge=0.25)
+        model.fit(training, X_target=target)
+        np.testing.assert_allclose(model.transform(held_out), expected, atol=1e-7, rtol=1e-9)
+
+
+def _ridge_transfer(training, held_out, target, intercept):
+    # The coefficient of the last, constant column is penalized like the others.
+    if intercept:
+        training = np.column_stack((training, np.ones(len(training))))
+        held_out = np.column_stack((held_out, np.ones(len(held_out))))
+    reference = Ridge(alpha=0.25, solver="svd", fit_intercept=False).fit(training, target)
+    return reference.predict(held_out)
+
+
+@pytest.mark.parametrize("window", [1, 5])
+@pytest.mark.parametrize("intercept", [False, True])
+def test_piecewise_standardization_matches_sklearn_ridge(spectral_grid, window, intercept):
+    for training, held_out in spectral_grid:
+        target = 0.75 * training + 0.2 * np.roll(training, 1, axis=1)
+        features = training.shape[1]
+        expected = np.empty_like(held_out)
+        for col in range(features):
+            window_slice = slice(max(0, col - window // 2), min(features, col + window // 2 + 1))
+            expected[:, col] = _ridge_transfer(
+                training[:, window_slice], held_out[:, window_slice], target[:, col], intercept,
+            )
+        model = roles.PiecewiseDirectStandardization(window_size=window, fit_intercept=intercept, ridge=0.25)
+        model.fit(training, X_target=target)
+        np.testing.assert_allclose(model.transform(held_out), expected, atol=1e-7, rtol=1e-9)
 
 
 @pytest.mark.parametrize("shape", [(24, 6), (8, 24)])
