@@ -90,6 +90,8 @@ master_doc = "about"
 # Skip the per-phase implementation logs (huge + transient).
 exclude_patterns = [
     "_build",
+    "_private",
+    "nirs4all_integration_map.md",
     "reviews/**",
     "parity_audit_2026_05/**",
     "_bench/**",

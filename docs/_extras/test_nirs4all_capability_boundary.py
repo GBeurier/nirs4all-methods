@@ -3,7 +3,7 @@
 The native bindings may expose kernels and single-estimator selection traces,
 but conformal guarantees, robustness reports and workspace artifacts are owned
 by the higher-level nirs4all lifecycle. This doc test keeps that boundary
-explicit in the integration map and in the Python bindings README.
+explicit in the integration guide and in the Python bindings README.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-INTEGRATION_MAP = REPO_ROOT / "docs" / "nirs4all_integration_map.md"
+INTEGRATION_GUIDE = REPO_ROOT / "docs" / "integration_boundaries.md"
 PYTHON_README = REPO_ROOT / "bindings" / "python" / "README.md"
 
 
@@ -24,8 +24,8 @@ def _contains_normalized(text: str, phrase: str) -> bool:
     return " ".join(phrase.split()) in " ".join(text.split())
 
 
-def test_integration_map_documents_native_python_boundary() -> None:
-    text = _read(INTEGRATION_MAP)
+def test_integration_guide_documents_native_python_boundary() -> None:
+    text = _read(INTEGRATION_GUIDE)
 
     required_phrases = (
         "Native tuning / conformal / robustness capability boundary",

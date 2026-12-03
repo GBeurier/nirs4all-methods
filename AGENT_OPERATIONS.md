@@ -24,10 +24,11 @@ Use this guide to take a contribution from a fresh clone to a pull request.
   host entry points. Use [SNV](catalog/methods/preprocessing.scatter.snv.yaml)
   for a live independent reference and [Block RMS](catalog/methods/preprocessing.scaling.block_rms.yaml)
   for an original with a closed-form witness.
-- For a concrete Python witness, fit `n4m.roles.SNV()` on
-  `np.array([[1., 2., 3.]])`. Transforming that row returns
-  `[[-sqrt(1.5), 0., sqrt(1.5)]]`. Transforming a two-feature row with the
-  fitted estimator raises `n4m.N4MError` with `status_name == "SHAPE_MISMATCH"`.
+- To exercise the Python binding, fit `n4m.roles.BlockRms()` on
+  `np.array([[3., 4.], [0., 0.]])`. Transforming the unseen row
+  `[[3000., 4000.]]` divides both values by the training scalar
+  `sqrt(25 / 2)`. Transforming `[[1., 2., 3.]]` with that fitted estimator
+  raises `n4m.N4MError` with `status_name == "SHAPE_MISMATCH"`.
 - Record the operation and parameterization, exact reference and license,
   data/fixture lineage, fit and evaluation scope, output shape and meaning,
   metric/tolerance and executable test. Add qualifying coverage in a collected
@@ -38,26 +39,32 @@ Use this guide to take a contribution from a fresh clone to a pull request.
   See the [parity guide](parity/README.md) and
   [ABI ownership and compatibility policy](docs/abi/stability_policy.md).
 
-From the repository root, with Python 3.11+ and the toolchain from the
-[build guide](docs/dev/build.md):
+From the repository root, use Python 3.11 or newer and the native toolchain
+in the [build guide](docs/dev/build.md). For the Linux native and Python profile:
 
 ```bash
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install -r docs/requirements.txt numpy scipy scikit-learn pytest
+python -m pip install -r docs/requirements.txt scipy scikit-learn pytest pyyaml ruff
 export PYTHONPATH="$PWD/bindings/python/src"
 cmake --preset dev-release
 CMAKE_BUILD_PARALLEL_LEVEL=4 cmake --build --preset dev-release
 ctest --preset dev-release --output-on-failure
 N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" \
-  python -m pytest bindings/python/tests/test_estimator_roles.py -k 'block_rms or snv' -q
+  python -m pytest bindings/python/tests/test_estimator_roles.py -k block_rms -q
+```
 
+For catalog and scientific documentation changes, run the focused checks
+below. The HTML build uses Node.js 22 and npm to stage the shared renderer.
+See [developer documentation](docs/dev/documentation.md) for regeneration
+and the [release process](docs/dev/release_process.md) for candidate evidence.
+
+```bash
 python catalog/scripts/validate.py --strict-abi --check-references
 python catalog/scripts/generate_estimator_manifest.py --check
 python catalog/scripts/check_public_declarations.py --check
-python catalog/scripts/render_profile_crosswalk.py --output /tmp/n4m-method-profiles.json
-python docs/_extras/build_methods.py --strict --no-bench
-python docs/_extras/generate_scientific_reference_index.py
+python -m ruff check docs/_extras/scientific_*.py --select F601
+python -m pytest -q docs/_extras
 python docs/_extras/generate_scientific_reference_index.py --check
 make docs-html
 ```
@@ -72,19 +79,30 @@ for generator in python_roles r_roles js_roles role_coverage; do
     python "scripts/generate_${generator}.py" --cli build/dev-release/cpp/cli/n4m_cli
 done
 ```
- For an intentional C ABI change use the
+For an intentional C ABI change use the
 [release gates](docs/dev/release_process.md#pre-release-gates-release-blockers).
 Use the platform's native library filename if it differs from `libn4m.so`.
 Check affected runtime and package profiles using the [testing guide](docs/dev/testing.md).
 
 ## Prepare and open the PR
 
-1. Review the complete diff and stage only the intended change. Include the
-   method declaration, focused tests and generated outputs. Record exact
-   commands, configurations, results and any skipped or refused profiles.
-2. Prepare a focused English Conventional Commit. Link the issue or describe
-   the intended operation, expected output and reproduced failure.
-3. When authorized to open the PR, confirm the remote, base and head. Use the
-   template for the change. Include the evidence, compatibility impact and
-   license/provenance of new inputs or fixtures. See the
-   [contribution workflow](docs/dev/workflow.md).
+Review the complete diff and run `git diff --check`. Make a focused
+English Conventional Commit. Keep local plans and review notes under
+`docs/_private/`. Record the checks you ran, their results and any
+skipped profiles.
+
+Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md) or an applicable
+[change-specific template](.github/PULL_REQUEST_TEMPLATE/). Describe the
+operation, profile, expected and observed behavior, evidence tolerance,
+fixture license and provenance, and any ABI or fitted-state impact.
+
+When asked to open a PR, verify the authenticated account and writable remote.
+Push the topic branch to the authorized remote or fork. Set the base branch,
+head branch and completed template explicitly.
+
+```sh
+gh pr create --repo GBeurier/nirs4all-methods --base "$base" --head "$head" --body-file "$body_file"
+```
+
+For a fork, use `owner:branch` as the head. Return the PR URL and verification
+results. See the [contribution workflow](docs/dev/workflow.md).

@@ -58,7 +58,7 @@ datasets_kernel_reuse_inventory
 diagnostics_reuse
 landing/dashboard
 dashboard_contract
-nirs4all_integration_map
+integration_boundaries
 bibliography
 methods/index
 bindings/python

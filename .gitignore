@@ -159,6 +159,12 @@ octave-workspace
 .codegraph/
 
 # --- untracked build/process docs (kept locally, 2026-06-16) ---
+/docs/_private/
+/docs/nirs4all_integration_map.md
+/cpp/src/core/aom_pop/PLACEHOLDER.md
+/cpp/src/core/diagnostics/PLACEHOLDER.md
+/cpp/src/core/pipeline/PLACEHOLDER.md
+/cpp/src/core/selection/PLACEHOLDER.md
 NAMESPACE_MIGRATION_LOG.md
 benchmarks/cross_binding/REFACTOR_PLAN.md
 benchmarks/cross_binding/SELECTOR_PARITY_INVESTIGATION.md
