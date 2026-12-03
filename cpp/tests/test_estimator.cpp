@@ -69,20 +69,27 @@ struct Data {
 
 struct Inputs {
     Data data;
-    n4m_matrix_view_t X{}, Y{}, Xt{}, Ysurv{};
+    n4m_matrix_view_t X{}, Y{}, Xt{}, Ysurv{}, Yjoint{};
     std::vector<int64_t> feature_groups, blocks, labels;
-    std::vector<double> axis, surv;
+    std::vector<double> axis, surv, joint;
     Inputs() {
         X = view(data.x_train.data(), kTrain, kCols);
         Y = view(data.y_train.data(), kTrain, 1);
         // PLS-Cox: (time, event) rows, the hazard rising with y, every
         // fourth row censored.
         for (int64_t i = 0; i < kTrain; ++i) {
-            surv.push_back(std::exp(-0.5 * data.y_train[static_cast<size_t>(i)]) *
+            const double response = data.y_train[static_cast<size_t>(i)];
+            surv.push_back(std::exp(-0.5 * response) *
                            (1.0 + 0.01 * static_cast<double>(i)));
             surv.push_back(i % 4 == 3 ? 0.0 : 1.0);
+            joint.push_back(response);
+            for (int64_t j = 0; j < 3; ++j) {
+                const double feature = data.x_train[static_cast<size_t>(i * kCols + j)];
+                joint.push_back(0.5 * response + 0.1 * feature);
+            }
         }
         Ysurv = view(surv.data(), kTrain, 2);
+        Yjoint = view(joint.data(), kTrain, 4);
         Xt = view(data.x_target.data(), kTrain, kCols);
         for (int64_t j = 0; j < kCols; ++j) feature_groups.push_back(j / 4);
         for (int64_t j = 0; j < kCols; ++j) axis.push_back(1000.0 + 2.0 * static_cast<double>(j));
@@ -105,7 +112,9 @@ struct Inputs {
             in.n_labels = kTrain;
         }
         if (wants(N4M_FIT_INPUT_Y)) {
-            in.Y = std::strcmp(info.method_id, "models.heads.pls_cox") == 0 ? &Ysurv : &Y;
+            in.Y = &Y;
+            if (std::strcmp(info.method_id, "models.heads.pls_cox") == 0) in.Y = &Ysurv;
+            if (std::strcmp(info.method_id, "models.multiblock.o2pls") == 0) in.Y = &Yjoint;
         }
         if (wants(N4M_FIT_INPUT_FEATURE_GROUPS)) {
             in.feature_groups = feature_groups.data();
@@ -515,13 +524,15 @@ void conformance(n4m_context_t* ctx, Inputs& in, int32_t index) {
     // Not fitted yet.
     int32_t unfitted_rows = -1;
     CHECK(n4m_estimator_contains_training_rows(est, &unfitted_rows) == N4M_ERR_NOT_FITTED);
-    std::vector<double> pred(kTest), pred2(kTest);
+    n4m_fit_inputs_v1_t inputs = in.for_method(info);
+    const int64_t response_cols = inputs.Y == &in.Yjoint ? in.Yjoint.cols : 1;
+    const auto prediction_size = static_cast<size_t>(kTest * response_cols);
+    std::vector<double> pred(prediction_size), pred2(prediction_size);
     auto X_test = view(in.data.x_test.data(), kTest, kCols);
-    auto P = view(pred.data(), kTest, 1);
+    auto P = view(pred.data(), kTest, response_cols);
     CHECK(n4m_estimator_predict(ctx, est, &X_test, &P) == N4M_ERR_NOT_FITTED);
 
     // Missing / unused inputs are refused and leave the estimator unfitted.
-    n4m_fit_inputs_v1_t inputs = in.for_method(info);
     for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) {
         if (info.inputs[k] != N4M_INPUT_REQUIRED || k == N4M_FIT_INPUT_Y) continue;
         n4m_fit_inputs_v1_t missing = inputs;
@@ -573,7 +584,7 @@ void conformance(n4m_context_t* ctx, Inputs& in, int32_t index) {
         n4m_estimator_destroy(est);
         return;
     }
-    CHECK(n4m_estimator_n_outputs(est, &n_out) == N4M_OK && n_out == (predicts ? 1 : 0));
+    CHECK(n4m_estimator_n_outputs(est, &n_out) == N4M_OK && n_out == (predicts ? response_cols : 0));
     if ((info.roles & N4M_ROLE_SAMPLE_FILTER) != 0) {
         conformance_sample_filter(ctx, est, in, info);
         n4m_estimator_destroy(est);
@@ -597,7 +608,7 @@ void conformance(n4m_context_t* ctx, Inputs& in, int32_t index) {
     CHECK(spread > 0.0);
     // Column-major (R/MATLAB layout) input and output give the same result.
     {
-        std::vector<double> x_cm(static_cast<size_t>(kTest * kCols)), p_cm(kTest);
+        std::vector<double> x_cm(static_cast<size_t>(kTest * kCols)), p_cm(prediction_size);
         for (int64_t i = 0; i < kTest; ++i) {
             for (int64_t j = 0; j < kCols; ++j) {
                 x_cm[static_cast<size_t>(j * kTest + i)] =
@@ -606,14 +617,18 @@ void conformance(n4m_context_t* ctx, Inputs& in, int32_t index) {
         }
         n4m_matrix_view_t Xc{}, Pc{};
         CHECK(n4m_matrix_view_init_colmajor(&Xc, x_cm.data(), kTest, kCols, N4M_DTYPE_F64) == N4M_OK);
-        CHECK(n4m_matrix_view_init_colmajor(&Pc, p_cm.data(), kTest, 1, N4M_DTYPE_F64) == N4M_OK);
+        CHECK(n4m_matrix_view_init_colmajor(&Pc, p_cm.data(), kTest, response_cols, N4M_DTYPE_F64) ==
+              N4M_OK);
         CHECK(n4m_estimator_predict(ctx, est, &Xc, &Pc) == N4M_OK);
         for (int64_t i = 0; i < kTest; ++i) {
-            CHECK(std::fabs(p_cm[static_cast<size_t>(i)] - pred[static_cast<size_t>(i)]) <=
-                  1e-12 * (1.0 + std::fabs(pred[static_cast<size_t>(i)])));
+            for (int64_t j = 0; j < response_cols; ++j) {
+                const double expected = pred[static_cast<size_t>(i * response_cols + j)];
+                CHECK(std::fabs(p_cm[static_cast<size_t>(j * kTest + i)] - expected) <=
+                      1e-12 * (1.0 + std::fabs(expected)));
+            }
         }
     }
-    auto bad = view(pred.data(), kTest - 1, 1);
+    auto bad = view(pred.data(), kTest - 1, response_cols);
     CHECK(n4m_estimator_predict(ctx, est, &X_test, &bad) == N4M_ERR_SHAPE_MISMATCH);
 
     std::vector<double> scores;
@@ -632,9 +647,9 @@ void conformance(n4m_context_t* ctx, Inputs& in, int32_t index) {
     const auto bytes = export_bytes(ctx, est);
     n4m_estimator_t* back = nullptr;
     CHECK(n4m_estimator_import_from_buffer(ctx, bytes.data(), bytes.size(), &back) == N4M_OK);
-    auto P2 = view(pred2.data(), kTest, 1);
+    auto P2 = view(pred2.data(), kTest, response_cols);
     CHECK(n4m_estimator_predict(ctx, back, &X_test, &P2) == N4M_OK);
-    CHECK(std::memcmp(pred.data(), pred2.data(), sizeof(double) * kTest) == 0);
+    CHECK(std::memcmp(pred.data(), pred2.data(), sizeof(double) * prediction_size) == 0);
     if ((caps & N4M_CAP_TRANSFORM) != 0) {
         std::vector<double> scores2(scores.size());
         auto S2 = view(scores2.data(), kTest, tcols);
