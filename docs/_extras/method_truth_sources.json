@@ -636,14 +636,25 @@
     },
     "pls_qda": {
       "ref.python_scikit_learn": {
+        "comparison": "diagnostic",
         "id": "python_scikit_learn",
         "language": "python",
         "library": "scikit-learn",
-        "notes": "sklearn `PLSRegression(scale=False) -> QuadraticDiscriminantAnalysis(reg_param=0.0)` pipeline. pls4all's default PLS-QDA reuses the same convention: NIPALS PLS scores from the C kernel, then sklearn-style QDA in Python. Bit-for-bit parity (max_abs < 1e-6).",
+        "notes": "sklearn PLSRegression(scale=False) and unregularized QuadraticDiscriminantAnalysis.predict_proba. Scikit-learn uses NIPALS to construct the latent space.",
         "quality": "strict",
-        "role": "python",
+        "role": "sklearn",
         "tolerance": 1e-06,
-        "version": "1.8.0"
+        "version": "1.4.2"
+      },
+      "ref.r_pls_mass": {
+        "id": "r_pls_mass",
+        "language": "R",
+        "library": "pls+MASS",
+        "notes": "R pls::simpls.fit on centered one-hot targets and MASS::qda with empirical priors and moment-based class covariance.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 1e-06,
+        "version": "2.8.5+7.3.60.0.1"
       }
     },
     "pop_pls": {},
@@ -1030,6 +1041,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "98c7b47f620b040ff6b46a5ad17cd279351b0890cfea8f94e0ac94ad7945e771"
+    "sha256": "d9bf9570e36750559ce073ce4c78afdb81b0a8d540f7ea86a909ee010f75fef0"
   }
 }

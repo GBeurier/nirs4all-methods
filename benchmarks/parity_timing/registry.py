@@ -4269,6 +4269,40 @@ write.table(pred, file='{pred_path}', sep=',', row.names=FALSE,
 """
 
 
+class PlsQdaMassReference(RAdapter):
+    """R SIMPLS scores and MASS quadratic discriminant posteriors."""
+
+    library_name = "pls+MASS"
+    library_version = "2.8.5+7.3.60.0.1"
+    notes = ("R pls::simpls.fit on centered one-hot targets and MASS::qda "
+             "with empirical priors and moment-based class covariance.")
+
+    def __init__(self, n_components: int, n_classes: int) -> None:
+        super().__init__()
+        self._k = n_components
+        self._n_classes = n_classes
+        if {"pls", "mass"} <= R_PACKAGE_VERSIONS.keys():
+            self.library_version = "+".join(
+                R_PACKAGE_VERSIONS[package].replace("-", ".") for package in ("pls", "mass")
+            )
+
+    def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
+        labels_path = x_path.with_name(x_path.stem + "_labels.csv")
+        labels = np.asarray(self._extras["y_labels"], dtype=np.int64)
+        np.savetxt(labels_path, labels, fmt="%d")
+        return f"""
+X <- as.matrix(read.csv('{x_path}', header=FALSE))
+Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
+labels <- factor(scan('{labels_path}', quiet=TRUE), levels=seq_len({self._n_classes}) - 1L)
+one_hot <- model.matrix(~ labels - 1L)
+latent <- pls::simpls.fit(X, one_hot, ncomp={self._k}, center=TRUE)
+qda <- MASS::qda(latent$scores, labels, method='moment')
+scores <- sweep(Xn, 2L, latent$Xmeans, '-') %*% latent$projection
+posterior <- predict(qda, scores)$posterior
+write.table(posterior, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
 class _PlsQdaSklearnReference(ReferenceAdapter):
     """Independent sklearn QDA posterior on unscaled one-hot NIPALS scores."""
 
@@ -4276,8 +4310,8 @@ class _PlsQdaSklearnReference(ReferenceAdapter):
     library_version = "1.4.2"
     language = "python"
     notes = ("sklearn PLSRegression(scale=False) and unregularized "
-             "QuadraticDiscriminantAnalysis.predict_proba. The native decision "
-             "scores are normalized to probabilities before comparison.")
+             "QuadraticDiscriminantAnalysis.predict_proba. Scikit-learn "
+             "uses NIPALS to construct the latent space.")
 
     def __init__(self, n_components: int, n_classes: int) -> None:
         self._k = int(n_components)
@@ -7139,12 +7173,15 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_pls_qda_pls4all,
         cell_params={"n_samples": 200, "n_features": 30,
                       "n_components": 4, "n_classes": 3},
-        python_reference=lambda **kw: _PlsQdaSklearnReference(
+        python_reference=None,
+        r_reference=lambda **kw: PlsQdaMassReference(
             n_components=kw["n_components"], n_classes=kw["n_classes"]),
-        r_reference=None,
+        extra_references=(("sklearn", lambda **kw: _PlsQdaSklearnReference(
+            n_components=kw["n_components"], n_classes=kw["n_classes"])),),
         rmse_rel_tol=1e-6,
         needs_labels=True,
-        notes="Related sklearn PLSRegression + QDA; native QDA score and covariance conventions may differ.",
+        notes=("Strict parity uses R SIMPLS and MASS moment-based quadratic "
+               "discriminant analysis with empirical class priors."),
     ),
     MethodSpec(
         name="pls_cox",
@@ -8063,6 +8100,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         elif method.name == "boosting_pls" and ref["role"] == "mboost":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "n_pls" and ref["role"] == "tensorly":
+            out[cid]["comparison"] = "diagnostic"
+        elif method.name == "pls_qda" and ref["role"] == "sklearn":
             out[cid]["comparison"] = "diagnostic"
     return out
 

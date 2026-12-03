@@ -6,7 +6,7 @@ _Group_: **Classification & GLM** · _Registry tolerance_: `1e-06`
 
 PLS-QDA (§5) — quadratic discriminant on PLS scores
 
-> **Registry note** — Related sklearn PLSRegression + QDA; native QDA score and covariance conventions may differ.
+> **Registry note** — Strict parity uses R SIMPLS and MASS moment-based quadratic discriminant analysis with empirical class priors.
 
 ### Parameters
 
@@ -35,7 +35,7 @@ Class priors are empirical in the current implementation; class-specific covaria
 
 ### Implementation
 
-Current priors are observed class proportions; there is no uniform-prior or caller-supplied-prior option on this path. Covariance regularization remains necessary when class samples are few.
+SIMPLS fits centered one-hot targets. The QDA head uses empirical class priors and sample covariances in latent space. It requires positive definite covariances on the resolved directions. The independent reference uses R pls and MASS.
 
 ### Sources and provenance
 
@@ -46,7 +46,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 **C ABI (ABI 2):** [`n4m_estimators_pls_qda_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L48). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
+**Python:** `n4m.roles.PLSQDA(n_components=4).fit(X, labels)` exposes predictions, decision scores and posterior probabilities.
 
 **R (source-verified):** [`pls_qda_fit(X, y_labels, n_components)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
@@ -61,7 +61,8 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.8.0 · strict (rmse_rel ≤ 1e-06) — sklearn `PLSRegression(scale=False) -> QuadraticDiscriminantAnalysis(reg_param=0.0)` pipeline. pls4all's default PLS-QDA reuses the same convention: NIPALS PLS scores from the C kernel, then sklearn-style QDA in Python. Bit-for-bit parity (max_abs < 1e-6).
+- 📐 **`ref.r_pls_mass`** (R) — pls 2.8.5 and MASS 7.3.60.0.1 · strict (rmse_rel ≤ 1e-06). SIMPLS scores followed by moment-based QDA.
+- **`ref.python_scikit_learn`** (Python) — scikit-learn 1.4.2 · secondary comparison. Scikit-learn uses NIPALS to construct the latent space.
 
 :::
 

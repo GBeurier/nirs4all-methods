@@ -408,9 +408,11 @@
     {
       "name": "pls_qda",
       "paper_only": false,
-      "has_python_reference": true,
-      "has_r_reference": false,
-      "extra_reference_roles": [],
+      "has_python_reference": false,
+      "has_r_reference": true,
+      "extra_reference_roles": [
+        "sklearn"
+      ],
       "rmse_rel_tol": 1e-06,
       "prediction_key": "predictions"
     },

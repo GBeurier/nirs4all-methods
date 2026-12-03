@@ -733,16 +733,16 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                  'chooses its $(1-\\alpha)$ sample quantile as the corresponding '
                                  'control limit. New observations are flagged when either '
                                  'statistic exceeds that stored limit.'},
- 'pls_qda': {'implementation': 'Current priors are observed class proportions; there is no '
-                               'uniform-prior or caller-supplied-prior option on this path. '
-                               'Covariance regularization remains necessary when class samples are '
-                               'few.',
+ 'pls_qda': {'implementation': 'SIMPLS fits centered one-hot targets. The QDA head uses '
+                               'empirical class priors and sample covariances in latent space. '
+                               'It requires positive definite covariances on the resolved '
+                               'directions. The independent reference uses R pls and MASS.',
              'paper': 'Pérez-Enciso, M. & Tenenhaus, M. (2003). *Prediction of clinical outcome '
                       'with microarray data: a partial least squares discriminant analysis '
                       '(PLS-DA) approach*. Human Genetics 112, 581--592. DOI '
                       '[10.1007/s00439-003-0921-9](https://doi.org/10.1007/s00439-003-0921-9).',
              'principle': 'PLS first supplies a low-dimensional supervised score space. QDA then '
-                          'estimates a separate mean and regularized covariance for each class and '
+                          'estimates a separate mean and sample covariance for each class and '
                           'compares Gaussian discriminant scores including the empirical log class '
                           'prior.'},
  'pso_select': {'paper': 'Kennedy, J. & Eberhart, R. (1995). *Particle swarm optimization*. IEEE '

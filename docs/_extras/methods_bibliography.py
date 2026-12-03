@@ -1223,8 +1223,8 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "user-supplied priors)."
         ),
         "implementation": (
-            "`n4m_pls_qda_fit`. Reference: composite PLSRegression + "
-            "sklearn `QuadraticDiscriminantAnalysis` on the scores."
+            "`n4m_estimators_pls_qda_fit`. The reference combines R "
+            "`pls::simpls.fit` and `MASS::qda(method='moment')`."
         ),
     },
 
