@@ -78,6 +78,55 @@ static void set_names(SEXP result, const char* const* names, int count) {
     UNPROTECT(1);
 }
 
+SEXP r_n4m_hdbscan(SEXP data, SEXP min_size, SEXP min_samples, SEXP leaf, SEXP single) {
+    if (TYPEOF(data) != REALSXP || !Rf_isMatrix(data))
+        Rf_error("Expected a numeric observation matrix");
+    const int* shape = INTEGER(Rf_getAttrib(data, R_DimSymbol));
+    const int64_t rows = shape[0], cols = shape[1];
+    if (rows < 2 || cols < 1 || (long double)rows * rows * cols > 2500000000.0L)
+        Rf_error("HDBSCAN shape exceeds the native input contract");
+    const double mcs = Rf_asReal(min_size), ms = Rf_asReal(min_samples);
+    if (!R_FINITE(mcs) || mcs < 2 || mcs > 0x1p53 || mcs != trunc(mcs) ||
+        !R_FINITE(ms) || ms < 1 || ms > (double)rows || ms != trunc(ms))
+        Rf_error("Invalid HDBSCAN cluster and sample counts");
+    const n4m_matrix_view_t view = {REAL(data), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+
+    const char* names[] = {"labels", "membership", "outlier_scores", "persistence",
+                           "tree_parent", "tree_size", "tree_label", "tree_lambda_birth",
+                           "tree_lambda_death", "tree_stability", "counts"};
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 11));
+    for (int i = 0; i < 10; ++i)
+        SET_VECTOR_ELT(result, i, Rf_allocVector(REALSXP, rows));
+    SET_VECTOR_ELT(result, 10, Rf_allocVector(REALSXP, 2));
+    int64_t* labels = (int64_t*)R_alloc(rows, sizeof(*labels));
+    int64_t* parent = (int64_t*)R_alloc(rows, sizeof(*parent));
+    int64_t* size = (int64_t*)R_alloc(rows, sizeof(*size));
+    int64_t* tree_label = (int64_t*)R_alloc(rows, sizeof(*tree_label));
+    int64_t n_clusters = 0, n_nodes = 0;
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_cluster_hdbscan(
+            ctx, &view, (int64_t)mcs, (int64_t)ms,
+            Rf_asLogical(leaf), Rf_asLogical(single),
+            labels, REAL(VECTOR_ELT(result, 1)), REAL(VECTOR_ELT(result, 2)), &n_clusters,
+            REAL(VECTOR_ELT(result, 3)), &n_nodes, parent, size, tree_label,
+            REAL(VECTOR_ELT(result, 7)), REAL(VECTOR_ELT(result, 8)), REAL(VECTOR_ELT(result, 9)));
+    finish(ctx, status);
+    for (int64_t i = 0; i < rows; ++i)
+        REAL(VECTOR_ELT(result, 0))[i] = (double)labels[i];
+    for (int64_t i = 0; i < n_nodes; ++i) {
+        REAL(VECTOR_ELT(result, 4))[i] = (double)parent[i];
+        REAL(VECTOR_ELT(result, 5))[i] = (double)size[i];
+        REAL(VECTOR_ELT(result, 6))[i] = (double)tree_label[i];
+    }
+    REAL(VECTOR_ELT(result, 10))[0] = (double)n_clusters;
+    REAL(VECTOR_ELT(result, 10))[1] = (double)n_nodes;
+    set_names(result, names, 11);
+    UNPROTECT(1);
+    return result;
+}
+
 SEXP r_n4m_cluster_jaccard_matrix(SEXP labels_a, SEXP labels_b, SEXP count_a, SEXP count_b) {
     const R_xlen_t size = XLENGTH(labels_a);
     const int n_a = Rf_asInteger(count_a), n_b = Rf_asInteger(count_b);

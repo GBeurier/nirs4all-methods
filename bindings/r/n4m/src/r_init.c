@@ -131,6 +131,7 @@ SEXP r_n4m_factor_association_exact(SEXP codes, SEXP target, SEXP categorical, S
 SEXP r_n4m_correlation_test(SEXP x, SEXP y, SEXP method, SEXP permutations, SEXP seed);
 SEXP r_n4m_group_means(SEXP x, SEXP groups, SEXP n_groups);
 SEXP r_n4m_regression_scores(SEXP actual, SEXP forecast);
+SEXP r_n4m_hdbscan(SEXP data, SEXP min_size, SEXP min_samples, SEXP leaf, SEXP single);
 SEXP r_n4m_cluster_jaccard_matrix(SEXP labels_a, SEXP labels_b, SEXP count_a, SEXP count_b);
 SEXP r_n4m_linear_sum_assignment(SEXP cost, SEXP maximize);
 SEXP r_n4m_adjusted_rand_index(SEXP, SEXP);
@@ -191,6 +192,7 @@ static const R_CallMethodDef callMethods[] = {
     {"r_n4m_correlation_test", (DL_FUNC)&r_n4m_correlation_test, 5},
     {"r_n4m_group_means", (DL_FUNC)&r_n4m_group_means, 3},
     {"r_n4m_regression_scores", (DL_FUNC)&r_n4m_regression_scores, 2},
+    {"r_n4m_hdbscan", (DL_FUNC)&r_n4m_hdbscan, 5},
     {"r_n4m_cluster_jaccard_matrix", (DL_FUNC)&r_n4m_cluster_jaccard_matrix, 4},
     {"r_n4m_linear_sum_assignment", (DL_FUNC)&r_n4m_linear_sum_assignment, 2},
     {"r_n4m_adjusted_rand_index", (DL_FUNC)&r_n4m_adjusted_rand_index, 2},

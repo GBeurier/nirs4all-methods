@@ -182,3 +182,27 @@ permanova <- function(x, groups, strata = NULL, conditions = NULL,
   result$numerically_unresolved <- as.logical(result$numerically_unresolved)
   result
 }
+
+hdbscan <- function(x, min_cluster_size, min_samples, selection = c("eom", "leaf"),
+                    allow_single_cluster = FALSE) {
+  count <- function(value, minimum) {
+    is.numeric(value) && !is.complex(value) && length(value) == 1L &&
+      is.finite(value) && value >= minimum && value <= 2^53 && value == floor(value)
+  }
+  if (!is.matrix(x) || !is.numeric(x) || is.complex(x) ||
+      !count(min_cluster_size, 2) || !count(min_samples, 1) || min_samples > nrow(x) ||
+      !is.logical(allow_single_cluster) || length(allow_single_cluster) != 1L || is.na(allow_single_cluster)) {
+    stop("Expected a real observation matrix and valid HDBSCAN options", call. = FALSE)
+  }
+  selection <- match.arg(selection)
+  storage.mode(x) <- "double"
+  result <- .Call(r_n4m_hdbscan, x, as.double(min_cluster_size), as.double(min_samples),
+                  selection == "leaf", allow_single_cluster)
+  clusters <- seq_len(result$counts[1L])
+  nodes <- seq_len(result$counts[2L])
+  tree <- lapply(result[5:10], function(field) field[nodes])
+  names(tree) <- sub("^tree_", "", names(tree))
+  list(labels = result$labels, membership = result$membership,
+       outlier_scores = result$outlier_scores, persistence = result$persistence[clusters],
+       tree = tree)
+}
