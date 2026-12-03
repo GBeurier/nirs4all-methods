@@ -60,3 +60,35 @@ def test_linear_predictor_export_refuses_non_finite_or_non_rectangular_input() -
         export_linear_predictor_n4mm(((float("nan"),),), (0.0,))
     with pytest.raises(ValueError, match="rectangular"):
         export_linear_predictor_n4mm(((1.0,), (2.0, 3.0)), (0.0,))
+
+
+@pytest.mark.parametrize(("shape", "scale"), [((36, 8), True), ((36, 8), False), ((12, 30), True)])
+def test_fitted_sklearn_pls_can_be_replayed_as_an_affine_predictor(shape, scale):
+    from sklearn.cross_decomposition import PLSRegression
+
+    rows, features = shape
+    rng = np.random.default_rng(413)
+    gains = np.geomspace(0.1, 100.0, features)
+    offsets = np.linspace(-12.0, 30.0, features)
+    train = rng.normal(size=shape) * gains + offsets
+    target = train @ rng.normal(size=(features, 2)) + 3.0
+    evaluation = rng.standard_t(5, size=(11, features)) * gains + offsets
+    source = PLSRegression(n_components=3, scale=scale).fit(train, target)
+
+    # Use the public prediction equation in raw feature units. The storage
+    # convention for sklearn's coefficient array has changed across versions.
+    intercept = source.predict(np.zeros((1, features)))[0]
+    unit_steps = np.maximum(1.0, np.max(np.abs(train), axis=0))
+    coefficients = (source.predict(np.diag(unit_steps)) - intercept) / unit_steps[:, None]
+    payload = export_linear_predictor_n4mm(
+        coefficients, intercept, source_training_samples=rows
+    )
+    with Context() as context:
+        model = Model.from_bytes(context, payload)
+        try:
+            np.testing.assert_allclose(
+                model.predict(context, evaluation), source.predict(evaluation),
+                rtol=1e-12, atol=1e-12,
+            )
+        finally:
+            model.close()
