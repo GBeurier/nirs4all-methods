@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(DOCS / "_extras"))
-from comparison_bindings import ROLES
+from comparison_bindings import DEDICATED, ROLES
 from comparison_site import load_qualification, presentation
 
 
@@ -51,7 +51,7 @@ def main():
         sets.insert(0, ("predict", "Candidate qualification"))
     base = "./" if args.local_docs else "https://methods.nirs4all.org/"
     data = {key: presentation(DOCS, obj, key, companions) for key, obj in raw.items()}
-    raw.update({name: receipt for name, (receipt, _) in companions.items() if name != ROLES})
+    raw.update({name: receipt for name, (receipt, _) in companions.items() if name not in {ROLES, DEDICATED}})
     for dataset in data.values():
         for method in dataset["methods"]:
             if method.get("documentation"):

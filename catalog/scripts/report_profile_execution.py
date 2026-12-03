@@ -26,6 +26,7 @@ RECEIPTS = (
 REGISTRY = "registry-evidence-v1.json"
 SYNTHETIC = "synthetic-registry-evidence-v1.json"
 BINDINGS = "binding-role-evidence-v1.json"
+DEDICATED = "binding-dedicated-evidence-v1.json"
 OBSERVED_PASS = {"pass", "native_invariant", "expected_refusal"}
 
 
@@ -185,23 +186,26 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         errors.append(
             "A verified complete synthetic registry campaign is required for release"
         )
-    binding_path = directory / BINDINGS
-    binding_gate = gate.get("binding_check", {}) if gate_match else {}
     binding_variants = defaultdict(set)
-    if binding_path.is_file():
-        binding_bytes = binding_path.read_bytes()
-        binding_digest = hashlib.sha256(binding_bytes).hexdigest()
-        binding_data = json.loads(binding_bytes)
-        matching = (binding_data["source_revision"] == binding_data["native"]["revision"] == revision
-                    and not binding_data["source_status"] and binding_gate.get("sha256") == binding_digest)
-        artifacts[BINDINGS] = {"sha256": binding_digest, "release_sha": binding_data["source_revision"],
-                              "status": "matching" if matching else "unverified", "source_dirty": bool(binding_data["source_status"])}
-        if matching:
-            for row in binding_data["cells"]:
-                if row["status"] in {"pass", "baseline"}:
-                    binding_variants[row["method_id"]].add(row["route"])
-    if artifacts.get(BINDINGS, {}).get("status") != "matching":
-        errors.append("A verified binding role receipt is required for release")
+    for name, binding_path, check in (
+        (BINDINGS, directory / BINDINGS, "binding_check"),
+        (DEDICATED, directory / "dedicated" / DEDICATED, "dedicated_check"),
+    ):
+        binding_gate = gate.get(check, {}) if gate_match else {}
+        if binding_path.is_file():
+            binding_bytes = binding_path.read_bytes()
+            binding_digest = hashlib.sha256(binding_bytes).hexdigest()
+            binding_data = json.loads(binding_bytes)
+            matching = (binding_data["source_revision"] == binding_data["native"]["revision"] == revision
+                        and not binding_data["source_status"] and binding_gate.get("sha256") == binding_digest)
+            artifacts[name] = {"sha256": binding_digest, "release_sha": binding_data["source_revision"],
+                               "status": "matching" if matching else "unverified", "source_dirty": bool(binding_data["source_status"])}
+            if matching:
+                for row in binding_data["cells"]:
+                    if row["status"] in {"pass", "baseline"}:
+                        binding_variants[row["method_id"]].add(row["route"])
+        if artifacts.get(name, {}).get("status") != "matching":
+            errors.append(f"A verified {name} receipt is required for release")
     methods = {}
     passing_methods = set()
     categories: dict[str, dict[str, int]] = defaultdict(

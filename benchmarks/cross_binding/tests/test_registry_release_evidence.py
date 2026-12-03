@@ -216,7 +216,10 @@ def test_registry_audit_keeps_unverified_pass_visible_without_qualifying(
     monkeypatch.setattr(gate, "verify_binding_roles", lambda *_, **__: {
         "cells": [], "routes": {}, "dedicated_catalog_routes": [],
     })
+    monkeypatch.setattr(gate, "verify_dedicated_bindings", lambda *_, **__: {"cells": []})
     (tmp_path / gate.BINDING_ARTIFACT).write_text("{}", encoding="utf-8")
+    (tmp_path / "dedicated").mkdir()
+    (tmp_path / "dedicated" / gate.DEDICATED_ARTIFACT).write_text("{}", encoding="utf-8")
     documents = {"schema_version": 1, "release_sha": REVISION, "source_dirty": False}
     prediction = {
         **documents,

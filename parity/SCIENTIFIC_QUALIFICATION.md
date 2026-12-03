@@ -32,7 +32,8 @@ Rust linkage modes with the same data. To use a non-system R installation set
 with `OCTAVE_EXECUTABLE` for vendored libPLS reference comparisons. The
 registry can read SDK reference source from `N4M_NIRS4ALL_SOURCE`, or a
 sibling checkout. SDK aliases routed back into Methods are refused as external
-oracles. Licensed MATLAB requires its own observed receipt.
+oracles. The release qualification for the shared MATLAB/Octave binding uses
+GNU Octave and records its version in the receipt.
 
 Run the full registry against live references and export a site-independent
 receipt. Diagnostic outcomes remain visible even when the release evidence

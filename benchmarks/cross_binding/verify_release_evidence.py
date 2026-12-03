@@ -29,6 +29,9 @@ from benchmarks.cross_binding.qualify_compute_variants import (
 from benchmarks.cross_binding.qualify_compute_variants import (
     ARTIFACT as VARIANT_ARTIFACT,
 )
+from benchmarks.cross_binding.qualify_dedicated_bindings import (
+    verify_dedicated_bindings,
+)
 from benchmarks.cross_binding.qualify_predict import (
     BINDING_TOLERANCE,
     CATALOG_IDS,
@@ -53,6 +56,7 @@ from catalog.scripts.validation_status import reviewed_replay_id
 
 REGISTRY_ARTIFACT = "registry-evidence-v1.json"
 BINDING_ARTIFACT = "binding-role-evidence-v1.json"
+DEDICATED_ARTIFACT = "binding-dedicated-evidence-v1.json"
 FILES = ("predict-evidence-v1.json", "family-evidence-v1.json", REGISTRY_ARTIFACT,
          VARIANT_ARTIFACT, SYNTHETIC_ARTIFACT)
 
@@ -417,6 +421,15 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
     except (OSError, KeyError, TypeError, ValueError) as exc:
         errors.append(f"{BINDING_ARTIFACT}: {exc}")
 
+    dedicated_check = {}
+    try:
+        dedicated_path = directory / "dedicated" / DEDICATED_ARTIFACT
+        dedicated_report = verify_dedicated_bindings(dedicated_path, revision)
+        dedicated_check = {"sha256": hashlib.sha256(dedicated_path.read_bytes()).hexdigest(),
+                           "cell_count": len(dedicated_report["cells"])}
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        errors.append(f"{DEDICATED_ARTIFACT}: {exc}")
+
     missing = sorted(catalog - qualified)
     return {
         "schema_version": 1, "release_sha": revision, "catalog_method_count": len(catalog),
@@ -424,6 +437,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
         "missing_methods": missing, "observations": observations, "errors": errors,
         "registry_checks": registry_checks,
         "binding_check": binding_check,
+        "dedicated_check": dedicated_check,
     }
 
 

@@ -3,13 +3,17 @@
 from collections import defaultdict
 
 ROLES = "binding-role-evidence-v1.json"
+DEDICATED = "binding-dedicated-evidence-v1.json"
 SCENARIO = "generic-binding-conformance-v1"
+DEDICATED_SCENARIO = "dedicated-binding-conformance-v1"
 ROUTES = {
+    "python": ("Methods Python", "Python"),
     "r": ("Methods R", "R"),
     "js_wasm": ("Methods npm / WASM", "JavaScript"),
     "rust_linked": ("Methods Rust · linked", "Rust"),
     "rust_dynamic": ("Methods Rust · dynamic", "Rust"),
     "octave": ("Methods Octave", "Octave"),
+    "wasm_c_abi": ("Methods WASM C ABI", "C++"),
 }
 OPERATIONS = {
     "fit": "Fit",
@@ -29,7 +33,7 @@ def add_binding_evidence(view, receipt):
     by_method = defaultdict(list)
     for cell in receipt["cells"]:
         by_method[cell["method_id"]].append(cell)
-    version = receipt["native"]["version"]
+    versions = {route: endpoint.get("runtime", {}) for route, endpoint in receipt["routes"].items()}
     for method in view["methods"]:
         observations = by_method.get(method["id"])
         if not observations:
@@ -40,25 +44,50 @@ def add_binding_evidence(view, receipt):
             if cell["route"] == "python":
                 continue
             name, language = ROUTES[cell["route"]]
+            runtime = versions[cell["route"]]
             operation = OPERATIONS.get(cell["operation"], "Procedure unavailable")
             result = cell["status"]
-            row = {"name": f"{name} · {operation}", "language": language, "version": version,
+            row = {"name": f"{name} · {operation}", "language": language,
+                   "version": runtime.get("package_version") or runtime.get("native_version"),
                    "status": result, "implementationType": "binding",
                    "nativeCheck": {"pass": "pass", "failure": "fail"}.get(result, "unavailable")}
+            notes = [" ".join(filter(None, (runtime.get("language"), runtime.get("language_version"))))]
             if cell.get("assertions") is not None:
-                row["note"] = f"{cell['assertions']} assertions executed"
+                notes.append(f"{cell['assertions']} assertions executed")
             if operands := cell.get("operands"):
                 worst = max(operands, key=lambda value: value["max_scaled_error"])
                 row["nativeDelta"] = {"value": worst["max_scaled_error"], "metric": "max. scaled error",
                                       "tolerance": worst["tolerance"], "acceptance": "maximum"}
-                row["note"] = f"{sum(value['samples'] for value in operands)} numeric values compared"
+                notes.append(f"{sum(value['samples'] for value in operands)} numeric values compared")
+            row["note"] = " · ".join(filter(None, notes))
             variants.append(row)
         method["scenarios"].append({
             "id": SCENARIO, "label": "Binding conformance · shared fixture", "libraries": [],
             "status": "pass" if all(row["status"] == "pass" for row in variants) else "fail",
-            "native": {"name": "Methods portable via Python", "language": "Python", "version": version,
+            "native": {"name": "Methods portable via Python", "language": "Python",
+                       "version": versions["python"].get("package_version") or receipt["native"]["version"],
                        "status": baseline["status"], "primaryBinding": True},
             "basisNote": "Each host processes the same fixture as the portable Methods build, through the actual binding.",
+            "variants": variants,
+        })
+        view["scenarioCount"] += 1
+
+
+def add_dedicated_evidence(view, receipt):
+    """Show actual routed dedicated tests and explicit build refusals."""
+    methods = {row["id"]: row for row in view["methods"]}
+    groups = defaultdict(list)
+    for cell in receipt["cells"]:
+        name, language = ROUTES[cell["route"]]
+        groups[cell["method_id"]].append({
+            "name": name, "language": language, "implementationType": "binding",
+            "status": cell["status"], "note": cell["test"].replace("_", " "),
+        })
+    for method, variants in groups.items():
+        methods[method]["scenarios"].append({
+            "id": DEDICATED_SCENARIO, "label": "Binding conformance · dedicated APIs", "libraries": [],
+            "status": "pass" if all(row["status"] == "pass" for row in variants) else "fail",
+            "basisNote": "Each host is checked by the declared dedicated API test.",
             "variants": variants,
         })
         view["scenarioCount"] += 1
