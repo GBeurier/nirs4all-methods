@@ -18,12 +18,23 @@ def _params(raw):
 
 
 
-def replay(case: dict) -> tuple[np.ndarray, np.ndarray | None]:
+def prepare_replay(case: dict):
+    """Prepare a fresh fit/transform call with the fixture already decoded."""
     from n4m.roles._base import _REGISTRY
 
-    est = _REGISTRY[case["method_id"]](**_params(case["params"]))
+    estimator = _REGISTRY[case["method_id"]]
+    params = _params(case["params"])
     X = _unhex(case["X"])
     fit = {} if case["axis"] is None else {"axis": _unhex(case["axis"])}
-    got = est.fit(X, **fit).transform(X)
-    axis = np.asarray(est.fit_result_["axis"]).ravel() if "expected_axis" in case else None
-    return got, axis
+
+    def run() -> tuple[np.ndarray, np.ndarray | None]:
+        model = estimator(**params)
+        got = model.fit(X, **fit).transform(X)
+        axis = np.asarray(model.fit_result_["axis"]).ravel() if "expected_axis" in case else None
+        return got, axis
+
+    return run
+
+
+def replay(case: dict) -> tuple[np.ndarray, np.ndarray | None]:
+    return prepare_replay(case)()

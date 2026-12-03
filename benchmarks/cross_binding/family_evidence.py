@@ -6,14 +6,15 @@ import hashlib
 import json
 import re
 import subprocess
+import time
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
 
-from benchmarks.cross_binding.qualify_predict import REPO, store_array
+from benchmarks.cross_binding.qualify_predict import REPO, store_array, timing
 from benchmarks.parity_timing._comparator import align_outputs
-from parity.spectral_conversions.replay import _unhex, replay
+from parity.spectral_conversions.replay import _unhex, prepare_replay
 
 FIXTURES = Path("parity/fixtures")
 SPECTRAL = FIXTURES / "spectral_conversions_external_v1.json"
@@ -63,10 +64,15 @@ def spectral_results(out: Path) -> list[dict]:
             "timing": None, "output": store_array(out, expected),
         }
         try:
-            got, axis = replay(case)
+            run = prepare_replay(case)
+            samples = []
+            for _ in range(6):
+                started = time.perf_counter_ns()
+                got, axis = run()
+                samples.append((time.perf_counter_ns() - started) / 1e6)
             record["operands"]["python_roles"] = {
                 "output": store_array(out, got), "language": "Python",
-                "version": n4m.version(), "timing": None,
+                "version": n4m.version(), "timing": timing(samples, "Python binding fit and transform"),
                 "library_revision": lib.n4m_get_git_revision().decode(),
             }
             record["comparisons"].append(allclose_record(got, expected, case["rtol"], case["atol"]))
