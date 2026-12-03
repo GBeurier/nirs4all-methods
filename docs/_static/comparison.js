@@ -66,15 +66,21 @@
                 onSelect,
             });
             document.getElementById("comparison-caption").textContent = evidence.caption;
+            link.closest("details").hidden = !evidence.source;
             if (link.href.startsWith("blob:")) URL.revokeObjectURL(link.href);
-            link.href = window.N4M_PREVIEW_RAW
-                ? URL.createObjectURL(
-                      new Blob([JSON.stringify(window.N4M_PREVIEW_RAW[set])], {
-                          type: "application/json",
-                      }),
-                  )
-                : host.dataset.root + evidence.source;
-            link.download = evidence.source;
+            if (evidence.source) {
+                link.href = window.N4M_PREVIEW_RAW
+                    ? URL.createObjectURL(
+                          new Blob([JSON.stringify(window.N4M_PREVIEW_RAW[set])], {
+                              type: "application/json",
+                          }),
+                      )
+                    : host.dataset.root + evidence.source;
+                link.download = evidence.source;
+            } else {
+                link.removeAttribute("href");
+                link.removeAttribute("download");
+            }
             const companions = document.getElementById("comparison-companions");
             for (const previous of companions.querySelectorAll("a")) {
                 if (previous.href.startsWith("blob:")) URL.revokeObjectURL(previous.href);
@@ -101,9 +107,7 @@
         }
     }
     function fromUrl() {
-        const set =
-            urlParams(new URL(location.href)).get("evidence") ||
-            (location.hash.startsWith("#m/") ? "archive" : "");
+        const set = urlParams(new URL(location.href)).get("evidence");
         select.value = Array.from(select.options).some((o) => o.value === set)
             ? set
             : select.options[0].value;

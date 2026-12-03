@@ -1,8 +1,4 @@
-"""Project archived Methods evidence into the shared comparison table.
-
-The May snapshot assigns software versions per column. A later row-specific
-measurement must carry its own version and must never inherit these values.
-"""
+"""Project catalog metadata and explicit benchmark inputs into the comparison table."""
 from __future__ import annotations
 
 import json
@@ -131,22 +127,18 @@ def _scenario(row, columns, versions):
 
 def build_comparison(docs: Path, snapshot: dict) -> dict:
     """Join through the generated scientific page map, preserving archived operation IDs."""
-    index = json.loads((docs / "methods/comparison-index.json").read_text(encoding="utf-8"))
+    methods = _catalog_methods(docs)
+    catalog_count = len(methods)
     by_page = defaultdict(list)
-    for entry in index:
-        by_page[entry["page"]].append(entry)
-    methods = {}
-    for entry in index:
-        key = entry["id"]
-        methods[key] = {"id": key, "name": entry["name"],
-                        "family": entry["family"], "seedParameters": entry.get("seedParameters", []), "documentation": f"methods/{entry['page']}.html", "scenarios": []}
+    for method in methods.values():
+        by_page[method["documentation"]].append(method)
     cols = {col["id"]: col for col in snapshot["columns"]}
     for row in snapshot["rows"]:
         algo = row["algo"]
         page = snapshot["algo_has_doc"].get(algo)
-        matching = by_page[page]
+        matching = by_page[f"methods/{page}.html"]
         if len(matching) == 1:
-            method = methods[matching[0]["id"]]
+            method = matching[0]
         else:
             key = f"archive.{algo}"
             method = methods.setdefault(key, {"id": key, "name": algo, "family": "Archived operations", "scenarios": [],
@@ -159,19 +151,39 @@ def build_comparison(docs: Path, snapshot: dict) -> dict:
     # Start with the project's headline PLS comparison, then measured methods and the catalog.
     ordered = sorted(methods.values(), key=lambda m: (m["id"] != "models.pls.pls_fit_simple", not m["scenarios"], m["name"], m["id"]))
     aliases = {s["id"].rsplit("-", 2)[0]: method["id"] for method in ordered for s in method["scenarios"]}
-    return {"schema": 1, "aliases": aliases, "date": snapshot["generated_at"], "catalogCount": len(index),
+    return {"schema": 1, "aliases": aliases, "date": snapshot["generated_at"], "catalogCount": catalog_count,
             "scenarioCount": len(snapshot["rows"]), "methods": ordered}
+
+
+def _catalog_methods(docs: Path) -> dict:
+    entries = json.loads((docs / "methods/comparison-index.json").read_text(encoding="utf-8"))
+    methods = {
+        entry["id"]: {
+            "id": entry["id"], "name": entry["name"], "family": entry["family"],
+            "seedParameters": entry.get("seedParameters", []),
+            "documentation": f"methods/{entry['page']}.html", "scenarios": [],
+        }
+        for entry in entries
+    }
+    if len(methods) != len(entries):
+        raise ValueError("Method catalog requires unique method IDs")
+    return methods
+
+
+def build_catalog_comparison(docs: Path) -> dict:
+    """Present the full method index with no claims about execution."""
+    methods = _catalog_methods(docs)
+    return {
+        "schema": 1, "date": None, "catalogCount": len(methods), "scenarioCount": 0,
+        "methods": sorted(methods.values(), key=lambda method: (method["name"], method["id"])),
+    }
 
 
 def build_predict_comparison(docs: Path, evidence: dict) -> dict:
     """Present the fit/predict protocol, retaining distinct reference and native comparisons."""
     if evidence["schema_version"] != 1:
         raise ValueError("Unsupported prediction evidence schema")
-    index = json.loads((docs / "methods/comparison-index.json").read_text())
-    methods = {m["id"]: {"id": m["id"], "name": m["name"],
-                          "family": m["family"], "seedParameters": m.get("seedParameters", []), "documentation": f"methods/{m['page']}.html", "scenarios": []} for m in index}
-    if len(methods) != len(index):
-        raise ValueError("Prediction evidence requires unique method IDs")
+    methods = _catalog_methods(docs)
     for cell in evidence["cells"]:
         case = cell["scenario"]
         measurements = {}
@@ -234,5 +246,5 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
             "libraries": [], "variants": [value for key, value in measurements.items() if key not in {"sklearn", "native_c_abi"}],
         })
     ordered = sorted(methods.values(), key=lambda m: (m["id"] != "models.pls.pls_regression", not m["scenarios"], m["name"], m["id"]))
-    return {"schema": 1, "date": evidence["generated_at"], "catalogCount": len(index),
+    return {"schema": 1, "date": evidence["generated_at"], "catalogCount": len(methods),
             "scenarioCount": len(evidence["cells"]), "methods": ordered}

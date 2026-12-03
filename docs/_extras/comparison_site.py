@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from comparison_bindings import DEDICATED, DEDICATED_SCENARIO, ROLES, SCENARIO, add_binding_evidence, add_dedicated_evidence
-from comparison_data import build_comparison, build_predict_comparison
+from comparison_data import build_catalog_comparison, build_comparison, build_predict_comparison
 from comparison_families import add_family_evidence
 from comparison_registry import MB_PLS_RECEIPT, VARIANT_RECEIPT, add_registry_evidence, add_registry_variants
 from comparison_inventory import validation_inventory, write_validation_csv
@@ -142,11 +142,17 @@ def presentation(docs, raw, key, companions=None):
             else:
                 data["caption"] += f" · {accepted}/{total} methods with qualifying evidence · {result}"
         data["source"] = "predict-evidence-v1.json"
-    else:
+    elif key == "catalog":
+        data = build_catalog_comparison(docs)
+        data["caption"] = f"{data['catalogCount']} catalog methods · No measurements available in this build."
+        data["source"] = None
+    elif key == "archive":
         data = build_comparison(docs, raw)
         attach_hardware(data, raw, archived=True)
         data["caption"] = f"{data['date']} · {data['catalogCount']} catalog methods · {len(data['methods']) - data['catalogCount']} archive-only operations · {data['scenarioCount']} scenario records"
-        data["source"] = "bench-data.json"
+        data["source"] = "benchmark-csv-results.json"
+    else:
+        raise ValueError(f"Unknown comparison data set: {key}")
     return data
 
 
@@ -212,9 +218,11 @@ def _install_method_evidence(app, views, protocols, renderer):
         for key, date, method in by_page[docname]:
             query = urlencode({"method": method["id"], "evidence": key})
             link = "../index.html?" + html.escape(query, quote=True)
-            label = "Historical benchmark" if key == "archive" else "Candidate qualification"
             scenarios = method["scenarios"]
-            blocks.append(f'<p><a href="{link}">{label}</a> · {html.escape(date)} · {len(scenarios)} scenarios</p>')
+            if date is None:
+                blocks.append(f'<p>No measurements available in this build. <a href="{link}">Method catalog</a></p>')
+            else:
+                blocks.append(f'<p><a href="{link}">Candidate qualification</a> · {html.escape(date)} · {len(scenarios)} scenarios</p>')
             paired_case = next((case for case in scenarios if case.get("thirdPartyPairs")), None)
             if paired_case:
                 target = "../index.html?" + urlencode({
@@ -342,10 +350,9 @@ def configure_comparison(app, docs):
     qualified = qualification_passed(companions)
     if os.environ.get("N4M_REQUIRE_RELEASE_EVIDENCE") == "1" and not qualified:
         raise ValueError("Publishing Methods documentation requires a qualified exact-revision report")
-    if not qualified:
-        raw = json.loads((docs / "_static/bench-data.json").read_text())
-        views["archive"] = presentation(docs, raw, "archive")
-    labels = {"predict": "Current validation results", "archive": "Historical benchmarks"}
+    if not predict_path:
+        views["catalog"] = presentation(docs, None, "catalog")
+    labels = {"predict": "Current validation results", "catalog": "Method catalog"}
     app.config.html_context["comparison_sets"] = [(key, labels[key]) for key in views]
     app.config.html_context["comparison_primary_file"] = next(iter(views.values()))["source"]
     inventory = validation_inventory(views.get("predict", {"methods": []}))
@@ -368,9 +375,10 @@ def configure_comparison(app, docs):
         out = Path(app.outdir) / "_static"
         out.mkdir(exist_ok=True)
         _stage_ui(package, out)
-        if "archive" not in views:
-            for name in ("bench-data.json", "comparison-archive.json"):
-                (out / name).unlink(missing_ok=True)
+        for name in ("bench-data.json", "comparison-archive.json"):
+            (out / name).unlink(missing_ok=True)
+        for key in {"catalog", "predict"} - views.keys():
+            (out / f"comparison-{key}.json").unlink(missing_ok=True)
         for key, view in views.items():
             _write(out / f"comparison-{key}.json", view)
         if predict_path:

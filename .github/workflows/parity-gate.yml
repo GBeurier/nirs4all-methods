@@ -11,8 +11,7 @@ jobs:
   contracts:
     # Guards the committed contract artifacts produced by the Phase-C-minimal /
     # D-min / bindings work: the parity comparator summary
-    # (parity/results/latest.json), the dashboard payload + schema
-    # (docs/_static/bench-data.json vs docs/dashboard.schema.json), and the
+    # (parity/results/latest.json), the unmeasured dashboard catalog, and the
     # raw-binding manifest reconciliation (catalog projection vs the ABI
     # snapshot). These tests existed but ran nowhere; here they catch silent
     # drift on every push/PR. Python-only — no libn4m build needed.
