@@ -159,6 +159,12 @@ prediction in evaluation order. The recorded timing covers one
 `nirs4all.run` call, including the SDK's CV and refit. Use `--replay` to
 verify and rerun each archived recipe.
 
+Run the same command with `--kernel-continuum` to add Kernel PLS and continuum
+regression. Kernel PLS uses the independent R `kernlab::kernelMatrix` and
+`pls::plsr` functions, so the reference route needs R and both packages.
+Continuum regression compares a NumPy implementation of the Stone–Brooks
+direction. Both methods run on tall and wide matrices at ranks one and two.
+
 ## Scatter correction and signal conversions in the Python SDK
 
 Select `--profile scatter-signal` to qualify same-width SNV, robust SNV,
@@ -188,6 +194,12 @@ This profile records a numerical disagreement as a failed comparison at
 the same absolute tolerance of 5e-7 and archives both resulting spectra.
 Use `--replay` to verify each archive independently. Exact archive replay
 checks reproducibility even if the two implementations disagree.
+
+Select `--profile baseline-windows` for constant and linear detrending,
+rolling-ball subtraction with and without smoothing, and two SNIP window
+widths. The paired references use SciPy detrend, SciPy grayscale opening
+and box filtering, and the public pybaselines SNIP method. The observer
+records the full corrected spectrum including its edges.
 
 ## Scatter windows and fitted MSC in the Python SDK
 
