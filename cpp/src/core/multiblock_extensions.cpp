@@ -1145,6 +1145,7 @@ namespace {
 constexpr double kOnPlsNplsTol = 5e-8;
 constexpr double kOnPlsPcaEps = 1e-14;
 constexpr int kOnPlsMaxIter = 1000;
+constexpr double kOnPlsMinExplainedFraction = 0.01;
 
 // NIPALS-PCA single-component on M (rows × cols). Mirrors
 // `OnPLS.estimators.PCA._compute_component`: start vector = column of
@@ -1563,12 +1564,14 @@ n4m_status_t fit_on_pls(Context& ctx,
     std::vector<std::vector<double>> Xc(nb);     // mutable centered blocks
     std::vector<std::vector<double>> means(nb);
     std::vector<std::size_t> pb(nb, 0);
+    std::vector<double> block_ss(nb);
     for (std::size_t b = 0; b < nb; ++b) {
         n4m_status_t status = copy_matrix(ctx, X_blocks[b], "X_block", Xc[b]);
         if (status != N4M_OK) return status;
         pb[b] = static_cast<std::size_t>(X_blocks[b].cols);
         column_means(Xc[b], n, pb[b], means[b]);
         subtract_means(Xc[b], n, pb[b], means[b]);
+        block_ss[b] = squared_norm(Xc[b]);
     }
 
     // pred_comp[i][j] = n_joint for i ≠ j, 0 on diagonal (matches the
@@ -1708,6 +1711,8 @@ n4m_status_t fit_on_pls(Context& ctx,
                 }
                 portho[f] = s / toto;
             }
+            if (toto * squared_norm(portho) < kOnPlsMinExplainedFraction * block_ss[i]) break;
+
             Wo[i].insert(Wo[i].end(), wortho.begin(), wortho.end());
             Po[i].insert(Po[i].end(), portho.begin(), portho.end());
             ++ortho_cols[i];
@@ -1727,9 +1732,24 @@ n4m_status_t fit_on_pls(Context& ctx,
         T_pred[i].assign(n * kk, 0.0);
         P_pred[i].assign(pb[i] * kk, 0.0);
     }
+    std::int32_t fitted_joint = 0;
     for (std::int32_t k = 0; k < n_joint; ++k) {
         std::vector<std::vector<double>> wk, tk, pk;
         on_pls_npls_1(Xc, pb, n, pred_comp, wk, tk, pk);
+        // A joint component after the first must explain at least 1% in
+        // every block, relative to the original centered block. Keep
+        // rejected columns zero in the fixed-width public results.
+        if (k > 0) {
+            bool significant = true;
+            for (std::size_t i = 0; i < nb; ++i) {
+                const double explained = squared_norm(tk[i]) * squared_norm(pk[i]);
+                if (explained < kOnPlsMinExplainedFraction * block_ss[i]) {
+                    significant = false;
+                    break;
+                }
+            }
+            if (!significant) break;
+        }
         for (std::size_t i = 0; i < nb; ++i) {
             for (std::size_t f = 0; f < pb[i]; ++f) {
                 W_pred[i][f * kk + static_cast<std::size_t>(k)] = wk[i][f];
@@ -1744,6 +1764,7 @@ n4m_status_t fit_on_pls(Context& ctx,
                 }
             }
         }
+        ++fitted_joint;
     }
 
     // Pack the model. joint_loadings/scores/unique_loadings hold the
@@ -1781,7 +1802,7 @@ n4m_status_t fit_on_pls(Context& ctx,
     for (std::size_t w = 0; w < nb; ++w) {
         const std::size_t pw = pb[w];
         Xhat[w].assign(n * pw, 0.0);
-        for (std::int32_t k = 0; k < n_joint; ++k) {
+        for (std::int32_t k = 0; k < fitted_joint; ++k) {
             std::vector<std::size_t> contrib;
             for (std::size_t i = 0; i < nb; ++i) {
                 if (pred_comp[i][w] > 0) contrib.push_back(i);
