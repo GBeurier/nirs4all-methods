@@ -95,5 +95,7 @@ Export it with `n4m_model_export_to_buffer` and inspect its capabilities
 before using it via another supported binding. The same constructor is
 available through Python's `export_linear_predictor_n4mm`, R's
 `n4m_model_import_linear_predictor` and Rust's `Model::import_linear_predictor`.
+An existing N4MM byte payload can be opened through R's `n4m_model_import`
+and JavaScript/WASM's `NativeModel.fromN4mm`.
 An imported affine predictor carries prediction state. A latent transform
 requires its own qualified fitted state and operation.

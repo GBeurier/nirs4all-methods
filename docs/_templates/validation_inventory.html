@@ -2,7 +2,12 @@
 {% set title = "Method validation" %}
 {% block body %}
 <h1>Method validation</h1>
-<p>Validation applies to the tested settings and outputs. A failed comparison identifies a scenario to investigate. The method page explains its test and reference.</p>
+<p>A method is validated when the required tests pass for the listed settings and outputs. A failed comparison identifies a scenario to investigate. Follow a method name for its test details.</p>
+<dl>
+<dt>Original or theory-based method</dt><dd>Independent calculations or mathematical expectations establish the test result.</dd>
+<dt>Reproducible reference</dt><dd>The benchmark runs a separate implementation with the same scientific settings.</dd>
+<dt>Reference cannot be replayed exactly</dt><dd>A documented technical limit prevents exact replay, such as a hidden random state. The method page describes the checks that can be performed.</dd>
+</dl>
 {% if validation_inventory %}
 <p><a href="{{ pathto('index') }}">Browse comparisons</a> · <a href="{{ pathto('_static/method-validation.csv', 1) }}" download>Download the complete list (CSV)</a></p>
 {% set failed = validation_inventory | map(attribute="rows") | sum(start=[]) | selectattr("status_id", "equalto", "failed") | list %}
