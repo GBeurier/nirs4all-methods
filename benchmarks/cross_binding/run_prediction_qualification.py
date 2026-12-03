@@ -50,8 +50,10 @@ from benchmarks.parity_timing.registry import (
     ContinuumPyReference,
     GprPlsSklearnReference,
     LwPlsSklearnReference,
+    MatchedEnsemblePlsRReference,
     RidgePlsSklearnReference,
     SparseSimplsRReference,
+    _BoostingPlsRReference,
     _CpplsRReference,
     _KernelPlsKernlabReference,
     _OplsRoplsReference,
@@ -133,12 +135,39 @@ R_LATENT_MODELS = {
         "reference_label": "R ropls::opls with one predictive and one orthogonal component",
         "settings": ({}, {}),
     },
+    "bagging_pls": {
+        "id": "models.ensembles.bagging_pls",
+        "binding": "BaggingPLS",
+        "reference": "r_reference.BaggingPLS",
+        "reference_label": "R pls::simpls.fit on matched bootstrap draws",
+        "settings": ({"n_estimators": 9, "seed": 813}, {"n_estimators": 13, "seed": 1427}),
+    },
+    "random_subspace_pls": {
+        "id": "models.ensembles.random_subspace_pls",
+        "binding": "RandomSubspacePLS",
+        "reference": "r_reference.RandomSubspacePLS",
+        "reference_label": "R pls::simpls.fit on matched feature draws",
+        "settings": (
+            {"n_estimators": 9, "seed": 813, "features_per_subspace": 6},
+            {"n_estimators": 13, "seed": 1427, "features_per_subspace": 8},
+        ),
+    },
+    "boosting_pls": {
+        "id": "models.ensembles.boosting_pls",
+        "binding": "BoostingPLS",
+        "reference": "r_reference.BoostingPLS",
+        "reference_label": "R pls::simpls.fit on centered successive residuals",
+        "settings": ({"n_estimators": 9, "learning_rate": 0.15}, {"n_estimators": 13, "learning_rate": 0.3}),
+    },
 }
 
 R_LATENT_PACKAGES = {
     "r_reference.CPPLS": "pls",
     "r_reference.SparseSIMPLS": "spls",
     "r_reference.OPLS": "ropls",
+    "r_reference.BaggingPLS": "pls",
+    "r_reference.RandomSubspacePLS": "pls",
+    "r_reference.BoostingPLS": "pls",
 }
 
 MATCHED_MODELS = EXTENDED_MODELS | KERNEL_CONTINUUM_MODELS | R_LATENT_MODELS
@@ -300,6 +329,9 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 "r_reference.CPPLS": _CpplsRReference,
                 "r_reference.SparseSIMPLS": SparseSimplsRReference,
                 "r_reference.OPLS": _OplsRoplsReference,
+                "r_reference.BaggingPLS": MatchedEnsemblePlsRReference,
+                "r_reference.RandomSubspacePLS": MatchedEnsemblePlsRReference,
+                "r_reference.BoostingPLS": _BoostingPlsRReference,
                 "sklearn_reference.RidgePLS": RidgePlsSklearnReference,
                 "sklearn_reference.WeightedLocalPLS": LwPlsSklearnReference,
                 "sklearn_reference.GaussianProcessPLS": GprPlsSklearnReference,
@@ -349,6 +381,9 @@ def sdk_model(step: dict):
         "n4m.roles.CPPLS": roles.CPPLS,
         "n4m.roles.SparseSIMPLS": roles.SparseSIMPLS,
         "n4m.roles.OPLS": roles.OPLS,
+        "n4m.roles.BaggingPLS": roles.BaggingPLS,
+        "n4m.roles.RandomSubspacePLS": roles.RandomSubspacePLS,
+        "n4m.roles.BoostingPLS": roles.BoostingPLS,
     }[operator]
     return model(**parameters)
 
