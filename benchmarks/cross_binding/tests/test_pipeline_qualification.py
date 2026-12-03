@@ -77,3 +77,17 @@ def test_paired_spectra_require_the_same_axis():
     }
     with pytest.raises(ValueError, match="axes or axis units differ"):
         verify_case(case, "fit")
+
+
+def test_languages_can_select_different_nodes_in_the_same_case():
+    r_run = measured_run()
+    javascript = measured_run()
+    javascript["recipe"] = {"language": "JavaScript", "pipeline": [
+        {"class": "n4m:standard_scale"}, {"class": "n4m:pls_regression"},
+    ]}
+    case = {
+        "id": "test-case",
+        "inputs": {"evaluate": {"sample_ids": ["held-out"]}, "fit": {"sample_ids": ["train"]}},
+        "runs": [r_run, javascript],
+    }
+    verify_case(case, "fit", {"JavaScript": "1"})

@@ -51,7 +51,10 @@ node benchmarks/cross_binding/run_pipeline_qualification.mjs \
 
 Collect the results with Node.js and the Core SDK module for the selected
 test cohort. Core verifies the archived members on read-back. The index
-includes both execution modes and links the SDK results to their archives.
+includes both execution modes and links the SDK results to their archives. Supply
+`--tested-node-for JavaScript=1` when that SDK uses a different node selector
+from the default recipe language. Graph equality is checked within each
+language and execution mode.
 
 ```sh
 python -m benchmarks.cross_binding.pipeline_qualification archive \

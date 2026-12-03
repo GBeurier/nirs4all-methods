@@ -88,7 +88,7 @@ def output_axes(run: dict) -> dict:
     }
 
 
-def verify_case(case: dict, tested_node: str) -> None:
+def verify_case(case: dict, tested_node: str, language_nodes: dict[str, str] | None = None) -> None:
     """Check that saved runs share inputs, output identities and graph scope."""
     expected = case["inputs"]["evaluate"]["sample_ids"]
     fit_ids = case["inputs"]["fit"]["sample_ids"]
@@ -113,9 +113,10 @@ def verify_case(case: dict, tested_node: str) -> None:
         if not names:
             raise ValueError(f"{case['id']}/{mode}/{run['role']}: missing detailed outputs")
     for (mode, language), runs in scopes.items():
-        first = graph_shape(runs[0]["recipe"], tested_node)
-        if any(graph_shape(run["recipe"], tested_node) != first for run in runs[1:]):
-            raise ValueError(f"{case['id']}/{mode}/{language}: recipe differs outside {tested_node!r}")
+        selector = (language_nodes or {}).get(language, tested_node)
+        first = graph_shape(runs[0]["recipe"], selector)
+        if any(graph_shape(run["recipe"], selector) != first for run in runs[1:]):
+            raise ValueError(f"{case['id']}/{mode}/{language}: recipe differs outside {selector!r}")
         axes = output_axes(runs[0])
         if any(output_axes(run) != axes for run in runs[1:]):
             raise ValueError(f"{case['id']}/{mode}/{language}: result names, axes or axis units differ")
@@ -160,7 +161,10 @@ def archive_members(directory: Path, method: str, case: dict, run: dict, route: 
     return members
 
 
-def collect(results: dict, tested_node: str, output: Path, sdk: Path, node: str) -> None:
+def collect(
+    results: dict, tested_node: str, output: Path, sdk: Path, node: str,
+    language_nodes: dict[str, str] | None = None,
+) -> None:
     """Verify SDK results and store recipe, inputs and observations with Core."""
     method = path_key(results["method_id"])
     if output.exists():
@@ -174,12 +178,14 @@ def collect(results: dict, tested_node: str, output: Path, sdk: Path, node: str)
         jobs = []
         index = []
         for case in cases:
-            verify_case(case, tested_node)
+            verify_case(case, tested_node, language_nodes)
             scenario = path_key(case["id"])
             routes = []
             identifiers = set()
             for run in case["runs"]:
-                route = path_key(run.get("id", f"{run['recipe']['language']}-{run['role']}"))
+                language = run["recipe"]["language"]
+                language = {"C++": "cpp", "JS/WASM": "js-wasm"}.get(language, language)
+                route = path_key(run.get("id", f"{language}-{run['role']}"))
                 mode = run["mode"]
                 if (mode, route) in identifiers:
                     raise ValueError(f"{scenario}/{mode}: duplicate route {route!r}")
@@ -226,6 +232,8 @@ def main() -> None:
     archive.add_argument("--results", required=True, type=Path)
     archive.add_argument("--core-sdk", required=True, type=Path, help="Local nirs4all JS SDK entry module")
     archive.add_argument("--node", default="node", help="Node.js executable")
+    archive.add_argument("--tested-node-for", action="append", default=[], metavar="LANGUAGE=NODE",
+                         help="Override the tested node selector for one SDK language")
     for command in (plan, archive):
         command.add_argument("--tested-node", required=True)
         command.add_argument("--out", required=True, type=Path)
@@ -239,7 +247,14 @@ def main() -> None:
             json.dump(recipes, file, ensure_ascii=False, allow_nan=False, indent=2)
             file.write("\n")
     else:
-        collect(json.loads(args.results.read_bytes()), args.tested_node, args.out, args.core_sdk, args.node)
+        language_nodes = {}
+        for override in args.tested_node_for:
+            language, separator, selector = override.partition("=")
+            if not separator or not language or not selector or language in language_nodes:
+                parser.error("--tested-node-for must supply distinct LANGUAGE=NODE mappings")
+            language_nodes[language] = selector
+        collect(json.loads(args.results.read_bytes()), args.tested_node, args.out,
+                args.core_sdk, args.node, language_nodes)
 
 
 if __name__ == "__main__":
