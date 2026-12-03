@@ -522,6 +522,34 @@ extern "C" {
         n: i64,
         out: *mut f64,
     ) -> i32;
+    fn n4m_preflight_repeatability_compute(
+        ctx: *mut ContextRaw,
+        x: *const MatrixView,
+        groups: *const i64,
+        mask: *const u8,
+        pooled_sd: *mut f64,
+        icc: *mut f64,
+        counts: *mut i64,
+        band_status: *mut i32,
+    ) -> i32;
+    fn n4m_preflight_noise_proxy_compute(
+        ctx: *mut ContextRaw,
+        x: *const MatrixView,
+        mask: *const u8,
+        window: i32,
+        order: i32,
+        noise: *mut f64,
+        counts: *mut i64,
+        summary: *mut f64,
+    ) -> i32;
+    fn n4m_preflight_snv_compute(
+        ctx: *mut ContextRaw,
+        x: *const MatrixView,
+        groups: *const i64,
+        count: i64,
+        matrix: *const MatrixView,
+        bounds: *mut f64,
+    ) -> i32;
     fn n4m_preflight_adjusted_rand_index(
         ctx: *mut ContextRaw,
         labels_a: *const i64,

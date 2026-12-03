@@ -604,6 +604,7 @@ static mxArray* preflight_pca(const mxArray* x, const mxArray* components) {
         for (mwSize i = 0; i < k; ++i) output[i] = unresolved[i] != 0;
     }
     mxFree(unresolved);
+    if (status != N4M_OK) mxDestroyArray(result);
     finish(ctx, status);
     return result;
 }
@@ -626,6 +627,96 @@ static mxArray* preflight_summary(const mxArray* values, const mxArray* mask) {
         status = n4m_preflight_summary_compute(
             ctx, n ? mxGetPr(values) : &empty, valid, (int64_t)n, mxGetPr(result));
     mxFree(valid);
+    if (status != N4M_OK) mxDestroyArray(result);
+    finish(ctx, status);
+    return result;
+}
+
+static n4m_matrix_view_t preflight_matrix_view(const mxArray* x) {
+    const mwSize rows = mxGetM(x), cols = mxGetN(x);
+    if (!mxIsDouble(x) || mxIsSparse(x) || mxIsComplex(x) ||
+        mxGetNumberOfDimensions(x) != 2 || !rows || !cols)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected a full nonempty real matrix");
+    return (n4m_matrix_view_t){mxGetPr(x), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+}
+
+static const uint8_t* preflight_raw_mask(const mxArray* mask, const mxArray* x) {
+    if (!mxIsUint8(mask) || !is_vector(mask) ||
+        (!mxIsEmpty(mask) && mxGetNumberOfElements(mask) != mxGetNumberOfElements(x)))
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected a row-major mask matching the input");
+    return mxIsEmpty(mask) ? NULL : (const uint8_t*)mxGetData(mask);
+}
+
+static const int64_t* preflight_groups(const mxArray* input, size_t count) {
+    if (!mxIsInt64(input) || !is_vector(input) || mxGetNumberOfElements(input) != count)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected one int64 group code per observation");
+    return (const int64_t*)mxGetData(input);
+}
+
+static mxArray* preflight_repeatability(const mxArray* const inputs[]) {
+    const n4m_matrix_view_t x = preflight_matrix_view(inputs[0]);
+    const int64_t* ids = preflight_groups(inputs[1], x.rows);
+    const uint8_t* valid = preflight_raw_mask(inputs[2], inputs[0]);
+    const char* names[] = {"pooled_sd", "icc", "n_complete_groups", "band_status"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 4, names);
+    mxArray* sd = mxCreateDoubleMatrix(x.cols, 1, mxREAL);
+    mxArray* icc = mxCreateDoubleMatrix(x.cols, 1, mxREAL);
+    mxArray* counts = mxCreateNumericMatrix(x.cols, 1, mxINT64_CLASS, mxREAL);
+    mxArray* bands = mxCreateNumericMatrix(x.cols, 1, mxINT32_CLASS, mxREAL);
+    mxArray* outputs[] = {sd, icc, counts, bands};
+    for (int i = 0; i < 4; ++i) mxSetFieldByNumber(result, 0, i, outputs[i]);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_repeatability_compute(
+            ctx, &x, ids, valid, mxGetPr(sd), mxGetPr(icc),
+            (int64_t*)mxGetData(counts), (int32_t*)mxGetData(bands));
+    if (status != N4M_OK) mxDestroyArray(result);
+    finish(ctx, status);
+    return result;
+}
+
+static mxArray* preflight_noise_proxy(const mxArray* const inputs[]) {
+    const n4m_matrix_view_t x = preflight_matrix_view(inputs[0]);
+    const uint8_t* valid = preflight_raw_mask(inputs[1], inputs[0]);
+    const int32_t window = (int32_t)cluster_count(inputs[2]), order = (int32_t)cluster_count(inputs[3]);
+    const char* names[] = {"band_noise", "band_counts", "pooled", "gain"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 4, names);
+    mxArray* noise = mxCreateDoubleMatrix(x.cols, 1, mxREAL);
+    mxArray* counts = mxCreateNumericMatrix(x.cols, 1, mxINT64_CLASS, mxREAL);
+    mxSetFieldByNumber(result, 0, 0, noise);
+    mxSetFieldByNumber(result, 0, 1, counts);
+    double summary[2];
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_noise_proxy_compute(
+            ctx, &x, valid, window, order, mxGetPr(noise), (int64_t*)mxGetData(counts), summary);
+    if (status != N4M_OK) mxDestroyArray(result);
+    finish(ctx, status);
+    mxSetFieldByNumber(result, 0, 2, mxCreateDoubleScalar(summary[0]));
+    mxSetFieldByNumber(result, 0, 3, mxCreateDoubleScalar(summary[1]));
+    return result;
+}
+
+static mxArray* preflight_snv(const mxArray* const inputs[]) {
+    const n4m_matrix_view_t x = preflight_matrix_view(inputs[0]);
+    const mwSize n = cluster_count(inputs[2]);
+    const int64_t* ids = mxIsEmpty(inputs[1]) ? NULL : preflight_groups(inputs[1], x.rows);
+    if (!n || n > (uint64_t)x.rows || (!ids && n != (uint64_t)x.rows))
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Invalid SNV group dimensions");
+    const char* names[] = {"matrix", "error_bounds"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 2, names);
+    mxArray* matrix = mxCreateDoubleMatrix(n, x.cols, mxREAL);
+    mxArray* bounds = mxCreateDoubleMatrix(n, 1, mxREAL);
+    mxSetFieldByNumber(result, 0, 0, matrix);
+    mxSetFieldByNumber(result, 0, 1, bounds);
+    const n4m_matrix_view_t output = {mxGetPr(matrix), n, x.cols, 1, n, N4M_DTYPE_F64, 0};
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_snv_compute(ctx, &x, ids, n, &output, mxGetPr(bounds));
+    if (status != N4M_OK) mxDestroyArray(result);
     finish(ctx, status);
     return result;
 }
@@ -636,6 +727,18 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "pf_rep") == 0 && nrhs == 4) {
+        plhs[0] = preflight_repeatability(prhs + 1);
+        return;
+    }
+    if (strcmp(operation, "pf_noi") == 0 && nrhs == 5) {
+        plhs[0] = preflight_noise_proxy(prhs + 1);
+        return;
+    }
+    if (strcmp(operation, "pf_snv") == 0 && nrhs == 4) {
+        plhs[0] = preflight_snv(prhs + 1);
+        return;
+    }
     if (strcmp(operation, "pf_pca") == 0 && nrhs == 3) {
         plhs[0] = preflight_pca(prhs[1], prhs[2]);
         return;

@@ -46,6 +46,9 @@ macro_rules! n4m_symbols {
             n4m_linear_sum_assignment(ctx: *mut ContextRaw, cost: *const MatrixView, maximize: i32, rows: *mut i64, cols: *mut i64, assigned: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_preflight_pca_compute_resolved(ctx: *mut ContextRaw, x: *const MatrixView, k: i32, scores: *const MatrixView, loadings: *const MatrixView, eigenvalues: *mut f64, moments: *mut f64, resolution: *mut f64, unresolved: *mut u8) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_preflight_summary_compute(ctx: *mut ContextRaw, values: *const f64, mask: *const u8, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_preflight_repeatability_compute(ctx: *mut ContextRaw, x: *const MatrixView, groups: *const i64, mask: *const u8, pooled_sd: *mut f64, icc: *mut f64, counts: *mut i64, band_status: *mut i32) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_preflight_noise_proxy_compute(ctx: *mut ContextRaw, x: *const MatrixView, mask: *const u8, window: i32, order: i32, noise: *mut f64, counts: *mut i64, summary: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_preflight_snv_compute(ctx: *mut ContextRaw, x: *const MatrixView, groups: *const i64, count: i64, matrix: *const MatrixView, bounds: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_preflight_adjusted_rand_index(ctx: *mut ContextRaw, labels_a: *const i64, labels_b: *const i64, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_preflight_holm_adjust(ctx: *mut ContextRaw, p_values: *const f64, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_stats_bh_adjust(ctx: *mut ContextRaw, p_values: *const f64, n: i64, out: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;

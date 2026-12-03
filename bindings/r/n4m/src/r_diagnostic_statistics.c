@@ -637,3 +637,92 @@ SEXP r_n4m_preflight_summary(SEXP values, SEXP mask) {
     UNPROTECT(1);
     return result;
 }
+
+static n4m_matrix_view_t preflight_matrix_view(SEXP x) {
+    if (TYPEOF(x) != REALSXP || !Rf_isMatrix(x)) Rf_error("Expected a numeric matrix");
+    const int* shape = INTEGER(Rf_getAttrib(x, R_DimSymbol));
+    const int rows = shape[0], cols = shape[1];
+    if (rows < 1 || cols < 1) Rf_error("Expected a nonempty matrix");
+    return (n4m_matrix_view_t){REAL(x), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+}
+
+static const uint8_t* preflight_raw_mask(SEXP mask, SEXP x) {
+    if (mask == R_NilValue) return NULL;
+    if (TYPEOF(mask) != RAWSXP || XLENGTH(mask) != XLENGTH(x))
+        Rf_error("Expected a row-major mask matching the input");
+    return RAW(mask);
+}
+
+SEXP r_n4m_preflight_repeatability(SEXP x, SEXP groups, SEXP mask) {
+    const n4m_matrix_view_t view = preflight_matrix_view(x);
+    if (XLENGTH(groups) != view.rows) Rf_error("Expected one group per observation");
+    const int64_t* ids = label_data(groups);
+    const uint8_t* valid = preflight_raw_mask(mask, x);
+    const int cols = (int)view.cols;
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 4));
+    SET_VECTOR_ELT(result, 0, Rf_allocVector(REALSXP, cols));
+    SET_VECTOR_ELT(result, 1, Rf_allocVector(REALSXP, cols));
+    SET_VECTOR_ELT(result, 2, Rf_allocVector(INTSXP, cols));
+    SET_VECTOR_ELT(result, 3, Rf_allocVector(INTSXP, cols));
+    int64_t* counts = (int64_t*)R_alloc(cols, sizeof(*counts));
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_repeatability_compute(
+            ctx, &view, ids, valid, REAL(VECTOR_ELT(result, 0)),
+            REAL(VECTOR_ELT(result, 1)), counts, INTEGER(VECTOR_ELT(result, 3)));
+    finish(ctx, status);
+    for (int i = 0; i < cols; ++i) INTEGER(VECTOR_ELT(result, 2))[i] = (int)counts[i];
+    const char* const names[] = {"pooled_sd", "icc", "n_complete_groups", "band_status"};
+    set_names(result, names, 4);
+    UNPROTECT(1);
+    return result;
+}
+
+SEXP r_n4m_preflight_noise_proxy(SEXP x, SEXP mask, SEXP window, SEXP order) {
+    const n4m_matrix_view_t view = preflight_matrix_view(x);
+    const uint8_t* valid = preflight_raw_mask(mask, x);
+    const int length = Rf_asInteger(window), polyorder = Rf_asInteger(order);
+    const int cols = (int)view.cols;
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 4));
+    SET_VECTOR_ELT(result, 0, Rf_allocVector(REALSXP, cols));
+    SET_VECTOR_ELT(result, 1, Rf_allocVector(INTSXP, cols));
+    int64_t* counts = (int64_t*)R_alloc(cols, sizeof(*counts));
+    double summary[2];
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_noise_proxy_compute(
+            ctx, &view, valid, length, polyorder, REAL(VECTOR_ELT(result, 0)), counts, summary);
+    finish(ctx, status);
+    for (int i = 0; i < cols; ++i) INTEGER(VECTOR_ELT(result, 1))[i] = (int)counts[i];
+    SET_VECTOR_ELT(result, 2, Rf_ScalarReal(summary[0]));
+    SET_VECTOR_ELT(result, 3, Rf_ScalarReal(summary[1]));
+    const char* const names[] = {"band_noise", "band_counts", "pooled", "gain"};
+    set_names(result, names, 4);
+    UNPROTECT(1);
+    return result;
+}
+
+SEXP r_n4m_preflight_snv(SEXP x, SEXP groups, SEXP count) {
+    const n4m_matrix_view_t view = preflight_matrix_view(x);
+    const int n = Rf_asInteger(count), cols = (int)view.cols;
+    if (n < 1 || n > view.rows ||
+        (groups == R_NilValue ? n != view.rows : XLENGTH(groups) != view.rows))
+        Rf_error("Invalid SNV group dimensions");
+    const int64_t* ids = groups == R_NilValue ? NULL : label_data(groups);
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 2));
+    SET_VECTOR_ELT(result, 0, Rf_allocMatrix(REALSXP, n, cols));
+    SET_VECTOR_ELT(result, 1, Rf_allocVector(REALSXP, n));
+    const n4m_matrix_view_t matrix = {
+        REAL(VECTOR_ELT(result, 0)), n, cols, 1, n, N4M_DTYPE_F64, 0};
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_preflight_snv_compute(ctx, &view, ids, n, &matrix, REAL(VECTOR_ELT(result, 1)));
+    finish(ctx, status);
+    const char* const names[] = {"matrix", "error_bounds"};
+    set_names(result, names, 2);
+    UNPROTECT(1);
+    return result;
+}

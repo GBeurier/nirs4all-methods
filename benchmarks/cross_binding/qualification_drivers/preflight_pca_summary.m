@@ -18,6 +18,16 @@ catch err
     refused = strcmp(err.identifier, 'n4m:diagnostic_statistics');
 end
 assert(refused);
+x = [1 2 4 6 9; 2 3 5 7 11; 11 12 14 17 18; 12 13 16 20 21];
+groups = [0 0 1 1];
+valid = true(4, 5);
+valid(4, 3) = false;
+rep = n4m.preflight_repeatability(x, groups, valid);
+emit('repeatability', [rep.pooled_sd; rep.icc; double(rep.n_complete_groups); double(rep.band_status)]);
+noise = n4m.preflight_noise_proxy(x, 3, 1, valid);
+emit('noise_proxy', [noise.band_noise; double(noise.band_counts); noise.pooled; noise.gain]);
+snv = n4m.preflight_snv(x, groups, 2);
+emit('grouped_snv', [reshape(snv.matrix.', [], 1); snv.error_bounds]);
 end
 
 function emit(id, values)

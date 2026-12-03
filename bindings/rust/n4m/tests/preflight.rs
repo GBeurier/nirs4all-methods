@@ -52,4 +52,34 @@ fn pca_summary_native_witness() {
     emit("summary", summary);
     assert!(preflight::summary(&ctx, &[], None).unwrap()[3].is_nan());
     assert!(preflight::summary(&ctx, &[1., 2., 3.], Some(&[1])).is_err());
+    let values = [
+        1., 2., 4., 6., 9., 2., 3., 5., 7., 11., 11., 12., 14., 17., 18., 12., 13., 16., 20., 21.,
+    ];
+    let x = MatrixRef::row_major(&values, 4, 5).unwrap();
+    let groups = [0, 0, 1, 1];
+    let mut valid = [1; 20];
+    valid[17] = 0;
+    let rep = preflight::repeatability(&ctx, x, &groups, Some(&valid)).unwrap();
+    emit(
+        "repeatability",
+        rep.pooled_sd
+            .into_iter()
+            .chain(rep.icc)
+            .chain(rep.n_complete_groups.into_iter().map(|count| count as f64))
+            .chain(rep.band_status.into_iter().map(f64::from)),
+    );
+    let noise = preflight::noise_proxy(&ctx, x, 3, 1, Some(&valid)).unwrap();
+    emit(
+        "noise_proxy",
+        noise
+            .band_noise
+            .into_iter()
+            .chain(noise.band_counts.into_iter().map(|count| count as f64))
+            .chain([noise.pooled, noise.gain]),
+    );
+    let snv = preflight::snv(&ctx, x, Some((&groups, 2))).unwrap();
+    emit(
+        "grouped_snv",
+        snv.matrix.data.into_iter().chain(snv.error_bounds),
+    );
 }

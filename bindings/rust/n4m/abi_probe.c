@@ -529,3 +529,15 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_pca_compute_resolved,
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_summary_compute,
     n4m_status_t (*)(n4m_context_t*, const double*, const uint8_t*, int64_t, double*)),
     "Preflight finite summary signature drifted");
+
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_repeatability_compute,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const int64_t*, const uint8_t*, double*, double*, int64_t*, int32_t*)),
+    "n4m_preflight_repeatability_compute signature drifted");
+
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_noise_proxy_compute,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const uint8_t*, int32_t, int32_t, double*, int64_t*, double*)),
+    "n4m_preflight_noise_proxy_compute signature drifted");
+
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_preflight_snv_compute,
+    n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const int64_t*, int64_t, const n4m_matrix_view_t*, double*)),
+    "n4m_preflight_snv_compute signature drifted");

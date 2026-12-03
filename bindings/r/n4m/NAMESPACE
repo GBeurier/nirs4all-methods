@@ -545,3 +545,6 @@ export(variance_components)
 
 export(preflight_pca)
 export(preflight_summary)
+export(preflight_repeatability)
+export(preflight_noise_proxy)
+export(preflight_snv)
