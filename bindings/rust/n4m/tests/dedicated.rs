@@ -1,3 +1,8 @@
+#[path = "dedicated/hdbscan.rs"]
+mod hdbscan;
+#[path = "dedicated/variance_components.rs"]
+mod variance_components;
+
 use n4m::decomposition::{SpectralEncoder, SpectralEncodingKind, SpectralEncodingOptions};
 use n4m::ranking::{paired_relative_gain, rank, RankingMethod, RankingOptions};
 use n4m::MatrixRef;

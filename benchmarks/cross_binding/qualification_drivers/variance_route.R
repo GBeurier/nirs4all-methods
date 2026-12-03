@@ -6,7 +6,7 @@ bits <- function(values) {
           collapse = "")
   }, character(1L))
 }
-cat("RUNTIME r\n")
+cat("N4M_DEDICATED_RUNTIME r\n")
 cursor <- 1L
 while (cursor <= length(inputs)) {
   header <- strsplit(inputs[cursor], " ", fixed = TRUE)[[1L]]

@@ -22,7 +22,7 @@ fn hdbscan_native_witness() {
         }
     );
     let fixture: Value =
-        serde_json::from_str(include_str!("../../../../parity/fixtures/hdbscan_v1.json")).unwrap();
+        serde_json::from_str(include_str!("../../../../../parity/fixtures/hdbscan_v1.json")).unwrap();
     let ctx = Context::new().unwrap();
     for case in fixture["cases"].as_array().unwrap() {
         let params = &case["params"];

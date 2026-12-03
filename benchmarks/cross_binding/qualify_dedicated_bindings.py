@@ -123,10 +123,41 @@ DIAGNOSTIC_DRIVERS = {
     "octave": "octave_diagnostic_statistics",
 }
 MEASURED_TESTS = {*DIAGNOSTIC_TESTS, COMPOSITE}
+# All four native hosts replay the direct C ABI's complete output on these inputs.
+# Ranking emits JSON numbers including nulls. The other drivers retain IEEE bits.
+EXACT_REPLAYS = {
+    "model_selection.ranking": (
+        "ranking",
+        ROOT / "parity/fixtures/ranking_binding_v1.txt",
+        DRIVERS / "ranking_native.cpp",
+        "N4M_RANKING_ROUTE_ROW ",
+        "N4M_RANKING_NATIVE_REVISION ",
+        5,
+    ),
+    "diagnostics.hdbscan": (
+        "hdbscan",
+        ROOT / "parity/fixtures/hdbscan_v1.json",
+        ROOT / "cpp/tests/test_hdbscan.cpp",
+        "N4M_HDBSCAN_ROUTE_ROW ",
+        "N4M_HDBSCAN_NATIVE_REVISION ",
+        8,
+    ),
+    "diagnostics.variance_components": (
+        "variance",
+        DRIVERS / "variance_inputs.txt",
+        DRIVERS / "variance_native.cpp",
+        "VARIANCE ",
+        "REVISION ",
+        3,
+    ),
+}
 RUST_TESTS = {
     COMPOSITE: "composite_filter",
     SPECTRAL: "spectral_encoding",
     RELATIVE_GAIN: "relative_gain",
+    "model_selection.ranking": "ranking_native_witness",
+    "diagnostics.hdbscan": "hdbscan::hdbscan_native_witness",
+    "diagnostics.variance_components": "variance_components::variance_components_native_witness",
     **DIAGNOSTIC_TESTS,
 }
 RUST_ROUTES = ("rust_linked", "rust_dynamic")
@@ -274,7 +305,86 @@ def expected_routes() -> dict[tuple[str, str], str]:
             for method, test in RUST_TESTS.items()
         }
     )
+    for method, (test, *_) in EXACT_REPLAYS.items():
+        for route in DIAGNOSTIC_DRIVERS:
+            expected[method, route] = f"{route}_{test}"
     return expected
+
+
+def exact_rows(log: str, prefix: str, count: int) -> list:
+    values = [line.removeprefix(prefix) for line in log.splitlines() if line.startswith(prefix)]
+    if prefix == "VARIANCE ":
+        rows = [value.split() for value in values]
+        ids = [row[0] for row in rows if len(row) == 37]
+    else:
+        rows = [json.loads(value) for value in values]
+        ids = [row["id"] for row in rows]
+    if len(rows) != count or len(set(ids)) != count:
+        raise ValueError(f"Incomplete or duplicate replay rows for {prefix.strip()}")
+    return rows
+
+
+def replay_native(out: Path, native: Path, env: dict) -> tuple[dict, dict]:
+    probes = {}
+    outputs = {}
+    for method, (test, fixture, source, prefix, _, count) in EXACT_REPLAYS.items():
+        binary = out / f"{test}-native"
+        flags = []
+        args = [str(fixture)]
+        if test == "hdbscan":
+            flags = [
+                "-DN4M_BINDING_WITNESS",
+                f'-DN4M_PARITY_FIXTURE_DIR="{fixture.parent}"',
+            ]
+            args = []
+        command = [
+            env.get("CXX", "c++"), "-std=c++17", "-I", str(ROOT / "cpp/include"),
+            *flags, str(source), str(native), "-o", str(binary),
+        ]
+        capture(command, env)
+        receipt, stdout = run_route(out, f"native_{test}", [str(binary), *args], env)
+        if receipt["exit"] != 0:
+            raise ValueError(f"Native replay failed for {method}")
+        probes[method] = {
+            "fixture": artifact(out, fixture),
+            "binary": artifact(out, binary),
+            "native_dependency": linked_library(out, binary, env),
+            "compile": command,
+            "receipt": receipt,
+        }
+        outputs[method] = exact_rows(stdout, prefix, count)
+    return probes, outputs
+
+
+def verify_exact_replays(root: Path, data: dict, revision: str) -> dict:
+    native_rows = {}
+    probes = data["exact_replays"]
+    if probes.keys() != EXACT_REPLAYS.keys():
+        raise ValueError("Dedicated exact replay inventory mismatch")
+    for method, (_, fixture, _, prefix, marker, count) in EXACT_REPLAYS.items():
+        entry = probes[method]
+        if verify_artifact(root, entry["fixture"]).read_bytes() != fixture.read_bytes():
+            raise ValueError(f"Replay fixture differs for {method}")
+        verify_artifact(root, entry["binary"])
+        verify_artifact(root, entry["native_dependency"])
+        if entry["native_dependency"]["sha256"] != data["native"]["sha256"]:
+            raise ValueError(f"Replay links a different native runtime for {method}")
+        receipt = entry["receipt"]
+        stdout = verify_artifact(root, receipt["log"]).read_text(encoding="utf-8")
+        verify_artifact(root, receipt["stderr"])
+        if receipt["exit"] or f"{marker}{revision}" not in stdout.splitlines():
+            raise ValueError(f"Native replay execution or revision differs for {method}")
+        native_rows[method] = exact_rows(stdout, prefix, count)
+    return native_rows
+
+
+def exact_comparison(log: str, route: str, method: str, native_rows: dict) -> dict:
+    _, _, _, prefix, _, count = EXACT_REPLAYS[method]
+    if f"N4M_DEDICATED_RUNTIME {route}" not in log.splitlines():
+        raise ValueError(f"Missing runtime marker for {method} on {route}")
+    if exact_rows(log, prefix, count) != native_rows[method]:
+        raise ValueError(f"Native and binding output differ for {method} on {route}")
+    return {"reference": "native_c_abi_same_build", "cases": count, "max_absolute_difference": 0.0}
 
 
 def verify_dedicated_bindings(
@@ -324,15 +434,12 @@ def verify_dedicated_bindings(
         for artifact_info in receipt["artifacts"]:
             verify_artifact(root, artifact_info)
         if route in {"r", "octave", "rust_linked"}:
-            # Spectral shims may link the portable build while Python loads
-            # analysis-all. Each actual dependency must match the candidate revision.
             dependency = verify_artifact(root, receipt["native_dependency"])
             if (
-                route == "rust_linked"
-                and receipt["native_dependency"]["sha256"] != data["native"]["sha256"]
+                receipt["native_dependency"]["sha256"] != data["native"]["sha256"]
             ):
                 raise ValueError(
-                    "Linked Rust loads a different dedicated native library"
+                    f"{route} loads a different dedicated native library"
                 )
             if native_revision.encode() not in dependency.read_bytes():
                 raise ValueError(f"{route} loads a different dedicated native revision")
@@ -364,6 +471,7 @@ def verify_dedicated_bindings(
                     f"No test covers the declared {language} endpoint of {method}"
                 )
 
+    native_rows = verify_exact_replays(root, data, native_revision)
     seen = set()
     for cell in data["cells"]:
         key = (cell["method_id"], cell["route"])
@@ -383,6 +491,12 @@ def verify_dedicated_bindings(
             raise ValueError(
                 f"Unqualified dedicated binding cell: {key} {cell['status']}"
             )
+        if method in EXACT_REPLAYS and route in {*DIAGNOSTIC_DRIVERS, *RUST_ROUTES}:
+            log = verify_artifact(root, data["receipts"][cell["test"]]["log"]).read_text(
+                encoding="utf-8"
+            )
+            if cell.get("native_comparison") != exact_comparison(log, route, method, native_rows):
+                raise ValueError(f"Missing or mismatched native comparison: {key}")
         if method in MEASURED_TESTS:
             log = verify_artifact(
                 root, data["receipts"][cell["test"]]["log"]
@@ -583,6 +697,18 @@ def main() -> int:
               f"addpath('{DRIVERS}'); composite_filter(getenv('N4M_COMPOSITE_FIXTURE'));"]),
         ]
     )
+    for method, (test, fixture, *_) in EXACT_REPLAYS.items():
+        r_driver = DRIVERS / (f"{test}.R" if test != "variance" else "variance_route.R")
+        jobs.extend([
+            (f"r_{test}", "r", (method,), ["Rscript", "--vanilla", str(r_driver), str(fixture)]),
+            (
+                f"octave_{test}", "octave", (method,),
+                [
+                    "octave-cli", "--quiet", "--norc", "--eval",
+                    f"addpath('{DRIVERS}'); {test}_route('{fixture}');",
+                ],
+            ),
+        ])
     rust_binaries = {route: getattr(args, route).resolve() for route in RUST_ROUTES}
     jobs.extend(
         (
@@ -656,6 +782,7 @@ def main() -> int:
             "n4m_relative_gain_mex",
             "n4m_diagnostic_statistics_mex",
             "n4m_composite_filter_mex",
+            "n4m_ranking_mex",
         )
     ]
     octave_dependencies = [linked_library(out, path, env) for path in octave_mex]
@@ -682,6 +809,7 @@ def main() -> int:
     runtime_packages["rust_linked"]["native_dependency"] = linked_library(
         out, rust_binaries["rust_linked"], env
     )
+    exact_replays, native_rows = replay_native(out, native, env)
     rows, receipts = [], {}
     scientific_measurements = {}
     for name, route, methods, command in jobs:
@@ -719,6 +847,11 @@ def main() -> int:
             ):
                 status = "incomplete_test_execution"
             cell = {"method_id": method, "route": route, "status": status, "test": name}
+            if method in EXACT_REPLAYS and route in {*DIAGNOSTIC_DRIVERS, *RUST_ROUTES}:
+                try:
+                    cell["native_comparison"] = exact_comparison(stdout, route, method, native_rows)
+                except ValueError as exc:
+                    cell.update(status="divergence", reason=str(exc))
             if method in MEASURED_TESTS:
                 difference = diagnostic_difference(stdout, method)
                 if difference is None:
@@ -761,6 +894,7 @@ def main() -> int:
         "source_revision": capture(["git", "rev-parse", "HEAD"]),
         "source_status": capture(["git", "status", "--short"]),
         "runtime_packages": runtime_packages,
+        "exact_replays": exact_replays,
         "scientific_profiles": scientific_profiles,
         "scientific_measurements": scientific_measurements,
         "scientific_fixtures": scientific_fixtures,
@@ -779,7 +913,7 @@ def main() -> int:
     )
     print(output)
     return int(
-        any(row["status"] in {"failure", "incomplete_test_execution"} for row in rows)
+        any(row["status"] in {"failure", "incomplete_test_execution", "divergence"} for row in rows)
     )
 
 

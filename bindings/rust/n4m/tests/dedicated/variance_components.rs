@@ -6,7 +6,7 @@ use n4m::{Context, MatrixRef};
 #[test]
 fn variance_components_native_witness() {
     println!(
-        "RUNTIME {}",
+        "N4M_DEDICATED_RUNTIME {}",
         if cfg!(feature = "dynamic") {
             "rust_dynamic"
         } else {
@@ -15,7 +15,7 @@ fn variance_components_native_witness() {
     );
     let ctx = Context::new().unwrap();
     let mut fixture = include_str!(
-        "../../../../benchmarks/cross_binding/qualification_drivers/variance_inputs.txt"
+        "../../../../../benchmarks/cross_binding/qualification_drivers/variance_inputs.txt"
     )
     .split_whitespace();
     while let Some(name) = fixture.next() {

@@ -2,7 +2,7 @@ function variance_route(fixture)
 tokens = strsplit(strtrim(fileread(fixture)));
 cursor = 1;
 seed = bitshift(uint64(1), 53) + uint64(1);
-disp('RUNTIME octave');
+disp('N4M_DEDICATED_RUNTIME octave');
 while cursor <= numel(tokens)
     name = tokens{cursor};
     header = str2double(tokens(cursor + (1:5)));
