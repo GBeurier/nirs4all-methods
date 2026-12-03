@@ -144,21 +144,29 @@ def fold_pair(directory, method, case, sdk, node):
     note = "Compare train/validation membership and order by candidate sample ID."
     if exploratory:
         note += " Exploratory scikit-learn default uses averaged inverted CDF quantiles. Methods uses linear percentiles."
-    check = "pass" if outcome["passed"] else "fail"
+    check = "informational" if exploratory else ("pass" if outcome["passed"] else "fail")
     metric = "Different fold memberships"
     difference = outcome["membership_differences"]
-    operands["native"].update(referenceCheck=check,
-                              referenceDelta={"metric": metric, "value": difference, "tolerance": 0})
+    delta = {"metric": metric, "value": difference}
+    if not exploratory:
+        delta["tolerance"] = 0
+    operands["native"].update(referenceCheck=check, referenceDelta=delta)
+    protocol = "python-sdk-fold-membership-v1"
+    if exploratory:
+        protocol += "-exploratory-default-quantile"
+        operands["native"]["note"] += f" · {note}"
     scenario = {
-        "id": identifier, "label": identifier, "comparisonProtocol": "python-sdk-fold-membership-v1",
+        "id": identifier, "label": identifier, "comparisonProtocol": protocol,
         "status": check, **operands, "libraries": [], "variants": [], "basisNote": note,
     }
     item = {
         "id": identifier, "label": identifier, "kind": "folds", "language": "Python",
         "comparison": {"metric": metric, "value": difference, "status": check},
         "orderDifferences": outcome["order_differences"], "exploratory": exploratory,
-        "tolerance": 0, **paths,
+        **paths,
     }
+    if not exploratory:
+        item["tolerance"] = 0
     return scenario, item
 
 

@@ -349,7 +349,7 @@ async function startFolds(entry) {
         link.href = new URL(path, root).href;
         return link;
       }));
-      const scope = current.exploratory ? "Scikit-learn default quantiles compared with Methods linear percentiles. " : "";
+      const scope = current.exploratory ? "Scientific caveat. This exploratory comparison uses scikit-learn’s default averaged inverted CDF quantiles and Methods’ linear percentiles. " : "";
       feedback.textContent = `${scope}${rows.length} fold(s), ${rows[0].length} samples per fold. ${outcome.membershipDifferences} membership differences and ${outcome.orderDifferences} signed-rank differences. Re-run these recipes through the Python SDK.`;
     } catch (error) {
       if (request === loadRequest) feedback.textContent = `Cannot load archived folds. ${error.message}`;
