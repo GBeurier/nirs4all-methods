@@ -18,13 +18,21 @@ import n4m
 import nirs4all
 import numpy as np
 from n4m._ffi import lib, library_path
+from n4m.roles import BaselineCenter, Normalize, RowL2Normalize, StandardScale
 from n4m.roles import Resampler as MethodsResampler
 from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
 from nirs4all.operators.transforms import Resampler
 from scipy.interpolate import make_interp_spline
+from sklearn.base import BaseEstimator, TransformerMixin, clone
+from sklearn.preprocessing import MinMaxScaler, Normalizer, StandardScaler
 
-from benchmarks.cross_binding.pipeline_qualification import collect, recipe_alternatives
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    read_archive,
+    recipe_alternatives,
+)
+from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
 from benchmarks.cross_binding.spectral_estimator_probe import (
     SYMBOL,
     TIMING_SCOPE,
@@ -55,6 +63,22 @@ class MethodsSdkResampler(Resampler):
 
     def transform(self, X):
         return self.native_.transform(X)
+
+
+class Float64Transformer(TransformerMixin, BaseEstimator):
+    """Run both transform alternatives in binary64 on identical SDK inputs."""
+
+    def __init__(self, transformer):
+        self.transformer = transformer
+
+    def fit(self, X, y=None):
+        self.transformer_ = clone(self.transformer).fit(
+            np.asarray(X, dtype=np.float64), y
+        )
+        return self
+
+    def transform(self, X):
+        return self.transformer_.transform(np.asarray(X, dtype=np.float64))
 
 
 @register_controller
@@ -105,8 +129,9 @@ def sdk_transform(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict
     dataset = SpectroDataset(scenario)
     for partition, role in (("train", "fit"), ("test", "evaluate")):
         block = inputs[role]
+        values = np.asarray(block["x"], dtype=block.get("x_dtype"))
         dataset.add_samples(
-            np.asarray(block["x"]),
+            values,
             indexes={"partition": partition},
             headers=[str(v) for v in block["axis"]],
             header_unit=block["axis_unit"],
@@ -114,12 +139,28 @@ def sdk_transform(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict
         # The SDK requires bookkeeping targets. The graph contains no model or scoring.
         dataset.add_targets(np.arange(len(block["x"]), dtype=float))
         dataset.add_metadata(np.array(block["sample_ids"])[:, None], ["sample_id"])
+        if "x_dtype" in block:
+            stored = dataset.x({"partition": partition})
+            if stored.dtype != values.dtype or not np.array_equal(stored, values):
+                raise ValueError(
+                    f"{scenario}: SDK changed the {role} input values or dtype"
+                )
 
     transform, observer = recipe["pipeline"]
     operator = {
         "nirs4all.operators.transforms.Resampler": Resampler,
         "MethodsSdkResampler": MethodsSdkResampler,
+        "sklearn.preprocessing.StandardScaler": StandardScaler,
+        "sklearn.preprocessing.MinMaxScaler": MinMaxScaler,
+        "sklearn.preprocessing.Normalizer": Normalizer,
+        "n4m.roles.StandardScale": StandardScale,
+        "n4m.roles.BaselineCenter": BaselineCenter,
+        "n4m.roles.Normalize": Normalize,
+        "n4m.roles.RowL2Normalize": RowL2Normalize,
     }[transform["operator"]]
+    estimator = operator(**transform["params"])
+    if recipe.get("compute_dtype") == "float64":
+        estimator = Float64Transformer(estimator)
     CaptureSpectra.captured = None
     with (
         TemporaryDirectory() as workspace,
@@ -127,7 +168,7 @@ def sdk_transform(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict
     ):
         warnings.simplefilter("always")
         nirs4all.run(
-            [operator(**transform["params"]), {observer["operator"]: True}],
+            [estimator, {observer["operator"]: True}],
             dataset,
             engine="legacy",
             workspace_path=workspace,
@@ -151,7 +192,7 @@ def sdk_transform(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict
 
 
 def compare(left: dict, right: dict, label: str, atol: float) -> dict:
-    for key in ("axis", "axis_unit", "sample_ids", "shape"):
+    for key in ("name", "axis", "axis_unit", "sample_ids", "shape"):
         if left[key] != right[key]:
             raise ValueError(f"{label}: different {key}")
     np.testing.assert_allclose(left["values"], right["values"], atol=atol, rtol=0)
@@ -337,9 +378,7 @@ def measure(
     }
 
 
-def collect_resampler(output: Path, core_sdk: Path, node: str) -> None:
-    library = Path(library_path()).resolve()
-    probe = find_probe(library)
+def runtime_versions(library: Path) -> tuple[dict, dict]:
     native_runtime = {
         "methods_version": n4m.version(),
         "abi_version": list(n4m.abi_version()),
@@ -379,6 +418,13 @@ def collect_resampler(output: Path, core_sdk: Path, node: str) -> None:
                 text=True,
             )
         )
+    return native_runtime, sdk_runtime
+
+
+def collect_resampler(output: Path, core_sdk: Path, node: str) -> None:
+    library = Path(library_path()).resolve()
+    probe = find_probe(library)
+    native_runtime, sdk_runtime = runtime_versions(library)
     cases = [
         measure(
             "linear-nonuniform-contracting",
@@ -410,16 +456,156 @@ def collect_resampler(output: Path, core_sdk: Path, node: str) -> None:
     collect({"method_id": METHOD, "cases": cases}, "transform", output, core_sdk, node)
 
 
+def collect_scaling(output: Path, core_sdk: Path, node: str) -> None:
+    """Run same-width spectral transformations through actual Python SDK recipes."""
+    methods = {
+        "standard_scale": ("StandardScaler", {}, "StandardScale", {"ddof": 0}),
+        "baseline": ("StandardScaler", {"with_std": False}, "BaselineCenter", {}),
+        "normalize": (
+            "MinMaxScaler",
+            {"feature_range": (-1, 2)},
+            "Normalize",
+            {"feature_min": -1, "feature_max": 2},
+        ),
+        "row_l2_normalize": ("Normalizer", {"norm": "l2"}, "RowL2Normalize", {}),
+    }
+    native, sdk = runtime_versions(Path(library_path()).resolve())
+    output.mkdir(parents=True, exist_ok=False)
+    for leaf, (ref_symbol, ref_params, native_symbol, native_params) in methods.items():
+        method = f"preprocessing.scaling.{leaf}"
+        alternatives = recipe_alternatives(
+            {
+                "language": "Python",
+                "engine": "legacy",
+                "compute_dtype": "float64",
+                "pipeline": [
+                    {"id": "transform"},
+                    {"id": "observer", "operator": CAPTURE},
+                ],
+            },
+            "transform",
+            [
+                {
+                    "id": "python-reference",
+                    "role": "reference",
+                    "implementation": {
+                        "operator": f"sklearn.preprocessing.{ref_symbol}",
+                        "params": ref_params,
+                    },
+                },
+                {
+                    "id": "python-binding",
+                    "role": "binding",
+                    "implementation": {
+                        "operator": f"n4m.roles.{native_symbol}",
+                        "params": native_params,
+                    },
+                },
+            ],
+        )
+        cases = []
+        for scenario in SCENARIOS[:3]:
+            design = generate(scenario)
+            axis = np.linspace(4100.0, 6200.0, scenario.features).tolist()
+            inputs = {
+                role: {
+                    "sample_ids": [
+                        f"{scenario.id}-{role}-{i + 1}" for i in range(len(values))
+                    ],
+                    "x": values.astype(np.float32).tolist(),
+                    "x_dtype": "float32",
+                    "axis": axis,
+                    "axis_unit": UNIT,
+                }
+                for role, values in (
+                    ("fit", design["x_train"]),
+                    ("evaluate", design["x_eval"]),
+                )
+            }
+            runs = []
+            for recipe in alternatives:
+                result, route = sdk_transform(scenario.id, inputs, recipe["recipe"])
+                runtime = {
+                    **sdk,
+                    **(
+                        native
+                        if recipe["role"] == "binding"
+                        else {"scikit_learn": version("scikit-learn")}
+                    ),
+                }
+                runs.append(
+                    {
+                        **recipe,
+                        "mode": "in-n4a",
+                        "runtime": {**runtime, "route": route},
+                        "outputs": [result],
+                    }
+                )
+            reference, binding = (run["outputs"][0] for run in runs)
+            comparison = compare(
+                binding,
+                reference,
+                "Methods Python SDK vs scikit-learn Python SDK",
+                5e-7,
+            )
+            cases.append(
+                {
+                    "id": scenario.id,
+                    "inputs": inputs,
+                    "runs": runs,
+                    "comparisons": [comparison],
+                }
+            )
+        collect(
+            {"method_id": method, "cases": cases},
+            "transform",
+            output / method,
+            core_sdk,
+            node,
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=["resampler"], default="resampler")
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--profile", choices=["resampler", "scaling"], default="resampler"
+    )
+    operation = parser.add_mutually_exclusive_group(required=True)
+    operation.add_argument("--out", type=Path)
+    operation.add_argument(
+        "--replay",
+        type=Path,
+        action="append",
+        help="Repeat to verify several archives.",
+    )
     parser.add_argument(
         "--core-sdk", type=Path, required=True, help="Local Core JS SDK entry module"
     )
     parser.add_argument("--node", default="node", help="Node.js executable")
     args = parser.parse_args()
-    collect_resampler(args.out, args.core_sdk, args.node)
+    if args.replay:
+        replays = []
+        for path in args.replay:
+            evidence = read_archive(path, args.core_sdk, args.node)
+            run = evidence["run"]
+            fresh, _ = sdk_transform(
+                run["scenario"], evidence["dataset"], evidence["recipe"]
+            )
+            (saved,) = evidence["result"]["outputs"]
+            result = compare(fresh, saved, "Python SDK replay", 0)
+            replays.append(
+                {
+                    "method": run["method"],
+                    "scenario": run["scenario"],
+                    "role": run["role"],
+                    "archive_sha256": evidence["sha256"],
+                    **result,
+                }
+            )
+        print(json.dumps(replays, indent=2))
+        return
+    collect_profile = {"resampler": collect_resampler, "scaling": collect_scaling}
+    collect_profile[args.profile](args.out, args.core_sdk, args.node)
 
 
 if __name__ == "__main__":

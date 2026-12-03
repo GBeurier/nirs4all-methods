@@ -23,6 +23,23 @@ def write_json(path: Path, value: Any) -> None:
                     encoding="utf-8")
 
 
+def read_archive(archive: Path, core_sdk: Path, node: str) -> dict:
+    """Read typed qualification records after Core verifies the archived members."""
+    reader = r"""
+        import { readFile } from "node:fs/promises";
+        import { pathToFileURL } from "node:url";
+        const [readerPath, sdkPath, archivePath] = process.argv.slice(1);
+        const { readEvidence } = await import(pathToFileURL(readerPath));
+        const { openN4aContainer } = await import(pathToFileURL(sdkPath));
+        console.log(JSON.stringify(await readEvidence(openN4aContainer, await readFile(archivePath))));
+    """
+    return json.loads(subprocess.check_output([
+        node, "--input-type=module", "-e", reader,
+        str(Path(__file__).with_name("pipeline_archive_evidence.mjs").resolve()),
+        str(core_sdk.resolve()), str(archive.resolve()),
+    ], text=True))
+
+
 def path_key(value: str) -> str:
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", value):
         raise ValueError(f"Invalid filesystem identifier {value!r}")

@@ -30,7 +30,11 @@ from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.model_selection import KFold
 from sklearn.pipeline import make_pipeline
 
-from benchmarks.cross_binding.pipeline_qualification import collect, recipe_alternatives
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    read_archive,
+    recipe_alternatives,
+)
 from benchmarks.cross_binding.qualification_scenarios import (
     SCENARIOS,
     Scenario,
@@ -297,30 +301,7 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
 
 def replay_archive(archive: Path, core_sdk: Path, node: str) -> dict:
     """Verify all archived members with Core and rerun the recorded SDK recipe."""
-    reader = r"""
-        import { readFile } from "node:fs/promises";
-        import { pathToFileURL } from "node:url";
-        const [readerPath, sdkPath, archivePath] = process.argv.slice(1);
-        const { readEvidence } = await import(pathToFileURL(readerPath));
-        const { openN4aContainer } = await import(pathToFileURL(sdkPath));
-        console.log(JSON.stringify(await readEvidence(openN4aContainer, await readFile(archivePath))));
-    """
-    evidence = json.loads(
-        subprocess.check_output(
-            [
-                node,
-                "--input-type=module",
-                "-e",
-                reader,
-                str(
-                    Path(__file__).with_name("pipeline_archive_evidence.mjs").resolve()
-                ),
-                str(core_sdk.resolve()),
-                str(archive.resolve()),
-            ],
-            text=True,
-        )
-    )
+    evidence = read_archive(archive, core_sdk, node)
     run = evidence["run"]
     fresh = sdk_predictions(run["scenario"], evidence["dataset"], evidence["recipe"])[
         "outputs"
