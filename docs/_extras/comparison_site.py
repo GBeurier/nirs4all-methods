@@ -173,6 +173,10 @@ def _render_documentation_tables(renderer, scenarios):
     return json.loads(result.stdout)
 
 
+def _raw_html(markup):
+    return f"```{{raw}} html\n{markup}\n```"
+
+
 def _install_method_evidence(app, views, protocols, renderer):
     """Render the same recorded operands on scientific pages, including absent evidence."""
     from method_benchmark_tables import replace_benchmark_section
@@ -219,17 +223,17 @@ def _install_method_evidence(app, views, protocols, renderer):
                 blocks.append(f'<p><a href="{html.escape(target, quote=True)}">Compare third-party implementations</a></p>')
             table = tables.get((key, method["id"], "main"))
             if table:
-                blocks.append(table)
+                blocks.append(_raw_html(table))
             binding_table = tables.get((key, method["id"], "binding"))
             if binding_table:
-                blocks.append(f"<details><summary>Binding conformance</summary>{binding_table}</details>")
+                blocks.append(_raw_html(f"<details><summary>Binding conformance</summary>{binding_table}</details>"))
         method_ids = dict.fromkeys(method["id"] for _, _, method in by_page[docname])
         blocks.extend(["### Parity test protocols", ""])
         for method_id in method_ids:
             sections = protocols.get(method_id)
             if sections:
                 blocks.append(f'<p>Tests recorded for <code>{html.escape(method_id)}</code>.</p>')
-                blocks.extend(sections)
+                blocks.append(_raw_html("\n".join(sections)))
             else:
                 blocks.append(f'<p>No executed parity test protocol is documented for <code>{html.escape(method_id)}</code> in this build.</p>')
         block = "\n\n".join(blocks) + "\n"
@@ -349,8 +353,9 @@ def configure_comparison(app, docs):
         app.config.html_context["validation_inventory"] = inventory
     package = Path(os.environ.get("N4M_UI_PACKAGE_DIR") or docs / "_build/ui/node_modules/nirs4all-ui")
     renderer = package / "dist/methodComparison/documentationTable.js"
-    # Both the recorded evidence and the table layout affect incremental page output.
+    # Recorded evidence, source injection and the table layout affect output.
     digest = hashlib.sha256(json.dumps((views, protocols), sort_keys=True, ensure_ascii=True).encode())
+    digest.update(Path(__file__).read_bytes())
     if renderer.is_file():
         digest.update(renderer.read_bytes())
     app.add_config_value("methods_evidence_digest", digest.hexdigest(), "env")

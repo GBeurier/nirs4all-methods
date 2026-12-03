@@ -19,9 +19,11 @@ test_that("group sparse penalty changes the R native predictor", {
     expected <- sweep(X, 2L, colMeans(X)) %*% fit$coefficients
     expected <- sweep(expected, 2L, colMeans(Y), `+`)
     expect_equal(fit$predictions, expected, tolerance = 1e-10)
+    # R 4.3.3 and pls 2.8-5 simpls.fit with two components, followed by
+    # the explicit group shrinkage above on the reference coefficients.
     expect_equal(as.numeric(fit$predictions[1:2, ]),
-                 c(2.211247731382924, 5.098353536109149,
-                   -1.696732182318895, -2.609927236516501),
+                 c(2.211247564383549, 5.098353510129117,
+                   -1.696732055953788, -2.609927261892414),
                  tolerance = 1e-10)
     expect_gt(max(abs(fit$predictions - raw$predictions)), 1e-6)
     zero <- group_sparse_pls_fit(X, Y, 2L, groups, group_lambda = 1e6)
