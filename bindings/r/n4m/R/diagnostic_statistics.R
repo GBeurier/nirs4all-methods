@@ -138,3 +138,14 @@ pca_monitor <- function(reference, monitored, max_components, n_folds, alpha = 0
   .Call(r_n4m_pca_monitor, reference, monitored, as.integer(max_components), as.integer(n_folds),
         as.double(alpha))
 }
+
+permdisp <- function(x, groups, permutations = 0L, seed = 0L) {
+  if (!is.matrix(x) || !is.numeric(x) ||
+      !is.numeric(permutations) || length(permutations) != 1L || !is.finite(permutations) ||
+      permutations < 0 || permutations > 1000000 || permutations != trunc(permutations)) {
+    stop("Expected a numeric matrix and an integral permutation count", call. = FALSE)
+  }
+  if (is.object(seed)) stop("Expected a numeric seed or decimal string", call. = FALSE)
+  storage.mode(x) <- "double"
+  .Call(r_n4m_permdisp, x, diagnostic_numeric_vector(groups), as.integer(permutations), seed)
+}

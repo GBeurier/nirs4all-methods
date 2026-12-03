@@ -68,6 +68,20 @@
     "undetermined_counts": [0, 2, 1],
     "summary": [1.75, 0, 3.5, 4.5, 1.5, 1.5, 0, 0.6428571428571429, 1, 2.1316282072803006e-14, 1, 9, 7.460698725481052e-14]
   },
+  "permdisp": {
+    "reference": "Group centroids zero, distances from absolute values; one-way residual ANOVA with NumPy PCG64 permutations.",
+    "x": [[-1], [0], [1], [-3], [0], [3]],
+    "groups": [-5, -5, -5, 9, 9, 9],
+    "seed": "18446744073709551615",
+    "draws": 31,
+    "distances": [1, 0, 1, 3, 0, 3],
+    "means": [0.6666666666666666, 2],
+    "f": 1.6,
+    "df": [1, 4],
+    "log10_permutation_bound": 1.3010299956639813,
+    "p_value": 0.34375,
+    "exceedances": 10
+  },
   "energy_distance": {
     "reference": "3-4-5 rectangle with exact distance means; sum over NumPy PCG64 label permutations.",
     "x": [[0, 0], [0, 4], [3, 0], [3, 4]],

@@ -102,6 +102,7 @@ DIAGNOSTIC_TESTS = {
     "diagnostics.cluster_jaccard_matrix": "cluster_jaccard_matrix",
     "diagnostics.correlation_test": "correlation_test",
     "diagnostics.explain.linear_shap": "linear_shap",
+    "diagnostics.permdisp": "permdisp",
     "diagnostics.pca_monitor": "pca_monitor",
     "diagnostics.energy_distance": "energy_distance",
     "diagnostics.factor_association_exact": "factor_association_exact",
@@ -112,6 +113,7 @@ DIAGNOSTIC_TESTS = {
 }
 DIAGNOSTIC_REFERENCES = {
     "diagnostics.correlation_test": "scipy_numpy_fixture",
+    "diagnostics.permdisp": "analytic_numpy_pcg64_fixture",
     "diagnostics.energy_distance": "analytic_numpy_pcg64_fixture",
 }
 DIAGNOSTIC_DRIVERS = {

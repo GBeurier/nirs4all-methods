@@ -176,6 +176,26 @@ expect_refusal(@() n4m.pca_monitor(pca.reference(:), pca.monitored(:), pca.max_c
 fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.pca_monitor %.17g\n', max_error);
 fprintf('N4M_DIAGNOSTIC_PASS diagnostics.pca_monitor\n');
 
+dispersion = fixture.permdisp;
+seed = uint64(0);
+for digit = dispersion.seed
+    seed = uint64(10) * seed + uint64(digit - '0');
+end
+actual = n4m.permdisp(dispersion.x(:), dispersion.groups, dispersion.draws, seed);
+assert(isequal([actual.df_between; actual.df_within], dispersion.df(:)));
+assert(actual.exceedances == dispersion.exceedances && actual.permutations_executed == dispersion.draws);
+assert(actual.distance_exponent == 0 && ~actual.numerically_unresolved && actual.resolution_ratio >= 0);
+values = [actual.distances(:); actual.group_mean_distances(:); actual.f; ...
+    actual.log10_permutation_bound; actual.p_value];
+expected = [dispersion.distances(:); dispersion.means(:); dispersion.f; ...
+    dispersion.log10_permutation_bound; dispersion.p_value];
+assert(all(isfinite(values)));
+max_error = max(abs(values - expected));
+assert(max_error <= 1e-14);
+expect_refusal(@() n4m.permdisp([1; 2^33], [0, 1]));
+fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.permdisp %.17g\n', max_error);
+fprintf('N4M_DIAGNOSTIC_PASS diagnostics.permdisp\n');
+
 end
 
 function max_error = verify_adjustment(adjust, p_values, expected)

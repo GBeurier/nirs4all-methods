@@ -177,3 +177,18 @@ stopifnot(max_error <= 1e-14,
           inherits(try(pca_monitor(reference, monitored, 1L, 1L), silent = TRUE), "try-error"))
 cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.pca_monitor %.17g\n", max_error))
 cat("N4M_DIAGNOSTIC_PASS diagnostics.pca_monitor\n")
+
+dispersion <- fixture$permdisp
+actual <- permdisp(matrix_rows(dispersion$x), dispersion$groups, dispersion$draws, dispersion$seed)
+stopifnot(all(c(actual$df_between, actual$df_within) == dispersion$df),
+          actual$exceedances == dispersion$exceedances, actual$permutations_executed == dispersion$draws,
+          actual$distance_exponent == 0, !actual$numerically_unresolved, actual$resolution_ratio >= 0,
+          inherits(try(permdisp(matrix(c(1, 2^33)), 0:1), silent = TRUE), "try-error"))
+values <- c(actual$distances, actual$group_mean_distances, actual$f, actual$log10_permutation_bound, actual$p_value)
+expected <- c(dispersion$distances, dispersion$means, dispersion$f,
+              dispersion$log10_permutation_bound, dispersion$p_value)
+stopifnot(length(values) == length(expected))
+max_error <- max(abs(values - expected))
+stopifnot(max_error <= 1e-14)
+cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.permdisp %.17g\n", max_error))
+cat("N4M_DIAGNOSTIC_PASS diagnostics.permdisp\n")

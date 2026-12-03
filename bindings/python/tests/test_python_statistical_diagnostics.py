@@ -144,6 +144,24 @@ def test_permanova():
 
 
 def test_permdisp():
+    fixture = json.loads((FIXTURES / "diagnostic_statistics_v1.json").read_bytes())[
+        "permdisp"
+    ]
+    dispersion = d.permdisp(
+        fixture["x"], fixture["groups"], permutations=fixture["draws"], seed=int(fixture["seed"]),
+    )
+    values = np.r_[dispersion.distances, dispersion.group_mean_distances, dispersion.f,
+                   dispersion.log10_permutation_bound, dispersion.p_value]
+    wanted = np.r_[fixture["distances"], fixture["means"], fixture["f"],
+                   fixture["log10_permutation_bound"], fixture["p_value"]]
+    max_error = np.max(np.abs(values - wanted))
+    assert max_error <= 1e-14
+    assert [dispersion.df_between, dispersion.df_within] == fixture["df"]
+    assert dispersion.exceedances == fixture["exceedances"]
+    assert dispersion.permutations_executed == fixture["draws"]
+    assert dispersion.distance_exponent == 0
+    assert dispersion.numerically_unresolved is False and dispersion.resolution_ratio >= 0
+    print(f"N4M_DIAGNOSTIC_DELTA diagnostics.permdisp {max_error:.17g}")
     case = _cases("permanova")[0]
     expected = case["permdisp"]
     result = d.permdisp(

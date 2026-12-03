@@ -414,3 +414,48 @@ SEXP r_n4m_pca_monitor(SEXP reference, SEXP monitored, SEXP max_components, SEXP
     UNPROTECT(2);
     return result;
 }
+
+SEXP r_n4m_permdisp(SEXP x, SEXP groups, SEXP permutations, SEXP seed) {
+    if (TYPEOF(x) != REALSXP || !Rf_isMatrix(x)) Rf_error("Expected a numeric matrix");
+    const int* shape = INTEGER(Rf_getAttrib(x, R_DimSymbol));
+    const int rows = shape[0], cols = shape[1];
+    if (rows < 2 || XLENGTH(groups) != rows) Rf_error("Expected one group code per row");
+    const int64_t* codes = label_data(groups);
+    const int draws = Rf_asInteger(permutations);
+    const uint64_t rng_seed = diagnostic_seed(seed);
+    const n4m_matrix_view_t view = {REAL(x), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+    SEXP distances = PROTECT(Rf_allocVector(REALSXP, rows));
+    double* means = (double*)R_alloc(rows, sizeof(*means));
+    double summary[8];
+    int64_t counts[2];
+    int32_t exponent = 0;
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_permdisp(ctx, &view, codes, draws, rng_seed, REAL(distances),
+                                    means, summary, counts, &exponent);
+    finish(ctx, status);
+    const R_xlen_t n_groups = (R_xlen_t)summary[3];
+    SEXP group_means = PROTECT(Rf_allocVector(REALSXP, n_groups));
+    for (R_xlen_t g = 0; g < n_groups; ++g) REAL(group_means)[g] = means[g];
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 12));
+    SET_VECTOR_ELT(result, 0, distances);
+    SET_VECTOR_ELT(result, 1, group_means);
+    SET_VECTOR_ELT(result, 2, Rf_ScalarReal(summary[0]));
+    SET_VECTOR_ELT(result, 3, Rf_ScalarInteger((int)summary[1]));
+    SET_VECTOR_ELT(result, 4, Rf_ScalarInteger((int)summary[2]));
+    SET_VECTOR_ELT(result, 5, Rf_ScalarReal(summary[4]));
+    SET_VECTOR_ELT(result, 6, Rf_ScalarReal(summary[5]));
+    SET_VECTOR_ELT(result, 7, Rf_ScalarReal(summary[6]));
+    SET_VECTOR_ELT(result, 8, Rf_ScalarLogical(ISNAN(summary[7]) ? NA_LOGICAL : summary[7] == 1.0));
+    SET_VECTOR_ELT(result, 9, Rf_ScalarInteger((int)counts[0]));
+    SET_VECTOR_ELT(result, 10, Rf_ScalarInteger((int)counts[1]));
+    SET_VECTOR_ELT(result, 11, Rf_ScalarInteger(exponent));
+    const char* const names[] = {"distances", "group_mean_distances", "f", "df_between", "df_within",
+                                 "log10_permutation_bound", "p_value", "resolution_ratio",
+                                 "numerically_unresolved", "exceedances", "permutations_executed",
+                                 "distance_exponent"};
+    set_names(result, names, 12);
+    UNPROTECT(3);
+    return result;
+}

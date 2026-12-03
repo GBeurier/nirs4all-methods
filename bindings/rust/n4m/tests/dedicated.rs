@@ -753,3 +753,46 @@ fn pca_monitor() {
     assert!(pca_monitor(&ctx, reference, monitored, 1, 1, alpha).is_err());
     println!("N4M_DIAGNOSTIC_DELTA diagnostics.pca_monitor {max_error:.17e}");
 }
+
+#[test]
+fn permdisp() {
+    use n4m::diagnostics::permdisp;
+
+    print_runtime();
+    let fixture = diagnostic_fixture();
+    let case = &fixture["permdisp"];
+    let vector = |key: &str| {
+        case[key].as_array().unwrap().iter().map(|value| value.as_f64().unwrap()).collect::<Vec<_>>()
+    };
+    let x = case["x"].as_array().unwrap().iter().map(|row| row[0].as_f64().unwrap()).collect::<Vec<_>>();
+    let groups = case["groups"].as_array().unwrap().iter().map(|code| code.as_i64().unwrap()).collect::<Vec<_>>();
+    let ctx = n4m::Context::new().unwrap();
+    let draws = case["draws"].as_i64().unwrap().try_into().unwrap();
+    let seed = case["seed"].as_str().unwrap().parse().unwrap();
+    let result = permdisp(&ctx, MatrixRef::row_major(&x, x.len(), 1).unwrap(), &groups, draws, seed).unwrap();
+    assert_eq!(result.df_between, case["df"][0].as_i64().unwrap());
+    assert_eq!(result.df_within, case["df"][1].as_i64().unwrap());
+    assert_eq!(result.exceedances, case["exceedances"].as_i64().unwrap());
+    assert_eq!(result.permutations_executed, i64::from(draws));
+    assert_eq!(result.distance_exponent, 0);
+    assert_eq!(result.numerically_unresolved, Some(false));
+    assert!(result.resolution_ratio >= 0.0);
+    let mut actual = result.distances;
+    actual.extend(result.group_mean_distances);
+    actual.extend([result.f, result.log10_permutation_bound, result.p_value]);
+    let mut expected = vector("distances");
+    expected.extend(vector("means"));
+    expected.extend(["f", "log10_permutation_bound", "p_value"].map(|key| case[key].as_f64().unwrap()));
+    assert_eq!(actual.len(), expected.len());
+    let mut max_error: f64 = 0.0;
+    for (value, wanted) in actual.iter().zip(expected) {
+        let error = (value - wanted).abs();
+        assert!(error <= 1e-14);
+        max_error = max_error.max(error);
+    }
+    let spread = [1.0, 2_f64.powi(33)];
+    let outside = MatrixRef::row_major(&spread, 2, 1).unwrap();
+    let error = permdisp(&ctx, outside, &[0, 1], 0, 0).unwrap_err();
+    assert_eq!(error.kind, n4m::ErrorKind::Unsupported);
+    println!("N4M_DIAGNOSTIC_DELTA diagnostics.permdisp {max_error:.17e}");
+}

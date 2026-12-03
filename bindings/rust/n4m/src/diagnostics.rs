@@ -505,3 +505,63 @@ pub fn pca_monitor(
         eigenvalue_resolution: summary[12],
     })
 }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Permdisp {
+    pub distances: Vec<f64>,
+    pub group_mean_distances: Vec<f64>,
+    pub f: f64,
+    pub df_between: i64,
+    pub df_within: i64,
+    pub log10_permutation_bound: f64,
+    pub p_value: f64,
+    pub resolution_ratio: f64,
+    pub numerically_unresolved: Option<bool>,
+    pub exceedances: i64,
+    pub permutations_executed: i64,
+    pub distance_exponent: i32,
+}
+
+/// Compare group dispersions with centroid distances and optional residual permutations.
+/// Distances share the scale factor 2^distance_exponent.
+pub fn permdisp(
+    ctx: &Context,
+    x: MatrixRef<'_>,
+    groups: &[i64],
+    permutations: i32,
+    seed: u64,
+) -> Result<Permdisp, Error> {
+    if groups.len() != x.rows() || x.rows() < 2 {
+        return Err(invalid("expected at least two rows and one group code per row"));
+    }
+    let mut distances = vec![0.0; x.rows()];
+    let mut group_mean_distances = vec![0.0; x.rows()];
+    let mut summary = [0.0; 8];
+    let mut counts = [0; 2];
+    let mut distance_exponent = 0;
+    check(
+        unsafe {
+            n4m_stats_permdisp(
+                ctx.ptr(), &x.raw(), groups.as_ptr(), permutations, seed, distances.as_mut_ptr(),
+                group_mean_distances.as_mut_ptr(), summary.as_mut_ptr(), counts.as_mut_ptr(),
+                &mut distance_exponent,
+            )
+        },
+        Some(ctx.ptr()),
+    )?;
+    group_mean_distances.truncate(summary[3] as usize);
+    Ok(Permdisp {
+        distances,
+        group_mean_distances,
+        f: summary[0],
+        df_between: summary[1] as i64,
+        df_within: summary[2] as i64,
+        log10_permutation_bound: summary[4],
+        p_value: summary[5],
+        resolution_ratio: summary[6],
+        numerically_unresolved: (!summary[7].is_nan()).then_some(summary[7] == 1.0),
+        exceedances: counts[0],
+        permutations_executed: counts[1],
+        distance_exponent,
+    })
+}

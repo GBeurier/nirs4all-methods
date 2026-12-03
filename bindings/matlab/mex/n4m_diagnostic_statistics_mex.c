@@ -376,12 +376,69 @@ static mxArray* pca_monitor(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* permdisp(const mxArray* const inputs[]) {
+    const mxArray *x = inputs[0], *groups = inputs[1], *draws = inputs[2], *seed = inputs[3];
+    const mwSize rows = mxGetM(x), cols = mxGetN(x);
+    if (!mxIsDouble(x) || mxIsComplex(x) || mxIsSparse(x) || mxGetNumberOfDimensions(x) != 2 ||
+        !mxIsInt64(groups) || !is_vector(groups) || mxGetNumberOfElements(groups) != rows || rows < 2 ||
+        !mxIsInt32(draws) || !is_vector(draws) || mxGetNumberOfElements(draws) != 1 ||
+        !mxIsUint64(seed) || !is_vector(seed) || mxGetNumberOfElements(seed) != 1)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected a full real matrix, one group per row, draws and uint64 seed");
+    const n4m_matrix_view_t view = {mxGetPr(x), rows, cols, 1, rows, N4M_DTYPE_F64, 0};
+    uint64_t rng_seed;
+    memcpy(&rng_seed, mxGetData(seed), sizeof(rng_seed));
+    int64_t* codes = copy_labels(groups, (size_t)rows);
+    double* means = (double*)mxCalloc((size_t)rows, sizeof(*means));
+    mxArray* distances = mxCreateDoubleMatrix(rows, 1, mxREAL);
+    double summary[8];
+    int64_t counts[2];
+    int32_t exponent = 0;
+    n4m_context_t* ctx = NULL;
+    n4m_status_t status = n4m_context_create(&ctx);
+    if (status == N4M_OK)
+        status = n4m_stats_permdisp(ctx, &view, codes, (int32_t)mxGetScalar(draws), rng_seed,
+                                    mxGetPr(distances), means, summary, counts, &exponent);
+    mxFree(codes);
+    if (status != N4M_OK) {
+        mxFree(means);
+        mxDestroyArray(distances);
+    }
+    finish(ctx, status);
+    const mwSize n_groups = (mwSize)summary[3];
+    mxArray* group_means = mxCreateDoubleMatrix(n_groups, 1, mxREAL);
+    memcpy(mxGetPr(group_means), means, n_groups * sizeof(*means));
+    mxFree(means);
+    const char* names[] = {"distances", "group_mean_distances", "f", "df_between", "df_within",
+                           "log10_permutation_bound", "p_value", "resolution_ratio",
+                           "numerically_unresolved", "exceedances", "permutations_executed",
+                           "distance_exponent"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 12, names);
+    mxSetFieldByNumber(result, 0, 0, distances);
+    mxSetFieldByNumber(result, 0, 1, group_means);
+    mxSetFieldByNumber(result, 0, 2, mxCreateDoubleScalar(summary[0]));
+    mxSetFieldByNumber(result, 0, 3, mxCreateDoubleScalar(summary[1]));
+    mxSetFieldByNumber(result, 0, 4, mxCreateDoubleScalar(summary[2]));
+    mxSetFieldByNumber(result, 0, 5, mxCreateDoubleScalar(summary[4]));
+    mxSetFieldByNumber(result, 0, 6, mxCreateDoubleScalar(summary[5]));
+    mxSetFieldByNumber(result, 0, 7, mxCreateDoubleScalar(summary[6]));
+    mxSetFieldByNumber(result, 0, 8, mxIsNaN(summary[7]) ? mxCreateDoubleScalar(mxGetNaN())
+                                                         : mxCreateLogicalScalar(summary[7] == 1.0));
+    mxSetFieldByNumber(result, 0, 9, mxCreateDoubleScalar((double)counts[0]));
+    mxSetFieldByNumber(result, 0, 10, mxCreateDoubleScalar((double)counts[1]));
+    mxSetFieldByNumber(result, 0, 11, mxCreateDoubleScalar(exponent));
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
     if (nlhs != 1 || nrhs < 2 || nrhs > 7 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "disp") == 0 && nrhs == 5) {
+        plhs[0] = permdisp(prhs + 1);
+        return;
+    }
     if (strcmp(operation, "pcamon") == 0 && nrhs == 6) {
         plhs[0] = pca_monitor(prhs + 1);
         return;
