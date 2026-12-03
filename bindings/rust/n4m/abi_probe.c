@@ -4,6 +4,8 @@
 #include "n4m/n4m.h"
 #include "n4m/optimization.h"
 #include "n4m/multimodal.h"
+#include "n4m/decomposition.h"
+#include "n4m/ranking.h"
 
 #ifndef N4M_RUST_ABI_MAJOR
 #error "N4M_RUST_ABI_MAJOR must be provided by build.rs"
@@ -91,6 +93,25 @@ _Static_assert(offsetof(n4m_optimizer_options_t, reserved) == 64,
 
 #define N4M_RUST_SIGNATURE_IS(function_name, expected_type) \
     _Generic(&(function_name), expected_type: 1, default: 0)
+
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_decomposition_spectral_create,
+    n4m_status_t (*)(int32_t, int32_t, int32_t, double, int32_t, int32_t, int32_t, double, n4m_spectral_encoder_t**)),
+    "Spectral create signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_decomposition_spectral_destroy,
+    void (*)(n4m_spectral_encoder_t*)), "Spectral destroy signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_decomposition_spectral_fit,
+    n4m_status_t (*)(n4m_spectral_encoder_t*, n4m_matrix_view_t)), "Spectral fit signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_decomposition_spectral_output_cols,
+    n4m_status_t (*)(const n4m_spectral_encoder_t*, int64_t*)), "Spectral shape signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_decomposition_spectral_transform,
+    n4m_status_t (*)(const n4m_spectral_encoder_t*, n4m_matrix_view_t, n4m_matrix_view_t)),
+    "Spectral transform signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_decomposition_spectral_export_affine,
+    n4m_status_t (*)(const n4m_spectral_encoder_t*, n4m_matrix_view_t, n4m_matrix_view_t)),
+    "Spectral affine export signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_ranking_relative_gain_v1,
+    n4m_status_t (*)(const double*, const double*, const uint8_t*, const double*, int64_t, double*, int64_t)),
+    "Paired relative gain signature drifted");
 
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_multimodal_pipeline_create,
     n4m_status_t (*)(n4m_context_t*, const n4m_multimodal_recipe_v1_t*, n4m_multimodal_pipeline_t**)),

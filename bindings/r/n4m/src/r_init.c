@@ -116,6 +116,8 @@ SEXP r_n4m_optimizer_best(SEXP, SEXP);
 SEXP r_n4m_optimizer_save(SEXP);
 SEXP r_n4m_optimizer_trials(SEXP, SEXP);
 
+SEXP r_n4m_paired_relative_gain(SEXP baseline, SEXP candidate, SEXP present, SEXP variances);
+
 /* fitted spectral encoders (ABI 2.15) */
 SEXP r_n4m_spectral_fit(SEXP X, SEXP parameters);
 SEXP r_n4m_spectral_transform(SEXP ptr, SEXP X);
@@ -157,6 +159,7 @@ static const R_CallMethodDef callMethods[] = {
     {"r_n4m_optimizer_best", (DL_FUNC)&r_n4m_optimizer_best, 2},
     {"r_n4m_optimizer_save", (DL_FUNC)&r_n4m_optimizer_save, 1},
     {"r_n4m_optimizer_trials", (DL_FUNC)&r_n4m_optimizer_trials, 2},
+    {"r_n4m_paired_relative_gain", (DL_FUNC)&r_n4m_paired_relative_gain, 4},
     {"r_n4m_spectral_fit", (DL_FUNC)&r_n4m_spectral_fit, 2},
     {"r_n4m_spectral_transform", (DL_FUNC)&r_n4m_spectral_transform, 2},
     {"r_n4m_spectral_affine", (DL_FUNC)&r_n4m_spectral_affine, 1},

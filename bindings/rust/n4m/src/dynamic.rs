@@ -18,6 +18,13 @@ static UNCONFIGURED_STATUS: &[u8] = b"libn4m dynamic runtime is not configured\0
 macro_rules! n4m_symbols {
     ($macro:ident) => {
         $macro! {
+            n4m_decomposition_spectral_create(kind: i32, width: i32, rank: i32, overlap: f64, standardize: i32, snv: i32, iterations: i32, tolerance: f64, out: *mut *mut SpectralEncoderRaw) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_decomposition_spectral_destroy(handle: *mut SpectralEncoderRaw) -> () => ();
+            n4m_decomposition_spectral_fit(handle: *mut SpectralEncoderRaw, x: MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_decomposition_spectral_output_cols(handle: *const SpectralEncoderRaw, out: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_decomposition_spectral_transform(handle: *const SpectralEncoderRaw, x: MatrixView, out: MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_decomposition_spectral_export_affine(handle: *const SpectralEncoderRaw, operator: MatrixView, offset: MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_ranking_relative_gain_v1(baseline: *const f64, candidate: *const f64, present: *const u8, variances: *const f64, n: i64, output: *mut f64, output_size: i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_get_abi_version_major() -> u32 => 0;
             n4m_get_abi_version_minor() -> u32 => 0;
             n4m_get_abi_version_patch() -> u32 => 0;

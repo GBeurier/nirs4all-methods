@@ -111,7 +111,7 @@ export function abiVersion(): readonly [number, number, number] {
 }
 
 export { rank, type RankingMethod, type RankingOptions, type RankingCandidate,
-         type RankingResult } from "./ranking.js";
+         type RankingResult, pairedRelativeGain, type RelativeGainResult } from "./ranking.js";
 export { mixedEffects, fanova, normalizeLoss, type MixedEffectsOptions, type MixedEffectsResult,
          type FanovaOptions, type FanovaResult } from "./componentAnalysis.js";
 export { explainModel, linearShap, treeShap, groupsFixedWidth, groupsFromRanges,

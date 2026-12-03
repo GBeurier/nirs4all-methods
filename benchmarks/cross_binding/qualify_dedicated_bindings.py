@@ -47,7 +47,7 @@ JS_TESTS = {
         "diagnostics.explain.model_agnostic",
         "diagnostics.explain.tree_shap",
     ),
-    "run_ranking": ("model_selection.ranking",),
+    "run_ranking": ("model_selection.ranking", "model_selection.relative_gain"),
     "run_component_analysis": (
         "model_selection.fanova",
         "model_selection.mixed_effects",
@@ -72,6 +72,12 @@ PYTHON_TESTS = {
     "preprocessing.feature_selection.spectral_encoding": "test_spectral_encoding.py::test_lvse_affine_and_independent_local_subspaces",
 }
 SPECTRAL = "preprocessing.feature_selection.spectral_encoding"
+RELATIVE_GAIN = "model_selection.relative_gain"
+RUST_TESTS = {
+    SPECTRAL: "spectral_encoding",
+    RELATIVE_GAIN: "relative_gain",
+}
+RUST_ROUTES = ("rust_linked", "rust_dynamic")
 OPTIONAL_BACKENDS = {
     "model_selection.fanova": "n4m_fanova_backend_available_v1",
     "model_selection.mixed_effects": "n4m_mixed_effects_backend_available_v1",
@@ -113,7 +119,14 @@ def optional_scientific_profiles(enabled_native: list[str]) -> dict[str, list[di
                 {
                     **{
                         key: profile[key]
-                        for key in ("id", "operation", "test", "kind", "reference", "metric")
+                        for key in (
+                            "id",
+                            "operation",
+                            "test",
+                            "kind",
+                            "reference",
+                            "metric",
+                        )
                     },
                     "fixtures": fixtures,
                     "case_ids": cases,
@@ -174,9 +187,17 @@ def expected_routes() -> dict[tuple[str, str], str]:
         for method in methods
     }
     expected.update({(method, "python"): f"python_{method}" for method in PYTHON_TESTS})
-    expected[("model_selection.relative_gain", "wasm_c_abi")] = "wasm_relative_gain"
     expected[(SPECTRAL, "r")] = "r_spectral"
     expected[(SPECTRAL, "octave")] = "octave_spectral"
+    expected[(RELATIVE_GAIN, "r")] = "r_relative_gain"
+    expected[(RELATIVE_GAIN, "octave")] = "octave_relative_gain"
+    expected.update(
+        {
+            (method, route): f"{route}_{test}"
+            for route in RUST_ROUTES
+            for method, test in RUST_TESTS.items()
+        }
+    )
     return expected
 
 
@@ -215,13 +236,22 @@ def verify_dedicated_bindings(
         raise ValueError(
             "Dedicated binding runtime revision is missing from a staged binary"
         )
+    if data["runtime_packages"].keys() != {"r", "octave", "js_wasm", *RUST_ROUTES}:
+        raise ValueError("Dedicated binding runtime package inventory mismatch")
     for route, receipt in data["runtime_packages"].items():
         for artifact_info in receipt["artifacts"]:
             verify_artifact(root, artifact_info)
-        if route in {"r", "octave"}:
+        if route in {"r", "octave", "rust_linked"}:
             # Spectral shims may link the portable build while Python loads
             # analysis-all. Each actual dependency must match the candidate revision.
             dependency = verify_artifact(root, receipt["native_dependency"])
+            if (
+                route == "rust_linked"
+                and receipt["native_dependency"]["sha256"] != data["native"]["sha256"]
+            ):
+                raise ValueError(
+                    "Linked Rust loads a different dedicated native library"
+                )
             if native_revision.encode() not in dependency.read_bytes():
                 raise ValueError(f"{route} loads a different dedicated native revision")
 
@@ -273,13 +303,27 @@ def verify_dedicated_bindings(
             )
     if seen != planned.keys() or data["receipts"].keys() != set(planned.values()):
         raise ValueError("Missing dedicated binding test receipts")
-    for receipt in data["receipts"].values():
-        verify_artifact(root, receipt["log"])
+    for name, receipt in data["receipts"].items():
+        log = verify_artifact(root, receipt["log"]).read_text(encoding="utf-8")
+        for route in RUST_ROUTES:
+            if name.startswith(f"{route}_"):
+                test = name.removeprefix(f"{route}_")
+                if not rust_test_passed(log, route, test):
+                    raise ValueError(f"Unverified Rust execution: {name}")
         verify_artifact(root, receipt["stderr"])
         if receipt["exit"] != 0:
             raise ValueError("Unsuccessful dedicated binding test")
     verify_optional_scientific_profiles(root, data, data["optional_backends"]["native"])
     return data
+
+
+def rust_test_passed(log: str, route: str, test: str) -> bool:
+    """Check that the requested test executed in a binary built for this route."""
+    return (
+        f"N4M_DEDICATED_RUNTIME {route}" in log.splitlines()
+        and re.search(rf"^test {re.escape(test)} \.\.\. ok$", log, re.MULTILINE)
+        is not None
+    )
 
 
 def main() -> int:
@@ -288,6 +332,8 @@ def main() -> int:
     parser.add_argument("--native", type=Path, required=True)
     parser.add_argument("--runtime-revision", required=True)
     parser.add_argument("--octave-package", type=Path, required=True)
+    parser.add_argument("--rust-linked", type=Path, required=True)
+    parser.add_argument("--rust-dynamic", type=Path, required=True)
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -301,6 +347,7 @@ def main() -> int:
     env = {
         **os.environ,
         "N4M_LIB_PATH": str(native),
+        "N4M_LIBRARY_PATH": str(native),
         "LD_LIBRARY_PATH": str(native.parent)
         + os.pathsep
         + os.environ.get("LD_LIBRARY_PATH", ""),
@@ -318,15 +365,6 @@ def main() -> int:
         (f"js_{name}", "js_wasm", methods, ["node", f"bindings/js/test/{name}.mjs"])
         for name, methods in JS_TESTS.items()
     ]
-    ranking = next(job for job in jobs if job[0] == "js_run_ranking")
-    jobs.append(
-        (
-            "wasm_relative_gain",
-            "wasm_c_abi",
-            ("model_selection.relative_gain",),
-            ranking[3],
-        )
-    )
     jobs.extend(
         (
             f"python_{method}",
@@ -354,6 +392,29 @@ def main() -> int:
                 ["Rscript", str(DRIVERS / "spectral_encoding.R")],
             ),
             (
+                "r_relative_gain",
+                "r",
+                (RELATIVE_GAIN,),
+                [
+                    "Rscript",
+                    "--vanilla",
+                    "-e",
+                    'library(n4m); testthat::test_file("bindings/r/n4m/tests/testthat/test-relative-gain.R", stop_on_failure = TRUE)',
+                ],
+            ),
+            (
+                "octave_relative_gain",
+                "octave",
+                (RELATIVE_GAIN,),
+                [
+                    "octave-cli",
+                    "--quiet",
+                    "--norc",
+                    "--eval",
+                    "addpath('bindings/matlab/test'); test_relative_gain",
+                ],
+            ),
+            (
                 "octave_spectral",
                 "octave",
                 (SPECTRAL,),
@@ -366,6 +427,17 @@ def main() -> int:
                 ],
             ),
         ]
+    )
+    rust_binaries = {route: getattr(args, route).resolve() for route in RUST_ROUTES}
+    jobs.extend(
+        (
+            f"{route}_{test}",
+            route,
+            (method,),
+            [str(binary), "--exact", test, "--nocapture"],
+        )
+        for route, binary in rust_binaries.items()
+        for method, test in RUST_TESTS.items()
     )
     symbols_json = json.dumps(list(OPTIONAL_BACKENDS.values()))
     enabled_wasm = json.loads(
@@ -407,26 +479,32 @@ def main() -> int:
             env,
         )
     )
-    octave_mex = Path(
-        capture(
-            [
-                "octave-cli",
-                "--quiet",
-                "--norc",
-                "--eval",
-                "printf('%s', which('n4m.n4m_spectral_mex'));",
-            ],
-            env,
+    octave_mex = [
+        Path(
+            capture(
+                [
+                    "octave-cli",
+                    "--quiet",
+                    "--norc",
+                    "--eval",
+                    f"printf('%s', which('n4m.{name}'));",
+                ],
+                env,
+            )
         )
-    )
+        for name in ("n4m_spectral_mex", "n4m_relative_gain_mex")
+    ]
+    octave_dependencies = [linked_library(out, path, env) for path in octave_mex]
+    if len({item["sha256"] for item in octave_dependencies}) != 1:
+        raise ValueError("Octave dedicated shims link different native libraries")
     runtime_packages = {
         "r": {
             "artifacts": [artifact(out, r_dll)],
             "native_dependency": linked_library(out, r_dll, env),
         },
         "octave": {
-            "artifacts": [artifact(out, octave_mex)],
-            "native_dependency": linked_library(out, octave_mex, env),
+            "artifacts": [artifact(out, path) for path in octave_mex],
+            "native_dependency": octave_dependencies[0],
         },
         "js_wasm": {
             "artifacts": [
@@ -435,6 +513,11 @@ def main() -> int:
             ],
         },
     }
+    for route, binary in rust_binaries.items():
+        runtime_packages[route] = {"artifacts": [artifact(out, binary)]}
+    runtime_packages["rust_linked"]["native_dependency"] = linked_library(
+        out, rust_binaries["rust_linked"], env
+    )
     rows, receipts = [], {}
     for name, route, methods, command in jobs:
         receipt, stdout = run_route(out, name, command, env)
@@ -450,6 +533,10 @@ def main() -> int:
             if status == "pass" and not enabled:
                 status = "backend_not_compiled"
             if route == "python" and " skipped" in stdout:
+                status = "incomplete_test_execution"
+            if route in RUST_ROUTES and not rust_test_passed(
+                stdout, route, RUST_TESTS[method]
+            ):
                 status = "incomplete_test_execution"
             rows.append(
                 {"method_id": method, "route": route, "status": status, "test": name}

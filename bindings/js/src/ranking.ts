@@ -127,3 +127,64 @@ export function rank(scores: Matrix, present: Uint8Array, options: RankingOption
         view.free();
     }
 }
+export interface RelativeGainResult {
+    n: number;
+    mean_gain: number | null;
+    sample_sd: number | null;
+    pooled_gain: number | null;
+    standard_error: number | null;
+    tau_squared: number | null;
+    q: number | null;
+    i_squared: number | null;
+}
+
+/** Summarize paired positive losses. Optional variances are sampling
+ * variances of the relative effects, including paired covariance. Random
+ * effects inference requires independent study effects. */
+export function pairedRelativeGain(
+    baseline: Float64Array,
+    candidate: Float64Array,
+    present: Uint8Array,
+    variances?: Float64Array,
+): RelativeGainResult {
+    const n = baseline.length;
+    if (!(baseline instanceof Float64Array) || !(candidate instanceof Float64Array) ||
+        !(present instanceof Uint8Array) || !n || n > Math.floor(0x7fffffff / 8) ||
+        candidate.length !== n || present.length !== n ||
+        (variances !== undefined && (!(variances instanceof Float64Array) || variances.length !== n))) {
+        throw new Error("losses, presence mask and optional variances must have matching nonempty lengths");
+    }
+    const m = getModule();
+    const allocations: number[] = [];
+    const alloc = (bytes: number): number => {
+        const ptr = m._malloc(bytes);
+        if (!ptr) throw new Error("relative gain allocation failed");
+        allocations.push(ptr);
+        return ptr;
+    };
+    try {
+        const a = alloc(n * 8), b = alloc(n * 8), mask = alloc(n);
+        const variance = variances === undefined ? 0 : alloc(n * 8);
+        const out = alloc(8 * 8);
+        m.HEAPF64.set(baseline, a / 8);
+        m.HEAPF64.set(candidate, b / 8);
+        m.HEAPU8.set(present, mask);
+        if (variances !== undefined) m.HEAPF64.set(variances, variance / 8);
+        checkStatus(m.ccall("n4m_ranking_relative_gain_v1", "number",
+            ["number", "number", "number", "number", "i64", "number", "i64"],
+            [a, b, mask, variance, BigInt(n), out, 8n]) as number);
+        const values = m.HEAPF64, i = out / 8;
+        return {
+            n: values[i]!,
+            mean_gain: nullable(values[i + 1]!),
+            sample_sd: nullable(values[i + 2]!),
+            pooled_gain: nullable(values[i + 3]!),
+            standard_error: nullable(values[i + 4]!),
+            tau_squared: nullable(values[i + 5]!),
+            q: nullable(values[i + 6]!),
+            i_squared: nullable(values[i + 7]!),
+        };
+    } finally {
+        allocations.forEach(ptr => m._free(ptr));
+    }
+}

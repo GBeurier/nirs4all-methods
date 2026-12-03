@@ -93,6 +93,11 @@ struct MethodResultRaw {
 }
 
 #[repr(C)]
+struct SpectralEncoderRaw {
+    _private: [u8; 0],
+}
+
+#[repr(C)]
 #[derive(Clone, Copy)]
 struct MatrixView {
     data: *mut c_void,
@@ -272,6 +277,42 @@ const _: () = assert!(mem::offset_of!(RolePipelineStepInfoV1Raw, n_features_in) 
 #[cfg(all(feature = "linked", not(feature = "dynamic")))]
 #[link(name = "n4m")]
 extern "C" {
+    fn n4m_decomposition_spectral_create(
+        kind: i32,
+        width: i32,
+        rank: i32,
+        overlap: f64,
+        standardize: i32,
+        snv: i32,
+        iterations: i32,
+        tolerance: f64,
+        out: *mut *mut SpectralEncoderRaw,
+    ) -> i32;
+    fn n4m_decomposition_spectral_destroy(handle: *mut SpectralEncoderRaw);
+    fn n4m_decomposition_spectral_fit(handle: *mut SpectralEncoderRaw, x: MatrixView) -> i32;
+    fn n4m_decomposition_spectral_output_cols(
+        handle: *const SpectralEncoderRaw,
+        out: *mut i64,
+    ) -> i32;
+    fn n4m_decomposition_spectral_transform(
+        handle: *const SpectralEncoderRaw,
+        x: MatrixView,
+        out: MatrixView,
+    ) -> i32;
+    fn n4m_decomposition_spectral_export_affine(
+        handle: *const SpectralEncoderRaw,
+        operator: MatrixView,
+        offset: MatrixView,
+    ) -> i32;
+    fn n4m_ranking_relative_gain_v1(
+        baseline: *const f64,
+        candidate: *const f64,
+        present: *const u8,
+        variances: *const f64,
+        n: i64,
+        output: *mut f64,
+        output_size: i64,
+    ) -> i32;
     fn n4m_get_abi_version_major() -> u32;
     fn n4m_get_abi_version_minor() -> u32;
     fn n4m_get_abi_version_patch() -> u32;
@@ -1037,7 +1078,9 @@ c_enum!(Metric { Rmse=0, Mse=1, Mae=2, R2=3, Accuracy=16, BalancedAccuracy=17, F
 c_enum!(Liar { None=0, Min=1, Mean=2, Max=3 });
 c_enum!(TrialStatus { Running=0, Completed=1, Pruned=2, Failed=3, Cancelled=4 });
 
+pub mod decomposition;
 pub mod multimodal;
+pub mod ranking;
 pub mod roles;
 pub use multimodal::MultimodalPipeline;
 
