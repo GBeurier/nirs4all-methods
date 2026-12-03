@@ -25,7 +25,7 @@ from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data.dataset import SpectroDataset
 from threadpoolctl import threadpool_limits
 
-from benchmarks.cross_binding import live_preflight_cases
+from benchmarks.cross_binding import live_preflight_cases, sdk_diagnostic_profiles
 from benchmarks.cross_binding.diagnostics_live_evidence import (
     INTEGER_FIELDS,
     PINS,
@@ -65,13 +65,16 @@ ROLES = {
 }
 
 
-def tensor(value) -> dict:
+def tensor(value, *, input_data: bool = False) -> dict:
     array = np.asarray(value)
     flat = array.ravel().tolist()
     if array.dtype.kind == "f":
-        if np.isinf(array).any():
+        if not input_data and np.isinf(array).any():
             raise ValueError("Infinite diagnostic array")
-        flat = [value if np.isfinite(value) else None for value in flat]
+        flat = [
+            None if np.isnan(value) else str(value) if np.isinf(value) else value
+            for value in flat
+        ]
     return {"dtype": array.dtype.name, "shape": list(array.shape), "values": flat}
 
 
@@ -92,13 +95,15 @@ def archived_inputs(label: str, entry: str, inputs: dict) -> dict:
                 "sample_ids": [
                     f"{label}-{role}-{i + 1}" for i in range(len(inputs[x_name]))
                 ],
-                "x": tensor(inputs[x_name]),
-                **({"y": tensor(inputs[y_name])} if y_name else {}),
+                "x": tensor(inputs[x_name], input_data=True),
+                **({"y": tensor(inputs[y_name], input_data=True)} if y_name else {}),
             }
             for role, (x_name, y_name) in roles.items()
         },
         "auxiliary": {
-            key: tensor(value) for key, value in inputs.items() if key not in primary
+            key: tensor(value, input_data=True)
+            for key, value in inputs.items()
+            if key not in primary
         },
     }
 
@@ -258,7 +263,22 @@ def independent(entry: str, label: str, data: dict, params: dict) -> dict:
     raise ValueError(f"Unknown independent diagnostic scenario {entry}/{label}")
 
 
-def routes(label: str, entry: str, params: dict) -> list[dict]:
+def archive_parameters(value, *, decode: bool = False):
+    """Keep 64-bit category labels exact through Core's JavaScript reader."""
+    if isinstance(value, dict):
+        if decode and value.keys() == {"integer_decimal"}:
+            return int(value["integer_decimal"])
+        return {
+            key: archive_parameters(item, decode=decode) for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [archive_parameters(item, decode=decode) for item in value]
+    if type(value) is int and abs(value) >= 2**53 and not decode:
+        return {"integer_decimal": str(value)}
+    return value
+
+
+def routes(label: str, entry: str, params: dict, reference: str) -> list[dict]:
     return recipe_alternatives(
         {
             "language": "Python",
@@ -275,14 +295,14 @@ def routes(label: str, entry: str, params: dict) -> list[dict]:
                 "implementation": {
                     "operator": NODE,
                     "implementation": implementation,
-                    "parameters": params,
+                    "parameters": archive_parameters(params),
                     "entry": entry,
                     "label": label,
                 },
             }
             for role, implementation in (
                 ("binding", BINDING),
-                ("reference", declaration(entry)[3]),
+                ("reference", reference),
             )
         ],
     )
@@ -302,8 +322,10 @@ class DiagnosticController(OperatorController):
 
     def execute(self, step_info, dataset, context, runtime_context, **kwargs):
         config = step_info.original_step[NODE]
-        node, auxiliary, contract = config["node"], config["auxiliary"], config["data"]
-        entry, label, params = node["entry"], node["label"], node["parameters"]
+        node = json.loads(config["node"])
+        auxiliary, contract = config["auxiliary"], config["data"]
+        entry, label = node["entry"], node["label"]
+        params = archive_parameters(node["parameters"], decode=True)
         arrays = {key: decode_tensor(value) for key, value in auxiliary.items()}
         for role, (x_name, y_name) in primary_roles(entry).items():
             partition = "train" if role == "fit" else "test"
@@ -328,24 +350,45 @@ class DiagnosticController(OperatorController):
                     arrays[name], decode_tensor(stored), err_msg=name
                 )
         implementation = node["implementation"]
-        if implementation == BINDING:
-            output = binding(entry, arrays, params)
-        elif implementation == declaration(entry)[3]:
-            output = independent(entry, label, arrays, params)
+        extra = {}
+        integer_fields = INTEGER_FIELDS
+        if entry in REF_GENERATORS:
+            if implementation == BINDING:
+                output = binding(entry, arrays, params)
+            elif implementation == declaration(entry)[3]:
+                output = independent(entry, label, arrays, params)
+            else:
+                raise ValueError(
+                    f"Unsupported diagnostic implementation {implementation}"
+                )
         else:
-            raise ValueError(f"Unsupported diagnostic implementation {implementation}")
+            profile = sdk_diagnostic_profiles.profiles()[entry, label]
+            if params != profile.parameters or implementation not in {
+                BINDING,
+                profile.implementation,
+            }:
+                raise ValueError(
+                    f"{entry}/{label}: archived diagnostic parameters or implementation differ"
+                )
+            output = sdk_diagnostic_profiles.evaluate(
+                profile, arrays, implementation != BINDING
+            )
+            integer_fields = sdk_diagnostic_profiles.INTEGER_FIELDS
+            extra["comparison_tolerance"] = profile.tolerance
+        fields = {}
+        for key, value in output.items():
+            array = np.asarray(value, dtype=np.float64)
+            if key in integer_fields:
+                integers = array.astype(np.int64)
+                np.testing.assert_array_equal(array, integers, err_msg=key)
+                array = integers
+            fields[key] = tensor(array)
         type(self).captured = {
             "name": "diagnostic",
             "kind": "diagnostic_fields",
             "operation": entry,
-            "fields": {
-                key: tensor(
-                    np.asarray(
-                        value, dtype=np.int64 if key in INTEGER_FIELDS else np.float64
-                    )
-                )
-                for key, value in output.items()
-            },
+            "fields": fields,
+            **extra,
         }
         return context, None
 
@@ -366,7 +409,11 @@ def sdk_run(inputs: dict, recipe: dict) -> tuple[dict, dict, float]:
         raw = decode_tensor(block["x"])
         x = raw.reshape(len(raw), -1)
         partition = "train" if role == "fit" else "test"
-        dataset.add_samples(x, indexes={"partition": partition}, header_unit="index")
+        dataset.add_samples(
+            np.where(np.isinf(x), 0, x),
+            indexes={"partition": partition},
+            header_unit="index",
+        )
         # A target is required by the SDK even for operations without a target input.
         y = (
             decode_tensor(block["y"])
@@ -376,14 +423,20 @@ def sdk_run(inputs: dict, recipe: dict) -> tuple[dict, dict, float]:
         dataset.add_targets(y)
         # SpectroDataset stores ordinary feature values in binary32. Preserve
         # qualification precision in sample-aligned SDK metadata.
-        row_x = [json.dumps(tensor(row)["values"], allow_nan=False) for row in x]
-        row_y = [json.dumps(tensor(row)["values"], allow_nan=False) for row in y]
+        row_x = [
+            json.dumps(tensor(row, input_data=True)["values"], allow_nan=False)
+            for row in x
+        ]
+        row_y = [
+            json.dumps(tensor(row, input_data=True)["values"], allow_nan=False)
+            for row in y
+        ]
         metadata = np.column_stack((block["sample_ids"], row_x, row_y))
         dataset.add_metadata(
             metadata, ["sample_id", "qualification_x", "qualification_y"]
         )
     config = {
-        "node": node,
+        "node": json.dumps(node, allow_nan=False),
         "auxiliary": inputs["auxiliary"],
         "data": {role: inputs[role] for role in roles},
     }
@@ -442,19 +495,46 @@ def runtime() -> dict:
     }
 
 
-def collect_all(out: Path, core_sdk: Path, node: str, selected: set[str]) -> int:
+def suite_cases(suite: str, selected: set[str]):
+    if suite == "extended":
+        for (entry, label), item in sdk_diagnostic_profiles.profiles().items():
+            if not selected or entry in selected:
+                yield (
+                    label,
+                    entry,
+                    entry,
+                    item.inputs,
+                    item.parameters,
+                    item.implementation,
+                    {name: PINS[name] for name in item.packages},
+                )
+    else:
+        for label, entry, arrays, params, _ in cases():
+            # The public Python pca function selects the resolved ABI entry.
+            if entry != "pca" and (not selected or entry in selected):
+                method, _, _, reference, *_ = declaration(entry)
+                yield label, entry, method, arrays, params, reference, versions(entry)
+
+
+def collect_all(
+    out: Path, core_sdk: Path, node: str, selected: set[str], suite: str
+) -> int:
     out.mkdir(parents=True, exist_ok=False)
     base_runtime = runtime()
     grouped = defaultdict(list)
-    for label, entry, arrays, params, _ in cases():
-        # The public Python pca function selects the resolved ABI entry.
-        if entry == "pca" or selected and entry not in selected:
-            continue
-        method = declaration(entry)[0]
-        identifier = f"{entry}-{label}"
+    for (
+        label,
+        entry,
+        method,
+        arrays,
+        params,
+        reference,
+        reference_versions,
+    ) in suite_cases(suite, selected):
+        identifier = f"{entry.rsplit('.', 1)[-1]}-{label}"
         inputs = archived_inputs(identifier, entry, arrays)
         runs = []
-        for route in routes(label, entry, params):
+        for route in routes(label, entry, params, reference):
             output, engine, elapsed = sdk_run(inputs, route["recipe"])
             runs.append(
                 {
@@ -465,7 +545,7 @@ def collect_all(out: Path, core_sdk: Path, node: str, selected: set[str]) -> int
                         **base_runtime,
                         "route": engine,
                         "elapsed_ms": elapsed,
-                        "reference_versions": versions(entry),
+                        "reference_versions": reference_versions,
                         "timing_scope": "One nirs4all.run call through the registered diagnostic controller",
                     },
                 }
@@ -497,7 +577,7 @@ def collect_all(out: Path, core_sdk: Path, node: str, selected: set[str]) -> int
             "python_sdk_engine": "legacy",
             "archive": "Core V1 qualification receipt replayed via the installed Python SDK extension",
             "unsupported": []
-            if selected and "pca" not in selected
+            if suite != "initial" or selected and "pca" not in selected
             else [
                 {
                     "method": "diagnostics.preflight_qualification",
@@ -545,10 +625,16 @@ def main() -> int:
     operation.add_argument("--replay", type=Path, action="append")
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
-    parser.add_argument(
-        "--entry", action="append", choices=sorted(REF_GENERATORS), default=[]
-    )
+    parser.add_argument("--entry", action="append", default=[])
+    parser.add_argument("--suite", choices=["initial", "extended"], default="initial")
     args = parser.parse_args()
+    available = (
+        set(REF_GENERATORS)
+        if args.suite == "initial"
+        else {entry for entry, _ in sdk_diagnostic_profiles.profiles()}
+    )
+    if set(args.entry) - available:
+        parser.error(f"Unknown operation selection in the {args.suite} suite")
     installed = {key: importlib.metadata.version(key) for key in PINS}
     if installed != PINS:
         parser.error(f"Pinned references differ: {installed}")
@@ -561,7 +647,9 @@ def main() -> int:
                 )
             )
             return 0
-        return collect_all(args.out, args.core_sdk, args.node, set(args.entry))
+        return collect_all(
+            args.out, args.core_sdk, args.node, set(args.entry), args.suite
+        )
 
 
 if __name__ == "__main__":

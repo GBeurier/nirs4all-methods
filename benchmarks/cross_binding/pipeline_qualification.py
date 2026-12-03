@@ -131,9 +131,38 @@ def compare_diagnostic_outputs(left: dict, right: dict) -> list[dict]:
         for name, field in actual.items()
     ):
         raise ValueError("Compared diagnostics have different field types or dimensions")
+    tolerance = left.get("comparison_tolerance")
+    if tolerance != right.get("comparison_tolerance"):
+        raise ValueError("Compared diagnostics have different tolerances")
+    if tolerance is None:
+        edges = compare(left["operation"], actual, reference)
+    else:
+        import numpy as np
+
+        default = {key: tolerance[key] for key in ("atol", "rtol")}
+        overrides = tolerance.get("field_overrides", {})
+        if set(overrides) - actual.keys():
+            raise ValueError("Unknown field in diagnostic tolerance override")
+        edges = []
+        for field in sorted(actual):
+            a, b = actual[field], reference[field]
+            exact = a.dtype.kind in "biu"
+            thresholds = {"atol": 0.0, "rtol": 0.0} if exact else overrides.get(field, default)
+            if set(thresholds) != {"atol", "rtol"} or any(
+                not math.isfinite(value) or value < 0 for value in thresholds.values()
+            ):
+                raise ValueError("Invalid diagnostic tolerance")
+            present = np.isfinite(a) & np.isfinite(b)
+            delta = np.abs(a[present] - b[present]).max(initial=0)
+            passed = (np.array_equal(a, b) if exact
+                      else np.allclose(a, b, equal_nan=True, **thresholds))
+            edges.append({
+                "metric": "elementwise_allclose", "field": field, **thresholds,
+                "max_absolute_error": float(delta), "status": "pass" if passed else "divergence",
+            })
     return [
         {**edge, "left": "python_sdk_binding", "right": "python_sdk_independent_reference"}
-        for edge in compare(left["operation"], actual, reference)
+        for edge in edges
     ]
 
 
