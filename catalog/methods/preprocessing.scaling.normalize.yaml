@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scoped_independent_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 linear algebra norms and column extrema."
+      scenario: "Two training shapes with held-out rows outside the fitted ranges, default column L2 normalization and explicit [0, 1] and [-3, 6] ranges."
+      output: "Whole held-out arrays evaluated with training norms or training extrema, with extrapolation."
+      metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_normalize_numpy"
 bench:
   bench_id: "preprocessing.scaling.normalize"
   registry_entry: null

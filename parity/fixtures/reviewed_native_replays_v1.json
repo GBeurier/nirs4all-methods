@@ -207,42 +207,6 @@
       "generator": "10",
       "max_absolute_reproduction_error": 0.0
     },
-    "preprocessing.scaling.baseline": {
-      "fixture_sha256": "71c77c27675a5fd242b77b2e974322cf8907c6d722467d558ffb0d839bb517c6",
-      "regenerated_sha256": "a1c8b6c514b3fb3319e0fdc127fa0d4b4ef975290588e246c93f78a6d70dd427",
-      "generator": "3",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.scaling.normalize": {
-      "fixture_sha256": "084ab62bcef9fb8c0e39d5aa787b45eb39eb90cfd346331c20e27a4cb82c1cd4",
-      "regenerated_sha256": "c97bc7470657d61da637c0211ecf7a80c8340ab1bf130e153d287900fba05281",
-      "generator": "2",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.scaling.simple_scale": {
-      "fixture_sha256": "fc407b10253e713034a26278bb04f8d65337cd17eaf8b72f80aecff200cc66c8",
-      "regenerated_sha256": "6fe36508a759984fb8271a19c3de40d043f9303479897ef4966bc11a174db089",
-      "generator": "2",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.scatter.area_normalization": {
-      "fixture_sha256": "0f1ace894acf6e9ec944ea3aaf4113a3ab2189f6757bc1ccca112907c9ccf4e5",
-      "regenerated_sha256": "1c3f15ca467769c74efca2404df57050f5518c5842284ac79c9306e93c5a05cc",
-      "generator": "2",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.scatter.emsc": {
-      "fixture_sha256": "cc1da3035eaf3adc61c0f901a55b42c3640a7142c999eff97c2619d771bede78",
-      "regenerated_sha256": "6c707f1c45b27dbcc4fb848ce7bff0ddf4931736cb58c138278228b70fae3fbd",
-      "generator": "3",
-      "max_absolute_reproduction_error": 0.0
-    },
-    "preprocessing.scatter.msc": {
-      "fixture_sha256": "17140e47f5f09b194dd5f68e740094c43d3499842ee0f6a1f98ac401898022c4",
-      "regenerated_sha256": "b566c22cbd08db97e7ac7a8e716420b066a52c8b5cdc6beed7cbef6e664dfa44",
-      "generator": "3",
-      "max_absolute_reproduction_error": 0.0
-    },
     "preprocessing.wavelets.haar": {
       "fixture_sha256": "35c13ad9ee1b8f8dfb72e4a658a8caa8495c8b80a2648b98d8f9e0373fc41f7f",
       "regenerated_sha256": "cd27d16f706fa86ea22ab3a8fe3bfb515c01fd5f6cbed5c4e698d9c1ea69aad8",

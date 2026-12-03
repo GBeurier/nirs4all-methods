@@ -475,3 +475,76 @@ def test_gaussian_filter_scipy(filter_spectra, sigma, order, mode, truncate):
     }
     expected = gaussian_filter1d(filter_spectra, axis=1, **params)
     _check(roles.Gaussian(**params).fit_transform(filter_spectra), expected)
+
+
+def test_baseline_center_numpy(heldout):
+    train, x = heldout
+    model = roles.BaselineCenter().fit(train)
+    expected = x - train.mean(axis=0)
+    _check(model.transform(x), expected)
+    _check(model.transform(x + 5.0), expected + 5.0)
+
+
+@pytest.mark.parametrize("bounds", [(-1.0, 1.0), (0.0, 1.0), (-3.0, 6.0)])
+def test_normalize_numpy(heldout, bounds):
+    train, x = heldout
+    if bounds == (-1.0, 1.0):
+        expected = x / np.linalg.norm(train, axis=0)
+    else:
+        lo, hi = bounds
+        expected = lo + (hi - lo) * (x - train.min(axis=0)) / np.ptp(train, axis=0)
+    model = roles.Normalize(feature_min=bounds[0], feature_max=bounds[1]).fit(train)
+    _check(model.transform(x), expected)
+
+
+def test_simple_scale_numpy(heldout):
+    train, x = heldout
+    expected = (x - train.min(axis=0)) / np.ptp(train, axis=0)
+    model = roles.SimpleScale().fit(train)
+    _check(model.transform(x), expected)
+
+
+@pytest.mark.parametrize("method", ["sum", "abs_sum", "trapz"])
+def test_area_normalization_scipy_numpy(heldout, method):
+    from scipy.integrate import trapezoid
+
+    train, x = heldout
+    cancellation = np.zeros(x.shape[1])
+    cancellation[1:3] = [1.0, -1.0]
+    x = np.vstack((x, np.zeros(x.shape[1]), cancellation))
+    if method == "trapz":
+        areas = trapezoid(x, axis=1)
+    else:
+        areas = (np.abs(x) if method == "abs_sum" else x).sum(axis=1)
+    expected = x / np.where(np.abs(areas) < 1e-10, 1.0, areas)[:, None]
+    _check(roles.AreaNormalization(method=method).fit(train).transform(x), expected)
+
+
+def test_msc_scipy_numpy(heldout):
+    from scipy.linalg import lstsq
+
+    train, x = heldout
+    reference = train.mean(axis=0)
+    design = np.column_stack((np.ones(reference.size), reference))
+    x = np.array([0.6, 1.25, 2.4, -0.8])[:, None] * reference + 0.05 * x
+    x += np.array([2.0, -1.0, 3.0, 0.0])[:, None]
+    offset, slope = lstsq(design, x.T, lapack_driver="gelsd")[0]
+    expected = (x - offset[:, None]) / slope[:, None]
+    _check(roles.MSC().fit(train).transform(x), expected)
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+def test_emsc_scipy_numpy(heldout, degree):
+    from scipy.linalg import lstsq
+
+    train, x = heldout
+    reference = train.mean(axis=0)
+    wavelengths = np.arange(reference.size, dtype=np.float64)
+    drift = np.polynomial.polynomial.polyvander(wavelengths, degree)[:, 1:]
+    design = np.column_stack((reference, drift))
+    slope = np.array([0.6, 1.25, 2.4, -0.8])
+    drift_weights = np.outer(np.arange(1, 5), (0.2 / wavelengths[-1]) ** np.arange(1, degree + 1))
+    x = slope[:, None] * reference + drift_weights @ drift.T + 0.05 * x
+    fitted = lstsq(design, x.T, lapack_driver="gelsd")[0]
+    expected = (x - (drift @ fitted[1:]).T) / fitted[0][:, None]
+    _check(roles.EMSC(degree=degree).fit(train).transform(x), expected)

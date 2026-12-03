@@ -28,6 +28,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scoped_independent_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 training mean and SciPy 1.11.4 LAPACK SVD least squares (gelsd) with intercept."
+      scenario: "Two widths and distinct spectra with positive and negative multiplicative effects, additive offsets and residual structure."
+      output: "Whole held-out spectra after subtracting their fitted offsets and dividing by fitted slopes against the training mean reference."
+      metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_msc_scipy_numpy"
 bench:
   bench_id: "preprocessing.scatter.msc"
   registry_entry: null

@@ -27,6 +27,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scoped_independent_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 polynomial Vandermonde design and SciPy 1.11.4 LAPACK SVD least squares (gelsd)."
+      scenario: "Two widths, polynomial degrees 1 through 3, training mean reference, and distinct held-out spectra with known drift, positive and negative scales, and residual structure."
+      output: "Whole held-out spectra with fitted drift removed and multiplication inverted, using polynomial powers 1 through degree on the zero-based unit grid."
+      metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_emsc_scipy_numpy"
 bench:
   bench_id: "preprocessing.scatter.emsc"
   registry_entry: null

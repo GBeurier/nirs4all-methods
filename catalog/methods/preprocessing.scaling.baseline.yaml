@@ -25,6 +25,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scoped_independent_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 column means and broadcasting."
+      scenario: "Two training matrix shapes with separate held-out rows and a uniform shift applied only to the held-out rows."
+      output: "Column-centered held-out arrays in the original order, using fixed training means."
+      metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_baseline_center_numpy"
 bench:
   bench_id: "preprocessing.scaling.baseline"
   registry_entry: null

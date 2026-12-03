@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "scoped_independent_reference_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 column minima and peak-to-peak ranges."
+      scenario: "Two training matrix shapes and distinct held-out rows beyond training extrema."
+      output: "Whole held-out arrays scaled to the training column intervals without clipping."
+      metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_simple_scale_numpy"
 bench:
   bench_id: "preprocessing.scaling.simple_scale"
   registry_entry: null
