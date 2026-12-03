@@ -275,6 +275,24 @@ def test_validation_inventory_keeps_status_separate_from_method_type(tmp_path):
     assert index["test.failed"]["category"] == "Reproducible reference"
 
 
+def test_validation_matrix_keeps_native_and_sdk_provenance_separate():
+    from comparison_inventory import validation_inventory
+
+    method = {"name": "PLS", "id": "test.pls", "family": "models",
+              "validation": {"category": "reproducible_reference", "status": "pending", "reason": "R missing"},
+              "scenarios": [{"id": "native", "label": "Native test", "reference": {"name": "pls"},
+                             "native": {"referenceCheck": "fail"}}],
+              "pipelineScenarios": [{"native": {"referenceCheck": "pass"}}]}
+    report = {"binding_checks": [{"route": "python", "operation": None, "status": "pass", "verified": True}],
+              "missing_bindings": ["r"]}
+    groups = validation_inventory({"methods": [method]}, {method["id"]: report})
+    cells = groups[1]["rows"][0]["cells"]
+    assert cells["reference"]["state"] == "fail"
+    assert cells["n4a"]["state"] == "pass"
+    assert cells["python"]["state"] == "pass"
+    assert cells["r"]["state"] == "pending"
+
+
 def test_catalog_status_refuses_a_stale_receipt_from_the_same_source(tmp_path, monkeypatch):
     import hashlib
     import json

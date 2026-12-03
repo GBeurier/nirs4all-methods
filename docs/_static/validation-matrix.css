@@ -1,0 +1,37 @@
+.n4-validation { max-width: 1080px; }
+.n4-validation-totals, .n4-validation-controls, .n4-validation-legend {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px;
+}
+.n4-validation-totals { margin: 10px 0; }
+.n4-validation-totals > span, .n4-validation-download {
+  padding: 4px 8px; border: 1px solid #d5e0e5; border-radius: 6px; background: #fff;
+}
+.n4-validation-totals > a, .n4-validation-download { font-size: 12px; }
+.n4-validation-failures { margin: 5px 0 10px; }
+.n4-validation-failures summary { color: #962e3d; cursor: pointer; font-weight: 650; }
+.n4-validation-controls { margin-top: 12px; color: #475569; font-size: 12px; }
+.n4-validation-controls label { display: flex; align-items: center; gap: 5px; }
+.n4-validation-controls :is(input, select) { padding: 5px 7px; border: 1px solid #ccd9df; border-radius: 5px; background: white; color: #173549; }
+.n4-validation-legend { gap: 5px; }
+.n4-validation #validation-count { color: #526977; font-size: 12px; margin: 7px 0 4px; }
+.n4-validation-scroll { max-height: 73vh; overflow: auto; border: 1px solid #d5e0e5; border-radius: 8px; background: white; }
+.n4-validation-matrix { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 580px; font-size: 12px; }
+.n4-validation-matrix th, .n4-validation-matrix td { padding: 5px 7px; text-align: center; border-bottom: 1px solid #edf2f4; }
+.n4-validation-matrix thead { position: sticky; top: 0; z-index: 3; background: #eaf3f3; color: #173d48; }
+.n4-validation-matrix thead th { font-size: 11px; }
+.n4-validation-matrix abbr { cursor: help; text-decoration-color: #9fb5bd; }
+.n4-validation-matrix th:first-child { text-align: left; position: sticky; left: 0; }
+.n4-validation-matrix thead th:first-child { background: #eaf3f3; z-index: 1; }
+.n4-validation-matrix tbody tr th[scope="row"] { z-index: 1; background: white; line-height: 1.15; }
+.n4-validation-matrix tbody tr:hover :is(th, td) { background: #f3f8f8; }
+.n4-validation-matrix .n4-validation-group th { background: #f0f5f6; color: #315763; }
+.n4-validation-matrix th a { text-decoration: none; }
+.n4-validation-matrix th a:hover { text-decoration: underline; }
+.n4-validation-matrix th small { display: block; color: #64748b; font-size: 10px; font-weight: 400; }
+.n4-validation-matrix .n4-validation-group small { display: inline; margin-left: 4px; }
+.n4-validation-led { display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1px solid #cbd5e1; border-radius: 50%; color: #526977; font: 700 10px/1 system-ui; }
+.n4-validation-led.is-pass { background: #d3eee3; border-color: #a4d5c7; color: #08695b; }
+.n4-validation-led.is-fail { background: #fae0e4; border-color: #efb4b8; color: #a2293c; }
+.n4-validation-led.is-caveat { background: #f8ead2; border-color: #eac08b; color: #825110; }
+.n4-validation-led.is-na { border-color: transparent; }
+@media (max-width: 600px) { .n4-validation-scroll { max-height: 67vh; } }

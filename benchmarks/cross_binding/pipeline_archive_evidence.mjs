@@ -38,7 +38,7 @@ export async function readEvidence(openN4aContainer, bytes) {
   }
 }
 
-export function compare(ids, values, evidence, tolerance) {
+export function predictionValues(ids, evidence) {
   const outputs = evidence.result.outputs;
   requireEvidence(outputs.length === 1 && outputs[0].name === "prediction",
     "The replay profile requires one prediction output.");
@@ -47,11 +47,18 @@ export function compare(ids, values, evidence, tolerance) {
   requireEvidence(byId.size === ids.length && byId.size === output.sample_ids.length
     && output.values.length === output.sample_ids.length,
   "Stored prediction identities do not match the held-out input.");
-  let maxAbsoluteDifference = 0;
-  ids.forEach((id, index) => {
+  return ids.map(id => {
     const value = byId.get(id);
-    requireEvidence(Number.isFinite(value) && Number.isFinite(values[index]),
-      `Missing or invalid prediction for ${id}.`);
+    requireEvidence(Number.isFinite(value), `Missing or invalid prediction for ${id}.`);
+    return value;
+  });
+}
+
+export function compare(ids, values, evidence, tolerance) {
+  const expected = predictionValues(ids, evidence);
+  let maxAbsoluteDifference = 0;
+  expected.forEach((value, index) => {
+    requireEvidence(Number.isFinite(values[index]), `Missing or invalid prediction for ${ids[index]}.`);
     maxAbsoluteDifference = Math.max(maxAbsoluteDifference, Math.abs(values[index] - value));
   });
   return { maxAbsoluteDifference, passed: maxAbsoluteDifference <= tolerance };

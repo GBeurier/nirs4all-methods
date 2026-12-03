@@ -23,7 +23,7 @@ from comparison_data import (
 )
 from comparison_families import add_family_evidence
 from comparison_hardware import add_thread_scaling, attach_hardware, timing_hardware
-from comparison_inventory import validation_inventory, write_validation_csv
+from comparison_inventory import VALIDATION_ROUTES, validation_inventory, write_validation_csv
 from comparison_pipeline import configure_pipeline_preview, stage_pipeline_preview
 from comparison_registry import (
     MB_PLS_RECEIPT,
@@ -191,10 +191,10 @@ def _render_documentation_tables(renderer, scenarios):
         )
     program = """
         import {readFileSync} from "node:fs";
-        const {renderMethodTable} = await import(process.argv[1]);
+        const {renderComparisonSummary} = await import(process.argv[1]);
         const methods = JSON.parse(readFileSync(0, "utf8"));
-        process.stdout.write(JSON.stringify(methods.map(method => renderMethodTable(
-            method.scenarios, "documentation", "delta",
+        process.stdout.write(JSON.stringify(methods.map(method => renderComparisonSummary(
+            method.scenarios,
             method.validation?.category === "nonreplayable_reference"
         ))));
     """
@@ -252,7 +252,13 @@ def _install_method_evidence(app, views, protocols, renderer):
                 blocks.append(f'<p><a href="../{html.escape(replay, quote=True)}">Replay nirs4all comparisons</a></p>')
             table = tables.get((key, method["id"]))
             if table:
-                blocks.append(_raw_html(table))
+                ident = html.escape(method["id"], quote=True)
+                payload = json.dumps(method, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
+                blocks.append(_raw_html(
+                    f'<div data-comparison-summary="{ident}">{table}'
+                    f'<script type="application/json">{payload}</script></div>'
+                    f'<p><a href="{link}">Full details →</a></p>'
+                ))
         method_ids = dict.fromkeys(method["id"] for _, _, method in by_page[docname])
         blocks.extend(["### Parity test protocols", ""])
         for method_id in method_ids:
@@ -375,11 +381,13 @@ def configure_comparison(app, docs):
     labels = {"predict": "Current validation results", "catalog": "Method catalog"}
     app.config.html_context["comparison_sets"] = [(key, labels[key]) for key in views]
     app.config.html_context["comparison_primary_file"] = next(iter(views.values()))["source"]
-    inventory = validation_inventory(views.get("predict", {"methods": []}))
+    reports = companions.get("catalog-execution-v1.json", ({}, None))[0].get("methods", {})
+    inventory = validation_inventory(views.get("predict", {"methods": []}), reports)
     if any(group["rows"] for group in inventory):
         app.config.html_context["validation_inventory"] = inventory
+        app.config.html_context["validation_routes"] = VALIDATION_ROUTES
     package = Path(os.environ.get("N4M_UI_PACKAGE_DIR") or docs / "_build/ui/node_modules/nirs4all-ui")
-    renderer = package / "dist/methodComparison/documentationTable.js"
+    renderer = package / "dist/methodComparison/comparisonSummaryTable.js"
     # Recorded evidence, source injection and the table layout affect output.
     digest = hashlib.sha256(json.dumps((views, protocols), sort_keys=True, ensure_ascii=True).encode())
     digest.update(Path(__file__).read_bytes())
@@ -387,6 +395,7 @@ def configure_comparison(app, docs):
         digest.update(renderer.read_bytes())
     app.add_config_value("methods_evidence_digest", digest.hexdigest(), "env")
     app.add_css_file("comparison-ui/methodEvidence.css")
+    app.add_js_file("method-summary.js", loading_method="defer")
     _install_method_evidence(app, views, protocols, renderer)
 
     def publish(_, exception):

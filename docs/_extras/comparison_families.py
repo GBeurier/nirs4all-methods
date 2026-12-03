@@ -76,7 +76,7 @@ def _replay(cell):
         product = comparison.get("output", "adjusted probabilities")
         operation = operands.get(comparison["left"], {})
         row = {
-            "name": f"Methods Python · {product}", "language": "Python",
+            "name": f"Methods Python · {product}", "implementationName": "Methods Python", "language": "Python",
             "version": operation.get("library_version") or operation.get("version"),
             "status": comparison["status"],
             "referenceCheck": check_outcome(comparison["status"]),
@@ -147,7 +147,7 @@ def _witness_scenarios(cell, method):
         for metric in result["metrics"]:
             status = "divergence" if metric["value"] > metric["tolerance"] else "pass"
             row = {
-                "name": f"{native_label} · {metric['name']}",
+                "name": f"{native_label} · {metric['name']}", "implementationName": native_label,
                 "language": "C++" if native_probe else "Python",
                 "executionRoute": result.get("route"),
                 "implementationType": "binding", "primaryBinding": True, "status": status,

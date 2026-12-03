@@ -1,11 +1,7 @@
 const host = document.querySelector("#pipeline-replay");
 const root = new URL(host.dataset.root, document.baseURI);
-const controls = document.querySelector("#pipeline-controls");
-const select = document.querySelector("#pipeline-scenario");
-const button = document.querySelector("#pipeline-run");
-const status = document.querySelector("#pipeline-status");
-const results = document.querySelector("#pipeline-results");
-const archives = document.querySelector("#pipeline-archives");
+const target = document.querySelector("#pipeline-controls");
+const feedback = document.querySelector("#pipeline-status");
 const method = new URLSearchParams(location.search).get("method");
 
 async function fetchFile(path) {
@@ -16,61 +12,146 @@ async function fetchFile(path) {
   return response;
 }
 
+function observedValues(partition) {
+  if (partition.y === undefined) return undefined;
+  if (!Array.isArray(partition.y) || partition.y.length !== partition.sample_ids.length || !partition.y.every(Number.isFinite)) {
+    throw new Error("Expected one finite observed value per evaluation sample.");
+  }
+  return partition.y;
+}
+
+function diagnostics(label, partition, predictions, references, comparisons) {
+  const actual = observedValues(partition);
+  const observations = partition.sample_ids.map((id, index) => ({
+    id, observed: actual?.[index], prediction: predictions[index], reference: references?.[index],
+    residual: actual && actual[index] - predictions[index],
+    referenceResidual: actual && references && actual[index] - references[index],
+    residualDifference: actual && references && references[index] - predictions[index],
+  }));
+  const rmse = values => values && actual && Math.sqrt(actual.reduce((sum, y, i) => sum + (y - values[i]) ** 2 / actual.length, 0));
+  const score = rmse(predictions);
+  const referenceScore = rmse(references);
+  return { label, observations, rmse: score, referenceRmse: referenceScore, comparisons,
+    rmseDifference: score === undefined || referenceScore === undefined ? undefined : score - referenceScore };
+}
+
+async function start(entry) {
+  let selected = entry.cases[0].id;
+  let status = "Loading archived pipeline runs…";
+  let busy = true;
+  let archive, local, result, ui;
+  const scenarios = entry.cases.map(({ id, label }) => ({ id, label }));
+  let runtime;
+  const sdk = () => runtime ??= Promise.all([
+    import(new URL("runtime/core/src/index.js", root)), import(new URL("runtime/methods/index.js", root)),
+    import(new URL("sdk_pipeline_prediction.mjs", root)), import(new URL("pipeline_archive_evidence.mjs", root)),
+  ]);
+  const render = () => {
+    const scenario = entry.cases.find(item => item.id === selected);
+    const props = { scenarios, selected, status, busy, canRun: !!archive, result, sourceName: local?.name,
+      archives: [["WASM archive", scenario.native], ["Reference archive", scenario.reference]].map(([label, path]) => ({ label, href: new URL(path, root).href })),
+      onSelect: load, onRun: run, onDataset: setDataset, onDownloadDataset: downloadDataset };
+    if (ui) ui.update(props);
+    else ui = window.Nirs4allUIBrowser.mountPipelineReplay(target, props);
+  };
+
+  async function load(id) {
+    selected = id;
+    busy = true;
+    archive = local = result = undefined;
+    status = "Loading archived pipeline runs…";
+    render();
+    try {
+      const [{ openN4aContainer }, , , evidence] = await sdk();
+      const scenario = entry.cases.find(item => item.id === id);
+      const [saved, reference] = await Promise.all([scenario.native, scenario.reference].map(async path =>
+        evidence.readEvidence(openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
+      evidence.requireEvidence(saved.run.method === method && saved.run.scenario === id,
+        "The stored run does not belong to this method and dataset.");
+      evidence.verifyReference(saved, reference);
+      const partition = saved.dataset.evaluate;
+      const values = evidence.predictionValues(partition.sample_ids, saved);
+      const referenceValues = evidence.predictionValues(partition.sample_ids, reference);
+      archive = { saved, reference, referenceValues, scenario };
+      const check = evidence.compare(partition.sample_ids, values, reference, scenario.tolerance);
+      result = diagnostics("Archived predictions", partition, values, referenceValues, [
+        { label: "Max |Δ prediction| vs reference", difference: check.maxAbsoluteDifference, passed: check.passed },
+      ]);
+      status = "Ready to replay the saved pipeline.";
+    } catch (error) {
+      status = `Cannot load comparison runs. ${error.message}`;
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  async function setDataset(file) {
+    busy = true;
+    status = "Reading local dataset…";
+    render();
+    try {
+      const dataset = JSON.parse(await file.text());
+      if (!dataset?.fit || !dataset?.evaluate || !Array.isArray(dataset.evaluate.sample_ids)) {
+        throw new Error("Use the input template with fit and evaluate partitions.");
+      }
+      observedValues(dataset.evaluate);
+      local = { dataset, name: file.name };
+      result = undefined;
+      status = "Ready to fit and predict with local data.";
+    } catch (error) {
+      status = `Cannot read the local dataset. ${error.message}`;
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  function downloadDataset() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(archive.saved.dataset, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${selected}-inputs.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function run() {
+    busy = true;
+    status = "Executing the saved pipeline…";
+    render();
+    try {
+      const [{ N4mRolePipeline }, methods, { sdkPredictions }, evidence] = await sdk();
+      const { saved, reference, referenceValues, scenario } = archive;
+      const dataset = local?.dataset ?? saved.dataset;
+      const partition = dataset.evaluate;
+      const predictions = await sdkPredictions(N4mRolePipeline, methods, saved.recipe, dataset);
+      const comparisons = local ? undefined : [["Saved WASM run", saved], ["Independent reference", reference]].map(([label, record]) => {
+        const check = evidence.compare(partition.sample_ids, predictions, record, scenario.tolerance);
+        return { label: `Max |Δ| vs ${label}`, difference: check.maxAbsoluteDifference, passed: check.passed };
+      });
+      result = diagnostics(local ? "Local dataset predictions" : "Replayed predictions", partition, predictions,
+        local ? undefined : referenceValues, comparisons);
+      status = `${partition.sample_ids.length} held-out predictions · n4m ${methods.version()}${local ? "" : ` · tolerance ${scenario.tolerance}`}.`;
+    } catch (error) {
+      status = `Replay failed. ${error.message}`;
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  feedback.hidden = true;
+  await load(selected);
+}
+
 try {
   const catalog = await (await fetchFile("index.json")).json();
   const entry = Object.hasOwn(catalog, method) && catalog[method];
   document.querySelector("#pipeline-method").textContent = entry?.name ?? method ?? "";
-  if (!entry?.cases?.length) {
-    status.textContent = "No executable SDK comparison is available for this method.";
-  } else {
-    for (const [index, scenario] of entry.cases.entries()) select.add(new Option(scenario.label, index));
-    function showArchives() {
-      const { native, reference } = entry.cases[Number(select.value)];
-      archives.replaceChildren();
-      for (const [label, path] of [["WASM archive", native], ["Reference archive", reference]]) {
-        const anchor = document.createElement("a");
-        anchor.href = new URL(path, root);
-        anchor.textContent = label;
-        anchor.download = "";
-        archives.append(anchor, " ");
-      }
-      results.replaceChildren();
-      status.textContent = "Ready to replay.";
-    }
-    controls.hidden = false;
-    select.addEventListener("change", showArchives);
-    showArchives();
-    button.addEventListener("click", async () => {
-      button.disabled = select.disabled = true;
-      results.replaceChildren();
-      status.textContent = "Executing the saved pipeline…";
-      try {
-        const [{ openN4aContainer, N4mRolePipeline }, methods, { sdkPredictions }, evidence] = await Promise.all([
-          import(new URL("runtime/core/src/index.js", root)), import(new URL("runtime/methods/index.js", root)),
-          import(new URL("sdk_pipeline_prediction.mjs", root)), import(new URL("pipeline_archive_evidence.mjs", root)),
-        ]);
-        const scenario = entry.cases[Number(select.value)];
-        const [saved, reference] = await Promise.all([scenario.native, scenario.reference].map(async path =>
-          evidence.readEvidence(openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
-        evidence.requireEvidence(saved.run.method === method && saved.run.scenario === scenario.id,
-          "The stored run does not belong to this method and scenario.");
-        evidence.verifyReference(saved, reference);
-        const predictions = await sdkPredictions(N4mRolePipeline, methods, saved.recipe, saved.dataset);
-        const ids = saved.dataset.evaluate.sample_ids;
-        for (const [label, archived] of [["Saved WASM run", saved], ["Independent reference", reference]]) {
-          const outcome = evidence.compare(ids, predictions, archived, scenario.tolerance);
-          const li = document.createElement("li");
-          li.textContent = `${label} · Δ ${outcome.maxAbsoluteDifference.toExponential(2)} · ${outcome.passed ? "within tolerance" : "outside tolerance"}`;
-          results.append(li);
-        }
-        status.textContent = `${ids.length} held-out predictions · n4m ${methods.version()} · tolerance ${scenario.tolerance}.`;
-      } catch (error) {
-        status.textContent = `Replay failed. ${error.message}`;
-      } finally {
-        button.disabled = select.disabled = false;
-      }
-    });
-  }
+  if (entry?.cases?.length) await start(entry);
+  else feedback.textContent = "No executable SDK comparison is available for this method.";
 } catch (error) {
-  status.textContent = `Cannot load comparison runs. ${error.message}`;
+  feedback.hidden = false;
+  feedback.textContent = `Cannot load comparison runs. ${error.message}`;
 }

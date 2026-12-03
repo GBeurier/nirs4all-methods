@@ -104,8 +104,12 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             card = page.locator('[data-algo="models.pls.pls_regression"]')
             reference = card.locator(".n4mc-reference-name")
             symbol = cell["operands"]["sklearn"]["predict_symbol"]
-            assert symbol in reference.get_attribute("title")
             assert symbol.split("(", 1)[0].split(".")[-1] in reference.inner_text()
+            assert "models.pls.pls_regression" in card.get_by_role("heading").inner_text()
+            assert card.locator(".n4mc-card-type").inner_text() == "pls regression"
+            card.get_by_label("How this reference was tested").click()
+            assert symbol in card.locator(".n4mc-reference-help > div").inner_text()
+            card.get_by_label("How this reference was tested").click()
             assert "Δ" in card.locator(".n4mc-reference-delta").inner_text()
             assert " ms" not in card.inner_text()
             assert card.locator(".n4mc-card-checks .n4mc-parity-ref").count() > 5
@@ -119,9 +123,15 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             sdk_tab.press("ArrowUp")
             card.get_by_role("button", name="Quick view for").click()
             popup = page.get_by_role("dialog")
-            table = popup.get_by_role("table", name="All parity comparisons")
+            summary = popup.get_by_role("table", name="Comparison summary")
+            assert summary.is_visible() and popup.get_by_role("table").count() == 1
+            selected = popup.locator(f'option[data-scenario="{cell["scenario"]["id"]}"]').get_attribute("value")
+            popup.get_by_label("Scope", exact=True).select_option(selected)
+            native_summary = summary.locator('[data-implementation="libn4m"]').first
+            assert native_summary.locator(f'span[title^="Mean {value} "]').count() == 1
+            popup.get_by_role("button", name="Full details").click()
+            table = page.get_by_role("table", name="All parity comparisons")
             assert table.is_visible()
-            assert popup.get_by_label("Comparison scenario").count() == 0
             assert table.locator("tbody[data-scenario]").count() > 1
             case = table.locator(f'tbody[data-scenario="{cell["scenario"]["id"]}"]')
             native = case.locator(".role-native")
@@ -144,9 +154,11 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             assert page.get_by_role("link", name="Replay nirs4all comparisons").get_attribute("href") == (
                 "../pipeline-replay.html?method=models.pls.pls_regression"
             )
-            document_table = page.get_by_role("table", name="All parity comparisons")
+            document_table = page.get_by_role("table", name="Comparison summary")
             assert document_table.is_visible()
-            assert document_table.locator("tbody[data-scenario]").count() > 1
+            page.get_by_label("Scope", exact=True).select_option(selected)
+            assert document_table.locator('[data-implementation="libn4m"]').first.locator(f'span[title^="Mean {value} "]').count() == 1
+            assert page.get_by_role("link", name="Full details").is_visible()
             protocols = page.locator("#parity-test-protocols")
             prediction = protocols.locator("details").filter(has=page.locator("summary", has_text="Held-out prediction")).first
             prediction.locator("summary").first.click()
@@ -156,14 +168,6 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             assert str(cell["scenario"]["seed"]) in scenario.inner_text()
             assert "rmse_rel" in scenario.inner_text()
             assert prediction.get_by_role("link", name="Run record (JSON)").get_attribute("href") == "../_static/predict-evidence-v1.json"
-            assert f"{value:.5g}" in document_table.inner_text()
-            if show_time:
-                _assert_measured_timing(
-                    document_table.locator(f'tbody[data-scenario="{cell["scenario"]["id"]}"] .role-native'),
-                    left["timing"]["value"],
-                )
-            else:
-                assert " ms" not in document_table.locator(f'tbody[data-scenario="{cell["scenario"]["id"]}"] .role-native').inner_text()
         finally:
             browser.close()
 
@@ -192,7 +196,11 @@ def test_catalog_validation_filters_and_complete_list(published):
             else:
                 page.get_by_text("No methods match", exact=True).wait_for()
             page.get_by_role("link", name="Validation results").click()
-            page.get_by_role("heading", name=f"Failed validation ({len(failures)})").wait_for()
-            assert page.locator("tbody tr").count() == len(classified)
+            matrix = page.get_by_role("table", name="Method validation matrix")
+            matrix.wait_for()
+            assert matrix.locator("tr[data-status]").count() == len(classified)
+            assert matrix.get_by_role("columnheader", name="n4a", exact=True).is_visible()
+            page.locator("#validation-status").select_option("failed")
+            assert matrix.locator("tr[data-status]:visible").count() == len(failures)
         finally:
             browser.close()

@@ -3,9 +3,10 @@
 Each receipt identifies a method, operation, scenario, operand, and comparison.
 The evidence bundle contains the exact numerical inputs and outputs in
 SHA-256-addressed NumPy arrays. A recorded scope identifies a fit output, an
-independent held-out prediction, a replay of a frozen external output, or a
-native invariant. The registry sweep reports fit outputs. Predictive RMSE and
-its held-out sample/target counts appear in the separate prediction receipt.
+independent held-out prediction or a native invariant. External launchers
+execute during Native qualification. The registry sweep reports fit outputs.
+Predictive RMSE and its held-out sample/target counts appear in the separate
+prediction receipt.
 
 ## SDK pipeline qualification
 
@@ -96,6 +97,13 @@ This replay command covers single-output SDK prediction. The pilot also
 exercises spectral axes and detailed transform outputs through the Python
 SDK. Model-free transform replay in the DAG SDK and adapters for the rest
 of the catalog still need qualification.
+
+When a documentation build includes the relevant browser receipts, open the
+method's n4a view to inspect its predictions, residuals and RMSE. The replay
+page can refit the saved JavaScript recipe on the test data or a local JSON
+input with separate fit and evaluation partitions. A local upload produces
+measurements on that input. Archived reference comparisons pair results from
+the same saved dataset by evaluation sample ID.
 
 ## Reproduce the verifications
 

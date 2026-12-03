@@ -49,7 +49,7 @@ def add_binding_evidence(view, receipt):
             runtime = versions[cell["route"]]
             operation = OPERATIONS.get(cell["operation"], "Procedure unavailable")
             result = cell["status"]
-            row = {"name": f"{name} · {operation}", "language": language,
+            row = {"name": f"{name} · {operation}", "implementationName": name, "language": language,
                    "version": runtime.get("package_version") or runtime.get("native_version"),
                    "status": result, "implementationType": "binding",
                    "nativeCheck": {"pass": "pass", "failure": "fail"}.get(result, "unavailable")}
