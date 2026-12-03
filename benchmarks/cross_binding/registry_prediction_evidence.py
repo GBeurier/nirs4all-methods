@@ -10,9 +10,10 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmarks.cross_binding.qualify_predict import REFERENCE_VERSIONS
+from benchmarks.cross_binding.qualify_predict import REFERENCE_VERSIONS, REPO, digest
 from benchmarks.cross_binding.qualify_registry_predictions import (
     ARTIFACT,
+    EXTENDED_R_PINS,
     PROFILE,
     PROFILE_IDS,
     R_PINS,
@@ -38,6 +39,27 @@ REFERENCE_PINS = {
     "pls+MASS": {"pls": R_PINS["pls"], "MASS": R_PINS["mass"]},
     "kernlab+pls": {"kernlab": R_PINS["kernlab"], "pls": R_PINS["pls"]},
     "ropls": {"ropls": R_PINS["ropls"]},
+    "r_base": {"R": EXTENDED_R_PINS["base"]},
+    "diplslib": {"diPLSlib": "2.5.0", **REFERENCE_VERSIONS},
+    "spls": {"spls": EXTENDED_R_PINS["spls"]},
+    "libpls": {
+        "libPLS": "1.95",
+        "Octave": "10.3.0",
+        "ecr_sha256": digest((REPO / "bindings/octave/libPLS_1.95/ecr.m").read_bytes()),
+    },
+    "numpy_tensor": {"numpy": REFERENCE_VERSIONS["numpy"]},
+    "numpy_rosa": {"numpy": REFERENCE_VERSIONS["numpy"]},
+    "numpy_o2pls": {"numpy": REFERENCE_VERSIONS["numpy"]},
+    "numpy_splsda": {
+        "numpy": REFERENCE_VERSIONS["numpy"],
+        "adapter": "chun_keles_splsda 1.0",
+    },
+    "plsrglm": {"plsRglm": EXTENDED_R_PINS["plsrglm"]},
+    "pls_survival": {
+        "R": EXTENDED_R_PINS["base"],
+        "pls": R_PINS["pls"],
+        **{key: EXTENDED_R_PINS[key] for key in ("survival", "quadprog")},
+    },
 }
 
 
@@ -92,7 +114,13 @@ def replay_case(
     actual, expected = (
         read_output(directory, operand["output"]) for operand in (native, reference)
     )
-    width = 1 if case.labels is None else len(np.unique(case.labels))
+    width = 1
+    if case.role == "transform":
+        width = case.target_domain.shape[1]
+    elif case.role in {"predict_proba", "decision_function"}:
+        width = len(np.unique(case.labels))
+    elif case.method == "models.multiblock.o2pls":
+        width = case.target.shape[1]
     if any(
         array.shape != (len(case.evaluate), width) or not np.isfinite(array).all()
         for array in (actual, expected)
@@ -130,6 +158,19 @@ def replay_case(
     ):
         raise ValueError("missing exact wrong-width refusal receipt")
 
+    if case.role == "transform" and case.target_domain is not None:
+        pairing = row["unequal_calibration_rows_refusal"]
+        saved = read_output(directory, scenario["inputs"]["target_domain"])
+        if (
+            pairing["status"] != "pass"
+            or pairing["returncode"] != 1
+            or not pairing["reason"].startswith("n4m_estimator_fit returned status 3:")
+            or not np.array_equal(
+                read_output(directory, pairing["target_domain"]), saved[:-1]
+            )
+        ):
+            raise ValueError("missing unequal calibration rows refusal")
+
 
 def verify(
     directory: Path,
@@ -160,7 +201,10 @@ def verify(
             raise ValueError(
                 "receipt source or portable build does not match the candidate"
             )
-        expected = {case_id(case): case for case in cases()}
+        extended = data.get("extended_models", False)
+        if not isinstance(extended, bool):
+            raise TypeError("invalid extended-model qualification profile")
+        expected = {case_id(case): case for case in cases(extended)}
         rows = data["cells"]
         if Counter(row["scenario"]["id"] for row in rows) != Counter(expected.keys()):
             raise ValueError("missing, duplicate or unrecognized estimator scenario ID")

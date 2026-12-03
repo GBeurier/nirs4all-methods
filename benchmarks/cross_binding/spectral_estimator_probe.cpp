@@ -456,6 +456,9 @@ Operation operation_for(const std::string& role) {
     if (role == "predict_proba") {
         return {N4M_CAP_PREDICT_PROBA, n4m_estimator_predict_proba, "n4m_estimator_predict_proba"};
     }
+    if (role == "predict_labels") {
+        return {N4M_CAP_PREDICT_LABELS, nullptr, "n4m_estimator_predict_labels"};
+    }
     if (role == "selected_indices") {
         return {N4M_CAP_SELECTED_INDICES, nullptr, "n4m_estimator_selected_indices"};
     }
@@ -559,6 +562,12 @@ void run(const char* method_id, int threads, const std::string& role) {
     const auto fold_ids = role == "selected_indices"
                               ? read_vector<int64_t>(read<std::size_t>())
                               : std::vector<int64_t>{};
+    const auto feature_groups = role == "predict"
+                                    ? read_vector<int64_t>(read<std::size_t>())
+                                    : std::vector<int64_t>{};
+    const auto block_sizes = role == "predict"
+                                 ? read_vector<int64_t>(read<std::size_t>())
+                                 : std::vector<int64_t>{};
     check(n4m_params_validate(context.get(), params.get()), "n4m_params_validate", context.get());
 
     auto train_view = train.view();
@@ -574,6 +583,10 @@ void run(const char* method_id, int threads, const std::string& role) {
     fit.n_labels = static_cast<int64_t>(labels.size());
     fit.sample_weight = sample_weights.empty() ? nullptr : sample_weights.data();
     fit.n_sample_weight = static_cast<int64_t>(sample_weights.size());
+    fit.feature_groups = feature_groups.empty() ? nullptr : feature_groups.data();
+    fit.n_feature_groups = static_cast<int64_t>(feature_groups.size());
+    fit.block_sizes = block_sizes.empty() ? nullptr : block_sizes.data();
+    fit.n_blocks = static_cast<int64_t>(block_sizes.size());
     fit.axis = axis.empty() ? nullptr : axis.data();
     fit.n_axis = static_cast<int64_t>(axis.size());
     fit.fold_ids = fold_ids.empty() ? nullptr : fold_ids.data();
@@ -611,6 +624,14 @@ void run(const char* method_id, int threads, const std::string& role) {
         raw_estimator, n4m_estimator_destroy);
     check(n4m_estimator_fit(context.get(), estimator.get(), &fit), "n4m_estimator_fit",
           context.get());
+    if (role == "predict_labels") {
+        std::vector<int64_t> output(matrix_size(evaluation.rows, 1));
+        check(n4m_estimator_predict_labels(context.get(), estimator.get(), &eval_view,
+                                          output.data(), evaluation.rows),
+              operation.symbol, context.get());
+        write_result({evaluation.rows, 1, {output.begin(), output.end()}}, started);
+        return;
+    }
     if (role == "selected_indices") {
         write_selection(estimator.get(), train.cols, started);
         return;

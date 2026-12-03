@@ -46,6 +46,14 @@ the outputs, the comparison tolerance, and the wrong-width C ABI refusal.
 The JSON receipt identifies the loaded library and probe by SHA-256. The
 runner exits with status 1 when a cell fails its comparison or refusal check.
 
+Pass `--extended-models` to include paired direct standardization and
+piecewise direct standardization, domain-invariant PLS, and the declared
+specialized prediction profiles. This option also requires diPLSlib 2.5.0,
+Octave 10.3.0 with the repository's libPLS 1.95 reference code, and R 4.3.3
+with `spls` 2.3-2, `plsRglm` 1.7.0, `survival` 3.8-3 and `quadprog` 1.5-8.
+The DS and PDS cases record the paired calibration spectra, independent
+queries and unequal-calibration-row refusals.
+
 ## Registry feature-selection profiles
 
 Use the same Linux build and an R environment with `pls` 2.8-5. The campaign

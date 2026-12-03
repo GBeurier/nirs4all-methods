@@ -111,6 +111,8 @@ def probe_transform(
     labels: np.ndarray | None = None,
     sample_weights: np.ndarray | None = None,
     fold_ids: np.ndarray | None = None,
+    feature_groups: np.ndarray | None = None,
+    block_sizes: np.ndarray | None = None,
 ) -> tuple[np.ndarray | tuple[np.ndarray, np.ndarray], float]:
     """Return native outputs and elapsed milliseconds measured inside the process."""
     axis_values = () if axis is None else axis
@@ -130,6 +132,10 @@ def probe_transform(
         else:
             tokens = [_scalar(value)]
         lines.append(" ".join([name, *tokens]))
+    if role != "predict" and (feature_groups is not None or block_sizes is not None):
+        raise UnsupportedProfile(
+            "The probe accepts feature groups and blocks for prediction"
+        )
     command = [str(probe), method]
     if role != "transform":
         if threads is None:
@@ -141,6 +147,8 @@ def probe_transform(
             raise UnsupportedProfile(
                 "The probe accepts fold IDs for selected-index profiles"
             )
+        if role == "predict":
+            fit_vectors = (*fit_vectors, feature_groups, block_sizes)
         for values in fit_vectors:
             encoded = [] if values is None else list(map(_scalar, values))
             lines.append(" ".join([str(len(encoded)), *encoded]))
