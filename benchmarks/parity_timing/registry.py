@@ -77,6 +77,7 @@ def _r_package_versions() -> dict[str, str]:
         result = subprocess.run(
             [RSCRIPT, "--vanilla", "-e",
              "pkgs <- installed.packages(); "
+             "pkgs <- pkgs[!duplicated(pkgs[, 'Package']), , drop=FALSE]; "
              "cat(paste(pkgs[, 'Package'], pkgs[, 'Version'], sep='\t'), sep='\n')"],
             capture_output=True, text=True, env=R_ENV, timeout=60, check=True,
         )
@@ -5011,7 +5012,7 @@ class _CarsEnplsReference(_MaskReferenceAdapter):
     variables by `enpls.fs` importance and take the top-k."""
 
     library_name = "enpls"
-    library_version = "6.1"
+    library_version = "6.1.1"
     language = "R"
     notes = ("R `enpls::enpls.fs(method='mc')` is the closest installable "
              "approximation of CARS — Monte-Carlo subsampling + "
@@ -5575,7 +5576,7 @@ class _OplsRoplsReference(RAdapter):
     factory returns None when ropls is missing."""
 
     library_name = "ropls"
-    library_version = "Bioc"
+    library_version = "1.34.0"
     notes = ("Bioconductor `ropls::opls` — OPLS reference. Permutations "
              "and plotting are disabled in benchmark timing; ropls still "
              "requires crossvalI >= 1 for a finite Q2 path.")
@@ -5614,7 +5615,7 @@ class _PlsRglmReference(RAdapter):
     """
 
     library_name = "plsRglm"
-    library_version = "1.5.1"
+    library_version = "1.7.0"
     notes = ("R `plsRglm::plsRglm` (Bastien, Vinzi & Tenenhaus 2005) "
              "with the `pls-glm-gaussian` / `pls-glm-poisson` family. "
              "The native n4m kernel implements the same algorithm "
@@ -5975,7 +5976,7 @@ class _RobustPlsChemometricsReference(RAdapter):
     different weight function; tolerance loosened."""
 
     library_name = "chemometrics"
-    library_version = "0.7.x"
+    library_version = "1.4.4"
     notes = ("R `chemometrics::prm` (Partial Robust M-regression). pls4all "
              "uses Huber IRLS over weighted SIMPLS; this is an M-estimator "
              "variant from the same family. Predictions diverge by O(0.5).")
@@ -6358,7 +6359,7 @@ class _MissingAwareSoftImputeReference(RAdapter):
     parity vs pls4all's NIPALS-style missing imputation (Nelson 1996)."""
 
     library_name = "softImpute"
-    library_version = "1.4-1"
+    library_version = "1.4-3"
     notes = ("R `softImpute::softImpute` followed by `pls::plsr` on the "
              "completed (X, Y). Different imputation algorithm than "
              "Nelson 1996 NIPALS-missing; same goal.")
@@ -6393,7 +6394,7 @@ class _CpplsRReference(RAdapter):
     CPPLS now matches bit-for-bit."""
 
     library_name = "pls"
-    library_version = "2.9.0"
+    library_version = "2.8.5"
     notes = ("R `pls::cppls` Canonical Powered PLS (Indahl, Liland & "
              "Næs 2009); default lower=upper=0.5 reduces to NIPALS PLS1 "
              "with X-only deflation for q=1.")
@@ -7995,7 +7996,7 @@ class _RandomizationPermuteReference(RAdapter):
     of permuted-Y coefficient magnitudes."""
 
     library_name = "pls+stats"
-    library_version = "R 4.3.3"
+    library_version = "2.8.5+4.3.3"
     notes = ("Base R: SIMPLS coefficients vs permuted-Y null distribution. "
              "Selects features with empirical p-value < alpha. Same idea "
              "as pls4all's randomization_test selector.")

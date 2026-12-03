@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import tempfile
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import numpy as np
@@ -353,6 +354,28 @@ def _time_r_reference_batched(reference, method, params, csv_dir, n: int,
         return stats, parity_preds
 
 
+def _reported_version(reference, r_packages: dict[str, str]) -> str:
+    """Capture installed library versions across registry adapter families."""
+    library = reference.library_name
+    if reference.language == "R":
+        packages = library.lower().split("+")
+        return "+".join(r_packages.get(package, "MISSING") for package in packages)
+    if reference.language != "python":
+        return reference.library_version
+    if library in {"auswahl", "OnPLS"}:
+        # These sources may be loaded directly, without wheel metadata.
+        return _safe_version(library)
+    if library in {"chun_keles_spls", "chun_keles_splsda", "iriv_numpy_port",
+                   "scars_numpy_port", "stone-brooks-1990-py"}:
+        return reference.library_version
+    distribution = "scikit-learn" if library == "scikit-learn BaggingRegressor" else library
+    try:
+        return version(distribution)
+    except PackageNotFoundError:
+        return "MISSING"
+
+
+
 def main():
     algo, csv_dir, n, p, nc, runs, seed_base, pred_path = parse_args()
     ref_id = os.environ.get("BENCH_REFERENCE_ID", "")
@@ -398,17 +421,12 @@ def main():
         stats, last_preds = batched
     from benchmarks.parity_timing.registry import R_PACKAGE_VERSIONS, _resolve_octave
 
-    reference_version = reference.library_version
-    if ref_id in {"python_scikit_learn", "python_scikit_learn_baggingregressor"}:
-        reference_version = _safe_version("sklearn")
-    elif reference.language == "R":
-        reference_version = R_PACKAGE_VERSIONS.get(reference.library_name.lower(), reference_version)
     versions = collect_versions(
         "Python" if reference.language == "python" else reference.language,
         numpy=_safe_version("numpy"),
         reference_id=ref_id,
         reference_library=reference.library_name,
-        reference_version=reference_version,
+        reference_version=_reported_version(reference, R_PACKAGE_VERSIONS),
     )
     if reference.language == "R" and R_PACKAGE_VERSIONS.get("base"):
         versions["language"] = f"R {R_PACKAGE_VERSIONS['base']}"

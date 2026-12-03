@@ -150,7 +150,7 @@
         "quality": "strict",
         "role": "enpls",
         "tolerance": 0.0,
-        "version": "6.1"
+        "version": "6.1.1"
       },
       "ref.r_pls": {
         "comparison": "exact_mask",
@@ -196,7 +196,7 @@
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,
-        "version": "2.9.0"
+        "version": "2.8.5"
       }
     },
     "di_pls": {
@@ -572,7 +572,7 @@
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,
-        "version": "1.4-1"
+        "version": "1.4-3"
       }
     },
     "n_pls": {
@@ -654,7 +654,7 @@
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,
-        "version": "Bioc"
+        "version": "1.34.0"
       }
     },
     "pcr": {
@@ -801,7 +801,7 @@
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-06,
-        "version": "1.5.1"
+        "version": "1.7.0"
       }
     },
     "pls_lda": {
@@ -999,7 +999,7 @@
         "quality": "strict",
         "role": "r_sample",
         "tolerance": 0.0,
-        "version": "R 4.3.3"
+        "version": "2.8.5+4.3.3"
       }
     },
     "recursive_pls": {
@@ -1069,7 +1069,7 @@
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,
-        "version": "0.7.x"
+        "version": "1.4.4"
       }
     },
     "rosa": {

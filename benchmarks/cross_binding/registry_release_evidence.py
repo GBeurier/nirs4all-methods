@@ -119,6 +119,76 @@ def _inputs(root: Path, row: dict, case: Case | None) -> None:
             )
 
 
+def _version_key(version: object, language: str) -> str | None:
+    if not isinstance(version, str):
+        return None
+    if language == "r":
+        version = version.removeprefix("R ").replace("-", ".")
+        return version if re.fullmatch(r"\d+(?:\.\d+)+(?:\+\d+(?:\.\d+)+)*", version) else None
+    return version if re.fullmatch(r"\d+\.\d+(?:\.\d+)*(?:\.post\d+)?", version) else None
+
+
+def _reference_operand(operand: dict, name: str, declared: dict) -> None:
+    """Check measured identity and package versions against reviewed metadata."""
+    library = declared["library"]
+    language = declared["language"].casefold()
+    versions = operand.get("versions", {})
+    if (
+        operand.get("status") != "measured"
+        or operand.get("kind") != "external"
+        or operand.get("backend") != name
+        or not operand.get("output")
+        or versions.get("registry_cell") is not True
+        or str(operand.get("language", "")).casefold() != language
+    ):
+        raise ValueError("has no measured, versioned output")
+    # The standalone R drivers use a key named after their library.
+    legacy = (language == "r" and library in versions
+              and "reference_id" not in versions and "reference_library" not in versions)
+    if not legacy and (
+        versions.get("reference_id") != declared["id"]
+        or versions.get("reference_library") != library
+    ):
+        raise ValueError("has no measured identity for its declared library")
+    expected = declared.get("version")
+    generic = versions.get("reference_version")
+    package = versions.get(library)
+    if library == "numpy":
+        if expected == "in-tree":
+            expected = REFERENCE_VERSIONS["numpy"]
+        if generic == "in-tree":
+            generic = package
+    expected_key = _version_key(expected, language)
+    # Any explicitly reported package fields must agree with the lock.
+    actual = [generic] if not legacy or "reference_version" in versions else []
+    if library in versions:
+        actual.append(package)
+    if expected_key is None or not actual or any(
+        _version_key(value, language) != expected_key for value in actual
+    ):
+        raise ValueError(f"has reference version {actual!r}; expected locked version {expected!r}")
+
+    runtime = versions.get("language")
+    configured_runtime = declared.get("runtime")
+    if language == "r":
+        valid_runtime = runtime == (configured_runtime or "R 4.3.3")
+    elif language == "python":
+        valid_runtime = (
+            isinstance(runtime, str)
+            and re.fullmatch(r"Python 3\.11\.\d+", runtime) is not None
+            and versions.get("numpy") == REFERENCE_VERSIONS["numpy"]
+            and (configured_runtime is None or runtime == configured_runtime)
+        )
+    else:
+        valid_runtime = (
+            isinstance(runtime, str)
+            and re.fullmatch(r"GNU Octave \d+\.\d+\.\d+", runtime) is not None
+            and (configured_runtime is None or runtime == configured_runtime)
+        )
+    if not valid_runtime:
+        raise ValueError(f"has missing or unexpected {language} runtime: {runtime!r}")
+
+
 def _reference(row: dict, references: dict) -> None:
     method = get_method(row["method"])
     role, _ = next(iter_reference_factories(method), (None, None))
@@ -136,29 +206,10 @@ def _reference(row: dict, references: dict) -> None:
         or is_owner_reference(name, declared["library"])
     ):
         raise ValueError("canonical reference is not the declared independent source")
-    operand = row["operands"].get(name, {})
-    versions = operand.get("versions", {})
-    library = declared["library"]
-    version = versions.get("reference_version") or versions.get(library)
-    if version == "in-tree":
-        version = versions.get(library)
-    if (
-        operand.get("status") != "measured"
-        or operand.get("kind") != "external"
-        or operand.get("backend") != name
-        or not operand.get("output")
-        or versions.get("registry_cell") is not True
-        or str(operand.get("language", "")).casefold()
-        != declared["language"].casefold()
-        or versions.get("reference_id", declared["id"]) != declared["id"]
-        or versions.get("reference_library", library) != library
-        or not isinstance(version, str)
-        or not re.match(r"(?:R )?\d+\.\d+", version)
-        or (library == "scikit-learn" and version != REFERENCE_VERSIONS[library])
-    ):
-        raise ValueError(
-            "canonical reference lacks the measured output or version of its declared library"
-        )
+    try:
+        _reference_operand(row["operands"].get(name, {}), name, declared)
+    except ValueError as exc:
+        raise ValueError(f"canonical reference {exc}") from exc
 
 
 def check_reference_inventory(root: Path, row: dict, references: dict) -> None:
@@ -169,41 +220,53 @@ def check_reference_inventory(root: Path, row: dict, references: dict) -> None:
     if identities != Counter(planned.keys()):
         raise ValueError(f"missing or unexpected declared reference roles: {dict(identities)}")
     native = row.get("operands", {}).get(NATIVE, {}).get("output")
-    if not observed or native is None:
+    if not observed:
         return
-    native_output = read_output(root, native)
+    if native is None and row.get("status") != "expected_refusal":
+        raise ValueError("missing native output for the reference inventory")
+    native_output = read_output(root, native) if native else None
     method = get_method(row["method"])
     for cell in observed:
         key = cell["role"], cell["backend"]
         declaration = planned[key]
         library = declaration["library"]
+        label = f"reference role {cell['role']} ({library})"
         measured = row.get("operands", {}).get(cell["backend"], {})
-        versions = measured.get("versions", {})
-        version = versions.get("reference_version") or versions.get(library)
-        if version == "in-tree":
-            version = versions.get(library)
         if is_owner_reference(cell["backend"], library):
-            raise ValueError(f"reference role {cell['role']} ({library}) belongs to the Methods implementation family")
-        if (cell["status"] != "measured" or measured.get("status") != "measured"
-                or not measured.get("output") or versions.get("registry_cell") is not True
-                or cell.get("library") != library or measured.get("kind") != "external"
-                or str(measured.get("language", "")).casefold() != declaration["language"].casefold()
-                or versions.get("reference_library", library) != library
-                or not isinstance(version, str) or not re.match(r"(?:R )?\d+\.\d+", version)):
-            raise ValueError(f"reference role {cell['role']} ({library}) has no measured, versioned output")
+            raise ValueError(f"{label} belongs to the Methods implementation family")
+        if cell.get("status") != "measured" or cell.get("library") != library:
+            raise ValueError(f"{label} has no measured, versioned output")
+        try:
+            _reference_operand(measured, cell["backend"], declaration)
+        except ValueError as exc:
+            raise ValueError(f"{label} {exc}") from exc
         external = read_output(root, measured["output"])
+        if native_output is None:
+            continue
         if method.prediction_key == "mask":
             metric, delta = "jaccard_overlap", selection_jaccard(native_output, external)
+            within_bound = delta == 1.0
         else:
-            pair = reference_parity(native_output, external, method.rmse_rel_tol)
+            tolerance = declaration.get("tolerance")
+            if (
+                type(tolerance) not in {int, float}
+                or not math.isfinite(tolerance)
+                or tolerance < 0
+            ):
+                raise ValueError(f"{label} has no valid registered tolerance")
+            pair = reference_parity(native_output, external, tolerance)
             if pair.note:
-                raise ValueError(f"reference role {cell['role']} ({library}): {pair.note}")
+                raise ValueError(f"{label}: {pair.note}")
             metric, delta = ("rmse_abs", pair.rmse_abs) if rms(external) <= 1e-9 else ("rmse_rel", pair.rmse_rel)
+            within_bound = pair.ok
         reported = cell.get("difference", {})
         value = reported.get("value")
         if (reported.get("metric") != metric or not isinstance(value, (int, float))
                 or isinstance(value, bool) or not math.isclose(value, delta, rel_tol=1e-13, abs_tol=0.0)):
-            raise ValueError(f"reference role {cell['role']} ({library}) comparison does not replay")
+            raise ValueError(f"{label} comparison does not replay")
+        if (cell["backend"] != row.get("canonical_reference")
+                and declaration.get("comparison") != "diagnostic" and not within_bound):
+            raise ValueError(f"{label} fell outside its registered tolerance ({metric}={delta})")
 
 
 def _informational(row: dict, edge: dict) -> bool:

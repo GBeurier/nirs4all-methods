@@ -32,6 +32,13 @@ DONOR = "ref_python_scikit_learn"
 CATALOG = "models.pls.pls_regression"
 SEED = 1_234_567_890
 
+PRIMARY = {
+    "id": DONOR.removeprefix("ref_"), "role": "python", "language": "python",
+    "library": "scikit-learn", "version": REFERENCE_VERSIONS["scikit-learn"],
+    "tolerance": 1e-8,
+}
+PY_RUNTIME = {"language": "Python 3.11.14", "numpy": REFERENCE_VERSIONS["numpy"]}
+
 
 def test_reference_inventory_keeps_unavailable_roles_and_measures_secondary_directly(tmp_path):
     class Donor(ReferenceAdapter):
@@ -110,6 +117,7 @@ def registry_row(tmp_path):
                     "reference_id": DONOR.removeprefix("ref_"),
                     "reference_library": "scikit-learn",
                     "reference_version": REFERENCE_VERSIONS["scikit-learn"],
+                    **PY_RUNTIME,
                 },
                 "output": store_array(tmp_path, reference),
             },
@@ -129,8 +137,7 @@ def registry_row(tmp_path):
 
 
 def test_release_requires_all_reference_roles_and_replays_each_delta(tmp_path, registry_row):
-    primary = {"id": "python_scikit_learn", "role": "python", "language": "python",
-               "library": "scikit-learn"}
+    primary = PRIMARY
     secondary = {"id": "python_other", "role": "second", "language": "python",
                  "library": "other"}
     row = registry_row
@@ -151,6 +158,93 @@ def test_release_requires_all_reference_roles_and_replays_each_delta(tmp_path, r
         check_reference_inventory(tmp_path, row, {"primary": primary})
 
 
+def _diagnostic_operand(tmp_path, row, library, role, package_version, values, runtime):
+    identifier = "r_" + library.lower().replace("+", "_")
+    backend = f"ref_{identifier}"
+    row["operands"][backend] = {
+        "backend": backend, "kind": "external", "status": "measured", "language": "R",
+        "output": store_array(tmp_path, values),
+        "versions": {"registry_cell": True, "reference_id": identifier, "reference_library": library,
+                     "reference_version": package_version, "language": runtime},
+    }
+    declaration = {"role": role, "id": identifier, "language": "R", "library": library,
+                   "version": package_version, "tolerance": 1e-8}
+    entry = {"role": role, "backend": backend, "library": library, "status": "measured"}
+    return declaration, entry
+
+
+@pytest.mark.parametrize("corrupted", ["package", "runtime", "missing_runtime"])
+def test_secondary_inventory_rejects_spoofed_package_or_runtime(tmp_path, registry_row, corrupted):
+    row = registry_row
+    rng = np.random.default_rng(SEED)
+    values = rng.standard_normal((200, 50))
+    native = values[:, :1] - values[:, 1:2]
+    donor, item = _diagnostic_operand(tmp_path, row, "mixOmics", "mixomics", "6.26.0",
+                                      native, "R 4.3.3")
+    item["difference"] = {"metric": "rmse_rel", "value": 0.0}
+    row["reference_diagnostics"] = [item]
+    check_reference_inventory(tmp_path, row, {"second": donor})
+    versions = row["operands"][item["backend"]]["versions"]
+    if corrupted == "package":
+        versions["reference_version"] = "99.99.99"
+    elif corrupted == "runtime":
+        versions["language"] = "R 4.3.4"
+    else:
+        versions.pop("language")
+    with pytest.raises(ValueError, match="mixOmics.*(locked version|runtime)"):
+        check_reference_inventory(tmp_path, row, {"second": donor})
+
+
+def test_legacy_r_driver_rejects_conflicting_generic_version(tmp_path, registry_row):
+    row = registry_row
+    rng = np.random.default_rng(SEED)
+    values = rng.standard_normal((200, 50))
+    native = values[:, :1] - values[:, 1:2]
+    donor, item = _diagnostic_operand(tmp_path, row, "mixOmics", "mixomics", "6.26.0",
+                                      native, "R 4.3.3")
+    row["operands"][item["backend"]]["versions"] = {
+        "registry_cell": True, "language": "R 4.3.3", "mixOmics": "6.26.0",
+    }
+    item["difference"] = {"metric": "rmse_rel", "value": 0.0}
+    row["reference_diagnostics"] = [item]
+    check_reference_inventory(tmp_path, row, {"second": donor})
+    row["operands"][item["backend"]]["versions"]["reference_version"] = "99.99.99"
+    with pytest.raises(ValueError, match="mixOmics.*expected locked version"):
+        check_reference_inventory(tmp_path, row, {"second": donor})
+
+
+def test_secondary_exact_role_applies_its_own_bound(tmp_path, registry_row):
+    row = registry_row
+    rng = np.random.default_rng(SEED)
+    values = rng.standard_normal((200, 50))
+    native = values[:, :1] - values[:, 1:2]
+    external = native + 0.02
+    donor, item = _diagnostic_operand(tmp_path, row, "pls+survival", "secondary",
+                                      "2.8-5+3.8-3", external, "R 4.3.3")
+    donor["version"] = "2.8.5+3.8.3"
+    item["difference"] = {"metric": "rmse_rel",
+                          "value": reference_parity(native, external, donor["tolerance"]).rmse_rel}
+    row["reference_diagnostics"] = [item]
+    with pytest.raises(ValueError, match="secondary.*outside its registered tolerance"):
+        check_reference_inventory(tmp_path, row, {"second": donor})
+    donor["comparison"] = "diagnostic"
+    check_reference_inventory(tmp_path, row, {"second": donor})
+
+
+def test_secondary_mask_requires_exact_overlap(tmp_path, registry_row):
+    row = registry_row
+    row["method"] = "uve_select"
+    row["operands"][NATIVE]["output"] = store_array(tmp_path, np.array([[0, 1, 0]]))
+    donor, item = _diagnostic_operand(tmp_path, row, "plsVarSel", "secondary",
+                                      "0.10.0", np.array([[0, 1, 1]]), "R 4.3.3")
+    item["difference"] = {"metric": "jaccard_overlap", "value": 0.5}
+    row["reference_diagnostics"] = [item]
+    with pytest.raises(ValueError, match="outside its registered tolerance"):
+        check_reference_inventory(tmp_path, row, {"second": donor})
+    donor["comparison"] = "diagnostic"
+    check_reference_inventory(tmp_path, row, {"second": donor})
+
+
 @pytest.mark.parametrize(
     "corruption",
     [
@@ -168,14 +262,7 @@ def test_release_requires_all_reference_roles_and_replays_each_delta(tmp_path, r
 def test_registry_pass_requires_replayable_operands_and_release_library(
     tmp_path, registry_row, corruption
 ):
-    metadata = {
-        f"ref.{DONOR.removeprefix('ref_')}": {
-            "id": DONOR.removeprefix("ref_"),
-            "role": "python",
-            "language": "python",
-            "library": "scikit-learn",
-        }
-    }
+    metadata = {f"ref.{DONOR.removeprefix('ref_')}": PRIMARY}
     assert check_cell(tmp_path, registry_row, metadata, REVISION, BINARY, None)
     native = registry_row["operands"][NATIVE]
     edge = registry_row["comparisons"][0]
