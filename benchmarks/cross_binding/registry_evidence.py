@@ -30,6 +30,14 @@ def finite(value):
     return value if isinstance(value, (int, float)) and math.isfinite(value) else None
 
 
+def timing_scope(row: dict, versions: dict) -> str:
+    if versions.get("timing_driver") == "rscript-batch":
+        return "dataset read, reference fit and output write inside one R process"
+    if row["backend"] == "registry_pls4all":
+        return "dataset read, sidecar construction, native fit and output extraction through Python"
+    return "dataset read, fit and output extraction through the reference driver"
+
+
 def operand(row: dict, out: Path) -> dict:
     versions = {key: safe_text(value) if isinstance(value, str) else value
                 for key, value in row.get("versions", {}).items()}
@@ -50,9 +58,7 @@ def operand(row: dict, out: Path) -> dict:
         "status": "measured" if output else "execution_error" if not row.get("ok") else "missing_output",
         "reason": safe_text(row.get("reason") or "") or None,
         "timing": None if ms is None or output is None else {
-            "scope": ("loaded fit and prediction inside reference runtime"
-                      if versions.get("timing_driver") == "rscript-batch"
-                      else "dataset read, sidecar construction, fit and output extraction"),
+            "scope": timing_scope(row, versions),
             "comparability": "backend-specific boundaries",
             "unit": "ms", "value": ms, "statistic": row["timing_statistic"],
             "sample_count": row["n_runs"], "warmup_ms": finite(row["warmup_ms"]),

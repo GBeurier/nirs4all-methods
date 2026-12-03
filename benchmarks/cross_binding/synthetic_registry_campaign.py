@@ -148,6 +148,7 @@ def run_case(case: Case, args: argparse.Namespace) -> list[dict]:
             "requested_components": scenario.components,
             "generator": "prediction synthetic data v1, PCG64",
             "fit_scope": "same rows for fit and reported output",
+            "target_policy": "the scalar target is unchanged in unit controls; registry sidecars use the scenario inputs",
             "timing_seed_range": [args.seed, args.seed + args.runs - 1],
         },
     )
@@ -169,6 +170,8 @@ def write_report(args: argparse.Namespace, cells: list[dict], state: str) -> Non
         "host": {
             "os": platform.platform(),
             "architecture": platform.machine(),
+            "cpu": platform.processor() or None,
+            "python": platform.python_version(),
             "device": "CPU",
             "threads_per_cell": 1,
             "concurrent_cells": args.workers,

@@ -1,6 +1,9 @@
 """Canonical pls4all benchmark backend driven by parity_timing.MethodSpec."""
 from __future__ import annotations
 
+from hashlib import sha256
+from pathlib import Path
+
 import numpy as np
 
 from _common import (parse_args, time_runs_seeded, emit_record,
@@ -12,6 +15,7 @@ from bench_registry_common import (adapted_params, benchmark_inputs,
 def main():
     algo, csv_dir, n, p, nc, runs, seed_base, pred_path = parse_args()
     import pls4all
+    from pls4all._ffi import lib
 
     method = load_method(algo)
 
@@ -34,9 +38,13 @@ def main():
                 result.close()
 
     stats, last_preds = time_runs_seeded(fit_predict, runs, seed_base)
+    native_revision = lib.n4m_get_git_revision()
+    native_library_sha256 = sha256(Path(lib._name).read_bytes()).hexdigest()
     versions = collect_versions("Python",
                                   pls4all=pls4all.__version__, libn4m=pls4all.version(),
                                   build=pls4all.build_info(),
+                                  native_revision=native_revision.decode() if native_revision else None,
+                                  native_library_sha256=native_library_sha256,
                                   numpy=_safe_version("numpy"),
                                   registry_method=algo)
     emit_record(stats, last_preds, pred_path, versions)
