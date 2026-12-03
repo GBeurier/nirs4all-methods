@@ -21,6 +21,7 @@ from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array, 
 from benchmarks.cross_binding.replay_evidence import read_output, replay
 from benchmarks.cross_binding.spectral_estimator_probe import (
     SOURCE,
+    EPO_SYMBOL,
     SYMBOL,
     TIMING_SCOPE,
     find_probe,
@@ -106,6 +107,7 @@ def qualify(case: dict, source: Path, out: Path, builds: dict, samples: int) -> 
         if evaluation_target is not None:
             # The dedicated EPO lifecycle has no context-level thread control.
             del metadata["effective_threads"]
+            metadata["symbol"] = EPO_SYMBOL
             threads = None
         try:
             elapsed = []

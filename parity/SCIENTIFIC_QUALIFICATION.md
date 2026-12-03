@@ -374,6 +374,7 @@ measurement covers the observed operation. Kernel use needs its own witness.
 build and output product. Transform values use absolute tolerance `1e-12`
 and relative tolerance `1e-10`. Returned physical axes must agree exactly.
 PCA and SVD scores use the same sign convention as the live spectral suite.
-The artifact identifies unsupported scenarios, including EPO profiles whose
-evaluation needs a target vector. Use `--method` to select a catalog ID and
+EPO with an evaluation target uses the dedicated C fit and transform calls.
+Those calls have no context-level thread control. Their receipt records the
+process thread settings and the C entry point. Use `--method` to select a catalog ID and
 `replay_evidence` to recompute a recorded comparison from the saved arrays.

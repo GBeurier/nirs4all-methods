@@ -203,7 +203,7 @@ def measure(
         method.transform(test),
         "Methods Resampler declared target grid",
     )
-    (values, native_axis), elapsed = probe_transform(
+    values, elapsed = probe_transform(
         probe,
         library,
         native_runtime["library_revision"],
@@ -214,10 +214,10 @@ def measure(
         np.asarray(test),
         None,
         np.asarray(source),
-        True,
+        False,
     )
     native = spectra(
-        ids, native_axis, values, "Fitted axis returned by the direct C ABI resampler"
+        ids, target, values, "Target grid supplied to the direct C ABI resampler"
     )
     runs = [
         {

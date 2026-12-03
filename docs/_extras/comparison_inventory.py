@@ -106,10 +106,10 @@ def _matrix_cells(method, report):
         cells[route] = _binding_led(route, report, native_cases)
     measured = [row for _, row in direct if row.get("status") == "measured"
                 or "referenceDelta" in row or "diagnosticDelta" in row]
-    if measured:
-        cells["native_c_abi"] = _led("pass", f"{len(measured)} direct execution records with measured outputs")
-    elif any(row.get("status") in FAILED_CASES for _, row in direct):
+    if any(row.get("status") in FAILED_CASES and row not in measured for _, row in direct):
         cells["native_c_abi"] = _led("fail", "Direct execution did not produce the required output")
+    elif measured:
+        cells["native_c_abi"] = _led("pass", f"{len(measured)} direct execution records with measured outputs")
     else:
         cells["native_c_abi"] = _led("pending", "Direct native output is missing")
     pipeline = method.get("pipelineScenarios", ())
