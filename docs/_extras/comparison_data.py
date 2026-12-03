@@ -32,14 +32,11 @@ def check_outcome(status):
 def seed_fields(method, params=None, dataset_seed=None):
     """Distinguish dataset generation from the stochastic operation itself."""
     result = {"seed": dataset_seed} if isinstance(dataset_seed, int) else {}
-    names = method.get("seedParameters", [])
-    if names:
-        result.update(stochastic=True, seedPolicy="unrecorded")
-        for key in names:
-            value = (params or {}).get(key)
-            if isinstance(value, int) and not isinstance(value, bool):
-                result.update(algorithmSeed=value, seedPolicy="fixed")
-                break
+    for key in method.get("seedParameters", []):
+        value = (params or {}).get(key)
+        if isinstance(value, int) and not isinstance(value, bool):
+            result.update(stochastic=True, algorithmSeed=value, seedPolicy="fixed")
+            break
     return result
 
 

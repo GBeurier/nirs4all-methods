@@ -126,7 +126,8 @@ def test_dataset_seed_does_not_imply_stochastic_operation_seed():
     from comparison_data import seed_fields
 
     random_method = {"seedParameters": ["seed"]}
-    assert seed_fields(random_method, {}, 47) == {"stochastic": True, "seedPolicy": "unrecorded", "seed": 47}
+    assert seed_fields(random_method, {}, 47) == {"seed": 47}
+    assert seed_fields(random_method, {"seed": False}, 47) == {"seed": 47}
     assert seed_fields(random_method, {"seed": 0}, 47) == {
         "stochastic": True, "seedPolicy": "fixed", "seed": 47, "algorithmSeed": 0,
     }
