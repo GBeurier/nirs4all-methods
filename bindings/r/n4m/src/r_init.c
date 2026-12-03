@@ -119,6 +119,7 @@ SEXP r_n4m_optimizer_trials(SEXP, SEXP);
 SEXP r_n4m_paired_relative_gain(SEXP baseline, SEXP candidate, SEXP present, SEXP variances);
 SEXP r_n4m_holm_adjust(SEXP);
 SEXP r_n4m_bh_adjust(SEXP);
+SEXP r_n4m_composite_filter(SEXP train, SEXP probe, SEXP options, SEXP mode);
 SEXP r_n4m_correlation_test(SEXP x, SEXP y, SEXP method, SEXP permutations, SEXP seed);
 SEXP r_n4m_group_means(SEXP x, SEXP groups, SEXP n_groups);
 SEXP r_n4m_regression_scores(SEXP actual, SEXP forecast);
@@ -170,6 +171,7 @@ static const R_CallMethodDef callMethods[] = {
     {"r_n4m_paired_relative_gain", (DL_FUNC)&r_n4m_paired_relative_gain, 4},
     {"r_n4m_holm_adjust", (DL_FUNC)&r_n4m_holm_adjust, 1},
     {"r_n4m_bh_adjust", (DL_FUNC)&r_n4m_bh_adjust, 1},
+    {"r_n4m_composite_filter", (DL_FUNC)&r_n4m_composite_filter, 4},
     {"r_n4m_correlation_test", (DL_FUNC)&r_n4m_correlation_test, 5},
     {"r_n4m_group_means", (DL_FUNC)&r_n4m_group_means, 3},
     {"r_n4m_regression_scores", (DL_FUNC)&r_n4m_regression_scores, 2},

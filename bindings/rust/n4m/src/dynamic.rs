@@ -18,6 +18,16 @@ static UNCONFIGURED_STATUS: &[u8] = b"libn4m dynamic runtime is not configured\0
 macro_rules! n4m_symbols {
     ($macro:ident) => {
         $macro! {
+            n4m_outlier_detection_composite_create(out: *mut *mut CompositeRaw, mode: i32) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_outlier_detection_composite_destroy(handle: *mut CompositeRaw) -> () => ();
+            n4m_outlier_detection_composite_add_leverage(handle: *mut CompositeRaw, child: *mut LeverageRaw) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_outlier_detection_composite_add_quality(handle: *mut CompositeRaw, child: *mut QualityRaw) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_outlier_detection_composite_apply(handle: *const CompositeRaw, x: MatrixView, mask: *mut u8, stats: *mut FilterStats) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_outlier_detection_high_leverage_create(out: *mut *mut LeverageRaw, method: i32, multiplier: f64, use_absolute: i32, absolute: f64, n_components: i32, center: i32) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_outlier_detection_high_leverage_destroy(handle: *mut LeverageRaw) -> () => ();
+            n4m_outlier_detection_high_leverage_fit(handle: *mut LeverageRaw, x: MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_outlier_detection_spectral_quality_create(out: *mut *mut QualityRaw, nan_ratio: f64, zero_ratio: f64, variance: f64, use_max: i32, max_value: f64, use_min: i32, min_value: f64, check_inf: i32) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_outlier_detection_spectral_quality_destroy(handle: *mut QualityRaw) -> () => ();
             n4m_stats_correlation_test(ctx: *mut ContextRaw, x: *const f64, y: *const f64, n: i64, method: i32, draws: i32, seed: u64, values: *mut f64, counts: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_stats_group_means(ctx: *mut ContextRaw, x: *const MatrixView, groups: *const i64, n_groups: i64, means: *mut f64, counts: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_stats_regression_scores(ctx: *mut ContextRaw, actual: *const f64, forecast: *const f64, n: i64, scores: *mut f64) -> i32 => RUNTIME_UNAVAILABLE;

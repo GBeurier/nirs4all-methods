@@ -119,3 +119,5 @@ export { explainModel, linearShap, treeShap, groupsFixedWidth, groupsFromRanges,
          type ProfileAggregation, type ExplainMethod, type ExplainBaseline, type AttributionKind,
          type ExplainOptions, type PredictBatch, type FeatureGrouping, type ExplainModelInput,
          type AttributionResult, type FlatTreeEnsemble } from "./explain.js";
+
+export { CompositeFilter, type CompositeFilterSpec, type CompositeFilterResult } from "./compositeFilter.js";

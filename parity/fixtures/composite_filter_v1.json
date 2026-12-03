@@ -1,0 +1,11 @@
+{
+  "reference": "Centered orthogonal calibration has X-transpose X = 2 I. Hat leverage is squared row norm divided by two. Quality uses the maximum zero fraction, and the composite combines both independent keep masks.",
+  "train": [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]],
+  "probe": [[0.2, 0.3, 0.4], [0, 0, 0], [2, 0.5, -1], [9, 0, 0]],
+  "absolute_threshold": 0.4,
+  "max_zero_ratio": 0.5,
+  "leverage_keep": [true, true, false, false],
+  "quality_keep": [true, false, true, false],
+  "any_keep": [true, false, false, false],
+  "all_keep": [true, true, true, false]
+}

@@ -277,6 +277,45 @@ const _: () = assert!(mem::offset_of!(RolePipelineStepInfoV1Raw, n_features_in) 
 #[cfg(all(feature = "linked", not(feature = "dynamic")))]
 #[link(name = "n4m")]
 extern "C" {
+    fn n4m_outlier_detection_composite_create(out: *mut *mut CompositeRaw, mode: i32) -> i32;
+    fn n4m_outlier_detection_composite_destroy(handle: *mut CompositeRaw);
+    fn n4m_outlier_detection_composite_add_leverage(
+        handle: *mut CompositeRaw,
+        child: *mut LeverageRaw,
+    ) -> i32;
+    fn n4m_outlier_detection_composite_add_quality(
+        handle: *mut CompositeRaw,
+        child: *mut QualityRaw,
+    ) -> i32;
+    fn n4m_outlier_detection_composite_apply(
+        handle: *const CompositeRaw,
+        x: MatrixView,
+        mask: *mut u8,
+        stats: *mut FilterStats,
+    ) -> i32;
+    fn n4m_outlier_detection_high_leverage_create(
+        out: *mut *mut LeverageRaw,
+        method: i32,
+        multiplier: f64,
+        use_absolute: i32,
+        absolute: f64,
+        n_components: i32,
+        center: i32,
+    ) -> i32;
+    fn n4m_outlier_detection_high_leverage_destroy(handle: *mut LeverageRaw);
+    fn n4m_outlier_detection_high_leverage_fit(handle: *mut LeverageRaw, x: MatrixView) -> i32;
+    fn n4m_outlier_detection_spectral_quality_create(
+        out: *mut *mut QualityRaw,
+        nan_ratio: f64,
+        zero_ratio: f64,
+        variance: f64,
+        use_max: i32,
+        max_value: f64,
+        use_min: i32,
+        min_value: f64,
+        check_inf: i32,
+    ) -> i32;
+    fn n4m_outlier_detection_spectral_quality_destroy(handle: *mut QualityRaw);
     fn n4m_stats_correlation_test(
         ctx: *mut ContextRaw,
         x: *const f64,
@@ -1145,6 +1184,8 @@ c_enum!(TrialStatus { Running=0, Completed=1, Pruned=2, Failed=3, Cancelled=4 })
 
 pub mod decomposition;
 pub mod diagnostics;
+pub mod filters;
+use filters::{CompositeRaw, FilterStats, LeverageRaw, QualityRaw};
 pub mod multimodal;
 pub mod ranking;
 pub mod roles;

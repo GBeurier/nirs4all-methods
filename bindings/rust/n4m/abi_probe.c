@@ -6,6 +6,7 @@
 #include "n4m/multimodal.h"
 #include "n4m/decomposition.h"
 #include "n4m/metrics.h"
+#include "n4m/outlier_detection.h"
 #include "n4m/ranking.h"
 
 #ifndef N4M_RUST_ABI_MAJOR
@@ -95,6 +96,39 @@ _Static_assert(offsetof(n4m_optimizer_options_t, reserved) == 64,
 #define N4M_RUST_SIGNATURE_IS(function_name, expected_type) \
     _Generic(&(function_name), expected_type: 1, default: 0)
 
+_Static_assert(sizeof(n4m_filter_stats_t) == 32 &&
+               offsetof(n4m_filter_stats_t, exclusion_rate) == 24,
+               "Composite filter statistics layout drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_composite_create,
+    n4m_status_t (*)(n4m_filter_composite_handle_t**, int32_t)),
+    "n4m_outlier_detection_composite_create signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_composite_destroy,
+    void (*)(n4m_filter_composite_handle_t*)),
+    "n4m_outlier_detection_composite_destroy signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_composite_add_leverage,
+    n4m_status_t (*)(n4m_filter_composite_handle_t*, n4m_filter_leverage_handle_t*)),
+    "n4m_outlier_detection_composite_add_leverage signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_composite_add_quality,
+    n4m_status_t (*)(n4m_filter_composite_handle_t*, n4m_filter_quality_handle_t*)),
+    "n4m_outlier_detection_composite_add_quality signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_composite_apply,
+    n4m_status_t (*)(const n4m_filter_composite_handle_t*, n4m_matrix_view_t, uint8_t*, n4m_filter_stats_t*)),
+    "n4m_outlier_detection_composite_apply signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_high_leverage_create,
+    n4m_status_t (*)(n4m_filter_leverage_handle_t**, int32_t, double, int, double, int32_t, int)),
+    "n4m_outlier_detection_high_leverage_create signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_high_leverage_destroy,
+    void (*)(n4m_filter_leverage_handle_t*)),
+    "n4m_outlier_detection_high_leverage_destroy signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_high_leverage_fit,
+    n4m_status_t (*)(n4m_filter_leverage_handle_t*, n4m_matrix_view_t)),
+    "n4m_outlier_detection_high_leverage_fit signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_spectral_quality_create,
+    n4m_status_t (*)(n4m_filter_quality_handle_t**, double, double, double, int, double, int, double, int)),
+    "n4m_outlier_detection_spectral_quality_create signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_spectral_quality_destroy,
+    void (*)(n4m_filter_quality_handle_t*)),
+    "n4m_outlier_detection_spectral_quality_destroy signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_correlation_test,
     n4m_status_t (*)(n4m_context_t*, const double*, const double*, int64_t, int32_t, int32_t, uint64_t, double*, int64_t*)),
     "Correlation test signature drifted");

@@ -440,3 +440,65 @@ fn correlation_test() {
     assert_eq!(constant.permutations_executed, 0);
     println!("N4M_DIAGNOSTIC_DELTA diagnostics.correlation_test {max_error:.17e}");
 }
+
+#[test]
+fn composite_filter() {
+    print_runtime();
+    use n4m::filters::{CompositeFilter, Exclude, FilterSpec, LeverageOptions, QualityOptions};
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../parity/fixtures/composite_filter_v1.json"
+    ))
+    .unwrap();
+    let matrix = |key: &str| {
+        fixture[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|row| row.as_array().unwrap())
+            .map(|value| value.as_f64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let train = matrix("train");
+    let probe = matrix("probe");
+    let train_view = MatrixRef::row_major(&train, train.len() / 3, 3).unwrap();
+    let probe_view = MatrixRef::row_major(&probe, probe.len() / 3, 3).unwrap();
+    let filters = [
+        FilterSpec::Leverage(LeverageOptions {
+            absolute_threshold: fixture["absolute_threshold"].as_f64(),
+            ..Default::default()
+        }),
+        FilterSpec::Quality(QualityOptions {
+            max_zero_ratio: fixture["max_zero_ratio"].as_f64().unwrap(),
+            ..Default::default()
+        }),
+    ];
+    let mut max_error: f64 = 0.0;
+    for (mode, members, expectation) in [
+        (Exclude::Any, &filters[..], "any_keep"),
+        (Exclude::All, &filters[..], "all_keep"),
+        (Exclude::Any, &filters[..1], "leverage_keep"),
+        (Exclude::Any, &filters[1..], "quality_keep"),
+    ] {
+        let expected = fixture[expectation]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_bool().unwrap())
+            .collect::<Vec<_>>();
+        let composite = CompositeFilter::fit(mode, members, train_view).unwrap();
+        let (actual, stats) = composite.apply(probe_view).unwrap();
+        assert_eq!(actual, expected);
+        let kept = expected.iter().filter(|&&keep| keep).count() as i64;
+        let samples = expected.len() as i64;
+        assert_eq!(
+            (stats.n_samples, stats.n_kept, stats.n_excluded),
+            (samples, kept, samples - kept)
+        );
+        let error = (stats.exclusion_rate - (samples - kept) as f64 / samples as f64).abs();
+        assert!(error <= 1e-14);
+        max_error = max_error.max(error);
+    }
+    let empty = CompositeFilter::fit(Exclude::All, &[], train_view).unwrap();
+    assert_eq!(empty.apply(probe_view).unwrap().0, [true; 4]);
+    println!("N4M_DIAGNOSTIC_DELTA filters.composite {max_error:.17e}");
+}

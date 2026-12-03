@@ -24,7 +24,11 @@ from benchmarks.cross_binding.qualify_binding_roles import (
     wasm_runtime,
 )
 
+COMPOSITE = "filters.composite"
+COMPOSITE_FIXTURE = ROOT / "parity/fixtures/composite_filter_v1.json"
+
 JS_TESTS = {
+    "run_composite_filter": (COMPOSITE,),
     "run_preflight_diagnostics": (
         "diagnostics.adjusted_rand_index",
         "diagnostics.bh_adjust",
@@ -99,7 +103,9 @@ DIAGNOSTIC_DRIVERS = {
     "r": "r_diagnostic_statistics",
     "octave": "octave_diagnostic_statistics",
 }
+MEASURED_TESTS = {*DIAGNOSTIC_TESTS, COMPOSITE}
 RUST_TESTS = {
+    COMPOSITE: "composite_filter",
     SPECTRAL: "spectral_encoding",
     RELATIVE_GAIN: "relative_gain",
     **DIAGNOSTIC_TESTS,
@@ -233,6 +239,8 @@ def expected_routes() -> dict[tuple[str, str], str]:
     expected[(SPECTRAL, "octave")] = "octave_spectral"
     expected[(RELATIVE_GAIN, "r")] = "r_relative_gain"
     expected[(RELATIVE_GAIN, "octave")] = "octave_relative_gain"
+    expected[(COMPOSITE, "r")] = "r_composite_filter"
+    expected[(COMPOSITE, "octave")] = "octave_composite_filter"
     expected.update(
         {
             (method, route): test
@@ -279,6 +287,9 @@ def verify_dedicated_bindings(
     fixture = verify_artifact(root, data["diagnostics_fixture"])
     if fixture.read_bytes() != DIAGNOSTIC_FIXTURE.read_bytes():
         raise ValueError("Dedicated diagnostics fixture bytes differ")
+    fixture = verify_artifact(root, data["composite_fixture"])
+    if fixture.read_bytes() != COMPOSITE_FIXTURE.read_bytes():
+        raise ValueError("Dedicated composite fixture bytes differ")
     native_path = verify_artifact(root, data["native"])
     wasm_path = verify_artifact(root, data["wasm"])
     if any(
@@ -353,7 +364,7 @@ def verify_dedicated_bindings(
             raise ValueError(
                 f"Unqualified dedicated binding cell: {key} {cell['status']}"
             )
-        if method in DIAGNOSTIC_TESTS:
+        if method in MEASURED_TESTS:
             log = verify_artifact(
                 root, data["receipts"][cell["test"]]["log"]
             ).read_text(encoding="utf-8")
@@ -436,6 +447,7 @@ def main() -> int:
         "N4M_LIB_PATH": str(native),
         "N4M_LIBRARY_PATH": str(native),
         "N4M_DIAGNOSTIC_FIXTURE": str(DIAGNOSTIC_FIXTURE),
+        "N4M_COMPOSITE_FIXTURE": str(COMPOSITE_FIXTURE),
         "LD_LIBRARY_PATH": str(native.parent)
         + os.pathsep
         + os.environ.get("LD_LIBRARY_PATH", ""),
@@ -463,7 +475,7 @@ def main() -> int:
                 "-m",
                 "pytest",
                 "-q",
-                "-rsP" if method in DIAGNOSTIC_TESTS else "-rs",
+                "-rsP" if method in MEASURED_TESTS else "-rs",
                 "-p",
                 "no:cacheprovider",
                 f"bindings/python/tests/{test}",
@@ -543,6 +555,15 @@ def main() -> int:
             ),
         ]
     )
+    jobs.extend(
+        [
+            ("r_composite_filter", "r", (COMPOSITE,),
+             ["Rscript", "--vanilla", str(DRIVERS / "composite_filter.R"), str(COMPOSITE_FIXTURE)]),
+            ("octave_composite_filter", "octave", (COMPOSITE,),
+             ["octave-cli", "--quiet", "--norc", "--eval",
+              f"addpath('{DRIVERS}'); composite_filter(getenv('N4M_COMPOSITE_FIXTURE'));"]),
+        ]
+    )
     rust_binaries = {route: getattr(args, route).resolve() for route in RUST_ROUTES}
     jobs.extend(
         (
@@ -615,6 +636,7 @@ def main() -> int:
             "n4m_spectral_mex",
             "n4m_relative_gain_mex",
             "n4m_diagnostic_statistics_mex",
+            "n4m_composite_filter_mex",
         )
     ]
     octave_dependencies = [linked_library(out, path, env) for path in octave_mex]
@@ -678,7 +700,7 @@ def main() -> int:
             ):
                 status = "incomplete_test_execution"
             cell = {"method_id": method, "route": route, "status": status, "test": name}
-            if method in DIAGNOSTIC_TESTS:
+            if method in MEASURED_TESTS:
                 difference = diagnostic_difference(stdout, method)
                 if difference is None:
                     cell["status"] = "incomplete_test_execution"
@@ -724,6 +746,7 @@ def main() -> int:
         "scientific_measurements": scientific_measurements,
         "scientific_fixtures": scientific_fixtures,
         "diagnostics_fixture": artifact(out, DIAGNOSTIC_FIXTURE),
+        "composite_fixture": artifact(out, COMPOSITE_FIXTURE),
         "optional_backends": {"native": enabled_native, "js_wasm": enabled_wasm},
         "native": {**artifact(out, native), "revision": revision},
         "wasm": {**artifact(out, ROOT / "bindings/js/dist/n4m.wasm"), **wasm},
