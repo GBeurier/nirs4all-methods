@@ -2,9 +2,8 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { sdkPredictions } from "./sdk_pipeline_prediction.mjs";
+import { nodePipelineSDK, sdkPredictions } from "./sdk_pipeline_prediction.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -23,8 +22,9 @@ if (!values["core-sdk"] || !values["methods-sdk"] || !values.archive
   throw new Error("Provide --core-sdk, --methods-sdk, --archive and a finite nonnegative --tolerance.");
 }
 
-const { openN4aContainer, N4mRolePipeline } = await import(pathToFileURL(resolve(values["core-sdk"])));
-const methods = await import(pathToFileURL(resolve(values["methods-sdk"])));
+const { core, methods, runtime } = await nodePipelineSDK(
+  resolve(values["core-sdk"]), resolve(values["methods-sdk"]),
+);
 const owner = "nirs4all-methods";
 
 function requireEvidence(condition, message) {
@@ -37,7 +37,7 @@ function sha256(bytes) {
 
 async function readEvidence(path) {
   const bytes = await readFile(path);
-  const container = await openN4aContainer(bytes);
+  const container = await core.openN4aContainer(bytes);
   try {
     const { manifest } = container.view().readability;
     const records = {};
@@ -86,11 +86,13 @@ function compare(ids, values, evidence) {
 const archived = await readEvidence(values.archive);
 const references = await Promise.all(values.reference.map(readEvidence));
 for (const reference of references) {
+  requireEvidence(reference.run.method === archived.run.method && reference.run.scenario === archived.run.scenario
+    && reference.run.role === "reference", "Expected a reference archive for the same method and scenario.");
   requireEvidence(reference.datasetSha256 === archived.datasetSha256,
     "The compared archive does not contain the exact same input data.");
 }
 const { fit, evaluate } = archived.dataset;
-const predictions = await sdkPredictions(N4mRolePipeline, methods, archived.recipe, archived.dataset);
+const predictions = await sdkPredictions(core.N4mRolePipeline, methods, archived.recipe, archived.dataset);
 const comparisons = [archived, ...references].map(evidence => ({
   archiveSha256: evidence.sha256,
   role: evidence.run.role,
@@ -103,7 +105,7 @@ console.log(JSON.stringify({
   scenario: archived.run.scenario,
   sourceArchiveSha256: archived.sha256,
   datasetSha256: archived.datasetSha256,
-  runtime: { node: process.version, n4m: methods.version() },
+  runtime,
   fitRows: fit.x.length,
   sampleIds: evaluate.sample_ids,
   predictions,

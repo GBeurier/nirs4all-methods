@@ -40,7 +40,9 @@ runtime and implementation versions. Optional `metrics` and per-case
 
 For JavaScript model roles, the SDK launcher executes the planned alternatives
 on one materialized case and emits detailed held-out predictions. Each language
-driver produces the same results structure.
+driver produces the same results structure. JavaScript recipes use sequential
+`class` and `params` steps. The driver records the runtime version and digests
+of the SDK entry modules and Methods WASM binary.
 
 ```sh
 node benchmarks/cross_binding/run_pipeline_qualification.mjs \
@@ -78,8 +80,11 @@ python -m benchmarks.cross_binding.pipeline_qualification archive \
 
 The JavaScript replay command refits a supported saved recipe with the
 public SDK and compares predictions by held-out sample ID. Additional
-reference archives must contain the same input bytes. A recipe written for
-another language needs an explicitly constructed SDK recipe for JavaScript.
+reference archives must declare the reference role and the same method and
+scenario and contain the same input bytes. The paired experimental design
+defines which language-specific recipes implement that scenario. A recipe
+written for another language needs an explicitly constructed SDK recipe for
+JavaScript.
 
 ```sh
 node benchmarks/cross_binding/replay_pipeline_archive.mjs \

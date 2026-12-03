@@ -62,13 +62,22 @@ reference_controller <- function(params) {
 measure <- function(alternative) {
   recipe <- alternative$recipe
   nodes <- recipe$pipeline
-  if (!identical(recipe$language, "R") || !identical(recipe$preprocessing, "legacy") ||
+  if (!setequal(names(recipe), c("language", "pipeline", "preprocessing")) ||
+      !identical(recipe$language, "R") || !identical(recipe$preprocessing, "legacy") ||
       length(nodes) != 3L ||
       !identical(vapply(nodes, `[[`, character(1), "kind"), c("input", "transform", "model")) ||
+      !setequal(names(nodes[[1L]]), c("id", "kind", "inputs")) ||
       length(nodes[[1L]]$inputs) || !identical(nodes[[2L]]$inputs, list(nodes[[1L]]$id)) ||
       !identical(nodes[[3L]]$inputs, list(nodes[[2L]]$id)) ||
       !identical(nodes[[2L]]$call, "nirs4all_snv")) {
     stop("Expected an R local-controller input, SNV and one SIMPLS learner.", call. = FALSE)
+  }
+  ids <- vapply(nodes, `[[`, character(1), "id")
+  properties <- c("id", "kind", "inputs", "call", "library", "library_version", "params")
+  if (any(!nzchar(ids)) || anyDuplicated(ids) ||
+      !setequal(names(nodes[[2L]]), properties) || !setequal(names(nodes[[3L]]), properties) ||
+      !setequal(names(nodes[[2L]]$params), c("ddof", "with_mean", "with_std"))) {
+    stop("Expected explicit step parameters and distinct node IDs.", call. = FALSE)
   }
   model <- nodes[[3L]]
   library <- switch(model$call, nirs4all_pls = "n4m", "pls::plsr" = "pls")
@@ -80,8 +89,9 @@ measure <- function(alternative) {
   }
   learner <- switch(model$call,
     nirs4all_pls = {
-      if (!identical(model$params$algo, "pls_simpls")) {
-        stop("Expected the n4m SIMPLS algorithm.", call. = FALSE)
+      supported <- c("algo", "n_components", "center_x", "center_y", "scale_x", "scale_y")
+      if (!setequal(names(model$params), supported) || !identical(model$params$algo, "pls_simpls")) {
+        stop("Expected explicit n4m SIMPLS parameters.", call. = FALSE)
       }
       do.call(nirs4all::nirs4all_pls, model$params)
     },
