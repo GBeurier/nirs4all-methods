@@ -12,12 +12,13 @@ from scipy.stats import f, norm
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 
 
-def _receipt(record_property, label, seed, shape, reference, packages, metrics):
+def _receipt(record_property, label, seed, shape, reference, packages, metrics, *, route=None):
     record_property(
         "n4m_case",
         json.dumps(
             {
                 "label": label,
+                "route": route,
                 "seed": seed,
                 "shape": list(shape),
                 "reference": {
@@ -242,6 +243,7 @@ def test_energy_distance_live_scipy_c_abi(
         "SciPy cdist with independent energy statistic and NumPy permutations",
         ("numpy", "scipy"),
         measurements,
+        route="native_c_abi",
     )
     assert error_counts == 0
     for name, actual, reference in comparisons:
@@ -324,6 +326,7 @@ def test_pca_monitor_live_numpy_c_abi(
         "NumPy SVD and Fraction exact centering",
         ("numpy",),
         measurements,
+        route="native_c_abi",
     )
     assert error_counts == 0
     assert effective.value == expected["effective_k"]
@@ -434,6 +437,7 @@ def test_permanova_live_numpy_c_abi(seed, rows, columns, scheme, record_property
         "NumPy least squares and PCG64 permutations",
         ("numpy",),
         measures,
+        route="native_c_abi",
     )
     for name, error, tolerance in measures:
         assert error <= tolerance, name
@@ -522,6 +526,7 @@ def test_permdisp_live_numpy_scipy_c_abi(seed, sizes, features, record_property)
         "NumPy centroid distances and residual permutation; SciPy f_oneway",
         ("numpy", "scipy"),
         measures,
+        route="native_c_abi",
     )
     for name, error, tolerance in measures:
         assert error <= tolerance, name

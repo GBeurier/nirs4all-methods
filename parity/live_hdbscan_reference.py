@@ -57,7 +57,12 @@ def measure(name, spectra, minimum_size, minimum_samples, selection, single):
         },
         {
             "name": "noise membership mismatches",
-            "value": int(np.count_nonzero((labels < 0) != (expected_labels < 0))),
+            "value": int(np.count_nonzero((labels == -1) != (expected_labels == -1))),
+            "tolerance": 0,
+        },
+        {
+            "name": "sample label domain violations",
+            "value": int(np.count_nonzero((labels < -1) | (labels >= clusters.value))),
             "tolerance": 0,
         },
         {
@@ -126,9 +131,15 @@ def measure(name, spectra, minimum_size, minimum_samples, selection, single):
     node_count = nodes.value
     compare("tree parents", parent[:node_count], want["tree_parent"])
     compare("tree sizes", size[:node_count], want["tree_size"])
+    tree_labels = selected[:node_count]
+    metrics.append({
+        "name": "tree label domain violations",
+        "value": int(np.count_nonzero((tree_labels < -1) | (tree_labels >= clusters.value))),
+        "tolerance": 0,
+    })
     compare(
         "tree selection",
-        np.array([label_map.get(int(i), -1) for i in selected[:node_count]]),
+        np.array([-1 if i == -1 else label_map.get(int(i), -2) for i in tree_labels]),
         want["tree_label"],
     )
     for field, actual in (
@@ -149,8 +160,16 @@ def measure(name, spectra, minimum_size, minimum_samples, selection, single):
             expected_persistence,
         )
 
+    else:
+        metrics.append({"name": "cluster label alignment error", "value": 1, "tolerance": 0})
+
     return {
         "label": f"Native C ABI / {name}",
+        "route": "native_c_abi",
+        "parameters": {
+            "min_cluster_size": minimum_size, "min_samples": minimum_samples,
+            "selection": selection, "allow_single_cluster": single,
+        },
         "seed": SEED,
         "shape": list(spectra.shape),
         "reference": {

@@ -63,7 +63,9 @@ def reference_comparison(filename: str, row: dict, matched_profile: str | None) 
         return bool(operands.get("sklearn", {}).get("output"))
     if filename == "family-evidence-v1.json":
         return bool(operands.get("r_stats", {}).get("output")) or (
-            matched_profile is not None and row.get("source_kind") == "independent_reference"
+            matched_profile is not None
+            and row.get("source_kind") == "independent_reference"
+            and bool(row.get("measurements"))
         )
     return False
 
@@ -94,7 +96,8 @@ def method_validation(declaration: dict, cells: list[dict], accepted: bool) -> d
     category = classification.get("category")
     references = [row for row in cells if row["direct_reference"]]
     had_archived_reference = any(row.get("archived_reference") for row in cells)
-    if category is None and (references or had_archived_reference):
+    assertion_only = any(row.get("reference_assertion") for row in cells)
+    if category is None and (references or had_archived_reference or assertion_only):
         category = "reproducible_reference"
 
     required = {
@@ -158,6 +161,8 @@ def method_validation(declaration: dict, cells: list[dict], accepted: bool) -> d
         status = "pending"
         if category is None:
             reason = "The comparison reference or validation route still needs review."
+        elif assertion_only and not supported and category == "reproducible_reference":
+            reason = "The executed reference assertions still need numerical measurements."
         elif had_archived_reference and not supported and category == "reproducible_reference":
             reason = "The external reference still needs to run on the qualification datasets."
         elif missing := required - passed_profiles:

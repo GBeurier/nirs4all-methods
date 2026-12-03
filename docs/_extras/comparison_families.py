@@ -52,11 +52,12 @@ def _replay(cell):
             "variants": [{"name": "Scientific comparison", "language": "Unrecorded",
                           "status": cell["status"], "note": cell.get("reason")}],
         }
-    language, version = _reference_version(reference["symbol"], reference["versions"])
+    versions = reference.get("versions", {})
+    language, version = _reference_version(reference["symbol"], versions)
     shape = " × ".join(str(n) for n in next(iter(case["inputs"].values()))["shape"])
     reference_row = {
         "name": reference["symbol"], "language": reference.get("language", language),
-        "version": version or "; ".join(f"{key} {value}" for key, value in reference["versions"].items()),
+        "version": version or "; ".join(f"{key} {value}" for key, value in versions.items()),
         "status": reference["status"],
         "note": " · ".join(filter(None, (case.get("description"), reference.get("reason")))),
     }
@@ -89,7 +90,10 @@ def _replay(cell):
     if not scenario["variants"]:
         scenario["variants"].append({
             "name": "Methods Python", "language": "Python", "primaryBinding": True,
-            "status": cell["status"], "note": cell.get("reason"),
+            "status": cell["status"],
+            "note": cell.get("reason") or " · ".join(
+                f"{key}: {value['reason']}" for key, value in operands.items() if value.get("reason")
+            ),
         })
     return scenario
 
@@ -109,8 +113,13 @@ def _receipt(cell):
     else:
         scenario["variants"].append(row)
     if reference := scientific_reference(cell):
-        if cell["status"] in {"pass", "fail", "missing_or_failed"}:
-            row["referenceCheck"] = {"pass": "pass", "fail": "fail", "missing_or_failed": "unavailable"}[cell["status"]]
+        if cell["status"] in {"fail", "missing_or_failed"}:
+            row["referenceCheck"] = check_outcome(cell["status"])
+            row["primaryBinding"] = not native_test
+        elif cell["status"] == "pass":
+            row["status"] = "Assertions passed"
+            row["note"] += " · Numerical differences were not recorded for this test."
+            row["primaryBinding"] = not native_test
         language = ("R" if reference.startswith("R ") else "Python") if (
             cell.get("witness") or kind == "independent_reference"
         ) else "Fixture"
@@ -133,10 +142,14 @@ def _witness_scenarios(cell, method):
         formal = (cell["source_kind"] == "independent_reference"
                   and not is_owner_reference(reference["name"]))
         products = []
+        native_probe = result.get("route") == "native_c_abi"
+        native_label = "Methods C ABI" if native_probe else "Methods Python"
         for metric in result["metrics"]:
             status = "divergence" if metric["value"] > metric["tolerance"] else "pass"
             row = {
-                "name": f"Methods Python · {metric['name']}", "language": "Python",
+                "name": f"{native_label} · {metric['name']}",
+                "language": "C++" if native_probe else "Python",
+                "executionRoute": result.get("route"),
                 "implementationType": "binding", "primaryBinding": True, "status": status,
                 "note": " · ".join(filter(None, (test, result.get("reason")))),
             }
@@ -158,6 +171,24 @@ def _witness_scenarios(cell, method):
         else:
             scenario.update(libraries=[reference], diagnosticReferenceName=reference["name"])
         yield scenario
+
+    if cell["status"] in {"fail", "missing_or_failed"}:
+        witness = cell["measurements"][0]["reference"]
+        formal = (cell["source_kind"] == "independent_reference"
+                  and not is_owner_reference(witness["name"]))
+        row = {
+            "name": "Methods Python · witness verdict", "language": "Python",
+            "implementationType": "binding", "primaryBinding": True, "status": cell["status"],
+            "note": " · ".join(cell.get("failures", [])) or cell["test"]["path"],
+        }
+        if formal:
+            row["referenceCheck"] = check_outcome(cell["status"])
+        yield {
+            "id": f"witness/{method['id']}/{protocol}/verdict",
+            "label": "Witness test failure", "status": cell["status"],
+            "reference": {**witness, "status": "Executed witness"} if formal else None,
+            "variants": [row], "libraries": [],
+        }
 
 def add_family_evidence(view, evidence):
     if evidence["schema_version"] != 1:

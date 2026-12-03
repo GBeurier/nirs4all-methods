@@ -19,7 +19,7 @@ OUTCOMES = {
 
 
 CHECKS = {
-    "pass": "pass", "exact": "pass",
+    "pass": "pass", "exact": "pass", "fail": "fail", "failure": "fail",
     "divergence": "fail", "divergent": "fail", "drift": "fail", "invalid_output": "fail",
     "cross_check": "informational", "related_comparison": "informational",
 }

@@ -193,14 +193,16 @@ def verify_optional_scientific_profiles(
                 measurement for case in measured_cases.get(profile["test"], [])
                 for measurement in case["measurements"]
             ]
-            if actual != recorded.get(profile["id"], []):
-                raise ValueError(f"Dedicated scientific measurements differ: {method}/{profile['id']}")
             expected_cases = Counter((case, "PASSED") for case in profile["case_ids"])
             if node not in receipt["command"] or Counter(observed) != expected_cases:
                 raise ValueError(
                     f"Incomplete, duplicate, or unsuccessful execution of scientific profile: "
                     f"{method}/{profile['id']}"
                 )
+            if profile["id"] == "live_statsmodels_crossed_nested_ml_reml_v1" and len(actual) != len(profile["case_ids"]):
+                raise ValueError(f"Missing measured optional scientific cases: {method}/{profile['id']}")
+            if actual != recorded.get(profile["id"], []):
+                raise ValueError(f"Dedicated scientific measurements differ: {method}/{profile['id']}")
 
 
 def expected_routes() -> dict[tuple[str, str], str]:
@@ -492,7 +494,8 @@ def main() -> int:
     for name, route, methods, command in jobs:
         if route == "python" and (profiles := scientific_profiles.get(methods[0])):
             command.extend([
-                "-vv", "-o", "junit_family=xunit1", f"--junitxml={out / (name + '.xml')}",
+                "-vv", "-o", "junit_family=xunit1", f"--rootdir={ROOT}",
+                f"--junitxml={out / (name + '.xml')}",
                 *(_pytest_node(profile) for profile in profiles),
             ])
     r_dll = Path(

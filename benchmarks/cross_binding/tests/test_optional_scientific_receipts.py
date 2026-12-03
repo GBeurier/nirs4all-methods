@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from xml.etree import ElementTree
+
 import pytest
 
 from benchmarks.cross_binding import qualify_dedicated_bindings as dedicated
@@ -67,6 +70,29 @@ def test_enabled_profiles_require_every_case_once(tmp_path, method, cases, case)
             },
         },
     }
+    if method == "model_selection.mixed_effects":
+        profile = profiles[method][-1]
+        filename, function = profile["test"].split(":")
+        suite = ElementTree.Element("testsuite")
+        for case_id in cases[-1]:
+            test = ElementTree.SubElement(
+                suite, "testcase", file=filename, name=f"{function}[{case_id}]"
+            )
+            props = ElementTree.SubElement(test, "properties")
+            ElementTree.SubElement(props, "property", name="n4m_case", value=json.dumps({
+                "label": case_id,
+                "reference": {"name": "statsmodels", "language": "Python", "version": "0.14.6"},
+                "metrics": [{"name": "Absolute error", "value": 0.0, "tolerance": 1e-10}],
+            }))
+        xml = tmp_path / "measured.xml"
+        ElementTree.ElementTree(suite).write(xml)
+        data["receipts"][f"python_{method}"]["scientific_results"] = artifact(tmp_path, xml)
+        data["scientific_measurements"] = {method: {
+            profile["id"]: [
+                item for measured in dedicated._witness_cases(xml)[profile["test"]]
+                for item in measured["measurements"]
+            ],
+        }}
     if case == "passing":
         dedicated.verify_optional_scientific_profiles(tmp_path, data, enabled)
     else:

@@ -164,6 +164,9 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                         "source_kind": row.get("source_kind"),
                         "matched_profile_id": matched_profile,
                         "archived_reference": archived_reference(row),
+                        "reference_assertion": matched_profile is not None
+                        and row.get("source_kind") == "independent_reference"
+                        and not row.get("measurements") and not row.get("operands"),
                         "direct_reference": not archived_reference(row) and (
                             scenario_id in direct or reference_comparison(name, row, matched_profile)
                         ),
@@ -235,6 +238,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                     for profile in profiles:
                         source = {**profile, "profile_id": profile["id"], "source_kind": profile["kind"]}
                         matched = profile_id(evidence, source, {})
+                        measurements = binding_data.get("scientific_measurements", {}).get(method, {}).get(profile["id"])
                         observations[method].append(
                             {
                                 "artifact": name,
@@ -244,8 +248,10 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                                 "source_kind": profile["kind"],
                                 "matched_profile_id": matched,
                                 "archived_reference": profile["kind"] == "frozen_output",
+                                "reference_assertion": matched is not None
+                                and profile["kind"] == "independent_reference" and not measurements,
                                 "direct_reference": matched is not None
-                                and profile["kind"] == "independent_reference",
+                                and profile["kind"] == "independent_reference" and bool(measurements),
                                 "required": True,
                                 "variants": ["python"],
                                 "registry_id": None,
