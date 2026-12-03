@@ -108,6 +108,47 @@ shared browser component, styles and licensing. Method links open the public
 documentation. Add `--predict-evidence path/to/predict-evidence-v1.json` to
 include an independently selectable held-out qualification result.
 
+## Axis-aware SDK qualification
+
+Run the linear resampling profile from the Methods checkout. Supply an
+environment with Python nirs4all, the candidate Methods binding and library,
+and SciPy. The Python SDK checkout at
+`3af160054dbd337ba397271e214d58ecd51e9c83` exercises the explicit axis-aware
+legacy controller. Supply a local Core JavaScript SDK exposing
+`writeN4aContainer` and `openN4aContainer`, and Node.js 22.
+
+```bash
+PYTHONPATH="bindings/python/src:$SDK_CHECKOUT" \
+N4M_LIB_PATH="$METHODS_LIBRARY" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+"$PYTHON" -m benchmarks.cross_binding.run_transform_qualification \
+  --profile resampler --core-sdk "$CORE_SDK_ENTRY" --node "$NODE_22" \
+  --out /tmp/qualified-resampler
+```
+
+The two named scenarios contract or expand an irregular ascending source grid
+in cm⁻¹. Each scenario pairs a direct Methods estimator call through the Python
+binding with an independent SciPy degree-one spline. The SDK pair replaces
+only the transform in the same graph. It runs the SDK's built-in Resampler
+and a Methods role adapter through `nirs4all.run(engine="legacy")`. A terminal
+observer captures the held-out spectra, sample IDs and actual output axis.
+The SDK emits its expected no-predictions diagnostic for this model-free graph.
+
+The comparisons require exact axes, units, ordered sample IDs and shapes.
+Direct float64 values allow an absolute error of `1e-12`. Comparisons with
+the SDK's float32 output allow `5e-7`. The output is a comparison index with
+direct results and one archive and Core write receipt for each SDK alternative.
+Core reopens the four result archives and verifies the bytes of their inputs,
+recipe, run metadata and results. These qualification records have empty
+container entrypoints and describe results without serializing fitted state.
+
+The Python SDK's strict DAG-ML full-training route requires a concrete model.
+The R SDK's `nirs4all_fit_role_recipe(recipe, X, y)` targets a terminal learner
+and does not forward the physical axis. The WASM SDK's
+`N4mRolePipeline.fit` forwards feature names and a training target without
+forwarding an axis. Those SDK routes do not execute this axis-aware
+transform-only profile. The Methods R and WASM binding-level tests are a
+separate qualification.
+
 ## Timing protocol
 
 Every scheduled cell starts with run #1 as a timed warmstart. If this
