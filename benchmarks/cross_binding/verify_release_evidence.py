@@ -34,7 +34,7 @@ from benchmarks.cross_binding.qualify_dedicated_bindings import (
     verify_dedicated_bindings,
 )
 from benchmarks.cross_binding.qualify_mb_pls_r import ARTIFACT as MB_PLS_ARTIFACT
-from benchmarks.cross_binding.qualify_mb_pls_r import CATALOG_ID as MB_PLS_ID
+from benchmarks.cross_binding.qualify_mb_pls_r import CATALOG_IDS as MB_PLS_IDS
 from benchmarks.cross_binding.qualify_mb_pls_r import verify as verify_mb_pls
 from benchmarks.cross_binding.qualify_predict import (
     BINDING_TOLERANCE,
@@ -276,6 +276,8 @@ def _variant_issues(row: dict, primary: dict[str, dict], revision: str) -> list[
                 or not operand.get("build_capabilities", "").endswith(flags)
                 or operand.get("effective_threads") != variant.threads
                 or not operand.get("linked_libraries") or not operand.get("timing")
+                or not binary_digest(operand.get("native_library_sha256"))
+                or not binary_digest(operand.get("endpoint_sha256"))
                 or not operand.get("output")):
             errors.append(f"{key} has incomplete runtime/build evidence")
         if not ordinary:
@@ -298,6 +300,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
     primary: dict[str, dict] = {}
     portable_digests: set[str] = set()
     variant_digests: dict[str, set[str]] = {slot: set() for slot in VARIANT_SLOTS}
+    variant_endpoints: dict[str, set[str]] = {operand: set() for operand in VARIANT_SLOTS.values()}
     registry_checks: dict[str, dict] = {}
     reference_metadata = json.loads((REPO / "docs/_extras/method_truth_sources.json").read_bytes())["methods"]
     for filename in FILES:
@@ -352,6 +355,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
                 if not issues:
                     for slot, operand in VARIANT_SLOTS.items():
                         variant_digests[slot].add(row["operands"][operand]["native_library_sha256"])
+                        variant_endpoints[operand].add(row["operands"][operand]["endpoint_sha256"])
         if filename in {REGISTRY_ARTIFACT, SYNTHETIC_ARTIFACT}:
             check_errors: list[str] = []
             if filename == SYNTHETIC_ARTIFACT:
@@ -426,6 +430,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
                     verified_arrays.add(digest)
 
     binding_check = {}
+    role_report = {}
     try:
         binding_path = directory / BINDING_ARTIFACT
         if len(portable_digests) != 1:
@@ -462,14 +467,27 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
         errors.append(f"missing receipt {REGISTRY_VARIANTS}")
 
     mb_pls_check = {}
-    if MB_PLS_ID in catalog:
+    mb_pls_catalog = set(MB_PLS_IDS.values()) & catalog
+    if mb_pls_catalog:
         path = directory / MB_PLS_ARTIFACT
         portable = next(iter(portable_digests)) if len(portable_digests) == 1 else None
-        issues = verify_mb_pls(path, revision, portable)
+        binaries = {
+            operand: (digests[slot], next(iter(variant_endpoints[operand])))
+            for slot, operand in VARIANT_SLOTS.items()
+            if slot in digests and len(variant_endpoints[operand]) == 1
+        }
+        wasm_artifacts = [
+            entry["sha256"]
+            for entry in role_report.get("routes", {}).get("js_wasm", {}).get("artifacts", [])
+            if Path(entry["path"]).suffix == ".wasm"
+        ]
+        issues = (verify_mb_pls(path, revision, portable, binaries, wasm_sha=wasm_artifacts[0])
+                  if len(wasm_artifacts) == 1 else ["missing the qualified WASM artifact digest"])
         errors.extend(f"{MB_PLS_ARTIFACT}: {issue}" for issue in issues)
         if issues:
-            qualified.discard(MB_PLS_ID)
+            qualified.difference_update(mb_pls_catalog)
         else:
+            qualified.update(mb_pls_catalog)
             mb_pls_check = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
     missing = sorted(catalog - qualified)
