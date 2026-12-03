@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 from urllib.parse import urlencode
 
+from comparison_bindings import ROLES, SCENARIO, add_binding_evidence
 from comparison_data import build_comparison, build_predict_comparison
 from comparison_families import add_family_evidence
 from comparison_registry import add_registry_evidence
@@ -94,6 +95,9 @@ def presentation(docs, raw, key, companions=None):
             elif source == "thread-scaling-evidence-v1.json":
                 add_thread_scaling(data, receipt)
                 label = "Pinned CPU timing protocol"
+            elif source == ROLES:
+                add_binding_evidence(data, receipt)
+                continue
             else:
                 label = "Catalog qualification report"
             if source in {"family-evidence-v1.json", "registry-evidence-v1.json", "synthetic-registry-evidence-v1.json"}:
@@ -174,7 +178,10 @@ def _install_method_evidence(app, views, protocols, renderer):
                 page = method["documentation"][:-5]
                 by_page.setdefault(page, []).append((key, view["date"], method))
                 if method["scenarios"]:
-                    first_scenarios[(key, method["id"])] = method["scenarios"][0]
+                    first_scenarios[(key, method["id"], "main")] = method["scenarios"][0]
+                    binding_case = next((case for case in method["scenarios"] if case["id"] == SCENARIO), None)
+                    if binding_case is not None and binding_case is not method["scenarios"][0]:
+                        first_scenarios[(key, method["id"], "binding")] = binding_case
 
     tables = {}
 
@@ -202,9 +209,12 @@ def _install_method_evidence(app, views, protocols, renderer):
                     "method": method["id"], "evidence": key, "scenario": paired_case["id"],
                 })
                 blocks.append(f'<p><a href="{html.escape(target, quote=True)}">Compare third-party implementations</a></p>')
-            table = tables.get((key, method["id"]))
+            table = tables.get((key, method["id"], "main"))
             if table:
                 blocks.append(table)
+            binding_table = tables.get((key, method["id"], "binding"))
+            if binding_table:
+                blocks.append(f"<details><summary>Binding conformance</summary>{binding_table}</details>")
         method_ids = dict.fromkeys(method["id"] for _, _, method in by_page[docname])
         blocks.extend(["### Parity test protocols", ""])
         for method_id in method_ids:
@@ -263,6 +273,7 @@ def load_qualification(path, families=None, registry=None):
         ("catalog-execution-v1.json", None),
         ("synthetic-registry-evidence-v1.json", None),
         ("thread-scaling-evidence-v1.json", None),
+        (ROLES, None),
     ):
         source = Path(explicit) if explicit else path.with_name(filename)
         if not explicit and not source.is_file():
@@ -270,7 +281,8 @@ def load_qualification(path, families=None, registry=None):
         blob = source.read_bytes()
         hashes[filename] = hashlib.sha256(blob).hexdigest()
         receipt = json.loads(blob)
-        if evidence["release_sha"] != receipt["release_sha"] or (
+        source_revision = receipt.get("source_revision") if filename == ROLES else receipt.get("release_sha")
+        if evidence["release_sha"] != source_revision or (
             "source_dirty" in receipt and evidence["source_dirty"] != receipt["source_dirty"]
         ):
             raise ValueError(f"{filename} and prediction evidence have different source provenance")
@@ -279,7 +291,7 @@ def load_qualification(path, families=None, registry=None):
     if catalog:
         recorded = catalog[0]["artifacts"]
         inputs = ("predict-evidence-v1.json", "family-evidence-v1.json", "registry-evidence-v1.json",
-                  "compute-variants-evidence-v1.json", "synthetic-registry-evidence-v1.json")
+                  "compute-variants-evidence-v1.json", "synthetic-registry-evidence-v1.json", ROLES)
         stale = [name for name in inputs if hashes.get(name) != recorded.get(name, {}).get("sha256")]
         if stale:
             if os.environ.get("N4M_COMPARISON_PREVIEW") == "1":
@@ -342,6 +354,8 @@ def configure_comparison(app, docs):
             if any(group["rows"] for group in inventory):
                 write_validation_csv(out / "method-validation.csv", inventory)
             for name, (receipt, source) in companions.items():
+                if name == ROLES:
+                    continue
                 if "cells" in receipt:
                     _stage_arrays(receipt, source.parent, out)
                 _copy_receipt(source, receipt, out / name, digests.get(name, {}).get("sha256"))

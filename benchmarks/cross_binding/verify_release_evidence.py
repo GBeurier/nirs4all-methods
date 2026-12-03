@@ -18,6 +18,7 @@ from benchmarks.cross_binding.family_evidence import (
     SPECTRAL,
     additional_replay_links,
 )
+from benchmarks.cross_binding.qualify_binding_roles import verify_binding_roles
 from benchmarks.cross_binding.qualify_compute_variants import (
     AOM,
     BASELINE,
@@ -51,6 +52,7 @@ from benchmarks.parity_timing.registry import method_names
 from catalog.scripts.validation_status import reviewed_replay_id
 
 REGISTRY_ARTIFACT = "registry-evidence-v1.json"
+BINDING_ARTIFACT = "binding-role-evidence-v1.json"
 FILES = ("predict-evidence-v1.json", "family-evidence-v1.json", REGISTRY_ARTIFACT,
          VARIANT_ARTIFACT, SYNTHETIC_ARTIFACT)
 
@@ -403,12 +405,25 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
                         errors.append(f"{filename}: missing or corrupt {relative}")
                     verified_arrays.add(digest)
 
+    binding_check = {}
+    try:
+        binding_path = directory / BINDING_ARTIFACT
+        if len(portable_digests) != 1:
+            raise ValueError("missing the matching standalone portable binary digest")
+        role_report = verify_binding_roles(binding_path, revision, native_sha256=next(iter(portable_digests)))
+        binding_check = {"sha256": hashlib.sha256(binding_path.read_bytes()).hexdigest(),
+                         "routes": sorted(role_report["routes"]), "cell_count": len(role_report["cells"]),
+                         "dedicated_methods": [row["method_id"] for row in role_report["dedicated_catalog_routes"]]}
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        errors.append(f"{BINDING_ARTIFACT}: {exc}")
+
     missing = sorted(catalog - qualified)
     return {
         "schema_version": 1, "release_sha": revision, "catalog_method_count": len(catalog),
         "qualified_method_count": len(qualified), "qualified_methods": sorted(qualified),
         "missing_methods": missing, "observations": observations, "errors": errors,
         "registry_checks": registry_checks,
+        "binding_check": binding_check,
     }
 
 

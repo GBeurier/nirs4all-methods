@@ -72,6 +72,11 @@ jobs:
           cargo build --locked -p n4m --example qualify_predict --target-dir /tmp/n4m-rust-linked
           cargo build --locked -p n4m --no-default-features --features dynamic \
             --example qualify_predict --target-dir /tmp/n4m-rust-dynamic
+          cargo test --locked -p n4m --test estimator_roles --no-run \
+            --target-dir /tmp/n4m-rust-linked --message-format json > /tmp/n4m-rust-linked-tests.jsonl
+          cargo test --locked -p n4m --no-default-features --features dynamic \
+            --test estimator_roles --no-run --target-dir /tmp/n4m-rust-dynamic \
+            --message-format json > /tmp/n4m-rust-dynamic-tests.jsonl
 
       - name: Install R binding and optional donor packages
         env:
@@ -88,7 +93,18 @@ jobs:
           N4M_INCLUDE_DIR: ${{ github.workspace }}/cpp/include
         run: |
           octave-cli --no-gui --quiet --norc --eval \
-            "addpath('bindings/matlab'); build_mex({'n4m_role_pipeline_mex','n4m_version_mex'});"
+            "addpath('bindings/matlab'); build_mex({'n4m_role_pipeline_mex','n4m_procedure_mex','n4m_version_mex'});"
+
+      - name: Exercise every generic role through the staged bindings
+        run: |
+          rust_test() {
+            python -c 'import json,sys; print(next(row["executable"] for row in map(json.loads, sys.stdin) if row.get("executable") and row["target"]["name"] == "estimator_roles"))' < "$1"
+          }
+          python -m benchmarks.cross_binding.qualify_binding_roles \
+            --native "$N4M_LIB_PATH" --runtime-revision "$GITHUB_SHA" \
+            --rust-linked "$(rust_test /tmp/n4m-rust-linked-tests.jsonl)" \
+            --rust-dynamic "$(rust_test /tmp/n4m-rust-dynamic-tests.jsonl)" \
+            --octave-package bindings/matlab --out /tmp/qualification-evidence
 
       - name: Record family fixture and native-invariant receipts
         run: |

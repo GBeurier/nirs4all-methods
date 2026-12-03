@@ -212,6 +212,11 @@ def test_registry_audit_keeps_unverified_pass_visible_without_qualifying(
     monkeypatch.setattr(gate, "SCENARIOS", (release,))
     # Prediction operands have their own integration suite. Isolate the registry join.
     monkeypatch.setattr(gate, "_predict_issues", lambda *_: [])
+    monkeypatch.setattr(gate, "check_reference_inventory", lambda *_: None)
+    monkeypatch.setattr(gate, "verify_binding_roles", lambda *_, **__: {
+        "cells": [], "routes": {}, "dedicated_catalog_routes": [],
+    })
+    (tmp_path / gate.BINDING_ARTIFACT).write_text("{}", encoding="utf-8")
     documents = {"schema_version": 1, "release_sha": REVISION, "source_dirty": False}
     prediction = {
         **documents,

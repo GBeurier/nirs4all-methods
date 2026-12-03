@@ -25,6 +25,7 @@ RECEIPTS = (
 )
 REGISTRY = "registry-evidence-v1.json"
 SYNTHETIC = "synthetic-registry-evidence-v1.json"
+BINDINGS = "binding-role-evidence-v1.json"
 OBSERVED_PASS = {"pass", "native_invariant", "expected_refusal"}
 
 
@@ -184,6 +185,23 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         errors.append(
             "A verified complete synthetic registry campaign is required for release"
         )
+    binding_path = directory / BINDINGS
+    binding_gate = gate.get("binding_check", {}) if gate_match else {}
+    binding_variants = defaultdict(set)
+    if binding_path.is_file():
+        binding_bytes = binding_path.read_bytes()
+        binding_digest = hashlib.sha256(binding_bytes).hexdigest()
+        binding_data = json.loads(binding_bytes)
+        matching = (binding_data["source_revision"] == binding_data["native"]["revision"] == revision
+                    and not binding_data["source_status"] and binding_gate.get("sha256") == binding_digest)
+        artifacts[BINDINGS] = {"sha256": binding_digest, "release_sha": binding_data["source_revision"],
+                              "status": "matching" if matching else "unverified", "source_dirty": bool(binding_data["source_status"])}
+        if matching:
+            for row in binding_data["cells"]:
+                if row["status"] in {"pass", "baseline"}:
+                    binding_variants[row["method_id"]].add(row["route"])
+    if artifacts.get(BINDINGS, {}).get("status") != "matching":
+        errors.append("A verified binding role receipt is required for release")
     methods = {}
     passing_methods = set()
     categories: dict[str, dict[str, int]] = defaultdict(
@@ -205,10 +223,12 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
         state["observed"] += bool(cells)
         state["observed_pass"] += passed
         state["accepted_by_gate"] += identifier in eligible
+        validation = method_validation(declaration, cells, identifier in eligible)
+        validation["variants"] = sorted(set(validation["variants"]) | binding_variants[identifier])
         methods[identifier] = {
             "family": declaration["family"],
             "method_group": declaration.get("category", identifier.split(".")[0]),
-            "validation": method_validation(declaration, cells, identifier in eligible),
+            "validation": validation,
             "declaration_kind": evidence["kind"],
             "declaration_review_remaining": evidence["remaining"],
             "profile_ids": [profile["id"] for profile in evidence["profiles"]],

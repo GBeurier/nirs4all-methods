@@ -328,7 +328,9 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     args.out = args.out.resolve()
-    args.out.mkdir(parents=True, exist_ok=False)
+    args.out.mkdir(parents=True, exist_ok=True)
+    if (args.out / "binding-role-evidence-v1.json").exists():
+        raise FileExistsError(f"Binding role evidence already exists in {args.out}")
     native = args.native.resolve()
     fixture_path = args.out / "fresh-roles.json"
     r_fixture = args.out / "fresh-roles.R"

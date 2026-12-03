@@ -55,6 +55,33 @@ a runtime is unavailable. The release checker also requires a successful full
 held-out profile, actual binding operands and their comparison edges, native
 compute-profile receipts, and catalog coverage for the same clean Git revision.
 
+### Generic binding conformance
+
+The role campaign fits or runs each generic method in a fresh portable build,
+then exercises the same inputs through the actual Python, R, JS/WASM, Rust
+linked, Rust dynamic and Octave endpoints. The report retains the checked
+operation for each route. Fitted-state transfer is exercised where the public
+role exposes it. For each host, the receipt identifies the artifact, input
+fixture and execution transcript. Dedicated APIs have their own test paths.
+
+Run the same staged-package command as the nightly workflow. Pass the built
+`estimator_roles` test executables for the two Rust linkage modes, the directory
+containing the Octave `+n4m` package, and the same portable library used in the
+held-out prediction campaign.
+
+```sh
+python -m benchmarks.cross_binding.qualify_binding_roles \
+  --native "$N4M_LIB_PATH" --runtime-revision "$(git rev-parse HEAD)" \
+  --rust-linked "$rust_linked_estimator_roles" \
+  --rust-dynamic "$rust_dynamic_estimator_roles" \
+  --octave-package "$octave_package_dir" --out /tmp/qualification-evidence
+```
+
+Retain `binding-role-evidence-v1.json` and its `payloads/` beside the other
+qualification receipts. Verification reads the stored artifacts and compares
+scientific transcripts. Published documentation projects the outcomes and
+recorded differences into the method table.
+
 Use the artifact and companion `arrays/` directory to reproduce a result
 without the libraries or original timing environment. For example, inspect
 the comparison of the standalone native PLS model with sklearn:
