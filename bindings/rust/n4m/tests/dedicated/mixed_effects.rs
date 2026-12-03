@@ -23,7 +23,7 @@ fn native_witness() {
     }
     let y_view = MatrixRef::row_major(&y, 24, 1).unwrap();
     let mut options = MixedEffectsOptions::new().unwrap();
-    if !mixed_effects_available() {
+    if !mixed_effects_available().unwrap() {
         let x_view = MatrixRef::row_major(&x, 24, 2).unwrap();
         assert_eq!(
             mixed_effects(x_view, y_view, &groups, 1, &options)

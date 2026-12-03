@@ -1,6 +1,6 @@
 //! Optional native component analyses.
 
-use super::{check, invalid, Matrix, MatrixRef, MatrixView};
+use super::{check, ensure_abi, invalid, Matrix, MatrixRef, MatrixView};
 
 /// Versioned options for Gaussian random-intercept models.
 #[repr(C)]
@@ -18,6 +18,7 @@ pub struct MixedEffectsOptions {
 impl MixedEffectsOptions {
     /// Initialize options from the selected native runtime.
     pub fn new() -> Result<Self, super::Error> {
+        ensure_abi()?;
         let mut options = std::mem::MaybeUninit::uninit();
         check(
             unsafe { super::n4m_mixed_effects_options_init_v1(options.as_mut_ptr()) },
@@ -71,8 +72,9 @@ pub struct MixedEffects {
     pub diagnostics: MixedEffectsDiagnostics,
 }
 
-pub fn mixed_effects_available() -> bool {
-    unsafe { super::n4m_mixed_effects_backend_available_v1() != 0 }
+pub fn mixed_effects_available() -> Result<bool, super::Error> {
+    ensure_abi()?;
+    Ok(unsafe { super::n4m_mixed_effects_backend_available_v1() != 0 })
 }
 
 /// Fit Gaussian random intercepts. X includes any fixed intercept explicitly.
