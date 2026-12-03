@@ -162,3 +162,366 @@ def test_q_residuals_live_numpy_scipy(
     )
     np.testing.assert_allclose(actual_score, score, atol=1e-9, rtol=0)
     assert abs(actual_limit - limit) <= 1e-6
+
+
+def _hex_floats(values):
+    from struct import unpack
+
+    return np.array([unpack(">d", bytes.fromhex(value))[0] for value in values])
+
+
+@pytest.mark.parametrize(
+    ("seed", "sizes", "features", "shift"),
+    [(342, [7, 11], 1, 0.3), (518, [8, 11, 6], 4, 1.0), (619, [6, 9], 7, 2.0)],
+)
+def test_energy_distance_live_scipy_c_abi(
+    seed, sizes, features, shift, record_property
+):
+    import ctypes as ct
+
+    from n4m._ffi import lib
+    from n4m._matrix import numpy_to_view
+    from pls4all import Context
+
+    from parity.generators.domain_shift_v1 import energy_case
+
+    rng = np.random.default_rng(seed)
+    codes = np.repeat(np.arange(len(sizes), dtype=np.int64), sizes)
+    spectra = rng.normal(size=(codes.size, features)) + shift * codes[:, None]
+    permutations = 149
+    expected = energy_case("live", spectra, codes, len(sizes), permutations, seed)
+    group_count = len(sizes)
+    output = np.empty((3, group_count * group_count))
+    statistic = np.empty(5)
+    counts = np.empty(3, dtype=np.int64)
+    double = ct.POINTER(ct.c_double)
+
+    with Context() as ctx:
+        status = lib.n4m_stats_energy_distance(
+            ctx.handle,
+            ct.byref(numpy_to_view(spectra)),
+            codes.ctypes.data_as(ct.POINTER(ct.c_int64)),
+            group_count,
+            permutations,
+            seed,
+            output[0].ctypes.data_as(double),
+            output[1].ctypes.data_as(double),
+            output[2].ctypes.data_as(double),
+            statistic.ctypes.data_as(double),
+            counts.ctypes.data_as(ct.POINTER(ct.c_int64)),
+        )
+    assert status == 0
+    comparisons = [
+        ("group pairwise energy", output[0], _hex_floats(expected["energy_hex"])),
+        (
+            "group mean distances",
+            output[2],
+            _hex_floats(expected["mean_distances_hex"]),
+        ),
+        ("test statistic", statistic[:1], _hex_floats(expected["statistic_hex"])),
+        (
+            "log distinct assignments",
+            statistic[2:3],
+            _hex_floats(expected["log10_distinct_hex"]),
+        ),
+        ("permutation p-value", statistic[3:4], _hex_floats(expected["p_value_hex"])),
+    ]
+    error_counts = np.count_nonzero(
+        counts[:2] != [expected["n_at_least_observed"], permutations]
+    )
+    measurements = [
+        (f"{name} max. absolute error", np.max(np.abs(actual - reference)), 1e-11)
+        for name, actual, reference in comparisons
+    ]
+    measurements.append(("permutation count mismatches", error_counts, 0))
+    _receipt(
+        record_property,
+        f"Native C ABI with group sizes {sizes}",
+        seed,
+        spectra.shape,
+        "SciPy cdist with independent energy statistic and NumPy permutations",
+        ("numpy", "scipy"),
+        measurements,
+    )
+    assert error_counts == 0
+    for name, actual, reference in comparisons:
+        np.testing.assert_allclose(actual, reference, atol=1e-11, rtol=0, err_msg=name)
+
+
+@pytest.mark.parametrize(
+    ("seed", "rows", "columns", "components", "folds"),
+    [(742, 30, 7, 3, 5), (949, 15, 20, 2, 4), (236, 36, 3, 3, 6)],
+)
+def test_pca_monitor_live_numpy_c_abi(
+    seed, rows, columns, components, folds, record_property
+):
+    import ctypes as ct
+    from fractions import Fraction
+
+    from n4m._ffi import lib
+    from n4m._matrix import numpy_to_view
+    from pls4all import Context
+
+    from parity.generators.domain_shift_v1 import monitor_case
+
+    rng = np.random.default_rng(seed)
+    train = rng.normal(size=(rows, columns)) * np.linspace(0.5, 2, columns)
+    probe = rng.normal(size=(10, columns)) + np.linspace(0.1, 1.0, columns)
+    alpha = Fraction(1, 10)
+    expected = monitor_case("live", train, probe, components, folds, alpha)
+    outputs = [np.empty(n) for n in (components, rows, rows, len(probe), len(probe))]
+    effective = ct.c_int32()
+    counts = np.empty(6, dtype=np.int64)
+    summary = np.empty(13)
+    double = ct.POINTER(ct.c_double)
+
+    with Context() as ctx:
+        status = lib.n4m_stats_pca_monitor(
+            ctx.handle,
+            ct.byref(numpy_to_view(train)),
+            ct.byref(numpy_to_view(probe)),
+            components,
+            folds,
+            float(alpha),
+            *(array.ctypes.data_as(double) for array in outputs),
+            ct.byref(effective),
+            counts.ctypes.data_as(ct.POINTER(ct.c_int64)),
+            summary.ctypes.data_as(double),
+        )
+    assert status == 0
+    fields = (
+        "eigenvalues",
+        "reference_t2",
+        "reference_q",
+        "monitored_t2",
+        "monitored_q",
+        "out",
+    )
+    comparisons = [
+        (field, actual, _hex_floats(expected[field + "_hex"]))
+        for field, actual in zip(fields, [*outputs, summary[:5]], strict=True)
+    ]
+    error_counts = np.count_nonzero(counts != expected["counts"])
+    measurements = [
+        (f"{name} max. absolute error", np.max(np.abs(actual - reference)), 1e-10)
+        for name, actual, reference in comparisons
+    ]
+    measurements.extend(
+        [
+            ("exceedance and near-tie count mismatches", error_counts, 0),
+            (
+                "effective PCA rank error",
+                abs(effective.value - expected["effective_k"]),
+                0,
+            ),
+        ]
+    )
+    _receipt(
+        record_property,
+        f"Native C ABI with {folds} calibration folds",
+        seed,
+        train.shape,
+        "NumPy SVD and Fraction exact centering",
+        ("numpy",),
+        measurements,
+    )
+    assert error_counts == 0
+    assert effective.value == expected["effective_k"]
+    for name, actual, reference in comparisons:
+        np.testing.assert_allclose(actual, reference, atol=1e-10, rtol=0, err_msg=name)
+
+
+@pytest.mark.parametrize(
+    ("seed", "rows", "columns", "scheme"),
+    [
+        (145, 18, 3, "unrestricted"),
+        (246, 30, 7, "stratified"),
+        (367, 24, 4, "freedman_lane"),
+    ],
+)
+def test_permanova_live_numpy_c_abi(seed, rows, columns, scheme, record_property):
+    import ctypes as ct
+
+    from n4m._ffi import lib
+    from n4m._matrix import numpy_to_view
+    from pls4all import Context
+
+    from parity.generators.permanova_v1 import (
+        PERMUTATIONS,
+        decompose,
+        freedman_lane,
+        log10_distinct,
+        permanova_counts,
+    )
+
+    rng = np.random.default_rng(seed)
+    term = np.arange(rows, dtype=np.int64) % 3
+    strata = np.repeat(np.arange(3, dtype=np.int64), rows // 3)
+    spectra = rng.normal(size=(rows, columns)) + 0.3 * term[:, None]
+    spectra += np.linspace(-1, 1, columns) * strata[:, None]
+    permutation_counts = np.empty(2, dtype=np.int64)
+    scale = ct.c_int32()
+    double = ct.POINTER(ct.c_double)
+    integer = ct.POINTER(ct.c_int64)
+    suite = ct.byref(numpy_to_view(spectra))
+    if scheme == "freedman_lane":
+        out = np.empty(14)
+        expected = freedman_lane(spectra, term, [strata], seed)
+        wanted_b = expected["b"]
+        with Context() as ctx:
+            status = lib.n4m_stats_permanova_freedman_lane(
+                ctx.handle,
+                suite,
+                term.ctypes.data_as(integer),
+                strata.ctypes.data_as(integer),
+                1,
+                PERMUTATIONS,
+                seed,
+                out.ctypes.data_as(double),
+                permutation_counts.ctypes.data_as(integer),
+                ct.byref(scale),
+            )
+        assert status == 0
+        ss_fields = ("ss_total", "ss_reduced", "ss_term", "ss_residual")
+        rank_errors = abs(out[9] - expected["rank_reduced"])
+        p_index = 11
+        distinct_error = abs(out[10] - log10_distinct(np.arange(rows), np.zeros(rows)))
+    else:
+        out = np.empty(15)
+        restricted = scheme == "stratified"
+        grouping = strata if restricted else np.zeros(rows, dtype=np.int64)
+        expected = decompose(spectra, term, grouping)
+        wanted_b = permanova_counts(spectra, term, grouping, seed)
+        with Context() as ctx:
+            status = lib.n4m_stats_permanova(
+                ctx.handle,
+                suite,
+                term.ctypes.data_as(integer),
+                grouping.ctypes.data_as(integer) if restricted else None,
+                PERMUTATIONS,
+                seed,
+                out.ctypes.data_as(double),
+                permutation_counts.ctypes.data_as(integer),
+                ct.byref(scale),
+            )
+        assert status == 0
+        ss_fields = ("ss_total", "ss_strata", "ss_term", "ss_residual")
+        rank_errors = abs(out[9] - len(set(term))) + abs(out[10] - len(set(grouping)))
+        p_index = 12
+        distinct_error = abs(out[11] - log10_distinct(term, grouping))
+    sum_squares = np.ldexp(out[:4], scale.value)
+    reference_ss = np.array([expected[field] for field in ss_fields])
+    ss_error = np.max(np.abs(sum_squares - reference_ss))
+    f_error = abs(out[6] - expected["pseudo_f"])
+    p_error = abs(out[p_index] - (1 + wanted_b) / (1 + PERMUTATIONS))
+    rank_errors += abs(out[7] - expected["df_term"]) + abs(
+        out[8] - expected["df_residual"]
+    )
+    count_error = np.count_nonzero(permutation_counts != [wanted_b, PERMUTATIONS])
+    measures = [
+        ("max. absolute sum-of-squares error", ss_error, 1e-10),
+        ("absolute pseudo-F error", f_error, 1e-10),
+        ("absolute p-value error", p_error, 1e-12),
+        ("log distinct assignments error", distinct_error, 1e-12),
+        ("degrees of freedom and rank errors", rank_errors, 0),
+        ("permutation count mismatches", count_error, 0),
+    ]
+    _receipt(
+        record_property,
+        f"Native C ABI with {scheme} permutations",
+        seed,
+        spectra.shape,
+        "NumPy least squares and PCG64 permutations",
+        ("numpy",),
+        measures,
+    )
+    for name, error, tolerance in measures:
+        assert error <= tolerance, name
+
+
+@pytest.mark.parametrize(
+    ("seed", "sizes", "features"),
+    [(387, [6, 9], 3), (478, [5, 6, 8], 7), (586, [21, 13, 9], 4)],
+)
+def test_permdisp_live_numpy_scipy_c_abi(seed, sizes, features, record_property):
+    import ctypes as ct
+
+    from n4m._ffi import lib
+    from n4m._matrix import numpy_to_view
+    from pls4all import Context
+
+    from parity.generators.permanova_v1 import PERMUTATIONS, permdisp_reference
+
+    rng = np.random.default_rng(seed)
+    groups = np.repeat(np.arange(len(sizes), dtype=np.int64), sizes)
+    spectra = rng.normal(size=(groups.size, features)) * (0.5 + groups[:, None] * 0.5)
+    spectra += groups[:, None]
+    expected = permdisp_reference(spectra, groups, seed)
+    out = np.empty(8)
+    distance = np.empty(groups.size)
+    means = np.empty(groups.size)
+    counts = np.empty(2, dtype=np.int64)
+    exponent = ct.c_int32()
+    double = ct.POINTER(ct.c_double)
+    integer = ct.POINTER(ct.c_int64)
+    with Context() as ctx:
+        status = lib.n4m_stats_permdisp(
+            ctx.handle,
+            ct.byref(numpy_to_view(spectra)),
+            groups.ctypes.data_as(integer),
+            PERMUTATIONS,
+            seed,
+            distance.ctypes.data_as(double),
+            means.ctypes.data_as(double),
+            out.ctypes.data_as(double),
+            counts.ctypes.data_as(integer),
+            ct.byref(exponent),
+        )
+    assert status == 0
+    dst_error = np.max(
+        np.abs(np.ldexp(distance, exponent.value) - expected["distances"])
+    )
+    mean_error = np.max(
+        np.abs(
+            np.ldexp(means[: len(sizes)], exponent.value)
+            - expected["group_mean_distances"]
+        )
+    )
+    measures = [
+        ("max. absolute centroid distance error", dst_error, 1e-11),
+        ("max. absolute group mean distance error", mean_error, 1e-11),
+        ("absolute F error", abs(out[0] - expected["f"]), 1e-10),
+        (
+            "absolute p-value error",
+            abs(out[5] - (1 + expected["b"]) / (1 + PERMUTATIONS)),
+            1e-12,
+        ),
+        (
+            "log distinct assignments error",
+            abs(out[4] - expected["log10_distinct"]),
+            1e-12,
+        ),
+        (
+            "degrees of freedom and group count mismatches",
+            np.count_nonzero(
+                out[1:4] != [expected["df1"], expected["df2"], len(sizes)]
+            ),
+            0,
+        ),
+        (
+            "permutation count mismatches",
+            np.count_nonzero(counts != [expected["b"], PERMUTATIONS]),
+            0,
+        ),
+    ]
+    _receipt(
+        record_property,
+        f"Native C ABI with group sizes {sizes}",
+        seed,
+        spectra.shape,
+        "NumPy centroid distances and residual permutation; SciPy f_oneway",
+        ("numpy", "scipy"),
+        measures,
+    )
+    for name, error, tolerance in measures:
+        assert error <= tolerance, name

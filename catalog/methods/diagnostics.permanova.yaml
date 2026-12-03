@@ -23,6 +23,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "live_c_abi_reference_v1"
+      operation: "permutation_test"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 least-squares projections and independently generated PCG64 permutations."
+      scenario: "Three seeded Euclidean designs with balanced terms and positive residual variance. Unrestricted, within-strata and Freedman–Lane tests use 999 draws; the partial case conditions on one categorical factor."
+      output: "Sum-of-squares decomposition, pseudo-F, rank or level counts, degrees of freedom, permutation draw/exceedance counts, distinct assignments and p-value."
+      metric: "Atol=1e-10 for SS and pseudo-F; atol=1e-12 for log-distinct assignments and p-value; exact ranks, df and permutation counts."
+      test: "bindings/python/tests/test_live_diagnostic_references.py:test_permanova_live_numpy_c_abi"
 bench:
   bench_id: "diagnostics.permanova"
   registry_entry: null

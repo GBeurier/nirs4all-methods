@@ -23,6 +23,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "live_c_abi_reference_v1"
+      operation: "monitor"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 SVD and Python Fraction exact centering."
+      scenario: "Three seeded separate calibration and monitored spectra, including a wide calibration matrix and a full-component model. Cross-fitted round-robin calibration and type-7 limits use alpha=0.1."
+      output: "Effective rank, eigenvalues, calibration and monitored T² and Q, limits, traces, mean shift and exceedance/near-tie counts."
+      metric: "Atol=1e-10 for floating outputs; exact rank and counts."
+      test: "bindings/python/tests/test_live_diagnostic_references.py:test_pca_monitor_live_numpy_c_abi"
 bench:
   bench_id: "diagnostics.pca_monitor"
   registry_entry: null

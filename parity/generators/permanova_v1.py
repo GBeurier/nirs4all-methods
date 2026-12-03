@@ -73,8 +73,6 @@ from pathlib import Path
 
 import numpy as np
 from scipy.stats import f_oneway
-from skbio import DistanceMatrix
-from skbio.stats.distance import permanova, permdisp
 
 PINNED = {"numpy": "2.2.6", "scipy": "1.15.3", "scikit-bio": "0.7.4"}
 SEED = 20261013
@@ -284,6 +282,9 @@ def vegan_partial_permutest(X, term, conditions, seed) -> int:
 
 
 def skbio_checks(X: np.ndarray, term: np.ndarray, ref: dict, disp: dict | None) -> dict:
+    from skbio import DistanceMatrix
+    from skbio.stats.distance import permanova, permdisp
+
     d = np.sqrt(np.sum((X[:, None, :] - X[None, :, :]) ** 2, axis=2))
     ids = [f"r{i}" for i in range(X.shape[0])]
     dm = DistanceMatrix(d, ids)

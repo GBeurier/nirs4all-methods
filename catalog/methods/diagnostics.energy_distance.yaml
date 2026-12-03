@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "live_c_abi_reference_v1"
+      operation: "energy_distance"
+      kind: "independent_reference"
+      reference: "SciPy 1.11.4 cdist and NumPy 1.26.4 independent V-statistic and PCG64 permutations."
+      scenario: "Three seeded finite Euclidean inputs with two or three unequal groups, one to seven features and 149 draws. The same PCG64 permutation stream and documented relative tie rule are used."
+      output: "Per-pair energy and mean distance, omnibus statistic, log-distinct assignment count, Monte Carlo count and p-value."
+      metric: "Atol=1e-11 for floating outputs; exact Monte Carlo draw and exceedance counts."
+      test: "bindings/python/tests/test_live_diagnostic_references.py:test_energy_distance_live_scipy_c_abi"
 bench:
   bench_id: "diagnostics.energy_distance"
   registry_entry: null

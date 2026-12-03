@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "live_c_abi_reference_v1"
+      operation: "permutation_dispersion"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 centroid distances and residual permutation; SciPy 1.11.4 f_oneway."
+      scenario: "Three seeded Euclidean inputs with unequal sample sizes and unequal dispersion; two or three groups and 999 draws of the centroid-distance ANOVA residuals."
+      output: "Centroid distances and means, F statistic, df, group count, distinct assignments and Monte Carlo draw and exceedance counts and p-value."
+      metric: "Atol=1e-11 for distances and means, atol=1e-10 for F and atol=1e-12 for log-distinct assignments and p-values; exact counts and df."
+      test: "bindings/python/tests/test_live_diagnostic_references.py:test_permdisp_live_numpy_scipy_c_abi"
 bench:
   bench_id: "diagnostics.permdisp"
   registry_entry: null
