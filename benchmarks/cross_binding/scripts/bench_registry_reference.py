@@ -133,7 +133,7 @@ def _selector_body(reference, x_path: Path, y_path: Path,
             f"int.limits=limits, method='{method}', "
             "cv=list('ven', 3), silent=TRUE), extra_args)\n"
             "res <- do.call(ipls, args)\n"
-            "selected <- as.integer(res$var.selected)\n"
+            "selected <- unique(as.integer(res$var.selected))\n"
             f"write.table(matrix(selected, ncol=1), file={iq}, sep=',', "
             "row.names=FALSE, col.names=FALSE)\n"
             "})\n"

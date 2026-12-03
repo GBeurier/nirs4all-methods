@@ -158,3 +158,12 @@ def test_registry_shape_preserves_valid_windows_and_balanced_r_folds():
         segments = _consecutive_cv_segments(rows, 5)
         assert [len(segment) for segment in segments] == sizes
         np.testing.assert_array_equal(np.concatenate(segments), np.arange(rows))
+
+
+def test_interval_selection_uses_single_window_reference():
+    from benchmarks.parity_timing.registry import canonical_reference_for_method, get_method
+
+    method = get_method("interval_select")
+    reference = canonical_reference_for_method(method)
+    assert reference["id"] == "r_pls"
+    assert method.extra_references[0][0] == "mdatools"

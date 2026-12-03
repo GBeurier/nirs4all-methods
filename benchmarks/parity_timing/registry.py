@@ -3605,6 +3605,49 @@ class _PlsSrRankReference(_PlsVarSelRReference):
         )
 
 
+class _FixedWindowPlsReference(_DiagnosticRAdapter):
+    """Scan equal-width windows and return the first minimum-CV-error mask."""
+
+    library_name = "pls"
+    library_version = "2.8.5"
+    notes = ("Independent R pls SIMPLS fits on identical contiguous folds. "
+             "All held-out squared errors are pooled for each window, and "
+             "the first minimum selects one fixed-width band.")
+
+    def __init__(self, n_components: int, interval_width: int, interval_step: int):
+        super().__init__()
+        self._k = int(n_components)
+        self._w = int(interval_width)
+        self._step = int(interval_step)
+
+    def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
+        return f"""
+suppressPackageStartupMessages(library(pls))
+X <- as.matrix(read.csv('{x_path}', header=FALSE))
+y <- as.numeric(read.csv('{y_path}', header=FALSE)[, 1])
+rows <- seq_len(nrow(X))
+fold_size <- nrow(X) %/% 3L
+test_sets <- list(seq_len(fold_size), fold_size + seq_len(fold_size),
+                  seq.int(2L * fold_size + 1L, nrow(X)))
+starts <- seq.int(1L, ncol(X) - {self._w} + 1L, by={self._step})
+window_sse <- function(start) {{
+  window <- X[, start + seq_len({self._w}) - 1L, drop=FALSE]
+  sum(vapply(test_sets, function(test) {{
+    train <- setdiff(rows, test)
+    fit <- pls::plsr(y ~ X, data=list(y=y[train], X=window[train, , drop=FALSE]),
+                     ncomp={self._k}, method='simpls', validation='none', scale=FALSE)
+    predicted <- as.numeric(predict(fit, newdata=list(X=window[test, , drop=FALSE]),
+                                    ncomp={self._k}))
+    sum((y[test] - predicted)^2)
+  }}, numeric(1)))
+}}
+selected_start <- starts[which.min(vapply(starts, window_sse, numeric(1)))]
+mask <- numeric(ncol(X))
+mask[selected_start + seq_len({self._w}) - 1L] <- 1
+write.table(matrix(mask, nrow=1), file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
 class _IplsForwardReference(_MaskReferenceAdapter):
     """R `mdatools::ipls(method='forward')` — selected_indices = the
     union of variables in the forward-selected intervals."""
@@ -3612,11 +3655,8 @@ class _IplsForwardReference(_MaskReferenceAdapter):
     library_name = "mdatools"
     library_version = "0.15.0"
     language = "R"
-    notes = ("R `mdatools::ipls` forward-iPLS — returns the union of "
-             "selected interval variables. pls4all's `interval_select` "
-             "uses a slightly different scoring (fold-RMSE on a fixed "
-             "validation plan), so set/index overlap is the metric of "
-             "interest.")
+    notes = ("Related R mdatools forward iPLS. It uses Venetian blinds and "
+             "can select a union of several windows.")
 
     def __init__(self, n_components: int, interval_width: int,
                  interval_step: int) -> None:
@@ -3644,7 +3684,7 @@ starts <- seq(1L, ncol(X) - {self._w} + 1L, by={self._step})
 limits <- cbind(starts, starts + {self._w} - 1L)
 res <- ipls(X, y, glob.ncomp={self._k}, int.limits=limits,
             method='forward', cv=list('ven', 3), silent=TRUE)
-selected <- as.integer(res$var.selected)
+selected <- unique(as.integer(res$var.selected))
 write.table(matrix(selected, ncol=1), file='{idx_path}', sep=',',
             row.names=FALSE, col.names=FALSE)
 """
@@ -7291,14 +7331,19 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "interval_width": 5,
                       "interval_step": 2},
         python_reference=None,
-        r_reference=(lambda **kw: _IplsForwardReference(
+        r_reference=lambda **kw: _FixedWindowPlsReference(
+            n_components=kw["n_components"],
+            interval_width=kw["interval_width"],
+            interval_step=kw["interval_step"]),
+        extra_references=(("mdatools", lambda **kw: _IplsForwardReference(
             n_components=kw["n_components"],
             interval_width=kw["interval_width"],
             interval_step=kw["interval_step"])
-            if _R_HAS.get("mdatools", False) else None),
+            if _R_HAS.get("mdatools", False) else None),),
         prediction_key="mask",
         rmse_rel_tol=1e-6,
-        notes="Related R mdatools iPLS; the fit/evaluation folds and candidate intervals differ.",
+        notes=("Select one fixed-width window by pooled CV prediction error. "
+               "R pls supplies independent SIMPLS fits on the same folds."),
     ),
     MethodSpec(
         name="bipls_select",
@@ -7898,7 +7943,9 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             "version": ref["version"],
             "notes": ref["notes"],
             "tolerance": float(method.rmse_rel_tol),
-            "quality": _truth_source_quality(float(method.rmse_rel_tol)),
+            "quality": ("qualitative" if method.name == "interval_select"
+                        and ref["role"] == "mdatools"
+                        else _truth_source_quality(float(method.rmse_rel_tol))),
         }
     return out
 

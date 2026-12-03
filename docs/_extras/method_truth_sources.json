@@ -230,11 +230,21 @@
         "id": "r_mdatools",
         "language": "R",
         "library": "mdatools",
-        "notes": "R `mdatools::ipls` forward-iPLS — returns the union of selected interval variables. pls4all's `interval_select` uses a slightly different scoring (fold-RMSE on a fixed validation plan), so set/index overlap is the metric of interest.",
+        "notes": "Related R mdatools forward iPLS. It uses Venetian blinds and can select a union of several windows.",
+        "quality": "qualitative",
+        "role": "mdatools",
+        "tolerance": 1e-06,
+        "version": "0.15.0"
+      },
+      "ref.r_pls": {
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "Independent R pls SIMPLS fits on identical contiguous folds. All held-out squared errors are pooled for each window, and the first minimum selects one fixed-width band.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-06,
-        "version": "0.15.0"
+        "version": "2.8.5"
       }
     },
     "ipw_select": {
@@ -950,6 +960,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "a4955a2a577ac2a9c046fd874b3623540a6e925900084ec8fd82a52832836f1b"
+    "sha256": "303f608758e11f6a42297680d3504595014ca83f1323b81da01559060387bf9f"
   }
 }
