@@ -25,6 +25,7 @@ import nirs4all
 import numpy as np
 from n4m._ffi import lib, library_path
 from n4m.roles import (
+    EMSC,
     LSNV,
     MSC,
     RNV,
@@ -35,6 +36,8 @@ from n4m.roles import (
     ArPLS,
     AsLS,
     BaselineCenter,
+    BlockRms,
+    CrossCorrelationAlignment,
     Detrend,
     FirstDerivative,
     FractionToPercent,
@@ -42,13 +45,20 @@ from n4m.roles import (
     FromKubelkaMunk,
     Gaussian,
     IAsLS,
+    IcoshiftAlignment,
     IModPoly,
+    IntegerKBinsDiscretizer,
     KubelkaMunk,
+    LocalizedMSC,
+    LogTransform,
     ModPoly,
     Normalize,
     NorrisWilliams,
     PercentToFraction,
+    PiecewiseMSC,
     PiecewiseSNV,
+    RangeDiscretizer,
+    ReflectanceFromReferences,
     RollingBall,
     RowL2Normalize,
     SavitzkyGolay,
@@ -56,7 +66,9 @@ from n4m.roles import (
     SimpleScale,
     StandardScale,
     ToAbsorbance,
+    VariableSortingNormalization,
     WaveletDenoise,
+    WeightedSNV,
 )
 from n4m.roles import Resampler as MethodsResampler
 from nirs4all.controllers import OperatorController, register_controller
@@ -67,11 +79,12 @@ from scipy.integrate import trapezoid
 from scipy.interpolate import make_interp_spline
 from scipy.linalg import lstsq
 from scipy.ndimage import convolve1d, gaussian_filter1d, grey_opening, uniform_filter1d
-from scipy.signal import detrend, savgol_filter
+from scipy.signal import correlate, detrend, savgol_filter
 from scipy.stats import median_abs_deviation
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.preprocessing import (
     FunctionTransformer,
+    KBinsDiscretizer,
     MinMaxScaler,
     Normalizer,
     StandardScaler,
@@ -209,6 +222,123 @@ class LeastSquaresMSC(TransformerMixin, BaseEstimator):
         return (X - offset[:, None]) / slope[:, None]
 
 
+class BlockRmsReference(TransformerMixin, BaseEstimator):
+    """Scale by the root mean squared Euclidean norm of calibration rows."""
+
+    def fit(self, X, y=None):
+        self.scale_ = np.linalg.norm(X) / np.sqrt(len(X))
+        return self
+
+    def transform(self, X):
+        return X / (self.scale_ or 1.0)
+
+
+class LogReference(TransformerMixin, BaseEstimator):
+    """Fit the offset to calibration and apply the prescribed logarithm domain."""
+
+    def __init__(self, base, offset, auto_offset, min_value):
+        self.base = base
+        self.offset = offset
+        self.auto_offset = auto_offset
+        self.min_value = min_value
+
+    def fit(self, X, y=None):
+        minimum = (X + self.offset).min()
+        self.offset_ = self.offset
+        if self.auto_offset and minimum <= 0:
+            self.offset_ += self.min_value - minimum
+        return self
+
+    def transform(self, X):
+        shifted = X + self.offset_
+        values = np.log(np.where(shifted > 0, shifted, self.min_value))
+        return values / np.log(self.base) if self.base else values
+
+
+class WindowedMSCReference(TransformerMixin, BaseEstimator):
+    """Compute each independent window regression with an SVD least-squares solve."""
+
+    def __init__(self, window_size, localized):
+        self.window_size = window_size
+        self.localized = localized
+
+    def fit(self, X, y=None):
+        self.reference_ = X.mean(axis=0)
+        return self
+
+    def transform(self, X):
+        width = X.shape[1]
+        corrected = np.empty_like(X)
+        if self.localized:
+            half = self.window_size // 2
+            windows = (
+                (slice(max(0, j - half), j + half + 1), slice(j, j + 1))
+                for j in range(width)
+            )
+        else:
+            windows = (
+                (slice(j, j + self.window_size), slice(j, j + self.window_size))
+                for j in range(0, width, self.window_size)
+            )
+        for fit, apply in windows:
+            center = self.reference_[fit]
+            design = np.column_stack((np.ones(center.size), center))
+            offset, slope = lstsq(design, X[:, fit].T, lapack_driver="gelsd")[0]
+            corrected[:, apply] = (X[:, apply] - offset[:, None]) / slope[:, None]
+        return corrected
+
+
+class EMSCReference(TransformerMixin, BaseEstimator):
+    """Solve the mean-spectrum and polynomial basis by SVD."""
+
+    def __init__(self, degree):
+        self.degree = degree
+
+    def fit(self, X, y=None):
+        self.polynomials_ = np.vander(
+            np.arange(X.shape[1], dtype=float), N=self.degree + 1, increasing=True
+        )[:, 1:]
+        self.design_ = np.column_stack((X.mean(axis=0), self.polynomials_))
+        return self
+
+    def transform(self, X):
+        coefficients = lstsq(self.design_, X.T, lapack_driver="gelsd")[0]
+        return (X - (self.polynomials_ @ coefficients[1:]).T) / coefficients[0, :, None]
+
+
+def weighted_snv_reference(X, *, weights, ddof=0, eps=1e-12, axis):
+    center = np.average(X, weights=weights, axis=axis, keepdims=True)
+    residual = X - center
+    variance = np.average(residual**2, weights=weights, axis=axis, keepdims=True)
+    width = X.shape[axis]
+    if width > ddof:
+        variance *= width / (width - ddof)
+    return residual / np.sqrt(np.maximum(variance, eps))
+
+
+class VSNReference(TransformerMixin, BaseEstimator):
+    """Weight bands by the magnitude of their correlation with the row mean."""
+
+    def __init__(self, eps=1e-12):
+        self.eps = eps
+
+    def fit(self, X, y=None):
+        row_means = X.mean(axis=1)
+        correlations = np.corrcoef(X.T, row_means)[-1, :-1]
+        self.weights_ = np.maximum(np.nan_to_num(np.abs(correlations)), self.eps)
+        return self
+
+    def transform(self, X):
+        return weighted_snv_reference(X, weights=self.weights_, eps=self.eps, axis=1)
+
+
+def reference_reflectance(X, *, white_reference, dark_reference, as_percent, axis):
+    dark = np.asarray(dark_reference) if len(dark_reference) else 0
+    return ((X - dark) / (np.asarray(white_reference) - dark)) * (
+        100 if as_percent else 1
+    )
+
+
 def local_snv_reference(X, *, window, pad_mode, constant_value, axis):
     half = window // 2
     kwargs = {"constant_values": constant_value} if pad_mode == "constant" else {}
@@ -289,7 +419,46 @@ def wavelet_denoise_reference(X, *, family, mode, level, axis):
     ]
 
 
+def digitize_reference(X, *, edges, axis):
+    return np.digitize(X, edges, right=False)
+
+
+def align_reference(X, *, reference, max_shift, interval_size=None, axis):
+    """Match shifts by directly correlating edge-padded spectra in each interval."""
+    width = X.shape[axis]
+    interval = interval_size or width
+    reference = np.asarray(reference)
+    bands = []
+    for start in range(0, width, interval):
+        segment = reference[start : start + interval]
+        if len(segment) == 1:
+            bands.append(X[:, start : start + 1])
+            continue
+        rows = np.pad(
+            X[:, start : start + interval],
+            ((0, 0), (max_shift, max_shift)),
+            mode="edge",
+        )
+        scores = [
+            correlate(row, segment - segment.mean(), mode="valid", method="direct")
+            for row in rows
+        ]
+        bands.append(
+            np.stack(
+                [
+                    row[lag : lag + len(segment)]
+                    for row, lag in zip(rows, np.argmax(scores, axis=1), strict=True)
+                ]
+            )
+        )
+    return np.hstack(bands)
+
+
 REFERENCE_FUNCTIONS = {
+    "numpy.digitize": digitize_reference,
+    "scipy.signal.correlate": align_reference,
+    "numpy.average (weighted SNV)": weighted_snv_reference,
+    "White/dark reflectance equation (NumPy)": reference_reflectance,
     "pywt.wavedec+pywt.threshold+pywt.waverec": wavelet_denoise_reference,
     "numpy.pad+numpy.lib.stride_tricks.sliding_window_view": local_snv_reference,
     "numpy.split+numpy.mean+numpy.std": piecewise_snv_reference,
@@ -395,9 +564,27 @@ def sdk_transform(
         operator = {
             "nirs4all.operators.transforms.Resampler": Resampler,
             "MethodsSdkResampler": MethodsSdkResampler,
+            "sklearn.preprocessing.KBinsDiscretizer": KBinsDiscretizer,
+            "n4m.roles.IntegerKBinsDiscretizer": IntegerKBinsDiscretizer,
+            "n4m.roles.RangeDiscretizer": RangeDiscretizer,
+            "n4m.roles.CrossCorrelationAlignment": CrossCorrelationAlignment,
+            "n4m.roles.IcoshiftAlignment": IcoshiftAlignment,
             "sklearn.preprocessing.StandardScaler": StandardScaler,
             "sklearn.preprocessing.MinMaxScaler": MinMaxScaler,
             "sklearn.preprocessing.Normalizer": Normalizer,
+            "numpy.linalg.norm (block RMS)": BlockRmsReference,
+            "numpy.log (fitted offset)": LogReference,
+            "scipy.linalg.lstsq (windowed MSC)": WindowedMSCReference,
+            "scipy.linalg.lstsq (EMSC)": EMSCReference,
+            "numpy.corrcoef+numpy.average (VSN)": VSNReference,
+            "n4m.roles.BlockRms": BlockRms,
+            "n4m.roles.LogTransform": LogTransform,
+            "n4m.roles.PiecewiseMSC": PiecewiseMSC,
+            "n4m.roles.LocalizedMSC": LocalizedMSC,
+            "n4m.roles.EMSC": EMSC,
+            "n4m.roles.VariableSortingNormalization": VariableSortingNormalization,
+            "n4m.roles.WeightedSNV": WeightedSNV,
+            "n4m.roles.ReflectanceFromReferences": ReflectanceFromReferences,
             "n4m.roles.StandardScale": StandardScale,
             "n4m.roles.BaselineCenter": BaselineCenter,
             "n4m.roles.AsLS": AsLS,
@@ -651,9 +838,16 @@ def measure(
                 1e-12,
             ),
             compare(binding, native, "Methods Python binding vs native C++", 0),
-            compare(
-                sdk_binding, sdk_reference, "SDK-hosted Methods vs SDK Resampler", 5e-7
-            ),
+            {
+                **compare(
+                    sdk_binding,
+                    sdk_reference,
+                    "SDK-hosted Methods vs SDK Resampler",
+                    5e-7,
+                ),
+                "left": "python-binding",
+                "right": "python-reference",
+            },
             compare(sdk_binding, native, "SDK-hosted Methods vs native C++", 5e-7),
         ],
     }
@@ -763,6 +957,7 @@ class TransformProfile:
     prepare_input: Callable[[np.ndarray], np.ndarray] | None = None
 
     prepare_evaluation: Callable[[np.ndarray], np.ndarray] | None = None
+    feature_count: int | None = None
 
     def alternatives(self) -> list[dict]:
         return recipe_alternatives(
@@ -823,6 +1018,11 @@ def collect_same_width(
     for profile in profiles:
         alternatives = profile.alternatives()
         for scenario in SCENARIOS[:3]:
+            if (
+                profile.feature_count is not None
+                and scenario.features != profile.feature_count
+            ):
+                continue
             design = generate(scenario)
             scenario_id = (
                 f"{scenario.id}-{profile.variant}" if profile.variant else scenario.id
@@ -1455,6 +1655,172 @@ def collect_wavelet_denoise(output: Path, core_sdk: Path, node: str) -> None:
     collect_same_width(profiles, output, core_sdk, node, record_failure=True)
 
 
+def collect_calibration_transforms(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare fitted and explicitly calibrated transforms on held-out SDK spectra."""
+    numpy_version = {"numpy": version("numpy")}
+    scipy_version = {"scipy": version("scipy")}
+    profiles = [
+        TransformProfile(
+            "preprocessing.scaling.block_rms",
+            "numpy.linalg.norm (block RMS)",
+            {},
+            "n4m.roles.BlockRms",
+            {},
+            numpy_version,
+            prepare_evaluation=lambda X: 2 * X + 1,
+        ),
+        TransformProfile(
+            "preprocessing.scatter.emsc",
+            "scipy.linalg.lstsq (EMSC)",
+            {"degree": 2},
+            "n4m.roles.EMSC",
+            {"degree": 2},
+            scipy_version,
+        ),
+        TransformProfile(
+            "preprocessing.scatter.vsn",
+            "numpy.corrcoef+numpy.average (VSN)",
+            {},
+            "n4m.roles.VariableSortingNormalization",
+            {},
+            numpy_version,
+        ),
+    ]
+    for base, offset, auto_offset in ((0, 0.3, True), (10, 0.8, False)):
+        params = {
+            "base": base,
+            "offset": offset,
+            "auto_offset": auto_offset,
+            "min_value": 1e-5,
+        }
+        profiles.append(
+            TransformProfile(
+                "preprocessing.scaling.log_transform",
+                "numpy.log (fitted offset)",
+                params,
+                "n4m.roles.LogTransform",
+                params,
+                numpy_version,
+                variant=f"log-base{base}-auto{int(auto_offset)}",
+                prepare_evaluation=lambda X: X - 0.75,
+            )
+        )
+    for leaf, symbol, window, localized in (
+        ("piecewise_msc", "PiecewiseMSC", 11, False),
+        ("localized_msc", "LocalizedMSC", 9, True),
+    ):
+        profiles.append(
+            TransformProfile(
+                f"preprocessing.scatter.{leaf}",
+                "scipy.linalg.lstsq (windowed MSC)",
+                {"window_size": window, "localized": localized},
+                f"n4m.roles.{symbol}",
+                {"window_size": window},
+                scipy_version,
+            )
+        )
+    for width in (24, 50, 220):
+        weights = np.linspace(0.1, 1.0, width).tolist()
+        params = {"weights": weights, "ddof": 1, "eps": 1e-12}
+        profiles.append(
+            TransformProfile(
+                "preprocessing.scatter.weighted_snv",
+                "numpy.average (weighted SNV)",
+                params,
+                "n4m.roles.WeightedSNV",
+                params,
+                numpy_version,
+                feature_count=width,
+            )
+        )
+        dark = np.linspace(0.03, 0.07, width)
+        white = np.linspace(0.80, 0.95, width)
+        params = {
+            "white_reference": white.tolist(),
+            "dark_reference": dark.tolist(),
+            "as_percent": False,
+        }
+        profiles.append(
+            TransformProfile(
+                "preprocessing.signal_conversion.reflectance_from_references",
+                "White/dark reflectance equation (NumPy)",
+                params,
+                "n4m.roles.ReflectanceFromReferences",
+                params,
+                numpy_version,
+                input_domain="detector_intensity",
+                prepare_input=fraction_signal,
+                feature_count=width,
+            )
+        )
+    collect_same_width(profiles, output, core_sdk, node)
+
+
+def collect_binning_alignment(output: Path, core_sdk: Path, node: str) -> None:
+    """Compare ordinal binning and global/interval spectral alignment."""
+    edges = [-1.25, 0.125, 0.75, 2.5]
+
+    def range_edge_witness(X):
+        probes = np.asarray(edges, dtype=np.float32)
+        values = np.concatenate(
+            (np.nextafter(probes, -np.inf), probes, np.nextafter(probes, np.inf))
+        )
+        output = X.copy()
+        output[0, : values.size] = values
+        return output
+
+    profiles = [
+        TransformProfile(
+            "preprocessing.resampling.range_discretizer",
+            "numpy.digitize",
+            {"edges": edges},
+            "n4m.roles.RangeDiscretizer",
+            {"edges": edges},
+            {"numpy": version("numpy")},
+            prepare_evaluation=range_edge_witness,
+        ),
+    ]
+    for strategy in ("uniform", "quantile"):
+        params = {"n_bins": 5, "strategy": strategy}
+        reference_params = {"encode": "ordinal", "subsample": None, **params}
+        if strategy == "quantile":
+            reference_params["quantile_method"] = "linear"
+        profiles.append(
+            TransformProfile(
+                "preprocessing.resampling.kbins_discretizer",
+                "sklearn.preprocessing.KBinsDiscretizer",
+                reference_params,
+                "n4m.roles.IntegerKBinsDiscretizer",
+                params,
+                {"scikit_learn": version("scikit-learn")},
+                variant=strategy,
+            )
+        )
+    for width in (24, 50, 220):
+        reference = np.random.default_rng(width).laplace(size=width).tolist()
+        for leaf, cls, extra in (
+            ("xcorr_align", "CrossCorrelationAlignment", {}),
+            (
+                "icoshift_align",
+                "IcoshiftAlignment",
+                {"interval_size": {24: 8, 50: 10, 220: 11}[width]},
+            ),
+        ):
+            params = {"reference": reference, "max_shift": 2, **extra}
+            profiles.append(
+                TransformProfile(
+                    f"preprocessing.alignment.{leaf}",
+                    "scipy.signal.correlate",
+                    params,
+                    f"n4m.roles.{cls}",
+                    params,
+                    {"scipy": version("scipy")},
+                    feature_count=width,
+                )
+            )
+    collect_same_width(profiles, output, core_sdk, node)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -1469,6 +1835,8 @@ def main() -> None:
             "baseline-windows",
             "scatter-windows",
             "wavelet-denoise",
+            "calibration-transforms",
+            "binning-alignment",
         ],
         default="resampler",
     )
@@ -1516,6 +1884,8 @@ def main() -> None:
         "baseline-windows": collect_baseline_windows,
         "scatter-windows": collect_scatter_windows,
         "wavelet-denoise": collect_wavelet_denoise,
+        "calibration-transforms": collect_calibration_transforms,
+        "binning-alignment": collect_binning_alignment,
     }
     collect_profile[args.profile](args.out, args.core_sdk, args.node)
 

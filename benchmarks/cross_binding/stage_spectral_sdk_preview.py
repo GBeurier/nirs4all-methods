@@ -38,7 +38,10 @@ def spectral_pair(directory, method, case, sdk, node):
             raise ValueError(f"{method}/{identifier}: expected a spectrum matrix")
         operator = evidence["recipe"]["pipeline"][0]["operator"]
         runtime = evidence["run"]["runtime"]
-        module = "numpy" if operator.endswith(" (NumPy)") else operator.split(".", 1)[0]
+        if operator == "nirs4all.operators.transforms.Resampler":
+            module = "scipy"
+        else:
+            module = "numpy" if operator.endswith(" (NumPy)") else operator.split(".", 1)[0]
         if role == "reference":
             if module not in REFERENCE_PACKAGES:
                 raise ValueError(f"{method}/{identifier}: reference must identify an independent package")
@@ -56,7 +59,14 @@ def spectral_pair(directory, method, case, sdk, node):
     if (left_record["datasetSha256"] != right_record["datasetSha256"] or
             any(left[key] != right[key] for key in ("axis", "axis_unit", "sample_ids", "shape"))):
         raise ValueError(f"{method}/{identifier}: incompatible archived spectra")
-    (comparison,) = case["comparisons"]
+    comparisons = case["comparisons"]
+    if len(comparisons) == 1:
+        (comparison,) = comparisons
+    else:
+        (comparison,) = (
+            item for item in comparisons
+            if (item.get("left"), item.get("right")) == ("python-binding", "python-reference")
+        )
     if comparison["rtol"] != 0:
         raise ValueError(f"{method}/{identifier}: unsupported absolute comparison profile")
     difference = max(abs(a - b) for row_a, row_b in zip(left["values"], right["values"], strict=True)

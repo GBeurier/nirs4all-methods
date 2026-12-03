@@ -1015,3 +1015,22 @@ partially observed calibration data, an unobserved feature, all-absent
 calibration features or targets, and all-absent query rows. The benchmark
 checks the native statuses for prediction before fit, missing or mismatched
 calibration targets, and incompatible prediction width.
+
+## Calibration, discretization and alignment in the Python SDK
+
+The `calibration-transforms` profile covers block RMS, fitted log transforms,
+extended MSC, localized and piecewise MSC, variable sorting normalization,
+weighted SNV, and reflectance from white and dark references. Calibration
+and evaluation are disjoint. The block RMS and logarithm profiles deliberately
+change the evaluation distribution. The white and dark vectors and the
+nonuniform SNV weights are recorded in the recipes.
+
+The `binning-alignment` profile compares ordinal uniform and quantile bins with
+scikit-learn, fixed-edge binning with NumPy, and whole-spectrum and interval
+cross-correlation with SciPy. The fixed-edge cases contain each exact edge
+and its adjacent binary32 values. The Icoshift interval lengths divide the
+input widths; lag ties for short final intervals are outside this profile.
+
+Use the same SDK and Core arguments as the other transform profiles. Replay
+each archive with `--replay` to refit from its stored calibration partition
+and compare the complete saved evaluation spectra, sample IDs and axes.
