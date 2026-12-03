@@ -160,6 +160,16 @@ jobs:
           python -m benchmarks.cross_binding.registry_evidence \
             --csv /tmp/nightly-registry.csv --crosswalk /tmp/qualification-crosswalk.json \
             --out /tmp/qualification-evidence
+      - name: Execute each registry operation through the four CPU builds
+        env:
+          N4M_DATA_DIR: ${{ runner.temp }}/n4m-variants
+        run: |
+          python -u benchmarks/cross_binding/orchestrator.py --algorithms all --registry-cells \
+            --threads 1 2 --libn4m-build all-cpu --reference-backends none --only registry_pls4all \
+            --n-runs 1 --workers 2 --timeout 120 --flush-each-cell --out-csv /tmp/nightly-variants.csv
+          python -m benchmarks.cross_binding.registry_variant_evidence \
+            --csv /tmp/nightly-variants.csv --registry /tmp/qualification-evidence/registry-evidence-v1.json \
+            --data-dir "$N4M_DATA_DIR" --out /tmp/qualification-evidence --threads 1 2
       - name: Measure the synthetic registry challenge
         run: |
           python -m benchmarks.cross_binding.synthetic_registry_campaign \

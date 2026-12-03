@@ -5,6 +5,10 @@ from comparison_data import check_outcome, seed_fields
 
 from benchmarks.parity_timing.reference_identity import is_owner_reference
 
+VARIANT_RECEIPT = "native-variant-registry-diagnostics-v1.json"
+BUILD_LABELS = {"dev-release": "Portable", "blas-on": "BLAS", "omp-on": "OpenMP",
+                "blas-omp": "BLAS + OpenMP"}
+
 
 def _operand(key, data):
     versions = data.get("versions", {})
@@ -19,7 +23,7 @@ def _operand(key, data):
         name = versions.get("reference_library") or data.get("library") or package or backend
         version = data.get("version") or (versions.get(package) if package else None)
     record = {"name": name, "language": data.get("language", "Unrecorded"), "version": version, "status": data["status"]}
-    notes = [data.get("reason")]
+    notes = [versions.get("reference_profile"), data.get("reason")]
     if native:
         notes.append(f"Registry binding · requested threads {data['requested_threads']}")
     timing = data.get("timing")
@@ -131,6 +135,8 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
                 libraries.append(record)
         profile = case.get("distribution")
         experiment = f"Synthetic {profile.replace('_', ' ')}" if profile else "Registry"
+        if case.get("profile_label"):
+            experiment = f"{case['profile_label']} · {experiment}"
         units = (
             f" · X × {case['input_scale']:g} + {case['input_offset']:g}"
             if case.get("input_scale", 1) != 1 or case.get("input_offset", 0) != 0
@@ -149,3 +155,39 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
             "basisNote": "This registry run used the Methods Python binding." if native else "Methods measurement missing."
         })
     view["scenarioCount"] += len(evidence["cells"])
+
+
+def add_registry_variants(view, evidence):
+    """Show exact inputs through the four native CPU builds and recorded thread counts."""
+    methods = {method["id"]: method for method in view["methods"]}
+    for cell in evidence["cells"]:
+        method = methods.get(cell["catalog_id"])
+        if method is None:
+            continue
+        measurements = {}
+        for key, operand in cell["operands"].items():
+            build, threads = key.split("@", 1)
+            label = f"Methods {BUILD_LABELS[build]} · {threads} thread" + ("" if threads == "1" else "s")
+            row = _operand("registry_pls4all", operand) if operand.get("build_slot") else {"status": operand["status"]}
+            measurements[key] = {**row, "name": label, "language": "C++", "implementationType": "build"}
+        reference = cell["canonical_reference_operand"]
+        edges = cell["canonical_reference_comparisons"] if reference else cell["same_input_native_build_parity"]
+        field = "reference" if reference else "native"
+        for edge in edges:
+            row = measurements[edge["left"]]
+            row[field + "Check"] = check_outcome(edge["status"])
+            if edge.get("value") is not None:
+                metric = "Jaccard overlap" if edge["metric"] == "jaccard_overlap" else edge["metric"]
+                row[field + "Delta"] = {"value": edge["value"], "metric": metric, "tolerance": edge["tolerance"],
+                                        "acceptance": "minimum" if metric == "Jaccard overlap" else "maximum"}
+        case = cell["scenario"]
+        baseline = evidence["native_baseline"]
+        method["scenarios"].append({
+            "id": "cpu-builds/" + case["id"],
+            "label": f"CPU builds · {cell['method']} · {case['rows']} × {case['features']}",
+            "status": cell["status"], "native": measurements[baseline],
+            "reference": _operand(reference["backend"], reference) if reference else None,
+            "basisNote": "Each build processes the same registry input through the Methods Python binding.",
+            "libraries": [], "variants": [row for key, row in measurements.items() if key != baseline],
+        })
+        view["scenarioCount"] += 1

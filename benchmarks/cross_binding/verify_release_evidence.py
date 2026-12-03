@@ -46,6 +46,9 @@ from benchmarks.cross_binding.registry_release_evidence import (
     check_reference_inventory,
     synthetic_cells,
 )
+from benchmarks.cross_binding.registry_variant_evidence import (
+    verify as verify_registry_variants,
+)
 from benchmarks.cross_binding.replay_evidence import read_output, replay
 from benchmarks.cross_binding.synthetic_registry_campaign import (
     REPORT as SYNTHETIC_ARTIFACT,
@@ -57,6 +60,9 @@ from catalog.scripts.validation_status import reviewed_replay_id
 REGISTRY_ARTIFACT = "registry-evidence-v1.json"
 BINDING_ARTIFACT = "binding-role-evidence-v1.json"
 DEDICATED_ARTIFACT = "binding-dedicated-evidence-v1.json"
+REGISTRY_VARIANTS = "native-variant-registry-diagnostics-v1.json"
+VARIANT_SLOTS = {"dev-release": BASELINE, "blas-on": "native_blas",
+                 "omp-on": "native_openmp", "blas-omp": "native_blas_openmp"}
 FILES = ("predict-evidence-v1.json", "family-evidence-v1.json", REGISTRY_ARTIFACT,
          VARIANT_ARTIFACT, SYNTHETIC_ARTIFACT)
 
@@ -286,6 +292,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
     verified_arrays: set[str] = set()
     primary: dict[str, dict] = {}
     portable_digests: set[str] = set()
+    variant_digests: dict[str, set[str]] = {slot: set() for slot in VARIANT_SLOTS}
     registry_checks: dict[str, dict] = {}
     reference_metadata = json.loads((REPO / "docs/_extras/method_truth_sources.json").read_bytes())["methods"]
     for filename in FILES:
@@ -335,7 +342,11 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
             if found != Counter(case.id for case in VARIANT_SCENARIOS):
                 errors.append(f"{filename}: incomplete or duplicate compute-variant scenario IDs")
             for row in rows:
-                errors.extend(_variant_issues(row, primary, revision))
+                issues = _variant_issues(row, primary, revision)
+                errors.extend(issues)
+                if not issues:
+                    for slot, operand in VARIANT_SLOTS.items():
+                        variant_digests[slot].add(row["operands"][operand]["native_library_sha256"])
         if filename in {REGISTRY_ARTIFACT, SYNTHETIC_ARTIFACT}:
             check_errors: list[str] = []
             if filename == SYNTHETIC_ARTIFACT:
@@ -430,6 +441,17 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
     except (OSError, KeyError, TypeError, ValueError) as exc:
         errors.append(f"{DEDICATED_ARTIFACT}: {exc}")
 
+    variant_path = directory / REGISTRY_VARIANTS
+    native_variant_check = {}
+    digests = {name: next(iter(names)) for name, names in variant_digests.items() if len(names) == 1}
+    if variant_path.is_file():
+        issues = verify_registry_variants(variant_path, directory / REGISTRY_ARTIFACT, revision, digests)
+        errors.extend(f"{REGISTRY_VARIANTS}: {issue}" for issue in issues)
+        if not issues:
+            native_variant_check = {"sha256": hashlib.sha256(variant_path.read_bytes()).hexdigest()}
+    else:
+        errors.append(f"missing receipt {REGISTRY_VARIANTS}")
+
     missing = sorted(catalog - qualified)
     return {
         "schema_version": 1, "release_sha": revision, "catalog_method_count": len(catalog),
@@ -438,6 +460,7 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
         "registry_checks": registry_checks,
         "binding_check": binding_check,
         "dedicated_check": dedicated_check,
+        "registry_variant_check": native_variant_check,
     }
 
 
