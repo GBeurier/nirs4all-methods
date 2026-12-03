@@ -17,6 +17,15 @@ EPO_SYMBOL = (
 )
 ENCODER_METHOD = "preprocessing.feature_selection.spectral_encoding"
 ENCODER_SYMBOL = "n4m_decomposition_spectral_fit + n4m_decomposition_spectral_transform"
+MASK_METHODS = frozenset(
+    {
+        "filters.composite",
+        "filters.high_leverage",
+        "filters.spectral_quality",
+        "filters.x_outlier",
+        "filters.y_outlier",
+    }
+)
 TIMING_SCOPE = "Native estimator construction, fit, transform and fitted-axis retrieval when requested"
 
 
@@ -32,6 +41,10 @@ def transform_symbol(method: str, inputs: dict) -> str:
         return ENCODER_SYMBOL
     if method.startswith("augmentation."):
         return "n4m_procedure_run + n4m_method_result_get_double_matrix(X)"
+    if method == "filters.composite":
+        return "n4m_outlier_detection_high_leverage_fit + n4m_outlier_detection_composite_apply"
+    if method in MASK_METHODS:
+        return "n4m_estimator_fit + n4m_estimator_apply_mask"
     return SYMBOL
 
 

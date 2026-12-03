@@ -4,6 +4,7 @@
 #include <n4m/domain_adaptation.h>
 #include <n4m/estimator.h>
 #include <n4m/feature_selection.h>
+#include <n4m/outlier_detection.h>
 
 #include <algorithm>
 #include <chrono>
@@ -238,6 +239,73 @@ void run_encoder(Matrix& train, Matrix& evaluation, std::size_t parameter_count)
     write_result(output, started);
 }
 
+template <class T>
+T read_named(const char* parameter) {
+    if (read<std::string>() != parameter) {
+        throw Unsupported(std::string("Expected filter parameter ") + parameter);
+    }
+    return read<T>();
+}
+
+void run_composite(Matrix& train, Matrix& evaluation, std::size_t parameter_count) {
+    if (parameter_count != 7) {
+        throw Unsupported("Composite profile requires two filters with seven parameters");
+    }
+    const auto mode = read_named<std::string>("mode");
+    if (mode != "any" && mode != "all") {
+        throw Unsupported("Unknown composite mode");
+    }
+    const auto threshold = read_named<double>("absolute_threshold");
+    const auto max_nan_ratio = read_named<double>("max_nan_ratio");
+    const auto max_zero_ratio = read_named<double>("max_zero_ratio");
+    const auto min_variance = read_named<double>("min_variance");
+    const auto min_value = read_named<double>("min_value");
+    const auto max_value = read_named<double>("max_value");
+
+    const auto started = std::chrono::steady_clock::now();
+    n4m_filter_leverage_handle_t* raw_leverage = nullptr;
+    check(n4m_outlier_detection_high_leverage_create(&raw_leverage, 0, 2, 1, threshold, 0, 1),
+          "n4m_outlier_detection_high_leverage_create");
+    const std::unique_ptr<n4m_filter_leverage_handle_t,
+                          decltype(&n4m_outlier_detection_high_leverage_destroy)>
+        leverage(raw_leverage, n4m_outlier_detection_high_leverage_destroy);
+    check(n4m_outlier_detection_high_leverage_fit(leverage.get(), train.view()),
+          "n4m_outlier_detection_high_leverage_fit");
+
+    n4m_filter_quality_handle_t* raw_quality = nullptr;
+    check(n4m_outlier_detection_spectral_quality_create(
+              &raw_quality, max_nan_ratio, max_zero_ratio, min_variance, 1, max_value, 1,
+              min_value, 1),
+          "n4m_outlier_detection_spectral_quality_create");
+    const std::unique_ptr<n4m_filter_quality_handle_t,
+                          decltype(&n4m_outlier_detection_spectral_quality_destroy)>
+        quality(raw_quality, n4m_outlier_detection_spectral_quality_destroy);
+
+    n4m_filter_composite_handle_t* raw_composite = nullptr;
+    check(n4m_outlier_detection_composite_create(
+              &raw_composite, mode == "any" ? N4M_COMPOSITE_ANY : N4M_COMPOSITE_ALL),
+          "n4m_outlier_detection_composite_create");
+    const std::unique_ptr<n4m_filter_composite_handle_t,
+                          decltype(&n4m_outlier_detection_composite_destroy)>
+        composite(raw_composite, n4m_outlier_detection_composite_destroy);
+    check(n4m_outlier_detection_composite_add_leverage(composite.get(), leverage.get()),
+          "n4m_outlier_detection_composite_add_leverage");
+    check(n4m_outlier_detection_composite_add_quality(composite.get(), quality.get()),
+          "n4m_outlier_detection_composite_add_quality");
+
+    std::vector<uint8_t> mask(matrix_size(evaluation.rows, 1));
+    n4m_filter_stats_t stats{};
+    check(n4m_outlier_detection_composite_apply(composite.get(), evaluation.view(), mask.data(),
+                                               &stats),
+          "n4m_outlier_detection_composite_apply");
+    const auto kept = std::count(mask.begin(), mask.end(), 1);
+    if (stats.n_samples != evaluation.rows || stats.n_kept != kept ||
+        stats.n_excluded != evaluation.rows - kept) {
+        throw std::runtime_error("Composite filter counts do not match its mask");
+    }
+    write_result({evaluation.rows, 1, {mask.begin(), mask.end()}}, started);
+}
+
 void write_column_mask(const int64_t* indices, int64_t count, int64_t columns,
                        std::chrono::steady_clock::time_point started) {
     if (count < 1 || count > columns) {
@@ -371,16 +439,14 @@ void run(const char* method_id, int threads, const std::string& role) {
     auto train = read_matrix();
     auto evaluation = read_matrix();
     auto targets = read_matrix();
-    const auto eval_targets = read_matrix();
+    auto eval_targets = read_matrix();
     auto target_domain = read_matrix();
     const auto axis = read_vector<double>(read<std::size_t>());
     const bool output_axis = read<int>() != 0;
     const auto parameter_count = read<std::size_t>();
 
-    if (eval_targets.cols != 0) {
-        if (role != "transform" ||
-            std::string(method_id) != "preprocessing.orthogonalization.epo" ||
-            !axis.empty() || output_axis || !target_domain.values.empty()) {
+    if (eval_targets.cols != 0 && std::string(method_id) == "preprocessing.orthogonalization.epo") {
+        if (role != "transform" || !axis.empty() || output_axis || !target_domain.values.empty()) {
             throw Unsupported("The probe has no dedicated C ABI for this evaluation-target profile");
         }
         run_epo(train, evaluation, targets, eval_targets, parameter_count);
@@ -396,6 +462,15 @@ void run(const char* method_id, int threads, const std::string& role) {
         return;
     }
 
+    if (std::string(method_id) == "filters.composite") {
+        if (role != "transform" || !eval_targets.values.empty() || !axis.empty() ||
+            output_axis || !target_domain.values.empty()) {
+            throw Unsupported("The composite filter probe accepts only spectra");
+        }
+        run_composite(train, evaluation, parameter_count);
+        return;
+    }
+
     int32_t method_index = -1;
     if (n4m_method_find(method_id, &method_index) != N4M_OK) {
         throw Unsupported("Method is absent from the estimator manifest");
@@ -406,9 +481,15 @@ void run(const char* method_id, int threads, const std::string& role) {
     const bool interval_scan =
         role == "selected_indices" && std::string(method_id) == "selection.interval";
     const bool augmenter = role == "transform" && (method.roles & N4M_ROLE_AUGMENTER) != 0;
-    if ((!interval_scan && !augmenter && !(method.capabilities & operation.capability)) ||
+    const bool sample_filter = role == "transform" &&
+                               (method.capabilities & N4M_CAP_APPLY_MASK) != 0;
+    if ((!interval_scan && !augmenter && !sample_filter &&
+         !(method.capabilities & operation.capability)) ||
         (output_axis && role != "transform")) {
         throw Unsupported(std::string("Method has no generic capability for ") + role);
+    }
+    if (!sample_filter && !eval_targets.values.empty()) {
+        throw Unsupported("Evaluation targets require a sample filter");
     }
 
     n4m_context_t* raw_context = nullptr;
@@ -496,6 +577,16 @@ void run(const char* method_id, int threads, const std::string& role) {
           context.get());
     if (role == "selected_indices") {
         write_selection(estimator.get(), train.cols, started);
+        return;
+    }
+    if (sample_filter) {
+        auto y_view = eval_targets.view();
+        std::vector<uint8_t> mask(matrix_size(evaluation.rows, 1));
+        check(n4m_estimator_apply_mask(context.get(), estimator.get(), &eval_view,
+                                       eval_targets.values.empty() ? nullptr : &y_view,
+                                       mask.data(), evaluation.rows),
+              "n4m_estimator_apply_mask", context.get());
+        write_result({evaluation.rows, 1, {mask.begin(), mask.end()}}, started);
         return;
     }
     int64_t columns = 0;

@@ -794,6 +794,11 @@ def measure(out, name, case, native_metadata, probe, library):
     from n4m import roles
 
     parameters = case.params
+    operation = "fit_transform"
+    if case.method.startswith("augmentation."):
+        operation = "augment"
+    elif case.method in native_probe.MASK_METHODS:
+        operation = "get_mask"
     inputs = {"X": store_array(out, case.x)}
     fit_inputs = {}
     if case.axis is not None:
@@ -812,9 +817,7 @@ def measure(out, name, case, native_metadata, probe, library):
     operands = {}
     row = {
         "method": case.method,
-        "operation": "augment"
-        if case.method.startswith("augmentation.")
-        else "fit_transform",
+        "operation": operation,
         "source_kind": "independent_reference",
         "canonical_reference": "spectral_reference",
         "profile_id": BEADS_PROFILE
@@ -850,10 +853,36 @@ def measure(out, name, case, native_metadata, probe, library):
                 tol=parameters["tol"],
             )
             return encoder.fit(case.x).transform(evaluation)
+        if case.method == "filters.composite":
+            from n4m.outlier_detection import (
+                CompositeFilter,
+                HighLeverageFilter,
+                SpectralQualityFilter,
+            )
+
+            quality = dict(parameters)
+            mode, absolute = quality.pop("mode"), quality.pop("absolute_threshold")
+            model = CompositeFilter(
+                mode,
+                [
+                    HighLeverageFilter(absolute_threshold=absolute),
+                    SpectralQualityFilter(**quality),
+                ],
+            ).fit(case.x)
+            mask, stats = model.apply(evaluation)
+            if (stats.n_samples, stats.n_kept, stats.n_excluded) != (
+                len(mask),
+                int(mask.sum()),
+                len(mask) - int(mask.sum()),
+            ):
+                raise ValueError("Composite filter counts do not match its mask")
+            return mask[:, None]
         model = roles.method_class(case.method)(**parameters)
         if case.method.startswith("augmentation."):
             return model.augment(case.x, **fit_inputs)
         model.fit(case.x, case.target, **fit_inputs)
+        if case.method in native_probe.MASK_METHODS:
+            return model.get_mask(evaluation, case.evaluation_target)[:, None]
         output = model.transform(evaluation)
         if case.method.endswith(("_pca", "_svd")):
             output = canonical_scores(output)
@@ -896,6 +925,12 @@ def measure(out, name, case, native_metadata, probe, library):
         )
     if case.method.startswith("augmentation."):
         symbol = "n4m.roles generic augmentation"
+    if case.method in native_probe.MASK_METHODS:
+        symbol = (
+            "n4m.outlier_detection.CompositeFilter"
+            if case.method == "filters.composite"
+            else "n4m.roles generic fit and get_mask"
+        )
     direct_symbol = native_probe.transform_symbol(case.method, inputs)
     routes = [
         (
@@ -2500,12 +2535,254 @@ def augmentation_cases(x):
     )
 
 
+def filtering_cases(x):
+    from scipy.stats import median_abs_deviation
+    from sklearn.feature_selection import VarianceThreshold
+
+    rows, cols = x.shape
+    seed = 20261203 + cols
+    rng = np.random.default_rng(seed)
+
+    def case(
+        method,
+        variant,
+        train,
+        query,
+        params,
+        symbol,
+        oracle,
+        *,
+        target=None,
+        query_target=None,
+        packages=("numpy",),
+    ):
+        return Case(
+            f"filters.{method}",
+            variant,
+            train,
+            symbol,
+            packages,
+            oracle,
+            params,
+            evaluation=query,
+            target=target,
+            evaluation_target=query_target,
+            seed=seed,
+            rtol=0,
+            atol=0,
+        )
+
+    width = rows
+    train = rng.normal(size=(30, width)) * np.geomspace(0.1, 2, width)
+    train[:, 0] = 4
+    query = rng.laplace(size=(7, width))
+    yield case(
+        "variance",
+        "population-threshold",
+        train,
+        query,
+        {"threshold": 0.3},
+        "sklearn.feature_selection.VarianceThreshold",
+        lambda: VarianceThreshold(threshold=0.3).fit(train).transform(query),
+        packages=("scikit-learn",),
+    )
+
+    y = -train[:, -1] + 0.3 * train[:, -2]
+    centered = train - train.mean(axis=0)
+    correlations = np.divide(
+        centered.T @ (y - y.mean()),
+        np.linalg.norm(centered, axis=0) * np.linalg.norm(y - y.mean()),
+        out=np.zeros(width),
+        where=np.linalg.norm(centered, axis=0) != 0,
+    )
+    for threshold in (0.25, 0.85):
+        yield case(
+            "correlation",
+            f"threshold-{threshold}",
+            train,
+            query,
+            {"threshold": threshold},
+            "NumPy centered Pearson inner products",
+            lambda threshold=threshold: query[:, np.abs(correlations) >= threshold],
+            target=y,
+        )
+
+    def leverage(training, held_out, center, components, absolute):
+        offset = training.mean(axis=0) if center else 0
+        _, singular, directions = np.linalg.svd(training - offset, full_matrices=False)
+        squared = singular**2
+        ridge = 1e-10 * squared.sum() / training.shape[1]
+
+        def scores(data):
+            return np.sum(
+                ((data - offset) @ directions[:components].T) ** 2
+                / (squared[:components] + ridge),
+                axis=1,
+            )
+
+        cutoff = 2 * scores(training).mean() if absolute is None else absolute
+        return scores(held_out) <= cutoff
+
+    for center, components, absolute in (
+        (True, None, None),
+        (True, 4, 0.35),
+        (False, None, 0.4),
+    ):
+        p = cols if components else width
+        training = rng.normal(size=(25, p)) * np.linspace(0.5, 3, p) + 2.0
+        held_out = np.vstack((training[:7], 4 * training[7:11]))
+        options = {
+            "method": "pca" if components else "hat",
+            "center": center,
+            "n_components": components or 0,
+        }
+        if absolute is not None:
+            options["absolute_threshold"] = absolute
+        yield case(
+            "high_leverage",
+            f"center-{center}-components-{components}",
+            training,
+            held_out,
+            options,
+            "NumPy SVD and regularized quadratic forms",
+            lambda training=training, held_out=held_out, center=center, components=components, absolute=absolute: (
+                leverage(training, held_out, center, components, absolute)[:, None]
+            ),
+        )
+
+    def quality(
+        query, *, max_nan_ratio, max_zero_ratio, min_variance, min_value, max_value
+    ):
+        with np.errstate(invalid="ignore"):
+            return (
+                (np.isnan(query).mean(axis=1) <= max_nan_ratio)
+                & ((query == 0).mean(axis=1) <= max_zero_ratio)
+                & ~np.isinf(query).any(axis=1)
+                & (np.nanvar(query, axis=1) >= min_variance)
+                & (np.nanmin(query, axis=1) >= min_value)
+                & (np.nanmax(query, axis=1) <= max_value)
+            )
+
+    options = {
+        "max_nan_ratio": 0.25,
+        "max_zero_ratio": 0.5,
+        "min_variance": 0.02,
+        "min_value": -1,
+        "max_value": 3,
+    }
+    for p in (4, 12):
+        probe = np.tile(np.linspace(0.5, 1.5, p), (9, 1))
+        probe[1, 0] = np.nan
+        probe[2, : p // 2] = np.nan
+        probe[3, : p // 2] = 0
+        probe[4, : p // 2 + 1] = 0
+        probe[5] = 1
+        probe[6, 0] = np.inf
+        probe[7, 0] = -2
+        probe[8, -1] = 4
+        yield case(
+            "spectral_quality",
+            f"channels-{p}",
+            probe[[0]],
+            probe,
+            options,
+            "NumPy nanvar, nanmin, nanmax and boolean reductions",
+            lambda probe=probe: quality(probe, **options)[:, None],
+        )
+
+    comp_train = rng.normal(size=(40, 4))
+    comp_query = np.vstack(
+        [comp_train[:7], np.zeros(4), [4, 1, -3, 0], np.full(4, 6.0)]
+    )
+    comp_quality = {
+        "max_nan_ratio": 0.25,
+        "max_zero_ratio": 0.5,
+        "min_variance": 0.0,
+        "min_value": -10,
+        "max_value": 10,
+    }
+
+    def composite(mode):
+        high = leverage(comp_train, comp_query, True, None, 0.4)
+        checks = quality(comp_query, **comp_quality)
+        assert np.any(high & ~checks) and np.any(checks & ~high)
+        return (high & checks if mode == "any" else high | checks)[:, None]
+
+    for mode in ("any", "all"):
+        yield case(
+            "composite",
+            mode,
+            comp_train,
+            comp_query,
+            {"mode": mode, "absolute_threshold": 0.4, **comp_quality},
+            "NumPy SVD and boolean composition",
+            lambda mode=mode: composite(mode),
+        )
+
+    mahal_train = rng.normal(size=(39, 3)) @ np.array(
+        [[2, 0.5, 0], [1, 3, 2], [0, -0.5, 1]]
+    )
+    mahal_query = np.vstack((0.3 * mahal_train[:7], 6 * mahal_train[7:11]))
+
+    def mahalanobis():
+        centered = mahal_query - mahal_train.mean(axis=0)
+        precision = np.linalg.inv(np.cov(mahal_train, rowvar=False))
+        return (np.einsum("ni,ij,nj->n", centered, precision, centered) <= 4.0)[:, None]
+
+    yield case(
+        "x_outlier",
+        "unequal-axis-covariance",
+        mahal_train,
+        mahal_query,
+        {"method": "mahalanobis", "threshold": 2.0},
+        "NumPy sample covariance and quadratic forms",
+        mahalanobis,
+    )
+
+    y_train = rng.lognormal(mean=1.2, sigma=0.6, size=47)
+    y_train[2] = np.nan
+    y_query = np.r_[rng.lognormal(mean=1.2, sigma=0.8, size=13), np.nan, -20.0, 60.0]
+    finite = y_train[np.isfinite(y_train)]
+
+    def target_mask(method):
+        q1, q3 = np.quantile(finite, [0.25, 0.75])
+        scale = np.array([-1.5, 1.5])
+        ranges = {
+            "iqr": [q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)],
+            "zscore": finite.mean() + scale * finite.std(),
+            "percentile": np.percentile(finite, [10, 85]),
+            "mad": np.median(finite) + scale * 1.4826 * median_abs_deviation(finite),
+        }
+        lo, hi = ranges[method]
+        return ((y_query >= lo) & (y_query <= hi))[:, None]
+
+    for method in ("iqr", "zscore", "percentile", "mad"):
+        yield case(
+            "y_outlier",
+            method,
+            np.zeros((len(y_train), 1)),
+            np.zeros((len(y_query), 1)),
+            {
+                "method": method,
+                "threshold": 1.5,
+                "lower_percentile": 10,
+                "upper_percentile": 85,
+            },
+            "NumPy quantile and standard deviation; SciPy median_abs_deviation",
+            lambda method=method: target_mask(method),
+            target=y_train,
+            query_target=y_query,
+            packages=("numpy", "scipy"),
+        )
+
+
 def live_spectral_results(
     out: Path,
     method: str | None = None,
     *,
     scoped_preprocessing_only: bool = False,
     augmentation_only: bool = False,
+    filters_only: bool = False,
 ) -> list[dict]:
     from n4m import version as n4m_version
     from n4m._ffi import lib, library_path
@@ -2536,8 +2813,10 @@ def live_spectral_results(
         ]
         if augmentation_only:
             groups = [augmentation_cases(x)]
+        elif filters_only:
+            groups = [filtering_cases(x)]
         elif not scoped_preprocessing_only:
-            groups.append(augmentation_cases(x))
+            groups.extend((augmentation_cases(x), filtering_cases(x)))
             groups.extend(
                 (
                     baseline_cases(x),
@@ -2570,6 +2849,9 @@ def main():
         action="store_true",
         help="Measure the augmentation cases only",
     )
+    parser.add_argument(
+        "--filters-only", action="store_true", help="Measure the filter cases only"
+    )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     from n4m._ffi import lib, library_path
@@ -2579,6 +2861,7 @@ def main():
         args.method,
         scoped_preprocessing_only=args.scoped_preprocessing_only,
         augmentation_only=args.augmentation_only,
+        filters_only=args.filters_only,
     )
     if not results:
         parser.error(f"No live spectral cases for {args.method!r}")
