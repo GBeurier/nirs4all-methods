@@ -292,6 +292,8 @@ def _live_spectral_receipts(
     for row in cells:
         case = row["scenario"]["id"]
         try:
+            if (case in beads_shapes) != (row["method"] == BEADS):
+                raise ValueError("BEADS scenario ID does not match the declared method")
             expected_profile = BEADS_PROFILE if row["method"] == BEADS else f"live_spectral_v1/{row['method']}"
             if found[case] != 1 or row["profile_id"] != expected_profile:
                 raise ValueError("Invalid live spectral scenario identity")

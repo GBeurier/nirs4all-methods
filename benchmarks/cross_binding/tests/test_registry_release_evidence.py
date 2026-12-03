@@ -131,6 +131,12 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
     assert len(measured) == 2
     assert "complete baseline-corrected spectra" in issues[0]
 
+    uniform["method"] = "preprocessing.baselines.detrend"
+    uniform["profile_id"] = "live_spectral_v1/preprocessing.baselines.detrend"
+    measured, issues = verified()
+    assert len(measured) == 2
+    assert "scenario ID does not match the declared method" in issues[0]
+
 
 def test_reference_inventory_keeps_unavailable_roles_and_measures_secondary_directly(tmp_path):
     class Donor(ReferenceAdapter):
