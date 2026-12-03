@@ -38,7 +38,7 @@ git archive "$revision:bindings/matlab" | tar -xf - -C "$stage/octave"
 (
   cd "$stage/octave"
   CC="${CC:-gcc}" CXX="${CXX:-g++}" octave-cli --no-gui --quiet --norc \
-    --eval "build_mex({'n4m_spectral_mex','n4m_relative_gain_mex'});"
+    --eval "build_mex({'n4m_spectral_mex','n4m_relative_gain_mex','n4m_diagnostic_statistics_mex'});"
 )
 
 qualification_python="${N4M_QUALIFICATION_PYTHON:-python}"

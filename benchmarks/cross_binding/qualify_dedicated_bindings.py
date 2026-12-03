@@ -83,9 +83,20 @@ PYTHON_TESTS = {
 }
 SPECTRAL = "preprocessing.feature_selection.spectral_encoding"
 RELATIVE_GAIN = "model_selection.relative_gain"
+DIAGNOSTIC_FIXTURE = ROOT / "parity/fixtures/diagnostic_statistics_v1.json"
+DIAGNOSTIC_TESTS = {
+    "diagnostics.adjusted_rand_index": "adjusted_rand_index",
+    "diagnostics.bh_adjust": "bh_adjust",
+    "diagnostics.holm_adjust": "holm_adjust",
+}
+DIAGNOSTIC_DRIVERS = {
+    "r": "r_diagnostic_statistics",
+    "octave": "octave_diagnostic_statistics",
+}
 RUST_TESTS = {
     SPECTRAL: "spectral_encoding",
     RELATIVE_GAIN: "relative_gain",
+    **DIAGNOSTIC_TESTS,
 }
 RUST_ROUTES = ("rust_linked", "rust_dynamic")
 OPTIONAL_BACKENDS = {
@@ -218,6 +229,13 @@ def expected_routes() -> dict[tuple[str, str], str]:
     expected[(RELATIVE_GAIN, "octave")] = "octave_relative_gain"
     expected.update(
         {
+            (method, route): test
+            for route, test in DIAGNOSTIC_DRIVERS.items()
+            for method in DIAGNOSTIC_TESTS
+        }
+    )
+    expected.update(
+        {
             (method, route): f"{route}_{test}"
             for route in RUST_ROUTES
             for method, test in RUST_TESTS.items()
@@ -252,6 +270,9 @@ def verify_dedicated_bindings(
         raise ValueError(
             "Wrong revision or incomplete dedicated binding evidence format"
         )
+    fixture = verify_artifact(root, data["diagnostics_fixture"])
+    if fixture.read_bytes() != DIAGNOSTIC_FIXTURE.read_bytes():
+        raise ValueError("Dedicated diagnostics fixture bytes differ")
     native_path = verify_artifact(root, data["native"])
     wasm_path = verify_artifact(root, data["wasm"])
     if any(
@@ -330,6 +351,10 @@ def verify_dedicated_bindings(
         raise ValueError("Missing dedicated binding test receipts")
     for name, receipt in data["receipts"].items():
         log = verify_artifact(root, receipt["log"]).read_text(encoding="utf-8")
+        if name in DIAGNOSTIC_DRIVERS.values() and not all(
+            diagnostic_test_passed(log, method) for method in DIAGNOSTIC_TESTS
+        ):
+            raise ValueError(f"Incomplete diagnostic execution: {name}")
         for route in RUST_ROUTES:
             if name.startswith(f"{route}_"):
                 test = name.removeprefix(f"{route}_")
@@ -340,6 +365,10 @@ def verify_dedicated_bindings(
             raise ValueError("Unsuccessful dedicated binding test")
     verify_optional_scientific_profiles(root, data, data["optional_backends"]["native"])
     return data
+
+
+def diagnostic_test_passed(log: str, method: str) -> bool:
+    return log.splitlines().count(f"N4M_DIAGNOSTIC_PASS {method}") == 1
 
 
 def rust_test_passed(log: str, route: str, test: str) -> bool:
@@ -373,6 +402,7 @@ def main() -> int:
         **os.environ,
         "N4M_LIB_PATH": str(native),
         "N4M_LIBRARY_PATH": str(native),
+        "N4M_DIAGNOSTIC_FIXTURE": str(DIAGNOSTIC_FIXTURE),
         "LD_LIBRARY_PATH": str(native.parent)
         + os.pathsep
         + os.environ.get("LD_LIBRARY_PATH", ""),
@@ -453,6 +483,33 @@ def main() -> int:
             ),
         ]
     )
+    jobs.extend(
+        [
+            (
+                DIAGNOSTIC_DRIVERS["r"],
+                "r",
+                tuple(DIAGNOSTIC_TESTS),
+                [
+                    "Rscript",
+                    "--vanilla",
+                    str(DRIVERS / "diagnostic_statistics.R"),
+                    str(DIAGNOSTIC_FIXTURE),
+                ],
+            ),
+            (
+                DIAGNOSTIC_DRIVERS["octave"],
+                "octave",
+                tuple(DIAGNOSTIC_TESTS),
+                [
+                    "octave-cli",
+                    "--quiet",
+                    "--norc",
+                    "--eval",
+                    f"addpath('{DRIVERS}'); diagnostic_statistics(getenv('N4M_DIAGNOSTIC_FIXTURE'));",
+                ],
+            ),
+        ]
+    )
     rust_binaries = {route: getattr(args, route).resolve() for route in RUST_ROUTES}
     jobs.extend(
         (
@@ -521,7 +578,11 @@ def main() -> int:
                 env,
             )
         )
-        for name in ("n4m_spectral_mex", "n4m_relative_gain_mex")
+        for name in (
+            "n4m_spectral_mex",
+            "n4m_relative_gain_mex",
+            "n4m_diagnostic_statistics_mex",
+        )
     ]
     octave_dependencies = [linked_library(out, path, env) for path in octave_mex]
     if len({item["sha256"] for item in octave_dependencies}) != 1:
@@ -579,6 +640,10 @@ def main() -> int:
                 stdout, route, RUST_TESTS[method]
             ):
                 status = "incomplete_test_execution"
+            if name in DIAGNOSTIC_DRIVERS.values() and not diagnostic_test_passed(
+                stdout, method
+            ):
+                status = "incomplete_test_execution"
             rows.append(
                 {"method_id": method, "route": route, "status": status, "test": name}
             )
@@ -617,6 +682,7 @@ def main() -> int:
         "scientific_profiles": scientific_profiles,
         "scientific_measurements": scientific_measurements,
         "scientific_fixtures": scientific_fixtures,
+        "diagnostics_fixture": artifact(out, DIAGNOSTIC_FIXTURE),
         "optional_backends": {"native": enabled_native, "js_wasm": enabled_wasm},
         "native": {**artifact(out, native), "revision": revision},
         "wasm": {**artifact(out, ROOT / "bindings/js/dist/n4m.wasm"), **wasm},
