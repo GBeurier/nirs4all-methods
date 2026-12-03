@@ -158,6 +158,14 @@ EXACT_REPLAYS = {
         "REVISION ",
         3,
     ),
+    "diagnostics.explain.model_agnostic": (
+        "modelshap",
+        None,
+        DRIVERS / "modelshap_native.cpp",
+        "MODELSHAP ",
+        "REVISION ",
+        3,
+    ),
     "diagnostics.explain.tree_shap": (
         "treeshap",
         None,
@@ -192,6 +200,7 @@ RUST_TESTS = {
     "model_selection.fanova": "fanova_witness::native_witness",
     "diagnostics.preflight_qualification": "preflight_witness::native_witness",
     "diagnostics.explain.tree_shap": "tree_shap_witness::native_witness",
+    "diagnostics.explain.model_agnostic": "model_shap_witness::native_witness",
     "diagnostics.hdbscan": "hdbscan::hdbscan_native_witness",
     "diagnostics.variance_components": "variance_components::variance_components_native_witness",
     **DIAGNOSTIC_TESTS,
@@ -352,7 +361,7 @@ def exact_rows(log: str, prefix: str, count: int) -> list:
     if prefix == "VARIANCE ":
         rows = [value.split() for value in values]
         ids = [row[0] for row in rows if len(row) == 37]
-    elif prefix in {"PREFLIGHT ", "MIXED ", "FANOVA ", "TREESHAP "}:
+    elif prefix in {"PREFLIGHT ", "MIXED ", "FANOVA ", "TREESHAP ", "MODELSHAP "}:
         rows = [value.split() for value in values]
         ids = [
             row[0] for row in rows
@@ -835,6 +844,7 @@ def main() -> int:
             "n4m_spectral_mex",
             "n4m_relative_gain_mex",
             "n4m_diagnostic_statistics_mex",
+            "n4m_model_agnostic_shap_mex",
             "n4m_composite_filter_mex",
             "n4m_ranking_mex",
         )

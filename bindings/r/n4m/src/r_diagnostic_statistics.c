@@ -1044,3 +1044,128 @@ SEXP r_n4m_tree_shap(SEXP x, SEXP tree, SEXP feature_group, SEXP n_groups) {
     UNPROTECT(5);
     return result;
 }
+
+typedef struct {
+    SEXP x, background, groups, options, predict;
+    n4m_context_t* ctx;
+    n4m_explain_session_t* session;
+} shap_call_t;
+
+static void shap_cleanup(void* data, Rboolean jump) {
+    shap_call_t* call = data;
+    (void)jump;
+    n4m_explain_session_destroy(call->session);
+    n4m_context_destroy(call->ctx);
+}
+
+static void shap_check(n4m_context_t* ctx, n4m_status_t status) {
+    if (status != N4M_OK) {
+        const char* message = ctx ? n4m_context_last_error(ctx) : NULL;
+        Rf_error("%s: %s", n4m_status_to_string(status), message ? message : "");
+    }
+}
+
+static R_xlen_t shap_cells(R_xlen_t outer, R_xlen_t inner) {
+    if (inner > 0 && outer > R_XLEN_T_MAX / inner)
+        Rf_error("SHAP allocation dimensions overflow");
+    return outer * inner;
+}
+
+static SEXP run_shap(void* data) {
+    shap_call_t* call = data;
+    const int* shape = INTEGER(Rf_getAttrib(call->x, R_DimSymbol));
+    const int* bg_shape = INTEGER(Rf_getAttrib(call->background, R_DimSymbol));
+    const int rows = shape[0], features = shape[1];
+    const n4m_matrix_view_t x = {REAL(call->x), rows, features, 1, rows, N4M_DTYPE_F64, 0};
+    const n4m_matrix_view_t bg = {REAL(call->background), bg_shape[0], bg_shape[1],
+                                  1, bg_shape[0], N4M_DTYPE_F64, 0};
+    int groups = features;
+    const int64_t* codes = NULL;
+    if (call->groups != R_NilValue) {
+        if (XLENGTH(call->groups) != features) Rf_error("Expected one group code per feature");
+        codes = label_data(call->groups);
+        groups = 0;
+        for (int j = 0; j < features; ++j) {
+            if (codes[j] < 0 || codes[j] >= features) Rf_error("Invalid SHAP group code");
+            if (codes[j] >= groups) groups = (int)codes[j] + 1;
+        }
+    }
+
+    n4m_explain_options_v1_t options;
+    shap_check(NULL, n4m_explain_options_init_v1(&options));
+    options.method = INTEGER(VECTOR_ELT(call->options, 0))[0];
+    options.baseline = INTEGER(VECTOR_ELT(call->options, 1))[0];
+    const int outputs = INTEGER(VECTOR_ELT(call->options, 2))[0];
+    options.n_outputs = outputs;
+    options.n_permutations = INTEGER(VECTOR_ELT(call->options, 3))[0];
+    options.n_coalitions = INTEGER(VECTOR_ELT(call->options, 4))[0];
+    options.max_batch_rows = INTEGER(VECTOR_ELT(call->options, 5))[0];
+    options.seed = (uint64_t)REAL(VECTOR_ELT(call->options, 6))[0];
+
+    shap_check(NULL, n4m_context_create(&call->ctx));
+    shap_check(call->ctx, n4m_explain_session_create_v1(call->ctx, &x, &bg, codes, groups,
+                                                       &options, &call->session));
+    int64_t evaluations;
+    shap_check(NULL, n4m_explain_session_info_v1(call->session, NULL, NULL, NULL, NULL,
+                                                &evaluations));
+    const int capacity = (int)(evaluations < options.max_batch_rows
+                                    ? evaluations : options.max_batch_rows);
+    double* batch = (double*)R_alloc(shap_cells(capacity, features), sizeof(double));
+    double* predictions = (double*)R_alloc(shap_cells(capacity, outputs), sizeof(double));
+    while (1) {
+        int64_t written;
+        R_CheckUserInterrupt();
+        shap_check(call->ctx, n4m_explain_session_next_batch_v1(call->ctx, call->session,
+                                                              batch, capacity, &written));
+        if (written == 0) break;
+        SEXP input = PROTECT(Rf_allocMatrix(REALSXP, (int)written, features));
+        for (int64_t i = 0; i < written; ++i)
+            for (int j = 0; j < features; ++j)
+                REAL(input)[j * written + i] = batch[i * features + j];
+        SEXP expression = PROTECT(Rf_lang2(call->predict, input));
+        SEXP prediction = PROTECT(Rf_eval(expression, R_GlobalEnv));
+        if (TYPEOF(prediction) != REALSXP || !Rf_isMatrix(prediction))
+            Rf_error("Expected a numeric SHAP prediction matrix");
+        const int* pred_shape = INTEGER(Rf_getAttrib(prediction, R_DimSymbol));
+        if (pred_shape[0] != written || pred_shape[1] != outputs)
+            Rf_error("SHAP predictor returned an incompatible prediction shape");
+        const double* pred_data = REAL(prediction);
+        for (int64_t i = 0; i < written; ++i)
+            for (int o = 0; o < outputs; ++o)
+                predictions[i * outputs + o] = pred_data[o * written + i];
+        shap_check(call->ctx, n4m_explain_session_submit_v1(call->ctx, call->session,
+                                                          predictions, written));
+        UNPROTECT(3);
+    }
+
+    const R_xlen_t n_predictions = shap_cells(rows, outputs);
+    const R_xlen_t n_attributions = shap_cells(n_predictions, groups);
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 4));
+    const char* names[] = {"attributions", "expected", "predictions", "std_error"};
+    set_names(result, names, 4);
+    SEXP dims = PROTECT(Rf_allocVector(INTSXP, 3));
+    INTEGER(dims)[0] = outputs;
+    INTEGER(dims)[1] = groups;
+    INTEGER(dims)[2] = rows;
+    SEXP attributions = PROTECT(Rf_allocArray(REALSXP, dims));
+    SEXP expected = PROTECT(Rf_allocMatrix(REALSXP, outputs, rows));
+    SEXP predicted = PROTECT(Rf_allocMatrix(REALSXP, outputs, rows));
+    const int has_error = options.method == N4M_EXPLAIN_PERMUTATION_SHAP;
+    SEXP errors = PROTECT(has_error ? Rf_allocArray(REALSXP, dims) : R_NilValue);
+    shap_check(call->ctx, n4m_explain_session_result_v1(
+        call->ctx, call->session, REAL(attributions), n_attributions,
+        REAL(expected), n_predictions, REAL(predicted), n_predictions,
+        has_error ? REAL(errors) : NULL, has_error ? n_attributions : 0));
+    SET_VECTOR_ELT(result, 0, attributions);
+    SET_VECTOR_ELT(result, 1, expected);
+    SET_VECTOR_ELT(result, 2, predicted);
+    SET_VECTOR_ELT(result, 3, errors);
+    UNPROTECT(6);
+    return result;
+}
+
+SEXP r_n4m_model_agnostic_shap(SEXP x, SEXP background, SEXP groups, SEXP options,
+                              SEXP predict) {
+    shap_call_t call = {x, background, groups, options, predict, NULL, NULL};
+    return R_UnwindProtect(run_shap, &call, shap_cleanup, &call, NULL);
+}

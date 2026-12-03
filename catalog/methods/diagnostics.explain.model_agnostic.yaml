@@ -80,8 +80,11 @@ bindings:
   js:
     function: "explainModel"
     legacy_aliases: []
+  r:
+    function: "model_agnostic_shap"
+    legacy_aliases: []
 publications: []
-notes: "Ask/tell session (never calls a model): exact group SHAP (G <= 16), antithetic permutation SHAP, Kernel SHAP with exact efficiency, LIME over group masks, occlusion and (ABI 2.24) local central-difference gradients against the background mean, with background, mean or spectral interpolate baselines. Groups are coalition players. Grouping, summary and standard-error helpers, coalition-row previews, and (ABI 2.24) importance-profile aggregation and comparison (Spearman, top-K Jaccard)."
+notes: "R, Octave and Rust expose exact, permutation and Kernel SHAP via a host batch prediction function. Ask/tell session (never calls a model): exact group SHAP (G <= 16), antithetic permutation SHAP, Kernel SHAP with exact efficiency, LIME over group masks, occlusion and (ABI 2.24) local central-difference gradients against the background mean, with background, mean or spectral interpolate baselines. Groups are coalition players. Grouping, summary and standard-error helpers, coalition-row previews, and (ABI 2.24) importance-profile aggregation and comparison (Spearman, top-K Jaccard)."
 c_surface:
   - "n4m_explain_options_init_v1"
   - "n4m_explain_session_create_v1"

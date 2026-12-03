@@ -215,3 +215,233 @@ pub fn tree_shap(
         predictions,
     })
 }
+
+/// Shapley estimator for an arbitrary batch predictor.
+#[repr(i32)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ShapMethod {
+    Exact = 0,
+    #[default]
+    Permutation = 1,
+    Kernel = 2,
+}
+
+/// How absent features are filled when evaluating a coalition.
+#[repr(i32)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ShapBaseline {
+    /// Evaluate against every background row and average the predictions.
+    #[default]
+    Background = 0,
+    /// Use the column means of the background.
+    Mean = 1,
+    /// Bridge absent spectral features using present neighbors.
+    Interpolate = 2,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ShapOptions {
+    pub method: ShapMethod,
+    pub baseline: ShapBaseline,
+    pub n_outputs: usize,
+    /// Antithetic pairs per explained row.
+    pub n_permutations: i64,
+    /// Kernel SHAP coalition budget. Zero uses the native default.
+    pub n_coalitions: i64,
+    pub max_batch_rows: usize,
+    pub seed: u64,
+}
+
+impl Default for ShapOptions {
+    fn default() -> Self {
+        Self {
+            method: ShapMethod::Permutation,
+            baseline: ShapBaseline::Background,
+            n_outputs: 1,
+            n_permutations: 10,
+            n_coalitions: 0,
+            max_batch_rows: 4096,
+            seed: 0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModelAgnosticShap {
+    pub n_groups: usize,
+    /// Row-major [row][group][output] attributions for the group game.
+    pub attributions: Vec<f64>,
+    pub expected: Matrix,
+    pub predictions: Matrix,
+    /// Permutation Monte Carlo standard errors, in attribution order.
+    /// A single antithetic pair produces NaN.
+    pub std_error: Option<Vec<f64>>,
+}
+
+struct ExplainSession(NonNull<ExplainSessionRaw>);
+
+impl Drop for ExplainSession {
+    fn drop(&mut self) {
+        unsafe { n4m_explain_session_destroy(self.0.as_ptr()) }
+    }
+}
+
+/// Compute group-game SHAP using a synchronous host batch predictor. The callback
+/// may capture fitted state and use the same context between native session
+/// calls. Its errors are returned unchanged. Return an owned row-major matrix
+/// with one prediction row per received row and exactly `options.n_outputs`
+/// columns. Pass an empty background view only with the interpolation baseline.
+/// Group codes are zero-based, with one code per feature.
+pub fn model_agnostic_shap(
+    ctx: &Context,
+    x: MatrixRef<'_>,
+    background: MatrixRef<'_>,
+    grouping: Option<(&[i64], usize)>,
+    options: ShapOptions,
+    mut predict_batch: impl FnMut(&Matrix) -> Result<Matrix, Error>,
+) -> Result<ModelAgnosticShap, Error> {
+    let (group_ptr, n_groups) = match grouping {
+        Some((codes, count)) if codes.len() == x.cols() && (1..=x.cols()).contains(&count) => {
+            (codes.as_ptr(), count)
+        }
+        Some(_) => {
+            return Err(invalid(
+                "expected a code per feature and a valid group count",
+            ))
+        }
+        None => (ptr::null(), x.cols()),
+    };
+    let mut raw_options = std::mem::MaybeUninit::uninit();
+    check(
+        unsafe { n4m_explain_options_init_v1(raw_options.as_mut_ptr()) },
+        None,
+    )?;
+    let mut raw_options = unsafe { raw_options.assume_init() };
+    raw_options.method = options.method as i32;
+    raw_options.baseline = options.baseline as i32;
+    raw_options.n_outputs = i64::try_from(options.n_outputs)
+        .map_err(|_| invalid("SHAP output count exceeds C ABI range"))?;
+    raw_options.n_permutations = options.n_permutations;
+    raw_options.n_coalitions = options.n_coalitions;
+    raw_options.max_batch_rows = i64::try_from(options.max_batch_rows)
+        .map_err(|_| invalid("SHAP batch size exceeds C ABI range"))?;
+    raw_options.seed = options.seed;
+
+    let mut raw_session = ptr::null_mut();
+    let context = Some(ctx.ptr().cast_const());
+    check(
+        unsafe {
+            n4m_explain_session_create_v1(
+                ctx.ptr(),
+                &x.raw(),
+                &background.raw(),
+                group_ptr,
+                n_groups as i64,
+                &raw_options,
+                &mut raw_session,
+            )
+        },
+        context,
+    )?;
+    let session = ExplainSession(NonNull::new(raw_session).ok_or_else(|| error(255, None))?);
+    let mut evaluations = 0;
+    check(
+        unsafe {
+            n4m_explain_session_info_v1(
+                session.0.as_ptr(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                &mut evaluations,
+            )
+        },
+        None,
+    )?;
+    let capacity = raw_options.max_batch_rows.min(evaluations);
+    let (mut batch, _) = decomposition::output_matrix(capacity as usize, x.cols())?;
+    let capacity_cells = batch.data.len();
+    loop {
+        batch.data.resize(capacity_cells, 0.0);
+        let mut rows = 0;
+        check(
+            unsafe {
+                n4m_explain_session_next_batch_v1(
+                    ctx.ptr(),
+                    session.0.as_ptr(),
+                    batch.data.as_mut_ptr(),
+                    capacity,
+                    &mut rows,
+                )
+            },
+            context,
+        )?;
+        if rows == 0 {
+            break;
+        }
+        let count = rows as usize;
+        batch.rows = count;
+        batch.data.truncate(count * x.cols());
+        let predicted = predict_batch(&batch)?;
+        if predicted.rows != count
+            || predicted.cols != options.n_outputs
+            || count.checked_mul(options.n_outputs) != Some(predicted.data.len())
+        {
+            return Err(invalid(
+                "SHAP predictor returned an incompatible prediction shape",
+            ));
+        }
+        check(
+            unsafe {
+                n4m_explain_session_submit_v1(
+                    ctx.ptr(),
+                    session.0.as_ptr(),
+                    predicted.data.as_ptr(),
+                    rows,
+                )
+            },
+            context,
+        )?;
+    }
+
+    let (mut expected, _) = decomposition::output_matrix(x.rows(), options.n_outputs)?;
+    let (mut predictions, _) = decomposition::output_matrix(x.rows(), options.n_outputs)?;
+    let (values, _) = decomposition::output_matrix(expected.data.len(), n_groups)?;
+    let mut attributions = values.data;
+    let mut std_error = if options.method == ShapMethod::Permutation {
+        Some(
+            decomposition::output_matrix(expected.data.len(), n_groups)?
+                .0
+                .data,
+        )
+    } else {
+        None
+    };
+    let (errors, n_errors) = std_error.as_mut().map_or((ptr::null_mut(), 0), |data| {
+        (data.as_mut_ptr(), data.len() as i64)
+    });
+    check(
+        unsafe {
+            n4m_explain_session_result_v1(
+                ctx.ptr(),
+                session.0.as_ptr(),
+                attributions.as_mut_ptr(),
+                attributions.len() as i64,
+                expected.data.as_mut_ptr(),
+                expected.data.len() as i64,
+                predictions.data.as_mut_ptr(),
+                predictions.data.len() as i64,
+                errors,
+                n_errors,
+            )
+        },
+        context,
+    )?;
+    Ok(ModelAgnosticShap {
+        n_groups,
+        attributions,
+        expected,
+        predictions,
+        std_error,
+    })
+}

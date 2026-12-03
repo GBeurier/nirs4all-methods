@@ -93,6 +93,25 @@ struct MethodResultRaw {
 }
 
 #[repr(C)]
+struct ExplainSessionRaw {
+    _private: [u8; 0],
+}
+
+#[repr(C)]
+struct ExplainOptionsRaw {
+    struct_size: u64,
+    method: i32,
+    baseline: i32,
+    n_outputs: i64,
+    n_permutations: i64,
+    n_coalitions: i64,
+    lime_kernel_width: f64,
+    lime_ridge: f64,
+    max_batch_rows: i64,
+    seed: u64,
+}
+
+#[repr(C)]
 struct SpectralEncoderRaw {
     _private: [u8; 0],
 }
@@ -348,6 +367,13 @@ extern "C" {
         predictions: *mut f64,
         n_predictions: i64,
     ) -> i32;
+    fn n4m_explain_options_init_v1(options: *mut ExplainOptionsRaw) -> i32;
+    fn n4m_explain_session_create_v1(ctx: *mut ContextRaw, x: *const MatrixView, background: *const MatrixView, groups: *const i64, n_groups: i64, options: *const ExplainOptionsRaw, out: *mut *mut ExplainSessionRaw) -> i32;
+    fn n4m_explain_session_destroy(session: *mut ExplainSessionRaw);
+    fn n4m_explain_session_info_v1(session: *const ExplainSessionRaw, rows: *mut i64, features: *mut i64, groups: *mut i64, outputs: *mut i64, evaluations: *mut i64) -> i32;
+    fn n4m_explain_session_next_batch_v1(ctx: *mut ContextRaw, session: *mut ExplainSessionRaw, buffer: *mut f64, capacity: i64, rows: *mut i64) -> i32;
+    fn n4m_explain_session_submit_v1(ctx: *mut ContextRaw, session: *mut ExplainSessionRaw, predictions: *const f64, rows: i64) -> i32;
+    fn n4m_explain_session_result_v1(ctx: *mut ContextRaw, session: *const ExplainSessionRaw, attributions: *mut f64, n_attributions: i64, expected: *mut f64, n_expected: i64, predictions: *mut f64, n_predictions: i64, std_error: *mut f64, n_std_error: i64) -> i32;
     fn n4m_explain_linear_v1(
         ctx: *mut ContextRaw,
         input: *const MatrixView,

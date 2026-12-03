@@ -224,3 +224,16 @@ different library is rejected before any native handle can be mixed. A missing
 or malformed runtime fails closed with an ABI error. This dynamic mode exposes
 the same model and optimizer/HPO API; it is not a Python callback or a reduced
 prediction-only binding.
+
+### Model-agnostic SHAP
+
+`n4m::explain::model_agnostic_shap` takes explained and background matrix
+views, optional zero-based feature groups, `ShapOptions`, and a batch prediction
+closure. The closure receives a row-major matrix and returns one prediction
+row per batch row, with the configured number of output columns. It can
+capture an existing fitted predictor and use the same Rust `Context`. The
+native session owns coalition generation and scoring for exact, antithetic
+permutation, and Kernel SHAP. The result carries row-major
+observation-by-group-by-output attributions, expected values, predictions
+and optional permutation standard errors. Callback errors are returned
+unchanged. Both the linked and dynamic library routes use this API.

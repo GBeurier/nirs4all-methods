@@ -591,3 +591,37 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_tree_path_dependent_v1,
                     const double*, double, const int64_t*, int64_t, double*, int64_t,
                     double*, int64_t, double*, int64_t)),
     "TreeSHAP signature drifted");
+
+/* Model-agnostic explanation session. */
+_Static_assert(offsetof(n4m_explain_options_v1_t, struct_size) == 0, "explain options struct_size offset drifted");
+_Static_assert(offsetof(n4m_explain_options_v1_t, method) == 8, "explain options method offset drifted");
+_Static_assert(offsetof(n4m_explain_options_v1_t, baseline) == 12, "explain options baseline offset drifted");
+_Static_assert(offsetof(n4m_explain_options_v1_t, n_outputs) == 16, "explain options n_outputs offset drifted");
+_Static_assert(offsetof(n4m_explain_options_v1_t, n_permutations) == 24, "explain options n_permutations offset drifted");
+_Static_assert(offsetof(n4m_explain_options_v1_t, n_coalitions) == 32, "explain options n_coalitions offset drifted");
+_Static_assert(offsetof(n4m_explain_options_v1_t, lime_kernel_width) == 40, "explain options lime_kernel_width offset drifted");
+_Static_assert(offsetof(n4m_explain_options_v1_t, lime_ridge) == 48, "explain options lime_ridge offset drifted");
+_Static_assert(offsetof(n4m_explain_options_v1_t, max_batch_rows) == 56, "explain options max_batch_rows offset drifted");
+_Static_assert(offsetof(n4m_explain_options_v1_t, seed) == 64, "explain options seed offset drifted");
+_Static_assert(sizeof(n4m_explain_options_v1_t) == 72, "explain options size drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_options_init_v1,
+                   n4m_status_t (*)(n4m_explain_options_v1_t*)),
+               "n4m_explain_options_init_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_session_create_v1,
+                   n4m_status_t (*)(n4m_context_t*, const n4m_matrix_view_t*, const n4m_matrix_view_t*, const int64_t*, int64_t, const n4m_explain_options_v1_t*, n4m_explain_session_t**)),
+               "n4m_explain_session_create_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_session_destroy,
+                   void (*)(n4m_explain_session_t*)),
+               "n4m_explain_session_destroy signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_session_info_v1,
+                   n4m_status_t (*)(const n4m_explain_session_t*, int64_t*, int64_t*, int64_t*, int64_t*, int64_t*)),
+               "n4m_explain_session_info_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_session_next_batch_v1,
+                   n4m_status_t (*)(n4m_context_t*, n4m_explain_session_t*, double*, int64_t, int64_t*)),
+               "n4m_explain_session_next_batch_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_session_submit_v1,
+                   n4m_status_t (*)(n4m_context_t*, n4m_explain_session_t*, const double*, int64_t)),
+               "n4m_explain_session_submit_v1 signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_explain_session_result_v1,
+                   n4m_status_t (*)(n4m_context_t*, const n4m_explain_session_t*, double*, int64_t, double*, int64_t, double*, int64_t, double*, int64_t)),
+               "n4m_explain_session_result_v1 signature drifted");

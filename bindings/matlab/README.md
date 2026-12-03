@@ -284,3 +284,24 @@ so earlier valid setters may run before a later invalid parameter. An
 above-i32 integer reaches its setter and is refused by the native adapter
 as a status before any SNV transform. Native call/counter qualification is
 per route. Octave execution does not certify a licensed MATLAB runtime.
+
+### Model-agnostic SHAP
+
+Build `n4m_model_agnostic_shap_mex` with `build_mex`. For example:
+
+```matlab
+predict_batch = @(z) z(:,1).*z(:,2) + 2*z(:,3);
+result = n4m.model_agnostic_shap([2, 1, 3], [0, 0, 0; 1, 1, 1], ...
+    predict_batch, struct('method', 'exact_shap'));
+```
+
+The predictor receives feature rows and returns one prediction row per input
+row. The optional fourth argument sets `method` (`exact_shap`,
+`permutation_shap`, or `kernel_shap`), `baseline` (`background`, `mean`, or
+`interpolate`), zero-based `feature_group`, `n_outputs`, `n_permutations`,
+`n_coalitions`, `max_batch_rows`, and `seed`. Interpolation allows empty
+background data and requires contiguous groups. Attributions are indexed by
+observation, group, and output. Expected values and predictions are
+observation-by-output matrices. The `std_error` field holds permutation
+standard errors and is empty for exact or Kernel SHAP. Predictor errors
+propagate with the original identifier and message.

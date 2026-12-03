@@ -8,6 +8,8 @@ mod mixed_effects_witness;
 mod preflight_witness;
 #[path = "dedicated/tree_shap.rs"]
 mod tree_shap_witness;
+#[path = "dedicated/model_shap.rs"]
+mod model_shap_witness;
 #[path = "dedicated/variance_components.rs"]
 mod variance_components;
 
