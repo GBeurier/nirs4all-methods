@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/common/matrix_view.hpp"
+#include "core/common/svd.h"
 
 namespace n4m::core {
 
@@ -61,75 +62,23 @@ double squared_norm(const std::vector<double>& v) {
     return s;
 }
 
-// Rank-1 decomposition of an (rows × cols) matrix via power iteration:
-// returns u (rows), v (cols) such that u v' approximates M and ||u|| = 1
-// and ||v|| = 1, scaled so that u v' has the correct singular value
-// embedded in v (or, equivalently, we keep both unit-normalized and
-// return the singular value separately).
-void rank_one_decomposition(const std::vector<double>& M,
-                            std::size_t rows, std::size_t cols,
-                            std::vector<double>& u,
-                            std::vector<double>& v,
-                            double& sigma) {
+// Use the dominant compact SVD pair. A power iteration initialized from a
+// single column can stay in a subdominant singular subspace indefinitely.
+n4m_status_t rank_one_decomposition(std::vector<double> matrix,
+                                    std::size_t rows, std::size_t cols,
+                                    std::vector<double>& u, std::vector<double>& v) {
+    const auto rank = std::min(rows, cols);
+    std::vector<double> left(rows * rank), values(rank), right(rank * cols);
+    const n4m_status_t status = n4m_svd_compact(
+        matrix.data(), static_cast<std::int64_t>(rows), static_cast<std::int64_t>(cols),
+        left.data(), values.data(), right.data());
+    if (status != N4M_OK) return status;
     u.assign(rows, 0.0);
     v.assign(cols, 0.0);
-    sigma = 0.0;
-    if (rows == 0 || cols == 0) return;
-
-    // Initialize v with the column of largest L2 norm.
-    std::size_t best_col = 0;
-    double best_col_norm = -1.0;
-    for (std::size_t c = 0; c < cols; ++c) {
-        double s = 0.0;
-        for (std::size_t r = 0; r < rows; ++r) {
-            const double mv = M[r * cols + c];
-            s += mv * mv;
-        }
-        if (s > best_col_norm) { best_col_norm = s; best_col = c; }
-    }
-    if (!(best_col_norm > 0.0)) return;
-    for (std::size_t r = 0; r < rows; ++r) u[r] = M[r * cols + best_col];
-    double u_norm = std::sqrt(squared_norm(u));
-    if (u_norm < kEps) return;
-    for (double& x : u) x /= u_norm;
-
-    for (int iter = 0; iter < 128; ++iter) {
-        // v = M' u
-        std::fill(v.begin(), v.end(), 0.0);
-        for (std::size_t c = 0; c < cols; ++c) {
-            for (std::size_t r = 0; r < rows; ++r) {
-                v[c] += M[r * cols + c] * u[r];
-            }
-        }
-        const double v_norm = std::sqrt(squared_norm(v));
-        if (v_norm < kEps) return;
-        for (double& x : v) x /= v_norm;
-        // u_new = M v
-        std::vector<double> u_new(rows, 0.0);
-        for (std::size_t r = 0; r < rows; ++r) {
-            for (std::size_t c = 0; c < cols; ++c) {
-                u_new[r] += M[r * cols + c] * v[c];
-            }
-        }
-        const double u_new_norm = std::sqrt(squared_norm(u_new));
-        if (u_new_norm < kEps) return;
-        for (double& x : u_new) x /= u_new_norm;
-        double change = 0.0;
-        for (std::size_t r = 0; r < rows; ++r) {
-            const double d = u_new[r] - u[r];
-            change += d * d;
-        }
-        u = std::move(u_new);
-        if (change < 1e-14) break;
-    }
-
-    // Recover sigma = u' M v
-    sigma = 0.0;
-    for (std::size_t r = 0; r < rows; ++r) {
-        for (std::size_t c = 0; c < cols; ++c) {
-            sigma += u[r] * M[r * cols + c] * v[c];
-        }
-    }
+    if (values.front() < kEps) return N4M_OK;
+    for (std::size_t i = 0; i < rows; ++i) u[i] = left[i * rank];
+    std::copy_n(right.begin(), cols, v.begin());
+    return N4M_OK;
 }
 
 }  // namespace
@@ -235,21 +184,20 @@ n4m_status_t fit_n_pls(Context& ctx,
                 }
             }
         }
-        // Dominant left singular direction w_full (JK).
+        // Find the supervised feature direction, then separate its tensor modes.
         std::vector<double> w_full, dummy_v;
-        double sigma = 0.0;
-        rank_one_decomposition(Z, JK, q, w_full, dummy_v, sigma);
-        if (squared_norm(w_full) < kEps) break;
-        // Reshape w_full as J × K and do rank-1 decomposition → w_J, w_K.
-        std::vector<double> W_mat(J * K, 0.0);
-        for (std::size_t j = 0; j < J; ++j) {
-            for (std::size_t k = 0; k < K; ++k) {
-                W_mat[j * K + k] = w_full[j * K + k];
-            }
+        status = rank_one_decomposition(std::move(Z), JK, q, w_full, dummy_v);
+        if (status != N4M_OK) {
+            ctx.set_error("N-PLS: cross-covariance SVD failed");
+            return status;
         }
+        if (squared_norm(w_full) < kEps) break;
         std::vector<double> w_j, w_k;
-        double sigma_jk = 0.0;
-        rank_one_decomposition(W_mat, J, K, w_j, w_k, sigma_jk);
+        status = rank_one_decomposition(std::move(w_full), J, K, w_j, w_k);
+        if (status != N4M_OK) {
+            ctx.set_error("N-PLS: tensor-mode SVD failed");
+            return status;
+        }
         if (squared_norm(w_j) < kEps || squared_norm(w_k) < kEps) break;
 
         // t = X * (w_J ⊗ w_K)

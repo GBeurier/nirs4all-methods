@@ -960,9 +960,10 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "kernel reshapes internally."
         ),
         "implementation": (
-            "`n4m_n_pls_fit`. Reference: Python `tensorly 0.9.0` "
-            "(`tensorly.regression.tucker_regression`) and Bro's "
-            "original MATLAB code."
+            "`n4m_estimators_n_pls_fit` extracts two dominant singular "
+            "directions for each supervised tensor component. The strict "
+            "NumPy reference computes predictions by sequential deflation. "
+            "The TensorLy PARAFAC and OLS fit serves as a secondary comparison."
         ),
     },
 

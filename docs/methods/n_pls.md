@@ -4,9 +4,9 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
 
 ## Description
 
-N-PLS — 3-way tensor PLS (PARAFAC + OLS by default; Bro 1996 opt-in)
+N-PLS — supervised 3-way tensor partial least squares
 
-> **Registry note** — Related tensorly PARAFAC + OLS; native N-PLS uses supervised multilinear score directions.
+> **Registry note** — Strict parity uses supervised NumPy rank-one tensor directions. The TensorLy PARAFAC and OLS comparison learns unsupervised directions.
 
 ### Parameters
 
@@ -40,18 +40,18 @@ Mode ranks and scaling must be chosen carefully; separable tensor components can
 
 ### Implementation
 
-`n4m_estimators_n_pls_fit`. Reference: Python `tensorly 0.9.0` (`tensorly.regression.tucker_regression`) and Bro's original MATLAB code.
+`n4m_estimators_n_pls_fit` extracts two dominant singular directions for each supervised tensor component. The strict NumPy reference computes predictions by sequential deflation. The TensorLy PARAFAC and OLS fit serves as a secondary comparison.
 
 ### Sources and provenance
 
-Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+Implementation in [cpp/src/core/tensor_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/tensor_pls.cpp).
 
 
 ### API and bindings
 
 **C ABI (ABI 2):** [`n4m_estimators_n_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L175). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
+**Python:** `n4m.roles.NPLS(n_components=2, mode_j=3, mode_k=4).fit(X, y)` fits the generic regressor for row-major observations with 12 flattened features.
 
 **R (source-verified):** [`n_pls_fit(X_flat, Y, n_components, mode_j, mode_k)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
@@ -66,7 +66,8 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_tensorly`** (python · python) — `tensorly` 0.9.0 · strict (rmse_rel ≤ 1e-06) — Python `tensorly.parafac` + OLS on mode-1 loadings. pls4all default matches bit-for-bit; Bro 1996 multilinear PLS is opt-in via `legacy=True`.
+- 📐 **`ref.python_numpy`** (Python) — NumPy 1.26.4 · strict (rmse_rel ≤ 1e-06). Sequential deflation of supervised rank-one tensor components.
+- **`ref.python_tensorly`** (Python) — TensorLy 0.9.0 · secondary comparison. PARAFAC extracts unsupervised sample scores for OLS.
 
 :::
 

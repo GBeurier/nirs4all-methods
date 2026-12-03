@@ -6180,16 +6180,64 @@ write.table(matrix(as.integer(selected), ncol=1),
         return np.atleast_1d(arr) - 1  # 1-based to 0-based
 
 
+class NPlsNumPyReference(ReferenceAdapter):
+    """Supervised rank-one tensor directions with sequential prediction."""
+
+    library_name = "numpy"
+    library_version = np.__version__
+    language = "python"
+    notes = ("An independent NumPy reconstruction using two singular "
+             "decompositions per supervised component and direct sequential "
+             "score deflation.")
+
+    def __init__(self, n_components: int, mode_j: int, mode_k: int) -> None:
+        self._k = n_components
+        self._shape = (mode_j, mode_k)
+
+    def fit(self, X, Y, **kwargs):
+        x = np.asarray(X, dtype=np.float64)
+        y = np.asarray(Y, dtype=np.float64).reshape(x.shape[0], -1)
+        self._x_mean = x.mean(axis=0)
+        self._y_mean = y.mean(axis=0)
+        x_residual = x - self._x_mean
+        y_residual = y - self._y_mean
+        shape = self._shape
+        if np.prod(shape) != x.shape[1]:
+            shape = _n_pls_factor_pair(x.shape[1])
+        self._components = []
+        for _ in range(min(self._k, *shape)):
+            left, singular_values, _ = np.linalg.svd(x_residual.T @ y_residual, full_matrices=False)
+            if singular_values[0] == 0.0:
+                break
+            mode_j, _, mode_k_t = np.linalg.svd(left[:, 0].reshape(shape), full_matrices=False)
+            direction = np.kron(mode_j[:, 0], mode_k_t[0])
+            score = x_residual @ direction
+            sum_squares = score @ score
+            if sum_squares == 0.0:
+                break
+            x_loading = (score @ x_residual) / sum_squares
+            y_loading = (score @ y_residual) / sum_squares
+            self._components.append((direction, x_loading, y_loading))
+            x_residual -= np.outer(score, x_loading)
+            y_residual -= np.outer(score, y_loading)
+
+    def predict(self, X):
+        residual = np.asarray(X, dtype=np.float64) - self._x_mean
+        prediction = np.tile(self._y_mean, (residual.shape[0], 1))
+        for direction, x_loading, y_loading in self._components:
+            score = residual @ direction
+            prediction += np.outer(score, y_loading)
+            residual -= np.outer(score, x_loading)
+        return prediction
+
+
 class _NplsTensorlyReference(ReferenceAdapter):
-    """Python `tensorly.decomposition.parafac` + OLS reference for N-PLS.
+    """Related unsupervised `tensorly.decomposition.parafac` + OLS fit.
 
     Reshapes ``X`` as ``(n, mode_j, mode_k)`` (row-major), decomposes the
     3-way tensor via ``tensorly.decomposition.parafac`` (CP-ALS,
     ``init='random'``, ``random_state=0``), and fits an in-sample OLS on
-    the mode-1 (sample) loadings. pls4all's default N-PLS adapter mirrors
-    this recipe exactly — see ``_n_pls_pls4all`` in this module. The Bro
-    1996 multilinear PLS C++ kernel is reachable via ``legacy=True`` but
-    is not the parity target."""
+    the mode-1 (sample) loadings."""
 
     library_name = "tensorly"
     library_version = "0.9.0"
@@ -6206,6 +6254,8 @@ class _NplsTensorlyReference(ReferenceAdapter):
         import tensorly as tl
         from tensorly.decomposition import parafac
         from sklearn.linear_model import LinearRegression
+
+        self.library_version = tl.__version__
         X = np.asarray(X, dtype=np.float64)
         Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1).ravel()
         n = X.shape[0]
@@ -6910,17 +6960,20 @@ METHODS: list[MethodSpec] = [
     ),
     MethodSpec(
         name="n_pls",
-        description="N-PLS — 3-way tensor PLS (PARAFAC + OLS by default; Bro 1996 opt-in)",
+        description="N-PLS — supervised 3-way tensor partial least squares",
         pls4all_fn=_n_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 48,
                       "n_components": 4, "mode_j": 8, "mode_k": 6},
-        python_reference=lambda **kw: _NplsTensorlyReference(
+        python_reference=lambda **kw: NPlsNumPyReference(
             n_components=kw["n_components"],
             mode_j=kw["mode_j"],
             mode_k=kw["mode_k"]),
         r_reference=None,
+        extra_references=(("tensorly", lambda **kw: _NplsTensorlyReference(
+            n_components=kw["n_components"], mode_j=kw["mode_j"], mode_k=kw["mode_k"])),),
         rmse_rel_tol=1e-6,
-        notes="Related tensorly PARAFAC + OLS; native N-PLS uses supervised multilinear score directions.",
+        notes=("Strict parity uses supervised NumPy rank-one tensor directions. "
+               "The TensorLy PARAFAC + OLS comparison learns unsupervised directions."),
     ),
     MethodSpec(
         name="kernel_pls_rbf",
@@ -8200,6 +8253,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         elif method.name == "group_sparse_pls" and ref["role"] != "r":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "boosting_pls" and ref["role"] == "mboost":
+            out[cid]["comparison"] = "diagnostic"
+        elif method.name == "n_pls" and ref["role"] == "tensorly":
             out[cid]["comparison"] = "diagnostic"
     return out
 

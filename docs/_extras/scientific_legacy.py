@@ -143,7 +143,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     "n_pls": (
         "Regression of multiway arrays while preserving tensor modes instead of unfolding all variables into one matrix.",
         "Mode ranks and scaling must be chosen carefully; separable tensor components can underfit nonseparable structure.",
-        _src("cpp/src/core/extra_pls.cpp"),
+        _src("cpp/src/core/tensor_pls.cpp"),
     ),
     "o2pls": (
         "Two-block integration that separates joint predictive covariance from block-specific structured variation.",

@@ -403,13 +403,24 @@
       }
     },
     "n_pls": {
+      "ref.python_numpy": {
+        "id": "python_numpy",
+        "language": "python",
+        "library": "numpy",
+        "notes": "An independent NumPy reconstruction using two singular decompositions per supervised component and direct sequential score deflation.",
+        "quality": "strict",
+        "role": "python",
+        "tolerance": 1e-06,
+        "version": "1.26.4"
+      },
       "ref.python_tensorly": {
+        "comparison": "diagnostic",
         "id": "python_tensorly",
         "language": "python",
         "library": "tensorly",
-        "notes": "Python `tensorly.parafac` + OLS on mode-1 loadings. pls4all default matches bit-for-bit; Bro 1996 multilinear PLS is opt-in via `legacy=True`.",
+        "notes": "Related Python tensorly PARAFAC + OLS on sample loadings. The native N-PLS projection is supervised.",
         "quality": "strict",
-        "role": "python",
+        "role": "tensorly",
         "tolerance": 1e-06,
         "version": "0.9.0"
       }
@@ -1052,6 +1063,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "4c6a725ef80711a5dfff8687de369143cdbae49f1bcda7f8d17ef0976dbe2203"
+    "sha256": "88ec2f310a0ee1867d668c11df9331ca4d6938b7cc9f49df62fad8c4967384c3"
   }
 }
