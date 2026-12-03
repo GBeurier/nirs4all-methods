@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Independent linear-model and preprocessing witnesses through native roles."""
 
+import json
+from importlib.metadata import version
+
 import numpy as np
 import pytest
 from n4m import N4MError, roles
@@ -20,70 +23,228 @@ def spectral_grid(request):
         500 + rng.standard_t(3, size=(n + 4, p)) * np.geomspace(0.01, 100, p),
         rng.uniform(0.3, 0.9, size=(n + 4, p)),
     )
-    return [(x[:n].copy(), x[n:].copy()) for x in spectra]
+    return [
+        (f"{label}, {n} calibration rows", x[:n].copy(), x[n:].copy())
+        for label, x in zip(("Normal", "Student t", "Uniform"), spectra, strict=True)
+    ]
+
+
+@pytest.fixture
+def measure(request, record_property):
+    def record(
+        reference,
+        shape,
+        comparisons,
+        *,
+        package=None,
+        label=None,
+        seed=None,
+        atol=0.0,
+        rtol=0.0,
+    ):
+        metrics = []
+        for name, actual, expected in comparisons:
+            actual, expected = np.asarray(actual), np.asarray(expected)
+            assert actual.shape == expected.shape
+            assert np.isfinite(actual).all() and np.isfinite(expected).all()
+            if atol == rtol == 0:
+                metrics.append(
+                    {
+                        "name": f"{name} mismatches",
+                        "value": int(np.count_nonzero(actual != expected)),
+                        "tolerance": 0,
+                    }
+                )
+            else:
+                difference = np.abs(actual - expected)
+                allowed = atol + rtol * np.abs(expected)
+                metrics.append(
+                    {
+                        "name": f"{name} max. absolute error",
+                        "value": float(difference.max()),
+                        "tolerance": float(allowed.max()),
+                    }
+                )
+                metrics.append(
+                    {
+                        "name": f"{name} max. fraction of elementwise tolerance",
+                        "value": float((difference / allowed).max()),
+                        "tolerance": 1,
+                    }
+                )
+        versions = f"NumPy {np.__version__}"
+        if package:
+            versions += f", {package} {version(package)}"
+        case_name = request.node.name.removeprefix("test_")
+        case = {
+            "label": f"{case_name} / {label}" if label else case_name,
+            "shape": list(shape),
+            "reference": {"name": reference, "language": "Python", "version": versions},
+            "metrics": metrics,
+        }
+        if seed is not None:
+            case["seed"] = seed
+        record_property("n4m_case", json.dumps(case, allow_nan=False))
+        for name, actual, expected in comparisons:
+            np.testing.assert_allclose(
+                actual, expected, atol=atol, rtol=rtol, err_msg=name
+            )
+
+    return record
 
 
 @pytest.mark.parametrize("center", [False, True])
 @pytest.mark.parametrize("scale", [False, True])
-def test_standard_scale_matches_sklearn_on_held_out_rows(spectral_grid, center, scale):
-    for training, held_out in spectral_grid:
+def test_standard_scale_matches_sklearn_on_held_out_rows(
+    spectral_grid, center, scale, measure
+):
+    for label, training, held_out in spectral_grid:
         training[:, 0] = 15.0
         expected = StandardScaler(with_mean=center, with_std=scale).fit(training)
-        actual = roles.StandardScale(with_mean=center, with_std=scale, ddof=0).fit(training)
-        np.testing.assert_allclose(actual.transform(held_out), expected.transform(held_out),
-                                   atol=1e-10, rtol=2e-10)
+        actual = roles.StandardScale(with_mean=center, with_std=scale, ddof=0).fit(
+            training
+        )
+        measure(
+            "sklearn.preprocessing.StandardScaler",
+            held_out.shape,
+            [
+                (
+                    "held-out scaled spectra",
+                    actual.transform(held_out),
+                    expected.transform(held_out),
+                ),
+            ],
+            package="scikit-learn",
+            label=label,
+            seed=8641,
+            atol=1e-10,
+            rtol=2e-10,
+        )
 
 
-def test_row_l2_normalize_matches_sklearn_on_held_out_rows(spectral_grid):
-    for training, held_out in spectral_grid:
+def test_row_l2_normalize_matches_sklearn_on_held_out_rows(spectral_grid, measure):
+    for label, training, held_out in spectral_grid:
         held_out[0, :] = 0.0
         expected = normalize(held_out, norm="l2", axis=1)
         actual = roles.RowL2Normalize().fit(training).transform(held_out)
-        np.testing.assert_allclose(actual, expected, atol=1e-15, rtol=1e-14)
+        measure(
+            "sklearn.preprocessing.normalize",
+            held_out.shape,
+            [
+                ("row L2 normalized spectra", actual, expected),
+            ],
+            package="scikit-learn",
+            label=label,
+            seed=8641,
+            atol=1e-15,
+            rtol=1e-14,
+        )
         np.testing.assert_array_equal(actual[0], held_out[0])
 
 
 @pytest.mark.parametrize("threshold", [0.0, 0.02])
-def test_variance_filter_matches_sklearn_on_held_out_rows(spectral_grid, threshold):
-    for training, held_out in spectral_grid:
+def test_variance_filter_matches_sklearn_on_held_out_rows(
+    spectral_grid, threshold, measure
+):
+    for label, training, held_out in spectral_grid:
         training[:, 0] = -20.0
         expected = VarianceThreshold(threshold=threshold).fit(training)
         actual = roles.VarianceFilter(threshold=threshold).fit(training)
-        np.testing.assert_array_equal(actual.selected_indices_, expected.get_support(indices=True))
-        np.testing.assert_array_equal(actual.transform(held_out), expected.transform(held_out))
+        measure(
+            "sklearn.feature_selection.VarianceThreshold",
+            held_out.shape,
+            [
+                (
+                    "selected feature indices",
+                    actual.selected_indices_,
+                    expected.get_support(indices=True),
+                ),
+                (
+                    "selected held-out values",
+                    actual.transform(held_out),
+                    expected.transform(held_out),
+                ),
+            ],
+            package="scikit-learn",
+            label=label,
+            seed=8641,
+        )
 
 
-def test_slope_bias_matches_sklearn_on_held_out_rows(spectral_grid):
-    for training, held_out in spectral_grid:
+def test_slope_bias_matches_sklearn_on_held_out_rows(spectral_grid, measure):
+    for label, training, held_out in spectral_grid:
         source = training[:, :1]
         target = 20.0 - 0.875 * source[:, 0] + np.linspace(-0.02, 0.01, len(source))
         expected = LinearRegression().fit(source, target).predict(held_out[:, :1])
-        actual = roles.SlopeBiasCorrection().fit(source, y=target).transform(held_out[:, :1])
-        np.testing.assert_allclose(actual.ravel(), expected, atol=1e-10, rtol=1e-12)
+        actual = (
+            roles.SlopeBiasCorrection().fit(source, y=target).transform(held_out[:, :1])
+        )
+        measure(
+            "sklearn.linear_model.LinearRegression",
+            held_out[:, :1].shape,
+            [
+                ("transferred held-out values", actual.ravel(), expected),
+            ],
+            package="scikit-learn",
+            label=label,
+            seed=8641,
+            atol=1e-10,
+            rtol=1e-12,
+        )
 
 
 @pytest.mark.parametrize("threshold", [0.2, 0.6])
-def test_correlation_filter_matches_scipy_on_held_out_rows(spectral_grid, threshold):
-    for training, held_out in spectral_grid:
+def test_correlation_filter_matches_scipy_on_held_out_rows(
+    spectral_grid, threshold, measure
+):
+    for label, training, held_out in spectral_grid:
         y = 2 * training[:, 1] + training[:, 2]
         training[:, 0] = 4.0
-        correlations = np.array([pearsonr(col, y).statistic for col in training[:, 1:].T])
+        correlations = np.array(
+            [pearsonr(col, y).statistic for col in training[:, 1:].T]
+        )
         selected = np.flatnonzero(np.abs(correlations) >= threshold) + 1
         model = roles.CorrelationFilter(threshold=threshold).fit(training, y)
-        np.testing.assert_array_equal(model.selected_indices_, selected)
-        np.testing.assert_array_equal(model.transform(held_out), held_out[:, selected])
+        measure(
+            "scipy.stats.pearsonr",
+            held_out.shape,
+            [
+                ("selected feature indices", model.selected_indices_, selected),
+                (
+                    "selected held-out values",
+                    model.transform(held_out),
+                    held_out[:, selected],
+                ),
+            ],
+            package="SciPy",
+            label=label,
+            seed=8641,
+        )
 
 
 @pytest.mark.parametrize("intercept", [False, True])
-def test_direct_standardization_matches_sklearn_ridge(spectral_grid, intercept):
-    for training, held_out in spectral_grid:
+def test_direct_standardization_matches_sklearn_ridge(
+    spectral_grid, intercept, measure
+):
+    for label, training, held_out in spectral_grid:
         target = 0.75 * training + 0.2 * np.roll(training, 1, axis=1)
         if intercept:
             target += np.linspace(-0.02, 0.02, target.shape[1])
         expected = _ridge_transfer(training, held_out, target, intercept)
         model = roles.DirectStandardization(fit_intercept=intercept, ridge=0.25)
         model.fit(training, X_target=target)
-        np.testing.assert_allclose(model.transform(held_out), expected, atol=1e-7, rtol=1e-9)
+        measure(
+            "sklearn.linear_model.Ridge (SVD)",
+            held_out.shape,
+            [
+                ("transferred held-out spectra", model.transform(held_out), expected),
+            ],
+            package="scikit-learn",
+            label=label,
+            seed=8641,
+            atol=1e-7,
+            rtol=1e-9,
+        )
 
 
 def _ridge_transfer(training, held_out, target, intercept):
@@ -91,37 +252,68 @@ def _ridge_transfer(training, held_out, target, intercept):
     if intercept:
         training = np.column_stack((training, np.ones(len(training))))
         held_out = np.column_stack((held_out, np.ones(len(held_out))))
-    reference = Ridge(alpha=0.25, solver="svd", fit_intercept=False).fit(training, target)
+    reference = Ridge(alpha=0.25, solver="svd", fit_intercept=False).fit(
+        training, target
+    )
     return reference.predict(held_out)
 
 
 @pytest.mark.parametrize("window", [1, 5])
 @pytest.mark.parametrize("intercept", [False, True])
-def test_piecewise_standardization_matches_sklearn_ridge(spectral_grid, window, intercept):
-    for training, held_out in spectral_grid:
+def test_piecewise_standardization_matches_sklearn_ridge(
+    spectral_grid, window, intercept, measure
+):
+    for label, training, held_out in spectral_grid:
         target = 0.75 * training + 0.2 * np.roll(training, 1, axis=1)
         features = training.shape[1]
         expected = np.empty_like(held_out)
         for col in range(features):
-            window_slice = slice(max(0, col - window // 2), min(features, col + window // 2 + 1))
-            expected[:, col] = _ridge_transfer(
-                training[:, window_slice], held_out[:, window_slice], target[:, col], intercept,
+            window_slice = slice(
+                max(0, col - window // 2), min(features, col + window // 2 + 1)
             )
-        model = roles.PiecewiseDirectStandardization(window_size=window, fit_intercept=intercept, ridge=0.25)
+            expected[:, col] = _ridge_transfer(
+                training[:, window_slice],
+                held_out[:, window_slice],
+                target[:, col],
+                intercept,
+            )
+        model = roles.PiecewiseDirectStandardization(
+            window_size=window, fit_intercept=intercept, ridge=0.25
+        )
         model.fit(training, X_target=target)
-        np.testing.assert_allclose(model.transform(held_out), expected, atol=1e-7, rtol=1e-9)
+        measure(
+            "sklearn.linear_model.Ridge (SVD)",
+            held_out.shape,
+            [
+                ("transferred held-out spectra", model.transform(held_out), expected),
+            ],
+            package="scikit-learn",
+            label=label,
+            seed=8641,
+            atol=1e-7,
+            rtol=1e-9,
+        )
 
 
 @pytest.mark.parametrize("shape", [(24, 6), (8, 24)])
-def test_ridge_predicts_like_sklearn_on_tall_and_wide_designs(shape):
+def test_ridge_predicts_like_sklearn_on_tall_and_wide_designs(shape, measure):
     rng = np.random.default_rng(2027)
     train = rng.normal(size=shape) + 2.0
     y = 5.0 + train[:, 1] - train[:, 2] + rng.normal(size=shape[0])
     query = rng.normal(size=(5, shape[1]))
     actual = roles.Ridge(alpha=0.75, scale_x=False).fit(train, y)
     expected = Ridge(alpha=0.75, solver="svd").fit(train, y)
-    np.testing.assert_allclose(
-        actual.predict(query), expected.predict(query), rtol=2e-10, atol=2e-10
+    measure(
+        "sklearn.linear_model.Ridge (SVD)",
+        query.shape,
+        [
+            ("held-out predictions", actual.predict(query), expected.predict(query)),
+        ],
+        package="scikit-learn",
+        label=f"{shape[0]} calibration rows",
+        seed=2027,
+        atol=2e-10,
+        rtol=2e-10,
     )
     with pytest.raises(N4MError, match="SHAPE_MISMATCH"):
         actual.predict(query[:, :-1])
@@ -182,7 +374,7 @@ def test_linear_stack_compression_preserves_composed_affine_predictions():
         method.run(base_weights[:, :1])
 
 
-def test_fixed_instrument_broadening_matches_scipy_gaussian_impulse():
+def test_fixed_instrument_broadening_matches_scipy_gaussian_impulse(measure):
     axis = np.arange(1000.0, 1041.0)
     spectra = np.zeros((2, axis.size))
     spectra[0, 20], spectra[1, 21] = 1.0, 2.0
@@ -190,23 +382,38 @@ def test_fixed_instrument_broadening_matches_scipy_gaussian_impulse():
     sigma = fwhm / (2 * np.sqrt(2 * np.log(2)))
     expected = gaussian_filter1d(spectra, sigma, axis=1, truncate=4.0)
     actual = roles.InstrumentBroaden(fwhm=fwhm, seed=107).augment(spectra, axis=axis)
-    np.testing.assert_allclose(actual, expected, rtol=0, atol=2e-15)
-    np.testing.assert_allclose(actual.sum(axis=1), [1.0, 2.0], rtol=0, atol=2e-15)
+    measure(
+        "scipy.ndimage.gaussian_filter1d",
+        spectra.shape,
+        [
+            ("broadened spectra", actual, expected),
+            ("impulse areas", actual.sum(axis=1), [1.0, 2.0]),
+        ],
+        package="SciPy",
+        seed=107,
+        atol=2e-15,
+    )
 
 
-def test_mahalanobis_filter_matches_covariance_ellipsoid():
+def test_mahalanobis_filter_matches_covariance_ellipsoid(measure):
     train = np.array([[-2.0, -1.0], [-2.0, 1.0], [2.0, -1.0], [2.0, 1.0]])
     query = np.array([[0.0, 0.0], [1.0, 0.5], [10.0, 0.0], [0.0, 10.0]])
     centered = query - train.mean(axis=0)
     precision = np.linalg.inv(np.cov(train, rowvar=False))
     expected = np.einsum("ni,ij,nj->n", centered, precision, centered) <= 4.0
     method = roles.XOutlierFilter(method="mahalanobis", threshold=2.0).fit(train)
-    np.testing.assert_array_equal(method.get_mask(query), expected)
+    measure(
+        "NumPy covariance ellipsoid",
+        query.shape,
+        [
+            ("rows retained by Mahalanobis distance", method.get_mask(query), expected),
+        ],
+    )
     with pytest.raises(N4MError, match="SHAPE_MISMATCH"):
         method.get_mask(query[:, :1])
 
 
-def test_transfer_metrics_recover_pca_subspace_rotation_and_variance():
+def test_transfer_metrics_recover_pca_subspace_rotation_and_variance(measure):
     source = np.random.default_rng(42).normal(size=(30, 4)) * [4, 3, 2, 1]
     target = np.ascontiguousarray(source[:, ::-1])
     _, singular, source_axes = np.linalg.svd(
@@ -219,15 +426,21 @@ def test_transfer_metrics_recover_pca_subspace_rotation_and_variance():
     distance = np.linalg.norm(np.arccos(np.clip(cosines, 0, 1)))
     method = roles.TransferMetrics(n_components=2, k_neighbors=3, seed=3)
     result = method.run(source, X_target=target)
-    np.testing.assert_allclose(
-        result["grassmann_distance"], distance, atol=1e-12, rtol=0
-    )
+    comparisons = [("Grassmann distance", result["grassmann_distance"], distance)]
     for name, spectrum in (("evr_source", singular), ("evr_target", target_singular)):
         expected = np.sum(spectrum[:2] ** 2) / np.sum(spectrum**2)
-        np.testing.assert_allclose(result[name], expected, atol=1e-12, rtol=0)
+        comparisons.append((name, result[name], expected))
     for key in ("cka_similarity", "rv_coefficient", "trustworthiness"):
-        np.testing.assert_allclose(result[key], 1, atol=1e-12, rtol=0)
-    np.testing.assert_allclose(result["procrustes_disparity"], 0, atol=1e-12, rtol=0)
+        comparisons.append((key, result[key], 1))
+    comparisons.append(("Procrustes disparity", result["procrustes_disparity"], 0))
+    measure(
+        "NumPy SVD and orthogonal-feature-permutation invariants",
+        source.shape,
+        comparisons,
+        label="Reversed feature order",
+        seed=42,
+        atol=1e-12,
+    )
 
 
 def test_signal_type_heuristic_marks_centered_derivative_unavailable():
