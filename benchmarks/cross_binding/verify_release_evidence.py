@@ -306,31 +306,40 @@ def _live_spectral_receipts(
                 or not versions or any(dependencies.get(key.lower()) != value for key, value in versions.items())
             ):
                 raise ValueError("Missing or incompatible native or external versioned measurement")
-            required = {("python_roles", "output")}
+            required = {("python_roles", "spectral_reference", "output")}
             if "axis" in reference:
-                required.add(("python_roles", "axis"))
+                required.add(("python_roles", "spectral_reference", "axis"))
             if row["method"] == BEADS:
                 expected_shape = beads_shapes.get(case)
                 inputs = read_output(directory, row["scenario"]["inputs"]["X"])
                 third = row["operands"].get("pybaselines", {})
+                direct = row["operands"]["native_c_abi"]
                 if (inputs.shape != expected_shape or row["scenario"].get("parameters") != BEADS_PARAMS
                         or reference.get("symbol") != "BEADS toolbox.beads"
                         or reference.get("source_sha256") != BEADS_TOOLBOX_SHA256
                         or set(versions) != {"Octave", "BEADS toolbox"}
+                        or direct.get("library_revision") != revision
+                        or direct.get("library_sha256") != portable_digest
+                        or direct.get("status") != "measured"
+                        or direct.get("symbol") != "n4m_transform_beads_transform"
                         or third.get("status") != "measured"
                         or third.get("symbol") != "pybaselines.Baseline.beads"
                         or third.get("versions") != {key: dependencies[key] for key in ("pybaselines", "numpy", "scipy")}):
                     raise ValueError("Invalid fixed-iteration BEADS protocol or reference provenance")
                 if any(tuple(operand["output"]["shape"]) != expected_shape
-                       for operand in (native, reference, third)):
+                       for operand in (native, reference, direct, third)):
                     raise ValueError("Expected the complete baseline-corrected spectra from all BEADS operands")
-                required.add(("pybaselines", "output"))
-            if Counter((edge["left"], edge["output"]) for edge in row["comparisons"]) != Counter(required):
+                required = {("native_c_abi", "spectral_reference", "output"),
+                            ("pybaselines", "spectral_reference", "output"),
+                            ("python_roles", "native_c_abi", "output")}
+            if Counter((edge["left"], edge["right"], edge["output"])
+                       for edge in row["comparisons"]) != Counter(required):
                 raise ValueError("Missing or duplicate spectral output comparisons")
             for edge in row["comparisons"]:
-                if ((edge["right"], edge["metric"]) != ("spectral_reference", "elementwise_allclose")
+                expected_tolerance = (0, 0) if edge["right"] == "native_c_abi" else BEADS_TOLERANCE
+                if (edge["metric"] != "elementwise_allclose"
                         or not all(math.isfinite(edge[key]) and edge[key] >= 0 for key in ("atol", "rtol"))
-                        or (row["method"] == BEADS and (edge["rtol"], edge["atol"]) != BEADS_TOLERANCE)):
+                        or (row["method"] == BEADS and (edge["rtol"], edge["atol"]) != expected_tolerance)):
                     raise ValueError("Invalid spectral comparison rule")
                 observed = replay(directory, row, edge)
                 if (observed["status"] != edge["status"]
@@ -338,13 +347,17 @@ def _live_spectral_receipts(
                                             rel_tol=1e-13, abs_tol=0.0)):
                     raise ValueError("Spectral outcome does not replay")
             native_passed = all(
-                edge["status"] == "pass" for edge in row["comparisons"] if edge["left"] == "python_roles"
+                edge["status"] == "pass" for edge in row["comparisons"] if edge["left"] != "pybaselines"
             )
             if row["status"] != ("pass" if native_passed else "fail"):
                 raise ValueError("Spectral verdict disagrees with the native comparison")
             valid.append(case)
             if not native_passed and row["method"] == BEADS:
-                issues.append(f"{case}: n4m exceeds the tolerance against the authors’ BEADS reference")
+                issues.extend(
+                    f"{case}: {edge['left']} exceeds the tolerance against {edge['right']}"
+                    for edge in row["comparisons"]
+                    if edge["left"] != "pybaselines" and edge["status"] != "pass"
+                )
         except (KeyError, OSError, TypeError, ValueError) as exc:
             issues.append(f"{case}: {exc}")
     return sorted(valid), issues

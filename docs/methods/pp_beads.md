@@ -52,7 +52,7 @@ Its sparsity assumptions suit isolated peaks better than broad overlapping bands
 
 The Native validation runs the [authors’ BEADS toolbox dated 2014-10-29](https://eeweb.engineering.nyu.edu/iselesni/pubs/BEADS_toolbox.zip) in GNU Octave. The comparison covers Gaussian (8 × 48), Laplace (11 × 63), and uniform (15 × 96) synthetic spectra with different amplitudes. Both n4m and the Octave reference remove the same endpoint parabola before fitting and restore it to the estimated baseline. The test compares baseline-corrected spectra after 30 iterations with filter order 1, cutoff 0.005, asymmetry ratio 6, and regularization weights `(0.15, 0.5, 0.5)`. The elementwise test uses `rtol=1e-7` and `atol=1e-6`.
 
-The table also shows `pybaselines.Baseline.beads` against that same Octave reference. A difference in this third-party row leaves the n4m verdict unchanged. The version and measured difference appear on each implementation’s row.
+The table shows direct execution through the n4m C ABI and `pybaselines.Baseline.beads` against the authors’ Octave reference. The Python binding is checked against the direct n4m output. A difference in the pybaselines row leaves the n4m verdict unchanged. The version and measured difference appear on each implementation’s row.
 
 To reproduce the comparisons, download the source archive above, install the packages in [`parity/environments/spectral-live-python.lock`](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/environments/spectral-live-python.lock), and make GNU Octave available on `PATH`. With a local portable build of n4m, run the [live spectral campaign](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/spectral_live_evidence.py) from the repository root.
 

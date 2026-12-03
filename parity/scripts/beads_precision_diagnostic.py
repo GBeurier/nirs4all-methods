@@ -169,7 +169,7 @@ def main() -> None:
         f"mpmath {mpmath.__version__}: 50- and 80-digit solves agree after rounding to float64."
     )
     rtol, atol = BEADS_TOLERANCE
-    for key in ("spectral_reference", "python_roles", "pybaselines"):
+    for key in ("spectral_reference", "native_c_abi", "pybaselines"):
         operand = row["operands"][key]
         error = np.abs(read_output(directory, operand["output"]) - precision80)
         misses = np.count_nonzero(error > atol + rtol * np.abs(precision80))

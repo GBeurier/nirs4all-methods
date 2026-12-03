@@ -84,6 +84,9 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
                 },
                 "python_roles": {"status": "measured", "output": reference,
                                  "library_revision": REVISION, "library_sha256": BINARY},
+                "native_c_abi": {"status": "measured", "output": reference,
+                                 "library_revision": REVISION, "library_sha256": BINARY,
+                                 "symbol": "n4m_transform_beads_transform"},
                 "pybaselines": {"status": "measured", "output": divergence,
                                "symbol": "pybaselines.Baseline.beads",
                                "versions": {"pybaselines": "1.2.1", "numpy": "2.5.5", "scipy": "1.18.1"}},
@@ -91,9 +94,11 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
             "status": "pass",
             "comparisons": [],
         }
-        for left in ("python_roles", "pybaselines"):
-            edge = {"left": left, "right": "spectral_reference", "output": "output",
-                    "metric": "elementwise_allclose", "status": "unmeasured", "rtol": rtol, "atol": atol}
+        for left, right in (("native_c_abi", "spectral_reference"), ("pybaselines", "spectral_reference"),
+                            ("python_roles", "native_c_abi")):
+            edge = {"left": left, "right": right, "output": "output", "metric": "elementwise_allclose",
+                    "status": "unmeasured", "rtol": 0 if right == "native_c_abi" else rtol,
+                    "atol": 0 if right == "native_c_abi" else atol}
             observed = replay(tmp_path, row, edge)
             row["comparisons"].append({**edge, "status": observed["status"],
                                        "max_absolute_delta": observed["max_absolute_delta"]})
@@ -112,11 +117,12 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
 
     uniform = rows[-1]
     uniform["operands"]["python_roles"]["output"] = uniform["operands"]["pybaselines"]["output"]
+    uniform["operands"]["native_c_abi"]["output"] = uniform["operands"]["pybaselines"]["output"]
     uniform["comparisons"][0].update(status="divergence", max_absolute_delta=1.0)
     uniform["status"] = "fail"
     measured, issues = verified()
     assert len(measured) == 3
-    assert issues == [f"{uniform['scenario']['id']}: n4m exceeds the tolerance against the authors’ BEADS reference"]
+    assert issues == [f"{uniform['scenario']['id']}: native_c_abi exceeds the tolerance against spectral_reference"]
 
     truncated = store_array(tmp_path, np.zeros((1, 96)))
     for operand in uniform["operands"].values():

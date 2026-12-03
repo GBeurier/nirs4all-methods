@@ -81,29 +81,35 @@ def _replay(cell):
         product = comparison.get("output", "adjusted probabilities")
         operation = operands.get(comparison["left"], {})
         third_party = comparison["left"] == "pybaselines"
+        direct_native = comparison["left"] == "native_c_abi"
+        basis = "native" if comparison["right"] == "native_c_abi" else "reference"
         row = {
             "language": operation.get("language", "Python"),
             "status": comparison["status"],
-            "referenceCheck": check_outcome(comparison["status"]),
+            f"{basis}Check": check_outcome(comparison["status"]),
             "note": comparison.get("reason") or
                     f"Elementwise allclose · rtol {comparison['rtol']:g} · atol {comparison['atol']:g}",
         }
         if comparison.get("max_absolute_delta") is not None:
-            row["referenceDelta"] = {"value": comparison["max_absolute_delta"], "metric": "max. absolute error"}
+            row[f"{basis}Delta"] = {"value": comparison["max_absolute_delta"], "metric": "max. absolute error"}
+        if (third_party or direct_native) and (measured := operation.get("timing")):
+            row.update(milliseconds=measured["value"], statistic=measured["statistic"],
+                       samples=measured["sample_count"], timingScope=measured["scope"])
         if third_party:
             row.update(name="pybaselines", implementationName="pybaselines", symbol=operation["symbol"],
                        version=operation.get("versions", {}).get("pybaselines"))
             if comparison["status"] == "divergence":
                 row["referenceCheck"] = "informational"
                 row["note"] = "Third-party output differs from the authors’ reference. " + row["note"]
-            if measured := operation.get("timing"):
-                row.update(milliseconds=measured["value"], statistic=measured["statistic"],
-                           samples=measured["sample_count"], timingScope=measured["scope"])
             scenario["libraries"].append(row)
+        elif direct_native:
+            row.update(name="n4m", version=operation["library_version"], symbol=operation["symbol"],
+                       executionRoute="native_c_abi")
+            scenario["native"] = row
         else:
             row.update(name=f"Methods Python · {product}", implementationName="Methods Python",
                        version=operation.get("library_version") or operation.get("version"),
-                       implementationType="binding", primaryBinding=True)
+                       implementationType="binding", primaryBinding=basis == "reference")
             scenario["variants"].append(row)
     if not scenario["variants"]:
         scenario["variants"].append({

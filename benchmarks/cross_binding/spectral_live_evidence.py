@@ -576,6 +576,39 @@ def octave_beads(x):
     )
 
 
+def native_beads(x, params):
+    """Call the n4m C ABI directly, bypassing the Python estimator API."""
+    from n4m._errors import check
+    from n4m._ffi import lib
+    from n4m._types import Dtype, MatrixView
+
+    data = np.ascontiguousarray(x, dtype=np.float64)
+    corrected = np.empty_like(data)
+    rows, cols = data.shape
+    source = MatrixView(data.ctypes.data, rows, cols, cols, 1, Dtype.F64)
+    target = MatrixView(corrected.ctypes.data, rows, cols, cols, 1, Dtype.F64)
+    handle = ctypes.c_void_p()
+    check(
+        lib.n4m_transform_beads_create(
+            ctypes.byref(handle),
+            params["lam_0"],
+            params["lam_1"],
+            params["lam_2"],
+            params["max_iter"],
+            params["tol"],
+        ),
+        "n4m_transform_beads_create",
+    )
+    try:
+        check(
+            lib.n4m_transform_beads_transform(handle, source, target),
+            "n4m_transform_beads_transform",
+        )
+    finally:
+        lib.n4m_transform_beads_destroy(handle)
+    return corrected
+
+
 def r_km(x, mode):
     result = subprocess.run(
         ["Rscript", "--vanilla", "-e", _R_KM, mode],
@@ -792,12 +825,25 @@ def measure(out, name, case, native_metadata):
         ),
         ("python_roles", native, "Python", (), {**native_metadata, "symbol": symbol}),
     ]
+    if case.method == BEADS:
+        routes.append(
+            (
+                "native_c_abi",
+                lambda: native_beads(case.x, parameters),
+                "C++",
+                (),
+                {
+                    **native_metadata,
+                    "symbol": "n4m_transform_beads_transform",
+                },
+            )
+        )
     if third := case.third_party:
         routes.append(
             (third.key, third.call, "Python", third.packages, {"symbol": third.symbol})
         )
     for key, call, language, packages, metadata in routes:
-        external_process = language != "Python"
+        external_process = key == "spectral_reference" and language != "Python"
         in_process_clock = case.method == BEADS and key == "spectral_reference"
         if in_process_clock:
             metadata["source_sha256"] = BEADS_TOOLBOX_SHA256
@@ -816,6 +862,8 @@ def measure(out, name, case, native_metadata):
                 else:
                     elapsed.append((perf_counter_ns() - started) / 1e6)
             runtime = platform.python_version()
+            if key == "native_c_abi":
+                runtime = native_metadata["library_version"]
             scope = (
                 "Python binding fit and transform"
                 if key == "python_roles"
@@ -857,19 +905,22 @@ def measure(out, name, case, native_metadata):
 
     if "status" in row:
         return row
-    products = [("python_roles", "output")]
+    primary = "native_c_abi" if case.method == BEADS else "python_roles"
+    products = [(primary, "spectral_reference", "output")]
     if "axis" in operands["spectral_reference"]:
-        products.append(("python_roles", "axis"))
+        products.append((primary, "spectral_reference", "axis"))
+    if case.method == BEADS:
+        products.append(("python_roles", "native_c_abi", "output"))
     if third := case.third_party:
-        products.append((third.key, "output"))
-    for key, output in products:
+        products.append((third.key, "spectral_reference", "output"))
+    for key, baseline, output in products:
         edge = {
             "left": key,
-            "right": "spectral_reference",
+            "right": baseline,
             "output": output,
             "metric": "elementwise_allclose",
-            "rtol": case.rtol,
-            "atol": case.atol,
+            "rtol": 0 if baseline == "native_c_abi" else case.rtol,
+            "atol": 0 if baseline == "native_c_abi" else case.atol,
             "status": "unmeasured",
         }
         try:
@@ -883,7 +934,7 @@ def measure(out, name, case, native_metadata):
         if all(
             edge["status"] == "pass"
             for edge in row["comparisons"]
-            if edge["left"] == "python_roles"
+            if case.third_party is None or edge["left"] != case.third_party.key
         )
         else "fail"
     )
