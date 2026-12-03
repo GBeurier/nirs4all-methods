@@ -202,3 +202,122 @@ def test_moment_stack_matches_independent_foldwise_bases_and_oof_meta_fit(calibr
     )
     expected = Ridge(alpha=0.01, solver="svd").fit(expected_oof, y).predict(bases)
     np.testing.assert_allclose(fitted.predict(query), expected, atol=2e-8, rtol=2e-8)
+
+
+def _zero_padded_difference(x):
+    padded = np.pad(x, ((0, 0), (1, 1)))
+    return (padded[:, 2:] - padded[:, :-2]) / 2
+
+
+def _aom_witness_data(rows, features, seed=413):
+    generator = np.random.default_rng(seed)
+    x = generator.normal(size=(rows, features)) * np.linspace(0.2, 1.4, features)
+    y = 5 * x[:, 2] - 3 * x[:, 3] + generator.normal(size=rows) / 5
+    folds = np.arange(rows, dtype=np.int32) % 4
+    return x, y, folds
+
+
+def _mean_fold_rmse(x, y, folds, n_components):
+    scores = []
+    for fold in np.unique(folds):
+        train = folds != fold
+        reference = PLSRegression(n_components=n_components, scale=False).fit(
+            x[train], y[train]
+        )
+        predicted = reference.predict(x[~train]).ravel()
+        scores.append(np.sqrt(np.mean((predicted - y[~train]) ** 2)))
+    return np.mean(scores)
+
+
+@pytest.mark.parametrize(("rows", "features"), [(32, 12), (16, 24)])
+def test_aom_preprocessing_gates_match_independent_operator_outputs(rows, features):
+    x, _, _ = _aom_witness_data(rows, features)
+    operators = ["identity", ("finite_difference", [1])]
+    difference = _zero_padded_difference(x)
+    for mode, expected, weights in [
+        ("hard", x, [[1.0, 0.0]]),
+        ("soft", (x + difference) / 2, [[0.5, 0.5]]),
+    ]:
+        result = aom_search.aom_preprocess(x, operators=operators, gating_mode=mode)
+        np.testing.assert_array_equal(result["weights"], weights)
+        np.testing.assert_allclose(
+            result["operator_outputs"].reshape(2, rows, features),
+            [x, difference],
+            rtol=0,
+            atol=1e-14,
+        )
+        np.testing.assert_allclose(result["transformed"], expected, rtol=0, atol=1e-14)
+
+
+@pytest.mark.parametrize(("rows", "features"), [(32, 12), (16, 24)])
+def test_global_aom_selects_the_minimum_of_independent_validation_grid(rows, features):
+    x, y, folds = _aom_witness_data(rows, features)
+    operators = ["identity", ("finite_difference", [1])]
+    result = aom_search.aom_global_select(
+        x,
+        y,
+        operators=operators,
+        max_components=2,
+        cv=4,
+        fold_ids=folds,
+        scale_x=False,
+        scale_y=False,
+    )
+    transformed = [x, _zero_padded_difference(x)]
+    expected = np.array(
+        [
+            [_mean_fold_rmse(design, y, folds, n) for n in (1, 2)]
+            for design in transformed
+        ]
+    )
+    op_index, component_index = np.unravel_index(expected.argmin(), expected.shape)
+    actual_refit = result["predictions"].ravel()
+    expected_refit = (
+        PLSRegression(n_components=component_index + 1, scale=False)
+        .fit(transformed[op_index], y)
+        .predict(transformed[op_index])
+        .ravel()
+    )
+    assert result["selected_operator_index"] == op_index
+    assert result["selected_n_components"] == component_index + 1
+    np.testing.assert_allclose(result["rmse_curves"], expected, rtol=1e-10, atol=1e-12)
+    np.testing.assert_allclose(actual_refit, expected_refit, rtol=1e-10, atol=1e-12)
+
+
+@pytest.mark.parametrize(("rows", "features", "seed"), [(32, 12, 401), (16, 24, 402)])
+def test_pop_pls_uses_paired_validation_predictions_for_single_target(
+    rows, features, seed
+):
+    x, y, folds = _aom_witness_data(rows, features, seed)
+    # For one component, the POP adjoint update for each operator is exactly
+    # the input-space map of one-component PLS fitted in that operator space.
+    operators = ["identity", ("finite_difference", [1])]
+    result = aom_search.aom_per_component_select(
+        x,
+        y,
+        operators=operators,
+        max_components=1,
+        cv=4,
+        fold_ids=folds,
+        scale_x=False,
+        scale_y=False,
+    )
+    transformed = [x, _zero_padded_difference(x)]
+    scores = np.array([_mean_fold_rmse(design, y, folds, 1) for design in transformed])
+    selected = scores.argmin()
+    expected_refit = (
+        PLSRegression(n_components=1, scale=False)
+        .fit(transformed[selected], y)
+        .predict(transformed[selected])
+        .ravel()
+    )
+    np.testing.assert_array_equal(result["selected_operator_indices"], [selected])
+    np.testing.assert_allclose(
+        result["component_scores"][0], scores, rtol=1e-10, atol=1e-12
+    )
+    np.testing.assert_allclose(
+        result["prefix_scores"], scores[[selected]], rtol=1e-10, atol=1e-12
+    )
+    np.testing.assert_allclose(
+        result["predictions"].ravel(), expected_refit, rtol=1e-10, atol=1e-12
+    )

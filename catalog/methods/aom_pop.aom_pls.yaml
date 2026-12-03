@@ -36,6 +36,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "global_aom_two_operator_selection_v1"
+      operation: "fit_predict"
+      kind: "analytic_original"
+      reference: "Enumerate two independently computed operator matrices and compare fold-local unscaled PLS predictions using scikit-learn."
+      scenario: "32 × 12 and 16 × 24 synthetic spectra with a wavelength-dependent scale, fixed sample-to-fold assignment and a planted scalar response. Identity and first difference with one and two components."
+      output: "Mean held-out RMSE for the operator/component grid, selected operator and component count, and refit predictions."
+      metric: "Exact selection and paired RMSE and predictions within 1e-12 absolute and 1e-10 relative."
+      test: "bindings/python/tests/test_catalog_aom_profiles.py:test_global_aom_selects_the_minimum_of_independent_validation_grid"
 bench:
   bench_id: "aom_pop.aom_pls"
   registry_entry: "benchmarks/cross_binding/bench_aom_selector_timing.py"

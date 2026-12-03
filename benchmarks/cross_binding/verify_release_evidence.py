@@ -34,6 +34,7 @@ from catalog.scripts.validation_status import reviewed_replay_id
 FILES = ("predict-evidence-v1.json", "family-evidence-v1.json", "registry-evidence-v1.json",
          VARIANT_ARTIFACT)
 ACCEPTED_REGISTRY = {"pass", "related_comparison", "reference_withdrawn", "native_invariant_required"}
+ORIGINAL_REFERENCE_GAPS = {"non_independent_oracle", "optional_runtime_unavailable", "missing_reference"}
 
 
 RELEASE_BINDINGS = ("python", "r", "js_wasm", "octave", "rust_linked", "rust_dynamic")
@@ -308,7 +309,12 @@ def audit(directory: Path, crosswalk: dict, revision: str) -> dict:
                         and row.get("source_kind") != "frozen_replay"
                         and (status == "pass" or row.get("source_kind") == "analytic_original")):
                     qualified.add(method)
-            elif not (filename.startswith("registry") and status in ACCEPTED_REGISTRY):
+            elif filename.startswith("registry"):
+                declaration = crosswalk["methods"].get(method, {}).get("evidence", {})
+                original = (declaration.get("qualification") or {}).get("category") == "original"
+                if status not in ACCEPTED_REGISTRY and not (original and status in ORIGINAL_REFERENCE_GAPS):
+                    errors.append(f"{filename}: {method}/{scenario}: {status}")
+            else:
                 errors.append(f"{filename}: {method}/{scenario}: {status}")
             refs = list(row.get("scenario", {}).get("inputs", {}).values())
             for operand in row.get("operands", {}).values():

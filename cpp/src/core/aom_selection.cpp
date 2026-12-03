@@ -947,7 +947,7 @@ void dominant_left_direction(const std::vector<double>& covariance,
             continue;
         }
 
-        std::vector<double> fold_predictions(test_rows * q, 0.0);
+        double squared_error = 0.0;
         for (std::size_t row = 0; row < test_rows; ++row) {
             for (std::size_t target = 0; target < q; ++target) {
                 double prediction = y_mean[target];
@@ -955,33 +955,11 @@ void dominant_left_direction(const std::vector<double>& covariance,
                     prediction += (test_x[idx(row, p, feature)] - x_mean[feature]) *
                                   coefficients[idx(feature, q, target)];
                 }
-                fold_predictions[idx(row, q, target)] = prediction;
+                const double residual = test_y[idx(row, q, target)] - prediction;
+                squared_error += residual * residual;
             }
         }
-        double sumsq = 0.0;
-        std::size_t residual_count = test_rows * q;
-        if (q == 1U) {
-            // Match bench AOM_v0 POP's cv_score_regression helper exactly:
-            // y_val is (n, 1) while PLS1 predictions are 1D, so NumPy
-            // broadcasts to an n x n residual matrix before RMSE.
-            residual_count = test_rows * test_rows;
-            for (std::size_t actual_row = 0; actual_row < test_rows; ++actual_row) {
-                for (std::size_t pred_row = 0; pred_row < test_rows; ++pred_row) {
-                    const double residual = test_y[idx(actual_row, q, 0)] -
-                                            fold_predictions[idx(pred_row, q, 0)];
-                    sumsq += residual * residual;
-                }
-            }
-        } else {
-            for (std::size_t row = 0; row < test_rows; ++row) {
-                for (std::size_t target = 0; target < q; ++target) {
-                    const double residual = test_y[idx(row, q, target)] -
-                                            fold_predictions[idx(row, q, target)];
-                    sumsq += residual * residual;
-                }
-            }
-        }
-        total_rmse += std::sqrt(sumsq / static_cast<double>(residual_count));
+        total_rmse += std::sqrt(squared_error / static_cast<double>(test_rows * q));
         valid_folds += 1;
     }
     if (valid_folds == static_cast<std::int32_t>(plan.folds.size())) {

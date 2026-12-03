@@ -23,6 +23,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "hard_and_soft_two_operator_bank_v1"
+      operation: "transform"
+      kind: "analytic_original"
+      reference: "Analytic identity and zero-padded centered first difference, selected directly by a hard gate or averaged evenly by a soft gate."
+      scenario: "32 × 12 and 16 × 24 synthetic spectra with a wavelength-dependent scale. Identity and first difference, both hard and soft gates."
+      output: "Gating weights, full per-operator spectral outputs and mixed spectra."
+      metric: "Exact weights and elementwise spectra within 1e-14 absolute."
+      test: "bindings/python/tests/test_catalog_aom_profiles.py:test_aom_preprocessing_gates_match_independent_operator_outputs"
 bench:
   bench_id: "aom_pop.aom_preprocessing"
   registry_entry: "benchmarks/cross_binding/bench_aom_preprocess_timing.py"

@@ -14,6 +14,10 @@ binding advances to `n4m` 0.6.0.
 - Correlation optimized warping with `max_shift=0` now leaves the spectrum
   unchanged for multi-segment inputs. Positive-slack COW behavior is unchanged.
 
+- POP-PLS now computes validation RMSE from the prediction for each held-out
+  sample and its corresponding target. For a single target, the earlier
+  cross-sample broadcast could change the selected operator and prefix.
+
 ## [1.5.2] - 2026-11-26
 
 ABI 2.24.0 unchanged; existing numerical results and fitted-state formats are
