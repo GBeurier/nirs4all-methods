@@ -66,6 +66,7 @@ def main():
               "licenses": script_json({str(p.relative_to(args.ui_package)): p.read_text() for p in notices})}
     template = Environment(autoescape=True).from_string(args.template.read_text())
     page = template.render(comparison_sets=sets, inline=inline,
+                           validation_inventory=bool(companions.get("catalog-execution-v1.json")),
                            logo="data:image/svg+xml;base64," + base64.b64encode((DOCS / "_static/brand/horizontal.svg").read_bytes()).decode(),
                            pathto=lambda path, asset=False: base + path + ("" if asset else ".html"))
     args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -35,6 +35,13 @@ def _replay(cell):
                        f"Elementwise allclose · rtol {comparison['rtol']:g} · atol {comparison['atol']:g}"}
         if comparison.get("max_absolute_delta") is not None:
             row["referenceDelta"] = {"value": comparison["max_absolute_delta"], "metric": "max. absolute error"}
+        measured = binding.get("timing")
+        if measured and not scenario["variants"]:
+            if measured["unit"] != "ms":
+                raise ValueError(f"Unknown spectral replay timing unit for {case['id']}")
+            row.update(milliseconds=measured["value"], statistic=measured["statistic"],
+                       samples=measured["sample_count"])
+            row["note"] += f" · {measured['scope']} (shared by outputs)"
         scenario["variants"].append(row)
     if not scenario["variants"]:
         scenario["variants"].append({"name": "Methods generic roles", "language": "Python",
@@ -73,6 +80,7 @@ def add_family_evidence(view, evidence):
             raise ValueError(f"Unattributed family evidence: {cell['status']}")
         method = methods[cell["method"]]
         scenario = _replay(cell) if "operands" in cell else _receipt(cell)
+        scenario["status"] = cell["status"]
         scenario.update(seed_fields(method, cell.get("scenario", {}).get("parameters")))
         method["scenarios"].append(scenario)
     view["scenarioCount"] += len(evidence["cells"])

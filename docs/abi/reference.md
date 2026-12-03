@@ -77,3 +77,23 @@ ABI `2.0.0` was the namespace-breaking baseline. Releases `2.1.0` through
 lifecycle, imported affine predictors, fitted-model inspection and typed N4MM
 pipeline inspection. See the [changes log](changes_log.md) for the exact symbol
 and structure history.
+
+## Interface selection and state transfer
+
+Use `n4m_method_manifest_json`, `n4m_method_info_v1` and the typed parameter
+and capability descriptors in [the estimator role contract](estimator_roles.md)
+to check whether a fit, transform or predict operation is supported. A host
+needs a separate scientific equivalence record for the source implementation,
+parameter replay and target runtime.
+
+When migrating a verified affine predictor, call
+`n4m_model_import_linear_predictor(ctx, spec, out_model)` with
+`n4m_linear_predictor_spec_t`. Coefficients have shape
+`(features, targets)` and the intercept has one entry per target. The
+imported model predicts in the exact input units of the supplied coefficients.
+Export it with `n4m_model_export_to_buffer` and inspect its capabilities
+before using it via another supported binding. The same constructor is
+available through Python's `export_linear_predictor_n4mm`, R's
+`n4m_model_import_linear_predictor` and Rust's `Model::import_linear_predictor`.
+An imported affine predictor carries prediction state. A latent transform
+requires its own qualified fitted state and operation.

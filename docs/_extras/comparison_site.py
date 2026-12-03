@@ -12,14 +12,15 @@ from urllib.parse import urlencode
 from comparison_data import build_comparison, build_predict_comparison
 from comparison_families import add_family_evidence
 from comparison_registry import add_registry_evidence
+from comparison_inventory import validation_inventory, write_validation_csv
 from method_parity_protocols import protocol_sections
 
 
 def evidence_sets():
     sets = []
     if os.environ.get("N4M_PREDICT_EVIDENCE"):
-        sets.append(("predict", "Candidate qualification"))
-    sets.append(("archive", "Archived benchmark matrix"))
+        sets.append(("predict", "Current validation results"))
+    sets.append(("archive", "Historical benchmarks"))
     return sets
 
 
@@ -75,11 +76,21 @@ def presentation(docs, raw, key, companions=None):
             elif source == "registry-evidence-v1.json":
                 add_registry_evidence(data, receipt, path.parent)
                 label = "Registry receipts"
+            elif source == "synthetic-registry-evidence-v1.json":
+                add_registry_evidence(data, receipt, path.parent)
+                label = "Synthetic challenge measurements"
             elif source == "compute-variants-evidence-v1.json":
                 label = "CPU build variant receipts"
             else:
                 label = "Catalog qualification report"
             data["sources"].append({"name": label, "path": source})
+        catalog_report = (companions or {}).get("catalog-execution-v1.json")
+        if catalog_report:
+            entries = catalog_report[0]["methods"]
+            for method in data["methods"]:
+                row = entries.get(method["id"], {})
+                if "validation" in row:
+                    method["validation"] = row["validation"]
         data["methods"].sort(key=lambda m: (m["id"] != "models.pls.pls_regression", not m["scenarios"], m["name"], m["id"]))
         prefix = "Development preview" if raw["source_dirty"] else f"Source {raw['release_sha'][:12]}"
         data["caption"] = f"{prefix} · {data['date'][:10]} · {raw.get('profile', 'unspecified')} profile · {data['scenarioCount']} scenario records"
@@ -91,7 +102,12 @@ def presentation(docs, raw, key, companions=None):
             if total != data["catalogCount"] or len(set(report["qualified_methods"])) != accepted:
                 raise ValueError("Coverage report and catalog disagree")
             result = "release criteria unmet" if report["errors"] or report["missing_methods"] else "release evidence passed"
-            data["caption"] += f" · {accepted}/{total} methods with qualifying evidence · {result}"
+            catalog_validation = (catalog_report[0].get("validation_summary") if catalog_report else None)
+            if catalog_validation:
+                validated = catalog_validation["by_status"].get("validated", 0)
+                data["caption"] += f" · {validated}/{total} validated for the tested settings · {result}"
+            else:
+                data["caption"] += f" · {accepted}/{total} methods with qualifying evidence · {result}"
         data["source"] = "predict-evidence-v1.json"
     else:
         data = build_comparison(docs, raw)
@@ -219,13 +235,15 @@ def load_qualification(path, families=None, registry=None):
         ("registry-evidence-v1.json", registry),
         ("compute-variants-evidence-v1.json", None),
         ("coverage-v1.json", None),
+        ("catalog-execution-v1.json", None),
+        ("synthetic-registry-evidence-v1.json", None),
     ):
         source = Path(explicit) if explicit else path.with_name(filename)
         if not explicit and not source.is_file():
             continue
         receipt = json.loads(source.read_text())
         if evidence["release_sha"] != receipt["release_sha"] or (
-            filename != "coverage-v1.json" and evidence["source_dirty"] != receipt["source_dirty"]
+            "cells" in receipt and evidence["source_dirty"] != receipt["source_dirty"]
         ):
             raise ValueError(f"{filename} and prediction evidence have different source provenance")
         companions[filename] = (receipt, source)
@@ -247,6 +265,9 @@ def configure_comparison(app, docs):
             raise ValueError("Prediction evidence does not qualify the selected source SHA")
         protocols = protocol_sections({"predict-evidence-v1.json": evidence, **{k: v[0] for k, v in companions.items()}})
         views = {"predict": presentation(docs, evidence, "predict", companions), **views}
+    inventory = validation_inventory(views.get("predict", {"methods": []}))
+    if any(group["rows"] for group in inventory):
+        app.config.html_context["validation_inventory"] = inventory
     package = Path(os.environ.get("N4M_UI_PACKAGE_DIR") or docs / "_build/ui/node_modules/nirs4all-ui")
     renderer = package / "dist/methodComparison/documentationTable.js"
     # Both the recorded evidence and the table layout affect incremental page output.
@@ -269,8 +290,10 @@ def configure_comparison(app, docs):
             path = Path(predict_path)
             _stage_arrays(evidence, path.parent, out)
             shutil.copyfile(path, out / views["predict"]["source"])
+            if any(group["rows"] for group in inventory):
+                write_validation_csv(out / "method-validation.csv", inventory)
             for name, (receipt, source) in companions.items():
-                if name != "coverage-v1.json":
+                if "cells" in receipt:
                     _stage_arrays(receipt, source.parent, out)
                 shutil.copyfile(source, out / name)
 

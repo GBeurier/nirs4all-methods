@@ -141,6 +141,11 @@ jobs:
           python -m benchmarks.cross_binding.registry_evidence \
             --csv /tmp/nightly-registry.csv --crosswalk /tmp/qualification-crosswalk.json \
             --out /tmp/qualification-evidence
+      - name: Measure the synthetic registry challenge
+        run: |
+          python -m benchmarks.cross_binding.synthetic_registry_campaign \
+            --out /tmp/qualification-evidence --crosswalk /tmp/qualification-crosswalk.json \
+            --runs 3 --workers 2 --timeout 90
       - name: Report executed catalog coverage
         run: |
           python -m benchmarks.cross_binding.verify_release_evidence /tmp/qualification-evidence \

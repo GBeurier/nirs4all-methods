@@ -1,0 +1,40 @@
+{% extends "!layout.html" %}
+{% set title = "Method validation" %}
+{% block body %}
+<h1>Method validation</h1>
+<p>Validation applies to the tested settings and outputs. A failed comparison identifies a scenario to investigate. The method page explains its test and reference.</p>
+{% if validation_inventory %}
+<p><a href="{{ pathto('index') }}">Browse comparisons</a> · <a href="{{ pathto('_static/method-validation.csv', 1) }}" download>Download the complete list (CSV)</a></p>
+{% set failed = validation_inventory | map(attribute="rows") | sum(start=[]) | selectattr("status_id", "equalto", "failed") | list %}
+<h2>Failed validation ({{ failed | length }})</h2>
+{% if failed %}
+<ul>{% for row in failed %}
+<li><a href="{{ row.documentation | e }}">{{ row.name | e }}</a> · {{ row.reason | e }}</li>
+{% endfor %}</ul>
+{% else %}<p>No failed validations in this report.</p>{% endif %}
+{% set observed = validation_inventory | map(attribute="rows") | sum(start=[]) | selectattr("failed_scenarios") | list %}
+{% if observed %}
+<h2>Measured scenarios to investigate ({{ observed | length }} methods)</h2>
+<p>Additional synthetic scenarios can reveal differences outside the currently validated settings.</p>
+<ul>{% for row in observed %}
+<li><a href="{{ row.first_failure | e }}">{{ row.name | e }}</a> · {{ row.failed_scenarios }} failed scenario{% if row.failed_scenarios != 1 %}s{% endif %}</li>
+{% endfor %}</ul>
+{% endif %}
+{% for group in validation_inventory %}
+<h2>{{ group.name | e }} ({{ group.rows | length }})</h2>
+{% if group.rows %}
+<div class="table-wrapper" role="region" aria-label="{{ group.name | e }}" tabindex="0">
+<table class="docutils">
+<thead><tr><th scope="col">Method</th><th scope="col">Family</th><th scope="col">Validation</th></tr></thead>
+<tbody>{% for row in group.rows %}
+<tr><th scope="row"><a href="{{ row.documentation | e }}">{{ row.name | e }}</a></th>
+<td>{{ row.family | e }}</td><td><strong>{{ row.status | e }}</strong><br>{{ row.reason | e }}
+{% if row.variants %}<br>Observed implementations · {{ row.variants | e }}{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+</div>
+{% endif %}{% endfor %}
+{% else %}
+<p>This documentation build has no matching validation report.</p>
+{% endif %}
+{% endblock %}

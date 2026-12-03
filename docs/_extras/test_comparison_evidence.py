@@ -203,3 +203,27 @@ def test_third_party_matrix_uses_the_right_operand_and_keeps_incompatible_output
     assert {(e["left"], e["right"]): e["difference"]["value"] for e in entries} == {
         ("a", "b"): 0.5, ("b", "a"): 1.0,
     }
+
+
+def test_validation_inventory_keeps_status_separate_from_method_type(tmp_path):
+    import csv
+
+    from comparison_inventory import validation_inventory, write_validation_csv
+
+    method = {"name": "PLS", "id": "test.pls", "family": "models", "documentation": "methods/pls.html"}
+    good = {"category": "reproducible_reference", "status": "validated", "reason": "Passing configured profile.", "variants": ["Native"]}
+    groups = validation_inventory({"methods": [
+        {**method, "validation": good},
+        {**method, "id": "test.failed", "validation": {**good, "status": "failed", "reason": "Outside the tolerance."}},
+        {**method, "id": "test.pending", "validation": {**good, "category": None, "status": "pending"}},
+    ]})
+    assert [(group["name"], len(group["rows"])) for group in groups] == [
+        ("Original or theory-based method", 0), ("Reproducible reference", 2),
+        ("Reference cannot be replayed exactly", 0), ("Awaiting classification", 1),
+    ]
+    path = tmp_path / "list.csv"
+    write_validation_csv(path, groups)
+    with path.open(newline="") as stream:
+        index = {row["id"]: row for row in csv.DictReader(stream)}
+    assert index["test.failed"]["status"] == "Validation failed"
+    assert index["test.failed"]["category"] == "Reproducible reference"

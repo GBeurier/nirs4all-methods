@@ -221,7 +221,7 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
         details.extend(["held-out prediction", cell["status"]])
         method["scenarios"].append({
             **seed_fields(method, case.get("parameters"), case["seed"]),
-            "id": case["id"], "label": " · ".join(details),
+            "id": case["id"], "label": " · ".join(details), "status": cell["status"],
             "reference": measurements.get("sklearn"), "native": measurements.get("native_c_abi"),
             "libraries": [], "variants": [value for key, value in measurements.items() if key not in {"sklearn", "native_c_abi"}],
         })

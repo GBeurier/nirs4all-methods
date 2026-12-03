@@ -56,7 +56,11 @@ def test_served_comparison_browser(published):
             page.goto(f"{published}/matrix.html?evidence=archive")
             pager = page.locator(".n4mc-page-tools")
             pager.get_by_role("button", name="Next").click()
-            assert "Page 2 of" in pager.inner_text()
+            assert pager.get_by_role("button", name="Page 2", exact=True).get_attribute("aria-current") == "page"
+            pager.get_by_role("button", name="Page 4", exact=True).click()
+            assert pager.get_by_role("button", name="Page 4", exact=True).get_attribute("aria-current") == "page"
+            page.get_by_role("navigation", name="Catalog pages at end").get_by_role("button", name="Previous page").click()
+            assert pager.get_by_role("button", name="Page 3", exact=True).get_attribute("aria-current") == "page"
             page.get_by_role("searchbox").fill("models.pls.pls_fit_simple")
             card = page.locator('article[data-algo="models.pls.pls_fit_simple"]')
             eye = card.get_by_role("button", name="Quick view for")
@@ -160,5 +164,36 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             table = page.locator(".n4-ledger-documentation table").filter(has_text=left["library"]).first
             assert f"{value:.5g}" in table.inner_text()
             assert f"{left['timing']['value']:.5g} ms" in table.inner_text()
+        finally:
+            browser.close()
+
+
+def test_catalog_validation_filters_and_complete_list(published):
+    from urllib.request import urlopen
+    from playwright.sync_api import sync_playwright
+
+    with urlopen(f"{published}/") as response:
+        if b'value="predict"' not in response.read():
+            pytest.skip("Archive-only build")
+    with urlopen(f"{published}/_static/comparison-predict.json") as response:
+        methods = json.load(response)["methods"]
+    classified = [m for m in methods if m.get("validation")]
+    if not classified:
+        pytest.skip("This build has no matching catalog validation results.")
+    failures = [m for m in classified if m["validation"]["status"] == "failed"]
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
+        try:
+            page = browser.new_page()
+            page.goto(f"{published}/?evidence=predict")
+            page.get_by_label("Validation filter").select_option("failed")
+            if failures:
+                page.locator(".n4mc-result").filter(has_text=f"{len(failures)} of").wait_for()
+                assert set(page.locator(".n4mc-card").evaluate_all("(cards) => cards.map(c => c.dataset.validation)")) == {"failed"}
+            else:
+                page.get_by_text("No methods match", exact=True).wait_for()
+            page.get_by_role("link", name="Validation results").click()
+            page.get_by_role("heading", name=f"Failed validation ({len(failures)})").wait_for()
+            assert page.locator("tbody tr").count() == len(classified)
         finally:
             browser.close()

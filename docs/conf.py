@@ -165,7 +165,7 @@ html_js_files = [
 templates_path = ["_templates"]
 
 # Both public addresses resolve to the shared method comparison browser.
-html_additional_pages = {"index": "comparison.html", "matrix": "comparison.html"}
+html_additional_pages = {"index": "comparison.html", "matrix": "comparison.html", "validation": "validation_inventory.html"}
 
 
 def _canonical_url_for_pagename(pagename: str) -> str:

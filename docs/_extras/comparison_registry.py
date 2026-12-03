@@ -52,10 +52,11 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
         from benchmarks.cross_binding.registry_pairwise import compare_third_party_outputs
 
     methods = {m["id"]: m for m in view["methods"]}
-    pages = {m["documentation"].removeprefix("methods/").removesuffix(".html"): m for m in methods.values()}
+    pages = {m["documentation"].removeprefix("methods/").removesuffix(".html"): m
+             for m in methods.values() if m.get("documentation")}
     for cell in evidence["cells"]:
         key = cell["method"]
-        method = methods.get(cell.get("catalog_id"))
+        method = methods.get(cell.get("catalog_id")) or methods.get(f"registry.{key}")
         if not method:
             # Keep an unmapped operation visible without attaching its result to a different API.
             method = {"id": f"registry.{key}", "name": key, "family": "Registry operations",
@@ -63,6 +64,7 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
             if key in pages:
                 method["documentation"] = pages[key]["documentation"]
             view["methods"].append(method)
+            methods[method["id"]] = method
         case = cell["scenario"]
         measurements = {k: _operand(k, data) for k, data in cell["operands"].items()}
         native_key = "registry_pls4all"
@@ -99,10 +101,18 @@ def add_registry_evidence(view, evidence, evidence_dir=None):
         for operand, name in names.items():
             if sum(value == name for value in names.values()) > 1:
                 measurements[operand]["name"] = f"{name} ({operand.removeprefix('ref_')})"
+        profile = case.get("distribution")
+        experiment = f"Synthetic {profile.replace('_', ' ')}" if profile else "Registry"
+        units = (
+            f" · X × {case['input_scale']:g} + {case['input_offset']:g}"
+            if case.get("input_scale", 1) != 1 or case.get("input_offset", 0) != 0
+            else ""
+        )
         method["scenarios"].append({
             **seed_fields(method, case.get("parameters"), case.get("seed")),
-            "id": case["id"], "label": f"Registry {key} · {case['rows']} × {case['features']} · seed {case['seed']} · {cell['status']}",
+            "id": case["id"], "label": f"{experiment} {key} · {case['rows']} × {case['features']}{units} · seed {case['seed']} · {cell['status']}",
             "reference": measurements.get(canonical),
+            "status": cell["status"],
             "libraries": [r for k, r in measurements.items() if k not in (canonical, native_key)], "variants": [native] if native else [],
             "thirdPartyPairs": [{**pair, "left": measurements[pair["left"]]["name"], "right": measurements[pair["right"]]["name"]}
                                 for pair in pairs],

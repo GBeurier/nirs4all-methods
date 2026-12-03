@@ -50,3 +50,8 @@ main { padding-bottom: 32px !important; }
   .evidence { font-size: 11px; }
   .evidence-files[open] > div { right: auto; left: 0; }
 }
+
+@media(max-width: 650px) {
+  .top nav { min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 0 10px; }
+  .top nav a { padding-block: 4px; white-space: nowrap; }
+}

@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from html import escape
 from urllib.parse import quote
 
-# These are the four evidence producers used by the documentation workflow.
+# Evidence producers used by the documentation workflow.
 PROTOCOLS = {
     "predict": (
         "Held-out prediction",
@@ -20,6 +20,11 @@ PROTOCOLS = {
         "Registry comparison",
         "Run the native method and the named reference using the recorded fit and output protocol.",
         "registry_evidence.py",
+    ),
+    "synthetic-registry": (
+        "Synthetic registry challenge",
+        "Compare each method's declared outputs across matrix shapes, distributions and input units.",
+        "synthetic_registry_campaign.py",
     ),
     "family": (
         "Method-specific tests",
@@ -164,7 +169,7 @@ def protocol_sections(receipts):
         groups = defaultdict(list)
         for cell in receipt["cells"]:
             method = cell["method"] if name == "family" else cell.get("catalog_id")
-            if method is None and name == "registry":
+            if method is None and name in {"registry", "synthetic-registry"}:
                 method = "registry." + cell["method"]
             if method:
                 groups[method].append(cell)

@@ -265,3 +265,19 @@ strides, rank deficiency, a wider spectral grid and an expected refusal.
 The smaller pull-request profile runs five of these fixed cases. The full
 release profile executes 68 cases. Full details are in the
 [versioned scenario generator](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/qualification_scenarios.py).
+
+## Synthetic challenge for the method registry
+
+The registry challenge executes the declared operations on Gaussian,
+heavy-tailed and smooth synthetic reflectance matrices. It crosses tall,
+square and wide shapes, then repeats the tall Gaussian data under small
+and large units and an additive shift. Each record identifies its input,
+parameters, recorded outputs and applicable versions. Per-scenario timings
+are elapsed times under the recorded procedure. This challenge compares the
+output contract of each operation. The held-out prediction protocol above
+measures predictive accuracy on separate data.
+
+The <a href="../validation.html">validation inventory</a> groups methods by the kind
+of reference available and lists failed or pending validations. Its scope is
+the recorded settings and outputs. The catalog links the numerical
+observations, including diagnostic comparisons on the synthetic challenge.

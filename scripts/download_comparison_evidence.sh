@@ -14,7 +14,7 @@ artifact=methods-qualification-evidence
 producer=full-registry-sweep
 query_sha=$sha
 selector='.workflow_runs | map(select(.head_branch == "main" or (.head_branch | startswith("rc/")))) | first | .id // empty'
-receipts=(predict-evidence-v1.json family-evidence-v1.json registry-evidence-v1.json compute-variants-evidence-v1.json)
+receipts=(predict-evidence-v1.json family-evidence-v1.json registry-evidence-v1.json compute-variants-evidence-v1.json synthetic-registry-evidence-v1.json catalog-execution-v1.json)
 if [[ -n ${PR_HEAD:-} ]]; then
   [[ $PR_HEAD =~ ^[[:xdigit:]]{40}$ && $PR_NUMBER =~ ^[0-9]+$ ]] || exit 2
   event=pull_request
