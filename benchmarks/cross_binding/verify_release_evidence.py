@@ -65,6 +65,12 @@ from benchmarks.cross_binding.registry_selector_evidence import (
 from benchmarks.cross_binding.registry_selector_evidence import (
     verify as verify_registry_selectors,
 )
+from benchmarks.cross_binding.registry_splitter_evidence import (
+    ARTIFACT as SPLITTER_ARTIFACT,
+)
+from benchmarks.cross_binding.registry_splitter_evidence import (
+    verify as verify_registry_splitters,
+)
 from benchmarks.cross_binding.registry_variant_evidence import (
     verify as verify_registry_variants,
 )
@@ -625,6 +631,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
     for filename, verify_scoped in (
         (HELDOUT_ARTIFACT, verify_registry_predictions),
         (SELECTOR_ARTIFACT, verify_registry_selectors),
+        (SPLITTER_ARTIFACT, verify_registry_splitters),
     ):
         if (directory / filename).is_file():
             checked, issues = verify_scoped(directory, revision, scoped_portable, local_probe)
