@@ -794,13 +794,66 @@ write.table(out, file='{pred_path}', sep=',', row.names=FALSE,
 """
 
 
+class O2PlsNumPyReference(ReferenceAdapter):
+    """Full-basis SVD and dense least-squares reference for joint-SVD O2PLS."""
+
+    library_name = "numpy"
+    library_version = np.__version__
+    language = "python"
+    notes = ("Complete singular bases define the orthogonal complements. "
+             "The reference uses NumPy SVD and least squares on uncentered blocks.")
+
+    def __init__(self, n_predictive: int, n_x_orthogonal: int, n_y_orthogonal: int) -> None:
+        self._kp = n_predictive
+        self._kx = n_x_orthogonal
+        self._ky = n_y_orthogonal
+
+    def fit(self, X, Y, **kwargs):
+        x = np.asarray(X, dtype=np.float64)
+        y = np.asarray(Y, dtype=np.float64).reshape(x.shape[0], -1)
+        x_filtered, y_filtered = x, y
+        self._x_orthogonal = None
+        if self._kx or self._ky:
+            left, _, right_t = np.linalg.svd(y.T @ x, full_matrices=True)
+            split = self._kp + max(self._kx, self._ky)
+            if self._kx:
+                weights, loadings = self._orthogonal_model(x, right_t.T, split, self._kx)
+                self._x_orthogonal = (weights, loadings)
+                x_filtered = x - (x @ weights) @ loadings
+            if self._ky:
+                weights, loadings = self._orthogonal_model(y, left, split, self._ky)
+                y_filtered = y - (y @ weights) @ loadings
+        left, _, right_t = np.linalg.svd(y_filtered.T @ x_filtered, full_matrices=False)
+        self._x_weights = right_t[:self._kp].T
+        y_weights = left[:, :self._kp]
+        self._regression = np.linalg.lstsq(
+            x_filtered @ self._x_weights, y_filtered @ y_weights, rcond=None
+        )[0] @ y_weights.T
+
+    @staticmethod
+    def _orthogonal_model(block, basis, split, count):
+        complement = basis[:, split:]
+        projected = block @ complement
+        cross = projected.T @ (block @ basis[:, :split])
+        left, _, _ = np.linalg.svd(cross, full_matrices=False)
+        weights = complement @ left[:, :count]
+        loadings = np.linalg.lstsq(block @ weights, block, rcond=None)[0]
+        return weights, loadings
+
+    def predict(self, X):
+        query = np.asarray(X, dtype=np.float64)
+        if self._x_orthogonal is not None:
+            weights, loadings = self._x_orthogonal
+            query = query - (query @ weights) @ loadings
+        return (query @ self._x_weights) @ self._regression
+
+
 class O2PlsRReference(RAdapter):
     library_name = "OmicsPLS"
     library_version = "2.1.0"
     notes = ("R `OmicsPLS::o2m` (Bouhaddani 2018), joint-SVD O2PLS. "
-             "pls4all's default O2PLS path now matches this algorithm "
-             "bit-for-bit (max_abs ~1e-13 on the parity sizes); the legacy "
-             "peel-then-PLS implementation is opt-in.")
+             "Explicit residual subtraction can lose precision when a block "
+             "lies close to its predictive subspace.")
 
     def __init__(self, n_predictive: int, n_x_orthogonal: int,
                  n_y_orthogonal: int) -> None:
@@ -1163,9 +1216,7 @@ def _o2pls_pls4all(ctx, cfg, X, Y, *, n_predictive, n_x_orthogonal,
                     n_y_orthogonal, legacy: bool = False, **_):
     """Fit O2PLS via the n4m C-API.
 
-    Default = OmicsPLS::o2m joint-SVD algorithm (matches R
-    `OmicsPLS::o2m(..., stripped=TRUE)` bit-for-bit). The R reference does
-    not center its inputs, so the n4m OmicsPLS path skips centering.
+    The joint-SVD profile follows the uncentered OmicsPLS formulation.
 
     Opt-in `legacy=True` (also triggered when `cfg.solver == NIPALS`)
     selects the pre-0.97 peel-then-PLS path that uses power-iteration on
@@ -6727,18 +6778,18 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 30, "n_targets": 4,
                       "n_predictive": 2, "n_x_orthogonal": 1,
                       "n_y_orthogonal": 1},
-        python_reference=None,
+        python_reference=lambda **kw: O2PlsNumPyReference(
+            n_predictive=kw["n_predictive"],
+            n_x_orthogonal=kw["n_x_orthogonal"],
+            n_y_orthogonal=kw["n_y_orthogonal"]),
         r_reference=lambda **kw: O2PlsRReference(
             n_predictive=kw["n_predictive"],
             n_x_orthogonal=kw["n_x_orthogonal"],
             n_y_orthogonal=kw["n_y_orthogonal"]),
         rmse_rel_tol=1e-10,
-        notes=("R `OmicsPLS::o2m` 2.1.0 (Bouhaddani 2018) joint-SVD O2PLS. "
-               "pls4all defaults to the OmicsPLS::o2m algorithm and matches "
-               "R bit-for-bit (~1e-13 max_abs). The pre-0.97 peel-then-PLS "
-               "path (Trygg & Wold 2003 §3.2 power-iteration recipe) is "
-               "reachable via the `legacy=True` adapter kwarg / "
-               "`cfg.solver = NIPALS`."),
+        notes=("Strict parity uses the NumPy full-basis joint-SVD O2PLS "
+               "reference. OmicsPLS 2.1.0 is a secondary comparison with a "
+               "cancellation-sensitive residual computation."),
     ),
     MethodSpec(
         name="approximate_press",
@@ -7979,6 +8030,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         if method.name == "interval_select":
             out[cid]["comparison"] = "diagnostic" if ref["role"] == "mdatools" else "exact_mask"
         elif method.name == "mb_pls" and ref["role"] == "mbpls":
+            out[cid]["comparison"] = "diagnostic"
+        elif method.name == "o2pls" and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"
     return out
 

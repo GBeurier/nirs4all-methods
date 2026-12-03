@@ -261,7 +261,7 @@
     {
       "name": "o2pls",
       "paper_only": false,
-      "has_python_reference": false,
+      "has_python_reference": true,
       "has_r_reference": true,
       "extra_reference_roles": [],
       "rmse_rel_tol": 1e-10,

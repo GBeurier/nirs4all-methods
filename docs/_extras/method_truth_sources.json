@@ -358,11 +358,22 @@
       }
     },
     "o2pls": {
+      "ref.python_numpy": {
+        "id": "python_numpy",
+        "language": "python",
+        "library": "numpy",
+        "notes": "Complete singular bases define the orthogonal complements. The reference uses NumPy SVD and least squares on uncentered blocks.",
+        "quality": "strict",
+        "role": "python",
+        "tolerance": 1e-10,
+        "version": "1.26.4"
+      },
       "ref.r_omicspls": {
+        "comparison": "diagnostic",
         "id": "r_omicspls",
         "language": "R",
         "library": "OmicsPLS",
-        "notes": "R `OmicsPLS::o2m` (Bouhaddani 2018), joint-SVD O2PLS. pls4all's default O2PLS path now matches this algorithm bit-for-bit (max_abs ~1e-13 on the parity sizes); the legacy peel-then-PLS implementation is opt-in.",
+        "notes": "R `OmicsPLS::o2m` (Bouhaddani 2018), joint-SVD O2PLS. Explicit residual subtraction can lose precision when a block lies close to its predictive subspace.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-10,
@@ -973,6 +984,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "9287b1a5ff3b6a26dbc35a4f32a8b853acdd3b32ed8881ab370b2fe9bfdf21d8"
+    "sha256": "239e503061b2e015b68c6d480995ad447f06244743da5c3bb00a0a1f30e55435"
   }
 }

@@ -994,7 +994,10 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "is consistent across platforms."
         ),
         "implementation": (
-            "`n4m_o2pls_fit`. Reference: CRAN `OmicsPLS 2.1.0`."
+            "`n4m_estimators_o2pls_fit`. The joint-SVD profile uses orthogonal "
+            "complement coordinates and solves score regressions directly. "
+            "Strict parity uses NumPy full-basis SVD and dense least squares. "
+            "CRAN OmicsPLS 2.1.0 provides a secondary comparison."
         ),
     },
 

@@ -20,6 +20,12 @@ extern "C" {
  *   "c_y_orthogonal"  (n_features_y x n_y_orthogonal)
  *   "b_predictive"    (1 x n_predictive)
  *   scalar "rmse"
+ *
+ * The joint-SVD profile fits uncentered blocks and requires the requested
+ * predictive and orthogonal dimensions to exist. For k = n_predictive +
+ * max(n_x_orthogonal, n_y_orthogonal), each orthogonal count is bounded by
+ * k and by the corresponding block's feature count minus k. A rank-deficient
+ * score regression returns N4M_ERR_NUMERICAL_FAILURE.
  */
 N4M_API n4m_status_t n4m_estimators_o2pls_fit(
     n4m_context_t* ctx,

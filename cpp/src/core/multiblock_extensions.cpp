@@ -10,6 +10,7 @@
 #include <new>
 #include <vector>
 
+#include "core/common/linalg.h"
 #include "core/common/matrix_view.hpp"
 #include "core/common/svd.h"
 #include "core/model.hpp"
@@ -290,44 +291,6 @@ void coefficients_from_nipals(const std::vector<double>& W,
 
 // ---------- OmicsPLS::o2m helpers ---------------------------------------
 
-// Invert a square (k × k) matrix in place via Gauss-Jordan. Returns false
-// if the matrix is (numerically) singular.
-[[nodiscard]] bool invert_square_gj(std::vector<double>& a, std::size_t k,
-                                     std::vector<double>& inv) {
-    inv.assign(k * k, 0.0);
-    for (std::size_t i = 0; i < k; ++i) inv[i * k + i] = 1.0;
-    for (std::size_t col = 0; col < k; ++col) {
-        std::size_t pivot = col;
-        double pivot_val = std::fabs(a[col * k + col]);
-        for (std::size_t r = col + 1; r < k; ++r) {
-            const double v = std::fabs(a[r * k + col]);
-            if (v > pivot_val) { pivot = r; pivot_val = v; }
-        }
-        if (pivot_val < kEps) return false;
-        if (pivot != col) {
-            for (std::size_t c = 0; c < k; ++c) {
-                std::swap(a[col * k + c], a[pivot * k + c]);
-                std::swap(inv[col * k + c], inv[pivot * k + c]);
-            }
-        }
-        const double diag = a[col * k + col];
-        for (std::size_t c = 0; c < k; ++c) {
-            a[col * k + c] /= diag;
-            inv[col * k + c] /= diag;
-        }
-        for (std::size_t r = 0; r < k; ++r) {
-            if (r == col) continue;
-            const double factor = a[r * k + col];
-            if (std::fabs(factor) < kEps) continue;
-            for (std::size_t c = 0; c < k; ++c) {
-                a[r * k + c] -= factor * a[col * k + c];
-                inv[r * k + c] -= factor * inv[col * k + c];
-            }
-        }
-    }
-    return true;
-}
-
 // General row-major matmul: C (m × n) = A (m × k) @ B (k × n).
 void matmul(const std::vector<double>& A, const std::vector<double>& B,
             std::size_t m, std::size_t k, std::size_t n,
@@ -384,10 +347,9 @@ void transpose(const std::vector<double>& A, std::size_t rows,
     }
 }
 
-// Compute OmicsPLS::o2m_stripped + predict.o2m(XorY='X'), collapsed into a
-// single (p × q) coefficient matrix `G` such that `X_new @ G` reproduces
-// the OmicsPLS prediction. X / Y must be the raw uncentered matrices (R
-// `OmicsPLS::o2m` does not center internally).
+// Fit the uncentered joint-SVD O2PLS formulation used by OmicsPLS, with
+// direct score regressions and explicit residual-subspace coordinates.
+// Store the predictor as one (p × q) coefficient matrix G.
 //
 // Sign convention: the W and C blocks come from SVD of (Y^T X). The predict
 // formula `(I - W_Yosc P_Yosc.T) W B_T C^T` is invariant under column-wise
@@ -427,6 +389,116 @@ void transpose(const std::vector<double>& A, std::size_t rows,
         if (st != N4M_OK) ctx.set_error("o2pls: SVD failed");
         return st;
     };
+    auto has_rank = [](const std::vector<double>& values, std::size_t dimension,
+                       std::size_t requested) {
+        const double cutoff = std::numeric_limits<double>::epsilon() *
+            static_cast<double>(dimension) * values.front();
+        return requested <= values.size() && values[requested - 1] > cutoff;
+    };
+
+    // Solve score regressions on their design matrices directly. Forming
+    // the Gram matrix squares the condition number and its absolute pivot
+    // threshold depends on the units used for either input block.
+    auto solve_scores = [&svd, &has_rank, &ctx, n](const std::vector<double>& scores,
+                            std::size_t score_cols, const std::vector<double>& target,
+                            std::size_t target_cols, std::vector<double>& solution) {
+        std::vector<double> U, S, Vt;
+        const n4m_status_t st = svd(scores, n, score_cols, U, S, Vt);
+        if (st != N4M_OK) return st;
+        const auto rank = S.size();
+        if (!has_rank(S, std::max(n, score_cols), score_cols)) {
+            ctx.set_error("o2pls: score regression is rank deficient");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        solution.assign(score_cols * target_cols, 0.0);
+        std::vector<double> projection(target_cols);
+        for (std::size_t j = 0; j < rank; ++j) {
+            std::fill(projection.begin(), projection.end(), 0.0);
+            for (std::size_t i = 0; i < n; ++i) {
+                for (std::size_t t = 0; t < target_cols; ++t) {
+                    projection[t] += U[i * rank + j] * target[i * target_cols + t];
+                }
+            }
+            for (std::size_t i = 0; i < score_cols; ++i) {
+                for (std::size_t t = 0; t < target_cols; ++t) {
+                    solution[i * target_cols + t] += Vt[j * score_cols + i] * (projection[t] / S[j]);
+                }
+            }
+        }
+        return N4M_OK;
+    };
+
+    // Factor the predictive basis and work in its orthogonal complement.
+    // Subtracting X W W^T from X before computing the covariance loses the
+    // residual when the block already lies close to the predictive subspace.
+    auto residual_weights = [&ctx, &svd, &has_rank, n](const std::vector<double>& block,
+                                std::size_t cols, const std::vector<double>& basis,
+                                std::size_t predictive_cols, std::size_t count,
+                                std::vector<double>& weights) {
+        const auto residual_cols = cols - predictive_cols;
+        if (count > std::min(residual_cols, predictive_cols)) {
+            ctx.set_error("o2pls: orthogonal count exceeds residual dimensions");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+
+        std::vector<double> qr = basis;
+        std::vector<double> tau(predictive_cols);
+        const auto qr_rows = static_cast<std::int64_t>(cols);
+        const auto qr_cols = static_cast<std::int64_t>(predictive_cols);
+        n4m_status_t st = n4m_householder_qr(qr.data(), qr_rows, qr_cols, tau.data());
+        if (st != N4M_OK) return st;
+
+        std::vector<double> scores;
+        matmul(block, basis, n, cols, predictive_cols, scores);
+        std::vector<double> covariance(residual_cols * predictive_cols, 0.0);
+        std::vector<double> row(cols);
+        for (std::size_t i = 0; i < n; ++i) {
+            std::copy_n(block.data() + i * cols, cols, row.data());
+            st = n4m_apply_qt(qr.data(), qr_rows, qr_cols, tau.data(), row.data());
+            if (st != N4M_OK) return st;
+            for (std::size_t j = 0; j < residual_cols; ++j) {
+                for (std::size_t k = 0; k < predictive_cols; ++k) {
+                    covariance[j * predictive_cols + k] +=
+                        row[predictive_cols + j] * scores[i * predictive_cols + k];
+                }
+            }
+        }
+
+        std::vector<double> U, S, Vt;
+        st = svd(covariance, residual_cols, predictive_cols, U, S, Vt);
+        if (st != N4M_OK) return st;
+        if (!has_rank(S, std::max(residual_cols, predictive_cols), count)) {
+            ctx.set_error("o2pls: residual covariance has insufficient rank");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+
+        weights.assign(cols * count, 0.0);
+        for (std::size_t c = 0; c < count; ++c) {
+            std::fill_n(row.data(), predictive_cols, 0.0);
+            for (std::size_t i = 0; i < residual_cols; ++i) {
+                row[predictive_cols + i] = U[i * S.size() + c];
+            }
+            // Apply Q to lift the reduced direction into the original block.
+            for (std::size_t k = predictive_cols; k-- > 0;) {
+                double dot = row[k];
+                for (std::size_t i = k + 1; i < cols; ++i) {
+                    dot += qr[i * predictive_cols + k] * row[i];
+                }
+                const double factor = tau[k] * dot;
+                row[k] -= factor;
+                for (std::size_t i = k + 1; i < cols; ++i) {
+                    row[i] -= factor * qr[i * predictive_cols + k];
+                }
+            }
+            for (std::size_t i = 0; i < cols; ++i) weights[i * count + c] = row[i];
+        }
+        return N4M_OK;
+    };
+
+    if (n_pred > std::min({n, p, q})) {
+        ctx.set_error("o2pls: predictive count exceeds score dimensions");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
 
     // Step 1: orthogonal-component removal using the bootstrap SVD.
     // SVD(Y^T X) with n2 = n_pred + max(nx, ny).
@@ -452,6 +524,10 @@ void transpose(const std::vector<double>& A, std::size_t rows,
         std::vector<double> U_svd, S_svd, Vt_svd;
         n4m_status_t st = svd(YtX, q, p, U_svd, S_svd, Vt_svd);
         if (st != N4M_OK) return st;
+        if (!has_rank(S_svd, std::max(p, q), n2)) {
+            ctx.set_error("o2pls: bootstrap covariance has insufficient rank");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
         // C = U_svd[:, :n2]   (q × n2)
         const std::size_t k_full = std::min(q, p);
         copy_leading_cols(U_svd, q, k_full, n2, C_full);
@@ -461,66 +537,16 @@ void transpose(const std::vector<double>& A, std::size_t rows,
         transpose(Vt_svd, k_full, p, V_full);
         copy_leading_cols(V_full, p, k_full, n2, W_full);
 
-        // Tt = X W  (n × n2)
-        std::vector<double> Tt;
-        matmul(X, W_full, n, p, n2, Tt);
-
         if (nx > 0) {
-            // E_XY = X - Tt W^T  (n × p)
-            std::vector<double> Tt_Wt;
-            matmul_NT(Tt, W_full, n, n2, p, Tt_Wt);   // Tt @ W^T
-            std::vector<double> E_XY(n * p, 0.0);
-            for (std::size_t i = 0; i < n * p; ++i) {
-                E_XY[i] = X[i] - Tt_Wt[i];
-            }
-            // svd(E_XY^T Tt) — (p × n2)
-            std::vector<double> EXY_T_Tt(p * n2, 0.0);
-            for (std::size_t i = 0; i < n; ++i) {
-                for (std::size_t c = 0; c < p; ++c) {
-                    const double exyic = E_XY[i * p + c];
-                    if (exyic == 0.0) continue;
-                    for (std::size_t j = 0; j < n2; ++j) {
-                        EXY_T_Tt[c * n2 + j] += exyic * Tt[i * n2 + j];
-                    }
-                }
-            }
-            std::vector<double> Uo, So, Vto;
-            st = svd(EXY_T_Tt, p, n2, Uo, So, Vto);
+            st = residual_weights(X, p, W_full, n2, nx, W_Yosc);
             if (st != N4M_OK) return st;
-            // W_Yosc = Uo[:, :nx]  (p × nx)
-            const std::size_t k_o = std::min(p, n2);
-            copy_leading_cols(Uo, p, k_o, nx, W_Yosc);
             // T_Yosc = X W_Yosc  (n × nx)
             std::vector<double> T_Yosc;
             matmul(X, W_Yosc, n, p, nx, T_Yosc);
-            // M = T_Yosc^T T_Yosc  (nx × nx)
-            std::vector<double> M(nx * nx, 0.0);
-            for (std::size_t i = 0; i < n; ++i) {
-                for (std::size_t r = 0; r < nx; ++r) {
-                    const double tir = T_Yosc[i * nx + r];
-                    if (tir == 0.0) continue;
-                    for (std::size_t c = 0; c < nx; ++c) {
-                        M[r * nx + c] += tir * T_Yosc[i * nx + c];
-                    }
-                }
-            }
-            std::vector<double> M_inv, M_copy = M;
-            if (!invert_square_gj(M_copy, nx, M_inv)) {
-                ctx.set_error("o2pls: T_Yosc^T T_Yosc is singular");
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            // P_Yosc = X^T T_Yosc @ inv(M)   (p × nx)
-            std::vector<double> XtT(p * nx, 0.0);
-            for (std::size_t i = 0; i < n; ++i) {
-                for (std::size_t c = 0; c < p; ++c) {
-                    const double xic = X[i * p + c];
-                    if (xic == 0.0) continue;
-                    for (std::size_t r = 0; r < nx; ++r) {
-                        XtT[c * nx + r] += xic * T_Yosc[i * nx + r];
-                    }
-                }
-            }
-            matmul(XtT, M_inv, p, nx, nx, P_Yosc);
+            std::vector<double> regression;
+            st = solve_scores(T_Yosc, nx, X, p, regression);
+            if (st != N4M_OK) return st;
+            transpose(regression, nx, p, P_Yosc);
             // X = X - T_Yosc P_Yosc^T
             std::vector<double> def;
             matmul_NT(T_Yosc, P_Yosc, n, nx, p, def);
@@ -528,62 +554,16 @@ void transpose(const std::vector<double>& A, std::size_t rows,
         }
 
         if (ny > 0) {
-            // U = Y C  (n × n2)
-            std::vector<double> U_n;
-            matmul(Y, C_full, n, q, n2, U_n);
-            // F_XY = Y - U C^T  (n × q)
-            std::vector<double> U_Ct;
-            matmul_NT(U_n, C_full, n, n2, q, U_Ct);
-            std::vector<double> F_XY(n * q, 0.0);
-            for (std::size_t i = 0; i < n * q; ++i) {
-                F_XY[i] = Y[i] - U_Ct[i];
-            }
-            // svd(F_XY^T U)  (q × n2)
-            std::vector<double> FXY_T_U(q * n2, 0.0);
-            for (std::size_t i = 0; i < n; ++i) {
-                for (std::size_t r = 0; r < q; ++r) {
-                    const double fir = F_XY[i * q + r];
-                    if (fir == 0.0) continue;
-                    for (std::size_t c = 0; c < n2; ++c) {
-                        FXY_T_U[r * n2 + c] += fir * U_n[i * n2 + c];
-                    }
-                }
-            }
-            std::vector<double> Uy, Sy, Vty;
-            n4m_status_t st2 = svd(FXY_T_U, q, n2, Uy, Sy, Vty);
-            if (st2 != N4M_OK) return st2;
-            const std::size_t k_y = std::min(q, n2);
-            std::vector<double> C_Xosc;   // q × ny
-            copy_leading_cols(Uy, q, k_y, ny, C_Xosc);
+            std::vector<double> C_Xosc;
+            st = residual_weights(Y, q, C_full, n2, ny, C_Xosc);
+            if (st != N4M_OK) return st;
             std::vector<double> U_Xosc;
             matmul(Y, C_Xosc, n, q, ny, U_Xosc);
-            std::vector<double> M(ny * ny, 0.0);
-            for (std::size_t i = 0; i < n; ++i) {
-                for (std::size_t r = 0; r < ny; ++r) {
-                    const double uir = U_Xosc[i * ny + r];
-                    if (uir == 0.0) continue;
-                    for (std::size_t c = 0; c < ny; ++c) {
-                        M[r * ny + c] += uir * U_Xosc[i * ny + c];
-                    }
-                }
-            }
-            std::vector<double> M_inv, M_copy = M;
-            if (!invert_square_gj(M_copy, ny, M_inv)) {
-                ctx.set_error("o2pls: U_Xosc^T U_Xosc is singular");
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            std::vector<double> YtU(q * ny, 0.0);
-            for (std::size_t i = 0; i < n; ++i) {
-                for (std::size_t c = 0; c < q; ++c) {
-                    const double yic = Y[i * q + c];
-                    if (yic == 0.0) continue;
-                    for (std::size_t r = 0; r < ny; ++r) {
-                        YtU[c * ny + r] += yic * U_Xosc[i * ny + r];
-                    }
-                }
-            }
-            std::vector<double> P_Xosc;     // q × ny
-            matmul(YtU, M_inv, q, ny, ny, P_Xosc);
+            std::vector<double> regression;
+            st = solve_scores(U_Xosc, ny, Y, q, regression);
+            if (st != N4M_OK) return st;
+            std::vector<double> P_Xosc;
+            transpose(regression, ny, q, P_Xosc);
             std::vector<double> def;
             matmul_NT(U_Xosc, P_Xosc, n, ny, q, def);
             for (std::size_t i = 0; i < n * q; ++i) Y[i] -= def[i];
@@ -605,6 +585,10 @@ void transpose(const std::vector<double>& A, std::size_t rows,
     std::vector<double> U_fin, S_fin, Vt_fin;
     n4m_status_t st = svd(YtX_final, q, p, U_fin, S_fin, Vt_fin);
     if (st != N4M_OK) return st;
+    if (!has_rank(S_fin, std::max(p, q), n_pred)) {
+        ctx.set_error("o2pls: predictive covariance has insufficient rank");
+        return N4M_ERR_NUMERICAL_FAILURE;
+    }
     const std::size_t k_fin = std::min(q, p);
     std::vector<double> C(q * n_pred);          // q × n_pred
     copy_leading_cols(U_fin, q, k_fin, n_pred, C);
@@ -619,34 +603,9 @@ void transpose(const std::vector<double>& A, std::size_t rows,
     // U = Y C (deflated Y)
     std::vector<double> U;
     matmul(Y, C, n, q, n_pred, U);
-    // B_T = inv(Tt^T Tt) Tt^T U  (n_pred × n_pred)
-    std::vector<double> TtTt(n_pred * n_pred, 0.0);
-    for (std::size_t i = 0; i < n; ++i) {
-        for (std::size_t r = 0; r < n_pred; ++r) {
-            const double tir = Tt[i * n_pred + r];
-            if (tir == 0.0) continue;
-            for (std::size_t c = 0; c < n_pred; ++c) {
-                TtTt[r * n_pred + c] += tir * Tt[i * n_pred + c];
-            }
-        }
-    }
-    std::vector<double> TtTt_inv, TtTt_copy = TtTt;
-    if (!invert_square_gj(TtTt_copy, n_pred, TtTt_inv)) {
-        ctx.set_error("o2pls: predictive Tt^T Tt is singular");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    std::vector<double> TtU(n_pred * n_pred, 0.0);
-    for (std::size_t i = 0; i < n; ++i) {
-        for (std::size_t r = 0; r < n_pred; ++r) {
-            const double tir = Tt[i * n_pred + r];
-            if (tir == 0.0) continue;
-            for (std::size_t c = 0; c < n_pred; ++c) {
-                TtU[r * n_pred + c] += tir * U[i * n_pred + c];
-            }
-        }
-    }
     std::vector<double> B_T;
-    matmul(TtTt_inv, TtU, n_pred, n_pred, n_pred, B_T);
+    st = solve_scores(Tt, n_pred, U, n_pred, B_T);
+    if (st != N4M_OK) return st;
 
     // Build coefficient matrix G (p × q) so that the OmicsPLS prediction
     // for a new row X_new (raw, uncentered) is X_new @ G.
@@ -790,9 +749,8 @@ n4m_status_t fit_o2pls(Context& ctx,
     const bool legacy = (cfg.solver == N4M_SOLVER_NIPALS);
 
     if (!legacy) {
-        // OmicsPLS::o2m matches R bit-for-bit on its native (uncentered)
-        // inputs. Force-zero the saved means so the C-API
-        // `predict_from_coefficients` path collapses to `X_new @ G`.
+        // The joint-SVD profile is uncentered. Zero stored means make the
+        // C API's affine predictions equal to X_new @ G.
         out.x_mean.assign(p, 0.0);
         out.y_mean.assign(q, 0.0);
         status = omicspls_o2m_coefficients(

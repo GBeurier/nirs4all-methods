@@ -147,8 +147,8 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "o2pls": (
         "Two-block integration that separates joint predictive covariance from block-specific structured variation.",
-        "Joint and orthogonal ranks are not identified automatically and may be unstable in small samples.",
-        _src("cpp/src/core/extra_pls.cpp"),
+        "Choose joint and orthogonal ranks within the resolved singular subspaces. The joint-SVD profile checks the requested dimensions and uses a relative singular-value cutoff of machine epsilon times the matrix dimension and largest singular value.",
+        _src("cpp/src/core/multiblock_extensions.cpp"),
     ),
     "di_pls": (
         "Adapting a linear calibration across labelled source and target domains with different predictor distributions.",

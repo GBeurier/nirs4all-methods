@@ -6,7 +6,7 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
 
 O2PLS — bi-directional OPLS (Trygg & Wold 2003)
 
-> **Registry note** — R `OmicsPLS::o2m` 2.1.0 (Bouhaddani 2018) joint-SVD O2PLS. pls4all defaults to the OmicsPLS::o2m algorithm and matches R bit-for-bit (~1e-13 max_abs). The pre-0.97 peel-then-PLS path (Trygg & Wold 2003 §3.2 power-iteration recipe) is reachable via the `legacy=True` adapter kwarg / `cfg.solver = NIPALS`.
+> **Registry note** — Strict parity uses the NumPy full-basis joint-SVD O2PLS reference. OmicsPLS 2.1.0 provides a secondary comparison with a cancellation-sensitive residual computation.
 
 ### Parameters
 
@@ -37,15 +37,15 @@ Two-block integration that separates joint predictive covariance from block-spec
 
 ### Limits and validation
 
-Joint and orthogonal ranks are not identified automatically and may be unstable in small samples.
+Choose joint and orthogonal ranks within the resolved singular subspaces. The joint-SVD profile checks the requested dimensions and uses a relative singular-value cutoff of machine epsilon times the matrix dimension and largest singular value.
 
 ### Implementation
 
-`n4m_estimators_o2pls_fit`. Reference: CRAN `OmicsPLS 2.1.0`.
+`n4m_estimators_o2pls_fit`. The joint-SVD profile uses orthogonal complement coordinates and solves score regressions directly. Strict parity uses NumPy full-basis SVD and dense least squares. CRAN OmicsPLS 2.1.0 provides a secondary comparison.
 
 ### Sources and provenance
 
-Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+Implementation in [cpp/src/core/multiblock_extensions.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp).
 
 
 ### API and bindings
@@ -67,7 +67,8 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_omicspls`** (R · r) — `OmicsPLS` 2.1.0 · strict (rmse_rel ≤ 1e-10) — R `OmicsPLS::o2m` (Bouhaddani 2018), joint-SVD O2PLS. pls4all's default O2PLS path now matches this algorithm bit-for-bit (max_abs ~1e-13 on the parity sizes); the legacy peel-then-PLS implementation is opt-in.
+- 📐 **`ref.python_numpy`** (Python) — NumPy 1.26.4 · strict (rmse_rel ≤ 1e-10). Complete singular bases define the orthogonal complements.
+- **`ref.r_omicspls`** (R) — OmicsPLS 2.1.0 · secondary comparison. Explicit residual subtraction can lose precision near the predictive subspace.
 
 :::
 
