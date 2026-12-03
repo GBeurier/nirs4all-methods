@@ -34,6 +34,18 @@ def replay(root: Path, cell: dict, edge: dict) -> dict:
     right = cell["operands"].get(edge["right"], {}).get(key)
     result = {"left": edge["left"], "right": edge["right"], "metric": edge["metric"],
               "recorded_status": edge["status"]}
+    if edge["metric"] == "strict-cox-risk-set-order":
+        from benchmarks.cross_binding import cox_separation
+
+        native = cell["operands"][edge["left"]]
+        if (cell["scenario"]["id"] != cox_separation.SCENARIO
+                or native.get("status") != "domain_refusal"
+                or cell["canonical_reference"] != edge["right"]
+                or native.get("reason") != cox_separation.MESSAGE
+                or native.get("versions", {}).get("native_status") != cox_separation.STATUS):
+            raise ValueError("unexpected Cox separation receipt")
+        return {**result, "status": "expected_refusal",
+                "value": cox_separation.receipt_margin(root, cell)}
     if left is None or right is None:
         return {**result, "status": "unavailable_operand", "reason": edge.get("reason")}
     a = read_output(root, left)

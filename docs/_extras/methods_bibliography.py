@@ -1325,7 +1325,8 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "direct Cox model is infeasible."
         ),
         "implementation": (
-            "`n4m_pls_cox_fit`. Reference: R `plsRcox 1.8.2`."
+            "`n4m_estimators_pls_cox_fit`. Reference: R "
+            "`pls::oscorespls.fit` and `survival::coxph(ties='breslow')`."
         ),
     },
 

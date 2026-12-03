@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
+from benchmarks.cross_binding import cox_separation
 
 from benchmarks.cross_binding.orchestrator import (
     DEFAULT_SEED_BASE,
@@ -220,6 +221,32 @@ def _informational(row: dict, edge: dict, synthetic: bool) -> bool:
     return related is not None and reason == f"cross_check {related[0]}: {related[1]}"
 
 
+def _validate_cox_refusal(root: Path, row: dict, references: dict, case: Case | None) -> None:
+    native = row["operands"][NATIVE]
+    if (
+        row["method"] != "pls_cox"
+        or case is None
+        or row["scenario"]["id"] != cox_separation.SCENARIO
+        or native["versions"].get("native_status") != cox_separation.STATUS
+        or native.get("reason") != cox_separation.MESSAGE
+    ):
+        raise ValueError("unexpected registry domain refusal")
+    _reference(row, references)
+    comparisons = row.get("comparisons", [])
+    expected = {
+        "left": NATIVE, "right": row["canonical_reference"], "status": "expected_refusal",
+        "metric": cox_separation.CERTIFICATE, "direction": "higher_is_better",
+        "tolerance": cox_separation.MINIMUM_MARGIN, "reason": cox_separation.MESSAGE,
+    }
+    if len(comparisons) != 1 or {
+        key: value for key, value in comparisons[0].items() if key != "value"
+    } != expected:
+        raise ValueError("registry refusal lacks its declared certificate comparison")
+    margin = cox_separation.receipt_margin(root, row)
+    if not math.isclose(comparisons[0]["value"], margin, rel_tol=1e-8, abs_tol=1e-12):
+        raise ValueError("registry refusal's recorded risk-set margin does not replay")
+
+
 def check_cell(
     root: Path,
     row: dict,
@@ -237,11 +264,12 @@ def check_cell(
     method = get_method(row["method"])
     native = row.get("operands", {}).get(NATIVE, {})
     versions = native.get("versions", {})
+    refused = row["status"] == "expected_refusal"
     if (
-        native.get("status") != "measured"
+        native.get("status") != ("domain_refusal" if refused else "measured")
         or native.get("backend") != NATIVE
         or native.get("kind") != "pls4all_binding"
-        or not native.get("output")
+        or bool(native.get("output")) == refused
         or versions.get("registry_cell") is not True
         or versions.get("registry_method") != method.name
         or versions.get("native_revision") != revision
@@ -256,6 +284,9 @@ def check_cell(
             "registered output operation does not match the execution receipt"
         )
     _inputs(root, row, case)
+    if refused:
+        _validate_cox_refusal(root, row, references, case)
+        return True
     values = read_output(root, native["output"])
     if not values.size or not np.isfinite(values).all():
         raise ValueError("native registry output is empty or nonfinite")

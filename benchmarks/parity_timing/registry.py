@@ -6540,27 +6540,86 @@ write.table(preds, file='{pred_path}', sep=',',
 """
 
 
-class _PlsCoxNumpyReference(ReferenceAdapter):
-    """Deterministic NumPy port of the Bastien 2008 deviance-residual
-    PLS-Cox: scale X, deviance residuals from a null Cox model, NIPALS
-    PLS onto those residuals, Cox PH (Breslow NR) on the scores, return
-    centered linear predictors.
+class PlsCoxSurvivalReference(RAdapter):
+    """R NIPALS scores and a Breslow proportional-hazards fit."""
 
-    Shares ``_pls_cox_python`` with the pls4all wrapper, so the parity
-    gate is bit-exact (``max_abs == 0``).
-    """
+    library_name = "pls+survival"
+    library_version = "2.8.5+3.8.3"
+    notes = ("R survival null deviance residuals, pls orthogonal-scores PLS, "
+             "and survival::coxph with Breslow ties. quadprog 1.5.8 resolves "
+             "a strict risk-set ordering certificate for separated input.")
+
+    def __init__(self, n_components: int) -> None:
+        super().__init__()
+        self._k = n_components
+        if {"pls", "survival"} <= R_PACKAGE_VERSIONS.keys():
+            self.library_version = "+".join(
+                R_PACKAGE_VERSIONS[package].replace("-", ".") for package in ("pls", "survival")
+            )
+
+    def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
+        events_path = x_path.with_name(x_path.stem + "_events.csv")
+        times_path = x_path.with_name(x_path.stem + "_times.csv")
+        np.savetxt(events_path, np.asarray(self._extras["y_labels"]) > 0, fmt="%d")
+        np.savetxt(times_path, self._extras["sample_weights"])
+        return f"""
+X <- as.matrix(read.csv('{x_path}', header=FALSE))
+Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
+times <- scan('{times_path}', quiet=TRUE)
+events <- scan('{events_path}', quiet=TRUE)
+means <- colMeans(X)
+X <- sweep(X, 2L, means, '-')
+scale <- sqrt(colMeans(X^2))
+scale[scale == 0] <- 1
+X <- sweep(X, 2L, scale, '/')
+Xn <- sweep(sweep(Xn, 2L, means, '-'), 2L, scale, '/')
+outcome <- survival::Surv(times, events)
+control <- survival::coxph.control(eps=1e-12, toler.chol=1e-14, iter.max=200, timefix=FALSE)
+null <- survival::coxph(outcome ~ 1, ties='breslow', control=control)
+deviance <- residuals(null, type='deviance')
+latent <- pls::oscorespls.fit(X, matrix(deviance, ncol=1L),
+                             ncomp={self._k}, center=FALSE, stripped=FALSE)
+scores <- latent$scores
+separation_warning <- FALSE
+fit <- withCallingHandlers(
+    survival::coxph(outcome ~ scores, ties='breslow', control=control),
+    warning=function(w) {{
+        if (grepl('coefficient may be infinite', conditionMessage(w), fixed=TRUE)) {{
+            separation_warning <<- TRUE
+            invokeRestart('muffleWarning')
+        }}
+    }})
+query_scores <- Xn %*% latent$projection
+if (separation_warning) {{
+    # Look for a separating direction in the R latent space. Any strictly
+    # positive solution can be rescaled to a margin of one.
+    contrasts <- lapply(which(events != 0), function(i) {{
+        risk <- which(times >= times[i] & seq_along(times) != i)
+        -sweep(scores[risk, , drop=FALSE], 2L, scores[i, ], '-')
+    }})
+    contrasts <- do.call(rbind, contrasts)
+    if (utils::packageVersion('quadprog') != '1.5.8') stop('expected quadprog 1.5.8')
+    direction <- quadprog::solve.QP(diag(ncol(scores)), rep(0, ncol(scores)),
+                                    t(contrasts), rep(1, nrow(contrasts)))$solution
+    prediction <- query_scores %*% direction
+}} else {{
+    beta <- coef(fit)
+    beta[is.na(beta)] <- 0
+    prediction <- query_scores %*% beta - sum(fit$means * beta)
+}}
+write.table(prediction, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
+"""
+
+
+class _PlsCoxNumpyReference(ReferenceAdapter):
+    """Historical PLS-Cox comparator retained for inspection."""
 
     library_name = "numpy"
-    library_version = "in-tree"
+    library_version = np.__version__
     language = "python"
-    notes = ("In-tree NumPy port of Bastien 2008 PLS-Cox (deviance "
-             "residuals + NIPALS PLS + Breslow Cox PH). pls4all's "
-             "default wrapper calls the same function, so the parity "
-             "gate is bit-for-bit (max_abs < 1e-6). R `plsRcox::"
-             "coxsplsDR` is the published algorithmic counterpart but "
-             "differs at the 1e-3 level due to Efron ties + scaling "
-             "conventions; the native C++ kernel (``legacy=True``) runs "
-             "the same algorithm.")
+    notes = ("Historical NumPy implementation for comparison on tie-free "
+             "datasets. On separated data it returns an iterate even when "
+             "the unpenalized likelihood has no finite optimum.")
 
     def __init__(self, n_components: int) -> None:
         self._k = int(n_components)
@@ -7352,13 +7411,15 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_pls_cox_pls4all,
         cell_params={"n_samples": 200, "n_features": 30,
                       "n_components": 4, "n_classes": 2},
-        python_reference=lambda **kw: _PlsCoxNumpyReference(
-            n_components=kw["n_components"]),
-        r_reference=None,
+        python_reference=None,
+        r_reference=lambda **kw: PlsCoxSurvivalReference(n_components=kw["n_components"]),
+        extra_references=(("numpy", lambda **kw: _PlsCoxNumpyReference(
+            n_components=kw["n_components"])),),
         needs_labels=True,
         needs_sample_weights=True,
         rmse_rel_tol=1e-6,
-        notes="Related Python/NumPy and R survival references; compare declared linear predictor conventions.",
+        notes=("Strict parity uses R pls and survival with Breslow ties. "
+               "Strictly separated risk sets require a typed refusal."),
     ),
     MethodSpec(
         name="pds",
@@ -8284,6 +8345,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         elif method.name == "n_pls" and ref["role"] == "tensorly":
             out[cid]["comparison"] = "diagnostic"
         elif method.name in {"pls_qda", "pls_logistic"} and ref["role"] == "sklearn":
+            out[cid]["comparison"] = "diagnostic"
+        elif method.name == "pls_cox" and ref["role"] == "numpy":
             out[cid]["comparison"] = "diagnostic"
     return out
 

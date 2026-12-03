@@ -192,7 +192,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "pls_cox": (
         "Risk scores for right-censored survival times from high-dimensional spectra, where a direct Cox model is not identifiable.",
-        "Only the linear predictor is predicted; the Breslow baseline hazard is reported by the C function but not kept by the estimator state. Ties use Breslow risk sets, where plsRcox defaults to Efron.",
+        "Predictions are linear risk scores. Ties use the Breslow risk sets. When an event direction strictly orders every nontrivial risk set, the unpenalized likelihood has no finite optimum and the fit returns N4M_ERR_CONVERGENCE_FAILED.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "missing_aware_nipals": (
@@ -652,7 +652,9 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                'NIPALS PLS1, and the Breslow partial likelihood is maximized on the '
                                'scores by Newton-Raphson (at most `max_iter` steps, tolerance '
                                '`tol`). The estimator role takes Y = (time, event) and keeps '
-                               'input-scale coefficients and the X mean.',
+                               'input-scale coefficients and the X mean. Strict parity uses R pls '
+                               'and survival with Breslow ties. Qualification of the separated '
+                               'test case uses a risk-set ordering certificate.',
              'paper': 'Bastien, P. (2008). *Deviance residuals based PLS regression for '
                       'censored data in high dimensional setting*. Chemometrics and Intelligent '
                       'Laboratory Systems 91(1), 78--86. DOI '

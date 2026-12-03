@@ -9,6 +9,7 @@ import pytest
 
 from benchmarks.cross_binding import verify_release_evidence as gate
 from benchmarks.cross_binding import registry_variant_evidence as variants
+from benchmarks.cross_binding import cox_separation
 from benchmarks.cross_binding.qualify_predict import REFERENCE_VERSIONS, store_array
 from benchmarks.cross_binding.registry_evidence import reference_diagnostics
 from benchmarks.cross_binding.registry_release_evidence import (
@@ -250,6 +251,18 @@ def test_cpu_build_evidence_requires_same_inputs_and_actual_build_provenance(tmp
     variants.read_data.cache_clear()
     with pytest.raises(ValueError, match="variant X differs"):
         variants.export(rows, path, tmp_path, tmp_path, binaries, {1})
+
+
+def test_cox_refusal_cannot_waive_an_unrelated_registry_comparison(tmp_path, registry_row):
+    registry_row["status"] = "expected_refusal"
+    native = registry_row["operands"][NATIVE]
+    native["status"] = "domain_refusal"
+    native["reason"] = cox_separation.MESSAGE
+    native["versions"]["native_status"] = cox_separation.STATUS
+    native["output"] = None
+
+    with pytest.raises(ValueError, match="unexpected registry domain refusal"):
+        check_cell(tmp_path, registry_row, {}, REVISION, BINARY, None)
 
 
 def test_registry_audit_keeps_unverified_pass_visible_without_qualifying(

@@ -3101,6 +3101,58 @@ std::vector<double> cox_newton(const std::vector<double>& T, std::size_t k,
     return beta;
 }
 
+// A direction that gives every event a strictly larger score than the other
+// members of its risk set makes the unpenalized Breslow objective monotone.
+// Retain the two largest scores so each event can exclude itself.
+bool cox_strictly_separated(const std::vector<double>& scores, std::size_t k,
+                            const std::vector<double>& coefficients,
+                            const std::vector<double>& times,
+                            const std::vector<std::int32_t>& events,
+                            const std::vector<std::size_t>& order) {
+    const std::size_t n = order.size();
+    std::vector<double> eta(n, 0.0);
+    double magnitude = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        double sum_abs = 0.0;
+        for (std::size_t a = 0; a < k; ++a) {
+            const double term = scores[i * k + a] * coefficients[a];
+            eta[i] += term;
+            sum_abs += std::fabs(term);
+        }
+        magnitude = std::max(magnitude, sum_abs);
+    }
+    const double rounding = 8.0 * std::numeric_limits<double>::epsilon() *
+        static_cast<double>(k) * magnitude;
+    double top = -std::numeric_limits<double>::infinity();
+    double second = top;
+    std::size_t leader = n;
+    bool nontrivial = false;
+    for (std::size_t end = n; end > 0;) {
+        std::size_t start = end - 1;
+        while (start > 0 && times[order[start - 1]] == times[order[end - 1]]) --start;
+        for (std::size_t r = start; r < end; ++r) {
+            const std::size_t i = order[r];
+            if (eta[i] > top) {
+                second = top;
+                top = eta[i];
+                leader = i;
+            } else {
+                second = std::max(second, eta[i]);
+            }
+        }
+        if (n - start > 1) {
+            for (std::size_t r = start; r < end; ++r) {
+                const std::size_t i = order[r];
+                if (events[i] == 0) continue;
+                if (i != leader || !(eta[i] - second > rounding)) return false;
+                nontrivial = true;
+            }
+        }
+        end = start;
+    }
+    return nontrivial;
+}
+
 }  // namespace
 
 n4m_status_t fit_pls_cox(Context& ctx,
@@ -3213,6 +3265,10 @@ n4m_status_t fit_pls_cox(Context& ctx,
         }
         const std::vector<double> beta =
             cox_newton(T, k, survival_times, event_indicators, order, max_iter, tol);
+        if (cox_strictly_separated(T, k, beta, survival_times, event_indicators, order)) {
+            ctx.set_error("PLS-Cox risk sets are strictly separated and the likelihood has no finite optimum");
+            return N4M_ERR_CONVERGENCE_FAILED;
+        }
         // Scores of new rows are ((x - mean) / sd) W (P'W)^{-1}.
         std::vector<double> PtW(k * k, 0.0), v;
         for (std::size_t a = 0; a < k; ++a) {

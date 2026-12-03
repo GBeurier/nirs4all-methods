@@ -6,7 +6,7 @@ _Group_: **Classification & GLM** · _Registry tolerance_: `1e-06`
 
 PLS-Cox (§5) — Cox PH on PLS scores
 
-> **Registry note** — Related Python/NumPy and R survival references; compare declared linear predictor conventions.
+> **Registry note** — Strict parity uses R pls and survival with Breslow ties. Strictly separated risk sets require a typed refusal.
 
 ### Parameters
 
@@ -31,11 +31,11 @@ Risk scores for right-censored survival times from high-dimensional spectra, whe
 
 ### Limits and validation
 
-Only the linear predictor is predicted; the Breslow baseline hazard is reported by the C function but not kept by the estimator state. Ties use Breslow risk sets, where plsRcox defaults to Efron.
+Predictions are linear risk scores. Ties use the Breslow risk sets. When an event direction strictly orders every nontrivial risk set, the unpenalized likelihood has no finite optimum and the fit returns `N4M_ERR_CONVERGENCE_FAILED`.
 
 ### Implementation
 
-X is standardized with the population standard deviation, the null-model deviance residuals are centred and regressed on it by NIPALS PLS1, and the Breslow partial likelihood is maximized on the scores by Newton-Raphson (at most `max_iter` steps, tolerance `tol`). The estimator role takes Y = (time, event) and keeps input-scale coefficients and the X mean.
+X is standardized with the population standard deviation. NIPALS PLS1 regresses centered null-model deviance residuals on these predictors. Newton-Raphson maximizes the Breslow partial likelihood on the fitted scores. The estimator role takes Y = (time, event) and keeps input-scale coefficients and the X mean. Qualification of the separated test case uses a risk-set ordering certificate.
 
 ### Sources and provenance
 
@@ -46,7 +46,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 **C ABI (ABI 2):** [`n4m_estimators_pls_cox_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/survival.h#L25). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
+**Python:** `n4m.roles.PLSCox(n_components=4).fit(X, Y)` accepts a response matrix with survival time in column 0 and a binary event indicator in column 1.
 
 **R (source-verified):** [`pls_cox_fit(X, n_components, survival_times, event_indicators)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
@@ -61,7 +61,8 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_numpy`** (python · python) — `numpy` in-tree · strict (rmse_rel ≤ 1e-06) — In-tree NumPy port of Bastien 2008 PLS-Cox (deviance residuals + NIPALS PLS + Breslow Cox PH). pls4all's default wrapper calls the same function, so the parity gate is bit-for-bit (max_abs < 1e-6). R `plsRcox::coxsplsDR` is the published algorithmic counterpart but differs at the 1e-3 level due to Efron ties + scaling conventions; the native C++ kernel (``legacy=True``) runs the same algorithm.
+- 📐 **`ref.r_pls_survival`** (R) — pls 2.8.5 and survival 3.8.3 · strict (rmse_rel ≤ 1e-06). The separated case uses a strict direction computed with quadprog 1.5.8.
+- **`ref.python_numpy`** (Python) — NumPy 1.26.4 · historical secondary comparison on tie-free data.
 
 :::
 

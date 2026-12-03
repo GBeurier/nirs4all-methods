@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
+from benchmarks.cross_binding import cox_separation
 
 from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.orchestrator import DATA_DIR, _selection_jaccard, load_existing_records
@@ -241,20 +242,36 @@ def export(
                     "status": "unavailable", "output": None, "timing": None,
                 })
         cell["canonical_reference"] = ref
-        status = comparison(row, cell["operands"].get(ref))
-        if row["ok"] and not cell["operands"]["registry_pls4all"]["output"]:
-            status = "missing_native_output"
-        cell["status"] = status
-        cell["comparisons"].append(comparison_record(
-            row, ref, cell["operands"], status, method.prediction_key == "mask"))
-        for external_row in external.get(key, ()):
-            if external_row["backend"] == ref:
-                continue
-            status = comparison(external_row, cell["operands"].get(ref))
-            if status == "native_error":
-                status = "oracle_error"
+        if (name == "pls_cox" and case["id"] == cox_separation.SCENARIO
+                and row["ok"] is False
+                and row.get("versions", {}).get("native_status") == cox_separation.STATUS
+                and row["reason"] == cox_separation.MESSAGE
+                and cell["operands"].get(ref, {}).get("output") is not None):
+            margin = cox_separation.receipt_margin(out, cell)
+            cell["operands"]["registry_pls4all"]["status"] = "domain_refusal"
+            cell["operands"][ref]["scope"] = "R linear direction as a separation certificate"
+            cell["status"] = "expected_refusal"
+            cell["comparisons"].append({
+                "left": "registry_pls4all", "right": ref, "status": "expected_refusal",
+                "metric": cox_separation.CERTIFICATE, "direction": "higher_is_better",
+                "value": margin, "tolerance": cox_separation.MINIMUM_MARGIN,
+                "reason": cox_separation.MESSAGE,
+            })
+        else:
+            status = comparison(row, cell["operands"].get(ref))
+            if row["ok"] and not cell["operands"]["registry_pls4all"]["output"]:
+                status = "missing_native_output"
+            cell["status"] = status
             cell["comparisons"].append(comparison_record(
-                external_row, ref, cell["operands"], status, method.prediction_key == "mask"))
+                row, ref, cell["operands"], status, method.prediction_key == "mask"))
+            for external_row in external.get(key, ()):
+                if external_row["backend"] == ref:
+                    continue
+                status = comparison(external_row, cell["operands"].get(ref))
+                if status == "native_error":
+                    status = "oracle_error"
+                cell["comparisons"].append(comparison_record(
+                    external_row, ref, cell["operands"], status, method.prediction_key == "mask"))
         cell["reference_diagnostics"] = reference_diagnostics(
             method, cell, cell["scenario"].get("parameters", method.cell_params))
         for item in cell["operands"].values():

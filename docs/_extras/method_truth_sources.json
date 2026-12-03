@@ -585,14 +585,25 @@
     },
     "pls_cox": {
       "ref.python_numpy": {
+        "comparison": "diagnostic",
         "id": "python_numpy",
         "language": "python",
         "library": "numpy",
-        "notes": "In-tree NumPy port of Bastien 2008 PLS-Cox (deviance residuals + NIPALS PLS + Breslow Cox PH). pls4all's default wrapper calls the same function, so the parity gate is bit-for-bit (max_abs < 1e-6). R `plsRcox::coxsplsDR` is the published algorithmic counterpart but differs at the 1e-3 level due to Efron ties + scaling conventions; the native C++ kernel (``legacy=True``) runs the same algorithm.",
+        "notes": "Historical NumPy implementation for comparison on tie-free datasets. On separated data it returns an iterate even when the unpenalized likelihood has no finite optimum.",
         "quality": "strict",
-        "role": "python",
+        "role": "numpy",
         "tolerance": 1e-06,
-        "version": "in-tree"
+        "version": "1.26.4"
+      },
+      "ref.r_pls_survival": {
+        "id": "r_pls_survival",
+        "language": "R",
+        "library": "pls+survival",
+        "notes": "R survival null deviance residuals, pls orthogonal-scores PLS, and survival::coxph with Breslow ties. quadprog 1.5.8 resolves a strict risk-set ordering certificate for separated input.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 1e-06,
+        "version": "2.8.5+3.8.3"
       }
     },
     "pls_diagnostic_dmodx": {
@@ -1097,6 +1108,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "7c8c83385fb26318a98436f9f42a87975e13281df97e2d5eb3308eea7a644c34"
+    "sha256": "48816f69856c909d0817b2c6fcfc8309ccc8b87fa259f40c3d8674690bd16c28"
   }
 }

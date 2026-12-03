@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 from hashlib import sha256
+import json
 from pathlib import Path
 
 import numpy as np
+from benchmarks.cross_binding.cox_separation import MESSAGE as COX_REFUSAL
 
 from _common import (parse_args, time_runs_seeded, emit_record,
                        load_dataset, collect_versions, _safe_version)
@@ -18,8 +20,11 @@ def main():
     from pls4all._ffi import lib
 
     method = load_method(algo)
+    last_seed = None
 
     def fit_predict(seed: int) -> np.ndarray:
+        nonlocal last_seed
+        last_seed = seed
         X, y = load_dataset(csv_dir, n, p, seed)
         params = adapted_params(method, n, p, nc)
         Y, extras = benchmark_inputs(method, X, y, params, seed)
@@ -37,7 +42,6 @@ def main():
             finally:
                 result.close()
 
-    stats, last_preds = time_runs_seeded(fit_predict, runs, seed_base)
     native_revision = lib.n4m_get_git_revision()
     native_library_sha256 = sha256(Path(lib._name).read_bytes()).hexdigest()
     versions = collect_versions("Python",
@@ -47,6 +51,16 @@ def main():
                                   native_library_sha256=native_library_sha256,
                                   numpy=_safe_version("numpy"),
                                   registry_method=algo)
+    try:
+        stats, last_preds = time_runs_seeded(fit_predict, runs, seed_base)
+    except pls4all.Pls4allError as error:
+        if (algo != "pls_cox" or error.status != pls4all.Status.ERR_CONVERGENCE_FAILED
+                or error.last_error != COX_REFUSAL or last_seed != seed_base):
+            raise
+        versions["native_status"] = error.status
+        print(json.dumps({"ok": False, "reason": error.last_error, "versions": versions,
+                          "prediction_seed": seed_base}))
+        return
     emit_record(stats, last_preds, pred_path, versions)
 
 
