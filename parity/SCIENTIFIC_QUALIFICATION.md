@@ -99,7 +99,7 @@ SDK. Model-free transform replay in the DAG SDK and adapters for the rest
 of the catalog still need qualification.
 
 The Python SDK regression campaign runs PLS, PCR, Ridge and SimplePLS from
-matched recipes. Use `--profile latent` for RidgePLS, locally weighted PLS,
+matched recipes. Use `--extended-models` for RidgePLS, locally weighted PLS,
 Gaussian process PLS and final-window RecursivePLS. Use an installed Python
 SDK, the Methods binding and its matching native library, and the Core SDK
 module for archive storage.
@@ -133,7 +133,7 @@ capture.
 python -m benchmarks.cross_binding.run_transform_qualification --profile spectral \
   --core-sdk "$NIRS4ALL_SDK_MODULE" --out /tmp/qualification-python-spectra
 python -m benchmarks.cross_binding.run_transform_qualification \
-  --core-sdk "$NIRS4ALL_SDK_MODULE" --replay "$PYTHON_RESULT"
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --replay "$PYTHON_SPECTRAL_RESULT"
 ```
 
 When a documentation build includes the relevant browser receipts, open the
