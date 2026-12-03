@@ -42,9 +42,14 @@ from comparison_registry import (
     VARIANT_RECEIPT,
     add_registry_evidence,
     add_registry_variants,
+    add_role_cpu_builds,
 )
 from method_parity_protocols import protocol_sections
 
+from benchmarks.cross_binding.qualify_role_cpu_builds import ARTIFACT as ROLE_CPU
+from benchmarks.cross_binding.qualify_role_cpu_builds import (
+    summarize as summarize_cpu_builds,
+)
 from catalog.scripts.report_profile_execution import REFERENCE_POLICY
 
 SPECTRAL_CPU = "spectral-cpu-variants-evidence-v1.json"
@@ -454,6 +459,15 @@ def configure_comparison(app, docs):
         views["predict"] = data
     elif not predict_path:
         views["catalog"] = presentation(docs, None, "catalog")
+    role_cpu = None
+    if predict_path:
+        role_cpu_path = Path(predict_path).parent / "cpu-roles-verified" / ROLE_CPU
+        if role_cpu_path.is_file():
+            role_cpu = json.loads(role_cpu_path.read_bytes())
+            if role_cpu != summarize_cpu_builds(role_cpu_path.parent, role_cpu["fixtures"], evidence["release_sha"]):
+                raise ValueError("Public-role CPU variant results differ from the measured outputs")
+            add_role_cpu_builds(views["predict"], role_cpu)
+            views["predict"]["sources"].append({"name": "Public-role CPU build measurements", "path": ROLE_CPU})
     pipeline_preview = configure_pipeline_preview(views)
     app.config.html_context["pipeline_preview"] = pipeline_preview is not None
     labels = {"predict": "Current validation results", "catalog": "Method catalog"}
@@ -487,6 +501,8 @@ def configure_comparison(app, docs):
         documentation = {method["id"]: method["documentation"] for view in views.values()
                          for method in view["methods"] if method.get("documentation")}
         stage_pipeline_preview(pipeline_preview, docs.parent, out, documentation)
+        if role_cpu is not None:
+            _write(out / ROLE_CPU, role_cpu)
         for name in ("bench-data.json", "comparison-archive.json"):
             (out / name).unlink(missing_ok=True)
         for key in {"catalog", "predict"} - views.keys():

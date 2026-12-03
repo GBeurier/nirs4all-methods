@@ -292,3 +292,33 @@ def add_registry_variants(view, evidence):
             "libraries": [], "variants": [row for key, row in measurements.items() if key != baseline],
         })
         view["scenarioCount"] += 1
+
+
+def add_role_cpu_builds(view, report):
+    """Project role-suite build results where the same operation has no existing variant evidence."""
+    for method in view["methods"]:
+        builds = report["methods"].get(method["id"])
+        if builds is None or any(row.get("implementationType") == "build" and row.get("nativeCheck") in {"pass", "fail"}
+                                 for case in method["scenarios"] for row in case["variants"]):
+            continue
+        # Equal results on globally enabled builds do not prove that a method has a separate accelerated path.
+        if not any(build["status"] == "fail" or any(field.get("max_absolute_difference", 0) > 0 for field in build["fields"])
+                   for build in builds.values()):
+            continue
+        native = {"name": "Methods Python · Portable", "language": "Python", "status": "measured",
+                  "version": report["fixtures"]["dev-release"]["version"]}
+        variants = []
+        for preset, build in builds.items():
+            fields = build["fields"]
+            observed = [field["max_absolute_difference"] for field in fields if "max_absolute_difference" in field]
+            row = {"name": f"Methods Python · {BUILD_LABELS[preset]}", "language": "Python", "status": "measured",
+                   "implementationType": "build", "nativeCheck": build["status"],
+                   "version": report["fixtures"][preset]["version"],
+                   "note": " · ".join(f"{field['field']} {field['status']}" for field in fields)}
+            if observed:
+                row["nativeDelta"] = {"metric": "Maximum absolute output difference", "value": max(observed)}
+            variants.append(row)
+        method["scenarios"].append({"id": "role-cpu-builds-v1", "label": "CPU builds · public role suite",
+                                    "comparisonProtocol": "role-cpu-builds-v1", "native": native, "variants": variants,
+                                    "libraries": [], "basisNote": "Each build executes the same role fixture through the Python binding. Build comparison does not imply that every parameter choice uses the accelerated path."})
+        view["scenarioCount"] += 1
