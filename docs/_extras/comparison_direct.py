@@ -14,6 +14,7 @@ SCOPED_PROFILES = {
     "registry-selector-evidence-v1.json": "Selected feature indices",
     "registry-splitter-evidence-v1.json": "Ordered split indices",
     "registry-model-observation-evidence-v1.json": "Matched model outputs",
+    "hdbscan-reference-evidence-v1.json": "HDBSCAN partition and condensed tree",
 }
 
 

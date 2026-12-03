@@ -21,6 +21,12 @@ from benchmarks.cross_binding.family_evidence import (
     SPECTRAL,
     additional_replay_links,
 )
+from benchmarks.cross_binding.hdbscan_reference_evidence import (
+    ARTIFACT as HDBSCAN_ARTIFACT,
+)
+from benchmarks.cross_binding.hdbscan_reference_evidence import (
+    verify as verify_hdbscan_reference,
+)
 from benchmarks.cross_binding.qualify_binding_roles import verify_binding_roles
 from benchmarks.cross_binding.qualify_compute_variants import (
     AOM,
@@ -83,11 +89,11 @@ from benchmarks.cross_binding.registry_variant_evidence import (
 from benchmarks.cross_binding.replay_evidence import read_output, replay
 from benchmarks.cross_binding.spectral_estimator_probe import (
     DIAGNOSTIC_SYMBOLS,
+    find_probe,
 )
 from benchmarks.cross_binding.spectral_estimator_probe import (
     SOURCE as NATIVE_PROBE_SOURCE,
 )
-from benchmarks.cross_binding.spectral_estimator_probe import find_probe
 from benchmarks.cross_binding.spectral_estimator_probe import (
     transform_symbol as native_probe_transform_symbol,
 )
@@ -658,6 +664,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
         (SELECTOR_ARTIFACT, verify_registry_selectors),
         (SPLITTER_ARTIFACT, verify_registry_splitters),
         (MODEL_OBSERVATION_ARTIFACT, verify_model_observations),
+        (HDBSCAN_ARTIFACT, verify_hdbscan_reference),
     ):
         if (directory / filename).is_file():
             checked, issues = verify_scoped(directory, revision, scoped_portable, local_probe)
