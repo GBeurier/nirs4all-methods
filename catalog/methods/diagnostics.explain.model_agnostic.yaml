@@ -67,6 +67,14 @@ parity:
       output: "Exact and full-enumeration Kernel SHAP attributions and base values, plus sampled permutation estimates against the exact comparison."
       metric: "Absolute tolerance 1e-10 for exact quantities, 1e-8 for Kernel SHAP attributions, and five measured Monte Carlo standard errors plus 1e-9 for sampled attributions."
       test: "bindings/python/tests/test_explain.py:test_exact_and_sampled_parity_with_shap_exact_explainer"
+    - id: "live_grouped_exact_explainer_v1"
+      operation: "explain"
+      kind: "independent_reference"
+      reference: "SHAP 0.48.0 ExactExplainer on the exact grouped empirical-background prediction game, compared with the standalone C ABI."
+      scenario: "Two explained rows, two prediction outputs, an interaction crossing two groups and a two-row empirical background."
+      output: "Group attributions, expected values, predictions and the two-player permutation standard error."
+      metric: "Exact attributions, expected values and predictions within absolute 1e-10; fully enumerated Kernel SHAP attributions within 1e-8; permutation within five standard errors plus 1e-9, with zero standard errors for this two-player antithetic game."
+      test: "benchmarks/cross_binding/shap_reference_evidence.py:main"
 bench:
   bench_id: "diagnostics.explain.model_agnostic"
   registry_entry: null

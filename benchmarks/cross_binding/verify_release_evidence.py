@@ -93,6 +93,8 @@ from benchmarks.cross_binding.registry_variant_evidence import (
     verify as verify_registry_variants,
 )
 from benchmarks.cross_binding.replay_evidence import read_output, replay
+from benchmarks.cross_binding.shap_reference_evidence import ARTIFACT as SHAP_ARTIFACT
+from benchmarks.cross_binding.shap_reference_evidence import verify as verify_shap_reference
 from benchmarks.cross_binding.spectral_estimator_probe import (
     DIAGNOSTIC_SYMBOLS,
     find_probe,
@@ -678,6 +680,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
         (MODEL_OBSERVATION_ARTIFACT, verify_model_observations),
         (HDBSCAN_ARTIFACT, verify_hdbscan_reference),
         (DIAGNOSTICS_LIVE_ARTIFACT, verify_diagnostics_live),
+        (SHAP_ARTIFACT, verify_shap_reference),
     ):
         if (directory / filename).is_file():
             checked, issues = verify_scoped(directory, revision, scoped_portable, local_probe)
