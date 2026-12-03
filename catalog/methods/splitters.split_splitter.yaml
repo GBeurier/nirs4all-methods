@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "r_twinning_shared_start_v1"
+      operation: "split"
+      kind: "independent_reference"
+      reference: "R 4.3.3 twinning 1.1 twin with an explicit one-based starting row."
+      scenario: "Tall normal, square shifted Student-t and wide latent reflectance designs at two ratios and two seeds. The shared first row is generated with NumPy 1.26.4 PCG64."
+      output: "Identical ordered test twin and ascending complement."
+      metric: "Exact equality of integer index arrays."
+      test: "bindings/python/tests/test_catalog_splitter_references.py:test_twinning_against_r_with_shared_start"
 bench:
   bench_id: "splitters.split_splitter"
   registry_entry: null
@@ -29,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "Sequential data twinning, with matched starting row in R twinning."
 c_surface:
   - "n4m_model_selection_data_twinning_create"
   - "n4m_model_selection_data_twinning_destroy"

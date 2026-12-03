@@ -8,7 +8,9 @@ import subprocess
 import numpy as np
 import pytest
 from n4m import roles
+from n4m._errors import N4MError
 from scipy.spatial.distance import cdist
+from sklearn.cluster import KMeans
 from sklearn.model_selection import StratifiedShuffleSplit
 from sklearn.preprocessing import KBinsDiscretizer
 
@@ -64,6 +66,107 @@ def _distance_inputs(n, p):
     x = rng.standard_t(4, size=(n, p)) * np.geomspace(0.01, 100, p) + 35.0
     y = np.column_stack((x[:, 2] + rng.normal(size=n), rng.normal(size=n)))
     return x, y
+
+
+@pytest.mark.parametrize("shape", [(48, 8), (25, 25), (13, 46)])
+@pytest.mark.parametrize("ratio", [0.25, 0.4])
+@pytest.mark.parametrize("seed", [0, 1])
+def test_twinning_against_r_with_shared_start(shape, ratio, seed):
+    rscript = shutil.which("Rscript")
+    if not rscript:
+        pytest.skip("Rscript is required for the live twinning comparison")
+    rows, cols = shape
+    rng = np.random.default_rng(413 * rows + cols)
+    if cols < rows:
+        x = rng.normal(size=shape)
+    elif cols == rows:
+        x = 35 + 0.01 * rng.standard_t(4, size=shape)
+    else:
+        wavelengths = np.linspace(0, 1, cols)
+        x = 0.5 - rng.uniform(0.01, 0.15, size=(rows, 1)) * np.exp(-((wavelengths - 0.25) / 0.1) ** 2)
+        x += rng.normal(0, 0.002, size=shape)
+    start = int(np.random.default_rng(seed).random() * rows)
+    stream = io.StringIO()
+    np.savetxt(stream, x, delimiter=",")
+    r_code = """
+    if (!requireNamespace('twinning', quietly=TRUE)) quit(status=2L)
+    args <- as.integer(commandArgs(TRUE))
+    x <- as.matrix(read.csv(file('stdin'), header=FALSE))
+    cat(paste(getRversion(), packageVersion('twinning')), '\\n', sep='')
+    cat(twinning::twin(x, r=args[1], u1=args[2]) - 1L, sep=' ')
+    """
+    result = subprocess.run(
+        [rscript, "--vanilla", "-e", r_code, str(int(1.0 / ratio)), str(start + 1)],
+        input=stream.getvalue(), text=True, capture_output=True, timeout=30, check=False,
+    )
+    if result.returncode == 2:
+        pytest.skip("Install the pinned twinning package for live comparison")
+    result.check_returncode()
+    version, selected = result.stdout.splitlines()
+    assert version == "4.3.3 1.1"
+    expected = np.fromstring(selected, sep=" ", dtype=np.int64)
+    train, test = next(roles.SPlitSplitter(test_size=ratio, seed=seed).split(x))
+    np.testing.assert_array_equal(test, expected)
+    np.testing.assert_array_equal(train, np.setdiff1d(np.arange(rows), expected))
+
+
+def test_twinning_refuses_unrepresentable_reciprocal():
+    with pytest.raises(N4MError):
+        next(roles.SPlitSplitter(test_size=1e-310).split(np.arange(12.0).reshape(-1, 1)))
+
+
+@pytest.mark.parametrize("params", [(53, 8, 3), (28, 28, 5), (21, 53, 2)])
+@pytest.mark.parametrize("seed", [1, 17])
+def test_kmeans_representatives_with_shared_initial_centroids(params, seed):
+    rows, cols, count = params
+    rng = np.random.default_rng(374)
+    centers = rng.normal(scale=30, size=(count, cols))
+    x = centers[rng.permutation(np.arange(rows) % count)] + rng.standard_t(4, size=(rows, cols)) * 0.2
+    draws = np.random.default_rng(seed).random(count)
+    choices = [int(draws[0] * rows)]
+    for draw in draws[1:]:
+        squared = cdist(x, x[choices], metric="sqeuclidean").min(axis=1)
+        choices.append(np.searchsorted(squared.cumsum(), draw * squared.sum()))
+    assert len(np.unique(choices)) == count
+    estimator = KMeans(n_clusters=count, init=x[choices], n_init=1, algorithm="lloyd", tol=0.0, max_iter=100)
+    estimator.fit(x)
+    expected = np.unique(cdist(estimator.cluster_centers_, x, metric="sqeuclidean").argmin(axis=1))
+    train, test = next(roles.KMeans(test_size=(rows - count - 0.25) / rows, seed=seed).split(x))
+    np.testing.assert_array_equal(train, expected)
+    np.testing.assert_array_equal(test, np.setdiff1d(np.arange(rows), expected))
+
+
+@pytest.mark.parametrize("n_splits", [2, 4])
+@pytest.mark.parametrize("strategy", ["uniform", "quantile"])
+@pytest.mark.parametrize("shuffle", [False, True])
+def test_binned_group_folds_match_independent_group_allocation(n_splits, strategy, shuffle):
+    n_bins, seed = 3, 43
+    rng = np.random.default_rng(seed)
+    groups = rng.permutation(np.arange(210) % 70) * 7 - 111
+    y = rng.permutation(np.arange(groups.size) // 2).astype(float)
+    if strategy == "uniform":
+        bins = np.searchsorted(np.linspace(y.min(), y.max(), n_bins + 1)[1:-1], y, side="right")
+    else:
+        ranks = np.argsort(np.argsort(y, kind="stable"))
+        bins = ranks * n_bins // len(y)
+    first = {}
+    for group, bin_id in zip(groups, bins, strict=True):
+        first.setdefault(group, bin_id)
+    assignment = {}
+    draws = np.random.default_rng(seed)
+    for bin_id in range(n_bins):
+        members = [group for group, stratum in first.items() if stratum == bin_id]
+        if shuffle:
+            for i in range(len(members) - 1, 0, -1):
+                j = int(draws.random() * (i + 1))
+                members[i], members[j] = members[j], members[i]
+        assignment.update({group: pos % n_splits for pos, group in enumerate(members)})
+    expected = np.array([assignment[group] for group in groups])
+    splitter = roles.BinnedStratifiedGroupKFold(n_bins=n_bins, n_splits=n_splits, strategy=strategy,
+                                              shuffle=shuffle, seed=seed)
+    for i, (train, test) in enumerate(splitter.split(np.zeros((len(y), 1)), y.reshape(-1, 1), groups)):
+        np.testing.assert_array_equal(test, np.flatnonzero(expected == i))
+        np.testing.assert_array_equal(train, np.flatnonzero(expected != i))
 
 
 def _combined_distance(x, y, metric):

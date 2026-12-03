@@ -3,10 +3,8 @@
  * BinnedStratifiedGroupKFold splitter — bin y, assign each group a bin
  * label, then K-fold stratified across groups.
  *
- * The algorithm is the simplified equivalent of sklearn's
- * StratifiedGroupKFold composed with KBinsDiscretizer. The Python
- * fixture generator uses the same algorithm so the integer index outputs
- * are byte-equal across the C and Python implementations.
+ * The first sample determines each group's stratum. Groups in each stratum
+ * are assigned round-robin to folds.
  */
 
 #include "binned_strat_group_kfold.h"
@@ -38,24 +36,22 @@ void n4m_split_bsgk_state_free(n4m_split_bsgk_state_t* state) {
     free(state);
 }
 
-/* Bin assignment (uniform / quantile). Shared with KBinsStratifiedSplitter
- * but inlined locally so the two engines stay decoupled. */
-static int cmp_idx_by_val_asc;
-static const double* g_y_ref;
-static int cmp_idx_by_y_asc(const void* a, const void* b) {
-    (void)cmp_idx_by_val_asc;
-    const int64_t ia = *(const int64_t*)a;
-    const int64_t ib = *(const int64_t*)b;
-    if (g_y_ref[ia] < g_y_ref[ib]) return -1;
-    if (g_y_ref[ia] > g_y_ref[ib]) return 1;
-    if (ia < ib) return -1;
-    if (ia > ib) return 1;
-    return 0;
+typedef struct {
+    double value;
+    int64_t index;
+} ranked_response;
+
+static int compare_response(const void* a, const void* b) {
+    const ranked_response* first = (const ranked_response*)a;
+    const ranked_response* second = (const ranked_response*)b;
+    if (first->value < second->value) return -1;
+    if (first->value > second->value) return 1;
+    return (first->index > second->index) - (first->index < second->index);
 }
 
-static void bin_y_into(int32_t n_bins, int32_t strategy,
-                       const double* y, int64_t rows,
-                       int32_t* bin_of_sample) {
+static n4m_status_t bin_y_into(int32_t n_bins, int32_t strategy,
+                             const double* y, int64_t rows,
+                             int32_t* bin_of_sample) {
     if (strategy == N4M_SPLIT_KBINS_UNIFORM) {
         double ymin = y[0], ymax = y[0];
         for (int64_t i = 1; i < rows; ++i) {
@@ -65,7 +61,7 @@ static void bin_y_into(int32_t n_bins, int32_t strategy,
         const double span = ymax - ymin;
         if (span <= 0.0) {
             for (int64_t i = 0; i < rows; ++i) bin_of_sample[i] = 0;
-            return;
+            return N4M_OK;
         }
         const double inv_w = (double)n_bins / span;
         for (int64_t i = 0; i < rows; ++i) {
@@ -74,23 +70,22 @@ static void bin_y_into(int32_t n_bins, int32_t strategy,
             if (b >= n_bins) b = n_bins - 1;
             bin_of_sample[i] = b;
         }
-        return;
+        return N4M_OK;
     }
-    /* Quantile. */
-    int64_t* order = (int64_t*)malloc((size_t)rows * sizeof(int64_t));
-    if (order == NULL) {
-        for (int64_t i = 0; i < rows; ++i) bin_of_sample[i] = 0;
-        return;
+    ranked_response* order = (ranked_response*)malloc((size_t)rows * sizeof(*order));
+    if (order == NULL) return N4M_ERR_OUT_OF_MEMORY;
+    for (int64_t i = 0; i < rows; ++i) {
+        order[i].value = y[i];
+        order[i].index = i;
     }
-    for (int64_t i = 0; i < rows; ++i) order[i] = i;
-    g_y_ref = y;
-    qsort(order, (size_t)rows, sizeof(int64_t), cmp_idx_by_y_asc);
+    qsort(order, (size_t)rows, sizeof(*order), compare_response);
     for (int64_t pos = 0; pos < rows; ++pos) {
         int32_t b = (int32_t)((pos * (int64_t)n_bins) / rows);
         if (b >= n_bins) b = n_bins - 1;
-        bin_of_sample[order[pos]] = b;
+        bin_of_sample[order[pos].index] = b;
     }
     free(order);
+    return N4M_OK;
 }
 
 /* Fisher-Yates on int64_t. Same draws as kbins_stratified. */
@@ -143,7 +138,11 @@ n4m_status_t n4m_split_bsgk_assign(const n4m_split_bsgk_state_t* state,
         return N4M_ERR_INVALID_ARGUMENT;
     }
 
-    bin_y_into(B, state->strategy, y, rows, bin_of_sample);
+    const n4m_status_t status = bin_y_into(B, state->strategy, y, rows, bin_of_sample);
+    if (status != N4M_OK) {
+        free(sample_to_group); free(unique_groups); free(bin_of_sample);
+        return status;
+    }
 
     /* Group bin label = bin of the group's first sample (deterministic). */
     int32_t* group_bin = (int32_t*)malloc((size_t)n_groups * sizeof(int32_t));

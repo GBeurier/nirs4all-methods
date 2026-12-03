@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "sklearn_lloyd_shared_initialization_v1"
+      operation: "split"
+      kind: "independent_reference"
+      reference: "Python scikit-learn 1.4.2 KMeans with explicit starting centers and one Lloyd fit. SciPy 1.11.4 computes squared Euclidean distances."
+      scenario: "Three shapes and cluster counts, two PCG64 seeds, planted clusters with heavy-tailed within-cluster noise. Identical weighted initial centers are supplied to Lloyd in both implementations."
+      output: "Same observed representative for every centroid, same sorted training set and exact test complement."
+      metric: "Exact equality of integer index arrays."
+      test: "bindings/python/tests/test_catalog_splitter_references.py:test_kmeans_representatives_with_shared_initial_centroids"
 bench:
   bench_id: "splitters.kmeans"
   registry_entry: null
@@ -29,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "PCG64-seeded representative split. Qualification replays the initial centers and independently checks the Lloyd fit."
 c_surface:
   - "n4m_model_selection_kmeans_create"
   - "n4m_model_selection_kmeans_destroy"

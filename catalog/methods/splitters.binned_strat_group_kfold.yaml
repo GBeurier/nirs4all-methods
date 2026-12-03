@@ -23,6 +23,18 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "binned_group_assignment_v1"
+      operation: "split"
+      kind: "analytic_original"
+      reference: "Independent NumPy 1.26.4 group-allocation witness using rank bins or uniform edges and seeded PCG64 permutations."
+      scenario: "210 rows and 70 interleaved nonconsecutive groups, repeated targets, two and four folds, quantile and uniform bins, shuffled and stable allocation."
+      output: "Each fold contains the complete assigned groups and their exact ascending row IDs. The complement includes all other groups."
+      metric: "Exact equality of integer index arrays for every fold."
+      test: "bindings/python/tests/test_catalog_splitter_references.py:test_binned_group_folds_match_independent_group_allocation"
+  qualification:
+    category: "original"
+    reason: "The method combines a first-row group label with separate round-robin group assignment per stratum. Scikit-learn StratifiedGroupKFold balances whole-group class counts with a different allocation objective."
 bench:
   bench_id: "splitters.binned_strat_group_kfold"
   registry_entry: null
@@ -30,7 +42,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "First-sample group stratification and round-robin assignment within each bin."
 c_surface:
   - "n4m_model_selection_binned_strat_group_kfold_create"
   - "n4m_model_selection_binned_strat_group_kfold_destroy"

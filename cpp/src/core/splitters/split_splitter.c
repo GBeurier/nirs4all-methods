@@ -40,10 +40,11 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
     if (!(state->test_size > 0.0) || !(state->test_size < 1.0)) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    const int64_t r = (int64_t)(1.0 / state->test_size);
-    if (r < 2 || r > rows / 2) {
+    const double ratio = floor(1.0 / state->test_size);
+    if (ratio < 2.0 || ratio > (double)(rows / 2)) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
+    const int64_t r = (int64_t)ratio;
 
     /* Step 1: preprocess X — drop constant columns, z-score (population). */
     char* keep_col = (char*)malloc((size_t)cols * sizeof(char));
@@ -108,9 +109,12 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
     char*    active   = (char*)malloc((size_t)rows * sizeof(char));
     double*  sq_dists = (double*)malloc((size_t)rows * sizeof(double));
     int64_t* active_list = (int64_t*)malloc((size_t)rows * sizeof(int64_t));
+    int64_t* nearest = (int64_t*)malloc((size_t)r * sizeof(int64_t));
+    double* near_d = (double*)malloc((size_t)r * sizeof(double));
     if (twin_idx == NULL || active == NULL || sq_dists == NULL ||
-        active_list == NULL) {
+        active_list == NULL || nearest == NULL || near_d == NULL) {
         free(Xz); free(twin_idx); free(active); free(sq_dists); free(active_list);
+        free(nearest); free(near_d);
         return N4M_ERR_OUT_OF_MEMORY;
     }
     memset(active, 1, (size_t)rows);
@@ -140,13 +144,6 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
          * on (sq_dist, active_index). */
         /* Partial selection: find r smallest sq_dists. We do an O(r * alen)
          * scan via a small heap kept as a sorted array of size r. */
-        int64_t* nearest = (int64_t*)malloc((size_t)r * sizeof(int64_t));
-        double*  near_d  = (double*)malloc((size_t)r * sizeof(double));
-        if (nearest == NULL || near_d == NULL) {
-            free(nearest); free(near_d);
-            free(Xz); free(twin_idx); free(active); free(sq_dists); free(active_list);
-            return N4M_ERR_OUT_OF_MEMORY;
-        }
         for (int64_t k = 0; k < r; ++k) {
             nearest[k] = active_list[k];
             near_d[k]  = sq_dists[k];
@@ -198,7 +195,6 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
         for (int64_t k = 0; k < r; ++k) active[nearest[k]] = 0;
         n_active -= r;
         const int64_t farthest = nearest[r - 1];
-        free(nearest); free(near_d);
 
         /* Pick next current = nearest active to `farthest`. */
         if (n_active > 0) {
@@ -220,6 +216,7 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
             current = best_j;
         }
     }
+    free(nearest); free(near_d);
     /* Handle remainder: when N not divisible by r, append current. */
     if (count < n_twin) {
         twin_idx[count++] = current;

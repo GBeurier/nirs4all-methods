@@ -1257,7 +1257,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "`StratifiedGroupKFold`, but the native source explicitly documents a different assignment algorithm."
         ),
         "principle": (
-            "Bin continuous y by uniform or quantile edges. Label each group using the bin of its first encountered sample; "
+            "Bin continuous y by uniform edges or equal-frequency stable ranks. Label each group using the bin of its first encountered sample; "
             "within each bin, optionally PCG64-shuffle groups and assign them round-robin to `n_splits`. Expand group fold "
             "labels to samples, guaranteeing group integrity."
         ),
@@ -1299,11 +1299,12 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "provenance": _SRC + "cpp/src/core/splitters/systematic_circular.h",
     },
     "split_split_splitter": {
-        "title": "SPlit sequential data-twinning split",
+        "title": "Sequential data-twinning split",
         "paper": (
-            f"Joseph & Vakayil (2021/2022), *SPlit: An Optimal Method for Data Splitting*, Technometrics 64, "
-            f"166–176, DOI 10.1080/00401706.2021.1921037 ({_SPLIT}). The shipped routine is the paper-inspired "
-            "sequential nearest-neighbor algorithm documented in source."
+            "Vakayil & Joseph (2022), *Data Twinning*. The external reference is "
+            "[R twinning::twin](https://cran.r-project.org/web/packages/twinning/refman/twinning.html) with the same "
+            "starting row. The earlier support-points split was published separately as "
+            f"[SPlit]({_SPLIT})."
         ),
         "principle": (
             "Drop constant columns and z-score the rest. Let $r=\\lfloor1/test\\_size\\rfloor$ and choose a seeded start. "
@@ -1313,9 +1314,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "use_cases": "Producing model-independent train/test twins intended to have similar multivariate distributions.",
         "limitations": (
-            "The class name is `SPlitSplitter`/role alias `DataTwinning`, but the native algorithm implements the SPlit-style "
-            "sequential routine, not the later full Twinning package. The reciprocal conversion means arbitrary "
-            "`test_size` values are quantized through integer r; seed changes the start."
+            "The Python names are `SPlitSplitter` and `DataTwinning`. The reciprocal conversion quantizes "
+            "`test_size` through integer r. The seed determines the starting row. The R parity protocol covers distinct "
+            "rows across several distributions and geometries, including a final partial group."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.DataTwinning`; binding class `SPlitSplitter`; ABI 2 family "
