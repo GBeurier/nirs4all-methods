@@ -52,9 +52,11 @@ node benchmarks/cross_binding/run_pipeline_qualification.mjs \
   --method models.pls.pls_regression --scenario tall-synthetic > measured-runs.json
 ```
 
-The R driver qualifies SIMPLS through the R SDK's local-controller path. Its
+The R driver qualifies SIMPLS and PCR through the R SDK's local-controller path. Its
 recipe declares `language: R` and `preprocessing: legacy`. It chains an input
-node and `nirs4all_snv` into either `nirs4all_pls` or `pls::plsr`. The learner
+node and `nirs4all_snv` into a Methods learner or an independent R learner.
+SIMPLS pairs `nirs4all_pls(algo = "pls_simpls")` with `pls::plsr(method = "simpls")`.
+PCR pairs `nirs4all_pls(algo = "pcr_svd")` with `pls::pcr(method = "svdpc")`. The learner
 node declares its library, installed version and complete parameters.
 Install the R SDK and the pinned `n4m`, `pls` and `jsonlite` packages before
 running it. The same command refits a saved R recipe when the plan has one
@@ -65,6 +67,28 @@ Rscript benchmarks/cross_binding/run_pipeline_qualification.R \
   planned-r-recipes.json input.json models.pls.pls_regression tall-synthetic \
   > measured-r-runs.json
 ```
+
+The Linux cohort runner generates tall normal, wide heavy-tailed and nearly
+square bounded datasets, with ranks 3, 4 and 1 and explicit SNV and feature
+scaling settings. Supply the nirs4all R 0.7.5 source snapshot, R 4.3.3, the
+n4m 1.6.0 binding linked to Methods ABI 2.25.0, pls 2.8-5 and the installed
+Core SDK module. Set `R_LIBS` to the linked package library.
+
+```sh
+python benchmarks/cross_binding/run_r_prediction_qualification.py \
+  --rscript "$RSCRIPT" --r-sdk-source "$R_SDK_SOURCE" \
+  --r-sdk-revision "$R_SDK_BASE_REVISION" --native-library "$METHODS_SO_2" \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --node "$NODE" --out /tmp/qualification-r
+```
+
+Each case records two SDK pipeline runs and two direct R package runs at
+absolute tolerance `1e-8`. Core writes and verifies an evidence archive for
+each SDK alternative. A fresh R process refits every archive's saved recipe
+on its saved calibration partition and compares predictions on the saved
+held-out partition in sample order. Read-back and replay require exact
+prediction equality. This profile covers local R pipeline execution and
+from-scratch refitting. Its archives contain evidence records rather than
+portable fitted models or R DAG entrypoints.
 
 Collect the results with Node.js and the Core SDK module for the selected
 test cohort. Core verifies the archived members on read-back. The index
