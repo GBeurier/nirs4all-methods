@@ -24,8 +24,8 @@ parity:
   profiles:
     - id: "direct_set_overlap_v1"
       operation: "compare_partitions"
-      kind: "analytic_witness"
-      reference: "Python finite-set intersection and union of sample indices, without using the native contingency output."
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 jaccard_score on the membership indicators for each nonempty union. Empty unions have an undefined score. Exact counts are computed from sets."
       scenario: "Six elements, three bins on each side including empty bins, and multiple negative unassigned labels. Mutate one label to the first invalid nonnegative bin."
       output: "Exact intersection counts and margins, Jaccard per cell and NaN for two empty bins; INVALID_ARGUMENT outside declared bins."
       metric: "Exact integer counts, exact division values including NaN slots and refusal status."

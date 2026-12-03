@@ -11,7 +11,13 @@ from n4m._types import Dtype, MatrixView, Status
 from numpy.testing import assert_allclose, assert_array_equal
 from scipy.optimize import linear_sum_assignment
 from scipy.stats import pearsonr, spearmanr
-from sklearn.metrics import adjusted_rand_score
+from sklearn.metrics import (
+    adjusted_rand_score,
+    jaccard_score,
+    mean_absolute_error,
+    mean_squared_error,
+    r2_score,
+)
 
 
 def doubles(array):
@@ -53,7 +59,8 @@ def test_cluster_jaccard_matches_set_overlap_with_empty_and_unassigned_labels():
     expected = np.array(
         [
             [
-                len(left & right) / len(left | right) if left | right else np.nan
+                jaccard_score(np.isin(np.arange(len(a)), list(left)), np.isin(np.arange(len(a)), list(right)))
+                if left | right else np.nan
                 for right in sets[1]
             ]
             for left in sets[0]
@@ -86,6 +93,42 @@ def test_cluster_jaccard_matches_set_overlap_with_empty_and_unassigned_labels():
         assert_allclose(scores, expected, rtol=0, atol=0)
         a[0] = 3
         assert call(*args) == Status.ERR_INVALID_ARGUMENT
+
+
+@pytest.mark.parametrize("shape", [(72, 5), (21, 21), (11, 48)])
+@pytest.mark.parametrize("scale", [1e-12, 1.0, 1e12])
+def test_group_means_against_numpy_by_group(shape, scale):
+    rng = np.random.default_rng(413)
+    x = scale * (rng.standard_t(4, size=shape) + 2.0)
+    groups = rng.permutation(np.arange(len(x), dtype=np.int64) % 4)
+    expected = np.stack([x[groups == g].mean(axis=0) for g in range(4)])
+    result = np.empty_like(expected)
+    counts = np.empty(4, dtype=np.int64)
+    n, p = shape
+    view = MatrixView(x.ctypes.data, n, p, p, 1, Dtype.F64, 0)
+    with Context() as context:
+        status = lib.n4m_stats_group_means(context.handle, ct.byref(view), integers(groups),
+                                           len(counts), doubles(result), integers(counts))
+    assert status == Status.OK
+    assert_array_equal(counts, np.bincount(groups))
+    assert_allclose(result, expected, rtol=2e-13, atol=8e-15 * scale)
+
+
+@pytest.mark.parametrize("count", [3, 64, 257])
+@pytest.mark.parametrize("scale", [1e-12, 1.0, 1e12])
+def test_regression_scores_against_sklearn(count, scale):
+    rng = np.random.default_rng(1258)
+    actual = scale * (2.5 + rng.uniform(-0.75, 0.75, size=count))
+    forecast = actual + scale * 0.05 * rng.normal(size=count)
+    expected = [np.sqrt(mean_squared_error(actual, forecast)), mean_absolute_error(actual, forecast),
+                r2_score(actual, forecast, force_finite=False)]
+    result = np.empty(4)
+    with Context() as context:
+        status = lib.n4m_stats_regression_scores(context.handle, doubles(actual), doubles(forecast),
+                                                  count, doubles(result))
+    assert status == Status.OK
+    assert result[3] == 0
+    assert_allclose(result[:3], expected, rtol=2e-13, atol=0.)
 
 
 @pytest.mark.parametrize("maximize", [False, True])

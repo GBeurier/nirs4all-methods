@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_numeric_grid_v1"
+      operation: "score"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 mean_squared_error, mean_absolute_error and r2_score(force_finite=False)."
+      scenario: "Paired continuous vectors of lengths 3, 64 and 257 at magnitude factors 1e-12, 1 and 1e12."
+      output: "RMSE, MAE and R² with the ordinary R² exponent equal to zero."
+      metric: "Relative tolerance 2e-13, no absolute tolerance, and exact exponent."
+      test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_regression_scores_against_sklearn"
 bench:
   bench_id: "diagnostics.regression_scores"
   registry_entry: null

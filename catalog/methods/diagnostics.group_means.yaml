@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "independent_numeric_grid_v1"
+      operation: "summarize"
+      kind: "independent_reference"
+      reference: "NumPy 1.26.4 ndarray.mean on rows selected independently for each group. Counts come from numpy.bincount."
+      scenario: "Tall, square and wide matrices with shuffled group membership, shifted Student-t measurements and magnitude factors 1e-12, 1 and 1e12."
+      output: "Ordered group means and exact integer counts."
+      metric: "Relative tolerance 2e-13 and absolute tolerance 8e-15 times the magnitude factor; exact counts."
+      test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_group_means_against_numpy_by_group"
 bench:
   bench_id: "diagnostics.group_means"
   registry_entry: null
