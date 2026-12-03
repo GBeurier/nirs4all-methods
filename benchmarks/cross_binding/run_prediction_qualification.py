@@ -14,6 +14,7 @@ import warnings
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from contextlib import redirect_stdout
+from contextvars import ContextVar
 from dataclasses import replace
 from functools import cache
 from importlib.metadata import version
@@ -44,6 +45,9 @@ from benchmarks.cross_binding.qualification_scenarios import (
     Scenario,
     generate,
 )
+from benchmarks.cross_binding.qualify_model_observations import (
+    cases as model_observation_cases,
+)
 from benchmarks.cross_binding.qualify_predict import CATALOG_IDS, REFERENCE_TOLERANCE
 from benchmarks.cross_binding.qualify_registry_predictions import (
     transfer_and_specialized_cases,
@@ -62,6 +66,7 @@ from benchmarks.parity_timing.registry import (
     RidgePlsSklearnReference,
     RosaNumPyReference,
     SparseSimplsRReference,
+    WeightedPlsSklearnReference,
     _BoostingPlsRReference,
     _CpplsRReference,
     _EcrLibPlsReference,
@@ -71,6 +76,7 @@ from benchmarks.parity_timing.registry import (
     _MirPlsRReference,
     _OplsRoplsReference,
     _PlsRglmReference,
+    _RobustPlsChemometricsReference,
 )
 
 EXTENDED_MODELS = {
@@ -263,6 +269,33 @@ ADDITIONAL_MODELS = {
     },
 }
 
+_WEIGHT_RECEIPTS: ContextVar[list[tuple[float, ...]] | None] = ContextVar(
+    "weight_receipts", default=None
+)
+WEIGHT_POLICY = {
+    "mode": "equal_sample_influence",
+    "strict_weight_support": True,
+    "allowed_fallbacks": [],
+}
+ADDITIONAL_MODELS.update(
+    {
+        "weighted_pls": {
+            "id": "models.regularized.weighted_pls",
+            "binding": "WeightedPLS",
+            "reference": "sklearn_reference.WeightedPLS",
+            "reference_label": "sklearn PLSRegression on the square-root-weighted design",
+            "settings": ({}, {}),
+        },
+        "robust_pls": {
+            "id": "models.regularized.robust_pls",
+            "binding": "RobustPLS",
+            "reference": "r_reference.RobustPLS",
+            "reference_label": "chemometrics::prm",
+            "settings": ({}, {}, {}),
+        },
+    }
+)
+
 R_LATENT_PACKAGES = {
     "r_reference.CPPLS": "pls",
     "r_reference.SparseSIMPLS": "spls",
@@ -275,6 +308,7 @@ R_LATENT_PACKAGES = {
     "r_reference.PLSGLM": "plsRglm",
     "r_reference.FusedSparsePLS": "pls",
     "r_reference.GroupSparsePLS": "pls",
+    "r_reference.RobustPLS": "chemometrics",
 }
 
 MATCHED_MODELS = (
@@ -321,7 +355,7 @@ SDK_SCENARIOS = (
             ),
         )
         for method in MATCHED_MODELS
-        if method != "pls_glm"
+        if method not in {"pls_glm", "robust_pls"}
         for shape, rows, features, distribution, seed in (
             ("tall", 72, 12, "normal", 7001),
             ("wide", 48, 64, "student_t", 7007),
@@ -341,6 +375,20 @@ SDK_SCENARIOS = (
         )
         for case in transfer_and_specialized_cases()
         if case.method == "models.heads.pls_glm"
+    ),
+    *(
+        Scenario(
+            f"robust-pls-outliers-seed{case.seed}-v1",
+            "robust_pls",
+            *case.inputs["X"].shape,
+            1,
+            case.parameters["n_components"],
+            "contaminated_normal",
+            case.seed,
+            profiles=("additional-models",),
+        )
+        for case in model_observation_cases()
+        if case.method == "models.regularized.robust_pls"
     ),
 )
 
@@ -387,6 +435,11 @@ def prediction_recipes(
                 index // (features // 4) for index in range(features)
             ]
             binding["params"] = dict(params)
+        if method == "weighted_pls":
+            template["fit_influence"] = WEIGHT_POLICY
+            binding["params"].update(scale_x=False, scale_y=False)
+        if method == "robust_pls":
+            binding["params"].update(huber_k=4.0, max_irls_iter=30)
         if method == "ridge_pls":
             binding["params"].update(scale_x=False, scale_y=False)
         if method == "opls":
@@ -461,7 +514,7 @@ class LatentReference(RegressorMixin, BaseEstimator):
         self.symbol = symbol
         self.parameters = parameters
 
-    def fit(self, X, y):
+    def fit(self, X, y, *, sample_weight=None):
         if self.symbol == "sklearn_reference.FinalWindowPLS":
             size = self.parameters["window_size"]
             if size > len(X):
@@ -489,6 +542,8 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 "numpy_reference.NPLS": NPlsNumPyReference,
                 "octave_reference.ECR": _EcrLibPlsReference,
                 "r_reference.PLSGLM": _PlsRglmReference,
+                "r_reference.RobustPLS": _RobustPlsChemometricsReference,
+                "sklearn_reference.WeightedPLS": WeightedPlsSklearnReference,
                 "r_reference.FusedSparsePLS": _FusedPlsRReference,
                 "r_reference.GroupSparsePLS": _GroupShrinkPlsRReference,
                 "sklearn_reference.RidgePLS": RidgePlsSklearnReference,
@@ -503,6 +558,12 @@ class LatentReference(RegressorMixin, BaseEstimator):
             fit_inputs = {}
             if self.symbol == "r_reference.PLSGLM":
                 parameters["poisson"] = parameters.pop("family") == "poisson"
+            if self.symbol == "sklearn_reference.WeightedPLS":
+                if sample_weight is None:
+                    raise ValueError(
+                        "The weighted reference requires SDK-projected row weights"
+                    )
+                fit_inputs["sample_weights"] = sample_weight
             if self.symbol == "r_reference.GroupSparsePLS":
                 fit_inputs["group_assignment"] = parameters.pop("feature_groups")
             self.estimator_ = factory(**parameters)
@@ -559,6 +620,8 @@ def sdk_model(step: dict):
         "n4m.roles.PLSGLM": roles.PLSGLM,
         "n4m.roles.FusedSparsePLS": roles.FusedSparsePLS,
         "n4m.roles.GroupSparsePLS": roles.GroupSparsePLS,
+        "n4m.roles.WeightedPLS": roles.WeightedPLS,
+        "n4m.roles.RobustPLS": roles.RobustPLS,
     }[operator]
     return model(
         **{
@@ -576,8 +639,13 @@ class Float64Regressor(RegressorMixin, BaseEstimator):
         self.estimator = estimator
         self.fit_inputs = fit_inputs
 
-    def fit(self, X, y):
-        fit_inputs = self.fit_inputs or {}
+    def fit(self, X, y, *, sample_weight=None):
+        fit_inputs = dict(self.fit_inputs or {})
+        if sample_weight is not None:
+            fit_inputs["sample_weight"] = sample_weight
+            receipts = _WEIGHT_RECEIPTS.get()
+            if receipts is not None:
+                receipts.append(tuple(np.asarray(sample_weight, dtype=float)))
         self.estimator_ = clone(self.estimator).fit(
             np.asarray(X, dtype=np.float64),
             np.asarray(y, dtype=np.float64),
@@ -606,7 +674,13 @@ def sdk_predictions(
         values = np.asarray(block["x"], dtype=np.float32)
         data.add_samples(values, indexes={"partition": partition})
         data.add_targets(np.asarray(block["y"]))
-        data.add_metadata(np.asarray(block["sample_ids"])[:, None], ["sample_id"])
+        metadata = {"sample_id": block["sample_ids"]}
+        if recipe.get("fit_influence"):
+            metadata.update(
+                physical_sample_id=block["physical_sample_ids"],
+                representation=["observation"] * len(block["sample_ids"]),
+            )
+        data.add_metadata(np.column_stack(list(metadata.values())), list(metadata))
         sample_ids.extend(block["sample_ids"])
         stored = data.x({"partition": partition})
         if stored.dtype != values.dtype or not np.array_equal(stored, values):
@@ -623,6 +697,9 @@ def sdk_predictions(
         for key in ("blocks", "feature_groups")
         if learner["operator"].startswith("n4m.roles.") and key in learner["params"]
     }
+    model_config = {"model": Float64Regressor(model_factory(learner), fit_inputs)}
+    if recipe.get("fit_influence"):
+        model_config["fit_influence"] = recipe["fit_influence"]
     with (
         TemporaryDirectory() as work,
         warnings.catch_warnings(record=True) as caught,
@@ -630,19 +707,21 @@ def sdk_predictions(
     ):
         warnings.simplefilter("always")
         started = perf_counter()
-        result = nirs4all.run(
-            [
-                KFold(**folds["params"]),
-                {"model": Float64Regressor(model_factory(learner), fit_inputs)},
-            ],
-            data,
-            engine=recipe["engine"],
-            workspace_path=work,
-            save_artifacts=False,
-            save_charts=False,
-            refit=True,
-            verbose=0,
-        )
+        weights = [] if recipe.get("fit_influence") else None
+        token = _WEIGHT_RECEIPTS.set(weights)
+        try:
+            result = nirs4all.run(
+                [KFold(**folds["params"]), model_config],
+                data,
+                engine=recipe["engine"],
+                workspace_path=work,
+                save_artifacts=False,
+                save_charts=False,
+                refit=True,
+                verbose=0,
+            )
+        finally:
+            _WEIGHT_RECEIPTS.reset(token)
         elapsed_ms = (perf_counter() - started) * 1000
         records = result.predictions.filter_predictions(
             partition="test", fold_id="final"
@@ -661,6 +740,20 @@ def sdk_predictions(
             f"{case}: expected one full-calibration refit from the requested SDK route"
         )
     record = records[0]
+    if weights is not None:
+        fit_ids = inputs["fit"]["physical_sample_ids"]
+        expected = []
+        for subset in (
+            fit_ids[: len(fit_ids) // 2],
+            fit_ids[len(fit_ids) // 2 :],
+            fit_ids,
+        ):
+            counts = Counter(subset)
+            expected.append(tuple(1.0 / counts[key] for key in subset))
+        if Counter(weights) != Counter(expected):
+            raise ValueError(
+                f"{case}: observed fit weights differ from the recorded physical sample groups"
+            )
     indices = record["sample_indices"]
     expected_ids = inputs["evaluate"]["sample_ids"]
     if (
@@ -717,8 +810,31 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
             "y_train": case.target,
             "y_eval": response,
         }
+    elif scenario.method == "robust_pls":
+        case = next(
+            case
+            for case in model_observation_cases()
+            if case.method == METHOD_IDS[scenario.method] and case.seed == scenario.seed
+        )
+        x, y, query = (case.inputs[key] for key in ("X", "y", "X_eval"))
+        rng = np.random.default_rng(scenario.seed + 11)
+        response = (
+            0.7 * query[:, 0]
+            - 1.1 * query[:, 1]
+            + query[:, 3]
+            + 0.3 * rng.normal(size=len(query))
+        )[:, None]
+        arrays = {"x_train": x, "x_eval": query, "y_train": y, "y_eval": response}
     else:
         arrays = generate(scenario)
+    if scenario.method == "weighted_pls":
+        n = scenario.train_rows
+        even, odd = np.arange(n // 4), np.arange(n // 4, n // 2)
+        order = np.column_stack((even, odd)).ravel()
+        rows = np.repeat(order, np.tile((2, 6), len(even)))
+        pair_signs = np.tile((1, -1), len(rows) // 2)[:, None]
+        arrays["x_train"] = arrays["x_train"][rows] * pair_signs
+        arrays["y_train"] = arrays["y_train"][rows] * pair_signs
     inputs = {
         role: {
             "x": arrays[f"x_{suffix}"].astype(np.float32).tolist(),
@@ -731,6 +847,11 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
         }
         for role, suffix in (("fit", "train"), ("evaluate", "eval"))
     }
+    if scenario.method == "weighted_pls":
+        inputs["fit"]["physical_sample_ids"] = [
+            f"{scenario.id}-sample-{i}" for i in rows
+        ]
+        inputs["evaluate"]["physical_sample_ids"] = inputs["evaluate"]["sample_ids"]
     runs = []
     for route in prediction_recipes(
         scenario.method, scenario.components, scenario.features, scenario.distribution
@@ -906,7 +1027,11 @@ def preview_index(by_method: dict, runtime: dict) -> dict:
                     },
                     "libraries": [],
                     "variants": [],
-                    "basisNote": "Both Python SDK recipes refit on the same calibration rows using binary64 estimator arithmetic. The difference covers all held-out outputs.",
+                    "basisNote": (
+                        "The SDK resolves nonuniform weights from shared physical sample IDs for each calibration fold and the final refit. Both estimators receive the exact weights."
+                        if binding["recipe"].get("fit_influence")
+                        else "Both Python SDK recipes refit on the same calibration rows using binary64 estimator arithmetic. The difference covers all held-out outputs."
+                    ),
                 }
             )
             archives.append(
