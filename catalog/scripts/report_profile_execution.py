@@ -209,6 +209,11 @@ def main() -> int:
     parser.add_argument("--evidence-dir", type=Path, required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit with an error if the catalog is incomplete, after writing the report.",
+    )
     args = parser.parse_args()
     data = report(
         json.loads(args.crosswalk.read_bytes()), args.evidence_dir, args.revision
@@ -218,9 +223,11 @@ def main() -> int:
         json.dumps(data, sort_keys=True, indent=2) + "\n", encoding="utf-8"
     )
     print(f"{data['catalog_method_count']} catalog methods: {data['status']}")
+    for status, count in sorted(data["validation_summary"]["by_status"].items()):
+        print(f"{status}: {count}")
     for kind, counts in sorted(data["by_declaration_kind"].items()):
         print(f"{kind}: {counts}")
-    return 0
+    return int(args.strict and data["status"] != "qualified")
 
 
 if __name__ == "__main__":

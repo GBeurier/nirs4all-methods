@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 from urllib.parse import urlparse
@@ -65,6 +69,14 @@ class ReleasePreflightTest(unittest.TestCase):
             ["catalog-validate.yml: in_progress (https://example.invalid/runs/0)"],
         )
 
+    def test_release_requires_qualification_after_the_diagnostic_sweep(self) -> None:
+        run = self.runs["nightly-parity.yml"][0]
+        self.jobs[run["id"]][1]["conclusion"] = "failure"
+        self.assertEqual(
+            failures_for("test/repo", SHA, self.api),
+            ["nightly-parity.yml / release-evidence-check: failure"],
+        )
+
     def test_manual_runs_on_stable_tags_cannot_upload_release_assets(self) -> None:
         workflows = Path(__file__).resolve().parents[2] / ".github" / "workflows"
         tag_guard = (
@@ -102,6 +114,93 @@ class ReleasePreflightTest(unittest.TestCase):
             "(github.event_name == 'workflow_dispatch' "
             "&& inputs.publish_release_asset))",
         )
+
+
+class CatalogQualificationTest(unittest.TestCase):
+    def test_strict_report_requires_catalog_qualification_and_preserves_partial_data(
+        self,
+    ) -> None:
+        script = (
+            Path(__file__).resolve().parents[1] / "scripts/report_profile_execution.py"
+        )
+        method = "example.model"
+        witness = {
+            "catalog_id": method,
+            "operation": "fit_predict",
+            "method": "example",
+            "canonical_reference": "donor",
+            "operands": {"donor": {"output": {"sha256": "2" * 64}}},
+            "status": "pass",
+        }
+        crosswalk = {
+            "methods": {
+                method: {
+                    "family": "examples",
+                    "evidence": {
+                        "kind": "registry",
+                        "registry_ids": ["example"],
+                        "profiles": [],
+                        "remaining": [],
+                    },
+                }
+            }
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inputs = root / "crosswalk.json"
+            inputs.write_text(json.dumps(crosswalk), encoding="utf-8")
+            (root / "coverage-v1.json").write_text(
+                json.dumps({"release_sha": SHA, "qualified_methods": [method]}),
+                encoding="utf-8",
+            )
+            output = root / "catalog-execution-v1.json"
+            command = [
+                sys.executable,
+                str(script),
+                "--crosswalk",
+                str(inputs),
+                "--evidence-dir",
+                directory,
+                "--revision",
+                SHA,
+                "--output",
+                str(output),
+            ]
+            receipt = {"release_sha": SHA, "source_dirty": False, "cells": []}
+            for name in (
+                "predict-evidence-v1.json",
+                "family-evidence-v1.json",
+                "registry-evidence-v1.json",
+                "compute-variants-evidence-v1.json",
+            ):
+                (root / name).write_text(json.dumps(receipt), encoding="utf-8")
+
+            diagnostic = subprocess.run(command, capture_output=True, check=False)
+            self.assertEqual(diagnostic.returncode, 0, diagnostic.stderr)
+            partial = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(partial["status"], "incomplete")
+            row = partial["methods"][method]
+            self.assertTrue(row["release_gate_accepted_method"])
+            self.assertEqual(row["validation"]["status"], "pending")
+
+            output.unlink()
+            strict = subprocess.run(
+                [*command, "--strict"], capture_output=True, check=False
+            )
+            self.assertEqual(strict.returncode, 1, strict.stderr)
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8")), partial)
+
+            receipt["cells"] = [witness]
+            (root / "registry-evidence-v1.json").write_text(
+                json.dumps(receipt), encoding="utf-8"
+            )
+            strict = subprocess.run(
+                [*command, "--strict"], capture_output=True, check=False
+            )
+            self.assertEqual(strict.returncode, 0, strict.stderr)
+            self.assertEqual(
+                json.loads(output.read_text(encoding="utf-8"))["status"], "qualified"
+            )
 
 
 if __name__ == "__main__":

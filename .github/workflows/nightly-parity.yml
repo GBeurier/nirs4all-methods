@@ -187,12 +187,13 @@ jobs:
           python catalog/scripts/render_profile_crosswalk.py --output /tmp/qualification-crosswalk.json
           python -m benchmarks.cross_binding.verify_release_evidence /tmp/qualification-evidence \
             --crosswalk /tmp/qualification-crosswalk.json --revision "$GITHUB_SHA"
-      - name: Join catalog declarations with gate results
+      - name: Require qualified catalog validation
         if: always()
         run: |
           python catalog/scripts/report_profile_execution.py \
             --crosswalk /tmp/qualification-crosswalk.json --evidence-dir /tmp/qualification-evidence \
-            --revision "$GITHUB_SHA" --output /tmp/qualification-evidence/catalog-execution-v1.json
+            --revision "$GITHUB_SHA" --output /tmp/qualification-evidence/catalog-execution-v1.json \
+            --strict
       - name: Upload qualification coverage report
         if: always()
         uses: actions/upload-artifact@v7.0.1
