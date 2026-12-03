@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from benchmarks.parity_timing.reference_identity import independent_implementation
+
 REQUIRED_FAILURES = {
     "comparison_missing",
     "divergence",
@@ -24,6 +32,7 @@ def reviewed_replay_id(link: dict, row: dict) -> str | None:
     review = link.get("review")
     if (
         review
+        and independent_implementation(review)
         and row.get("source_kind") == "frozen_replay"
         and row.get("reference") == review
         and row.get("scenario_ids") == link["scenario_ids"]

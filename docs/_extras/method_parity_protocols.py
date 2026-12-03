@@ -4,6 +4,8 @@ from collections import Counter, defaultdict
 from html import escape
 from urllib.parse import quote
 
+from comparison_families import scientific_reference
+
 # Evidence producers used by the documentation workflow.
 PROTOCOLS = {
     "predict": (
@@ -110,9 +112,12 @@ def _case(cell, revision, dirty):
             if "versions" in operand:
                 identity["recorded environment"] = operand["versions"]
             parts.append(_field(f"Comparison basis · {key}", identity))
+    reference_label = "Reference information"
+    if cell.get("source_kind") == "frozen_replay" and not scientific_reference(cell):
+        reference_label = "Regression fixture provenance"
     parts.extend(
         (
-            _field("Reference information", cell.get("reference")),
+            _field(reference_label, cell.get("reference")),
             _field("Acceptance criterion", cell.get("metric")),
         )
     )

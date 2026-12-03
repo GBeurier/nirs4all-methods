@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from catalog_loader import REPO
+from validation_status import independent_implementation
 
 CPP_TESTS = Path("cpp/tests")
 PYTHON_TESTS = Path("bindings/python/tests")
@@ -107,7 +108,7 @@ def discovered_frozen_replays(
 
 
 def attach_replay_reviews(links: dict[str, list[dict[str, Any]]]) -> None:
-    """Bind reviewed historical donor runs to the exact fixture and discovered test."""
+    """Bind reviewed independent runs to the exact fixture and discovered test."""
     manifest = json.loads(
         (REPO / FIXTURES / "reviewed_native_replays_v1.json").read_bytes()
     )
@@ -124,9 +125,12 @@ def attach_replay_reviews(links: dict[str, list[dict[str, Any]]]) -> None:
             )
         name = entry["generator"]
         generator = manifest["references"][name]
+        implementation = independent_implementation(generator)
+        if not implementation:
+            raise ValueError(f"{method}: reviewed replay requires an independent implementation")
         matches[0]["review"] = {
             "id": f"reviewed_{Path(matches[0]['fixture']).stem}",
-            "implementation": generator["implementation"],
+            "implementation": implementation,
             "generator": generator["generator"],
             "generator_revision": manifest["generator_revision"],
             "sdk_revision": manifest["sdk_revision"],

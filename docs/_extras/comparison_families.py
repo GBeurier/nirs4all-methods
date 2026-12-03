@@ -1,7 +1,24 @@
 """Add frozen-reference replays and native test receipts to the qualification view."""
 from pathlib import PurePosixPath
 
+from benchmarks.parity_timing.reference_identity import independent_implementation, is_owner_reference
 from comparison_data import check_outcome, seed_fields
+
+
+def scientific_reference(cell):
+    """Distinguish a scientific reference from regression-fixture provenance."""
+    kind = cell["source_kind"]
+    if kind == "frozen_replay":
+        review = cell.get("reference")
+        if isinstance(review, dict) and review.get("id"):
+            return independent_implementation(review)
+    if kind == "independent_reference":
+        witness = cell.get("witness")
+        if witness and not is_owner_reference(witness):
+            return witness
+    if kind in {"frozen_output", "frozen_external"} and "fixture" in cell:
+        return PurePosixPath(cell["fixture"]["path"]).name
+    return None
 
 
 def _reference_version(symbol, versions):
@@ -74,11 +91,15 @@ def _receipt(cell):
         scenario["native"] = row
     else:
         scenario["variants"].append(row)
-    if "fixture" in cell:
+    if reference := scientific_reference(cell):
         if cell["status"] in {"pass", "fail", "missing_or_failed"}:
             row["referenceCheck"] = {"pass": "pass", "fail": "fail", "missing_or_failed": "unavailable"}[cell["status"]]
-        scenario["reference"] = {"name": PurePosixPath(cell["fixture"]["path"]).name,
-                                 "language": "Fixture", "status": kind.replace("_", " ")}
+        language = "Python" if kind == "independent_reference" else "Fixture"
+        scenario["reference"] = {"name": reference, "language": language, "status": kind.replace("_", " ")}
+        if kind == "frozen_replay":
+            scenario["reference"]["version"] = ", ".join(
+                f"{name} {version}" for name, version in cell["reference"]["environment"].items()
+            )
     return scenario
 
 

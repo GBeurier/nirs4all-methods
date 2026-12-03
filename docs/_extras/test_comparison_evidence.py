@@ -56,6 +56,26 @@ def test_scientific_replay_keeps_axis_separate():
     assert "native" not in case
 
 
+@pytest.mark.parametrize("implementation,shown", [("nirs4all 0.9.1", False), ("NumPy", True)])
+def test_reviewed_replay_requires_an_independent_implementation(implementation, shown):
+    from benchmarks.parity_timing.reference_identity import independent_implementation
+    from comparison_families import add_family_evidence
+
+    reference = {"id": "reviewed_test", "implementation": implementation,
+                 "environment": {"numpy": "1.26.4"}}
+    view = {"methods": [{"id": "test", "scenarios": []}], "scenarioCount": 0}
+    cell = {"method": "test", "operation": "fixture_replay", "source_kind": "frozen_replay",
+            "fixture": {"path": "parity/fixture.json"}, "status": "pass",
+            "test": {"suite": "n4m_tests", "case": "fixture review"},
+            "reference": reference}
+    add_family_evidence(view, {"schema_version": 1, "cells": [cell]})
+    case = view["methods"][0]["scenarios"][0]
+    assert bool(independent_implementation(reference)) is shown
+    assert ("reference" in case) is shown
+    assert ("referenceCheck" in case["native"]) is shown
+    assert "parity/fixture.json" in case["native"]["note"]
+
+
 def test_compute_profiles_join_only_on_identical_science():
     from comparison_site import _merge_compute_variants
 

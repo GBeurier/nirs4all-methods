@@ -3,27 +3,9 @@
   "generator_revision": "fc666ee08057904a39228d51c882ef50dcf6e516",
   "sdk_revision": "2bc3136698bf2d77b104dd32f2c96844a940716c",
   "references": {
-    "2": {
-      "generator": "parity/donor_imports/python_generator/scripts/generate_phase2_fixtures.py",
-      "implementation": "nirs4all 0.9.1 scaling and normalization operators",
-      "environment": {
-        "numpy": "2.4.6",
-        "scipy": "1.17.1",
-        "scikit-learn": "1.9.1"
-      }
-    },
-    "3": {
-      "generator": "parity/donor_imports/python_generator/scripts/generate_phase3_fixtures.py",
-      "implementation": "nirs4all 0.9.1 stateful preprocessing operators",
-      "environment": {
-        "numpy": "2.4.6",
-        "scipy": "1.17.1",
-        "scikit-learn": "1.9.1"
-      }
-    },
     "5a": {
       "generator": "parity/donor_imports/python_generator/scripts/generate_phase5a_fixtures.py",
-      "implementation": "n4m_parity_pybaselines_ref, independently implemented with NumPy and SciPy",
+      "implementation": "Independent NumPy and SciPy baseline equations",
       "environment": {
         "numpy": "2.4.6",
         "scipy": "1.17.1",
@@ -32,7 +14,7 @@
     },
     "5b": {
       "generator": "parity/donor_imports/python_generator/scripts/generate_phase5b_fixtures.py",
-      "implementation": "n4m_parity_pybaselines_ref adapters and pybaselines",
+      "implementation": "PyBaselines algorithms with an independent reference adapter",
       "environment": {
         "numpy": "2.4.6",
         "scipy": "1.17.1",
@@ -42,7 +24,7 @@
     },
     "6": {
       "generator": "parity/donor_imports/python_generator/scripts/generate_phase6_fixtures.py",
-      "implementation": "n4m_parity_wavelets_ref, independently implemented with NumPy and PyWavelets",
+      "implementation": "Independent NumPy and PyWavelets reference implementation",
       "environment": {
         "numpy": "2.4.6",
         "scipy": "1.17.1",
@@ -52,7 +34,7 @@
     },
     "8": {
       "generator": "parity/donor_imports/python_generator/scripts/generate_phase8_fixtures.py",
-      "implementation": "n4m_parity_orthog_ref independently implemented with NumPy",
+      "implementation": "Independent NumPy orthogonal correction equations",
       "environment": {
         "numpy": "2.4.6",
         "scipy": "1.17.1",
@@ -61,16 +43,7 @@
     },
     "9": {
       "generator": "parity/donor_imports/python_generator/scripts/generate_phase9_fixtures.py",
-      "implementation": "n4m_parity_orthog_ref independently implemented with NumPy",
-      "environment": {
-        "numpy": "2.4.6",
-        "scipy": "1.17.1",
-        "scikit-learn": "1.9.1"
-      }
-    },
-    "10": {
-      "generator": "parity/donor_imports/python_generator/scripts/generate_phase10_fixtures.py",
-      "implementation": "nirs4all 0.9.1 resampling and discretization operators",
+      "implementation": "Independent NumPy orthogonal projection equations",
       "environment": {
         "numpy": "2.4.6",
         "scipy": "1.17.1",
@@ -79,7 +52,7 @@
     },
     "14": {
       "generator": "parity/donor_imports/python_generator/scripts/generate_phase14_fixtures.py",
-      "implementation": "n4m_parity_filters_ref independently implemented with NumPy",
+      "implementation": "Independent NumPy filter equations",
       "environment": {
         "numpy": "2.4.6",
         "scipy": "1.17.1",
