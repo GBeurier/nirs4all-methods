@@ -4356,9 +4356,9 @@ class _KernelPlsKernlabReference(RAdapter):
     library_name = "kernlab+pls"
     library_version = "0.9.33+2.8.5"
     notes = ("R `kernlab::kernelMatrix` (RBF/poly/sigmoid) + "
-             "`pls::plsr` on the centered kernel matrix is a "
-             "Rosipal-Trejo-style kernel PLS reference. pls4all uses a "
-             "different deflation order so the parity is qualitative.")
+             "`pls::plsr` on the centered kernel matrix. A saturated "
+             "identity Gram matrix has a single response Krylov direction "
+             "for scalar Y.")
 
     def __init__(self, n_components: int, kernel_type: int,
                  gamma: float, coef0: float, degree: int) -> None:
@@ -4391,6 +4391,12 @@ Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
 {k_def}
 K_train <- kernelMatrix(kernel, X)
 K_test  <- kernelMatrix(kernel, Xn, X)
+# The RBF self-distance is exactly zero. kernlab's dot-product
+# distance formula can leave a rounding residual on the diagonal.
+if ({self._kernel_type} == 1L) {{
+    diag(K_train) <- 1
+    if (identical(Xn, X)) K_test <- K_train
+}}
 # Centre the kernel matrix (standard kernel-PLS preprocessing).
 n <- nrow(K_train)
 J <- matrix(1/n, n, n)
@@ -4398,9 +4404,14 @@ K_c <- K_train - J %*% K_train - K_train %*% J + J %*% K_train %*% J
 K_test_c <- K_test - matrix(1/n, nrow(K_test), n) %*% K_train -
             K_test %*% J +
             matrix(1/n, nrow(K_test), n) %*% K_train %*% J
+# For a scalar response and K_train = I, K_c is the centering projector.
+# K_c' Y is centered Y and all subsequent powers leave it fixed. A
+# single component exhausts the response Krylov subspace; requesting more
+# from plsr would fit floating-point residuals with vanishing scores.
+k <- if (ncol(Y) == 1L && all(K_train == diag(n))) 1L else {self._k}
 df <- data.frame(Y=I(Y), K=I(K_c))
-fit <- plsr(Y ~ K, data=df, ncomp={self._k}, scale=FALSE)
-pred <- predict(fit, ncomp={self._k},
+fit <- plsr(Y ~ K, data=df, ncomp=k, scale=FALSE)
+pred <- predict(fit, ncomp=k,
                 newdata=data.frame(K=I(K_test_c)))
 if (is.null(dim(pred))) pred <- matrix(pred, ncol=1)
 pred <- matrix(pred, nrow=nrow(Xn))
@@ -6926,10 +6937,9 @@ METHODS: list[MethodSpec] = [
             degree=kw["degree"]),
         rmse_rel_tol=1e-8,
         notes=("R `kernlab::kernelMatrix` (RBF/poly/sigmoid) + "
-               "`pls::plsr` on the centered kernel matrix is the "
-               "Rosipal-Trejo (2001) reference. pls4all's deflation "
-               "ordering differs from the kernel-PLS-2 of Rosipal & "
-               "Trejo so parity is qualitative."),
+               "`pls::plsr` on the centered kernel matrix. The scalar "
+               "response fit stops after one component when the RBF Gram "
+               "matrix is exactly the identity."),
     ),
     MethodSpec(
         name="o2pls",
