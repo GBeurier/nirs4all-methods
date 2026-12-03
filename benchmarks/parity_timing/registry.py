@@ -1265,21 +1265,15 @@ def _simpls_per_component(X, Y, ncomp):
 
 
 def _consecutive_cv_segments(n, k):
-    """Reproduce R `pls::cvsegments(n, k, type='consecutive')`.
-
-    Equivalent to splitting ``1..n`` into ``k`` contiguous blocks of
-    length ``ceiling(n/k)``; the last block may be shorter. R uses
-    ``length.seg = ceiling(N/k)`` then walks indices in chunks.
-    """
-    length_seg = -(-int(n) // int(k))  # ceiling division
-    segs = []
-    for i in range(k):
-        start = i * length_seg
-        end = min(start + length_seg, int(n))
-        if start >= int(n):
-            break
-        segs.append(np.arange(start, end, dtype=np.int64))
-    return segs
+    """Reproduce the balanced contiguous folds from R `pls::cvsegments`."""
+    base, extra = divmod(int(n), int(k))
+    sizes = [base + (fold < extra) for fold in range(int(k))]
+    boundaries = np.cumsum([0, *sizes])
+    return [
+        np.arange(start, stop, dtype=np.int64)
+        for start, stop in zip(boundaries[:-1], boundaries[1:], strict=True)
+        if start < stop
+    ]
 
 
 def _one_se_rule_pls4all(ctx, cfg, X, Y, *, max_components, n_folds, **_):
@@ -4877,9 +4871,7 @@ suppressPackageStartupMessages(library(pls))
 X <- as.matrix(read.csv('{x_path}', header=FALSE))
 Y <- as.numeric(read.csv('{y_path}', header=FALSE)[, 1])
 df <- data.frame(Y=Y, X=I(X))
-# `segment.type='consecutive'` makes fold assignment deterministic
-# (1..ceil(N/k), ceil(N/k)+1..2*ceil(N/k), …) so the pls4all wrapper
-# can reproduce the same SSE per component without embedding R's RNG.
+# Balanced contiguous folds use the same boundaries as the native wrapper.
 fit <- plsr(Y ~ X, ncomp={self._max}, data=df, validation='CV',
             segments={self._n_folds}, segment.type='consecutive',
             method='simpls', scale=FALSE)
@@ -6244,51 +6236,58 @@ write.table(matrix(preds, ncol=1), file='{pred_path}',
 
 
 class _PdsBaseReference(RAdapter):
-    """Base R per-band linear regression — the canonical Direct/Piecewise
-    Direct Standardization fallback. PDS uses windowed bands; this is the
-    closest base-R reference (single-band PDS = DS)."""
+    """Independent base-R augmented QR for the declared DS and PDS fit routes."""
 
     library_name = "base"
     library_version = "R 4.3.3"
-    notes = ("Base R `lm` per spectral band — closest installable analog "
-             "to Wang 1991 Piecewise Direct Standardization. With "
-             "window_half_width=0 this reduces to Direct Standardization.")
+    notes = ("Base R QR solves the same fixed ridge penalty (1e-6) as this "
+             "fit route. DS centers all bands and restores the target means, "
+             "while PDS uses a local band window through the origin.")
 
-    def __init__(self, window_half_width: int) -> None:
+    def __init__(self, window_half_width: int | None) -> None:
         super().__init__()
-        self._w = int(window_half_width)
+        self._w = window_half_width
 
     def fit(self, X, Y, *, X_target, **_kwargs):
         self._X = np.asarray(X, dtype=np.float64)
         self._X_target = np.asarray(X_target, dtype=np.float64)
-        # The base RAdapter.predict() reads _X and _Y; PDS doesn't use Y
-        # but the dataset writer needs SOMETHING shape-consistent.
         self._Y = np.zeros((self._X.shape[0], 1), dtype=np.float64)
         self._extras = {"X_target": X_target}
 
     def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
-        # PDS: per-band lm of target on a window of source bands.
-        tmp = Path(x_path).parent
-        x_target_path = tmp / "X_target.csv"
+        x_target_path = Path(x_path).parent / "X_target.csv"
         np.savetxt(x_target_path, self._X_target, delimiter=",")
+        if self._w is None:
+            output = """
+mean_s <- colMeans(Xs)
+mean_t <- colMeans(Xt)
+Xcentered <- sweep(Xs, 2, mean_s, "-")
+Ycentered <- sweep(Xt, 2, mean_t, "-")
+coef <- regularized_fit(Xcentered, Ycentered)
+out <- sweep(sweep(Xn, 2, mean_s, "-") %*% coef, 2, mean_t, "+")
+"""
+        else:
+            output = f"""
+p <- ncol(Xs)
+out <- matrix(0, nrow=nrow(Xn), ncol=ncol(Xt))
+for (j in seq_len(ncol(Xt))) {{
+  span <- max(1, j - {self._w}):min(p, j + {self._w})
+  coef <- regularized_fit(Xs[, span, drop=FALSE], Xt[, j, drop=FALSE])
+  out[, j] <- Xn[, span, drop=FALSE] %*% coef
+}}
+"""
         return f"""
-pdf(NULL)
 Xs <- as.matrix(read.csv('{x_path}', header=FALSE))
 Xt <- as.matrix(read.csv('{x_target_path}', header=FALSE))
 Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
-p <- ncol(Xs)
-w <- {self._w}
-out <- matrix(0, nrow=nrow(Xn), ncol=p)
-for (j in 1:p) {{
-  lo <- max(1, j - w)
-  hi <- min(p, j + w)
-  Xj <- Xs[, lo:hi, drop=FALSE]
-  yj <- Xt[, j]
-  fit <- lm.fit(cbind(1, Xj), yj)
-  out[, j] <- cbind(1, Xn[, lo:hi, drop=FALSE]) %*% fit$coefficients
+regularized_fit <- function(x, y) {{
+  p <- ncol(x)
+  design <- rbind(x, sqrt(1e-6) * diag(p))
+  target <- rbind(y, matrix(0, p, ncol(y)))
+  qr.coef(qr(design, tol=1e-12), target)
 }}
-write.table(out, file='{pred_path}', sep=',',
-            row.names=FALSE, col.names=FALSE)
+{output}
+write.table(out, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
 """
 
 
@@ -6972,10 +6971,8 @@ METHODS: list[MethodSpec] = [
             window_half_width=kw["window_half_width"]),
         needs_x_target=True,
         rmse_rel_tol=1e-8,
-        notes=("Base R per-band `lm.fit` over a window of source bands — "
-               "the canonical Wang 1991 PDS algorithm with no extra deps. "
-               "Same algorithm as pls4all's pds_fit modulo CSV-roundtrip "
-               "precision."),
+        notes=("Base R augmented QR with the native benchmark's fixed 1e-6 ridge "
+               "penalty for each window of source bands and no intercept."),
     ),
     MethodSpec(
         name="ds",
@@ -6983,11 +6980,11 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_ds_pls4all,
         cell_params={"n_samples": 200, "n_features": 30},
         python_reference=None,
-        r_reference=lambda **kw: _PdsBaseReference(window_half_width=0),
+        r_reference=lambda **kw: _PdsBaseReference(window_half_width=None),
         needs_x_target=True,
         rmse_rel_tol=1e-8,
-        notes=("Base R per-band `lm.fit` with window_half_width=0 — Direct "
-               "Standardization is just per-band linear regression."),
+        notes=("Base R augmented QR on all centered bands with the native "
+               "benchmark's fixed 1e-6 ridge penalty, then restore target means."),
     ),
     MethodSpec(
         name="mir_pls",

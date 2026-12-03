@@ -68,6 +68,10 @@ def adapted_params(method, n: int, p: int, n_components: int,
     if "n_predictive" in params:
         params["n_predictive"] = _cap_components(
             min(params["n_predictive"], n_components), n, p)
+    if method.name == "recursive_pls":
+        # A rolling window cannot be longer than the available training rows.
+        # Apply the same effective window to every benchmark operand.
+        params["window_size"] = min(int(params["window_size"]), n)
     if method.name == "n_pls":
         j, k = _factor_pair(p)
         params["mode_j"] = int(j)

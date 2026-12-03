@@ -145,3 +145,16 @@ def test_named_r_diagnostic_vector_preserves_its_output_axis():
     np.testing.assert_array_equal(adapter.adapt_output(row.T), row)
     with pytest.raises(ValueError, match="single output vector"):
         adapter.adapt_output(row.reshape(2, 3))
+
+
+def test_registry_shape_preserves_valid_windows_and_balanced_r_folds():
+    from benchmarks.cross_binding.scripts.bench_registry_common import adapted_params
+    from benchmarks.parity_timing.registry import _consecutive_cv_segments, get_method
+
+    method = get_method("recursive_pls")
+    assert adapted_params(method, 32, 96, 5, registry_cell=True)["window_size"] == 32
+    assert adapted_params(method, 96, 24, 5, registry_cell=True)["window_size"] == 60
+    for rows, sizes in [(96, [20, 19, 19, 19, 19]), (48, [10, 10, 10, 9, 9])]:
+        segments = _consecutive_cv_segments(rows, 5)
+        assert [len(segment) for segment in segments] == sizes
+        np.testing.assert_array_equal(np.concatenate(segments), np.arange(rows))
