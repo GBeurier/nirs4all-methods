@@ -37,6 +37,11 @@
     "scaled_forecast_exponent": 255,
     "scaled_r2": [-0.5, 1023]
   },
+  "normalize_loss": {
+    "losses": [0, 3, 8, 1],
+    "baselines": [2, 2, 4, 8],
+    "expected": [0, 1.5, 2, 0.125]
+  },
   "factor_association_exact": {
     "groups": [-4, -4, 9, 9],
     "cases": [

@@ -6,6 +6,7 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "n4m/component_analysis.h"
 #include "n4m/n4m.h"
 
 static void finish(n4m_context_t* ctx, n4m_status_t status) {
@@ -260,6 +261,20 @@ SEXP r_n4m_factor_association_exact(SEXP codes, SEXP target, SEXP categorical, S
     finish(ctx, status);
     const char* const names[] = {"arrangements", "p_value", "minimum_p_value", "maximum_statistic"};
     set_names(result, names, 4);
+    UNPROTECT(1);
+    return result;
+}
+
+SEXP r_n4m_normalize_loss(SEXP values, SEXP baselines) {
+    const R_xlen_t n = XLENGTH(values);
+    if (TYPEOF(values) != REALSXP || TYPEOF(baselines) != REALSXP ||
+        n == 0 || XLENGTH(baselines) != n)
+        Rf_error("Expected paired nonempty loss vectors");
+    const double* losses = REAL(values);
+    const double* reference = REAL(baselines);
+    SEXP result = PROTECT(Rf_allocVector(REALSXP, n));
+    const n4m_status_t status = n4m_component_normalize_loss_v1(losses, reference, n, REAL(result));
+    if (status != N4M_OK) Rf_error("%s", n4m_status_to_string(status));
     UNPROTECT(1);
     return result;
 }

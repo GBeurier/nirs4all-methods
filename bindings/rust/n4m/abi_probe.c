@@ -1,6 +1,7 @@
 #include <stdalign.h>
 #include <stddef.h>
 
+#include "n4m/component_analysis.h"
 #include "n4m/n4m.h"
 #include "n4m/optimization.h"
 #include "n4m/multimodal.h"
@@ -129,6 +130,9 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_spectral_quality_crea
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_outlier_detection_spectral_quality_destroy,
     void (*)(n4m_filter_quality_handle_t*)),
     "n4m_outlier_detection_spectral_quality_destroy signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_component_normalize_loss_v1,
+    n4m_status_t (*)(const double*, const double*, int64_t, double*)),
+    "Loss normalization signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_stats_factor_association_exact,
     n4m_status_t (*)(n4m_context_t*, const int64_t*, const double*, int64_t, int32_t, int64_t, double*)),
     "Exact factor association signature drifted");

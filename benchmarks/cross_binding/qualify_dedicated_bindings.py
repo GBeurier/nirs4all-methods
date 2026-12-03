@@ -96,6 +96,7 @@ SPECTRAL = "preprocessing.feature_selection.spectral_encoding"
 RELATIVE_GAIN = "model_selection.relative_gain"
 DIAGNOSTIC_FIXTURE = ROOT / "parity/fixtures/diagnostic_statistics_v1.json"
 DIAGNOSTIC_TESTS = {
+    "model_selection.normalize_loss": "normalize_loss",
     "diagnostics.adjusted_rand_index": "adjusted_rand_index",
     "diagnostics.bh_adjust": "bh_adjust",
     "diagnostics.cluster_jaccard_matrix": "cluster_jaccard_matrix",

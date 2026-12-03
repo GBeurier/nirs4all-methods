@@ -543,3 +543,31 @@ fn factor_association_exact() {
     }
     println!("N4M_DIAGNOSTIC_DELTA diagnostics.factor_association_exact {max_error:.17e}");
 }
+
+#[test]
+fn normalize_loss() {
+    use n4m::diagnostics::normalize_loss;
+
+    print_runtime();
+    let fixture = diagnostic_fixture();
+    let case = &fixture["normalize_loss"];
+    let vector = |key: &str| {
+        case[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_f64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let actual = normalize_loss(&vector("losses"), &vector("baselines")).unwrap();
+    let expected = vector("expected");
+    assert_eq!(actual, expected);
+    let max_error = actual
+        .iter()
+        .zip(expected)
+        .map(|(value, expected)| (value - expected).abs())
+        .fold(0.0, f64::max);
+    assert!(normalize_loss(&[1.0], &[0.0]).is_err());
+    assert!(normalize_loss(&[1e308], &[1e-308]).is_err());
+    println!("N4M_DIAGNOSTIC_DELTA model_selection.normalize_loss {max_error:.17e}");
+}

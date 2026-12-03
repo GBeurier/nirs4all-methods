@@ -3,6 +3,7 @@
 import ctypes as ct
 import json
 import os
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -30,7 +31,13 @@ def test_analysis_abi_layouts():
 
 
 def test_native_normalization_and_atomic_alias():
-    np.testing.assert_equal(ca.normalize_loss([0, 3, 8], [2, 2, 4]), [0, 1.5, 2])
+    fixture = json.loads(
+        (Path(__file__).resolve().parents[3] / "parity/fixtures/diagnostic_statistics_v1.json").read_bytes()
+    )["normalize_loss"]
+    actual = ca.normalize_loss(fixture["losses"], fixture["baselines"])
+    np.testing.assert_equal(actual, fixture["expected"])
+    delta = np.max(np.abs(actual - fixture["expected"]))
+    print(f"N4M_DIAGNOSTIC_DELTA model_selection.normalize_loss {delta:.17g}")
     data = np.array([2.0, -1.0, 3.0])
     baseline = np.ones(3)
     original = data.copy()

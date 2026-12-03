@@ -316,6 +316,13 @@ extern "C" {
         check_inf: i32,
     ) -> i32;
     fn n4m_outlier_detection_spectral_quality_destroy(handle: *mut QualityRaw);
+    fn n4m_component_normalize_loss_v1(
+        values: *const f64,
+        baselines: *const f64,
+        n: i64,
+        output: *mut f64,
+    ) -> i32;
+
     fn n4m_stats_factor_association_exact(
         ctx: *mut ContextRaw,
         factor_codes: *const i64,

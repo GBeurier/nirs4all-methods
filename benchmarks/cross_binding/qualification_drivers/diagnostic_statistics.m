@@ -116,6 +116,15 @@ assert(max_error <= 1e-14);
 fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.factor_association_exact %.17g\n', max_error);
 fprintf('N4M_DIAGNOSTIC_PASS diagnostics.factor_association_exact\n');
 
+losses = fixture.normalize_loss;
+actual = n4m.normalize_loss(losses.losses, losses.baselines);
+assert(isequal(actual(:), losses.expected(:)));
+max_error = max(abs(actual(:) - losses.expected(:)));
+expect_refusal(@() n4m.normalize_loss(1, 0));
+expect_refusal(@() n4m.normalize_loss(1e308, 1e-308));
+fprintf('N4M_DIAGNOSTIC_DELTA model_selection.normalize_loss %.17g\n', max_error);
+fprintf('N4M_DIAGNOSTIC_PASS model_selection.normalize_loss\n');
+
 end
 
 function max_error = verify_adjustment(adjust, p_values, expected)

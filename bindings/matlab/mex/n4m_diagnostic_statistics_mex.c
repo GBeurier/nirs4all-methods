@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "mex.h"
+#include "n4m/component_analysis.h"
 #include "n4m/n4m.h"
 
 static void finish(n4m_context_t* ctx, n4m_status_t status) {
@@ -215,12 +216,31 @@ static mxArray* factor_association_exact(const mxArray* const inputs[]) {
     return result;
 }
 
+static mxArray* normalize_loss(const mxArray* values, const mxArray* baselines) {
+    const mwSize n = mxGetNumberOfElements(values);
+    if (!mxIsDouble(values) || !is_vector(values) || !mxIsDouble(baselines) ||
+        !is_vector(baselines) || n == 0 || mxGetNumberOfElements(baselines) != n)
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected paired nonempty loss vectors");
+    mxArray* result = mxCreateDoubleMatrix(mxGetM(values), mxGetN(values), mxREAL);
+    const n4m_status_t status = n4m_component_normalize_loss_v1(
+        mxGetPr(values), mxGetPr(baselines), (int64_t)n, mxGetPr(result));
+    if (status != N4M_OK) {
+        mxDestroyArray(result);
+        mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "%s", n4m_status_to_string(status));
+    }
+    return result;
+}
+
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     char operation[8];
     if (nlhs != 1 || nrhs < 2 || nrhs > 6 || !mxIsChar(prhs[0]) ||
         mxGetString(prhs[0], operation, sizeof(operation)) != 0)
         mexErrMsgIdAndTxt("n4m:diagnostic_statistics", "Expected an operation and its vectors");
 
+    if (strcmp(operation, "loss") == 0 && nrhs == 3) {
+        plhs[0] = normalize_loss(prhs[1], prhs[2]);
+        return;
+    }
     if (strcmp(operation, "exact") == 0 && nrhs == 5) {
         plhs[0] = factor_association_exact(prhs + 1);
         return;

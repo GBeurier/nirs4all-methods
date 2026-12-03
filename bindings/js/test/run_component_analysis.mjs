@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {loadModule,mixedEffects,fanova,normalizeLoss} from '../dist/index.js';
 await loadModule();
-assert.deepEqual([...normalizeLoss(new Float64Array([0,3,8]),new Float64Array([2,2,4]))],[0,1.5,2]);
+const fixture = JSON.parse(readFileSync(
+    new URL("../../../parity/fixtures/diagnostic_statistics_v1.json", import.meta.url), "utf8",
+)).normalize_loss;
+const ratios = normalizeLoss(Float64Array.from(fixture.losses), Float64Array.from(fixture.baselines));
+assert.deepEqual([...ratios], fixture.expected);
+const maxError = Math.max(...ratios.map((value, i) => Math.abs(value - fixture.expected[i])));
+console.log(`N4M_DIAGNOSTIC_DELTA model_selection.normalize_loss ${maxError}`);
+assert.throws(() => normalizeLoss(Float64Array.of(1e308), Float64Array.of(1e-308)));
 assert.throws(()=>normalizeLoss(new Float64Array([1]),new Float64Array([0])));
 const data=[],groups=[],y=[];
 for(let g=0;g<5;g++) for(let i=0;i<4;i++){

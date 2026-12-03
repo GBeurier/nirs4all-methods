@@ -326,3 +326,23 @@ pub fn factor_association_exact(
         maximum_statistic: values[3],
     })
 }
+
+/// Compute paired ratios of nonnegative losses to positive baselines.
+pub fn normalize_loss(values: &[f64], baselines: &[f64]) -> Result<Vec<f64>, Error> {
+    if values.is_empty() || values.len() != baselines.len() {
+        return Err(invalid("expected paired nonempty loss vectors"));
+    }
+    let mut output = vec![0.0; values.len()];
+    check(
+        unsafe {
+            n4m_component_normalize_loss_v1(
+                values.as_ptr(),
+                baselines.as_ptr(),
+                values.len() as i64,
+                output.as_mut_ptr(),
+            )
+        },
+        None,
+    )?;
+    Ok(output)
+}

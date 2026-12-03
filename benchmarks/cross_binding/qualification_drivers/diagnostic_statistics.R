@@ -120,3 +120,12 @@ for (case in factor_fixture$cases) {
 stopifnot(max_error <= 1e-14)
 cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.factor_association_exact %.17g\n", max_error))
 cat("N4M_DIAGNOSTIC_PASS diagnostics.factor_association_exact\n")
+
+losses <- fixture$normalize_loss
+actual <- normalize_loss(losses$losses, losses$baselines)
+stopifnot(all(actual == losses$expected),
+          inherits(try(normalize_loss(1, 0), silent = TRUE), "try-error"),
+          inherits(try(normalize_loss(1e308, 1e-308), silent = TRUE), "try-error"))
+max_error <- max(abs(actual - losses$expected))
+cat(sprintf("N4M_DIAGNOSTIC_DELTA model_selection.normalize_loss %.17g\n", max_error))
+cat("N4M_DIAGNOSTIC_PASS model_selection.normalize_loss\n")

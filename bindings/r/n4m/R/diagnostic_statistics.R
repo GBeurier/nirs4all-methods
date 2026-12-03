@@ -82,3 +82,8 @@ factor_association_exact <- function(factor_codes, target, categorical = FALSE,
   .Call(r_n4m_factor_association_exact, diagnostic_numeric_vector(factor_codes),
         diagnostic_numeric_vector(target), categorical, as.integer(max_arrangements))
 }
+
+normalize_loss <- function(values, baselines) {
+  .Call(r_n4m_normalize_loss, diagnostic_numeric_vector(values),
+        diagnostic_numeric_vector(baselines))
+}
