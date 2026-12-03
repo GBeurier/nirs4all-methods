@@ -143,6 +143,22 @@ The timing records measure one full Python SDK call, including fitting,
 transformation and result capture. Dataset construction, archive I/O and
 replay are outside the measured interval.
 
+## Matched latent models in the Python SDK
+
+Run `benchmarks.cross_binding.run_prediction_qualification --extended-models`
+with the same Python SDK and Core arguments as the other archive pilots.
+This profile uses one and two components on tall normal and wide Student-t
+calibration designs. RidgePLS compares centered, unscaled PLS1 on a
+ridge-augmented design. LWPLS compares query-local weighted PLS1.
+GPRPLS compares fixed-kernel Gaussian-process regression on normalized PLS1
+scores. Recursive PLS compares scaled PLS1 fitted on the final calibration
+window in its recorded order.
+
+Each comparison uses the full-calibration refit and every held-out
+prediction in evaluation order. The recorded timing covers one
+`nirs4all.run` call, including the SDK's CV and refit. Use `--replay` to
+verify and rerun each archived recipe.
+
 ## Timing protocol
 
 Every scheduled cell starts with run #1 as a timed warmstart. If this

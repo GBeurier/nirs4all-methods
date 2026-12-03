@@ -12,10 +12,12 @@ import subprocess
 import sys
 import warnings
 from collections import Counter, defaultdict
+from contextlib import redirect_stdout
 from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
 
 import n4m
 import nirs4all
@@ -41,12 +43,58 @@ from benchmarks.cross_binding.qualification_scenarios import (
     generate,
 )
 from benchmarks.cross_binding.qualify_predict import CATALOG_IDS, REFERENCE_TOLERANCE
+from benchmarks.parity_timing import registry as reference_registry
 from benchmarks.parity_timing._comparator import reference_parity
+from benchmarks.parity_timing.registry import (
+    GprPlsSklearnReference,
+    LwPlsSklearnReference,
+    RidgePlsSklearnReference,
+)
+
+EXTENDED_MODELS = {
+    "ridge_pls": {
+        "id": "models.regularized.ridge_pls",
+        "binding": "RidgePLS",
+        "reference": "sklearn_reference.RidgePLS",
+        "reference_label": "scikit-learn PLSRegression on a ridge-augmented design",
+        "settings": ({"ridge_lambda": 0.1}, {"ridge_lambda": 0.45}),
+    },
+    "lw_pls": {
+        "id": "models.local.lw_pls",
+        "binding": "LWPLS",
+        "reference": "sklearn_reference.WeightedLocalPLS",
+        "reference_label": "Query-local weighted scikit-learn PLSRegression",
+        "settings": ({"n_neighbors": 7}, {"n_neighbors": 13}),
+    },
+    "gpr_pls": {
+        "id": "models.specialized.gpr_pls",
+        "binding": "GPRPLS",
+        "reference": "sklearn_reference.GaussianProcessPLS",
+        "reference_label": "scikit-learn PLSRegression and GaussianProcessRegressor",
+        "settings": (
+            {"length_scale": 0.5, "noise_level": 0.02},
+            {"length_scale": 0.9, "noise_level": 0.06},
+        ),
+    },
+    "recursive_pls": {
+        "id": "models.specialized.recursive",
+        "binding": "RecursivePLS",
+        "reference": "sklearn_reference.FinalWindowPLS",
+        "reference_label": "scikit-learn scaled PLSRegression on the final calibration window",
+        "settings": ({"window_size": 12}, {"window_size": 16}),
+    },
+}
+
+REFERENCE_LABELS = {
+    spec["reference"]: spec["reference_label"] for spec in EXTENDED_MODELS.values()
+}
+
 
 METHOD_IDS = {
     **CATALOG_IDS,
     "ridge": "models.regularized.ridge",
     "simple_pls": "models.pls.pls_fit_simple",
+    **{key: spec["id"] for key, spec in EXTENDED_MODELS.items()},
 }
 SDK_SCENARIOS = (
     *SCENARIOS,
@@ -55,6 +103,25 @@ SDK_SCENARIOS = (
         for method in ("ridge", "simple_pls")
         for case in SCENARIOS
         if case.method == "pls"
+    ),
+    *(
+        Scenario(
+            f"{method}-{shape}-{distribution}-seed{seed}-components{components}-v1",
+            method,
+            rows,
+            features,
+            1,
+            components,
+            distribution,
+            seed,
+            profiles=("extended",),
+        )
+        for method in EXTENDED_MODELS
+        for shape, rows, features, distribution, seed in (
+            ("tall", 72, 12, "normal", 7001),
+            ("wide", 48, 64, "student_t", 7007),
+        )
+        for components in (1, 2)
     ),
 )
 
@@ -73,7 +140,14 @@ def prediction_recipes(method: str, components: int) -> list[dict]:
             {"id": "learner"},
         ],
     }
-    if method == "ridge":
+    if method in EXTENDED_MODELS:
+        spec = EXTENDED_MODELS[method]
+        params = {"n_components": components, **spec["settings"][components - 1]}
+        reference = {"operator": spec["reference"], "params": params}
+        binding = {"operator": f"n4m.roles.{spec['binding']}", "params": dict(params)}
+        if method == "ridge_pls":
+            binding["params"].update(scale_x=False, scale_y=False)
+    elif method == "ridge":
         reference = {
             "operator": "sklearn.linear_model.Ridge",
             "params": {"alpha": 0.75, "solver": "svd"},
@@ -135,8 +209,41 @@ def prediction_recipes(method: str, components: int) -> list[dict]:
     )
 
 
+class SklearnLatentReference(RegressorMixin, BaseEstimator):
+    """Expose the independent sklearn profiles as cloneable SDK learners."""
+
+    def __init__(self, symbol, parameters):
+        self.symbol = symbol
+        self.parameters = parameters
+
+    def fit(self, X, y):
+        if self.symbol == "sklearn_reference.FinalWindowPLS":
+            size = self.parameters["window_size"]
+            if size > len(X):
+                raise ValueError(
+                    "Final-window PLS requires a complete calibration window"
+                )
+            self.estimator_ = PLSRegression(
+                n_components=self.parameters["n_components"], scale=True
+            ).fit(X[-size:], y[-size:])
+        else:
+            factory = {
+                "sklearn_reference.RidgePLS": RidgePlsSklearnReference,
+                "sklearn_reference.WeightedLocalPLS": LwPlsSklearnReference,
+                "sklearn_reference.GaussianProcessPLS": GprPlsSklearnReference,
+            }[self.symbol]
+            self.estimator_ = factory(**self.parameters)
+            self.estimator_.fit(X, y)
+        return self
+
+    def predict(self, X):
+        return self.estimator_.predict(X)
+
+
 def sdk_model(step: dict):
     operator, parameters = step["operator"], step["params"]
+    if operator.startswith("sklearn_reference."):
+        return SklearnLatentReference(operator, parameters)
     if operator == "sklearn.pipeline.Pipeline":
         return make_pipeline(
             PCA(**parameters["pca"]),
@@ -149,6 +256,10 @@ def sdk_model(step: dict):
         "n4m.roles.PCR": roles.PCR,
         "n4m.roles.Ridge": roles.Ridge,
         "n4m.roles.SimplePLS": roles.SimplePLS,
+        "n4m.roles.RidgePLS": roles.RidgePLS,
+        "n4m.roles.LWPLS": roles.LWPLS,
+        "n4m.roles.GPRPLS": roles.GPRPLS,
+        "n4m.roles.RecursivePLS": roles.RecursivePLS,
     }[operator]
     return model(**parameters)
 
@@ -191,8 +302,13 @@ def sdk_predictions(case: str, inputs: dict, recipe: dict) -> dict:
         raise ValueError(
             f"{case}: this SDK protocol requires binary64 estimator arithmetic"
         )
-    with TemporaryDirectory() as work, warnings.catch_warnings(record=True) as caught:
+    with (
+        TemporaryDirectory() as work,
+        warnings.catch_warnings(record=True) as caught,
+        redirect_stdout(sys.stderr),
+    ):
         warnings.simplefilter("always")
+        started = perf_counter()
         result = nirs4all.run(
             [KFold(**folds["params"]), {"model": Float64Regressor(sdk_model(learner))}],
             data,
@@ -203,6 +319,7 @@ def sdk_predictions(case: str, inputs: dict, recipe: dict) -> dict:
             refit=True,
             verbose=0,
         )
+        elapsed_ms = (perf_counter() - started) * 1000
         records = result.predictions.filter_predictions(
             partition="test", fold_id="final"
         )
@@ -250,6 +367,7 @@ def sdk_predictions(case: str, inputs: dict, recipe: dict) -> dict:
         ],
         "metrics": {"heldout_rmse": float(np.sqrt(np.mean(np.square(residuals))))},
         "engine_receipt": engine_receipts[0],
+        "elapsed_ms": elapsed_ms,
     }
 
 
@@ -271,12 +389,18 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
     for route in prediction_recipes(scenario.method, scenario.components):
         result = sdk_predictions(scenario.id, inputs, route["recipe"])
         receipt = result.pop("engine_receipt")
+        elapsed_ms = result.pop("elapsed_ms")
         runs.append(
             {
                 **route,
                 **result,
                 "mode": "in-n4a",
-                "runtime": {**runtime, "engine_receipt": receipt},
+                "runtime": {
+                    **runtime,
+                    "engine_receipt": receipt,
+                    "elapsed_ms": elapsed_ms,
+                    "timing_scope": "One nirs4all.run call including CV, calibration refit and prediction",
+                },
             }
         )
     reference, binding = (np.asarray(run["outputs"][0]["values"]) for run in runs)
@@ -336,6 +460,7 @@ def preview_index(by_method: dict, runtime: dict) -> dict:
             (comparison,) = case["comparisons"]
             reference, binding = case["runs"]
             label = case["id"]
+            reference_symbol = reference["recipe"]["pipeline"][-1]["operator"]
             archive_dir = f"{method}/{label}"
             scenarios.append(
                 {
@@ -343,7 +468,9 @@ def preview_index(by_method: dict, runtime: dict) -> dict:
                     "label": label,
                     "comparisonProtocol": "python-sdk-prediction-v1",
                     "reference": {
-                        "name": reference["recipe"]["pipeline"][-1]["operator"],
+                        "name": REFERENCE_LABELS.get(
+                            reference_symbol, reference_symbol
+                        ),
                         "language": "Python",
                         "version": runtime["scikit_learn"],
                         "status": "measured",
@@ -403,7 +530,16 @@ def main() -> int:
     parser.add_argument(
         "--scenario", action="append", choices=[s.id for s in SDK_SCENARIOS]
     )
+    parser.add_argument(
+        "--extended-models",
+        action="store_true",
+        help="Measure the matched RidgePLS, LWPLS, GPRPLS and recursive PLS profiles",
+    )
     args = parser.parse_args()
+    if args.extended_models and (args.scenario or args.replay):
+        parser.error(
+            "--extended-models selects a fresh campaign and cannot be combined with --scenario or --replay"
+        )
     if args.replay:
         if args.scenario:
             parser.error(
@@ -423,28 +559,41 @@ def main() -> int:
         text=True,
         check=False,
     )
+    runner_path = Path(__file__).resolve()
+    runner_git = ["git", "-C", str(runner_path.parent)]
     runtime = {
         "python": platform.python_version(),
         "sdk": "nirs4all.run",
-        "sdk_version": version("nirs4all"),
+        "sdk_version": nirs4all.__version__,
         "sdk_source_revision": head.stdout.strip() if head.returncode == 0 else None,
         "scikit_learn": version("scikit-learn"),
+        "scipy": version("scipy"),
         "numpy": version("numpy"),
         "methods_version": n4m.version(),
         "methods_revision": ctypes.string_at(lib.n4m_get_git_revision()).decode(),
         "methods_library_sha256": hashlib.sha256(
             Path(library_path()).read_bytes()
         ).hexdigest(),
-        "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "runner_sha256": hashlib.sha256(runner_path.read_bytes()).hexdigest(),
+        "runner_revision": subprocess.check_output(
+            [*runner_git, "rev-parse", "HEAD"], text=True
+        ).strip(),
+        "runner_source_dirty": bool(
+            subprocess.check_output([*runner_git, "status", "--porcelain"], text=True)
+        ),
+        "reference_adapter_sha256": hashlib.sha256(
+            Path(reference_registry.__file__).read_bytes()
+        ).hexdigest(),
         "core_archive_module_sha256": hashlib.sha256(
             args.core_sdk.read_bytes()
         ).hexdigest(),
     }
     by_method = defaultdict(list)
     observations = []
+    active_profile = "extended" if args.extended_models else "release"
     for scenario in SDK_SCENARIOS:
         if (args.scenario and scenario.id not in args.scenario) or (
-            not args.scenario and "release" not in scenario.profiles
+            not args.scenario and active_profile not in scenario.profiles
         ):
             continue
         method_id = METHOD_IDS[scenario.method]
