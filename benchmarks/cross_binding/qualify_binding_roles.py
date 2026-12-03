@@ -6,6 +6,7 @@ import argparse
 import ctypes
 import hashlib
 import json
+import math
 import os
 import platform
 import re
@@ -19,11 +20,15 @@ sys.path.insert(0, str(ROOT / "catalog/scripts"))
 from catalog_loader import load_methods
 
 
-def artifact(path: Path) -> dict:
-    return {
-        "path": str(path.resolve()),
-        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-    }
+def artifact(root: Path, path: Path) -> dict:
+    payload = path.read_bytes()
+    sha256 = hashlib.sha256(payload).hexdigest()
+    relative = Path("payloads") / sha256 / path.name
+    target = root / relative
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(payload)
+    return {"path": relative.as_posix(), "sha256": sha256}
 
 
 def capture(command: list[str], env: dict | None = None) -> str:
@@ -48,8 +53,8 @@ def run_route(out: Path, name: str, command: list[str], env: dict) -> tuple[dict
     stderr.write_text(result.stderr, encoding="utf-8")
     return {
         "command": command,
-        "log": artifact(log),
-        "stderr": artifact(stderr),
+        "log": artifact(out, log),
+        "stderr": artifact(out, stderr),
         "exit": result.returncode,
     }, result.stdout
 
@@ -99,10 +104,22 @@ CONSUMER_DECODERS = {
 }
 
 
-def verify_artifact(description: dict) -> Path:
-    path = Path(description["path"])
-    if artifact(path)["sha256"] != description["sha256"]:
-        raise ValueError(f"Binding evidence artifact digest mismatch: {path}")
+def verify_artifact(root: Path, description: dict) -> Path:
+    relative = Path(description["path"])
+    sha256 = description["sha256"]
+    if (
+        relative.is_absolute()
+        or len(relative.parts) != 3
+        or relative.parts[:2] != ("payloads", sha256)
+        or relative.name in {"", ".", ".."}
+        or re.fullmatch(r"[a-f0-9]{64}", sha256) is None
+    ):
+        raise ValueError(f"Invalid binding evidence artifact path: {relative}")
+    path = root / relative
+    if path.resolve(strict=True) != path:
+        raise ValueError(f"Binding evidence must not use symlinks: {relative}")
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != sha256:
+        raise ValueError(f"Binding evidence artifact digest mismatch: {relative}")
     return path
 
 
@@ -140,9 +157,16 @@ def expected_keys(fixture: dict) -> set[tuple[str, str, str]]:
 
 
 def verify_binding_roles(
-    path: Path, revision: str, *, artifact_revision: str | None = None
+    path: Path,
+    revision: str,
+    *,
+    artifact_revision: str | None = None,
+    native_sha256: str | None = None,
 ) -> dict:
     """Verify packages, case inventory and saved numeric/comparison transcripts."""
+    root = path.parent.resolve()
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Binding qualification requires a regular report file")
     report = json.loads(path.read_text(encoding="utf-8"))
     native_revision = artifact_revision or revision
     if (
@@ -155,13 +179,15 @@ def verify_binding_roles(
         raise ValueError("Wrong or unsuccessful binding role qualification")
     if artifact_revision is None and report["source_status"]:
         raise ValueError("Binding qualification source had local changes")
-    native_path = verify_artifact(report["native"])
-    native = ctypes.CDLL(str(native_path))
-    native.n4m_get_git_revision.restype = ctypes.c_char_p
-    if native.n4m_get_git_revision().decode() != native_revision:
-        raise ValueError("Native binding library has the wrong embedded revision")
-    fixture = json.loads(verify_artifact(report["reference"]["fixture"]).read_text())
-    verify_artifact(report["reference"]["r_fixture"])
+    native_path = verify_artifact(root, report["native"])
+    if native_revision.encode() not in native_path.read_bytes() or (
+        native_sha256 is not None and report["native"]["sha256"] != native_sha256
+    ):
+        raise ValueError("Native binding library revision or release digest mismatch")
+    fixture = json.loads(
+        verify_artifact(root, report["reference"]["fixture"]).read_text()
+    )
+    verify_artifact(root, report["reference"]["r_fixture"])
     if fixture["abi"] != report["native"]["abi"]:
         raise ValueError("Fixture ABI differs from the native version")
     cases = {
@@ -203,23 +229,30 @@ def verify_binding_roles(
     for route, receipt in report["routes"].items():
         if receipt["exit"] != 0:
             raise ValueError(f"Failed binding route: {route}")
-        log = verify_artifact(receipt["log"])
-        verify_artifact(receipt["stderr"])
+        log = verify_artifact(root, receipt["log"])
+        verify_artifact(root, receipt["stderr"])
         if route == "python":
             continue
-        artifacts = [verify_artifact(value) for value in receipt["artifacts"]]
+        artifacts = [verify_artifact(root, value) for value in receipt["artifacts"]]
         if not artifacts or receipt["runtime_revision"] != native_revision:
             raise ValueError(f"Unqualified package revision for {route}")
-        if route == "js_wasm" and {path.name for path in artifacts} < {
-            "index.js",
-            "n4m.js",
-            "n4m.wasm",
-        }:
-            raise ValueError("WASM package is missing qualification artifacts")
+        if route == "js_wasm":
+            by_name = {path.name: path for path in artifacts}
+            if (
+                not {"index.js", "n4m.js", "n4m.wasm"} <= by_name.keys()
+                or report["native"]["abi"] != receipt["runtime"]["abi"]
+                or receipt["runtime"]["revision"] != native_revision
+                or native_revision.encode() not in by_name["n4m.wasm"].read_bytes()
+            ):
+                raise ValueError(
+                    "WASM package is missing qualification artifacts or build revision"
+                )
         if route in {"r", "rust_linked", "octave"}:
-            for endpoint in receipt["linked_libraries"]:
-                if verify_artifact(endpoint) != native_path:
-                    raise ValueError(f"Wrong native dependency for {route}")
+            libraries = receipt["linked_libraries"]
+            if len(libraries) != len(artifacts) or any(
+                verify_artifact(root, endpoint) != native_path for endpoint in libraries
+            ):
+                raise ValueError(f"Wrong native dependency for {route}")
         actual = CONSUMER_DECODERS[route](log.read_text(encoding="utf-8"))
         projected = [
             {
@@ -242,19 +275,24 @@ def verify_binding_roles(
                 err = max(
                     (abs(a - b) / (1 + abs(b)) for a, b in zip(got, ref)), default=0
                 )
-                if err > operand["tolerance"] or err != operand["max_scaled_error"]:
+                if (
+                    not all(map(math.isfinite, [*ref, *got]))
+                    or not 0 <= operand["tolerance"] <= 1e-9
+                    or err > operand["tolerance"]
+                    or err != operand["max_scaled_error"]
+                ):
                     raise ValueError("Binding numeric operand comparison mismatch")
     return report
 
 
-def linked_library(path: Path, env: dict) -> dict:
+def linked_library(root: Path, path: Path, env: dict) -> dict:
     output = capture(["ldd", str(path.resolve())], env)
     match = re.search(
         r"^\s*libn4m\.so[^ ]* => (.+?) \(0x[0-9a-f]+\)$", output, re.MULTILINE
     )
     if not match:
         raise ValueError(f"{path} does not resolve a linked libn4m")
-    return artifact(Path(match[1]))
+    return artifact(root, Path(match[1]).resolve())
 
 
 def wasm_runtime(env: dict) -> dict:
@@ -340,6 +378,7 @@ def main() -> int:
     if python["exit"]:
         raise RuntimeError(f"Fixture generation failed. See {python['stderr']['path']}")
     fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+    native_artifact = artifact(args.out, native)
     case_groups = {"cases": "fit", "procedures": "run"}
     cases = {case["method_id"]: case for key in case_groups for case in fixture[key]}
     rows = [
@@ -413,12 +452,12 @@ def main() -> int:
         receipt, stdout = run_route(args.out, route, command, env)
         routes[route] = {
             **receipt,
-            "artifacts": [artifact(path) for path in paths],
+            "artifacts": [artifact(args.out, path) for path in paths],
             "runtime_revision": native_revision,
         }
         if route in {"r", "rust_linked", "octave"}:
-            libraries = [linked_library(path, env) for path in paths]
-            if any(path["sha256"] != artifact(native)["sha256"] for path in libraries):
+            libraries = [linked_library(args.out, path, env) for path in paths]
+            if any(path["sha256"] != native_artifact["sha256"] for path in libraries):
                 raise ValueError(f"{route} loads a different native library")
             routes[route]["linked_libraries"] = libraries
         if route == "js_wasm":
@@ -463,14 +502,14 @@ def main() -> int:
         "source_revision": capture(["git", "rev-parse", "HEAD"]),
         "source_status": capture(["git", "status", "--short"]),
         "native": {
-            **artifact(native),
+            **native_artifact,
             "revision": native_revision,
             "version": library.n4m_get_version_string().decode(),
             "abi": fixture["abi"],
         },
         "reference": {
-            "fixture": artifact(fixture_path),
-            "r_fixture": artifact(r_fixture),
+            "fixture": artifact(args.out, fixture_path),
+            "r_fixture": artifact(args.out, r_fixture),
         },
         "routes": routes,
         "cells": rows,
