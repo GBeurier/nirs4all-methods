@@ -78,6 +78,7 @@ def probe_transform(
     output_axis: bool,
     evaluation_target: np.ndarray | None = None,
     *,
+    target_domain: np.ndarray | None = None,
     env: dict[str, str] | None = None,
     threads: int | None = None,
 ) -> tuple[np.ndarray | tuple[np.ndarray, np.ndarray], float]:
@@ -88,6 +89,7 @@ def probe_transform(
         _matrix(evaluation),
         _matrix(target),
         _matrix(evaluation_target),
+        _matrix(target_domain),
         f"{len(axis_values)} " + " ".join(map(str, axis_values)),
         str(int(output_axis)),
         str(len(parameters)),

@@ -66,6 +66,8 @@ class Case:
     evaluation_target: np.ndarray | None = None
     third_party: ThirdParty | None = None
     description: str | None = None
+    target_domain: np.ndarray | None = None
+    seed: int = 20261203
 
 
 def canonical_scores(scores: np.ndarray) -> np.ndarray:
@@ -797,6 +799,9 @@ def measure(out, name, case, native_metadata, probe, library):
         inputs["X_eval"] = store_array(out, evaluation)
     if case.target is not None:
         inputs["y"] = store_array(out, case.target)
+    if case.target_domain is not None:
+        fit_inputs["X_target"] = case.target_domain
+        inputs["X_target"] = store_array(out, case.target_domain)
     if case.evaluation_target is not None:
         inputs["y_eval"] = store_array(out, case.evaluation_target)
     operands = {}
@@ -812,7 +817,7 @@ def measure(out, name, case, native_metadata, probe, library):
             "id": f"live-spectral/{case.method}/{name}/{case.variant}",
             "parameters": parameters,
             "inputs": inputs,
-            "seed": 20261203,
+            "seed": case.seed,
         },
         "operands": operands,
         "comparisons": [],
@@ -850,6 +855,7 @@ def measure(out, name, case, native_metadata, probe, library):
             case.axis,
             case.method.endswith("axis_unit_conversion"),
             case.evaluation_target,
+            target_domain=case.target_domain,
         )
         if case.method.endswith(("_pca", "_svd")):
             values = canonical_scores(values)
@@ -1602,6 +1608,268 @@ def scatter_cases(x, rng):
         )
 
 
+def alignment_cases(x):
+    from itertools import pairwise, product
+
+    from scipy.signal import correlate
+
+    seed = 20261203 + x.shape[1]
+    rng = np.random.default_rng(seed)
+
+    def case(method, variant, reference, evaluation, params, symbol, packages, oracle):
+        return Case(
+            f"preprocessing.alignment.{method}",
+            variant,
+            reference[None, :],
+            symbol,
+            packages,
+            oracle,
+            {"reference": reference.tolist(), **params},
+            evaluation=evaluation,
+            rtol=2e-11,
+            atol=2e-12,
+            seed=seed,
+        )
+
+    def correlation(reference, evaluation, interval):
+        bands = []
+        for start in range(0, reference.size, interval):
+            target = reference[start : start + interval]
+            rows = np.pad(
+                evaluation[:, start : start + interval], ((0, 0), (2, 2)), mode="edge"
+            )
+            scores = [
+                correlate(row, target - target.mean(), mode="valid", method="direct")
+                for row in rows
+            ]
+            bands.append(
+                np.stack(
+                    [
+                        row[i : i + target.size]
+                        for row, i in zip(rows, np.argmax(scores, axis=1), strict=True)
+                    ]
+                )
+            )
+        return np.hstack(bands)
+
+    width = x.shape[1] // 2 + 5
+    reference = rng.normal(size=width)
+    evaluation = rng.laplace(size=(4, width))
+    yield case(
+        "xcorr_align",
+        "global-shifts",
+        reference,
+        evaluation,
+        {"max_shift": 2},
+        "scipy.signal.correlate",
+        ("numpy", "scipy"),
+        lambda reference=reference, evaluation=evaluation, width=width: correlation(
+            reference, evaluation, width
+        ),
+    )
+    yield case(
+        "icoshift_align",
+        "segment-shifts",
+        reference,
+        evaluation,
+        {"interval_size": 7, "max_shift": 2},
+        "scipy.signal.correlate",
+        ("numpy", "scipy"),
+        lambda reference=reference, evaluation=evaluation: correlation(
+            reference, evaluation, 7
+        ),
+    )
+
+    def paths(width):
+        pending = [((0, 0),)]
+        while pending:
+            path = pending.pop()
+            i, j = path[-1]
+            if (i, j) == (width - 1, width - 1):
+                yield np.array(path)
+            else:
+                pending.extend(
+                    (*path, (i + di, j + dj))
+                    for di, dj in ((1, 0), (0, 1), (1, 1))
+                    if i + di < width and j + dj < width
+                )
+
+    def dtw(reference, evaluation):
+        candidates = list(paths(len(reference)))
+        aligned = []
+        for row in evaluation:
+            costs = np.array(
+                [
+                    np.abs(reference[path[:, 0]] - row[path[:, 1]]).sum()
+                    for path in candidates
+                ]
+            )
+            best, runner_up = np.argsort(costs)[:2]
+            if costs[runner_up] - costs[best] <= 1e-10:
+                raise ValueError("DTW evaluation needs a unique minimizing path")
+            i, j = candidates[best].T
+            aligned.append(np.bincount(i, weights=row[j]) / np.bincount(i))
+        return np.stack(aligned)
+
+    for width in (5, 6):
+        reference = rng.normal(size=width)
+        evaluation = rng.normal(size=(4, width))
+        yield case(
+            "dtw_align",
+            f"width-{width}",
+            reference,
+            evaluation,
+            {},
+            "Exhaustive monotone paths with NumPy L1 distance",
+            ("numpy",),
+            lambda reference=reference, evaluation=evaluation: dtw(
+                reference, evaluation
+            ),
+        )
+
+    def cow(reference, evaluation, width, slack):
+        segments = len(reference) // width
+        layouts = [
+            np.r_[0, np.cumsum(lengths)]
+            for lengths in product(
+                range(max(3, width - slack), width + slack + 1), repeat=segments
+            )
+            if sum(lengths) == len(reference)
+        ]
+        aligned = []
+        target = reference.reshape(segments, width)
+        for row in evaluation:
+            warped = [
+                np.stack(
+                    [
+                        np.interp(
+                            np.linspace(start, stop - 1, width),
+                            np.arange(start, stop),
+                            row[start:stop],
+                        )
+                        for start, stop in pairwise(layout)
+                    ]
+                )
+                for layout in layouts
+            ]
+            scores = np.array(
+                [
+                    sum(
+                        np.corrcoef(ref, seg)[0, 1]
+                        for ref, seg in zip(target, option, strict=True)
+                    )
+                    for option in warped
+                ]
+            )
+            best, runner_up = np.argsort(scores)[-2:][::-1]
+            if scores[best] - scores[runner_up] <= 1e-10:
+                raise ValueError("COW evaluation needs a unique maximizing layout")
+            aligned.append(warped[best].ravel())
+        return np.stack(aligned)
+
+    for segments, width, slack in ((2, 6, 2), (3, 5, 1), (4, 4, 1)):
+        reference = rng.normal(size=segments * width)
+        evaluation = rng.normal(size=(4, segments * width))
+        yield case(
+            "cow_align",
+            f"width-{width}-slack-{slack}",
+            reference,
+            evaluation,
+            {"interval_size": width, "max_shift": slack},
+            "Exhaustive layouts with NumPy linear interpolation and Pearson correlation",
+            ("numpy",),
+            lambda reference=reference, evaluation=evaluation, width=width, slack=slack: (
+                cow(reference, evaluation, width, slack)
+            ),
+        )
+
+
+def transfer_cases(x):
+    seed = 20261203 + x.shape[1]
+    rng = np.random.default_rng(seed)
+    width = x.shape[0] // 2
+    train = rng.normal(size=(32, width))
+    evaluation = rng.laplace(size=(5, width))
+    mapping = rng.normal(size=(width, width))
+    bias = rng.normal(size=width)
+    target = train @ mapping + bias
+    noisy_target = target.copy()
+    noisy_target[[3, 11, 23, 28]] += np.array([36, -22, 43, -30])[:, None]
+
+    def case(
+        method,
+        variant,
+        reference,
+        params,
+        calibration,
+        symbol="NumPy planted affine mapping",
+    ):
+        return Case(
+            f"preprocessing.{method}",
+            variant,
+            train,
+            symbol,
+            ("numpy",),
+            reference,
+            params,
+            evaluation=evaluation,
+            target_domain=calibration,
+            seed=seed,
+            rtol=1e-12,
+            atol=1e-12,
+        )
+
+    yield case(
+        "transfer.direct_standardization",
+        "coupled-affine",
+        lambda: evaluation @ mapping + bias,
+        {"fit_intercept": True},
+        target,
+    )
+    yield case(
+        "transfer.robust_direct_standardization",
+        "planted-paired-outliers",
+        lambda: evaluation @ mapping + bias,
+        {"fit_intercept": True, "trim_quantile": 0.8, "max_iter": 2},
+        noisy_target,
+    )
+
+    scale = np.diag(mapping)
+    yield case(
+        "transfer.piecewise_direct_standardization",
+        "featurewise-affine",
+        lambda: evaluation * scale + bias,
+        {"fit_intercept": True, "window_size": 1},
+        train * scale + bias,
+    )
+
+    shifted = train * scale + bias + np.sin(train)
+    yield case(
+        "scatter.local_centering",
+        "heldout-column-mean-offset",
+        lambda: evaluation + (shifted - train).mean(axis=0),
+        {},
+        shifted,
+        symbol="numpy.mean of paired calibration differences",
+    )
+
+    source = train[:, :1].copy()
+    query = evaluation[:, :1].copy()
+    yield Case(
+        "preprocessing.transfer.slope_bias",
+        "heldout-affine",
+        source,
+        "NumPy planted affine mapping",
+        ("numpy",),
+        lambda: 3 * query - 2,
+        target=3 * source - 2,
+        evaluation=query,
+        seed=seed,
+        rtol=1e-12,
+        atol=1e-12,
+    )
+
+
 def live_spectral_results(
     out: Path, method: str | None = None, *, scoped_preprocessing_only: bool = False
 ) -> list[dict]:
@@ -1625,6 +1893,8 @@ def live_spectral_results(
     for (name, x, rng), family, mode in profiles:
         groups = [
             derivative_cases(x),
+            alignment_cases(x),
+            transfer_cases(x),
             scaling_cases(x, np.random.default_rng(20261203)),
             scatter_cases(x, np.random.default_rng(20261203)),
             discrete_resampling_cases(x),
@@ -1655,7 +1925,7 @@ def main():
     parser.add_argument(
         "--scoped-preprocessing-only",
         action="store_true",
-        help="Measure the derivative, smoothing, scaling, scatter correction and discrete resampling cases only",
+        help="Measure only the derivative, smoothing, scaling, scatter, alignment, transfer and discrete resampling cases",
     )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

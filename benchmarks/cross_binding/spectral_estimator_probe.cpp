@@ -198,13 +198,14 @@ void run(const char* method_id, int threads) {
     auto evaluation = read_matrix();
     auto targets = read_matrix();
     const auto eval_targets = read_matrix();
+    auto target_domain = read_matrix();
     const auto axis = read_vector<double>(read<std::size_t>());
     const bool output_axis = read<int>() != 0;
     const auto parameter_count = read<std::size_t>();
 
     if (eval_targets.cols != 0) {
         if (std::string(method_id) != "preprocessing.orthogonalization.epo" || !axis.empty() ||
-            output_axis) {
+            output_axis || !target_domain.values.empty()) {
             throw Unsupported("The probe has no dedicated C ABI for this evaluation-target profile");
         }
         run_epo(train, evaluation, targets, eval_targets, parameter_count);
@@ -249,10 +250,12 @@ void run(const char* method_id, int threads) {
     auto train_view = train.view();
     auto eval_view = evaluation.view();
     auto target_view = targets.view();
+    auto target_domain_view = target_domain.view();
     n4m_fit_inputs_v1_t fit{};
     fit.struct_size = sizeof(fit);
     fit.X = &train_view;
     fit.Y = targets.values.empty() ? nullptr : &target_view;
+    fit.X_target = target_domain.values.empty() ? nullptr : &target_domain_view;
     fit.axis = axis.empty() ? nullptr : axis.data();
     fit.n_axis = static_cast<int64_t>(axis.size());
 
