@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -69,6 +70,14 @@ class Model {
     std::vector<double> component_resolution;   // 1, optional
     std::vector<double> unresolved_components;  // n_components, optional
 };
+
+// Unit leading left singular vector of nonzero row-major cross-covariance.
+[[nodiscard]] n4m_status_t simpls_leading_direction(Context& ctx,
+                                                   std::vector<double> covariance,
+                                                   std::size_t features,
+                                                   std::size_t targets,
+                                                   std::size_t component,
+                                                   std::vector<double>& left);
 
 [[nodiscard]] n4m_status_t fit_pls_regression_nipals(
     Context& ctx,

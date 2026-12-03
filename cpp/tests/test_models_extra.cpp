@@ -474,6 +474,59 @@ void test_affine_method_result_validation() {
     n4m_context_destroy(ctx);
 }
 
+void test_ensemble_simpls_small_spectral_gap() {
+    constexpr double cross = 1.0 / 4096.0;
+    constexpr double coefficient = (1.0 + cross) / 2.0;
+    std::vector<double> x;
+    std::vector<double> y;
+    const double corners[][2] = {{-1.0, -1.0}, {-1.0, 1.0}, {1.0, -1.0}, {1.0, 1.0}};
+    for (int repeat = 0; repeat < 5; ++repeat) {
+        for (const auto& corner : corners) {
+            x.insert(x.end(), {corner[0], corner[1]});
+            y.insert(y.end(), {corner[0] + cross * corner[1], cross * corner[0] + corner[1]});
+        }
+    }
+    double evaluation[] = {1.0, 0.0, 0.0, 1.0, 2.0, 2.0, 1.0, -1.0};
+    double predictions[8]{};
+    n4m_matrix_view_t X{}, Y{}, heldout_X{}, heldout_Y{};
+    N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(&X, x.data(), 20, 2, N4M_DTYPE_F64) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(&Y, y.data(), 20, 2, N4M_DTYPE_F64) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(
+        &heldout_X, evaluation, 4, 2, N4M_DTYPE_F64) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(
+        &heldout_Y, predictions, 4, 2, N4M_DTYPE_F64) == N4M_OK);
+
+    n4m_context_t* ctx = nullptr;
+    n4m_config_t* cfg = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_create(&cfg) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, 1) == N4M_OK);
+    // X'X is a scaled identity. The leading left singular vector of X'Y is
+    // proportional to (1, 1), so both coefficients in each target equal the
+    // leading singular value of X'Y / n divided by two.
+    const auto check_fit = [&](n4m_method_result_t* fitted) {
+        n4m_model_t* model = nullptr;
+        N4M_TEST_REQUIRE(n4m_model_from_method_result(ctx, fitted, &model) == N4M_OK);
+        n4m_method_result_destroy(fitted);
+        N4M_TEST_REQUIRE(n4m_model_predict(ctx, model, &heldout_X, &heldout_Y) == N4M_OK);
+        n4m_model_destroy(model);
+        for (std::size_t row = 0; row < 4; ++row) {
+            const double expected = coefficient * (evaluation[2 * row] + evaluation[2 * row + 1]);
+            N4M_TEST_REQUIRE(std::fabs(predictions[2 * row] - expected) < 1e-12);
+            N4M_TEST_REQUIRE(std::fabs(predictions[2 * row + 1] - expected) < 1e-12);
+        }
+    };
+    n4m_method_result_t* fitted = nullptr;
+    N4M_TEST_REQUIRE(n4m_ensemble_boosting_pls_fit(ctx, cfg, &X, &Y, 1, 1.0, &fitted) == N4M_OK);
+    check_fit(fitted);
+    fitted = nullptr;
+    N4M_TEST_REQUIRE(n4m_ensemble_random_subspace_pls_fit(
+        ctx, cfg, &X, &Y, 1, 2, 11, &fitted) == N4M_OK);
+    check_fit(fitted);
+    n4m_config_destroy(cfg);
+    n4m_context_destroy(ctx);
+}
+
 }  // namespace
 
 void register_models_extra_tests(n4m_testing::Runner& r) {
@@ -483,4 +536,5 @@ void register_models_extra_tests(n4m_testing::Runner& r) {
     r.run("models_extra/lw_pls",       test_lw_pls);
     r.run("models_extra/group_sparse_penalty", test_group_sparse_penalty);
     r.run("models_extra/affine_method_result_validation", test_affine_method_result_validation);
+    r.run("models_extra/ensemble_simpls_small_spectral_gap", test_ensemble_simpls_small_spectral_gap);
 }

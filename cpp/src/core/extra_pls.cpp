@@ -479,15 +479,17 @@ void simple_nipals(std::vector<double> xk,
     }
 }
 
-// SIMPLS in centered space (xk and yk are mutated). Builds the regression
+// SIMPLS in centered space. Builds the regression
 // coefficients (p × q) only — no scores returned. n_components is in
 // [1, min(n-1, p)].
-void simple_simpls(std::vector<double> xk,
-                   std::vector<double> yk,
-                   std::size_t n, std::size_t p, std::size_t q,
-                   std::size_t a,
-                   std::vector<double>& coefficients,
-                   std::vector<double>* weights_w = nullptr) {
+template <bool LegacyDirection = false>
+[[nodiscard]] n4m_status_t simple_simpls(Context& ctx,
+                                       const std::vector<double>& xk,
+                                       const std::vector<double>& yk,
+                                       std::size_t n, std::size_t p, std::size_t q,
+                                       std::size_t a,
+                                       std::vector<double>& coefficients,
+                                       std::vector<double>* weights_w = nullptr) {
     coefficients.assign(p * q, 0.0);
     if (weights_w != nullptr) weights_w->assign(p * a, 0.0);
     // A component is computed only while the deflated cross-covariance is
@@ -512,47 +514,56 @@ void simple_simpls(std::vector<double> xk,
     std::vector<double> Q_load(q * a, 0.0);
     std::vector<double> B(a, 0.0);
     for (std::size_t comp = 0; comp < a; ++comp) {
-        // Power iteration for dominant left singular direction of covariance
         std::vector<double> w(p, 0.0);
-        std::size_t best_col = 0;
-        double best_col_norm = -1.0;
-        double covariance_ss = 0.0;
-        for (std::size_t c = 0; c < q; ++c) {
-            double s = 0.0;
-            for (std::size_t r = 0; r < p; ++r) {
-                const double v = covariance[r * q + c];
-                s += v * v;
-            }
-            covariance_ss += s;
-            if (s > best_col_norm) { best_col_norm = s; best_col = c; }
-        }
-        if (!(std::sqrt(covariance_ss) > resolution)) break;
-        for (std::size_t r = 0; r < p; ++r) w[r] = covariance[r * q + best_col];
-        double w_norm = std::sqrt(squared_norm(w));
-        for (double& v : w) v /= w_norm;
-        for (int iter = 0; iter < 100; ++iter) {
-            std::vector<double> tmp(q, 0.0);
+        if (LegacyDirection || q == 1) {
+            // Keep the historical profiles and the single-target operation order.
+            std::size_t best_col = 0;
+            double best_col_norm = -1.0;
+            double covariance_ss = 0.0;
             for (std::size_t c = 0; c < q; ++c) {
+                double norm_sq = 0.0;
                 for (std::size_t r = 0; r < p; ++r) {
-                    tmp[c] += covariance[r * q + c] * w[r];
+                    const double value = covariance[r * q + c];
+                    norm_sq += value * value;
+                }
+                covariance_ss += norm_sq;
+                if (norm_sq > best_col_norm) {
+                    best_col_norm = norm_sq;
+                    best_col = c;
                 }
             }
-            std::vector<double> w_new(p, 0.0);
-            for (std::size_t r = 0; r < p; ++r) {
+            if (!(std::sqrt(covariance_ss) > resolution)) break;
+            for (std::size_t r = 0; r < p; ++r) w[r] = covariance[r * q + best_col];
+            double w_norm = std::sqrt(squared_norm(w));
+            for (double& v : w) v /= w_norm;
+            for (int iter = 0; iter < 100; ++iter) {
+                std::vector<double> tmp(q, 0.0);
                 for (std::size_t c = 0; c < q; ++c) {
-                    w_new[r] += covariance[r * q + c] * tmp[c];
+                    for (std::size_t r = 0; r < p; ++r) {
+                        tmp[c] += covariance[r * q + c] * w[r];
+                    }
                 }
+                std::vector<double> w_new(p, 0.0);
+                for (std::size_t r = 0; r < p; ++r) {
+                    for (std::size_t c = 0; c < q; ++c) {
+                        w_new[r] += covariance[r * q + c] * tmp[c];
+                    }
+                }
+                double n_new = std::sqrt(squared_norm(w_new));
+                if (!(n_new > 0.0)) break;
+                for (double& v : w_new) v /= n_new;
+                double change = 0.0;
+                for (std::size_t r = 0; r < p; ++r) {
+                    const double d = w_new[r] - w[r];
+                    change += d * d;
+                }
+                w = std::move(w_new);
+                if (change < 1e-14) break;
             }
-            double n_new = std::sqrt(squared_norm(w_new));
-            if (!(n_new > 0.0)) break;
-            for (double& v : w_new) v /= n_new;
-            double change = 0.0;
-            for (std::size_t r = 0; r < p; ++r) {
-                const double d = w_new[r] - w[r];
-                change += d * d;
-            }
-            w = std::move(w_new);
-            if (change < 1e-14) break;
+        } else {
+            if (!(std::sqrt(squared_norm(covariance)) > resolution)) break;
+            const auto status = simpls_leading_direction(ctx, covariance, p, q, comp, w);
+            if (status != N4M_OK) return status;
         }
         // t = X w
         std::vector<double> t(n, 0.0);
@@ -696,6 +707,7 @@ void simple_simpls(std::vector<double> xk,
             coefficients[f * q + t] = s;
         }
     }
+    return N4M_OK;
 }
 
 }  // namespace
@@ -760,7 +772,8 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
             std::min(n - 1, p));
         std::vector<double> coefs;
         std::vector<double> weights;
-        simple_simpls(X_buf, Yv, n, p, q, a, coefs, &weights);
+        status = simple_simpls<true>(ctx, X_buf, Yv, n, p, q, a, coefs, &weights);
+        if (status != N4M_OK) return status;
         if (lambda > 0.0) {
             soft_threshold(weights, lambda);
         }
@@ -994,7 +1007,8 @@ n4m_status_t fit_group_sparse_pls(Context& ctx,
         static_cast<std::size_t>(cfg.n_components),
         std::min(n - 1, p));
     std::vector<double> coefs;
-    simple_simpls(X_buf, Y_buf, n, p, q, a, coefs, nullptr);
+    status = simple_simpls(ctx, X_buf, Y_buf, n, p, q, a, coefs, nullptr);
+    if (status != N4M_OK) return status;
     std::vector<std::int32_t> group_ids = group_assignment;
     std::sort(group_ids.begin(), group_ids.end());
     group_ids.erase(std::unique(group_ids.begin(), group_ids.end()), group_ids.end());
@@ -1319,7 +1333,8 @@ n4m_status_t fit_cppls(Context& ctx,
                 X_scaled[r * p + f] /= scale;
             }
         }
-        simple_simpls(X_scaled, Y_buf, n, p, q, a, coefs, nullptr);
+        status = simple_simpls(ctx, X_scaled, Y_buf, n, p, q, a, coefs, nullptr);
+        if (status != N4M_OK) return status;
         // Undo the scaling so coefficients are in original X space.
         for (std::size_t f = 0; f < p; ++f) {
             const double scale =
@@ -1430,7 +1445,8 @@ n4m_status_t fit_weighted_pls(Context& ctx,
     // canonical Python reference). SIMPLS remains available as an opt-in
     // via cfg.solver = N4M_SOLVER_SIMPLS for users who prefer it.
     if (cfg.solver == N4M_SOLVER_SIMPLS) {
-        simple_simpls(X_buf, Y_buf, n, p, q, a, coefs, nullptr);
+        status = simple_simpls(ctx, X_buf, Y_buf, n, p, q, a, coefs, nullptr);
+        if (status != N4M_OK) return status;
     } else {
         simple_nipals(X_buf, Y_buf, n, p, q, a, coefs);
     }
@@ -1940,12 +1956,14 @@ n4m_status_t fit_ridge_pls(Context& ctx,
             out.coefficients = std::move(inner_model->coefficients);
         } else {
             std::vector<double> coefs;
-            simple_simpls(X_aug, Y_aug, n + p, p, q, a, coefs, nullptr);
+            status = simple_simpls(ctx, X_aug, Y_aug, n + p, p, q, a, coefs, nullptr);
+            if (status != N4M_OK) return status;
             out.coefficients = std::move(coefs);
         }
     } else {
         std::vector<double> coefs;
-        simple_simpls(X_buf, Y_buf, n, p, q, a, coefs, nullptr);
+        status = simple_simpls(ctx, X_buf, Y_buf, n, p, q, a, coefs, nullptr);
+        if (status != N4M_OK) return status;
         out.coefficients = std::move(coefs);
     }
     out.n_features = static_cast<std::int32_t>(p);
@@ -2278,7 +2296,8 @@ n4m_status_t fit_continuum_regression(Context& ctx,
                 X_scaled[r * p + f] /= std::pow(sigma, tau);
             }
         }
-        simple_simpls(X_scaled, Y_buf, n, p, q, a, coefs, nullptr);
+        status = simple_simpls(ctx, X_scaled, Y_buf, n, p, q, a, coefs, nullptr);
+        if (status != N4M_OK) return status;
         for (std::size_t f = 0; f < p; ++f) {
             const double sigma = (col_std[f] > kEps) ? col_std[f] : 1.0;
             const double factor = std::pow(sigma, tau);
@@ -3540,7 +3559,8 @@ n4m_status_t fit_mir_pls(Context& ctx,
         std::min(n - 1, q));
     // Forward SIMPLS: predict X from Y.
     std::vector<double> coefs_yx;
-    simple_simpls(Y_buf, X_buf, n, q, p, a, coefs_yx, nullptr);
+    status = simple_simpls(ctx, Y_buf, X_buf, n, q, p, a, coefs_yx, nullptr);
+    if (status != N4M_OK) return status;
     // Invert (q × p) to (p × q) by least-squares pseudoinverse.
     // Build A = coefs_yx (q × p). We want B (p × q) such that B coefs_yx
     // approximates identity in some sense. For a minimum viable behaviour,
@@ -3657,7 +3677,8 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
         static_cast<std::size_t>(cfg.n_components),
         std::min(n - 1, p));
     std::vector<double> coefs;
-    simple_simpls(X_buf, Y_buf, n, p, q, a, coefs, nullptr);
+    status = simple_simpls(ctx, X_buf, Y_buf, n, p, q, a, coefs, nullptr);
+    if (status != N4M_OK) return status;
     out.coefficients = std::move(coefs);
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = static_cast<std::int32_t>(q);
@@ -3726,8 +3747,9 @@ n4m_status_t approximate_press(Context& ctx,
         std::int32_t best_k_l = 1;
         for (std::int32_t k = 1; k <= max_components; ++k) {
             std::vector<double> coefs;
-            simple_simpls(X_buf, Y_buf, n, p, q,
-                          static_cast<std::size_t>(k), coefs, nullptr);
+            status = simple_simpls<true>(ctx, X_buf, Y_buf, n, p, q,
+                                        static_cast<std::size_t>(k), coefs, nullptr);
+            if (status != N4M_OK) return status;
             double press = 0.0;
             for (std::size_t r = 0; r < n; ++r) {
                 for (std::size_t target = 0; target < q; ++target) {
@@ -3798,7 +3820,8 @@ n4m_status_t approximate_press(Context& ctx,
             const std::size_t a = std::min<std::size_t>(
                 static_cast<std::size_t>(k), a_max);
             if (a == 0) continue;
-            simple_simpls(X_tr, Y_tr, n - 1, p, q, a, coefs, nullptr);
+            status = simple_simpls(ctx, X_tr, Y_tr, n - 1, p, q, a, coefs, nullptr);
+            if (status != N4M_OK) return status;
             for (std::size_t target = 0; target < q; ++target) {
                 double pred = y_mean[target];
                 for (std::size_t f = 0; f < p; ++f) {
@@ -3882,7 +3905,8 @@ n4m_status_t fit_bagging_pls(Context& ctx,
                 Y_boot[r * q + target] = Y_buf[idx_row * q + target];
         }
         std::vector<double> coefs;
-        simple_simpls(X_boot, Y_boot, n, p, q, a, coefs, nullptr);
+        status = simple_simpls(ctx, X_boot, Y_boot, n, p, q, a, coefs, nullptr);
+        if (status != N4M_OK) return status;
         accumulate_coefficients(out.coefficients, coefs);
     }
     const double inv = 1.0 / static_cast<double>(n_estimators);
@@ -3926,7 +3950,8 @@ n4m_status_t fit_boosting_pls(Context& ctx,
     std::vector<double> residual = Y_buf;
     for (std::int32_t e = 0; e < n_estimators; ++e) {
         std::vector<double> coefs;
-        simple_simpls(X_buf, residual, n, p, q, a, coefs, nullptr);
+        status = simple_simpls(ctx, X_buf, residual, n, p, q, a, coefs, nullptr);
+        if (status != N4M_OK) return status;
         accumulate_coefficients(out.coefficients, coefs, learning_rate);
         // Subtract learning_rate * predictions from residual.
         for (std::size_t r = 0; r < n; ++r) {
@@ -3993,7 +4018,8 @@ n4m_status_t fit_random_subspace_pls(Context& ctx,
             }
         }
         std::vector<double> coefs;
-        simple_simpls(X_sub, Y_buf, n, sub_p, q, a, coefs, nullptr);
+        status = simple_simpls(ctx, X_sub, Y_buf, n, sub_p, q, a, coefs, nullptr);
+        if (status != N4M_OK) return status;
         for (std::size_t fi = 0; fi < sub_p; ++fi) {
             for (std::size_t target = 0; target < q; ++target) {
                 out.coefficients[indices[fi] * q + target] +=

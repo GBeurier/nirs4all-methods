@@ -2254,6 +2254,19 @@ enum class CanonicalWeightSolver {
 
 namespace n4m::core {
 
+n4m_status_t simpls_leading_direction(Context& ctx,
+                                     std::vector<double> covariance,
+                                     std::size_t features,
+                                     std::size_t targets,
+                                     std::size_t component,
+                                     std::vector<double>& left) {
+    // These callers already check rank in the original centered X/Y units.
+    // Normalize the covariance before the common solver's direction checks.
+    static_cast<void>(scale_to_unit_magnitude(covariance));
+    return dominant_left_singular_direction(ctx, covariance, features, targets,
+                                             100, 1e-14, component, left);
+}
+
 n4m_status_t fit_pls_regression_nipals(
     Context& ctx,
     const Config& cfg,
