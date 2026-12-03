@@ -6,7 +6,7 @@ _Group_: **Diagnostic** · _Registry tolerance_: `1e-10`
 
 Approximate-PRESS component selection (§29)
 
-> **Registry note** — R `pls::plsr(validation='LOO', method='simpls', scale=FALSE)$validation$PRESS`. Default pls4all path runs true LOO PRESS over the same SIMPLS kernel and matches R bit-for-bit; `cfg.approximate_press_legacy = 1` falls back to the pre-0.97.4 Eastment-Krzanowski training-residual approximation.
+> **Registry note** — Strict scalar-response leave-one-out PRESS compared with independent scikit-learn PLS1. R pls SIMPLS is measured as a diagnostic. The explicit approximate_press_legacy option enables the historical training-residual approximation.
 
 ### Parameters
 
@@ -60,7 +60,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-10) — R `pls::plsr(validation='LOO', method='simpls', scale=FALSE)$validation$PRESS`. Default pls4all path runs true LOO PRESS over the same SIMPLS kernel and matches R bit-for-bit; `cfg.approximate_press_legacy = 1` falls back to the pre-0.97.4 Eastment-Krzanowski training-residual approximation.
+- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-10) — Independent scalar-response leave-one-out PRESS using unscaled PLSRegression and predictions from each latent prefix.
+
+- 📐 **`ref.r_pls`** (R · pls_loo) — `pls` 2.8.5 · diagnostic comparison — R pls::plsr with SIMPLS and validation='LOO'. Near-collinear predictors can amplify roundoff in this donor's PRESS curve.
 
 :::
 

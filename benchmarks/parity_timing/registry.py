@@ -5875,21 +5875,50 @@ write.table(matrix(rmsep, nrow=1), file='{pred_path}',
 """
 
 
+class PressPls1SklearnReference(ReferenceAdapter):
+    """Use residual-deflation PLS1 on each leave-one-out training set."""
+
+    library_name = "scikit-learn"
+    library_version = "1.4.2"
+    language = "python"
+    notes = ("Independent scalar-response leave-one-out PRESS using unscaled "
+             "PLSRegression and predictions from each latent prefix.")
+
+    def __init__(self, max_components: int) -> None:
+        self._max = max_components
+
+    def fit(self, X, Y, **kwargs):
+        from sklearn.cross_decomposition import PLSRegression
+        from sklearn.model_selection import LeaveOneOut
+
+        x = np.asarray(X, dtype=np.float64)
+        y = np.asarray(Y, dtype=np.float64).reshape(x.shape[0], -1)
+        if y.shape[1] != 1:
+            raise ValueError("the PLS1 PRESS reference requires a scalar response")
+        a = min(self._max, x.shape[0] - 2, x.shape[1])
+        self._press = np.zeros((1, self._max), dtype=np.float64)
+        for train, held in LeaveOneOut().split(x):
+            y_train = y[train]
+            mean = y_train.mean()
+            prediction = np.full(self._max, mean)
+            if a:
+                model = PLSRegression(n_components=a, scale=False).fit(x[train], y_train)
+                contributions = model.transform(x[held])[0] * model.y_loadings_[0]
+                prediction[:a] += np.cumsum(contributions)
+                prediction[a:] = prediction[a - 1]
+            self._press += (y[held, 0].item() - prediction) ** 2
+
+    def predict(self, X):
+        return self._press
+
+
 class _ApproximatePressReference(_DiagnosticRAdapter):
-    """R `pls::plsr(validation='LOO', method='simpls', scale=FALSE)` — true
-    leave-one-out PRESS curve. The default pls4all path runs the same
-    n-fold LOO refit over its SIMPLS kernel and reproduces the R output to
-    double precision."""
+    """R SIMPLS leave-one-out PRESS on the scalar-response registry cases."""
 
     library_name = "pls"
     library_version = "2.8.5"
-    notes = ("R `pls::plsr(validation='LOO', method='simpls', "
-             "scale=FALSE)$validation$PRESS`. Default pls4all path "
-             "runs true LOO PRESS over the same SIMPLS kernel and "
-             "matches R bit-for-bit; "
-             "`cfg.approximate_press_legacy = 1` falls back to the "
-             "pre-0.97.4 Eastment-Krzanowski training-residual "
-             "approximation.")
+    notes = ("R pls::plsr with SIMPLS and validation='LOO'. Near-collinear "
+             "predictors can amplify roundoff in this donor's PRESS curve.")
 
     def __init__(self, max_components: int) -> None:
         super().__init__()
@@ -7902,18 +7931,17 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_approximate_press_pls4all,
         cell_params={"n_samples": 200, "n_features": 30,
                       "max_components": 6},
-        python_reference=None,
-        r_reference=lambda **kw: _ApproximatePressReference(
+        python_reference=lambda **kw: PressPls1SklearnReference(
             max_components=kw["max_components"]),
+        r_reference=None,
+        extra_references=(("pls_loo", lambda **kw: _ApproximatePressReference(
+            max_components=kw["max_components"])),),
         prediction_key="press_per_component",
         rmse_rel_tol=1e-10,
-        notes=("R `pls::plsr(validation='LOO', method='simpls', "
-               "scale=FALSE)$validation$PRESS`. Default pls4all path "
-               "runs true LOO PRESS over the same SIMPLS kernel and "
-               "matches R bit-for-bit; "
-               "`cfg.approximate_press_legacy = 1` falls back to the "
-               "pre-0.97.4 Eastment-Krzanowski training-residual "
-               "approximation."),
+        notes=("Strict scalar-response leave-one-out PRESS compared with "
+               "independent scikit-learn PLS1. R pls SIMPLS is measured "
+               "as a diagnostic. The explicit approximate_press_legacy "
+               "option enables the historical training-residual approximation."),
     ),
     MethodSpec(
         name="pls_diagnostic_t2",
@@ -9148,6 +9176,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         }:
             out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
         elif method.name in {"pls_lda", "pls_qda", "pls_logistic"} and ref["role"] == "sklearn":
+            out[cid]["comparison"] = "diagnostic"
+        elif method.name == "approximate_press" and ref["role"] == "pls_loo":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "pls_cox" and ref["role"] == "numpy":
             out[cid]["comparison"] = "diagnostic"

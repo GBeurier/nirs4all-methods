@@ -3,13 +3,24 @@
     "aom_pls": {},
     "aom_preprocess": {},
     "approximate_press": {
+      "ref.python_scikit_learn": {
+        "id": "python_scikit_learn",
+        "language": "python",
+        "library": "scikit-learn",
+        "notes": "Independent scalar-response leave-one-out PRESS using unscaled PLSRegression and predictions from each latent prefix.",
+        "quality": "strict",
+        "role": "python",
+        "tolerance": 1e-10,
+        "version": "1.4.2"
+      },
       "ref.r_pls": {
+        "comparison": "diagnostic",
         "id": "r_pls",
         "language": "R",
         "library": "pls",
-        "notes": "R `pls::plsr(validation='LOO', method='simpls', scale=FALSE)$validation$PRESS`. Default pls4all path runs true LOO PRESS over the same SIMPLS kernel and matches R bit-for-bit; `cfg.approximate_press_legacy = 1` falls back to the pre-0.97.4 Eastment-Krzanowski training-residual approximation.",
+        "notes": "R pls::plsr with SIMPLS and validation='LOO'. Near-collinear predictors can amplify roundoff in this donor's PRESS curve.",
         "quality": "strict",
-        "role": "r",
+        "role": "pls_loo",
         "tolerance": 1e-10,
         "version": "2.8.5"
       }
@@ -1322,6 +1333,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "a5793369682f43d4857f2baa28e9db3456fa63a2354a4bf60bb4a6e93b1083fc"
+    "sha256": "9bad6b9a251365b187455f24c290f1609301d6ce51742634421be6a447e92a47"
   }
 }

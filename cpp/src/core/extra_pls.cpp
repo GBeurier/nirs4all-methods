@@ -3836,9 +3836,7 @@ n4m_status_t approximate_press(Context& ctx,
     // Default path: true leave-one-out PRESS. For each held-out row i we
     // recompute column means on the remaining n−1 rows, run SIMPLS with up
     // to `max_components` components on the centered matrix, and accumulate
-    // the squared residual at every k ∈ [1, max_components]. Output matches
-    // R `pls::plsr(validation='LOO', method='simpls', scale=FALSE)` to
-    // double precision.
+    // the squared residual at every k ∈ [1, max_components].
     if (n < 2) {
         ctx.set_error("approximate_press requires n_samples >= 2");
         return N4M_ERR_INVALID_ARGUMENT;
@@ -3875,12 +3873,13 @@ n4m_status_t approximate_press(Context& ctx,
         for (std::int32_t k = 1; k <= max_components; ++k) {
             const std::size_t a = std::min<std::size_t>(
                 static_cast<std::size_t>(k), a_max);
-            if (a == 0) continue;
-            status = simple_simpls(ctx, X_tr, Y_tr, n - 1, p, q, a, coefs, nullptr);
-            if (status != N4M_OK) return status;
+            if (a > 0) {
+                status = simple_simpls(ctx, X_tr, Y_tr, n - 1, p, q, a, coefs, nullptr);
+                if (status != N4M_OK) return status;
+            }
             for (std::size_t target = 0; target < q; ++target) {
                 double pred = y_mean[target];
-                for (std::size_t f = 0; f < p; ++f) {
+                for (std::size_t f = 0; a > 0 && f < p; ++f) {
                     pred += (X_buf[i * p + f] - x_mean[f]) *
                             coefs[f * q + target];
                 }
