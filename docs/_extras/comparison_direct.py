@@ -13,6 +13,7 @@ SCOPED_PROFILES = {
     "registry-heldout-evidence-v1.json": "Held-out prediction",
     "registry-selector-evidence-v1.json": "Selected feature indices",
     "registry-splitter-evidence-v1.json": "Ordered split indices",
+    "registry-model-observation-evidence-v1.json": "Matched model outputs",
 }
 
 
@@ -52,6 +53,9 @@ def _measurement(key, operand, build, hardware):
     language = operand.get("language") or ("R" if "R" in versions else "Python")
     owner = key in {"native_c_abi", "python_roles"}
     package = operand.get("library")
+    if package and "::" in package and " " not in package:
+        symbol = symbol or package
+        package = package.split("::", 1)[0]
     if not package and not owner:
         short = (symbol or "").split("::", 1)[0].split(".", 1)[0].split(" ", 1)[0].lower()
         if short == "sklearn":
@@ -79,6 +83,7 @@ def _measurement(key, operand, build, hardware):
         for field, scope in (
             ("fit_and_role_ms", "C++ probe fit and recorded output role"),
             ("split_ms", "C++ procedure, fold retrieval and index validation"),
+            ("elapsed_ms", "C++ probe fit and recorded model output"),
         ):
             if field in operand:
                 row.update(milliseconds=operand[field], statistic="single run", samples=1, timingScope=scope)
@@ -93,7 +98,7 @@ def _comparison(edge, cell):
     if metric != "elementwise_allclose":
         value = edge.get("value")
         if value is None and edge["left"] == "native_c_abi" and edge["right"] == cell["canonical_reference"]:
-            value = cell.get("metrics", {}).get(metric)
+            value = cell.get("metrics", {}).get(metric, cell.get(metric))
         if value is None:
             return None
         result = {"value": value, "metric": METRIC_LABELS.get(metric, metric)}
@@ -144,6 +149,14 @@ def add_direct_evidence(view, filename, receipt, cells):
                     row["note"] = " · ".join(filter(None, (row["note"], detail)))
                 else:
                     row[field] = delta
+        if related := cell.get("diagnostics", {}).get("rank_two_matrix_completion"):
+            rows["softimpute"] = {
+                "name": "softImpute", "symbol": "softImpute::softImpute + pls::plsr", "language": "R",
+                "version": related["versions"]["softImpute"], "status": "measured",
+                "referenceCheck": "informational",
+                "referenceDelta": {"value": related["rmse_rel"], "metric": "Relative RMSE"},
+                "note": "Rank-two matrix completion in place of mean imputation on calibration spectra.",
+            }
         method["scenarios"].append({
             "id": case["id"], "label": case["id"].split(f"{method['id']}/", 1)[-1].replace("/", " · "),
             "status": cell["status"], "comparisonProtocol": SCOPED_PROFILES[filename],

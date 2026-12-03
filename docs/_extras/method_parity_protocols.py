@@ -60,6 +60,11 @@ PROTOCOLS = {
         "Compare ordered calibration and evaluation indices against the independent splitter.",
         "qualify_registry_splitters.py",
     ),
+    "registry-model-observation": (
+        "Direct C++ matched model outputs",
+        "Compare the same fitted reconstruction or held-out prediction under the recorded reference parameters.",
+        "qualify_model_observations.py",
+    ),
 }
 
 
@@ -148,6 +153,11 @@ def _case(cell, revision, link_source):
             _field("Acceptance criterion", cell.get("metric")),
             _field("Recorded output metrics", cell.get("metrics")),
             _field("Executed dataset measurements", cell.get("measurements")),
+            _field("Related operations and controls", {
+                name: {key: value for key, value in detail.items()
+                       if key in {"status", "reason", "rmse_rel", "symbol", "versions", "rank_max"}}
+                for name, detail in cell.get("diagnostics", {}).items() if isinstance(detail, dict)
+            }),
         )
     )
     criteria = []
@@ -209,7 +219,7 @@ def protocol_sections(receipts, *, link_source=True):
             if archived_reference(cell):
                 continue
             method = cell.get("catalog_id")
-            if name in {"family", "live-spectral-v1", "registry-heldout", "registry-selector", "registry-splitter"}:
+            if name in {"family", "live-spectral-v1", "registry-heldout", "registry-selector", "registry-splitter", "registry-model-observation"}:
                 method = cell["method"]
             if method is None and name in {"registry", "synthetic-registry"}:
                 method = "registry." + cell["method"]
