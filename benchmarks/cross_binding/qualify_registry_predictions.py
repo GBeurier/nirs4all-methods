@@ -37,20 +37,44 @@ from benchmarks.parity_timing.registry import (
     GprPlsSklearnReference,
     LwPlsSklearnReference,
     MatchedEnsemblePlsRReference,
+    NPlsNumPyReference,
+    O2PlsNumPyReference,
+    PlsCoxSurvivalReference,
     PlsLdaMassReference,
     PlsLogisticScipyReference,
     PlsQdaMassReference,
     RidgePlsSklearnReference,
+    RosaNumPyReference,
+    SparsePlsDaPythonReference,
+    SparseSimplsRReference,
     WeightedPlsSklearnReference,
     _BoostingPlsRReference,
     _CpplsRReference,
+    _DiPlsLibReference,
+    _EcrLibPlsReference,
+    _GroupShrinkPlsRReference,
     _KernelPlsKernlabReference,
     _OplsRoplsReference,
+    _PdsBaseReference,
+    _PlsRglmReference,
+    _resolve_octave,
 )
 
 ARTIFACT = "registry-heldout-evidence-v1.json"
 PROFILE = "direct-c-abi-registry-heldout-v1"
-R_PINS = {"pls": "2.8-5", "mass": "7.3-60.0.1", "kernlab": "0.9-33", "ropls": "1.34.0"}
+R_PINS = {
+    "pls": "2.8-5",
+    "mass": "7.3-60.0.1",
+    "kernlab": "0.9-33",
+    "ropls": "1.34.0",
+}
+EXTENDED_R_PINS = {
+    "spls": "2.3-2",
+    "plsrglm": "1.7.0",
+    "survival": "3.8-3",
+    "quadprog": "1.5-8",
+    "base": "4.3.3",
+}
 PROFILE_IDS = {
     "models.regularized.ridge": "linear_witness_v1",
     "models.pls.pls_fit_simple": "scaled_pls1_held_out_v1",
@@ -85,6 +109,9 @@ class Case:
     labels: np.ndarray | None = None
     elementwise: bool = False
     sample_weights: np.ndarray | None = None
+    target_domain: np.ndarray | None = None
+    feature_groups: np.ndarray | None = None
+    block_sizes: np.ndarray | None = None
 
 
 def linear_cases():
@@ -403,10 +430,270 @@ def classification_cases():
             )
 
 
-def cases():
+def transfer_and_specialized_cases():
+    """Generate the paired transfer and matched held-out latent model profiles."""
+    for seed, n, p, mode_j in [(2418, 63, 12, 4), (2451, 44, 28, 7)]:
+        rng = np.random.default_rng(seed)
+        x = rng.normal(size=(n, p)) + 0.4
+        query = rng.normal(size=(17, p)) + 0.7
+        paired = x * np.linspace(0.7, 1.4, p) + 0.2 * np.roll(x, 1, axis=1)
+        shifted = paired + np.linspace(-0.2, 0.3, p)
+        y = (np.sin(x[:, 0]) + 0.7 * x[:, 1] + 0.4 * rng.normal(size=n))[:, None]
+        for short, target, half_width in (("ds", shifted, None), ("pds", paired, 2)):
+
+            def standardize(x=x, query=query, target=target, half_width=half_width):
+                oracle = _PdsBaseReference(half_width)
+                oracle.fit(x, None, X_target=target)
+                return oracle.predict(query)
+
+            params = {} if half_width is None else {"window_half_width": half_width}
+            yield Case(
+                f"models.transfer.{short}",
+                f"paired_ridge_holdout_v1/{n}x{p}",
+                seed,
+                params,
+                x,
+                query,
+                None,
+                standardize,
+                "base R regularized QR",
+                "r_base",
+                1e-8,
+                role="transform",
+                target_domain=target,
+            )
+
+        domain_source = rng.normal(size=(n - 7, p)) + 0.4
+        domain = (
+            domain_source * np.linspace(0.7, 1.4, p)
+            + 0.2 * np.roll(domain_source, 1, axis=1)
+            + np.linspace(-0.2, 0.3, p)
+        )
+        domain_query = query + np.linspace(-0.2, 0.3, p)
+
+        def di_pls(x=x, y=y, domain=domain, query=domain_query):
+            oracle = _DiPlsLibReference(2, 0.3)
+            oracle.fit(x, y, X_target=domain)
+            return oracle.predict(query)
+
+        yield Case(
+            "models.transfer.di_pls",
+            f"unpaired_target_domain_holdout_v1/{n}x{p}",
+            seed,
+            {"n_components": 2, "di_lambda": 0.3},
+            x,
+            domain_query,
+            y,
+            di_pls,
+            "diPLSlib.models.DIPLS(rescale=Target)",
+            "diplslib",
+            1e-6,
+            target_domain=domain,
+        )
+
+        labels = np.tile(np.arange(3, dtype=np.int64), n // 3 + 1)[:n]
+        discriminants = x + np.eye(3, p)[labels] * 0.9
+
+        def sparse_da(x=discriminants, query=query, labels=labels):
+            oracle = SparsePlsDaPythonReference(2, 0.25, 3)
+            oracle.fit(x, None, y_labels=labels)
+            return np.argmax(oracle.predict(query), axis=1).reshape(-1, 1)
+
+        yield Case(
+            "models.sparse.sparse_pls_da",
+            f"sparse_argmax_holdout_v1/{n}x{p}",
+            seed,
+            {"n_components": 2, "sparsity_lambda": 0.25},
+            discriminants,
+            query,
+            None,
+            sparse_da,
+            "NumPy Chun–Keles sparse SIMPLS and class argmax",
+            "numpy_splsda",
+            0.0,
+            role="predict_labels",
+            labels=labels,
+            elementwise=True,
+        )
+
+        paired_response = np.column_stack((y, x[:, :4] + rng.normal(size=(n, 4)) * 0.7))
+        o2_params = {"n_predictive": 2, "n_x_orthogonal": 1, "n_y_orthogonal": 1}
+
+        def o2pls(x=x, y=paired_response, query=query, params=o2_params):
+            oracle = O2PlsNumPyReference(**params)
+            oracle.fit(x, y)
+            return oracle.predict(query)
+
+        yield Case(
+            "models.multiblock.o2pls",
+            f"joint_svd_holdout_v1/{n}x{p}",
+            seed,
+            o2_params,
+            x,
+            query,
+            paired_response,
+            o2pls,
+            "NumPy full-basis joint SVD",
+            "numpy_o2pls",
+            1e-10,
+        )
+
+        def sparse(x=x, y=y, query=query):
+            oracle = SparseSimplsRReference(2, 0.25)
+            oracle.fit(x, y)
+            return oracle.predict(query)
+
+        yield Case(
+            "models.sparse.sparse_simpls",
+            f"sparse_simpls_holdout_v1/{n}x{p}",
+            seed,
+            {"n_components": 2, "sparsity_lambda": 0.25},
+            x,
+            query,
+            y,
+            sparse,
+            "spls::spls with SIMPLS",
+            "spls",
+            1e-8,
+        )
+
+        def ecr(x=x, y=y, query=query):
+            oracle = _EcrLibPlsReference(2, 0.6)
+            oracle.fit(x, y)
+            return oracle.predict(query)
+
+        yield Case(
+            "models.specialized.ecr",
+            f"elastic_component_holdout_v1/{n}x{p}",
+            seed,
+            {"n_components": 2, "alpha": 0.6},
+            x,
+            query,
+            y,
+            ecr,
+            "Octave libPLS ecr(center)",
+            "libpls",
+            1e-8,
+        )
+
+        def npls(x=x, y=y, query=query, mode_j=mode_j, mode_k=p // mode_j):
+            oracle = NPlsNumPyReference(2, mode_j, mode_k)
+            oracle.fit(x, y)
+            return oracle.predict(query)
+
+        yield Case(
+            "models.specialized.tensor_pls",
+            f"supervised_tensor_holdout_v1/{n}x{p}",
+            seed,
+            {"n_components": 2, "mode_j": mode_j, "mode_k": p // mode_j},
+            x,
+            query,
+            y,
+            npls,
+            "NumPy supervised rank-one SVD and residual deflation",
+            "numpy_tensor",
+            1e-6,
+        )
+
+        groups = np.arange(p, dtype=np.int64) // (p // 4)
+
+        def group_sparse(x=x, y=y, query=query, groups=groups):
+            oracle = _GroupShrinkPlsRReference(2, 0.1)
+            oracle.fit(x, y, group_assignment=groups)
+            return oracle.predict(query)
+
+        yield Case(
+            "models.sparse.group_sparse_pls",
+            f"group_shrinkage_holdout_v1/{n}x{p}",
+            seed,
+            {"n_components": 2, "group_lambda": 0.1},
+            x,
+            query,
+            y,
+            group_sparse,
+            "pls::simpls.fit and group coefficient shrinkage",
+            "pls",
+            1e-8,
+            feature_groups=groups,
+        )
+
+        def rosa(x=x, y=y, query=query):
+            oracle = RosaNumPyReference(3, 2)
+            oracle.fit(x, y)
+            return oracle.predict(query)
+
+        widths = np.array([p // 3, p // 3, p - 2 * (p // 3)], dtype=np.int64)
+        yield Case(
+            "models.multiblock.rosa",
+            f"canonical_rosa_holdout_v1/{n}x{p}",
+            seed,
+            {"n_components": 2},
+            x,
+            query,
+            y,
+            rosa,
+            "canonical ROSA in NumPy",
+            "numpy_rosa",
+            1e-6,
+            block_sizes=widths,
+        )
+
+        for family in ("gaussian", "poisson"):
+            response = (
+                y
+                if family == "gaussian"
+                else rng.poisson(np.exp(0.6 + 0.25 * y)).astype(float)
+            )
+
+            def glm(x=x, y=response, query=query, poisson=family == "poisson"):
+                oracle = _PlsRglmReference(2, poisson)
+                oracle.fit(x, y)
+                return oracle.predict(query)
+
+            yield Case(
+                "models.heads.pls_glm",
+                f"{family}_glm_holdout_v1/{n}x{p}",
+                seed,
+                {"n_components": 2, "family": family},
+                x,
+                query,
+                response,
+                glm,
+                "plsRglm::plsRglm response prediction",
+                "plsrglm",
+                1e-6,
+            )
+
+        times = rng.exponential(scale=np.exp(-0.25 * y.ravel())) + 0.1
+        events = (rng.random(n) < 0.72).astype(np.int64)
+        survival_target = np.column_stack((times, events))
+
+        def cox(x=x, query=query, target=survival_target, times=times, events=events):
+            oracle = PlsCoxSurvivalReference(2)
+            oracle.fit(x, target, sample_weights=times, y_labels=events)
+            return oracle.predict(query)
+
+        yield Case(
+            "models.heads.pls_cox",
+            f"breslow_linear_risk_holdout_v1/{n}x{p}",
+            seed,
+            {"n_components": 2},
+            x,
+            query,
+            survival_target,
+            cox,
+            "R survival::coxph Breslow on orthogonal PLS scores",
+            "pls_survival",
+            1e-6,
+        )
+
+
+def cases(extended_models: bool = False):
     yield from linear_cases()
     yield from latent_regression_cases()
     yield from classification_cases()
+    if extended_models:
+        yield from transfer_and_specialized_cases()
 
 
 def case_inputs(case: Case) -> dict:
@@ -417,6 +704,10 @@ def case_inputs(case: Case) -> dict:
         inputs["labels_train"] = case.labels
     if case.sample_weights is not None:
         inputs["sample_weights_train"] = case.sample_weights
+    for name in ("target_domain", "feature_groups", "block_sizes"):
+        values = getattr(case, name)
+        if values is not None:
+            inputs[name] = values
     return inputs
 
 
@@ -481,7 +772,7 @@ def run_case(
     native = cell["operands"]["native_c_abi"]
     reference = cell["operands"]["reference"]
 
-    def predict(query):
+    def predict(query, target_domain=case.target_domain):
         return probe_transform(
             probe,
             library,
@@ -498,6 +789,9 @@ def run_case(
             role=case.role,
             labels=case.labels,
             sample_weights=case.sample_weights,
+            target_domain=target_domain,
+            feature_groups=case.feature_groups,
+            block_sizes=case.block_sizes,
         )
 
     try:
@@ -553,9 +847,30 @@ def run_case(
             "expected_abi_status": "N4M_ERR_SHAPE_MISMATCH (3)",
             "query": store_array(out, case.evaluate[:, :-1]),
         }
+    pairing_ok = True
+    if case.role == "transform" and case.target_domain is not None:
+        truncated_domain = case.target_domain[:-1]
+        pairing = {"status": "fail", "reason": "unpaired calibration rows accepted"}
+        try:
+            predict(case.evaluate, truncated_domain)
+        except subprocess.CalledProcessError as error:
+            reason = error.stderr.strip()
+            pairing = {
+                "status": "pass"
+                if error.returncode == 1
+                and reason.startswith("n4m_estimator_fit returned status 3:")
+                else "fail",
+                "returncode": error.returncode,
+                "reason": reason,
+                "target_domain": store_array(out, truncated_domain),
+            }
+        cell["unequal_calibration_rows_refusal"] = pairing
+        pairing_ok = pairing["status"] == "pass"
     return {
         **cell,
-        "status": "pass" if passed and refusal["status"] == "pass" else "fail",
+        "status": "pass"
+        if passed and pairing_ok and refusal["status"] == "pass"
+        else "fail",
         "metrics": {
             "rmse_abs": metrics.rmse_abs,
             "rmse_rel": metrics.rmse_rel,
@@ -573,6 +888,11 @@ def main() -> int:
     parser.add_argument("--library", required=True, type=Path)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument(
+        "--extended-models",
+        action="store_true",
+        help="include paired transfer and matched specialized models",
+    )
     args = parser.parse_args()
     library = args.library.resolve()
     probe = find_probe(library)
@@ -600,8 +920,9 @@ def main() -> int:
         parser.error(
             f"The Python reference environment differs from the lock: {versions}"
         )
-    r_packages = {name: R_PACKAGE_VERSIONS.get(name) for name in R_PINS}
-    if r_packages != R_PINS:
+    r_pins = {**R_PINS, **EXTENDED_R_PINS} if args.extended_models else R_PINS
+    r_packages = {name: R_PACKAGE_VERSIONS.get(name) for name in r_pins}
+    if r_packages != r_pins:
         parser.error(
             f"The R reference environment differs from the catalog pins: {r_packages}"
         )
@@ -632,6 +953,45 @@ def main() -> int:
             "R": r_version,
         },
     }
+    if args.extended_models:
+        dipls_version = importlib.metadata.version("diPLSlib")
+        octave, octave_env = _resolve_octave()
+        if octave is None:
+            parser.error("Octave is required for the extended ECR profile")
+        octave_version = subprocess.check_output(
+            [octave, "--quiet", "--eval", "disp(version)"],
+            text=True,
+            env=octave_env,
+            timeout=30,
+        ).strip()
+        if dipls_version != "2.5.0" or octave_version != "10.3.0":
+            parser.error("Expected diPLSlib 2.5.0 and Octave 10.3.0")
+        case_versions.update(
+            {
+                "r_base": {"R": r_version},
+                "diplslib": {"diPLSlib": dipls_version, **versions},
+                "spls": {"spls": r_packages["spls"], "R": r_version},
+                "libpls": {
+                    "libPLS": "1.95",
+                    "Octave": octave_version,
+                    "ecr_sha256": digest(
+                        (REPO / "bindings/octave/libPLS_1.95/ecr.m").read_bytes()
+                    ),
+                },
+                "numpy_tensor": {"numpy": versions["numpy"]},
+                "numpy_rosa": {"numpy": versions["numpy"]},
+                "numpy_o2pls": {"numpy": versions["numpy"]},
+                "numpy_splsda": {
+                    "numpy": versions["numpy"],
+                    "adapter": "chun_keles_splsda 1.0",
+                },
+                "plsrglm": {"plsRglm": r_packages["plsrglm"], "R": r_version},
+                "pls_survival": {
+                    "R": r_version,
+                    **{key: r_packages[key] for key in ("pls", "survival", "quadprog")},
+                },
+            }
+        )
     library_sha256 = digest(library.read_bytes())
     cells = [
         run_case(
@@ -644,11 +1004,12 @@ def main() -> int:
             args.out,
             library_sha256,
         )
-        for case in cases()
+        for case in cases(args.extended_models)
     ]
     report = {
         "schema_version": 1,
         "profile": PROFILE,
+        "extended_models": args.extended_models,
         "release_sha": revision,
         "source_dirty": source_dirty,
         "source_sha256": source_hashes(),
