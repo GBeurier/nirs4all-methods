@@ -324,3 +324,20 @@ def test_robust_direct_standardization_rejects_planted_outliers(
         fit_intercept=True,
     ).fit(source, X_target=target)
     _check(method.transform(heldout), heldout @ mapping + bias)
+
+
+@pytest.mark.parametrize("base", [0.0, 10.0, 0.5])
+@pytest.mark.parametrize("auto_offset", [False, True])
+def test_log_transform_numpy(base, auto_offset):
+    train = np.array([[-2.25, 0.0, 1.0], [1.25, 3.0, -0.5]])
+    query = np.array([[-4.0, -2.251, -1.75], [-0.5, 0.25, 4.25], [2.5, 3.0, 0.0]])
+    offset, replacement = 0.5, 0.125
+    fitted_offset = replacement - train.min() if auto_offset else offset
+    shifted = query + fitted_offset
+    expected = np.log(np.where(shifted > 0, shifted, replacement))
+    if base:
+        expected /= np.log(base)
+    method = roles.LogTransform(
+        base=base, offset=offset, auto_offset=auto_offset, min_value=replacement
+    ).fit(train)
+    _check(method.transform(query), expected)

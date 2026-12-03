@@ -24,6 +24,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "fitted_log_numpy_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "NumPy elementwise logarithm/base conversion and a shift derived independently from the calibration minimum."
+      scenario: "Natural, base-10 and decreasing base-0.5 logarithms, explicit and fitted offsets, with held-out values below the training minimum."
+      output: "All transformed values including the configured replacements for nonpositive shifted inputs."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_log_transform_numpy"
 bench:
   bench_id: "preprocessing.scaling.log_transform"
   registry_entry: null
