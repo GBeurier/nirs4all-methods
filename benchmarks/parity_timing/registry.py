@@ -3979,13 +3979,13 @@ rows <- seq_len(nrow(X))
 fold_size <- nrow(X) %/% 3L
 test_sets <- list(seq_len(fold_size), fold_size + seq_len(fold_size),
                   seq.int(2L * fold_size + 1L, nrow(X)))
-candidate_sse <- function(columns) {{
+candidate_sse <- function(columns, components={self._k}) {{
   window <- X[, columns, drop=FALSE]
   sum(vapply(test_sets, function(test) {{
     train <- setdiff(rows, test)
     fit <- pls::simpls.fit(window[train, , drop=FALSE], Y[train, , drop=FALSE],
-                           ncomp={self._k}, center=TRUE, stripped=TRUE)
-    B <- matrix(fit$coefficients[, , {self._k}], nrow=length(columns))
+                           ncomp=components, center=TRUE, stripped=TRUE)
+    B <- matrix(fit$coefficients[, , components], nrow=length(columns))
     predicted <- sweep(sweep(window[test, , drop=FALSE], 2L, fit$Xmeans) %*% B,
                        2L, fit$Ymeans, "+")
     sum((Y[test, , drop=FALSE] - predicted)^2)
@@ -4200,6 +4200,206 @@ for (generation in seq_len({self._generations})) {{
     parent_b <- population[[bounded(parent_count)]]
     breed(parent_a, parent_b)
   }}))
+}}
+"""
+
+
+class _VissaPathPlsReference(_SplitMixSearchPlsReference):
+    """Estimate the VISSA support probabilities with independent R PLS."""
+
+    notes = ("R pls::simpls.fit with common Bernoulli uniforms, contiguous folds and "
+             "a fixed iteration count. Selection uses the final probability cutoff.")
+
+    def __init__(self, n_components: int, n_iterations: int, n_submodels: int,
+                 ratio_kept: float, threshold: float, floor_probability: float, seed: int):
+        super().__init__(n_components, seed)
+        self._iterations = int(n_iterations)
+        self._models = int(n_submodels)
+        self._ratio = float(ratio_kept)
+        self._threshold = float(threshold)
+        self._floor = float(floor_probability)
+
+    def _draw_count(self, p: int) -> int:
+        return p * self._iterations * self._models
+
+    def _r_search(self) -> str:
+        return f"""
+features <- seq_len(ncol(X))
+n_models <- {self._models}
+keep <- max(1L, floor({self._ratio} * n_models + 0.5))
+weight <- rep(0.5, length(features))
+for (iteration in seq_len({self._iterations})) {{
+  random <- matrix(vapply(seq_len(n_models * length(features)), function(i) unit(), numeric(1L)),
+                   nrow=length(features))
+  masks <- random < weight
+  viable <- which(colSums(masks) >= {self._k})
+  stopifnot(length(viable) > 0L)
+  error <- vapply(viable, function(i) candidate_sse(which(masks[, i])), numeric(1L))
+  retained <- head(viable[order(error)], keep)
+  weight <- pmax({self._floor}, pmin(1 - {self._floor}, rowMeans(masks[, retained, drop=FALSE])))
+}}
+selected <- which(weight > {self._threshold})
+"""
+
+
+class _RandomFrogPathPlsReference(_SplitMixSearchPlsReference):
+    """Follow a bounded chain under the common coefficient and validation policy."""
+
+    notes = ("R pls::simpls.fit with common SplitMix64 draws, coefficient-ranked "
+             "proposals and validation loss. Features are ranked by chain inclusion frequency.")
+
+    def __init__(self, n_components: int, n_iterations: int, initial_size: int,
+                 min_size: int, max_size: int, top_k: int, seed: int):
+        super().__init__(n_components, seed)
+        self._iterations = int(n_iterations)
+        self._initial = int(initial_size)
+        self._min_size = int(min_size)
+        self._max_size = int(max_size)
+        self._top_k = int(top_k)
+
+    def _draw_count(self, p: int) -> int:
+        return 4 * self._iterations
+
+    def _r_search(self) -> str:
+        return f"""
+coefficient_magnitude <- function(columns) {{
+  fit <- pls::simpls.fit(X[, columns, drop=FALSE], Y, ncomp={self._k},
+                         center=TRUE, stripped=TRUE)
+  apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=length(columns))), 1L, max)
+}}
+features <- seq_len(ncol(X))
+global <- coefficient_magnitude(features)
+ranked <- order(-global, features)
+current <- sort(head(ranked, {self._initial}))
+current_rmse <- sqrt(candidate_sse(current) / length(Y))
+frequency <- integer(length(features))
+pick_half <- function(pool) pool[bounded(ceiling(length(pool) / 2))]
+for (iteration in seq_len({self._iterations})) {{
+  local <- coefficient_magnitude(current)
+  weakest <- current[order(local, -current)]
+  available <- setdiff(ranked, current)
+  move <- bounded(3L) - 2L
+  want <- max({self._min_size}, min({self._max_size}, length(current) + move))
+  proposed <- current
+  if (want > length(current)) {{
+    proposed <- c(current, pick_half(available))
+  }} else if (want < length(current)) {{
+    proposed <- setdiff(current, pick_half(weakest))
+  }} else if (length(available) > 0L) {{
+    removed <- pick_half(weakest)
+    proposed <- c(setdiff(current, removed), pick_half(available))
+  }}
+  proposed <- sort(proposed)
+  proposed_rmse <- sqrt(candidate_sse(proposed) / length(Y))
+  temperature <- max(abs(current_rmse) * 0.05, 1e-12)
+  if (proposed_rmse <= current_rmse || unit() < exp((current_rmse - proposed_rmse) / temperature)) {{
+    current <- proposed
+    current_rmse <- proposed_rmse
+  }}
+  frequency[current] <- frequency[current] + 1L
+}}
+selected <- head(order(-frequency, -global, features), {self._top_k})
+"""
+
+
+class _IrfPathPlsReference(_SplitMixSearchPlsReference):
+    """Score the interval proposal chain on a common random stream."""
+
+    notes = ("R pls::simpls.fit and the same interval union, coefficient ranking, "
+             "SplitMix64 proposals and validation-loss acceptance policy.")
+
+    def __init__(self, n_components: int, n_iterations: int, window_size: int,
+                 initial_intervals: int, top_k: int, seed: int):
+        super().__init__(n_components, seed or 0xBF58476D1CE4E5B9)
+        self._iterations = int(n_iterations)
+        self._width = int(window_size)
+        self._initial = int(initial_intervals)
+        self._top_k = int(top_k)
+
+    def _draw_count(self, p: int) -> int:
+        return p + self._iterations * (p + 3)
+
+    def _r_search(self) -> str:
+        return f"""
+width <- {self._width}
+intervals <- lapply(seq_len(ncol(X) - width + 1L), function(i) seq.int(i, length.out=width))
+all_intervals <- seq_along(intervals)
+union_columns <- function(indices) sort(unique(unlist(intervals[indices])))
+interval_score <- function(indices, statistic) {{
+  cols <- union_columns(indices)
+  components <- min({self._k}, length(cols))
+  fit <- pls::simpls.fit(X[, cols, drop=FALSE], Y, ncomp=components, center=TRUE, stripped=TRUE)
+  coefficient <- apply(abs(matrix(fit$coefficients[, , components], nrow=length(cols))), 1L, max)
+  vapply(intervals[indices], function(band) statistic(coefficient[match(band, cols)]), numeric(1L))
+}}
+rmse <- function(indices) {{
+  cols <- union_columns(indices)
+  sqrt(candidate_sse(cols, min({self._k}, length(cols))) / length(Y))
+}}
+initial_order <- all_intervals
+for (upper in rev(all_intervals[-1L])) {{
+  swap <- bounded(upper)
+  initial_order[c(upper, swap)] <- initial_order[c(swap, upper)]
+}}
+current <- sort(head(initial_order, {self._initial}))
+current_rmse <- rmse(current)
+count <- integer(length(all_intervals))
+for (iteration in seq_len({self._iterations})) {{
+  gaussian <- sqrt(-2 * log(max(1e-12, unit()))) * cos(2 * pi * unit())
+  want <- min(length(all_intervals), max(2L, floor((1 + 0.3 * gaussian) * length(current) + 0.5)))
+  change <- want - length(current)
+  proposed <- current
+  if (change < 0L) {{
+    proposed <- head(current[order(-interval_score(current, sum))], want)
+  }} else if (change > 0L) {{
+    unused <- setdiff(all_intervals, current)
+    n_pick <- min(3L * change, length(unused))
+    for (i in seq_len(min(n_pick, length(unused) - 1L))) {{
+      swap <- i + floor(unit() * (length(unused) - i + 1L))
+      unused[c(i, swap)] <- unused[c(swap, i)]
+    }}
+    combined <- c(current, head(unused, n_pick))
+    proposed <- head(combined[order(-interval_score(combined, mean))], want)
+  }}
+  proposed <- sort(proposed)
+  proposed_rmse <- if (identical(union_columns(proposed), union_columns(current)))
+    current_rmse else rmse(proposed)
+  probability <- if (proposed_rmse < current_rmse) 1 else
+    if (proposed_rmse > 0) 0.1 * current_rmse / proposed_rmse else 0
+  if (unit() < probability) {{
+    current <- proposed
+    current_rmse <- proposed_rmse
+  }}
+  count[current] <- count[current] + 1L
+}}
+selected <- union_columns(head(order(-count, all_intervals), {self._top_k}))
+"""
+
+
+class _VipSpaPlsReference(_PlsMaskReference):
+    """Use R SIMPLS VIP and QR projections on the uncentered candidate columns."""
+
+    notes = ("R pls::simpls.fit with normalized SIMPLS projection weights. SPA starts "
+             "at maximum VIP and chooses the largest raw residual projection norm.")
+
+    def __init__(self, n_components: int, vip_threshold: float, top_k: int):
+        super().__init__(n_components)
+        self._threshold = float(vip_threshold)
+        self._top_k = int(top_k)
+
+    def _r_selection(self) -> str:
+        return f"""
+fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE)
+weights <- sweep(fit$projection, 2L, sqrt(colSums(fit$projection^2)), "/")
+energy <- colSums(fit$scores^2) * colSums(fit$Yloadings^2)
+vip <- as.numeric(sqrt(ncol(X) * (weights^2 %*% energy) / sum(energy)))
+selected <- which.max(vip)
+eligible <- setdiff(which(vip > {self._threshold}), selected)
+for (step in seq_len(min({self._top_k} - 1L, length(eligible)))) {{
+  residual <- qr.resid(qr(X[, selected, drop=FALSE]), X[, eligible, drop=FALSE])
+  pick <- which.max(colSums(residual^2))
+  selected <- c(selected, eligible[pick])
+  eligible <- eligible[-pick]
 }}
 """
 
@@ -7856,16 +8056,18 @@ METHODS: list[MethodSpec] = [
                       "n_submodels": 60, "ratio_kept": 0.1,
                       "threshold": 0.5, "floor_probability": 0.05,
                       "seed": 42},
-        python_reference=lambda **kw: _VissaAuswahlReference(
+        python_reference=None,
+        r_reference=lambda **kw: _VissaPathPlsReference(
+            kw["n_components"], kw["n_iterations"], kw["n_submodels"], kw["ratio_kept"],
+            kw["threshold"], kw["floor_probability"], kw["seed"]),
+        extra_references=(("auswahl", lambda **kw: _VissaAuswahlReference(
             n_components=kw["n_components"],
             n_iterations=kw["n_iterations"],
             n_submodels=kw["n_submodels"],
             ratio_kept=kw["ratio_kept"],
-            seed=kw["seed"]),
-        r_reference=None,
+            seed=kw["seed"])),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related AUSWAHL VISSA. Different feature cutoff and sampling policies.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="pso_select",
@@ -8442,16 +8644,18 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "n_iterations": 10,
                       "initial_size": 10, "min_size": 5,
                       "max_size": 20, "top_k": 10, "seed": 11},
-        python_reference=lambda **kw: _RandomFrogAuswahlReference(
+        python_reference=None,
+        r_reference=lambda **kw: _RandomFrogPathPlsReference(
+            kw["n_components"], kw["n_iterations"], kw["initial_size"], kw["min_size"],
+            kw["max_size"], kw["top_k"], kw["seed"]),
+        extra_references=(("auswahl", lambda **kw: _RandomFrogAuswahlReference(
             n_components=kw["n_components"],
             n_iterations=kw["n_iterations"],
             initial_size=kw["initial_size"],
             top_k=kw["top_k"],
-            seed=kw["seed"]),
-        r_reference=None,
+            seed=kw["seed"])),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related AUSWAHL RandomFrog. Different candidate-size constraints and random streams.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="scars_select",
@@ -8727,16 +8931,18 @@ METHODS: list[MethodSpec] = [
                       "n_components": 3, "n_iterations": 30,
                       "window_size": 4, "initial_intervals": 5,
                       "top_k": 5, "seed": 11},
-        python_reference=lambda **kw: _IrfAuswahlReference(
+        python_reference=None,
+        r_reference=lambda **kw: _IrfPathPlsReference(
+            kw["n_components"], kw["n_iterations"], kw["window_size"],
+            kw["initial_intervals"], kw["top_k"], kw["seed"]),
+        extra_references=(("auswahl", lambda **kw: _IrfAuswahlReference(
             n_iterations=kw["n_iterations"], window_size=kw["window_size"],
             initial_intervals=kw["initial_intervals"],
             n_components=kw["n_components"],
             top_k=kw["top_k"],
-            seed=kw["seed"]),
-        r_reference=None,
+            seed=kw["seed"])),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related AUSWAHL IntervalRandomFrog. Different interval proposal and random streams.",
+        rmse_rel_tol=0.0,
     ),
     MethodSpec(
         name="vip_spa_select",
@@ -8745,13 +8951,14 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 80, "n_features": 40,
                       "n_components": 4, "vip_threshold": 0.3,
                       "top_k": 6, "seed": 7},
-        python_reference=lambda **kw: _VipSpaAuswahlReference(
+        python_reference=None,
+        r_reference=lambda **kw: _VipSpaPlsReference(
+            kw["n_components"], kw["vip_threshold"], kw["top_k"]),
+        extra_references=(("auswahl", lambda **kw: _VipSpaAuswahlReference(
             n_components=kw["n_components"], top_k=kw["top_k"],
-            vip_threshold=kw["vip_threshold"], seed=kw["seed"]),
-        r_reference=None,
+            vip_threshold=kw["vip_threshold"], seed=kw["seed"])),),
         prediction_key="mask",
-        rmse_rel_tol=1e-6,
-        notes="Related AUSWAHL VIP_SPA. Different SPA start policies.",
+        rmse_rel_tol=0.0,
     ),
 ]
 
@@ -8936,7 +9143,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         elif method.name in {
             "bipls_select", "bve_select", "shaving_select", "variable_select_sr", "wvc_select",
             "wvc_threshold_select", "stability_select", "uve_select", "emcuve_select",
-            "randomization_select", "cars_select", "pso_select", "ga_select",
+            "randomization_select", "cars_select", "pso_select", "ga_select", "vissa_select",
+            "random_frog_select", "irf_select", "vip_spa_select",
         }:
             out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
         elif method.name in {"pls_lda", "pls_qda", "pls_logistic"} and ref["role"] == "sklearn":

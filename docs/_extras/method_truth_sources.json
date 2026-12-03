@@ -346,14 +346,26 @@
     },
     "irf_select": {
       "ref.python_auswahl": {
+        "comparison": "diagnostic",
         "id": "python_auswahl",
         "language": "python",
         "library": "auswahl",
         "notes": "AUSWAHL provides its own interval proposal and random draw sequence.",
         "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-06,
+        "role": "auswahl",
+        "tolerance": 0.0,
         "version": "0.9.0"
+      },
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit and the same interval union, coefficient ranking, SplitMix64 proposals and validation-loss acceptance policy.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
       }
     },
     "iriv_select": {
@@ -821,14 +833,26 @@
     },
     "random_frog_select": {
       "ref.python_auswahl": {
+        "comparison": "diagnostic",
         "id": "python_auswahl",
         "language": "python",
         "library": "auswahl",
         "notes": "AUSWAHL provides its own random draw sequence and candidate-size policy.",
         "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-06,
+        "role": "auswahl",
+        "tolerance": 0.0,
         "version": "0.9.0"
+      },
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit with common SplitMix64 draws, coefficient-ranked proposals and validation loss. Features are ranked by chain inclusion frequency.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
       }
     },
     "random_subspace_pls": {
@@ -1185,26 +1209,50 @@
     },
     "vip_spa_select": {
       "ref.python_auswahl": {
+        "comparison": "diagnostic",
         "id": "python_auswahl",
         "language": "python",
         "library": "auswahl",
         "notes": "Python `auswahl.VIP_SPA` from LSX-UniWue. Same VIP scoring and 0.3 threshold as pls4all; auswahl enumerates every candidate SPA start and picks the CV-best, pls4all takes argmax-VIP within the mask. Mask metric.",
         "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-06,
+        "role": "auswahl",
+        "tolerance": 0.0,
         "version": "0.9.0"
+      },
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit with normalized SIMPLS projection weights. SPA starts at maximum VIP and chooses the largest raw residual projection norm.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
       }
     },
     "vissa_select": {
       "ref.python_auswahl": {
+        "comparison": "diagnostic",
         "id": "python_auswahl",
         "language": "python",
         "library": "auswahl",
         "notes": "AUSWAHL chooses a fixed number of features and exposes its submodel selection ratio. Methods uses a probability floor and threshold.",
         "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-06,
+        "role": "auswahl",
+        "tolerance": 0.0,
         "version": "0.9.0"
+      },
+      "ref.r_pls": {
+        "comparison": "exact_mask",
+        "id": "r_pls",
+        "language": "R",
+        "library": "pls",
+        "notes": "R pls::simpls.fit with common Bernoulli uniforms, contiguous folds and a fixed iteration count. Selection uses the final probability cutoff.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "2.8.5"
       }
     },
     "weighted_pls": {
@@ -1274,6 +1322,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "6691b9dd9c3d5124549253055868a1f5263fcbcf94e1645e198ca5d6bcb77771"
+    "sha256": "a5793369682f43d4857f2baa28e9db3456fa63a2354a4bf60bb4a6e93b1083fc"
   }
 }

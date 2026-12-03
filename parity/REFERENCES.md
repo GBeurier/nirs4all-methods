@@ -239,3 +239,13 @@ loss and shared SplitMix64 draws. PSO updates its global best after each
 particle. GA uses coefficient-ranked pools and bounded subset sizes.
 The PySwarms and plsVarSel search implementations retain their own update,
 initialization and random-number policies and remain measured diagnostics.
+
+The VISSA, Random Frog and Interval Random Frog profiles share SplitMix64
+words with the R SIMPLS validation reference. AUSWAHL VISSA permutes fixed
+columnwise mask counts, unlike independent Bernoulli draws. AUSWAHL Random
+Frog and Interval Random Frog use NumPy RandomState and Gaussian subset size
+proposals. Methods Random Frog uses bounded unit steps, and Methods Interval
+Random Frog uses its own interval ranking and validation loss. VIP-SPA in
+the matched profile uses maximum VIP as its start and QR residual
+projections. AUSWAHL VIP-SPA uses its own supervised SPA search. The
+AUSWAHL outputs therefore remain measured diagnostics.
