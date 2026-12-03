@@ -39,6 +39,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 from typing import Any, Callable
 
@@ -158,6 +159,7 @@ class ReferenceAdapter:
 
     library_name: str
     library_version: str
+    library_source_sha256: str | None = None
     language: str
     notes: str = ""
 
@@ -5095,16 +5097,14 @@ class _OnPlsPythonReference(ReferenceAdapter):
     `bindings/python/vendor/OnPLS/`) — canonical OnPLS (Löfstedt & Trygg
     2011). Predicts X̂_0 = OnPLS.predict(blocks)[0] — the in-sample
     reconstruction of block 0 from the joint components. X̂_0 is
-    invariant under the sign- and rotation-gauge freedom of (W, T, P),
-    so it matches pls4all bit-for-bit when both follow the deterministic
-    init (ones / sqrt(p)) and matching tolerance."""
+    invariant under the sign and rotation freedom of (W, T, P)."""
 
     library_name = "OnPLS"
-    library_version = "github tomlof/OnPLS"
+    library_version = "0.0.1"
     language = "python"
-    notes = ("Python `OnPLS` (Löfstedt & Trygg 2011). Vendored from "
-             "GitHub because R `multiblock 0.8.10` lacks `onpls`. Both "
-             "impls return the joint-component reconstruction X̂_0.")
+    notes = ("Vendored Python `OnPLS` (Löfstedt & Trygg 2011), with NumPy "
+             "compatibility fixes. Both implementations return the "
+             "joint-component reconstruction X̂_0.")
 
     def __init__(self, n_blocks: int, n_joint: int,
                   n_unique_per_block) -> None:
@@ -5112,18 +5112,34 @@ class _OnPlsPythonReference(ReferenceAdapter):
         self._n_joint = int(n_joint)
         self._n_unique = np.asarray(n_unique_per_block,
                                       dtype=np.int32).reshape(-1)
+        self._estimator = None
+
+    def _load_estimator(self):
+        vendor = REPO_ROOT / "bindings" / "python" / "vendor"
+        if str(vendor) not in sys.path:
+            sys.path.insert(0, str(vendor))
+        import OnPLS
+        from OnPLS import estimators
+
+        package = vendor / "OnPLS"
+        if (OnPLS.__version__ != self.library_version
+                or Path(OnPLS.__file__).resolve().parent != package
+                or Path(estimators.__file__).resolve().parent != package):
+            raise ImportError("expected the declared vendored OnPLS package and estimator")
+        source = sha256()
+        for path in sorted(package.glob("*.py")):
+            source.update(path.name.encode("utf-8") + b"\x00")
+            source.update(sha256(path.read_bytes()).digest())
+        self.library_source_sha256 = source.hexdigest()
+        return estimators.OnPLS
 
     def fit(self, X, Y, **_kwargs):
         # OnPLS treats every column-block of X as an OnPLS block. The
         # runner gives us a single X with n_features = sum of block
         # widths; we split into n_blocks contiguous slices and center
         # each one — matching the pls4all wrapper exactly.
-        import sys
-        vendor = str(Path(__file__).resolve().parents[2]
-                      / "bindings" / "python" / "vendor")
-        if vendor not in sys.path:
-            sys.path.insert(0, vendor)
-        from OnPLS.estimators import OnPLS as _OnPLS
+        if self._estimator is None:
+            self._estimator = self._load_estimator()
         X64 = np.ascontiguousarray(X, dtype=np.float64)
         p = X64.shape[1]
         block_size = p // self._n_blocks
@@ -5144,8 +5160,8 @@ class _OnPlsPythonReference(ReferenceAdapter):
         # Tightened eps / max_iter so the NIPALS-PCA and nPLS inner
         # loops converge well below the 1e-6 parity gate. pls4all uses
         # the same kOnPlsTol / kOnPlsMaxIter internally.
-        est = _OnPLS(pred_comp=pc, orth_comp=oc, verbose=0,
-                      max_iter=1000, eps=1e-12)
+        est = self._estimator(pred_comp=pc, orth_comp=oc, verbose=0,
+                              max_iter=1000, eps=1e-12)
         est.fit([Xi.copy() for Xi in blocks])
         # X̂_0 = OnPLS.predict(blocks)[0] — shape (n, p_0).
         self._xhat_block0 = np.asarray(

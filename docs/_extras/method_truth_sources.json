@@ -363,11 +363,11 @@
         "id": "python_onpls",
         "language": "python",
         "library": "OnPLS",
-        "notes": "Python `OnPLS` (Löfstedt & Trygg 2011). Vendored from GitHub because R `multiblock 0.8.10` lacks `onpls`. Both impls return the joint-component reconstruction X̂_0.",
+        "notes": "Vendored Python `OnPLS` (Löfstedt & Trygg 2011), with NumPy compatibility fixes. Both implementations return the joint-component reconstruction X̂_0.",
         "quality": "strict",
         "role": "python",
         "tolerance": 1e-06,
-        "version": "github tomlof/OnPLS"
+        "version": "0.0.1"
       }
     },
     "one_se_rule": {
