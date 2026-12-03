@@ -77,6 +77,11 @@ def test_served_comparison_browser(published):
             browser.close()
 
 
+
+def _assert_measured_timing(native_row, expected):
+    timing = native_row.locator("span[title$=' ms']")
+    assert float(timing.get_attribute("title").removesuffix(" ms")) == pytest.approx(expected)
+
 def test_candidate_scientific_page_and_browser_share_the_record(published):
     """Compare rendered numbers with the producer JSON, independently of the view adapter."""
     from playwright.sync_api import sync_playwright
@@ -114,7 +119,7 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             if show_time:
                 case.get_by_label("Timing hardware and protocol").first.click()
                 assert case.locator(".n4-ledger-timing[open]").is_visible()
-                assert f"{left['timing']['value']:.5g} ms" in native.inner_text()
+                _assert_measured_timing(native, left["timing"]["value"])
             else:
                 assert " ms" not in native.inner_text()
             for key, op in cell["operands"].items():
@@ -139,7 +144,10 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             assert prediction.get_by_role("link", name="Run record (JSON)").get_attribute("href") == "../_static/predict-evidence-v1.json"
             assert f"{value:.5g}" in document_table.inner_text()
             if show_time:
-                assert f"{left['timing']['value']:.5g} ms" in document_table.inner_text()
+                _assert_measured_timing(
+                    document_table.locator(f'tbody[data-scenario="{cell["scenario"]["id"]}"] .role-native'),
+                    left["timing"]["value"],
+                )
             else:
                 assert " ms" not in document_table.locator(f'tbody[data-scenario="{cell["scenario"]["id"]}"] .role-native').inner_text()
         finally:
