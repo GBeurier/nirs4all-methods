@@ -44,7 +44,11 @@ def sha(path: Path) -> str:
 def worker(job: Path) -> None:
     from n4m._ffi import library_path
 
-    from benchmarks.cross_binding.run_prediction_qualification import sdk_predictions
+    from benchmarks.cross_binding.run_prediction_qualification import (
+        R_LATENT_PACKAGES,
+        r_latent_runtime,
+        sdk_predictions,
+    )
     from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 
     plan = json.loads(job.read_bytes())
@@ -54,6 +58,9 @@ def worker(job: Path) -> None:
     native, sdk = runtime_versions(Path(library_path()).resolve())
     native["qualification_source_sha256"] = sha(Path(__file__))
     runtime = {**native, **sdk, "scikit_learn": version("scikit-learn")}
+    symbol = plan["recipe"]["pipeline"][-1]["operator"]
+    if symbol in R_LATENT_PACKAGES:
+        runtime["r_latent_reference"] = r_latent_runtime({R_LATENT_PACKAGES[symbol]})
     value = sdk_predictions(plan["case"], plan["inputs"], plan["recipe"])
     runtime["engine_receipt"] = value.pop("engine_receipt")
     # Tracing is an eligibility check, not a timing measurement.
@@ -264,7 +271,8 @@ def project(cases_by_method: dict) -> dict:
 
     catalog = {}
     for method, cases in cases_by_method.items():
-        first = cases[0]["runs"][1]["runtime"]
+        reference, baseline = cases[0]["runs"][:2]
+        first = {**reference["runtime"], **baseline["runtime"]}
         catalog.update(
             preview_index(
                 {
@@ -424,15 +432,35 @@ def main() -> int:
     logs = args.out / "logs"
     logs.mkdir()
     grouped = defaultdict(list)
+    failures = []
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
-        for method, case in executor.map(
-            lambda item: measure(item, args, builds, logs), selected
-        ):
+        jobs = [
+            (item, executor.submit(measure, item, args, builds, logs))
+            for item in selected
+        ]
+        for item, future in jobs:
+            try:
+                method, case = future.result()
+            except (
+                ArithmeticError,
+                KeyError,
+                OSError,
+                RuntimeError,
+                TypeError,
+                ValueError,
+                subprocess.SubprocessError,
+            ) as error:
+                failures.append(
+                    {"method": item[0], "scenario": item[1], "reason": str(error)}
+                )
+                print(f"{item[0]}/{item[1]}: {error}", file=sys.stderr, flush=True)
+                continue
             grouped[method].append(case)
             print(
                 f"{method}/{case['id']}: {[check['status'] for check in case['comparisons']]}",
                 flush=True,
             )
+    write_json(args.out / "execution-errors.json", failures)
     for method, cases in grouped.items():
         collect(
             {"method_id": method, "cases": cases},
@@ -444,7 +472,8 @@ def main() -> int:
     os.environ["N4M_LIB_PATH"] = str(builds[PORTABLE])
     write_json(args.out / "index.json", project(grouped))
     return int(
-        any(
+        bool(failures)
+        or any(
             check["status"] != "pass"
             for cases in grouped.values()
             for case in cases
