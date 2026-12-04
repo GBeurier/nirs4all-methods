@@ -435,6 +435,29 @@ in its own archive. The [Rust Core probe](../benchmarks/cross_binding/rust_pls_q
 runs the same final fit and prediction through the dynamic binding. The shared
 comparison scope covers these operations and their ordered held-out outputs.
 
+### Matched regression through the R SDK
+
+Use the portable Python SDK archives from the matched regression cohort.
+The R SDK refits the same Methods role on the recorded calibration rows and
+predicts the ordered holdout. The test verifies the effective feature and
+target bytes used by both hosts, compares every response column, and checks
+prediction after an in-memory round trip of fitted state. Each results-only
+archive contains the R recipe, input rows and predictions.
+
+```sh
+python -m benchmarks.cross_binding.run_r_matched_predictions \
+  --preview "$PIPELINE_PREVIEW" --r-sdk-source "$R_SDK_SOURCE" \
+  --r-sdk-revision "$R_SDK_REVISION" --rscript "$RSCRIPT" \
+  --native-library "$METHODS_SO" --core-sdk "$CORE_ENTRY" --node "$NODE" \
+  --out "$evidence/r-matched-predictions"
+```
+
+This procedure covers the final fit and held-out predictions of a single
+Methods role with the recorded parameters. The `summary.json` records
+differences and the exact causes of exclusions, including unsupported fit
+inputs, sample-influence policies and non-finite spectra. Staging attaches
+the R archives to their Python SDK cases by archive digest.
+
 ### Matched classifiers across Python SDK builds, Core WASM and Rust
 
 This cohort reuses the eight archived Python SDK classification cases: PLS-LDA,

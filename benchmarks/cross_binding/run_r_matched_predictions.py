@@ -1,0 +1,160 @@
+"""Run archived portable regression cases through the public nirs4all R SDK."""
+
+import argparse
+import json
+import subprocess
+import zipfile
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    read_archive,
+    write_json,
+)
+from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, encode_array
+from benchmarks.cross_binding.run_matched_transform_hosts import sha
+from benchmarks.cross_binding.run_r_prediction_qualification import r_environment
+from benchmarks.cross_binding.run_sdk_prediction_variants import compare
+
+DRIVER = Path(__file__).with_name("qualification_drivers") / "role_transform.R"
+PORTABLE_RUN = "python-dev-release"
+R_RUN = "r-sdk-prediction"
+
+
+def plan_case(args, method, case, work):
+    archive = args.preview / case["native"]
+    source = read_archive(archive, args.core_sdk, args.node)
+    with zipfile.ZipFile(archive) as bundle:
+        raw = bundle.read("dataset.json")
+    if sha(raw) != source["datasetSha256"]:
+        raise ValueError(f"{case['id']}: dataset bytes differ from the Core archive")
+    data = json.loads(raw)
+    fit, evaluate = data["fit"], data["evaluate"]
+    targets = np.asarray(fit["y"], dtype="<f4").astype("<f8")
+    if targets.ndim != 2 or targets.shape[0] != len(fit["sample_ids"]) or not targets.shape[1]:
+        raise ValueError("The R SDK role recipe requires a numeric calibration response matrix")
+    pipeline = source["recipe"]["pipeline"]
+    if source["recipe"].get("fit_influence"):
+        raise ValueError("The R SDK role recipe does not carry the archived sample-influence policy")
+    if (len(pipeline) != 2 or pipeline[0].get("operator") != "sklearn.model_selection.KFold"
+            or not pipeline[-1].get("operator", "").startswith("n4m.roles.")):
+        raise ValueError("Expected the archived final fit of a single Methods role after fold selection")
+    runtime = source["run"]["runtime"]
+    arrays = {"x_train": np.asarray(fit["x"], dtype="<f8"), "y_train": targets,
+              "x_eval": np.asarray(evaluate["x"], dtype="<f8")}
+    if not all(np.all(np.isfinite(values)) for values in arrays.values()):
+        raise ValueError("The R SDK role recipe requires finite spectra and calibration targets")
+    if any(key in fit for key in ("sample_weight", "sample_weights", "weights", "blocks", "feature_groups", "target_domain")):
+        raise ValueError("The R SDK role recipe cannot pass the archived fit's additional inputs")
+    effective = {key: sha(encode_array(values)) for key, values in arrays.items()}
+    if runtime.get("effective_input_sha256") != effective or runtime.get("native_library_sha256") != args.native_sha:
+        raise ValueError("The archive did not record the same model inputs or Methods library")
+    label = f"{method}--{case['id']}"
+    folder = work / label
+    folder.mkdir()
+    write_json(folder / "inputs.json", {**data, "fit": {**fit, "y": targets.tolist()}})
+    steps = [{"class": f"n4m:{method}", "params": pipeline[-1]["params"]}]
+    write_json(folder / "recipe.json", {"pipeline": steps})
+    return {"id": label, "recipe": str(folder / "recipe.json"), "dataset": str(folder / "inputs.json"),
+            "operation": "predict"}, data, source, steps, arrays, effective
+
+
+def verified_run(args, host, row, plan):
+    _, data, source, steps, arrays, effective = plan
+    identifier = source["run"]["scenario"]
+    sample_ids = data["evaluate"]["sample_ids"]
+    shape = [len(sample_ids), arrays["y_train"].shape[1]]
+    if (row["sample_ids"] != sample_ids or row["shape"] != shape
+            or row["effective_input_raw_f64le_sha256"] != {key: sha(v.tobytes()) for key, v in arrays.items()}
+            or row["effective_input_shapes"] != {key: list(v.shape) for key, v in arrays.items()}
+            or row["fitted_state_replay_exact"] is not True
+            or [step["method_id"] for step in row["steps"]] != [steps[0]["class"].removeprefix("n4m:")]):
+        raise ValueError(f"{identifier}: R used different inputs, method, or model state")
+    values = np.asarray(row["values"], dtype="<f8").reshape(shape)
+    if sha(values.tobytes()) != row["terminal_prediction_raw_f64le_sha256"]:
+        raise ValueError(f"{identifier}: converting R decimal observations did not preserve their values")
+    runtime = {**host, "build_profile": "dev-release", "engine": "nirs4all-r-sdk",
+               "library_revision": source["run"]["runtime"]["library_revision"], "native_library_sha256": args.native_sha,
+               "input_archive_sha256": source["sha256"], "dataset_sha256": source["datasetSha256"],
+               "effective_input_sha256": effective, "driver_sha256": args.driver_sha,
+               "scope": "calibration final fit and ordered held-out prediction"}
+    for key in ("effective_input_raw_f64le_sha256", "effective_input_shapes", "fitted_state_replay_exact",
+                "fitted_envelope_sha256"):
+        runtime[key] = row[key]
+    run = {"id": R_RUN, "role": "binding", "mode": "in-n4a", "runtime": runtime,
+           "recipe": {"language": "R", "pipeline": [{"id": "learner", **steps[0]}]},
+           "outputs": [{"name": "prediction", "sample_ids": sample_ids, "values": values.tolist()}]}
+    comparison = compare(run, source["result"], BINDING_TOLERANCE, R_RUN, PORTABLE_RUN)
+    return {"id": f"{identifier}-r-sdk", "inputs": data, "runs": [run],
+            "comparisons": [{**comparison, "right_archive_sha256": source["sha256"],
+                             "dataset_sha256": source["datasetSha256"]}]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("preview", "r-sdk-source", "native-library", "core-sdk", "out"):
+        parser.add_argument(f"--{key}", required=True, type=Path)
+    parser.add_argument("--r-sdk-revision", required=True)
+    parser.add_argument("--rscript", default="Rscript")
+    parser.add_argument("--node", default="node")
+    args = parser.parse_args()
+    args.native_library = args.native_library.resolve(strict=True)
+    args.native_sha = sha(args.native_library.read_bytes())
+    args.driver_sha = sha(DRIVER.read_bytes())
+    work = args.out / "work"
+    work.mkdir(parents=True)
+    index = json.loads((args.preview / "index.json").read_bytes())
+    plans, rejected = {}, []
+    for method, entry in index.items():
+        for case in entry["cases"]:
+            if case.get("kind") != "prediction" or Path(case["native"]).stem != PORTABLE_RUN:
+                continue
+            try:
+                plan = plan_case(args, method, case, work)
+            except ValueError as error:
+                rejected.append({"method": method, "case": case["id"], "reason": str(error)})
+                continue
+            plans[plan[0]["id"]] = (method, plan)
+    if not plans:
+        raise ValueError("No eligible portable regression archives")
+    path = work / "plan.json"
+    write_json(path, [plan[0] for _, plan in plans.values()])
+    env = r_environment(args.native_library, args.r_sdk_source.resolve(strict=True), args.r_sdk_revision)
+    with (work / "r-results.json").open("w") as output, (work / "r.log").open("w") as errors:
+        subprocess.run([args.rscript, "--vanilla", str(DRIVER), str(path)], env=env,
+                       stdout=output, stderr=errors, check=True)
+    results = json.loads((work / "r-results.json").read_bytes())
+    runtime = results["runtime"]
+    if runtime["native_sha256"] != args.native_sha or Path(runtime["loaded_libn4m"]) != args.native_library:
+        raise ValueError("R did not run with the specified Methods library")
+    runtime["loaded_libn4m"] = args.native_library.name
+    observed = results["results"]
+    if [row["id"] for row in observed] != list(plans):
+        raise ValueError("The R output does not match the ordered case plan")
+    cohorts = defaultdict(list)
+    failures = []
+    for row in observed:
+        method, plan = plans[row["id"]]
+        if "refusal" in row:
+            rejected.append({"method": method, "case": row["id"], "reason": row["refusal"]})
+            continue
+        case = verified_run(args, runtime, row, plan)
+        check, = case["comparisons"]
+        cohorts[method].append(case)
+        if check["status"] != "pass":
+            failures.append({"method": method, "case": case["id"], "comparison": check})
+    for method, cases in cohorts.items():
+        collect({"method_id": method, "cases": cases}, "learner", args.out / method, args.core_sdk, args.node)
+    compared = sum(map(len, cohorts.values()))
+    summary = {"compared": compared, "passed": compared - len(failures), "methods": sorted(cohorts),
+               "refusals": rejected, "failures": failures}
+    write_json(args.out / "summary.json", summary)
+    print(json.dumps(summary, indent=2))
+    return 1 if failures or not cohorts else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
