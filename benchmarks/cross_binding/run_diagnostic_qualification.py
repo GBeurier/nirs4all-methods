@@ -7,6 +7,7 @@ import argparse
 import ctypes
 import importlib.metadata
 import json
+import os
 import platform
 import sys
 import warnings
@@ -18,7 +19,7 @@ from time import perf_counter
 
 import nirs4all
 import numpy as np
-from n4m import component_analysis, explain
+from n4m import build_info, component_analysis, explain
 from n4m._ffi import lib, library_path
 from n4m.metrics import preflight
 from nirs4all.controllers import OperatorController, register_controller
@@ -64,6 +65,7 @@ ROLES = {
     "fanova": {"fit": ("X", "Y"), "evaluate": ("validation_X", "validation_Y")},
     "mixed": {"fit": ("X", "Y")},
     supplements.COX: {"fit": ("X", "Y"), "evaluate": ("evaluate_X", None)},
+    supplements.SWEEP: {"fit": ("X", "Y")},
 }
 
 
@@ -375,6 +377,9 @@ class DiagnosticController(OperatorController):
                 extra["field_sample_ids"] = {
                     "linear_risk": contract["evaluate"]["sample_ids"]
                 }
+            elif entry == supplements.SWEEP:
+                group = supplements
+                profile = supplements.cuda_sweep_profiles()[entry, label]
             else:
                 group = (
                     supplements
@@ -508,6 +513,8 @@ def runtime() -> dict:
         "methods_revision": ctypes.string_at(lib.n4m_get_git_revision()).decode(),
         "methods_version": ctypes.string_at(lib.n4m_get_version_string()).decode(),
         "methods_library_sha256": digest(library.read_bytes()),
+        "methods_build_info": build_info(),
+        "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"),
         "scope": SCOPE,
         "input_transport": "Sample-aligned SDK metadata with exact typed arrays",
     }
@@ -527,8 +534,13 @@ def suite_cases(suite: str, selected: set[str]):
                     item.reference_versions,
                 )
         return
-    if suite == "supplemental":
-        for (entry, label), item in supplements.profiles().items():
+    if suite in {"supplemental", "cuda-sweep"}:
+        profiles = (
+            supplements.cuda_sweep_profiles()
+            if suite == "cuda-sweep"
+            else supplements.profiles()
+        )
+        for (entry, label), item in profiles.items():
             if not selected or entry in selected:
                 yield (
                     label,
@@ -677,7 +689,7 @@ def main() -> int:
     parser.add_argument("--entry", action="append", default=[])
     parser.add_argument(
         "--suite",
-        choices=["initial", "extended", "supplemental", "survival"],
+        choices=["initial", "extended", "supplemental", "survival", "cuda-sweep"],
         default="initial",
     )
     args = parser.parse_args()
@@ -685,6 +697,8 @@ def main() -> int:
         available = set(REF_GENERATORS)
     elif args.suite == "survival":
         available = {supplements.COX}
+    elif args.suite == "cuda-sweep":
+        available = {supplements.SWEEP}
     else:
         profiles = (
             supplements.profiles()
@@ -694,8 +708,9 @@ def main() -> int:
         available = {entry for entry, _ in profiles}
     if set(args.entry) - available:
         parser.error(f"Unknown operation selection in the {args.suite} suite")
-    installed = {key: importlib.metadata.version(key) for key in PINS}
-    if installed != PINS:
+    expected = supplements.CUDA_SWEEP_PINS if args.suite == "cuda-sweep" else PINS
+    installed = {key: importlib.metadata.version(key) for key in expected}
+    if installed != expected:
         parser.error(f"Pinned references differ: {installed}")
     with threadpool_limits(limits=1):
         if args.replay:

@@ -130,3 +130,36 @@ cublasStatus_t cublasDgemv_v2(cublasHandle_t h, cublasOperation_t trans, int m, 
     return status;
 }
 #endif
+
+#if defined(N4M_TRACE_CUDA_RIDGE)
+#include <cusolverDn.h>
+
+static void report_ridge_call(const char *symbol, void *address) {
+    Dl_info implementation;
+    if (dladdr(address, &implementation))
+        fprintf(stderr, "N4M_SDK_RIDGE %s %s\n", symbol, implementation.dli_fname);
+}
+
+cusolverStatus_t cusolverDnDpotrf_bufferSize(cusolverDnHandle_t h, cublasFillMode_t uplo,
+                                           int n, double *a, int lda, int *lwork) {
+    const int native = native_caller(__builtin_return_address(0));
+    const char *symbol = "cusolverDnDpotrf_bufferSize";
+    void *address = forward(getenv("N4M_WITNESS_CUSOLVER"), symbol, native);
+    __typeof__(&cusolverDnDpotrf_bufferSize) driver = address;
+    const cusolverStatus_t status = driver(h, uplo, n, a, lda, lwork);
+    if (native && status == CUSOLVER_STATUS_SUCCESS) report_ridge_call(symbol, address);
+    return status;
+}
+
+cusolverStatus_t cusolverDnDpotrs(cusolverDnHandle_t h, cublasFillMode_t uplo, int n,
+                                 int nrhs, const double *a, int lda, double *b,
+                                 int ldb, int *info) {
+    const int native = native_caller(__builtin_return_address(0));
+    const char *symbol = "cusolverDnDpotrs";
+    void *address = forward(getenv("N4M_WITNESS_CUSOLVER"), symbol, native);
+    __typeof__(&cusolverDnDpotrs) driver = address;
+    const cusolverStatus_t status = driver(h, uplo, n, nrhs, a, lda, b, ldb, info);
+    if (native && status == CUSOLVER_STATUS_SUCCESS) report_ridge_call(symbol, address);
+    return status;
+}
+#endif

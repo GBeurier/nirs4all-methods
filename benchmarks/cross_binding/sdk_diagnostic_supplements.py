@@ -32,11 +32,21 @@ SHAP = "diagnostics.explain.model_agnostic"
 NORMALIZE = "model_selection.normalize_loss"
 QUANTILES = "utilities.finite_column_quantiles"
 SIGNAL = "utilities.signal_type_detector"
+SWEEP = "utilities.sweep"
+CUDA_SWEEP_PINS = {"numpy": "2.4.6", "scikit-learn": "1.9.1"}
+SWEEP_COUNTERS = {
+    "n_ridge_dual_materialized_cv_fits",
+    "n_pls_moment_host_cv_fits",
+    "n_pls_moment_cuda_device_cv_fits",
+    "n_pls_moment_cuda_many_batched_batches",
+    "n_pls_moment_cuda_many_batched_jobs",
+}
 INTEGER_FIELDS = {
     "finite_counts",
     "labels",
     "signal_type",
     "status",
+    *SWEEP_COUNTERS,
     *TREE_FIELDS,
 }
 
@@ -76,7 +86,10 @@ def profile(
         implementation,
         reference_pins()
         if method == HDBSCAN
-        else {name: PINS[name] for name in packages},
+        else {
+            name: (CUDA_SWEEP_PINS if method == SWEEP else PINS)[name]
+            for name in packages
+        },
         tolerance,
     )
 
@@ -228,6 +241,107 @@ def cases():
 @lru_cache(maxsize=1)
 def profiles() -> dict[tuple[str, str], Profile]:
     return {(case.method, case.label): case for case in cases()}
+
+
+@lru_cache(maxsize=1)
+def cuda_sweep_profiles() -> dict[tuple[str, str], Profile]:
+    records = {}
+    for head, rows, columns, folds, configurations in (
+        ("ridge", 384, 512, 3, ("cuda-prepared", "cuda-disabled")),
+        ("pls", 48, 1024, 4, ("cuda-device", "cuda-host", "cuda-batched")),
+    ):
+        rng = np.random.default_rng(864)
+        x = rng.normal(size=(rows, columns))
+        y = (x[:, 3] - x[:, 15] * 0.6 + rng.normal(0, 0.1, size=rows))[:, None]
+        inputs = {"X": x, "Y": y, "fold_ids": np.arange(rows, dtype=np.int32) % folds}
+        for configuration in configurations:
+            label = f"{head}-{configuration}-{rows}x{columns}-v1"
+            records[SWEEP, label] = profile(
+                SWEEP,
+                label,
+                inputs,
+                {"head": head, "configuration": configuration, "folds": folds},
+                "NumPy fold-local dual Ridge and expected execution counters"
+                if head == "ridge"
+                else "scikit-learn fold-local PLSRegression and expected execution counters",
+                atol=1e-8,
+                packages=("numpy",) if head == "ridge" else ("numpy", "scikit-learn"),
+            )
+    return records
+
+
+def sweep_outputs(profile: Profile, data: dict, reference: bool) -> dict:
+    from n4m.model_selection.sweep import sweep_run
+    from sklearn.cross_decomposition import PLSRegression
+
+    x, y, folds = (data[key] for key in ("X", "Y", "fold_ids"))
+    params = profile.parameters
+    cv, configuration = params["folds"], params["configuration"]
+    ridge = params["head"] == "ridge"
+    candidates = (0.25, 4.0, 36.0) if ridge else (1, 2, 3)
+    counters = dict.fromkeys(SWEEP_COUNTERS, 0)
+    if ridge:
+        counters["n_ridge_dual_materialized_cv_fits"] = cv * len(candidates)
+    elif configuration == "cuda-host":
+        counters["n_pls_moment_host_cv_fits"] = cv
+    else:
+        counters["n_pls_moment_cuda_device_cv_fits"] = cv
+        if configuration == "cuda-batched":
+            counters["n_pls_moment_cuda_many_batched_batches"] = 1
+            counters["n_pls_moment_cuda_many_batched_jobs"] = cv
+
+    if reference:
+        scores = []
+        for candidate in candidates:
+            residuals = np.empty_like(y)
+            for fold in range(cv):
+                train = folds != fold
+                x_fit, y_fit = x[train], y[train]
+                if ridge:
+                    x_mean, y_mean = x_fit.mean(axis=0), y_fit.mean(axis=0)
+                    xc = x_fit - x_mean
+                    regularized = xc @ xc.T + candidate * np.eye(len(x_fit))
+                    fit = np.linalg.solve(regularized, y_fit - y_mean)
+                    prediction = ((x[~train] - x_mean) @ xc.T) @ fit + y_mean
+                else:
+                    estimator = PLSRegression(n_components=candidate, scale=False)
+                    prediction = estimator.fit(x_fit, y_fit).predict(x[~train])
+                residuals[~train] = y[~train] - prediction.reshape(-1, 1)
+            scores.append(np.sqrt(np.mean(np.square(residuals))))
+        return {"candidate_rmse": scores, **counters}
+
+    options = {
+        "cv": cv,
+        "fold_ids": folds,
+        "heads": (params["head"],),
+        "scale_x": False,
+        "scale_y": False,
+        "score_only": True,
+    }
+    if ridge:
+        options["ridge_lambdas"] = candidates
+    else:
+        options.update(
+            pls_components=candidates,
+            cuda_pls_min_device_features=1025 if configuration == "cuda-host" else 1024,
+            cuda_pls_many_batched=configuration == "cuda-batched",
+        )
+    key = "N4M_CUDA_RIDGE_DISABLE"
+    old_disable = os.environ.get(key)
+    if ridge:
+        os.environ[key] = "1" if configuration == "cuda-disabled" else "0"
+    try:
+        result = sweep_run(x, y, **options)
+    finally:
+        if ridge:
+            if old_disable is None:
+                os.environ.pop(key)
+            else:
+                os.environ[key] = old_disable
+    return {
+        "candidate_rmse": result["candidate_scores"][:, 3],
+        **{name: result[name] for name in counters},
+    }
 
 
 @lru_cache(maxsize=1)
@@ -462,6 +576,8 @@ def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
         np.testing.assert_array_equal(data[name], expected, err_msg=name)
     params = profile.parameters
     x = data["X"]
+    if profile.method == SWEEP:
+        return sweep_outputs(profile, data, reference)
     if profile.method == COX:
         return cox_outputs(profile, data, reference)
     if profile.method == SHAP:
