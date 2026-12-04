@@ -79,9 +79,10 @@ def worker(job: Path) -> None:
         runtime["evidence_basis"] = learner["qualification_route"]
     else:
         value = sdk_predictions(plan["case"], plan["inputs"], plan["recipe"])
-    runtime["engine_receipt"] = value.pop("engine_receipt")
-    # Tracing is an eligibility check, not a timing measurement.
-    value.pop("elapsed_ms")
+    if learner.get("qualification_route", "sdk") == "sdk":
+        runtime["engine_receipt"] = value.pop("engine_receipt")
+        # Tracing is an eligibility check, not a timing measurement.
+        value.pop("elapsed_ms")
     print(json.dumps({**value, "runtime": runtime}, allow_nan=False))
 
 
