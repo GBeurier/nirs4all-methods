@@ -7,6 +7,7 @@ from pathlib import Path
 
 from benchmarks.cross_binding.replay_evidence import read_output
 from benchmarks.parity_timing._comparator import (
+    NEAR_ZERO_REFERENCE_RMSE,
     align_outputs,
     reference_parity,
     rms,
@@ -40,7 +41,7 @@ def compare_third_party_outputs(root: Path, cell: dict) -> list[dict]:
                 result = reference_parity(a, b, 0)
                 metric, value = (
                     ("RMSE", result.rmse_abs)
-                    if rms(b) <= 1e-9
+                    if rms(b) <= NEAR_ZERO_REFERENCE_RMSE
                     else ("relative RMSE", result.rmse_rel)
                 )
         except ValueError:

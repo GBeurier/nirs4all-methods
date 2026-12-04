@@ -112,6 +112,8 @@ def binding_parity(pred: np.ndarray, ref: np.ndarray,
     return BindingParityResult(diff, tolerance, math.isfinite(diff) and diff <= tolerance)
 
 
+NEAR_ZERO_REFERENCE_RMSE = 1e-9
+
 def reference_parity(pred: np.ndarray, ref: np.ndarray,
                      tolerance: float) -> ReferenceParityResult:
     """Compare relative RMSE, with 1e-9 absolute RMSE for near-zero references."""
@@ -125,5 +127,5 @@ def reference_parity(pred: np.ndarray, ref: np.ndarray,
     # still be reported when the absolute difference overflows float64.
     with np.errstate(over="ignore", invalid="ignore"):
         rel_rmse = rmse(p / ref_rms, r / ref_rms) if ref_rms else abs_rmse
-    ok = (abs_rmse <= 1e-9 if ref_rms <= 1e-9 else rel_rmse <= tolerance)
+    ok = (abs_rmse <= NEAR_ZERO_REFERENCE_RMSE if ref_rms <= NEAR_ZERO_REFERENCE_RMSE else rel_rmse <= tolerance)
     return ReferenceParityResult(abs_rmse, rel_rmse, tolerance, bool(ok))

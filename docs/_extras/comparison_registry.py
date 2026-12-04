@@ -4,6 +4,7 @@ import re
 
 from comparison_data import check_outcome, seed_fields
 
+from benchmarks.parity_timing._comparator import NEAR_ZERO_REFERENCE_RMSE
 from benchmarks.parity_timing.reference_identity import is_owner_reference
 
 VARIANT_RECEIPT = "native-variant-registry-diagnostics-v1.json"
@@ -106,11 +107,20 @@ def _annotate_recorded_references(measurements, diagnostics):
             operand["symbol"] = match[1]
 
 
-def _aligned_output_tolerance(comparison, value):
-    tolerance = comparison.get("tolerance") if comparison else None
-    if tolerance is None or value is None:
+def _aligned_output_tolerance(policy, difference):
+    if not policy or policy.get("tolerance") is None:
         return None
-    bound = "minimum" if comparison.get("direction") == "higher_is_better" else "maximum"
+    metric = difference["metric"]
+    policy_metric = policy["metric"]
+    if metric == "RMSE" and policy_metric == "rmse_rel":
+        tolerance, bound = NEAR_ZERO_REFERENCE_RMSE, "maximum"
+    elif metric == "relative RMSE" and policy_metric == "rmse_rel":
+        tolerance, bound = policy["tolerance"], "maximum"
+    elif metric == "Jaccard overlap" and policy_metric == "jaccard_overlap":
+        tolerance, bound = policy["tolerance"], "minimum"
+    else:
+        return None
+    value = difference["value"]
     if (value >= tolerance if bound == "minimum" else value <= tolerance):
         return {"tolerance": tolerance, "acceptance": bound}
     return None
@@ -185,19 +195,12 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
                         tolerance=comp.get("tolerance"),
                         acceptance="minimum" if comp.get("direction") == "higher_is_better" else "maximum",
                     )
-                if (field == "referenceDelta" and row.get("referenceCheck") == "informational" and reference_policy
-                        and reference_policy["metric"] == comp["metric"] and (bound := _aligned_output_tolerance(reference_policy, comp["value"]))):
-                    row["referenceCheck"] = "pass"
-                    row[field].update(bound)
-                    row["note"] += " · Output agrees within the recorded reference tolerance on this input."
         pairs = compare_third_party_outputs(evidence_dir, cell) if evidence_dir is not None else []
         for pair in pairs:
             row = measurements[pair["left"]]
-            if pair["right"] == canonical and "referenceDelta" not in row:
+            if pair["right"] == canonical and row.get("referenceCheck") in {None, "informational"}:
                 difference = row["referenceDelta"] = dict(pair["difference"])
-                policy_metric = {"relative RMSE": "rmse_rel", "Jaccard overlap": "jaccard_overlap"}.get(difference["metric"])
-                if (reference_policy and policy_metric == reference_policy["metric"]
-                        and (bound := _aligned_output_tolerance(reference_policy, difference["value"]))):
+                if bound := _aligned_output_tolerance(reference_policy, difference):
                     row["referenceCheck"] = "pass"
                     difference.update(bound)
                     row["note"] += " · Output agrees within the recorded reference tolerance on this input."

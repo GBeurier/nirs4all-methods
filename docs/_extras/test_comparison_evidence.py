@@ -271,6 +271,16 @@ def test_third_party_matrix_uses_the_right_operand_and_keeps_incompatible_output
     }
 
 
+def test_third_party_near_zero_agreement_uses_absolute_rmse():
+    from comparison_registry import _aligned_output_tolerance
+
+    policy = {"metric": "rmse_rel", "tolerance": 1e-6}
+    assert _aligned_output_tolerance(policy, {"metric": "RMSE", "value": 0.0}) == {
+        "tolerance": 1e-9, "acceptance": "maximum",
+    }
+    assert _aligned_output_tolerance(policy, {"metric": "RMSE", "value": 1.5e-9}) is None
+
+
 def test_direct_projection_keeps_the_native_delta_and_live_third_party_failure(tmp_path):
     import hashlib
     import json
