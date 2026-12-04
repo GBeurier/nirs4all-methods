@@ -16,6 +16,7 @@ SCOPED_PROFILES = {
     "registry-model-observation-evidence-v1.json": "Matched model outputs",
     "hdbscan-reference-evidence-v1.json": "HDBSCAN partition and condensed tree",
     "diagnostics-live-evidence-v1.json": "Live diagnostic and analysis results",
+    "shap-reference-evidence-v1.json": "Grouped model-agnostic SHAP attributions",
 }
 
 

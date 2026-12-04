@@ -15,6 +15,7 @@ from comparison_bindings import (
     add_binding_evidence,
     add_dedicated_evidence,
     add_missing_bindings,
+    add_portable_binding_profiles,
 )
 from comparison_data import (
     build_catalog_comparison,
@@ -171,6 +172,7 @@ def presentation(docs, raw, key, companions=None):
                 if "validation" in row:
                     method["validation"] = row["validation"]
                     add_missing_bindings(method, row.get("missing_bindings", ()))
+                    add_portable_binding_profiles(method, row.get("portable_binding_profiles", ()))
                     limits = {item["scenario_id"]: item["reviewed_limit"] for item in row.get("observations", ())
                               if item.get("reviewed_limit")}
                     for case in method["scenarios"]:
@@ -452,6 +454,7 @@ def configure_comparison(app, docs):
             result = report["methods"][method["id"]]
             method["validation"] = result["validation"]
             add_missing_bindings(method, result.get("missing_bindings", ()))
+            add_portable_binding_profiles(method, result.get("portable_binding_profiles", ()))
         protocols = protocol_sections(verified, link_source=False)
         data["source"] = "coverage-v1.json"
         data["caption"] = (f"Development preview · {coverage['release_sha'][:12]} · "

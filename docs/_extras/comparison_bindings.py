@@ -94,6 +94,32 @@ def add_missing_bindings(method, routes):
         "status": "unavailable", "executed": False, "libraries": [], "variants": variants,
     })
 
+def add_portable_binding_profiles(method, checks):
+    """Show a witnessed recipe alongside any still-missing unrestricted route."""
+    groups = defaultdict(list)
+    for check in checks:
+        route = check["route"]
+        name, language = ROUTES[route]
+        deviations = check["max_absolute_differences"]
+        maximum = max(deviations.values())
+        groups[check["profile_id"]].append({
+            "name": name, "language": language, "implementationType": "binding", "bindingRoute": route,
+            "status": "measured", "referenceDelta": {"metric": "Maximum absolute recipe difference", "value": maximum},
+            "referenceCheck": "pass" if check["status"] == "pass" else "fail",
+            "bindingConformance": {"basis": check["profile_id"], "outcome": "informational" if check["status"] == "pass" else "fail"},
+            "note": " · ".join(f"{field.replace('_', ' ')} {value:.3g}" for field, value in sorted(deviations.items())),
+        })
+    for profile, variants in groups.items():
+        method["scenarios"].append({
+            "id": profile, "label": f"Portable recipe · {profile}", "status": "pass" if all(
+                row["bindingConformance"]["outcome"] != "fail" for row in variants) else "fail",
+            "basisNote": "The fixed recipe was fit and evaluated in each named host. The unrestricted workflow has separate validation.",
+            "reference": {"name": "scikit-learn fixed recipe control", "language": "Python", "version": "1.4.2",
+                          "status": "measured"},
+            "variants": variants, "libraries": [],
+        })
+
+
 def add_dedicated_evidence(view, receipt):
     """Show actual routed dedicated tests and explicit build refusals."""
     methods = {row["id"]: row for row in view["methods"]}

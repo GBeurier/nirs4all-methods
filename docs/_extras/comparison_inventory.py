@@ -61,6 +61,12 @@ def _binding_led(route, report, native_cases):
     if direct:
         return _measurement_led(direct, "Binding versus direct native C++")
     if route in report.get("missing_bindings", ()) or not checks:
+        scoped = [row for row in report.get("portable_binding_profiles", ()) if row["route"] == route]
+        if scoped:
+            evidence = ", ".join(f"{row['profile_id']} (max difference {max(row['max_absolute_differences'].values()):.3g})"
+                                 for row in scoped)
+            status = "fail" if any(row["status"] != "pass" for row in scoped) else "caveat"
+            return _led(status, f"Fixed recipe evidence · {evidence} · unrestricted workflow pending")
         return _led("pending", "Required conformance evidence is missing")
     executed = [check for check in checks if check["status"] in {"pass", "baseline"}]
     if executed:
