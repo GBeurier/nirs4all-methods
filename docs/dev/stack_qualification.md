@@ -2,7 +2,8 @@
 
 Use clean Methods and DAG-ML checkouts that contain the stack hosts and their
 qualification scripts. The producer runs the compiled Methods CPU baseline
-through Python, R, Octave, linked Rust and dynamic Rust, and the Methods WASM
+through a standalone C++ role worker and through Python, R, Octave, linked
+Rust and dynamic Rust. The producer runs the Methods WASM
 baseline through Node. It compares all ten default Linear Ridge views, the
 explicit tall and wide identity/detrend profiles, and all six default
 MomentStack bases for single and joint responses. The raw receipts retain
@@ -21,7 +22,7 @@ Linux ELF artifacts. `WORK` is a new absolute scratch directory.
 ```sh
 # In Methods. Activate the Emscripten SDK before the WASM preset.
 cmake --preset dev-release -DN4M_BUILD_GIT_REVISION="$(git rev-parse HEAD)"
-cmake --build --preset dev-release --parallel 6 --target n4m_cli
+cmake --build --preset dev-release --parallel 6 --target n4m_cli n4m_qualify_stack_role_fit
 cmake --preset emscripten -DN4M_BUILD_GIT_REVISION="$(git rev-parse HEAD)"
 cmake --build --preset emscripten --parallel 6 --target n4m_wasm
 npm --prefix bindings/js ci
@@ -59,6 +60,7 @@ python scripts/qualify_stack_hosts.py \
   --dag "$DAG" --cli "$WORK/dag-target/debug/dag-ml-cli" \
   --dag-wasm "$WORK/dag-wasm" --methods-wasm bindings/js/dist \
   --native "$N4M_LIB_DIR/libn4m.so" --r-library "$WORK/r-library" \
+  --cpp-worker build/dev-release/cpp/cli/n4m_qualify_stack_role_fit \
   --octave-package bindings/matlab \
   --rust-linked "$WORK/rust-linked/debug/examples/qualify_stack_role_fit" \
   --rust-dynamic "$WORK/rust-dynamic/debug/examples/qualify_stack_role_fit" \
@@ -69,3 +71,29 @@ The producer copies the executables and binding runtimes into the receipt
 folder, hashes the retained artifacts and records the paired source revisions,
 commands and exit codes. A successful run writes `stack-receipts.json`. If a
 host fails, its original output and exit remain in `logs/` and `commands.json`.
+
+When qualification-only commits sit above a runtime source revision, pass
+`--methods-build-source` and `--dag-build-source` with the full build commits.
+The producer checks the Methods ELF stamp and keeps the separate qualification
+source revisions. The DAG build source is supplied by the release build owner.
+
+## Results-only Python SDK archives
+
+Use the SDK environment and Core JavaScript module from the pipeline evidence
+collector. `nirs4all.run` computes the SDK validation and held-out predictions,
+with the standalone public Methods estimator as a matching control. The
+optional `--joint-moment` profile preserves both response columns.
+
+```sh
+python -m benchmarks.cross_binding.run_stack_sdk_qualification \
+  --core-sdk "$CORE_JS" --out "$WORK/sdk-results"
+python -m benchmarks.cross_binding.run_stack_sdk_qualification \
+  --core-sdk "$CORE_JS" --out "$WORK/sdk-joint-results" --joint-moment
+python -m benchmarks.cross_binding.run_stack_sdk_qualification \
+  --core-sdk "$CORE_JS" --replay path/to/python-binding.n4a
+```
+
+The collector seals the dataset, complete recipe, run metadata and results
+with Core. Verification requires exactly those four artifact types and their
+manifest. Replay refits the recipe from the archived inputs and compares the
+saved result. These are SDK execution receipts for ordinary DAG-ML host fits.

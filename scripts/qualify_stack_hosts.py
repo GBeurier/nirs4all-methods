@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 METHODS = Path(__file__).resolve().parents[1]
-HOSTS = ("python", "r", "octave", "rust_linked", "rust_dynamic")
+HOSTS = ("cpp", "python", "r", "octave", "rust_linked", "rust_dynamic")
 TAGS = ("STACK_PORTABLE_NATIVE ", "STACK_PORTABLE_WASM ", "STACK_LINEAR_DEFAULT_BANK ")
 
 
@@ -63,6 +63,7 @@ def main() -> None:
         "dag-wasm",
         "methods-wasm",
         "native",
+        "cpp-worker",
         "rust-linked",
         "rust-dynamic",
         "r-library",
@@ -71,6 +72,14 @@ def main() -> None:
     ):
         parser.add_argument(f"--{flag}", type=Path, required=True)
     parser.add_argument("--node", default="node")
+    parser.add_argument(
+        "--methods-build-source",
+        help="Exact Methods revision used to build the supplied runtimes",
+    )
+    parser.add_argument(
+        "--dag-build-source",
+        help="Exact DAG revision used to build the supplied runtimes",
+    )
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
     root = args.dag.resolve()
@@ -102,6 +111,7 @@ def main() -> None:
         raise ValueError("Expected one valid Methods ELF SONAME")
     if sonames[0] != native.name:
         (artefacts / sonames[0]).symlink_to(native.name)
+    cpp_worker = snapshot(args.cpp_worker, "cpp-stack-fit")
     linked = snapshot(args.rust_linked, "rust-linked-stack-fit")
     dynamic = snapshot(args.rust_dynamic, "rust-dynamic-stack-fit")
     dag_wasm = artefacts / "dag-wasm"
@@ -120,7 +130,20 @@ def main() -> None:
         Path(importlib.import_module("dag_ml._dag_ml").__file__), "dag-python.abi3.so"
     )
     source = {"methods": revision(METHODS), "dag": revision(root)}
-    paths = (cli, native, linked, dynamic, r_native, octave_native, dag_python)
+    runtime_source = {
+        "methods": args.methods_build_source or source["methods"],
+        "dag": args.dag_build_source or source["dag"],
+    }
+    paths = (
+        cli,
+        native,
+        cpp_worker,
+        linked,
+        dynamic,
+        r_native,
+        octave_native,
+        dag_python,
+    )
     artifact_records = {path.name: file_record(path) for path in paths}
     for path in (
         *sorted(dag_wasm.glob("*.wasm")),
@@ -158,6 +181,8 @@ def main() -> None:
         active = dict(env)
         if host is not None:
             active["DAGML_STACK_BACKEND"] = host
+        if host == "cpp":
+            active["DAGML_STACK_CPP_FIT"] = str(cpp_worker)
         if host in ("rust_linked", "rust_dynamic"):
             active["DAGML_STACK_RUST_FIT"] = str(
                 linked if host == "rust_linked" else dynamic
@@ -186,7 +211,15 @@ def main() -> None:
         return log
 
     (artefacts / "source.json").write_text(
-        json.dumps({"source": source, "artifacts": artifact_records}, indent=2) + "\n"
+        json.dumps(
+            {
+                "source": source,
+                "runtime_source": runtime_source,
+                "artifacts": artifact_records,
+            },
+            indent=2,
+        )
+        + "\n"
     )
     profiles = []
     node = args.node
@@ -194,10 +227,24 @@ def main() -> None:
     bank_method = "aom_pop.linear_ridge_stack"
     moment_method = "models.ensembles.moment_stack"
     try:
-        run(
+        identity = run(
             "methods-runtime-identity",
-            [python, "-c", "import n4m; print(n4m.version()); print(n4m.build_info())"],
+            [
+                python,
+                "-c",
+                (
+                    "import ctypes, json, os, n4m; "
+                    "library = ctypes.CDLL(os.environ['N4M_LIB_PATH']); "
+                    "library.n4m_get_git_revision.restype = ctypes.c_char_p; "
+                    "print(json.dumps(dict(version=n4m.version(), revision=library.n4m_get_git_revision().decode(), build=n4m.build_info())))"
+                ),
+            ],
         )
+        compiled = json.loads(identity.read_text().splitlines()[-1])
+        if compiled["revision"] != runtime_source["methods"]:
+            raise ValueError(
+                f"Methods executable reports {compiled['revision']!r}, expected {runtime_source['methods']!r}"
+            )
         run("dag-runtime-identity", [cli, "--version"])
         bank = run(
             "wasm-bank",
@@ -288,7 +335,7 @@ def main() -> None:
                 (record,) = json.loads(raw.read_text())
                 observed = record["observed"]
                 reference = {}
-                oracle.verify(observed, reference)
+                reference["max_abs_errors"] = oracle.verify(observed, reference)
                 rows.append(
                     stack_record(profile, host, bank_method, observed, reference, raw)
                 )
@@ -340,7 +387,7 @@ def main() -> None:
                 if item.get("model") == "linear_ridge_stack"
             ]
             reference = {}
-            oracle.verify(observed, reference)
+            reference["max_abs_errors"] = oracle.verify(observed, reference)
             profiles.append(
                 stack_record(profile, "wasm", bank_method, observed, reference, log)
             )
@@ -351,6 +398,7 @@ def main() -> None:
                 {
                     "schema_version": 1,
                     "source": source,
+                    "runtime_source": runtime_source,
                     "artifacts": artifact_records,
                     "profiles": profiles,
                 },
