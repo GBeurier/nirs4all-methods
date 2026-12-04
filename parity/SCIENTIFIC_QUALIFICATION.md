@@ -161,18 +161,22 @@ archived recipes in fresh R processes. Pass the output directory to
 `index.json` and paired Core results archives. The no-option cohort continues
 to select SIMPLS and PCR.
 
-The Octave Methods MEX profile uses the R cohort's `tall-normal` SIMPLS
-reference archive. It preserves those exact records and sample IDs. The pinned
+The Octave Methods MEX profile reads the input cohort and recipes from the R
+`tall-normal` SIMPLS archives and runs both R pipelines anew. It
+preserves those exact records and sample IDs. The pinned
 DAG-ML 0.7.1 Python binding drives one explicit REFIT in an Octave worker using
 the public `n4m.RolePipeline` MEX. A fresh Octave worker with no targets
 hydrates the in-memory fitted package and predicts the 11 held-out rows. The
 runner verifies both workers' loaded library and MEX paths on Linux and
-compares their output with the archived R reference at absolute tolerance
-`1e-8`. Core verifies the new results archives on read-back.
+compares their output with the portable R Methods pipeline and the fresh R
+reference at absolute tolerance `1e-8`. Core verifies the new results archives
+on read-back.
 
 ```sh
 PYTHONPATH="$DAG_PYTHON" python -m benchmarks.cross_binding.run_octave_dag_prediction_qualification \
   --r-reference "/tmp/qualification-r/models.pls.pls_regression/tall-normal/r-reference.n4a" \
+  --r-binding "/tmp/qualification-r/models.pls.pls_regression/tall-normal/r-methods.n4a" \
+  --rscript "$RSCRIPT" \
   --dag-source "$DAG_071_SOURCE" --octave "$OCTAVE" --methods-octave "$N4M_OCTAVE_ROOT" \
   --native-library "$METHODS_SO_2" \
   --core-sdk "$NIRS4ALL_SDK_MODULE" --node "$NODE" --out /tmp/qualification-dag-octave
@@ -181,7 +185,7 @@ PYTHONPATH="$DAG_PYTHON" python -m benchmarks.cross_binding.run_octave_dag_predi
 Use the DAG-ML checkout at `220fb3e4fd57b729dd7a565ecd000b2ae78f461b`
 and its matching Python 0.7.1 release, an Octave 10.3.0 executable, and the
 candidate Methods binding directory containing
-`+n4m/n4m_role_pipeline_mex.mex`. The output contains two results-only archives
+`+n4m/n4m_role_pipeline_mex.mex`. The output contains three results-only archives
 and a comparison index. The fitted package stays in memory. This profile
 measures the DAG callback route that executes the Octave MEX. The Core Octave
 facade's `n4aProduce` calls the native Core CLI and has a separate execution
