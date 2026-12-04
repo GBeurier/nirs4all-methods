@@ -28,9 +28,13 @@ for case in entry["cases"]:
         rows.append({"method": method, "case": case["id"], "reason": "owner refusal"})
         continue
     status = "fail" if method.endswith("mismatch") else "pass"
-    cases.append({"id": case["id"] + "-host", "runs": [], "comparisons": [
+    archive = Path(case["id"]) / "host.n4a"
+    (result / method / archive).parent.mkdir(parents=True, exist_ok=True)
+    (result / method / archive).write_bytes(b"fixture archive")
+    runs = [{"id": "host-blas-on", "mode": "in-n4a", "role": "binding", "archive": str(archive)}]
+    cases.append({"id": case["id"] + "-host", "runs": runs, "comparisons": [
         {"left": "host-" + "blas-on", "right_archive_sha256": source, "status": status}]})
-(result / method).mkdir(parents=True)
+(result / method).mkdir(parents=True, exist_ok=True)
 (result / method / "comparison-index.json").write_text(json.dumps({"method_id": method, "cases": cases}))
 (result / "summary.json").write_text(json.dumps({"refusals": rows}))
 """
@@ -196,6 +200,30 @@ def test_resume_keeps_intact_shards_and_redoes_tampered_ones(world, counted):
     (world / "evidence" / "preprocessing.ok" / "two" / "python-binding.n4a").write_bytes(b"x")
     with pytest.raises(ValueError):
         cli(world, "run", "--resume")
+
+
+def test_receipt_requires_a_local_archive_and_a_completed_replay(world, counted):
+    cli(world, "run")
+    root = world / "out"
+    plan = json.loads((root / "plan.json").read_text())
+    job = next(job for job in plan["jobs"] if job["method"] == "preprocessing.ok")
+    result = root / "shards/fake/preprocessing.ok/result"
+    assert campaign.classify([job], result, [], "replay failed")[job["id"]]["status"] == "unaccounted"
+    output = result / job["method"] / job["scope"] / "host.n4a"
+    output.unlink()
+    assert campaign.classify([job], result, [], None)[job["id"]]["status"] == "unaccounted"
+
+
+def test_resume_invalidates_changed_wasm_binary(world, counted):
+    methods = world / "index.js"
+    methods.write_text("// Methods")
+    wasm = world / "n4m.wasm"
+    wasm.write_bytes(b"first build")
+    args = ("--shard", "fake/preprocessing.ok", "--methods-sdk", str(methods))
+    assert cli(world, "run", *args) == 0
+    assert cli(world, "run", "--resume", *args) == 0 and counted() == 1
+    wasm.write_bytes(b"second build")
+    assert cli(world, "run", "--resume", *args) == 0 and counted() == 2
 
 
 def test_resume_refuses_a_different_matrix(world, counted):

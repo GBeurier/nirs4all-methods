@@ -949,13 +949,13 @@ three. Choose `--out` outside the evidence and the matrix, on a disk with room
 for the sealed results.
 
 A shard keeps `outcome.json` beside its `result/`. A job is `pass` only when a
-sealed comparison names its source archive by digest and every such comparison
-passed. Otherwise it is `fail`, `refused` (the runner's own reason),
+completed runner produced a local results archive and a passing comparison
+names the source archive by digest. Otherwise it is `fail`, `refused` (the runner's own reason),
 `unaccounted` (nothing produced, with the last stderr line) or `pending`.
 `report.json` groups these with the shard paths. `--resume` keeps a shard only
 if the matrix, the evidence index, the plan, the command, the runner source,
-the supplied library digests and every result file still have their recorded
-digests; otherwise it deletes the shard and runs it again. `--retry-failed`
+the runtime files and every result file still have their recorded digests.
+Changes trigger a fresh run of the affected shard. `--retry-failed`
 also redoes intact shards whose runner exited non-zero.
 
 `stage` runs the missing shards, withholds any shard with a failed,
@@ -964,7 +964,8 @@ unaccounted or digest-mismatched result, and passes the rest to
 Octave predictions and R library comparisons, and `--spectral-host-replays`
 for WASM and CPU replays. The stager
 reopens and recomputes the archives, and writes `<out>/stage/preview`, apart
-from the input. It needs free space for a copy of the preview and otherwise
+from the input. Reusing the staged preview checks the entire archive tree.
+Creating it needs free space for a copy of the preview and otherwise
 reports itself pending. With `--composition` and `--native-evidence` it audits
 the staged preview with `scripts/sdk_release_matrix.py` and records the
 remaining gaps.

@@ -354,9 +354,33 @@ def make_view(view: Path, evidence: Path, index: dict, shard: dict) -> Path:
     return view
 
 
-def identity_of(plan: dict, shard: dict, argv: list[str], args) -> dict:
-    inputs = {name: sha256_file(Path(getattr(args, name))) for name in ("native_library", "methods_sdk", "core_sdk")
-              if getattr(args, name, None) and Path(getattr(args, name)).is_file()}
+def runtime_digests(args, family: str) -> dict:
+    """Fingerprint the selected runtime files, including binaries behind SDK entry points."""
+    paths = {}
+    for name in ("native_library", "methods_sdk", "core_sdk", "octave"):
+        if value := getattr(args, name, None):
+            paths[name] = Path(value)
+    if args.methods_sdk:
+        paths["methods_wasm"] = args.methods_sdk.with_name("n4m.wasm")
+    if family == "cpu_transforms":
+        paths.update({preset: args.build_root / preset / "cpp/src/libn4m.so"
+                      for preset in ("dev-release", *CPU_BUILDS)})
+    if family in {"r_predictions", "r_libraries"}:
+        paths.update({str(path.relative_to(args.r_sdk_source)): path
+                      for path in (args.r_sdk_source / "R").glob("*.R")})
+        paths.update({name: args.r_sdk_source / name for name in ("DESCRIPTION", "NAMESPACE")})
+        if executable := shutil.which(args.rscript):
+            paths["rscript"] = Path(executable)
+    for name in ("node", "python"):
+        if executable := shutil.which(getattr(args, name)):
+            paths[name] = Path(executable)
+    if family == "octave_predictions":
+        paths.update({str(path.relative_to(args.methods_octave)): path
+                      for path in args.methods_octave.rglob("*") if path.suffix in {".m", ".mex"}})
+    return {key: sha256_file(path) for key, path in paths.items() if path.is_file()}
+
+
+def identity_of(plan: dict, shard: dict, argv: list[str], inputs: dict) -> dict:
     runner = REPO / (argv[argv.index("-m") + 1].replace(".", "/") + ".py") if "-m" in argv else None
     return {"plan_sha256": plan["plan_sha256"], "matrix_sha256": plan["matrix"]["sha256"],
             "evidence_index_sha256": plan["evidence"]["index_sha256"], "shard": shard["id"],
@@ -364,15 +388,23 @@ def identity_of(plan: dict, shard: dict, argv: list[str], args) -> dict:
             "runner_sha256": sha256_file(runner) if runner and runner.is_file() else None}
 
 
-def named_sources(result: Path) -> dict[str, list[tuple[str, str]]]:
-    """Index comparison verdicts by the archived operand they identify."""
+def named_sources(result: Path) -> dict[str, list[tuple[dict, str]]]:
+    """Index comparisons whose new operand has a local result archive."""
     named = defaultdict(list)
     for path in sorted(result.rglob("comparison-index.json")):
         for case in json.loads(path.read_bytes()).get("cases", []):
+            archived = {}
+            for run in case.get("runs", []):
+                if run.get("mode") != "in-n4a" or not run.get("archive"):
+                    continue
+                archive = (path.parent / run["archive"]).resolve()
+                if archive.is_relative_to(result.resolve()) and archive.suffix == ".n4a" and archive.is_file():
+                    archived[run["id"]] = run
             for comparison in case.get("comparisons", []):
                 for side, peer in (("left", "right"), ("right", "left")):
-                    if digest := comparison.get(f"{side}_archive_sha256"):
-                        named[digest].append((str(comparison.get(peer)), str(comparison.get("status"))))
+                    digest = comparison.get(f"{side}_archive_sha256")
+                    if digest and (run := archived.get(comparison.get(peer))):
+                        named[digest].append((run, comparison["status"]))
     return named
 
 
@@ -401,31 +433,39 @@ def classify(jobs: list[dict], result: Path, rows: list[dict], error: str | None
     named = named_sources(result) if result.is_dir() else {}
     outcomes = {}
     for job in jobs:
-        observed = [(left, status) for digest in job["sources"] for left, status in named.get(digest, [])]
+        role = "variant" if job["kind"] == "compute" else job["kind"]
+        observed = [(run, status) for digest in job["sources"] for run, status in named.get(digest, [])
+                    if run["role"] == role]
         if job["kind"] == "compute":
-            observed = [(left, status) for left, status in observed if left.endswith(job["route"])]
+            observed = [(run, status) for run, status in observed
+                        if run["runtime"]["build_profile"] == job["route"]]
         own = [row for row in rows if row["case"] in (job["scope"], job["case_folder"])
                and row["build"] in (None, job["route"])]
-        if observed and any(status != "pass" for _, status in observed):
+        failures = [row for row in own if row["kind"] == "failure"]
+        if failures:
+            outcomes[job["id"]] = {"status": "fail", "reason": failures[0]["reason"]}
+        elif observed and any(status != "pass" for _, status in observed):
             outcomes[job["id"]] = {"status": "fail", "reason": "a sealed comparison did not pass"}
+        elif observed and error:
+            outcomes[job["id"]] = {"status": "unaccounted", "reason": error}
         elif observed:
             outcomes[job["id"]] = {"status": "pass", "reason": None}
         elif own:
-            outcomes[job["id"]] = {"status": "fail" if own[0]["kind"] == "failure" else "refused",
-                                   "reason": own[0]["reason"]}
+            outcomes[job["id"]] = {"status": "refused", "reason": own[0]["reason"]}
         else:
             outcomes[job["id"]] = {"status": "unaccounted",
                                    "reason": error or "the runner produced and reported nothing for this job"}
     return outcomes
 
 
-def run_shard(plan: dict, shard: dict, jobs: list[dict], index: dict, evidence: Path, args, root: Path) -> dict:
+def run_shard(plan: dict, shard: dict, jobs: list[dict], index: dict, evidence: Path, args, root: Path,
+              inputs: dict) -> dict:
     family = FAMILIES[shard["family"]]
     folder = root / "shards" / shard["family"] / shard["method"]
     view, result = folder / "view", folder / "result"
     outcome_path = folder / "outcome.json"
     argv, extra = family.command(args, view, result, shard)
-    expected = identity_of(plan, shard, argv, args)
+    expected = identity_of(plan, shard, argv, inputs)
     if outcome_path.is_file():
         recorded = read_json(outcome_path)
         intact = (recorded.get("identity") == expected and recorded.get("result_tree_sha256")
@@ -449,7 +489,11 @@ def run_shard(plan: dict, shard: dict, jobs: list[dict], index: dict, evidence: 
     summary = read_json(summary_path) if summary_path.is_file() else {}
     rows = summary_rows(summary)
     tail = (folder / "stderr.log").read_text(errors="replace").strip().splitlines()[-1:] or [""]
-    error = None if status == "done" else (f"timeout after {args.timeout}s" if status == "timeout" else tail[0][:300])
+    error = None
+    if status == "timeout":
+        error = f"timeout after {args.timeout}s"
+    elif status == "failed":
+        error = tail[0][:300] or f"runner exited with status {code}"
     outcome = {"shard": shard["id"], "status": status, "returncode": code, "command": [args.python, *argv],
                "identity": expected, "result_tree_sha256": tree_sha256(result) if result.is_dir() else None,
                "paths": {"shard": str(folder), "result": str(result), "stdout": str(folder / "stdout.log"),
@@ -495,15 +539,20 @@ def run(plan: dict, index: dict, evidence: Path, args, root: Path) -> dict:
     by_shard = defaultdict(list)
     for job in plan["jobs"]:
         by_shard[f"{job['family']}/{job['method']}"].append(job)
-    outcomes = {}
+    outcomes, inputs = {}, {}
     for shard in selected(plan, args):
-        pending = plan["families"][shard["family"]]["pending"]
+        family = shard["family"]
+        pending = plan["families"][family]["pending"]
         if pending:
             outcomes[shard["id"]] = {"shard": shard["id"], "status": "pending", "error": "; ".join(pending),
                                      "jobs": {job["id"]: {"status": "pending", "reason": "; ".join(pending)}
                                               for job in by_shard[shard["id"]]}, "rows": [], "paths": {}}
             continue
-        outcomes[shard["id"]] = run_shard(plan, shard, by_shard[shard["id"]], index, evidence, args, root)
+        if family not in inputs:
+            inputs[family] = runtime_digests(args, family)
+        outcomes[shard["id"]] = run_shard(
+            plan, shard, by_shard[shard["id"]], index, evidence, args, root, inputs[family]
+        )
         print(f"{shard['id']}: {outcomes[shard['id']]['status']}"
               f"{' (kept)' if outcomes[shard['id']].get('reused') else ''}", flush=True)
     return outcomes
@@ -546,8 +595,10 @@ def directory_bytes(path: Path) -> int:
 
 
 def stage(plan: dict, outcomes: dict, evidence: Path, args, root: Path) -> dict:
+    from scripts.sdk_release_matrix import NATIVE_BUILD_RECEIPTS
+
     stage_root = Path(args.stage_root) if args.stage_root else root / "stage"
-    for forbidden in (evidence.resolve(), Path(plan["matrix"]["path"]).resolve()):
+    for forbidden in (evidence.resolve(), Path(plan["matrix"]["path"]).resolve(), root / "shards"):
         resolved = stage_root.resolve()
         if resolved == forbidden or forbidden in resolved.parents or resolved in forbidden.parents:
             raise ValueError(f"stage root {stage_root} overlaps the input {forbidden}")
@@ -570,11 +621,6 @@ def stage(plan: dict, outcomes: dict, evidence: Path, args, root: Path) -> dict:
         return {**result, "status": "pending", "reason": "no verified shard results to stage"}
     if args.core_sdk is None:
         return {**result, "status": "pending", "reason": "--core-sdk not supplied"}
-    needed = int(directory_bytes(evidence) * 1.2)
-    free = shutil.disk_usage(next(path for path in (stage_root, *stage_root.parents) if path.exists())).free
-    if free < needed:
-        return {**result, "status": "pending", "reason": f"the stager copies the preview: {needed} bytes needed, "
-                f"{free} free"}
     argv = _argv("stage_spectral_sdk_preview", ("--preview", evidence), ("--out", stage_root / "preview"),
                  ("--core-sdk", args.core_sdk), ("--node", args.node), ("--methods-sdk", args.methods_sdk),
                  ("--matched-report", stage_root / "matched-report.json"),
@@ -582,18 +628,31 @@ def stage(plan: dict, outcomes: dict, evidence: Path, args, root: Path) -> dict:
     for flag, paths in sorted(flags.items()):
         for path in paths:
             argv += [flag, path]
+    audit_paths = [args.composition] if args.composition else []
+    if args.native_evidence:
+        audit_paths += [args.native_evidence / name for name in ("catalog-execution-v1.json", *NATIVE_BUILD_RECEIPTS)]
     identity = {"plan": plan["plan_sha256"], "argv": sha256_bytes(json.dumps(argv).encode()),
+                "source_tree": tree_sha256(evidence), "runtime": runtime_digests(args, "stage"),
+                "audit": {str(path): sha256_file(path) for path in audit_paths if path.is_file()},
                 "results": {shard: outcomes[shard]["result_tree_sha256"] for shard in sorted(outcomes)
                             if outcomes[shard].get("result_tree_sha256")}}
     marker = stage_root / "outcome.json"
     if marker.is_file():
         recorded = read_json(marker)
-        if recorded.get("status") == "staged" and recorded.get("identity") == identity \
-                and sha256_file(stage_root / "preview" / "index.json") == recorded.get("staged_index_sha256"):
+        preview = stage_root / "preview"
+        if (recorded.get("status") == "staged" and not recorded.get("audit_returncode")
+                and recorded.get("identity") == identity and preview.is_dir()
+                and tree_sha256(preview) == recorded.get("staged_tree_sha256")):
             return {**result, **recorded, "reused": True}
-        shutil.rmtree(stage_root)  # an earlier or different attempt of this campaign: redo it
     elif stage_root.exists():
         raise FileExistsError(f"{stage_root} exists and is not a staged campaign output")
+    needed = int(directory_bytes(evidence) * 1.2)
+    free = shutil.disk_usage(next(path for path in (stage_root, *stage_root.parents) if path.exists())).free
+    if free < needed:
+        return {**result, "status": "pending", "reason": f"the stager copies the preview: {needed} bytes needed, "
+                f"{free} free"}
+    if marker.is_file():
+        shutil.rmtree(stage_root)
     write_json(marker, {"status": "running", "identity": identity})
     with (stage_root / "stdout.log").open("w") as out, (stage_root / "stderr.log").open("w") as err:
         process = subprocess.run([args.python, *argv], cwd=REPO, stdout=out, stderr=err, timeout=args.timeout, check=False)
@@ -601,7 +660,7 @@ def stage(plan: dict, outcomes: dict, evidence: Path, args, root: Path) -> dict:
               "identity": identity, "command": [args.python, *argv], "stderr": str(stage_root / "stderr.log"),
               "preview": str(stage_root / "preview")}
     if process.returncode == 0:
-        staged["staged_index_sha256"] = sha256_file(stage_root / "preview" / "index.json")
+        staged["staged_tree_sha256"] = tree_sha256(stage_root / "preview")
         if args.composition and args.native_evidence:
             with (stage_root / "audit.log").open("w") as log:
                 staged["audit_returncode"] = subprocess.run(
