@@ -72,7 +72,6 @@ def _check_X_y_p4a(
         dtype=np.float64,
         ensure_2d=True,
         allow_nd=False,
-        ensure_all_finite=True,
         multi_output=True,
         y_numeric=False,  # we accept int class labels too
     )
@@ -94,7 +93,6 @@ def _check_X_p4a(estimator: Any, X: Any) -> np.ndarray:
         dtype=np.float64,
         ensure_2d=True,
         allow_nd=False,
-        ensure_all_finite=True,
     )
     X_arr = np.ascontiguousarray(X_chk, dtype=np.float64)
     expected = getattr(estimator, "n_features_in_", None)
@@ -121,7 +119,6 @@ def _validate_X_y_no_mutate(X: Any, y: Any) -> tuple[np.ndarray, np.ndarray, int
         dtype=np.float64,
         ensure_2d=True,
         allow_nd=False,
-        ensure_all_finite=True,
         multi_output=True,
         y_numeric=False,
     )

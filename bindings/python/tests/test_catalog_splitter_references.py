@@ -9,12 +9,12 @@ from importlib.metadata import version as package_version
 
 import numpy as np
 import pytest
+from _reference_measurements import kbins_reference
 from n4m import roles
 from n4m._errors import N4MError
 from scipy.spatial.distance import cdist
 from sklearn.cluster import KMeans
 from sklearn.model_selection import StratifiedShuffleSplit
-from sklearn.preprocessing import KBinsDiscretizer
 
 
 @pytest.fixture
@@ -442,9 +442,7 @@ def test_kbins_matches_sklearn_stratification(strategy, seed, n, check_split):
     generator = np.random.default_rng(227)
     y = (500 + generator.permutation(np.linspace(0.0, 1.0, n)) ** 1.4).reshape(-1, 1)
     x = np.zeros_like(y)
-    binned = KBinsDiscretizer(
-        n_bins=3, encode="ordinal", strategy=strategy, subsample=None
-    )
+    binned = kbins_reference(3, strategy)
     bins = binned.fit_transform(y).ravel()
     settings = {"test_size": 0.25, "n_bins": 3, "strategy": strategy, "seed": seed}
     expected = next(
@@ -460,5 +458,5 @@ def test_kbins_matches_sklearn_stratification(strategy, seed, n, check_split):
         "sklearn KBinsDiscretizer and StratifiedShuffleSplit",
         packages=("scikit-learn",),
         seed=seed,
-        label="Data seed 227",
+        label=f"Data seed 227, {'linear quantiles' if strategy == 'quantile' else 'uniform bins'}",
     )

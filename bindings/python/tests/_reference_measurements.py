@@ -8,6 +8,16 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 
+def kbins_reference(n_bins: int, strategy: str):
+    """Build the scikit-learn witness with the declared linear quantile rule."""
+    from sklearn.preprocessing import KBinsDiscretizer
+
+    reference = KBinsDiscretizer(n_bins=n_bins, encode="ordinal", strategy=strategy, subsample=None)
+    if strategy == "quantile" and "quantile_method" in reference.get_params(deep=False):
+        reference.set_params(quantile_method="linear")
+    return reference
+
+
 def record_reference(
     record_property: Callable[[str, str], None],
     label: str,

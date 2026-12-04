@@ -24,6 +24,9 @@ binding advances to `n4m` 0.6.0.
 
 ### Fixed
 
+- The optional `pls4all` scikit-learn interface retains finite-input checks
+  on scikit-learn 1.4 and on current scikit-learn versions.
+
 - Correlation optimized warping with `max_shift=0` now leaves the spectrum
   unchanged for multi-segment inputs. Positive-slack COW behavior is unchanged.
 

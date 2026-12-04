@@ -90,7 +90,6 @@ class PLSDAClassifier(_Pls4allModelEstimator, BaseEstimator, ClassifierMixin):
             y,
             dtype=np.float64,
             ensure_2d=True,
-            ensure_all_finite=True,
             multi_output=False,
             y_numeric=False,
         )

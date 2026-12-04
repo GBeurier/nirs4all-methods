@@ -5,10 +5,9 @@ import numpy as np
 import pytest
 import scipy
 import sklearn
-from _reference_measurements import absolute_error, exact_mismatch, record_reference
+from _reference_measurements import absolute_error, exact_mismatch, kbins_reference, record_reference
 from n4m import roles
 from scipy.interpolate import interp1d
-from sklearn.preprocessing import KBinsDiscretizer
 
 
 @pytest.mark.parametrize("shape,start,end", [
@@ -69,7 +68,7 @@ def test_kbins_discretizer_sklearn(rows, cols, bins, strategy, record_property):
         train[:, 0] = np.repeat([-2.0, 1.0, 4.0], repeats)
     evaluation = np.vstack((rng.normal(size=(4, cols)), train.min(axis=0) - 1,
                             train.max(axis=0) + 1, train[0]))
-    donor = KBinsDiscretizer(n_bins=bins, encode="ordinal", strategy=strategy, subsample=None)
+    donor = kbins_reference(bins, strategy)
     if strategy == "quantile":
         with pytest.warns(UserWarning, match="Bins whose width are too small"):
             donor.fit(train)
@@ -81,7 +80,8 @@ def test_kbins_discretizer_sklearn(rows, cols, bins, strategy, record_property):
     actual = roles.IntegerKBinsDiscretizer(n_bins=bins, strategy=strategy).fit(train).transform(evaluation)
     record_reference(
         record_property,
-        f"{strategy} ordinal discretization ({bins} requested bins), held-out and edge probes",
+        f"{'linear quantile' if strategy == 'quantile' else strategy} ordinal discretization "
+        f"({bins} requested bins), held-out and edge probes",
         evaluation,
         "sklearn.preprocessing.KBinsDiscretizer (ordinal, no subsampling)",
         f"scikit-learn {sklearn.__version__}; NumPy {np.__version__}",

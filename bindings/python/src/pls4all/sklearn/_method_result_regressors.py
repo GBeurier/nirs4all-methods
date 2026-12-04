@@ -134,8 +134,7 @@ class DIPLSRegression(_MethodResultRegressor):
         X_arr, y_arr, y_ndim = _validate_X_y_no_mutate(X, y)
         if y_arr.shape[1] != 1:
             raise ValueError("DI-PLS currently supports exactly one response")
-        target = check_array(X_target, dtype=np.float64, ensure_2d=True,
-                             ensure_all_finite=True)
+        target = check_array(X_target, dtype=np.float64, ensure_2d=True)
         if target.shape[0] < 2 or target.shape[1] < 2:
             raise ValueError("X_target must have at least two rows and columns")
         if target.shape[1] != X_arr.shape[1]:
