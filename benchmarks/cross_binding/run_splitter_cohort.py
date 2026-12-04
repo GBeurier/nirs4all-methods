@@ -41,6 +41,9 @@ from time import perf_counter
 
 import numpy as np
 
+from benchmarks.cross_binding.matched_typed_evidence import (
+    fold_comparison as comparison,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     compare_fold_outputs,
@@ -330,33 +333,6 @@ def leakage_audit(method: str, inputs: dict, outputs: list[dict]) -> dict:
         "grouped": "groups" in fit,
         "validation_coverage": coverage,
         "passed": sample_leaks == 0 and group_leaks == 0 and coverage,
-    }
-
-
-def comparison(route: dict, owner: dict, other: dict) -> dict:
-    outcome = compare_fold_outputs(other["outputs"], owner["outputs"])
-    # Methods routes must reproduce the owner order. A reference may order rows
-    # differently, and the DAG fold contract stores sorted IDs.
-    membership_only = route["role"] == "reference" or route["id"] == "r-sdk-dag-cv"
-    name = {
-        "r-sdk-native-split": "Owner Methods vs R SDK native split",
-        "r-sdk-dag-cv": "Owner Methods vs R SDK DAG-ML CV fold contract",
-        "r-sdk-portable": "Owner Methods vs R SDK portable pipeline",
-        "python-core-portable": "Owner Methods vs Core Python portable pipeline",
-    }.get(route["id"])
-    if route["role"] == "reference":
-        runtime = other["runtime"]
-        name = (
-            f"Owner Methods vs {runtime['reference_kind']} reference "
-            f"({runtime['reference_profile']})"
-        )
-    return {
-        "name": name,
-        "route": route["id"],
-        "order_required": not membership_only,
-        **outcome,
-        "passed": outcome["passed"]
-        and (membership_only or outcome["order_differences"] == 0),
     }
 
 

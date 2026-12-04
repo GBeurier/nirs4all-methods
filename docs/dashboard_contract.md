@@ -79,6 +79,23 @@ projecting the case into the existing table.
 - Standalone C++ operands, live references and fresh-process reruns stay in the
   case receipt as separate controls.
 
+A host receipt attaches to a case only when every archive it names belongs to
+that case. A receipt run against another recording of the case, for example
+before a timed rerun, is listed in the staging report instead.
+
+Typed cohorts use the same table. Pass splitter cohorts with `--matched-folds`
+and training-only augmentation cohorts with `--matched-generated`. The stager
+recomputes every fold membership and rank difference, every generated-row
+comparison and every recorded fit-scope audit from the archives.
+
+- Fold host rows compare their splits with the Python SDK by sample ID. Native
+  split and portable pipeline routes must reproduce the owner fold ranks. The
+  R SDK DAG-ML CV route computes its folds with Methods, and DAG-ML then
+  schedules CV and refit on them. Only its fold membership is compared, and the
+  predictions of its learner are not compared.
+- The R SDK augmentation row is compared at the Python SDK binary32 storage.
+  The DAG-ML fold-scope receipt of the same case stays a separate control.
+
 A matched case replaces a preview case with the same identifier only when both
 use the same dataset. Otherwise it is staged as `<id>-matched-routes`.
 `matched-receipt.json` beside the copied archives lets later staging runs verify

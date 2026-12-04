@@ -149,7 +149,7 @@ def _archive_name(run: dict) -> tuple[str, str]:
     return path_key(path.parts[0]), path_key(run["id"])
 
 
-def _read_runs(directory: Path, method: str, case: dict, sdk: Path, node: str) -> tuple[dict, dict]:
+def read_runs(directory: Path, method: str, case: dict, sdk: Path, node: str) -> tuple[dict, dict]:
     """Return the receipt runs by ID and the Core-verified record of each sealed run."""
     runs = {run["id"]: run for run in case["runs"]}
     if len(runs) != len(case["runs"]):
@@ -215,7 +215,7 @@ def _outputs(runs: dict, records: dict) -> dict:
 
 def verify_host_receipt(directory: Path, method: str, case: dict, primary: dict, sdk: Path, node: str) -> dict:
     """Verify a later host run of one primary archive, such as a sealed Rust Core pipeline."""
-    runs, records = _read_runs(directory, method, case, sdk, node)
+    runs, records = read_runs(directory, method, case, sdk, node)
     label = f"{method}/{case['id']}"
     _require_one_dataset(label, records, runs, primary["dataset_sha256"])
     by_sha = {record["sha256"]: identifier for identifier, record in primary["records"].items()}
@@ -278,7 +278,7 @@ def verify_matched_case(directory: Path, method: str, case: dict, sdk: Path, nod
     """Verify one matched case, its host receipts and replays from their sealed archives."""
     case = normalize_octave_r(case)
     label = f"{method}/{case['id']}"
-    runs, records = _read_runs(directory, method, case, sdk, node)
+    runs, records = read_runs(directory, method, case, sdk, node)
     datasets = {record["datasetSha256"] for record in records.values()}
     if len(datasets) != 1:
         raise ValueError(f"{label}: sealed runs hold different datasets")

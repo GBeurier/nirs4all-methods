@@ -116,6 +116,7 @@ from sklearn.preprocessing import (
 from sklearn.preprocessing import scale as sklearn_scale
 from sklearn.utils import get_tags
 
+from benchmarks.cross_binding.matched_typed_evidence import compare
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
@@ -1049,27 +1050,6 @@ def sdk_transform(
     ):
         raise RuntimeError("The explicit legacy route did not collect held-out spectra")
     return CaptureSpectra.captured, routes[0], elapsed_ms
-
-
-def compare(
-    left: dict, right: dict, label: str, atol: float, *, record_failure: bool = False
-) -> dict:
-    for key in ("name", "axis", "axis_unit", "sample_ids", "shape"):
-        if left[key] != right[key]:
-            raise ValueError(f"{label}: different {key}")
-    if not record_failure:
-        np.testing.assert_allclose(left["values"], right["values"], atol=atol, rtol=0)
-    error = np.asarray(left["values"]) - np.asarray(right["values"])
-    return {
-        "comparison": label,
-        "atol": atol,
-        "rtol": 0.0,
-        "max_abs_error": float(np.max(np.abs(error))),
-        "status": "pass" if np.all(np.abs(error) <= atol) else "fail",
-        "axis_equal": True,
-        "sample_ids_equal": True,
-        "shape_equal": True,
-    }
 
 
 def measure(

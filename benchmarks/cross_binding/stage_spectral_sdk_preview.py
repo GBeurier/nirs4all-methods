@@ -32,6 +32,10 @@ from benchmarks.cross_binding.matched_route_evidence import (
     edge,
     verify_matched_case,
 )
+from benchmarks.cross_binding.matched_typed_evidence import (
+    TYPED_CASES,
+    is_generated_control,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     MIXED_CALIBRATION,
     compare_classification,
@@ -1477,13 +1481,42 @@ def matched_pair(verified, method, identifier, hardware=None):
     return scenario, item
 
 
+def project_matched(verified, method, identifier, hardware):
+    if verified.get("type", "routes") == "routes":
+        return matched_pair(verified, method, identifier, hardware)
+    _, project = TYPED_CASES[verified["type"]]
+    return project(verified, method, identifier, hardware)
+
+
 def _archive_sha(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def matched_sources(recorded, timed, host_roots):
-    """List matched receipts in supersession order, with candidate host receipts and replays."""
+def _named_archives(host_case):
+    return {row.get(key) for row in host_case["comparisons"]
+            for key in ("left_archive_sha256", "right_archive_sha256")} - {None}
+
+
+def matched_sources(recorded, timed, host_roots, typed=()):
+    """List matched receipts in supersession order, with candidate host receipts and replays.
+
+    Typed roots ``(kind, root)`` hold fold or generated-row cohorts. A generated-row
+    receipt without a reference run is a fold-scope control of the case with its ID.
+    """
     sources = []
+    hosts, replays = defaultdict(list), defaultdict(list)
+    for kind, root in typed:
+        for path in sorted(root.rglob("comparison-index.json")):
+            receipt = json.loads(path.read_bytes())
+            method = path_key(receipt["method_id"])
+            for case in receipt["cases"]:
+                if kind == "generated" and is_generated_control(case):
+                    hosts[(method, case["id"])].append((path.parent, method, case))
+                else:
+                    sources.append((path.parent, method, case, None, kind))
+    primary = {(source[1], source[2]["id"]) for source in sources}
+    if orphans := sorted(set(hosts) - primary):
+        raise ValueError(f"Fold-scope controls without a matched case: {orphans}")
     for root, timing in [(root, False) for root in recorded] + [(root, True) for root in timed]:
         hardware = None
         if timing:
@@ -1493,15 +1526,12 @@ def matched_sources(recorded, timed, host_roots):
         for path in sorted(root.rglob("comparison-index.json")):
             receipt = json.loads(path.read_bytes())
             method = path_key(receipt["method_id"])
-            sources.extend((path.parent, method, case, hardware) for case in receipt["cases"])
-    hosts, replays = defaultdict(list), defaultdict(list)
+            sources.extend((path.parent, method, case, hardware, "routes") for case in receipt["cases"])
     for root in host_roots:
         for path in sorted(root.rglob("comparison-index.json")):
             receipt = json.loads(path.read_bytes())
             for case in receipt["cases"]:
-                digests = {row.get(key) for row in case["comparisons"]
-                           for key in ("left_archive_sha256", "right_archive_sha256")} - {None}
-                for digest in digests:
+                for digest in _named_archives(case):
                     hosts[digest].append((path.parent, path_key(receipt["method_id"]), case))
         for path in sorted(root.rglob("replay.json")):
             replay = json.loads(path.read_bytes())
@@ -1510,14 +1540,27 @@ def matched_sources(recorded, timed, host_roots):
 
 
 def verify_matched_source(source, hosts, replays, sdk, node):
-    directory, method, case, hardware = source
+    directory, method, case, hardware, kind = source
+    if kind != "routes":
+        verify, _ = TYPED_CASES[kind]
+        controls = [(path, control) for path, _, control in hosts.get((method, case["id"]), ())]
+        verified = verify(directory, method, case, sdk, node, tuple(controls))
+        return {"directory": directory, "method": method, "hardware": None, "verified": verified,
+                "hosts": controls, "replays": []}
     digests = {_archive_sha(directory / run["archive"]) for run in case["runs"] if run["mode"] == "in-n4a"}
-    attached = [(path, host) for digest in sorted(digests) for path, host_method, host in hosts.get(digest, ())
-                if host_method == method]
+    # A host receipt that names several archives of the case is attached once. A receipt that
+    # also names an archive outside this case was run against another recording of it (for
+    # example a deterministic WASM archive shared by a later timed rerun) and is not attached.
+    candidates = {(str(path), host["id"]): (path, host) for digest in sorted(digests)
+                  for path, host_method, host in hosts.get(digest, ()) if host_method == method}
+    attached, other = [], []
+    for path, host in candidates.values():
+        (attached if _named_archives(host) <= digests else other).append((path, host))
     replayed = tuple(replay for digest in sorted(digests) for replay in replays.get(digest, ()))
     verified = verify_matched_case(directory, method, case, sdk, node, tuple(attached), replayed)
     return {"directory": directory, "method": method, "hardware": hardware, "verified": verified,
-            "hosts": attached, "replays": list(replayed)}
+            "hosts": attached, "replays": list(replayed),
+            "other_recording_hosts": sorted(f"{path}#{host['id']}" for path, host in other)}
 
 
 def remove_staged_case(stage, catalog, method, identifier):
@@ -1544,11 +1587,14 @@ def remove_staged_case(stage, catalog, method, identifier):
 
 def stage_matched(stage, catalog, verified_sources, sdk, node):
     """Add verified matched cases; later receipts supersede the same case on the same dataset."""
-    staged, report = {}, {"projected": 0, "superseded_receipts": [], "replaced_preview_cases": [], "renamed": []}
+    staged, report = {}, {"projected": 0, "superseded_receipts": [], "replaced_preview_cases": [], "renamed": [],
+                          "hosts_of_other_recordings": []}
     original = {(method, case["id"]): case for method, entry in catalog.items() for case in entry["cases"]}
     for source in verified_sources:
         verified, method = source["verified"], source["method"]
         case_id, dataset = verified["case"]["id"], verified["dataset_sha256"]
+        report["hosts_of_other_recordings"].extend(
+            f"{method}/{case_id}: {host}" for host in source.get("other_recording_hosts", ()))
         identifier = case_id
         if (method, case_id) in staged:
             if staged[(method, case_id)][1] != dataset:
@@ -1567,7 +1613,7 @@ def stage_matched(stage, catalog, verified_sources, sdk, node):
         entry = catalog.setdefault(method, {"name": method, "scenarios": [], "cases": []})
         if any(case["id"] == identifier for case in entry["cases"]):
             raise ValueError(f"{method}/{identifier}: matched case collides with a staged case")
-        scenario, item = matched_pair(verified, method, identifier, source["hardware"])
+        scenario, item = project_matched(verified, method, identifier, source["hardware"])
         target = stage / method / identifier
         target.mkdir(parents=True)
         stored = deepcopy(verified["case"])
@@ -1583,8 +1629,9 @@ def stage_matched(stage, catalog, verified_sources, sdk, node):
                     shutil.copyfile(folder / run["archive"], target / f"{run['id']}.n4a")
                     run["archive"] = f"{identifier}/{run['id']}.n4a"
             hosts.append(host)
+        typed = {"type": verified["type"]} if verified.get("type", "routes") != "routes" else {}
         write_json(target / MATCHED_RECEIPT, {
-            "schema": MATCHED_SCHEMA, "case": stored, "hosts": hosts,
+            "schema": MATCHED_SCHEMA, **typed, "case": stored, "hosts": hosts,
             "replays": source["replays"], "hardware": source["hardware"],
         })
         entry["scenarios"].append(scenario)
@@ -1601,9 +1648,13 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
     if stored["schema"] != MATCHED_SCHEMA or case["matchedReceipt"] != f"{method}/{case['id']}/{MATCHED_RECEIPT}":
         raise ValueError(f"{method}/{case['id']}: invalid matched receipt")
     directory = stage / method
-    verified = verify_matched_case(directory, method, stored["case"], sdk, node,
-                                   tuple((directory, host) for host in stored["hosts"]), tuple(stored["replays"]))
-    expected = matched_pair(verified, method, case["id"], stored["hardware"])
+    hosts = tuple((directory, host) for host in stored["hosts"])
+    if "type" in stored:
+        verify, _ = TYPED_CASES[stored["type"]]
+        verified = verify(directory, method, stored["case"], sdk, node, hosts)
+    else:
+        verified = verify_matched_case(directory, method, stored["case"], sdk, node, hosts, tuple(stored["replays"]))
+    expected = project_matched(verified, method, case["id"], stored["hardware"])
     if expected != (scenario, case):
         raise ValueError(f"{method}/{case['id']}: staged matched rows differ from their archives")
 
@@ -1633,6 +1684,10 @@ def main():
                         help="Matched-route root measured one worker at a time; supersedes the same recorded cases")
     parser.add_argument("--matched-hosts", action="append", type=Path, default=[],
                         help="Sealed host receipts and WASM replays of the matched SDK archives")
+    parser.add_argument("--matched-folds", action="append", type=Path, default=[],
+                        help="Matched splitter cohort root (fold membership across SDK hosts)")
+    parser.add_argument("--matched-generated", action="append", type=Path, default=[],
+                        help="Matched training-only augmentation cohort root, with its fold-scope controls")
     parser.add_argument("--matched-report", type=Path, help="Write the matched projection counts here")
     args = parser.parse_args()
     if args.out.exists():
@@ -1647,7 +1702,9 @@ def main():
             shutil.copytree(entry.parent, stage / "runtime" / "methods", dirs_exist_ok=True)
         index = stage / "index.json"
         catalog = json.loads(index.read_bytes())
-        sources, hosts, replays = matched_sources(args.matched_recorded, args.matched_timed, args.matched_hosts)
+        typed = [("folds", root) for root in args.matched_folds]
+        typed += [("generated", root) for root in args.matched_generated]
+        sources, hosts, replays = matched_sources(args.matched_recorded, args.matched_timed, args.matched_hosts, typed)
         verified = list(executor.map(
             lambda source: verify_matched_source(source, hosts, replays, args.core_sdk, args.node), sources))
         report = stage_matched(stage, catalog, verified, args.core_sdk, args.node)

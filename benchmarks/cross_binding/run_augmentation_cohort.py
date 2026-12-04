@@ -38,7 +38,6 @@ import hashlib
 import json
 import os
 import subprocess
-from collections import Counter
 from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -46,6 +45,12 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from n4m import roles
 
+from benchmarks.cross_binding.matched_typed_evidence import (
+    dag_audit,
+    dag_output,
+    fit_scope_audit,
+    matched_comparison,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
@@ -263,114 +268,6 @@ def r_generated(inputs: dict, raw: dict) -> dict:
         "shape": list(values.shape),
         "y": raw["y"],
         "values": raw["values"],
-    }
-
-
-def fit_scope_audit(inputs: dict, output: dict, observations: dict) -> dict:
-    """R learner saw the calibration cohort only; prediction saw held-out rows unchanged."""
-    fit, evaluate = inputs["fit"], inputs["evaluate"]
-    checks = {
-        "learner_rows_are_calibration_cohort_in_order": output["origin_ids"]
-        == fit["sample_ids"],
-        "learner_targets_follow_origins": output["y"] == fit["y"],
-        "feature_names_follow_axis": output["axis"] == fit["axis"],
-        "one_augmentation_in_fitted_recipe": observations["fitted_augmentations"] == 1,
-        "prediction_ids_are_held_out_cohort": observations["predict_ids"]
-        == evaluate["sample_ids"],
-        "prediction_features_follow_axis": [
-            float(name) for name in observations["predict_feature_names"]
-        ]
-        == evaluate["axis"],
-        "held_out_rows_unchanged": observations["predict_values"] == evaluate["x"],
-    }
-    return {**checks, "passed": all(checks.values())}
-
-
-def matched_comparison(owner: dict, other: dict) -> dict:
-    """R float64 rows rounded to the owner's binary32 storage must be identical."""
-    ordered = other["origin_ids"] == owner["origin_ids"]
-    targets = other["y"] == owner["y"]
-    axis = other["axis"] == owner["axis"]
-    left = np.asarray(owner["values"], dtype=np.float32)
-    right = np.asarray(other["values"], dtype=np.float64)
-    shape = left.shape == right.shape
-    rounded = shape and np.array_equal(left, right.astype(np.float32))
-    return {
-        "name": "Owner Python SDK vs R SDK learner rows (binary32 storage)",
-        "route": "r-sdk-fit",
-        "origin_order_equal": ordered,
-        "targets_equal": targets,
-        "axis_equal": axis,
-        "shape_equal": shape,
-        "atol": 0.0,
-        "binary32_differences": int(
-            np.count_nonzero(left != right.astype(np.float32)) if shape else -1
-        ),
-        "max_abs_error_float64_vs_binary32": float(np.max(np.abs(left - right)))
-        if shape
-        else None,
-        "status": "pass" if ordered and targets and axis and rounded else "fail",
-    }
-
-
-def dag_output(inputs: dict, observations: dict) -> dict:
-    ids = inputs["fit"]["sample_ids"]
-    predictions = {}
-    for fold in observations["folds"]:
-        predictions.update(zip(fold["validation_ids"], fold["dag_oof"], strict=True))
-    return {
-        "name": "oof_predictions",
-        "input_partition": "fit",
-        "sample_ids": ids,
-        "values": [predictions[sample] for sample in ids],
-    }
-
-
-def dag_audit(inputs: dict, node: dict, observations: dict) -> dict:
-    """Fold partitions, training-only augmentation and leak detectability."""
-    ids = inputs["fit"]["sample_ids"]
-    validated = Counter()
-    partitions = True
-    maxima = {"no_augmentation": 0.0, "pre_split_augmentation": 0.0}
-    local_differences = 0
-    for fold in observations["folds"]:
-        train, test = set(fold["train_ids"]), set(fold["validation_ids"])
-        partitions &= not train & test and train | test == set(ids)
-        validated.update(fold["validation_ids"])
-        dag = np.asarray(fold["dag_oof"])
-        local_differences += int(
-            np.count_nonzero(dag != np.asarray(fold["fold_local"]))
-        )
-        for name, value in maxima.items():
-            maxima[name] = max(
-                value, float(np.max(np.abs(dag - np.asarray(fold[name]))))
-            )
-    (model,) = [
-        step for step in observations["augmentation_wire"] if step["kind"] == "model"
-    ]
-    (wire,) = model["params"]["augmentations"]
-    wire_values = (
-        wire["params"] if isinstance(wire["params"], list) else [wire["params"]]
-    )
-    checks = {
-        "folds_partition_cohort": partitions,
-        "each_sample_validated_once": validated == Counter(ids),
-        "oof_covers_cohort": sorted(observations["oof_sample_ids"]) == sorted(ids),
-        "fit_cv_results_per_fold": observations["fit_cv_result_count"]
-        == len(observations["folds"])
-        == node["folds"],
-        "dag_wire_matches_recipe": (wire["kind"], wire_values, wire["seed"])
-        == (node["r_kind"], node["r_values"], node["seed"]),
-        "oof_equals_fold_local_training_only_augmentation": local_differences == 0,
-    }
-    return {
-        **checks,
-        "fold_local_value_differences": local_differences,
-        "max_abs_vs_no_augmentation": maxima["no_augmentation"],
-        "max_abs_vs_pre_split_augmentation": maxima["pre_split_augmentation"],
-        "augmentation_observable": maxima["no_augmentation"] > 0,
-        "pre_split_leak_detectable": maxima["pre_split_augmentation"] > 0,
-        "passed": all(checks.values()),
     }
 
 

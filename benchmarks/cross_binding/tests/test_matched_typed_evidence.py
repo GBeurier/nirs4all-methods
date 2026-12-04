@@ -1,0 +1,223 @@
+"""Check that typed matched cohorts are recomputed from their archives before projection."""
+
+from copy import deepcopy
+
+import pytest
+
+from benchmarks.cross_binding import matched_route_evidence, stage_spectral_sdk_preview
+from benchmarks.cross_binding.matched_typed_evidence import (
+    FOLD_PROFILE,
+    compare,
+    dag_audit,
+    dag_output,
+    fit_scope_audit,
+    fold_comparison,
+    is_generated_control,
+    matched_comparison,
+    project_fold_case,
+    project_generated_case,
+    verify_fold_case,
+    verify_generated_case,
+)
+
+DATASET = "d" * 64
+IDS = ["s1", "s2", "s3", "s4"]
+PYTHON = {"sdk": "nirs4all", "sdk_version": "1.4.15", "engine": "legacy", "python": "3.11.15",
+          "methods_version": "1.6.0", "native_library_sha256": "a" * 64, "numpy": "2.4.6"}
+R = {"sdk_version": "0.9.0", "R": "4.5.1", "n4m_r_version": "1.6.0", "native_sha256": "b" * 64}
+
+
+@pytest.fixture
+def archives(monkeypatch):
+    stored = {}
+
+    def read(path, sdk, node):
+        return deepcopy(stored[path.name.removesuffix(".n4a")])
+
+    monkeypatch.setattr(matched_route_evidence, "read_archive", read)
+    return stored
+
+
+def sealed(stored, method, case_id, run_id, role, language, pipeline, runtime, outputs, dataset, **recipe):
+    stored[run_id] = {
+        "dataset": dataset, "datasetSha256": DATASET, "sha256": f"{run_id}-sha",
+        "recipe": {"language": language, "pipeline": pipeline, **recipe},
+        "run": {"method": method, "scenario": case_id, "mode": "in-n4a", "role": role, "runtime": runtime},
+        "result": {"outputs": outputs},
+    }
+    return {"id": run_id, "mode": "in-n4a", "role": role, "runtime": runtime, "archive": f"{case_id}/{run_id}.n4a"}
+
+
+# Fold membership
+
+
+FOLD_METHOD, FOLD_CASE = "splitters.kennard_stone", "normal-4x2-train2"
+OWNER_FOLD = [{"name": "fold_1", "input_partition": "fit", "sample_ids": IDS, "values": [1, -1, 2, -2]}]
+
+
+def fold_case(stored):
+    dataset = {"fit": {"sample_ids": IDS}}
+    audit = {"leakage_audit": {"passed": True}}
+    profile = {"profile": FOLD_PROFILE, "comparison_scope": "matched"}
+    sorted_fold = [{**OWNER_FOLD[0], "values": [1, -1, 2, -2]}]
+    reference_fold = [{**OWNER_FOLD[0], "values": [2, -2, 1, -1]}]
+    runs = [
+        sealed(stored, FOLD_METHOD, FOLD_CASE, "python-sdk-methods", "binding", "Python",
+               [{"operator": "n4m.roles.KennardStone"}], {**PYTHON, **audit}, OWNER_FOLD, dataset, **profile),
+        sealed(stored, FOLD_METHOD, FOLD_CASE, "python-sdk-reference", "reference", "Python",
+               [{"operator": "prospectr.kenStone"}],
+               {**PYTHON, **audit, "reference_kind": "third_party", "reference_profile": "prospectr-v1",
+                "reference_versions": {"prospectr": "0.2.7"}}, reference_fold, dataset, **profile),
+        sealed(stored, FOLD_METHOD, FOLD_CASE, "r-sdk-native-split", "binding", "R",
+               [{"operator": "nirs4all::nirs4all_native_split", "workflow": "native_split"}],
+               {**R, **audit, "observations": []}, OWNER_FOLD, dataset, **profile),
+        sealed(stored, FOLD_METHOD, FOLD_CASE, "r-sdk-dag-cv", "binding", "R",
+               [{"operator": "nirs4all::nirs4all_dag_cv_refit_predict", "workflow": "dag_cv_refit_predict"}],
+               {**R, **audit, "observations": {"split_kind": "kfold", "fold_set_id": "fs-1"}},
+               sorted_fold, dataset, **profile),
+    ]
+    by_id = {run["id"]: run for run in runs}
+    comparisons = [fold_comparison(by_id[run_id], {"outputs": OWNER_FOLD},
+                                   {"outputs": stored[run_id]["result"]["outputs"],
+                                    "runtime": stored[run_id]["run"]["runtime"]})
+                   for run_id in ("python-sdk-reference", "r-sdk-dag-cv", "r-sdk-native-split")]
+    return {"id": FOLD_CASE, "runs": runs, "comparisons": comparisons}
+
+
+def test_fold_case_is_recomputed_and_projected_with_membership_only_routes_last(tmp_path, archives):
+    verified = verify_fold_case(tmp_path, FOLD_METHOD, fold_case(archives), "sdk", "node")
+    scenario, item = project_fold_case(verified, FOLD_METHOD, FOLD_CASE)
+
+    assert item["kind"] == "folds" and item["comparison"]["value"] == 0 and item["orderDifferences"] == 4
+    assert scenario["reference"]["name"] == "prospectr" and scenario["native"]["referenceCheck"] == "pass"
+    names = [row["name"] for row in scenario["variants"]]
+    assert names == ["R SDK native split", "R SDK DAG-ML CV fold set"]
+    native, dag = scenario["variants"]
+    assert dag["nativeDelta"]["metric"] == "Different fold memberships vs Python SDK"
+    assert "fs-1 (kfold)" in dag["note"] and "learner predictions are not compared" in dag["note"]
+    assert native["nativeDelta"] == {"metric": "Different fold ranks vs Python SDK", "value": 0, "tolerance": 0}
+    assert [link["path"] for link in item["variantArchives"]] == [
+        f"{FOLD_METHOD}/{FOLD_CASE}/r-sdk-native-split.n4a", f"{FOLD_METHOD}/{FOLD_CASE}/r-sdk-dag-cv.n4a"]
+
+
+def test_fold_case_rejects_a_recorded_count_that_the_archives_do_not_reproduce(tmp_path, archives):
+    case = fold_case(archives)
+    case["comparisons"][1]["order_differences"] = 1
+    with pytest.raises(ValueError, match="recorded fold comparison differs"):
+        verify_fold_case(tmp_path, FOLD_METHOD, case, "sdk", "node")
+
+
+def test_fold_case_requires_the_membership_only_route_to_be_the_dag_workflow(tmp_path, archives):
+    case = fold_case(archives)
+    archives["r-sdk-native-split"]["recipe"]["pipeline"][0]["workflow"] = "dag_cv_refit_predict"
+    with pytest.raises(ValueError, match="membership-only DAG route"):
+        verify_fold_case(tmp_path, FOLD_METHOD, case, "sdk", "node")
+
+
+# Generated calibration rows
+
+
+AUG_METHOD, AUG_CASE = "augmentation.noise.gaussian_noise", "small-seed1"
+AXIS = [1000.0, 1002.0]
+GENERATED_DATASET = {
+    "fit": {"sample_ids": IDS, "y": [1.0, 2.0, 3.0, 4.0], "axis": AXIS, "x": [[0.0, 1.0]] * 4},
+    "evaluate": {"sample_ids": ["e1"], "axis": AXIS, "x": [[0.5, 0.5]]},
+}
+ROWS = [[0.25, 0.5], [0.125, 1.0], [1.5, 2.0], [0.75, 4.0]]
+
+
+def generated(values):
+    return {"name": "spectra", "partition": "generated_calibration", "axis": AXIS, "axis_unit": "nm",
+            "sample_ids": [f"{sample}#0" for sample in IDS], "shape": [4, 2], "values": values,
+            "origin_ids": IDS, "origin_sample_indices": [0, 1, 2, 3], "y": [1.0, 2.0, 3.0, 4.0]}
+
+
+def generated_case(stored):
+    owner, reference = generated(ROWS), generated([[value + 1e-9 for value in row] for row in ROWS])
+    r_output = {"origin_ids": IDS, "y": owner["y"], "axis": AXIS, "values": ROWS}
+    observations = {"fitted_augmentations": 1, "predict_ids": ["e1"], "predict_feature_names": ["1000", "1002"],
+                    "predict_values": [[0.5, 0.5]]}
+    r_runtime = {**R, "observations": observations, "fit_scope_audit": fit_scope_audit(
+        GENERATED_DATASET, r_output, observations)}
+    augmenter = [{"id": "augmenter", "operator": "n4m.roles.GaussianNoise"}]
+    runs = [
+        sealed(stored, AUG_METHOD, AUG_CASE, "python-sdk-methods", "binding", "Python", augmenter, PYTHON,
+               [owner], GENERATED_DATASET),
+        sealed(stored, AUG_METHOD, AUG_CASE, "python-sdk-reference", "reference", "Python",
+               [{"id": "augmenter", "operator": "numpy.random.Generator.normal"}], PYTHON,
+               [reference], GENERATED_DATASET),
+        sealed(stored, AUG_METHOD, AUG_CASE, "r-sdk-fit", "binding", "r",
+               [{"operator": "nirs4all::nirs4all_fit", "workflow": "fit_predict"}], r_runtime,
+               [r_output], GENERATED_DATASET),
+    ]
+    comparisons = [
+        compare(owner, reference, "Owner Python SDK vs NumPy reference", 5e-7, record_failure=True),
+        {**matched_comparison(owner, r_output), "fit_scope_audit": True},
+    ]
+    return {"id": AUG_CASE, "runs": runs, "comparisons": comparisons}
+
+
+def fold_scope_control(stored):
+    node = {"workflow": "dag_cv_refit_predict", "operator": "nirs4all::nirs4all_dag_cv_refit_predict",
+            "folds": 2, "r_kind": "gaussian_noise", "r_values": [0.1], "seed": 7}
+    folds = [{"train_ids": IDS[2:], "validation_ids": IDS[:2], "dag_oof": [1.0, 2.0], "fold_local": [1.0, 2.0],
+              "no_augmentation": [1.5, 2.0], "pre_split_augmentation": [1.0, 2.5]},
+             {"train_ids": IDS[:2], "validation_ids": IDS[2:], "dag_oof": [3.0, 4.0], "fold_local": [3.0, 4.0],
+              "no_augmentation": [3.0, 4.0], "pre_split_augmentation": [3.0, 4.0]}]
+    observations = {"folds": folds, "oof_sample_ids": IDS, "fit_cv_result_count": 2,
+                    "augmentation_wire": [{"kind": "model", "params": {"augmentations": [
+                        {"kind": "gaussian_noise", "params": 0.1, "seed": 7}]}}]}
+    audit = dag_audit(GENERATED_DATASET, node, observations)
+    control_store = {}
+    run = sealed(control_store, AUG_METHOD, AUG_CASE, "r-sdk-dag-cv", "binding", "r", [node],
+                 {**R, "observations": observations, "fit_scope_audit": audit},
+                 [dag_output(GENERATED_DATASET, observations)], GENERATED_DATASET)
+    stored.update(control_store)
+    row = {"name": "R SDK DAG-ML CV fold-scope control", "route": "r-sdk-dag-cv", "atol": 0.0, **audit,
+           "status": "pass" if audit["passed"] else "fail"}
+    return {"id": AUG_CASE, "runs": [run], "comparisons": [row]}
+
+
+def test_generated_case_projects_host_rows_and_keeps_the_fold_scope_control_separate(tmp_path, archives):
+    case, control = generated_case(archives), fold_scope_control(archives)
+    assert not is_generated_control(case) and is_generated_control(control)
+    verified = verify_generated_case(tmp_path, AUG_METHOD, case, "sdk", "node", ((tmp_path, control),))
+    scenario, item = project_generated_case(verified, AUG_METHOD, AUG_CASE)
+
+    assert item["kind"] == "spectra" and item["partition"] == "generated_calibration"
+    assert item["comparison"]["value"] == pytest.approx(1e-9) and item["tolerance"] == 5e-7
+    (row,) = scenario["variants"]
+    assert row["name"] == "R SDK training-only augmentation" and row["nativeDelta"]["value"] == 0
+    assert [operand["id"] for operand in item["directControls"]["operands"]] == ["r-sdk-dag-cv"]
+    assert "fold-scope controls 1/1 pass" in scenario["native"]["note"]
+    assert [link["path"] for link in item["variantArchives"]] == [f"{AUG_METHOD}/{AUG_CASE}/r-sdk-fit.n4a"]
+
+
+def test_generated_case_rejects_a_control_whose_audit_was_not_recorded_from_its_observations(tmp_path, archives):
+    case, control = generated_case(archives), fold_scope_control(archives)
+    archives["r-sdk-dag-cv"]["run"]["runtime"]["observations"]["folds"][0]["fold_local"] = [1.0, 2.5]
+    control["runs"][0]["runtime"] = archives["r-sdk-dag-cv"]["run"]["runtime"]
+    with pytest.raises(ValueError, match="fold-scope control must be the archived DAG-ML CV output|audit differs"):
+        verify_generated_case(tmp_path, AUG_METHOD, case, "sdk", "node", ((tmp_path, control),))
+
+
+# Host attachment
+
+
+def test_a_host_receipt_naming_another_recording_of_the_case_is_not_attached(tmp_path, monkeypatch):
+    case = {"id": "c", "runs": [{"id": "wasm", "mode": "in-n4a", "archive": "c/wasm.n4a"},
+                                {"id": "python", "mode": "in-n4a", "archive": "c/python.n4a"}]}
+    monkeypatch.setattr(stage_spectral_sdk_preview, "_archive_sha", lambda path: f"{path.stem}-now")
+    monkeypatch.setattr(stage_spectral_sdk_preview, "verify_matched_case",
+                        lambda directory, method, case, sdk, node, hosts, replays: {"hosts": hosts})
+    current = {"id": "c", "comparisons": [{"right_archive_sha256": "wasm-now"},
+                                          {"left_archive_sha256": "python-now"}]}
+    earlier = {"id": "c", "comparisons": [{"right_archive_sha256": "wasm-now"},
+                                          {"left_archive_sha256": "python-before"}]}
+    hosts = {"wasm-now": [(tmp_path / "a", "m", current), (tmp_path / "b", "m", earlier)],
+             "python-now": [(tmp_path / "a", "m", current)]}
+    source = stage_spectral_sdk_preview.verify_matched_source(
+        (tmp_path, "m", case, None, "routes"), hosts, {}, "sdk", "node")
+
+    assert source["hosts"] == [(tmp_path / "a", current)]
+    assert source["other_recording_hosts"] == [f"{tmp_path / 'b'}#c"]
