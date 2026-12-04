@@ -13,7 +13,13 @@ workflow=nightly-parity.yml
 artifact=methods-qualification-evidence
 producer=full-registry-sweep
 query_sha=$sha
-selector='.workflow_runs | map(select(.head_branch == "main" or (.head_branch | startswith("rc/")))) | ((map(select(.status == "completed")) | first) // first) | .id // empty'
+selector=' .workflow_runs
+  | map(select(.head_branch == "main" or (.head_branch | startswith("rc/"))))
+  | sort_by(.id) | reverse
+  | if .[0].head_branch == "main" and .[0].status != "completed"
+      and ((.[1].head_branch // "") | startswith("rc/")) and .[1].status == "completed"
+    then .[1] else .[0] end
+  | .id // empty'
 receipts=(predict-evidence-v1.json family-evidence-v1.json registry-evidence-v1.json compute-variants-evidence-v1.json synthetic-registry-evidence-v1.json catalog-execution-v1.json)
 if [[ -n ${PR_HEAD:-} ]]; then
   [[ $PR_HEAD =~ ^[[:xdigit:]]{40}$ && $PR_NUMBER =~ ^[0-9]+$ ]] || exit 2

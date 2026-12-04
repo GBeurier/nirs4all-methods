@@ -70,6 +70,32 @@ class ReleasePreflightTest(unittest.TestCase):
             ["catalog-validate.yml: in_progress (https://example.invalid/runs/0)"],
         )
 
+    def test_main_fast_forward_uses_completed_exact_rc_run_while_pending(self) -> None:
+        previous = self.runs["catalog-validate.yml"][0]
+        main = {
+            **previous,
+            "id": 999,
+            "head_branch": "main",
+            "html_url": "https://example.invalid/runs/999",
+            "status": "in_progress",
+            "conclusion": None,
+        }
+        self.runs["catalog-validate.yml"].append(main)
+        self.assertEqual(failures_for("test/repo", SHA, self.api), [])
+
+        main.update(status="completed", conclusion="failure")
+        self.assertEqual(
+            failures_for("test/repo", SHA, self.api),
+            ["catalog-validate.yml: failure (https://example.invalid/runs/999)"],
+        )
+
+        main.update(status="in_progress", conclusion=None)
+        previous.update(conclusion="failure")
+        self.assertEqual(
+            failures_for("test/repo", SHA, self.api),
+            ["catalog-validate.yml: failure (https://example.invalid/runs/0)"],
+        )
+
     def test_release_requires_qualification_after_the_diagnostic_sweep(self) -> None:
         run = self.runs["nightly-parity.yml"][0]
         self.jobs[run["id"]][1]["conclusion"] = "failure"

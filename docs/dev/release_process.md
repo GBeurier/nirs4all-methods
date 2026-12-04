@@ -51,8 +51,9 @@ python scripts/check_release_candidate.py --repo GBeurier/nirs4all-methods --sha
 The check requires successful exact-commit catalog, cross-binding, ABI,
 version-sync, parity, documentation, Rust, native CI, sanitizer and release
 evidence runs.
-An in-progress push check on the same commit leaves its completed evidence
-available. The newest completed run still determines each check's verdict.
+A push to `main` can repeat the checks for the same commit after the RC run
+finishes. While that `main` run is active, the preceding completed RC run
+supplies the verdict. Once the `main` run finishes, its result takes precedence.
 The release evidence job requires both the raw receipt checks and a `qualified`
 catalog report for that commit. The nightly sweep still publishes its report
 when results are pending or failed. The release evidence job retains the report

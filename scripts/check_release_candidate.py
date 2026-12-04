@@ -78,10 +78,17 @@ def failures_for(
             failures.append(f"{workflow}: missing push run on main or rc/* at {sha}")
             continue
 
-        # A release commit can already be qualified on its RC branch while
-        # the same commit is running again on main.
-        completed = [row for row in candidates if row["status"] == "completed"]
-        run = max(completed or candidates, key=lambda row: row["id"])
+        runs_by_recency = sorted(candidates, key=lambda row: row["id"], reverse=True)
+        run = runs_by_recency[0]
+        # A fast-forward to main can repeat the checks already completed on RC.
+        if (
+            run["head_branch"] == "main"
+            and run["status"] != "completed"
+            and len(runs_by_recency) > 1
+        ):
+            previous = runs_by_recency[1]
+            if previous["head_branch"].startswith("rc/") and previous["status"] == "completed":
+                run = previous
         if run["status"] != "completed" or run["conclusion"] != "success":
             state = run["conclusion"] or run["status"]
             failures.append(f"{workflow}: {state} ({run['html_url']})")
