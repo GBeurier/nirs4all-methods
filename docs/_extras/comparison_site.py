@@ -361,12 +361,11 @@ def load_qualification(path, families=None, registry=None):
         ("thread-scaling-evidence-v1.json", None),
         (VARIANT_RECEIPT, None),
         (MB_PLS_RECEIPT, None),
+        (SPECTRAL_CPU, None),
         (ROLES, None),
         (DEDICATED, path.parent / "dedicated" / DEDICATED if (path.parent / "dedicated" / DEDICATED).is_file() else None),
         *((name, None) for name in SCOPED_PROFILES),
     )
-    if os.environ.get("N4M_COMPARISON_PREVIEW") == "1":
-        sources += ((SPECTRAL_CPU, None),)
     for filename, explicit in sources:
         source = Path(explicit) if explicit else path.with_name(filename)
         if not explicit and not source.is_file():
@@ -429,7 +428,8 @@ def configure_comparison(app, docs):
         protocols = protocol_sections(recorded, link_source=os.environ.get("N4M_COMPARISON_PREVIEW") != "1")
         views["predict"] = presentation(docs, evidence, "predict", companions)
     qualified = qualification_passed(companions)
-    if os.environ.get("N4M_REQUIRE_RELEASE_EVIDENCE") == "1" and not qualified:
+    release_site = os.environ.get("N4M_REQUIRE_RELEASE_EVIDENCE") == "1"
+    if release_site and (not qualified or os.environ.get("N4M_EVIDENCE_SHA") != evidence["release_sha"]):
         raise ValueError("Publishing Methods documentation requires a qualified exact-revision report")
     if direct_path:
         companions = load_direct_qualification(Path(direct_path))
@@ -465,7 +465,8 @@ def configure_comparison(app, docs):
                 raise ValueError("Public-role CPU variant results differ from the measured outputs")
             add_role_cpu_builds(views["predict"], role_cpu)
             views["predict"]["sources"].append({"name": "Public-role CPU build measurements", "path": ROLE_CPU})
-    pipeline_preview = configure_pipeline_preview(views)
+    public_revision = evidence["release_sha"] if release_site else None
+    pipeline_preview = configure_pipeline_preview(views, public_revision)
     app.config.html_context["pipeline_preview"] = pipeline_preview is not None
     labels = {"predict": "Current validation results", "catalog": "Method catalog"}
     app.config.html_context["comparison_sets"] = [(key, labels[key]) for key in views]
@@ -498,6 +499,11 @@ def configure_comparison(app, docs):
         documentation = {method["id"]: method["documentation"] for view in views.values()
                          for method in view["methods"] if method.get("documentation")}
         stage_pipeline_preview(pipeline_preview, docs.parent, out, documentation)
+        if public_revision:
+            from scripts.stage_qualified_site import SDK_SITE_RECEIPT, sdk_site_receipt
+
+            sdk_receipt = sdk_site_receipt(out / "pipeline-preview", public_revision, set(reports))
+            _write(out / SDK_SITE_RECEIPT, sdk_receipt)
         if role_cpu is not None:
             _write(out / ROLE_CPU, role_cpu)
         for name in ("bench-data.json", "comparison-archive.json"):

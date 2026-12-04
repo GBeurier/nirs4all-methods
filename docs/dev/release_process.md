@@ -64,7 +64,13 @@ documentation. The published-version guard continues to apply to `main`.
 
 Run the parity campaign on the measurement machine and build the complete
 Sphinx site with `N4M_REQUIRE_RELEASE_EVIDENCE=1`, the full commit SHA in
-`N4M_EVIDENCE_SHA` and the local prediction receipt in `N4M_PREDICT_EVIDENCE`.
+`N4M_EVIDENCE_SHA`, the local prediction receipt in `N4M_PREDICT_EVIDENCE` and
+the verified SDK archive directory in `N4M_PIPELINE_EVIDENCE_ROOT`. Build
+that directory with the [SDK qualification commands](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#sdk-pipeline-qualification).
+The site's SDK receipt binds the catalog and the paired scenario index to the
+release being packaged. Individual archives record their actual library and SDK
+versions. The publisher checks that each catalog method has a passing SDK
+scenario, the documented limits are retained, and all linked archives ship.
 Review the served directory before archiving it. Publish that exact build after
 the release tag has passed the hosted checks. The hosted runs qualify software
 and produce diagnostic previews. The public comparison uses the timings from

@@ -7,10 +7,15 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 
-def configure_pipeline_preview(views):
+def configure_pipeline_preview(views, public_revision=None):
     root = os.environ.get("N4M_PIPELINE_PREVIEW_ROOT")
-    if root and os.environ.get("N4M_COMPARISON_PREVIEW") != "1":
-        raise ValueError("SDK pilot assets require an explicit local preview build")
+    public = os.environ.get("N4M_PIPELINE_EVIDENCE_ROOT")
+    if public_revision:
+        if root or not public:
+            raise ValueError("The qualified site requires N4M_PIPELINE_EVIDENCE_ROOT and no preview assets")
+        root = public
+    elif public or (root and os.environ.get("N4M_COMPARISON_PREVIEW") != "1"):
+        raise ValueError("SDK evidence requires a qualified release site or an explicit local preview")
     root = Path(root) if root else None
     cases = json.loads((root / "index.json").read_bytes()) if root else {}
     for view in views.values():

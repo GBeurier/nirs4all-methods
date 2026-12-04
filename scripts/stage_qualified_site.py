@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 import tarfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 TIMED_RECEIPTS = (
     "predict-evidence-v1.json",
@@ -17,11 +17,60 @@ TIMED_RECEIPTS = (
     "native-variant-registry-diagnostics-v1.json",
     "mb-pls-r-heldout-evidence-v1.json",
 )
+SDK_SITE_RECEIPT = "sdk-pipeline-site-v1.json"
 
 
 def sha256(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
+    """Check that the published SDK index covers the qualified catalog and its archives."""
+    index = root / "index.json"
+    entries = json.loads(index.read_bytes())
+    if set(entries) != methods:
+        raise ValueError(f"SDK evidence inventory differs from the release catalog: {sorted(set(entries) ^ methods)}")
+    for runtime in ("core/src/index.js", "methods/index.js", "yaml/index.js"):
+        if not (root / "runtime" / runtime).is_file():
+            raise ValueError(f"Packaged SDK replay is missing {runtime}")
+
+    counts = dict.fromkeys(("pass", "fail", "informational"), 0)
+    for method, entry in entries.items():
+        cases = {case["id"]: case for case in entry["cases"]}
+        scenarios = {scenario["id"]: scenario for scenario in entry["scenarios"]}
+        if (len(cases) != len(entry["cases"]) or len(scenarios) != len(entry["scenarios"])
+                or cases.keys() != scenarios.keys()
+                or not any(scenario["native"]["referenceCheck"] == "pass" for scenario in scenarios.values())):
+            raise ValueError(f"{method}: SDK evidence needs unique paired scenarios and at least one passing result")
+        for identifier, case in cases.items():
+            scenario = scenarios[identifier]
+            where = f"{method}/{identifier}"
+            status = scenario["native"]["referenceCheck"]
+            if status not in counts or scenario["status"] != status or case["comparison"]["status"] != status:
+                raise ValueError(f"{where}: mismatched or unrecorded SDK verdict")
+            if status == "fail" and not (scenario.get("reviewedLimit") and scenario["reviewedLimit"] == case.get("reviewedLimit")):
+                raise ValueError(f"{where}: an SDK result exceeds tolerance without a reviewed limit")
+            if status == "informational" and not scenario.get("basisNote"):
+                raise ValueError(f"{where}: missing explanation for a limited SDK comparison")
+            if any(row.get("nativeCheck") != "pass" for row in scenario.get("variants", ())):
+                raise ValueError(f"{where}: an SDK variant is outside tolerance or unchecked")
+            counts[status] += 1
+            paths = [case["native"], case["reference"], *(item["path"] for item in case.get("variantArchives", ()))]
+            if len(set(paths)) != len(paths):
+                raise ValueError(f"{where}: comparison archive paths must be distinct")
+            for value in paths:
+                path = PurePosixPath(value)
+                if (not re.fullmatch(r"[a-zA-Z0-9_./-]+", value)
+                        or path.is_absolute() or ".." in path.parts or path.suffix != ".n4a"
+                        or not (root / path).is_file()):
+                    raise ValueError(f"{where}: missing or invalid SDK archive {value}")
+    return {
+        "release_sha": revision,
+        "catalog_method_count": len(methods),
+        "scenario_counts": counts,
+        "index_sha256": sha256(index),
+    }
 
 
 def validate_site(root: Path, revision: str) -> None:
@@ -62,6 +111,8 @@ def validate_site(root: Path, revision: str) -> None:
             host.get("measurement_source") == "local" and host.get("cpu_model") and host.get("os")
         ):
             raise ValueError(f"{filename} requires measurements from a recorded local machine")
+    if receipt(SDK_SITE_RECEIPT) != sdk_site_receipt(static / "pipeline-preview", revision, set(methods)):
+        raise ValueError("The reviewed site does not match the packaged SDK evidence")
 
 
 def main() -> int:
