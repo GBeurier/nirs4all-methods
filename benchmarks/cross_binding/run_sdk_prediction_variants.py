@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -43,6 +44,28 @@ CAPABILITIES = {
     "cuda-on": (False, False, True),
 }
 WITNESS = re.compile(r"^N4M_SDK_BACKEND (\S+) (\S+) (.+)$", re.MULTILINE)
+
+
+def describe_cuda_device(selection: str) -> dict:
+    """Resolve the selected adapter and use its UUID as the CUDA device mask."""
+    inventory = subprocess.check_output(
+        [
+            "nvidia-smi",
+            "--id",
+            selection,
+            "--query-gpu=index,name,uuid,compute_cap,pci.bus_id",
+            "--format=csv,noheader,nounits",
+        ],
+        text=True,
+    )
+    [device] = csv.reader(inventory.splitlines(), skipinitialspace=True)
+    return dict(
+        zip(
+            ("index", "name", "uuid", "compute_capability", "pci_bus_id"),
+            device,
+            strict=True,
+        )
+    )
 
 
 def sha(path: Path) -> str:
@@ -157,7 +180,10 @@ def run_build(
             {**env, **provider_environment, "LD_PRELOAD": str(witness)}, "witness"
         )
         require_build(trace["runtime"], build)
-        if trace["runtime"]["native_library_sha256"] != result["runtime"]["native_library_sha256"]:
+        if (
+            trace["runtime"]["native_library_sha256"]
+            != result["runtime"]["native_library_sha256"]
+        ):
             raise ValueError(f"{build}: witness loaded different Methods library bytes")
         agreement = compare(trace, result, 1e-8, "witness", "unmodified")
         if agreement["status"] != "pass":
@@ -192,8 +218,12 @@ def require_build(runtime: dict, build: str) -> None:
     """Verify the compile stamp from the libn4m loaded by the SDK worker."""
     stamp = runtime.get("build_capabilities", {})
     expected = dict(zip(("blas", "openmp", "cuda"), CAPABILITIES[build], strict=True))
-    if stamp.get("schema_version") != 1 or any(stamp.get(key) is not value for key, value in expected.items()):
-        raise ValueError(f"{build}: the loaded libn4m does not match the requested build")
+    if stamp.get("schema_version") != 1 or any(
+        stamp.get(key) is not value for key, value in expected.items()
+    ):
+        raise ValueError(
+            f"{build}: the loaded libn4m does not match the requested build"
+        )
 
 
 def compare(
@@ -292,6 +322,8 @@ def measure(case: tuple, args, builds: dict[str, Path], logs: Path) -> tuple[str
             )
         run["runtime"]["input_archive_sha256"] = candidate["sha256"]
         run["runtime"]["variant_tolerance"] = args.variant_tolerance
+        if build == "cuda-on" and not independent and args.cuda_device is not None:
+            run["runtime"]["cuda_device"] = args.cuda_device
         run.update(
             id=f"python-{suffix}",
             role=role,
@@ -310,7 +342,12 @@ def measure(case: tuple, args, builds: dict[str, Path], logs: Path) -> tuple[str
         for variant in variants
     )
     return method, {
-        "id": f"{scenario}-builds-{args.revision[:8]}",
+        "id": f"{scenario}-builds-{args.revision[:8]}"
+        + (
+            f"-device-{args.cuda_device['index']}"
+            if args.cuda_device is not None
+            else ""
+        ),
         "inputs": native["dataset"],
         "runs": runs,
         "comparisons": checks,
@@ -334,8 +371,12 @@ def variant_display(runtime: dict, check: dict) -> dict | None:
         observed = "BLAS" if observed_blas else "OpenMP"
         label = f"{label} build · {observed} observed"
     symbols = ", ".join(sorted({call["symbol"] for call in calls}))
+    if build == "cuda-on" and (device := runtime.get("cuda_device")):
+        label = f"{label} · {device['name']} (sm_{device['compute_capability'].replace('.', '')})"
     return {
-        "name": f"{label} · {symbols}" if calls else f"{label} build · dispatch unconfirmed",
+        "name": f"{label} · {symbols}"
+        if calls
+        else f"{label} build · dispatch unconfirmed",
         "version": runtime["library_revision"][:8],
         "implementationType": "build",
         "language": "Python",
@@ -348,8 +389,10 @@ def variant_display(runtime: dict, check: dict) -> dict | None:
         },
         "note": (
             "The OpenMP witness observed multiple workers inside a native parallel region."
-            if observed_openmp else "Runtime dispatch observed from libn4m during the SDK recipe."
-            if calls else "The build differs from portable. The witness observed no target dispatch."
+            if observed_openmp
+            else "Runtime dispatch observed from libn4m during the SDK recipe."
+            if calls
+            else "The build differs from portable. The witness observed no target dispatch."
         ),
     }
 
@@ -434,7 +477,8 @@ def replay(archives: list[Path], args, builds: dict[str, Path]) -> int:
                     "recipe": record["recipe"],
                 },
             )
-            result = run_build(job, build, builds[build], None, args.device)
+            device = runtime.get("cuda_device", {}).get("uuid", args.device)
+            result = run_build(job, build, builds[build], None, device)
             report.append(
                 {
                     "method": run["method"],
@@ -469,6 +513,11 @@ def main() -> int:
     parser.add_argument("--revision")
     parser.add_argument("--auditor", type=Path)
     parser.add_argument("--device", default="0")
+    parser.add_argument(
+        "--device-identity",
+        action="store_true",
+        help="Resolve one NVIDIA adapter by UUID and keep device-specific case IDs",
+    )
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--variant-tolerance", type=float, default=1e-8)
     parser.add_argument("--worker", type=Path, help=argparse.SUPPRESS)
@@ -495,6 +544,13 @@ def main() -> int:
     args.auditor = args.auditor.resolve(strict=True)
     if PORTABLE not in parsed or len(parsed) < 2:
         parser.error("Provide dev-release and at least one supported variant library")
+    if args.device_identity and "cuda-on" not in parsed:
+        parser.error("--device-identity requires a CUDA build")
+    args.cuda_device = (
+        describe_cuda_device(args.device) if args.device_identity else None
+    )
+    if args.cuda_device is not None:
+        args.device = args.cuda_device["uuid"]
     builds = {key: parsed[key] for key in BUILDS if key in parsed}
     index = json.loads((args.preview / "index.json").read_bytes())
     selected = [

@@ -535,6 +535,13 @@ def verify_prediction_variants(source, directory, portable, case, scenario, sdk,
         run = candidate["run"]
         build_runtime = run["runtime"]
         require_build(build_runtime, build)
+        if (device := build_runtime.get("cuda_device")) and (
+            build != "cuda-on"
+            or build_runtime["cuda_visible_devices"] != device["uuid"]
+            or not run["scenario"].endswith(f"-device-{device['index']}")
+            or not re.fullmatch(r"[0-9]+\.[0-9]+", device["compute_capability"])
+        ):
+            raise ValueError(f"{path}: invalid CUDA device identity")
         fingerprint = build_runtime["native_library_sha256"]
         if (
             any(run[key] != starting_run[key] for key in ("method", "role", "scenario"))
