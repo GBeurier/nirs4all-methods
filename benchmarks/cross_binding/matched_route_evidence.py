@@ -62,6 +62,11 @@ OCTAVE_R_KINDS = {
 def edge(runs: dict, left: str, right: str, kind: str, tolerance: dict, *, binary32_right: bool = False) -> dict:
     """Compare two spectral outputs elementwise, as the matched transform runner records them."""
     (a,), (b,) = runs[left]["outputs"], runs[right]["outputs"]
+    if kind == "sdk_build_replay_vs_portable":
+        for key in ("partition", "input_partition", "origin_ids", "origin_sample_indices",
+                    "parent_ids", "parent_weights", "y"):
+            if a.get(key) != b.get(key):
+                raise ValueError(f"{left} vs {right}: different {key}")
     for key in ("sample_ids", "axis", "axis_unit"):
         if a[key] != b[key]:
             raise ValueError(f"{left} vs {right}: different {key}")
@@ -82,7 +87,11 @@ def edge(runs: dict, left: str, right: str, kind: str, tolerance: dict, *, binar
         "right_rounded_to_binary32": binary32_right,
         "max_abs_error": float(error.max()),
         "status": "pass" if np.all(error <= bound) else "fail",
-        "comparison_scope": "calibration fit and ordered held-out spectra",
+        "comparison_scope": (
+            "generated calibration spectra and source-row lineage"
+            if kind == "sdk_build_replay_vs_portable" and a.get("partition")
+            else "calibration fit and ordered held-out spectra"
+        ),
     }
 
 

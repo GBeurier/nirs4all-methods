@@ -151,19 +151,29 @@ prediction equality. This profile covers local R pipeline execution and
 from-scratch refitting. Its archives contain evidence records rather than
 portable fitted models or R DAG entrypoints.
 
-To qualify standardized multiblock SIMPLS through the same R SDK and Core
-collector, select the paired profile below and install `multiblock` 0.8.10 in the
-R 4.3.3 environment. This case uses the shared MB-PLS qualification bank with
-80 calibration rows, 20 shifted held-out rows, three components, one response
-and feature blocks of widths 20, 20 and 21. The Methods controller supplies
-those widths as fit inputs to `n4m_mb_pls_standardized_simpls`. The independent
-`multiblock::mbpls` controller fits with `scale = TRUE`, `blockScale = "sqrtnvar"`
-and `method = "simpls"`. It uses the fitted coefficients and calibration
-centering and scaling for prediction. The bulk prediction helper would
-recenter the held-out batch.
+To qualify the MB-PLS profiles through the same R SDK and Core collector,
+install `multiblock` 0.8.10 in the R 4.3.3 environment. The runner reuses the
+scalar-response cases from the direct qualification bank. It fits one and
+three components on normal spectra with three unequal blocks and on a
+bounded uniform case with one block. It uses disjoint calibration rows and
+shifted holdout data. Both recipes pass the recorded block widths as fit
+inputs.
+
+The independent standardized SIMPLS reference is `multiblock::mbpls` with
+`scale = TRUE`, `blockScale = "sqrtnvar"` and `method = "simpls"`.
+Prediction uses the fitted coefficients and calibration centering and
+scaling. The package's bulk prediction helper recenters the held-out batch.
+
+The equal-block-score profile uses n4m C++ as its scientific reference.
+The R recipe runs unscaled `multiblock::mbpls` on the same inputs to measure
+the effect of using a different block-weighting convention. Record that
+delta as an external warning. Its two locally executed routes must
+reproduce each other's predictions and both archives must replay exactly.
+See [MB-PLS profiles](REFERENCES.md#mb-pls-profiles).
 
 ```sh
 python -m benchmarks.cross_binding.run_r_prediction_qualification \
+  --method models.multiblock.mb_pls \
   --method models.multiblock.mb_pls_standardized_simpls \
   --rscript "$RSCRIPT" --r-sdk-source "$R_SDK_SOURCE" \
   --r-sdk-revision "$R_SDK_BASE_REVISION" --native-library "$METHODS_SO_2" \
@@ -171,9 +181,9 @@ python -m benchmarks.cross_binding.run_r_prediction_qualification \
 ```
 
 With a pinned nirs4all R 0.7.4 snapshot, add `--r-sdk-version 0.7.4`.
-This profile compares the paired predictions at relative RMSE tolerance
-`1e-8`, records the ordered predictions and held-out RMSE, and refits the two
-archived recipes in fresh R processes. Pass the output directory to
+The standardized profile uses a relative RMSE tolerance of `1e-8`.
+Both profiles record ordered predictions and held-out RMSE and refit the
+two archived recipes in fresh R processes. Pass the output directory to
 `stage_spectral_sdk_preview --predictions` to validate and stage its
 `index.json` and paired Core results archives. The no-option cohort continues
 to select SIMPLS and PCR.
@@ -1110,7 +1120,7 @@ byte-identical for identical inputs.
 | Family | Runner | Routes it measures | Takes |
 | --- | --- | --- | --- |
 | `wasm_transforms` | `run_archived_wasm_transforms` | `binding:js_wasm` | archived Python SDK spectra |
-| `cpu_transforms` | `replay_transform_builds` | `compute:blas-on`, `omp-on`, `blas-omp` | archived Python preprocessing |
+| `cpu_transforms` | `replay_transform_builds` | `compute:blas-on`, `omp-on`, `blas-omp` | archived Python spectral transforms and calibration augmentation |
 | `r_predictions` | `run_r_matched_predictions` | `binding:r` | archived portable regressions |
 | `octave_predictions` | `run_octave_matched_predictions` | `binding:octave` | archived portable regressions |
 | `rust_linked_predictions` | `rust_pls_qualification.replay_preview` | `binding:rust_linked` | matched portable predictions and classifications |
@@ -1160,6 +1170,13 @@ Creating it needs free space for a copy of the preview and otherwise
 reports itself pending. With `--composition` and `--native-evidence` it audits
 the staged preview with `scripts/sdk_release_matrix.py` and records the
 remaining gaps.
+
+The CPU spectral family replays each saved recipe on the portable build
+first. Its output must exactly reproduce the stored Python SDK output
+before the other builds can qualify. For generated calibration spectra,
+the other builds also preserve partition, sample IDs, parent identities,
+weights and mixed responses. A recipe that asks for a capability missing
+from the frozen build is recorded as a refusal or execution error.
 
 The linked Rust family takes `--rust-executable` and `--native-library`. The
 executable must use Core's exclusive linked runtime and the portable Methods

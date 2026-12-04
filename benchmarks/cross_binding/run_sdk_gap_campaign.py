@@ -103,10 +103,11 @@ def _spectral_python(method: str, case: dict, scope: dict) -> str | None:
 
 
 def _cpu_spectral(method: str, case: dict, scope: dict) -> str | None:
-    # replay_transform_builds replays only the preprocessing namespace; its summary reports the rest.
-    if not method.startswith("preprocessing."):
-        return "the CPU build replay selects only preprocessing.* methods"
+    if case.get("spectralHostReceipt"):
+        # The staging verifier combines independently sealed receipts.
+        case = {**case, "variantArchives": []}
     return _spectral_python(method, case, scope)
+
 
 
 def _portable_prediction(method: str, case: dict, scope: dict) -> str | None:
@@ -207,7 +208,7 @@ FAMILIES = {family.name: family for family in (
            "--spectral-host-replays", "Core WASM N4mRolePipeline over archived Python SDK spectra"),
     Family("cpu_transforms", tuple(("compute", build) for build in CPU_BUILDS), ("core_sdk", "build_root"),
            _cpu_spectral, _cpu, "--spectral-host-replays",
-           "Python SDK replay of archived preprocessing on the documented CPU builds"),
+           "Python SDK replay of archived spectral recipes on the documented CPU builds"),
     Family("r_predictions", (("binding", "r"),),
            ("core_sdk", "native_library", "r_sdk_source", "r_sdk_revision"), _portable_prediction,
            _r_predictions, "--matched-hosts", "nirs4all R SDK role refit of archived portable regressions"),
@@ -295,6 +296,15 @@ def build_plan(matrix: dict, index: dict, evidence: Path, identity: dict, args) 
                 source = scope["primary"]["path"]
                 if source != case["native"]:
                     raise ValueError(f"{method}/{scope_id}: matrix primary archive differs from the index")
+                if family.name == "cpu_transforms":
+                    from benchmarks.cross_binding.replay_transform_builds import supports_capture
+
+                    with ZipFile(evidence / source) as archive:
+                        recipe = json.loads(archive.read("recipe.json"))
+                    if not supports_capture(recipe):
+                        unanswered(kind, route, "the CPU replay does not implement this spectral capture recipe",
+                                   method, scope_id)
+                        continue
                 if family.name == "wasm_transforms":
                     with ZipFile(evidence / source) as archive:
                         names = [output["name"] for output in json.loads(archive.read("result.json"))["outputs"]]

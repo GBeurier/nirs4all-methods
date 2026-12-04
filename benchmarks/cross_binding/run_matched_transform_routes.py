@@ -339,7 +339,17 @@ def worker(job: Path) -> None:
             scenario, inputs, recipe = item["scenario"], item["inputs"], item["recipe"]
         Float64Transformer.input_digests = []
         try:
-            output, route, elapsed = sdk_transform(scenario, inputs, recipe)
+            capture = recipe["pipeline"][-1].get("operator")
+            if capture == "qualification_capture_augmented_calibration":
+                from benchmarks.cross_binding.run_augmentation_qualification import sdk_augmentation
+
+                output, route, elapsed = sdk_augmentation(scenario, inputs, recipe)
+            elif capture == "qualification_capture_mixed_calibration":
+                from benchmarks.cross_binding.run_mixup_qualification import sdk_mixture
+
+                output, route, elapsed = sdk_mixture(scenario, inputs, recipe)
+            else:
+                output, route, elapsed = sdk_transform(scenario, inputs, recipe)
             observed = Float64Transformer.input_digests
         except (KeyError, TypeError, ValueError, RuntimeError) as error:
             if not plan.get("record_case_errors"):

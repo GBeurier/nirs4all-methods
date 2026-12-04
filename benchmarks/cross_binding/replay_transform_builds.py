@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Replay archived Python SDK preprocessing recipes on the documented CPU builds."""
+"""Replay archived Python SDK spectral recipes on the documented CPU builds."""
 
 import argparse
 import json
@@ -19,13 +19,21 @@ SDK_IDENTITY = ("python", "numpy", "sdk", "sdk_version", "sdk_git_commit", "sdk_
 RECORDED_BUILD = "python-binding"
 
 
+def supports_capture(recipe):
+    steps = recipe["pipeline"]
+    return (len(steps) == 2 and steps[-1].get("operator") == "qualification_capture_spectra"
+            or len(steps) == 3 and steps[-1].get("operator") in {
+                "qualification_capture_augmented_calibration", "qualification_capture_mixed_calibration",
+            })
+
+
 def plan(args, baseline_sha):
     index = json.loads((args.preview / "index.json").read_bytes())
     members = [(method, case, args.preview / case["native"]) for method, entry in index.items()
-               if method.startswith("preprocessing.") and (not args.method or method in args.method)
+               if not args.method or method in args.method
                for case in entry["cases"] if case.get("kind") == "spectra" and Path(case["native"]).stem == RECORDED_BUILD]
     if not members:
-        raise ValueError("No archived Python preprocessing recipes selected")
+        raise ValueError("No archived Python spectral recipes selected")
     records = read_archives([path for _, _, path in members], args.core_sdk, args.node)
     observations = []
     tested_nodes = {}
@@ -40,8 +48,10 @@ def plan(args, baseline_sha):
             raw = archive.read("dataset.json")
         if sha256(raw).hexdigest() != record["datasetSha256"]:
             raise ValueError(f"{path}: dataset bytes differ from the Core manifest")
-        tested, _ = record["recipe"]["pipeline"]
-        node = tested["id"]
+        steps = record["recipe"]["pipeline"]
+        if not supports_capture(record["recipe"]):
+            raise ValueError(f"{method}/{item['id']}: unsupported Python spectral capture recipe")
+        node = steps[-2]["id"]
         if tested_nodes.setdefault(method, node) != node:
             raise ValueError(f"{method}/{item['id']}: different tested node within the method's archive cohort")
         observations.append({"scenario": run["scenario"], "inputs": json.loads(raw), "recipe": record["recipe"]})
