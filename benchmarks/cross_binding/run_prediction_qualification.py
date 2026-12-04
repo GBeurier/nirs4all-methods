@@ -815,6 +815,8 @@ class Float64Regressor(RegressorMixin, BaseEstimator):
             if "estimator" in receipt:
                 raise ValueError("Expected one full-calibration estimator fit")
             receipt["estimator"] = self
+            if sample_weight is not None:
+                receipt["sample_weight"] = np.asarray(sample_weight, dtype="<f8").tolist()
             receipt["inputs"].update(
                 prediction_fit_fingerprints(
                     {
@@ -1024,6 +1026,8 @@ def sdk_predictions(
             **refit["inputs"],
             "x_eval": fingerprints.pop(),
         }
+        if "sample_weight" in refit:
+            receipt["effective_refit_sample_weight"] = refit["sample_weight"]
     residuals = ordered - expected
     return {
         **receipt,
@@ -1038,6 +1042,31 @@ def sdk_predictions(
         "engine_receipt": engine_receipts[0],
         "elapsed_ms": elapsed_ms,
     }
+
+
+def archived_refit_sample_weight(source: dict, data: dict) -> tuple[list[float], dict]:
+    """Reproduce the sealed Python run and record what the final estimator received."""
+    from benchmarks.cross_binding.run_transform_qualification import runtime_versions
+
+    case = source["run"]["scenario"]
+    runtime = source["run"]["runtime"]
+    native, sdk = runtime_versions(Path(library_path()).resolve())
+    versions = {**native, **sdk}
+    keys = ("library_revision", "native_library_sha256", "sdk_git_commit", "sdk_version",
+            "sdk_source_dirty", "python", "numpy")
+    current = {key: versions.get(key) for key in keys}
+    if current != {key: runtime.get(key) for key in keys} or not current["sdk_git_commit"] or current["sdk_source_dirty"]:
+        raise ValueError(f"{case}: use the clean Python SDK and binary recorded by the weighted archive")
+    replay = sdk_predictions(case, data, source["recipe"], record_refit_inputs=True)
+    if (replay["effective_input_sha256"] != runtime["effective_input_sha256"]
+            or replay["outputs"] != source["result"]["outputs"]):
+        raise ValueError(f"{case}: the weighted Python SDK replay differs from its sealed archive")
+    weights = replay.get("effective_refit_sample_weight")
+    if weights is None or len(weights) != len(data["fit"]["sample_ids"]):
+        raise ValueError(f"{case}: the archived Python SDK refit did not supply aligned sample weights")
+    weight_sha256 = hashlib.sha256(np.asarray(weights, dtype="<f8").tobytes()).hexdigest()
+    return weights, {**current, "archive_sha256": source["sha256"], "sample_weight_sha256": weight_sha256,
+                     "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
 
 
 def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:

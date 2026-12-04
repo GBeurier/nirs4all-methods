@@ -41,15 +41,17 @@ def plan_case(args, method, case, work):
     if targets.ndim != 2 or targets.shape[0] != len(fit["sample_ids"]) or not targets.shape[1]:
         raise ValueError("The R SDK role recipe requires a numeric calibration response matrix")
     pipeline = source["recipe"]["pipeline"]
-    if source["recipe"].get("fit_influence"):
-        raise ValueError("The R SDK role recipe does not carry the archived sample-influence policy")
     if (len(pipeline) != 2 or pipeline[0].get("operator") != "sklearn.model_selection.KFold"
             or not pipeline[-1].get("operator", "").startswith("n4m.roles.")):
         raise ValueError("Expected the archived final fit of a single Methods role after fold selection")
     runtime = source["run"]["runtime"]
     arrays = {"x_train": np.asarray(fit["x"], dtype="<f8"), "y_train": targets,
               "x_eval": np.asarray(evaluate["x"], dtype="<f8")}
-    if not all(np.all(np.isfinite(values)) for values in arrays.values()):
+    finite = all(np.all(np.isfinite(values)) for values in arrays.values())
+    allow_missing = (not finite and method == "models.specialized.missing_aware_nipals"
+                     and np.all(np.isfinite(targets))
+                     and not any(np.any(np.isinf(arrays[key])) for key in ("x_train", "x_eval")))
+    if not finite and not allow_missing:
         raise ValueError("The R SDK role recipe requires finite spectra and calibration targets")
     if any(fit.get(key) is not None for key in ("sample_weight", "sample_weights", "weights")):
         raise ValueError("The R SDK qualification requires an attested sample-influence policy")
@@ -62,6 +64,11 @@ def plan_case(args, method, case, work):
     write_json(folder / "inputs.json", {**data, "fit": {**fit, "y": targets.tolist()}})
     parameters = dict(pipeline[-1]["params"])
     fit_inputs = {name: parameters.pop(name) for name in ("blocks", "feature_groups") if name in parameters}
+    weight_replay = None
+    if source["recipe"].get("fit_influence"):
+        from benchmarks.cross_binding.run_prediction_qualification import archived_refit_sample_weight
+
+        fit_inputs["sample_weight"], weight_replay = archived_refit_sample_weight(source, data)
     inputs_sha = {name: sha(np.asarray(values, dtype="<f8").tobytes()) for name, values in fit_inputs.items()}
     if source["recipe"].get("target_domain"):
         domain = data["target_domain"]
@@ -74,12 +81,13 @@ def plan_case(args, method, case, work):
         inputs_sha["X_target"] = sha(target_x.tobytes())
     steps = [{"class": f"n4m:{method}", "params": parameters}]
     write_json(folder / "recipe.json", {"pipeline": steps})
-    return {"id": label, "recipe": str(folder / "recipe.json"), "dataset": str(folder / "inputs.json"),
-            "operation": "predict", "fit_inputs": fit_inputs}, data, source, steps, arrays, effective, inputs_sha
+    job = {"id": label, "recipe": str(folder / "recipe.json"), "dataset": str(folder / "inputs.json"),
+           "operation": "predict", "fit_inputs": fit_inputs, "allow_missing": allow_missing}
+    return job, data, source, steps, arrays, effective, inputs_sha, weight_replay
 
 
 def verified_run(args, host, row, plan):
-    planned, data, source, steps, arrays, effective, inputs_sha = plan
+    planned, data, source, steps, arrays, effective, inputs_sha, weight_replay = plan
     identifier = source["run"]["scenario"]
     sample_ids = data["evaluate"]["sample_ids"]
     shape = [len(sample_ids), arrays["y_train"].shape[1]]
@@ -105,6 +113,10 @@ def verified_run(args, host, row, plan):
     if inputs_sha:
         recipe["fit_inputs"] = planned["fit_inputs"]
         runtime["fit_input_raw_f64le_sha256"] = inputs_sha
+    if weight_replay:
+        if inputs_sha["sample_weight"] != weight_replay["sample_weight_sha256"]:
+            raise ValueError(f"{identifier}: the R fit used different weights from the verified Python replay")
+        runtime["weight_refit_replay"] = weight_replay
     run = {"id": R_RUN, "role": "binding", "mode": "in-n4a", "runtime": runtime,
            "recipe": recipe,
            "outputs": [{"name": "prediction", "sample_ids": sample_ids, "values": values.tolist()}]}
@@ -121,6 +133,7 @@ def main():
     parser.add_argument("--r-sdk-revision", required=True)
     parser.add_argument("--rscript", default="Rscript")
     parser.add_argument("--node", default="node")
+    parser.add_argument("--method", action="append", help="Restrict to these method IDs (repeatable)")
     args = parser.parse_args()
     args.native_library = args.native_library.resolve(strict=True)
     args.native_sha = sha(args.native_library.read_bytes())
@@ -130,6 +143,8 @@ def main():
     index = json.loads((args.preview / "index.json").read_bytes())
     plans, rejected = {}, []
     for method, entry in index.items():
+        if args.method and method not in args.method:
+            continue
         for case in entry["cases"]:
             if case.get("kind") != "prediction" or Path(case["native"]).stem != PORTABLE_RUN:
                 continue

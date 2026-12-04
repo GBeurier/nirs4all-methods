@@ -44,15 +44,19 @@ raw_sha256 <- function(values) {
   digest::digest(writeBin(as.double(values), raw(), size = 8L, endian = "little"),
                  algo = "sha256", serialize = FALSE)
 }
-partition <- function(part) {
+partition <- function(part, allow_missing = FALSE) {
   rows <- part$x
   ids <- vapply(part$sample_ids, identity, character(1))
   if (!length(ids) || anyDuplicated(ids) || length(rows) != length(ids) ||
       any(lengths(rows) != length(rows[[1L]]))) {
     stop("Expected one dense row per unique sample ID.", call. = FALSE)
   }
+  if (allow_missing) {
+    rows <- lapply(rows, function(row) lapply(row, function(value) if (is.null(value)) NaN else value))
+  }
   values <- unlist(rows, use.names = FALSE)
-  if (length(values) != length(ids) * length(rows[[1L]]) || !is.numeric(values) || !all(is.finite(values))) {
+  if (length(values) != length(ids) * length(rows[[1L]]) || !is.numeric(values) ||
+      any(is.infinite(values)) || (!allow_missing && anyNA(values))) {
     stop("Expected finite binary64 spectra.", call. = FALSE)
   }
   x <- matrix(values, nrow = length(ids), byrow = TRUE)
@@ -63,8 +67,9 @@ decimal <- function(values) sprintf("%.17g", values)
 
 measure <- function(item) {
   data <- jsonlite::read_json(item$dataset)
-  fit <- partition(data$fit)
-  evaluate <- partition(data$evaluate)
+  allow_missing <- isTRUE(item$allow_missing)
+  fit <- partition(data$fit, allow_missing)
+  evaluate <- partition(data$evaluate, allow_missing)
   if (!is.numeric(fit$y) || !all(is.finite(fit$y)) || length(fit$y) %% length(fit$ids) != 0L) {
     stop("Expected finite, rectangular calibration targets.", call. = FALSE)
   }

@@ -1,6 +1,8 @@
 """Check that typed matched cohorts are recomputed from their archives before projection."""
 
 from copy import deepcopy
+from hashlib import sha256
+from struct import pack
 
 import pytest
 
@@ -25,6 +27,22 @@ IDS = ["s1", "s2", "s3", "s4"]
 PYTHON = {"sdk": "nirs4all", "sdk_version": "1.4.15", "engine": "legacy", "python": "3.11.15",
           "methods_version": "1.6.0", "native_library_sha256": "a" * 64, "numpy": "2.4.6"}
 R = {"sdk_version": "0.9.0", "R": "4.5.1", "n4m_r_version": "1.6.0", "native_sha256": "b" * 64}
+
+
+def test_weight_attestation_detects_a_changed_weight_order():
+    primary = {"sha256": "a" * 64, "recipe": {"fit_influence": {"mode": "equal_sample_influence"}},
+               "run": {"runtime": PYTHON}}
+    digest = sha256(pack("<2d", 1.0, 0.5)).hexdigest()
+    host = {"dataset": {"fit": {"sample_ids": ["s1", "s2"]}},
+            "recipe": {"fit_inputs": {"sample_weight": [1.0, 0.5]}},
+            "run": {"runtime": {
+                "weight_refit_replay": {**PYTHON, "archive_sha256": primary["sha256"], "sample_weight_sha256": digest},
+                "fit_input_raw_f64le_sha256": {"sample_weight": digest},
+            }}}
+    matched_route_evidence._verify_refit_weights("example", host, primary)
+    host["recipe"]["fit_inputs"]["sample_weight"].reverse()
+    with pytest.raises(ValueError, match="sealed weights differ"):
+        matched_route_evidence._verify_refit_weights("example", host, primary)
 
 
 @pytest.fixture

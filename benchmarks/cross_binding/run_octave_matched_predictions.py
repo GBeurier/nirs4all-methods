@@ -100,12 +100,11 @@ def plan_case(args, adapter, method, case):
     runtime = run["runtime"]
     if runtime.get("effective_input_sha256") != effective or runtime.get("native_library_sha256") != args.native_sha:
         raise ValueError(f"{case['id']}: the archive did not record the same model inputs or Methods library")
-    extra = sorted(set(fit) - ARCHIVED_FIT_KEYS)
-    if recipe.get("fit_influence") or extra:
-        inputs = ", ".join(extra + (["fit_influence"] if recipe.get("fit_influence") else []))
+    weighted = bool(recipe.get("fit_influence"))
+    extra = set(fit) - ARCHIVED_FIT_KEYS - ({"physical_sample_ids"} if weighted else set())
+    if extra:
         return None, refusal(method, case["id"], "controller-input",
-                             f"The DAG Octave RolePipeline controller takes only X and the target; "
-                             f"it has no input for the archived {inputs}")
+                             f"The DAG Octave RolePipeline controller has no input for {', '.join(sorted(extra))}")
     targets = arrays["y_train"]
     if targets.ndim != 2 or targets.shape[0] != len(fit["sample_ids"]) or not targets.shape[1]:
         raise ValueError(f"{case['id']}: the archived calibration target must be an aligned matrix")
@@ -119,6 +118,11 @@ def plan_case(args, adapter, method, case):
     params = dict(pipeline[-1]["params"])
     additional = {name: params.pop(alias) for name, alias in (("block_sizes", "blocks"), ("feature_groups", "feature_groups"))
                   if alias in params}
+    weight_replay = None
+    if weighted:
+        from benchmarks.cross_binding.run_prediction_qualification import archived_refit_sample_weight
+
+        additional["sample_weight"], weight_replay = archived_refit_sample_weight(source, data)
     fit_recipe = dict(additional)
     if recipe.get("target_domain"):
         domain = data["target_domain"]
@@ -131,7 +135,8 @@ def plan_case(args, adapter, method, case):
         fit_recipe["X_target"] = "target_domain"
     plan = {"method": method, "case": case, "source": source, "data": data, "arrays": arrays,
             "effective": effective, "params": params, "target_names": target_names,
-            "fit_inputs": additional, "fit_recipe": fit_recipe, "allow_missing": allow_missing}
+            "fit_inputs": additional, "fit_recipe": fit_recipe, "allow_missing": allow_missing,
+            "weight_replay": weight_replay}
     return plan, None
 
 
@@ -185,6 +190,10 @@ def execute(args, adapter, plan):
         scope="DAG REFIT on the calibration rows, then target-free replay of the held-out rows "
               "in a separate Octave worker",
     )
+    if weight_replay := plan["weight_replay"]:
+        if runtime["fit_input_raw_f64le_sha256"]["sample_weight"] != weight_replay["sample_weight_sha256"]:
+            raise ValueError(f"{identifier}: the Octave fit used different weights from the verified Python replay")
+        runtime["weight_refit_replay"] = weight_replay
     sample_ids = evaluate["sample_ids"]
     run = {"id": OCTAVE_RUN, "role": "binding", "mode": "in-n4a", "runtime": runtime,
            "recipe": {"language": "Octave",

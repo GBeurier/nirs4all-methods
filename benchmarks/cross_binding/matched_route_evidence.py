@@ -18,6 +18,7 @@ verified records for a catalog projection; it never creates a comparison.
 from __future__ import annotations
 
 import math
+from hashlib import sha256
 from pathlib import Path, PurePosixPath
 
 import numpy as np
@@ -216,6 +217,27 @@ def _outputs(runs: dict, records: dict) -> dict:
                          else run["outputs"]} for identifier, run in runs.items()}
 
 
+def _verify_refit_weights(label: str, host: dict, primary: dict) -> None:
+    """Check that sealed host weights match the recorded Python refit attestation."""
+    runtime = host["run"]["runtime"]
+    replay = runtime.get("weight_refit_replay")
+    if replay is None:
+        return
+    primary_runtime = primary["run"]["runtime"]
+    provenance = ("library_revision", "native_library_sha256", "sdk_git_commit", "sdk_version",
+                  "sdk_source_dirty", "python", "numpy")
+    weights = np.asarray(host["recipe"].get("fit_inputs", {}).get("sample_weight", ()), dtype="<f8")
+    valid_weights = (weights.shape == (len(host["dataset"]["fit"]["sample_ids"]),)
+                     and np.isfinite(weights).all() and (weights >= 0).all() and (weights > 0).any())
+    digest = sha256(weights.tobytes()).hexdigest()
+    if (not primary["recipe"].get("fit_influence") or not valid_weights
+            or replay.get("archive_sha256") != primary["sha256"]
+            or any(replay.get(key) != primary_runtime.get(key) for key in provenance)
+            or replay.get("sample_weight_sha256") != digest
+            or runtime.get("fit_input_raw_f64le_sha256", {}).get("sample_weight") != digest):
+        raise ValueError(f"{label}: sealed weights differ from the verified Python refit")
+
+
 def verify_host_receipt(directory: Path, method: str, case: dict, primary: dict, sdk: Path, node: str) -> dict:
     """Verify a later host run of one primary archive, such as a sealed Rust Core pipeline."""
     runs, records = read_runs(directory, method, case, sdk, node)
@@ -240,6 +262,7 @@ def verify_host_receipt(directory: Path, method: str, case: dict, primary: dict,
         if (by_sha.get(digest) != primary_run or host_run not in records
                 or source.get(source_key) != digest):
             raise ValueError(f"{label}: host comparison does not name a verified primary archive")
+        _verify_refit_weights(f"{label}/{host_run}", records[host_run], primary["records"][primary_run])
         _check(f"{label}/{host_run}", comparison, recompute(comparison, outputs))
         comparisons.append({**comparison, "comparison_kind": kind, "host_run": host_run,
                             "primary_run": primary_run})
