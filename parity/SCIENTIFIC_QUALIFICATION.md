@@ -464,6 +464,13 @@ error.
 
 ## Reproduce the verifications
 
+The p-value adjustment, scaled PLS1 and SPXY experiments use the
+[geometric scale fixtures](fixtures/qualification_geometric_scales_v1.json).
+The vectors were generated with NumPy 1.26.4 and are stored as decimal
+representations that round-trip to binary64. This keeps the scale vectors
+identical when a verifier uses a different CPU math implementation. The
+scenario definitions still supply their shapes, distributions and seeds.
+
 Install the Python binding and the locked Python reference environment, and
 build the native endpoint from the repository root.
 

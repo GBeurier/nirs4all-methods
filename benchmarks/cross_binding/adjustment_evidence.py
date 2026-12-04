@@ -10,6 +10,7 @@ from time import perf_counter_ns
 
 import numpy as np
 
+from benchmarks.cross_binding.qualification_scenarios import geometric_scales
 from benchmarks.cross_binding.qualify_predict import digest, store_array, timing
 from benchmarks.cross_binding.replay_evidence import read_output, replay
 
@@ -35,7 +36,7 @@ def probabilities() -> dict[str, np.ndarray]:
         "singleton": np.array([0.75]),
         "unordered-ties": np.array([0.04, 0.01, 0.03, 0.01, 1.0, 0.0, 0.04]),
         "shuffled-uniform-127": rng.uniform(size=127),
-        "shuffled-log-128": rng.permutation(np.geomspace(1e-250, 1.0, 128)),
+        "shuffled-log-128": rng.permutation(geometric_scales("p-adjust", 128)),
     }
 
 

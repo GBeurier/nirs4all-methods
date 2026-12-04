@@ -16,6 +16,7 @@ from sklearn.cross_decomposition import PLSRegression
 from sklearn.linear_model import Ridge
 from threadpoolctl import threadpool_limits
 
+from benchmarks.cross_binding.qualification_scenarios import geometric_scales
 from benchmarks.cross_binding.qualify_predict import (
     REFERENCE_VERSIONS,
     REPO,
@@ -143,7 +144,7 @@ def linear_cases():
 
     for seed, rows, features, components in [(2381, 63, 12, 1), (1042, 42, 57, 4)]:
         rng = np.random.default_rng(seed)
-        scales = np.geomspace(0.1, 30, features)
+        scales = geometric_scales("pls-fit-simple", features)
         offset = np.linspace(-12, 19, features)
         x = rng.standard_t(7, (rows, features)) * scales + offset
         query = rng.standard_t(7, (17, features)) * scales + offset

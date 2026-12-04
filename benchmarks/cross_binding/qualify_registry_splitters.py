@@ -19,6 +19,7 @@ from sklearn.model_selection import StratifiedShuffleSplit
 from sklearn.preprocessing import KBinsDiscretizer
 from threadpoolctl import threadpool_limits
 
+from benchmarks.cross_binding.qualification_scenarios import geometric_scales
 from benchmarks.cross_binding.qualify_predict import (
     REFERENCE_VERSIONS,
     REPO,
@@ -286,7 +287,7 @@ def cases() -> Iterator[Case]:
 
     for (n, p), ratio in product([(52, 8), (24, 24), (13, 48)], (0.2, 0.4)):
         rng = np.random.default_rng(413)
-        x = rng.standard_t(4, size=(n, p)) * np.geomspace(0.01, 100, p) + 35.0
+        x = rng.standard_t(4, size=(n, p)) * geometric_scales("spxy", p) + 35.0
         y = np.column_stack((x[:, 2] + rng.normal(size=n), rng.normal(size=n)))
         yield Case(
             "spxy",

@@ -1,9 +1,26 @@
 """Deterministic, versioned data design for independent held-out prediction profiles."""
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 
 import numpy as np
+
+
+@cache
+def geometric_scales(design: str, size: int) -> np.ndarray:
+    """Keep archived scale vectors independent of platform vector math."""
+    fixture = (
+        Path(__file__).resolve().parents[2]
+        / "parity"
+        / "fixtures"
+        / "qualification_geometric_scales_v1.json"
+    )
+    scales = np.array(json.loads(fixture.read_bytes())[design][str(size)], dtype=np.float64)
+    scales.setflags(write=False)
+    return scales
 
 
 @dataclass(frozen=True)
