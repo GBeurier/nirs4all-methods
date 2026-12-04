@@ -127,8 +127,6 @@ def stage_diagnostic_hosts(source, stage, catalog, sdk, node):
         for receipt in record["cases"]:
             identifier = path_key(receipt["id"])
             case = cases[identifier]
-            if "diagnosticHostReceipt" in case:
-                raise ValueError(f"{method}/{identifier}: R diagnostic case is already staged")
             for edge in receipt["comparisons"]:
                 edge.pop("right_archive", None)
             rows, links = diagnostic_hosts(path.parent, stage, method, case, receipt, sdk, node)
