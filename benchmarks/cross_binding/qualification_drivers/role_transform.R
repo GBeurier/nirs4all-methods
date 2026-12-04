@@ -3,11 +3,9 @@
 # held-out spectra after the tested transform.
 #
 # nirs4all_fit_role_recipe() parses each recipe file and fits it as an n4m role
-# pipeline on the calibration rows. The R SDK has no transform verb, so the
-# spectra are read from the SDK-fitted owner pipeline (fitted$role_pipeline,
-# also used by nirs4all_predict) with n4m_estimator_transform(): the input of
-# the terminal learner. The SDK's trained-pipeline envelope is then exported
-# and imported in memory and must reproduce those spectra exactly.
+# pipeline on the calibration rows. nirs4all_preprocess() returns the spectra
+# entering the terminal learner. The SDK's trained-pipeline envelope is then
+# exported and imported in memory and must reproduce those spectra exactly.
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 1L) stop("Usage: Rscript role_transform.R PLAN", call. = FALSE)
 sdk_source <- Sys.getenv("N4M_QUALIFICATION_R_SDK_SOURCE")
@@ -16,6 +14,9 @@ if (!nzchar(sdk_source) || !nzchar(native_path)) {
   stop("The R SDK source and Methods library must be given explicitly.", call. = FALSE)
 }
 pkgload::load_all(sdk_source, export_all = FALSE, quiet = TRUE)
+if (!"nirs4all_preprocess" %in% getNamespaceExports("nirs4all")) {
+  stop("The R SDK must export nirs4all_preprocess for transform qualification.", call. = FALSE)
+}
 invisible(loadNamespace("n4m"))
 mapped_libraries <- function() {
   entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
@@ -30,8 +31,7 @@ runtime <- list(
   sdk = "nirs4all", sdk_version = version_of("nirs4all"),
   sdk_revision = Sys.getenv("N4M_QUALIFICATION_R_SDK_REVISION"),
   sdk_source_sha256 = Sys.getenv("N4M_QUALIFICATION_R_SDK_HASH"),
-  execution_api = paste("nirs4all::nirs4all_fit_role_recipe;",
-                        "n4m::n4m_estimator_transform(fitted$role_pipeline)"),
+  execution_api = "nirs4all::nirs4all_fit_role_recipe; nirs4all::nirs4all_preprocess",
   language_version = as.character(getRversion()), platform = R.version$platform,
   n4m_r_version = version_of("n4m"), native_version = n4m::n4m_version(),
   loaded_libn4m = mapped, native_sha256 = digest::digest(file = mapped, algo = "sha256"),
@@ -63,7 +63,7 @@ measure <- function(item) {
   }
   fitted <- nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, fit$y)
   steps <- n4m::n4m_role_pipeline_steps(fitted$role_pipeline)
-  spectra <- n4m::n4m_estimator_transform(fitted$role_pipeline, evaluate$x)
+  spectra <- nirs4all::nirs4all_preprocess(fitted, evaluate$x)
   prediction <- nirs4all::nirs4all_predict(fitted, evaluate$x)
   envelope <- nirs4all::nirs4all_export_trained_pipeline(fitted)
   restored <- nirs4all::nirs4all_import_trained_pipeline(envelope)
@@ -85,7 +85,7 @@ measure <- function(item) {
     fitted_envelope_sha256 = digest::digest(as.character(envelope), algo = "sha256",
                                             serialize = FALSE),
     fitted_state_replay_exact = identical(
-      n4m::n4m_estimator_transform(restored$role_pipeline, evaluate$x), spectra) &&
+      nirs4all::nirs4all_preprocess(restored, evaluate$x), spectra) &&
       identical(nirs4all::nirs4all_predict(restored, evaluate$x), prediction),
     terminal_prediction_raw_f64le_sha256 = raw_sha256(prediction),
     sample_ids = as.list(evaluate$ids),

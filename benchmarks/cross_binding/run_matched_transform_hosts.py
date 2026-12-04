@@ -6,8 +6,8 @@ collector reopens the portable Python SDK archive and the Core WASM SDK archive
 with Core and passes the exact source dataset bytes and the WASM role recipe
 (tested transform, then the terminal Ridge) to two hosts:
 
-- the nirs4all R SDK, which fits the recipe with ``nirs4all_fit_role_recipe``;
-  the spectra are the transform output of the SDK-fitted role pipeline;
+- the nirs4all R SDK, which fits the recipe with ``nirs4all_fit_role_recipe``
+  and returns the held-out spectra with ``nirs4all_preprocess``;
 - the Octave ``n4m.RolePipeline`` MEX, with ``transform``.
 
 Both return the held-out spectra that enter the terminal learner. The collector
@@ -83,13 +83,6 @@ OPERAND_ROLES = {
 # Host runtime paths that are verified locally but archived by basename only.
 LOCAL_PATHS = ("loaded_libn4m", "mex")
 OMISSIONS = [
-    {
-        "route": "R SDK transform verb",
-        "status": "owner_api_limit",
-        "reason": "nirs4all R 0.7.4 exports no transform function. The spectra are "
-        "n4m_estimator_transform() of the SDK-fitted role pipeline "
-        "(fitted$role_pipeline), the object nirs4all_predict() uses.",
-    },
     {
         "route": "Octave through DAG-ML (owner Octave Methods controller)",
         "status": "owner_api_limit",
