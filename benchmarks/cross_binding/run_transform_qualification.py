@@ -113,6 +113,7 @@ from sklearn.preprocessing import (
     Normalizer,
     StandardScaler,
 )
+from sklearn.preprocessing import scale as sklearn_scale
 from sklearn.utils import get_tags
 
 from benchmarks.cross_binding.pipeline_qualification import (
@@ -261,6 +262,9 @@ class SlopeBiasReference(TransformerMixin, BaseEstimator):
 class Float64Transformer(TransformerMixin, BaseEstimator):
     """Run both transform alternatives in binary64 on identical SDK inputs."""
 
+    # Set to a list to record the binary64 inputs that the SDK hands to fit and transform.
+    input_digests: list[dict] | None = None
+
     def __init__(self, transformer, orient_components=False):
         self.transformer = transformer
         self.orient_components = orient_components
@@ -270,8 +274,22 @@ class Float64Transformer(TransformerMixin, BaseEstimator):
         tags.target_tags.required = get_tags(self.transformer).target_tags.required
         return tags
 
+    @classmethod
+    def _record(cls, call: str, values: np.ndarray) -> None:
+        if cls.input_digests is not None:
+            cls.input_digests.append(
+                {
+                    "call": call,
+                    "shape": list(values.shape),
+                    "raw_f64le_sha256": hashlib.sha256(
+                        np.ascontiguousarray(values, dtype="<f8").tobytes()
+                    ).hexdigest(),
+                }
+            )
+
     def fit(self, X, y=None):
         values = np.asarray(X, dtype=np.float64)
+        type(self)._record("fit", values)
         self.transformer_ = clone(self.transformer).fit(values, y)
         if self.orient_components:
             scores = self.transformer_.transform(values)
@@ -282,7 +300,9 @@ class Float64Transformer(TransformerMixin, BaseEstimator):
         return self
 
     def transform(self, X):
-        values = self.transformer_.transform(np.asarray(X, dtype=np.float64))
+        values = np.asarray(X, dtype=np.float64)
+        type(self)._record("transform", values)
+        values = self.transformer_.transform(values)
         return values * self.signs_ if self.orient_components else values
 
 
@@ -791,6 +811,7 @@ REFERENCE_FUNCTIONS = {
     "scipy.ndimage.uniform_filter1d+scipy.ndimage.convolve1d": norris_williams,
     "scipy.ndimage.grey_opening+scipy.ndimage.uniform_filter1d": subtract_rolling_ball,
     "scipy.signal.detrend": detrend,
+    "sklearn.preprocessing.scale": sklearn_scale,
 }
 
 
@@ -857,6 +878,106 @@ def spectra(ids: list[str], axis, values, axis_provenance: str) -> dict:
     }
 
 
+def transform_estimator(symbol: str, params: dict):
+    """Construct one named transform alternative from its recipe parameters."""
+    if symbol in PYBASELINES_METHODS:
+        return FunctionTransformer(
+            subtract_pybaselines,
+            kw_args={"method": PYBASELINES_METHODS[symbol], "params": params},
+        )
+    if symbol in REFERENCE_FUNCTIONS:
+        return FunctionTransformer(
+            REFERENCE_FUNCTIONS[symbol], kw_args={**params, "axis": 1}
+        )
+    operator = {
+        "nirs4all.operators.transforms.Resampler": Resampler,
+        "MethodsSdkResampler": MethodsSdkResampler,
+        "sklearn.preprocessing.KBinsDiscretizer": KBinsDiscretizer,
+        "n4m.roles.IntegerKBinsDiscretizer": IntegerKBinsDiscretizer,
+        "n4m.roles.RangeDiscretizer": RangeDiscretizer,
+        "n4m.roles.CrossCorrelationAlignment": CrossCorrelationAlignment,
+        "n4m.roles.IcoshiftAlignment": IcoshiftAlignment,
+        "sklearn.preprocessing.StandardScaler": StandardScaler,
+        "sklearn.preprocessing.MinMaxScaler": MinMaxScaler,
+        "sklearn.preprocessing.Normalizer": Normalizer,
+        "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)": OSCReference,
+        "n4m.roles.OSC": OSC,
+        "numpy.linalg.norm (block RMS)": BlockRmsReference,
+        "numpy.log (fitted offset)": LogReference,
+        "scipy.linalg.lstsq (windowed MSC)": WindowedMSCReference,
+        "scipy.linalg.lstsq (EMSC)": EMSCReference,
+        "numpy.corrcoef+numpy.average (VSN)": VSNReference,
+        "n4m.roles.BlockRms": BlockRms,
+        "n4m.roles.LogTransform": LogTransform,
+        "n4m.roles.PiecewiseMSC": PiecewiseMSC,
+        "n4m.roles.LocalizedMSC": LocalizedMSC,
+        "n4m.roles.EMSC": EMSC,
+        "n4m.roles.VariableSortingNormalization": VariableSortingNormalization,
+        "n4m.roles.WeightedSNV": WeightedSNV,
+        "n4m.roles.ReflectanceFromReferences": ReflectanceFromReferences,
+        "n4m.roles.StandardScale": StandardScale,
+        "pywt.wavedec+sklearn.decomposition": WaveletProjection,
+        "n4m.roles.Haar": Haar,
+        "n4m.roles.Wavelet": Wavelet,
+        "n4m.roles.WaveletFeatures": WaveletFeatures,
+        "n4m.roles.WaveletPCA": WaveletPCA,
+        "n4m.roles.WaveletSVD": WaveletSVD,
+        "MethodsSdkSplice": MethodsSdkSplice,
+        "specdal.operator.jump_correct": SpecdalReference,
+        "n4m.roles.SlopeBiasCorrection": SlopeBiasCorrection,
+        "sklearn.linear_model.LinearRegression (per channel)": SlopeBiasReference,
+        "n4m.roles.CropTransformer": CropTransformer,
+        "n4m.roles.Derivate": Derivate,
+        "n4m.roles.ResampleTransformer": ResampleTransformer,
+        "n4m.roles.FCKStaticTransformer": FCKStaticTransformer,
+        "n4m.roles.AOMPreprocessing": AOMPreprocessing,
+        "n4m.roles.IntervalGenerator": IntervalGenerator,
+        "n4m.roles.BaselineCenter": BaselineCenter,
+        "sklearn.decomposition.PCA": PCA,
+        "sklearn.decomposition.TruncatedSVD": TruncatedSVD,
+        "n4m.roles.FlexiblePCA": FlexiblePCA,
+        "n4m.roles.FlexibleSVD": FlexibleSVD,
+        "n4m.roles.BEADS": BEADS,
+        "n4m.roles.DynamicTimeWarpingAlignment": DynamicTimeWarpingAlignment,
+        "n4m.roles.CorrelationOptimizedWarping": CorrelationOptimizedWarping,
+        "n4m.roles.AsLS": AsLS,
+        "n4m.roles.ArPLS": ArPLS,
+        "n4m.roles.AirPLS": AirPLS,
+        "n4m.roles.IAsLS": IAsLS,
+        "n4m.roles.ModPoly": ModPoly,
+        "n4m.roles.IModPoly": IModPoly,
+        "n4m.roles.Detrend": Detrend,
+        "n4m.roles.RollingBall": RollingBall,
+        "n4m.roles.SNIP": SNIP,
+        "n4m.roles.Normalize": Normalize,
+        "n4m.roles.RowL2Normalize": RowL2Normalize,
+        "n4m.roles.SNV": SNV,
+        "n4m.roles.LSNV": LSNV,
+        "n4m.roles.PiecewiseSNV": PiecewiseSNV,
+        "n4m.roles.AreaNormalization": AreaNormalization,
+        "n4m.roles.MSC": MSC,
+        "scipy.linalg.lstsq (gelsd, MSC)": LeastSquaresMSC,
+        "n4m.roles.RNV": RNV,
+        "n4m.roles.SimpleScale": SimpleScale,
+        "n4m.roles.FractionToPercent": FractionToPercent,
+        "n4m.roles.PercentToFraction": PercentToFraction,
+        "n4m.roles.ToAbsorbance": ToAbsorbance,
+        "n4m.roles.FromAbsorbance": FromAbsorbance,
+        "n4m.roles.KubelkaMunk": KubelkaMunk,
+        "n4m.roles.FromKubelkaMunk": FromKubelkaMunk,
+        "n4m.roles.Gaussian": Gaussian,
+        "n4m.roles.SavitzkyGolay": SavitzkyGolay,
+        "n4m.roles.FirstDerivative": FirstDerivative,
+        "n4m.roles.SecondDerivative": SecondDerivative,
+        "n4m.roles.NorrisWilliams": NorrisWilliams,
+        "n4m.roles.WaveletDenoise": WaveletDenoise,
+    }[symbol]
+    if operator is MinMaxScaler and isinstance(params.get("feature_range"), list):
+        # JSON recipes and archives carry the range as an array.
+        params = {**params, "feature_range": tuple(params["feature_range"])}
+    return operator(**params)
+
+
 def sdk_transform(
     scenario: str, inputs: dict, recipe: dict
 ) -> tuple[dict, dict, float]:
@@ -886,102 +1007,7 @@ def sdk_transform(
                 )
 
     transform, observer = recipe["pipeline"]
-    symbol = transform["operator"]
-    params = transform["params"]
-    if symbol in PYBASELINES_METHODS:
-        estimator = FunctionTransformer(
-            subtract_pybaselines,
-            kw_args={"method": PYBASELINES_METHODS[symbol], "params": params},
-        )
-    elif symbol in REFERENCE_FUNCTIONS:
-        estimator = FunctionTransformer(
-            REFERENCE_FUNCTIONS[symbol], kw_args={**params, "axis": 1}
-        )
-    else:
-        operator = {
-            "nirs4all.operators.transforms.Resampler": Resampler,
-            "MethodsSdkResampler": MethodsSdkResampler,
-            "sklearn.preprocessing.KBinsDiscretizer": KBinsDiscretizer,
-            "n4m.roles.IntegerKBinsDiscretizer": IntegerKBinsDiscretizer,
-            "n4m.roles.RangeDiscretizer": RangeDiscretizer,
-            "n4m.roles.CrossCorrelationAlignment": CrossCorrelationAlignment,
-            "n4m.roles.IcoshiftAlignment": IcoshiftAlignment,
-            "sklearn.preprocessing.StandardScaler": StandardScaler,
-            "sklearn.preprocessing.MinMaxScaler": MinMaxScaler,
-            "sklearn.preprocessing.Normalizer": Normalizer,
-            "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)": OSCReference,
-            "n4m.roles.OSC": OSC,
-            "numpy.linalg.norm (block RMS)": BlockRmsReference,
-            "numpy.log (fitted offset)": LogReference,
-            "scipy.linalg.lstsq (windowed MSC)": WindowedMSCReference,
-            "scipy.linalg.lstsq (EMSC)": EMSCReference,
-            "numpy.corrcoef+numpy.average (VSN)": VSNReference,
-            "n4m.roles.BlockRms": BlockRms,
-            "n4m.roles.LogTransform": LogTransform,
-            "n4m.roles.PiecewiseMSC": PiecewiseMSC,
-            "n4m.roles.LocalizedMSC": LocalizedMSC,
-            "n4m.roles.EMSC": EMSC,
-            "n4m.roles.VariableSortingNormalization": VariableSortingNormalization,
-            "n4m.roles.WeightedSNV": WeightedSNV,
-            "n4m.roles.ReflectanceFromReferences": ReflectanceFromReferences,
-            "n4m.roles.StandardScale": StandardScale,
-            "pywt.wavedec+sklearn.decomposition": WaveletProjection,
-            "n4m.roles.Haar": Haar,
-            "n4m.roles.Wavelet": Wavelet,
-            "n4m.roles.WaveletFeatures": WaveletFeatures,
-            "n4m.roles.WaveletPCA": WaveletPCA,
-            "n4m.roles.WaveletSVD": WaveletSVD,
-            "MethodsSdkSplice": MethodsSdkSplice,
-            "specdal.operator.jump_correct": SpecdalReference,
-            "n4m.roles.SlopeBiasCorrection": SlopeBiasCorrection,
-            "sklearn.linear_model.LinearRegression (per channel)": SlopeBiasReference,
-            "n4m.roles.CropTransformer": CropTransformer,
-            "n4m.roles.Derivate": Derivate,
-            "n4m.roles.ResampleTransformer": ResampleTransformer,
-            "n4m.roles.FCKStaticTransformer": FCKStaticTransformer,
-            "n4m.roles.AOMPreprocessing": AOMPreprocessing,
-            "n4m.roles.IntervalGenerator": IntervalGenerator,
-            "n4m.roles.BaselineCenter": BaselineCenter,
-            "sklearn.decomposition.PCA": PCA,
-            "sklearn.decomposition.TruncatedSVD": TruncatedSVD,
-            "n4m.roles.FlexiblePCA": FlexiblePCA,
-            "n4m.roles.FlexibleSVD": FlexibleSVD,
-            "n4m.roles.BEADS": BEADS,
-            "n4m.roles.DynamicTimeWarpingAlignment": DynamicTimeWarpingAlignment,
-            "n4m.roles.CorrelationOptimizedWarping": CorrelationOptimizedWarping,
-            "n4m.roles.AsLS": AsLS,
-            "n4m.roles.ArPLS": ArPLS,
-            "n4m.roles.AirPLS": AirPLS,
-            "n4m.roles.IAsLS": IAsLS,
-            "n4m.roles.ModPoly": ModPoly,
-            "n4m.roles.IModPoly": IModPoly,
-            "n4m.roles.Detrend": Detrend,
-            "n4m.roles.RollingBall": RollingBall,
-            "n4m.roles.SNIP": SNIP,
-            "n4m.roles.Normalize": Normalize,
-            "n4m.roles.RowL2Normalize": RowL2Normalize,
-            "n4m.roles.SNV": SNV,
-            "n4m.roles.LSNV": LSNV,
-            "n4m.roles.PiecewiseSNV": PiecewiseSNV,
-            "n4m.roles.AreaNormalization": AreaNormalization,
-            "n4m.roles.MSC": MSC,
-            "scipy.linalg.lstsq (gelsd, MSC)": LeastSquaresMSC,
-            "n4m.roles.RNV": RNV,
-            "n4m.roles.SimpleScale": SimpleScale,
-            "n4m.roles.FractionToPercent": FractionToPercent,
-            "n4m.roles.PercentToFraction": PercentToFraction,
-            "n4m.roles.ToAbsorbance": ToAbsorbance,
-            "n4m.roles.FromAbsorbance": FromAbsorbance,
-            "n4m.roles.KubelkaMunk": KubelkaMunk,
-            "n4m.roles.FromKubelkaMunk": FromKubelkaMunk,
-            "n4m.roles.Gaussian": Gaussian,
-            "n4m.roles.SavitzkyGolay": SavitzkyGolay,
-            "n4m.roles.FirstDerivative": FirstDerivative,
-            "n4m.roles.SecondDerivative": SecondDerivative,
-            "n4m.roles.NorrisWilliams": NorrisWilliams,
-            "n4m.roles.WaveletDenoise": WaveletDenoise,
-        }[symbol]
-        estimator = operator(**params)
+    estimator = transform_estimator(transform["operator"], transform["params"])
     output_kind = observer.get("params", {}).get("output", True)
     if recipe.get("compute_dtype") == "float64" and not isinstance(
         estimator, MethodsSdkSplice

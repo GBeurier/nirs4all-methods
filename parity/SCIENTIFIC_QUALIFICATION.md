@@ -329,6 +329,57 @@ in its own archive. The [Rust Core probe](../benchmarks/cross_binding/rust_pls_q
 runs the same final fit and prediction through the dynamic binding. The shared
 comparison scope covers these operations and their ordered held-out outputs.
 
+### Matched spectral transforms across C++, Python and Core WASM
+
+This cohort covers 25 option sets across ten transforms. Each set has a live
+third-party function that supports the same options. The transforms are
+Savitzky-Golay (`scipy.signal.savgol_filter`), Gaussian smoothing
+(`scipy.ndimage.gaussian_filter1d`), first and second derivatives
+(`numpy.gradient`), constant and linear detrending (`scipy.signal.detrend`),
+standard scaling, calibration-mean centering, min-max normalization and row L2
+normalization (scikit-learn estimators), and SNV (`sklearn.preprocessing.scale`
+along rows). Each option set runs on the first three anchor designs.
+
+Each case stores one dataset as binary32 values. Every comparator fits on its
+calibration rows and transforms its held-out rows. The runner records the
+binary64 input fingerprints that each route uses. In the Python SDK, it
+records them at the actual estimator calls. The SDK fits on calibration rows,
+then transforms the stacked calibration and held-out rows. These transforms
+act on each row independently. The routes are listed below.
+
+- `python-reference-direct`: the live function in binary64, outside the SDK.
+- `cpp-<build>`: the standalone C ABI probe on each CPU build. A build is
+  used only when the documented spectral CPU evidence lists it for the method
+  with the same library bytes.
+- `python-reference` and `python-binding-<build>`: Python SDK pipelines, with
+  each Methods build loaded in a separate process.
+- `javascript-binding`: a Core WASM `N4mRolePipeline` with the
+  `matched-float32-storage-v1` input profile. Its terminal Ridge step is
+  fitted but does not affect the compared spectra.
+
+The Python SDK stores transformed spectra in binary32. Its outputs must
+therefore equal the binary32 rounding of the live function and of the C++
+build exactly. The SDK reference and binding may differ by one binary32
+rounding step. Direct C++ and Core WASM must match the live function
+within `rtol=1e-10, atol=1e-11`. Builds, and Core WASM against portable C++,
+must match within `rtol=1e-10, atol=1e-12`. Core seals every SDK run. The
+runner reopens each archive and replays it with its own runtime and build.
+Each replay must reproduce the saved output exactly.
+
+```sh
+python -m benchmarks.cross_binding.run_matched_transform_routes \
+  --out /tmp/qualification-matched-transforms --build-root build \
+  --cpu-evidence "$N4M_SPECTRAL_CPU_EVIDENCE" --revision "$(git rev-parse HEAD)" \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --methods-sdk "$N4M_WASM_MODULE"
+```
+
+`summary.json` records the host, libraries, probes, packages, counts, maximum
+errors and replay receipts. It also lists the omissions. The R SDK, Octave
+MEX and Rust Core routes have no transform adapter. CUDA builds are not
+covered by the CPU evidence. No matching reference exists for `ddof=1` or
+for detrending above linear order. The runner does not trace accelerator
+dispatch in variant builds.
+
 ## Reproduce the verifications
 
 Install the Python binding and the locked Python reference environment, and
