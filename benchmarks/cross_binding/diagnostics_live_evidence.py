@@ -291,7 +291,7 @@ def fanova_cases():
         )
 
 
-def mixed_cases():
+def mixed_cases(*, with_reference: bool = True):
     from parity.generate_mixed_effects_reference import (
         design,
         live_mixed_effects_reference,
@@ -299,8 +299,10 @@ def mixed_cases():
 
     for kind, reml in product(("crossed", "nested"), (False, True)):
         x, y, groups = design(kind)
-        expected = live_mixed_effects_reference(x, y, groups, reml)
-        expected["standard_errors"] = np.sqrt(np.diag(expected["covariance"]))
+        expected = None
+        if with_reference:
+            expected = live_mixed_effects_reference(x, y, groups, reml)
+            expected["standard_errors"] = np.sqrt(np.diag(expected["covariance"]))
         yield (
             f"{kind}-{'reml' if reml else 'ml'}",
             "mixed",
@@ -310,14 +312,14 @@ def mixed_cases():
         )
 
 
-def cases():
+def cases(*, with_mixed_reference: bool = True):
     for generator in (
         *live_preflight_cases.CASES,
         tree_cases,
         fanova_cases,
-        mixed_cases,
     ):
         yield from generator()
+    yield from mixed_cases(with_reference=with_mixed_reference)
 
 
 def encode(entry: str, inputs: dict, params: dict) -> str:

@@ -70,8 +70,16 @@ ROLES = {
 # Operations whose public entry point needs an optional compiled backend
 # (analysis-fanova, analysis-mixed or analysis-all presets).
 OPTIONAL_BACKENDS = {
-    "fanova": ("N4M_WITH_RFR", "n4m.component_analysis.fanova"),
-    "mixed": ("N4M_WITH_MIXEFF", "n4m.component_analysis.mixed_effects"),
+    "fanova": (
+        "N4M_WITH_RFR",
+        "n4m.component_analysis.fanova",
+        lib.n4m_fanova_backend_available_v1,
+    ),
+    "mixed": (
+        "N4M_WITH_MIXEFF",
+        "n4m.component_analysis.mixed_effects",
+        lib.n4m_mixed_effects_backend_available_v1,
+    ),
 }
 
 
@@ -93,7 +101,10 @@ def decode_tensor(field: dict) -> np.ndarray:
 
 
 def is_cuda_sweep(entry: str, label: str) -> bool:
-    return entry == supplements.SWEEP and (entry, label) in supplements.cuda_sweep_profiles()
+    return (
+        entry == supplements.SWEEP
+        and (entry, label) in supplements.cuda_sweep_profiles()
+    )
 
 
 def primary_roles(entry: str, label: str) -> dict:
@@ -156,12 +167,17 @@ def optional_analysis(entry: str, data: dict, params: dict) -> dict:
 
 def backend_refusal(entry: str, data: dict, params: dict) -> dict | None:
     """Return the public entry point's refusal when its backend is not compiled."""
-    if entry not in OPTIONAL_BACKENDS:
+    config = OPTIONAL_BACKENDS.get(entry)
+    if config is None:
+        return None
+    flag, entry_point, available = config
+    if available():
         return None
     result = optional_analysis(entry, data, params)
     if result["state"] != "unavailable":
-        return None
-    flag, entry_point = OPTIONAL_BACKENDS[entry]
+        raise ValueError(
+            f"{entry_point} disagrees with the compiled backend capability"
+        )
     return {
         "status": "unsupported",
         "code": result["reason"],
@@ -552,8 +568,7 @@ def runtime() -> dict:
         # build_info() omits these compile-time backends; record them so an
         # analysis build is never mistaken for the default library.
         "methods_optional_backends": {
-            "N4M_WITH_RFR": bool(lib.n4m_fanova_backend_available_v1()),
-            "N4M_WITH_MIXEFF": bool(lib.n4m_mixed_effects_backend_available_v1()),
+            flag: bool(available()) for flag, _, available in OPTIONAL_BACKENDS.values()
         },
         "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"),
         "scope": SCOPE,
@@ -606,7 +621,7 @@ def suite_cases(suite: str, selected: set[str]):
                     {name: PINS[name] for name in item.packages},
                 )
     else:
-        for label, entry, arrays, params, _ in cases():
+        for label, entry, arrays, params, _ in cases(with_mixed_reference=False):
             # The public Python pca function selects the resolved ABI entry.
             if entry != "pca" and (not selected or entry in selected):
                 method, _, _, reference, *_ = declaration(entry)

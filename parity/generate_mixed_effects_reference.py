@@ -11,8 +11,6 @@ import math
 import pathlib
 
 import numpy as np
-import statsmodels
-from statsmodels.regression.mixed_linear_model import MixedLM, VCSpec
 
 
 def design(kind):
@@ -47,6 +45,8 @@ def design(kind):
 
 def live_mixed_effects_reference(x, y, groups, reml):
     """Fit the independent Gaussian random-intercept reference."""
+    from statsmodels.regression.mixed_linear_model import MixedLM, VCSpec
+
     matrices = []
     colnames = []
     for j in range(2):
@@ -72,6 +72,8 @@ def live_mixed_effects_reference(x, y, groups, reml):
 
 
 def main():
+    import statsmodels
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--check-native", action="store_true")
     parser.add_argument(

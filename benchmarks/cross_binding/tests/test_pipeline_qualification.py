@@ -102,7 +102,7 @@ def test_optional_analysis_refusal_follows_the_loaded_library():
         if entry == "tree_shap" or available[entry]:
             assert refusal is None, (method, label)
             continue
-        flag, entry_point = diagnostic.OPTIONAL_BACKENDS[entry]
+        flag, entry_point, _ = diagnostic.OPTIONAL_BACKENDS[entry]
         assert refusal == {
             "status": "unsupported",
             "code": f"{entry_point.rsplit('.', 1)[-1]}_backend_not_compiled",
@@ -112,7 +112,9 @@ def test_optional_analysis_refusal_follows_the_loaded_library():
 
 
 def test_r_catalog_uses_the_archived_scenario_id():
-    from benchmarks.cross_binding.run_r_prediction_qualification import prediction_preview
+    from benchmarks.cross_binding.run_r_prediction_qualification import (
+        prediction_preview,
+    )
 
     method = "models.pls.pcr"
     preview = prediction_preview(method, [{
