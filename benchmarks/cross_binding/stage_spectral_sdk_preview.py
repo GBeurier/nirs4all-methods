@@ -941,44 +941,45 @@ def stage_predictions(source, stage, catalog, sdk, node):
 
 
 def verify_preview_results(stage, catalog, sdk, node, executor):
+    def needs_receipt(case):
+        kind = case.get("kind")
+        if kind in {None, "prediction"}:
+            return False
+        return (kind == "diagnostics" or bool(case.get("libraryArchives"))
+                or (kind == "spectra" and case.get("language") == "JavaScript"))
+
     def claims():
         for method, entry in catalog.items():
             indexed = {scenario["id"]: scenario for scenario in entry["scenarios"]}
-            diagnostics = {}
-            if any(case.get("kind") == "diagnostics" or (
-                case.get("kind") not in {None, "prediction"} and (case.get("libraryArchives") or case.get("language") == "JavaScript")
-            ) for case in entry["cases"]):
+            receipts = {}
+            if any(needs_receipt(case) for case in entry["cases"]):
                 receipt = json.loads((stage / method / "comparison-index.json").read_bytes())
-                diagnostics = {case["id"]: case for case in receipt["cases"]}
+                receipts = {case["id"]: case for case in receipt["cases"]}
             for case in entry["cases"]:
-                if (case.get("kind") in {None, "prediction", "diagnostics"}
-                        or case.get("libraryArchives") or case.get("language") == "JavaScript"):
-                    yield method, case, indexed[case["id"]], diagnostics.get(case["id"])
+                if case.get("kind") in {None, "prediction"} or needs_receipt(case):
+                    yield method, case, indexed[case["id"]], receipts.get(case["id"])
 
     def verify(claim):
-        method, case, scenario, diagnostic = claim
+        method, case, scenario, receipt = claim
         if case.get("kind") in {None, "prediction"}:
             verify_prediction_pair(stage, method, case, scenario, sdk, node)
             return
-        if case.get("libraryArchives") or case.get("language") == "JavaScript":
+        if receipt is None:
+            raise ValueError(f"{method}/{case['id']}: missing original comparison receipt")
+        if case.get("kind") != "diagnostics":
             project = selection_pair if case.get("kind") == "selection" else spectral_pair
-            verified, verified_case = project(stage / method, method, diagnostic, sdk, node)
+            verified, verified_case = project(stage / method, method, receipt, sdk, node)
             if (verified_case["comparison"] != case["comparison"]
                     or verified["native"]["referenceDelta"] != scenario["native"]["referenceDelta"]
                     or not library_rows_match(verified["libraries"], scenario["libraries"])
                     or verified_case.get("libraryArchives", []) != case.get("libraryArchives", [])):
                 raise ValueError(f"{method}/{case['id']}: comparison rows differ from their archives")
             return
-        if diagnostic is None:
-            if case.get("kind") == "diagnostics":
-                raise ValueError(f"{method}/{case['id']}: missing original diagnostic observation")
-            verify_prediction_pair(stage, method, case, scenario, sdk, node)
-        else:
-            verified_scenario, verified_case = diagnostic_pair(stage / method, method, diagnostic, sdk, node)
-            if any(case[key] != verified_case[key] for key in ("diagnosticFields", "archiveSha256", "native", "reference")):
-                raise ValueError(f"{method}/{case['id']}: staged diagnostic claim differs from its archives")
-            scenario.update(verified_scenario)
-            case.update(verified_case)
+        verified_scenario, verified_case = diagnostic_pair(stage / method, method, receipt, sdk, node)
+        if any(case[key] != verified_case[key] for key in ("diagnosticFields", "archiveSha256", "native", "reference")):
+            raise ValueError(f"{method}/{case['id']}: staged diagnostic claim differs from its archives")
+        scenario.update(verified_scenario)
+        case.update(verified_case)
 
     for _ in executor.map(verify, claims()):
         pass
