@@ -132,6 +132,34 @@ switch c.method
         % Attributions are rows x groups x outputs; flatten as [row][group][output].
         result = [reshape(permute(r.attributions, [3, 2, 1]), 1, []), reshape(r.expected.', 1, []), ...
             reshape(r.predictions.', 1, [])];
+    case 'model_selection.ranking'
+        % Average rank over complete blocks: mean rank per candidate, Friedman statistic and p-value.
+        x = matrix_input(c.x);
+        r = n4m.rank_scores(x, ones(size(x)));
+        result = [reshape(r.candidates(:, 3), 1, []), r.summary(5), r.summary(9)];
+    case 'model_selection.relative_gain'
+        x = matrix_input(c.x);  % columns: baseline loss, candidate loss, sampling variance
+        r = n4m.paired_relative_gain(x(:, 1), x(:, 2), ones(rows(x), 1), x(:, 3));
+        result = [r.n, r.mean_gain, r.sample_sd, r.pooled_gain, r.standard_error, r.tau_squared, ...
+            r.q, r.i_squared];
+    case 'filters.composite'
+        leverage = struct('kind', 'leverage', 'absolute_threshold', hex2num(c.absolute_threshold));
+        quality = struct('kind', 'quality', 'max_nan_ratio', hex2num(c.max_nan_ratio), ...
+            'max_zero_ratio', hex2num(c.max_zero_ratio), 'min_variance', hex2num(c.min_variance), ...
+            'max_value', hex2num(c.max_value), 'min_value', hex2num(c.min_value));
+        r = n4m.composite_filter(matrix_input(c.x), matrix_input(c.x_eval), {leverage, quality}, c.mode);
+        assert(r.n_samples == numel(r.keep) && r.n_kept == sum(r.keep));
+        result = double(r.keep(:));
+    case 'preprocessing.feature_selection.spectral_encoding'
+        if c.kind == 0
+            assert(c.max_iter == 60 && hex2num(c.tol) == 0.001);  % n4m.LVSE fixes both
+            encoder = n4m.LVSE(c.width, c.rank);
+        else
+            assert(c.width == 64);  % n4m.GCU fixes the width
+            encoder = n4m.GCU(c.rank, c.max_iter, hex2num(c.tol));
+        end
+        encoder.fit(matrix_input(c.x));
+        result = encoder.transform(matrix_input(c.x_eval));
     case 'model_selection.normalize_loss'
         result = reshape(n4m.normalize_loss(doubles(c.values), doubles(c.baselines)), [], 1);
     otherwise

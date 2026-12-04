@@ -5,7 +5,7 @@
 //! IEEE-754 binary64 bit patterns. It contains no numerical code.
 use std::{env, fs};
 
-use n4m::{diagnostics, Context, MatrixRef};
+use n4m::{decomposition, diagnostics, filters, ranking, Context, MatrixRef};
 use serde_json::Value;
 
 fn hex_f64(value: &Value) -> f64 {
@@ -26,6 +26,11 @@ fn labels(case: &Value, key: &str) -> Vec<i64> {
 
 fn count(case: &Value, key: &str) -> usize {
     case[key].as_u64().expect(key) as usize
+}
+
+/// The API reports undefined statistics as `None`; the shared layout holds them as NaN.
+fn missing(value: Option<f64>) -> f64 {
+    value.unwrap_or(f64::NAN)
 }
 
 fn emit(id: &str, rows: usize, cols: usize, values: &[f64]) {
@@ -285,6 +290,77 @@ fn run(ctx: &Context, case: &Value) -> Result<(usize, usize, Vec<f64>), n4m::Err
             values.extend_from_slice(&r.expected.data);
             values.extend_from_slice(&r.predictions.data);
             Ok((1, values.len(), values))
+        }
+        "model_selection.ranking" => {
+            // Average rank over complete blocks: mean rank per candidate, Friedman statistic and p-value.
+            let (data, rows, cols) = matrix();
+            let options = ranking::RankingOptions::new(ranking::RankingMethod::AverageRank)?;
+            let r = ranking::rank(MatrixRef::row_major(&data, rows, cols)?, &vec![1; rows * cols], &options)?;
+            let mut values: Vec<f64> = r.candidates.iter().map(|c| missing(c.mean_rank)).collect();
+            values.extend([missing(r.friedman_statistic), missing(r.friedman_p_value)]);
+            Ok((1, values.len(), values))
+        }
+        "model_selection.relative_gain" => {
+            // Columns: baseline loss, candidate loss, sampling variance.
+            let (data, rows, _) = matrix();
+            let column = |j: usize| -> Vec<f64> { (0..rows).map(|i| data[i * 3 + j]).collect() };
+            let r = ranking::paired_relative_gain(&column(0), &column(1), &vec![1; rows], Some(&column(2)))?;
+            Ok((1, 8, vec![
+                r.n as f64,
+                missing(r.mean_gain),
+                missing(r.sample_sd),
+                missing(r.pooled_gain),
+                missing(r.standard_error),
+                missing(r.tau_squared),
+                missing(r.q),
+                missing(r.i_squared),
+            ]))
+        }
+        "filters.composite" => {
+            let (data, rows, cols) = matrix();
+            let q = &case["x_eval"];
+            let (qdata, qrows, qcols) = (doubles(q, "data"), count(q, "rows"), count(q, "cols"));
+            let mode = if case["mode"] == "all" { filters::Exclude::All } else { filters::Exclude::Any };
+            let specs = [
+                filters::FilterSpec::Leverage(filters::LeverageOptions {
+                    absolute_threshold: Some(hex_f64(&case["absolute_threshold"])),
+                    ..Default::default()
+                }),
+                filters::FilterSpec::Quality(filters::QualityOptions {
+                    max_nan_ratio: hex_f64(&case["max_nan_ratio"]),
+                    max_zero_ratio: hex_f64(&case["max_zero_ratio"]),
+                    min_variance: hex_f64(&case["min_variance"]),
+                    max_value: Some(hex_f64(&case["max_value"])),
+                    min_value: Some(hex_f64(&case["min_value"])),
+                    check_inf: true,
+                }),
+            ];
+            let filter = filters::CompositeFilter::fit(mode, &specs, MatrixRef::row_major(&data, rows, cols)?)?;
+            let (keep, stats) = filter.apply(MatrixRef::row_major(&qdata, qrows, qcols)?)?;
+            let kept = keep.iter().filter(|k| **k).count();
+            assert!(stats.n_samples as usize == keep.len() && stats.n_kept as usize == kept);
+            Ok((keep.len(), 1, keep.iter().map(|k| f64::from(u8::from(*k))).collect()))
+        }
+        "preprocessing.feature_selection.spectral_encoding" => {
+            let (data, rows, cols) = matrix();
+            let q = &case["x_eval"];
+            let (qdata, qrows, qcols) = (doubles(q, "data"), count(q, "rows"), count(q, "cols"));
+            let kind = if case["kind"] == 0 {
+                decomposition::SpectralEncodingKind::Lvse
+            } else {
+                decomposition::SpectralEncodingKind::Gcu
+            };
+            let options = decomposition::SpectralEncodingOptions {
+                width: case["width"].as_i64().unwrap() as i32,
+                rank: case["rank"].as_i64().unwrap() as i32,
+                iterations: case["max_iter"].as_i64().unwrap() as i32,
+                tolerance: hex_f64(&case["tol"]),
+                ..decomposition::SpectralEncodingOptions::new(kind)
+            };
+            let mut encoder = decomposition::SpectralEncoder::new(options)?;
+            encoder.fit(MatrixRef::row_major(&data, rows, cols)?)?;
+            let z = encoder.transform(MatrixRef::row_major(&qdata, qrows, qcols)?)?;
+            Ok((z.rows, z.cols, z.data))
         }
         "model_selection.normalize_loss" => {
             let ratios =

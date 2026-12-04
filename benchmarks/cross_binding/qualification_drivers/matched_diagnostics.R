@@ -131,6 +131,38 @@ run_case <- function(case) {
       matrix(c(as.vector(aperm(r$attributions, c(3L, 2L, 1L))), row_major(r$expected),
                row_major(r$predictions)), nrow = 1L)
     },
+    "model_selection.ranking" = {
+      # Average rank over complete blocks: mean rank per candidate, Friedman statistic and p-value.
+      x <- matrix_input(case$x)
+      r <- rank_scores(x, matrix(1L, nrow(x), ncol(x)))
+      matrix(unname(c(r$candidates[, "mean_rank"], r$summary[["friedman_statistic"]],
+                      r$summary[["friedman_p_value"]])), nrow = 1L)
+    },
+    "model_selection.relative_gain" = {
+      x <- matrix_input(case$x)  # columns: baseline loss, candidate loss, sampling variance
+      matrix(unlist(paired_relative_gain(x[, 1L], x[, 2L], rep(1, nrow(x)), x[, 3L]), use.names = FALSE),
+             nrow = 1L)
+    },
+    "filters.composite" = {
+      filters <- list(
+        list(kind = "leverage", absolute_threshold = hex_double(case$absolute_threshold)),
+        list(kind = "quality", max_nan_ratio = hex_double(case$max_nan_ratio),
+             max_zero_ratio = hex_double(case$max_zero_ratio), min_variance = hex_double(case$min_variance),
+             max_value = hex_double(case$max_value), min_value = hex_double(case$min_value)))
+      r <- composite_filter(matrix_input(case$x), matrix_input(case$x_eval), filters, case$mode)
+      stopifnot(r$n_samples == length(r$keep), r$n_kept == sum(r$keep))
+      matrix(as.double(r$keep), ncol = 1L)
+    },
+    "preprocessing.feature_selection.spectral_encoding" = {
+      encoder <- if (case$kind == 0L) {
+        stopifnot(case$max_iter == 60L, hex_double(case$tol) == 0.001)  # lvse_fit fixes both
+        lvse_fit(matrix_input(case$x), width = case$width, rank = case$rank)
+      } else {
+        stopifnot(case$width == 64L)  # gcu_fit fixes the width
+        gcu_fit(matrix_input(case$x), rank = case$rank, max_iter = case$max_iter, tol = hex_double(case$tol))
+      }
+      spectral_transform(encoder, matrix_input(case$x_eval))
+    },
     "model_selection.normalize_loss" = {
       matrix(normalize_loss(hex_double(case$values), hex_double(case$baselines)), ncol = 1L)
     },

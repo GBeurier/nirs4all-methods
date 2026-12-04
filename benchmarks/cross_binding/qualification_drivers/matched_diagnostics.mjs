@@ -24,6 +24,8 @@ const doubleHex = (value) => {
 const doubles = (list) => Float64Array.from(list, hexDouble);
 const labels = (list) => list.map((text) => BigInt.asIntN(64, BigInt(`0x${text}`)));
 const matrix = (x) => ({ data: doubles(x.data), rows: x.rows, cols: x.cols });
+// The API reports undefined statistics as null; the shared layout holds them as NaN.
+const missing = (value) => (value === null ? NaN : value);
 
 function runCase(c) {
     switch (c.method) {
@@ -136,6 +138,49 @@ function runCase(c) {
         // Attributions are [row][group][output]; expected and predictions are row-major.
         const values = [...r.attributions, ...r.expected, ...r.predictions];
         return [1, values.length, values];
+    }
+    case "model_selection.ranking": {
+        // Average rank over complete blocks: mean rank per candidate, Friedman statistic and p-value.
+        const x = matrix(c.x);
+        const r = api.rank(x, new Uint8Array(x.rows * x.cols).fill(1), { method: "average_rank" });
+        const values = [...r.candidates.map((v) => v.average_rank), r.inference.friedman_statistic,
+            r.inference.friedman_p_value].map(missing);
+        return [1, values.length, values];
+    }
+    case "model_selection.relative_gain": {
+        const x = matrix(c.x);  // columns: baseline loss, candidate loss, sampling variance
+        const column = (j) => Float64Array.from({ length: x.rows }, (_, i) => x.data[i * 3 + j]);
+        const r = api.pairedRelativeGain(column(0), column(1), new Uint8Array(x.rows).fill(1), column(2));
+        const values = [r.n, r.mean_gain, r.sample_sd, r.pooled_gain, r.standard_error, r.tau_squared, r.q,
+            r.i_squared].map(missing);
+        return [1, 8, values];
+    }
+    case "filters.composite": {
+        const filter = new api.CompositeFilter(c.mode, [
+            { kind: "leverage", absolute_threshold: hexDouble(c.absolute_threshold) },
+            { kind: "quality", max_nan_ratio: hexDouble(c.max_nan_ratio), max_zero_ratio: hexDouble(c.max_zero_ratio),
+                min_variance: hexDouble(c.min_variance), max_value: hexDouble(c.max_value),
+                min_value: hexDouble(c.min_value) },
+        ]);
+        try {
+            const r = filter.fit(matrix(c.x)).apply(matrix(c.x_eval));
+            if (r.nSamples !== r.keep.length || r.nKept !== r.keep.filter(Boolean).length) {
+                throw new Error("composite counts do not match the mask");
+            }
+            return [r.keep.length, 1, r.keep.map(Number)];
+        } finally {
+            filter.dispose();
+        }
+    }
+    case "preprocessing.feature_selection.spectral_encoding": {
+        const encoder = new api.SpectralEncoder({ kind: c.kind === 0 ? "lvse" : "gcu", width: c.width, rank: c.rank,
+            maxIter: c.max_iter, tolerance: hexDouble(c.tol) });
+        try {
+            const z = encoder.fit(matrix(c.x)).transform(matrix(c.x_eval));
+            return [z.rows, z.cols, Array.from(z.data)];
+        } finally {
+            encoder.dispose();
+        }
     }
     case "model_selection.normalize_loss": {
         const ratios = Array.from(api.normalizeLoss(doubles(c.values), doubles(c.baselines)));
