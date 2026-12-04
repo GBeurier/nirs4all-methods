@@ -93,6 +93,26 @@ def test_cpu_fold_comparison_distinguishes_membership_from_order():
     assert comparison["status"] == "fail"
 
 
+def test_cpu_selection_requires_ordered_projection_and_held_out_predictions():
+    from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_selector_outputs
+
+    projection = {"name": "selected-spectra", "sample_ids": ["one"], "selected_columns": [1, 2],
+                  "selection_order": [1, 2], "values": [[10.0, 20.0]]}
+    prediction = {"name": "prediction", "sample_ids": ["one"], "values": [30.0]}
+    baseline = [projection, prediction]
+    comparison = compare_selector_outputs([projection, {**prediction, "values": [30.0 + 1e-10]}], baseline)
+    assert comparison["status"] == "pass"
+    assert comparison["prediction_max_abs_error"] > 0
+
+    comparison = compare_selector_outputs([{**projection, "selection_order": [2, 1]}, prediction], baseline)
+    assert comparison["membership_differences"] == 0
+    assert comparison["status"] == "fail"
+    assert compare_selector_outputs([{**projection, "values": [[20.0, 10.0]]}, prediction], baseline)["status"] == "fail"
+    assert compare_selector_outputs([projection, {**prediction, "values": [30.1]}], baseline)["status"] == "fail"
+    with pytest.raises(ValueError, match="ordered held-out sample IDs"):
+        compare_selector_outputs([projection, {**prediction, "sample_ids": ["other"]}], baseline)
+
+
 def test_diagnostic_fields_reject_lossy_discrete_values():
     from benchmarks.cross_binding.pipeline_qualification import diagnostic_fields
 

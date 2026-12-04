@@ -6,14 +6,17 @@ from itertools import islice
 import numpy as np
 
 from benchmarks.cross_binding.pipeline_qualification import (
-    compare_fold_outputs, compare_retention, diagnostic_fields, read_archives,
+    compare_fold_outputs, compare_retention, compare_selection, diagnostic_fields, read_archives,
 )
 
 BUILDS = {"blas-on": "BLAS", "omp-on": "OpenMP", "blas-omp": "BLAS + OpenMP"}
-HOST = ("python", "numpy", "sdk", "sdk_revision", "sdk_git_commit", "sdk_version", "sdk_source_dirty")
-RECEIPT_KEYS = {"diagnostics": "diagnosticBuilds", "folds": "partitionBuilds", "retention": "partitionBuilds"}
-TESTED_NODES = {"diagnostics": "diagnostic", "folds": "test", "retention": "test"}
+HOST = ("python", "numpy", "sdk", "sdk_revision", "sdk_git_commit", "sdk_version", "sdk_source_dirty",
+        "language_version", "platform", "sdk_source_sha256", "entrypoint", "n4m", "pls", "mdatools")
+RECEIPT_KEYS = {"diagnostics": "diagnosticBuilds", "folds": "partitionBuilds", "retention": "partitionBuilds",
+                "selection": "selectionBuilds"}
+TESTED_NODES = {"diagnostics": "diagnostic", "folds": "test", "retention": "test", "selection": "test"}
 ATOL = RTOL = 1e-12
+PREDICTION_ATOL = 1e-8
 
 
 def compare_diagnostic_builds(candidate, portable):
@@ -44,6 +47,36 @@ def compare_diagnostic_builds(candidate, portable):
     }
 
 
+def compare_selector_outputs(actual, expected, *, prediction_atol=PREDICTION_ATOL):
+    """Check selected columns, their order, and any downstream prediction."""
+    expected_names = [output["name"] for output in expected]
+    if expected_names not in (["selected-spectra"], ["selected-spectra", "prediction"]) or (
+        [output["name"] for output in actual] != expected_names
+    ):
+        raise ValueError("Selection outputs have different roles")
+    candidate, target = actual[0], expected[0]
+    comparison = compare_selection(candidate, target)
+    ordered = all(candidate.get(key) == target.get(key) for key in ("selected_columns", "selection_order"))
+    projection = all(candidate.get(key) == target.get(key) for key in (
+        "values", "dtype", "selected_axis", "selected_axis_unit", "selected_feature_names", "selection_mask",
+    ))
+    passed = comparison["passed"] and ordered and projection
+    comparison.update(order_equal=ordered, projection_equal=projection)
+    if len(actual) == 2:
+        p, q = actual[1], expected[1]
+        if p["sample_ids"] != candidate["sample_ids"] or q["sample_ids"] != target["sample_ids"]:
+            raise ValueError("Predictions do not follow the ordered held-out sample IDs")
+        observed, reference = (np.asarray(item["values"], dtype=np.float64) for item in (p, q))
+        if observed.shape != reference.shape or not observed.size or not (
+            np.isfinite(observed).all() and np.isfinite(reference).all()
+        ):
+            raise ValueError("Invalid held-out prediction shape or values")
+        maximum = float(np.abs(observed - reference).max())
+        comparison.update(prediction_max_abs_error=maximum, prediction_atol=prediction_atol)
+        passed = passed and maximum <= prediction_atol
+    return {**comparison, "passed": passed, "status": "pass" if passed else "fail"}
+
+
 def compare_build_outputs(kind, actual, expected):
     if kind == "folds":
         comparison = compare_fold_outputs(actual, expected)
@@ -54,6 +87,8 @@ def compare_build_outputs(kind, actual, expected):
         if comparison["passed"] and candidate["retained_ids"] != reference["retained_ids"]:
             raise ValueError("Identical calibration masks produced different ordered rows")
         passed = comparison["passed"]
+    elif kind == "selection":
+        return compare_selector_outputs(actual, expected)
     else:
         (candidate,), (reference,) = actual, expected
         return compare_diagnostic_builds(candidate, reference)
@@ -62,7 +97,7 @@ def compare_build_outputs(kind, actual, expected):
 
 def library_identity(runtime):
     return (runtime.get("methods_revision", runtime.get("library_revision")),
-            runtime.get("methods_library_sha256", runtime.get("native_library_sha256")))
+            runtime.get("methods_library_sha256", runtime.get("native_library_sha256", runtime.get("native_sha256"))))
 
 
 def execution_route(runtime):
@@ -80,6 +115,13 @@ def measurement(kind, comparison):
             {"metric": "Calibration mask disagreements", "value": comparison["membership_differences"], "tolerance": 0},
             "The SDK checks that the held-out test partition remains intact.",
         )
+    if kind == "selection":
+        note = ("Selection order agrees." if comparison["order_equal"] else "Selection order differs.")
+        if "prediction_max_abs_error" in comparison:
+            note += (f" Held-out prediction max |Δ|: {comparison['prediction_max_abs_error']:.3g} "
+                     f"(tolerance {comparison['prediction_atol']:g}).")
+        return {"metric": "Selected column disagreements", "value": comparison["membership_differences"],
+                "tolerance": 0}, note
     return (
         {"metric": "Max absolute diagnostic difference", "value": comparison["max_abs_error"]},
         f"Floating-point fields use atol={ATOL:g} and rtol={RTOL:g}. Integer fields agree exactly.",
@@ -114,6 +156,8 @@ def apply_sdk_cpu_builds(root, entries, revision):
                 run, actual = archive["run"], archive["result"]["outputs"]
                 runtime = run["runtime"]
                 build = runtime.get("build_profile")
+                source_revision, source_digest = library_identity(source)
+                host = primary["recipe"]["language"].casefold()
                 if (build not in BUILDS or build in builds
                         or primary["run"]["method"] != method or run["method"] != method
                         or (run["role"], run["mode"], run["scenario"]) != ("variant", "in-n4a", case["id"])
@@ -121,7 +165,8 @@ def apply_sdk_cpu_builds(root, entries, revision):
                         or receipt["sourceArchiveSha256"] != primary["sha256"]
                         or archive["datasetSha256"] != primary["datasetSha256"]
                         or archive["recipe"] != primary["recipe"]
-                        or library_identity(runtime)[0] != revision or library_identity(source)[0] != revision
+                        or library_identity(runtime)[0] != revision or not source_digest
+                        or (host != "r" and source_revision != revision)
                         or execution_route(runtime) != execution_route(source)
                         or any(runtime.get(key) != source.get(key) for key in HOST)):
                     raise ValueError(f"{method}/{case['id']}: different CPU build recipe, source or host")
@@ -131,8 +176,9 @@ def apply_sdk_cpu_builds(root, entries, revision):
                 builds.add(build)
                 delta, note = measurement(case["kind"], observed)
                 scenario["variants"].append({
-                    "name": BUILDS[build] + " build", "language": "Python", "implementationType": "build",
-                    "version": runtime["methods_version"], "status": "measured", "nativeCheck": observed["status"],
+                    "name": BUILDS[build] + " build", "language": "R" if host == "r" else "Python",
+                    "implementationType": "build", "version": runtime.get("methods_version", runtime.get("n4m")),
+                    "status": "measured", "nativeCheck": observed["status"],
                     "nativeDelta": delta,
                     "note": f"Same SDK recipe and input as the portable run. {note}",
                 })

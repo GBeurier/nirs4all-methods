@@ -544,6 +544,15 @@ reports ordering differences. For calibration filters, the comparison checks
 the mask and retained sample identities. The controller verifies that the
 held-out test partition stays intact.
 
+Use `--kind selection` for spectral feature selectors and column filters.
+For archived R recipes, also pass `--host r --r-sdk-source "$R_SDK_SOURCE"`
+with the SDK source recorded in the archive and the corresponding R package
+environment. Build agreement requires the same selected columns, their order
+and the held-out projection. Recipes that also predict must keep the ordered
+held-out sample IDs and reproduce the predictions within a maximum absolute
+difference of `1e-8`. Comparisons with independent references follow the
+published rule for each recipe.
+
 ### Matched regression through the R SDK
 
 Use the portable Python SDK archives from the matched regression cohort.

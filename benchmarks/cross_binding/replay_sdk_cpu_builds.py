@@ -10,8 +10,10 @@ import shutil
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from zipfile import ZipFile
 
 from benchmarks.cross_binding.pipeline_qualification import collect, path_key, read_archives, write_json
@@ -38,6 +40,8 @@ def worker(kind, plan, result):
         identity = {**native, **sdk}
         if kind == "folds":
             from benchmarks.cross_binding.run_splitter_qualification import sdk_split as sdk_run
+        elif kind == "selection":
+            from benchmarks.cross_binding.run_selector_qualification import sdk_select as sdk_run
         else:
             from benchmarks.cross_binding.run_filter_qualification import sdk_filter as sdk_run
     outputs = []
@@ -55,7 +59,7 @@ def worker(kind, plan, result):
     write_json(result, {"runtime": identity, "results": outputs})
 
 
-def select(root, index, kind, core, node, digest):
+def select(root, index, kind, core, node, digest, host):
     selected = [(method, case, root / case["native"]) for method, entry in sorted(index.items())
                 for case in entry["cases"] if case.get("kind") == kind and not case.get("exploratory")
                 and not case.get(RECEIPT_KEYS[kind])]
@@ -63,7 +67,8 @@ def select(root, index, kind, core, node, digest):
     batch = []
     for (method, case, path), record in zip(selected, records, strict=True):
         source = record["run"]["runtime"]
-        if library_identity(source)[1] != digest or source.get("python") != platform.python_version():
+        if (record["recipe"]["language"].casefold() != host or library_identity(source)[1] != digest
+                or (host == "python" and source.get("python") != platform.python_version())):
             continue
         with ZipFile(path) as archive:
             data = archive.read("dataset.json")
@@ -74,15 +79,51 @@ def select(root, index, kind, core, node, digest):
     return batch
 
 
+def run_r_build(args, build, batch):
+    """Replay the recorded R selection recipe with the same SDK and a different library build."""
+    from benchmarks.cross_binding.run_selection_pipeline_qualification import r_environment, run_r
+
+    source = batch[0][2]["run"]["runtime"]
+    metadata = build["metadata"]
+    env = r_environment(build["library_path"], args.r_sdk_source, source["sdk_revision"])
+    if env["N4M_QUALIFICATION_R_SDK_HASH"] != source["sdk_source_sha256"]:
+        raise ValueError("The supplied R SDK source differs from the archived selection SDK")
+    for key in ("OMP_NUM_THREADS", "OMP_DYNAMIC", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS"):
+        env[key] = build["env"][key]
+    driver = SimpleNamespace(rscript=args.rscript, native_sha256=metadata["library_sha256"],
+                             r_sdk_version=source["sdk_version"], r_sdk_revision=source["sdk_revision"],
+                             sdk_hash=source["sdk_source_sha256"])
+
+    def run(item):
+        method, case, record = item
+        recipe = record["recipe"]
+        (observed,) = run_r(driver, env, record["dataset"],
+                           [{"id": "r-build-selection", "role": "methods", "recipe": recipe}], method, case["id"])
+        return {"runtime": observed["runtime"], "outputs": observed["outputs"], "route": None}
+
+    with ThreadPoolExecutor(max_workers=args.jobs) as executor:
+        results = list(executor.map(run, batch))
+    runtime = results[0]["runtime"]
+    if any(row.pop("runtime") != runtime for row in results):
+        raise ValueError("R selection runs reported different environments")
+    runtime.update(
+        library_revision=metadata["library_revision"],
+        qualification_git_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+        qualification_source_dirty=bool(subprocess.check_output(["git", "status", "--porcelain"], text=True)),
+    )
+    return {"runtime": runtime, "results": results}
+
+
 def campaign(args):
     root = args.preview.resolve()
     kind = args.kind
     index = json.loads((root / "index.json").read_bytes())
     builds = {preset: identify_build(args.build_root, key, preset, args.revision)
               for key, preset in PRESETS.items()}
-    batch = select(root, index, kind, args.core_sdk, args.node, builds[PORTABLE]["metadata"]["library_sha256"])
+    host = args.host
+    batch = select(root, index, kind, args.core_sdk, args.node, builds[PORTABLE]["metadata"]["library_sha256"], host)
     if not batch:
-        raise ValueError(f"No matching portable {kind} recipes for this library and Python interpreter")
+        raise ValueError(f"No matching portable {kind} recipes for this library and {host} environment")
     measurements, errors, counts = defaultdict(list), [], Counter()
     with TemporaryDirectory(prefix="sdk-cpu-builds-", dir=args.out.parent) as temp:
         directory = Path(temp)
@@ -91,12 +132,15 @@ def campaign(args):
                           for _, case, record in batch])
         runs = {}
         for preset, build in builds.items():
-            path = directory / f"{preset}.json"
-            subprocess.run(
-                [sys.executable, "-m", __spec__.name, "--kind", kind, "--worker", str(plan), str(path)],
-                env={**build["env"], "N4M_LIB_PATH": str(build["library_path"])}, check=True, timeout=3600,
-            )
-            runs[preset] = json.loads(path.read_bytes())
+            if host == "r":
+                runs[preset] = run_r_build(args, build, batch)
+            else:
+                path = directory / f"{preset}.json"
+                subprocess.run(
+                    [sys.executable, "-m", __spec__.name, "--kind", kind, "--worker", str(plan), str(path)],
+                    env={**build["env"], "N4M_LIB_PATH": str(build["library_path"])}, check=True, timeout=3600,
+                )
+                runs[preset] = json.loads(path.read_bytes())
             runtime = runs[preset]["runtime"]
             if (library_identity(runtime) != (args.revision, build["metadata"]["library_sha256"])
                     or len(runs[preset]["results"]) != len(batch)):
@@ -124,7 +168,7 @@ def campaign(args):
                     errors.append({"method": method, "case": case["id"], "build": preset, "reason": str(error)})
                     continue
                 counts[comparison["status"]] += 1
-                measured.append(({"id": f"python-{kind}-{preset}", "role": "variant", "mode": "in-n4a",
+                measured.append(({"id": f"{host}-{kind}-{preset}", "role": "variant", "mode": "in-n4a",
                                   "recipe": record["recipe"], "outputs": observed["outputs"],
                                   "runtime": {**runtime, "route": route, "build_profile": preset,
                                               "build_capabilities": builds[preset]["metadata"]["build_capabilities"],
@@ -138,7 +182,7 @@ def campaign(args):
             collect({"method_id": method, "cases": [
                 {"id": case["id"], "inputs": record["dataset"], "runs": [run for run, _ in measured]}
                 for case, record, measured in entries
-            ]}, TESTED_NODES[kind], sealed, args.core_sdk, args.node)
+            ]}, TESTED_NODES[kind], sealed, args.core_sdk, args.node, language_nodes={"R": "model"} if host == "r" else None)
             for case, record, measured in entries:
                 receipts = []
                 for run, comparison in measured:
@@ -161,6 +205,10 @@ def campaign(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kind", choices=RECEIPT_KEYS, default="diagnostics")
+    parser.add_argument("--host", choices=("python", "r"), default="python")
+    parser.add_argument("--r-sdk-source", type=Path)
+    parser.add_argument("--rscript", default="Rscript")
+    parser.add_argument("--jobs", type=int, default=4, help="Concurrency for R SDK replays")
     parser.add_argument("--worker", nargs=2, type=Path, help=argparse.SUPPRESS)
     for key in ("preview", "build-root", "out", "core-sdk"):
         parser.add_argument(f"--{key}", type=Path)
@@ -172,6 +220,10 @@ def main():
         return 0
     if not all((args.preview, args.build_root, args.out, args.core_sdk, args.revision)):
         parser.error("Provide preview, build root, output, Core SDK and revision")
+    if args.host == "r" and (args.kind != "selection" or args.r_sdk_source is None):
+        parser.error("R CPU replays require --kind selection and --r-sdk-source")
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     args.out = args.out.resolve()
     if args.out.exists() or args.out.is_relative_to(args.preview.resolve()):
         parser.error("--out must be a new directory outside the preview")

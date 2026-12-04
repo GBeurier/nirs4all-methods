@@ -6,9 +6,9 @@ from pathlib import Path
 
 from benchmarks.cross_binding.matched_route_evidence import recompute
 from benchmarks.cross_binding.pipeline_qualification import (
-    compare_diagnostic_outputs, compare_fold_outputs, compare_retention, read_archives,
+    compare_diagnostic_outputs, compare_fold_outputs, compare_retention, compare_selection, read_archives,
 )
-from benchmarks.cross_binding.sdk_cpu_build_evidence import measurement
+from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_selector_outputs, measurement
 
 
 def _rule(case):
@@ -16,6 +16,8 @@ def _rule(case):
         return None
     if case.get("partitionBuilds"):
         return {"metric": case["kind"]}
+    if case.get("selectionBuilds"):
+        return {"metric": "selection", "prediction_atol": case.get("predictionTolerance")}
     if case.get("kind") == "diagnostics" and (case.get("diagnosticBuilds") or case.get("diagnosticHostReceipt")):
         return {"metric": "diagnostic_fields"}
     if "tolerance" not in case:
@@ -90,16 +92,27 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                 if candidate["run"]["method"] != method or candidate["datasetSha256"] != reference["datasetSha256"]:
                     raise ValueError(f"Different method or input for {method}/{case['id']}: {path}")
                 actual_outputs = candidate["result"]["outputs"]
-                if rule["metric"] in {"folds", "retention"}:
+                if rule["metric"] in {"folds", "retention", "selection"}:
                     if rule["metric"] == "folds":
                         check = compare_fold_outputs(actual_outputs, expected_outputs)
+                    elif rule["metric"] == "selection":
+                        if rule["prediction_atol"] is not None:
+                            check = compare_selector_outputs(
+                                actual_outputs, expected_outputs, prediction_atol=rule["prediction_atol"]
+                            )
+                        else:
+                            (actual,), (expected,) = actual_outputs, expected_outputs
+                            check = compare_selection(actual, expected)
+                            check["order_equal"] = actual["selected_columns"] == expected["selected_columns"]
                     else:
                         (actual,), (expected,) = actual_outputs, expected_outputs
                         check = compare_retention(actual, expected)
-                    delta, _ = measurement(rule["metric"], check)
+                    delta, note = measurement(rule["metric"], check)
                     row.update(referenceCheck="pass" if check["passed"] else "fail", referenceDelta=delta)
                     if rule["metric"] == "folds":
                         row["note"] += f" Within-fold order changes against the reference: {check['order_differences']}."
+                    if rule["metric"] == "selection":
+                        row["note"] += f" Against the reference: {note}"
                     continue
                 (output,), (expected,) = actual_outputs, expected_outputs
                 if rule["metric"] == "diagnostic_fields":
