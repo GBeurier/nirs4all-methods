@@ -18,6 +18,7 @@
 #include <cstring>
 #include <functional>
 #include <map>
+#include <memory>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -967,6 +968,33 @@ const std::map<std::string, Direct>& generic_checks() {
              });
              n4m_config_destroy(cfg);
          }},
+        {"aom_pop.aom_chain_scores",
+         [](n4m_context_t* ctx, const n4m_params_t* p, const n4m_fit_inputs_v1_t& in,
+            const n4m_method_result_t* r) {
+             const std::unique_ptr<n4m_config_t, decltype(&n4m_config_destroy)> config(
+                 pls_config(p), n4m_config_destroy);
+             CHECK(n4m_config_set_aom_score_only(config.get(), 1) == N4M_OK);
+             const auto narrow = [p](const char* key) {
+                 const auto values = ints(p, key);
+                 return std::vector<int32_t>(values.begin(), values.end());
+             };
+             const auto chains = narrow("chain_offsets");
+             const auto operators = narrow("op_kinds");
+             const auto offsets = narrow("param_offsets");
+             const auto values = doubles(p, "chain_params");
+             const auto lambdas = doubles(p, "ridge_lambdas");
+             const auto components = narrow("pls_components");
+             const std::vector<int32_t> folds(in.fold_ids, in.fold_ids + in.n_fold_ids);
+             same_as(r, [&](n4m_method_result_t** out) {
+                 return n4m_model_selection_aom_chain_sweep_run(
+                     ctx, config.get(), in.X, in.Y, 0, folds.data(), in.n_fold_ids,
+                     chains.data(), chains.size(), operators.data(), operators.size(),
+                     offsets.data(), offsets.size(), values.data(), values.size(),
+                     lambdas.data(), lambdas.size(), components.data(), components.size(),
+                     pi32(p, "heads") + 1, out);
+             });
+             CHECK(scalar_is(r, "score_only", 1.0));
+         }},
         {"utilities.transfer_metrics",
          [](n4m_context_t*, const n4m_params_t* p, const n4m_fit_inputs_v1_t& in,
             const n4m_method_result_t* r) {
@@ -996,6 +1024,17 @@ bool fill_required(int32_t index, n4m_params_t* params) {
     n4m_method_info_v1_t info{};
     info.struct_size = sizeof(info);
     CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
+    if (std::strcmp(info.method_id, "aom_pop.aom_chain_scores") == 0) {
+        const int64_t chains[] = {0, 1, 2};
+        const int64_t kinds[] = {N4M_OP_IDENTITY, N4M_OP_FINITE_DIFFERENCE};
+        const int64_t offsets[] = {0, 0, 1};
+        const double order[] = {1.0};
+        CHECK(n4m_params_set_int_array(params, "chain_offsets", chains, 3) == N4M_OK);
+        CHECK(n4m_params_set_int_array(params, "op_kinds", kinds, 2) == N4M_OK);
+        CHECK(n4m_params_set_int_array(params, "param_offsets", offsets, 3) == N4M_OK);
+        CHECK(n4m_params_set_double_array(params, "chain_params", order, 1) == N4M_OK);
+        return true;
+    }
     bool any = false;
     for (int32_t k = 0; k < info.n_params; ++k) {
         n4m_param_info_v1_t pi{};
