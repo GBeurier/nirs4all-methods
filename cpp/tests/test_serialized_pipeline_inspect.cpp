@@ -240,8 +240,9 @@ void test_v2_plan_fingerprint_and_tamper() {
                          &info, sizeof(info)) == N4M_ERR_CORRUPT_BUFFER);
     N4M_TEST_REQUIRE(all_zero(info));
 
-    std::vector<unsigned char> trailing = bytes;
-    trailing.insert(trailing.end() - 8, 0U);
+    std::vector<unsigned char> trailing(bytes.begin(), bytes.end() - 8);
+    trailing.push_back(0U);
+    append_u64(trailing, 0U);
     refresh_checksum(trailing);
     std::memset(&info, 0xa5, sizeof(info));
     N4M_TEST_REQUIRE(n4m_serialization_inspect_pipeline_v1(
