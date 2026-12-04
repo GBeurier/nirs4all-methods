@@ -128,7 +128,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gcc-12 g++-12 ninja-build cmake
           python3 -m pip install --upgrade pip
-          python3 -m pip install build numpy pytest scikit-learn scipy
+          # Keep the knot-selection oracle on the version used for the FITPACK port.
+          python3 -m pip install build pytest 'numpy==2.5.5' 'scikit-learn==1.9.1' 'scipy==1.17.1'
 
       - name: Build libn4m for package smoke
         run: |

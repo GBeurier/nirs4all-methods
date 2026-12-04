@@ -1,9 +1,7 @@
 # Development — Testing
 
-This page is the operational checklist for the current pls4all test
-surface. `CONTRIBUTING.md` describes policy; this page lists the commands
-that maintainers should run before changing parity, bindings, dashboard
-generation or release packaging.
+Use these checks for changes to Methods, its bindings, the qualification
+catalog or release packaging. See the [contribution guide](https://github.com/GBeurier/nirs4all-methods/blob/main/CONTRIBUTING.md).
 
 ## Core C++ gate
 
@@ -13,9 +11,6 @@ cmake --build --preset dev-release --parallel
 ctest --preset dev-release --output-on-failure
 ```
 
-May 2026 audit result: `ctest --preset dev-release` passed locally
-(`n4m_tests`, 1/1).
-
 ## Fixture determinism
 
 ```bash
@@ -24,41 +19,34 @@ python -m pip install -r requirements-lock.txt -e .
 generate-fixtures --check --out ../fixtures
 ```
 
-Current blocker: AOM/POP fixture generation still searches for the
-historical `AOM_v0` oracle under workstation paths. A clean clone without
-that oracle fails before it can prove fixture determinism. The release gate
-needs a pinned or vendored source for that oracle.
-
 ## Lockfile
 
 ```bash
 python -m benchmarks.parity_timing.lockfile --check
 ```
 
-May 2026 audit result: passed locally for 71 methods. This check is
-structural; it does not prove the referenced libraries are importable or
-that the live reference parity gate is green.
+This command checks the reference inventory structurally. Execute the live
+campaign to verify that the recorded reference environments resolve and run.
 
 ## Python binding tests
 
+Use Python 3.12 and the comparison dependencies from the package-smoke job.
+SciPy 1.17.1 supplies the FITPACK knot-selection reference for the spline
+smoothing test. See the measured version-specific difference on the
+[spline smoothing page](../methods/aug_spline_smooth.md).
+
 ```bash
-PYTHONPATH=bindings/python/src \
-python -m pytest bindings/python/tests -q
+python -m pip install pytest 'numpy==2.5.5' 'scikit-learn==1.9.1' 'scipy==1.17.1'
+N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" \
+N4M_NATIVE_FIT_WITNESS_LIBRARY="$PWD/build/dev-release/cpp/tests/libn4m_fit_witness.so" \
+PYTHONPATH=bindings/python/src python -m pytest bindings/python/tests -q
 ```
 
-May 2026 stabilization result: the full Python suite passes locally. The
-previous UVE pipeline failure is covered by `UVESelector.min_features` and
-a deterministic fallback; `min_features=0` remains available for raw-mask
-parity benches.
-
-The narrower sklearn parity script currently passed:
+For a focused check of the scikit-learn wrappers, use the smaller parity suite.
 
 ```bash
 bindings/python/scripts/sklearn_parity_gate.sh
 ```
-
-That script does not cover the full selector pipeline smoke, so it cannot
-replace the full Python test suite.
 
 ## Cross-binding samples
 
@@ -68,14 +56,9 @@ Small reference-parity sample:
 python benchmarks/cross_binding/orchestrator.py \
   --algorithms pls pcr --registry-cells --threads 1 \
   --libn4m-build blas-omp --n-runs 2 \
-  --canonical-pls4all-only --reference-backends registry \
-  --timeout 180 --out-csv /tmp/pls4all_audit_cross_binding.csv --force
+  --canonical-pls4all-only --reference-backends registry --live-reference-only \
+  --timeout 180 --out-csv /tmp/n4m-cross-binding.csv --force
 ```
-
-May 2026 audit result: `pls`, `pcr`, sklearn and R references were mostly
-green, but an external `ikpls` row was marked as binding-parity failure
-while still passing reference parity. The orchestrator now writes external
-binding parity as not applicable and keeps their reference parity verdict.
 
 Dual-gate unit regression:
 
@@ -84,20 +67,18 @@ PYTHONPATH=. \
 python -m pytest benchmarks/cross_binding/tests/test_orchestrator_parity.py -q
 ```
 
-Slow-method smoke:
+Live smoke for the slower selection methods:
 
 ```bash
 python benchmarks/cross_binding/orchestrator.py \
   --algorithms pcr iriv_select vissa_select bve_select pso_select \
   --registry-cells --threads 1 --libn4m-build blas-omp --n-runs 2 \
-  --only-pls4all --timeout 240 \
-  --out-csv /tmp/pls4all_audit_slow_methods.csv --force
+  --canonical-pls4all-only --reference-backends registry --live-reference-only \
+  --timeout 900 --out-csv /tmp/n4m-slow-methods.csv --force
 ```
 
-Use this only as a timing smoke. Because `--only-pls4all` omits external
-oracle rows, it relies on the stored oracle snapshots produced by a prior
-registry-reference run. If a snapshot is missing, the run fails Gate 2 with
-`reference oracle missing; run canonical reference backend`.
+Use the [scientific qualification instructions](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md)
+to provision these references and build release evidence.
 
 ## Release preflight
 
