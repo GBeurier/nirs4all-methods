@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 use std::{collections::HashSet, env, ffi::CStr, fs, os::raw::c_char, path::Path};
 
+use n4m::{roles, Context, MatrixRef};
 use nirs4all::{
     n4a::{open_n4a_bytes, N4aMemoryBudget},
     N4mRolePipeline, RolePredictions, RoleTarget,
@@ -9,6 +10,70 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 const CORE_REVISION: &str = "53f53b727e983057f137f42ca0f87d7368db5990";
+// Core's role pipeline needs a terminal learner. It is fitted on the
+// transformed calibration rows, as in the Core WASM transform route, but
+// transform() returns that learner's input, so it never reaches the spectra.
+const TRANSFORM_TERMINAL: &str = "models.regularized.ridge";
+
+enum Profile {
+    /// Full calibration fit and ordered held-out prediction.
+    Regression {
+        operator: &'static str,
+        state_retains_training_rows: bool,
+    },
+    /// Calibration fit and ordered held-out spectra on the input feature axis.
+    Transform { operator: &'static str },
+}
+
+fn profile(method: &str) -> Result<Profile, String> {
+    let regression = |operator, state_retains_training_rows| Profile::Regression {
+        operator,
+        state_retains_training_rows,
+    };
+    Ok(match method {
+        "models.pls.pls_regression" => regression("n4m.roles.PLSRegression", false),
+        "models.pls.pcr" => regression("n4m.roles.PCR", false),
+        "models.regularized.ridge" => regression("n4m.roles.Ridge", false),
+        // Locally weighted PLS predicts from its retained calibration rows, so
+        // its in-memory state replay must explicitly permit them.
+        "models.local.lw_pls" => regression("n4m.roles.LWPLS", true),
+        _ => Profile::Transform {
+            operator: match method {
+                "preprocessing.derivatives.savitzky_golay" => "n4m.roles.SavitzkyGolay",
+                "preprocessing.smoothing.gaussian" => "n4m.roles.Gaussian",
+                "preprocessing.derivatives.first_derivative" => "n4m.roles.FirstDerivative",
+                "preprocessing.derivatives.second_derivative" => "n4m.roles.SecondDerivative",
+                "preprocessing.baselines.detrend" => "n4m.roles.Detrend",
+                "preprocessing.scaling.standard_scale" => "n4m.roles.StandardScale",
+                "preprocessing.scatter.snv" => "n4m.roles.SNV",
+                "preprocessing.scaling.baseline" => "n4m.roles.BaselineCenter",
+                "preprocessing.scaling.normalize" => "n4m.roles.Normalize",
+                "preprocessing.scaling.row_l2_normalize" => "n4m.roles.RowL2Normalize",
+                _ => return Err("unsupported qualification method".into()),
+            },
+        },
+    })
+}
+
+/// Files named libn4m* that this process has mapped, read from the kernel.
+fn mapped_libn4m() -> Result<Vec<String>, String> {
+    let maps = fs::read_to_string("/proc/self/maps")
+        .map_err(|e| format!("loaded-library receipt needs /proc/self/maps: {e}"))?;
+    let mut paths: Vec<String> = maps
+        .lines()
+        .filter_map(|line| line.split_whitespace().nth(5))
+        .filter(|path| {
+            Path::new(path)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("libn4m"))
+        })
+        .map(str::to_owned)
+        .collect();
+    paths.sort();
+    paths.dedup();
+    Ok(paths)
+}
 
 fn sha(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
@@ -68,6 +133,25 @@ fn predict(
     }
 }
 
+fn transform(
+    pipeline: &N4mRolePipeline,
+    x_eval: &[f64],
+    eval_rows: usize,
+    width: usize,
+    names: &[&str],
+) -> Result<Vec<f64>, String> {
+    let ctx = Context::new().map_err(|e| e.to_string())?;
+    let x = MatrixRef::row_major(x_eval, eval_rows, width).map_err(|e| e.to_string())?;
+    let out = pipeline
+        .pipeline()
+        .transform(&ctx, x, Some(names))
+        .map_err(|e| e.to_string())?;
+    if out.rows != eval_rows || out.cols != width || !out.data.iter().all(|v| v.is_finite()) {
+        return Err("the transform must retain the held-out rows and feature axis".into());
+    }
+    Ok(out.data)
+}
+
 fn read_native_string(library: &libloading::Library, name: &[u8]) -> Result<String, String> {
     // These are the C ABI's queried string functions and return borrowed static text.
     let bytes = unsafe {
@@ -88,6 +172,11 @@ fn main() -> Result<(), String> {
         .collect::<Vec<_>>()
         .try_into()
         .map_err(|_| "usage: n4m-rust-pls-qualification SOURCE_N4A LIBN4M REVISION")?;
+    // The dynamic binding must not have mapped any libn4m before it is configured.
+    let mapped_before_configure = mapped_libn4m()?;
+    if !mapped_before_configure.is_empty() {
+        return Err("libn4m was mapped before the dynamic binding selected it".into());
+    }
     let archive = fs::read(input).map_err(|e| e.to_string())?;
     let package =
         open_n4a_bytes(&archive, N4aMemoryBudget::default()).map_err(|e| e.to_string())?;
@@ -104,15 +193,7 @@ fn main() -> Result<(), String> {
     let source_run: Value =
         serde_json::from_slice(member("run.json")?).map_err(|e| e.to_string())?;
     let method = source_run["method"].as_str().ok_or("missing method id")?;
-    // Locally weighted PLS predicts from its retained calibration rows, so
-    // its in-memory state replay must explicitly permit them.
-    let (operator, state_retains_training_rows) = match method {
-        "models.pls.pls_regression" => ("n4m.roles.PLSRegression", false),
-        "models.pls.pcr" => ("n4m.roles.PCR", false),
-        "models.regularized.ridge" => ("n4m.roles.Ridge", false),
-        "models.local.lw_pls" => ("n4m.roles.LWPLS", true),
-        _ => return Err("unsupported regression profile".into()),
-    };
+    let profile = profile(method)?;
     let build = source_run["runtime"]["build_profile"]
         .as_str()
         .ok_or("missing build profile")?;
@@ -121,9 +202,24 @@ fn main() -> Result<(), String> {
     } else {
         "variant"
     };
+    let source_steps = source_recipe["pipeline"]
+        .as_array()
+        .ok_or("missing source pipeline")?;
+    // Position of the tested step in the Python SDK qualification recipe.
+    let tested = match profile {
+        Profile::Regression { operator, .. } => {
+            (source_steps.len() > 1 && source_steps[1]["operator"] == operator).then_some(1)
+        }
+        Profile::Transform { operator } => (source_steps.len() == 2
+            && source_steps[0]["operator"] == operator
+            && source_steps[1]["operator"] == "qualification_capture_spectra")
+            .then_some(0),
+    };
+    let Some(tested) = tested else {
+        return Err("unsupported source qualification profile".into());
+    };
     if source_run["role"] != role
         || source_run["mode"] != "in-n4a"
-        || source_recipe["pipeline"][1]["operator"] != operator
         || source_recipe["compute_dtype"] != "float64"
     {
         return Err("unsupported source qualification profile".into());
@@ -150,8 +246,7 @@ fn main() -> Result<(), String> {
             .any(|&v| f64::from(v as f32) != v)
     {
         return Err(
-            "only the matched float32-storage, float64-estimator regression profile is supported"
-                .into(),
+            "only the matched float32-storage, float64-estimator profile is supported".into(),
         );
     }
     // Preserve the effective numeric targets in the qualified Python SDK profile.
@@ -161,8 +256,20 @@ fn main() -> Result<(), String> {
     let effective = json!({
         "x_train": raw_matrix(&x_fit), "y_train": raw_matrix(&y_fit), "x_eval": raw_matrix(&x_eval),
     });
-    let owner_recipe = json!({"pipeline":[{"class":format!("n4m:{method}"),
-        "params": source_recipe["pipeline"][1]["params"].clone()}]});
+    let params = source_steps[tested]["params"].clone();
+    let mut owner_steps = vec![json!({"class":format!("n4m:{method}"), "params": params})];
+    let mut recipe_steps = vec![json!({
+        "id": if tested == 0 { "transform" } else { "learner" },
+        "operator": format!("n4m:{method}"), "params": params,
+    })];
+    if let Profile::Transform { .. } = profile {
+        // Same terminal learner and parameters as the Core WASM transform route.
+        let terminal = json!({"alpha":0.125,"center_x":true,"center_y":true,"scale_x":false});
+        owner_steps.push(json!({"class":format!("n4m:{TRANSFORM_TERMINAL}"),"params":terminal}));
+        recipe_steps.push(json!({"id":"terminal",
+            "operator":format!("n4m:{TRANSFORM_TERMINAL}"),"params":terminal}));
+    }
+    let owner_recipe = json!({ "pipeline": owner_steps });
     let path = Path::new(&library_path)
         .canonicalize()
         .map_err(|e| e.to_string())?;
@@ -186,40 +293,97 @@ fn main() -> Result<(), String> {
             cols: targets,
         },
     )?;
-    let predicted = predict(&fitted, &x_eval, eval_ids.len(), targets, &names)?;
-    let fitted_state = fitted.to_json(state_retains_training_rows)?;
-    let restored = N4mRolePipeline::from_json(&fitted_state)?;
-    if predict(&restored, &x_eval, eval_ids.len(), targets, &names)? != predicted {
-        return Err("Core restored state changed the ordered prediction".into());
+    let rows = eval_ids.len();
+    let (retains_rows, output) = match profile {
+        Profile::Regression {
+            state_retains_training_rows,
+            ..
+        } => {
+            let predicted = predict(&fitted, &x_eval, rows, targets, &names)?;
+            let restored =
+                N4mRolePipeline::from_json(&fitted.to_json(state_retains_training_rows)?)?;
+            if predict(&restored, &x_eval, rows, targets, &names)? != predicted {
+                return Err("Core restored state changed the ordered prediction".into());
+            }
+            let values: Vec<_> = predicted
+                .chunks_exact(targets)
+                .map(<[f64]>::to_vec)
+                .collect();
+            (
+                state_retains_training_rows,
+                json!({"name":"prediction","sample_ids":eval_ids,"values":values}),
+            )
+        }
+        Profile::Transform { .. } => {
+            let steps = fitted.pipeline().steps().map_err(|e| e.to_string())?;
+            let aligned = |step: &roles::RoleStepInfo| {
+                step.role == roles::ROLE_TRANSFORMER
+                    && step.n_features_in == width
+                    && step.n_features_out == width
+            };
+            if steps.len() != 2 || !aligned(&steps[0]) || steps[1].role != roles::ROLE_REGRESSOR {
+                return Err("the same-axis profile requires one column-aligned transformer".into());
+            }
+            let axis = eval["axis"].as_array().ok_or("missing evaluation axis")?;
+            if axis.len() != width || fit["axis"] != eval["axis"] || !eval["axis_unit"].is_string()
+            {
+                return Err("fit and evaluation spectra must share one feature axis".into());
+            }
+            let spectra = transform(&fitted, &x_eval, rows, width, &names)?;
+            let restored = N4mRolePipeline::from_json(&fitted.to_json(false)?)?;
+            if transform(&restored, &x_eval, rows, width, &names)? != spectra {
+                return Err("Core restored state changed the ordered spectra".into());
+            }
+            let values: Vec<_> = spectra.chunks_exact(width).map(<[f64]>::to_vec).collect();
+            (
+                false,
+                json!({"name":"spectra","sample_ids":eval_ids,"axis":eval["axis"],
+                    "axis_unit":eval["axis_unit"],"shape":[rows,width],"values":values}),
+            )
+        }
+    };
+    let fitted_state = fitted.to_json(retains_rows)?;
+    let (execution_api, scope) = match profile {
+        Profile::Regression { .. } => (
+            "nirs4all::N4mRolePipeline::fit_recipe/predict",
+            "full calibration fit and ordered held-out prediction",
+        ),
+        Profile::Transform { .. } => (
+            "nirs4all::N4mRolePipeline::fit_recipe/pipeline().transform",
+            "calibration fit and ordered held-out spectra",
+        ),
+    };
+    // Kernel receipt: exactly the requested file is the process's libn4m.
+    let mapped_after_run = mapped_libn4m()?;
+    if mapped_after_run != [path.to_string_lossy()] {
+        return Err("the process mapped a libn4m other than the requested file".into());
     }
-    let values: Vec<_> = predicted
-        .chunks_exact(targets)
-        .map(<[f64]>::to_vec)
-        .collect();
     let raw = json!({
         "id": format!("rust-core-dynamic-{build}"),
         "role": role,
         "mode": "in-n4a",
         "recipe": { "language":"Rust", "engine":"nirs4all-core-role-pipeline",
-            "compute_dtype":"float64",
-            "pipeline":[{"id":"learner","operator":format!("n4m:{method}"),"params":owner_recipe["pipeline"][0]["params"]}] },
+            "compute_dtype":"float64", "pipeline": recipe_steps },
         "runtime": {
-            "execution_api": "nirs4all::N4mRolePipeline::fit_recipe/predict",
+            "execution_api": execution_api,
             "core_archive_api": "nirs4all::n4a::open_n4a_bytes",
             "core_version": "0.5.0", "core_revision": CORE_REVISION,
             "methods_crate_version":"0.4.2",
+            "methods_binding_linkage":"dynamic",
+            "loaded_libn4m":{"source":"/proc/self/maps",
+                "before_configure":mapped_before_configure,"after_run":mapped_after_run},
             "methods_runtime_abi": n4m::runtime_abi_version().map_err(|e| e.to_string())?,
             "library_revision":revision, "native_library_sha256":library_sha, "build_profile":build,
-            "fitted_state_training_rows_exported_in_memory": state_retains_training_rows,
+            "fitted_state_training_rows_exported_in_memory": retains_rows,
             "native_version":read_native_string(&library,b"n4m_get_version_string")?,
             "build_info":read_native_string(&library,b"n4m_get_build_info")?,
             "input_archive_sha256":sha(&archive), "dataset_sha256":sha(dataset_raw),
             "effective_input_raw_f64le_sha256":effective,
-            "effective_input_shapes":{"x_train":[fit_ids.len(),width],"y_train":[fit_ids.len(),targets],"x_eval":[eval_ids.len(),width]},
+            "effective_input_shapes":{"x_train":[fit_ids.len(),width],"y_train":[fit_ids.len(),targets],"x_eval":[rows,width]},
             "fitted_envelope_sha256":sha(fitted_state.as_bytes()), "fitted_state_replay_exact":true,
-            "scope":"full calibration fit and ordered held-out prediction",
+            "scope":scope,
         },
-        "outputs":[{"name":"prediction","sample_ids":eval_ids,"values":values}],
+        "outputs":[output],
     });
     println!("{raw}");
     Ok(())

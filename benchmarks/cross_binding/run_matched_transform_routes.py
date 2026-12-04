@@ -90,8 +90,10 @@ OMISSIONS = [
     },
     {
         "route": "Rust Core N4mRolePipeline",
-        "status": "unsupported_route",
-        "reason": "The archive-backed Rust runner is limited to the PLS fit and prediction.",
+        "status": "separate_runner",
+        "reason": "rust_pls_qualification/collect_rust_transforms.py measures the "
+        "dynamic Rust Core route on this runner's portable Python SDK archives; "
+        "published Core crates cannot use the linked Methods binding.",
     },
     {
         "route": "cuda-on build",

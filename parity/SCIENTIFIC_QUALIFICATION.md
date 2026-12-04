@@ -404,11 +404,18 @@ python -m benchmarks.cross_binding.run_matched_transform_routes \
 ```
 
 `summary.json` records the host, libraries, probes, packages, counts, maximum
-errors and replay receipts. It also lists the omissions. The R SDK, Octave
-MEX and Rust Core routes have no transform adapter. CUDA builds are not
-covered by the CPU evidence. No matching reference exists for `ddof=1` or
-for detrending above linear order. The runner does not trace accelerator
-dispatch in variant builds.
+errors and replay receipts. It also lists the omissions. The R SDK and Octave
+MEX routes have no transform adapter. CUDA builds are not covered by the CPU
+evidence. No matching reference exists for `ddof=1` or for detrending above
+linear order. The runner does not trace accelerator dispatch in variant builds.
+
+The [Rust Core probe](../benchmarks/cross_binding/rust_pls_qualification/README.md#matched-spectral-transforms)
+runs every case in a Core `N4mRolePipeline` through the dynamic binding. It
+reopens each portable Python SDK archive. Its spectra must equal the portable
+C++ operand exactly, because the library bytes are the same. They must match
+the live function within `rtol=1e-10, atol=1e-11`. Rounded to binary32, they
+must equal the portable Python SDK spectra. Published Core crates cannot use
+the linked Methods binding, so that Core route is unsupported.
 
 ### SDK release matrix
 
