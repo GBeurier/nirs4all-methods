@@ -50,7 +50,11 @@ def replay(args):
     members, records, inputs = plan(args, builds[PORTABLE]["metadata"]["library_sha256"])
     args.out.mkdir(parents=True, exist_ok=False)
     with TemporaryDirectory(prefix="workers-", dir=args.out) as folder:
-        results = {preset: run_worker(Path(folder), preset, build, inputs, args) for preset, build in builds.items()}
+        results = {preset: run_worker(Path(folder), preset, build, inputs, args, record_case_errors=True)
+                   for preset, build in builds.items()}
+    for data in results.values():
+        if len(data["results"]) != len(members):
+            raise ValueError("An SDK worker returned an incomplete case list")
     by_method = defaultdict(list)
     counts = defaultdict(Counter)
     failures = []
@@ -58,8 +62,10 @@ def replay(args):
         label = f"{item['id']}-cpu-build-replay"
         baseline = results[PORTABLE]["results"][position]
         (expected,) = source["result"]["outputs"]
-        if baseline["output"] != expected:
-            raise ValueError(f"{method}/{item['id']}: portable Python SDK replay differs from the archived result")
+        if baseline.get("output") != expected:
+            failures.append({"method": method, "scenario": item["id"], "build": PORTABLE,
+                             "error": baseline.get("error", "Portable SDK replay differs from the archived result")})
+            continue
         runs, comparisons = [], []
         for preset, data in results.items():
             runtime = data["runtime"]
@@ -68,12 +74,24 @@ def replay(args):
             if preset == PORTABLE:
                 continue
             measured = data["results"][position]
+            if error := measured.get("error"):
+                counts[preset]["execution_error"] += 1
+                failures.append({"method": method, "scenario": item["id"], "build": preset, "error": error})
+                continue
             if measured["inputs"] != baseline["inputs"]:
-                raise ValueError(f"{method}/{item['id']}: {preset} received different estimator inputs")
+                counts[preset]["input_mismatch"] += 1
+                failures.append({"method": method, "scenario": item["id"], "build": preset,
+                                 "error": "Build received different estimator inputs"})
+                continue
             run = f"python-transform-{preset}"
             outputs = [measured["output"]]
-            check = edge({run: {"outputs": outputs}, RECORDED_BUILD: source["result"]}, run, RECORDED_BUILD,
-                         "sdk_build_replay_vs_portable", BUILD_TOLERANCE)
+            try:
+                check = edge({run: {"outputs": outputs}, RECORDED_BUILD: source["result"]}, run, RECORDED_BUILD,
+                             "sdk_build_replay_vs_portable", BUILD_TOLERANCE)
+            except ValueError as error:
+                counts[preset]["output_mismatch"] += 1
+                failures.append({"method": method, "scenario": item["id"], "build": preset, "error": str(error)})
+                continue
             counts[preset][check["status"]] += 1
             if check["status"] != "pass":
                 failures.append({"method": method, "scenario": item["id"], "build": preset, "comparison": check})
@@ -82,10 +100,12 @@ def replay(args):
                          "runtime": {**runtime, "build_profile": preset, "dataset_sha256": source["datasetSha256"],
                                      "input_archive_sha256": source["sha256"], "input_trace": measured["inputs"],
                                      "engine_receipt": measured["route"]}})
-        by_method[method].append({"id": label, "inputs": design["inputs"], "runs": runs, "comparisons": comparisons})
+        if runs:
+            by_method[method].append({"id": label, "inputs": design["inputs"], "runs": runs, "comparisons": comparisons})
     for method, cases in by_method.items():
         collect({"method_id": method, "cases": cases}, "transform", args.out / method, args.core_sdk, args.node)
-    summary = {"compared_cases": len(members), "methods": len(by_method), "builds": dict(counts), "failures": failures}
+    summary = {"selected_cases": len(members), "compared_cases": sum(len(cases) for cases in by_method.values()),
+               "methods": len(by_method), "builds": dict(counts), "failures": failures}
     write_json(args.out / "summary.json", summary)
     print(json.dumps({key: value for key, value in summary.items() if key != "failures"}, indent=2))
     return 1 if failures else 0

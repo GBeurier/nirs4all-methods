@@ -982,6 +982,14 @@ def transform_estimator(symbol: str, params: dict):
 def sdk_transform(
     scenario: str, inputs: dict, recipe: dict
 ) -> tuple[dict, dict, float]:
+    if "controller" in recipe["pipeline"][0]:
+        # Paired-domain, external-parameter, axis-conversion and encoding
+        # archives carry their SDK controller; replay them through its owner.
+        from benchmarks.cross_binding.run_domain_transform_qualification import (
+            sdk_run,
+        )
+
+        return sdk_run(scenario, inputs, recipe)
     dataset = SpectroDataset(scenario)
     for partition, role in (("train", "fit"), ("test", "evaluate")):
         block = inputs[role]

@@ -338,11 +338,16 @@ def worker(job: Path) -> None:
         else:
             scenario, inputs, recipe = item["scenario"], item["inputs"], item["recipe"]
         Float64Transformer.input_digests = []
-        output, route, elapsed = sdk_transform(scenario, inputs, recipe)
-        observed, Float64Transformer.input_digests = (
-            Float64Transformer.input_digests,
-            None,
-        )
+        try:
+            output, route, elapsed = sdk_transform(scenario, inputs, recipe)
+            observed = Float64Transformer.input_digests
+        except (KeyError, TypeError, ValueError, RuntimeError) as error:
+            if not plan.get("record_case_errors"):
+                raise
+            results.append({"error": f"{type(error).__name__}: {error}"})
+            continue
+        finally:
+            Float64Transformer.input_digests = None
         result = {
             "output": output,
             "route": route,
@@ -362,7 +367,7 @@ def worker(job: Path) -> None:
     )
 
 
-def run_worker(work: Path, label: str, build: dict, items: list[dict], args) -> dict:
+def run_worker(work: Path, label: str, build: dict, items: list[dict], args, *, record_case_errors=False) -> dict:
     job = work / f"{label}.json"
     write_json(
         job,
@@ -371,6 +376,7 @@ def run_worker(work: Path, label: str, build: dict, items: list[dict], args) -> 
             "core_sdk": str(args.core_sdk),
             "node": args.node,
             "items": items,
+            "record_case_errors": record_case_errors,
         },
     )
     env = {**build["env"], "N4M_LIB_PATH": str(build["library_path"])}
