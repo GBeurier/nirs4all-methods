@@ -277,6 +277,13 @@ compares SciPy Pearson correlation and the latter compares scikit-learn
 VarianceThreshold. These profiles exercise constant and low-variance bands
 under two thresholds and verify the full held-out projection.
 
+For the deterministic selectors, `run_selection_pipeline_qualification`
+compares a matched pipeline cohort across hosts. The independent R selection
+policy runs in the R SDK. The same n4m role recipe runs in the R SDK, in
+DAG-ML through the Octave MEX, and in the Core JavaScript SDK on WASM. See
+[SDK pipeline qualification](../../parity/SCIENTIFIC_QUALIFICATION.md#sdk-pipeline-qualification)
+for the command, scope and comparisons.
+
 ## Calibration sample exclusion in the Python SDK
 
 Run `benchmarks.cross_binding.run_filter_qualification` with the same

@@ -226,6 +226,60 @@ measures the DAG callback route that executes the Octave MEX. The Core Octave
 facade's `n4aProduce` calls the native Core CLI and has a separate execution
 profile.
 
+The matched feature-selection cohort fits `selector -> SIMPLS PLS` pipelines
+from one materialized calibration partition and evaluates one held-out
+partition. It covers the 17 deterministic registry selector profiles on two
+correlated designs and one smooth wide design, 51 cases in total. Each
+selector uses two components. Cross-validated selectors use three contiguous
+calibration folds. Four pipelines run per case:
+
+- `r-reference`: the R SDK runs the independent registry selection policy,
+  written with base R and `pls`, then `pls::plsr` with SIMPLS. The R SDK
+  has no step hook for an external selector, so one `nirs4all_controller`
+  holds both steps. The archived recipe stores the R source and its SHA-256.
+- `r-methods`: `nirs4all_fit_role_recipe` fits the portable role recipe
+  `n4m:<selector> -> n4m:models.pls.pls_regression`.
+- `octave-dag-mex`: DAG-ML 0.7.1 drives a calibration-only REFIT of the same
+  recipe through the Octave `n4m.RolePipeline` MEX. A fresh, target-free
+  worker hydrates the exported states and predicts the reversed held-out rows.
+  The Python binding imports the exported selector state to read its indices.
+- `core-wasm`: the Core JavaScript SDK fits the recipe with
+  `N4mRolePipeline.fit` on the Methods WASM binding, then transforms and
+  predicts the held-out rows.
+
+The runner compares every pair of pipelines. The comparison covers the
+ascending projected column IDs, feature names and masks, the fitted selection
+order and the held-out predictions at absolute tolerance `1e-8`. It requires
+byte-identical N4ME selector states across the Methods pipelines. Each
+projected held-out value must equal its selected input column exactly. Core
+seals each pipeline in a results-only archive. A fresh R process refits each
+archived R recipe and must reproduce its outputs exactly. The Methods selector
+state keeps its native rank or pick order, and transform projects columns in
+ascending order. The comparison records both orders.
+
+`selection.variable_select` with `rank_method = "vip"` computes VIP from the
+weights stored by its SIMPLS fit, which are the projection weights R. The
+registry reference ranks VIP from the `pls::kernelpls.fit` loading weights W.
+The two definitions give the same top five on the correlated designs. On the
+smooth wide design they disagree on the fifth feature, so that case fails
+against the reference. Tolerances are not widened for it.
+
+```sh
+PYTHONPATH="$DAG_PYTHON:$PWD/bindings/python/src:$PWD" N4M_LIB_PATH="$METHODS_SO_2" \
+python -m benchmarks.cross_binding.run_selection_pipeline_qualification \
+  --r-sdk-source "$R_SDK_SOURCE" --r-sdk-revision "$R_SDK_BASE_REVISION" \
+  --rscript "$RSCRIPT" --dag-source "$DAG_071_SOURCE" --octave "$OCTAVE" \
+  --methods-octave "$N4M_OCTAVE_ROOT" --native-library "$METHODS_SO_2" \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --methods-sdk "$N4M_WASM_MODULE" \
+  --node "$NODE" --out /tmp/qualification-selection
+```
+
+Use `--profile` and `--design` to run a subset. The environment is the same
+as for the Octave MEX profile above. The R SDK must provide
+`nirs4all_fit_role_recipe`. The output holds one directory per catalog
+method with four archives per case, a `comparison-index.json`, and the
+cohort-wide `campaign.json` and `comparisons.json`.
+
 Collect the results with Node.js and the Core SDK module for the selected
 test cohort. Core verifies the archived members on read-back. The index
 includes both execution modes and links the SDK results to their archives. Supply

@@ -134,7 +134,7 @@ def relation_set(sample_ids, *, labeled):
     }
 
 
-def phase_inputs(fit, evaluate, operator, rank, label):
+def phase_inputs(fit, evaluate, operator, rank, label, node=NODE):
     """Bind the host's dense materialized table to one DAG model and an external cohort."""
     table = "tabular_numeric"
     plan = {
@@ -203,7 +203,7 @@ def phase_inputs(fit, evaluate, operator, rank, label):
         },
         "data_bindings": [
             {
-                "node_id": NODE,
+                "node_id": node,
                 "input_name": "x",
                 "request_id": plan["id"],
                 "schema_fingerprint": envelope["schema_fingerprint"],
@@ -227,7 +227,7 @@ def phase_inputs(fit, evaluate, operator, rank, label):
         "steps": [
             {
                 "kind": "model",
-                "id": NODE,
+                "id": node,
                 "operator": operator,
                 "params": {"n_components": rank},
             }
@@ -283,7 +283,9 @@ def owner_adapter(source):
     return adapter
 
 
-def prepared_worker(adapter, args, work, stage, partition, operator, targets):
+def prepared_worker(
+    adapter, args, work, stage, partition, operator, targets, node=NODE
+):
     sources = {
         SOURCE: {
             "sample_ids": partition["sample_ids"],
@@ -292,7 +294,7 @@ def prepared_worker(adapter, args, work, stage, partition, operator, targets):
         }
     }
     prepared = adapter.prepare_octave(
-        args.octave, work, stage, sources, {NODE: operator}, targets
+        args.octave, work, stage, sources, {node: operator}, targets
     )
     wrapper = Path(prepared["workdir"]) / "run-frozen-worker"
     wrapper.write_text(
@@ -325,19 +327,34 @@ def attest_worker(worker, args):
     }
 
 
-def run_dag_octave(args, adapter, reference, steps, rank, label, work):
-    fit, evaluate = (reference["dataset"][part] for part in ("fit", "evaluate"))
+def run_dag_octave(args, adapter, dataset, steps, rank, label, work, node=NODE):
+    """Fit one RolePipeline by DAG REFIT, then replay it in a fresh target-free worker.
+
+    Returns the held-out predictions in evaluation order, the route runtime, the
+    DAG recipe and the exported REFIT artifact payload (the Methods states).
+    """
+    fit, evaluate = (dataset[part] for part in ("fit", "evaluate"))
     operator = {"type": "N4mRolePipeline", "steps": steps}
     dsl, training_envelope, predict_envelope = phase_inputs(
-        fit, evaluate, operator, rank, label
+        fit, evaluate, operator, rank, label, node
     )
     targets = {
         "sample_ids": fit["sample_ids"],
         "values": [[target] for target in fit["y"]],
     }
-    capture = prepared_worker(adapter, args, work, "capture", fit, operator, targets)
+    capture = prepared_worker(
+        adapter, args, work, "capture", fit, operator, targets, node
+    )
+    exported = []
     with adapter.OctaveWorker(capture) as worker:
         fit_runtime = attest_worker(worker, args)
+
+        def export_callback(message):
+            result = worker.artifact(message)
+            if message["operation"] == "export":
+                exported.append(bytes(result))
+            return result
+
         result = json.loads(
             dag_ml.execute_phase_in_process(
                 dsl,
@@ -347,7 +364,7 @@ def run_dag_octave(args, adapter, reference, steps, rank, label, work):
                 "REFIT",
                 training_sample_ids=fit["sample_ids"],
                 package_id=f"package:octave-mex-{label}",
-                artifact_callback=worker.artifact,
+                artifact_callback=export_callback,
             )
         )
         package = result["initial_full_refit_package"]
@@ -355,7 +372,7 @@ def run_dag_octave(args, adapter, reference, steps, rank, label, work):
 
     (artifact,) = package["artifacts"]
     (output,) = package["outputs"]
-    if artifact["load_mode"] != "native_portable":
+    if artifact["load_mode"] != "native_portable" or len(exported) != 1:
         raise ValueError("Expected a Methods-owned portable fitted artifact from REFIT")
 
     # Reverse the physical rows in the host lookup to exercise DAG identity alignment.
@@ -365,7 +382,7 @@ def run_dag_octave(args, adapter, reference, steps, rank, label, work):
         "sample_ids": evaluate["sample_ids"][::-1],
     }
     predict = prepared_worker(
-        adapter, args, work, "replay", reversed_query, operator, None
+        adapter, args, work, "replay", reversed_query, operator, None, node
     )
     with adapter.OctaveWorker(predict) as worker:
         predict_runtime = attest_worker(worker, args)
@@ -419,7 +436,7 @@ def run_dag_octave(args, adapter, reference, steps, rank, label, work):
         "fit_sample_ids": fit_ids[0],
         "replay_sample_ids": ids,
     }
-    return values, runtime, dsl
+    return values, runtime, dsl, exported[0]
 
 
 def qualify_case(args, adapter, env, runtime_sha, reference_path, binding_path):
@@ -464,10 +481,10 @@ def qualify_case(args, adapter, env, runtime_sha, reference_path, binding_path):
             )
     learner = "snv-pls" if method == SIMPLS else "snv-pcr"
     with TemporaryDirectory(prefix="dag-octave-qualification-", dir=args.out) as temp:
-        values, runtime, dsl = run_dag_octave(
+        values, runtime, dsl, _ = run_dag_octave(
             args,
             adapter,
-            reference,
+            reference["dataset"],
             steps,
             r_model_params["n_components"],
             learner,
