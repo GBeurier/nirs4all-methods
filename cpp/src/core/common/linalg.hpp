@@ -73,11 +73,7 @@ inline void gemv(Trans_t trans,
     if (rows == 0 || cols == 0) {
         return;
     }
-#if defined(N4M_USE_CUDA)
-    n4m::cuda_dispatch::gemv(
-        (trans == Trans_No) ? 0 : 1,
-        rows, cols, alpha, A, x, beta, y);
-#elif defined(N4M_USE_BLAS)
+#if defined(N4M_USE_BLAS) && !defined(N4M_USE_CUDA)
     cblas_dgemv(CblasRowMajor, trans,
                 static_cast<int>(rows), static_cast<int>(cols),
                 alpha,
@@ -86,6 +82,18 @@ inline void gemv(Trans_t trans,
                 beta,
                 y, 1);
 #else
+#  if defined(N4M_USE_CUDA)
+    // These are host buffers. For at most 4 KiB of matrix data the scalar
+    // reduction avoids allocations and round trips and keeps the reference
+    // accumulation order for small, cancellation-sensitive fit steps.
+    constexpr std::size_t kMaxHostGemvElements = 512;
+    if (rows > kMaxHostGemvElements / cols) {
+        n4m::cuda_dispatch::gemv(
+            (trans == Trans_No) ? 0 : 1,
+            rows, cols, alpha, A, x, beta, y);
+        return;
+    }
+#  endif
     if (trans == Trans_Yes) {
         if (beta == 0.0) {
             for (std::size_t col = 0; col < cols; ++col) {

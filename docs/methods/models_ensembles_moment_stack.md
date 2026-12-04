@@ -50,7 +50,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/e
 
 ## Catalog note
 
-Python-backed train-only OOF linear stack over native moment-compatible Ridge, PLS sweep, PCR, continuum, ECR and CPPLS heads. Base predictions are fit on training folds only; the final reusable estimator fits the same base heads on all rows and applies a small Ridge meta-model over base predictions. This is a moment-model composition, not a nonlinear feature lift and not a fused CUDA grinder.
+Train-only out-of-fold linear stack over native moment-compatible Ridge, PLS sweep, PCR, continuum, ECR and CPPLS heads. The final reusable estimator refits the same heads on all training rows and applies a Ridge meta-model to their predictions. The Python estimator and portable DAG-ML profiles expose different execution entry points.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_moment_stack_timing.py`
 

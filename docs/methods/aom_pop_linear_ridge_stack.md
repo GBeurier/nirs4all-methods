@@ -53,7 +53,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_
 
 ## Catalog note
 
-Python orchestration over native Ridge sweep and compression: nested-CV base tuning, OOF Ridge meta-head, deployment-only affine export. Distinct from the simplex blender.
+Nested-CV base tuning, an out-of-fold Ridge meta-head and deployment-only affine export over native Ridge sweep and compression. The Python estimator and portable DAG-ML stack profiles expose different execution entry points.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_calibration_contract.py`
 

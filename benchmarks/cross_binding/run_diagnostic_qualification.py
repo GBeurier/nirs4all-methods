@@ -66,7 +66,6 @@ ROLES = {
     "mixed": {"fit": ("X", "Y")},
     supplements.AOM_SCORES: {"fit": ("X", "Y")},
     supplements.COX: {"fit": ("X", "Y"), "evaluate": ("evaluate_X", None)},
-    supplements.SWEEP: {"fit": ("X", "Y")},
 }
 
 
@@ -87,18 +86,24 @@ def decode_tensor(field: dict) -> np.ndarray:
     return np.asarray(field["values"], dtype=field["dtype"]).reshape(field["shape"])
 
 
-def primary_roles(entry: str) -> dict:
+def is_cuda_sweep(entry: str, label: str) -> bool:
+    return entry == supplements.SWEEP and (entry, label) in supplements.cuda_sweep_profiles()
+
+
+def primary_roles(entry: str, label: str) -> dict:
+    if is_cuda_sweep(entry, label):
+        return {"fit": ("X", "Y")}
     return ROLES.get(entry, {"fit": ("X", None)})
 
 
-def archived_inputs(label: str, entry: str, inputs: dict) -> dict:
-    roles = primary_roles(entry)
+def archived_inputs(identifier: str, entry: str, label: str, inputs: dict) -> dict:
+    roles = primary_roles(entry, label)
     primary = {key for names in roles.values() for key in names if key is not None}
     return {
         **{
             role: {
                 "sample_ids": [
-                    f"{label}-{role}-{i + 1}" for i in range(len(inputs[x_name]))
+                    f"{identifier}-{role}-{i + 1}" for i in range(len(inputs[x_name]))
                 ],
                 "x": tensor(inputs[x_name], input_data=True),
                 **({"y": tensor(inputs[y_name], input_data=True)} if y_name else {}),
@@ -337,7 +342,7 @@ class DiagnosticController(OperatorController):
         entry, label = node["entry"], node["label"]
         params = archive_parameters(node["parameters"], decode=True)
         arrays = {key: decode_tensor(value) for key, value in auxiliary.items()}
-        for role, (x_name, y_name) in primary_roles(entry).items():
+        for role, (x_name, y_name) in primary_roles(entry, label).items():
             partition = "train" if role == "fit" else "test"
             selector = context.with_partition(partition).selector
             expected = contract[role]
@@ -378,7 +383,7 @@ class DiagnosticController(OperatorController):
                 extra["field_sample_ids"] = {
                     "linear_risk": contract["evaluate"]["sample_ids"]
                 }
-            elif entry == supplements.SWEEP:
+            elif is_cuda_sweep(entry, label):
                 group = supplements
                 profile = supplements.cuda_sweep_profiles()[entry, label]
             else:
@@ -426,7 +431,7 @@ def sdk_run(inputs: dict, recipe: dict) -> tuple[dict, dict, float]:
         raise ValueError("Unsupported diagnostic SDK recipe")
     entry = node["entry"]
     dataset = SpectroDataset(f"{entry}-{node['label']}")
-    roles = primary_roles(entry)
+    roles = primary_roles(entry, node["label"])
     for role in roles:
         block = inputs[role]
         raw = decode_tensor(block["x"])
@@ -589,7 +594,7 @@ def collect_all(
         reference_versions,
     ) in suite_cases(suite, selected):
         identifier = f"{entry.rsplit('.', 1)[-1]}-{label}"
-        inputs = archived_inputs(identifier, entry, arrays)
+        inputs = archived_inputs(identifier, entry, label, arrays)
         runs = []
         for route in routes(label, entry, params, reference):
             output, engine, elapsed = sdk_run(inputs, route["recipe"])

@@ -29,7 +29,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iomanip>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -722,10 +724,14 @@ void expect_analytic(const std::string& where, const char* name, const std::vect
     const double largest = max_abs(want.data(), want.size());
     for (std::size_t i = 0; i < want.size(); ++i) {
         const double scale = want[i] != 0.0 ? std::fabs(want[i]) : largest;
-        if (!(std::fabs(got[i] - want[i]) <= kAnalyticTol * scale))
-            throw std::runtime_error(where + ": " + name + "[" + std::to_string(i) +
-                                     "] = " + std::to_string(got[i]) + ", expected " +
-                                     std::to_string(want[i]));
+        if (!(std::fabs(got[i] - want[i]) <= kAnalyticTol * scale)) {
+            std::ostringstream error;
+            error << std::setprecision(std::numeric_limits<double>::max_digits10)
+                  << where << ": " << name << '[' << i << "] = " << got[i]
+                  << ", expected " << want[i] << " (absolute tolerance " << kAnalyticTol * scale
+                  << ')';
+            throw std::runtime_error(error.str());
+        }
     }
 }
 

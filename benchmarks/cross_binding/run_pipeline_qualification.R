@@ -12,8 +12,8 @@ native_path <- Sys.getenv("N4M_QUALIFICATION_R_NATIVE_LIBRARY")
 provenance <- list()
 if (nzchar(native_path)) {
   loadNamespace("n4m")
-  mapped <- unique(sub("^[^/]*", "", grep("/libn4m.so.2$", readLines("/proc/self/maps"),
-                                          value = TRUE)))
+  entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
+  mapped <- unique(normalizePath(sub("^[^/]*", "", entries), mustWork = TRUE))
   if (!identical(mapped, normalizePath(native_path, mustWork = TRUE))) {
     stop("The R binding did not load exactly the requested Methods library.", call. = FALSE)
   }

@@ -513,9 +513,13 @@ template <bool LegacyDirection = false>
     std::vector<double> P_load(p * a, 0.0);
     std::vector<double> Q_load(q * a, 0.0);
     std::vector<double> B(a, 0.0);
+    bool use_legacy_direction = q == 1;
+    if constexpr (LegacyDirection) {
+        use_legacy_direction = true;
+    }
     for (std::size_t comp = 0; comp < a; ++comp) {
         std::vector<double> w(p, 0.0);
-        if (LegacyDirection || q == 1) {
+        if (use_legacy_direction) {
             // Keep the historical profiles and the single-target operation order.
             std::size_t best_col = 0;
             double best_col_norm = -1.0;

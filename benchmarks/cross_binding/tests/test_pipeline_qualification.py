@@ -69,6 +69,41 @@ def test_diagnostic_fields_reject_lossy_discrete_values():
         diagnostic_fields(output)
 
 
+def test_cpu_and_cuda_sweep_keep_their_declared_input_roles():
+    pytest.importorskip("n4m")
+    pytest.importorskip("nirs4all")
+    from benchmarks.cross_binding import run_diagnostic_qualification as diagnostic
+
+    cpu = list(diagnostic.suite_cases("extended", {"utilities.sweep"}))
+    cuda = list(diagnostic.suite_cases("cuda-sweep", {"utilities.sweep"}))
+    assert {row[0] for row in cpu} == {"four-fold-grid", "single-score-only"}
+    assert len(cuda) == 5
+    for label, entry, _method, inputs, *_ in cpu:
+        assert not diagnostic.is_cuda_sweep(entry, label)
+        assert "y" not in diagnostic.archived_inputs(label, entry, label, inputs)["fit"]
+    for label, entry, _method, inputs, *_ in cuda:
+        assert diagnostic.is_cuda_sweep(entry, label)
+        assert "y" in diagnostic.archived_inputs(label, entry, label, inputs)["fit"]
+
+
+def test_r_catalog_uses_the_archived_scenario_id():
+    from benchmarks.cross_binding.run_r_prediction_qualification import prediction_preview
+
+    method = "models.pls.pcr"
+    preview = prediction_preview(method, [{
+        "id": "tall-normal",
+        "runs": [
+            {"id": "r-reference", "role": "reference", "mode": "in-n4a", "metrics": {"rmse": 0.125}},
+            {"id": "r-methods", "role": "methods", "mode": "in-n4a", "metrics": {"rmse": 0.125}},
+        ],
+        "comparisons": [{"id": "in-n4a", "max_absolute_difference": 0.0, "passed": True}],
+    }])
+    case, = preview["cases"]
+    assert case["id"] == "r-tall-normal"
+    assert case["archiveScenario"] == "tall-normal"
+    assert case["native"] == f"{method}/tall-normal/r-methods.n4a"
+
+
 def test_staged_stack_claim_must_match_archived_score_and_delta(tmp_path, monkeypatch):
     case = {"id": "single", "kind": "stack", "comparison": {"status": "pass", "value": 0.0}}
     native = {"score": {"value": 0.125}, "referenceDelta": {"value": 0.0}, "referenceCheck": "pass"}

@@ -15,6 +15,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iomanip>
+#include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -575,8 +578,13 @@ void test_selectivity_ratio_scale_invariance() {
     fit(f, N4M_ALGO_PLS_REGRESSION, N4M_SOLVER_NIPALS, x, 2, y, 1, 1);
     std::vector<double> sr;
     N4M_TEST_REQUIRE(variable_scores(f, x, 2, 2, sr) == N4M_OK);
-    if (!(sr.size() == 2 && std::isinf(sr[0]) && sr[0] > 0.0 && sr[1] == 0.0))
-        throw std::runtime_error("SR X = [a, 0]: expected (+inf, 0)");
+    N4M_TEST_REQUIRE(sr.size() == 2);
+    if (!(std::isinf(sr[0]) && sr[0] > 0.0 && sr[1] == 0.0)) {
+        std::ostringstream error;
+        error << std::setprecision(std::numeric_limits<double>::max_digits10)
+              << "SR X = [a, 0]: got (" << sr[0] << ", " << sr[1] << "), expected (+inf, 0)";
+        throw std::runtime_error(error.str());
+    }
 }
 
 // DModX against a reference whose residual vanishes. Fit on X_ref = 2^e [a, 0],

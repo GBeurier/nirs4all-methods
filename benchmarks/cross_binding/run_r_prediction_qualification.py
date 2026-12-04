@@ -27,6 +27,40 @@ SCENARIOS = (
 )
 
 
+def prediction_preview(method, cases):
+    """Project the freshly compared R runs into the shared SDK catalog input."""
+    scenarios, paths = [], []
+    for case in cases:
+        identifier = case["id"]
+        label = f"r-{identifier}"
+        sdk_runs = {row["role"]: row for row in case["runs"] if row["mode"] == "in-n4a"}
+        methods, reference = sdk_runs["methods"], sdk_runs["reference"]
+        (check,) = (row for row in case["comparisons"] if row["id"] == "in-n4a")
+        difference = check["max_absolute_difference"]
+        status = "pass" if check["passed"] else "fail"
+        scenarios.append({
+            "id": label, "label": label, "comparisonProtocol": "r-sdk-prediction-v1",
+            "basisNote": "Both R SDK recipes fit the same calibration rows after shared SNV and predict the same held-out rows.",
+            "native": {
+                "referenceCheck": status,
+                "referenceDelta": {"metric": "Maximum absolute error", "value": difference, "tolerance": TOLERANCE},
+                "score": {"metric": "Held-out RMSE", "value": methods["metrics"]["rmse"]},
+            },
+            "reference": {"score": {"metric": "Held-out RMSE", "value": reference["metrics"]["rmse"]}},
+            "libraries": [], "variants": [],
+        })
+        paths.append({
+            "id": label, "label": label, "kind": "prediction", "language": "R",
+            "archiveScenario": identifier,
+            "native": f"{method}/{identifier}/{methods['id']}.n4a",
+            "reference": f"{method}/{identifier}/{reference['id']}.n4a",
+            "comparison": {"metric": "max_abs", "value": difference, "tolerance": TOLERANCE,
+                           "status": status, "max_absolute_difference": difference},
+            "tolerance": TOLERANCE,
+        })
+    return {"name": method, "scenarios": scenarios, "cases": paths}
+
+
 def make_case(scenario, profile, seed):
     label, n_fit, width, n_eval, rank, scale, ddof, distribution = scenario
     rng = np.random.default_rng(seed)
@@ -143,7 +177,7 @@ def main():
                     [args.node, "--version"], text=True).strip(),
                 "core_sdk_version": json.loads((core.parent.parent / "package.json").read_text())["version"],
                 "core_sdk_entry_sha256": sha256(core), "models": {}}
-    outcomes = []
+    outcomes, preview = [], {}
     for method, profile in PROFILES.items():
         cases = []
         destination = args.out / method
@@ -203,12 +237,14 @@ def main():
                                 "archive_sha256": archived["sha256"],
                                 "read_back": original, "replay": fresh, "observation": replay})
         campaign["models"][method] = {"cases": len(cases), "archives": replays}
+        preview[method] = prediction_preview(method, cases)
     if source_sha256(source) != source_hash or sha256(native) != native_hash:
         raise ValueError("R SDK or Methods runtime source changed during qualification")
     campaign["passed"] = all(outcome["passed"] for outcome in outcomes)
     pipeline_qualification.write_json(args.out / "campaign.json", campaign)
     if not campaign["passed"]:
         raise SystemExit("One or more R comparisons or archive replays failed")
+    pipeline_qualification.write_json(args.out / "index.json", preview)
 
 
 if __name__ == "__main__":

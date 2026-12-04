@@ -20,6 +20,9 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  qualification:
+    category: "original"
+    reason: "The default six-head stack is a Methods composition. The scikit-learn controls reconstruct declared fold-local bases and the meta fit, and do not provide an independent implementation of the complete stack."
   fixtures:
     - "parity/fixtures/moment_stack_fixed_roles_v1.json"
   tolerance_row: "n4m/moment-stack-native-smoke"
