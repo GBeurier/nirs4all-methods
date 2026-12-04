@@ -5,6 +5,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "n4m/fanova.h"
+#include "n4m/explain.h"
 #include "n4m/mixed_effects.h"
 #include "n4m/n4m.h"
 
@@ -97,6 +99,65 @@ void require(n4m_status_t status, n4m_context_t* ctx = nullptr) {
     if (status != N4M_OK)
         throw std::runtime_error(std::to_string(status)
                                  + (ctx ? std::string(": ") + n4m_context_last_error(ctx) : ""));
+}
+
+void nonlinear_shap(n4m_context_t* ctx) {
+    auto query = Matrix<double>::read();
+    auto background = Matrix<double>::read();
+    const auto method = scalar<std::string>();
+    const auto model = scalar<std::string>();
+    if (model != "nonlinear" || query.cols != 5 || background.cols != query.cols)
+        throw std::runtime_error("Expected the five-feature nonlinear SHAP fixture");
+
+    n4m_explain_options_v1_t options{};
+    require(n4m_explain_options_init_v1(&options), ctx);
+    if (method == "exact_shap")
+        options.method = N4M_EXPLAIN_EXACT_SHAP;
+    else if (method == "kernel_shap")
+        options.method = N4M_EXPLAIN_KERNEL_SHAP;
+    else if (method == "permutation_shap")
+        options.method = N4M_EXPLAIN_PERMUTATION_SHAP;
+    else
+        throw std::runtime_error("Unknown SHAP method");
+    options.n_outputs = 1;
+    options.n_permutations = scalar<int64_t>();
+    options.seed = scalar<uint64_t>();
+
+    const auto q = query.view();
+    const auto b = background.view();
+    auto groups = output<int64_t>(query.cols);
+    std::iota(groups.begin(), groups.end(), int64_t{0});
+    n4m_explain_session_t* created = nullptr;
+    require(n4m_explain_session_create_v1(ctx, &q, &b, groups.data(), query.cols, &options, &created), ctx);
+    const std::unique_ptr<n4m_explain_session_t, decltype(&n4m_explain_session_destroy)>
+        session(created, n4m_explain_session_destroy);
+
+    auto rows = output<double>(options.max_batch_rows * query.cols);
+    auto predictions = output<double>(options.max_batch_rows);
+    for (;;) {
+        int64_t count = 0;
+        require(n4m_explain_session_next_batch_v1(ctx, session.get(), rows.data(), options.max_batch_rows, &count), ctx);
+        if (count == 0)
+            break;
+        for (int64_t index = 0; index < count; ++index) {
+            const auto* x = rows.data() + index * query.cols;
+            predictions.data()[index] = x[0] * x[1] + std::sin(x[2]) * x[3] + x[4] * x[4];
+        }
+        require(n4m_explain_session_submit_v1(ctx, session.get(), predictions.data(), count), ctx);
+    }
+
+    auto attributions = output<double>(query.rows * query.cols);
+    auto expected = output<double>(query.rows);
+    auto explained = output<double>(query.rows);
+    auto errors = output<double>(method == "permutation_shap" ? length(attributions) : 0);
+    require(n4m_explain_session_result_v1(ctx, session.get(), attributions.data(), length(attributions),
+                                         expected.data(), length(expected), explained.data(), length(explained),
+                                         errors.empty() ? nullptr : errors.data(), length(errors)), ctx);
+    emit("attributions", attributions);
+    emit("expected", expected);
+    emit("predictions", explained);
+    if (!errors.empty())
+        emit("attribution_standard_error", errors);
 }
 
 void tree_shap(n4m_context_t* ctx) {
@@ -417,6 +478,8 @@ int main(int argc, char** argv) {
         require(n4m_context_set_num_threads(ctx.get(), 1), ctx.get());
         if (operation == "tree_shap")
             tree_shap(ctx.get());
+        else if (operation == "diagnostics.explain.model_agnostic")
+            nonlinear_shap(ctx.get());
         else if (operation == "fanova")
             fanova();
         else if (operation == "mixed")

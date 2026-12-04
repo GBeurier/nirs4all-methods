@@ -63,6 +63,7 @@ WIRE = {
     ),
     "fanova": ("X", "Y", "domain", "validation_X", "validation_Y", "types", "seed"),
     "mixed": ("X", "Y", "group_matrix", "reml"),
+    "diagnostics.explain.model_agnostic": ("X", "background", "method", "model", "n_permutations", "seed"),
 }
 MATRICES = {
     "X",
@@ -72,6 +73,7 @@ MATRICES = {
     "validation_X",
     "validation_Y",
     "group_matrix",
+    "background",
 }
 PREFLIGHT = {
     "pca": ("NumPy centered SVD", ("pca_compute",), ("17x7-pca", "9x18-pca")),
@@ -181,7 +183,7 @@ def versions(entry: str) -> dict[str, str]:
     keys = (
         ("numpy", "shap", "scikit-learn")
         if entry == "tree_shap"
-        else ("numpy", "statsmodels")
+        else ("numpy", "scipy", "statsmodels")
         if entry == "mixed"
         else ("numpy", "scipy")
         if "SciPy" in declaration(entry)[3]

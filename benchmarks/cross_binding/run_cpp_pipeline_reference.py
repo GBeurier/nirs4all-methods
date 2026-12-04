@@ -283,7 +283,7 @@ def _select(case, scenario, as_reference, kind):
                 and scenario.get("canonicalReferenceOperand") == "reference")
     if case["language"] != "Python" and not (kind == "prediction" and case["language"] == "R"):
         return False
-    if kind in {"folds", "retention"}:
+    if kind in {"folds", "retention", "diagnostics"}:
         return (not as_reference and case.get("kind") == kind and not case.get("exploratory")
                 and scenario.get("canonicalReferenceOperand") == "reference")
     if kind == "prediction":
@@ -308,15 +308,20 @@ def campaign(args):
     methods = set(catalog)
     if args.method:
         methods &= set(args.method)
-    build = identify_build(args.build_root, "native_c_abi", "dev-release", args.revision)
-    if args.cpp_role_runner or args.kind == "retention":
+    if args.kind == "diagnostics":
+        from benchmarks.cross_binding import cpp_pipeline_diagnostics
+
+        build, sdk_runtime = {}, {}
+    else:
+        build = identify_build(args.build_root, "native_c_abi", "dev-release", args.revision)
+        sdk_runtime = runtime_versions(build["library_path"])[1]
+    if args.kind != "diagnostics" and (args.cpp_role_runner or args.kind == "retention"):
         executable = build["probe"] if args.kind == "retention" else args.cpp_role_runner
         build["role_runner"] = {
             "executable": str(executable), "library": str(build["library_path"]),
             "revision": args.revision, "version": build["metadata"]["library_version"],
         }
         build["role_runner_sha256"] = hashlib.sha256(executable.read_bytes()).hexdigest()
-    sdk_runtime = runtime_versions(build["library_path"])[1]
     counts = Counter()
     methods_run = set()
     external_counts = Counter()
@@ -344,6 +349,10 @@ def campaign(args):
                 if args.kind in {"spectra", "prediction"} and not _eligible(case, archive, args.revision):
                     outside_profile[method] += 1
                     continue
+                if (args.kind == "diagnostics"
+                        and cpp_pipeline_diagnostics.profile(archive["recipe"]["pipeline"][0]["entry"]) != args.diagnostic_build):
+                    outside_profile[method] += 1
+                    continue
                 with ZipFile(source / case["native"]) as bundle:
                     inputs = json.loads(bundle.read("dataset.json"))
                 reference = None if as_reference else archives[len(candidates) + i]
@@ -352,6 +361,9 @@ def campaign(args):
                         cpp, receipt, verdict = _selection_case(args, method, case, archive, reference, build, sdk_runtime)
                     elif args.kind in {"folds", "retention"}:
                         cpp, receipt, verdict = _discrete_case(args.kind, method, case, archive, reference, build, sdk_runtime)
+                    elif args.kind == "diagnostics":
+                        cpp = cpp_pipeline_diagnostics.measure(method, case, archive, args.build_root, args.revision)
+                        cpp, receipt, verdict = _matched_measurement(method, case, archive, reference, cpp)
                     elif args.kind == "prediction" and archive["recipe"]["language"] == "R":
                         cpp, receipt, verdict = _r_prediction_case(args, method, case, archive, reference, build)
                     else:
@@ -370,7 +382,7 @@ def campaign(args):
             package = work / method
             tested_node = (spectral_node(measurements[0]["runs"][0]["recipe"]) if args.kind == "spectra"
                            else {"prediction": "learner", "selection": "model",
-                                 "folds": "test", "retention": "test"}[args.kind])
+                                 "folds": "test", "retention": "test", "diagnostics": "diagnostic"}[args.kind])
             collect({"method_id": method, "cases": measurements}, tested_node, package, args.core_sdk, args.node,
                     language_nodes={"python": "test"} if args.kind == "selection" else None)
             fresh_paths = [package / identifier / f"{route}.n4a" for _, identifier, route, _ in published]
@@ -383,6 +395,8 @@ def campaign(args):
                     _replay_selection(args, record, build, route)
                 elif args.kind in {"folds", "retention"}:
                     _replay_discrete(args.kind, record, build)
+                elif args.kind == "diagnostics":
+                    cpp_pipeline_diagnostics.verify_replay(record, args.build_root, args.revision)
                 elif args.kind == "prediction" and record["recipe"]["language"] == "R":
                     _replay_r_prediction(args, record, build, route)
                 elif args.kind == "spectra" and uses_specialized_spectral_adapter(primary_by_case[case["id"]]):
@@ -414,7 +428,8 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument("--method", action="append")
-    parser.add_argument("--kind", choices=("spectra", "prediction", "selection", "folds", "retention"), default="spectra")
+    parser.add_argument("--kind", choices=("spectra", "prediction", "selection", "folds", "retention", "diagnostics"), default="spectra")
+    parser.add_argument("--diagnostic-build", choices=("dev-release", "analysis-all"), default="dev-release")
     parser.add_argument("--cpp-role-runner", type=Path)
     parser.add_argument("--r-sdk-source", type=Path)
     parser.add_argument("--rscript", default="Rscript")

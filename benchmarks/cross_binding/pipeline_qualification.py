@@ -26,13 +26,14 @@ CPP_SELECTION_ENTRYPOINT = "nirs4all_cpp_selection_pipeline"
 CPP_SELECTION_OPERATOR = "n4m_cpp.standalone_fit_selection"
 CPP_FOLDS_OPERATOR = "n4m_cpp.standalone_split"
 CPP_RETENTION_OPERATOR = "n4m_cpp.standalone_filter"
+CPP_DIAGNOSTIC_OPERATOR = "n4m_cpp.standalone_diagnostic"
 CPP_REFERENCE_BASIS = "native-cpp-pipeline-reference"
 
 
 CPP_METHOD_BASIS = "native-cpp-pipeline-method"
 
 
-def _is_cpp_pipeline_run(recipe, run, role, basis, index, node_id, operator, *, n_steps=2):
+def _is_cpp_pipeline_run(recipe, run, role, basis, index, node_id, operator, *, n_steps=2, builds=("dev-release",)):
     pipeline = recipe.get("pipeline", [])
     runtime = run.get("runtime", {})
     if len(pipeline) != n_steps:
@@ -43,7 +44,7 @@ def _is_cpp_pipeline_run(recipe, run, role, basis, index, node_id, operator, *, 
         and step.get("operator", step.get("call")) == operator and step.get("method") == run.get("method")
         and run.get("mode") == "in-n4a" and run.get("role") == role
         and runtime.get("evidence_basis") == basis and runtime.get("implementation_language") == "C++"
-        and runtime.get("build_profile") == "dev-release" and bool(runtime.get("native_probe_sha256"))
+        and runtime.get("build_profile") in builds and bool(runtime.get("native_probe_sha256"))
     )
 
 
@@ -70,6 +71,8 @@ def is_cpp_pipeline_method(recipe, run):
         or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "test", CPP_SELECTION_OPERATOR)
         or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "test", CPP_FOLDS_OPERATOR)
         or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "test", CPP_RETENTION_OPERATOR)
+        or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "diagnostic",
+                                CPP_DIAGNOSTIC_OPERATOR, n_steps=1, builds=("dev-release", "analysis-all"))
         or is_cpp_selection_pipeline(recipe, run)
     )
 

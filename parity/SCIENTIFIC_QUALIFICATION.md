@@ -507,6 +507,20 @@ uses this route for numerical qualification. Replay a sealed C++ prediction with
 using the same SDK environment, probe and native library. The replay verifies
 the recorded inputs, fit weights and predictions.
 
+For typed diagnostics, add `--kind diagnostics`. Build
+`n4m_diagnostics_live_native` in the same preset as the archived SDK binding.
+Run `--diagnostic-build dev-release` for TreeSHAP, the nonlinear SHAP
+fixture and resolved PCA. Continue from that output with
+`--diagnostic-build analysis-all` for fANOVA and mixed effects, setting
+`N4M_LIB_PATH` to that preset's library. Use the Python and SDK revisions
+in each source archive. The controller reads the same sample-aligned typed
+arrays and executes the public C ABI through the standalone C++ probe. It
+checks each field against the recorded independent implementation and
+requires exact agreement with the matched binding and exact replay of the
+new archive. The results preserve the field-level differences and tolerances.
+The mixed-effects reference uses Statsmodels 0.14.6 with SciPy 1.11.4.
+SciPy supplies the optimizer, so both versions are part of the protocol.
+
 ### Matched regression through the R SDK
 
 Use the portable Python SDK archives from the matched regression cohort.

@@ -33,12 +33,16 @@ from benchmarks.cross_binding.diagnostics_live_evidence import (
     PINS,
     cases,
     declaration,
+    encode,
     fanova_cases,
     mixed_cases,
+    native_run,
+    read_native,
     tree_cases,
     versions,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_DIAGNOSTIC_OPERATOR,
     collect,
     compare_diagnostic_outputs,
     diagnostic_fields,
@@ -368,6 +372,16 @@ def routes(label: str, entry: str, params: dict, reference: str) -> list[dict]:
     )
 
 
+def native_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> dict:
+    """Run the standalone C ABI probe on the arrays read by the SDK controller."""
+    completed = native_run(Path(config["executable"]), entry, encode(entry, arrays, params), os.environ)
+    fields = read_native(completed.stdout, config["revision"])
+    shapes = config["shapes"]
+    if fields.keys() != shapes.keys():
+        raise ValueError(f"{entry}: C++ diagnostic fields differ from the declared result")
+    return {key: value.reshape(shapes[key]) for key, value in fields.items()}
+
+
 @register_controller
 class DiagnosticController(OperatorController):
     captured = None
@@ -413,7 +427,9 @@ class DiagnosticController(OperatorController):
         extra = {}
         integer_fields = INTEGER_FIELDS
         if entry in REF_GENERATORS:
-            if implementation == BINDING:
+            if node["operator"] == CPP_DIAGNOSTIC_OPERATOR:
+                output = native_diagnostic(config["native"], entry, arrays, params)
+            elif implementation == BINDING:
                 output = binding(entry, arrays, params)
             elif implementation == declaration(entry)[3]:
                 output = independent(entry, label, arrays, params)
@@ -438,14 +454,18 @@ class DiagnosticController(OperatorController):
                     else sdk_diagnostic_profiles
                 )
                 profile = group.profiles()[entry, label]
-            if params != profile.parameters or implementation not in {
-                BINDING,
-                profile.implementation,
-            }:
+            is_cpp = node["operator"] == CPP_DIAGNOSTIC_OPERATOR
+            implementations = {"Methods C++"} if is_cpp else {BINDING, profile.implementation}
+            if params != profile.parameters or implementation not in implementations:
                 raise ValueError(
                     f"{entry}/{label}: archived diagnostic parameters or implementation differ"
                 )
-            output = group.evaluate(profile, arrays, implementation != BINDING)
+            if is_cpp:
+                if entry != supplements.SHAP or params["model"] != "nonlinear":
+                    raise ValueError(f"{entry}/{label}: no standalone C++ diagnostic fixture")
+                output = native_diagnostic(config["native"], entry, arrays, {"n_permutations": 10, "seed": 0, **params})
+            else:
+                output = group.evaluate(profile, arrays, implementation != BINDING)
             integer_fields = group.INTEGER_FIELDS
             extra["comparison_tolerance"] = profile.tolerance
         fields = {}
@@ -466,12 +486,12 @@ class DiagnosticController(OperatorController):
         return context, None
 
 
-def sdk_run(inputs: dict, recipe: dict) -> tuple[dict, dict, float]:
+def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[dict, dict, float]:
     [node] = recipe["pipeline"]
     if (
         recipe["engine"] != "legacy"
         or recipe["scope"] != SCOPE
-        or node["operator"] != NODE
+        or node["operator"] != (CPP_DIAGNOSTIC_OPERATOR if native is not None else NODE)
     ):
         raise ValueError("Unsupported diagnostic SDK recipe")
     entry = node["entry"]
@@ -514,6 +534,8 @@ def sdk_run(inputs: dict, recipe: dict) -> tuple[dict, dict, float]:
         "auxiliary": inputs["auxiliary"],
         "data": {role: inputs[role] for role in roles},
     }
+    if native is not None:
+        config["native"] = native
     DiagnosticController.captured = None
     with (
         TemporaryDirectory() as work,

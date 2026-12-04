@@ -169,7 +169,7 @@ def test_canonical_pipeline_requires_a_separate_cpp_run(evidence):
     index_path.write_text(json.dumps(index))
     matrix = matrix_for(evidence)
     assert not matrix["release_ready"]
-    assert matrix["errors"] == [f"{cpp}: invalid portable C++ pipeline operand"]
+    assert matrix["errors"] == [f"{cpp}: invalid C++ pipeline operand for dev-release"]
 
 
 

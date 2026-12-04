@@ -11,6 +11,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_FOLDS_OPERATOR,
     CPP_RETENTION_OPERATOR,
     MIXED_CALIBRATION,
+    compare_diagnostic_outputs,
     compare_fold_outputs,
     compare_retention,
     compare_selection,
@@ -80,17 +81,19 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     selection = not as_reference and case.get("kind") == "selection"
     folds = not as_reference and case.get("kind") == "folds"
     retention = not as_reference and case.get("kind") == "retention"
+    diagnostics = not as_reference and case.get("kind") == "diagnostics"
     r_selection = selection and recipe["language"] == "R"
     node = ("model" if r_selection else "test" if selection or folds or retention
-            else "learner" if prediction else spectral_node(recipe))
+            else "learner" if prediction else "diagnostic" if diagnostics else spectral_node(recipe))
     position = 1 if node in {"model", "learner", "augmenter"} else 0
     r_host = recipe["language"] == "R"
-    library = "native_sha256" if r_host else "native_library_sha256"
-    parameters = "steps" if r_selection else "params"
+    library = "native_sha256" if r_host else "methods_library_sha256" if diagnostics else "native_library_sha256"
+    parameters = "steps" if r_selection else "parameters" if diagnostics else "params"
+    source_revision = "methods_revision" if diagnostics else "library_revision"
     if (
         not recognized(recipe, run) or run["method"] != method or primary["run"]["method"] != method
         or run["scenario"] != (primary["run"]["scenario"] if as_reference else case["id"])
-        or (not r_host and source.get("library_revision") != revision)
+        or (not r_host and source.get(source_revision) != revision)
         or runtime.get("library_revision") != revision
         or not source.get(library) or runtime.get(library) != source[library]
         or primary["sha256"] != runtime["source_archive_sha256"]
@@ -115,8 +118,19 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     if retention and (recipe["pipeline"][position]["operator"] != CPP_RETENTION_OPERATOR
                       or primary["recipe"]["pipeline"][position]["method"] != method):
         raise ValueError(f"{method}/{case['id']}: expected a native C++ exclusion pipeline")
+    if diagnostics:
+        from benchmarks.cross_binding.diagnostics_live_evidence import profile
+
+        original, candidate = primary["recipe"]["pipeline"][0], recipe["pipeline"][0]
+        if (any(original[key] != candidate[key] for key in ("entry", "label"))
+                or runtime["build_profile"] != profile(original["entry"])
+                or any(runtime.get(key) != source.get(key) for key in
+                       ("route", "methods_build_info", "methods_version", "entrypoint"))):
+            raise ValueError(f"{method}/{case['id']}: different diagnostic route, operator or build")
     environment = (("sdk", "sdk_version", "sdk_revision", "sdk_source_sha256", "language_version", "n4m")
                    if r_host else ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy"))
+    if diagnostics:
+        environment = ("python", "sdk", "sdk_version", "sdk_revision", "sdk_source_dirty")
     if not as_reference and any(runtime.get(key) != source.get(key) for key in environment):
         raise ValueError(f"{method}/{case['id']}: C++ run used a different SDK environment")
     if prediction:
@@ -159,9 +173,10 @@ def external_comparisons(case, primary, cpp, reference):
     selection = case.get("kind") == "selection"
     folds = case.get("kind") == "folds"
     retention = case.get("kind") == "retention"
+    diagnostics = case.get("kind") == "diagnostics"
     r_selection = selection and primary["recipe"]["language"] == "R"
     node = ("model" if r_selection else "test" if selection or folds or retention
-            else "learner" if prediction else spectral_node(primary["recipe"]))
+            else "learner" if prediction else "diagnostic" if diagnostics else spectral_node(primary["recipe"]))
     if (
         reference["run"]["role"] != "reference" or reference["run"]["mode"] != "in-n4a"
         or reference["run"]["method"] != primary["run"]["method"]
@@ -175,6 +190,20 @@ def external_comparisons(case, primary, cpp, reference):
     ):
         raise ValueError(f"{case['id']}: external archive has a different operation, method or input")
     results = {"cpp": cpp["result"], "reference": reference["result"], "binding": primary["result"]}
+    if diagnostics:
+        original, comparator = primary["recipe"]["pipeline"][0], reference["recipe"]["pipeline"][0]
+        if any(original[key] != comparator[key] for key in ("entry", "label", "parameters")):
+            raise ValueError(f"{case['id']}: diagnostic reference has different parameters")
+        (actual,), (expected,), (binding,) = (results[name]["outputs"] for name in ("cpp", "reference", "binding"))
+        checks = compare_diagnostic_outputs(actual, expected)
+        return {
+            "referenceComparison": {
+                "status": "pass" if all(check["status"] == "pass" for check in checks) else "fail",
+                "max_abs_error": max(check["max_absolute_error"] for check in checks),
+                "fields": checks,
+            },
+            "bindingComparison": {"status": "pass" if actual == binding else "fail"},
+        }
     if r_selection:
         from benchmarks.cross_binding.run_selection_pipeline_qualification import (
             check_projection,
@@ -261,7 +290,12 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
         raise ValueError(f"{method}/{case['id']}: C++ comparisons differ from their archives")
     external, conformance = measured["referenceComparison"], measured["bindingComparison"]
     metric = case["comparison"]["metric"]
-    if case.get("kind") == "folds":
+    if case.get("kind") == "diagnostics":
+        delta = {"metric": "Max absolute diagnostic difference", "value": external["max_abs_error"]}
+        row["note"] = "Field-specific tolerances apply. The diagnostic archive records the typed outputs."
+        if conformance["status"] == "pass":
+            scenario["native"]["referenceDelta"] = delta.copy()
+    elif case.get("kind") == "folds":
         delta = {"metric": metric, "value": external["value"], "tolerance": 0}
         row["note"] = (f"Within-fold order differences against the reference: {external['orderDifferences']}. "
                        "The validation checks train and validation membership by sample ID.")

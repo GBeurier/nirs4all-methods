@@ -456,12 +456,12 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
                          required=native_required, comparator="reference")
             if not (archive and primary and reference and independent and archive["cpp_pipeline_method"]
                     and archive["source_archive_sha256"] == primary["sha256"] == native_receipt["sourceArchiveSha256"]
-                    and archive["build"]["computed"] == PORTABLE
+                    and archive["build"]["computed"] == baseline
                     and archive["build"]["library_sha256"] == primary["build"].get("library_sha256")
                     and reference["sha256"] == native_receipt["referenceArchiveSha256"]
                     and row.get("executionRoute") == "native_c_abi"):
                 cell["status"] = "native_pipeline_identity_mismatch"
-                archives.errors.append(f"{link['path']}: invalid portable C++ pipeline operand")
+                archives.errors.append(f"{link['path']}: invalid C++ pipeline operand for {baseline}")
             scope["cpp_native"] = cell
             continue
         cell = _cell(archive, row.get("nativeCheck"), False, dataset, label=row.get("name"))
