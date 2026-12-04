@@ -621,9 +621,11 @@ def suite_cases(suite: str, selected: set[str]):
                     {name: PINS[name] for name in item.packages},
                 )
     else:
-        for label, entry, arrays, params, _ in cases(with_mixed_reference=False):
+        for label, entry, arrays, params, _ in cases(
+            selected, with_mixed_reference=False
+        ):
             # The public Python pca function selects the resolved ABI entry.
-            if entry != "pca" and (not selected or entry in selected):
+            if entry != "pca":
                 method, _, _, reference, *_ = declaration(entry)
                 yield label, entry, method, arrays, params, reference, versions(entry)
 
@@ -783,8 +785,23 @@ def main() -> int:
         available = {entry for entry, _ in profiles}
     if set(args.entry) - available:
         parser.error(f"Unknown operation selection in the {args.suite} suite")
-    expected = supplements.CUDA_SWEEP_PINS if args.suite == "cuda-sweep" else PINS
-    installed = {key: importlib.metadata.version(key) for key in expected}
+    expected = dict(supplements.CUDA_SWEEP_PINS if args.suite == "cuda-sweep" else PINS)
+    if not args.replay:
+        selected = set(args.entry) or available
+        unsupported = {
+            entry
+            for entry, (_, _, enabled) in OPTIONAL_BACKENDS.items()
+            if not enabled()
+        }
+        selected -= unsupported
+        if not selected:
+            expected.clear()
+        elif "mixed" not in selected:
+            expected.pop("statsmodels", None)
+    try:
+        installed = {key: importlib.metadata.version(key) for key in expected}
+    except importlib.metadata.PackageNotFoundError as error:
+        parser.error(f"Missing pinned reference package {error.name!r}")
     if installed != expected:
         parser.error(f"Pinned references differ: {installed}")
     with threadpool_limits(limits=1):

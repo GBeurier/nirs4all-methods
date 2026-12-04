@@ -312,14 +312,15 @@ def mixed_cases(*, with_reference: bool = True):
         )
 
 
-def cases(*, with_mixed_reference: bool = True):
-    for generator in (
-        *live_preflight_cases.CASES,
-        tree_cases,
-        fanova_cases,
-    ):
-        yield from generator()
-    yield from mixed_cases(with_reference=with_mixed_reference)
+def cases(entries: set[str] | None = None, *, with_mixed_reference: bool = True):
+    for generator in live_preflight_cases.CASES:
+        yield from (case for case in generator() if not entries or case[1] in entries)
+    if not entries or "tree_shap" in entries:
+        yield from tree_cases()
+    if not entries or "fanova" in entries:
+        yield from fanova_cases()
+    if not entries or "mixed" in entries:
+        yield from mixed_cases(with_reference=with_mixed_reference)
 
 
 def encode(entry: str, inputs: dict, params: dict) -> str:

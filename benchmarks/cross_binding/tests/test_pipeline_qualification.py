@@ -95,11 +95,12 @@ def test_optional_analysis_refusal_follows_the_loaded_library():
         "fanova": diagnostic.lib.n4m_fanova_backend_available_v1(),
         "mixed": diagnostic.lib.n4m_mixed_effects_backend_available_v1(),
     }
+    assert diagnostic.backend_refusal("tree_shap", {}, {}) is None
     for label, entry, method, arrays, params, *_ in diagnostic.suite_cases(
-        "initial", {"fanova", "mixed", "tree_shap"}
+        "initial", {"fanova", "mixed"}
     ):
         refusal = diagnostic.backend_refusal(entry, arrays, params)
-        if entry == "tree_shap" or available[entry]:
+        if available[entry]:
             assert refusal is None, (method, label)
             continue
         flag, entry_point, _ = diagnostic.OPTIONAL_BACKENDS[entry]
