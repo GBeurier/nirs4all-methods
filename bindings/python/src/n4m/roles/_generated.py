@@ -114,6 +114,80 @@ class AOMChainRidgePLS(NativeRegressor):
         self.center_y = center_y
 
 
+class AomChainScores(NativeProcedure):
+    """Native ``aom_pop.aom_chain_scores`` (generic).
+
+    Required fit inputs: fold_ids.
+    """
+
+    _method_id = "aom_pop.aom_chain_scores"
+    _param_types: ClassVar[dict[str, str]] = {
+        "chain_offsets": "int_array",
+        "op_kinds": "int_array",
+        "param_offsets": "int_array",
+        "chain_params": "double_array",
+        "cv": "int",
+        "ridge_lambdas": "double_array",
+        "pls_components": "int_array",
+        "heads": "enum",
+        "center_x": "bool",
+        "scale_x": "bool",
+        "center_y": "bool",
+        "scale_y": "bool",
+        "moment_policy": "enum",
+        "pls_score_mode": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "heads": (
+            "ridge",
+            "pls",
+            "ridge_pls",
+        ),
+        "moment_policy": (
+            "auto",
+            "materialized",
+            "force",
+        ),
+        "pls_score_mode": (
+            "cv",
+            "gcv_proxy",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        chain_offsets=None,
+        op_kinds=None,
+        param_offsets=None,
+        chain_params=(),
+        cv=5,
+        ridge_lambdas=(0.01, 0.1, 1, 10),
+        pls_components=(),
+        heads="ridge",
+        center_x=True,
+        scale_x=True,
+        center_y=True,
+        scale_y=True,
+        moment_policy="auto",
+        pls_score_mode="cv",
+    ) -> None:
+        self.chain_offsets = chain_offsets
+        self.op_kinds = op_kinds
+        self.param_offsets = param_offsets
+        self.chain_params = chain_params
+        self.cv = cv
+        self.ridge_lambdas = ridge_lambdas
+        self.pls_components = pls_components
+        self.heads = heads
+        self.center_x = center_x
+        self.scale_x = scale_x
+        self.center_y = center_y
+        self.scale_y = scale_y
+        self.moment_policy = moment_policy
+        self.pls_score_mode = pls_score_mode
+
+
 class AOMChainSweep(NativeRegressor):
     """Native ``aom_pop.aom_chain_sweep`` (regressor)."""
 
@@ -6094,6 +6168,7 @@ __all__ = [
     "AOMRobustHPO",
     "AOMSweep",
     "AirPLS",
+    "AomChainScores",
     "ApproximatePress",
     "ArPLS",
     "AreaNormalization",

@@ -5,6 +5,7 @@
 .n4m_method_roles <- list(
   "aom_pop.aom_chain_fixed_fit" = c("regressor"),
   "aom_pop.aom_chain_ridge_pls" = c("regressor"),
+  "aom_pop.aom_chain_scores" = c("generic"),
   "aom_pop.aom_chain_sweep" = c("regressor"),
   "aom_pop.aom_pls" = c("regressor"),
   "aom_pop.aom_pls_superblock" = c("regressor"),
@@ -234,6 +235,7 @@
 .n4m_method_constructors <- c(
   "aom_pop.aom_chain_fixed_fit" = "n4m_aom_chain_fixed_fit",
   "aom_pop.aom_chain_ridge_pls" = "n4m_aom_chain_ridge_pls",
+  "aom_pop.aom_chain_scores" = "n4m_aom_chain_scores",
   "aom_pop.aom_chain_sweep" = "n4m_aom_chain_sweep",
   "aom_pop.aom_pls" = "n4m_aom_pls",
   "aom_pop.aom_pls_superblock" = "n4m_aom_pls_superblock",
@@ -470,6 +472,12 @@ n4m_aom_chain_fixed_fit <- function(op_kinds = NULL, param_offsets = NULL, chain
 #' @export
 n4m_aom_chain_ridge_pls <- function(chain_offsets = c(0L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 11L, 13L, 15L), op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L, 7L, 9L, 7L, 10L, 8L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L, 17L, 20L, 21L, 24L, 26L, 27L), chain_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0, 1.0, 7.0, 2.0, 1.0, 1.0, 5.0, 5.0, 1.0, 5.0, 2.0, 1.0), pls_components = c(2L), ridge_lambdas = c(0.0, 0.1, 1.0, 10.0), cv = 5L, center_x = TRUE, center_y = TRUE) {
   .n4m_estimator("aom_pop.aom_chain_ridge_pls", c("regressor"), list(chain_offsets = chain_offsets, op_kinds = op_kinds, param_offsets = param_offsets, chain_params = chain_params, pls_components = pls_components, ridge_lambdas = ridge_lambdas, cv = cv, center_x = center_x, center_y = center_y))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_aom_chain_scores <- function(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto", pls_score_mode = "cv") {
+  .n4m_estimator("aom_pop.aom_chain_scores", c("generic"), list(chain_offsets = chain_offsets, op_kinds = op_kinds, param_offsets = param_offsets, chain_params = chain_params, cv = cv, ridge_lambdas = ridge_lambdas, pls_components = pls_components, heads = heads, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, moment_policy = moment_policy, pls_score_mode = pls_score_mode))
 }
 
 #' @rdname n4m_estimator_role_constructors

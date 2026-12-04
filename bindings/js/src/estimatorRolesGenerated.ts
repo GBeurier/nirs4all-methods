@@ -121,6 +121,69 @@ export class AOMChainRidgePLS extends NativeEstimator implements Regressor {
 }
 NativeMethod.register("aom_pop.aom_chain_ridge_pls", AOMChainRidgePLS);
 
+/** Parameters of AomChainScores; unset values take the native defaults. */
+export interface AomChainScoresParams {
+    /** Required. */
+    chain_offsets?: number[];
+    /** Required. */
+    op_kinds?: number[];
+    /** Required. */
+    param_offsets?: number[];
+    /** Default []. */
+    chain_params?: number[];
+    /** Default 5. */
+    cv?: number;
+    /** Default [0.01, 0.1, 1, 10]. */
+    ridge_lambdas?: number[];
+    /** Default []. */
+    pls_components?: number[];
+    /** Default "ridge". */
+    heads?: "ridge" | "pls" | "ridge_pls";
+    /** Default true. */
+    center_x?: boolean;
+    /** Default true. */
+    scale_x?: boolean;
+    /** Default true. */
+    center_y?: boolean;
+    /** Default true. */
+    scale_y?: boolean;
+    /** Default "auto". */
+    moment_policy?: "auto" | "materialized" | "force";
+    /** Default "cv". */
+    pls_score_mode?: "cv" | "gcv_proxy";
+}
+
+/** Native `aom_pop.aom_chain_scores` (generic). Required inputs: y, fold_ids. */
+export class AomChainScores extends NativeProcedure implements Procedure {
+    readonly methodId = "aom_pop.aom_chain_scores";
+    readonly paramTypes = {
+        chain_offsets: "int_array",
+        op_kinds: "int_array",
+        param_offsets: "int_array",
+        chain_params: "double_array",
+        cv: "int",
+        ridge_lambdas: "double_array",
+        pls_components: "int_array",
+        heads: "enum",
+        center_x: "bool",
+        scale_x: "bool",
+        center_y: "bool",
+        scale_y: "bool",
+        moment_policy: "enum",
+        pls_score_mode: "enum",
+    } as const;
+
+    constructor(params: AomChainScoresParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("aom_pop.aom_chain_scores", AomChainScores);
+
 /** Parameters of AOMChainSweep; unset values take the native defaults. */
 export interface AOMChainSweepParams {
     /** Required. */

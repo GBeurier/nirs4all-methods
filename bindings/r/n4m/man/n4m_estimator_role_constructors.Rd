@@ -3,6 +3,7 @@
 \alias{n4m_estimator_role_constructors}
 \alias{n4m_aom_chain_fixed_fit}
 \alias{n4m_aom_chain_ridge_pls}
+\alias{n4m_aom_chain_scores}
 \alias{n4m_aom_chain_sweep}
 \alias{n4m_aom_pls}
 \alias{n4m_aom_pls_superblock}
@@ -231,6 +232,7 @@
 \usage{
 n4m_aom_chain_fixed_fit(op_kinds = NULL, param_offsets = NULL, chain_params = c(), head = "ridge", param = 0.1, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto")
 n4m_aom_chain_ridge_pls(chain_offsets = c(0L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 11L, 13L, 15L), op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L, 7L, 9L, 7L, 10L, 8L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L, 17L, 20L, 21L, 24L, 26L, 27L), chain_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0, 1.0, 7.0, 2.0, 1.0, 1.0, 5.0, 5.0, 1.0, 5.0, 2.0, 1.0), pls_components = c(2L), ridge_lambdas = c(0.0, 0.1, 1.0, 10.0), cv = 5L, center_x = TRUE, center_y = TRUE)
+n4m_aom_chain_scores(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto", pls_score_mode = "cv")
 n4m_aom_chain_sweep(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto")
 n4m_aom_pls(max_components = 3L, op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), cv = 3L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_aom_pls_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), pls_components = c(2L), cv = 5L, block_scaling = "rms", center_x = TRUE, center_y = TRUE)
@@ -701,6 +703,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{perturbation_range_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{perturbation_range_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{pls_components}{Native parameter (int_array); defaults come from the n4m manifest.}
+\item{pls_score_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{polynomial_order}{Native parameter (int); defaults come from the n4m manifest.}
 \item{polynomial_strength}{Native parameter (double); defaults come from the n4m manifest.}
 \item{polyorder}{Native parameter (int); defaults come from the n4m manifest.}
@@ -832,6 +835,7 @@ One constructor per native method of the n4m manifest:
 \itemize{
 \item \code{n4m_aom_chain_fixed_fit}: \code{aom_pop.aom_chain_fixed_fit} (regressor)
 \item \code{n4m_aom_chain_ridge_pls}: \code{aom_pop.aom_chain_ridge_pls} (regressor)
+\item \code{n4m_aom_chain_scores}: \code{aom_pop.aom_chain_scores} (generic)
 \item \code{n4m_aom_chain_sweep}: \code{aom_pop.aom_chain_sweep} (regressor)
 \item \code{n4m_aom_pls}: \code{aom_pop.aom_pls} (regressor)
 \item \code{n4m_aom_pls_superblock}: \code{aom_pop.aom_pls_superblock} (regressor)

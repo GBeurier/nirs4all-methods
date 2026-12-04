@@ -438,12 +438,12 @@ def test_fixed_stack_roles_portable_recipes(profile):
 
 
 def test_score_only_chain_role_returns_only_candidate_observations(calibration):
-    from n4m.roles import AOMChainScores
+    from n4m.roles import AomChainScores
 
     x, y, _ = calibration
     folds = np.arange(len(x), dtype=np.int32) % 3
     strengths = [0.125, 1.0]
-    result = AOMChainScores(
+    result = AomChainScores(
         chain_offsets=[0, 1], op_kinds=[0], param_offsets=[0, 0],
         chain_params=[], ridge_lambdas=strengths, scale_x=False, scale_y=False,
     ).run(x, y, fold_ids=folds)
