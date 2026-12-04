@@ -145,6 +145,7 @@ jobs:
       - name: Install R binding and locked donor packages
         env:
           N4M_R_LINK_PREBUILT: "1"
+          N4M_INCLUDE_DIR: ${{ github.workspace }}/cpp/include
         run: |
           mkdir -p "$R_LIBS_USER"
           Rscript --vanilla parity/environments/registry-r-v1.R
