@@ -627,9 +627,12 @@ def diagnostic_pair(directory, method, case, sdk, node):
         raise ValueError(f"{method}/{identifier}: diagnostic checks differ from archive outputs")
     difference = sum(row["status"] != "pass" for row in outcome)
     check = "fail" if difference else "pass"
-    metric = "Fields outside their tolerance" if method == "models.heads.pls_cox" else "Diagnostic fields outside their tolerance"
+    metric, tolerance = "Diagnostic fields outside their tolerance", 0
+    if method == "models.heads.pls_cox":
+        (risk,) = outcome
+        metric, difference, tolerance = risk["field"], risk["measured_difference"], risk["rtol"]
     operands["native"].update(referenceCheck=check,
-                              referenceDelta={"metric": metric, "value": difference, "tolerance": 0})
+                              referenceDelta={"metric": metric, "value": difference, "tolerance": tolerance})
     scenario = {
         "id": identifier, "label": identifier, "comparisonProtocol": DIAGNOSTIC_PROFILE,
         "status": check, **operands, "libraries": [], "variants": [],
@@ -644,7 +647,7 @@ def diagnostic_pair(directory, method, case, sdk, node):
     item = {
         "id": identifier, "label": identifier, "kind": "diagnostics", "language": "Python",
         "comparison": {"metric": metric, "value": difference, "status": check},
-        "diagnosticFields": outcome, "archiveSha256": digests, "tolerance": 0, **paths,
+        "diagnosticFields": outcome, "archiveSha256": digests, "tolerance": tolerance, **paths,
     }
     return scenario, item
 
@@ -668,17 +671,30 @@ def stage_predictions(source, stage, catalog, sdk, node):
         target["scenarios"].extend(entry["scenarios"])
 
 
-def verify_preview_predictions(stage, catalog, sdk, node, executor):
+def verify_preview_results(stage, catalog, sdk, node, executor):
     def claims():
         for method, entry in catalog.items():
-            scenarios = {scenario["id"]: scenario for scenario in entry["scenarios"]}
+            indexed = {scenario["id"]: scenario for scenario in entry["scenarios"]}
+            diagnostics = {}
+            if any(case.get("kind") == "diagnostics" for case in entry["cases"]):
+                receipt = json.loads((stage / method / "comparison-index.json").read_bytes())
+                diagnostics = {case["id"]: case for case in receipt["cases"]}
             for case in entry["cases"]:
-                if case.get("kind") in {None, "prediction"}:
-                    yield method, case, scenarios[case["id"]]
+                if case.get("kind") in {None, "prediction", "diagnostics"}:
+                    yield method, case, indexed[case["id"]], diagnostics.get(case["id"])
 
     def verify(claim):
-        method, case, scenario = claim
-        verify_prediction_pair(stage, method, case, scenario, sdk, node)
+        method, case, scenario, diagnostic = claim
+        if diagnostic is None:
+            if case.get("kind") == "diagnostics":
+                raise ValueError(f"{method}/{case['id']}: missing original diagnostic observation")
+            verify_prediction_pair(stage, method, case, scenario, sdk, node)
+        else:
+            verified_scenario, verified_case = diagnostic_pair(stage / method, method, diagnostic, sdk, node)
+            if any(case[key] != verified_case[key] for key in ("diagnosticFields", "archiveSha256", "native", "reference")):
+                raise ValueError(f"{method}/{case['id']}: staged diagnostic claim differs from its archives")
+            scenario.update(verified_scenario)
+            case.update(verified_case)
 
     for _ in executor.map(verify, claims()):
         pass
@@ -767,7 +783,7 @@ def main():
         shutil.copytree(args.preview, stage)
         index = stage / "index.json"
         catalog = json.loads(index.read_bytes())
-        verify_preview_predictions(stage, catalog, args.core_sdk, args.node, executor)
+        verify_preview_results(stage, catalog, args.core_sdk, args.node, executor)
         for source in args.predictions:
             stage_predictions(source, stage, catalog, args.core_sdk, args.node)
         roots = [(root, "spectra", spectral_pair) for root in args.recorded]

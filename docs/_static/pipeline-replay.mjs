@@ -464,7 +464,7 @@ async function startDiagnosticTable(entry) {
         link.href = new URL(current[role], root).href;
         return link;
       }));
-      const difference = current.comparison.value;
+      const difference = current.diagnosticFields.filter(field => field.status !== "pass").length;
       feedback.textContent = `${rows.length} verified field comparisons. ${difference} outside tolerance. Replay locally with the Python SDK qualification controller.`;
       command.textContent = "python -m benchmarks.cross_binding.run_diagnostic_qualification --core-sdk /path/to/core/src/index.js --replay python-binding.n4a --replay python-reference.n4a";
       table.hidden = command.hidden = false;
