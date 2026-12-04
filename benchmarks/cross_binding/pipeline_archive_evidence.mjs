@@ -72,7 +72,7 @@ export function compare(ids, values, evidence, tolerance) {
   return { maxAbsoluteDifference, passed: maxAbsoluteDifference <= tolerance };
 }
 
-export function compareSpectra(partition, values, evidence, tolerance) {
+export function compareSpectra(partition, values, evidence, tolerance, relativeTolerance = 0) {
   const [output] = evidence.result.outputs;
   const { axis, axis_unit: axisUnit, sample_ids: ids } = partition;
   requireEvidence(evidence.result.outputs.length === 1 && output.name === "spectra"
@@ -82,15 +82,18 @@ export function compareSpectra(partition, values, evidence, tolerance) {
     && output.values.length === ids.length && values.length === ids.length,
   "Stored spectra axes or sample identities differ.");
   let maxAbsoluteDifference = 0;
+  let passed = true;
   output.values.forEach((row, i) => {
     requireEvidence(row.length === axis.length && values[i].length === axis.length,
       "Stored spectra width differs.");
     row.forEach((value, j) => {
       requireEvidence(Number.isFinite(value) && Number.isFinite(values[i][j]), "Nonfinite spectral value.");
-      maxAbsoluteDifference = Math.max(maxAbsoluteDifference, Math.abs(values[i][j] - value));
+      const difference = Math.abs(values[i][j] - value);
+      maxAbsoluteDifference = Math.max(maxAbsoluteDifference, difference);
+      passed &&= difference <= tolerance + relativeTolerance * Math.abs(value);
     });
   });
-  return { maxAbsoluteDifference, passed: maxAbsoluteDifference <= tolerance };
+  return { maxAbsoluteDifference, passed };
 }
 
 export function verifyReference(archived, reference) {

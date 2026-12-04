@@ -325,14 +325,19 @@ async function startSpectra(entry) {
       const [left, right] = spectra;
       evidence.requireEvidence(left.axis_unit === right.axis_unit && left.axis.length === right.axis.length
         && left.axis.every((value, i) => value === right.axis[i]), "The archived output axes differ.");
+      const relative = current.relativeTolerance ?? 0;
       let difference = 0;
+      let within = true;
       left.values.forEach((row, i) => row.forEach((value, j) => {
-        difference = Math.max(difference, Math.abs(value - right.values[i][j]));
+        const delta = Math.abs(value - right.values[i][j]);
+        difference = Math.max(difference, delta);
+        within &&= delta <= current.tolerance + relative * Math.abs(right.values[i][j]);
       }));
       evidence.requireEvidence(difference === current.comparison.value,
         "The measured spectral difference disagrees with the catalog.");
       const wasm = current.language === "JavaScript" && binding.recipe.language === "JavaScript";
-      const routeLabel = wasm ? "Core WASM SDK" : "Python SDK";
+      const replayPath = current.wasmReplay ?? (wasm ? current.native : undefined);
+      const routeLabel = wasm ? "Core WASM SDK" : `${binding.recipe.language} SDK`;
       const archiveLabel = [`n4m ${routeLabel} archive`, current.standaloneControl ? "Standalone control archive" : "Independent reference archive"];
       const archiveLinks = [
         ...paths.map((path, i) => ({ path, label: archiveLabel[i] })),
@@ -390,23 +395,32 @@ async function startSpectra(entry) {
         const note = entry.scenarios.find(scenario => scenario.id === current.id)?.basisNote;
         feedback.textContent = `Scientific caveat · ${observed}. ${note ?? "The comparison uses different settings."}`;
       } else {
-        feedback.textContent = `${observed} · ${difference <= current.tolerance ? "within" : "outside"} tolerance ${current.tolerance.toExponential(1)}.`;
-        if (!wasm) feedback.textContent += " Re-run these recipes through the Python SDK.";
+        const rule = relative ? `elementwise rule |Δ| ≤ ${current.tolerance.toExponential(1)} + ${relative.toExponential(1)}·|reference|`
+          : `tolerance ${current.tolerance.toExponential(1)}`;
+        feedback.textContent = `${observed} · ${within ? "within" : "outside"} ${rule}.`;
+        if (!replayPath) feedback.textContent += ` Re-run this recipe through the ${routeLabel}.`;
       }
-      if (wasm) {
+      if (replayPath) {
         replay.hidden = false;
         replay.disabled = false;
         replay.onclick = async () => {
           replay.disabled = true;
           feedback.textContent = "Executing the archived transform…";
           try {
-            const [methods, { sdkSpectra }] = await Promise.all([
+            const [methods, { sdkSpectra }, replayBinding] = await Promise.all([
               import(new URL("runtime/methods/index.js", root)),
               import(new URL("sdk_pipeline_prediction.mjs", root)),
+              replayPath === current.native ? binding :
+                fetchFile(replayPath).then(response => response.arrayBuffer())
+                  .then(bytes => evidence.readEvidence(core.openN4aContainer, bytes)),
             ]);
-            const values = await sdkSpectra(core.N4mRolePipeline, methods, binding.recipe, binding.dataset);
-            const [saved, independent] = [binding, reference].map(record =>
-              evidence.compareSpectra(binding.dataset.evaluate, values, record, current.tolerance));
+            evidence.verifyReference(replayBinding, reference);
+            evidence.requireEvidence(replayBinding.recipe.language === "JavaScript"
+              && replayBinding.run.role === "binding", "Expected a stored Core WASM binding run.");
+            const values = await sdkSpectra(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset);
+            const evaluation = replayBinding.dataset.evaluate;
+            const saved = evidence.compareSpectra(evaluation, values, replayBinding, 0);
+            const independent = evidence.compareSpectra(evaluation, values, reference, current.tolerance, relative);
             if (request === loadRequest) {
               feedback.textContent = `Replayed ${ids.length} held-out spectra · maximum |Δ| ${saved.maxAbsoluteDifference.toExponential(1)} vs saved WASM run · ${independent.maxAbsoluteDifference.toExponential(1)} vs reference. ${saved.passed && independent.passed ? "Both comparisons pass." : "A comparison is outside tolerance."}`;
             }
