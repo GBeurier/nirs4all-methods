@@ -4,13 +4,26 @@ All notable changes to `nirs4all-methods` (`n4m`) will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.6.0] - Unreleased
+## [1.6.0] - 2026-12-04
 
 ABI 2.25.0 adds generic UTF-8 string result vectors. AOM calibration, AOM/POP-PLS
 and the native AOM sweep and fixed-fit routes return owner-defined operator and
 chain names aligned with their existing numeric descriptors and scores. The fitted
 state formats retain their existing layouts. The independently released Rust
 binding advances to `n4m` 0.6.0.
+
+### Added
+
+- The Methods catalog and validation matrix link each method to its native and
+  SDK tests, reference versions, reported differences and measurement context.
+  [Scientific qualification](parity/SCIENTIFIC_QUALIFICATION.md)
+- Results-only `.n4a` archives retain the input data, pipeline recipe and
+  detailed results. The Core WASM profiles can be refitted from these archives
+  in the browser. The named AOM and stack profiles use DAG-ML 0.7.1.
+  [Portable stack profiles](docs/dev/stack_qualification.md)
+
+### Fixed
+
 - Correlation optimized warping with `max_shift=0` now leaves the spectrum
   unchanged for multi-segment inputs. Positive-slack COW behavior is unchanged.
 
@@ -21,6 +34,11 @@ binding advances to `n4m` 0.6.0.
 - BEADS uses banded QR for the iterative fit, improving numerical stability on
   ill-conditioned spectra. The C ABI remains unchanged. Live validation uses
   the authors’ BEADS toolbox in GNU Octave.
+
+- The CUDA build uses the portable reduction for matrix-vector products on
+  host matrices of up to 512 elements. This avoids transfer overhead and
+  preserves the accumulation order for small cancellation-sensitive fits.
+  [Build profiles](docs/dev/build.md)
 
 ## [1.5.2] - 2026-11-26
 
