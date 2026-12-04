@@ -27,6 +27,9 @@ MATRIX_RECEIPT = "sdk-release-matrix-v1.json"
 PORTABLE = "dev-release"
 BINDING_ROUTES = ("python", "r", "js_wasm", "octave", "rust_linked", "rust_dynamic")
 HOST_ROUTES = {"python": "python", "r": "r", "javascript": "js_wasm", "octave": "octave"}
+BINDING_LANGUAGES = {route: language for language, route in HOST_ROUTES.items()} | {
+    "rust_linked": "rust", "rust_dynamic": "rust",
+}
 CAPABILITY_BUILDS = {
     (False, False, False): PORTABLE,
     (True, False, False): "blas-on",
@@ -375,7 +378,9 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
     reviewed = bool(case.get("reviewedLimit") and case.get("reviewedLimit") == scenario.get("reviewedLimit"))
     dataset = primary["dataset_member_sha256"] if primary else None
     qualifying = not (case.get("exploratory") or verdict == "informational")
-    host = _language(case.get("language"))
+    host = _language(primary["language"]) if primary else _language(case.get("language"))
+    if primary and host != _language(case.get("language")):
+        archives.errors.append(f"{method}/{case['id']}: primary SDK host disagrees with its archived recipe")
     scope = {
         "id": case["id"],
         "operation": case.get("kind") or "prediction",
@@ -416,8 +421,15 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
     for row, link in zip(rows, links):
         archive = archives.read(link["path"], method)
         cell = _cell(archive, row.get("nativeCheck"), False, dataset, label=row.get("name"))
-        if row.get("implementationType") == "binding" and row.get("bindingRoute") in bindings:
-            bindings[row["bindingRoute"]]["matched_binding_check"] = cell
+        route = row.get("bindingRoute")
+        if row.get("implementationType") == "binding" and route in bindings:
+            if archive and (
+                _language(archive["language"]) != BINDING_LANGUAGES[route]
+                or archive["role"] not in {"binding", "methods"}
+            ):
+                cell["status"] = "archive_binding_identity_mismatch"
+                archives.errors.append(f"{link['path']}: archived language or role disagrees with binding {route}")
+            bindings[route]["matched_binding_check"] = cell
         elif row.get("implementationType") == "build" and archive and archive["build"]["computed"]:
             compute.setdefault(archive["build"]["computed"], cell)
         else:

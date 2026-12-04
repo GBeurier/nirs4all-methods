@@ -215,6 +215,19 @@ def test_unmeasured_routes_stay_missing(evidence):
     assert "unavailable" not in json.dumps(matrix["methods"])
 
 
+def test_reported_binding_host_must_agree_with_the_archive(evidence):
+    sdk = evidence[0]
+    write_archive(sdk / "m/tall/r.n4a", "binding", SDK, language="Python")
+    edit_index(sdk, lambda case, scenario: case.update(language="R"))
+
+    matrix = matrix_for(evidence)
+    scope = matrix["methods"][METHOD]["scopes"][0]
+    assert scope["bindings"]["r"]["status"] == "missing"
+    assert any("primary SDK host disagrees" in message for message in matrix["errors"])
+    assert any("disagrees with binding r" in message for message in matrix["errors"])
+    assert not matrix["release_ready"]
+
+
 def test_build_identity_comes_from_native_receipts(evidence):
     sdk = evidence[0]
     write_archive(sdk / "m/tall/python-blas-on.n4a", "variant",
