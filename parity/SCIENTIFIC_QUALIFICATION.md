@@ -96,6 +96,23 @@ profile compares numerical fields, array dimensions and declared output IDs
 through a Python SDK qualification controller. A host-specific comparison
 reports the exact controller and engine that ran it.
 
+Each diagnostic run records the Methods library digest and its compiled
+optional backends. fANOVA (`n4m.component_analysis.fanova`, `N4M_WITH_RFR`)
+and mixed effects (`n4m.component_analysis.mixed_effects`, `N4M_WITH_MIXEFF`)
+need the `analysis-fanova`, `analysis-mixed` or `analysis-all` preset. With
+the default `dev-release` library both entry points return
+`state: "unavailable"`, and the driver lists those cases as unsupported in
+`route-scope.json` instead of running them. Qualify them with an analysis
+library as a separate build. The other diagnostics and utilities run on the
+default library.
+
+```sh
+N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" \
+  python -m benchmarks.cross_binding.run_diagnostic_qualification \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --suite extended \
+  --out /tmp/qualification-diagnostics
+```
+
 The R driver qualifies SIMPLS and PCR through the R SDK's local-controller path. Its
 recipe declares `language: R` and `preprocessing: legacy`. It chains an input
 node and `nirs4all_snv` into a Methods learner or an independent R learner.

@@ -86,6 +86,31 @@ def test_cpu_and_cuda_sweep_keep_their_declared_input_roles():
         assert "y" in diagnostic.archived_inputs(label, entry, label, inputs)["fit"]
 
 
+def test_optional_analysis_refusal_follows_the_loaded_library():
+    pytest.importorskip("n4m")
+    pytest.importorskip("nirs4all.controllers")
+    from benchmarks.cross_binding import run_diagnostic_qualification as diagnostic
+
+    available = {
+        "fanova": diagnostic.lib.n4m_fanova_backend_available_v1(),
+        "mixed": diagnostic.lib.n4m_mixed_effects_backend_available_v1(),
+    }
+    for label, entry, method, arrays, params, *_ in diagnostic.suite_cases(
+        "initial", {"fanova", "mixed", "tree_shap"}
+    ):
+        refusal = diagnostic.backend_refusal(entry, arrays, params)
+        if entry == "tree_shap" or available[entry]:
+            assert refusal is None, (method, label)
+            continue
+        flag, entry_point = diagnostic.OPTIONAL_BACKENDS[entry]
+        assert refusal == {
+            "status": "unsupported",
+            "code": f"{entry_point.rsplit('.', 1)[-1]}_backend_not_compiled",
+            "entry_point": entry_point,
+            "required_build_flag": flag,
+        }
+
+
 def test_r_catalog_uses_the_archived_scenario_id():
     from benchmarks.cross_binding.run_r_prediction_qualification import prediction_preview
 

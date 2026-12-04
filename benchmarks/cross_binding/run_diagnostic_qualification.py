@@ -67,6 +67,12 @@ ROLES = {
     supplements.AOM_SCORES: {"fit": ("X", "Y")},
     supplements.COX: {"fit": ("X", "Y"), "evaluate": ("evaluate_X", None)},
 }
+# Operations whose public entry point needs an optional compiled backend
+# (analysis-fanova, analysis-mixed or analysis-all presets).
+OPTIONAL_BACKENDS = {
+    "fanova": ("N4M_WITH_RFR", "n4m.component_analysis.fanova"),
+    "mixed": ("N4M_WITH_MIXEFF", "n4m.component_analysis.mixed_effects"),
+}
 
 
 def tensor(value, *, input_data: bool = False) -> dict:
@@ -123,6 +129,47 @@ def archived_inputs(identifier: str, entry: str, label: str, inputs: dict) -> di
     }
 
 
+def optional_analysis(entry: str, data: dict, params: dict) -> dict:
+    """Call the public fANOVA or mixed-effects entry point on the case inputs."""
+    if entry == "fanova":
+        return component_analysis.fanova(
+            data["X"],
+            data["Y"],
+            data["types"],
+            data["domain"],
+            n_trees=16,
+            min_samples_leaf=1,
+            max_depth=8,
+            seed=params["seed"],
+            X_valid=data["validation_X"],
+            y_valid=data["validation_Y"],
+        )
+    return component_analysis.mixed_effects(
+        data["X"],
+        data["Y"],
+        data["group_matrix"],
+        reml=bool(params["reml"]),
+        tolerance=1e-10,
+        max_evaluations=3000,
+    )
+
+
+def backend_refusal(entry: str, data: dict, params: dict) -> dict | None:
+    """Return the public entry point's refusal when its backend is not compiled."""
+    if entry not in OPTIONAL_BACKENDS:
+        return None
+    result = optional_analysis(entry, data, params)
+    if result["state"] != "unavailable":
+        return None
+    flag, entry_point = OPTIONAL_BACKENDS[entry]
+    return {
+        "status": "unsupported",
+        "code": result["reason"],
+        "entry_point": entry_point,
+        "required_build_flag": flag,
+    }
+
+
 def binding(entry: str, data: dict, params: dict) -> dict:
     x = data["X"]
     if entry == "tree_shap":
@@ -145,18 +192,7 @@ def binding(entry: str, data: dict, params: dict) -> dict:
             "predictions": result.predictions[:, 0],
         }
     if entry == "fanova":
-        result = component_analysis.fanova(
-            x,
-            data["Y"],
-            data["types"],
-            data["domain"],
-            n_trees=16,
-            min_samples_leaf=1,
-            max_depth=8,
-            seed=params["seed"],
-            X_valid=data["validation_X"],
-            y_valid=data["validation_Y"],
-        )
+        result = optional_analysis(entry, data, params)
         if result["state"] != "ready":
             raise ValueError(result)
         info = result["diagnostics"]
@@ -169,14 +205,7 @@ def binding(entry: str, data: dict, params: dict) -> dict:
             "validation_rmse": info["validation_rmse"],
         }
     if entry == "mixed":
-        result = component_analysis.mixed_effects(
-            x,
-            data["Y"],
-            data["group_matrix"],
-            reml=bool(params["reml"]),
-            tolerance=1e-10,
-            max_evaluations=3000,
-        )
+        result = optional_analysis(entry, data, params)
         if result["state"] != "ready":
             raise ValueError(result)
         return {
@@ -520,6 +549,12 @@ def runtime() -> dict:
         "methods_version": ctypes.string_at(lib.n4m_get_version_string()).decode(),
         "methods_library_sha256": digest(library.read_bytes()),
         "methods_build_info": build_info(),
+        # build_info() omits these compile-time backends; record them so an
+        # analysis build is never mistaken for the default library.
+        "methods_optional_backends": {
+            "N4M_WITH_RFR": bool(lib.n4m_fanova_backend_available_v1()),
+            "N4M_WITH_MIXEFF": bool(lib.n4m_mixed_effects_backend_available_v1()),
+        },
         "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"),
         "scope": SCOPE,
         "input_transport": "Sample-aligned SDK metadata with exact typed arrays",
@@ -584,6 +619,7 @@ def collect_all(
     out.mkdir(parents=True, exist_ok=False)
     base_runtime = runtime()
     grouped = defaultdict(list)
+    unsupported = []
     for (
         label,
         entry,
@@ -594,6 +630,13 @@ def collect_all(
         reference_versions,
     ) in suite_cases(suite, selected):
         identifier = f"{entry.rsplit('.', 1)[-1]}-{label}"
+        refusal = backend_refusal(entry, arrays, params)
+        if refusal is not None:
+            unsupported.append(
+                {"method": method, "operation": entry, "case": identifier, **refusal}
+            )
+            print(method, identifier, refusal["code"], flush=True)
+            continue
         inputs = archived_inputs(identifier, entry, label, arrays)
         runs = []
         for route in routes(label, entry, params, reference):
@@ -643,16 +686,27 @@ def collect_all(
             "scope": SCOPE,
             "python_sdk_engine": "legacy",
             "archive": "Core V1 qualification receipt replayed via the installed Python SDK extension",
-            "unsupported": []
-            if suite != "initial" or selected and "pca" not in selected
-            else [
-                {
-                    "method": "diagnostics.preflight_qualification",
-                    "operation": "pca",
-                    "status": "unsupported",
-                    "code": "python_binding_uses_resolved_pca_abi",
-                }
-            ],
+            **{
+                key: base_runtime[key]
+                for key in (
+                    "methods_revision",
+                    "methods_library_sha256",
+                    "methods_optional_backends",
+                )
+            },
+            "unsupported": unsupported
+            + (
+                []
+                if suite != "initial" or selected and "pca" not in selected
+                else [
+                    {
+                        "method": "diagnostics.preflight_qualification",
+                        "operation": "pca",
+                        "status": "unsupported",
+                        "code": "python_binding_uses_resolved_pca_abi",
+                    }
+                ]
+            ),
         },
     )
     return int(
