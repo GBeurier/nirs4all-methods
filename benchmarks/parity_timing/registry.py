@@ -7163,7 +7163,7 @@ def _resolve_octave():
 
 
 def _octave_run_libpls(body: str, inputs: dict, out_names, *,
-                        timeout: int = 120):
+                       timeout: int | None = None):
     """Run a libPLS call in a ONE-SHOT ``octave-cli --eval`` process and return
     the saved outputs as a dict (``scipy.io.loadmat``), or None if Octave is
     unavailable. A persistent oct2py session is deliberately NOT used: it stalls
@@ -7171,10 +7171,12 @@ def _octave_run_libpls(body: str, inputs: dict, out_names, *,
 
     ``inputs`` are written to a temp ``in.mat``; ``body`` is Octave code that
     produces the variables named in ``out_names``, which are saved and read back.
+    Unless overridden, inherit the registry driver's deadline for the call.
     """
     octave, env = _resolve_octave()
     if octave is None:
         return None
+    deadline = timeout if timeout is not None else int(os.environ.get("BENCH_CELL_TIMEOUT", "120"))
     import scipy.io as sio  # noqa: PLC0415
     tmp = Path(tempfile.mkdtemp(prefix="n4m_libpls_"))
     try:
@@ -7187,9 +7189,12 @@ def _octave_run_libpls(body: str, inputs: dict, out_names, *,
             return str(s).replace("'", "''")
         script = (f"load('{_q(in_mat)}'); addpath('{_q(_LIBPLS_PATH)}'); {body} "
                   f"save('-v7','{_q(out_mat)}',{save_list});")
-        proc = subprocess.run([octave, "--norc", "--quiet", "--eval", script],
-                              capture_output=True, text=True, env=env,
-                              timeout=timeout)
+        try:
+            proc = subprocess.run([octave, "--norc", "--quiet", "--eval", script],
+                                  capture_output=True, text=True, env=env,
+                                  timeout=deadline)
+        except subprocess.TimeoutExpired as error:
+            raise TimeoutError(f"libPLS Octave call exceeded {deadline} seconds") from error
         if not out_mat.exists():
             raise RuntimeError(
                 "libPLS octave call failed (rc=%d): %s"
