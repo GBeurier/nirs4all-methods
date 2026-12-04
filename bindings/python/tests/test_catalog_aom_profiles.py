@@ -465,3 +465,23 @@ def test_score_only_chain_role_returns_only_candidate_observations(calibration):
     np.testing.assert_allclose(result["candidate_scores"][:, 4], expected_scores, rtol=0, atol=1e-10)
     assert result["score_only"] == 1
     assert result["predictions"].size == result["oof_predictions"].size == result["input_coefficients"].size == 0
+
+
+def test_score_only_two_chain_role_matches_foldwise_ridge(record_property):
+    from benchmarks.cross_binding.sdk_diagnostic_supplements import (
+        aom_score_cases,
+        score_aom_candidates,
+    )
+
+    for profile in aom_score_cases():
+        expected = score_aom_candidates(profile.inputs, profile.parameters, reference=True)
+        actual = score_aom_candidates(profile.inputs, profile.parameters, reference=False)
+        for field in ("candidate_indices", "ridge_lambdas", "score_only", "fitted_elements"):
+            np.testing.assert_array_equal(actual[field], expected[field], err_msg=field)
+        tolerance = profile.tolerance["atol"]
+        np.testing.assert_allclose(actual["cv_rmse"], expected["cv_rmse"], rtol=0, atol=tolerance)
+        record_reference(
+            record_property, profile.label, profile.inputs["X"], profile.implementation,
+            np.__version__, absolute_error("Candidate CV RMSE", actual["cv_rmse"],
+                                           expected["cv_rmse"], tolerance),
+        )

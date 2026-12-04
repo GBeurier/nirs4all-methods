@@ -98,7 +98,7 @@ def profile(
     )
 
 
-def cases():
+def aom_score_cases():
     for label, (rows, columns) in (
         ("tall-exact-ridge", (15, 5)),
         ("wide-exact-ridge", (12, 18)),
@@ -123,6 +123,10 @@ def cases():
             "NumPy fold-local centered Ridge and explicit finite difference",
             atol=1e-10,
         )
+
+
+def cases():
+    yield from aom_score_cases()
     fixture = json.loads(
         (REPO / "parity/fixtures/diagnostic_statistics_v1.json").read_bytes()
     )["normalize_loss"]
