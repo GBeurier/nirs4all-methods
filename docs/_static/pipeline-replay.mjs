@@ -173,7 +173,7 @@ async function start(entry) {
       const [{ N4mRolePipeline }, methods, { sdkPredictions }, evidence] = await sdk();
       const { reference, replay, referenceValues, scenario } = archive;
       const dataset = local?.dataset ?? replay.dataset;
-      const partition = dataset.evaluate;
+      const partition = { ...dataset.evaluate, y: firstResponse(dataset.evaluate.y) };
       const predictions = await sdkPredictions(N4mRolePipeline, methods, replay.recipe, dataset);
       const comparisons = local ? undefined : [["Saved WASM run", replay], ["Independent reference", firstArchivedResponse(reference)]].map(([label, record]) => {
         const check = evidence.compare(partition.sample_ids, predictions, record, scenario.tolerance);
