@@ -18,6 +18,9 @@ OWNER = "nirs4all-methods"
 MODES = {"in-n4a", "out-n4a"}
 NODE_STRUCTURE = ("id", "kind", "inputs")
 CPP_REFERENCE_OPERATOR = "n4m_cpp.standalone_fit_transform"
+CPP_DOMAIN_CONTROLLERS = {"qualification_paired_calibration", "qualification_axis_conversion"}
+CPP_AUGMENTATION_OPERATOR = "n4m_cpp.standalone_augment"
+CPP_MULTIBLOCK_OPERATOR = "n4m_cpp.standalone_observe_multiblock"
 CPP_PREDICTION_OPERATOR = "n4m_cpp.standalone_fit_predict"
 CPP_SELECTION_ENTRYPOINT = "nirs4all_cpp_selection_pipeline"
 CPP_SELECTION_OPERATOR = "n4m_cpp.standalone_fit_selection"
@@ -29,10 +32,10 @@ CPP_REFERENCE_BASIS = "native-cpp-pipeline-reference"
 CPP_METHOD_BASIS = "native-cpp-pipeline-method"
 
 
-def _is_cpp_pipeline_run(recipe, run, role, basis, index, node_id, operator):
+def _is_cpp_pipeline_run(recipe, run, role, basis, index, node_id, operator, *, n_steps=2):
     pipeline = recipe.get("pipeline", [])
     runtime = run.get("runtime", {})
-    if len(pipeline) != 2:
+    if len(pipeline) != n_steps:
         return False
     step = pipeline[index]
     return (
@@ -45,12 +48,24 @@ def _is_cpp_pipeline_run(recipe, run, role, basis, index, node_id, operator):
 
 
 def is_cpp_pipeline_reference(recipe, run):
-    return _is_cpp_pipeline_run(recipe, run, "reference", CPP_REFERENCE_BASIS, 0, "transform", CPP_REFERENCE_OPERATOR)
+    return (
+        any(_is_cpp_pipeline_run(recipe, run, "reference", CPP_REFERENCE_BASIS, 0, node, CPP_REFERENCE_OPERATOR)
+            for node in ("transform", "domain-transform"))
+        or _is_cpp_pipeline_run(recipe, run, "reference", CPP_REFERENCE_BASIS, 1, "augmenter",
+                                CPP_AUGMENTATION_OPERATOR, n_steps=3)
+        or _is_cpp_pipeline_run(recipe, run, "reference", CPP_REFERENCE_BASIS, 0, "observer",
+                                CPP_MULTIBLOCK_OPERATOR, n_steps=1)
+    )
 
 
 def is_cpp_pipeline_method(recipe, run):
     return (
         _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "transform", CPP_REFERENCE_OPERATOR)
+        or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "domain-transform", CPP_REFERENCE_OPERATOR)
+        or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 1, "augmenter",
+                                CPP_AUGMENTATION_OPERATOR, n_steps=3)
+        or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "observer",
+                                CPP_MULTIBLOCK_OPERATOR, n_steps=1)
         or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 1, "learner", CPP_PREDICTION_OPERATOR)
         or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "test", CPP_SELECTION_OPERATOR)
         or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "test", CPP_FOLDS_OPERATOR)

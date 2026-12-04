@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Execute the standalone C ABI probe inside matched spectral SDK recipes."""
+
+import copy
+import hashlib
+from pathlib import Path
+
+import numpy as np
+from n4m import roles
+from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
+from sklearn.base import BaseEstimator, TransformerMixin
+
+from benchmarks.cross_binding.cpp_pipeline_reference_evidence import spectral_node
+from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_AUGMENTATION_OPERATOR,
+    CPP_METHOD_BASIS,
+    CPP_MULTIBLOCK_OPERATOR,
+    CPP_REFERENCE_BASIS,
+    CPP_REFERENCE_OPERATOR,
+)
+from benchmarks.cross_binding.run_transform_qualification import (
+    Float64Transformer,
+    sdk_run_runtime,
+    sdk_transform,
+)
+from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
+
+
+class CppProbeTransformer(TransformerMixin, BaseEstimator):
+    """Forward calibration and transform matrices to the standalone C ABI probe."""
+
+    def __init__(self, method, params, library, probe, revision, version, with_target=False,
+                 output_axis=False, record_inputs=False):
+        self.method = method
+        self.params = params
+        self.library = library
+        self.probe = probe
+        self.revision = revision
+        self.version = version
+        self.with_target = with_target
+        self.output_axis = output_axis
+        self.record_inputs = record_inputs
+
+    def __sklearn_tags__(self):
+        tags = super().__sklearn_tags__()
+        tags.target_tags.required = self.with_target
+        return tags
+
+    def fit(self, X, y=None, *, X_target=None, axis=None):
+        self.calibration_ = np.asarray(X, dtype=np.float64).copy()
+        self.domain_ = None if X_target is None else np.asarray(X_target, dtype=np.float64).copy()
+        self.axis_ = None if axis is None else np.asarray(axis, dtype=np.float64).copy()
+        if self.record_inputs:
+            Float64Transformer._record("fit", self.calibration_)
+            if self.domain_ is not None:
+                Float64Transformer._record("target-domain", self.domain_)
+            if self.axis_ is not None:
+                Float64Transformer._record("fit-axis", self.axis_)
+        self.target_ = None
+        if self.with_target:
+            if y is None:
+                raise ValueError(f"{self.method}: SDK omitted the calibration target")
+            self.target_ = _target_matrix(y).copy()
+            Float64Transformer._record("fit-target", self.target_)
+        return self
+
+    def transform(self, X):
+        if self.record_inputs:
+            Float64Transformer._record("transform", X)
+        values, _ = probe_transform(
+            Path(self.probe), Path(self.library), self.revision, self.version, self.method,
+            self.params, self.calibration_, X, self.target_, self.axis_, self.output_axis,
+            target_domain=self.domain_, threads=1,
+        )
+        if self.output_axis:
+            values, axis = values
+            self.fit_result_ = {"axis": axis}
+        return values
+
+
+class CppProbeSplice(SpectraTransformerMixin):
+    """Pass the SDK's wavelength metadata to the native splice operator."""
+
+    def __init__(self, transformer):
+        self.transformer = transformer
+
+    def fit(self, X, y=None, wavelengths=None):
+        super().fit(X, y, wavelengths=wavelengths)
+        self.transformer.fit(X, axis=wavelengths)
+        return self
+
+    def _transform_impl(self, X, wavelengths):
+        if not np.array_equal(wavelengths, self.transformer.axis_):
+            raise ValueError("The splice transform received different wavelengths from the fitted axis")
+        return self.transformer.transform(X)
+
+
+def _target_matrix(values):
+    array = np.asarray(values, dtype=np.float64)
+    return array[:, None] if array.ndim == 1 else array
+
+
+def _fingerprint(matrix):
+    values = np.ascontiguousarray(matrix, dtype="<f8")
+    return {"shape": list(values.shape), "raw_f64le_sha256": hashlib.sha256(values.tobytes()).hexdigest()}
+
+
+def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_reference=True):
+    recipe = copy.deepcopy(archive["recipe"])
+    metadata = build["metadata"]
+    probe = {"library": str(build["library_path"]), "probe": str(build["probe"]),
+             "revision": metadata["library_revision"], "version": metadata["library_version"]}
+    node = spectral_node(recipe)
+    if node == "augmenter":
+        recipe["pipeline"][1].update(operator=CPP_AUGMENTATION_OPERATOR, method=method,
+                                     library_version=metadata["library_version"])
+        if recipe["pipeline"][0]["operator"] == "qualification_mix_calibration":
+            from benchmarks.cross_binding.run_mixup_qualification import sdk_mixture
+
+            if "role_runner" not in build:
+                raise ValueError(f"{method}: mixture qualification requires --cpp-role-runner")
+            recipe["pipeline"][1]["lineage_observation"] = "joint-target-identity-basis-v1"
+            output, route, elapsed = sdk_mixture(archive["run"]["scenario"], inputs, recipe,
+                                                 native_runner=build["role_runner"])
+            metadata = {**metadata, "native_probe_sha256": build["role_runner_sha256"]}
+        else:
+            from benchmarks.cross_binding.run_augmentation_qualification import (
+                sdk_augmentation,
+            )
+
+            output, route, elapsed = sdk_augmentation(archive["run"]["scenario"], inputs, recipe, native_probe=probe)
+        calls = [{"call": "augment", **_fingerprint(inputs["fit"]["x"])}]
+        return _spectral_observation(archive, recipe, output, route, elapsed, metadata, sdk_runtime,
+                                     calls, as_reference=as_reference)
+    if node == "observer":
+        from benchmarks.cross_binding.run_multiblock_observation_sdk import sdk_observe
+
+        recipe["pipeline"][0].update(operator=CPP_MULTIBLOCK_OPERATOR, method=method,
+                                     library_version=metadata["library_version"])
+        output, route, elapsed, _ = sdk_observe(archive["run"]["scenario"], inputs, recipe, native_probe=probe)
+        calls = [{"call": "fit-observe", **_fingerprint(inputs["fit"]["x"])}]
+        return _spectral_observation(archive, recipe, output, route, elapsed, metadata, sdk_runtime,
+                                     calls, as_reference=as_reference)
+    tested, _ = recipe["pipeline"]
+    domain = tested.get("controller")
+    splice = tested["operator"] == "MethodsSdkSplice"
+    role = None if domain or splice else getattr(roles, tested["operator"].rsplit(".", 1)[-1])
+    with_target = role is not None and role.input_requirements()["y"] == "required"
+    target = inputs["fit"].get("y") if with_target else None
+    if with_target and target is None:
+        raise ValueError(f"{method}/{archive['run']['scenario']}: the role requires calibration targets")
+    tested["operator"] = CPP_REFERENCE_OPERATOR
+    tested["method"] = method
+    tested["library_version"] = metadata["library_version"]
+    recorded_calls = []
+    Float64Transformer.input_digests = recorded_calls
+    try:
+        label = archive["run"]["scenario"]
+        if domain:
+            from benchmarks.cross_binding.run_domain_transform_qualification import (
+                sdk_run,
+            )
+
+            output, route, elapsed = sdk_run(label, inputs, recipe, native_probe=probe)
+        elif splice:
+            output, route, elapsed = sdk_transform(label, inputs, recipe, estimator_factory=lambda _, params:
+                CppProbeSplice(CppProbeTransformer(method, {**params, "method": "additive"},
+                                                   **probe, record_inputs=True)))
+        else:
+            output, route, elapsed = sdk_transform(label, inputs, recipe, estimator_factory=lambda _, params:
+                CppProbeTransformer(method, params, **probe, with_target=with_target))
+    finally:
+        Float64Transformer.input_digests = None
+    fit = _fingerprint(inputs["fit"]["x"])
+    if [item for item in recorded_calls if item["call"] == "fit"] != [{"call": "fit", **fit}]:
+        raise ValueError(f"{method}/{archive['run']['scenario']}: SDK passed unexpected calibration rows")
+    if domain == "qualification_paired_calibration":
+        from benchmarks.cross_binding.run_domain_transform_qualification import (
+            aligned_values,
+        )
+
+        paired = aligned_values(inputs["fit"]["sample_ids"], inputs["target_domain"], "x")
+        if [item for item in recorded_calls if item["call"] == "target-domain"] != [
+            {"call": "target-domain", **_fingerprint(paired)}
+        ]:
+            raise ValueError(f"{method}/{label}: SDK passed unexpected target calibration pairs")
+    if (splice or domain == "qualification_axis_conversion") and [
+        item for item in recorded_calls if item["call"] == "fit-axis"
+    ] != [{"call": "fit-axis", **_fingerprint(inputs["fit"]["axis"])}]:
+        raise ValueError(f"{method}/{label}: SDK passed unexpected fitted wavelengths")
+    if target is not None:
+        # The legacy SDK stores the numeric regression target in binary32
+        # before delivering it to the float64 transformer.
+        expected = {"call": "fit-target", **_fingerprint(_target_matrix(np.asarray(target, dtype=np.float32)))}
+        if [item for item in recorded_calls if item["call"] == "fit-target"] != [expected]:
+            raise ValueError(f"{method}/{archive['run']['scenario']}: SDK passed unexpected calibration targets")
+    evaluation = _fingerprint(inputs["evaluate"]["x"])
+    combined = _fingerprint(inputs["fit"]["x"] + inputs["evaluate"]["x"])
+    if not any(item in recorded_calls for item in ({"call": "transform", **evaluation}, {"call": "transform", **combined})):
+        raise ValueError(f"{method}/{archive['run']['scenario']}: SDK never transformed the declared held-out inputs")
+    return _spectral_observation(archive, recipe, output, route, elapsed, metadata, sdk_runtime, recorded_calls,
+                                 as_reference=as_reference, with_target=with_target)
+
+
+def _spectral_observation(archive, recipe, output, route, elapsed, metadata, sdk_runtime, recorded_calls, *,
+                          as_reference, with_target=False):
+    return {
+        "id": "cpp-sdk-reference" if as_reference else "cpp-sdk-method",
+        "mode": "in-n4a", "role": "reference" if as_reference else "methods",
+        "recipe": recipe, "outputs": [output],
+        "runtime": {**sdk_run_runtime(sdk_runtime, route, elapsed), **metadata,
+                    "evidence_basis": CPP_REFERENCE_BASIS if as_reference else CPP_METHOD_BASIS,
+                    "implementation_language": "C++",
+                    "build_profile": "dev-release", "native_library_sha256": metadata["library_sha256"],
+                    "source_archive_sha256": archive["sha256"], "dataset_sha256": archive["datasetSha256"],
+                    "estimator_calls": recorded_calls,
+                    **({"calibration_target_profile": "legacy-sdk-numeric-binary32"} if with_target else {})},
+    }
+
+
+def uses_specialized_spectral_adapter(archive):
+    if archive["recipe"]["language"] != "Python":
+        return False
+    step = archive["recipe"]["pipeline"][0]
+    return (spectral_node(archive["recipe"]) in {"augmenter", "domain-transform", "observer"}
+            or step.get("operator") == "MethodsSdkSplice")

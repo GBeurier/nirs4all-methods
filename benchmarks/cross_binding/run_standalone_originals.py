@@ -189,6 +189,23 @@ def mat(values) -> dict:
     return {"rows": int(data.shape[0]), "cols": int(data.shape[1]), "data": data.ravel().tolist()}
 
 
+def run_role_request(runner: dict, request: dict) -> dict:
+    """Run a single request and verify the loaded library and response identity."""
+    data = subprocess.check_output(
+        [runner["executable"]], input=json.dumps(request, allow_nan=False) + "\n",
+        text=True, timeout=60,
+    )
+    identity, result = map(json.loads, data.splitlines())
+    runtime = identity["identity"]
+    method = request["method_id"]
+    if (Path(runtime["library_path"]).resolve() != Path(runner["library"])
+            or runtime["git_revision"] != runner["revision"] or runtime["version"] != runner["version"]):
+        raise ValueError(f"{method}: the C++ runner loaded a different library")
+    if result.get("id") != request["id"] or result.get("status") != "ok":
+        raise ValueError(f"{method}: C++ role request failed: {result.get('message', 'unexpected response')}")
+    return result["outputs"]
+
+
 def capture_requests(events: list[dict]) -> list[tuple[dict, dict]]:
     """(runner request, case) pairs from captured owning-test calls."""
     pairs = []

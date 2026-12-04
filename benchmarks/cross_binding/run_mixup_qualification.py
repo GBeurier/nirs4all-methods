@@ -24,6 +24,7 @@ from nirs4all.data import SpectroDataset
 from scipy.spatial.distance import cdist
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_AUGMENTATION_OPERATOR,
     MIXED_CALIBRATION,
     MIXTURE_VALUE_TOLERANCE,
     collect,
@@ -32,6 +33,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
     validate_mixed_calibration,
 )
 from benchmarks.cross_binding.run_augmentation_qualification import augmentation_inputs
+from benchmarks.cross_binding.run_standalone_originals import (
+    mat,
+    matrix_of,
+    run_role_request,
+)
 from benchmarks.cross_binding.run_transform_qualification import (
     compare,
     runtime_versions,
@@ -93,7 +99,31 @@ class MixCalibration(OperatorController):
         y = np.asarray(dataset.y(train), dtype=np.float64).reshape(-1, 1)
         ids = dataset.metadata(train, columns=["sample_id"])["sample_id"].to_list()
         factory = METHODS[config["method"]]
-        if config["operator"] == f"n4m.roles.{factory.__name__}":
+        if config["operator"] == CPP_AUGMENTATION_OPERATOR:
+            method = config["method"]
+            if (ids != config["fit_sample_ids"]
+                    or config.get("lineage_observation") != "joint-target-identity-basis-v1"):
+                raise ValueError(f"{method}: the SDK passed different mixture calibration identities")
+            # Jointly mixing a calibration identity basis exposes the native
+            # parent weights. Only the real first target enters SDK storage.
+            basis = np.column_stack((y, np.eye(len(x))))
+            request = {"id": method, "op": "procedure", "method_id": method,
+                       "params": config["params"], "inputs": {"X": mat(x), "Y": mat(basis)}}
+            result = run_role_request(config["native_runner"], request)["result"]
+            mixed, observation = (matrix_of(result[key]["value"]) for key in ("X", "Y"))
+            targets, parent_rows = observation[:, :1], observation[:, 1:]
+            if parent_rows.shape != (len(x), len(x)):
+                raise ValueError("The native mixture changed the shape of the calibration identity basis")
+            weights = parent_rows.diagonal()
+            partners = []
+            for row, lineage in enumerate(parent_rows):
+                nonzero = np.flatnonzero(lineage)
+                if (len(nonzero) != 2 or row not in nonzero
+                        or not np.isclose(lineage.sum(), 1, atol=1e-14, rtol=0)):
+                    raise ValueError("The native mixture must identify two distinct parents with unit total weight")
+                (partner,) = nonzero[nonzero != row]
+                partners.append(partner)
+        elif config["operator"] == f"n4m.roles.{factory.__name__}":
             parameters = {**config["params"], "return_lineage": True}
             result = factory(**parameters).run(x, y)
             mixed, targets = result["X"], result["Y"]
@@ -182,7 +212,9 @@ class CaptureMixedCalibration(OperatorController):
         return context, None
 
 
-def sdk_mixture(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict, float]:
+def sdk_mixture(
+    scenario: str, inputs: dict, recipe: dict, *, native_runner=None,
+) -> tuple[dict, dict, float]:
     data = SpectroDataset(scenario)
     for partition, role in (("train", "fit"), ("test", "evaluate")):
         block = inputs[role]
@@ -197,6 +229,8 @@ def sdk_mixture(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict, 
             np.asarray([[sid, "", "", "", ""] for sid in block["sample_ids"]]), METADATA
         )
     control, transform, observer = recipe["pipeline"]
+    if native_runner is not None:
+        transform = {**transform, "native_runner": native_runner, "fit_sample_ids": inputs["fit"]["sample_ids"]}
     CaptureMixedCalibration.captured = None
     with (
         TemporaryDirectory() as work,

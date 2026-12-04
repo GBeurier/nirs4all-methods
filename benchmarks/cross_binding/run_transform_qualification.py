@@ -1020,7 +1020,7 @@ def sdk_transform(
     estimator = estimator_factory(transform["operator"], transform["params"])
     output_kind = observer.get("params", {}).get("output", True)
     if recipe.get("compute_dtype") == "float64" and not isinstance(
-        estimator, MethodsSdkSplice
+        estimator, SpectraTransformerMixin
     ):
         estimator = Float64Transformer(
             estimator, orient_components=output_kind == "component_scores"

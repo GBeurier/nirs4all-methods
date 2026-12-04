@@ -25,6 +25,7 @@ from pls4all import Config, Context, Solver, on_pls_fit, so_pls_fit
 
 from benchmarks.cross_binding import diagnostic_live_cases
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_MULTIBLOCK_OPERATOR,
     collect,
     read_archive,
     recipe_alternatives,
@@ -41,6 +42,7 @@ from benchmarks.cross_binding.run_transform_qualification import (
     sdk_run_runtime,
     spectra,
 )
+from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.cross_binding.spectral_live_evidence import Case
 from benchmarks.parity_timing.registry import _OnPlsPythonReference
 
@@ -116,6 +118,16 @@ def observe(
         or sum(widths) != x.shape[1]
     ):
         raise ValueError("Block widths must partition the calibration features")
+    if operator == CPP_MULTIBLOCK_OPERATOR:
+        if config["method"] != ONPLS or config["operation"] != "block_reconstruction_0":
+            raise ValueError("The C++ observation runner requires the ON-PLS block reconstruction")
+        probe = config["native_probe"]
+        values, _ = probe_transform(
+            Path(probe["probe"]), Path(probe["library"]), probe["revision"], probe["version"],
+            ONPLS, params, x, query, None, None, False, threads=1,
+            role="on_pls_reconstruction", block_sizes=widths,
+        )
+        return values, {}
     blocks = np.split(x, np.cumsum(widths)[:-1], axis=1)
     if operator == "pls4all.on_pls_fit":
         with Context() as ctx, Config() as cfg:
@@ -169,7 +181,7 @@ def inputs_for(name: str, train: np.ndarray, y: np.ndarray, query: np.ndarray) -
 
 
 def sdk_observe(
-    name: str, inputs: dict, recipe: dict
+    name: str, inputs: dict, recipe: dict, *, native_probe=None,
 ) -> tuple[dict, dict, float, dict]:
     dataset = SpectroDataset(name)
     for part, role in (("train", "fit"), ("test", "evaluate")):
@@ -193,6 +205,8 @@ def sdk_observe(
         "operator": step["operator"].replace(".", "/"),
         "fit_sample_ids": inputs["fit"]["sample_ids"],
     }
+    if native_probe is not None:
+        step["native_probe"] = native_probe
     MultiblockObservation.captured = None
     with (
         TemporaryDirectory() as work,

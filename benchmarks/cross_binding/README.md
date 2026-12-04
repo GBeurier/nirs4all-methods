@@ -319,6 +319,18 @@ checkout and the standalone C ABI runner passed with `--r-sdk-source`
 and `--cpp-role-runner`. Every route checks the actual calibration and
 held-out inputs received by its SDK controller.
 
+Use `--kind spectra` for spectral transforms and generated calibration
+rows. The C++ splice and axis-conversion routes receive the fitted coordinates
+from the SDK. Axis conversion compares both displayed headers and the raw
+coordinates. The paired-transfer controller supplies target spectra by
+calibration sample ID. The augmentation controller checks the generated
+rows and their origins while preserving the original calibration and test
+data. Joint Mixup also checks both parents, their weights and the mixed
+target. Supply `--cpp-role-runner` to observe the native weights by mixing a
+calibration identity basis alongside the target. Only the actual target
+enters the SDK's dataset. The ON-PLS observer records the first block's
+reconstruction with the archived block widths.
+
 ## Calibration sample exclusion in the Python SDK
 
 Run `benchmarks.cross_binding.run_filter_qualification` with the same

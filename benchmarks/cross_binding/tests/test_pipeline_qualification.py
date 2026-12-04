@@ -450,6 +450,25 @@ def test_cpp_fold_comparison_preserves_binding_order_and_reports_reference_order
     }
 
 
+def test_cpp_spectral_comparison_checks_unrounded_axis():
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+        spectral_comparison,
+    )
+
+    output = {"name": "spectra", "sample_ids": ["one"], "values": [[2.0, 3.0]],
+              "axis": [1000.0, 1001.0], "axis_unit": "nm"}
+    binding = {**output, "raw_fitted_axis": [1000.0, 1001.0]}
+    reference = {**output, "raw_fitted_axis": [1000.0, 1001.0 + 1e-12]}
+    results = {"binding": {"outputs": [binding]}, "reference": {"outputs": [reference]}}
+    rule = {"atol": 0.0, "rtol": 0.0}
+
+    exact = spectral_comparison(results, "binding", "reference", "test", rule)
+    assert exact["max_abs_error"] == 0
+    assert exact["raw_axis_max_abs_error"] > 0
+    assert exact["status"] == "fail"
+    assert spectral_comparison(results, "binding", "reference", "test", rule, axis_rtol=2e-15)["status"] == "pass"
+
+
 def test_cpp_prediction_pipeline_requires_attested_refit_inputs():
     from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
         _verify_cpp,

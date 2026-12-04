@@ -14,24 +14,25 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from zipfile import ZipFile
 
-import numpy as np
-from n4m import roles
-from sklearn.base import BaseEstimator, TransformerMixin
-
 from benchmarks.cross_binding.cpp_pipeline_prediction import run_prediction
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     external_comparisons,
+    spectral_comparison,
+    spectral_node,
 )
-from benchmarks.cross_binding.matched_route_evidence import edge
+from benchmarks.cross_binding.cpp_pipeline_spectral import (
+    run_spectral_pipeline,
+    uses_specialized_spectral_adapter,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_DOMAIN_CONTROLLERS,
     CPP_FOLDS_OPERATOR,
     CPP_METHOD_BASIS,
     CPP_PREDICTION_OPERATOR,
-    CPP_REFERENCE_BASIS,
-    CPP_REFERENCE_OPERATOR,
     CPP_RETENTION_OPERATOR,
     CPP_SELECTION_ENTRYPOINT,
     CPP_SELECTION_OPERATOR,
+    MIXED_CALIBRATION,
     collect,
     path_key,
     prediction_runtime_identity,
@@ -49,109 +50,7 @@ from benchmarks.cross_binding.run_selection_pipeline_qualification import (
     r_environment,
     run_r,
 )
-from benchmarks.cross_binding.run_transform_qualification import (
-    Float64Transformer,
-    runtime_versions,
-    sdk_run_runtime,
-    sdk_transform,
-)
-from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
-
-
-class CppProbeTransformer(TransformerMixin, BaseEstimator):
-    """Forward calibration and transform matrices to the standalone C ABI probe."""
-
-    def __init__(self, method, params, library, probe, revision, version, with_target=False):
-        self.method = method
-        self.params = params
-        self.library = library
-        self.probe = probe
-        self.revision = revision
-        self.version = version
-        self.with_target = with_target
-
-    def __sklearn_tags__(self):
-        tags = super().__sklearn_tags__()
-        tags.target_tags.required = self.with_target
-        return tags
-
-    def fit(self, X, y=None):
-        self.calibration_ = np.asarray(X, dtype=np.float64).copy()
-        self.target_ = None
-        if self.with_target:
-            if y is None:
-                raise ValueError(f"{self.method}: SDK omitted the calibration target")
-            self.target_ = _target_matrix(y).copy()
-            Float64Transformer._record("fit-target", self.target_)
-        return self
-
-    def transform(self, X):
-        values, _ = probe_transform(
-            Path(self.probe), Path(self.library), self.revision, self.version, self.method,
-            self.params, self.calibration_, X, self.target_, None, False, threads=1,
-        )
-        return values
-
-
-def _target_matrix(values):
-    array = np.asarray(values, dtype=np.float64)
-    return array[:, None] if array.ndim == 1 else array
-
-
-def _fingerprint(matrix):
-    values = np.ascontiguousarray(matrix, dtype="<f8")
-    return {"shape": list(values.shape), "raw_f64le_sha256": hashlib.sha256(values.tobytes()).hexdigest()}
-
-
-def _run(method, archive, inputs, build, sdk_runtime, *, as_reference=True):
-    recipe = copy.deepcopy(archive["recipe"])
-    tested, _ = recipe["pipeline"]
-    role = getattr(roles, tested["operator"].rsplit(".", 1)[-1])
-    with_target = role.input_requirements()["y"] == "required"
-    target = inputs["fit"].get("y") if with_target else None
-    if with_target and target is None:
-        raise ValueError(f"{method}/{archive['run']['scenario']}: the role requires calibration targets")
-    tested["operator"] = CPP_REFERENCE_OPERATOR
-    tested["method"] = method
-    metadata = build["metadata"]
-    tested["library_version"] = metadata["library_version"]
-    recorded_calls = []
-    Float64Transformer.input_digests = recorded_calls
-    try:
-        output, route, elapsed = sdk_transform(
-            archive["run"]["scenario"], inputs, recipe,
-            estimator_factory=lambda _, params: CppProbeTransformer(
-                method, params, str(build["library_path"]), str(build["probe"]),
-                metadata["library_revision"], metadata["library_version"], with_target=with_target,
-            ),
-        )
-    finally:
-        Float64Transformer.input_digests = None
-    fit = _fingerprint(inputs["fit"]["x"])
-    if [item for item in recorded_calls if item["call"] == "fit"] != [{"call": "fit", **fit}]:
-        raise ValueError(f"{method}/{archive['run']['scenario']}: SDK passed unexpected calibration rows")
-    if target is not None:
-        # The legacy SDK stores the numeric regression target in binary32
-        # before delivering it to the float64 transformer.
-        expected = {"call": "fit-target", **_fingerprint(_target_matrix(np.asarray(target, dtype=np.float32)))}
-        if [item for item in recorded_calls if item["call"] == "fit-target"] != [expected]:
-            raise ValueError(f"{method}/{archive['run']['scenario']}: SDK passed unexpected calibration targets")
-    evaluation = _fingerprint(inputs["evaluate"]["x"])
-    combined = _fingerprint(inputs["fit"]["x"] + inputs["evaluate"]["x"])
-    if not any(item in recorded_calls for item in ({"call": "transform", **evaluation}, {"call": "transform", **combined})):
-        raise ValueError(f"{method}/{archive['run']['scenario']}: SDK never transformed the declared held-out inputs")
-    return {
-        "id": "cpp-sdk-reference" if as_reference else "cpp-sdk-method",
-        "mode": "in-n4a", "role": "reference" if as_reference else "methods",
-        "recipe": recipe, "outputs": [output],
-        "runtime": {**sdk_run_runtime(sdk_runtime, route, elapsed), **metadata,
-                    "evidence_basis": CPP_REFERENCE_BASIS if as_reference else CPP_METHOD_BASIS,
-                    "implementation_language": "C++",
-                    "build_profile": "dev-release", "native_library_sha256": metadata["library_sha256"],
-                    "source_archive_sha256": archive["sha256"], "dataset_sha256": archive["datasetSha256"],
-                    "estimator_calls": recorded_calls,
-                    **({"calibration_target_profile": "legacy-sdk-numeric-binary32"} if with_target else {})},
-    }
+from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 
 
 def _eligible(case, archive, revision):
@@ -173,10 +72,25 @@ def _eligible(case, archive, revision):
                 and archive["recipe"].get("compute_dtype") == "float64"
                 and (bool(source.get("effective_input_sha256")) or (
                     bool(source.get("sdk_git_commit")) and "fit_influence" not in archive["recipe"])))
-    return (len(pipeline) == 2 and pipeline[0].get("id") == "transform"
-            and pipeline[0].get("operator", "").startswith("n4m.roles.")
-            and "controller" not in pipeline[0]
-            and pipeline[1].get("operator") == "qualification_capture_spectra"
+    if case.get("partition") in {"generated_calibration", MIXED_CALIBRATION}:
+        observer = ("qualification_capture_mixed_calibration" if case["partition"] == MIXED_CALIBRATION
+                    else "qualification_capture_augmented_calibration")
+        return (spectral_node(archive["recipe"]) == "augmenter"
+                and pipeline[1].get("id") == "augmenter"
+                and pipeline[1].get("operator", "").startswith("n4m.roles.")
+                and pipeline[2].get("operator") == observer
+                and (case["partition"] == MIXED_CALIBRATION or archive["recipe"].get("compute_dtype") == "float64"))
+    if spectral_node(archive["recipe"]) == "observer":
+        return (archive["run"]["method"] == "models.multiblock.on_pls"
+                and pipeline[0].get("operator") == "pls4all.on_pls_fit")
+    if len(pipeline) != 2 or pipeline[1].get("operator") != "qualification_capture_spectra":
+        return False
+    step = pipeline[0]
+    operator = step.get("operator", "")
+    if step.get("controller") in CPP_DOMAIN_CONTROLLERS:
+        return step.get("id") == "domain-transform" and operator.startswith("n4m.roles.")
+    return (step.get("id") == "transform" and "controller" not in step
+            and (operator.startswith("n4m.roles.") or operator == "MethodsSdkSplice")
             and archive["recipe"].get("compute_dtype") == "float64")
 
 
@@ -188,14 +102,16 @@ def _measure_case(method, case, primary, reference, inputs, build, sdk_runtime):
     if runtime.get("native_library_sha256") != build["metadata"]["library_sha256"]:
         raise ValueError(f"{method}/{case['id']}: SDK and C++ runs use different library builds")
     cpp = (run_prediction(method, primary, reference, inputs, build, sdk_runtime) if case.get("kind") in {None, "prediction"}
-           else _run(method, primary, inputs, build, sdk_runtime, as_reference=as_reference))
+           else run_spectral_pipeline(method, primary, inputs, build, sdk_runtime, as_reference=as_reference))
     receipt = {"sourceArchiveSha256": primary["sha256"]}
     if as_reference:
-        comparison = edge({"binding": primary["result"], "reference": cpp},
-                          "binding", "reference", "pipeline_vs_native_cpp", {"atol": 0.0, "rtol": 0.0})
+        comparison = spectral_comparison({"binding": primary["result"], "reference": cpp},
+                                         "binding", "reference", "pipeline_vs_native_cpp", {"atol": 0.0, "rtol": 0.0})
         return cpp, {**receipt, "comparison": comparison}, comparison["status"]
 
     measured = external_comparisons(case, primary, {"result": cpp}, reference)
+    if uses_specialized_spectral_adapter(primary) and measured["bindingComparison"]["status"] != "pass":
+        raise ValueError(f"{method}/{case['id']}: C++ and the matched spectral binding differ")
     verdict = measured["referenceComparison"]["status"]
     if (verdict == "fail" and case.get("reviewedLimit") and case["comparison"]["status"] == "fail"
             and measured["bindingComparison"]["status"] == "pass"):
@@ -359,7 +275,8 @@ def _replay_selection(args, record, build, route):
 
 
 def _select(case, scenario, as_reference, kind):
-    if case.get("partition") or case.get("cppReference") or case.get("cppNative"):
+    if (case.get("partition") and not (kind == "spectra" and case["partition"] in {"generated_calibration", MIXED_CALIBRATION})
+            or case.get("cppReference") or case.get("cppNative")):
         return False
     if kind == "selection":
         return (not as_reference and case.get("kind") == kind and case["language"] in {"Python", "R"}
@@ -392,8 +309,8 @@ def campaign(args):
     if args.method:
         methods &= set(args.method)
     build = identify_build(args.build_root, "native_c_abi", "dev-release", args.revision)
-    if args.kind in {"folds", "retention"}:
-        executable = args.cpp_role_runner if args.kind == "folds" else build["probe"]
+    if args.cpp_role_runner or args.kind == "retention":
+        executable = build["probe"] if args.kind == "retention" else args.cpp_role_runner
         build["role_runner"] = {
             "executable": str(executable), "library": str(build["library_path"]),
             "revision": args.revision, "version": build["metadata"]["library_version"],
@@ -422,6 +339,7 @@ def campaign(args):
             if not as_reference:
                 paths.extend(source / case["reference"] for case in candidates)
             archives = read_archives(paths, args.core_sdk, args.node)
+            primary_by_case = {case["id"]: archive for case, archive in zip(candidates, archives[:len(candidates)], strict=True)}
             for i, (case, archive) in enumerate(zip(candidates, archives[:len(candidates)], strict=True)):
                 if args.kind in {"spectra", "prediction"} and not _eligible(case, archive, args.revision):
                     outside_profile[method] += 1
@@ -450,8 +368,9 @@ def campaign(args):
             if not measurements:
                 continue
             package = work / method
-            tested_node = {"prediction": "learner", "spectra": "transform", "selection": "model",
-                           "folds": "test", "retention": "test"}[args.kind]
+            tested_node = (spectral_node(measurements[0]["runs"][0]["recipe"]) if args.kind == "spectra"
+                           else {"prediction": "learner", "selection": "model",
+                                 "folds": "test", "retention": "test"}[args.kind])
             collect({"method_id": method, "cases": measurements}, tested_node, package, args.core_sdk, args.node,
                     language_nodes={"python": "test"} if args.kind == "selection" else None)
             fresh_paths = [package / identifier / f"{route}.n4a" for _, identifier, route, _ in published]
@@ -466,6 +385,12 @@ def campaign(args):
                     _replay_discrete(args.kind, record, build)
                 elif args.kind == "prediction" and record["recipe"]["language"] == "R":
                     _replay_r_prediction(args, record, build, route)
+                elif args.kind == "spectra" and uses_specialized_spectral_adapter(primary_by_case[case["id"]]):
+                    replay = run_spectral_pipeline(method, primary_by_case[case["id"]], record["dataset"], build,
+                                  sdk_runtime, as_reference=as_reference)
+                    if (replay["outputs"] != record["result"]["outputs"] or replay["recipe"] != record["recipe"]
+                            or replay["runtime"]["estimator_calls"] != runtime["estimator_calls"]):
+                        raise ValueError(f"{method}/{identifier}: the C++ spectra archive failed exact replay")
                 relative = Path(method) / identifier / "native-cpp" / path.name
                 target = stage / relative
                 target.parent.mkdir(parents=True, exist_ok=True)

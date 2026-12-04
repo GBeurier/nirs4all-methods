@@ -3,10 +3,14 @@
 
 from itertools import islice
 
+import numpy as np
+
 from benchmarks.cross_binding.matched_route_evidence import edge, recompute
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_DOMAIN_CONTROLLERS,
     CPP_FOLDS_OPERATOR,
     CPP_RETENTION_OPERATOR,
+    MIXED_CALIBRATION,
     compare_fold_outputs,
     compare_retention,
     compare_selection,
@@ -24,6 +28,46 @@ def _prediction(case):
             and case.get("comparison", {}).get("metric") in {"rmse_rel", "max_abs"})
 
 
+def spectral_node(recipe):
+    pipeline = recipe["pipeline"]
+    if len(pipeline) == 3 and pipeline[0].get("operator") in {"sample_augmentation", "qualification_mix_calibration"}:
+        return "augmenter"
+    if len(pipeline) == 1 and pipeline[0].get("operation") == "block_reconstruction_0":
+        return "observer"
+    return "domain-transform" if pipeline[0].get("controller") in CPP_DOMAIN_CONTROLLERS else "transform"
+
+
+def spectral_comparison(results, left, right, kind, tolerance, *, axis_rtol=0.0):
+    check = edge(results, left, right, kind, tolerance)
+    a_output, b_output = (results[name]["outputs"][0] for name in (left, right))
+    mixed = a_output.get("partition") == MIXED_CALIBRATION
+    fields = ("partition", "input_partition", "origin_ids", "origin_sample_indices", "parent_ids")
+    for key in fields if mixed else (*fields, "y"):
+        if a_output.get(key) != b_output.get(key):
+            raise ValueError(f"{left} vs {right}: different {key}")
+    if mixed:
+        for field in ("y", "parent_weights"):
+            a = np.asarray(a_output[field], dtype=np.float64)
+            b = np.asarray(b_output[field], dtype=np.float64)
+            if a.size == 0 or a.shape != b.shape or not np.isfinite(a).all() or not np.isfinite(b).all():
+                raise ValueError(f"{left} vs {right}: invalid mixture {field}")
+            error = float(np.max(np.abs(a - b)))
+            check[f"max_{field}_error"] = error
+            if error > tolerance["atol"]:
+                check["status"] = "fail"
+    observed, expected = a_output.get("raw_fitted_axis"), b_output.get("raw_fitted_axis")
+    if observed is not None or expected is not None:
+        a = np.asarray(observed, dtype=np.float64)
+        b = np.asarray(expected, dtype=np.float64)
+        if a.ndim != 1 or a.size == 0 or a.shape != b.shape or not np.isfinite(a).all() or not np.isfinite(b).all():
+            raise ValueError(f"{left} vs {right}: invalid fitted axes")
+        check["raw_axis_max_abs_error"] = float(np.max(np.abs(a - b)))
+        check["raw_axis_rtol"] = axis_rtol
+        if not np.allclose(a, b, atol=0.0, rtol=axis_rtol):
+            check["status"] = "fail"
+    return check
+
+
 
 def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     run, recipe = cpp["run"], cpp["recipe"]
@@ -37,8 +81,9 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     folds = not as_reference and case.get("kind") == "folds"
     retention = not as_reference and case.get("kind") == "retention"
     r_selection = selection and recipe["language"] == "R"
-    node, position = (("model", 1) if r_selection else ("test", 0) if selection or folds or retention else
-                      ("learner", 1) if prediction else ("transform", 0))
+    node = ("model" if r_selection else "test" if selection or folds or retention
+            else "learner" if prediction else spectral_node(recipe))
+    position = 1 if node in {"model", "learner", "augmenter"} else 0
     r_host = recipe["language"] == "R"
     library = "native_sha256" if r_host else "native_library_sha256"
     parameters = "steps" if r_selection else "params"
@@ -53,6 +98,10 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
         or cpp["datasetSha256"] != primary["datasetSha256"] or runtime["dataset_sha256"] != primary["datasetSha256"]
         or graph_shape(primary["recipe"], node) != graph_shape(recipe, node)
         or primary["recipe"]["pipeline"][position][parameters] != recipe["pipeline"][position][parameters]
+        or (node == "domain-transform" and
+            primary["recipe"]["pipeline"][0]["controller"] != recipe["pipeline"][0]["controller"])
+        or (node == "observer" and any(primary["recipe"]["pipeline"][0][key] != recipe["pipeline"][0][key]
+                                       for key in ("operation", "blocks")))
     ):
         raise ValueError(f"{method}/{case['id']}: C++ run has different source, inputs or pipeline")
     if r_selection and not is_cpp_selection_pipeline(recipe, run):
@@ -83,8 +132,8 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
 
 def _project(method, case, scenario, primary, reference, revision):
     scenario_reference = _verify_cpp(method, case, primary, reference, revision, case["cppReference"], True)
-    comparison = edge({"binding": primary["result"], "reference": reference["result"]},
-                      "binding", "reference", "pipeline_vs_native_cpp", {"atol": 0.0, "rtol": 0.0})
+    comparison = spectral_comparison({"binding": primary["result"], "reference": reference["result"]},
+                                     "binding", "reference", "pipeline_vs_native_cpp", {"atol": 0.0, "rtol": 0.0})
     if comparison != case["cppReference"]["comparison"]:
         raise ValueError(f"{method}/{case['id']}: C++ reference comparison differs from its archives")
     native = scenario["native"]
@@ -111,13 +160,16 @@ def external_comparisons(case, primary, cpp, reference):
     folds = case.get("kind") == "folds"
     retention = case.get("kind") == "retention"
     r_selection = selection and primary["recipe"]["language"] == "R"
-    node = "model" if r_selection else "test" if selection or folds or retention else "learner" if prediction else "transform"
+    node = ("model" if r_selection else "test" if selection or folds or retention
+            else "learner" if prediction else spectral_node(primary["recipe"]))
     if (
         reference["run"]["role"] != "reference" or reference["run"]["mode"] != "in-n4a"
         or reference["run"]["method"] != primary["run"]["method"]
         or reference["run"]["scenario"] != primary["run"]["scenario"]
         or reference["datasetSha256"] != primary["datasetSha256"]
         or graph_shape(primary["recipe"], node) != graph_shape(reference["recipe"], node)
+        or (node == "observer" and any(primary["recipe"]["pipeline"][0][key] != reference["recipe"]["pipeline"][0][key]
+                                       for key in ("operation", "blocks")))
         or (prediction and primary["run"]["runtime"].get("effective_input_sha256")
             != reference["run"]["runtime"].get("effective_input_sha256"))
     ):
@@ -189,8 +241,10 @@ def external_comparisons(case, primary, cpp, reference):
         }
     rule = {"atol": case["tolerance"], "rtol": case.get("relativeTolerance", 0.0)}
     return {
-        "referenceComparison": edge(results, "cpp", "reference", "cpp_pipeline_vs_reference", rule),
-        "bindingComparison": edge(results, "cpp", "binding", "cpp_pipeline_vs_binding", {"atol": 0.0, "rtol": 0.0}),
+        "referenceComparison": spectral_comparison(results, "cpp", "reference", "cpp_pipeline_vs_reference",
+                                                   rule, axis_rtol=2e-15),
+        "bindingComparison": spectral_comparison(results, "cpp", "binding", "cpp_pipeline_vs_binding",
+                                                 {"atol": 0.0, "rtol": 0.0}),
     }
 
 
@@ -237,6 +291,13 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
                            f"{external['rtol']} × |reference|.")
         else:
             delta["tolerance"] = external["atol"]
+        if "raw_axis_max_abs_error" in external:
+            row["note"] = (f"Maximum raw-axis difference {external['raw_axis_max_abs_error']:.3g}. "
+                           f"Relative axis tolerance {external['raw_axis_rtol']:g}.")
+        if "max_parent_weights_error" in external:
+            row["note"] = (f"Both parent identities match. Maximum weight difference "
+                           f"{external['max_parent_weights_error']:.3g} and target difference "
+                           f"{external['max_y_error']:.3g}.")
     row.update(referenceCheck=external["status"], referenceDelta=delta)
     if (external["status"] == "fail" and conformance["status"] == "pass"
             and case["comparison"]["status"] == "fail" and case.get("reviewedLimit")

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import warnings
@@ -29,6 +30,7 @@ from benchmarks.cross_binding.augmentation_physical_references import (
     physical_cases,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_AUGMENTATION_OPERATOR,
     collect,
     read_archive,
     recipe_alternatives,
@@ -42,6 +44,7 @@ from benchmarks.cross_binding.run_transform_qualification import (
     sdk_run_runtime,
     spectra,
 )
+from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.cross_binding.spectral_live_evidence import (
     SPLINE_REFERENCE_PACKAGES,
     SPLINE_SMOOTHING,
@@ -146,6 +149,33 @@ class SharedReference(TransformerMixin, BaseEstimator):
         return result[0] if oracle.external_reference else result
 
 
+def _calibration_digest(values):
+    return hashlib.sha256(np.ascontiguousarray(values, dtype="<f8").tobytes()).hexdigest()
+
+
+class CppAugmenter(TransformerMixin, BaseEstimator):
+    """Run the native augmentation on the SDK's full calibration batch."""
+
+    def __init__(self, method, params, probe, input_sha256):
+        self.method = method
+        self.params = params
+        self.probe = probe
+        self.input_sha256 = input_sha256
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        if _calibration_digest(X) != self.input_sha256:
+            raise ValueError(f"{self.method}: the SDK passed a different calibration batch")
+        probe = self.probe
+        values, _ = probe_transform(
+            Path(probe["probe"]), Path(probe["library"]), probe["revision"], probe["version"],
+            self.method, self.params, X, X, None, None, False, threads=1,
+        )
+        return values
+
+
 @register_controller
 class CaptureAugmentedCalibration(OperatorController):
     captured = None
@@ -210,7 +240,7 @@ class CaptureAugmentedCalibration(OperatorController):
 
 
 def sdk_augmentation(
-    scenario: str, inputs: dict, recipe: dict
+    scenario: str, inputs: dict, recipe: dict, *, native_probe=None,
 ) -> tuple[dict, dict, float]:
     data = SpectroDataset(scenario)
     for partition, role in (("train", "fit"), ("test", "evaluate")):
@@ -225,7 +255,16 @@ def sdk_augmentation(
         data.add_metadata(np.asarray(block["sample_ids"])[:, None], ["sample_id"])
     control, transform, observer = recipe["pipeline"]
     namespace, _, symbol = transform["operator"].rpartition(".")
-    if "shared_profile" in transform:
+    if transform["operator"] == CPP_AUGMENTATION_OPERATOR:
+        if (native_probe is None or control["operator"] != "sample_augmentation"
+                or control["params"] != {"count": 1, "selection": "all", "variation_scope": "batch"}):
+            raise ValueError(f"{scenario}: C++ augmentation requires one complete calibration batch")
+        method = transform["method"]
+        if ("shared_profile" in transform and transform["shared_profile"][0] != method
+                or not method.startswith("augmentation.")):
+            raise ValueError(f"{scenario}: the C++ augmenter must match its qualified method")
+        estimator = CppAugmenter(method, transform["params"], native_probe, _calibration_digest(inputs["fit"]["x"]))
+    elif "shared_profile" in transform:
         method_id, variant = transform["shared_profile"]
         if not method_id.startswith("augmentation."):
             raise ValueError(f"Unknown augmentation method {method_id!r}")

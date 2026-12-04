@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import json
 import os
-import subprocess
 import sys
 import warnings
 from collections.abc import Iterator
@@ -50,7 +49,7 @@ from benchmarks.cross_binding.qualify_registry_splitters import (
     sklearn_kmeans,
     twinning,
 )
-from benchmarks.cross_binding.run_standalone_originals import mat
+from benchmarks.cross_binding.run_standalone_originals import mat, run_role_request
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 
 CAPTURE = "qualification_capture_folds"
@@ -198,19 +197,7 @@ class CppMethodsSplitter:
             raise ValueError(f"{self.method}: SDK supplied different calibration inputs")
         request = {"id": self.method, "op": "procedure", "method_id": self.method,
                    "params": self.params, "inputs": {"X": mat(X)}}
-        output = subprocess.check_output(
-            [self.runner["executable"]], input=json.dumps(request, allow_nan=False) + "\n",
-            text=True, timeout=60,
-        )
-        identity, result = map(json.loads, output.splitlines())
-        runtime = identity["identity"]
-        if (Path(runtime["library_path"]).resolve() != Path(self.runner["library"])
-                or runtime["git_revision"] != self.runner["revision"]
-                or runtime["version"] != self.runner["version"]):
-            raise ValueError(f"{self.method}: C++ splitter loaded a different library")
-        if result.get("id") != self.method or result.get("status") != "ok":
-            raise ValueError(f"{self.method}: C++ splitter failed: {result.get('message', 'unexpected response')}")
-        for train, validation in result["outputs"]["folds"]:
+        for train, validation in run_role_request(self.runner, request)["folds"]:
             yield np.asarray(train, dtype=np.intp), np.asarray(validation, dtype=np.intp)
 
 

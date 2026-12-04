@@ -28,6 +28,7 @@ from sklearn.decomposition import NMF, PCA
 from sklearn.linear_model import LinearRegression, Ridge
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_REFERENCE_OPERATOR,
     collect,
     read_archive,
     recipe_alternatives,
@@ -306,7 +307,18 @@ class QualificationDomainController(OperatorController):
         config = step_info.original_step[step_info.keyword]
         step = config["step"]
         operator = step["operator"]
-        if step_info.keyword == ENCODING:
+        if operator == CPP_REFERENCE_OPERATOR:
+            if step_info.keyword not in {PAIRED, AXIS_CONVERSION}:
+                raise ValueError(f"Unsupported C++ domain controller {step_info.keyword}")
+            from benchmarks.cross_binding.cpp_pipeline_spectral import (
+                CppProbeTransformer,
+            )
+
+            estimator = CppProbeTransformer(
+                step["method"], step["params"], **config["native_probe"],
+                output_axis=step_info.keyword == AXIS_CONVERSION, record_inputs=True,
+            )
+        elif step_info.keyword == ENCODING:
             factory = (
                 ENCODERS[operator.rsplit(".", 1)[-1]]
                 if operator.startswith("n4m.")
@@ -323,7 +335,8 @@ class QualificationDomainController(OperatorController):
             factory = EPO
         else:
             factory = REFERENCE_FACTORIES[operator]
-        estimator = factory(**step["params"])
+        if operator != CPP_REFERENCE_OPERATOR:
+            estimator = factory(**step["params"])
         train = context.with_partition("train").selector
         fit_ids = dataset.metadata(train, columns=["sample_id"])["sample_id"].to_list()
         all_ids = dataset.metadata(context.selector, columns=["sample_id"])[
@@ -431,7 +444,7 @@ REFERENCE_FACTORIES = {
 }
 
 
-def sdk_run(scenario, inputs, recipe):
+def sdk_run(scenario, inputs, recipe, *, native_probe=None):
     data = SpectroDataset(scenario)
     for partition, role in (("train", "fit"), ("test", "evaluate")):
         block = inputs[role]
@@ -458,6 +471,8 @@ def sdk_run(scenario, inputs, recipe):
         config = {"step": step}
     else:
         raise ValueError(f"Unknown SDK qualification controller {route}")
+    if native_probe is not None:
+        config["native_probe"] = native_probe
     CaptureSpectra.captured = None
     QualificationDomainController.raw_axis = None
     with (
