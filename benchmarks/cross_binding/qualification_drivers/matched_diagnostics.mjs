@@ -74,6 +74,46 @@ function runCase(c) {
         return [1, 7, [r.coefficient, r.nDistinctX, r.nDistinctY, r.log10DistinctPermutations, r.pValue,
             r.nAtLeastObserved, r.nPermutationsExecuted]];
     }
+    case "diagnostics.energy_distance": {
+        const r = api.statsEnergyDistance(matrix(c.x), labels(c.codes).map(Number), c.n_groups,
+            c.permutations, BigInt(`0x${c.seed_hex}`));
+        const values = [...r.energy, ...r.meanDistances, r.statistic, r.log10DistinctPermutations, r.pValue,
+            r.nAtLeastObserved, r.nPermutationsExecuted];
+        return [1, values.length, values];
+    }
+    case "diagnostics.permdisp": {
+        const r = api.statsPermdisp(matrix(c.x), labels(c.codes), c.permutations, BigInt(`0x${c.seed_hex}`));
+        // Distances are reported as value times 2^distanceExponent.
+        const scale = 2 ** r.distanceExponent;
+        const values = [...Array.from(r.distances, (v) => v * scale),
+            ...Array.from(r.groupMeanDistances, (v) => v * scale), r.f, r.df1, r.df2, r.nGroups,
+            r.log10DistinctPermutations, r.pValue, r.nAtLeastObserved, r.nPermutationsExecuted];
+        return [1, values.length, values];
+    }
+    case "diagnostics.permanova": {
+        const seed = BigInt(`0x${c.seed_hex}`);
+        const strata = labels(c.strata);
+        const freedmanLane = c.scheme === "freedman_lane";  // one code array per condition factor
+        const r = freedmanLane
+            ? api.statsPermanovaFreedmanLane(matrix(c.x), labels(c.codes), [strata], c.permutations, seed)
+            : api.statsPermanova(matrix(c.x), labels(c.codes), c.scheme === "stratified" ? strata : undefined,
+                c.permutations, seed);
+        // Sums of squares are reported as value times 2^ssExponent.
+        const scale = 2 ** r.ssExponent;
+        const values = [...[r.ssTotal, freedmanLane ? r.ssReduced : r.ssStrata, r.ssTerm, r.ssResidual]
+            .map((v) => v * scale), r.pseudoF, r.dfTerm, r.dfResidual,
+            ...(freedmanLane ? [r.rankReduced] : [r.nLevels, r.nStrata]),
+            r.log10DistinctPermutations, r.pValue, r.nAtLeastObserved, r.nPermutationsExecuted];
+        return [1, values.length, values];
+    }
+    case "diagnostics.pca_monitor": {
+        const r = api.statsPcaMonitor(matrix(c.x), matrix(c.monitored), c.max_components, c.n_folds,
+            hexDouble(c.alpha[0]));
+        const values = [...r.eigenvalues, ...r.referenceT2, ...r.referenceQ, ...r.monitoredT2, ...r.monitoredQ,
+            r.t2Limit, r.qLimit, r.referenceTotalVariance, r.monitoredTotalVariance, r.centroidDistance,
+            r.nBeyondT2, r.nBeyondQ, r.nBeyondEither, r.nNearT2, r.nNearQ, r.nNearEither, r.effectiveComponents];
+        return [1, values.length, values];
+    }
     case "model_selection.normalize_loss": {
         const ratios = Array.from(api.normalizeLoss(doubles(c.values), doubles(c.baselines)));
         return [ratios.length, 1, ratios];

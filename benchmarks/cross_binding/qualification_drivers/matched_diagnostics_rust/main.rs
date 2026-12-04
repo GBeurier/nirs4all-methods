@@ -133,6 +133,115 @@ fn run(ctx: &Context, case: &Value) -> Result<(usize, usize, Vec<f64>), n4m::Err
                 r.permutations_executed as f64,
             ]))
         }
+        "diagnostics.energy_distance" => {
+            let (data, rows, cols) = matrix();
+            let x = MatrixRef::row_major(&data, rows, cols)?;
+            let r = diagnostics::energy_distance(
+                ctx,
+                x,
+                &labels(case, "codes"),
+                case["n_groups"].as_i64().unwrap() as i32,
+                case["permutations"].as_i64().unwrap() as i32,
+                u64::from_str_radix(case["seed_hex"].as_str().unwrap(), 16).unwrap(),
+            )?;
+            let mut values = r.energy.data.clone();
+            values.extend_from_slice(&r.mean_distances.data);
+            values.extend([
+                r.statistic,
+                r.log10_permutation_bound,
+                r.p_value,
+                r.exceedances as f64,
+                r.permutations_executed as f64,
+            ]);
+            Ok((1, values.len(), values))
+        }
+        "diagnostics.permdisp" => {
+            let (data, rows, cols) = matrix();
+            let x = MatrixRef::row_major(&data, rows, cols)?;
+            let r = diagnostics::permdisp(
+                ctx,
+                x,
+                &labels(case, "codes"),
+                case["permutations"].as_i64().unwrap() as i32,
+                u64::from_str_radix(case["seed_hex"].as_str().unwrap(), 16).unwrap(),
+            )?;
+            // Distances are reported as value times 2^distance_exponent.
+            let scale = 2f64.powi(r.distance_exponent);
+            let mut values: Vec<f64> = r.distances.iter().map(|v| v * scale).collect();
+            values.extend(r.group_mean_distances.iter().map(|v| v * scale));
+            values.extend([
+                r.f,
+                r.df_between as f64,
+                r.df_within as f64,
+                r.group_mean_distances.len() as f64,
+                r.log10_permutation_bound,
+                r.p_value,
+                r.exceedances as f64,
+                r.permutations_executed as f64,
+            ]);
+            Ok((1, values.len(), values))
+        }
+        "diagnostics.permanova" => {
+            let (data, rows, cols) = matrix();
+            let x = MatrixRef::row_major(&data, rows, cols)?;
+            let strata = labels(case, "strata");
+            let scheme = case["scheme"].as_str().unwrap();
+            let adjustment = match scheme {
+                "unrestricted" => diagnostics::PermanovaAdjustment::Unrestricted,
+                "stratified" => diagnostics::PermanovaAdjustment::Strata(&strata),
+                _ => diagnostics::PermanovaAdjustment::Conditions { codes: &strata, factors: 1 },
+            };
+            let r = diagnostics::permanova(
+                ctx,
+                x,
+                &labels(case, "codes"),
+                adjustment,
+                case["permutations"].as_i64().unwrap() as i32,
+                u64::from_str_radix(case["seed_hex"].as_str().unwrap(), 16).unwrap(),
+            )?;
+            // Sums of squares are reported as value times 2^ss_exponent.
+            let scale = 2f64.powi(r.ss_exponent);
+            let mut values: Vec<f64> = [r.ss_total, r.ss_covariates, r.ss_term, r.ss_residual]
+                .iter()
+                .map(|v| v * scale)
+                .collect();
+            values.extend([r.pseudo_f, r.df_term as f64, r.df_residual as f64]);
+            match r.reduced_rank {
+                Some(rank) => values.push(rank as f64),
+                None => values.extend([r.n_term_levels.unwrap() as f64, r.n_strata.unwrap() as f64]),
+            }
+            values.extend([
+                r.log10_permutation_bound,
+                r.p_value,
+                r.exceedances as f64,
+                r.permutations_executed as f64,
+            ]);
+            Ok((1, values.len(), values))
+        }
+        "diagnostics.pca_monitor" => {
+            let (data, rows, cols) = matrix();
+            let reference = MatrixRef::row_major(&data, rows, cols)?;
+            let m = &case["monitored"];
+            let (mdata, mrows, mcols) = (doubles(m, "data"), count(m, "rows"), count(m, "cols"));
+            let monitored = MatrixRef::row_major(&mdata, mrows, mcols)?;
+            let r = diagnostics::pca_monitor(
+                ctx,
+                reference,
+                monitored,
+                case["max_components"].as_i64().unwrap() as i32,
+                case["n_folds"].as_i64().unwrap() as i32,
+                hex_f64(&case["alpha"][0]),
+            )?;
+            let mut values = r.eigenvalues.clone();
+            for part in [&r.reference_t2, &r.reference_q, &r.monitored_t2, &r.monitored_q] {
+                values.extend_from_slice(part);
+            }
+            values.extend([r.t2_limit, r.q_limit, r.reference_variance, r.monitored_variance, r.centroid_distance]);
+            values.extend(r.above_counts.iter().map(|v| *v as f64));
+            values.extend(r.undetermined_counts.iter().map(|v| *v as f64));
+            values.push(f64::from(r.effective_components));
+            Ok((1, values.len(), values))
+        }
         "model_selection.normalize_loss" => {
             let ratios =
                 diagnostics::normalize_loss(&doubles(case, "values"), &doubles(case, "baselines"))?;

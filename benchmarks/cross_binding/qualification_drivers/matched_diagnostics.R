@@ -69,6 +69,49 @@ run_case <- function(case) {
       matrix(unname(correlation_test(matrix_input(case$x)[, 1L], hex_double(case$target),
                                      case$correlation, case$permutations, case$seed_decimal)), nrow = 1L)
     },
+    "diagnostics.energy_distance" = {
+      r <- energy_distance(matrix_input(case$x), decimal_labels(case$codes_decimal), case$n_groups,
+                           case$permutations, case$seed_decimal)
+      matrix(c(row_major(r$energy), row_major(r$mean_distances), r$statistic,
+               r$log10_permutation_bound, r$p_value, r$exceedances, r$permutations_executed), nrow = 1L)
+    },
+    "diagnostics.permdisp" = {
+      r <- permdisp(matrix_input(case$x), decimal_labels(case$codes_decimal), case$permutations,
+                    case$seed_decimal)
+      # Distances are reported as value times 2^distance_exponent.
+      scale <- 2^r$distance_exponent
+      matrix(c(r$distances * scale, r$group_mean_distances * scale, r$f, r$df_between, r$df_within,
+               length(r$group_mean_distances), r$log10_permutation_bound, r$p_value, r$exceedances,
+               r$permutations_executed), nrow = 1L)
+    },
+    "diagnostics.permanova" = {
+      x <- matrix_input(case$x)
+      codes <- decimal_labels(case$codes_decimal)
+      strata <- decimal_labels(case$strata_decimal)
+      r <- switch(case$scheme,
+        unrestricted = permanova(x, codes, permutations = case$permutations, seed = case$seed_decimal),
+        stratified = permanova(x, codes, strata = strata, permutations = case$permutations,
+                               seed = case$seed_decimal),
+        freedman_lane = permanova(x, codes, conditions = matrix(strata, ncol = 1L),
+                                  permutations = case$permutations, seed = case$seed_decimal))
+      dims <- if (case$scheme == "freedman_lane") r[["reduced_rank"]] else
+        c(r[["n_term_levels"]], r[["n_strata"]])
+      # Sums of squares are reported as value times 2^ss_exponent.
+      scale <- 2^r[["ss_exponent"]]
+      ss <- c(r[["ss_total"]], r[["ss_covariates"]], r[["ss_term"]], r[["ss_residual"]]) * scale
+      matrix(c(ss, r[["pseudo_f"]], r[["df_term"]], r[["df_residual"]], dims,
+               r[["log10_permutation_bound"]], r[["p_value"]], r[["exceedances"]],
+               r[["permutations_executed"]]), nrow = 1L)
+    },
+    "diagnostics.pca_monitor" = {
+      r <- pca_monitor(matrix_input(case$x), matrix_input(case$monitored), case$max_components,
+                       case$n_folds, hex_double(case$alpha))
+      summary <- r$summary
+      matrix(c(r$eigenvalues, r$reference_t2, r$reference_q, r$monitored_t2, r$monitored_q,
+               summary[["t2_limit"]], summary[["q_limit"]], summary[["reference_variance"]],
+               summary[["monitored_variance"]], summary[["centroid_distance"]], r$above_counts,
+               r$undetermined_counts, r$effective_components), nrow = 1L)
+    },
     "model_selection.normalize_loss" = {
       matrix(normalize_loss(hex_double(case$values), hex_double(case$baselines)), ncol = 1L)
     },

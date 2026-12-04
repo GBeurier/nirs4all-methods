@@ -64,6 +64,10 @@ METHODS = (
     "diagnostics.regression_scores",
     "diagnostics.factor_association_exact",
     "diagnostics.correlation_test",
+    "diagnostics.energy_distance",
+    "diagnostics.permdisp",
+    "diagnostics.permanova",
+    "diagnostics.pca_monitor",
 )
 ROUTES = ("python", "r", "octave", "js_wasm", "rust_linked", "rust_dynamic")
 NATIVE = "native_c_abi"
@@ -214,7 +218,7 @@ def scenario_from_live(case) -> dict:
     expected = np.atleast_2d(np.asarray(case.reference(), float))
     return {
         "id": f"live-spectral/{case.method}/diagnostic/{case.variant}", "method": case.method,
-        "x": case.x, "params": dict(case.params), "target": case.target,
+        "x": case.x, "params": dict(case.params), "target": case.target, "target_domain": case.target_domain,
         "reference": lambda expected=expected: expected, "reference_symbol": case.symbol, "packages": case.packages,
         "rtol": case.rtol, "atol": case.atol, "seed": case.seed, "live_spectral": case,
     }
@@ -231,13 +235,16 @@ def host_case(s: dict) -> dict:
         if key in params:
             entry[key] = [hex_i64(v) for v in params[key]]
             entry[f"{key}_decimal"] = [str(int(v)) for v in params[key]]
-    for key in ("clusters_a", "clusters_b", "n_groups", "max_arrangements", "permutations"):
+    for key in ("clusters_a", "clusters_b", "n_groups", "max_arrangements", "permutations",
+                "max_components", "n_folds"):
         if key in params:
             entry[key] = int(params[key])
     for key in ("maximize", "categorical"):
         if key in params:
             entry[key] = bool(params[key])
-    for key in ("codes", "groups"):
+    if "scheme" in params:
+        entry["scheme"] = params["scheme"]
+    for key in ("codes", "groups", "strata"):
         if key in params:
             entry[key] = [hex_i64(v) for v in params[key]]
             entry[f"{key}_decimal"] = [str(int(v)) for v in params[key]]
@@ -246,6 +253,12 @@ def host_case(s: dict) -> dict:
         entry["seed_decimal"] = str(int(params["seed"]))
     if s["method"] == "diagnostics.correlation_test":
         entry["correlation"] = params["method"]
+    if "alpha" in params:
+        entry["alpha"] = [hex_f64(params["alpha"])]
+    if s.get("target_domain") is not None:
+        monitored = np.asarray(s["target_domain"], float)
+        entry["monitored"] = {"rows": monitored.shape[0], "cols": monitored.shape[1],
+                              "data": [hex_f64(v) for v in monitored.ravel()]}
     if s.get("target") is not None:
         entry["target"] = [hex_f64(v) for v in np.asarray(s["target"], float).ravel()]
     for key in ("values", "baselines"):
@@ -271,7 +284,7 @@ def run_native(s: dict, probe: Path, library: Path, identity: dict, env: dict,
 
     values, _ = native_probe.probe_transform(
         probe, library, identity["git_revision"], identity["version"], s["method"], s["params"],
-        s["x"], s["x"], s.get("target"), None, False, None, target_domain=None, env=env)
+        s["x"], s["x"], s.get("target"), None, False, None, target_domain=s.get("target_domain"), env=env)
     return {"status": "ok", "output": np.asarray(values, float),
             "symbol": native_probe.DIAGNOSTIC_SYMBOLS[s["method"]],
             "executable": "n4m_spectral_estimator_probe"}
@@ -285,7 +298,8 @@ def run_python(s: dict) -> dict:
             return {"status": "ok", "output": np.asarray(normalize_loss(s["values"], s["baselines"]))[:, None]}
         from benchmarks.cross_binding import diagnostic_live_cases
 
-        output = diagnostic_live_cases.binding(s["method"], s["x"], s.get("target"), s["params"], None, s["x"])
+        output = diagnostic_live_cases.binding(s["method"], s["x"], s.get("target"), s["params"],
+                                              s.get("target_domain"), s["x"])
         return {"status": "ok", "output": np.atleast_2d(np.asarray(output, float))}
     except Exception as error:  # noqa: BLE001 - a refusal is a recorded outcome
         return {"status": "refused", "message": f"{type(error).__name__}: {error}"}
@@ -442,6 +456,10 @@ def run(args) -> int:
         if "x" in s:
             inputs["X"] = store(out, np.asarray(s["x"], float))
             row["parameters"] = s["params"]
+        if s.get("target") is not None:
+            inputs["y"] = store(out, np.asarray(s["target"], float))
+        if s.get("target_domain") is not None:
+            inputs["X_target"] = store(out, np.asarray(s["target_domain"], float))
         for key in ("values", "baselines"):
             if key in s:
                 inputs[key] = store(out, s[key])
@@ -450,7 +468,10 @@ def run(args) -> int:
             published = archived.get(s["id"])
             row["live_spectral_archive"] = {
                 "scenario_present": published is not None,
-                "input_sha256_match": bool(published and published["scenario"]["inputs"]["X"]["sha256"] == inputs["X"]["sha256"]),
+                # Every archived operand input (X, y, X_target) has the same bytes here.
+                "input_sha256_match": bool(published) and all(
+                    key in inputs and ref["sha256"] == inputs[key]["sha256"]
+                    for key, ref in published["scenario"]["inputs"].items()),
                 "parameters_match": bool(published and published["scenario"]["parameters"] == s["params"]),
             }
         if native["status"] == "ok":

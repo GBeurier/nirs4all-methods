@@ -74,6 +74,47 @@ switch c.method
             hex2num(c.seed_hex, 'uint64'));
         result = [r.coefficient, r.distinct_x, r.distinct_y, r.log10_permutation_bound, ...
             r.p_value, r.exceedances, r.permutations_executed];
+    case 'diagnostics.energy_distance'
+        r = n4m.energy_distance(matrix_input(c.x), labels(c.codes), c.n_groups, c.permutations, ...
+            hex2num(c.seed_hex, 'uint64'));
+        result = [reshape(r.energy.', 1, []), reshape(r.mean_distances.', 1, []), r.statistic, ...
+            r.log10_permutation_bound, r.p_value, r.exceedances, r.permutations_executed];
+    case 'diagnostics.permdisp'
+        r = n4m.permdisp(matrix_input(c.x), labels(c.codes), c.permutations, hex2num(c.seed_hex, 'uint64'));
+        % Distances are reported as value times 2^distance_exponent.
+        scale = 2 ^ double(r.distance_exponent);
+        result = [reshape(r.distances, 1, []) * scale, reshape(r.group_mean_distances, 1, []) * scale, ...
+            r.f, double(r.df_between), double(r.df_within), numel(r.group_mean_distances), ...
+            r.log10_permutation_bound, r.p_value, double(r.exceedances), double(r.permutations_executed)];
+    case 'diagnostics.permanova'
+        x = matrix_input(c.x);
+        seed = hex2num(c.seed_hex, 'uint64');
+        strata = labels(c.strata);
+        switch c.scheme
+            case 'unrestricted'
+                r = n4m.permanova(x, labels(c.codes), [], [], c.permutations, seed);
+                dims = [r.n_term_levels, r.n_strata];
+            case 'stratified'
+                r = n4m.permanova(x, labels(c.codes), strata, [], c.permutations, seed);
+                dims = [r.n_term_levels, r.n_strata];
+            otherwise
+                r = n4m.permanova(x, labels(c.codes), [], strata(:), c.permutations, seed);
+                dims = r.reduced_rank;
+        end
+        % Sums of squares are reported as value times 2^ss_exponent.
+        scale = 2 ^ r.ss_exponent;
+        result = [[r.ss_total, r.ss_covariates, r.ss_term, r.ss_residual] * scale, r.pseudo_f, ...
+            r.df_term, r.df_residual, dims, r.log10_permutation_bound, r.p_value, r.exceedances, ...
+            r.permutations_executed];
+    case 'diagnostics.pca_monitor'
+        r = n4m.pca_monitor(matrix_input(c.x), matrix_input(c.monitored), c.max_components, ...
+            c.n_folds, doubles(c.alpha));
+        s = r.summary;
+        result = [reshape(r.eigenvalues, 1, []), reshape(r.reference_t2, 1, []), ...
+            reshape(r.reference_q, 1, []), reshape(r.monitored_t2, 1, []), reshape(r.monitored_q, 1, []), ...
+            s.t2_limit, s.q_limit, s.reference_variance, s.monitored_variance, s.centroid_distance, ...
+            reshape(double(r.above_counts), 1, []), reshape(double(r.undetermined_counts), 1, []), ...
+            double(r.effective_components)];
     case 'model_selection.normalize_loss'
         result = reshape(n4m.normalize_loss(doubles(c.values), doubles(c.baselines)), [], 1);
     otherwise
