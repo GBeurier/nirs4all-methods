@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import shlex
+import struct
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -253,13 +254,13 @@ def phase_inputs(fit, evaluate, operator, rank, label, node=NODE):
     return dsl, envelope, prediction_envelope
 
 
-def owner_adapter(source):
+def owner_adapter(source, expected_revision):
     revision = subprocess.check_output(
         ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
     ).strip()
-    if revision != DAG_REVISION or importlib.metadata.version("dag-ml") != "0.7.1":
+    if revision != expected_revision or importlib.metadata.version("dag-ml") != "0.7.1":
         raise ValueError(
-            "Expected DAG-ML 0.7.1 and its matching adapter source checkout"
+            f"Expected DAG-ML 0.7.1 and adapter source revision {expected_revision}"
         )
     subprocess.run(
         [
@@ -327,6 +328,11 @@ def attest_worker(worker, args):
     }
 
 
+def binary64_digest(values):
+    """Hash the actual row-major IEEE binary64 matrix expected by the adapter."""
+    return hashlib.sha256(struct.pack(f"<{len(values)}d", *values)).hexdigest()
+
+
 def run_dag_octave(args, adapter, dataset, steps, rank, label, work, node=NODE):
     """Fit one RolePipeline by DAG REFIT, then replay it in a fresh target-free worker.
 
@@ -345,6 +351,7 @@ def run_dag_octave(args, adapter, dataset, steps, rank, label, work, node=NODE):
     capture = prepared_worker(
         adapter, args, work, "capture", fit, operator, targets, node
     )
+    binary64_transport = isinstance(json.loads(Path(capture["config"]).read_bytes())["sources"][SOURCE]["rows"], dict)
     exported = []
     with adapter.OctaveWorker(capture) as worker:
         fit_runtime = attest_worker(worker, args)
@@ -436,6 +443,20 @@ def run_dag_octave(args, adapter, dataset, steps, rank, label, work, node=NODE):
         "fit_sample_ids": fit_ids[0],
         "replay_sample_ids": ids,
     }
+    if binary64_transport:
+        (fit_record,) = [row for row in fit_events if row["operation"] == "fit"]
+        (predict_record,) = [row for row in predict_events if row["operation"] == "PREDICT"]
+        expected = {
+            "x_train": binary64_digest([value for row in fit["x"] for value in row]),
+            "y_train": binary64_digest(fit["y"]),
+            "x_eval": binary64_digest([value for row in evaluate["x"] for value in row]),
+        }
+        observed = {"x_train": fit_record["x_sha256"], "y_train": fit_record["y_sha256"],
+                    "x_eval": predict_record["x_sha256"]}
+        if predict_record["sample_ids"] != ids or observed != expected:
+            raise ValueError("The Octave controller did not receive the exact archived binary64 inputs")
+        runtime["input_transport"] = "binary64 little-endian"
+        runtime["effective_input_raw_f64le_sha256"] = observed
     return values, runtime, dsl, exported[0]
 
 
@@ -493,7 +514,7 @@ def qualify_case(args, adapter, env, runtime_sha, reference_path, binding_path):
     runtime.update(
         methods_revision=args.methods_revision,
         native_library_sha256=runtime_sha,
-        dag_revision=DAG_REVISION,
+        dag_revision=args.dag_adapter_revision,
         dag_version=importlib.metadata.version("dag-ml"),
         dag_extension_sha256=file_sha256(Path(dag_native.__file__)),
         dag_octave_adapter_sha256=file_sha256(args.dag_source / OWNER_ADAPTER),
@@ -616,6 +637,8 @@ def main():
         help="R executable for the fresh reference pipeline",
     )
     parser.add_argument("--node", default="node")
+    parser.add_argument("--dag-adapter-revision", default=DAG_REVISION,
+                        help="Exact Git commit of the DAG Octave driver and adapter source")
     args = parser.parse_args()
     if (args.r_reference is None) != (args.r_binding is None):
         parser.error("--r-reference and --r-binding must be given together")
@@ -633,7 +656,7 @@ def main():
     )
     os.environ["DAG_ML_OCTAVE_METHODS_PATH"] = str(args.methods_octave)
     env = r_environment(args.native_library, sdk_source, args.r_sdk_revision)
-    adapter = owner_adapter(args.dag_source)
+    adapter = owner_adapter(args.dag_source, args.dag_adapter_revision)
     library = ctypes.CDLL(str(args.native_library))
     library.n4m_get_git_revision.restype = ctypes.c_char_p
     args.methods_revision = library.n4m_get_git_revision().decode()
