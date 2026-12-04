@@ -77,6 +77,26 @@ When qualification-only commits sit above a runtime source revision, pass
 The producer checks the Methods ELF stamp and keeps the separate qualification
 source revisions. The DAG build source is supplied by the release build owner.
 
+## Verify a captured receipt
+
+Keep the raw files, command logs and runtime artifacts alongside
+`stack-receipts.json`. The verifier accepts a relocated receipt directory
+and rebuilds the numerical conclusions from raw observations using the DAG
+oracle checkout used for collection. Supply the intended runtime revisions and
+Methods ELF SHA-256 from the release build.
+
+```sh
+python -m benchmarks.cross_binding.qualify_portable_stacks \
+  "$WORK/receipts/stack-receipts.json" --dag "$DAG" \
+  --methods-revision "$METHODS_RUNTIME_REVISION" \
+  --dag-revision "$DAG_RUNTIME_REVISION" --native-sha256 "$METHODS_ELF_SHA256"
+```
+
+The report contains all five profiles with seven routes apiece and records
+the native comparison for each profile. The joint-response profile verifies
+the recorded refusal for reversed response IDs. Conda-managed R and Octave
+require an activated environment so their standard libraries resolve.
+
 ## Results-only Python SDK archives
 
 Use the SDK environment and Core JavaScript module from the pipeline evidence
