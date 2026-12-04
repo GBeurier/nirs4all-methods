@@ -30,7 +30,21 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def prepare_case(source, source_path, rust, native_library, library_sha, executable_sha):
+def verify_runtime_attestation(identity, native_library, library_sha, linkage):
+    """Verify which library the fresh Core process used."""
+    path = str(native_library.resolve(strict=True))
+    mapping = identity["loaded_libn4m"]
+    attestation = identity["runtime_attestation"]
+    mapped = attestation["library_path"]
+    before = [path] if linkage == "linked" else []
+    if (identity.get("methods_binding_linkage") != linkage or mapping.get("before_first_call") != before
+            or mapping.get("after_run") != [mapped] or (mapped == path) != (linkage == "linked")
+            or attestation.get("source_library_path") != path or attestation.get("linkage") != linkage
+            or attestation.get("library_sha256") != library_sha):
+        raise ValueError(f"Core's {linkage} route did not attest its single mapped Methods image")
+
+
+def prepare_case(source, source_path, rust, native_library, library_sha, executable_sha, weight_replay=None):
     """Verify one Rust host result and prepare the portable comparison for sealing."""
     identity = rust["runtime"]
     recorded = source["run"]["runtime"]
@@ -50,15 +64,11 @@ def prepare_case(source, source_path, rust, native_library, library_sha, executa
         identity["build_profile"] = build
         rust["id"] = f"rust-core-linked-{build}"
         entrypoint = LINKED_REGRESSION_API
-    elif identity.get("core_feature") == "methods-linked":
-        path = str(native_library.resolve(strict=True))
-        mapping = identity["loaded_libn4m"]
-        attested = identity["runtime_attestation"]
-        if (rust["id"] != f"rust-core-linked-{build}" or identity.get("methods_binding_linkage") != "linked"
-                or mapping.get("before_first_call") != [path] or mapping.get("after_run") != [path]
-                or attested.get("linkage") != "linked" or attested.get("library_path") != path
-                or attested.get("library_sha256") != library_sha):
-            raise ValueError("Core's linked route did not attest the single mapped Methods image")
+    elif (feature := identity.get("core_feature")) in {"methods-linked", "methods-dynamic"}:
+        linkage = feature.removeprefix("methods-")
+        verify_runtime_attestation(identity, native_library, library_sha, linkage)
+        if rust["id"] != f"rust-core-{linkage}-{build}":
+            raise ValueError("Rust recipe identity differs from the attested library linkage")
     # The Rust host admits a regressor or classifier from the native manifest
     # of the library it loaded and fits the owner method of the source archive.
     if (
@@ -92,6 +102,24 @@ def prepare_case(source, source_path, rust, native_library, library_sha, executa
         raise ValueError("The source dataset member differs from the Core fingerprint")
     data = json.loads(dataset_bytes)
     fit, evaluate = data["fit"], data["evaluate"]
+    if not classification:
+        params = dict(source["recipe"]["pipeline"][-1]["params"])
+        named = {key: params.pop(key) for key in ("blocks", "feature_groups") if key in params}
+        integer_fingerprints = {key: sha(np.asarray(values, dtype="<i8").tobytes()) for key, values in named.items()}
+        fingerprints = {}
+        if domain := data.get("target_domain"):
+            named["X_target"] = "target_domain"
+            fingerprints["X_target"] = sha(np.asarray(domain["x"], dtype="<f8").tobytes())
+        if source["recipe"].get("fit_influence"):
+            if not weight_replay or rust["runtime"].get("weight_refit_replay") != weight_replay["attestation"]:
+                raise ValueError(f"{scenario}: calibrated weights differ from the verified Python refit")
+            named["sample_weight"] = weight_replay["weights"]
+            fingerprints["sample_weight"] = sha(np.asarray(named["sample_weight"], dtype="<f8").tobytes())
+        if (rust["recipe"]["pipeline"][0]["params"] != params
+                or rust["recipe"].get("fit_inputs", {}) != named
+                or rust["runtime"].get("fit_input_raw_f64le_sha256", {}) != fingerprints
+                or rust["runtime"].get("fit_input_raw_i64le_sha256", {}) != integer_fingerprints):
+            raise ValueError(f"{scenario}: Rust used different parameters or named fit inputs")
     # Classifiers fit binary64 class codes; regressors the binary32 targets.
     targets = np.asarray(fit["y"], dtype="<i8" if classification else "<f4")
     arrays = {

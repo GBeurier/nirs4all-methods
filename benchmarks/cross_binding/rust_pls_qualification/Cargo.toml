@@ -3,12 +3,17 @@
 name = "n4m-rust-pls-qualification"
 version = "0.1.0"
 edition = "2021"
+publish = false
+
+[features]
+default = ["methods-dynamic"]
+methods-dynamic = ["nirs4all/methods-dynamic", "n4m/dynamic"]
+methods-linked = ["nirs4all/methods-linked", "n4m/linked"]
 
 [dependencies]
-nirs4all = "0.5.0"
+nirs4all = { version = ">=0.7, <0.8", default-features = false }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
-libloading = "0.8"
-n4m = { version = "0.4.2", default-features = false, features = ["dynamic"] }
+n4m = { version = ">=0.6, <0.7", default-features = false }
 
 [workspace]

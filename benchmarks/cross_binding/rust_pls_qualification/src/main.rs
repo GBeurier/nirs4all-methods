@@ -1,26 +1,38 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-use std::{collections::HashSet, env, ffi::CStr, fs, os::raw::c_char, path::Path};
+//! Methods qualification through Core's role pipeline. Built once per
+//! Core runtime feature: `methods-linked` (libn4m mapped by the loader before
+//! `main`) or `methods-dynamic` (Core attests the requested file and loads a
+//! private snapshot of it).
+use std::{collections::HashSet, env, fs, path::Path};
 
 use n4m::{
-    roles::{self, InputRequirement},
+    roles::{self, FitInputs, InputRequirement},
     Context, MatrixRef,
 };
 use nirs4all::{
+    methods_runtime_attestation,
     n4a::{open_n4a_bytes, N4aMemoryBudget},
-    N4mRolePipeline, RolePredictions, RoleTarget,
+    preflight_methods_archive_v2_library, MethodsRuntimeAttestation, MethodsRuntimeLinkage,
+    N4mRolePipeline, RolePredictions, RoleTarget, METHODS_RUNTIME_LINKAGE,
 };
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-const CORE_REVISION: &str = "53f53b727e983057f137f42ca0f87d7368db5990";
+const CORE_REVISION: &str = env!("N4A_CORE_REVISION");
 // Core's role pipeline needs a terminal learner. It is fitted on the
 // transformed calibration rows, as in the Core WASM transform route, but
 // transform() returns that learner's input, so it never reaches the spectra.
 const TRANSFORM_TERMINAL: &str = "models.regularized.ridge";
 
-// Keys of a plain matched regression recipe. Row weights, a target domain or
-// a missing-value policy have no Core role pipeline input.
-const REGRESSION_RECIPE_KEYS: [&str; 4] = ["compute_dtype", "engine", "language", "pipeline"];
+const REGRESSION_RECIPE_KEYS: &[&str] = &[
+    "compute_dtype",
+    "engine",
+    "language",
+    "pipeline",
+    "fit_influence",
+    "na_policy",
+    "target_domain",
+];
 // Python SDK classification profile: KFold scheduling and one owner classifier.
 const CLASSIFICATION_PROFILE: &str = "python-sdk-classification-v1";
 const CLASSIFICATION_RECIPE_KEYS: [&str; 4] = ["engine", "language", "pipeline", "profile"];
@@ -53,18 +65,11 @@ fn transform_operator(method: &str) -> Option<&'static str> {
     })
 }
 
-/// A regressor qualifies when the loaded native manifest declares prediction
-/// and no fit input besides X and y, the only inputs of Core's role pipeline.
+/// A regressor qualifies when the loaded Methods manifest declares prediction.
 fn regression_profile(method: &str) -> Result<Profile, String> {
     let info = roles::method_info(method).map_err(|e| e.to_string())?;
-    let side_input_required = info.inputs[1..]
-        .iter()
-        .any(|level| *level == InputRequirement::Required);
-    if info.roles & roles::ROLE_REGRESSOR == 0
-        || info.capabilities & roles::CAP_PREDICT == 0
-        || side_input_required
-    {
-        return Err("the method is not an X/y predicting regressor".into());
+    if info.roles & roles::ROLE_REGRESSOR == 0 || info.capabilities & roles::CAP_PREDICT == 0 {
+        return Err("the method is not a predicting regressor".into());
     }
     // A model that predicts from its retained calibration rows (LW-PLS,
     // kernel PLS, GPR-PLS) needs explicit permission for its state replay.
@@ -150,6 +155,14 @@ fn sha(data: &[u8]) -> String {
 }
 
 fn matrix(value: &Value, id_count: usize) -> Result<(Vec<f64>, usize), String> {
+    spectra_matrix(value, id_count, false)
+}
+
+fn spectra_matrix(
+    value: &Value,
+    id_count: usize,
+    allow_missing: bool,
+) -> Result<(Vec<f64>, usize), String> {
     let rows = value.as_array().ok_or("expected matrix rows")?;
     let width = rows
         .first()
@@ -171,6 +184,7 @@ fn matrix(value: &Value, id_count: usize) -> Result<(Vec<f64>, usize), String> {
                 entry
                     .as_f64()
                     .filter(|v| v.is_finite())
+                    .or_else(|| (allow_missing && entry.is_null()).then_some(f64::NAN))
                     .ok_or("invalid matrix entry")?,
             );
         }
@@ -184,6 +198,10 @@ fn raw_matrix(data: &[f64]) -> String {
         hasher.update(value.to_le_bytes());
     }
     format!("{:x}", hasher.finalize())
+}
+
+fn matrix_ref(values: &[f64], rows: usize, cols: usize) -> Result<MatrixRef<'_>, String> {
+    MatrixRef::row_major(values, rows, cols).map_err(|e| e.to_string())
 }
 
 fn predict(
@@ -222,30 +240,22 @@ fn transform(
     Ok(out.data)
 }
 
-fn read_native_string(library: &libloading::Library, name: &[u8]) -> Result<String, String> {
-    // These are the C ABI's queried string functions and return borrowed static text.
-    let bytes = unsafe {
-        let symbol = library
-            .get::<unsafe extern "C" fn() -> *const c_char>(name)
-            .map_err(|error| error.to_string())?;
-        let ptr = symbol();
-        if ptr.is_null() {
-            return Err("Native build identity was null".into());
-        }
-        CStr::from_ptr(ptr)
-    };
-    bytes.to_str().map(str::to_owned).map_err(|e| e.to_string())
-}
-
 fn main() -> Result<(), String> {
-    let [_, input, library_path, revision] = env::args()
-        .collect::<Vec<_>>()
-        .try_into()
-        .map_err(|_| "usage: n4m-rust-pls-qualification SOURCE_N4A LIBN4M REVISION")?;
-    // The dynamic binding must not have mapped any libn4m before it is configured.
-    let mapped_before_configure = mapped_libn4m()?;
-    if !mapped_before_configure.is_empty() {
-        return Err("libn4m was mapped before the dynamic binding selected it".into());
+    let args: Vec<_> = env::args().skip(1).collect();
+    let [input, library_path, revision, remaining @ ..] = args.as_slice() else {
+        return Err(
+            "usage: n4m-rust-pls-qualification SOURCE_N4A LIBN4M REVISION [WEIGHT_REPLAY]".into(),
+        );
+    };
+    if remaining.len() > 1 {
+        return Err("expected at most one weight replay".into());
+    }
+    let linked = METHODS_RUNTIME_LINKAGE == MethodsRuntimeLinkage::Linked;
+    // Linked: the loader maps libn4m before main and nothing selects it later.
+    // Dynamic: no libn4m is mapped until Core attests and loads the requested file.
+    let mapped_before_first_call = mapped_libn4m()?;
+    if env::var_os("N4M_LIBRARY_PATH").is_some() {
+        return Err("N4M_LIBRARY_PATH must be unset: the library is the argument".into());
     }
     let archive = fs::read(input).map_err(|e| e.to_string())?;
     let package =
@@ -267,11 +277,21 @@ fn main() -> Result<(), String> {
         .canonicalize()
         .map_err(|e| e.to_string())?;
     let library_sha = sha(&fs::read(&path).map_err(|e| e.to_string())?);
-    n4m::configure_library(&path).map_err(|e| e.to_string())?;
-    // Query the identity of the same canonical dynamic image supplied to n4m.
-    let library = unsafe { libloading::Library::new(&path).map_err(|error| error.to_string())? };
-    if read_native_string(&library, b"n4m_get_git_revision")? != revision {
-        return Err("native Methods revision differs from the requested revision".into());
+    if linked {
+        if mapped_before_first_call != [path.to_string_lossy()] {
+            return Err("the executable is not linked to exactly the requested libn4m".into());
+        }
+        // Linked: attestation of the same file; nothing is loaded or copied.
+        preflight_methods_archive_v2_library(&path, &library_sha).map_err(|e| e.to_string())?;
+    } else {
+        if !mapped_before_first_call.is_empty() {
+            return Err("libn4m was mapped before Core selected it".into());
+        }
+        preflight_methods_archive_v2_library(&path, &library_sha).map_err(|e| e.to_string())?;
+    }
+    let identity = methods_runtime_attestation().map_err(|e| e.to_string())?;
+    if identity.runtime.git_revision != revision.as_str() {
+        return Err("Methods revision differs from the requested revision".into());
     }
     let build = source_run["runtime"]["build_profile"]
         .as_str()
@@ -287,11 +307,11 @@ fn main() -> Result<(), String> {
             measured,
             build,
             role,
-            revision: &revision,
+            revision,
             path: &path,
-            library: &library,
+            identity: &identity,
             library_sha,
-            mapped_before_configure,
+            mapped_before_first_call,
             archive: &archive,
             dataset_raw,
         });
@@ -310,9 +330,9 @@ fn main() -> Result<(), String> {
                 .as_str()
                 .is_some_and(|operator| operator.starts_with("n4m.roles."))
             && source_recipe.as_object().is_some_and(|recipe| {
-                let mut keys: Vec<_> = recipe.keys().map(String::as_str).collect();
-                keys.sort_unstable();
-                keys == REGRESSION_RECIPE_KEYS
+                recipe
+                    .keys()
+                    .all(|key| REGRESSION_RECIPE_KEYS.contains(&key.as_str()))
             }))
         .then_some(1),
         Profile::Transform { operator } => (source_steps.len() == 2
@@ -339,16 +359,17 @@ fn main() -> Result<(), String> {
     if unique.len() != fit_ids.len() + eval_ids.len() {
         return Err("duplicate or crossed input identities".into());
     }
-    let (x_fit, width) = matrix(&fit["x"], fit_ids.len())?;
+    let allow_missing = source_recipe["na_policy"] == "ignore";
+    let (x_fit, width) = spectra_matrix(&fit["x"], fit_ids.len(), allow_missing)?;
     let (mut y_fit, targets) = matrix(&fit["y"], fit_ids.len())?;
-    let (x_eval, eval_width) = matrix(&eval["x"], eval_ids.len())?;
+    let (x_eval, eval_width) = spectra_matrix(&eval["x"], eval_ids.len(), allow_missing)?;
     if width != eval_width
         || fit["x_dtype"] != "float32"
         || eval["x_dtype"] != "float32"
         || x_fit
             .iter()
             .chain(&x_eval)
-            .any(|&v| f64::from(v as f32) != v)
+            .any(|&v| !v.is_nan() && f64::from(v as f32) != v)
     {
         return Err(
             "only the matched float32-storage, float64-estimator profile is supported".into(),
@@ -361,7 +382,68 @@ fn main() -> Result<(), String> {
     let effective = json!({
         "x_train": raw_matrix(&x_fit), "y_train": raw_matrix(&y_fit), "x_eval": raw_matrix(&x_eval),
     });
-    let params = source_steps[tested]["params"].clone();
+    let mut params = source_steps[tested]["params"].clone();
+    let params_object = params
+        .as_object_mut()
+        .ok_or("expected an estimator parameter mapping")?;
+    let mut named = serde_json::Map::new();
+    let mut fingerprints = serde_json::Map::new();
+    let mut integer_fingerprints = serde_json::Map::new();
+    let mut integer_input = |name: &str| -> Result<Option<Vec<i64>>, String> {
+        let Some(value) = params_object.remove(name) else {
+            return Ok(None);
+        };
+        let values: Vec<i64> = serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
+        integer_fingerprints.insert(
+            name.to_owned(),
+            json!(sha(&values
+                .iter()
+                .flat_map(|v| v.to_le_bytes())
+                .collect::<Vec<_>>())),
+        );
+        named.insert(name.to_owned(), value);
+        Ok(Some(values))
+    };
+    let blocks = integer_input("blocks")?;
+    let groups = integer_input("feature_groups")?;
+    let target = if let Some(domain) = dataset.get("target_domain") {
+        let ids: Vec<String> =
+            serde_json::from_value(domain["sample_ids"].clone()).map_err(|e| e.to_string())?;
+        let target_ids: HashSet<_> = ids.iter().collect();
+        if target_ids.len() != ids.len() || !target_ids.is_disjoint(&unique) {
+            return Err("target-domain calibration IDs overlap another partition or repeat".into());
+        }
+        let (values, target_width) = matrix(&domain["x"], ids.len())?;
+        if target_width != width {
+            return Err("target-domain calibration width differs from the fit input".into());
+        }
+        fingerprints.insert("X_target".into(), json!(raw_matrix(&values)));
+        named.insert("X_target".into(), json!("target_domain"));
+        Some((values, ids.len()))
+    } else {
+        None
+    };
+    let weights = if let [path] = remaining {
+        let document: Value = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+        let weights: Vec<f64> =
+            serde_json::from_value(document["weights"].clone()).map_err(|e| e.to_string())?;
+        let digest = raw_matrix(&weights);
+        let attestation = document["attestation"].clone();
+        if source_recipe.get("fit_influence").is_none()
+            || attestation["archive_sha256"] != sha(&archive)
+            || attestation["sample_weight_sha256"] != digest
+        {
+            return Err("sample weights do not attest the archived final fit".into());
+        }
+        fingerprints.insert("sample_weight".into(), json!(digest));
+        named.insert("sample_weight".into(), json!(weights));
+        Some((weights, attestation))
+    } else if source_recipe.get("fit_influence").is_some() {
+        return Err("weighted qualification requires a fresh Python refit receipt".into());
+    } else {
+        None
+    };
     let mut owner_steps = vec![json!({"class":format!("n4m:{method}"), "params": params})];
     let mut recipe_steps = vec![json!({
         "id": if tested == 0 { "transform" } else { "learner" },
@@ -377,17 +459,24 @@ fn main() -> Result<(), String> {
     let owner_recipe = json!({ "pipeline": owner_steps });
     let feature_ids: Vec<_> = (0..width).map(|i| format!("column-{i}")).collect();
     let names: Vec<_> = feature_ids.iter().map(String::as_str).collect();
-    let fitted = N4mRolePipeline::fit_recipe(
-        &owner_recipe,
-        &x_fit,
+    let mut inputs = FitInputs::new(matrix_ref(&x_fit, fit_ids.len(), width)?).y(matrix_ref(
+        &y_fit,
         fit_ids.len(),
-        width,
-        Some(&names),
-        &RoleTarget::Values {
-            data: y_fit,
-            cols: targets,
-        },
-    )?;
+        targets,
+    )?);
+    if let Some(blocks) = &blocks {
+        inputs = inputs.blocks(blocks);
+    }
+    if let Some(groups) = &groups {
+        inputs = inputs.feature_groups(groups);
+    }
+    if let Some((values, rows)) = &target {
+        inputs = inputs.x_target(matrix_ref(values, *rows, width)?);
+    }
+    if let Some((values, _)) = &weights {
+        inputs = inputs.sample_weight(values);
+    }
+    let fitted = N4mRolePipeline::fit_recipe_with_inputs(&owner_recipe, &inputs, Some(&names))?;
     let rows = eval_ids.len();
     let (retains_rows, output) = match profile {
         Profile::Regression {
@@ -451,6 +540,10 @@ fn main() -> Result<(), String> {
     report(Receipt {
         measured: Measured {
             recipe_steps,
+            fit_inputs: named,
+            fit_input_fingerprints: fingerprints,
+            integer_fit_input_fingerprints: integer_fingerprints,
+            weight_replay: weights.map(|(_, attestation)| attestation),
             outputs: vec![output],
             effective,
             shapes: json!({"x_train":[fit_ids.len(),width],"y_train":[fit_ids.len(),targets],"x_eval":[rows,width]}),
@@ -461,11 +554,11 @@ fn main() -> Result<(), String> {
         },
         build,
         role,
-        revision: &revision,
+        revision,
         path: &path,
-        library: &library,
+        identity: &identity,
         library_sha,
-        mapped_before_configure,
+        mapped_before_first_call,
         archive: &archive,
         dataset_raw,
     })
@@ -474,6 +567,10 @@ fn main() -> Result<(), String> {
 /// The route-specific part of a Rust Core measurement.
 struct Measured {
     recipe_steps: Vec<Value>,
+    fit_inputs: serde_json::Map<String, Value>,
+    fit_input_fingerprints: serde_json::Map<String, Value>,
+    integer_fit_input_fingerprints: serde_json::Map<String, Value>,
+    weight_replay: Option<Value>,
     outputs: Vec<Value>,
     effective: Value,
     shapes: Value,
@@ -490,9 +587,9 @@ struct Receipt<'a> {
     role: &'a str,
     revision: &'a str,
     path: &'a Path,
-    library: &'a libloading::Library,
+    identity: &'a MethodsRuntimeAttestation,
     library_sha: String,
-    mapped_before_configure: Vec<String>,
+    mapped_before_first_call: Vec<String>,
     archive: &'a [u8],
     dataset_raw: &'a [u8],
 }
@@ -504,19 +601,30 @@ fn report(receipt: Receipt) -> Result<(), String> {
         role,
         revision,
         path,
-        library,
+        identity,
         library_sha,
-        mapped_before_configure,
+        mapped_before_first_call,
         archive,
         dataset_raw,
     } = receipt;
-    // Kernel receipt: exactly the requested file is the process's libn4m.
+    // Kernel receipt. Linked: exactly the requested file is the process's libn4m.
+    // Dynamic: exactly one image is mapped and its bytes are the requested file's.
     let mapped_after_run = mapped_libn4m()?;
-    if mapped_after_run != [path.to_string_lossy()] {
+    let linked = METHODS_RUNTIME_LINKAGE == MethodsRuntimeLinkage::Linked;
+    if linked && mapped_after_run != [path.to_string_lossy()] {
         return Err("the process mapped a libn4m other than the requested file".into());
     }
-    let raw = json!({
-        "id": format!("rust-core-dynamic-{build}"),
+    if !linked {
+        let [mapped] = mapped_after_run.as_slice() else {
+            return Err("the process must map exactly one libn4m image".into());
+        };
+        if sha(&fs::read(mapped).map_err(|e| e.to_string())?) != library_sha {
+            return Err("the mapped libn4m bytes differ from the requested file".into());
+        }
+    }
+    let mode = METHODS_RUNTIME_LINKAGE.as_str();
+    let mut raw = json!({
+        "id": format!("rust-core-{mode}-{build}"),
         "role": role,
         "mode": "in-n4a",
         "recipe": { "language":"Rust", "engine":"nirs4all-core-role-pipeline",
@@ -524,16 +632,17 @@ fn report(receipt: Receipt) -> Result<(), String> {
         "runtime": {
             "execution_api": measured.execution_api,
             "core_archive_api": "nirs4all::n4a::open_n4a_bytes",
-            "core_version": "0.5.0", "core_revision": CORE_REVISION,
-            "methods_crate_version":"0.4.2",
-            "methods_binding_linkage":"dynamic",
+            "core_version": env!("N4A_CORE_VERSION"), "core_revision": CORE_REVISION,
+            "core_feature": format!("methods-{mode}"),
+            "methods_crate_version":env!("N4M_CRATE_VERSION"),
+            "methods_binding_linkage":mode,
+            "runtime_attestation": identity,
             "loaded_libn4m":{"source":"/proc/self/maps",
-                "before_configure":mapped_before_configure,"after_run":mapped_after_run},
-            "methods_runtime_abi": n4m::runtime_abi_version().map_err(|e| e.to_string())?,
+                "before_first_call":mapped_before_first_call,"after_run":mapped_after_run},
+            "methods_runtime_abi": identity.runtime.abi_version,
             "library_revision":revision, "native_library_sha256":library_sha, "build_profile":build,
             "fitted_state_training_rows_exported_in_memory": measured.retains_rows,
-            "native_version":read_native_string(library,b"n4m_get_version_string")?,
-            "build_info":read_native_string(library,b"n4m_get_build_info")?,
+            "native_version":identity.runtime.version, "build_info":identity.runtime.build_info,
             "input_archive_sha256":sha(archive), "dataset_sha256":sha(dataset_raw),
             "effective_input_raw_f64le_sha256":measured.effective,
             "effective_input_shapes":measured.shapes,
@@ -542,6 +651,19 @@ fn report(receipt: Receipt) -> Result<(), String> {
         },
         "outputs":measured.outputs,
     });
+    if !measured.fit_inputs.is_empty() {
+        raw["recipe"]["fit_inputs"] = json!(measured.fit_inputs);
+    }
+    if !measured.fit_input_fingerprints.is_empty() {
+        raw["runtime"]["fit_input_raw_f64le_sha256"] = json!(measured.fit_input_fingerprints);
+    }
+    if !measured.integer_fit_input_fingerprints.is_empty() {
+        raw["runtime"]["fit_input_raw_i64le_sha256"] =
+            json!(measured.integer_fit_input_fingerprints);
+    }
+    if let Some(replay) = measured.weight_replay {
+        raw["runtime"]["weight_refit_replay"] = replay;
+    }
     println!("{raw}");
     Ok(())
 }
@@ -652,6 +774,10 @@ fn classification_run(
     }
     Ok(Measured {
         recipe_steps: vec![json!({"id":"learner","operator":format!("n4m:{method}"),"params":params})],
+        fit_inputs: Default::default(),
+        fit_input_fingerprints: Default::default(),
+        integer_fit_input_fingerprints: Default::default(),
+        weight_replay: None,
         outputs,
         effective,
         shapes: json!({"x_train":[fit_ids.len(),width],"y_train":[fit_ids.len()],"x_eval":[rows,width]}),

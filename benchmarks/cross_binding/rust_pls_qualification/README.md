@@ -1,8 +1,24 @@
-# Rust Core regression route qualification
+# Rust Core pipeline qualification
 
-This probe runs Core v0.5.0's published Rust role pipeline against a Python SDK regression operand from the matched route qualification. It admits a method from the native manifest of the loaded library: the method must be a predicting regressor that requires no fit input besides X and y. The source recipe must contain only the KFold step and the owner `n4m.roles` learner, without row weights, a target domain or a missing-value policy. It checks full calibration fitting and ordered held-out prediction for every target column. The Rust role recipe contains the native learner, and Python's KFold scheduling is outside the comparison scope.
+The probe runs the Core Rust role pipeline against matched Python SDK
+operands. The loaded Methods manifest identifies the predicting regressor or
+classifier. The comparison covers the final calibration fit and ordered
+held-out predictions for each target or class. The source recipe supplies
+learner parameters, multiblock boundaries, feature groups and calibration
+sidecars. A fresh replay of the archived Python recipe recaptures the final
+estimator's weights when it used sample influence.
 
-Build with a clean dependency lock and point both measurements at the same frozen Methods library. The source archive must be the portable binding operand (`python-dev-release.n4a`) or a build-variant operand (`python-<profile>.n4a`) produced by the matched Python runner, and the library must be the one that produced that operand. The collector requires its final-estimator input hashes and engine receipt. For OpenMP variants, set the same `OMP_NUM_THREADS` that the Python operand requested (`openmp_requested_threads` in its runtime). The Rust receipt does not record it.
+Build against Core's exclusive Methods runtime. Set `N4A_CORE_REVISION` to
+the compiled Core revision and select one feature per executable.
+Use the exact Methods library recorded in the Python SDK archive. For a
+linked Linux executable, set `N4M_LIB_DIR` and `N4M_RUNTIME_RPATH` to the
+directory of that library and select `--no-default-features --features
+methods-linked`. For OpenMP variants, use the Python operand's recorded
+thread count.
+
+The candidate lock uses local patches for the matching Core, DAG-ML and Methods
+owner checkouts. Pass the patches through Cargo's `--config` option. Resolve
+the lock against registry packages once those owner versions are published.
 
 ```bash
 harness=benchmarks/cross_binding/rust_pls_qualification
@@ -15,7 +31,18 @@ python -m benchmarks.cross_binding.rust_pls_qualification.collect_rust \
     --core-sdk "$core_js" --node "$node" --output "$new_output_directory"
 ```
 
-The Rust host verifies the input archive using Core, loads Methods via the dynamic Rust binding, runs fit and predict, and verifies in-memory fitted-state export/import. LW-PLS, kernel PLS and GPR-PLS declare `retains_training_rows` and keep their calibration rows in the fitted state. Their in-memory replay therefore permits training rows, and the receipt records `fitted_state_training_rows_exported_in_memory`. The collector checks both archive and effective matrix fingerprints, exact Methods build bytes, ordered sample IDs and predictions. It seals a results-only Rust archive and reopens it using Core. The Python archive remains an external comparator identified by its hash.
+The host verifies the input archive using Core, runs fit and predict and
+verifies an in-memory round trip of fitted state. Methods that retain
+calibration rows opt in to memory-only replay. The collector verifies
+effective matrices and named fit inputs, seals a results-only Rust archive
+and reopens it through Core.
+
+Use the `rust_linked_predictions` family of
+[`run_sdk_gap_campaign`](../../../parity/SCIENTIFIC_QUALIFICATION.md#closing-matrix-gaps-in-batches)
+for linked portable cases. Its underlying `replay_preview` runner can also
+repeat the unsuccessful cases listed in a prior summary with `--retry-from`.
+Weighted cases use the Python SDK revision and Methods library recorded in
+the archive.
 
 ## Matched classifiers
 
@@ -53,7 +80,8 @@ python -m benchmarks.cross_binding.rust_pls_qualification.collect_rust_transform
 ```
 
 Set `PYTHONPATH` to the repository root and `bindings/python/src`, as for
-the transform runner. The collector runs every case and checks the source archive,
+the transform runner. Pass `--linkage linked` with the linked executable.
+The collector runs every case and checks the source archive,
 dataset, exact library bytes and revision, and the binary64 fit and
 held-out inputs of each comparator. It writes the Rust archives with the source
 `dataset.json` bytes and reopens each archive through Core. Each case has three
@@ -63,10 +91,7 @@ against the live third-party function, uses `rtol=1e-10, atol=1e-11`. The third
 compares the binary32 Python SDK spectra exactly with the Rust spectra rounded to
 binary32. `summary.json` records counts, maximum errors and omissions.
 
-Every Rust receipt records the `libn4m` files mapped in `/proc/self/maps`. It
-requires none before `n4m::configure_library` and only the requested file
-after the run. This shows dynamic loading. The published Core crates 0.5.0,
-0.6.1 and 0.7.0 depend on `n4m` with `features = ["dynamic"]`. The linked
-code of `n4m` compiles only without that feature, so a Core role pipeline
-cannot use the linked binding. Standalone linked binding tests are controls,
-not Core SDK routes.
+Every Rust receipt records the `libn4m` files mapped in `/proc/self/maps`.
+The linked mode requires the requested image before and after the pipeline.
+The dynamic mode starts without a Methods mapping and loads the one
+byte-attested snapshot prepared by Core.

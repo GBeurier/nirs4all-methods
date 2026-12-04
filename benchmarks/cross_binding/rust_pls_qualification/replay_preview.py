@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import subprocess
+from zipfile import ZipFile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,7 +14,7 @@ from benchmarks.cross_binding.pipeline_qualification import collect, read_archiv
 from benchmarks.cross_binding.rust_pls_qualification.collect_rust import prepare_case, sha
 
 
-def sources(preview, methods):
+def sources(preview, methods, retry):
     for method, entry in sorted(json.loads((preview / "index.json").read_bytes()).items()):
         if methods and method not in methods:
             continue
@@ -21,9 +22,23 @@ def sources(preview, methods):
             preview / case["native"] for case in entry["cases"]
             if case.get("kind") in {"prediction", "classification"} and case.get("matchedReceipt")
             and Path(case["native"]).stem == "python-dev-release"
+            and (retry is None or (method, Path(case["native"]).parent.name) in retry)
         ]
         if paths:
             yield method, paths
+
+
+def recapture_weight_replay(source, path):
+    if not source["recipe"].get("fit_influence"):
+        return None
+    from benchmarks.cross_binding.run_prediction_qualification import archived_refit_sample_weight
+
+    with ZipFile(path) as archive:
+        raw = archive.read("dataset.json")
+    if sha(raw) != source["datasetSha256"]:
+        raise ValueError(f"{path}: dataset bytes differ from the verified archive")
+    weights, attestation = archived_refit_sample_weight(source, json.loads(raw))
+    return {"weights": weights, "attestation": attestation}
 
 
 def replay(args):
@@ -36,10 +51,15 @@ def replay(args):
     args.out.mkdir(parents=True)
 
     def execute_case(job):
-        source, path = job
+        source, path, weights = job
         with TemporaryDirectory(prefix="rust-preview-") as directory:
+            argv = [binary, path, library, args.revision]
+            if weights is not None:
+                sidecar = Path(directory) / "weight-replay.json"
+                write_json(sidecar, weights)
+                argv.append(sidecar)
             process = subprocess.run(
-                [binary, path, library, args.revision], capture_output=True, text=True, timeout=120,
+                argv, capture_output=True, text=True, timeout=120,
                 env=environment | {"TMPDIR": directory}, check=False,
             )
         if process.returncode:
@@ -48,18 +68,31 @@ def replay(args):
         if result["runtime"].get("core_feature") != "methods-linked":
             raise ValueError(f"{path}: expected the exclusive Rust linked runtime")
         try:
-            _, case = prepare_case(source, path, result, library, library_sha, executable_sha)
+            _, case = prepare_case(source, path, result, library, library_sha, executable_sha, weights)
         except ValueError as error:
             return None, str(error)
         return case, None
 
     counts, failures = {}, []
+    retry = None
+    if args.retry_from:
+        retry = {(row["method"], row["scenario"])
+                 for row in json.loads(args.retry_from.read_bytes())["failures"]}
     with ThreadPoolExecutor(max_workers=args.workers) as executor:
-        for method, paths in sources(args.preview, args.method):
+        for method, paths in sources(args.preview, args.method, retry):
             records = read_archives(paths, args.core_sdk, args.node)
             cases = []
-            executed = executor.map(execute_case, zip(records, paths, strict=True))
-            for path, (case, error) in zip(paths, executed, strict=True):
+            jobs, ready = [], []
+            for record, path in zip(records, paths, strict=True):
+                try:
+                    weights = recapture_weight_replay(record, path)
+                except ValueError as error:
+                    failures.append({"method": method, "scenario": path.parent.name, "error": str(error)})
+                    continue
+                jobs.append((record, path, weights))
+                ready.append(path)
+            executed = executor.map(execute_case, jobs)
+            for path, (case, error) in zip(ready, executed, strict=True):
                 if error:
                     failures.append({"method": method, "scenario": path.parent.name, "error": error})
                     continue
@@ -94,6 +127,7 @@ def main():
     parser.add_argument("--node", default="node")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--method", action="append", help="Restrict the batch to these catalog method IDs")
+    parser.add_argument("--retry-from", type=Path, help="Prior batch summary that identifies the cases to repeat")
     return replay(parser.parse_args())
 
 

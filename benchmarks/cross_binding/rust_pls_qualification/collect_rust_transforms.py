@@ -14,10 +14,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import zipfile
 from collections import Counter
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -27,6 +29,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archive,
     write_json,
 )
+from benchmarks.cross_binding.rust_pls_qualification.collect_rust import verify_runtime_attestation
 from benchmarks.cross_binding.run_matched_transform_routes import (
     EXACT,
     PORTABLE,
@@ -40,22 +43,6 @@ SOURCE = f"python-binding-{PORTABLE}"
 DIRECT = f"cpp-{PORTABLE}"
 LIVE = "python-reference-direct"
 SCOPE = "calibration fit and ordered held-out spectra"
-OMISSIONS = [
-    {
-        "route": "Rust Core N4mRolePipeline, linked Methods binding",
-        "status": "unsupported_route",
-        "reason": "Every published Core crate (nirs4all 0.5.0, 0.6.1 and 0.7.0) "
-        'depends on n4m with features = ["dynamic"]. n4m compiles its linked '
-        'path only under cfg(all(feature = "linked", not(feature = "dynamic"))), '
-        "so Cargo feature unification keeps Core on the dynamic binding. The "
-        "standalone linked Rust binding evidence is a control, not a Core SDK route.",
-    },
-    {
-        "route": "Rust Core N4mRolePipeline on accelerated CPU builds",
-        "status": "not_measured",
-        "reason": "This cohort measures the portable dev-release library only.",
-    },
-]
 
 
 def sha(data: bytes) -> str:
@@ -81,7 +68,7 @@ def rust_case(source: dict, raw: dict, indexed: dict, args, library_sha: str) ->
         or source["run"]["role"] != "binding"
         or recorded["engine"] != "legacy"
         or recorded["build_profile"] != PORTABLE
-        or raw["id"] != f"rust-core-dynamic-{PORTABLE}"
+        or raw["id"] != f"rust-core-{args.linkage}-{PORTABLE}"
         or raw["role"] != "binding"
     ):
         raise ValueError("Expected the measured portable Python SDK transform operand")
@@ -91,7 +78,7 @@ def rust_case(source: dict, raw: dict, indexed: dict, args, library_sha: str) ->
         "native_library_sha256": library_sha,
         "library_revision": args.revision,
         "build_profile": PORTABLE,
-        "methods_binding_linkage": "dynamic",
+        "methods_binding_linkage": args.linkage,
         "scope": SCOPE,
     }
     for key, value in expected.items():
@@ -102,11 +89,14 @@ def rust_case(source: dict, raw: dict, indexed: dict, args, library_sha: str) ->
         or recorded["library_revision"] != args.revision
     ):
         raise ValueError("Python and Rust loaded different Methods binaries")
-    loaded = identity["loaded_libn4m"]
-    if loaded["before_configure"] or loaded["after_run"] != [
-        str(args.native_library.resolve())
-    ]:
-        raise ValueError("Rust did not load exactly the requested libn4m dynamically")
+    if "runtime_attestation" in identity:
+        verify_runtime_attestation(identity, args.native_library, library_sha, args.linkage)
+    elif args.linkage == "dynamic":
+        loaded = identity["loaded_libn4m"]
+        if loaded["before_configure"] or loaded["after_run"] != [str(args.native_library.resolve())]:
+            raise ValueError("Rust did not load exactly the requested libn4m dynamically")
+    else:
+        raise ValueError("Linked Rust requires Core's mapped-library attestation")
     terminal = raw["recipe"]["pipeline"][1]
     if (terminal["operator"], terminal["params"]) != (
         WASM_TERMINAL["class"],
@@ -187,6 +177,7 @@ def main() -> int:
     parser.add_argument("--revision", required=True)
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", required=True)
+    parser.add_argument("--linkage", choices=("linked", "dynamic"), default="dynamic")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--method", action="append", help="Restrict to these catalog IDs"
@@ -214,12 +205,16 @@ def main() -> int:
             # Node's JSON round trip drops the trailing ".0" of integral binary64
             # values; the sealed Rust archive must keep the source dataset bytes.
             source["dataset"] = archived_dataset(archive, source)
-            response = subprocess.run(
-                [args.rust_executable, archive, args.native_library, args.revision],
-                capture_output=True,
-                check=False,
-                timeout=600,
-            )
+            with TemporaryDirectory(prefix="rust-transform-") as directory:
+                environment = {key: value for key, value in os.environ.items()
+                               if key not in {"N4M_LIBRARY_PATH", "LD_PRELOAD", "LD_LIBRARY_PATH"}}
+                response = subprocess.run(
+                    [args.rust_executable, archive, args.native_library, args.revision],
+                    capture_output=True,
+                    check=False,
+                    timeout=600,
+                    env=environment | {"TMPDIR": directory},
+                )
             raw_path = args.output / "raw" / method / f"{indexed['id']}.json"
             raw_path.parent.mkdir(parents=True, exist_ok=True)
             raw_path.write_bytes(response.stdout)
@@ -290,7 +285,7 @@ def main() -> int:
             for kind in kinds
         },
         "failures": [check for check in checks if check["status"] != "pass"],
-        "omissions": OMISSIONS,
+        "linkage": args.linkage,
         "reopened_archives": reopened,
     }
     write_json(args.output / "summary.json", result)
