@@ -3761,6 +3761,38 @@ selected <- head(order(-vip, seq_along(vip)), {self._top_k})
 """
 
 
+class _VipSimplsProjectionRankReference(_PlsMaskReference):
+    """Rank features by the published mdatools VIP of an mdatools SIMPLS fit.
+
+    Methods computes VIP from the weights stored by the fitted model. The
+    `variable_select_vip` registry cell fits kernel PLS, whose loading
+    weights W match `_VipKernelRankReference`. The catalog selector role
+    `selection.variable_select` fits SIMPLS, whose projection weights R match
+    this reference; the SDK selection pipeline cohort uses it for that role.
+    """
+
+    library_name = "mdatools"
+    library_version = "0.15.0"
+    notes = ("R mdatools::vipscores(type='combined') on mdatools::pls(method='simpls', "
+             "center=TRUE, scale=FALSE): VIP from the SIMPLS projection weights R.")
+
+    def __init__(self, n_components: int, top_k: int):
+        super().__init__(n_components)
+        self._top_k = int(top_k)
+
+    def _r_selection(self) -> str:
+        # mdatools warns that a model without validation has no selected
+        # component count; vipscores() receives the count explicitly.
+        return f"""
+fit <- withCallingHandlers(
+  mdatools::pls(X, Y, ncomp={self._k}, center=TRUE, scale=FALSE, method="simpls"),
+  warning = function(w) if (identical(conditionMessage(w), "No validation results were found."))
+    invokeRestart("muffleWarning"))
+vip <- as.numeric(mdatools::vipscores(fit, ncomp={self._k}, type="combined"))
+selected <- head(order(-vip, seq_along(vip)), {self._top_k})
+"""
+
+
 _SPLITMIX64_INCREMENT = 0x9E3779B97F4A7C15
 _UINT64_MASK = (1 << 64) - 1
 
@@ -8911,6 +8943,8 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
         python_reference=None,
+        # This cell fits kernel PLS, so VIP uses loading weights W. The SIMPLS
+        # selector role is compared with _VipSimplsProjectionRankReference.
         r_reference=lambda **kw: _VipKernelRankReference(kw["n_components"], kw["top_k"]),
         extra_references=(("plsvarsel", (lambda **kw: _PlsVipRankReference(
             n_components=kw["n_components"], top_k=kw["top_k"])

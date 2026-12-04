@@ -5,7 +5,7 @@
 # Each alternative fits `input -> model` on the calibration partition and
 # reports the fitted column selection, the held-out projection and the
 # held-out predictions. The Methods alternative executes a portable n4m role
-# recipe through nirs4all_fit_role_recipe(). The reference alternative runs an
+# recipe through nirs4all_fit_role_recipe(). Each reference alternative runs an
 # independent R selection policy followed by pls::plsr inside one R SDK
 # controller, because the R SDK has no step hook for an external selector.
 args <- commandArgs(trailingOnly = TRUE)
@@ -29,7 +29,7 @@ versions <- function(package) as.character(utils::packageVersion(package))
 provenance <- list(
   sdk = "nirs4all", sdk_version = versions("nirs4all"),
   language_version = as.character(getRversion()), platform = R.version$platform,
-  n4m = n4m::n4m_version(), pls = versions("pls"),
+  n4m = n4m::n4m_version(), pls = versions("pls"), mdatools = versions("mdatools"),
   native_sha256 = digest::digest(file = mapped, algo = "sha256"),
   sdk_revision = Sys.getenv("N4M_QUALIFICATION_R_SDK_REVISION"),
   sdk_source_sha256 = Sys.getenv("N4M_QUALIFICATION_R_SDK_HASH")
@@ -103,7 +103,8 @@ methods_route <- function(model) {
   )
 }
 
-# Independent R selection policy and pls::plsr wrapped as one SDK controller.
+# Independent R selection policy (pls or mdatools) and pls::plsr wrapped as
+# one SDK controller.
 reference_route <- function(model) {
   steps <- model$steps
   if (length(steps) != 2L || !identical(steps[[2L]]$call, "pls::plsr")) {
@@ -111,7 +112,10 @@ reference_route <- function(model) {
   }
   selection <- steps[[1L]]
   learner <- steps[[2L]]
-  check_library(selection, "pls")
+  if (!is.character(selection$library) || !(selection$library %in% c("pls", "mdatools"))) {
+    stop("The selection policy must use a pinned pls or mdatools release.", call. = FALSE)
+  }
+  check_library(selection, selection$library)
   check_library(learner, "pls")
   source <- selection$r_source
   if (!is.character(source) || length(source) != 1L ||

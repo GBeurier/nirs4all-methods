@@ -2,10 +2,11 @@
 """Qualify matched deterministic feature-selection pipelines across R and Octave hosts.
 
 Each case fits ``selector -> SIMPLS PLS`` on one materialized calibration
-partition and evaluates one held-out partition through three pipelines:
+partition and evaluates one held-out partition through four pipelines:
 
 * ``r-reference``: the R SDK runs an independent R selection policy (base R
-  and ``pls``) followed by ``pls::plsr`` inside one ``nirs4all_controller``.
+  with ``pls``, or the published ``mdatools`` VIP of a SIMPLS fit for VIP
+  ranking) followed by ``pls::plsr`` inside one ``nirs4all_controller``.
 * ``r-methods``: the R SDK fits the portable n4m role recipe
   ``n4m:<selector> -> n4m:models.pls.pls_regression`` with
   ``nirs4all_fit_role_recipe``.
@@ -16,6 +17,11 @@ partition and evaluates one held-out partition through three pipelines:
 * ``core-wasm``: the Core JavaScript SDK fits the same role recipe with
   ``N4mRolePipeline.fit`` on the Methods WASM binding, then transforms and
   predicts the held-out rows.
+
+Profiles listed in ``THIRD_PARTY_DISCREPANCIES`` add an ``r-third-party-*``
+pipeline for a genuinely different published definition of the operation. It
+runs and is archived like the others, but its comparisons are reported as
+documented discrepancies, not as gates.
 
 The runner compares ordered selected feature IDs, masks, held-out
 projections, the fitted N4ME selector states and held-out predictions. Core
@@ -95,6 +101,20 @@ R_PLS_PARAMS = {
 DRIVER = Path(__file__).with_name("run_selection_pipeline_qualification.R")
 WASM_DRIVER = Path(__file__).with_name("run_selection_pipeline_qualification.mjs")
 TESTED_NODE = "model"
+# Pinned R libraries that may supply an independent selection policy.
+R_LIBRARIES = {"pls": "2.8.5", "mdatools": "0.15.0"}
+# The catalog selector roles fit SIMPLS. A registry cell may fit another
+# solver for the same operation: `variable_select_vip` fits kernel PLS, whose
+# VIP uses loading weights W, while the SIMPLS role's VIP uses projection
+# weights R. These profiles use a reference for the role's own definition.
+ROLE_REFERENCES = {"variable_select_vip": registry._VipSimplsProjectionRankReference}
+# Genuinely different third-party definitions of the same operation. Their
+# pipelines run and are archived, but their comparisons are reported as
+# documented discrepancies, not as gates.
+THIRD_PARTY_DISCREPANCIES = {
+    "variable_select_vip": {"pls-loading-weights": registry._VipKernelRankReference},
+}
+DISCREPANCY = "third-party-discrepancy"
 DAG_NODE = "model:selection-pls"
 
 
@@ -142,8 +162,31 @@ def materialize(label, seed, rows, features, held_out, kind):
     }
 
 
+def reference_policy(name, reference, options):
+    """Describe one independent R selection policy as a saved recipe step."""
+    if type(reference)._r_inputs is not registry._PlsMaskReference._r_inputs:
+        raise ValueError(f"{name}: the reference consumes external draws or inputs")
+    library = reference.library_name
+    if R_LIBRARIES.get(library) != reference.library_version:
+        raise ValueError(f"{name}: unpinned reference library {library}")
+    source = reference._r_selection().strip() + "\n"
+    return {
+        "call": type(reference).__name__,
+        "params": {"n_components": COMPONENTS, **options},
+        "library": library,
+        "library_version": reference.library_version,
+        "policy_source": "benchmarks/parity_timing/registry.py",
+        "r_source": source,
+        "r_source_sha256": hashlib.sha256(source.encode()).hexdigest(),
+    }
+
+
 def selector_profile(name):
-    """Return the catalog method, native parameters and independent R source."""
+    """Return the catalog method, native parameters and independent R policies.
+
+    The first policy is the comparable reference. Registry definitions listed
+    in ``THIRD_PARTY_DISCREPANCIES`` follow as separately gated alternatives.
+    """
     options = PROFILES[name]
     short = "variable_select" if name in RANKS else name.removesuffix("_select")
     params = {"n_components": COMPONENTS, **options}
@@ -152,20 +195,27 @@ def selector_profile(name):
     if short not in NO_FOLDS:
         # Three contiguous calibration folds, as in the R reference objective.
         params["cv"] = 3
-    reference = registry.get_method(name).r_reference(
-        n_components=COMPONENTS, **options
-    )
-    if type(reference)._r_inputs is not registry._PlsMaskReference._r_inputs:
-        raise ValueError(f"{name}: the reference consumes external draws or inputs")
-    source = reference._r_selection().strip() + "\n"
-    policy = {
-        "call": type(reference).__name__,
-        "params": {"n_components": COMPONENTS, **options},
-    }
-    return f"selection.{short}", params, policy, source
+    arguments = {"n_components": COMPONENTS, **options}
+    reference = ROLE_REFERENCES.get(name, registry.get_method(name).r_reference)
+    policies = [
+        (
+            "r-reference",
+            "reference",
+            reference_policy(name, reference(**arguments), options),
+        )
+    ]
+    for label, factory in THIRD_PARTY_DISCREPANCIES.get(name, {}).items():
+        policies.append(
+            (
+                f"r-third-party-{label}",
+                DISCREPANCY,
+                reference_policy(name, factory(**arguments), options),
+            )
+        )
+    return f"selection.{short}", params, policies
 
 
-def r_plan(method, params, policy, source):
+def r_plan(method, params, policies):
     def recipe(model):
         return {
             "language": "R",
@@ -194,33 +244,27 @@ def r_plan(method, params, policy, source):
                 }
             ),
         },
-        {
-            "id": "r-reference",
-            "role": "reference",
-            "recipe": recipe(
-                {
-                    "entrypoint": "nirs4all_controller",
-                    "steps": [
-                        {
-                            **policy,
-                            "library": "pls",
-                            "library_version": "2.8.5",
-                            "policy_source": "benchmarks/parity_timing/registry.py",
-                            "r_source": source,
-                            "r_source_sha256": hashlib.sha256(
-                                source.encode()
-                            ).hexdigest(),
-                        },
-                        {
-                            "call": "pls::plsr",
-                            "library": "pls",
-                            "library_version": "2.8.5",
-                            "params": R_PLS_PARAMS,
-                        },
-                    ],
-                }
-            ),
-        },
+        *(
+            {
+                "id": identifier,
+                "role": role,
+                "recipe": recipe(
+                    {
+                        "entrypoint": "nirs4all_controller",
+                        "steps": [
+                            policy,
+                            {
+                                "call": "pls::plsr",
+                                "library": "pls",
+                                "library_version": R_LIBRARIES["pls"],
+                                "params": R_PLS_PARAMS,
+                            },
+                        ],
+                    }
+                ),
+            }
+            for identifier, role, policy in policies
+        ),
     ]
 
 
@@ -258,7 +302,8 @@ def run_r(args, env, dataset, plan, method, scenario):
         expected = {
             "language_version": "4.3.3",
             "n4m": "1.6.0+abi.2.25.0",
-            "pls": "2.8.5",
+            "pls": R_LIBRARIES["pls"],
+            "mdatools": R_LIBRARIES["mdatools"],
             "native_sha256": args.native_sha256,
             "sdk_version": args.r_sdk_version,
             "sdk_revision": args.r_sdk_revision,
@@ -525,22 +570,26 @@ def compare_runs(left, right, ids):
 
 def qualify_case(args, env, adapter, name, design):
     label, *spec = design
-    method, params, policy, source = selector_profile(name)
+    method, params, policies = selector_profile(name)
     scenario = f"{name.removesuffix('_select')}-{label}"
     dataset = materialize(label, *spec)
-    plan = r_plan(method, params, policy, source)
-    methods, control = run_r(args, env, dataset, plan, method, scenario)
+    plan = r_plan(method, params, policies)
+    methods, control, *third_party = run_r(args, env, dataset, plan, method, scenario)
     with TemporaryDirectory(prefix="dag-octave-selection-", dir=args.out) as work:
         octave = run_octave(
             args, adapter, dataset, method, params, scenario, Path(work)
         )
     wasm = run_wasm(args, dataset, method, params, scenario)
     ids = dataset["evaluate"]["sample_ids"]
-    runs = [control, methods, octave, wasm]
+    runs = [control, methods, octave, wasm, *third_party]
     comparisons = [check_projection(run, dataset) for run in runs]
     for index, left in enumerate(runs[1:], start=1):
         for right in runs[:index]:
-            comparisons += compare_runs(left, right, ids)
+            gate = DISCREPANCY if DISCREPANCY in (left["role"], right["role"]) else None
+            comparisons += [
+                {**row, "gate": gate} if gate else row
+                for row in compare_runs(left, right, ids)
+            ]
     return method, {
         "id": scenario,
         "registry_profile": name,
@@ -549,6 +598,14 @@ def qualify_case(args, env, adapter, name, design):
         "runs": runs,
         "comparisons": comparisons,
     }
+
+
+def gated_failure(row):
+    return not row["passed"] and row.get("gate") != DISCREPANCY
+
+
+def discrepancy(row):
+    return not row["passed"] and row.get("gate") == DISCREPANCY
 
 
 def replay_r(args, env, destination, method, case):
@@ -649,9 +706,15 @@ def main():
         for design in designs:
             method, case = qualify_case(args, env, adapter, name, design)
             by_method.setdefault(method, []).append(case)
-            failed = [row["id"] for row in case["comparisons"] if not row["passed"]]
+            failed = [row["id"] for row in case["comparisons"] if gated_failure(row)]
+            differing = [row["id"] for row in case["comparisons"] if discrepancy(row)]
             print(
-                f"{case['id']}: {'pass' if not failed else 'FAIL ' + ', '.join(failed)}",
+                f"{case['id']}: {'pass' if not failed else 'FAIL ' + ', '.join(failed)}"
+                + (
+                    f" (third-party discrepancy: {', '.join(differing)})"
+                    if differing
+                    else ""
+                ),
                 flush=True,
             )
     summary = []
@@ -696,15 +759,33 @@ def main():
         "designs": [d[0] for d in designs],
         "cases": sum(len(cases) for cases in by_method.values()),
         "comparisons": len(summary),
+        "third_party_discrepancies": {
+            "profiles": {
+                name: {label: factory.__name__ for label, factory in labels.items()}
+                for name, labels in THIRD_PARTY_DISCREPANCIES.items()
+            },
+            "differing": [
+                f"{row['case']}/{row['id']}" for row in summary if discrepancy(row)
+            ],
+        },
         "failed": [
-            f"{row['case']}/{row['id']}" for row in summary if not row["passed"]
+            f"{row['case']}/{row['id']}" for row in summary if gated_failure(row)
         ],
     }
     evidence.write_json(args.out / "campaign.json", campaign)
     evidence.write_json(args.out / "comparisons.json", summary)
     print(
         json.dumps(
-            {key: campaign[key] for key in ("cases", "comparisons", "failed")}, indent=2
+            {
+                key: campaign[key]
+                for key in (
+                    "cases",
+                    "comparisons",
+                    "third_party_discrepancies",
+                    "failed",
+                )
+            },
+            indent=2,
         )
     )
     return int(bool(campaign["failed"]))

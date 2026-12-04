@@ -25,17 +25,43 @@ def test_correlated_calibration_rows_are_the_registry_selector_rows():
 
 def test_profiles_are_deterministic_with_contiguous_validation_folds():
     for name in cohort.DETERMINISTIC:
-        method, params, policy, source = cohort.selector_profile(name)
+        method, params, policies = cohort.selector_profile(name)
+        (identifier, role, policy), *third_party = policies
+        source = policy["r_source"]
+        assert (identifier, role) == ("r-reference", "reference")
         assert method.startswith("selection.") and "selected <-" in source
         assert (
             params["n_components"]
             == policy["params"]["n_components"]
             == cohort.COMPONENTS
         )
+        assert cohort.R_LIBRARIES[policy["library"]] == policy["library_version"]
         uses_folds = "candidate_sse" in source or "test_sets" in source
         assert ("cv" in params) == uses_folds, name
+        assert [row[1] for row in third_party] == [cohort.DISCREPANCY] * len(
+            cohort.THIRD_PARTY_DISCREPANCIES.get(name, ())
+        )
     with pytest.raises(ValueError, match="external draws"):
         cohort.selector_profile("ga_select")
+
+
+def test_vip_reference_uses_projection_weights_and_keeps_loading_weights():
+    _, _, policies = cohort.selector_profile("variable_select_vip")
+    (_, _, reference), (identifier, role, loading) = policies
+    assert reference["library"] == "mdatools"
+    assert 'method="simpls"' in reference["r_source"]
+    assert "mdatools::vipscores" in reference["r_source"]
+    assert (identifier, role) == (
+        "r-third-party-pls-loading-weights",
+        cohort.DISCREPANCY,
+    )
+    assert loading["library"] == "pls" and "kernelpls.fit" in loading["r_source"]
+    # The kernel-PLS registry cell keeps its loading-weight comparator.
+    registry_cell = cohort.registry.get_method("variable_select_vip")
+    assert (
+        loading["call"]
+        == type(registry_cell.r_reference(n_components=2, top_k=5)).__name__
+    )
 
 
 def route(identifier, columns, order, predictions, state="a" * 64):
@@ -75,6 +101,14 @@ def test_route_comparison_separates_membership_order_state_and_prediction():
     assert not changed["selection"] and not changed["n4me_state"]
     shifted = verdicts(route("b", [1, 3, 4], [3, 1, 4], [0.5, -0.25 + 2e-8]), base)
     assert shifted["selection"] and not shifted["prediction"]
+
+
+def test_only_comparisons_with_a_third_party_definition_are_not_gated():
+    failing = {"passed": False}
+    assert cohort.gated_failure(failing) and not cohort.discrepancy(failing)
+    documented = {"passed": False, "gate": cohort.DISCREPANCY}
+    assert cohort.discrepancy(documented) and not cohort.gated_failure(documented)
+    assert not cohort.discrepancy({"passed": True, "gate": cohort.DISCREPANCY})
 
 
 def test_projection_must_copy_the_selected_held_out_columns():

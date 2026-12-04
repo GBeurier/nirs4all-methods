@@ -234,9 +234,10 @@ selector uses two components. Cross-validated selectors use three contiguous
 calibration folds. Four pipelines run per case:
 
 - `r-reference`: the R SDK runs the independent registry selection policy,
-  written with base R and `pls`, then `pls::plsr` with SIMPLS. The R SDK
-  has no step hook for an external selector, so one `nirs4all_controller`
-  holds both steps. The archived recipe stores the R source and its SHA-256.
+  written with base R and `pls` (or with `mdatools` for VIP), then
+  `pls::plsr` with SIMPLS. The R SDK has no step hook for an external
+  selector, so one `nirs4all_controller` holds both steps. The archived
+  recipe stores the R source and its SHA-256.
 - `r-methods`: `nirs4all_fit_role_recipe` fits the portable role recipe
   `n4m:<selector> -> n4m:models.pls.pls_regression`.
 - `octave-dag-mex`: DAG-ML 0.7.1 drives a calibration-only REFIT of the same
@@ -257,12 +258,22 @@ archived R recipe and must reproduce its outputs exactly. The Methods selector
 state keeps its native rank or pick order, and transform projects columns in
 ascending order. The comparison records both orders.
 
-`selection.variable_select` with `rank_method = "vip"` computes VIP from the
-weights stored by its SIMPLS fit, which are the projection weights R. The
-registry reference ranks VIP from the `pls::kernelpls.fit` loading weights W.
-The two definitions give the same top five on the correlated designs. On the
-smooth wide design they disagree on the fifth feature, so that case fails
-against the reference. Tolerances are not widened for it.
+Methods computes VIP from the weights stored by the fitted PLS model. The
+`variable_select_vip` registry cell fits kernel PLS, so its VIP uses the
+loading weights W. Its registry reference, `pls::kernelpls.fit`, uses the same
+definition. The `selection.variable_select` role fits SIMPLS, so its VIP uses
+the projection weights R. For this role the cohort compares the published
+`mdatools::vipscores` on `mdatools::pls(method = "simpls")` (mdatools 0.15.0).
+It also keeps the kernel loading-weight policy as the `r-third-party-pls-loading-weights`
+pipeline. That pipeline runs and is archived. Its comparisons carry
+`gate: third-party-discrepancy` and appear under `third_party_discrepancies`
+in `campaign.json`, not under `failed`. On the smooth wide design the two
+definitions disagree on the fifth selected feature. `plsVarSel::VIP` cannot
+replace either reference for SIMPLS: it reads `loading.weights`, which a `pls`
+SIMPLS fit does not return. Bioconductor `matter::vip` 2.4.1 computes
+`rowSums(ssy * w0^2)`, which recycles the per-component weights down the rows
+instead of across the components. Its ranking therefore differs from the VIP
+definition when there are two or more components.
 
 ```sh
 PYTHONPATH="$DAG_PYTHON:$PWD/bindings/python/src:$PWD" N4M_LIB_PATH="$METHODS_SO_2" \
