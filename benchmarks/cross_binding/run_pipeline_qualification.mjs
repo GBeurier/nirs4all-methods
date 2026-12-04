@@ -4,7 +4,9 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
-import { sdkInputPartitions, sdkPredictions, sdkSpectra } from "./sdk_pipeline_prediction.mjs";
+import {
+  CLASS_CODE_PROFILE, sdkClassifications, sdkInputPartitions, sdkPredictions, sdkSpectra,
+} from "./sdk_pipeline_prediction.mjs";
 
 function hashBinary64(values) {
   const data = Buffer.alloc(values.length * 8);
@@ -36,12 +38,26 @@ const inputs = JSON.parse(await readFile(values.dataset, "utf8"));
 if (recipes.length === 0 || new Set(recipes.map(route => route.id)).size !== recipes.length) {
   throw new Error("The plan must contain distinct alternatives.");
 }
-if (!["predict", "transform"].includes(values.operation)) {
-  throw new Error("Provide an operation of predict or transform.");
+if (!["predict", "transform", "classify"].includes(values.operation)) {
+  throw new Error("Provide an operation of predict, transform or classify.");
 }
 const transform = values.operation === "transform";
 const runs = [];
 for (const { id, role, recipe } of recipes) {
+  if (values.operation === "classify") {
+    const outputs = await sdkClassifications(core.N4mRolePipeline, methods, recipe, inputs);
+    const { fit, evaluate } = inputs;
+    runs.push({
+      id, role, mode: "in-n4a", recipe, runtime: { sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fit", ...runtime,
+        effective_input_raw_f64le_sha256: {
+          x_train: hashBinary64(fit.x.flat()), y_train: hashBinary64(fit.y), x_eval: hashBinary64(evaluate.x.flat()),
+        },
+      },
+      outputs,
+    });
+    continue;
+  }
+  if (recipe.inputProfile === CLASS_CODE_PROFILE) throw new Error("Class-code recipes use the classify operation.");
   const { fit, evaluate } = sdkInputPartitions(recipe, inputs);
   const result = await (transform ? sdkSpectra : sdkPredictions)(core.N4mRolePipeline, methods, recipe, inputs);
   const output = { name: transform ? "spectra" : "prediction", sample_ids: inputs.evaluate.sample_ids, values: result };

@@ -21,6 +21,14 @@ const TRANSFORM_TERMINAL: &str = "models.regularized.ridge";
 // Keys of a plain matched regression recipe. Row weights, a target domain or
 // a missing-value policy have no Core role pipeline input.
 const REGRESSION_RECIPE_KEYS: [&str; 4] = ["compute_dtype", "engine", "language", "pipeline"];
+// Python SDK classification profile: KFold scheduling and one owner classifier.
+const CLASSIFICATION_PROFILE: &str = "python-sdk-classification-v1";
+const CLASSIFICATION_RECIPE_KEYS: [&str; 4] = ["engine", "language", "pipeline", "profile"];
+// Per-class outputs after the labels, with the capability that exposes each.
+const CLASS_FIELDS: [(&str, u64); 2] = [
+    ("decision_scores", roles::CAP_DECISION_FUNCTION),
+    ("prediction_probabilities", roles::CAP_PREDICT_PROBA),
+];
 
 enum Profile {
     /// Full calibration fit and ordered held-out prediction.
@@ -63,6 +71,58 @@ fn regression_profile(method: &str) -> Result<Profile, String> {
     Ok(Profile::Regression {
         state_retains_training_rows: info.capabilities & roles::CAP_RETAINS_TRAINING_ROWS != 0,
     })
+}
+
+/// The per-class fields of a classifier that predicts labels from X and its
+/// class labels only, the inputs of Core's role pipeline.
+fn classification_fields(method: &str) -> Result<Vec<&'static str>, String> {
+    let info = roles::method_info(method).map_err(|e| e.to_string())?;
+    let side_input_required = info.inputs.iter().enumerate().any(|(index, level)| {
+        index != roles::FitInput::Labels as usize && *level == InputRequirement::Required
+    });
+    if info.roles & roles::ROLE_CLASSIFIER == 0
+        || info.capabilities & roles::CAP_PREDICT_LABELS == 0
+        || info.capabilities & roles::CAP_RETAINS_TRAINING_ROWS != 0
+        || side_input_required
+    {
+        return Err("the method is not an X/labels classifier".into());
+    }
+    Ok(CLASS_FIELDS
+        .iter()
+        .filter(|(_, capability)| info.capabilities & capability != 0)
+        .map(|(field, _)| *field)
+        .collect())
+}
+
+/// Ordered held-out labels and per-class fields of a fitted classifier.
+fn classify(
+    pipeline: &N4mRolePipeline,
+    x_eval: &[f64],
+    rows: usize,
+    width: usize,
+    names: &[&str],
+    fields: &[&str],
+) -> Result<(Vec<i64>, Vec<Vec<f64>>), String> {
+    let ids = match pipeline.predict(x_eval, rows, Some(names))? {
+        RolePredictions::ClassIds(ids) if ids.len() == rows => ids,
+        _ => return Err("unexpected classifier prediction kind or row count".into()),
+    };
+    let ctx = Context::new().map_err(|e| e.to_string())?;
+    let mut values = Vec::with_capacity(fields.len());
+    for field in fields {
+        let x = MatrixRef::row_major(x_eval, rows, width).map_err(|e| e.to_string())?;
+        let native = pipeline.pipeline();
+        let out = match *field {
+            "decision_scores" => native.decision_function(&ctx, x, Some(names)),
+            _ => native.predict_proba(&ctx, x, Some(names)),
+        }
+        .map_err(|e| e.to_string())?;
+        if out.rows != rows || !out.data.iter().all(|v| v.is_finite()) {
+            return Err(format!("invalid {field} output"));
+        }
+        values.push(out.data);
+    }
+    Ok((ids, values))
 }
 
 /// Files named libn4m* that this process has mapped, read from the kernel.
@@ -213,10 +273,6 @@ fn main() -> Result<(), String> {
     if read_native_string(&library, b"n4m_get_git_revision")? != revision {
         return Err("native Methods revision differs from the requested revision".into());
     }
-    let profile = match transform_operator(method) {
-        Some(operator) => Profile::Transform { operator },
-        None => regression_profile(method)?,
-    };
     let build = source_run["runtime"]["build_profile"]
         .as_str()
         .ok_or("missing build profile")?;
@@ -224,6 +280,25 @@ fn main() -> Result<(), String> {
         "binding"
     } else {
         "variant"
+    };
+    if source_recipe["profile"] == CLASSIFICATION_PROFILE {
+        let measured = classification_run(method, &dataset, &source_recipe, &source_run, role)?;
+        return report(Receipt {
+            measured,
+            build,
+            role,
+            revision: &revision,
+            path: &path,
+            library: &library,
+            library_sha,
+            mapped_before_configure,
+            archive: &archive,
+            dataset_raw,
+        });
+    }
+    let profile = match transform_operator(method) {
+        Some(operator) => Profile::Transform { operator },
+        None => regression_profile(method)?,
     };
     let source_steps = source_recipe["pipeline"]
         .as_array()
@@ -373,6 +448,68 @@ fn main() -> Result<(), String> {
             "calibration fit and ordered held-out spectra",
         ),
     };
+    report(Receipt {
+        measured: Measured {
+            recipe_steps,
+            outputs: vec![output],
+            effective,
+            shapes: json!({"x_train":[fit_ids.len(),width],"y_train":[fit_ids.len(),targets],"x_eval":[rows,width]}),
+            fitted_envelope_sha256: sha(fitted_state.as_bytes()),
+            retains_rows,
+            execution_api,
+            scope,
+        },
+        build,
+        role,
+        revision: &revision,
+        path: &path,
+        library: &library,
+        library_sha,
+        mapped_before_configure,
+        archive: &archive,
+        dataset_raw,
+    })
+}
+
+/// The route-specific part of a Rust Core measurement.
+struct Measured {
+    recipe_steps: Vec<Value>,
+    outputs: Vec<Value>,
+    effective: Value,
+    shapes: Value,
+    fitted_envelope_sha256: String,
+    retains_rows: bool,
+    execution_api: &'static str,
+    scope: &'static str,
+}
+
+/// A measurement with the identities of its source archive and Methods library.
+struct Receipt<'a> {
+    measured: Measured,
+    build: &'a str,
+    role: &'a str,
+    revision: &'a str,
+    path: &'a Path,
+    library: &'a libloading::Library,
+    library_sha: String,
+    mapped_before_configure: Vec<String>,
+    archive: &'a [u8],
+    dataset_raw: &'a [u8],
+}
+
+fn report(receipt: Receipt) -> Result<(), String> {
+    let Receipt {
+        measured,
+        build,
+        role,
+        revision,
+        path,
+        library,
+        library_sha,
+        mapped_before_configure,
+        archive,
+        dataset_raw,
+    } = receipt;
     // Kernel receipt: exactly the requested file is the process's libn4m.
     let mapped_after_run = mapped_libn4m()?;
     if mapped_after_run != [path.to_string_lossy()] {
@@ -383,9 +520,9 @@ fn main() -> Result<(), String> {
         "role": role,
         "mode": "in-n4a",
         "recipe": { "language":"Rust", "engine":"nirs4all-core-role-pipeline",
-            "compute_dtype":"float64", "pipeline": recipe_steps },
+            "compute_dtype":"float64", "pipeline": measured.recipe_steps },
         "runtime": {
-            "execution_api": execution_api,
+            "execution_api": measured.execution_api,
             "core_archive_api": "nirs4all::n4a::open_n4a_bytes",
             "core_version": "0.5.0", "core_revision": CORE_REVISION,
             "methods_crate_version":"0.4.2",
@@ -394,17 +531,133 @@ fn main() -> Result<(), String> {
                 "before_configure":mapped_before_configure,"after_run":mapped_after_run},
             "methods_runtime_abi": n4m::runtime_abi_version().map_err(|e| e.to_string())?,
             "library_revision":revision, "native_library_sha256":library_sha, "build_profile":build,
-            "fitted_state_training_rows_exported_in_memory": retains_rows,
-            "native_version":read_native_string(&library,b"n4m_get_version_string")?,
-            "build_info":read_native_string(&library,b"n4m_get_build_info")?,
-            "input_archive_sha256":sha(&archive), "dataset_sha256":sha(dataset_raw),
-            "effective_input_raw_f64le_sha256":effective,
-            "effective_input_shapes":{"x_train":[fit_ids.len(),width],"y_train":[fit_ids.len(),targets],"x_eval":[rows,width]},
-            "fitted_envelope_sha256":sha(fitted_state.as_bytes()), "fitted_state_replay_exact":true,
-            "scope":scope,
+            "fitted_state_training_rows_exported_in_memory": measured.retains_rows,
+            "native_version":read_native_string(library,b"n4m_get_version_string")?,
+            "build_info":read_native_string(library,b"n4m_get_build_info")?,
+            "input_archive_sha256":sha(archive), "dataset_sha256":sha(dataset_raw),
+            "effective_input_raw_f64le_sha256":measured.effective,
+            "effective_input_shapes":measured.shapes,
+            "fitted_envelope_sha256":measured.fitted_envelope_sha256, "fitted_state_replay_exact":true,
+            "scope":measured.scope,
         },
-        "outputs":[output],
+        "outputs":measured.outputs,
     });
     println!("{raw}");
     Ok(())
+}
+
+/// Fit the owner classifier of a Python SDK classification operand on its
+/// archived class codes and return labels and every exposed per-class field.
+fn classification_run(
+    method: &str,
+    dataset: &Value,
+    source_recipe: &Value,
+    source_run: &Value,
+    role: &str,
+) -> Result<Measured, String> {
+    let fields = classification_fields(method)?;
+    let steps = source_recipe["pipeline"]
+        .as_array()
+        .ok_or("missing source pipeline")?;
+    let keys_match = source_recipe.as_object().is_some_and(|recipe| {
+        let mut keys: Vec<_> = recipe.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        keys == CLASSIFICATION_RECIPE_KEYS
+    });
+    if !keys_match
+        || steps.len() != 2
+        || steps[0]["kind"] != "cross_validation"
+        || steps[1]["method"] != method
+        || steps[1]["operand"] != "binding"
+        || !steps[1]["operator"]
+            .as_str()
+            .is_some_and(|operator| operator.starts_with("n4m.roles."))
+        || source_run["role"] != role
+        || source_run["mode"] != "in-n4a"
+    {
+        return Err("unsupported source classification profile".into());
+    }
+    let classes: Vec<String> =
+        serde_json::from_value(dataset["classes"].clone()).map_err(|e| e.to_string())?;
+    let fit = &dataset["fit"];
+    let eval = &dataset["evaluate"];
+    let fit_ids: Vec<String> =
+        serde_json::from_value(fit["sample_ids"].clone()).map_err(|e| e.to_string())?;
+    let eval_ids: Vec<String> =
+        serde_json::from_value(eval["sample_ids"].clone()).map_err(|e| e.to_string())?;
+    let labels: Vec<i64> = serde_json::from_value(fit["y"].clone()).map_err(|e| e.to_string())?;
+    let unique: HashSet<_> = fit_ids.iter().chain(eval_ids.iter()).collect();
+    let distinct: HashSet<_> = classes.iter().collect();
+    let codes: Vec<i64> = (0..classes.len() as i64).collect();
+    if unique.len() != fit_ids.len() + eval_ids.len()
+        || distinct.len() != classes.len()
+        || labels.len() != fit_ids.len()
+        || labels.iter().any(|code| !codes.contains(code))
+        || codes.iter().any(|code| !labels.contains(code))
+    {
+        return Err("invalid identities, class order or fit class codes".into());
+    }
+    let (x_fit, width) = matrix(&fit["x"], fit_ids.len())?;
+    let (x_eval, eval_width) = matrix(&eval["x"], eval_ids.len())?;
+    if width != eval_width
+        || x_fit
+            .iter()
+            .chain(&x_eval)
+            .any(|&v| f64::from(v as f32) != v)
+    {
+        return Err("only binary32-stored spectra are supported".into());
+    }
+    let y_fit: Vec<f64> = labels.iter().map(|&code| code as f64).collect();
+    let effective = json!({
+        "x_train": raw_matrix(&x_fit), "y_train": raw_matrix(&y_fit), "x_eval": raw_matrix(&x_eval),
+    });
+    let params = steps[1]["params"].clone();
+    let owner_recipe = json!({"pipeline":[{"class":format!("n4m:{method}"),"params":params}]});
+    let feature_ids: Vec<_> = (0..width).map(|i| format!("column-{i}")).collect();
+    let names: Vec<_> = feature_ids.iter().map(String::as_str).collect();
+    let fitted = N4mRolePipeline::fit_recipe(
+        &owner_recipe,
+        &x_fit,
+        fit_ids.len(),
+        width,
+        Some(&names),
+        &RoleTarget::ClassIds(labels),
+    )?;
+    if fitted.pipeline().classes().map_err(|e| e.to_string())? != codes {
+        return Err("the fitted classifier does not keep the archived class-code order".into());
+    }
+    let rows = eval_ids.len();
+    let predicted = classify(&fitted, &x_eval, rows, width, &names, &fields)?;
+    let fitted_state = fitted.to_json(false)?;
+    let restored = N4mRolePipeline::from_json(&fitted_state)?;
+    if classify(&restored, &x_eval, rows, width, &names, &fields)? != predicted {
+        return Err("Core restored state changed the ordered class outputs".into());
+    }
+    let (ids, values) = predicted;
+    let named: Vec<&str> = ids
+        .iter()
+        .map(|&code| classes[code as usize].as_str())
+        .collect();
+    let mut outputs = vec![json!({"name":"prediction_labels","sample_ids":eval_ids,
+        "classes":classes,"values":named})];
+    for (field, data) in fields.iter().zip(values) {
+        if data.len() != rows * classes.len() {
+            return Err(format!("{field} does not have one column per class"));
+        }
+        let table: Vec<_> = data
+            .chunks_exact(classes.len())
+            .map(<[f64]>::to_vec)
+            .collect();
+        outputs.push(json!({"name":field,"sample_ids":eval_ids,"classes":classes,"values":table}));
+    }
+    Ok(Measured {
+        recipe_steps: vec![json!({"id":"learner","operator":format!("n4m:{method}"),"params":params})],
+        outputs,
+        effective,
+        shapes: json!({"x_train":[fit_ids.len(),width],"y_train":[fit_ids.len()],"x_eval":[rows,width]}),
+        fitted_envelope_sha256: sha(fitted_state.as_bytes()),
+        retains_rows: false,
+        execution_api: "nirs4all::N4mRolePipeline::fit_recipe/predict+pipeline().decision_function/predict_proba",
+        scope: "full calibration fit and ordered held-out classification",
+    })
 }

@@ -334,6 +334,11 @@ values using the recorded absolute and relative tolerances. Use
 a receipt root as `stage_spectral_sdk_preview --classification-recorded`
 to inspect each classifier output by held-out sample.
 
+`run_matched_classification_routes` runs one archived case again on each
+frozen CPU build, re-runs its live reference and fits it through the Core WASM
+role pipeline. The Rust probe consumes the sealed build operands. See
+[matched classifiers](../../parity/SCIENTIFIC_QUALIFICATION.md#matched-classifiers-across-python-sdk-builds-core-wasm-and-rust).
+
 ## Matched latent models in the Python SDK
 
 Run `benchmarks.cross_binding.run_prediction_qualification --extended-models`

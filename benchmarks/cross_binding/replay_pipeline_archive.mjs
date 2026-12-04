@@ -3,8 +3,10 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
-import { sdkPredictions, sdkSpectra } from "./sdk_pipeline_prediction.mjs";
-import { compare, compareSpectra, readEvidence, verifyReference } from "./pipeline_archive_evidence.mjs";
+import { sdkClassifications, sdkPredictions, sdkSpectra } from "./sdk_pipeline_prediction.mjs";
+import {
+  compare, compareClassOutputs, compareSpectra, readEvidence, verifyReference,
+} from "./pipeline_archive_evidence.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -19,8 +21,9 @@ const { values } = parseArgs({
 });
 
 const tolerance = Number(values.tolerance);
-if (!["predict", "transform"].includes(values.operation)) throw new Error("Unsupported replay operation.");
+if (!["predict", "transform", "classify"].includes(values.operation)) throw new Error("Unsupported replay operation.");
 const transform = values.operation === "transform";
+const classify = values.operation === "classify";
 if (!values["core-sdk"] || !values["methods-sdk"] || !values.archive
     || values.tolerance == null || !values.tolerance.trim()
     || !Number.isFinite(tolerance) || tolerance < 0) {
@@ -35,12 +38,14 @@ const archived = await loadEvidence(values.archive);
 const references = await Promise.all(values.reference.map(loadEvidence));
 for (const reference of references) verifyReference(archived, reference);
 const { fit, evaluate } = archived.dataset;
-const execute = () => (transform ? sdkSpectra : sdkPredictions)(
+const execute = () => (classify ? sdkClassifications : transform ? sdkSpectra : sdkPredictions)(
   core.N4mRolePipeline, methods, archived.recipe, archived.dataset,
 );
-const check = (observations, evidence = archived) => transform
-  ? compareSpectra(evaluate, observations, evidence, tolerance)
-  : compare(evaluate.sample_ids, observations, evidence, tolerance);
+const check = (observations, evidence = archived) => classify
+  ? compareClassOutputs(observations, evidence, tolerance)
+  : transform
+    ? compareSpectra(evaluate, observations, evidence, tolerance)
+    : compare(evaluate.sample_ids, observations, evidence, tolerance);
 const observations = await execute();
 const comparisons = [archived, ...references].map(evidence => ({
   archiveSha256: evidence.sha256,
@@ -54,11 +59,14 @@ for (let index = 0; index < repeats; index++) {
   const started = performance.now();
   const sampled = await execute();
   timingSamplesMs.push(performance.now() - started);
-  if (check(sampled).maxAbsoluteDifference !== 0) throw new Error("WASM timing replay differs from saved observations.");
+  const repeated = check(sampled);
+  if (repeated.maxAbsoluteDifference !== 0 || repeated.differentLabels) {
+    throw new Error("WASM timing replay differs from saved observations.");
+  }
 }
 console.log(JSON.stringify({
   mode: "in-n4a",
-  operation: transform ? "fit and transform" : "refit and predict",
+  operation: classify ? "refit and classify" : transform ? "fit and transform" : "refit and predict",
   method: archived.run.method,
   scenario: archived.run.scenario,
   sourceArchiveSha256: archived.sha256,
@@ -66,7 +74,7 @@ console.log(JSON.stringify({
   runtime,
   fitRows: fit.x.length,
   sampleIds: evaluate.sample_ids,
-  ...(transform ? { spectra: observations } : { predictions: observations }),
+  ...(classify ? { outputs: observations } : transform ? { spectra: observations } : { predictions: observations }),
   tolerance,
   comparisons,
   ...(repeats ? { timingSamplesMs } : {}),

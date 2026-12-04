@@ -72,6 +72,33 @@ export function compare(ids, values, evidence, tolerance) {
   return { maxAbsoluteDifference, passed: maxAbsoluteDifference <= tolerance };
 }
 
+export function compareClassOutputs(outputs, evidence, tolerance) {
+  // Labels must agree exactly; per-class fields are compared field by field.
+  const stored = evidence.result.outputs;
+  requireEvidence(outputs.length === stored.length && outputs.every((output, i) => {
+    const expected = stored[i];
+    return output.name === expected.name && output.values.length === expected.values.length
+      && ["sample_ids", "classes"].every(key => output[key].length === expected[key].length
+        && output[key].every((value, j) => value === expected[key][j]));
+  }), "Stored classifier fields, sample IDs or class order differ.");
+  let maxAbsoluteDifference = 0;
+  let differentLabels = 0;
+  outputs.forEach((output, i) => {
+    output.values.forEach((value, row) => {
+      const expected = stored[i].values[row];
+      if (output.name === "prediction_labels") {
+        differentLabels += Number(value !== expected);
+        return;
+      }
+      requireEvidence(value.length === expected.length && value.every(Number.isFinite), "Invalid per-class row.");
+      value.forEach((entry, column) => {
+        maxAbsoluteDifference = Math.max(maxAbsoluteDifference, Math.abs(entry - expected[column]));
+      });
+    });
+  });
+  return { maxAbsoluteDifference, differentLabels, passed: differentLabels === 0 && maxAbsoluteDifference <= tolerance };
+}
+
 export function compareSpectra(partition, values, evidence, tolerance, relativeTolerance = 0) {
   const [output] = evidence.result.outputs;
   const { axis, axis_unit: axisUnit, sample_ids: ids } = partition;

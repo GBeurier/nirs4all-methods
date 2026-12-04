@@ -48,6 +48,9 @@ ROLE_TO_FIELD = {
     "predict_proba": "prediction_probabilities",
     "predict_labels": "prediction_labels",
 }
+FIELD_TO_ROLE = {field: role for role, field in ROLE_TO_FIELD.items()}
+# Per-class binding fields, in output order after the predicted labels.
+CLASS_FIELDS = ("decision_scores", "prediction_probabilities")
 CLASSIFIERS = {
     cls._method_id: cls for cls in (PLSLDA, PLSLogistic, PLSQDA, SparsePLSDA)
 }
@@ -66,6 +69,11 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
     evaluation_data: np.ndarray | None = None
     captured_scores: np.ndarray | None = None
     observed_full_fit: bool = False
+    # Binding fields observed during full-refit inference, beyond the declared one.
+    capture_fields: tuple[str, ...] = ()
+    captured_fields: dict | None = None
+    # Binary64 matrices the binding received in the full refit.
+    effective_inputs: dict | None = None
 
     def __init__(self, method: str, params: dict, operand: str, observation: str):
         self.method = method
@@ -85,6 +93,11 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
         fit_x, fit_y = type(self).fit_data
         self.is_full_refit_ = np.array_equal(x, fit_x) and np.array_equal(labels, fit_y)
         type(self).observed_full_fit |= self.is_full_refit_
+        if self.is_full_refit_:
+            type(self).effective_inputs = {
+                "x_train": x.copy(),
+                "y_train": labels.astype(np.float64),
+            }
         if self.operand == "binding":
             self.estimator_ = CLASSIFIERS[self.method](**self.params).fit(x, labels)
             if not np.array_equal(self.estimator_.classes_, self.classes_):
@@ -103,8 +116,14 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
         observed = self.is_full_refit_ and np.array_equal(x, type(self).evaluation_data)
         if self.operand == "binding":
             labels = self.estimator_.predict(x)
-            if observed and self.observation == "decision_scores":
-                type(self).captured_scores = self.estimator_.decision_function(x)
+            if observed:
+                type(self).effective_inputs["x_eval"] = x.copy()
+                if self.observation == "decision_scores":
+                    type(self).captured_scores = self.estimator_.decision_function(x)
+                for field in type(self).capture_fields:
+                    type(self).captured_fields[field] = getattr(
+                        self.estimator_, FIELD_TO_ROLE[field]
+                    )(x)
             return labels
         values = self.estimator_.predict(x)
         if observed and self.observation == "decision_scores":
@@ -122,9 +141,15 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
 
 
 def sdk_classify(
-    scenario: str, inputs: dict, recipe: dict
+    scenario: str, inputs: dict, recipe: dict, fields: tuple[str, ...] | None = None
 ) -> tuple[list[dict], dict, float]:
-    """Get full-refit SDK class predictions, indexed by original sample ID."""
+    """Get full-refit SDK class predictions, indexed by original sample ID.
+
+    ``fields`` lists the per-class binding outputs to return after the labels,
+    in ``CLASS_FIELDS`` order. By default it is the recipe's declared
+    observation. A field other than the declared one is read from the binding
+    estimator during the same full-refit inference as the SDK labels.
+    """
     data = SpectroDataset(scenario)
     sample_ids = []
     for role, partition in (("fit", "train"), ("evaluate", "test")):
@@ -141,8 +166,18 @@ def sdk_classify(
     if class_order != CLASSES:
         raise ValueError("Unexpected class code order")
     folds, step = recipe["pipeline"]
+    declared = step["observation"]
+    if fields is None:
+        fields = () if declared == "prediction_labels" else (declared,)
+    extra = tuple(field for field in fields if field != declared)
+    if (
+        list(fields) != [field for field in CLASS_FIELDS if field in fields]
+        or (extra and step["operand"] != "binding")
+        or (declared != "prediction_labels" and declared not in fields)
+    ):
+        raise ValueError(f"{scenario}: unsupported classification output fields")
     classifier = QualifiedClassifier(
-        step["method"], step["params"], step["operand"], step["observation"]
+        step["method"], step["params"], step["operand"], declared
     )
     QualifiedClassifier.fit_data = (
         np.array(inputs["fit"]["x"]),
@@ -151,6 +186,9 @@ def sdk_classify(
     QualifiedClassifier.evaluation_data = np.array(inputs["evaluate"]["x"])
     QualifiedClassifier.captured_scores = None
     QualifiedClassifier.observed_full_fit = False
+    QualifiedClassifier.capture_fields = extra
+    QualifiedClassifier.captured_fields = {}
+    QualifiedClassifier.effective_inputs = None
     with (
         TemporaryDirectory() as work,
         warnings.catch_warnings(record=True) as caught,
@@ -228,19 +266,20 @@ def sdk_classify(
             "values": [class_order[code] for code in codes],
         },
     ]
-    field = step["observation"]
-    if field != "prediction_labels":
-        if field == "prediction_probabilities":
+    for field in fields:
+        if field == declared == "prediction_probabilities":
             probabilities = np.asarray(record["y_proba"])
             if probabilities.shape != (len(expected_ids), len(class_order)):
                 raise ValueError(
                     f"{scenario}: SDK final test record does not expose class probabilities"
                 )
             values = probabilities[order]
-        else:
+        elif field == declared:
             # The SDK store has no decision-score field. These are the
             # classifier's raw scores observed during full-refit inference.
             values = np.asarray(QualifiedClassifier.captured_scores)
+        else:
+            values = np.asarray(QualifiedClassifier.captured_fields.get(field))
         if (
             values.shape != (len(expected_ids), len(class_order))
             or not np.isfinite(values).all()
@@ -274,6 +313,70 @@ def scenarios(method: str) -> Iterator:
     yield from (case for case in source if case.method == method)
 
 
+def case_inputs(case) -> dict:
+    """Return the stratified fit/evaluate partitions archived for a registry case."""
+    fit, evaluate = train_test_split(
+        np.arange(len(case.train)),
+        test_size=0.25,
+        stratify=case.labels,
+        random_state=case.seed + 1,
+    )
+    inputs = {"classes": CLASSES}
+    for role, order in (("fit", np.sort(fit)), ("evaluate", np.sort(evaluate))):
+        inputs[role] = {
+            "x": case.train[order].astype(np.float32).tolist(),
+            "y": case.labels[order].tolist(),
+            "sample_ids": [f"{case.seed}-specimen-{13 * i + 7}" for i in order],
+        }
+    return inputs
+
+
+def reference_versions(case) -> dict:
+    """Return the package versions of a case's live independent reference."""
+    if case.package == "pls+MASS":
+        return {
+            "R": R_PACKAGE_VERSIONS["base"],
+            "pls": R_PACKAGE_VERSIONS["pls"],
+            "MASS": R_PACKAGE_VERSIONS["mass"],
+        }
+    packages = ("numpy", "scipy") if case.package == "scipy" else ("numpy",)
+    return {key: version(key) for key in packages}
+
+
+def case_recipe(method: str, case, operand: str, engine: str) -> dict:
+    """Return the Python SDK recipe of the binding or reference operand."""
+    operator = (
+        f"n4m.roles.{CLASSIFIERS[method].__name__}"
+        if operand == "binding"
+        else case.reference_name
+    )
+    return {
+        "language": "python",
+        "profile": PROFILE,
+        "engine": engine,
+        "pipeline": [
+            {
+                "id": "folds",
+                "kind": "cross_validation",
+                "params": {"n_splits": 3, "shuffle": True, "random_state": 43},
+            },
+            {
+                "id": "test",
+                "kind": "classifier",
+                "method": method,
+                "operator": operator,
+                "params": case.params,
+                "operand": operand,
+                "observation": ROLE_TO_FIELD[case.role],
+            },
+        ],
+    }
+
+
+def default_engine(method: str) -> str:
+    return "legacy" if method == PLSQDA._method_id else "dag-ml"
+
+
 def experiment(method: str, library: Path, engine: str) -> dict:
     native_runtime, sdk_runtime = runtime_versions(library)
     sdk_runtime["engine"] = engine
@@ -282,63 +385,17 @@ def experiment(method: str, library: Path, engine: str) -> dict:
     ).hexdigest()
     rows = []
     for case in scenarios(method):
-        fit, evaluate = train_test_split(
-            np.arange(len(case.train)),
-            test_size=0.25,
-            stratify=case.labels,
-            random_state=case.seed + 1,
-        )
-        inputs = {"classes": CLASSES}
-        for role, order in (("fit", np.sort(fit)), ("evaluate", np.sort(evaluate))):
-            inputs[role] = {
-                "x": case.train[order].astype(np.float32).tolist(),
-                "y": case.labels[order].tolist(),
-                "sample_ids": [f"{case.seed}-specimen-{13 * i + 7}" for i in order],
-            }
-        if case.package == "pls+MASS":
-            versions = {
-                "R": R_PACKAGE_VERSIONS["base"],
-                "pls": R_PACKAGE_VERSIONS["pls"],
-                "MASS": R_PACKAGE_VERSIONS["mass"],
-            }
-        else:
-            packages = ("numpy", "scipy") if case.package == "scipy" else ("numpy",)
-            versions = {key: version(key) for key in packages}
+        inputs = case_inputs(case)
         identifier = case.scenario.replace("/", "-")
         runs = []
-        for operand, operator, runtime in (
-            (
-                "binding",
-                f"n4m.roles.{CLASSIFIERS[method].__name__}",
-                {**sdk_runtime, **native_runtime},
-            ),
+        for operand, runtime in (
+            ("binding", {**sdk_runtime, **native_runtime}),
             (
                 "reference",
-                case.reference_name,
-                {**sdk_runtime, "reference_versions": versions},
+                {**sdk_runtime, "reference_versions": reference_versions(case)},
             ),
         ):
-            recipe = {
-                "language": "python",
-                "profile": PROFILE,
-                "engine": engine,
-                "pipeline": [
-                    {
-                        "id": "folds",
-                        "kind": "cross_validation",
-                        "params": {"n_splits": 3, "shuffle": True, "random_state": 43},
-                    },
-                    {
-                        "id": "test",
-                        "kind": "classifier",
-                        "method": method,
-                        "operator": operator,
-                        "params": case.params,
-                        "operand": operand,
-                        "observation": ROLE_TO_FIELD[case.role],
-                    },
-                ],
-            }
+            recipe = case_recipe(method, case, operand, engine)
             outputs, receipt, elapsed = sdk_classify(identifier, inputs, recipe)
             runs.append(
                 {
@@ -397,7 +454,7 @@ def main() -> int:
         return int(not all(item["exact_replay"] for item in report))
     if args.out is None or args.method is None:
         parser.error("--method and --out are required for new experiments")
-    engine = args.engine or ("legacy" if args.method == PLSQDA._method_id else "dag-ml")
+    engine = args.engine or default_engine(args.method)
     results = experiment(args.method, Path(os.environ["N4M_LIB_PATH"]), engine)
     collect(results, "test", args.out, args.core_sdk, args.node)
     return int(

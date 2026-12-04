@@ -95,3 +95,71 @@ export async function sdkSpectra(N4mRolePipeline, methods, recipe, dataset) {
     pipeline.dispose();
   }
 }
+
+// Per-class outputs of a final classifier, in output order after the labels,
+// with the Methods manifest capability that exposes each one.
+const CLASS_FIELDS = [
+  ["decision_scores", "decision_function", "decisionFunction"],
+  ["prediction_probabilities", "predict_proba", "predictProba"],
+];
+export const CLASS_CODE_PROFILE = "matched-float32-class-codes-v1";
+
+/**
+ * Fit a one-classifier recipe on archived class codes and return the held-out
+ * labels and every per-class output that the method's manifest entry exposes.
+ */
+export async function sdkClassifications(N4mRolePipeline, methods, recipe, dataset) {
+  const { language, inputProfile, ...config } = recipe;
+  if (language !== "JavaScript" || inputProfile !== CLASS_CODE_PROFILE || Object.keys(config).length !== 1
+      || !Array.isArray(config.pipeline) || config.pipeline.length !== 1
+      || Object.keys(config.pipeline[0]).some(key => key !== "class" && key !== "params")) {
+    throw new Error("Expected a one-classifier JavaScript class-code recipe.");
+  }
+  const methodId = config.pipeline[0].class.replace(/^n4m:/, "");
+  const entry = methods.manifest().methods.find(item => item.method_id === methodId);
+  if (!entry?.roles.includes("classifier") || !entry.capabilities.includes("predict_labels")) {
+    throw new Error(`${methodId} is not a label-predicting classifier in the Methods manifest.`);
+  }
+  const { classes, fit, evaluate } = dataset;
+  const codes = classes.map((_, code) => code);
+  const partition = ({ x, sample_ids: ids, y }) => {
+    if (!x.every(row => row.every(value => Number.isFinite(value) && Math.fround(value) === value))
+        || y.length !== ids.length || !y.every(code => Number.isSafeInteger(code) && code >= 0 && code < classes.length)) {
+      throw new Error("Expected binary32 spectra and archived class codes.");
+    }
+    return { ...matrix({ x, sample_ids: ids, feature_names: (x[0] ?? []).map((_, i) => `column-${i}`) }), y };
+  };
+  const fitInput = partition(fit);
+  const evaluation = partition(evaluate);
+  if (new Set(classes).size !== classes.length || codes.some(code => !fit.y.includes(code))
+      || fitInput.cols !== evaluation.cols || evaluate.sample_ids.some(id => fit.sample_ids.includes(id))) {
+    throw new Error("Invalid class order, fit coverage, feature width or held-out identities.");
+  }
+  const pipeline = await N4mRolePipeline.fit(config, { ...fitInput, y: fit.y }, { methods });
+  try {
+    const fitted = pipeline.pipeline.classes();
+    if (fitted.length !== codes.length || fitted.some((code, i) => code !== codes[i])
+        || pipeline.pipeline.labelNames() !== undefined) {
+      throw new Error("The fitted classifier does not keep the archived class-code order.");
+    }
+    const { labels, rows } = pipeline.predict(evaluation);
+    if (rows !== evaluation.rows || labels.length !== rows || !labels.every(code => codes.includes(code))) {
+      throw new Error("Invalid predicted class codes.");
+    }
+    const ids = evaluate.sample_ids;
+    const outputs = [{ name: "prediction_labels", sample_ids: ids, classes, values: labels.map(code => classes[code]) }];
+    const X = { data: Float64Array.from(evaluation.X.flat()), rows, cols: evaluation.cols };
+    for (const [name, capability, operation] of CLASS_FIELDS) {
+      if (!entry.capabilities.includes(capability)) continue;
+      const out = pipeline.pipeline[operation](X, evaluation.featureNames);
+      if (out.rows !== rows || out.cols !== classes.length || !out.data.every(Number.isFinite)) {
+        throw new Error(`Invalid ${name} shape.`);
+      }
+      const values = Array.from({ length: rows }, (_, i) => Array.from(out.data.slice(i * out.cols, (i + 1) * out.cols)));
+      outputs.push({ name, sample_ids: ids, classes, values });
+    }
+    return outputs;
+  } finally {
+    pipeline.dispose();
+  }
+}

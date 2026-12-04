@@ -435,6 +435,53 @@ in its own archive. The [Rust Core probe](../benchmarks/cross_binding/rust_pls_q
 runs the same final fit and prediction through the dynamic binding. The shared
 comparison scope covers these operations and their ordered held-out outputs.
 
+### Matched classifiers across Python SDK builds, Core WASM and Rust
+
+This cohort reuses the eight archived Python SDK classification cases: PLS-LDA,
+PLS logistic, PLS-QDA and sparse PLS-DA, two cases each. The runner
+regenerates each registry case and requires the archived dataset and both
+recipes to equal it. Every route then fits the owner classifier on the same
+binary32 spectra and integer class codes, and returns the held-out labels in
+the archived class order. It also returns each per-class output that the
+method's native manifest exposes: `decision_function` as decision scores and
+`predict_proba` as probabilities. PLS-LDA and sparse PLS-DA expose scores only.
+PLS logistic and PLS-QDA expose both. The routes are listed below.
+
+- `python-<build>`: the archived Python SDK recipe, including stratified CV
+  and the full-calibration refit, on each frozen CPU build in its own process.
+  The portable run must reproduce the sealed SDK archive exactly. The other
+  per-class fields come from the same full-refit inference call.
+- `python-reference`: the live independent reference, compared with the
+  portable run on the archived recipe's declared field only.
+- `wasm-core-sdk`: Core `N4mRolePipeline` with the
+  `matched-float32-class-codes-v1` input profile, through
+  `pipeline.decisionFunction` and `pipeline.predictProba`.
+- Rust Core: the [Rust probe](../benchmarks/cross_binding/rust_pls_qualification/README.md)
+  refits each sealed build operand with the same library.
+
+Every route records the binary64 fit and held-out inputs that its classifier
+received. Labels must agree exactly. Each per-class field is compared only
+with the field of the same name, so probabilities are never compared with
+decision scores. Builds, Core WASM and Rust use `1e-12` against the portable
+run. The reference uses the recorded case tolerance.
+
+```sh
+python -m benchmarks.cross_binding.run_matched_classification_routes \
+  --preview "$N4M_SDK_EVIDENCE_ROOT" --out /tmp/qualification-matched-classifier \
+  --method models.classification.pls_logistic --scenario multiclass_holdout_v1-1735 \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --methods-sdk "$N4M_WASM_MODULE" \
+  --revision "$(git rev-parse HEAD)" --auditor "$N4M_DISPATCH_WITNESS" \
+  --standalone-cpp build/dev-release/bench/cpp/n4m_qualify_predict \
+  --build dev-release build/dev-release/cpp/src/libn4m.so \
+  --build blas-on build/blas-on/cpp/src/libn4m.so
+```
+
+Set `N4M_LIB_PATH` to the portable library. The standalone C++ prediction
+endpoint has no classifier request or label output. With `--standalone-cpp`,
+the runner sends it a minimal classifier request and records the refusal in
+`routes.json` as an excluded route. Replay a saved Core WASM archive with
+`replay_pipeline_archive.mjs --operation classify --tolerance 0`.
+
 ### Matched spectral transforms across C++, Python and Core WASM
 
 This cohort covers 25 option sets across ten transforms. Each set has a live

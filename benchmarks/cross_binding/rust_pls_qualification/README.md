@@ -17,6 +17,21 @@ python -m benchmarks.cross_binding.rust_pls_qualification.collect_rust \
 
 The Rust host verifies the input archive using Core, loads Methods via the dynamic Rust binding, runs fit and predict, and verifies in-memory fitted-state export/import. LW-PLS, kernel PLS and GPR-PLS declare `retains_training_rows` and keep their calibration rows in the fitted state. Their in-memory replay therefore permits training rows, and the receipt records `fitted_state_training_rows_exported_in_memory`. The collector checks both archive and effective matrix fingerprints, exact Methods build bytes, ordered sample IDs and predictions. It seals a results-only Rust archive and reopens it using Core. The Python archive remains an external comparator identified by its hash.
 
+## Matched classifiers
+
+The same executable and collector accept a classification operand
+(`python-<profile>.n4a`) from `run_matched_classification_routes`. Its recipe
+has the `python-sdk-classification-v1` profile and one owner `n4m.roles`
+classifier. The host admits the method when the native manifest declares a
+label-predicting classifier with no required fit input besides the labels.
+It fits the archived class codes with `RoleTarget::ClassIds` and requires the
+fitted class ids `0..k-1`. It returns the labels by archived class name and
+each per-class field that the manifest exposes, through
+`pipeline().decision_function` and `pipeline().predict_proba`. Restoring the
+fitted envelope must give identical outputs. The collector checks the Python
+worker's binary64 input fingerprints and compares each field with the same
+field of the operand at `1e-12`, with labels exact.
+
 ## Matched spectral transforms
 
 The same executable runs the ten transforms of the

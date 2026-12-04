@@ -130,7 +130,15 @@ def run_build(
     library: Path,
     auditor: Path | None,
     device: str,
+    worker_module: str = "benchmarks.cross_binding.run_sdk_prediction_variants",
+    agreement=None,
 ) -> dict:
+    """Run one SDK job on a build and, with an auditor, trace its backend calls.
+
+    ``worker_module`` names the module whose ``--worker`` mode executes the job.
+    ``agreement(trace, result)`` returns the comparison of the traced and
+    unmodified runs; the default compares one prediction output at 1e-8.
+    """
     _, threads, _ = BUILDS[build]
     env = os.environ.copy()
     for variable in (
@@ -153,7 +161,7 @@ def run_build(
     command = [
         sys.executable,
         "-m",
-        "benchmarks.cross_binding.run_sdk_prediction_variants",
+        worker_module,
         "--worker",
         str(job),
     ]
@@ -200,7 +208,7 @@ def run_build(
             != result["runtime"]["native_library_sha256"]
         ):
             raise ValueError(f"{build}: witness loaded different Methods library bytes")
-        agreement = compare(trace, result, 1e-8, "witness", "unmodified")
+        agreement = (agreement or default_agreement)(trace, result)
         if agreement["status"] != "pass":
             raise ValueError(
                 f"{build}: observed SDK run differs from the unmodified run"
@@ -227,6 +235,10 @@ def run_build(
         backend_dispatch=dispatched,
     )
     return result
+
+
+def default_agreement(trace: dict, result: dict) -> dict:
+    return compare(trace, result, 1e-8, "witness", "unmodified")
 
 
 def require_build(runtime: dict, build: str) -> None:

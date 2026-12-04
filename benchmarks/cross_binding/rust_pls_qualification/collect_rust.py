@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Verify the executed Rust regression pipeline and seal its own result with Core."""
+"""Verify the executed Rust regression or classification pipeline and seal its result with Core."""
 
 import argparse
 import hashlib
@@ -9,11 +9,20 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmarks.cross_binding.pipeline_qualification import collect, read_archive
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    compare_classification,
+    read_archive,
+)
 from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, encode_array
 from benchmarks.cross_binding.run_sdk_prediction_variants import compare
 
 REGRESSION_API = "nirs4all::N4mRolePipeline::fit_recipe/predict"
+CLASSIFICATION_API = (
+    "nirs4all::N4mRolePipeline::fit_recipe/predict"
+    "+pipeline().decision_function/predict_proba"
+)
+CLASSIFICATION_PROFILE = "python-sdk-classification-v1"
 
 
 def sha(data):
@@ -38,18 +47,21 @@ def main():
     scenario = f"{source['run']['scenario']}-rust-core"
     build = recorded["build_profile"]
     expected_role = "binding" if build == "dev-release" else "variant"
-    # The Rust host admits a regressor from the native manifest of the library
-    # it loaded and fits the owner method of the source archive.
+    classification = source["recipe"].get("profile") == CLASSIFICATION_PROFILE
+    # The Rust host admits a regressor or classifier from the native manifest
+    # of the library it loaded and fits the owner method of the source archive.
     if (
-        identity["execution_api"] != REGRESSION_API
+        identity["execution_api"]
+        != (CLASSIFICATION_API if classification else REGRESSION_API)
         or [step["operator"] for step in rust["recipe"]["pipeline"]]
         != [f"n4m:{method}"]
         or source["run"]["mode"] != "in-n4a"
         or source["run"]["role"] != expected_role
-        or recorded["engine_receipt"]["engine"] != "legacy"
+        or recorded["engine_receipt"]["engine"]
+        != (source["recipe"]["engine"] if classification else "legacy")
         or rust["role"] != expected_role
     ):
-        raise ValueError("Expected the measured Python SDK regression build operand")
+        raise ValueError("Expected the measured Python SDK build operand")
     expected = {
         "input_archive_sha256": source["sha256"],
         "dataset_sha256": source["datasetSha256"],
@@ -70,17 +82,27 @@ def main():
         raise ValueError("The source dataset member differs from the Core fingerprint")
     data = json.loads(dataset_bytes)
     fit, evaluate = data["fit"], data["evaluate"]
+    # Classifiers fit binary64 class codes; regressors the binary32 targets.
+    targets = np.asarray(fit["y"], dtype="<i8" if classification else "<f4")
     arrays = {
         "x_train": np.asarray(fit["x"], dtype="<f8"),
         "x_eval": np.asarray(evaluate["x"], dtype="<f8"),
-        "y_train": np.asarray(fit["y"], dtype="<f4").astype("<f8"),
+        "y_train": targets.astype("<f8"),
     }
-    effective = {key: sha(encode_array(value)) for key, value in arrays.items()}
-    if effective != recorded["effective_input_sha256"]:
-        raise ValueError(
-            "Reconstructed effective inputs differ from the actual Python refit"
-        )
     rust_hashes = {key: sha(value.tobytes()) for key, value in arrays.items()}
+    if classification:
+        # The Python worker hashes the matrices its full refit received.
+        effective = recorded["effective_input_raw_f64le_sha256"]
+        if effective != rust_hashes:
+            raise ValueError(
+                "Reconstructed effective inputs differ from the actual Python refit"
+            )
+    else:
+        effective = {key: sha(encode_array(value)) for key, value in arrays.items()}
+        if effective != recorded["effective_input_sha256"]:
+            raise ValueError(
+                "Reconstructed effective inputs differ from the actual Python refit"
+            )
     if identity["effective_input_raw_f64le_sha256"] != rust_hashes or identity[
         "effective_input_shapes"
     ] != {key: list(v.shape) for key, v in arrays.items()}:
@@ -91,11 +113,26 @@ def main():
         raise ValueError("Rust Core did not reproduce its fitted state predictions")
     identity["effective_input_sha256"] = effective
     identity["rust_executable_sha256"] = sha(args.rust_executable.read_bytes())
-    identity["compare_scope"] = "full calibration fit and ordered held-out prediction"
-    check = {
-        **compare(
+    identity["compare_scope"] = identity["scope"] if classification else (
+        "full calibration fit and ordered held-out prediction"
+    )
+    if classification:
+        fields = compare_classification(
+            rust["outputs"], source["result"]["outputs"], BINDING_TOLERANCE
+        )
+        comparison = {
+            "left": rust["id"],
+            "right": f"python-{build}",
+            "fields": fields,
+            "tolerance": BINDING_TOLERANCE,
+            "status": "pass" if all(field["passed"] for field in fields) else "fail",
+        }
+    else:
+        comparison = compare(
             rust, source["result"], BINDING_TOLERANCE, rust["id"], f"python-{build}"
-        ),
+        )
+    check = {
+        **comparison,
         "right_archive_sha256": source["sha256"],
         "dataset_sha256": source["datasetSha256"],
         "scope": identity["compare_scope"],
