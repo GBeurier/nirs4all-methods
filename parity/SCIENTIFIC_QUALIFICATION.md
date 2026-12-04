@@ -661,6 +661,50 @@ python -m benchmarks.cross_binding.run_matched_transform_hosts \
   --octave octave --methods-octave bindings/matlab
 ```
 
+### Archived Python SDK transforms through Core WASM
+
+`run_archived_wasm_transforms` takes every Python SDK case of a staged preview
+whose `python-binding` archive holds one `spectra` output. Core reopens and
+verifies each archive. A recipe with one generated `n4m.roles` step, resolved
+to its catalog method at the archived revision, becomes a Core WASM
+`N4mRolePipeline` recipe with the same method and parameters, followed by the
+terminal Ridge of the matched route. The parameter names must be in the
+frozen Methods manifest. The WASM SDK fits on the exact archived dataset
+bytes with the `archived-python-sdk-spectra-v1` input profile. That profile
+uses the targets of the archived run: the stored responses held in binary32,
+or the row-ordinal bookkeeping target that the Python SDK uses without
+responses. The recorded fingerprints of the calibration spectra, targets and
+held-out spectra must equal those of the archive.
+
+Rounded to binary32, the held-out WASM spectra must equal the archived spectra
+exactly, with the same ordered sample IDs, axis and unit. Core seals each
+WASM run in a results-only archive with the source dataset bytes. Its
+`input_archive_sha256` and the comparison's `left_archive_sha256` name the
+source archive. The collector verifies each receipt with the host-receipt
+verifier used for staging. A fresh Core WASM process then refits each sealed
+recipe and must reproduce its spectra exactly.
+
+`summary.json` lists each case that this route cannot run, with its reason:
+
+- `generated_calibration_output`: the archived run outputs generated
+  calibration rows of a training-time augmentation.
+- `core_fit_input_not_forwarded`: the method requires an `axis` or
+  `target_domain` fit input. The Methods WASM `RolePipeline.fit` accepts it,
+  but Core `N4mRolePipeline.fit` forwards only the feature names.
+- `owner_not_column_aligned`: the Methods manifest does not declare
+  `column_aligned`, so the output cannot be placed on the evaluation axis.
+- `no_owner_role_recipe`: the archived recipe is not one Methods role step.
+
+When a role recipe exists, the collector also runs it and records the
+observed refusal.
+
+```sh
+python -m benchmarks.cross_binding.run_archived_wasm_transforms \
+  --evidence "$PREVIEW/evidence" --revision "$ARCHIVED_METHODS_REVISION" \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --methods-sdk "$N4M_WASM_MODULE" \
+  --node node --output /tmp/archived-wasm-transforms
+```
+
 ### Matched splitter fold membership across SDK hosts
 
 This cohort reuses the deterministic fixtures of all nine Methods splitters.
