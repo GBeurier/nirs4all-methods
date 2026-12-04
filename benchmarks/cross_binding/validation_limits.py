@@ -2,6 +2,11 @@
 
 BEADS_ID = "preprocessing.baselines.beads"
 BEADS_NATIVE_SCENARIO = f"live-spectral/{BEADS_ID}/uniform/beads"
+BEADS_INPUT_SHA256 = {
+    "gaussian": "ce38d1bec6d5382f95fc72465c59d9ed3c12d1371c2342a894f7c0f4a2067dd0",
+    "laplace": "c33355685cad47c0e4901d2b5386347c41043b34087d789741e4f6ab05d94259",
+    "uniform": "411940730e2e6eacf2c4bbb51fadbeb90cd6b96f2cd4708f7778faa0eebb0f50",
+}
 
 
 def native_numerical_limit(row: dict) -> str | None:
@@ -10,7 +15,7 @@ def native_numerical_limit(row: dict) -> str | None:
     if (row.get("method") != BEADS_ID or row.get("status") != "fail"
             or scenario.get("id") != BEADS_NATIVE_SCENARIO
             or scenario.get("inputs", {}).get("X", {}).get("sha256")
-            != "411940730e2e6eacf2c4bbb51fadbeb90cd6b96f2cd4708f7778faa0eebb0f50"):
+            != BEADS_INPUT_SHA256["uniform"]):
         return None
     failed = [edge for edge in row["comparisons"]
               if edge["left"] != "pybaselines" and edge["status"] != "pass"]

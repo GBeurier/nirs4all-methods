@@ -6,6 +6,8 @@ This investigation accompanies the [BEADS method page](../methods/pp_beads.md).
 
 The native validation runs the [authors’ BEADS toolbox dated 2014-10-29](https://eeweb.engineering.nyu.edu/iselesni/pubs/BEADS_toolbox.zip) in GNU Octave. The comparison covers Gaussian (8 × 48), Laplace (11 × 63), and uniform (15 × 96) synthetic spectra using seed `20261203` and amplitude multipliers `1`, `0.02` and `17`, respectively. Both n4m and the Octave reference remove the same endpoint parabola before fitting and restore it to the estimated baseline. The test compares baseline-corrected spectra after 30 iterations with filter order 1, cutoff 0.005, asymmetry ratio 6, L1_v2 loss, smoothing constants of `1e-6`, and regularization weights `(0.15, 0.5, 0.5)`. The elementwise test uses `rtol=1e-7` and `atol=1e-6`.
 
+The three binary64 input arrays are fixed test fixtures. An independent regeneration on a different processor changed four values of the uniform array by one unit in the last place and shifted the Octave comparison. Reusing the exact input arrays keeps the solver test independent of rounding during data generation. Each execution computes fresh outputs for all implementations. [Input fixtures](https://github.com/GBeurier/nirs4all-methods/tree/main/parity/fixtures)
+
 The BEADS method page shows direct execution through the n4m C ABI and `pybaselines.Baseline.beads` against the authors’ Octave reference. The Python binding is checked against the direct n4m output. A difference in the pybaselines row leaves the n4m verdict unchanged. The version and measured difference appear on each implementation’s row.
 
 The paired n4a run executes all three alternatives through the Python SDK

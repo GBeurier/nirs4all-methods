@@ -29,6 +29,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     BEADS_TOLERANCE,
     BEADS_TOOLBOX_SHA256,
     BEADS_TOOLBOX_VERSION,
+    beads_input,
 )
 from benchmarks.cross_binding.synthetic_registry_campaign import (
     CASES,
@@ -68,6 +69,7 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
     rtol, atol = BEADS_TOLERANCE
     rows = []
     for name, shape in (("gaussian", (8, 48)), ("laplace", (11, 63)), ("uniform", (15, 96))):
+        x = store_array(tmp_path, beads_input(name))
         reference = store_array(tmp_path, np.zeros(shape))
         divergence = store_array(tmp_path, np.ones(shape))
         row = {
@@ -75,7 +77,7 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
             "canonical_reference": "spectral_reference",
             "profile_id": BEADS_PROFILE,
             "scenario": {"id": f"live-spectral/{BEADS}/{name}/beads", "parameters": BEADS_PARAMS,
-                         "inputs": {"X": reference}},
+                         "inputs": {"X": x}},
             "operands": {
                 "spectral_reference": {
                     "symbol": "BEADS toolbox.beads", "status": "measured", "output": reference,
@@ -125,6 +127,15 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
     direct["language"] = "C++"
 
     uniform = rows[-1]
+    input_before = uniform["scenario"]["inputs"]["X"]
+    perturbed = beads_input("uniform")
+    perturbed[0, 0] = np.nextafter(perturbed[0, 0], np.inf)
+    uniform["scenario"]["inputs"]["X"] = store_array(tmp_path, perturbed)
+    measured, issues = verified()
+    assert len(measured) == 2
+    assert "BEADS input differs from the canonical fixture" in issues[0]
+    uniform["scenario"]["inputs"]["X"] = input_before
+
     uniform["operands"]["python_roles"]["output"] = uniform["operands"]["pybaselines"]["output"]
     uniform["operands"]["native_c_abi"]["output"] = uniform["operands"]["pybaselines"]["output"]
     uniform["comparisons"][0].update(status="divergence", max_absolute_delta=1.0)

@@ -291,7 +291,11 @@ jobs:
           receipt = json.loads(Path("/tmp/qualification-evidence/family-evidence-v1.json").read_bytes())
           failures = [row for row in receipt["cells"]
                       if row["status"] not in {"pass", "native_invariant", "expected_refusal"}]
-          if not failures or any(not native_numerical_limit(row) for row in failures):
+          unreviewed = [row for row in failures if not native_numerical_limit(row)]
+          for row in unreviewed:
+              identity = row.get("scenario", {}).get("id") or row["method"]
+              print(f"{identity}: {row['status']}")
+          if not failures or unreviewed:
               raise SystemExit("Unreviewed failure in family evidence")
           PY
           fi

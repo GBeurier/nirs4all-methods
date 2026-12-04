@@ -26,6 +26,7 @@ from benchmarks.cross_binding import diagnostic_live_cases
 from benchmarks.cross_binding import spectral_estimator_probe as native_probe
 from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array, timing
 from benchmarks.cross_binding.replay_evidence import replay
+from benchmarks.cross_binding.validation_limits import BEADS_INPUT_SHA256
 
 SPLINE_SMOOTHING = "augmentation.splines.spline_smoothing"
 SPLINE_REFERENCE_PACKAGES = {"numpy": "1.26.4", "scipy": "1.11.4"}
@@ -99,7 +100,17 @@ def spectra():
         yield name, x, rng
 
 
-def baseline_cases(x):
+def beads_input(profile: str) -> np.ndarray:
+    """Load the exact generated input used by the BEADS solver study."""
+    digest_expected = BEADS_INPUT_SHA256[profile]
+    path = REPO / "parity" / "fixtures" / f"live_beads_{profile}_v1.npy"
+    raw = path.read_bytes()
+    if digest(raw) != digest_expected:
+        raise ValueError(f"{path}: BEADS input digest differs from the declared fixture")
+    return np.load(BytesIO(raw), allow_pickle=False)
+
+
+def baseline_cases(x, profile: str):
     from pybaselines import Baseline
     from scipy.ndimage import grey_opening, uniform_filter1d
     from scipy.signal import detrend
@@ -114,13 +125,14 @@ def baseline_cases(x):
         "snip": ({"max_half_window": 5}, {}),
     }
     prefix = "preprocessing.baselines."
+    beads_x = beads_input(profile)
     yield Case(
         BEADS,
         "beads",
-        x,
+        beads_x,
         "BEADS toolbox.beads",
         (),
-        lambda: octave_beads(x),
+        lambda: octave_beads(beads_x),
         BEADS_PARAMS,
         rtol=BEADS_TOLERANCE[0],
         atol=BEADS_TOLERANCE[1],
@@ -129,7 +141,7 @@ def baseline_cases(x):
             "pybaselines",
             "pybaselines.Baseline.beads",
             ("pybaselines", "numpy", "scipy"),
-            lambda: pybaselines_beads(x, BEADS_PARAMS),
+            lambda: pybaselines_beads(beads_x, BEADS_PARAMS),
         ),
         description=BEADS_PROTOCOL,
     )
@@ -2938,7 +2950,7 @@ def live_spectral_results(
             groups.extend((augmentation_cases(x), filtering_cases(x)))
             groups.extend(
                 (
-                    baseline_cases(x),
+                    baseline_cases(x, name),
                     wavelet_cases(x, rng, family, mode),
                     resampling_cases(x, rng),
                     conversion_cases(x, rng),

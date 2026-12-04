@@ -140,7 +140,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
 from benchmarks.cross_binding.synthetic_registry_campaign import (
     REPORT as SYNTHETIC_ARTIFACT,
 )
-from benchmarks.cross_binding.validation_limits import native_numerical_limit
+from benchmarks.cross_binding.validation_limits import BEADS_INPUT_SHA256, native_numerical_limit
 from benchmarks.parity_timing._comparator import reference_parity, rmse
 from benchmarks.parity_timing.registry import method_names
 from catalog.scripts.validation_status import reviewed_replay_id
@@ -375,6 +375,9 @@ def _live_spectral_receipts(
     beads_shapes = {f"live-spectral/{BEADS}/{name}/beads": shape for name, shape in (
         ("gaussian", (8, 48)), ("laplace", (11, 63)), ("uniform", (15, 96)),
     )}
+    beads_digests = {
+        f"live-spectral/{BEADS}/{name}/beads": sha for name, sha in BEADS_INPUT_SHA256.items()
+    }
     issues.extend(f"{case}: missing required BEADS comparison" for case in sorted(beads_shapes.keys() - found.keys()))
     for row in cells:
         case = row["scenario"]["id"]
@@ -441,6 +444,8 @@ def _live_spectral_receipts(
             if row["method"] == BEADS:
                 expected_shape = beads_shapes.get(case)
                 beads_input = read_output(directory, inputs["X"])
+                if inputs["X"]["sha256"] != beads_digests[case]:
+                    raise ValueError("BEADS input differs from the canonical fixture")
                 third = row["operands"].get("pybaselines", {})
                 if (beads_input.shape != expected_shape or row["scenario"].get("parameters") != BEADS_PARAMS
                         or reference.get("symbol") != "BEADS toolbox.beads"
