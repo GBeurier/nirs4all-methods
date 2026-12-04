@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Verify the executed Rust PLS pipeline and seal its own result with Core."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+
+from benchmarks.cross_binding.pipeline_qualification import collect, read_archive
+from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, encode_array
+from benchmarks.cross_binding.run_sdk_prediction_variants import compare
+
+METHOD = "models.pls.pls_regression"
+SCENARIO = "pls-normal-tall-v1-matched-routes-rust-core"
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--rust-output", type=Path, required=True)
+    parser.add_argument("--rust-executable", type=Path, required=True)
+    parser.add_argument("--native-library", type=Path, required=True)
+    parser.add_argument("--core-sdk", type=Path, required=True)
+    parser.add_argument("--node", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    source = read_archive(args.source, args.core_sdk, args.node)
+    rust = json.loads(args.rust_output.read_bytes())
+    identity = rust["runtime"]
+    recorded = source["run"]["runtime"]
+    if (
+        source["run"]["method"] != METHOD
+        or source["run"]["mode"] != "in-n4a"
+        or source["run"]["role"] != "binding"
+        or recorded["engine_receipt"]["engine"] != "legacy"
+        or recorded["build_profile"] != "dev-release"
+    ):
+        raise ValueError(
+            "Expected the measured portable Python SDK PLS comparison operand"
+        )
+    expected = {
+        "input_archive_sha256": source["sha256"],
+        "dataset_sha256": source["datasetSha256"],
+        "native_library_sha256": sha(args.native_library.read_bytes()),
+        "library_revision": recorded["library_revision"],
+    }
+    for key, value in expected.items():
+        if identity[key] != value:
+            raise ValueError(f"Rust did not verify the required {key}")
+    if recorded["native_library_sha256"] != expected["native_library_sha256"]:
+        raise ValueError("Python and Rust loaded different Methods binaries")
+    data = source["dataset"]
+    fit, evaluate = data["fit"], data["evaluate"]
+    arrays = {
+        "x_train": np.asarray(fit["x"], dtype="<f8"),
+        "x_eval": np.asarray(evaluate["x"], dtype="<f8"),
+        "y_train": np.asarray(fit["y"], dtype="<f4").astype("<f8"),
+    }
+    effective = {key: sha(encode_array(value)) for key, value in arrays.items()}
+    if effective != recorded["effective_input_sha256"]:
+        raise ValueError(
+            "Reconstructed effective inputs differ from the actual Python refit"
+        )
+    rust_hashes = {key: sha(value.tobytes()) for key, value in arrays.items()}
+    if identity["effective_input_raw_f64le_sha256"] != rust_hashes or identity[
+        "effective_input_shapes"
+    ] != {key: list(v.shape) for key, v in arrays.items()}:
+        raise ValueError(
+            "Rust did not fit and predict with the effective Python inputs"
+        )
+    if not identity["fitted_state_replay_exact"]:
+        raise ValueError("Rust Core did not reproduce its fitted state predictions")
+    identity["effective_input_sha256"] = effective
+    identity["rust_executable_sha256"] = sha(args.rust_executable.read_bytes())
+    identity["compare_scope"] = "full calibration fit and ordered held-out prediction"
+    check = {
+        **compare(
+            rust, source["result"], BINDING_TOLERANCE, rust["id"], "python-dev-release"
+        ),
+        "right_archive_sha256": source["sha256"],
+        "dataset_sha256": source["datasetSha256"],
+        "scope": identity["compare_scope"],
+    }
+    collect(
+        {
+            "method_id": METHOD,
+            "cases": [
+                {"id": SCENARIO, "inputs": data, "runs": [rust], "comparisons": [check]}
+            ],
+        },
+        "learner",
+        args.output,
+        args.core_sdk,
+        args.node,
+    )
+    reopened = read_archive(
+        args.output / SCENARIO / f"{rust['id']}.n4a", args.core_sdk, args.node
+    )
+    if reopened["datasetSha256"] != source["datasetSha256"] or (
+        reopened["result"]["outputs"] != rust["outputs"]
+        or reopened["run"]["runtime"] != identity
+    ):
+        raise ValueError("Sealed Rust archive differs from the verified Rust output")
+    print(json.dumps(check))
+    return 0 if check["status"] == "pass" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
