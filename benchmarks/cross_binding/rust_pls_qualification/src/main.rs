@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 use std::{collections::HashSet, env, ffi::CStr, fs, os::raw::c_char, path::Path};
 
-use n4m::{roles, Context, MatrixRef};
+use n4m::{
+    roles::{self, InputRequirement},
+    Context, MatrixRef,
+};
 use nirs4all::{
     n4a::{open_n4a_bytes, N4aMemoryBudget},
     N4mRolePipeline, RolePredictions, RoleTarget,
@@ -15,43 +18,50 @@ const CORE_REVISION: &str = "53f53b727e983057f137f42ca0f87d7368db5990";
 // transform() returns that learner's input, so it never reaches the spectra.
 const TRANSFORM_TERMINAL: &str = "models.regularized.ridge";
 
+// Keys of a plain matched regression recipe. Row weights, a target domain or
+// a missing-value policy have no Core role pipeline input.
+const REGRESSION_RECIPE_KEYS: [&str; 4] = ["compute_dtype", "engine", "language", "pipeline"];
+
 enum Profile {
     /// Full calibration fit and ordered held-out prediction.
-    Regression {
-        operator: &'static str,
-        state_retains_training_rows: bool,
-    },
+    Regression { state_retains_training_rows: bool },
     /// Calibration fit and ordered held-out spectra on the input feature axis.
     Transform { operator: &'static str },
 }
 
-fn profile(method: &str) -> Result<Profile, String> {
-    let regression = |operator, state_retains_training_rows| Profile::Regression {
-        operator,
-        state_retains_training_rows,
-    };
-    Ok(match method {
-        "models.pls.pls_regression" => regression("n4m.roles.PLSRegression", false),
-        "models.pls.pcr" => regression("n4m.roles.PCR", false),
-        "models.regularized.ridge" => regression("n4m.roles.Ridge", false),
-        // Locally weighted PLS predicts from its retained calibration rows, so
-        // its in-memory state replay must explicitly permit them.
-        "models.local.lw_pls" => regression("n4m.roles.LWPLS", true),
-        _ => Profile::Transform {
-            operator: match method {
-                "preprocessing.derivatives.savitzky_golay" => "n4m.roles.SavitzkyGolay",
-                "preprocessing.smoothing.gaussian" => "n4m.roles.Gaussian",
-                "preprocessing.derivatives.first_derivative" => "n4m.roles.FirstDerivative",
-                "preprocessing.derivatives.second_derivative" => "n4m.roles.SecondDerivative",
-                "preprocessing.baselines.detrend" => "n4m.roles.Detrend",
-                "preprocessing.scaling.standard_scale" => "n4m.roles.StandardScale",
-                "preprocessing.scatter.snv" => "n4m.roles.SNV",
-                "preprocessing.scaling.baseline" => "n4m.roles.BaselineCenter",
-                "preprocessing.scaling.normalize" => "n4m.roles.Normalize",
-                "preprocessing.scaling.row_l2_normalize" => "n4m.roles.RowL2Normalize",
-                _ => return Err("unsupported qualification method".into()),
-            },
-        },
+fn transform_operator(method: &str) -> Option<&'static str> {
+    Some(match method {
+        "preprocessing.derivatives.savitzky_golay" => "n4m.roles.SavitzkyGolay",
+        "preprocessing.smoothing.gaussian" => "n4m.roles.Gaussian",
+        "preprocessing.derivatives.first_derivative" => "n4m.roles.FirstDerivative",
+        "preprocessing.derivatives.second_derivative" => "n4m.roles.SecondDerivative",
+        "preprocessing.baselines.detrend" => "n4m.roles.Detrend",
+        "preprocessing.scaling.standard_scale" => "n4m.roles.StandardScale",
+        "preprocessing.scatter.snv" => "n4m.roles.SNV",
+        "preprocessing.scaling.baseline" => "n4m.roles.BaselineCenter",
+        "preprocessing.scaling.normalize" => "n4m.roles.Normalize",
+        "preprocessing.scaling.row_l2_normalize" => "n4m.roles.RowL2Normalize",
+        _ => return None,
+    })
+}
+
+/// A regressor qualifies when the loaded native manifest declares prediction
+/// and no fit input besides X and y, the only inputs of Core's role pipeline.
+fn regression_profile(method: &str) -> Result<Profile, String> {
+    let info = roles::method_info(method).map_err(|e| e.to_string())?;
+    let side_input_required = info.inputs[1..]
+        .iter()
+        .any(|level| *level == InputRequirement::Required);
+    if info.roles & roles::ROLE_REGRESSOR == 0
+        || info.capabilities & roles::CAP_PREDICT == 0
+        || side_input_required
+    {
+        return Err("the method is not an X/y predicting regressor".into());
+    }
+    // A model that predicts from its retained calibration rows (LW-PLS,
+    // kernel PLS, GPR-PLS) needs explicit permission for its state replay.
+    Ok(Profile::Regression {
+        state_retains_training_rows: info.capabilities & roles::CAP_RETAINS_TRAINING_ROWS != 0,
     })
 }
 
@@ -193,7 +203,20 @@ fn main() -> Result<(), String> {
     let source_run: Value =
         serde_json::from_slice(member("run.json")?).map_err(|e| e.to_string())?;
     let method = source_run["method"].as_str().ok_or("missing method id")?;
-    let profile = profile(method)?;
+    let path = Path::new(&library_path)
+        .canonicalize()
+        .map_err(|e| e.to_string())?;
+    let library_sha = sha(&fs::read(&path).map_err(|e| e.to_string())?);
+    n4m::configure_library(&path).map_err(|e| e.to_string())?;
+    // Query the identity of the same canonical dynamic image supplied to n4m.
+    let library = unsafe { libloading::Library::new(&path).map_err(|error| error.to_string())? };
+    if read_native_string(&library, b"n4m_get_git_revision")? != revision {
+        return Err("native Methods revision differs from the requested revision".into());
+    }
+    let profile = match transform_operator(method) {
+        Some(operator) => Profile::Transform { operator },
+        None => regression_profile(method)?,
+    };
     let build = source_run["runtime"]["build_profile"]
         .as_str()
         .ok_or("missing build profile")?;
@@ -207,9 +230,16 @@ fn main() -> Result<(), String> {
         .ok_or("missing source pipeline")?;
     // Position of the tested step in the Python SDK qualification recipe.
     let tested = match profile {
-        Profile::Regression { operator, .. } => {
-            (source_steps.len() > 1 && source_steps[1]["operator"] == operator).then_some(1)
-        }
+        Profile::Regression { .. } => (source_steps.len() == 2
+            && source_steps[1]["operator"]
+                .as_str()
+                .is_some_and(|operator| operator.starts_with("n4m.roles."))
+            && source_recipe.as_object().is_some_and(|recipe| {
+                let mut keys: Vec<_> = recipe.keys().map(String::as_str).collect();
+                keys.sort_unstable();
+                keys == REGRESSION_RECIPE_KEYS
+            }))
+        .then_some(1),
         Profile::Transform { operator } => (source_steps.len() == 2
             && source_steps[0]["operator"] == operator
             && source_steps[1]["operator"] == "qualification_capture_spectra")
@@ -270,16 +300,6 @@ fn main() -> Result<(), String> {
             "operator":format!("n4m:{TRANSFORM_TERMINAL}"),"params":terminal}));
     }
     let owner_recipe = json!({ "pipeline": owner_steps });
-    let path = Path::new(&library_path)
-        .canonicalize()
-        .map_err(|e| e.to_string())?;
-    let library_sha = sha(&fs::read(&path).map_err(|e| e.to_string())?);
-    n4m::configure_library(&path).map_err(|e| e.to_string())?;
-    // Query the identity of the same canonical dynamic image supplied to n4m.
-    let library = unsafe { libloading::Library::new(&path).map_err(|error| error.to_string())? };
-    if read_native_string(&library, b"n4m_get_git_revision")? != revision {
-        return Err("native Methods revision differs from the requested revision".into());
-    }
     let feature_ids: Vec<_> = (0..width).map(|i| format!("column-{i}")).collect();
     let names: Vec<_> = feature_ids.iter().map(String::as_str).collect();
     let fitted = N4mRolePipeline::fit_recipe(

@@ -403,17 +403,29 @@ or `blas-omp` when those profiles are available. Each build uses the thread
 setting of its qualification profile. The run records numerical conformance
 separately from observed accelerator dispatch.
 
-The same runner covers PLS, PCR, Ridge and locally weighted PLS. Their
-scenarios come from the Python SDK campaign, including the extended LW-PLS
-designs. The runner requires both archived recipes to equal the matched
-binding and reference recipes of that campaign. Ridge uses `alpha = 0.75`
+The same runner covers every regression profile whose paired recipes the
+Python SDK campaign generates. These are PLS, PCR, Ridge and simple PLS on
+the release designs, and the 26 registry profiles on their tall and wide
+designs. The registry profiles include latent, kernel, local, ensemble,
+multiblock, sparse, robust, transfer and generalized-linear models.
+The runner requires both archived recipes to equal the matched
+binding and reference recipes of that campaign, and the binding operator to be
+the owner's `n4m.roles` class for the method. Ridge uses `alpha = 0.75`
 against scikit-learn `Ridge(solver="svd")`. LW-PLS uses the recorded
 neighbourhood against a query-local weighted scikit-learn `PLSRegression`.
+The other references are the live R, Octave, NumPy, scikit-learn and diPLSlib
+implementations named in the campaign. Their recorded versions must equal
+those of the archived reference.
 Only PLS and PCR have a standalone C++ prediction endpoint, so the other
-methods skip that comparison. Each output directory has a `routes.json` that
-lists the comparisons by kind and any excluded routes with the reason. The
-dispatch witness may observe no BLAS or OpenMP call for a variant. In that
-case the variant only shows that the compiled profile gives the same result.
+methods skip that comparison. Core 0.5.0 role pipelines pass only X and y to
+Methods. The Core WASM and Rust routes therefore run a method only when the
+native manifest declares no other required fit input, such as `blocks`,
+`feature_groups` or `target_domain`. The recipe must also have no SDK row
+weights or missing spectra. Each output directory has a `routes.json` that
+lists the comparisons by kind, the reference versions and any excluded routes
+with the reason. The dispatch witness may observe no BLAS or OpenMP call for a
+variant. In that case the variant only shows that the compiled profile gives
+the same result.
 
 The runner verifies the exact estimator inputs at full calibration fit and
 held-out prediction. For this profile, numeric targets use the binary32

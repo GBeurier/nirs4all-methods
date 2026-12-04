@@ -1314,6 +1314,18 @@ def r_kernel_runtime() -> dict:
     return dict(zip(("r", "kernlab", "pls"), versions, strict=True))
 
 
+def octave_runtime() -> str:
+    """Return the version of the GNU Octave that runs the libPLS ECR reference."""
+    octave, environment = reference_registry._resolve_octave()
+    if octave is None:
+        raise ValueError("libPLS ECR requires GNU Octave")
+    return subprocess.check_output(
+        [octave, "--no-gui", "--quiet", "--norc", "--eval", "disp(version())"],
+        env=environment,
+        text=True,
+    ).strip()
+
+
 def r_latent_runtime(packages: set[str]) -> dict:
     versions = subprocess.check_output(
         [
@@ -1592,14 +1604,10 @@ def main() -> int:
     if args.additional_models or any(
         item.startswith("ecr-") for item in (args.scenario or [])
     ):
-        octave, environment = reference_registry._resolve_octave()
-        if octave is None:
-            parser.error("libPLS ECR requires GNU Octave")
-        runtime["octave"] = subprocess.check_output(
-            [octave, "--no-gui", "--quiet", "--norc", "--eval", "disp(version())"],
-            env=environment,
-            text=True,
-        ).strip()
+        try:
+            runtime["octave"] = octave_runtime()
+        except ValueError as error:
+            parser.error(str(error))
     if args.additional_models or any(
         item.startswith("unpaired_target_domain_holdout")
         for item in (args.scenario or [])

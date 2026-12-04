@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -12,12 +13,7 @@ from benchmarks.cross_binding.pipeline_qualification import collect, read_archiv
 from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, encode_array
 from benchmarks.cross_binding.run_sdk_prediction_variants import compare
 
-METHODS = {
-    "models.pls.pls_regression",
-    "models.pls.pcr",
-    "models.regularized.ridge",
-    "models.local.lw_pls",
-}
+REGRESSION_API = "nirs4all::N4mRolePipeline::fit_recipe/predict"
 
 
 def sha(data):
@@ -42,8 +38,12 @@ def main():
     scenario = f"{source['run']['scenario']}-rust-core"
     build = recorded["build_profile"]
     expected_role = "binding" if build == "dev-release" else "variant"
+    # The Rust host admits a regressor from the native manifest of the library
+    # it loaded and fits the owner method of the source archive.
     if (
-        method not in METHODS
+        identity["execution_api"] != REGRESSION_API
+        or [step["operator"] for step in rust["recipe"]["pipeline"]]
+        != [f"n4m:{method}"]
         or source["run"]["mode"] != "in-n4a"
         or source["run"]["role"] != expected_role
         or recorded["engine_receipt"]["engine"] != "legacy"
@@ -62,7 +62,13 @@ def main():
             raise ValueError(f"Rust did not verify the required {key}")
     if recorded["native_library_sha256"] != expected["native_library_sha256"]:
         raise ValueError("Python and Rust loaded different Methods binaries")
-    data = source["dataset"]
+    # Reseal the dataset member that Core verified. Node's JSON round trip turns
+    # integral binary64 targets, such as Poisson counts, into integers.
+    with zipfile.ZipFile(args.source) as archive:
+        dataset_bytes = archive.read("dataset.json")
+    if sha(dataset_bytes) != source["datasetSha256"]:
+        raise ValueError("The source dataset member differs from the Core fingerprint")
+    data = json.loads(dataset_bytes)
     fit, evaluate = data["fit"], data["evaluate"]
     arrays = {
         "x_train": np.asarray(fit["x"], dtype="<f8"),

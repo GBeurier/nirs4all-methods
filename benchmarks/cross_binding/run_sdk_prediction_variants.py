@@ -78,6 +78,8 @@ def worker(job: Path) -> None:
 
     from benchmarks.cross_binding.run_prediction_qualification import (
         R_LATENT_PACKAGES,
+        octave_runtime,
+        r_kernel_runtime,
         r_latent_runtime,
         sdk_predictions,
     )
@@ -95,6 +97,12 @@ def worker(job: Path) -> None:
     symbol = learner["operator"]
     if symbol in R_LATENT_PACKAGES:
         runtime["r_latent_reference"] = r_latent_runtime({R_LATENT_PACKAGES[symbol]})
+    elif symbol == "kernlab_pls_reference.KernelPLS":
+        runtime["r_kernel_reference"] = r_kernel_runtime()
+    elif symbol == "octave_reference.ECR":
+        runtime["octave"] = octave_runtime()
+    elif symbol == "diplslib.DIPLS":
+        runtime["diplslib"] = version("diPLSlib")
     if "qualification_route" in learner:
         from benchmarks.cross_binding.run_aom_sdk_qualification import run_recipe
 
