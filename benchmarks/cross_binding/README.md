@@ -1453,3 +1453,93 @@ named SVD-solver profile on exactly the archived inputs with the original
 independent reference. The derived native recipe explicitly changes the
 solver parameter and uses that solver for every build. The scenario ID
 contains `svd-solver`.
+
+## Named portable AOM campaigns
+
+The collector runs six named profiles through the DAG C ABI (a C++
+client), DAG Python, R (DAG CLI worker), GNU Octave (DAG and Methods MEX),
+Node/WASM, and both linked and dynamic Rust. It also executes all six
+through `nirs4all.run` on the SDK's binary32 input boundary, then reopens
+and reruns the 12 Core recipe/result archives. The witnesses preserve the
+calibration, explicit folds, independent query inputs, staged scores,
+retained groups, winner and predictions. The author-owned Python
+implementation supplies the original-method control.
+
+Use a Linux glibc host for the dynamic loader observations. Prepare clean
+Methods, DAG-ML and Python SDK checkouts. DAG-ML must include the named
+recipe examples and the `--reference-fixtures` option in
+`examples/qualify_staged_aom.py`. Use the project Python environment with
+the SDK dependencies, a compatible Rust toolchain, Node.js, R and Octave
+with its development tools. Build the runtime artifacts from the same
+source revisions supplied to the collector.
+
+From the Methods checkout, activate Emscripten and build the native and
+WASM runtime with one explicit revision. The normal CMake presets assume
+the standard local toolchains.
+
+```bash
+METHODS=$PWD
+revision=$(git rev-parse HEAD)
+cmake --preset dev-release -DN4M_BUILD_GIT_REVISION="$revision"
+cmake --build --preset dev-release --target n4m_c
+cmake --preset emscripten -DN4M_BUILD_GIT_REVISION="$revision"
+cmake --build --preset emscripten --target n4m_wasm
+(cd bindings/js && npm ci && npm run build && npm run stage:wasm)
+native=$METHODS/build/dev-release/cpp/src
+generated=$METHODS/build/dev-release/generated
+
+# R_LIB is an empty local R library directory.
+mkdir -p "$R_LIB"
+N4M_INCLUDE_DIR="$METHODS/cpp/include" N4M_GENERATED_DIR="$generated" \
+  N4M_LIB_DIR="$native" R CMD INSTALL --library "$R_LIB" bindings/r/n4m
+N4M_INCLUDE_DIR="$METHODS/cpp/include" N4M_GENERATED_DIR="$generated" \
+  N4M_LIB_DIR="$native" octave-cli --no-history --quiet --eval \
+  "addpath('bindings/matlab'); build_mex({'n4m_procedure_mex','n4m_role_pipeline_mex'})"
+```
+
+From the DAG-ML checkout, build the CLI, C library, Node target and Python
+wheel. Use the `wasm-bindgen` CLI version pinned by DAG-ML's Cargo lock.
+Here `PYTHON` points to the SDK project environment and `ARTIFACTS` is a
+new artifact directory with no spaces in its path.
+
+```bash
+DAG=$PWD
+mkdir -p "$ARTIFACTS"
+cargo build --locked -p dag-ml-cli -p dag-ml-capi
+rustup target add wasm32-unknown-unknown
+cargo build --locked -p dag-ml-wasm --target wasm32-unknown-unknown
+wasm-bindgen --target nodejs --out-dir "$ARTIFACTS/dag-node" \
+  target/wasm32-unknown-unknown/debug/dag_ml_wasm.wasm
+maturin build --locked --manifest-path crates/dag-ml-py/Cargo.toml \
+  --interpreter "$PYTHON" --out "$ARTIFACTS/wheels"
+"$PYTHON" -m pip install --no-deps --target "$ARTIFACTS/dag-python" "$ARTIFACTS"/wheels/*.whl
+```
+
+Run the collector from Methods. `SDK` is the Python SDK checkout and
+`CORE_ENTRY` is the JavaScript entry file from a compatible built Core
+package. The output path must be new.
+
+```bash
+cd "$METHODS"
+"$PYTHON" -m benchmarks.cross_binding.collect_portable_aom \
+  --methods-source "$METHODS" --methods-library "$native/libn4m.so" \
+  --methods-generated-include "$generated" \
+  --methods-sdk "$METHODS/bindings/js/dist/index.js" \
+  --dag-source "$DAG" --dag-python "$ARTIFACTS/dag-python" \
+  --dag-cli "$DAG/target/debug/dag-ml-cli" \
+  --dag-c-library "$DAG/target/debug/libdag_ml_capi.so" \
+  --dag-wasm "$ARTIFACTS/dag-node/dag_ml_wasm.js" \
+  --dag-wasm-binary "$ARTIFACTS/dag-node/dag_ml_wasm_bg.wasm" \
+  --sdk-source "$SDK" --core-sdk "$CORE_ENTRY" --r-library "$R_LIB" \
+  --octave-methods "$METHODS/bindings/matlab" \
+  --out "$ARTIFACTS/named-portable-aom"
+```
+
+Use `--help` for executable overrides, including the compiler used by the
+C++ client. The collector builds the DAG Octave MEX and the two Rust
+witness executables. The Rust witness uses the committed dependency lock.
+Update that lock deliberately when either owner crate changes an
+incompatible dependency. The output contains build and runner transcripts,
+raw JSON observations, runtime and linkage hashes, Core archives and the
+verified `named-portable-aom-v1.json`. A failed run leaves its transcripts
+in the requested directory. Use a fresh directory for a new attempt.
