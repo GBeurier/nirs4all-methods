@@ -42,12 +42,17 @@ from benchmarks.cross_binding.pipeline_qualification import (
     recipe_alternatives,
 )
 from benchmarks.cross_binding.prediction_library_evidence import (
-    PROFILES as PREDICTION_LIBRARIES,
-)
-from benchmarks.cross_binding.prediction_library_evidence import (
+    IKPLS_NUMPY,
+    IKPLS_SYMBOL,
+    PLS_ALTERNATIVES,
     compare_library,
     library_implementation,
+    library_profile,
+    library_profiles,
     prediction_libraries,
+)
+from benchmarks.cross_binding.prediction_library_evidence import (
+    PROFILES as PREDICTION_LIBRARIES,
 )
 from benchmarks.cross_binding.qualification_scenarios import (
     SCENARIOS,
@@ -73,6 +78,8 @@ from benchmarks.parity_timing.registry import (
     NPlsNumPyReference,
     O2PlsNumPyReference,
     PcrRReference,
+    PlsIkplsReference,
+    PlsMixomicsReference,
     PlsRReference,
     RidgePlsSklearnReference,
     RosaNumPyReference,
@@ -664,6 +671,8 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 "kernlab_pls_reference.KernelPLS": _KernelPlsKernlabReference,
                 "r_reference.CPPLS": _CpplsRReference,
                 "r_reference.PairedPLS": PlsRReference,
+                "r_reference.MixOmicsPLS": PlsMixomicsReference,
+                IKPLS_SYMBOL: PlsIkplsReference,
                 "r_reference.PairedPCR": PcrRReference,
                 "r_reference.CovarianceMBPLS": MbPlsMultiblockRReference,
                 "r_reference.SparseSIMPLS": SparseSimplsRReference,
@@ -730,6 +739,7 @@ def sdk_model(step: dict):
             "sklearn_reference.",
             "numpy_reference.",
             "kernlab_pls_reference.",
+            "ikpls_reference.",
             "r_reference.",
             "octave_reference.",
             "diplslib.",
@@ -1099,12 +1109,13 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
                 "learner",
                 [
                     {
-                        "id": "python-third-party",
+                        "id": route,
                         "role": "third_party",
                         "implementation": library_implementation(
-                            method, reference["recipe"]
+                            method, reference["recipe"], symbol
                         ),
                     }
+                    for route, (symbol, *_) in library_profiles(method).items()
                 ],
             )
         )
@@ -1146,7 +1157,12 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
             {"left": library["id"], "right": runs[0]["id"], "status": status, **delta}
             for library in runs[2:]
             for delta, status in (
-                compare_library(method, library["outputs"][0], runs[0]["outputs"][0]),
+                compare_library(
+                    method,
+                    library["outputs"][0],
+                    runs[0]["outputs"][0],
+                    library["recipe"]["pipeline"][-1]["operator"],
+                ),
             )
         ],
     }
@@ -1164,12 +1180,18 @@ def replay_archive(archive: Path, core_sdk: Path, node: str) -> dict:
             f"{archive.name}: the R reference runtime differs from the original run"
         )
     if run["role"] == "third_party":
-        _, package, *_ = PREDICTION_LIBRARIES[run["method"]]
-        versions = r_latent_runtime({package})
-        if any(
-            run["runtime"]["r_latent_reference"][key] != value
-            for key, value in versions.items()
-        ):
+        symbol = evidence["recipe"]["pipeline"][-1]["operator"]
+        _, package, *_ = library_profile(run["method"], symbol)
+        if symbol == IKPLS_SYMBOL:
+            matched = run["runtime"]["ikpls"] == version("ikpls") and run["runtime"][
+                "numpy"
+            ] == version("numpy")
+        else:
+            matched = all(
+                run["runtime"]["r_latent_reference"][key] == value
+                for key, value in r_latent_runtime({package}).items()
+            )
+        if not matched:
             raise ValueError(
                 f"{archive.name}: third-party runtime differs from the original run"
             )
@@ -1375,7 +1397,7 @@ def main() -> int:
     parser.add_argument(
         "--third-party",
         action="store_true",
-        help="Measure the independent R libraries in paired SDK recipes",
+        help="Measure independent R and Python libraries in paired SDK recipes",
     )
     args = parser.parse_args()
     if args.third_party and (
@@ -1517,6 +1539,13 @@ def main() -> int:
             else case.id in args.scenario
         )
     }
+    if args.third_party:
+        runtime["ikpls"] = version("ikpls")
+        ikpls_pin = library_profile("models.pls.pls_regression", IKPLS_SYMBOL)[2]
+        if runtime["ikpls"] != ikpls_pin or runtime["numpy"] != IKPLS_NUMPY:
+            parser.error(
+                f"--third-party requires ikpls {ikpls_pin} with NumPy {IKPLS_NUMPY}"
+            )
     if r_methods or args.third_party:
         runtime["r_latent_reference"] = r_latent_runtime(
             {
@@ -1524,7 +1553,14 @@ def main() -> int:
                 for method in r_methods
             }
             | (
-                {spec[1] for spec in PREDICTION_LIBRARIES.values()}
+                {
+                    spec[1]
+                    for spec in (
+                        *PREDICTION_LIBRARIES.values(),
+                        *PLS_ALTERNATIVES.values(),
+                    )
+                    if spec[0] != IKPLS_SYMBOL
+                }
                 if args.third_party
                 else set()
             )

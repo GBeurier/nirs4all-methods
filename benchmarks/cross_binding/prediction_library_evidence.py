@@ -39,8 +39,56 @@ PROFILES = {
 }
 
 
-def library_implementation(method: str, canonical: dict) -> dict:
-    symbol, *_ = PROFILES[method]
+PLS_METHOD = "models.pls.pls_regression"
+PLS_ALTERNATIVES = {
+    "python-third-party-ikpls": (
+        "ikpls_reference.ColumnwisePLS",
+        "ikpls",
+        "1.2.2.post1",
+        "ikpls.numpy_ikpls.PLS (algorithm 1)",
+        None,
+    ),
+    "python-third-party-mixomics": (
+        "r_reference.MixOmicsPLS",
+        "mixOmics",
+        "6.26.0",
+        "mixOmics::pls (regression)",
+        None,
+    ),
+}
+IKPLS_SYMBOL = PLS_ALTERNATIVES["python-third-party-ikpls"][0]
+IKPLS_NUMPY = "1.26.4"
+
+
+def library_profiles(method: str) -> dict:
+    profiles = {"python-third-party": PROFILES[method]} if method in PROFILES else {}
+    if method == PLS_METHOD:
+        profiles.update(PLS_ALTERNATIVES)
+    return profiles
+
+
+def library_profile(method: str, symbol: str | None):
+    if symbol is None:
+        return PROFILES[method]
+    for profile in library_profiles(method).values():
+        if profile[0] == symbol:
+            return profile
+    raise ValueError(f"{method}: unexpected alternate learner {symbol}")
+
+
+def library_warning(profile, output):
+    if profile[0] == IKPLS_SYMBOL and np.shape(output["values"])[1] > 1:
+        return (
+            "The IKPLS adapter fits one centered model per response using no scaling. "
+            "The canonical control fits one joint PLS2 model with shared latent scores."
+        )
+    return profile[-1]
+
+
+def library_implementation(
+    method: str, canonical: dict, symbol: str | None = None
+) -> dict:
+    symbol, *_ = library_profile(method, symbol)
     learner = canonical["pipeline"][-1]
     expected = {
         "models.pls.pls_regression": "sklearn.cross_decomposition.PLSRegression",
@@ -81,7 +129,9 @@ def library_implementation(method: str, canonical: dict) -> dict:
     return {"operator": symbol, "params": params}
 
 
-def compare_library(method: str, left: dict, right: dict) -> tuple[dict, str]:
+def compare_library(
+    method: str, left: dict, right: dict, symbol: str | None = None
+) -> tuple[dict, str]:
     if (
         left["name"] != "prediction"
         or {key: value for key, value in left.items() if key != "values"}
@@ -98,19 +148,22 @@ def compare_library(method: str, left: dict, right: dict) -> tuple[dict, str]:
         if near_zero
         else ("Relative RMSE", parity.rmse_rel, REFERENCE_TOLERANCE)
     )
-    warning = PROFILES[method][-1]
+    warning = library_warning(library_profile(method, symbol), right)
     delta = {"metric": metric, "value": value}
     if not warning:
         delta["tolerance"] = tolerance
     return delta, "informational" if warning else "pass" if parity.ok else "fail"
 
 
-def library_row(method: str, archive: dict, canonical: dict) -> dict:
+def library_row(
+    method: str, archive: dict, canonical: dict, symbol: str | None = None
+) -> dict:
     """Derive the external library identity and scope from verified SDK records."""
-    symbol, package, version, call, warning = PROFILES[method]
+    profile = library_profile(method, symbol)
+    symbol, package, version, call, _ = profile
     recipe = archive["recipe"]
     reference_recipe = canonical["recipe"]
-    expected = library_implementation(method, reference_recipe)
+    expected = library_implementation(method, reference_recipe, symbol)
     if (
         graph_shape(recipe, "learner") != graph_shape(reference_recipe, "learner")
         or any(
@@ -122,17 +175,23 @@ def library_row(method: str, archive: dict, canonical: dict) -> dict:
     ):
         raise ValueError(f"{method}: unpaired third-party prediction archive")
     runtime = archive["run"]["runtime"]
-    if runtime.get("r_latent_reference", {}).get(package) != version or (
+    if symbol == IKPLS_SYMBOL:
+        if runtime.get("ikpls") != version or runtime.get("numpy") != IKPLS_NUMPY:
+            raise ValueError(
+                f"{method}: expected ikpls {version} with NumPy {IKPLS_NUMPY}"
+            )
+    elif runtime.get("r_latent_reference", {}).get(package) != version or (
         runtime.get("r_latent_reference", {}).get("r") != "4.3.3"
     ):
         raise ValueError(f"{method}: expected R 4.3.3 and {package} {version}")
     (left,), (right,) = (record["result"]["outputs"] for record in (archive, canonical))
-    delta, status = compare_library(method, left, right)
+    warning = library_warning(profile, right)
+    delta, status = compare_library(method, left, right, symbol)
     return {
         "name": package,
         "symbol": call,
         "version": version,
-        "language": "R",
+        "language": "Python" if symbol == IKPLS_SYMBOL else "R",
         "status": "measured",
         "referenceDelta": delta,
         "referenceCheck": status,
@@ -143,26 +202,30 @@ def library_row(method: str, archive: dict, canonical: dict) -> dict:
 
 
 def prediction_libraries(source, method, directory, canonical, sdk, node):
-    """Read the fixed third-party archive slot and derive its comparison and link."""
-    relative = directory / "python-third-party.n4a"
-    if not (source / relative).is_file():
-        return [], []
-    archive = read_archive(source / relative, sdk, node)
-    if (archive["run"]["method"], archive["run"]["scenario"]) != (
-        method,
-        canonical["run"]["scenario"],
-    ):
-        raise ValueError(f"{relative}: third-party prediction identity differs")
-    if (
-        archive["run"]["runtime"]["sdk_version"]
-        != canonical["run"]["runtime"]["sdk_version"]
-    ):
-        raise ValueError(f"{relative}: third-party prediction SDK version differs")
-    row = library_row(method, archive, canonical)
-    return [row], [
-        {
-            "label": f"{row['name']} SDK archive",
-            "path": relative.as_posix(),
-            "sha256": archive["sha256"],
-        }
-    ]
+    """Read declared third-party archive slots and derive comparisons and links."""
+    rows, links = [], []
+    for route, (symbol, *_) in library_profiles(method).items():
+        relative = directory / f"{route}.n4a"
+        if not (source / relative).is_file():
+            continue
+        archive = read_archive(source / relative, sdk, node)
+        if (archive["run"]["method"], archive["run"]["scenario"]) != (
+            method,
+            canonical["run"]["scenario"],
+        ):
+            raise ValueError(f"{relative}: third-party prediction identity differs")
+        if (
+            archive["run"]["runtime"]["sdk_version"]
+            != canonical["run"]["runtime"]["sdk_version"]
+        ):
+            raise ValueError(f"{relative}: third-party prediction SDK version differs")
+        row = library_row(method, archive, canonical, symbol)
+        rows.append(row)
+        links.append(
+            {
+                "label": f"{row['name']} SDK archive",
+                "path": relative.as_posix(),
+                "sha256": archive["sha256"],
+            }
+        )
+    return rows, links

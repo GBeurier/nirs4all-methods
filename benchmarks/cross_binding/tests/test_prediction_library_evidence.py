@@ -5,6 +5,7 @@ from copy import deepcopy
 import pytest
 
 from benchmarks.cross_binding.prediction_library_evidence import (
+    IKPLS_SYMBOL,
     compare_library,
     library_implementation,
     library_row,
@@ -59,3 +60,20 @@ def test_distinct_multiblock_protocol_remains_informational():
     library["sample_ids"] = ["other"]
     with pytest.raises(ValueError, match="axes differ"):
         compare_library(method, library, reference)
+
+
+def test_ikpls_columnwise_multiresponse_does_not_claim_joint_pls2_parity():
+    method = "models.pls.pls_regression"
+    reference = {"name": "prediction", "sample_ids": ["one"], "values": [[1.0, 2.0]]}
+    library = {**reference, "values": [[1.0, 3.0]]}
+    delta, status = compare_library(method, library, reference, IKPLS_SYMBOL)
+    assert status == "informational"
+    assert delta["value"] > 0
+    assert "tolerance" not in delta
+
+    reference["values"] = [[1.0]]
+    library["values"] = [[1.0]]
+    delta, status = compare_library(method, library, reference, IKPLS_SYMBOL)
+    assert status == "pass"
+    assert delta["value"] == 0
+    assert "tolerance" in delta
