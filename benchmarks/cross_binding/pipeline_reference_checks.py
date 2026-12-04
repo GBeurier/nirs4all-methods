@@ -34,17 +34,20 @@ def _rule(case):
     return None
 
 
-def _at_wasm_output_precision(case, path, candidate):
-    """Verify that the WASM archive replays the source's declared binary32 output profile."""
+def _at_archived_output_precision(case, path, candidate, reference_output):
+    """Verify that a host and the C++ reference replay the binary32 SDK capture."""
     cpp = case.get("cppReference")
-    if not cpp or not case.get("spectralHostReceipt") or path != case.get("wasmReplay"):
+    if not cpp or not case.get("spectralHostReceipt"):
         return False
     run = candidate["run"]
     runtime = run["runtime"]
-    return (run["role"] == "binding"
-            and candidate["recipe"]["inputProfile"] == "archived-python-sdk-spectra-v1"
-            and runtime["engine"] == "core-wasm-sdk"
-            and runtime["source_archive_sha256"] == cpp["sourceArchiveSha256"])
+    if run["role"] != "binding" or runtime.get("source_archive_sha256") != cpp["sourceArchiveSha256"]:
+        return False
+    if runtime.get("engine") == "nirs4all-r-sdk":
+        return (reference_output.get("dtype") == "float32" and candidate["recipe"]["language"] == "R"
+                and runtime.get("input_archive_sha256") == cpp["sourceArchiveSha256"])
+    return (path == case.get("wasmReplay") and runtime.get("engine") == "core-wasm-sdk"
+            and candidate["recipe"].get("inputProfile") == "archived-python-sdk-spectra-v1")
 
 
 def _prediction_variant_rule(case, rule, row):
@@ -146,11 +149,15 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                     continue
                 effective_rule, variant_metric = _prediction_variant_rule(case, rule, row)
                 effective_rule = {**effective_rule, "left": "candidate", "right": "reference"}
-                if _at_wasm_output_precision(case, path, candidate):
-                    # The verified WASM output retains float64. The SDK capture stores binary32.
+                runs = {"candidate": candidate["result"], "reference": reference["result"]}
+                if _at_archived_output_precision(case, path, candidate, expected):
+                    # The verified host output retains float64. The SDK capture stores binary32.
                     effective_rule.update(left="reference", right="candidate", right_rounded_to_binary32=True)
-                comparison = recompute(effective_rule,
-                                       {"candidate": candidate["result"], "reference": reference["result"]})
+                    if candidate["recipe"]["language"] == "R":
+                        raw = recompute({**effective_rule, "right_rounded_to_binary32": False}, runs)
+                        row["note"] += (f" · Comparison uses the C++ archive's binary32 storage precision "
+                                        f"(before rounding, max |Δ| {raw['max_abs_error']:.3g}).")
+                comparison = recompute(effective_rule, runs)
                 primary = scenario["native"]["referenceDelta"]
                 value = comparison.get("max_abs_error", comparison.get("value"))
                 row["referenceCheck"] = comparison["status"]

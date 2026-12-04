@@ -98,10 +98,12 @@ def campaign(args):
         ):
             raw = archive_member(path, "dataset.json")
             source["dataset"] = json.loads(raw)
-            runtime = source["run"]["runtime"]
+            run = source["run"]
+            runtime = run["runtime"]
             if (source["sha256"] != expected or source["datasetSha256"] != sha(raw)
-                    or source["run"]["method"] != method):
-                raise ValueError(f"{path}: different source archive, dataset or method")
+                    or run["method"] != method or run["mode"] != "in-n4a"
+                    or run["role"] not in {"binding", "methods"}):
+                raise ValueError(f"{path}: different or invalid source SDK operand")
             reason = None
             if method not in manifest:
                 reason = "method absent from the frozen role manifest"
