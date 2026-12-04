@@ -368,7 +368,7 @@ their individual boundaries and cannot support an end-to-end speed ratio.
 
 ### Named portable AOM workflows
 
-DAG-ML 0.7.0 schedules the named screen/refit and staged chain recipes. The
+DAG-ML 0.7.1 schedules the named screen/refit and staged chain recipes. The
 recipe declares calibration fold identities, strict-linear chain descriptors,
 Ridge and PLS candidate grids, screen quotas, the exact-CV phase and the
 final fit. Methods owns the numerical scoring and refit operations.
@@ -416,8 +416,13 @@ staging the four CPU builds and the binding routes. Use the same evidence
 directory and complete that comparison before restaging WASM for analysis.
 
 After collecting all stages, verify the receipts and build the validation report.
+Point `DAG_RELEASE_CHECKOUT` at the clean DAG release checkout used to build
+the portable AOM and stack runtimes. Use the same tagged revision as the
+nightly workflow.
 
 ```sh
+export N4M_STACK_DAG_CHECKOUT="$DAG_RELEASE_CHECKOUT"
+export N4M_STACK_DAG_REVISION="$(git -C "$DAG_RELEASE_CHECKOUT" rev-parse HEAD)"
 python -m benchmarks.cross_binding.verify_release_evidence "$evidence" \
   --crosswalk "$crosswalk" --revision "$revision"
 python catalog/scripts/report_profile_execution.py \

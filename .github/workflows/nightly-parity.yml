@@ -11,8 +11,8 @@ on:
   workflow_dispatch: {}
 
 env:
-  N4M_STACK_DAG_REVISION: 60e47fdbc7e43c70e4787c4d7cd4e6b8d381f9a2
-  DAG_RELEASE_TAG: v0.7.0
+  N4M_STACK_DAG_REVISION: 220fb3e4fd57b729dd7a565ecd000b2ae78f461b
+  DAG_RELEASE_TAG: v0.7.1
 
 jobs:
   full-registry-sweep:
@@ -32,7 +32,6 @@ jobs:
       N4M_GENERATED_DIR: ${{ github.workspace }}/build/ci-linux-gcc12-release/generated
       LD_LIBRARY_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src
       R_LIBS_USER: /tmp/methods-r-library
-      N4M_STACK_DAG_CHECKOUT: ${{ runner.temp }}/n4m-portable-aom/dag
     steps:
       - uses: actions/checkout@v7.0.0
       - uses: actions/setup-python@v6.3.0
@@ -168,6 +167,7 @@ jobs:
           git clone --depth=1 --branch "$DAG_RELEASE_TAG" \
             https://github.com/GBeurier/dag-ml.git "$hosts/dag"
           test "$(git -C "$hosts/dag" rev-parse HEAD)" = "$N4M_STACK_DAG_REVISION"
+          echo "N4M_STACK_DAG_CHECKOUT=$hosts/dag" >> "$GITHUB_ENV"
           git init "$hosts/sdk"
           git -C "$hosts/sdk" fetch --no-tags --depth=1 \
             https://github.com/GBeurier/nirs4all.git "$AOM_SDK_SHA"
@@ -184,11 +184,11 @@ jobs:
           (
             cd "$hosts/dag"
             cargo build --locked -p dag-ml-cli -p dag-ml-capi
-            cargo build --locked --target wasm32-unknown-unknown -p dag-ml-wasm
+            cargo build --locked --release --target wasm32-unknown-unknown -p dag-ml-wasm
             bindgen_ver=$("$aom_python" -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("Cargo.lock", "rb"))["package"] if p["name"] == "wasm-bindgen"))')
             cargo install --locked --root "$hosts/bindgen" --version "$bindgen_ver" wasm-bindgen-cli
             "$hosts/bindgen/bin/wasm-bindgen" --target nodejs --out-dir "$hosts/dag-node" \
-              target/wasm32-unknown-unknown/debug/dag_ml_wasm.wasm
+              target/wasm32-unknown-unknown/release/dag_ml_wasm.wasm
             cp bindings/js/n4m_controller.mjs "$hosts/dag-node/"
             "$hosts/python/bin/maturin" build --locked --manifest-path crates/dag-ml-py/Cargo.toml \
               --interpreter "$aom_python" --compatibility linux --out "$hosts/wheels"
@@ -412,7 +412,6 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       N4M_R_ENV_NOWARN: "1"
-      N4M_STACK_DAG_CHECKOUT: ${{ runner.temp }}/n4m-dag-release
     steps:
       - uses: actions/checkout@v7.0.0
       - uses: actions/setup-python@v6.3.0
@@ -424,6 +423,7 @@ jobs:
           path: /tmp/qualification-evidence
       - name: Require complete candidate evidence
         run: |
+          export N4M_STACK_DAG_CHECKOUT="$RUNNER_TEMP/n4m-dag-release"
           git clone --depth=1 --branch "$DAG_RELEASE_TAG" \
             https://github.com/GBeurier/dag-ml.git "$N4M_STACK_DAG_CHECKOUT"
           python -m pip install 'numpy==1.26.4' 'scipy==1.11.4' 'scikit-learn==1.4.2' pyyaml

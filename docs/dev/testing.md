@@ -104,22 +104,16 @@ registry-reference run. If a snapshot is missing, the run fails Gate 2 with
 ```bash
 scripts/bump_version.sh --check
 
-nm -D --defined-only build/dev-release/cpp/src/libn4m.so.1.16.0 \
-  | awk '{print $3}' | sort -u \
-  | diff -u cpp/abi/expected_symbols_linux.txt -
+library=build/dev-release/cpp/src/libn4m.so
+scripts/regen_abi_snapshots.sh --check --lib "$library"
 
-readelf -d build/dev-release/cpp/src/libn4m.so.1.16.0 \
+readelf -d "$library" \
   | grep -E 'SONAME|NEEDED|RPATH|RUNPATH'
 ```
 
 The ABI symbol snapshot must match intentionally. If a new `n4m_*`
 symbol is public, update `cpp/abi/expected_symbols_linux.txt` and explain
 the ABI change in `docs/abi/changes_log.md`.
-
-May 2026 audit result: version sync passed, SONAME was `libn4m.so.1`,
-but the Linux symbol diff failed because the current shared library
-exports additional public `n4m_*` symbols not present in
-`cpp/abi/expected_symbols_linux.txt`.
 
 ## Review the documentation locally
 

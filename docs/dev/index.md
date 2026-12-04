@@ -10,6 +10,7 @@ workflow
 build
 readthedocs
 testing
+stack_qualification
 documentation
 hdbscan
 cluster_matching_null
