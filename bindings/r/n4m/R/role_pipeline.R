@@ -186,7 +186,16 @@
 #'   one; \code{predict()} and \code{n4m_estimator_transform()} numeric results
 #'   (class labels for \code{type = "class"}); \code{n4m_role_pipeline_export()}
 #'   a list of \code{list(method_id, n4me, contains_training_rows)};
-#'   \code{n4m_role_pipeline_steps()} a data frame describing each step.
+#'   \code{n4m_role_pipeline_steps()} a data frame describing each step,
+#'   with the native step traits \code{affine} (exact-affine at predict time)
+#'   and \code{column_aligned} (output column j is the spectral position of
+#'   input column j; also \code{TRUE} for a sample filter and \code{FALSE}
+#'   for the terminal step); \code{n4m_role_pipeline_fit_result()} the
+#'   named fit-result entries of one step, as \code{n4m_fit_result()} returns
+#'   them for that step's estimator (for example the spectral coordinates of a
+#'   resampler), or \code{NULL} for a step without state or a method that
+#'   publishes none. Only that step's state is read, in native memory; a step
+#'   whose state embeds training rows is refused.
 #' @name n4m_role_pipeline
 NULL
 
@@ -321,7 +330,21 @@ n4m_role_pipeline_steps <- function(object) {
              state_index = steps$state_index,
              contains_training_rows = steps$contains_training_rows,
              n_features_in = steps$n_features_in, n_features_out = steps$n_features_out,
+             affine = steps$affine, column_aligned = steps$column_aligned,
              stringsAsFactors = FALSE)
+}
+
+#' @rdname n4m_role_pipeline
+#' @param step Index (1-based) of a pipeline step.
+#' @export
+n4m_role_pipeline_fit_result <- function(object, step) {
+  pointer <- .n4m_role_pointer(object)
+  n <- length(object$state$info$steps$method_id)
+  if (!is.numeric(step) || length(step) != 1L || is.na(step) || step != floor(step) ||
+      step < 1L || step > n) {
+    stop("step must be the index of one pipeline step", call. = FALSE)
+  }
+  .Call("r_n4m_role_pipeline_step_fit_result", pointer, as.integer(step) - 1L, PACKAGE = "n4m")
 }
 
 #' @rdname n4m_role_pipeline

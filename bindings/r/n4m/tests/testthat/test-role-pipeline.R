@@ -48,6 +48,27 @@ testthat::test_that("a fitted pipeline matches the chain run by hand", {
   info <- n4m_role_pipeline_steps(fit)
   testthat::expect_identical(info$role, c("transformer", "transformer", "regressor"))
   testthat::expect_identical(info$state_index, 0:2)
+  # Native step traits: SNV keeps column positions, a PLS projection does not.
+  testthat::expect_identical(info$column_aligned, c(TRUE, FALSE, FALSE))
+  testthat::expect_identical(info$affine, c(FALSE, TRUE, TRUE))
+})
+
+testthat::test_that("one step's fit result is read from its state alone", {
+  d <- toy()
+  axis <- seq(1100, by = 25, length.out = ncol(d$X))
+  steps <- list(list(method_id = "preprocessing.resampling.resampler",
+                     params = list(target_wavelengths = c(1110, 1200, 1260))),
+                "models.pls.kernel")
+  fit <- n4m_estimator_fit(n4m_role_pipeline(steps), d$X, d$y, axis = axis)
+  alone <- n4m_estimator_fit(n4m_resampler(target_wavelengths = c(1110, 1200, 1260)),
+                             d$X, axis = axis)
+  testthat::expect_identical(n4m_role_pipeline_fit_result(fit, 1), n4m_fit_result(alone))
+  # The kernel PLS state keeps training rows and is never serialized here.
+  testthat::expect_error(n4m_role_pipeline_fit_result(fit, 2), "keeps training rows")
+  testthat::expect_error(n4m_role_pipeline_fit_result(fit, 3), "index of one pipeline step")
+  snv <- n4m_estimator_fit(n4m_role_pipeline(list("preprocessing.scatter.snv", "models.regularized.ridge")),
+                           d$X, d$y)
+  testthat::expect_null(n4m_role_pipeline_fit_result(snv, 1))
 })
 
 testthat::test_that("targets are never recycled", {

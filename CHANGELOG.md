@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+- R `n4m_role_pipeline_steps()` adds the `affine` and `column_aligned`
+  columns that `n4m_role_pipeline_step_info_v1` reports since ABI 2.24.
+  Existing columns are unchanged. `n4m_role_pipeline_fit_result(object,
+  step)` returns the fit-result entries of one step (for example the fitted
+  spectral coordinates) from that step's state alone, without exporting the
+  other states; a state that embeds training rows is refused.
 - The fit results of `resampler`, `axis_unit_conversion` and
   `splice_correction` publish their spectral coordinates: `fit_axis` and
   `fit_axis_columns` (the fit-axis values the state keeps and their input

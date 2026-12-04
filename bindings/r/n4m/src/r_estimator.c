@@ -534,6 +534,8 @@ SEXP r_n4m_estimator_contains_training_rows(SEXP ptr) {
     return Rf_ScalarLogical(out != 0);
 }
 
+static SEXP r_est_result_list(const n4m_method_result_t* res);
+
 /* Named entries of the last fit's diagnostics (n4m_estimator_fit_result), or
  * NULL when the method keeps none, including after import. */
 SEXP r_n4m_estimator_fit_result(SEXP ptr) {
@@ -543,6 +545,11 @@ SEXP r_n4m_estimator_fit_result(SEXP ptr) {
     st = n4m_estimator_fit_result(r_est_get(ptr), &res);
     if (st == N4M_ERR_UNSUPPORTED) return R_NilValue;
     if (st != N4M_OK) r_est_fail("n4m_estimator_fit_result", st, NULL, NULL, NULL);
+    return r_est_result_list(res);
+}
+
+/* The named entries of a fit result as an R list. */
+static SEXP r_est_result_list(const n4m_method_result_t* res) {
     int32_t count = 0;
     n4m_method_result_entry_count(res, &count);
     SEXP out = PROTECT(Rf_allocVector(VECSXP, count));
@@ -871,8 +878,57 @@ SEXP r_n4m_role_pipeline_export(SEXP ptr, SEXP allow_training_rows) {
     return out;
 }
 
+/* Fit-result entries (n4m_estimator_fit_result) of step `step` (0-based),
+ * rebuilt by the core from that step's N4ME state alone; the bytes stay in
+ * native memory and no other state is serialized. NULL for a step without
+ * state (a sample filter) or a method that publishes none. A state that
+ * embeds training rows is refused, not copied. */
+SEXP r_n4m_role_pipeline_step_fit_result(SEXP ptr, SEXP step) {
+    n4m_role_pipeline_t* p = r_rp_get(ptr);
+    n4m_status_t st = n4m_check_abi_compatibility(N4M_ABI_VERSION_MAJOR, N4M_ABI_VERSION_MINOR);
+    if (st != N4M_OK) r_est_fail("fit diagnostics ABI", st, NULL, NULL, NULL);
+    int32_t n = 0;
+    n4m_role_pipeline_n_steps(p, &n);
+    const int k = Rf_asInteger(step);
+    if (k == NA_INTEGER || k < 0 || k >= n) Rf_error("step %d is outside the %d pipeline steps", k + 1, n);
+    n4m_role_pipeline_step_info_v1_t info;
+    memset(&info, 0, sizeof(info));
+    info.struct_size = sizeof(info);
+    st = n4m_role_pipeline_step_info_v1(p, k, &info);
+    if (st != N4M_OK) r_est_fail("n4m_role_pipeline_step_info_v1", st, NULL, NULL, NULL);
+    if (info.state_index < 0) return R_NilValue;
+    if (info.contains_training_rows != 0)
+        Rf_error("step %d (%s) keeps training rows; its fit result is not read", k + 1, info.method_id);
+    n4m_context_t* ctx = r_est_context();
+    size_t size = 0;
+    st = n4m_role_pipeline_export_state_size(ctx, p, info.state_index, 0u, &size);
+    if (st != N4M_OK) r_est_fail("n4m_role_pipeline_export_state_size", st, ctx, NULL, NULL);
+    unsigned char* bytes = (unsigned char*)R_alloc(size > 0 ? size : 1, 1);
+    size_t written = 0;
+    st = n4m_role_pipeline_export_state_to_buffer(ctx, p, info.state_index, 0u, bytes, size, &written);
+    if (st != N4M_OK) r_est_fail("n4m_role_pipeline_export_state_to_buffer", st, ctx, NULL, NULL);
+    n4m_estimator_t* est = NULL;
+    st = n4m_estimator_import_from_buffer(ctx, bytes, written, &est);
+    if (st != N4M_OK) r_est_fail("n4m_estimator_import_from_buffer", st, ctx, NULL, NULL);
+    const n4m_method_result_t* res = NULL;
+    st = n4m_estimator_fit_result(est, &res);
+    if (st == N4M_ERR_UNSUPPORTED) {
+        n4m_estimator_destroy(est);
+        n4m_context_destroy(ctx);
+        return R_NilValue;
+    }
+    if (st != N4M_OK) r_est_fail("n4m_estimator_fit_result", st, ctx, NULL, est);
+    n4m_context_destroy(ctx);
+    /* The estimator is released by its finalizer, after the copy into R. */
+    PROTECT(r_est_wrap(est));
+    SEXP out = r_est_result_list(res);
+    UNPROTECT(1);
+    return out;
+}
+
 /* list(steps = list(method_id, role, state_index, contains_training_rows,
- * n_features_in, n_features_out), n_features, feature_names, classes). */
+ * n_features_in, n_features_out, affine, column_aligned), n_features,
+ * feature_names, classes). */
 SEXP r_n4m_role_pipeline_info(SEXP ptr) {
     n4m_role_pipeline_t* p = r_rp_get(ptr);
     int32_t n = 0;
@@ -883,6 +939,9 @@ SEXP r_n4m_role_pipeline_info(SEXP ptr) {
     SEXP rows = PROTECT(Rf_allocVector(LGLSXP, n));
     SEXP n_in = PROTECT(Rf_allocVector(REALSXP, n));
     SEXP n_out = PROTECT(Rf_allocVector(REALSXP, n));
+    /* ABI 2.24 step traits; a library with the 2.14 layout leaves them 0. */
+    SEXP affine = PROTECT(Rf_allocVector(LGLSXP, n));
+    SEXP aligned = PROTECT(Rf_allocVector(LGLSXP, n));
     for (int32_t k = 0; k < n; ++k) {
         n4m_role_pipeline_step_info_v1_t info;
         memset(&info, 0, sizeof(info));
@@ -894,13 +953,15 @@ SEXP r_n4m_role_pipeline_info(SEXP ptr) {
         LOGICAL(rows)[k] = info.contains_training_rows != 0;
         REAL(n_in)[k] = (double)info.n_features_in;
         REAL(n_out)[k] = (double)info.n_features_out;
+        LOGICAL(affine)[k] = info.affine != 0;
+        LOGICAL(aligned)[k] = info.column_aligned != 0;
     }
     const char* step_fields[] = {"method_id", "role", "state_index", "contains_training_rows",
-                                 "n_features_in", "n_features_out"};
-    SEXP steps = PROTECT(Rf_allocVector(VECSXP, 6));
-    SEXP step_names = PROTECT(Rf_allocVector(STRSXP, 6));
-    SEXP columns[] = {ids, role, state, rows, n_in, n_out};
-    for (int k = 0; k < 6; ++k) {
+                                 "n_features_in", "n_features_out", "affine", "column_aligned"};
+    SEXP steps = PROTECT(Rf_allocVector(VECSXP, 8));
+    SEXP step_names = PROTECT(Rf_allocVector(STRSXP, 8));
+    SEXP columns[] = {ids, role, state, rows, n_in, n_out, affine, aligned};
+    for (int k = 0; k < 8; ++k) {
         SET_VECTOR_ELT(steps, k, columns[k]);
         SET_STRING_ELT(step_names, k, Rf_mkChar(step_fields[k]));
     }
@@ -932,6 +993,6 @@ SEXP r_n4m_role_pipeline_info(SEXP ptr) {
     SET_VECTOR_ELT(out, 3, classes);
     for (int k = 0; k < 4; ++k) SET_STRING_ELT(out_names, k, Rf_mkChar(fields[k]));
     Rf_setAttrib(out, R_NamesSymbol, out_names);
-    UNPROTECT(12);
+    UNPROTECT(14);
     return out;
 }

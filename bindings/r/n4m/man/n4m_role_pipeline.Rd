@@ -7,6 +7,7 @@
 \alias{n4m_role_pipeline_import}
 \alias{n4m_role_pipeline_steps}
 \alias{n4m_role_pipeline_info}
+\alias{n4m_role_pipeline_fit_result}
 \alias{n4m_role_pipeline_input_affine}
 \alias{n4m_classes.n4m_role_pipeline}
 \alias{print.n4m_role_pipeline}
@@ -31,6 +32,8 @@ n4m_role_pipeline_import(steps, states, feature_names = NULL, class_names = NULL
 n4m_role_pipeline_steps(object)
 
 n4m_role_pipeline_info(object)
+
+n4m_role_pipeline_fit_result(object, step)
 
 \method{n4m_classes}{n4m_role_pipeline}(object)
 
@@ -64,6 +67,8 @@ returned by \code{n4m_role_pipeline_export()}).}
 class id): a non-empty vector, or list of scalars, of unique strings or
 finite numbers with an entry for every class id of the fitted state.}
 
+\item{step}{Index (1-based) of a pipeline step.}
+
 \item{x}{A role pipeline to print.}
 
 \item{...}{Unused.}
@@ -74,7 +79,16 @@ finite numbers with an entry for every class id of the fitted state.}
 one; \code{predict()} and \code{n4m_estimator_transform()} numeric results
 (class labels for \code{type = "class"}); \code{n4m_role_pipeline_export()}
 a list of \code{list(method_id, n4me, contains_training_rows)};
-\code{n4m_role_pipeline_steps()} a data frame describing each step.
+\code{n4m_role_pipeline_steps()} a data frame describing each step,
+with the native step traits \code{affine} (exact-affine at predict time)
+and \code{column_aligned} (output column j is the spectral position of
+input column j; also \code{TRUE} for a sample filter and \code{FALSE}
+for the terminal step).
+\code{n4m_role_pipeline_fit_result()} the named fit-result entries of one
+step, as \code{n4m_fit_result()} returns them for that step's estimator (for
+example the spectral coordinates of a resampler), or \code{NULL} for a step
+without state or a method that publishes none. Only that step's state is
+read, in native memory; a step whose state embeds training rows is refused.
 \code{n4m_role_pipeline_info()} a list with the input width \code{n_features},
 the stored \code{feature_names} (or \code{NULL}), the \code{classes} of a
 classifier pipeline (labels when fitted on labels, integer ids otherwise;
