@@ -78,7 +78,10 @@ def failures_for(
             failures.append(f"{workflow}: missing push run on main or rc/* at {sha}")
             continue
 
-        run = max(candidates, key=lambda row: row["id"])
+        # A release commit can already be qualified on its RC branch while
+        # the same commit is running again on main.
+        completed = [row for row in candidates if row["status"] == "completed"]
+        run = max(completed or candidates, key=lambda row: row["id"])
         if run["status"] != "completed" or run["conclusion"] != "success":
             state = run["conclusion"] or run["status"]
             failures.append(f"{workflow}: {state} ({run['html_url']})")

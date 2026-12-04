@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
 DRIVERS = Path(__file__).parent / "qualification_drivers"
@@ -47,9 +48,11 @@ def run_route(out: Path, name: str, command: list[str], env: dict) -> tuple[dict
         text=True,
         timeout=300,
     )
-    log = out / f"{name}.log"
+    # Keep path components portable while preserving the original test ID in the receipt.
+    filename = quote(name, safe="")
+    log = out / f"{filename}.log"
     log.write_text(result.stdout, encoding="utf-8")
-    stderr = out / f"{name}.stderr.log"
+    stderr = out / f"{filename}.stderr.log"
     stderr.write_text(result.stderr, encoding="utf-8")
     return {
         "command": command,

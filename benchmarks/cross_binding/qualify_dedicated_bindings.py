@@ -640,6 +640,7 @@ def main() -> int:
         **os.environ,
         "N4M_LIB_PATH": str(native),
         "N4M_LIBRARY_PATH": str(native),
+        "PLS4ALL_LIB_PATH": str(native),
         "N4M_DIAGNOSTIC_FIXTURE": str(DIAGNOSTIC_FIXTURE),
         "N4M_COMPOSITE_FIXTURE": str(COMPOSITE_FIXTURE),
         "LD_LIBRARY_PATH": str(native.parent)
@@ -976,9 +977,14 @@ def main() -> int:
         json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )
     print(output)
-    return int(
-        any(row["status"] in {"failure", "incomplete_test_execution", "divergence"} for row in rows)
-    )
+    failures = [
+        row for row in rows
+        if row["status"] in {"failure", "incomplete_test_execution", "divergence"}
+    ]
+    for row in failures:
+        detail = row.get("reason", row["status"])
+        print(f"{row['route']}/{row['method_id']} ({row['test']}): {detail}", file=sys.stderr)
+    return int(bool(failures))
 
 
 if __name__ == "__main__":

@@ -3,12 +3,29 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 from xml.etree import ElementTree
 
 import pytest
 
 from benchmarks.cross_binding import qualify_dedicated_bindings as dedicated
-from benchmarks.cross_binding.qualify_binding_roles import artifact
+from benchmarks.cross_binding.qualify_binding_roles import (
+    artifact,
+    run_route,
+    verify_artifact,
+)
+
+
+def test_qualification_logs_use_portable_filenames(tmp_path):
+    command = [sys.executable, "-c", "print('witness')"]
+    receipt, stdout = run_route(tmp_path, "rust_linked_hdbscan::native_witness", command, os.environ)
+
+    assert receipt["command"] == command
+    assert stdout.strip() == "witness"
+    for kind in ("log", "stderr"):
+        path = verify_artifact(tmp_path, receipt[kind])
+        assert path.name.startswith("rust_linked_hdbscan%3A%3Anative_witness.")
 
 
 @pytest.mark.parametrize(
