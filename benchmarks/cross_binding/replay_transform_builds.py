@@ -28,6 +28,7 @@ def plan(args, baseline_sha):
         raise ValueError("No archived Python preprocessing recipes selected")
     records = read_archives([path for _, _, path in members], args.core_sdk, args.node)
     observations = []
+    tested_nodes = {}
     for (method, item, path), record in zip(members, records, strict=True):
         run = record["run"]
         runtime = run["runtime"]
@@ -39,15 +40,19 @@ def plan(args, baseline_sha):
             raw = archive.read("dataset.json")
         if sha256(raw).hexdigest() != record["datasetSha256"]:
             raise ValueError(f"{path}: dataset bytes differ from the Core manifest")
+        tested, _ = record["recipe"]["pipeline"]
+        node = tested["id"]
+        if tested_nodes.setdefault(method, node) != node:
+            raise ValueError(f"{method}/{item['id']}: different tested node within the method's archive cohort")
         observations.append({"scenario": run["scenario"], "inputs": json.loads(raw), "recipe": record["recipe"]})
-    return members, records, observations
+    return members, records, observations, tested_nodes
 
 
 def replay(args):
     builds = {}
     for key, preset in PRESETS.items():
         builds[preset] = {**identify_build(args.build_root, key, preset, args.revision), "preset": preset}
-    members, records, inputs = plan(args, builds[PORTABLE]["metadata"]["library_sha256"])
+    members, records, inputs, tested_nodes = plan(args, builds[PORTABLE]["metadata"]["library_sha256"])
     args.out.mkdir(parents=True, exist_ok=False)
     with TemporaryDirectory(prefix="workers-", dir=args.out) as folder:
         results = {preset: run_worker(Path(folder), preset, build, inputs, args, record_case_errors=True)
@@ -103,7 +108,8 @@ def replay(args):
         if runs:
             by_method[method].append({"id": label, "inputs": design["inputs"], "runs": runs, "comparisons": comparisons})
     for method, cases in by_method.items():
-        collect({"method_id": method, "cases": cases}, "transform", args.out / method, args.core_sdk, args.node)
+        collect({"method_id": method, "cases": cases}, tested_nodes[method], args.out / method,
+                args.core_sdk, args.node)
     summary = {"selected_cases": len(members), "compared_cases": sum(len(cases) for cases in by_method.values()),
                "methods": len(by_method), "builds": dict(counts), "failures": failures}
     write_json(args.out / "summary.json", summary)

@@ -1004,7 +1004,9 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
                 raise ValueError(f"{method}/{case['id']}: invalid spectral build receipt path")
             hosts = json.loads((stage / relative).read_bytes())
             rows, links = spectral_build_rows(stage, method, case, hosts, sdk, node)
-            if scenario["variants"] != rows or case["variantArchives"] != links:
+            indexed = [(row, link) for row, link in zip(scenario["variants"], case["variantArchives"], strict=True)
+                       if row.get("implementationType") == "build"]
+            if indexed != list(zip(rows, links, strict=True)):
                 raise ValueError(f"{method}/{case['id']}: CPU build rows differ from their archives")
         if "matchedReceipt" in case:
             verify_staged_matched(stage, method, case, scenario, sdk, node)
@@ -1372,7 +1374,8 @@ def stage_spectral_builds(stage, catalog, roots, sdk, node):
             attached, _ = matching_hosts(method, {archive_id}, hosts)
             if not attached:
                 continue
-            if item.get("variantArchives"):
+            scenario = scenarios[item["id"]]
+            if any(row.get("implementationType") == "build" for row in scenario["variants"]):
                 raise ValueError(f"{method}/{item['id']}: spectral build rows already exist")
             folder = native.parent.relative_to(stage)
             receipts = []
@@ -1392,8 +1395,9 @@ def stage_spectral_builds(stage, catalog, roots, sdk, node):
             rows, links = spectral_build_rows(stage, method, item, receipts, sdk, node)
             relative = (folder / "spectral-builds.json").as_posix()
             write_json(stage / relative, receipts)
-            scenarios[item["id"]]["variants"] = rows
-            item.update(variantArchives=links, spectralBuildReceipt=relative)
+            scenario["variants"].extend(rows)
+            item.setdefault("variantArchives", []).extend(links)
+            item["spectralBuildReceipt"] = relative
             remaining.discard(archive_id)
             count += len(rows)
     if remaining:
