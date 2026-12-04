@@ -1,6 +1,7 @@
 """Check recipe identity and the state-free SDK archive inventory."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.stage_spectral_sdk_preview import (
     verify_prediction_pair,
     verify_prediction_variants,
+    verify_preview_results,
 )
 
 
@@ -65,6 +67,27 @@ def test_diagnostic_fields_reject_lossy_discrete_values():
     output["fields"]["labels"]["values"] = [2**63]
     with pytest.raises(ValueError, match="exact JSON integers"):
         diagnostic_fields(output)
+
+
+def test_staged_stack_claim_must_match_archived_score_and_delta(tmp_path, monkeypatch):
+    case = {"id": "single", "kind": "stack", "comparison": {"status": "pass", "value": 0.0}}
+    native = {"score": {"value": 0.125}, "referenceDelta": {"value": 0.0}, "referenceCheck": "pass"}
+    verified = {"id": case["id"], "status": "pass", "native": native, "reference": {}}
+    scenario = deepcopy(verified)
+    scenario["native"]["milliseconds"] = 1.0
+    catalog = {"stack": {"cases": [case], "scenarios": [scenario]}}
+    (tmp_path / "stack").mkdir()
+    receipt = tmp_path / "stack" / "comparison-index.json"
+    receipt.write_text(json.dumps({"cases": [{"id": case["id"]}]}))
+    monkeypatch.setattr("benchmarks.cross_binding.stage_spectral_sdk_preview.stack_pair",
+                        lambda *_: (verified, deepcopy(case)))
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        verify_preview_results(tmp_path, catalog, tmp_path, "node", executor)
+        for field in ("score", "referenceDelta"):
+            scenario["native"][field]["value"] = 42.0
+            with pytest.raises(ValueError, match="measurements differ from their archives"):
+                verify_preview_results(tmp_path, catalog, tmp_path, "node", executor)
+            scenario["native"][field] = deepcopy(native[field])
 
 
 def test_staged_variant_verdict_and_link_are_replayed_from_core_results(tmp_path, monkeypatch):

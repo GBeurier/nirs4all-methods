@@ -91,6 +91,7 @@ jobs:
         run: |
           cmake --preset ci-linux-gcc12-release -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$GITHUB_SHA"
           cmake --build --preset ci-linux-gcc12-release --parallel
+          cmake --build --preset ci-linux-gcc12-release --target n4m_qualify_stack_role_fit --parallel
       - name: Install locked references and Python binding
         env:
           SPECTRAL_PYTHON: ${{ steps.spectral-python.outputs.python-path }}

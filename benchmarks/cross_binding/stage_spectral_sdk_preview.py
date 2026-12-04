@@ -970,8 +970,13 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         if receipt is None:
             raise ValueError(f"{method}/{case['id']}: missing original comparison receipt")
         if case.get("kind") == "stack":
-            _, verified_case = stack_pair(stage / method, method, receipt, sdk, node)
-            if any(case[key] != value for key, value in verified_case.items()):
+            verified_scenario, verified_case = stack_pair(stage / method, method, receipt, sdk, node)
+            scenario_matches = all(
+                ({key: value for key, value in scenario[field].items() if key not in TIMING_FIELDS}
+                 if field in {"native", "reference"} else scenario[field]) == expected
+                for field, expected in verified_scenario.items()
+            )
+            if not scenario_matches or any(case[key] != value for key, value in verified_case.items()):
                 raise ValueError(f"{method}/{case['id']}: stack measurements differ from their archives")
             return
         if case.get("kind") != "diagnostics":
