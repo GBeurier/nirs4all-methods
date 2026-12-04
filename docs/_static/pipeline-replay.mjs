@@ -694,9 +694,77 @@ async function startResultTable(entry, kind) {
   await load();
 }
 
+function browseMethods(catalog) {
+  const browser = document.querySelector("#pipeline-browser");
+  if (!browser) return;
+  const entries = Object.entries(catalog).filter(([, entry]) => entry.cases.length > 0);
+  const select = document.createElement("select");
+  select.setAttribute("aria-label", "Method");
+  const label = document.createElement("label");
+  label.append("Method ", select);
+  select.replaceChildren(new Option("Select a method", ""),
+    ...entries.map(([id, entry]) => new Option(`${entry.name} · ${id}`, id)));
+  select.value = method ?? "";
+  select.addEventListener("change", () => {
+    const params = new URLSearchParams(location.search);
+    if (select.value) params.set("method", select.value);
+    else params.delete("method");
+    params.delete("scenario");
+    location.search = params.toString();
+  });
+  const summary = document.createElement("span");
+  summary.textContent = `${entries.length} methods · ${entries.reduce((n, [, entry]) => n + entry.cases.length, 0).toLocaleString("en")} archived comparisons`;
+  browser.replaceChildren(label, summary);
+}
+
+function showRunOverview(entry) {
+  const overview = document.querySelector("#pipeline-run-overview");
+  const ui = window.Nirs4allUIBrowser;
+  if (!overview || !ui.mountPipelineRunOverview || !entry?.scenarios?.length) return;
+  const runs = ui.projectPipelineRuns(entry.cases, entry.scenarios, entry.category === "nonreplayable_reference");
+  if (!runs.length) return;
+  const cases = new Map(entry.cases.map(item => [item.id, item]));
+  let selected, details, status, runtime, request = 0;
+  const props = () => ({ runs, selected, details, status, onSelect: inspect });
+  const mounted = ui.mountPipelineRunOverview(overview, props());
+
+  async function inspect(run) {
+    const active = ++request;
+    selected = run.archive;
+    details = undefined;
+    status = "Loading the archived recipe…";
+    mounted.update(props());
+    try {
+      const [{ openN4aContainer }, evidence] = await (runtime ??= Promise.all([
+        import(new URL("runtime/core/src/index.js", root)),
+        import(new URL("pipeline_archive_evidence.mjs", root)),
+      ]));
+      const baselinePath = cases.get(run.scenario).native;
+      const read = async path => evidence.readEvidence(openN4aContainer, await (await fetchFile(path)).arrayBuffer());
+      const current = await read(run.archive);
+      const baseline = baselinePath === run.archive ? current : await read(baselinePath);
+      evidence.requireEvidence(current.run.method === method && baseline.run.method === method
+        && current.datasetSha256 === baseline.datasetSha256, "The selected archive belongs to another method or dataset.");
+      if (active !== request) return;
+      const hostRuntime = current.run.runtime;
+      const scope = hostRuntime.comparison_scope ?? hostRuntime.scope;
+      details = { archive: run.archive, href: new URL(run.archive, root).href,
+        runtime: [current.recipe.language, hostRuntime.sdk, hostRuntime.sdk_version, hostRuntime.entrypoint,
+          scope].filter(Boolean).join(" · "),
+        recipe: current.recipe };
+      status = undefined;
+    } catch (error) {
+      if (active === request) status = `Cannot read this pipeline run. ${error.message}`;
+    }
+    if (active === request) mounted.update(props());
+  }
+}
+
 try {
   const catalog = await (await fetchFile("index.json")).json();
   const entry = Object.hasOwn(catalog, method) && catalog[method];
+  browseMethods(catalog);
+  showRunOverview(entry);
   const heading = document.querySelector("#pipeline-method");
   heading.textContent = entry?.name ?? method ?? "";
   if (entry?.documentation) {
@@ -743,7 +811,8 @@ try {
     await startResultTable(entry, entry.cases[0].kind);
   }
   else if (entry?.cases?.length) await start(entry);
-  else feedback.textContent = "No executable SDK comparison is available for this method.";
+  else feedback.textContent = method ? "No recorded SDK comparison is available for this method."
+    : "Select a method to inspect its archived runs.";
 } catch (error) {
   feedback.hidden = false;
   feedback.textContent = `Cannot load comparison runs. ${error.message}`;
