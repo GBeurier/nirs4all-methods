@@ -38,7 +38,12 @@ That validation table uses the original inner solve at 30 iterations and reports
 
 ## Reproduction
 
-Download the source archive above and make GNU Octave 10.3.0 available on `PATH`. In a Python 3.14 environment, install [`parity/environments/spectral-live-python.lock`](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/environments/spectral-live-python.lock) and `mpmath==1.3.0`. Build the portable preset with `cmake --preset dev-release` followed by `cmake --build --preset dev-release`. Run the following commands at the repository root.
+Download the source archive above and make GNU Octave 10.3.0 available on `PATH`. On Linux, use a Python 3.14 environment with [`parity/environments/spectral-live-python.lock`](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/environments/spectral-live-python.lock) and `mpmath==1.3.0`. Run the following commands at the repository root to build the required native probe.
+
+```bash
+cmake --preset dev-release -DN4M_BUILD_BENCH=ON
+cmake --build --preset dev-release --target n4m_spectral_estimator_probe
+```
 
 ```bash
 export N4M_BEADS_TOOLBOX=/path/to/BEADS_toolbox.zip

@@ -993,6 +993,8 @@ def verify_wasm_replay_runtime(stage, catalog, sdk, node, executor):
         return
     assets = {
         "coreSdkModuleSha256": "core/src/index.js",
+        "coreWasmModuleSha256": "core/native/nirs4all_core_wasm_native.js",
+        "coreWasmSha256": "core/native/nirs4all_core_wasm_native_bg.wasm",
         "methodsModuleSha256": "methods/index.js",
         "methodsWasmSha256": "methods/n4m.wasm",
     }

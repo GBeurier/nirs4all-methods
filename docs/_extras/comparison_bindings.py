@@ -147,8 +147,7 @@ def add_named_workflow_scenarios(method, cases):
                          "The original C++ workflow was checked against independent fold-local calculations.",
             "native": {"name": "n4m", "language": "C++", "version": case["version"],
                        "status": "measured", "symbol": method["id"], "referenceCheck": "pass",
-                       "executionRoute": "native_c_abi",
-                       "note": f"DAG revision {case['dag_revision'][:12]} · Independent prediction control max difference "
+                       "note": f"C++ workflow through DAG {case['dag_revision'][:12]} and Methods · Independent prediction control max difference "
                                f"{controls['heldout_prediction_max_abs']:.3g}"},
             "variants": variants,
         })

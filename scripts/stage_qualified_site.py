@@ -32,7 +32,8 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
     if set(entries) != methods:
         raise ValueError(f"SDK evidence inventory differs from the release catalog: {sorted(set(entries) ^ methods)}")
     runtimes = {}
-    for name in ("core/src/index.js", "core/native/nirs4all_core_wasm_native_bg.wasm",
+    for name in ("core/src/index.js", "core/native/nirs4all_core_wasm_native.js",
+                 "core/native/nirs4all_core_wasm_native_bg.wasm",
                  "methods/index.js", "methods/n4m.wasm", "yaml/index.js"):
         asset = root / "runtime" / name
         if not asset.is_file():

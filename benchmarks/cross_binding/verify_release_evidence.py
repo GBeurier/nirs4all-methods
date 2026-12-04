@@ -61,6 +61,9 @@ from benchmarks.cross_binding.qualify_portable_aom import (
     ARTIFACT as PORTABLE_AOM_ARTIFACT,
 )
 from benchmarks.cross_binding.qualify_portable_aom import (
+    METHODS as PORTABLE_AOM_METHODS,
+)
+from benchmarks.cross_binding.qualify_portable_aom import (
     verify_report as verify_portable_aom,
 )
 from benchmarks.cross_binding.qualify_predict import (
@@ -798,6 +801,8 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
             portable_aom_check = verify_portable_aom(path, revision, scoped_portable)
         except (OSError, KeyError, TypeError, ValueError, IndexError) as error:
             errors.append(f"{PORTABLE_AOM_ARTIFACT}: {error}")
+    elif set(PORTABLE_AOM_METHODS) & catalog:
+        errors.append(f"missing receipt {PORTABLE_AOM_ARTIFACT}")
 
     missing = sorted(catalog - qualified)
     return {

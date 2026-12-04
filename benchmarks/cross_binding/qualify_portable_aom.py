@@ -18,7 +18,7 @@ METHODS = (
     "aom_pop.aom_chain_screen_refit",
     "aom_pop.aom_staged_chain_campaign",
 )
-ARTIFACT = "named-portable-aom-v1.json"
+ARTIFACT = "portable-aom/named-portable-aom-v1.json"
 PROFILES = ((39, 12, "cv"), (39, 12, "gcv_proxy"), (24, 35, "cv"))
 SCOPES = tuple(product(METHODS, PROFILES))
 ABI_ROUTES = {
@@ -622,14 +622,38 @@ def qualify(
 def verify_report(path: Path, revision: str, native_sha256: str) -> dict:
     """Recheck the normalized report against the qualified native build and raw observations."""
     report = read_json(path)
-    native = report["provenance"]["methods_shared"]
+    provenance = report["provenance"]
+    native = provenance["methods_shared"]
     require(
         report["schema_version"] == 1 and report["profile_id"] == "named-portable-aom-v1"
         and report["status"] == "pass" and report["methods_revision"] == native["revision"] == revision
-        and native["sha256"] == native_sha256 and re.fullmatch(r"[a-f0-9]{40}", report["dag_revision"])
+        and native["sha256"] == native_sha256
+        and report["dag_revision"] == provenance["dag_native_code_revision"]
+        and re.fullmatch(r"[a-f0-9]{40}", report["dag_revision"])
         and report["absolute_tolerance"] == CORE_TOLERANCE,
         "Portable workflow report does not match the qualified Methods build",
     )
+    def raw_rows(name, receipt):
+        source = path.parent / name
+        require(sha256(source) == receipt["sha256"], f"Changed workflow observations in {name}")
+        return read_json(source)
+
+    def indexed_observations(name, route):
+        rows = raw_rows(name, provenance["observations"][name])
+        return by_scope(rows, report_key if route in ABI_ROUTES else fixture_key, route)
+
+    references = indexed_observations("reference.json", "reference")
+    raw_routes = {route: indexed_observations(name, route) for route, name in {
+        **ABI_ROUTES, "python": "fixture.json",
+    }.items()}
+    for mode in RUST_RUNS:
+        route = f"rust_{mode}"
+        binary = report["rust_provenance"]["rust"][mode]
+        entries = raw_rows(f"rust-{mode}.json", binary["observations"])
+        raw_routes[route] = by_scope(
+            entries, lambda row: (row["method"], (*row["shape"], row["screening"])), route,
+        )
+
     expected = {(method, scenario_id(profile)) for method, profile in SCOPES}
     controls = {(row["method"], row["scenario"]): row for row in report["reference_cases"]}
     require(controls.keys() == expected and len(controls) == len(report["reference_cases"]),
@@ -641,8 +665,16 @@ def verify_report(path: Path, revision: str, native_sha256: str) -> dict:
         key = (row["method"], row["scenario"])
         cell = (*key, row["route"])
         control = controls[key]
+        scope = (row["method"], (*row["shape"], row["screening"]))
+        reference = references[scope]
+        raw = raw_routes[row["route"]][scope]
         require(
             cell not in seen and row["status"] == "pass" and row["heldout_rows"] == control["heldout_rows"]
+            and key[1] == scenario_id(scope[1])
+            and all(row[name] == value == control[name] for name, value in scope_metadata(scope, reference).items())
+            and all(control[name] == value for name, value in
+                    observed_output(reference["outcome"], reference["predictions"]).items())
+            and observed_output(raw.get("outcome", raw), raw["predictions"]) == row["observed"]
             and len(row["observed"]["predictions"]) == control["heldout_rows"]
             and compare(row["observed"], control) == row["comparison"],
             f"Invalid portable workflow result {cell}",
@@ -651,6 +683,29 @@ def verify_report(path: Path, revision: str, native_sha256: str) -> dict:
         seen.add(cell)
     require(seen == {(*key, route) for key in expected for route in ROUTES}
             and len(seen) == report["cell_count"], "Incomplete portable workflow binding coverage")
+    sdk = indexed_observations("sdk-fixture.json", "sdk-fixture")
+    sdk_seen = set()
+    for row in report["sdk_rows"]:
+        scope = (row["method"], (*row["shape"], row["screening"]))
+        source = sdk[scope]
+        case = (row["method"], scenario_id(scope[1]))
+        archive = path.parent / "sdk-archives" / case[0] / case[1]
+        require(
+            case not in sdk_seen and row["scenario"] == case[1]
+            and row["route"] == "python_sdk" and row["status"] == "pass"
+            and row["runtime"]["library_revision"] == revision
+            and row["runtime"]["native_library_sha256"] == native_sha256
+            and row["runtime"]["dag_binding_sha256"] == provenance["dag"]["python_extension"]["sha256"]
+            and compare(row["observed"], row["sdk_control"]) == row["comparison"]
+            and compare(row["sdk_control"], observed_output(source["outcome"], source["predictions"]))
+                == row["sdk_control_comparison"]
+            and sha256(archive / "python-binding.n4a") == row["binding_archive_sha256"]
+            and sha256(archive / "python-reference.n4a") == row["reference_archive_sha256"],
+            f"Invalid or changed SDK workflow result {case}",
+        )
+        sdk_seen.add(case)
+    require(sdk_seen == expected and report["total_observation_count"] == len(seen) + len(sdk_seen),
+            "Incomplete portable workflow SDK coverage")
     return {"sha256": sha256(path), "cell_count": len(seen), "dag_revision": report["dag_revision"]}
 
 

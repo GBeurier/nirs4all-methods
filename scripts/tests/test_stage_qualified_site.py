@@ -7,7 +7,8 @@ from scripts.stage_qualified_site import sdk_site_receipt
 
 @pytest.fixture
 def replay_assets(tmp_path):
-    for runtime in ("core/src/index.js", "core/native/nirs4all_core_wasm_native_bg.wasm",
+    for runtime in ("core/src/index.js", "core/native/nirs4all_core_wasm_native.js",
+                    "core/native/nirs4all_core_wasm_native_bg.wasm",
                     "methods/index.js", "methods/n4m.wasm", "yaml/index.js"):
         path = tmp_path / "runtime" / runtime
         path.parent.mkdir(parents=True, exist_ok=True)
