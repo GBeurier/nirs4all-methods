@@ -1078,8 +1078,17 @@ def stage_replay_timings(stage, catalog, source, sdk, node, executor):
     """Attach replay timings only to the exact Core-verified source observations."""
     receipt = json.loads(source.read_bytes())
     machine = receipt.get("machine")
-    if receipt.get("schema_version") != 1 or not isinstance(machine, str) or not machine.strip():
+    platform = receipt.get("platform")
+    affinity = receipt.get("cpu_affinity")
+    if (receipt.get("schema_version") != 1
+            or any(not isinstance(value, str) or not value.strip() for value in (machine, platform))
+            or receipt.get("threads") != 1 or receipt.get("warmup_runs") != 1
+            or not isinstance(affinity, list) or not affinity
+            or any(type(cpu) is not int or cpu < 0 for cpu in affinity)
+            or len(set(affinity)) != len(affinity)):
         raise ValueError(f"{source}: invalid local timing receipt")
+    hardware = {"source": "local", "cpu": machine, "os": platform, "logicalCpus": len(affinity),
+                "threadsPerCell": receipt["threads"], "concurrentCells": 1}
     records = {record["archive"]: record for record in receipt["records"]}
     if not records or len(records) != len(receipt["records"]):
         raise ValueError(f"{source}: missing or duplicate timing records")
@@ -1125,7 +1134,7 @@ def stage_replay_timings(stage, catalog, source, sdk, node, executor):
     for scenario, role, elapsed, samples, scope in executor.map(verify, jobs):
         scenario[role].update(milliseconds=elapsed, timingScope=scope, statistic="median",
                               samples=samples, timingComparable=False)
-        scenario["hardware"] = {"source": "local", "cpu": machine}
+        scenario["hardware"] = hardware
 
 
 def main():
