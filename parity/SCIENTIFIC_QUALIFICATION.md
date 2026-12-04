@@ -414,9 +414,10 @@ the audit requires an archive-backed SDK pipeline for every route below:
   used that build, such as the optional mixed-effects and fANOVA backends;
 - every binding route: Python, R, JavaScript/WASM, Octave and linked and
   dynamic Rust. A primary SDK run hosted in that language and a matched
-  check against the portable pipeline are separate axes, and the status
-  names the axis that covered the route. Native verification is reported
-  beside it and never waives the route;
+  check against the portable pipeline are separate axes. If the primary
+  run uses a different build, coverage requires a direct comparison with
+  the baseline before counting a binding. Native verification is reported
+  alongside the two SDK axes;
 - every accelerated CPU build identified by a native receipt digest;
 - each third-party package among the native comparators, keyed by the R
   package of `pkg::fn`, the Python import root or a single package name.

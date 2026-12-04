@@ -174,7 +174,8 @@ def test_wasm_hosted_scope_needs_a_matched_portable_build(evidence):
     matrix = matrix_for(evidence)
     (scope,) = matrix["methods"][METHOD]["scopes"]
     assert scope["portable"]["status"] == "unidentified_build"
-    assert scope["bindings"]["js_wasm"]["status"] == "covered_by_both"
+    assert scope["bindings"]["js_wasm"]["primary_sdk_run"]["status"] == "covered"
+    assert scope["bindings"]["js_wasm"]["status"] == "missing_direct_baseline_comparison"
     write_archive(sdk / "m/tall/python-dev-release.n4a", "variant",
                   {**SDK, "native_library_sha256": PORTABLE_SHA, "build_profile": "dev-release"})
 
@@ -186,8 +187,10 @@ def test_wasm_hosted_scope_needs_a_matched_portable_build(evidence):
     matrix = matrix_for(evidence)
     (scope,) = matrix["methods"][METHOD]["scopes"]
     assert scope["portable"]["axis"] == "matched build check"
+    assert scope["bindings"]["js_wasm"]["status"] == "covered_by_both"
     assert scope["bindings"]["python"]["status"] == "missing"
-    assert matrix["summary"]["gaps"] == {"binding": 1}
+    assert scope["bindings"]["rust_dynamic"]["status"] == "missing_direct_baseline_comparison"
+    assert matrix["summary"]["gaps"] == {"binding": 5}
     assert "dev-release" not in scope["compute"]
     catalog[METHOD]["binding_checks"].append({"route": "matlab", "status": "pass", "verified": True})
     assert "outside the audited set" in " ".join(matrix_for(evidence)["errors"])
@@ -263,7 +266,7 @@ def test_archive_integrity_and_dataset_identity(evidence):
     (scope,) = matrix_for(evidence)["methods"][METHOD]["scopes"]
     assert scope["reference"]["status"] == "dataset_mismatch"
     path = sdk / "m/tall/python-third-party.n4a"
-    with zipfile.ZipFile(path, "a") as archive:
+    with zipfile.ZipFile(path, "a") as archive, pytest.warns(UserWarning, match="Duplicate name"):
         archive.writestr("result.json", b'{"tampered": true}')
     assert any("result.json differs from its manifest" in error for error in matrix_for(evidence)["errors"])
 

@@ -429,9 +429,18 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
                              "primary_status": scope["portable"]["status"]}
     compute.pop(baseline, None)
     for cell in bindings.values():
-        # The two axes answer different questions and are never merged into one label.
-        primary_ok = (cell["primary_sdk_run"] or {}).get("status") == "covered"
-        matched_ok = (cell["matched_binding_check"] or {}).get("status") == "covered"
+        primary_check = cell["primary_sdk_run"] or {}
+        matched_check = cell["matched_binding_check"] or {}
+        primary_ok = primary_check.get("status") == "covered"
+        matched_ok = matched_check.get("status") == "covered"
+        baseline_check = scope["portable"]
+        if (primary_ok or matched_ok) and (
+            baseline_check["status"] != "covered"
+            or (not primary_ok and baseline_check["axis"] == "matched build check"
+                and matched_check["archive"] != baseline_check["archive"])
+        ):
+            cell["status"] = "missing_direct_baseline_comparison"
+            continue
         cell["status"] = {(True, True): "covered_by_both", (True, False): "covered_by_primary_sdk_run",
                           (False, True): "covered_by_matched_check"}.get((primary_ok, matched_ok), "missing")
     scope["bindings"] = bindings
@@ -487,7 +496,7 @@ def _scope_gaps(scope: dict) -> list[dict]:
     if scope["reference"]["required"] and scope["reference"]["status"] != "covered":
         add("reference", "paired SDK external reference", scope["reference"])
     for route, cell in scope["bindings"].items():
-        if cell["status"] == "missing":
+        if cell["status"] in {"missing", "missing_direct_baseline_comparison"}:
             add("binding", route, cell)
     for build, cell in scope["compute"].items():
         if not cell["status"].endswith("_not_required") and cell["status"] != "covered":
