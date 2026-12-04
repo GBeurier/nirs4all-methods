@@ -3,6 +3,7 @@
 
 import copy
 import hashlib
+from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
@@ -65,7 +66,23 @@ def _sdk_predictions(method, scenario, inputs, recipe, build):
     return sdk_predictions(scenario, inputs, recipe, model_factory=model_factory, record_refit_inputs=True)
 
 
-def run_prediction(method, archive, inputs, build, sdk_runtime):
+def _replay_source(archive, inputs, sdk_runtime):
+    run = archive["run"]
+    fields = ("sdk", "sdk_version", "sdk_git_commit", "sdk_source_dirty", "python", "numpy")
+    recorded = run["runtime"]
+    if any(recorded.get(key) != sdk_runtime.get(key) for key in fields):
+        raise ValueError(f"{run['scenario']}: source replay requires the recorded SDK")
+    for key, package in (("scikit_learn", "scikit-learn"), ("scipy", "scipy")):
+        if key in recorded and recorded[key] != version(package):
+            raise ValueError(f"{run['scenario']}: source replay requires {package} {recorded[key]}")
+    fresh = sdk_predictions(run["scenario"], inputs, archive["recipe"], record_refit_inputs=True)
+    if any(fresh[key] != archive["result"][key] for key in ("outputs", "metrics")):
+        raise ValueError(f"{run['scenario']}: source replay did not reproduce the archived results")
+    return fresh
+
+
+
+def run_prediction(method, archive, reference, inputs, build, sdk_runtime):
     """Replay the recorded SDK graph with C++ as its learner and attest the actual refit inputs."""
     recipe = copy.deepcopy(archive["recipe"])
     runtime = archive["run"]["runtime"]
@@ -73,14 +90,24 @@ def run_prediction(method, archive, inputs, build, sdk_runtime):
     metadata = build["metadata"]
     result = _sdk_predictions(method, scenario, inputs, recipe, build)
     inputs_observed = result["effective_input_sha256"]
-    if inputs_observed != runtime.get("effective_input_sha256"):
+    source_inputs = runtime.get("effective_input_sha256")
+    proof = {}
+    if source_inputs is None:
+        source_replay = _replay_source(archive, inputs, sdk_runtime)
+        reference_replay = _replay_source(reference, inputs, sdk_runtime)
+        source_inputs = source_replay["effective_input_sha256"]
+        if reference_replay["effective_input_sha256"] != source_inputs:
+            raise ValueError(f"{method}/{scenario}: the source replays used different effective inputs")
+        proof["input_replay"] = {"sourceArchiveSha256": archive["sha256"],
+                                 "referenceArchiveSha256": reference["sha256"]}
+    if inputs_observed != source_inputs:
         raise ValueError(f"{method}/{scenario}: C++ prediction used different effective inputs")
     weights = {}
     if recipe.get("fit_influence"):
-        expected_weights, proof = archived_refit_sample_weight(archive, inputs)
+        expected_weights, weight_proof = archived_refit_sample_weight(archive, inputs)
         if expected_weights != result.get("effective_refit_sample_weight"):
             raise ValueError(f"{method}/{scenario}: C++ received different calibration weights")
-        weights["sample_weight_sha256"] = proof["sample_weight_sha256"]
+        weights["sample_weight_sha256"] = weight_proof["sample_weight_sha256"]
 
     learner = recipe["pipeline"][-1]
     learner.update(operator=CPP_PREDICTION_OPERATOR, method=method, library_version=metadata["library_version"])
@@ -92,7 +119,7 @@ def run_prediction(method, archive, inputs, build, sdk_runtime):
                     "symbol": "n4m_estimator_fit + n4m_estimator_predict",
                     "build_profile": "dev-release", "native_library_sha256": metadata["library_sha256"],
                     "source_archive_sha256": archive["sha256"], "dataset_sha256": archive["datasetSha256"],
-                    "effective_input_sha256": inputs_observed, **weights},
+                    "effective_input_sha256": inputs_observed, **weights, **proof},
     }
 
 

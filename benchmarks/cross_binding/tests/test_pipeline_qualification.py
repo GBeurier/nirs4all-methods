@@ -430,6 +430,12 @@ def test_cpp_prediction_pipeline_requires_attested_refit_inputs():
     with pytest.raises(ValueError, match="different effective inputs"):
         _verify_cpp(method, case, binding, cpp, "a", receipt, False)
 
+    cpp["run"]["runtime"]["effective_input_sha256"] = runtime.pop("effective_input_sha256")
+    with pytest.raises(ValueError, match="different effective inputs"):
+        _verify_cpp(method, case, binding, cpp, "a", receipt, False)
+    cpp["run"]["runtime"]["input_replay"] = {"sourceArchiveSha256": receipt["sourceArchiveSha256"]}
+    assert _verify_cpp(method, case, binding, cpp, "a", receipt, False)["executionRoute"] == "native_c_abi"
+
 
 
 def test_standalone_cpp_pipeline_reference_requires_a_cpp_operator():

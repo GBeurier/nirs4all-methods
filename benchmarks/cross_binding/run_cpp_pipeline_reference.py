@@ -149,7 +149,9 @@ def _eligible(case, archive, revision):
                 and pipeline[-1].get("operator", "").startswith("n4m.roles.")
                 and not pipeline[-1].get("qualification_route")
                 and archive["recipe"].get("compute_dtype") == "float64"
-                and bool(source.get("effective_input_sha256")))
+                and (bool(source.get("effective_input_sha256")) or (
+                    bool(source.get("sdk_git_commit")) and bool(case.get("variantArchives"))
+                    and "fit_influence" not in archive["recipe"])))
     return (len(pipeline) == 2 and pipeline[0].get("id") == "transform"
             and pipeline[0].get("operator", "").startswith("n4m.roles.")
             and "controller" not in pipeline[0]
@@ -162,7 +164,7 @@ def _measure_case(method, case, primary, reference, inputs, build, sdk_runtime):
     runtime = primary["run"]["runtime"]
     if runtime.get("native_library_sha256") != build["metadata"]["library_sha256"]:
         raise ValueError(f"{method}/{case['id']}: SDK and C++ runs use different library builds")
-    cpp = (run_prediction(method, primary, inputs, build, sdk_runtime) if case.get("kind") in {None, "prediction"}
+    cpp = (run_prediction(method, primary, reference, inputs, build, sdk_runtime) if case.get("kind") in {None, "prediction"}
            else _run(method, primary, inputs, build, sdk_runtime, as_reference=as_reference))
     receipt = {"sourceArchiveSha256": primary["sha256"]}
     if as_reference:

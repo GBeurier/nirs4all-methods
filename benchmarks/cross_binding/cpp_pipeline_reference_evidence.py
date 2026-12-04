@@ -40,11 +40,13 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     if not as_reference and any(runtime.get(key) != source.get(key)
                                for key in ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy")):
         raise ValueError(f"{method}/{case['id']}: C++ run used a different SDK environment")
-    if prediction and (
-        not source.get("effective_input_sha256")
-        or runtime.get("effective_input_sha256") != source["effective_input_sha256"]
-    ):
-        raise ValueError(f"{method}/{case['id']}: C++ prediction used different effective inputs")
+    if prediction:
+        inputs = runtime.get("effective_input_sha256")
+        expected = source.get("effective_input_sha256")
+        replay = runtime.get("input_replay", {})
+        matched = inputs == expected if expected else replay.get("sourceArchiveSha256") == primary["sha256"]
+        if not matched or not inputs or set(inputs) != {"x_train", "y_train", "x_eval"}:
+            raise ValueError(f"{method}/{case['id']}: C++ prediction used different effective inputs")
     return {"name": "n4m", "language": "C++", "executionHost": recipe["language"], "symbol": method,
             "version": runtime["library_version"], "status": "measured", "executionRoute": "native_c_abi"}
 
@@ -113,6 +115,9 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
     row = _verify_cpp(method, case, primary, cpp, revision, receipt, False)
     if scenario["reference"].get("standaloneControl") or reference["sha256"] != receipt["referenceArchiveSha256"]:
         raise ValueError(f"{method}/{case['id']}: C++ run lacks the matched external SDK reference")
+    if (_prediction(case) and not primary["run"]["runtime"].get("effective_input_sha256")
+            and cpp["run"]["runtime"].get("input_replay", {}).get("referenceArchiveSha256") != reference["sha256"]):
+        raise ValueError(f"{method}/{case['id']}: reference input replay does not match the archive")
     measured = external_comparisons(case, primary, cpp, reference)
     if any(receipt[key] != value for key, value in measured.items()):
         raise ValueError(f"{method}/{case['id']}: C++ comparisons differ from their archives")
