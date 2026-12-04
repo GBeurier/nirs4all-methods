@@ -169,15 +169,20 @@ def run_recipe(name, data, recipe):
 
 def case_from_fixture(fixture, native, sdk):
     request = fixture["request"]
-    method = (
-        "aom_pop.aom_staged_chain_campaign"
-        if len(request["screens"]) > 1
-        else "aom_pop.aom_chain_screen_refit"
-    )
+    if "method_id" in request:
+        method = request["method_id"]
+        screening = request["stages"][0]["pls_score_mode"]
+        profile = "public-"
+    else:
+        method = (
+            "aom_pop.aom_staged_chain_campaign"
+            if len(request["screens"]) > 1
+            else "aom_pop.aom_chain_screen_refit"
+        )
+        screening = request["screens"][0]["policy"]["pls_score_mode"]
+        profile = ""
     shape = len(fixture["x"]), len(fixture["x"][0])
-    name = (
-        f"{shape[0]}x{shape[1]}-{request['screens'][0]['policy']['pls_score_mode']}-v1"
-    )
+    name = f"{profile}{shape[0]}x{shape[1]}-{screening}-v1"
     fit_ids = fixture["calibration_ids"]
     query = np.asarray(fixture["holdout"])
     targets = (0.8 * query[:, 2] - 0.6 * query[:, 3]).astype(np.float32)
