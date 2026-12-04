@@ -1,0 +1,210 @@
+"""Check how archived Python SDK transform cases map to the Core WASM SDK route."""
+
+import numpy as np
+import pytest
+
+pytest.importorskip("nirs4all")
+
+from benchmarks.cross_binding.run_archived_wasm_transforms import (
+    HOST,
+    PROFILE,
+    SOURCE,
+    host_case,
+    plan,
+)
+from benchmarks.cross_binding.run_matched_transform_routes import WASM_TERMINAL, digest
+
+ROLES = {
+    "n4m.roles.SNV": "preprocessing.scatter.snv",
+    "n4m.roles.DS": "models.transfer.ds",
+}
+NONE = {name: "none" for name in ("axis", "target_domain")}
+MANIFEST = {
+    "preprocessing.scatter.snv": {
+        "params": [{"name": "ddof"}],
+        "inputs": {**NONE, "y": "optional"},
+        "capabilities": ["transform", "column_aligned"],
+    },
+    "preprocessing.alignment.xcorr_align": {
+        "params": [{"name": "max_shift"}],
+        "inputs": {**NONE, "y": "optional"},
+        "capabilities": ["transform"],
+    },
+    "models.transfer.ds": {
+        "params": [],
+        "inputs": {**NONE, "target_domain": "required"},
+        "capabilities": ["transform"],
+    },
+}
+PARTITION = {
+    "sample_ids": ["a"],
+    "x": [[1.0, 2.0]],
+    "x_dtype": "float32",
+    "axis": [1.0, 2.0],
+    "axis_unit": "nm",
+}
+
+
+def source(operator, params=None, dataset=None, output=None):
+    step = {"operator": operator, "params": params or {}, "id": "transform"}
+    return {
+        "recipe": {
+            "language": "Python",
+            "pipeline": [
+                step,
+                {"id": "observer", "operator": "qualification_capture_spectra"},
+            ],
+        },
+        "dataset": dataset or {"fit": PARTITION, "evaluate": PARTITION},
+        "result": {"outputs": [output or {"name": "spectra"}]},
+    }
+
+
+def test_role_step_maps_to_the_same_owner_method_and_parameters():
+    gap, detail = plan(
+        "preprocessing.scatter.snv",
+        source("n4m.roles.SNV", {"ddof": 1}),
+        MANIFEST,
+        ROLES,
+    )
+    assert gap is None
+    assert detail["recipe"] == {
+        "language": "JavaScript",
+        "inputProfile": PROFILE,
+        "pipeline": [
+            {"class": "n4m:preprocessing.scatter.snv", "params": {"ddof": 1}},
+            WASM_TERMINAL,
+        ],
+    }
+
+
+def test_unknown_parameters_are_refused():
+    with pytest.raises(ValueError, match="not in the manifest"):
+        plan(
+            "preprocessing.scatter.snv",
+            source("n4m.roles.SNV", {"window": 3}),
+            MANIFEST,
+            ROLES,
+        )
+
+
+@pytest.mark.parametrize(
+    ("method", "case", "expected"),
+    [
+        (
+            "preprocessing.scatter.snv",
+            source(
+                "n4m.roles.SNV",
+                output={"name": "spectra", "partition": "generated_calibration"},
+            ),
+            "generated_calibration_output",
+        ),
+        (
+            "models.transfer.ds",
+            source(
+                "n4m.roles.DS",
+                dataset={"fit": PARTITION, "evaluate": PARTITION, "target_domain": {}},
+            ),
+            "core_fit_input_not_forwarded",
+        ),
+        ("preprocessing.scatter.snv", source("MethodsSdkSnv"), "no_owner_role_recipe"),
+        (
+            "preprocessing.alignment.xcorr_align",
+            source("n4m.roles.SNV"),
+            "no_owner_role_recipe",
+        ),
+    ],
+)
+def test_unsupported_cases_are_classified(method, case, expected):
+    assert plan(method, case, MANIFEST, ROLES)[0] == expected
+
+
+def test_missing_column_alignment_keeps_the_recipe_for_the_observed_refusal():
+    roles = {
+        **ROLES,
+        "n4m.roles.CrossCorrelationAlignment": "preprocessing.alignment.xcorr_align",
+    }
+    gap, detail = plan(
+        "preprocessing.alignment.xcorr_align",
+        source("n4m.roles.CrossCorrelationAlignment"),
+        MANIFEST,
+        roles,
+    )
+    assert gap == "owner_not_column_aligned"
+    assert (
+        detail["recipe"]["pipeline"][0]["class"]
+        == "n4m:preprocessing.alignment.xcorr_align"
+    )
+
+
+def wasm_run(values, y_digest):
+    fit = np.asarray([[1.0, 2.0], [3.0, 4.0]])
+    evaluate = np.asarray([[5.0, 6.0]])
+    return {
+        "id": "javascript",
+        "role": "binding",
+        "mode": "in-n4a",
+        "runtime": {
+            "methods_revision": "r",
+            "effective_input_raw_f64le_sha256": {
+                "x_train": digest(fit),
+                "y_train": y_digest,
+                "x_eval": digest(evaluate),
+            },
+        },
+        "outputs": [
+            {
+                "name": "spectra",
+                "sample_ids": ["e"],
+                "axis": [1.0, 2.0],
+                "axis_unit": "nm",
+                "values": values,
+            }
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    ("targets", "y"),
+    [
+        (None, [[0.0], [1.0]]),
+        ([0.1, 0.2], np.float32([[0.1], [0.2]]).astype(float).tolist()),
+    ],
+)
+def test_host_case_rounds_wasm_spectra_and_names_the_source_archive(targets, y):
+    fit = {"sample_ids": ["a", "b"], "x": [[1.0, 2.0], [3.0, 4.0]]}
+    if targets is not None:
+        fit["y"] = targets
+    record = {
+        "sha256": "source-archive",
+        "datasetSha256": "source-dataset",
+        "dataset": {"fit": fit, "evaluate": {"sample_ids": ["e"], "x": [[5.0, 6.0]]}},
+        "result": {
+            "outputs": [
+                {
+                    "name": "spectra",
+                    "sample_ids": ["e"],
+                    "axis": [1.0, 2.0],
+                    "axis_unit": "nm",
+                    "values": [[float(np.float32(0.1)), 2.0]],
+                }
+            ]
+        },
+    }
+
+    class Args:
+        revision = "r"
+
+    case = host_case(
+        record, wasm_run([[0.1, 2.0]], digest(np.asarray(y))), "case", Args
+    )
+    (check,) = case["comparisons"]
+    assert (check["left"], check["right"], check["status"]) == (SOURCE, HOST, "pass")
+    assert (
+        check["left_archive_sha256"]
+        == case["runs"][0]["runtime"]["input_archive_sha256"]
+    )
+    with pytest.raises(ValueError, match="archived inputs"):
+        host_case(
+            record, wasm_run([[0.1, 2.0]], digest(np.zeros((2, 1)) + 7)), "case", Args
+        )

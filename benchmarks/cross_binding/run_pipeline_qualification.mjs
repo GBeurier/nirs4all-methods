@@ -67,7 +67,7 @@ for (const { id, role, recipe } of recipes) {
       shape: [result.length, result[0].length],
     });
   }
-  const effective = recipe.inputProfile === "matched-float32-storage-v1" ? {
+  const effective = recipe.inputProfile !== undefined ? {
     x_train: hashBinary64(fit.x.flat()), y_train: hashBinary64(fit.y.flat()), x_eval: hashBinary64(evaluate.x.flat()),
   } : undefined;
   runs.push({

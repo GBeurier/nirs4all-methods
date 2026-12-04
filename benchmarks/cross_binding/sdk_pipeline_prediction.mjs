@@ -10,9 +10,15 @@ function matrix(partition) {
   return { X: x, rows: x.length, cols: featureNames.length, featureNames };
 }
 
+// Spectra stored in binary32 by a Python SDK transform run. The fit gets the
+// targets of that run: the archived responses as the SDK holds them (binary32),
+// or the row-ordinal bookkeeping target it uses when the dataset has none.
+export const ARCHIVED_SPECTRA_PROFILE = "archived-python-sdk-spectra-v1";
+
 export function sdkInputPartitions(recipe, dataset) {
   if (recipe.inputProfile === undefined) return dataset;
-  if (recipe.inputProfile !== "matched-float32-storage-v1") throw new Error("Unsupported SDK input profile.");
+  const archived = recipe.inputProfile === ARCHIVED_SPECTRA_PROFILE;
+  if (!archived && recipe.inputProfile !== "matched-float32-storage-v1") throw new Error("Unsupported SDK input profile.");
   const { fit, evaluate } = dataset;
   const materialize = (partition) => {
     if (partition.x_dtype !== "float32" || !partition.x.every(row => row.every(value => Math.fround(value) === value))) {
@@ -20,6 +26,14 @@ export function sdkInputPartitions(recipe, dataset) {
     }
     return { ...partition, feature_names: partition.feature_names ?? (partition.x[0] ?? []).map((_, index) => `column-${index}`) };
   };
+  if (archived) {
+    const y = fit.y === undefined ? fit.x.map((_, row) => [row])
+      : fit.y.map(value => (Array.isArray(value) ? value : [value]).map(Math.fround));
+    if (y.length !== fit.x.length || !y.every(row => row.length === y[0].length && row.every(Number.isFinite))) {
+      throw new Error("Expected one finite archived target row per calibration spectrum.");
+    }
+    return { fit: { ...materialize(fit), y }, evaluate: materialize(evaluate) };
+  }
   const targets = fit.y[0]?.length;
   if (!targets || !fit.y.every(row => Array.isArray(row) && row.length === targets
       && row.every(value => Number.isFinite(value) && Number.isFinite(Math.fround(value))))) {
@@ -51,7 +65,7 @@ async function fittedEvaluation(N4mRolePipeline, methods, recipe, dataset) {
   if (evaluate.sample_ids.some(id => fitIds.has(id))) {
     throw new Error("Held-out sample IDs overlap the fit partition.");
   }
-  const targets = inputProfile === "matched-float32-storage-v1" ? fit.y[0].length : 1;
+  const targets = inputProfile ? fit.y[0].length : 1;
   if (fit.y.length !== fitInput.rows || (!inputProfile && !fit.y.every(Number.isFinite))) {
     throw new Error("Training targets do not match the qualification profile.");
   }
