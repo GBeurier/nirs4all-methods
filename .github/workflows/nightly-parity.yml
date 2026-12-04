@@ -449,12 +449,23 @@ jobs:
         with:
           name: methods-qualification-evidence
           path: /tmp/qualification-evidence
+      - name: Prepare the recorded verification runtimes
+        shell: bash
+        run: |
+          dag_checkout="$RUNNER_TEMP/n4m-dag-release"
+          git clone --depth=1 --branch "$DAG_RELEASE_TAG" \
+            https://github.com/GBeurier/dag-ml.git "$dag_checkout"
+          test "$(git -C "$dag_checkout" rev-parse HEAD)" = "$N4M_STACK_DAG_REVISION"
+          shopt -s nullglob
+          libraries=(/tmp/qualification-evidence/portable-stacks/artifacts/libn4m.so.*.*.*)
+          test "${#libraries[@]}" -eq 1
+          test -f "${libraries[0]}"
+          printf 'N4M_STACK_DAG_CHECKOUT=%s\nN4M_LIB_PATH=%s\nPYTHONPATH=%s\n' \
+            "$dag_checkout" "${libraries[0]}" "$GITHUB_WORKSPACE/bindings/python/src" >> "$GITHUB_ENV"
+          python -m pip install 'numpy==1.26.4' 'scipy==1.11.4' 'scikit-learn==1.4.2' pyyaml
+
       - name: Require complete candidate evidence
         run: |
-          export N4M_STACK_DAG_CHECKOUT="$RUNNER_TEMP/n4m-dag-release"
-          git clone --depth=1 --branch "$DAG_RELEASE_TAG" \
-            https://github.com/GBeurier/dag-ml.git "$N4M_STACK_DAG_CHECKOUT"
-          python -m pip install 'numpy==1.26.4' 'scipy==1.11.4' 'scikit-learn==1.4.2' pyyaml
           python catalog/scripts/render_profile_crosswalk.py --output /tmp/qualification-crosswalk.json
           python -m benchmarks.cross_binding.verify_release_evidence /tmp/qualification-evidence \
             --crosswalk /tmp/qualification-crosswalk.json --revision "$GITHUB_SHA"

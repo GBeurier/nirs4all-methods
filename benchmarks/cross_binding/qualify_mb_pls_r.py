@@ -388,7 +388,8 @@ def main() -> int:
 
     def binding_runner(case, inputs, params):
         return binding_runs(case, inputs, params, repeats=args.samples,
-                            rust={"rust_linked": args.rust_linked, "rust_dynamic": args.rust_dynamic})
+                            rust={"rust_linked": args.rust_linked, "rust_dynamic": args.rust_dynamic},
+                            measurement_source=host["measurement_source"])
 
     rows = [qualify(get_method(case.method), case, blocks, args.out, host["measurement_source"],
                     binaries, args.samples, binding_runner)
