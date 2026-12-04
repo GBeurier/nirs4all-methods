@@ -845,8 +845,17 @@ recipe, the tested transform followed by the terminal Ridge, to two hosts:
 
 The R SDK can also replay indexed spectral cases outside that matched cohort.
 Run `python -m benchmarks.cross_binding.run_archived_r_transforms --help` for
-the release matrix, preview, SDK source and binary options. The collector
-verifies the input archive against the matrix digest, fits on the calibration
+the release matrix, preview, SDK source and binary options. Without
+`--matrix`, the collector selects the staged preview's own cases, as the Rust
+and Core WASM archived routes do: each `python-binding` archive must hold one
+`spectra` output and be listed by `index.json` and by its method's comparison
+index at the same path. Its SHA-256 must equal the container digest of the
+receipt staged beside it, and `--revision` must be the full 40-hex Methods
+revision. Indexed cases with another output (for example component scores) are
+listed as refusals with their output names. The summary then records the
+preview index digest, library digest and R SDK revision and source digest. The
+collector verifies the input archive against the matrix digest, or against that
+receipt digest, fits on the calibration
 rows and captures the ordered held-out spectra. The C++ role pipeline forwards
 targets to a nonterminal step only when that step requires them.
 For archives without targets, zero-based calibration row indices fit the

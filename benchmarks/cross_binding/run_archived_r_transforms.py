@@ -3,21 +3,38 @@
 
 import argparse
 import json
+import re
+import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 import numpy as np
 
 from benchmarks.cross_binding.matched_route_evidence import edge, verify_host_receipt
-from benchmarks.cross_binding.pipeline_qualification import collect, read_archives, write_json
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    read_archives,
+    write_json,
+)
 from benchmarks.cross_binding.run_archived_wasm_transforms import (
-    PAIRED_PROFILE, methods_manifest, plan, role_methods,
+    GAPS,
+    PAIRED_PROFILE,
+    methods_manifest,
+    plan,
+    role_methods,
+    source_cases,
 )
 from benchmarks.cross_binding.run_matched_transform_hosts import (
-    archive_member, host_run, run_host, sha, stage,
+    archive_member,
+    host_run,
+    run_host,
+    sha,
+    stage,
 )
 from benchmarks.cross_binding.run_matched_transform_routes import EXACT, digest
+from benchmarks.cross_binding.run_r_prediction_qualification import source_sha256
 
 
 def sources(args):
@@ -37,6 +54,44 @@ def sources(args):
             if case["native"] != scope["primary"]["path"]:
                 raise ValueError(f"{method}/{case['id']}: different source archive from the matrix")
             yield method, case, scope["primary"]["sha256"]
+
+
+def preview_sources(args, withheld):
+    """Select the staged preview's own Python SDK spectra cases, without a release matrix.
+
+    This is the selection of the Rust and Core WASM archived routes: the cases of
+    ``source_cases`` whose ``python-binding`` archive holds one ``spectra`` output.
+    Each must be listed by ``index.json`` and by its method's comparison index at the
+    same path. The expected archive digest is the SHA-256 of the archive bytes, which
+    must equal the container digest of the receipt staged beside it; the campaign then
+    requires Core to verify the same digest. Indexed cases with another output are
+    appended to ``withheld`` with their output names.
+    """
+    if not re.fullmatch(r"[0-9a-f]{40}", args.revision):
+        raise ValueError("A preview selection needs the full 40-hex Methods revision")
+    index = json.loads((args.preview / "index.json").read_bytes())
+    listed = {(method, case["id"]): archive for method, case, archive in source_cases(
+        SimpleNamespace(evidence=args.preview, method=args.method))}
+    for method, entry in sorted(index.items()):
+        if args.method and method not in args.method:
+            continue
+        for case in entry["cases"]:
+            path = (args.preview / case["native"]).resolve()
+            if (case["kind"], case["language"]) != ("spectra", "Python") or not path.is_relative_to(args.preview):
+                raise ValueError(f"{method}/{case['id']}: not a Python SDK spectra case of this preview")
+            if (archive := listed.pop((method, case["id"]), None)) is None:
+                with zipfile.ZipFile(path) as package:
+                    outputs = [row["name"] for row in json.loads(package.read("result.json"))["outputs"]]
+                withheld.append({"method": method, "case": case["id"], "outputs": outputs,
+                                 "reason": "the python-binding archive does not hold one spectra output"})
+                continue
+            digest = sha(path.read_bytes())
+            receipt = json.loads(path.with_suffix(".receipt.json").read_bytes())
+            if archive.resolve() != path or receipt["container_sha256"] != digest:
+                raise ValueError(f"{method}/{case['id']}: archive differs from the index or its staged receipt")
+            yield method, case, digest
+    if listed:
+        raise ValueError(f"Comparison indexes list cases absent from index.json: {sorted(listed)[:3]}")
 
 
 def describe(method, case, source, raw, detail):
@@ -86,8 +141,9 @@ def measure(case, result, runtime, args):
 def campaign(args):
     args.library_sha = sha(args.native_library.read_bytes())
     manifest, roles = methods_manifest(args), role_methods(args.revision)
-    requested = list(sources(args))
     withheld, eligible = [], []
+    requested = list(sources(args) if args.matrix is not None else preview_sources(args, withheld))
+    indexed = len(requested) + len(withheld)
     for start in range(0, len(requested), 12):
         batch = requested[start:start + 12]
         paths = [(args.preview / case["native"]).resolve() for _, case, _ in batch]
@@ -167,8 +223,15 @@ def campaign(args):
                 anchored = {"dataset_sha256": source["datasetSha256"], "records": {route: source},
                             "outputs": {route: source["result"]}}
                 verify_host_receipt(directory, method, recorded, anchored, args.core_sdk, args.node)
-    summary = {"requested": len(requested), "measured": sum(map(len, measured.values())),
+    summary = {"requested": indexed, "measured": sum(map(len, measured.values())),
                "refusals": withheld, "failures": failures}
+    if args.matrix is None:
+        summary |= {"selection": {
+            "mode": "preview", "revision": args.revision, "native_library_sha256": args.library_sha,
+            "index_sha256": sha((args.preview / "index.json").read_bytes()),
+            "r_sdk_revision": args.r_sdk_revision, "r_sdk_source_sha256": source_sha256(args.r_sdk_source),
+            "gap_reasons": {key: GAPS[key] for key in sorted({row["reason"] for row in withheld} & GAPS.keys())},
+        }}
     write_json(args.out / "summary.json", summary)
     print(json.dumps({**{key: summary[key] for key in ("requested", "measured")},
                       "refusals": dict(Counter(row["reason"] for row in withheld)), "failures": len(failures)}, indent=2))
@@ -177,8 +240,10 @@ def campaign(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("preview", "matrix", "methods-sdk", "native-library", "r-sdk-source", "core-sdk", "out"):
+    for name in ("preview", "methods-sdk", "native-library", "r-sdk-source", "core-sdk", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--matrix", type=Path,
+                        help="Audited release matrix; without it the preview's own spectra cases are selected")
     parser.add_argument("--revision", required=True)
     parser.add_argument("--r-sdk-revision", required=True)
     parser.add_argument("--rscript", default="Rscript")
