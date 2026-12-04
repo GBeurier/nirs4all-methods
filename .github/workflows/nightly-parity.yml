@@ -41,7 +41,7 @@ jobs:
 
       - uses: actions/setup-node@v6.4.0
         with:
-          node-version: "20"
+          node-version: "22.21.1"
           package-manager-cache: false
       - uses: mymindstorm/setup-emsdk@v14
         with:
@@ -142,10 +142,73 @@ jobs:
 
       - name: Build the Octave role-pipeline MEX
         env:
+          CC: /usr/bin/gcc-12
+          CXX: /usr/bin/g++-12
           N4M_INCLUDE_DIR: ${{ github.workspace }}/cpp/include
         run: |
           octave-cli --no-gui --quiet --norc --eval \
             "addpath('bindings/matlab'); build_mex({'n4m_role_pipeline_mex','n4m_procedure_mex','n4m_version_mex'});"
+
+      - name: Build named portable AOM host runtimes
+        env:
+          AOM_DAG_TAG: v0.6.1
+          AOM_SDK_SHA: d537664699ced6ec6d10b0567be519a94ca27da1
+          AOM_CORE_NPM: "0.5.0"
+          RUSTUP_TOOLCHAIN: "1.96.0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: |
+          hosts="$RUNNER_TEMP/n4m-portable-aom"
+          mkdir -p "$hosts"
+          git clone --depth=1 --branch "$AOM_DAG_TAG" \
+            https://github.com/GBeurier/dag-ml.git "$hosts/dag"
+          git init "$hosts/sdk"
+          git -C "$hosts/sdk" fetch --no-tags --depth=1 \
+            https://github.com/GBeurier/nirs4all.git "$AOM_SDK_SHA"
+          git -C "$hosts/sdk" checkout --detach FETCH_HEAD
+          test "$(git -C "$hosts/sdk" rev-parse HEAD)" = "$AOM_SDK_SHA"
+
+          python -m venv "$hosts/python"
+          aom_python="$hosts/python/bin/python"
+          "$aom_python" -m pip install -r parity/environments/portable-aom-python.lock
+          npm install --prefix "$hosts/core" --omit=optional --ignore-scripts --legacy-peer-deps \
+            "nirs4all@$AOM_CORE_NPM" yaml@2.9.0
+
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+          (
+            cd "$hosts/dag"
+            cargo build --locked -p dag-ml-cli -p dag-ml-capi
+            cargo build --locked --target wasm32-unknown-unknown -p dag-ml-wasm
+            bindgen_ver=$("$aom_python" -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("Cargo.lock", "rb"))["package"] if p["name"] == "wasm-bindgen"))')
+            cargo install --locked --root "$hosts/bindgen" --version "$bindgen_ver" wasm-bindgen-cli
+            "$hosts/bindgen/bin/wasm-bindgen" --target nodejs --out-dir "$hosts/dag-node" \
+              target/wasm32-unknown-unknown/debug/dag_ml_wasm.wasm
+            "$hosts/python/bin/maturin" build --locked --manifest-path crates/dag-ml-py/Cargo.toml \
+              --interpreter "$aom_python" --compatibility linux --out "$hosts/wheels"
+          )
+          "$aom_python" -m pip install --no-deps --target "$hosts/dag-python" "$hosts"/wheels/*.whl
+
+      - name: Collect and verify named portable AOM receipts
+        env:
+          CC: /usr/bin/gcc-12
+          CXX: /usr/bin/g++-12
+          RUSTUP_TOOLCHAIN: "1.96.0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_TARGET_DIR: ${{ runner.temp }}/n4m-portable-aom/rust-witness-target
+        run: |
+          hosts="$RUNNER_TEMP/n4m-portable-aom"
+          export OCTAVE_EXEC_HOME="$OCTAVE_HOME"
+          "$hosts/python/bin/python" -m benchmarks.cross_binding.collect_portable_aom \
+            --methods-source "$PWD" --methods-library "$N4M_LIB_PATH" \
+            --methods-generated-include "$N4M_GENERATED_DIR" \
+            --methods-sdk "$PWD/bindings/js/dist/index.js" \
+            --dag-source "$hosts/dag" --dag-python "$hosts/dag-python" \
+            --dag-cli "$hosts/dag/target/debug/dag-ml-cli" \
+            --dag-c-library "$hosts/dag/target/debug/libdag_ml_capi.so" \
+            --dag-wasm "$hosts/dag-node/dag_ml_wasm.js" \
+            --dag-wasm-binary "$hosts/dag-node/dag_ml_wasm_bg.wasm" \
+            --sdk-source "$hosts/sdk" --core-sdk "$hosts/core/node_modules/nirs4all/src/index.js" \
+            --r-library "$R_LIBS_USER" --octave-methods "$PWD/bindings/matlab" \
+            --cxx "$CXX" --out /tmp/qualification-evidence/portable-aom
 
       - name: Exercise every generic role through the staged bindings
         run: |
