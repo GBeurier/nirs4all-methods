@@ -54,7 +54,7 @@ bindings:
     class: "moment_stack"
     legacy_aliases: []
 publications: []
-notes: "Python-backed train-only OOF linear stack over native moment-compatible Ridge, PLS sweep, PCR, continuum, ECR and CPPLS heads. Base predictions are fit on training folds only; the final reusable estimator fits the same base heads on all rows and applies a small Ridge meta-model over base predictions. This is a moment-model composition, not a nonlinear feature lift and not a fused CUDA grinder."
+notes: "Train-only out-of-fold linear stack over native moment-compatible Ridge, PLS sweep, PCR, continuum, ECR and CPPLS heads. The final reusable estimator refits the same heads on all training rows and applies a Ridge meta-model to their predictions. The Python estimator and portable DAG-ML profiles expose different execution entry points."
 c_surface: "none"
 fq_name: "n4m.ensemble.moment_stack"
 leaf: "moment_stack"

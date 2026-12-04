@@ -117,3 +117,13 @@ The collector seals the dataset, complete recipe, run metadata and results
 with Core. Verification requires exactly those four artifact types and their
 manifest. Replay refits the recipe from the archived inputs and compares the
 saved result. These are SDK execution receipts for ordinary DAG-ML host fits.
+The catalogue displays held-out RMSE and the maximum prediction differences
+across both partitions and all responses. The browser plots the first held-out
+response. Each archive retains the full out-of-fold and held-out arrays and
+the ordered response IDs. Use the Python replay command above to refit these
+particular SDK recipes.
+
+Pass the collector's single-response and joint-response output directories to
+`benchmarks.cross_binding.stage_spectral_sdk_preview` with `--stack-recorded`
+for each directory. It verifies the datasets, the paired routes, response
+axes, scores and numerical differences before publishing the comparison rows.

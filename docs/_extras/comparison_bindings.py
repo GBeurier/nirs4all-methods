@@ -153,6 +153,43 @@ def add_named_workflow_scenarios(method, cases):
         })
 
 
+def add_portable_stack_scenarios(method, cases):
+    """Display stack comparisons against the standalone C++ route."""
+    labels = {
+        "default_strict10": "Default Ridge stack · ten views",
+        "explicit_tall": "Two explicit views · tall matrix",
+        "explicit_wide": "Two explicit views · wide matrix",
+        "single": "Default MomentStack · single response",
+        "joint": "Default MomentStack · two responses",
+    }
+    for case in cases:
+        profile = case["profile"]
+        control = case["native_control"]
+        variants = []
+        for host in case["hosts"]:
+            route = "js_wasm" if host["host"] == "wasm" else host["host"]
+            if route == "cpp":
+                continue
+            name, language = ROUTES[route]
+            variants.append({
+                "name": name, "language": language, "implementationType": "binding",
+                "bindingRoute": route, "status": "measured", "nativeCheck": "pass",
+                "bindingConformance": {"basis": profile, "outcome": "pass"},
+                "nativeDelta": {"metric": "Maximum absolute prediction difference",
+                                "value": host["max_abs_delta_vs_cpp"], "tolerance": case["tolerance"]},
+            })
+        method["scenarios"].append({
+            "id": f"portable-stack-{profile}", "label": labels[profile], "status": "pass",
+            "comparisonProtocol": "portable-stack-v1", "reference": None, "libraries": [],
+            "basisNote": "Each host fitted the same DAG-ML stack through its public n4m roles. "
+                         "Bindings are compared to the standalone C++ role worker.",
+            "native": {"name": "n4m", "language": "C++", "status": "measured",
+                       "symbol": method["id"], "referenceCheck": "pass",
+                       "note": f"{control['label']} · maximum absolute difference {control['max_abs_delta']:.3g}"},
+            "variants": variants,
+        })
+
+
 def add_dedicated_evidence(view, receipt):
     """Show actual routed dedicated tests and explicit build refusals."""
     methods = {row["id"]: row for row in view["methods"]}

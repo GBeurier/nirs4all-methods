@@ -66,6 +66,9 @@ from benchmarks.cross_binding.qualify_portable_aom import (
 from benchmarks.cross_binding.qualify_portable_aom import (
     verify_report as verify_portable_aom,
 )
+from benchmarks.cross_binding.qualify_portable_stacks import ARTIFACT as PORTABLE_STACKS_ARTIFACT
+from benchmarks.cross_binding.qualify_portable_stacks import METHODS as PORTABLE_STACK_METHODS
+from benchmarks.cross_binding.qualify_portable_stacks import verify_report as verify_portable_stacks
 from benchmarks.cross_binding.qualify_predict import (
     BINDING_TOLERANCE,
     CATALOG_IDS,
@@ -804,6 +807,15 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
     elif set(PORTABLE_AOM_METHODS) & catalog:
         errors.append(f"missing receipt {PORTABLE_AOM_ARTIFACT}")
 
+    portable_stack_check = {}
+    if set(PORTABLE_STACK_METHODS) & catalog:
+        try:
+            if scoped_portable is None:
+                raise ValueError("Missing the qualified native library digest")
+            portable_stack_check = verify_portable_stacks(directory / PORTABLE_STACKS_ARTIFACT, revision, scoped_portable)
+        except (OSError, KeyError, TypeError, ValueError, IndexError, subprocess.SubprocessError) as error:
+            errors.append(f"{PORTABLE_STACKS_ARTIFACT}: {error}")
+
     missing = sorted(catalog - qualified)
     return {
         "schema_version": 1, "release_sha": revision, "catalog_method_count": len(catalog),
@@ -819,6 +831,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
         "mb_pls_check": mb_pls_check,
         "fixed_stack_roles_check": fixed_stack_roles_check,
         "portable_aom_check": portable_aom_check,
+        "portable_stack_check": portable_stack_check,
     }
 
 

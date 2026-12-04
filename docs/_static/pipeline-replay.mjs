@@ -31,12 +31,13 @@ function firstResponse(values) {
   return values.map(row => row[0]);
 }
 
-function firstArchivedResponse(evidence) {
-  const [output] = evidence.result.outputs;
-  if (evidence.result.outputs.length !== 1 || output.name !== "prediction") {
+function firstArchivedResponse(evidence, stack = false) {
+  const outputs = evidence.result.outputs;
+  const [output] = stack ? outputs.filter(block => block.name === "heldout_prediction") : outputs;
+  if ((!stack && outputs.length !== 1) || output?.name !== (stack ? "heldout_prediction" : "prediction")) {
     throw new Error("Expected one archived prediction block.");
   }
-  return { ...evidence, result: { outputs: [{ ...output, values: firstResponse(output.values) }] } };
+  return { ...evidence, result: { outputs: [{ ...output, name: "prediction", values: firstResponse(output.values) }] } };
 }
 
 function diagnostics(label, executionLabel, partition, predictions, references, comparisons) {
@@ -70,7 +71,7 @@ async function start(entry) {
     const canRun = archive?.saved.recipe.language === "JavaScript";
     const bindingLabel = { Python: "Python SDK archive", R: "R SDK archive" }[scenario.language] ?? "WASM archive";
     const props = { scenarios, selected, status, busy, canRun, result, sourceName: local?.name,
-      archives: [[bindingLabel, scenario.native], ["Reference archive", scenario.reference],
+      archives: [[bindingLabel, scenario.native], [scenario.kind === "stack" ? "Standalone control archive" : "Reference archive", scenario.reference],
         ...(scenario.variantArchives ?? []).map(({ label, path }) => [label, path]),
         ...(scenario.libraryArchives ?? []).map(({ label, path }) => [label, path]),
       ].map(([label, path]) => ({ label, href: new URL(path, root).href })),
@@ -93,16 +94,22 @@ async function start(entry) {
       evidence.requireEvidence(saved.run.method === method && saved.run.scenario === (scenario.archiveScenario ?? id),
         "The stored run does not belong to this method and dataset.");
       evidence.verifyReference(saved, reference);
+      const stack = scenario.kind === "stack";
+      if (stack) evidence.requireEvidence(saved.sha256 === scenario.archiveSha256.native
+        && reference.sha256 === scenario.archiveSha256.reference, "Stack archive fingerprint differs from the verified comparison.");
       const wasm = saved.recipe.language === "JavaScript";
       const stored = saved.dataset.evaluate;
       const partition = { ...stored, y: firstResponse(stored.y) };
-      const values = evidence.predictionValues(partition.sample_ids, firstArchivedResponse(saved));
-      const referenceValues = evidence.predictionValues(partition.sample_ids, firstArchivedResponse(reference));
+      const values = evidence.predictionValues(partition.sample_ids, firstArchivedResponse(saved, stack));
+      const referenceValues = evidence.predictionValues(partition.sample_ids, firstArchivedResponse(reference, stack));
       archive = { saved, reference, referenceValues, scenario };
       const check = wasm ? evidence.compare(partition.sample_ids, values, reference, scenario.tolerance) : undefined;
       const comparisons = check ? [{
         label: "Max |Δ prediction| vs reference", difference: check.maxAbsoluteDifference, passed: check.passed,
-      }] : [{
+      }] : stack ? scenario.stackOutputs.map(output => ({
+        label: output.output === "oof_prediction" ? "Maximum absolute out-of-fold difference" : "Maximum absolute held-out difference",
+        difference: output.value, passed: output.status === "pass",
+      })) : [{
         label: scenario.comparison.metric === "max_abs" ? "Maximum absolute prediction difference" : "Relative RMSE across all responses",
         difference: scenario.comparison.value,
         passed: scenario.comparison.status === "pass",
@@ -679,7 +686,29 @@ try {
       executionMode: "n4a",
     });
   }
-  if (entry?.cases[0]?.kind === "spectra") await startSpectra(entry);
+  const fixedSpectra = entry?.cases.filter(item => item.kind === "spectra") ?? [];
+  const stacks = entry?.cases.filter(item => item.kind === "stack") ?? [];
+  if (fixedSpectra.length && stacks.length) {
+    const showStack = !fixedSpectra.some(item => item.id === initialScenario);
+    const modes = document.createElement("nav");
+    modes.className = "spectral-replay-controls";
+    modes.setAttribute("aria-label", "Stack comparison profiles");
+    for (const [label, cases, active] of [
+      ["Default stack predictions", stacks, showStack],
+      ["Fixed recipe outputs", fixedSpectra, !showStack],
+    ]) {
+      const link = document.createElement("a");
+      const params = new URLSearchParams({ method, scenario: cases[0].id });
+      link.href = `?${params}`;
+      link.textContent = label;
+      if (active) link.setAttribute("aria-current", "page");
+      modes.append(link);
+    }
+    target.before(modes);
+    if (showStack) await start({ ...entry, cases: stacks });
+    else await startSpectra({ ...entry, cases: fixedSpectra });
+  }
+  else if (entry?.cases[0]?.kind === "spectra") await startSpectra(entry);
   else if (entry?.cases[0]?.kind === "diagnostics") await startDiagnosticTable(entry);
   else if (["folds", "selection", "retention", "classification"].includes(entry?.cases[0]?.kind)) {
     await startResultTable(entry, entry.cases[0].kind);

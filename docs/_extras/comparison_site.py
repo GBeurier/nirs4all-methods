@@ -16,6 +16,7 @@ from comparison_bindings import (
     add_dedicated_evidence,
     add_missing_bindings,
     add_named_workflow_scenarios,
+    add_portable_stack_scenarios,
     add_portable_binding_profiles,
 )
 from comparison_data import (
@@ -174,6 +175,7 @@ def presentation(docs, raw, key, companions=None):
                     add_missing_bindings(method, row.get("missing_bindings", ()))
                     add_portable_binding_profiles(method, row.get("portable_binding_profiles", ()))
                     add_named_workflow_scenarios(method, row.get("named_workflow_scenarios", ()))
+                    add_portable_stack_scenarios(method, row.get("portable_stack_scenarios", ()))
                     limits = {item["scenario_id"]: item["reviewed_limit"] for item in row.get("observations", ())
                               if item.get("reviewed_limit")}
                     for case in method["scenarios"]:
@@ -463,6 +465,7 @@ def configure_comparison(app, docs):
             add_missing_bindings(method, result.get("missing_bindings", ()))
             add_portable_binding_profiles(method, result.get("portable_binding_profiles", ()))
             add_named_workflow_scenarios(method, result.get("named_workflow_scenarios", ()))
+            add_portable_stack_scenarios(method, result.get("portable_stack_scenarios", ()))
         protocols = protocol_sections(verified, link_source=False)
         data["source"] = "coverage-v1.json"
         data["caption"] = (f"Development preview · {coverage['release_sha'][:12]} · "

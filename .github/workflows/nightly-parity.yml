@@ -10,6 +10,10 @@ on:
     - cron: "30 3 * * *"
   workflow_dispatch: {}
 
+env:
+  N4M_STACK_DAG_REVISION: 60e47fdbc7e43c70e4787c4d7cd4e6b8d381f9a2
+  DAG_RELEASE_TAG: v0.7.0
+
 jobs:
   full-registry-sweep:
     runs-on: ubuntu-24.04
@@ -28,6 +32,7 @@ jobs:
       N4M_GENERATED_DIR: ${{ github.workspace }}/build/ci-linux-gcc12-release/generated
       LD_LIBRARY_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src
       R_LIBS_USER: /tmp/methods-r-library
+      N4M_STACK_DAG_CHECKOUT: ${{ runner.temp }}/n4m-portable-aom/dag
     steps:
       - uses: actions/checkout@v7.0.0
       - uses: actions/setup-python@v6.3.0
@@ -120,9 +125,10 @@ jobs:
 
       - name: Build linked and dynamic Rust binding drivers
         run: |
-          cargo build --locked -p n4m --example qualify_predict --target-dir /tmp/n4m-rust-linked
+          cargo build --locked -p n4m --example qualify_predict --example qualify_stack_role_fit \
+            --target-dir /tmp/n4m-rust-linked
           cargo build --locked -p n4m --no-default-features --features dynamic \
-            --example qualify_predict --target-dir /tmp/n4m-rust-dynamic
+            --example qualify_predict --example qualify_stack_role_fit --target-dir /tmp/n4m-rust-dynamic
           cargo test --locked -p n4m --test estimator_roles --no-run \
             --target-dir /tmp/n4m-rust-linked --message-format json > /tmp/n4m-rust-linked-tests.jsonl
           cargo test --locked -p n4m --no-default-features --features dynamic \
@@ -151,8 +157,6 @@ jobs:
 
       - name: Build named portable AOM host runtimes
         env:
-          AOM_DAG_TAG: v0.7.0
-          AOM_DAG_SHA: 60e47fdbc7e43c70e4787c4d7cd4e6b8d381f9a2
           AOM_SDK_SHA: d537664699ced6ec6d10b0567be519a94ca27da1
           AOM_CORE_NPM: "0.5.0"
           RUSTUP_TOOLCHAIN: "1.96.0"
@@ -160,9 +164,9 @@ jobs:
         run: |
           hosts="$RUNNER_TEMP/n4m-portable-aom"
           mkdir -p "$hosts"
-          git clone --depth=1 --branch "$AOM_DAG_TAG" \
+          git clone --depth=1 --branch "$DAG_RELEASE_TAG" \
             https://github.com/GBeurier/dag-ml.git "$hosts/dag"
-          test "$(git -C "$hosts/dag" rev-parse HEAD)" = "$AOM_DAG_SHA"
+          test "$(git -C "$hosts/dag" rev-parse HEAD)" = "$N4M_STACK_DAG_REVISION"
           git init "$hosts/sdk"
           git -C "$hosts/sdk" fetch --no-tags --depth=1 \
             https://github.com/GBeurier/nirs4all.git "$AOM_SDK_SHA"
@@ -184,6 +188,7 @@ jobs:
             cargo install --locked --root "$hosts/bindgen" --version "$bindgen_ver" wasm-bindgen-cli
             "$hosts/bindgen/bin/wasm-bindgen" --target nodejs --out-dir "$hosts/dag-node" \
               target/wasm32-unknown-unknown/debug/dag_ml_wasm.wasm
+            cp bindings/js/n4m_controller.mjs "$hosts/dag-node/"
             "$hosts/python/bin/maturin" build --locked --manifest-path crates/dag-ml-py/Cargo.toml \
               --interpreter "$aom_python" --compatibility linux --out "$hosts/wheels"
           )
@@ -211,6 +216,22 @@ jobs:
             --sdk-source "$hosts/sdk" --core-sdk "$hosts/core/node_modules/nirs4all/src/index.js" \
             --r-library "$R_LIBS_USER" --octave-methods "$PWD/bindings/matlab" \
             --cxx "$CXX" --out /tmp/qualification-evidence/portable-aom
+
+      - name: Collect portable stack receipts from C++ and the bindings
+        run: |
+          hosts="$RUNNER_TEMP/n4m-portable-aom"
+          mkdir -p "$hosts/stack-r-library"
+          ln -s "$R_LIBS_USER/n4m" "$R_LIBS_USER/jsonlite" "$hosts/stack-r-library/"
+          PYTHONPATH="$hosts/dag-python:$PWD/bindings/python/src" \
+            "$hosts/python/bin/python" scripts/qualify_stack_hosts.py \
+            --dag "$hosts/dag" --cli "$hosts/dag/target/debug/dag-ml-cli" \
+            --dag-wasm "$hosts/dag-node" --methods-wasm "$PWD/bindings/js/dist" \
+            --native "$N4M_LIB_PATH" --r-library "$hosts/stack-r-library" \
+            --cpp-worker "$PWD/build/ci-linux-gcc12-release/cpp/cli/n4m_qualify_stack_role_fit" \
+            --octave-package "$PWD/bindings/matlab" \
+            --rust-linked /tmp/n4m-rust-linked/debug/examples/qualify_stack_role_fit \
+            --rust-dynamic /tmp/n4m-rust-dynamic/debug/examples/qualify_stack_role_fit \
+            --out /tmp/qualification-evidence/portable-stacks
 
       - name: Exercise every generic role through the staged bindings
         run: |
@@ -390,6 +411,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       N4M_R_ENV_NOWARN: "1"
+      N4M_STACK_DAG_CHECKOUT: ${{ runner.temp }}/n4m-dag-release
     steps:
       - uses: actions/checkout@v7.0.0
       - uses: actions/setup-python@v6.3.0
@@ -401,6 +423,8 @@ jobs:
           path: /tmp/qualification-evidence
       - name: Require complete candidate evidence
         run: |
+          git clone --depth=1 --branch "$DAG_RELEASE_TAG" \
+            https://github.com/GBeurier/dag-ml.git "$N4M_STACK_DAG_CHECKOUT"
           python -m pip install 'numpy==1.26.4' 'scipy==1.11.4' 'scikit-learn==1.4.2' pyyaml
           python catalog/scripts/render_profile_crosswalk.py --output /tmp/qualification-crosswalk.json
           python -m benchmarks.cross_binding.verify_release_evidence /tmp/qualification-evidence \

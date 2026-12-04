@@ -48,7 +48,7 @@ bindings:
     class: "LinearRidgeStackRegressor"
     legacy_aliases: []
 publications: []
-notes: "Python orchestration over native Ridge sweep and compression: nested-CV base tuning, OOF Ridge meta-head, deployment-only affine export. Distinct from the simplex blender."
+notes: "Nested-CV base tuning, an out-of-fold Ridge meta-head and deployment-only affine export over native Ridge sweep and compression. The Python estimator and portable DAG-ML stack profiles expose different execution entry points."
 c_surface: "none"
 fq_name: "n4m.ensemble.linear_ridge_stack"
 leaf: "linear_ridge_stack"

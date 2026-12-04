@@ -40,6 +40,8 @@ from benchmarks.cross_binding.selector_library_evidence import (
     ALTERNATIVES,
     EXPECTED_VERSIONS,
 )
+from benchmarks.cross_binding.stack_sdk_evidence import METHOD_NAMES as STACK_METHOD_NAMES
+from benchmarks.cross_binding.stack_sdk_evidence import stack_pair
 from benchmarks.cross_binding.validation_limits import SDK_LIMITS
 from benchmarks.parity_timing._comparator import align_outputs, reference_parity, rmse
 
@@ -946,7 +948,7 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         kind = case.get("kind")
         if kind in {None, "prediction"}:
             return False
-        return (kind == "diagnostics" or bool(case.get("libraryArchives"))
+        return (kind in {"diagnostics", "stack"} or bool(case.get("libraryArchives"))
                 or (kind == "spectra" and case.get("language") == "JavaScript"))
 
     def claims():
@@ -967,6 +969,11 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             return
         if receipt is None:
             raise ValueError(f"{method}/{case['id']}: missing original comparison receipt")
+        if case.get("kind") == "stack":
+            _, verified_case = stack_pair(stage / method, method, receipt, sdk, node)
+            if any(case[key] != value for key, value in verified_case.items()):
+                raise ValueError(f"{method}/{case['id']}: stack measurements differ from their archives")
+            return
         if case.get("kind") != "diagnostics":
             project = selection_pair if case.get("kind") == "selection" else spectral_pair
             verified, verified_case = project(stage / method, method, receipt, sdk, node)
@@ -1145,6 +1152,7 @@ def main():
     parser.add_argument("--retention-recorded", action="append", type=Path, default=[])
     parser.add_argument("--classification-recorded", action="append", type=Path, default=[])
     parser.add_argument("--diagnostic-recorded", action="append", type=Path, default=[])
+    parser.add_argument("--stack-recorded", action="append", type=Path, default=[])
     parser.add_argument("--predictions", action="append", type=Path, default=[])
     parser.add_argument("--preview", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -1175,14 +1183,16 @@ def main():
         roots += [(root, "retention", retention_pair) for root in args.retention_recorded]
         roots += [(root, "classification", classification_pair) for root in args.classification_recorded]
         roots += [(root, "diagnostics", diagnostic_pair) for root in args.diagnostic_recorded]
+        roots += [(root, "stack", stack_pair) for root in args.stack_recorded]
         for root, output_kind, pair in roots:
             for path in sorted(root.glob("*/comparison-index.json")):
                 receipt = json.loads(path.read_bytes())
                 method = path_key(receipt["method_id"])
                 entry = catalog.setdefault(method, {
-                    "name": FOLD_METHOD_NAMES.get(method, CLASSIFICATION_NAMES.get(method, DIAGNOSTIC_METHOD_NAMES.get(method, method))), "scenarios": [], "cases": [],
+                    "name": STACK_METHOD_NAMES.get(method, FOLD_METHOD_NAMES.get(method, CLASSIFICATION_NAMES.get(method, DIAGNOSTIC_METHOD_NAMES.get(method, method)))),
+                    "scenarios": [], "cases": [],
                 })
-                if any(item.get("kind") != output_kind for item in entry["cases"]):
+                if output_kind != "stack" and any(item.get("kind") != output_kind for item in entry["cases"]):
                     raise ValueError(f"Preview already contains a different output type for {method}")
                 jobs = [executor.submit(pair, path.parent, method, case, args.core_sdk, args.node)
                         for case in receipt["cases"]]

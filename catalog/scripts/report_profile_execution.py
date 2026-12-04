@@ -16,6 +16,7 @@ if not __package__:
 
 from benchmarks.cross_binding.qualify_portable_aom import ARTIFACT as PORTABLE_AOM
 from benchmarks.cross_binding.qualify_portable_aom import compare as compare_workflow
+from benchmarks.cross_binding.qualify_portable_stacks import ARTIFACT as PORTABLE_STACKS
 from catalog.scripts.validation_status import (
     archived_reference,
     direct_native_reference,
@@ -371,6 +372,26 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                     "status": row["status"],
                     "max_absolute_differences": row["max_absolute_differences"],
                 })
+    portable_stacks = defaultdict(list)
+    stack_check = gate.get("portable_stack_check", {}) if gate_match else {}
+    if (path := directory / PORTABLE_STACKS).is_file():
+        fingerprint = hashlib.sha256(path.read_bytes()).hexdigest()
+        matching = stack_check.get("sha256") == fingerprint
+        artifacts[PORTABLE_STACKS] = {"sha256": fingerprint, "release_sha": revision,
+                                     "status": "matching" if matching else "unverified", "source_dirty": False}
+        if matching:
+            for case in stack_check["scenarios"]:
+                method = case["method"]
+                portable_stacks[method].append(case)
+                for host in case["hosts"]:
+                    route = "js_wasm" if host["host"] == "wasm" else host["host"]
+                    if route not in REQUIRED_BINDINGS:
+                        continue
+                    binding_variants[method].add(route)
+                    binding_observations[method].append({
+                        "route": route, "operation": "fit_predict", "status": "pass",
+                        "test": case["profile"], "verified": True, "artifact": PORTABLE_STACKS,
+                    })
     methods = {}
     passing_methods = set()
     categories: dict[str, dict[str, int]] = defaultdict(
@@ -422,6 +443,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             "binding_checks": binding_checks,
             "portable_binding_profiles": portable_profiles[identifier],
             "named_workflow_scenarios": named_workflows[identifier],
+            "portable_stack_scenarios": portable_stacks[identifier],
             "observations": cells,
         }
 

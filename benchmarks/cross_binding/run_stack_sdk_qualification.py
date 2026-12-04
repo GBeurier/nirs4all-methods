@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import tempfile
-import zipfile
 from pathlib import Path
 
 import nirs4all
@@ -15,7 +14,6 @@ from sklearn.model_selection import KFold
 
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
-    read_archive,
     write_json,
 )
 from benchmarks.cross_binding.run_aom_sdk_qualification import stimulus
@@ -24,6 +22,7 @@ from benchmarks.cross_binding.run_transform_qualification import (
     library_path,
     runtime_versions,
 )
+from benchmarks.cross_binding.stack_sdk_evidence import TOLERANCE, read_stack_archive
 
 METHODS = {
     "aom_pop.linear_ridge_stack": LinearRidgeStackRegressor,
@@ -140,22 +139,6 @@ def measure(inputs: dict, recipe: dict, model_factory) -> dict:
     }
 
 
-def verify_archive(path: Path, core: Path, node: str) -> dict:
-    with zipfile.ZipFile(path) as archive:
-        expected = {
-            "manifest.json",
-            "dataset.json",
-            "recipe.json",
-            "run.json",
-            "result.json",
-        }
-        if set(archive.namelist()) != expected or len(archive.namelist()) != len(
-            expected
-        ):
-            raise ValueError(f"{path}: expected exactly the results-only members")
-    return read_archive(path, core, node)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     operation = parser.add_mutually_exclusive_group(required=True)
@@ -171,7 +154,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.replay:
         for path in args.replay:
-            evidence = verify_archive(path, args.core_sdk, args.node)
+            evidence = read_stack_archive(path, args.core_sdk, args.node)
             result = measure(
                 evidence["dataset"],
                 evidence["recipe"],
@@ -263,7 +246,7 @@ def main() -> None:
                 and actual["response_ids"] == ref["response_ids"]
             )
             np.testing.assert_allclose(
-                actual["values"], ref["values"], atol=2e-6, rtol=2e-6
+                actual["values"], ref["values"], atol=TOLERANCE, rtol=0
             )
             controls.append(
                 {
@@ -272,7 +255,7 @@ def main() -> None:
                     "value": float(
                         np.max(np.abs(np.asarray(actual["values"]) - ref["values"]))
                     ),
-                    "tolerance": 2e-6,
+                    "tolerance": TOLERANCE,
                     "status": "pass",
                 }
             )
@@ -286,7 +269,7 @@ def main() -> None:
         )
         for role in ("reference", "binding"):
             path = args.out / method / name / f"python-{role}.n4a"
-            archive = verify_archive(path, args.core_sdk, args.node)
+            archive = read_stack_archive(path, args.core_sdk, args.node)
             assert (
                 archive["result"]["outputs"]
                 == runs[0 if role == "reference" else 1]["outputs"]
