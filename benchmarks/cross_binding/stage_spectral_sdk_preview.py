@@ -397,7 +397,7 @@ def selection_libraries(directory, method, case, reference, sdk, node):
             raise ValueError(f"{context}: alternate selector runtime pin differs")
         rows.append({
             "name": package, "symbol": symbol, "version": versions[package],
-            "language": "Python", "status": "measured", "referenceCheck": "informational",
+            "language": runtime_name, "status": "measured", "referenceCheck": "informational",
             "externalWarning": True,
             "note": f"nirs4all {runtime['sdk_version']} · {runtime_name} {versions[runtime_name]}. {note}",
             "referenceDelta": {"metric": "Different selected columns", "value": difference["membership_differences"]},
