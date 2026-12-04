@@ -31,13 +31,13 @@ function firstResponse(values) {
   return values.map(row => row[0]);
 }
 
-function firstArchivedResponse(evidence, stack = false) {
+function archivedPrediction(evidence, stack = false) {
   const outputs = evidence.result.outputs;
   const [output] = stack ? outputs.filter(block => block.name === "heldout_prediction") : outputs;
   if ((!stack && outputs.length !== 1) || output?.name !== (stack ? "heldout_prediction" : "prediction")) {
     throw new Error("Expected one archived prediction block.");
   }
-  return { ...evidence, result: { outputs: [{ ...output, name: "prediction", values: firstResponse(output.values) }] } };
+  return { ...evidence, result: { outputs: [{ ...output, name: "prediction" }] } };
 }
 
 function diagnostics(label, executionLabel, partition, predictions, references, comparisons) {
@@ -107,10 +107,14 @@ async function start(entry) {
       const wasm = saved.recipe.language === "JavaScript";
       const stored = saved.dataset.evaluate;
       const partition = { ...stored, y: firstResponse(stored.y) };
-      const values = evidence.predictionValues(partition.sample_ids, firstArchivedResponse(saved, stack));
-      const referenceValues = evidence.predictionValues(partition.sample_ids, firstArchivedResponse(reference, stack));
+      const savedValues = evidence.predictionValues(partition.sample_ids, archivedPrediction(saved, stack));
+      const referenceValues = evidence.predictionValues(
+        partition.sample_ids, archivedPrediction(reference, stack),
+      );
       archive = { saved, reference, replay, referenceValues, scenario };
-      const check = wasm ? evidence.compare(partition.sample_ids, values, reference, scenario.tolerance) : undefined;
+      const check = wasm ? evidence.compare(
+        partition.sample_ids, savedValues, archivedPrediction(reference, stack), scenario.tolerance,
+      ) : undefined;
       const comparisons = check ? [{
         label: "Max |Δ prediction| vs reference", difference: check.maxAbsoluteDifference, passed: check.passed,
       }] : stack ? scenario.stackOutputs.map(output => ({
@@ -124,7 +128,7 @@ async function start(entry) {
       const width = Array.isArray(stored.y?.[0]) ? stored.y[0].length : 1;
       const label = width > 1 ? `Archived predictions · response 1 of ${width}` : "Archived predictions";
       result = diagnostics(label, wasm ? "WASM" : `${saved.recipe.language} SDK`,
-        partition, values, referenceValues, comparisons);
+        partition, firstResponse(savedValues), firstResponse(referenceValues), comparisons);
       status = replay.recipe.language === "JavaScript" ? "Ready to replay the saved WASM pipeline."
         : `Archived ${saved.recipe.language} SDK predictions verified. Use the ${saved.recipe.language} SDK command to replay these recipes.`;
     } catch (error) {
@@ -144,7 +148,7 @@ async function start(entry) {
       if (!dataset?.fit || !dataset?.evaluate || !Array.isArray(dataset.evaluate.sample_ids)) {
         throw new Error("Use the input template with fit and evaluate partitions.");
       }
-      observedValues(dataset.evaluate);
+      observedValues({ ...dataset.evaluate, y: firstResponse(dataset.evaluate.y) });
       local = { dataset, name: file.name };
       result = undefined;
       status = "Ready to fit and predict with local data.";
@@ -175,12 +179,14 @@ async function start(entry) {
       const dataset = local?.dataset ?? replay.dataset;
       const partition = { ...dataset.evaluate, y: firstResponse(dataset.evaluate.y) };
       const predictions = await sdkPredictions(N4mRolePipeline, methods, replay.recipe, dataset);
-      const comparisons = local ? undefined : [["Saved WASM run", replay], ["Independent reference", firstArchivedResponse(reference)]].map(([label, record]) => {
+      const comparisons = local ? undefined : [["Saved WASM run", replay], ["Independent reference", archivedPrediction(reference, scenario.kind === "stack")]].map(([label, record]) => {
         const check = evidence.compare(partition.sample_ids, predictions, record, scenario.tolerance);
         return { label: `Max |Δ| vs ${label}`, difference: check.maxAbsoluteDifference, passed: check.passed };
       });
-      result = diagnostics(local ? "Local dataset predictions" : "Replayed predictions", "WASM", partition, predictions,
-        local ? undefined : referenceValues, comparisons);
+      const width = Array.isArray(predictions[0]) ? predictions[0].length : 1;
+      const title = local ? "Local dataset predictions" : "Replayed predictions";
+      result = diagnostics(width > 1 ? `${title} · response 1 of ${width}` : title, "WASM",
+        partition, firstResponse(predictions), local ? undefined : firstResponse(referenceValues), comparisons);
       status = `${partition.sample_ids.length} held-out predictions · n4m ${methods.version()}${local ? "" : ` · tolerance ${scenario.tolerance}`}.`;
     } catch (error) {
       status = `Replay failed. ${error.message}`;
