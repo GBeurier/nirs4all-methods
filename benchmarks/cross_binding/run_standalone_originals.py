@@ -444,7 +444,8 @@ def owner_refusals(response_by_id: dict, ids: list[str]) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--handoff", type=Path, required=True, help="standalone-originals.json")
+    parser.add_argument("--handoff", type=Path, required=True,
+                        help="Catalog execution report or a selected map of original methods")
     parser.add_argument("--library", type=Path, required=True, help="candidate libn4m.so")
     parser.add_argument("--runner", type=Path, required=True, help="compiled n4m_standalone_role_runner")
     parser.add_argument("--revision", required=True, help="full Git SHA the library must report")
@@ -457,6 +458,9 @@ def main() -> int:
     (out / "logs").mkdir(parents=True, exist_ok=True)
     store = Store(out)
     handoff = json.loads(args.handoff.read_text())
+    if "methods" in handoff:
+        handoff = {method: entry for method, entry in handoff["methods"].items()
+                   if entry["validation"]["category"] == "original"}
     targets = set(handoff)
     library = args.library.resolve()
     runner = args.runner.resolve()

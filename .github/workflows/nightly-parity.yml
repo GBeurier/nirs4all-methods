@@ -425,6 +425,18 @@ jobs:
           python catalog/scripts/report_profile_execution.py \
             --crosswalk /tmp/qualification-crosswalk.json --evidence-dir /tmp/qualification-evidence \
             --revision "$GITHUB_SHA" --output /tmp/qualification-evidence/catalog-execution-v1.json
+      - name: Compare standalone C++ outputs with the shared binding fixture
+        run: |
+          build=build/ci-linux-gcc12-release
+          evidence=/tmp/qualification-evidence
+          cmake --build "$build" --target n4m_standalone_role_runner --parallel 4
+          python -m benchmarks.cross_binding.run_standalone_originals \
+            --handoff "$evidence/catalog-execution-v1.json" --library "$N4M_LIB_PATH" \
+            --runner "$build/bench/cpp/n4m_standalone_role_runner" --all-roles \
+            --revision "$GITHUB_SHA" --out "$evidence/standalone-native"
+          native_sha=$(sha256sum "$N4M_LIB_PATH" | cut -d' ' -f1)
+          python -m benchmarks.cross_binding.project_standalone_originals "$evidence/standalone-native" \
+            --revision "$GITHUB_SHA" --library-sha256 "$native_sha"
       - name: Upload qualification evidence
         if: always()
         uses: actions/upload-artifact@v7.0.1
