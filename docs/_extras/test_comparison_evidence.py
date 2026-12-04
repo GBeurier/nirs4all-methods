@@ -50,6 +50,8 @@ def test_pipeline_controls_are_identified_by_execution_provenance(tmp_path: Path
     for label, runtime in (
         ("direct", {"sdk": "Independent scientific reference"}),
         ("sdk", {"sdk": "nirs4all"}),
+        ("analytic", {"evidence_basis": "analytical-witness"}),
+        ("owner", {"sdk": "nirs4all", "evidence_basis": "standalone-owner-conformance"}),
     ):
         path = f"{label}.n4a"
         with ZipFile(tmp_path / path, "w") as archive:
@@ -62,6 +64,7 @@ def test_pipeline_controls_are_identified_by_execution_provenance(tmp_path: Path
     assert "standaloneControl" not in scenarios[1]["reference"]
     assert "standaloneControl" not in cases[1]
     assert scenarios[1]["reference"]["executionHost"] == "Python"
+    assert all(scenario["reference"]["standaloneControl"] for scenario in scenarios[2:])
 
 
 def test_registry_operands_render_the_measured_octave_runtime():
@@ -449,9 +452,27 @@ def test_inventory_keeps_pass_beside_sdk_scientific_caveat():
               "pipelineScenarios": [{"reference": reference, "native": {"language": "Python", "referenceCheck": result}}
                                     for result in ("pass", "informational")]}
     row, = validation_inventory({"methods": [method]})[1]["rows"]
-    for route in ("n4a", "sdk_reference", "sdk_python"):
+    for route in ("n4a", "sdk_reference"):
         assert row["cells"][route]["state"] == "pass"
         assert "1 additional comparison with scientific caveats" in row["cells"][route]["detail"]
+    assert row["cells"]["sdk_python"]["state"] == "pending"
+
+
+def test_inventory_does_not_count_standalone_control_or_build_as_sdk_binding():
+    from comparison_inventory import validation_inventory
+
+    method = {"name": "Scaling", "id": "preprocessing.scaling", "family": "Scaling",
+              "validation": {"category": "reproducible_reference", "status": "validated", "reason": "Passed."},
+              "pipelineScenarios": [{
+                  "reference": {"name": "NumPy", "standaloneControl": True},
+                  "native": {"language": "JavaScript", "referenceCheck": "pass"},
+                  "variants": [{"language": "Python", "implementationType": "build", "nativeCheck": "pass"}],
+              }]}
+    row, = validation_inventory({"methods": [method]})[1]["rows"]
+    assert row["cells"]["sdk_reference"]["state"] == "pending"
+    assert row["cells"]["sdk_wasm"]["state"] == "pending"
+    assert row["cells"]["sdk_python"]["state"] == "pending"
+    assert row["cells"]["sdk_variants"]["state"] == "pass"
 
 
 def test_catalog_status_refuses_a_stale_receipt_from_the_same_source(tmp_path, monkeypatch):

@@ -39,9 +39,11 @@ VALIDATION_ROUTES = (
 SDK_VALIDATION_ROUTES = (
     ("sdk_reference", "Ref", "Independent SDK reference"),
     ("sdk_third_party", "Third", "Third-party pipelines"),
-    ("sdk_python", "Py", "Python SDK"),
-    ("sdk_r", "R", "R SDK"),
-    ("sdk_wasm", "WASM", "WebAssembly SDK"),
+    ("sdk_python", "Py", "Python SDK binding conformance"),
+    ("sdk_r", "R", "R SDK binding conformance"),
+    ("sdk_wasm", "WASM", "WebAssembly SDK binding conformance"),
+    ("sdk_octave", "Oct", "GNU Octave SDK binding conformance"),
+    ("sdk_rust", "Rust", "Rust SDK binding conformance"),
     ("sdk_variants", "CPU", "SDK CPU variants"),
 )
 
@@ -148,22 +150,22 @@ def _matrix_cells(method, report):
         cells[f"{prefix}variants"] = (_measurement_led(variants, f"{scope} compute variants") if variants
                                       else _led("pending", f"{scope} · no compute variant result recorded"))
     sdk = [(case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")]
+    references = [(case.get("native") or {}).get("referenceCheck") for case in pipeline
+                  if case.get("reference") and not case["reference"].get("standaloneControl")]
     qualification = method.get("pipelineValidation")
     partial = qualification and qualification["status"] == "partial"
     cells["n4a"] = (_led("partial", qualification["reason"]) if partial
                      else _sdk_qualification_led(sdk, "Recorded SDK scenarios"))
     cells["sdk_reference"] = (_led("na", "Original method · the SDK result is checked against an analytical or execution control")
                               if method["validation"]["category"] == "original"
-                              else cells["n4a"] if partial else _sdk_qualification_led(sdk, "Independent SDK reference"))
-    for route, language in (("sdk_python", "Python"), ("sdk_r", "R"), ("sdk_wasm", "JavaScript")):
-        observations = [(case, row, row.get("nativeCheck") or row.get("referenceCheck")) for case in pipeline
-                        for row in [case.get("native") or {}, *case.get("variants", ())]
-                        if row.get("language") == language]
-        checks = [check for _, _, check in observations]
-        failures = [(case, row) for case, row, check in observations if check == "fail"]
-        scoped = failures and all(row is case.get("native") and case.get("reviewedLimit") for case, row in failures)
-        cells[route] = (_led("partial", qualification["reason"]) if partial and scoped
-                        else _sdk_qualification_led(checks, f"{language} SDK"))
+                              else cells["n4a"] if partial and references == sdk
+                              else _sdk_qualification_led(references, "Independent SDK reference"))
+    for route, language in (("sdk_python", "Python"), ("sdk_r", "R"), ("sdk_wasm", "JavaScript"),
+                            ("sdk_octave", "Octave"), ("sdk_rust", "Rust")):
+        checks = [(row.get("bindingConformance") or {}).get("outcome") or row.get("nativeCheck")
+                  for case in pipeline for row in (case.get("native") or {}, *case.get("variants", ()))
+                  if row.get("language") == language and row.get("implementationType") != "build"]
+        cells[route] = _sdk_qualification_led(checks, f"{language} SDK binding conformance")
     return cells
 
 

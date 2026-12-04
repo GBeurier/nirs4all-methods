@@ -22,7 +22,11 @@ def _annotate_pipeline_references(root, entries):
             with ZipFile(path) as archive:
                 runtime = json.loads(archive.read("run.json"))["runtime"]
                 language = json.loads(archive.read("recipe.json"))["language"]
-            if runtime.get("sdk") == "Independent scientific reference" or runtime.get("engine") == "standalone":
+            if (
+                runtime.get("sdk") == "Independent scientific reference"
+                or runtime.get("engine") == "standalone"
+                or runtime.get("evidence_basis") in {"standalone-owner-conformance", "analytical-witness"}
+            ):
                 reference["standaloneControl"] = True
                 case["standaloneControl"] = True
             elif language != reference.get("language"):
