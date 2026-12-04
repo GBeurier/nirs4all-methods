@@ -7,6 +7,7 @@ pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding.run_archived_wasm_transforms import (
     HOST,
+    PAIRED_PROFILE,
     PROFILE,
     SOURCE,
     host_case,
@@ -105,7 +106,7 @@ def test_unknown_parameters_are_refused():
                 "n4m.roles.DS",
                 dataset={"fit": PARTITION, "evaluate": PARTITION, "target_domain": {}},
             ),
-            "core_fit_input_not_forwarded",
+            "unsupported_fit_input_profile",
         ),
         ("preprocessing.scatter.snv", source("MethodsSdkSnv"), "no_owner_role_recipe"),
         (
@@ -117,6 +118,17 @@ def test_unknown_parameters_are_refused():
 )
 def test_unsupported_cases_are_classified(method, case, expected):
     assert plan(method, case, MANIFEST, ROLES)[0] == expected
+
+
+def test_paired_transfer_keeps_its_named_calibration_input():
+    archived = source("n4m.roles.DS", dataset={"fit": PARTITION, "evaluate": PARTITION, "target_domain": {}})
+    archived["recipe"]["pipeline"][0]["controller"] = "qualification_paired_calibration"
+
+    gap, detail = plan("models.transfer.ds", archived, MANIFEST, ROLES)
+
+    assert gap is None
+    assert detail["recipe"]["inputProfile"] == PAIRED_PROFILE
+    assert detail["recipe"]["pipeline"][0]["class"] == "n4m:models.transfer.ds"
 
 
 def test_missing_column_alignment_keeps_the_recipe_for_the_observed_refusal():

@@ -58,7 +58,7 @@ for (const { id, role, recipe } of recipes) {
     continue;
   }
   if (recipe.inputProfile === CLASS_CODE_PROFILE) throw new Error("Class-code recipes use the classify operation.");
-  const { fit, evaluate } = sdkInputPartitions(recipe, inputs);
+  const { fit, evaluate, fitInputs } = sdkInputPartitions(recipe, inputs);
   const result = await (transform ? sdkSpectra : sdkPredictions)(core.N4mRolePipeline, methods, recipe, inputs);
   const output = { name: transform ? "spectra" : "prediction", sample_ids: inputs.evaluate.sample_ids, values: result };
   if (transform) {
@@ -69,6 +69,7 @@ for (const { id, role, recipe } of recipes) {
   }
   const effective = recipe.inputProfile !== undefined ? {
     x_train: hashBinary64(fit.x.flat()), y_train: hashBinary64(fit.y.flat()), x_eval: hashBinary64(evaluate.x.flat()),
+    ...(fitInputs?.XTarget && { x_target: hashBinary64(fitInputs.XTarget.data) }),
   } : undefined;
   runs.push({
     id, role, mode: "in-n4a", recipe, runtime: { sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fit", ...runtime,

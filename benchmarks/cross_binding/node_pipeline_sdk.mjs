@@ -8,9 +8,10 @@ export async function nodePipelineSDK(corePath, methodsPath) {
   const methodsEntry = await realpath(methodsPath);
   const coreRoot = join(dirname(corePath), "..");
   const hash = async path => createHash("sha256").update(await readFile(path)).digest("hex");
-  const [core, methods, coreSdkModuleSha256, coreWasmModuleSha256, coreWasmSha256,
+  const [core, methods, coreSdkModuleSha256, coreRoleModuleSha256, coreWasmModuleSha256, coreWasmSha256,
     methodsModuleSha256, methodsWasmSha256, corePackage] = await Promise.all([
       import(pathToFileURL(corePath)), import(pathToFileURL(methodsEntry)), hash(corePath),
+      hash(join(dirname(corePath), "n4m-roles.js")),
       hash(join(coreRoot, "native", "nirs4all_core_wasm_native.js")),
       hash(join(coreRoot, "native", "nirs4all_core_wasm_native_bg.wasm")),
       hash(methodsEntry), hash(join(dirname(methodsEntry), "n4m.wasm")),
@@ -22,7 +23,7 @@ export async function nodePipelineSDK(corePath, methodsPath) {
   return { core, methods, runtime: {
     node: process.version, n4m: methods.version(), methods_version: methods.version(),
     methods_revision: wasmModule.UTF8ToString(revision), abi_version: methods.abiVersion(),
-    sdk_version: corePackage.version, coreSdkModuleSha256, coreWasmModuleSha256, coreWasmSha256,
+    sdk_version: corePackage.version, coreSdkModuleSha256, coreRoleModuleSha256, coreWasmModuleSha256, coreWasmSha256,
     methodsModuleSha256, methodsWasmSha256,
   } };
 }

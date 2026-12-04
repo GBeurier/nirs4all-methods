@@ -14,10 +14,31 @@ function matrix(partition) {
 // targets of that run: the archived responses as the SDK holds them (binary32),
 // or the row-ordinal bookkeeping target it uses when the dataset has none.
 export const ARCHIVED_SPECTRA_PROFILE = "archived-python-sdk-spectra-v1";
+export const PAIRED_SPECTRA_PROFILE = "archived-python-sdk-paired-spectra-v1";
+
+function pairedTarget(fit, evaluate, domain) {
+  if (!domain || ![domain.source_sample_ids, domain.sample_ids, domain.x, domain.axis].every(Array.isArray)) {
+    throw new Error("The paired transform requires archived target-domain spectra and sample IDs.");
+  }
+  const { source_sample_ids: ids, sample_ids: targetIds, x, axis, axis_unit: unit } = domain;
+  const rows = new Map(ids.map((id, row) => [id, row]));
+  const cols = fit.x[0].length;
+  if (rows.size !== ids.length || new Set(targetIds).size !== ids.length || targetIds.length !== ids.length
+      || ids.length !== fit.sample_ids.length || ids.length !== x.length
+      || fit.sample_ids.some(id => !rows.has(id))
+      || axis.length !== cols || unit !== fit.axis_unit || unit !== evaluate.axis_unit
+      || axis.some((value, col) => value !== fit.axis[col] || value !== evaluate.axis[col])
+      || !x.every(row => row.length === cols && row.every(value => Number.isFinite(value) && Math.fround(value) === value))) {
+    throw new Error("Expected paired binary32 spectra on the archived axes and one target row per calibration ID.");
+  }
+  const data = Float64Array.from(fit.sample_ids.flatMap(id => x[rows.get(id)]));
+  return { XTarget: { data, rows: ids.length, cols } };
+}
 
 export function sdkInputPartitions(recipe, dataset) {
   if (recipe.inputProfile === undefined) return dataset;
-  const archived = recipe.inputProfile === ARCHIVED_SPECTRA_PROFILE;
+  const paired = recipe.inputProfile === PAIRED_SPECTRA_PROFILE;
+  const archived = recipe.inputProfile === ARCHIVED_SPECTRA_PROFILE || paired;
   if (!archived && recipe.inputProfile !== "matched-float32-storage-v1") throw new Error("Unsupported SDK input profile.");
   const { fit, evaluate } = dataset;
   const materialize = (partition) => {
@@ -32,7 +53,8 @@ export function sdkInputPartitions(recipe, dataset) {
     if (y.length !== fit.x.length || !y.every(row => row.length === y[0].length && row.every(Number.isFinite))) {
       throw new Error("Expected one finite archived target row per calibration spectrum.");
     }
-    return { fit: { ...materialize(fit), y }, evaluate: materialize(evaluate) };
+    return { fit: { ...materialize(fit), y }, evaluate: materialize(evaluate),
+      ...(paired && { fitInputs: pairedTarget(fit, evaluate, dataset.target_domain) }) };
   }
   const targets = fit.y[0]?.length;
   if (!targets || !fit.y.every(row => Array.isArray(row) && row.length === targets
@@ -55,7 +77,7 @@ async function fittedEvaluation(N4mRolePipeline, methods, recipe, dataset) {
         || Object.keys(step).some(key => key !== "class" && key !== "params"))) {
     throw new Error("Expected a sequential JavaScript qualification recipe with class and params steps.");
   }
-  const { fit, evaluate } = sdkInputPartitions({ inputProfile }, dataset);
+  const { fit, evaluate, fitInputs } = sdkInputPartitions({ inputProfile }, dataset);
   const fitInput = matrix(fit);
   const evaluation = matrix(evaluate);
   if (fitInput.cols !== evaluation.cols || fitInput.featureNames.some((name, i) => name !== evaluation.featureNames[i])) {
@@ -70,7 +92,7 @@ async function fittedEvaluation(N4mRolePipeline, methods, recipe, dataset) {
     throw new Error("Training targets do not match the qualification profile.");
   }
 
-  const pipeline = await N4mRolePipeline.fit(config, { ...fitInput, y: fit.y }, { methods });
+  const pipeline = await N4mRolePipeline.fit(config, { ...fitInput, y: fit.y, fitInputs }, { methods });
   return { pipeline, evaluation, targets };
 }
 
@@ -97,7 +119,8 @@ export async function sdkSpectra(N4mRolePipeline, methods, recipe, dataset) {
     const { X, rows, cols, featureNames } = evaluation;
     const steps = pipeline.pipeline.stepsInfo();
     const prefix = steps.slice(0, -1);
-    if (!prefix.length || prefix.some(step => step.role !== "transformer" || !step.columnAligned)) {
+    const paired = recipe.inputProfile === PAIRED_SPECTRA_PROFILE && prefix.length === 1;
+    if (!prefix.length || prefix.some(step => step.role !== "transformer" || (!paired && !step.columnAligned))) {
       throw new Error("The same-axis profile requires a column-aligned preprocessing prefix.");
     }
     const output = pipeline.pipeline.transform({ data: Float64Array.from(X.flat()), rows, cols }, featureNames);

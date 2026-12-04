@@ -88,6 +88,15 @@ def r_learner(method: str, recipe: dict, responses: int) -> tuple[str, dict]:
             raise ValueError(f"no exact pls::pcr counterpart for {operator} {params}")
         return "pls::pcr", {"ncomp": params["pca"]["n_components"], "center": True, "scale": False,
                             "validation": "none", "method": "svdpc"}
+    if method == "models.specialized.recursive":
+        if (operator != "sklearn_reference.FinalWindowPLS"
+                or set(params) != {"n_components", "window_size"}
+                or responses != 1
+                or not all(type(params[key]) is int for key in ("n_components", "window_size"))
+                or not 1 <= params["n_components"] < params["window_size"]):
+            raise ValueError(f"no exact final-window pls::plsr counterpart for {operator} {params}")
+        return "pls::plsr", {"ncomp": params["n_components"], "center": True, "scale": True,
+                             "validation": "none", "method": "simpls", "window_size": params["window_size"]}
     raise ValueError("no declared R third-party learner")
 
 
@@ -212,6 +221,10 @@ def stage_case(args, method: str, results: Path, host: dict, published: tuple[di
     verified = verify_matched_case(directory, method, stored["case"], args.core_sdk, args.node,
                                    (*hosts, (results, host)), tuple(stored["replays"]))
     projected, case = matched_pair(verified, method, item["id"], stored["hardware"])
+    # A library-only update retains existing captions even if the projector
+    # now describes additional controls already present in the receipt.
+    projected["basisNote"] = scenario["basisNote"]
+    projected["native"]["note"] = scenario["native"]["note"]
     library = ("libraryArchives", "hostChecks")
     if ({key: value for key, value in projected.items() if key != "libraries"}
             != {key: value for key, value in scenario.items() if key != "libraries"} or scenario["libraries"]

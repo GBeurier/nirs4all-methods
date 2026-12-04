@@ -1322,6 +1322,8 @@ def _library_row(record, comparison):
     responses = runtime.get("response_pipelines", 1)
     note = (f"{learner['call']} ran in the nirs4all {runtime['sdk_version']} R SDK pipeline controller "
             f"(R {runtime['language_version']}) and refit on the reference archive's calibration rows")
+    if window := learner["params"].get("window_size"):
+        note += f" · final {window} calibration rows in archived order"
     if responses > 1:
         note += f" · one SDK pipeline per response ({responses}); the PCR scores depend on X only"
     return {"name": runtime["library"], "symbol": f"{learner['call']} ({learner['params']['method']})",

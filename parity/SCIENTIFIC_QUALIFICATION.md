@@ -533,6 +533,9 @@ rows. The counterparts are:
 - `PLSRegression(scale=False|True)` with one response: `pls::plsr`
   with SIMPLS, centering and the same scaling.
 - Full-SVD PCA with least squares: `pls::pcr` with `svdpc`.
+- Scaled PLS on the final calibration window: `pls::plsr` with SIMPLS
+  and the same component count and window size. The controller takes the
+  final rows in archived order after checking the calibration sample IDs.
 
 The R SDK pipeline fits one response, so PCR fits one pipeline per response
 column. PCR scores depend on X alone. PLS2 has no such decomposition and is
@@ -769,6 +772,13 @@ or the row-ordinal bookkeeping target that the Python SDK uses without
 responses. The recorded fingerprints of the calibration spectra, targets and
 held-out spectra must equal those of the archive.
 
+For paired DS and PDS calibration, the `archived-python-sdk-paired-spectra-v1`
+profile joins target-domain spectra by source sample ID before passing them
+to Core as `fitInputs.XTarget`. It verifies the shared calibration, evaluation
+and target axis and fingerprints the reordered target matrix. Use a Core
+WASM SDK with named fit-input forwarding. The receipt includes the Core role
+module digest.
+
 Rounded to binary32, the held-out WASM spectra must equal the archived spectra
 exactly, with the same ordered sample IDs, axis and unit. Core seals each
 WASM run in a results-only archive with the source dataset bytes. Its
@@ -781,9 +791,8 @@ recipe and must reproduce its spectra exactly.
 
 - `generated_calibration_output`: the archived run outputs generated
   calibration rows of a training-time augmentation.
-- `core_fit_input_not_forwarded`: the method requires an `axis` or
-  `target_domain` fit input. The Methods WASM `RolePipeline.fit` accepts it,
-  but Core `N4mRolePipeline.fit` forwards only the feature names.
+- `unsupported_fit_input_profile`: the archive requires named fit inputs
+  outside the supported paired target-domain profile.
 - `owner_not_column_aligned`: the Methods manifest does not declare
   `column_aligned`, so the output cannot be placed on the evaluation axis.
 - `no_owner_role_recipe`: the archived recipe is not one Methods role step.

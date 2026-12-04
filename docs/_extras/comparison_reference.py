@@ -135,6 +135,10 @@ def attach_canonical_reference(method):
                 == ("python", "scikit-learn", "WeightedPLS")):
             display.update(symbol="sklearn.cross_decomposition.PLSRegression",
                            note="Weighted centering and square-root row scaling are applied before fitting PLSRegression.")
+        if (method["id"] == "models.specialized.recursive" and (language, package, leaf)
+                == ("python", "scikit-learn", "FinalWindowPLS")):
+            display.update(symbol="sklearn.cross_decomposition.PLSRegression",
+                           note="Fits scaled PLSRegression on the final calibration window in archived row order.")
         method["canonicalReference"] = {
             "kind": "external",
             "measurement": {**display, "status": "Reference"},

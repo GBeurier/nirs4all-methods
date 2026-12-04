@@ -16,6 +16,7 @@ def reference(operator, params):
 PLS = "sklearn.cross_decomposition.PLSRegression"
 PCR = "sklearn.pipeline.Pipeline"
 PCR_PARAMS = {"pca": {"n_components": 2, "svd_solver": "full"}, "linear_regression": {"fit_intercept": True}}
+FINAL_WINDOW = "sklearn_reference.FinalWindowPLS"
 
 
 def test_exact_counterparts_keep_component_count_and_scaling():
@@ -24,6 +25,9 @@ def test_exact_counterparts_keep_component_count_and_scaling():
     assert r_learner("models.pls.pls_fit_simple", reference(PLS, {"n_components": 2, "scale": True}), 1)[1]["scale"]
     assert r_learner("models.pls.pcr", reference(PCR, PCR_PARAMS), 2) == (
         "pls::pcr", {"ncomp": 2, "center": True, "scale": False, "validation": "none", "method": "svdpc"})
+    assert r_learner("models.specialized.recursive", reference(FINAL_WINDOW, {"n_components": 2, "window_size": 16}), 1) == (
+        "pls::plsr", {"ncomp": 2, "center": True, "scale": True, "validation": "none",
+                     "method": "simpls", "window_size": 16})
 
 
 @pytest.mark.parametrize("method, recipe, responses", [
@@ -32,6 +36,8 @@ def test_exact_counterparts_keep_component_count_and_scaling():
     ("models.pls.pcr", reference(PCR, {**PCR_PARAMS, "pca": {"n_components": 2, "svd_solver": "randomized"}}), 2),
     ("models.pls.pcr", reference(PCR, {**PCR_PARAMS, "linear_regression": {"fit_intercept": False}}), 1),
     ("models.regularized.ridge", reference("sklearn.linear_model.Ridge", {"alpha": 1.0}), 1),
+    ("models.specialized.recursive", reference(FINAL_WINDOW, {"n_components": 3, "window_size": 3}), 1),
+    ("models.specialized.recursive", reference(FINAL_WINDOW, {"n_components": 2, "window_size": 16}), 2),
 ])
 def test_settings_without_an_exact_counterpart_are_refused(method, recipe, responses):
     with pytest.raises(ValueError):

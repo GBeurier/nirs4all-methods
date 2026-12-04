@@ -27,6 +27,7 @@ profile <- switch(args[[3L]],
   "models.pls.pls_regression" = list(algo = "pls_simpls", call = "pls::plsr", method = "simpls"),
   "models.pls.pls_fit_simple" = list(algo = "pls_simpls", call = "pls::plsr", method = "simpls"),
   "models.pls.pcr" = list(algo = "pcr_svd", call = "pls::pcr", method = "svdpc"),
+  "models.specialized.recursive" = list(call = "pls::plsr", method = "simpls", window = TRUE),
   "models.multiblock.mb_pls_standardized_simpls" = list(
     call = "multiblock::mbpls", native = "n4m_mb_pls_standardized_simpls")
 )
@@ -94,6 +95,15 @@ input_digests <- list(x_train = raw_sha256(t(fit$x)),
 
 reference_operations <- function(params) {
   supported <- c("ncomp", "center", "scale", "validation", "method")
+  window <- params$window_size
+  if (isTRUE(profile$window)) {
+    if (!is.integer(window) || length(window) != 1L ||
+        window <= params$ncomp || window > nrow(fit$x) ||
+        !identical(params$center, TRUE) || !identical(params$scale, TRUE)) {
+      stop("Expected a complete final calibration window with scaled, centered PLS.", call. = FALSE)
+    }
+    params$window_size <- NULL
+  }
   if (!setequal(names(params), supported) || !identical(params$method, profile$method) ||
       !identical(params$validation, "none")) {
     stop("Expected explicit reference parameters and no internal validation.", call. = FALSE)
@@ -101,6 +111,11 @@ reference_operations <- function(params) {
   fit_reference <- if (profile$method == "simpls") pls::plsr else pls::pcr
   list(
     fit = function(x, y) {
+      if (isTRUE(profile$window)) {
+        rows <- seq.int(nrow(x) - window + 1L, nrow(x))
+        x <- x[rows, , drop = FALSE]
+        y <- if (is.matrix(y)) y[rows, , drop = FALSE] else y[rows]
+      }
       do.call(fit_reference, c(list(formula = y ~ x, data = list(x = x, y = y)), params))
     },
     predict = function(state, x) {

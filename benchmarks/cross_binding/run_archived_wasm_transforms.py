@@ -58,16 +58,14 @@ ROLES = "bindings/python/src/n4m/roles/_generated.py"
 SOURCE = "python-binding"
 HOST = "core-wasm-sdk"
 PROFILE = "archived-python-sdk-spectra-v1"
+PAIRED_PROFILE = "archived-python-sdk-paired-spectra-v1"
 OBSERVER = "qualification_capture_spectra"
 SCOPE = "calibration fit and ordered held-out spectra"
-CORE_FIT = "src/n4m-roles.js N4mRolePipeline.fit: pipeline.fit(X, y, { featureNames })"
 GAPS = {
     "generated_calibration_output": "The archived run outputs generated calibration rows of a "
     "training-time augmentation, not transformed held-out spectra; N4mRolePipeline returns "
     "transformed input rows only.",
-    "core_fit_input_not_forwarded": "The Methods transformer requires a fit input beyond X and y. "
-    "The Methods WASM RolePipeline.fit accepts it, but Core N4mRolePipeline.fit forwards only "
-    f"the feature names ({CORE_FIT}).",
+    "unsupported_fit_input_profile": "The archive requires named fit inputs beyond the qualified paired target domain.",
     "no_owner_role_recipe": "The archived recipe is not one Methods role step on the fit and "
     "evaluation partitions, so no Core role recipe has the same meaning.",
     "owner_not_column_aligned": "The frozen Methods manifest does not declare column_aligned for "
@@ -141,11 +139,14 @@ def plan(
         for step in source["recipe"]["pipeline"]
         if step.get("operator") != OBSERVER
     ]
+    required = sorted(name for name, need in entry["inputs"].items() if need == "required" and name != "y")
+    paired = (required == ["target_domain"] and set(source["dataset"]) == {"fit", "evaluate", "target_domain"}
+              and len(steps) == 1 and steps[0].get("controller") == "qualification_paired_calibration")
     recipe = {}
     if (
         len(steps) == 1
         and roles.get(steps[0]["operator"]) == method
-        and set(source["dataset"]) == {"fit", "evaluate"}
+        and (set(source["dataset"]) == {"fit", "evaluate"} or paired)
     ):
         params = steps[0].get("params") or {}
         unknown = set(params) - {param["name"] for param in entry["params"]}
@@ -155,22 +156,17 @@ def plan(
             )
         recipe = {
             "language": "JavaScript",
-            "inputProfile": PROFILE,
+            "inputProfile": PAIRED_PROFILE if paired else PROFILE,
             "pipeline": [{"class": f"n4m:{method}", "params": params}, WASM_TERMINAL],
         }
-    required = sorted(
-        name
-        for name, need in entry["inputs"].items()
-        if need == "required" and name != "y"
-    )
-    if required:
-        return "core_fit_input_not_forwarded", {"recipe": recipe, "inputs": required}
+    if required and not paired:
+        return "unsupported_fit_input_profile", {"recipe": recipe, "inputs": required}
     if not recipe:
         return "no_owner_role_recipe", {
             "operators": [step.get("operator") for step in steps],
             "dataset_partitions": sorted(source["dataset"]),
         }
-    if "column_aligned" not in entry["capabilities"]:
+    if not paired and "column_aligned" not in entry["capabilities"]:
         return "owner_not_column_aligned", {"recipe": recipe}
     return None, {"recipe": recipe}
 
@@ -224,10 +220,16 @@ def host_case(source: dict, run: dict, case_id: str, args) -> dict:
         [value if isinstance(value, list) else [value] for value in targets],
         dtype="<f4",
     ).astype("<f8")
+    expected = {"x_train": digest(fit), "y_train": digest(y), "x_eval": digest(evaluate)}
+    if run.get("recipe", {}).get("inputProfile") == PAIRED_PROFILE:
+        domain = data["target_domain"]
+        rows = dict(zip(domain["source_sample_ids"], domain["x"], strict=True))
+        target = np.asarray([rows[identifier] for identifier in data["fit"]["sample_ids"]], dtype="<f8")
+        expected["x_target"] = digest(target)
     runtime = run["runtime"]
     if runtime["methods_revision"] != args.revision or runtime[
         "effective_input_raw_f64le_sha256"
-    ] != {"x_train": digest(fit), "y_train": digest(y), "x_eval": digest(evaluate)}:
+    ] != expected:
         raise ValueError(
             f"{case_id}: Core WASM did not fit the archived inputs on the frozen build"
         )
