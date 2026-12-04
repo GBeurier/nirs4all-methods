@@ -679,6 +679,32 @@ def test_validation_matrix_keeps_native_and_sdk_provenance_separate():
     assert cells["native_c_abi"]["state"] == "pending"
 
 
+def test_validation_matrix_distinguishes_cpp_from_sdk_bindings():
+    from comparison_inventory import validation_inventory
+
+    reference = {"name": "pybaselines", "language": "Python", "version": "1.2.1"}
+    scenario = {"canonicalReferenceOperand": "reference", "reference": reference, "id": "test",
+                "native": {"language": "Python", "referenceCheck": "pass"}}
+    method = {"name": "Baseline", "id": "test.baseline", "family": "Baselines", "scenarios": [],
+              "canonicalReference": {"kind": "external", "measurement": reference},
+              "validation": {"category": "reproducible_reference", "status": "validated", "reason": "Passed."},
+              "pipelineScenarios": [scenario]}
+
+    def row():
+        return validation_inventory({"methods": [method]})[1]["rows"][0]
+
+    assert row()["cells"]["sdk_native_c_abi"]["state"] == "pending"
+    cpp = {"language": "C++", "executionRoute": "native_c_abi", "referenceCheck": "pass"}
+    scenario["variants"] = [cpp]
+    assert row()["cells"]["sdk_native_c_abi"]["state"] == "pass"
+    method["pipelineScenarios"].append({**scenario, "id": "uniform", "variants": [{
+        **cpp, "referenceCheck": "fail", "reviewedReferenceLimit": "Uniform data numerical limit",
+    }]})
+    assert row()["cells"]["sdk_native_c_abi"]["state"] == "partial"
+    assert row()["sdk_failed_scenarios"] == 1
+
+
+
 def test_shared_binding_case_requires_exact_fixture_and_operation():
     from comparison_bindings import add_binding_evidence
 

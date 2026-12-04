@@ -23,10 +23,10 @@ MATCHED_ROUTES = {
 DATASET = json.dumps({"fit": [1, 2], "evaluate": [3]}).encode()
 
 
-def write_archive(path, role, runtime, dataset=DATASET, language="Python"):
+def write_archive(path, role, runtime, dataset=DATASET, language="Python", pipeline=()):
     members = {
         "dataset.json": dataset,
-        "recipe.json": json.dumps({"language": language, "pipeline": []}).encode(),
+        "recipe.json": json.dumps({"language": language, "pipeline": pipeline}).encode(),
         "run.json": json.dumps({"method": METHOD, "scenario": "tall", "mode": "in-n4a",
                                 "role": role, "runtime": runtime}).encode(),
         "result.json": b"{}",
@@ -125,6 +125,52 @@ def test_complete_scope_is_ready_and_keeps_both_binding_axes(evidence):
     assert list(row["obligations"]["unidentified_third_parties"]) == [
         "unidentified:python:NumPy closed-form witness"]
     assert row["native_scopes"]["linked_by_identifier"] == ["tall"]
+
+
+def test_canonical_pipeline_requires_a_separate_cpp_run(evidence):
+    sdk, _, composition, _ = evidence
+    method = composition["methods"][0]
+    direct = method["scenarios"][0]
+    identity = {"kind": "external", "measurement": direct["reference"]}
+    method["canonicalReference"] = identity
+    direct["canonicalReferenceOperand"] = "reference"
+    direct["native"] = {"name": "n4m", "executionRoute": "native_c_abi", "referenceCheck": "pass"}
+    index_path = sdk / "index.json"
+    index = json.loads(index_path.read_bytes())
+    index[METHOD]["canonicalReference"] = identity
+    [scenario] = index[METHOD]["scenarios"]
+    [case] = index[METHOD]["cases"]
+    scenario["canonicalReferenceOperand"] = "reference"
+    index_path.write_text(json.dumps(index))
+
+    matrix = matrix_for(evidence)
+    assert matrix["summary"]["gaps"] == {"canonical_reference": 1, "cpp_native": 1}
+
+    primary = hashlib.sha256((sdk / case["native"]).read_bytes()).hexdigest()
+    reference = hashlib.sha256((sdk / case["reference"]).read_bytes()).hexdigest()
+    cpp = "m/tall/cpp-sdk-method.n4a"
+    write_archive(sdk / cpp, "methods", {
+        **SDK, "implementation_language": "C++", "evidence_basis": "native-cpp-pipeline-method",
+        "native_probe_sha256": "c" * 64, "build_profile": "dev-release",
+        "native_library_sha256": PORTABLE_SHA, "source_archive_sha256": primary,
+    }, pipeline=[
+        {"id": "transform", "operator": "n4m_cpp.standalone_fit_transform", "method": METHOD},
+        {"id": "observer", "operator": "qualification_capture_spectra"},
+    ])
+    case["cppNative"] = {"archive": cpp, "sourceArchiveSha256": primary, "referenceArchiveSha256": reference}
+    case["variantArchives"].append({"label": "n4m C++", "path": cpp})
+    scenario["variants"].append({"name": "n4m", "executionRoute": "native_c_abi", "referenceCheck": "pass"})
+    index_path.write_text(json.dumps(index))
+
+    matrix = matrix_for(evidence)
+    assert matrix["release_ready"], gap_message(matrix)
+    assert matrix["summary"]["cells"]["cpp_native"] == {"covered": 1}
+    case["cppNative"]["referenceArchiveSha256"] = "c" * 64
+    index_path.write_text(json.dumps(index))
+    matrix = matrix_for(evidence)
+    assert not matrix["release_ready"]
+    assert matrix["errors"] == [f"{cpp}: invalid portable C++ pipeline operand"]
+
 
 
 def test_native_scope_names_are_diagnostic_and_declared_scopes_are_required(evidence):

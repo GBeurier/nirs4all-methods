@@ -21,16 +21,27 @@ CPP_REFERENCE_OPERATOR = "n4m_cpp.standalone_fit_transform"
 CPP_REFERENCE_BASIS = "native-cpp-pipeline-reference"
 
 
-def is_cpp_pipeline_reference(recipe, run):
+CPP_METHOD_BASIS = "native-cpp-pipeline-method"
+
+
+def _is_cpp_spectral_pipeline(recipe, run, role, basis):
     pipeline = recipe.get("pipeline", [])
     runtime = run.get("runtime", {})
     return (
         len(pipeline) == 2 and pipeline[0].get("id") == "transform"
         and pipeline[0].get("operator") == CPP_REFERENCE_OPERATOR and pipeline[0].get("method") == run.get("method")
-        and run.get("mode") == "in-n4a" and run.get("role") == "reference"
-        and runtime.get("evidence_basis") == CPP_REFERENCE_BASIS and runtime.get("implementation_language") == "C++"
+        and run.get("mode") == "in-n4a" and run.get("role") == role
+        and runtime.get("evidence_basis") == basis and runtime.get("implementation_language") == "C++"
         and runtime.get("build_profile") == "dev-release" and bool(runtime.get("native_probe_sha256"))
     )
+
+
+def is_cpp_pipeline_reference(recipe, run):
+    return _is_cpp_spectral_pipeline(recipe, run, "reference", CPP_REFERENCE_BASIS)
+
+
+def is_cpp_pipeline_method(recipe, run):
+    return _is_cpp_spectral_pipeline(recipe, run, "methods", CPP_METHOD_BASIS)
 
 
 def write_json(path: Path, value: Any) -> None:

@@ -37,7 +37,8 @@ VALIDATION_ROUTES = (
     ("variants", "CPU", "Native CPU build variants"),
 )
 SDK_VALIDATION_ROUTES = (
-    ("sdk_reference", "Ref", "Independent SDK reference"),
+    ("sdk_reference", "Ref", "Scientific reference in a pipeline"),
+    ("sdk_native_c_abi", "C++", "Portable C++ in a pipeline"),
     ("sdk_third_party", "Third", "Third-party pipelines"),
     ("sdk_python", "Py", "Python SDK binding conformance"),
     ("sdk_r", "R", "R SDK binding conformance"),
@@ -142,6 +143,24 @@ def _sdk_qualification_led(checks, label):
     return result
 
 
+def _sdk_cpp_led(pipeline, canonical):
+    label = "Portable C++ in a pipeline versus the canonical reference"
+    matched = [case for case in pipeline if case.get("canonicalReferenceOperand") == "reference"
+               and not case["reference"].get("standaloneControl")]
+    if canonical and canonical["kind"] == "native":
+        ran = any(case["reference"].get("executionRoute") == "native_c_abi" for case in matched)
+        return _led("pass" if ran else "pending", "Portable C++ is the pipeline reference" if ran else
+                    "Portable C++ reference was not executed in a pipeline")
+    rows = [row for case in matched for row in (case.get("native") or {}, *case.get("variants", ()))
+            if row.get("executionRoute") == "native_c_abi" and row.get("implementationType") != "binding"]
+    checks = [row.get("referenceCheck") for row in rows]
+    failures = [row for row in rows if row.get("referenceCheck") == "fail"]
+    if failures and "pass" in checks and all(row.get("reviewedReferenceLimit") for row in failures):
+        return _led("partial", " · ".join(dict.fromkeys(row["reviewedReferenceLimit"] for row in failures)))
+    return _sdk_qualification_led(checks, label)
+
+
+
 def _matrix_cells(method, report):
     native = method.get("scenarios", ())
     canonical = method.get("canonicalReference")
@@ -165,6 +184,7 @@ def _matrix_cells(method, report):
     else:
         cells["native_c_abi"] = _led("pending", "Standalone C++ output not recorded for these scenarios")
     pipeline = method.get("pipelineScenarios", ())
+    cells["sdk_native_c_abi"] = _sdk_cpp_led(pipeline, canonical)
     for scenarios, prefix, scope in ((native, "", "Native"), (pipeline, "sdk_", "SDK")):
         tiers, variants = [], []
         for case in scenarios:
@@ -243,7 +263,10 @@ def validation_inventory(view, reports=None):
         reference_details = " · ".join(dict.fromkeys(filter(None, (reference.get("language"), name, call, reference.get("version")))))
         failures = _failed_scenarios(method)
         sdk_failures = [case for case in method.get("pipelineScenarios", ())
-                        if case.get("status") in FAILED_CASES or (case.get("native") or {}).get("referenceCheck") == "fail"]
+                        if case.get("status") in FAILED_CASES or (case.get("native") or {}).get("referenceCheck") == "fail"
+                        or (case.get("canonicalReferenceOperand") == "reference" and any(
+                            row.get("executionRoute") == "native_c_abi" and row.get("referenceCheck") == "fail"
+                            for row in case.get("variants", ())))]
         groups[category].append({
             "name": method["name"],
             "id": method["id"],

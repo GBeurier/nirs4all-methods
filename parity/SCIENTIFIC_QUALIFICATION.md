@@ -459,7 +459,7 @@ vector fingerprint. It then supplies those weights to the direct C++ and
 scikit-learn calls. Declared blocks, feature groups, missing data and
 target-domain inputs use their own qualification protocols.
 
-### Standalone C++ reference executed in an nirs4all pipeline
+### Portable C++ executed in an nirs4all pipeline
 
 The catalogue uses one reference identity in both execution modes. When a
 method has no independent implementation, its portable n4m C++ implementation
@@ -470,8 +470,13 @@ For eligible spectral pipelines, the qualification runner replaces only the
 method node with an estimator that invokes the standalone C++ probe. The Python
 SDK drives the pipeline and the probe calls the public C ABI. The runner
 verifies the calibration and held-out inputs, compares the held-out outputs
-with the binding pipeline, and seals the results-only reference archive. The
-original numerical control remains available in the run details.
+with the binding pipeline, and seals a results-only C++ archive.
+When there is an external reference, the C++ run has its own row beside the
+language binding. The site recomputes its delta against the same external
+archive, preserving the reference identity and measured limit. The C++ column
+in the validation matrix reports that comparison for the selected execution
+mode. For a method that uses C++ as its reference, the scientific control
+remains available in the run details.
 For a verified WASM replay of a binary32 SDK capture, the WASM output is
 rounded to the capture's storage precision before comparison. The table
 explains the precision and reports the unrounded difference in the run note.
@@ -483,9 +488,12 @@ python -m benchmarks.cross_binding.run_cpp_pipeline_reference \
   --revision "$N4M_REVISION" --core-sdk "$NIRS4ALL_SDK_MODULE"
 ```
 
-This runner covers the float64 spectral fit and transform profile without
-additional fit inputs. Its report counts the available cases outside that
-profile separately. Those cases require their own reference run.
+This runner covers float64 spectral fit and transform with the declared
+calibration features and, for supervised transforms, the numeric calibration
+targets delivered by the SDK. The legacy SDK stores numeric regression targets
+in binary32. The runner checks the actual values passed to C++ against that
+representation. Its report counts the cases outside that profile by method. Pipelines with named axes, target domains or
+other controller-specific inputs require their paired execution profile.
 
 ### Matched regression through the R SDK
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Use the standalone C++ probe as the reference node of a spectral SDK pipeline."""
+"""Run portable C++ as the tested node of matched spectral SDK pipelines."""
 
 import argparse
 import copy
@@ -7,19 +7,26 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 import numpy as np
+from n4m import roles
 from sklearn.base import BaseEstimator, TransformerMixin
 
+from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+    external_comparisons,
+)
 from benchmarks.cross_binding.matched_route_evidence import edge
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_METHOD_BASIS,
     CPP_REFERENCE_BASIS,
     CPP_REFERENCE_OPERATOR,
     collect,
+    path_key,
     read_archives,
     write_json,
 )
@@ -36,24 +43,41 @@ from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 class CppProbeTransformer(TransformerMixin, BaseEstimator):
     """Forward calibration and transform matrices to the standalone C ABI probe."""
 
-    def __init__(self, method, params, library, probe, revision, version):
+    def __init__(self, method, params, library, probe, revision, version, with_target=False):
         self.method = method
         self.params = params
         self.library = library
         self.probe = probe
         self.revision = revision
         self.version = version
+        self.with_target = with_target
+
+    def __sklearn_tags__(self):
+        tags = super().__sklearn_tags__()
+        tags.target_tags.required = self.with_target
+        return tags
 
     def fit(self, X, y=None):
         self.calibration_ = np.asarray(X, dtype=np.float64).copy()
+        self.target_ = None
+        if self.with_target:
+            if y is None:
+                raise ValueError(f"{self.method}: SDK omitted the calibration target")
+            self.target_ = _target_matrix(y).copy()
+            Float64Transformer._record("fit-target", self.target_)
         return self
 
     def transform(self, X):
         values, _ = probe_transform(
             Path(self.probe), Path(self.library), self.revision, self.version, self.method,
-            self.params, self.calibration_, X, None, None, False, threads=1,
+            self.params, self.calibration_, X, self.target_, None, False, threads=1,
         )
         return values
+
+
+def _target_matrix(values):
+    array = np.asarray(values, dtype=np.float64)
+    return array[:, None] if array.ndim == 1 else array
 
 
 def _fingerprint(matrix):
@@ -61,9 +85,14 @@ def _fingerprint(matrix):
     return {"shape": list(values.shape), "raw_f64le_sha256": hashlib.sha256(values.tobytes()).hexdigest()}
 
 
-def _run(method, archive, inputs, build, sdk_runtime):
+def _run(method, archive, inputs, build, sdk_runtime, *, as_reference=True):
     recipe = copy.deepcopy(archive["recipe"])
     tested, _ = recipe["pipeline"]
+    role = getattr(roles, tested["operator"].rsplit(".", 1)[-1])
+    with_target = role.input_requirements()["y"] == "required"
+    target = inputs["fit"].get("y") if with_target else None
+    if with_target and target is None:
+        raise ValueError(f"{method}/{archive['run']['scenario']}: the role requires calibration targets")
     tested["operator"] = CPP_REFERENCE_OPERATOR
     tested["method"] = method
     metadata = build["metadata"]
@@ -75,7 +104,7 @@ def _run(method, archive, inputs, build, sdk_runtime):
             archive["run"]["scenario"], inputs, recipe,
             estimator_factory=lambda _, params: CppProbeTransformer(
                 method, params, str(build["library_path"]), str(build["probe"]),
-                metadata["library_revision"], metadata["library_version"],
+                metadata["library_revision"], metadata["library_version"], with_target=with_target,
             ),
         )
     finally:
@@ -83,46 +112,77 @@ def _run(method, archive, inputs, build, sdk_runtime):
     fit = _fingerprint(inputs["fit"]["x"])
     if [item for item in recorded_calls if item["call"] == "fit"] != [{"call": "fit", **fit}]:
         raise ValueError(f"{method}/{archive['run']['scenario']}: SDK passed unexpected calibration rows")
+    if target is not None:
+        # The legacy SDK stores the numeric regression target in binary32
+        # before delivering it to the float64 transformer.
+        expected = {"call": "fit-target", **_fingerprint(_target_matrix(np.asarray(target, dtype=np.float32)))}
+        if [item for item in recorded_calls if item["call"] == "fit-target"] != [expected]:
+            raise ValueError(f"{method}/{archive['run']['scenario']}: SDK passed unexpected calibration targets")
     evaluation = _fingerprint(inputs["evaluate"]["x"])
     combined = _fingerprint(inputs["fit"]["x"] + inputs["evaluate"]["x"])
     if not any(item in recorded_calls for item in ({"call": "transform", **evaluation}, {"call": "transform", **combined})):
         raise ValueError(f"{method}/{archive['run']['scenario']}: SDK never transformed the declared held-out inputs")
     return {
-        "id": "cpp-sdk-reference", "mode": "in-n4a", "role": "reference",
+        "id": "cpp-sdk-reference" if as_reference else "cpp-sdk-method",
+        "mode": "in-n4a", "role": "reference" if as_reference else "methods",
         "recipe": recipe, "outputs": [output],
         "runtime": {**sdk_run_runtime(sdk_runtime, route, elapsed), **metadata,
-                    "evidence_basis": CPP_REFERENCE_BASIS, "implementation_language": "C++",
+                    "evidence_basis": CPP_REFERENCE_BASIS if as_reference else CPP_METHOD_BASIS,
+                    "implementation_language": "C++",
                     "build_profile": "dev-release", "native_library_sha256": metadata["library_sha256"],
                     "source_archive_sha256": archive["sha256"], "dataset_sha256": archive["datasetSha256"],
-                    "estimator_calls": recorded_calls},
+                    "estimator_calls": recorded_calls,
+                    **({"calibration_target_profile": "legacy-sdk-numeric-binary32"} if with_target else {})},
     }
 
 
-def _eligible(case, scenario, archive, revision):
+def _eligible(case, archive, revision):
     pipeline = archive["recipe"].get("pipeline", [])
     return (len(pipeline) == 2 and pipeline[0].get("id") == "transform"
             and pipeline[0].get("operator", "").startswith("n4m.roles.")
+            and "controller" not in pipeline[0]
             and pipeline[1].get("operator") == "qualification_capture_spectra"
             and archive["recipe"].get("compute_dtype") == "float64"
-            and "y" not in archive["dataset"]["fit"]
             and archive["run"]["runtime"].get("library_revision") == revision
             and archive["run"]["mode"] == "in-n4a"
             and archive["run"]["role"] in {"binding", "methods"}
-            and not case.get("exploratory") and not scenario["libraries"]
+            and not case.get("exploratory")
             and len(archive["result"]["outputs"]) == 1)
+
+
+def _measure_case(method, case, primary, reference, inputs, build, sdk_runtime):
+    as_reference = reference is None
+    cpp = _run(method, primary, inputs, build, sdk_runtime, as_reference=as_reference)
+    receipt = {"sourceArchiveSha256": primary["sha256"]}
+    if as_reference:
+        comparison = edge({"binding": primary["result"], "reference": cpp},
+                          "binding", "reference", "pipeline_vs_native_cpp", {"atol": 0.0, "rtol": 0.0})
+        return cpp, {**receipt, "comparison": comparison}, comparison["status"]
+
+    measured = external_comparisons(case, primary, {"result": cpp}, reference)
+    verdict = measured["referenceComparison"]["status"]
+    if (verdict == "fail" and case.get("reviewedLimit") and case["comparison"]["status"] == "fail"
+            and measured["bindingComparison"]["status"] == "pass"):
+        verdict = "reviewed_limit"
+    return cpp, {**receipt, **measured, "referenceArchiveSha256": reference["sha256"]}, verdict
+
 
 
 def campaign(args):
     source = args.preview.resolve()
     index = json.loads((source / "index.json").read_bytes())
-    catalog = json.loads(args.composition.read_bytes())["methods"]
-    methods = {row["id"] for row in catalog if (row.get("canonicalReference") or {}).get("kind") == "native"}
+    catalog = {row["id"]: row for row in json.loads(args.composition.read_bytes())["methods"]
+               if row.get("canonicalReference")}
+    methods = set(catalog)
     if args.method:
         methods &= set(args.method)
     build = identify_build(args.build_root, "native_c_abi", "dev-release", args.revision)
     _, sdk_runtime = runtime_versions(build["library_path"])
     counts = Counter()
     methods_run = set()
+    external_counts = Counter()
+    outside_profile = Counter()
+    execution_errors = []
     with TemporaryDirectory(dir=args.out.parent) as work_dir:
         work = Path(work_dir)
         stage = work / "preview"
@@ -130,48 +190,67 @@ def campaign(args):
         shutil.copytree(source, stage, copy_function=copy_file)
         for method in sorted(methods & index.keys()):
             entry = index[method]
+            metadata = catalog[method]
+            as_reference = metadata["canonicalReference"]["kind"] == "native"
             measurements, published = [], []
-            by_id = {scenario["id"]: scenario for scenario in entry["scenarios"]}
-            candidates = [case for case in entry["cases"] if case.get("kind") == "spectra"
-                          and case["language"] == "Python" and not case.get("partition") and not case.get("cppReference")]
-            archives = read_archives([source / case["native"] for case in candidates], args.core_sdk, args.node)
-            for case, archive in zip(candidates, archives, strict=True):
-                if not _eligible(case, by_id[case["id"]], archive, args.revision):
-                    counts["outside_supported_profile"] += 1
+            by_id = {scenario["id"]: scenario for scenario in metadata.get("pipelineScenarios", [])}
+            candidates = [
+                case for case in entry["cases"]
+                if case.get("kind") == "spectra" and case["language"] == "Python"
+                and not (case.get("partition") or case.get("cppReference") or case.get("cppNative"))
+                and (as_reference and not by_id.get(case["id"], {}).get("libraries") or (
+                    not as_reference and by_id.get(case["id"], {}).get("canonicalReferenceOperand") == "reference"
+                    and "tolerance" in case and case["comparison"]["metric"] in {
+                        "Max absolute spectral difference", "Max absolute feature difference"
+                    }
+                ))
+            ]
+            paths = [source / case["native"] for case in candidates]
+            if not as_reference:
+                paths.extend(source / case["reference"] for case in candidates)
+            archives = read_archives(paths, args.core_sdk, args.node)
+            for i, (case, archive) in enumerate(zip(candidates, archives[:len(candidates)], strict=True)):
+                if not _eligible(case, archive, args.revision):
+                    outside_profile[method] += 1
                     continue
                 with ZipFile(source / case["native"]) as bundle:
                     inputs = json.loads(bundle.read("dataset.json"))
-                reference = _run(method, archive, inputs, build, sdk_runtime)
-                outputs = {"binding": archive["result"], "reference": reference}
-                comparison = edge(outputs, "binding", "reference", "pipeline_vs_native_cpp",
-                                  {"atol": 0.0, "rtol": 0.0})
+                reference = None if as_reference else archives[len(candidates) + i]
+                try:
+                    cpp, receipt, verdict = _measure_case(method, case, archive, reference, inputs, build, sdk_runtime)
+                except (AttributeError, KeyError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+                    execution_errors.append({"method": method, "scenario": case["id"],
+                                             "reason": getattr(error, "stderr", None) or str(error)})
+                    continue
+                (counts if as_reference else external_counts)[verdict] += 1
                 methods_run.add(method)
-                counts[comparison["status"]] += 1
-                identifier = archive["run"]["scenario"]
-                measurements.append({"id": identifier, "inputs": inputs, "runs": [reference]})
-                published.append((case, identifier, comparison))
+                identifier = archive["run"]["scenario"] if as_reference else path_key(case["id"])
+                measurements.append({"id": identifier, "inputs": inputs, "runs": [cpp]})
+                published.append((case, identifier, cpp["id"], receipt))
             if not measurements:
                 continue
             package = work / method
             collect({"method_id": method, "cases": measurements}, "transform", package, args.core_sdk, args.node)
-            fresh_paths = [package / identifier / "cpp-sdk-reference.n4a" for _, identifier, _ in published]
+            fresh_paths = [package / identifier / f"{route}.n4a" for _, identifier, route, _ in published]
             fresh = read_archives(fresh_paths, args.core_sdk, args.node)
-            for (case, identifier, comparison), path, record in zip(published, fresh_paths, fresh, strict=True):
+            for (case, identifier, _, receipt), path, record in zip(published, fresh_paths, fresh, strict=True):
                 runtime = record["run"]["runtime"]
                 if record["datasetSha256"] != runtime["dataset_sha256"]:
-                    raise ValueError(f"{method}/{identifier}: the sealed C++ reference holds a different dataset")
-                relative = Path(method) / identifier / path.name
+                    raise ValueError(f"{method}/{identifier}: the sealed C++ run holds a different dataset")
+                relative = Path(method) / identifier / "native-cpp" / path.name
                 target = stage / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(path, target)
-                case["cppReference"] = {"archive": relative.as_posix(), "comparison": comparison,
-                                        "sourceArchiveSha256": runtime["source_archive_sha256"]}
+                with path.open("rb") as source_archive, target.open("xb") as target_archive:
+                    shutil.copyfileobj(source_archive, target_archive)
+                case["cppReference" if as_reference else "cppNative"] = {**receipt, "archive": relative.as_posix()}
         temporary_index = stage / "index.tmp"
         write_json(temporary_index, index)
         temporary_index.replace(stage / "index.json")
         stage.rename(args.out)
-    print(json.dumps({"methods": sorted(methods_run), "checks": dict(counts)}, indent=2))
-    return int(not methods_run or bool(counts["fail"]))
+    print(json.dumps({"methods": sorted(methods_run), "cpp_as_reference": dict(counts),
+                      "cpp_vs_external_reference": dict(external_counts),
+                      "outside_supported_profile": dict(outside_profile), "execution_errors": execution_errors}, indent=2))
+    return int(not methods_run or bool(counts["fail"] or external_counts["fail"] or execution_errors))
 
 
 def main():

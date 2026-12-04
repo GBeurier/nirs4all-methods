@@ -22,7 +22,10 @@ from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
-from benchmarks.cross_binding.pipeline_qualification import is_cpp_pipeline_reference
+from benchmarks.cross_binding.pipeline_qualification import (
+    is_cpp_pipeline_method,
+    is_cpp_pipeline_reference,
+)
 
 SCHEMA = "nirs4all-methods.sdk-release-matrix.v1"
 MATRIX_RECEIPT = "sdk-release-matrix-v1.json"
@@ -305,6 +308,7 @@ class Archives:
             "execution": self._execution(run),
             "engine": self._engine(runtime),
             "cpp_pipeline_reference": is_cpp_pipeline_reference(recipe, run),
+            "cpp_pipeline_method": is_cpp_pipeline_method(recipe, run),
             "source_archive_sha256": runtime.get("source_archive_sha256"),
             "dataset_member_sha256": members.get("dataset.json"),
             "declared_dataset_sha256": runtime.get("dataset_sha256"),
@@ -438,11 +442,28 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         scope["unmapped"].append({"archive": primary["path"], "reason": f"primary host {case.get('language')} "
                                   "does not identify a binding route"})
     compute: dict[str, dict] = {}
+    native_receipt = case.get("cppNative")
+    native_required = independent and scenario.get("canonicalReferenceOperand") == "reference"
+    scope["cpp_native"] = {"status": "missing", "required": native_required}
     rows, links = scenario.get("variants", []), case.get("variantArchives", [])
     if len(rows) != len(links):
         archives.errors.append(f"{method}/{case['id']}: {len(rows)} variant rows and {len(links)} variant archives")
     for row, link in zip(rows, links):
         archive = archives.read(link["path"], method)
+        if native_receipt and link["path"] == native_receipt["archive"]:
+            cell = _cell(archive, row.get("referenceCheck"),
+                         reviewed and row.get("reviewedReferenceLimit") == case["reviewedLimit"], dataset,
+                         required=native_required, comparator="reference")
+            if not (archive and primary and reference and independent and archive["cpp_pipeline_method"]
+                    and archive["source_archive_sha256"] == primary["sha256"] == native_receipt["sourceArchiveSha256"]
+                    and archive["build"]["computed"] == PORTABLE
+                    and archive["build"]["library_sha256"] == primary["build"].get("library_sha256")
+                    and reference["sha256"] == native_receipt["referenceArchiveSha256"]
+                    and row.get("executionRoute") == "native_c_abi"):
+                cell["status"] = "native_pipeline_identity_mismatch"
+                archives.errors.append(f"{link['path']}: invalid portable C++ pipeline operand")
+            scope["cpp_native"] = cell
+            continue
         cell = _cell(archive, row.get("nativeCheck"), False, dataset, label=row.get("name"))
         route = row.get("bindingRoute")
         if row.get("implementationType") == "binding" and route in bindings:
@@ -543,6 +564,8 @@ def _scope_gaps(scope: dict) -> list[dict]:
         add("portable", scope["portable"].get("baseline", PORTABLE), scope["portable"])
     if scope["reference"]["required"] and scope["reference"]["status"] != "covered":
         add("reference", "paired SDK external reference", scope["reference"])
+    if scope["cpp_native"]["required"] and scope["cpp_native"]["status"] != "covered":
+        add("cpp_native", "portable C++ vs the external reference", scope["cpp_native"])
     for route, cell in scope["bindings"].items():
         if cell["status"] in {"missing", "missing_direct_baseline_comparison"}:
             add("binding", route, cell)
@@ -601,6 +624,8 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
             cells["portable"][scope["portable"]["status"]] += 1
             cells["reference" if obligation["reference_required"] else "reference (not required)"][
                 scope["reference"]["status"]] += 1
+            if scope["cpp_native"]["required"]:
+                cells["cpp_native"][scope["cpp_native"]["status"]] += 1
             for route, cell in scope["bindings"].items():
                 cells[f"binding:{route}"][cell["status"]] += 1
                 for axis in ("primary_sdk_run", "matched_binding_check"):
@@ -628,7 +653,8 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
                       for case in direct for row in (case.get("native") or {}, *case.get("variants", ())))
             sdk = any(scenarios[scope["id"]].get("canonicalReferenceOperand") == "reference"
                       and scope["reference"]["status"] == "covered"
-                      and (role == "reference" or scope["reference"].get("cpp_pipeline"))
+                      and (scope["cpp_native"]["status"] == "covered" if role == "reference"
+                           else scope["reference"].get("cpp_pipeline"))
                       for scope in scopes)
             for mode, covered in (("CLI", cli), ("n4a", sdk)):
                 if not covered:

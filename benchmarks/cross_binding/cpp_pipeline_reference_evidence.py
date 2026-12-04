@@ -1,33 +1,43 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Verify and project an SDK pipeline reference executed by the standalone C++ probe."""
+"""Verify and project C++ spectral runs from an executed SDK pipeline."""
 
 from itertools import islice
 
 from benchmarks.cross_binding.matched_route_evidence import edge
 from benchmarks.cross_binding.pipeline_qualification import (
     graph_shape,
+    is_cpp_pipeline_method,
     is_cpp_pipeline_reference,
     read_archives,
 )
 
 
-def _project(method, case, scenario, primary, reference, revision):
-    runtime = reference["run"]["runtime"]
+def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
+    run, recipe = cpp["run"], cpp["recipe"]
+    runtime = run["runtime"]
     source = primary["run"]["runtime"]
-    recipe = reference["recipe"]
+    recognized = is_cpp_pipeline_reference if as_reference else is_cpp_pipeline_method
     if (
-        not is_cpp_pipeline_reference(recipe, reference["run"])
-        or reference["run"]["method"] != method or primary["run"]["method"] != method
-        or reference["run"]["scenario"] != primary["run"]["scenario"]
+        not recognized(recipe, run) or run["method"] != method or primary["run"]["method"] != method
+        or run["scenario"] != (primary["run"]["scenario"] if as_reference else case["id"])
         or source.get("library_revision") != revision or runtime.get("library_revision") != revision
         or runtime["native_library_sha256"] != source["native_library_sha256"]
         or primary["sha256"] != runtime["source_archive_sha256"]
-        or runtime["source_archive_sha256"] != case["cppReference"]["sourceArchiveSha256"]
-        or reference["datasetSha256"] != primary["datasetSha256"] or runtime["dataset_sha256"] != primary["datasetSha256"]
+        or runtime["source_archive_sha256"] != receipt["sourceArchiveSha256"]
+        or cpp["datasetSha256"] != primary["datasetSha256"] or runtime["dataset_sha256"] != primary["datasetSha256"]
         or graph_shape(primary["recipe"], "transform") != graph_shape(recipe, "transform")
         or primary["recipe"]["pipeline"][0]["params"] != recipe["pipeline"][0]["params"]
     ):
-        raise ValueError(f"{method}/{case['id']}: C++ reference has different source, inputs or pipeline")
+        raise ValueError(f"{method}/{case['id']}: C++ run has different source, inputs or pipeline")
+    if not as_reference and any(runtime.get(key) != source.get(key)
+                               for key in ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy")):
+        raise ValueError(f"{method}/{case['id']}: C++ run used a different SDK environment")
+    return {"name": "n4m", "language": "C++", "executionHost": recipe["language"], "symbol": method,
+            "version": runtime["library_version"], "status": "measured", "executionRoute": "native_c_abi"}
+
+
+def _project(method, case, scenario, primary, reference, revision):
+    scenario_reference = _verify_cpp(method, case, primary, reference, revision, case["cppReference"], True)
     comparison = edge({"binding": primary["result"], "reference": reference["result"]},
                       "binding", "reference", "pipeline_vs_native_cpp", {"atol": 0.0, "rtol": 0.0})
     if comparison != case["cppReference"]["comparison"]:
@@ -40,9 +50,7 @@ def _project(method, case, scenario, primary, reference, revision):
     case.pop("relativeTolerance", None)
     delta = {"metric": "Max absolute spectral difference", "value": comparison["max_abs_error"], "tolerance": 0.0}
     case["comparison"] = {"metric": delta["metric"], "value": delta["value"], "status": comparison["status"]}
-    scenario["reference"] = {"name": "n4m", "language": "C++", "executionHost": recipe["language"],
-                             "symbol": method, "version": runtime["library_version"], "status": "measured",
-                             "executionRoute": "native_c_abi"}
+    scenario["reference"] = scenario_reference
     scenario["status"] = native["referenceCheck"] = comparison["status"]
     native["referenceDelta"] = delta
     for row in [*scenario["variants"], *scenario["libraries"]]:
@@ -51,25 +59,82 @@ def _project(method, case, scenario, primary, reference, revision):
     scenario["basisNote"] = "The SDK pipeline executed the portable C++ executable on its calibration and held-out rows."
 
 
-def apply_cpp_pipeline_references(root, entries, revision):
-    """Keep the original scientific control and install verified C++ reference operands."""
+def external_comparisons(case, primary, cpp, reference):
+    """Measure portable C++ against both its binding and the scientific reference."""
+    if (
+        reference["run"]["role"] != "reference" or reference["run"]["mode"] != "in-n4a"
+        or reference["run"]["method"] != primary["run"]["method"]
+        or reference["run"]["scenario"] != primary["run"]["scenario"]
+        or reference["datasetSha256"] != primary["datasetSha256"]
+        or graph_shape(primary["recipe"], "transform") != graph_shape(reference["recipe"], "transform")
+    ):
+        raise ValueError(f"{case['id']}: external archive has a different operation, method or input")
+    results = {"cpp": cpp["result"], "reference": reference["result"], "binding": primary["result"]}
+    (output,) = results["cpp"]["outputs"]
+    for operand in ("reference", "binding"):
+        (compared,) = results[operand]["outputs"]
+        if any(output.get(key) != compared.get(key) for key in ("name", "partition")):
+            raise ValueError(f"{case['id']}: C++ and {operand} expose different output roles")
+    rule = {"atol": case["tolerance"], "rtol": case.get("relativeTolerance", 0.0)}
+    return {
+        "referenceComparison": edge(results, "cpp", "reference", "cpp_pipeline_vs_reference", rule),
+        "bindingComparison": edge(results, "cpp", "binding", "cpp_pipeline_vs_binding", {"atol": 0.0, "rtol": 0.0}),
+    }
+
+
+def _project_external(method, case, scenario, primary, cpp, reference, revision):
+    receipt = case["cppNative"]
+    row = _verify_cpp(method, case, primary, cpp, revision, receipt, False)
+    if scenario["reference"].get("standaloneControl") or reference["sha256"] != receipt["referenceArchiveSha256"]:
+        raise ValueError(f"{method}/{case['id']}: C++ run lacks the matched external SDK reference")
+    measured = external_comparisons(case, primary, cpp, reference)
+    if any(receipt[key] != value for key, value in measured.items()):
+        raise ValueError(f"{method}/{case['id']}: C++ comparisons differ from their archives")
+    external, conformance = measured["referenceComparison"], measured["bindingComparison"]
+    delta = {"metric": case["comparison"]["metric"], "value": external["max_abs_error"]}
+    if external["rtol"]:
+        row["note"] = (f"Elementwise agreement uses |Δ| ≤ {external['atol']} + "
+                       f"{external['rtol']} × |reference|.")
+    else:
+        delta["tolerance"] = external["atol"]
+    row.update(referenceCheck=external["status"], referenceDelta=delta)
+    if (external["status"] == "fail" and conformance["status"] == "pass"
+            and case["comparison"]["status"] == "fail" and case.get("reviewedLimit")
+            and case["reviewedLimit"] == scenario.get("reviewedLimit")):
+        row["reviewedReferenceLimit"] = case["reviewedLimit"]
+    scenario["variants"].append(row)
+    case.setdefault("variantArchives", []).append({"path": receipt["archive"], "label": "n4m C++ pipeline archive"})
+
+
+def apply_cpp_pipeline_runs(root, entries, revision):
+    """Install verified C++ operands alongside their matched SDK runs."""
     jobs = []
     sdk = root / "runtime/core/src/index.js"
     yaml = root / "runtime/yaml/index.js"
     for method, entry in entries.items():
         scenarios = {row["id"]: row for row in entry["scenarios"]}
         for case in entry["cases"]:
-            if case.get("cppReference"):
+            if case.get("cppReference") and case.get("cppNative"):
+                raise ValueError(f"{method}/{case['id']}: conflicting C++ operand roles")
+            if case.get("cppReference") or case.get("cppNative"):
                 jobs.append((method, case, scenarios[case["id"]]))
     pending = iter(jobs)
     while batch := list(islice(pending, 8)):
         paths = []
         for method, case, _ in batch:
-            for name in (case["native"], case["cppReference"]["archive"]):
+            receipt = case.get("cppReference") or case["cppNative"]
+            names = [case["native"], receipt["archive"]]
+            if "cppNative" in case:
+                names.append(case["reference"])
+            for name in names:
                 path = (root / name).resolve()
                 if not path.is_relative_to(root) or path.suffix != ".n4a":
                     raise ValueError(f"{method}/{case['id']}: invalid SDK archive path {name}")
                 paths.append(path)
-        records = read_archives(paths, sdk, "node", packaged_yaml=yaml)
-        for (method, case, scenario), primary, reference in zip(batch, records[::2], records[1::2], strict=True):
-            _project(method, case, scenario, primary, reference, revision)
+        records = iter(read_archives(paths, sdk, "node", packaged_yaml=yaml))
+        for method, case, scenario in batch:
+            primary, cpp = next(records), next(records)
+            if "cppNative" in case:
+                _project_external(method, case, scenario, primary, cpp, next(records), revision)
+            else:
+                _project(method, case, scenario, primary, cpp, revision)

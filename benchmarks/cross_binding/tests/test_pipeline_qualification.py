@@ -357,6 +357,37 @@ def test_cox_risk_comparison_uses_the_same_held_out_ids():
         compare_diagnostic_outputs(left, right)
 
 
+def test_cpp_pipeline_method_uses_the_unique_case_id():
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import _verify_cpp
+
+    method = "preprocessing.baselines.detrend"
+    case = {"id": "normal-constant"}
+    source = {"library_revision": "a", "native_library_sha256": "b"}
+    receipt = {"sourceArchiveSha256": "source"}
+    transform = {"id": "transform", "params": {"type": "constant"}, "operator": "n4m.roles.Detrend"}
+    observer = {"id": "observer", "operator": "qualification_capture_spectra"}
+    binding = {
+        "recipe": {"language": "Python", "pipeline": [transform, observer]},
+        "run": {"method": method, "scenario": "normal", "runtime": source},
+        "sha256": "source", "datasetSha256": "dataset",
+    }
+    cpp = {
+        "recipe": {"language": "Python", "pipeline": [
+            {**transform, "method": method, "operator": "n4m_cpp.standalone_fit_transform"}, observer,
+        ]},
+        "run": {"method": method, "scenario": case["id"], "mode": "in-n4a", "role": "methods",
+                "runtime": {**source, "evidence_basis": "native-cpp-pipeline-method", "implementation_language": "C++",
+                            "build_profile": "dev-release", "native_probe_sha256": "c", "library_version": "1.6.0",
+                            "source_archive_sha256": "source", "dataset_sha256": "dataset"}},
+        "datasetSha256": "dataset",
+    }
+
+    assert _verify_cpp(method, case, binding, cpp, "a", receipt, False)["executionRoute"] == "native_c_abi"
+    with pytest.raises(ValueError, match="different source, inputs or pipeline"):
+        _verify_cpp(method, {"id": "normal-linear"}, binding, cpp, "a", receipt, False)
+
+
+
 def test_standalone_cpp_pipeline_reference_requires_a_cpp_operator():
     method = "preprocessing.alignment.cow_align"
     recipe = {"language": "Python", "pipeline": [
