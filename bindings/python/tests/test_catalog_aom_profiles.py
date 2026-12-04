@@ -396,7 +396,8 @@ def test_fixed_stack_roles_portable_recipes(profile):
     from pathlib import Path
 
     from n4m.ensemble import LinearRidgeStackRegressor
-    from n4m.roles import AOMChainSweep, Ridge as NativeRidge
+    from n4m.roles import AOMChainSweep
+    from n4m.roles import Ridge as NativeRidge
 
     recipe_path = Path(__file__).parents[3] / f"parity/fixtures/{profile}_fixed_roles_v1.json"
     fixture = json.loads(recipe_path.read_text(encoding="utf-8"))
