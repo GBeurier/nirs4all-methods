@@ -42,6 +42,7 @@ SWEEP_COUNTERS = {
     "n_pls_moment_cuda_many_batched_jobs",
 }
 AOM_SCORES = "aom_pop.aom_chain_scores"
+AOM_RIDGE_GRID = "aom_pop.linear_ridge_grid"
 INTEGER_FIELDS = {
     "candidate_indices",
     "fitted_elements",
@@ -74,10 +75,11 @@ def profile(
     implementation,
     *,
     atol=0.0,
+    rtol=0.0,
     fields=None,
     packages=("numpy",),
 ):
-    tolerance = {"rtol": 0.0, "atol": atol}
+    tolerance = {"rtol": rtol, "atol": atol}
     if fields:
         tolerance["field_overrides"] = {
             name: {"rtol": 0.0, "atol": value} for name, value in fields.items()
@@ -127,6 +129,13 @@ def aom_score_cases():
 
 def cases():
     yield from aom_score_cases()
+    rng = np.random.default_rng(814)
+    for label, x in (
+        ("tall-normal", rng.normal(size=(17, 7))),
+        ("wide-shifted", rng.uniform(100, 250, size=(8, 24))),
+        ("constant-floor", np.full((5, 11), 0.625)),
+    ):
+        yield profile(AOM_RIDGE_GRID, label, {"X": x}, {}, "NumPy population variance and logspace", rtol=1e-13)
     fixture = json.loads(
         (REPO / "parity/fixtures/diagnostic_statistics_v1.json").read_bytes()
     )["normalize_loss"]
@@ -657,6 +666,12 @@ def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
         return sweep_outputs(profile, data, reference)
     if profile.method == AOM_SCORES:
         return score_aom_candidates(data, params, reference)
+    if profile.method == AOM_RIDGE_GRID:
+        if not reference:
+            result = roles.LinearRidgeGrid().run(x)
+            return {field: result[field] for field in ("scale", "alphas")}
+        scale = max(float(np.var(x, axis=0).sum()), 1e-12)
+        return {"scale": scale, "alphas": (scale * np.logspace(-6, 6, 50))[None, :]}
     if profile.method == COX:
         return cox_outputs(profile, data, reference)
     if profile.method == SHAP:

@@ -580,6 +580,7 @@ fn replays_the_cross_language_fixture() {
         assert!(listed.insert("preprocessing.signal_conversion.splice_correction"));
         assert!(listed.insert("utilities.ragged_summary"));
         assert!(listed.insert("aom_pop.aom_chain_scores"));
+        assert!(listed.insert("aom_pop.linear_ridge_grid"));
         // OPLS and finite-column quantiles postdate the frozen fixture: they are not waived,
         // each is accounted for by its own explicit test below.
         assert!(listed.insert("models.pls.opls"));

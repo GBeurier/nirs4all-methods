@@ -7,7 +7,6 @@ instead of implying that a related AOM publication validates it.
 """
 from __future__ import annotations
 
-
 _REPO = "https://github.com/GBeurier/nirs4all-methods/blob/main/"
 _AOM_PAPER = (
     "Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, "
@@ -79,6 +78,19 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         + "cpp/src/c_api/c_api_linear_stack.cpp; "
         + _REPO
         + "bindings/python/src/n4m/_impl/linear_ridge_stack.py",
+    ),
+    "aom_pop_linear_ridge_grid": _record(
+        "Linear Ridge grid preparation",
+        "Original Methods Linear Ridge Stack penalty grid. "
+        + _REPO + "bindings/python/src/n4m/_impl/linear_ridge_stack.py",
+        "Sum the population variances of the raw training columns, floor the trace at "
+        "`1e-12`, and multiply by 50 logarithmically spaced values from `1e-6` to `1e6`.",
+        "Construct a fold-local grid for the prescribed raw or out-of-fold training rows.",
+        "The caller supplies the training partition. The grid depends on the units and scales "
+        "of its features, and the procedure refuses nonfinite input.",
+        "Generic role `aom_pop.linear_ridge_grid` through `n4m_procedure_run` and the public "
+        "procedure bindings.",
+        _REPO + "cpp/src/core/aom_calibration.cpp; " + _REPO + "cpp/src/core/estimator/procedures.cpp",
     ),
     "aom_pop_linear_ridge_stack": _record(
         "Nested-OOF linear Ridge stack",

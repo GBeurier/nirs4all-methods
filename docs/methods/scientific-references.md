@@ -2,14 +2,14 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **263**
+- Curated records: **264**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
 ## Source inputs
 
 - `docs/_extras/methods_bibliography.py` — SHA-256 `3c21c5f1a08b6d66c3eb3f0dd944fc7d90bdb6401a46d678cc360d5fae10fbc8`
-- `docs/_extras/scientific_aom.py` — SHA-256 `e0c76c04fe49842a1f7266789aec78cbcfa914ce6a05a52f368247da5f04b190`
+- `docs/_extras/scientific_aom.py` — SHA-256 `ba531347bffbd4f23fe6055a721a265f2e9a70cbf0c6277e32b1b1494180f1e5`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `feb29582f452a0b4d985c0f7441012a2f0d1a39116a08286abaee47a2c46ef20`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `ec19c45069a203f8d86f3ba89b26ef4a113ae91d9e57ea6ea9452ed3afc87f69`
 - `docs/_extras/scientific_remaining.py` — SHA-256 `2621f829dc94f1341eb418a16a5b809e593e177275c26de56c6c09f8104013c3`
@@ -69,6 +69,12 @@ No single canonical paper defines this screen/refit orchestration surface. Beuri
 No canonical publication defines this complete ABI-2 calibration protocol. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_calibration.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_aom_calibration.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_calibration.py
+
+### [`aom_pop_linear_ridge_grid`](aom_pop_linear_ridge_grid.md) — Linear Ridge grid preparation
+
+Original Methods Linear Ridge Stack penalty grid. https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/linear_ridge_stack.py
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_calibration.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/procedures.cpp
 
 ### [`aom_pop_linear_ridge_stack`](aom_pop_linear_ridge_stack.md) — Nested-OOF linear Ridge stack
 

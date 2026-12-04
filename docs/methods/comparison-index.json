@@ -72,6 +72,12 @@
     "name": "calibration"
   },
   {
+    "id": "aom_pop.linear_ridge_grid",
+    "family": "aom_pop",
+    "page": "aom_pop_linear_ridge_grid",
+    "name": "linear ridge grid"
+  },
+  {
     "id": "aom_pop.linear_ridge_stack",
     "family": "aom_pop",
     "page": "aom_pop_linear_ridge_stack",

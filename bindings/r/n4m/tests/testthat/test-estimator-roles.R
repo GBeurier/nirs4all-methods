@@ -111,6 +111,7 @@ testthat::test_that("every manifest estimator has a generated R constructor", {
                               "models.multiblock.mb_pls_standardized_simpls",
                               "utilities.ragged_summary",
                               "aom_pop.aom_chain_scores",
+                              "aom_pop.linear_ridge_grid",
                               "utilities.finite_column_quantiles",
                               "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
                               "diagnostics.spectral_population_events_qc",

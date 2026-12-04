@@ -19,6 +19,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     compare_fold_outputs,
     compare_retention,
     compare_selection,
+    diagnostic_fields,
     graph_shape,
     path_key,
     read_archive,
@@ -813,6 +814,7 @@ def classification_pair(directory, method, case, sdk, node):
 
 DIAGNOSTIC_METHOD_NAMES = {
     "aom_pop.aom_chain_scores": "AOM explicit-chain batch scores",
+    "aom_pop.linear_ridge_grid": "Linear Ridge grid preparation",
     "models.heads.pls_cox": "PLS-Cox",
     "diagnostics.explain.model_agnostic": "Model-agnostic explanations",
     "diagnostics.hdbscan": "HDBSCAN",
@@ -878,6 +880,13 @@ def diagnostic_pair(directory, method, case, sdk, node):
     if method == "models.heads.pls_cox":
         (risk,) = outcome
         metric, difference, tolerance = risk["field"], risk["measured_difference"], risk["rtol"]
+    elif method == "aom_pop.aom_chain_scores":
+        score = next(row for row in outcome if row["field"] == "cv_rmse")
+        metric, difference, tolerance = "Maximum absolute CV RMSE difference", score["max_absolute_error"], score["atol"]
+    elif method == "aom_pop.linear_ridge_grid":
+        actual, expected = (diagnostic_fields(record)["alphas"] for record in (left, right))
+        grid = next(row for row in outcome if row["field"] == "alphas")
+        metric, difference, tolerance = "Maximum relative Ridge strength difference", float((abs(actual - expected) / expected).max()), grid["rtol"]
     operands["native"].update(referenceCheck=check,
                               referenceDelta={"metric": metric, "value": difference, "tolerance": tolerance})
     scenario = {
@@ -897,6 +906,12 @@ def diagnostic_pair(directory, method, case, sdk, node):
             "Independent centered Ridge fits on each supplied calibration fold control the two "
             "explicit chains and both candidate strengths. Candidate identities and empty fitted "
             "outputs are checked exactly in both SDK alternatives."
+        )
+    elif method == "aom_pop.linear_ridge_grid":
+        scenario["evidenceBasis"] = "analytical-witness"
+        scenario["basisNote"] = (
+            "The independent population-variance formula checks the raw training trace, its "
+            "positive floor and all fifty Ridge strengths in their declared order."
         )
     item = {
         "id": identifier, "label": identifier, "kind": "diagnostics", "language": "Python",

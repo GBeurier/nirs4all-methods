@@ -995,6 +995,35 @@ const std::map<std::string, Direct>& generic_checks() {
              });
              CHECK(scalar_is(r, "score_only", 1.0));
          }},
+        {"aom_pop.linear_ridge_grid",
+         [](n4m_context_t*, const n4m_params_t*, const n4m_fit_inputs_v1_t& in,
+            const n4m_method_result_t* r) {
+             const auto& x = *in.X;
+             const auto* data = static_cast<const double*>(x.data);
+             long double trace = 0;
+             for (int64_t col = 0; col < x.cols; ++col) {
+                 long double mean = 0;
+                 for (int64_t row = 0; row < x.rows; ++row) {
+                     mean += data[row * x.row_stride + col * x.col_stride];
+                 }
+                 mean /= x.rows;
+                 for (int64_t row = 0; row < x.rows; ++row) {
+                     const auto centered = data[row * x.row_stride + col * x.col_stride] - mean;
+                     trace += centered * centered;
+                 }
+             }
+             const auto expected = std::max(trace / x.rows, 1e-12L);
+             double scale = 0;
+             CHECK(n4m_method_result_get_scalar(r, "scale", &scale) == N4M_OK);
+             CHECK(std::abs(scale - expected) <= expected * 1e-13);
+             const double* alphas = nullptr;
+             int64_t rows = 0, cols = 0;
+             CHECK(n4m_method_result_get_double_matrix(r, "alphas", &alphas, &rows, &cols) == N4M_OK);
+             CHECK(rows == 1 && cols == 50);
+             CHECK(std::abs(alphas[0] - expected * 1e-6) <= expected * 1e-19);
+             CHECK(std::abs(alphas[49] - expected * 1e6) <= expected * 1e-7);
+             for (int64_t i = 1; i < cols; ++i) CHECK(alphas[i - 1] < alphas[i]);
+         }},
         {"utilities.transfer_metrics",
          [](n4m_context_t*, const n4m_params_t* p, const n4m_fit_inputs_v1_t& in,
             const n4m_method_result_t* r) {
