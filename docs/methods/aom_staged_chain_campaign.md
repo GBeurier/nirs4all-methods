@@ -80,11 +80,11 @@ Campaigns that need resumable, auditable search across compact, wide, or focused
 
 ### Limits and validation
 
-Stage labels and external audits must not choose the winner; only train-side exact-CV refit may do so. A partial screen is not evidence that unvisited candidates are inferior.
+Stage labels and external audits must not choose the winner; only train-side exact-CV refit may do so. The [portable workflow qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows) covers a complete sequence of explicitly declared stages.
 
 ### Implementation
 
-`n4m.model_selection.aom_campaign.aom_staged_chain_campaign`; Python orchestration over libn4m, no new C ABI.
+`n4m.model_selection.aom_campaign.aom_staged_chain_campaign` and the named DAG-ML staged recipe. The portable C++ workflow calls the DAG coordinator and the Methods batch-scoring and fixed-refit roles.
 
 ### Sources and provenance
 

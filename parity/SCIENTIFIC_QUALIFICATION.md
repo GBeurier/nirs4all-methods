@@ -366,6 +366,28 @@ timing. It also reproduces Jaccard overlap for selector masks. Different
 registry backends have different measured time boundaries. Such cells carry
 their individual boundaries and cannot support an end-to-end speed ratio.
 
+### Named portable AOM workflows
+
+DAG-ML 0.7.0 schedules the named screen/refit and staged chain recipes. The
+recipe declares calibration fold identities, strict-linear chain descriptors,
+Ridge and PLS candidate grids, screen quotas, the exact-CV phase and the
+final fit. Methods owns the numerical scoring and refit operations.
+
+The campaign tests exact CV on 39 × 12 and 24 × 35 calibration matrices and
+GCV proxy screening on 39 × 12 before exact rescoring. It checks ordered
+candidate lists, global and per-head retention, exact losses, the selected
+candidate and seven held-out predictions. A separate SDK run uses its
+declared storage precision and retains both recipe and results for replay.
+The portable recipe admits completed explicit stages. Checkpoints, resume,
+template expansion and named scale grids remain Python API capabilities.
+
+Build the two owners and run the [host collector](../benchmarks/cross_binding/README.md)
+with the exact tested artifacts. Write its output to `portable-aom/` inside
+the qualification evidence directory. Keep the raw host results, controls,
+artifact digests and SDK archives alongside `named-portable-aom-v1.json`.
+The release audit checks the report against the same native Methods build and
+revalidates every named workflow scope and SDK archive.
+
 ## Complete release checks
 
 The [nightly pipeline](../.github/workflows/nightly-parity.yml) records the

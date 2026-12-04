@@ -152,7 +152,7 @@ jobs:
       - name: Build named portable AOM host runtimes
         env:
           AOM_DAG_TAG: v0.7.0
-          AOM_DAG_SHA: acb0d658ca38d22c8d81ecc9b6df5f5141fe28df
+          AOM_DAG_SHA: 60e47fdbc7e43c70e4787c4d7cd4e6b8d381f9a2
           AOM_SDK_SHA: d537664699ced6ec6d10b0567be519a94ca27da1
           AOM_CORE_NPM: "0.5.0"
           RUSTUP_TOOLCHAIN: "1.96.0"

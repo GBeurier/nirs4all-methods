@@ -184,8 +184,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Large but finite strict-chain searches where an auditable two-stage reduction is needed before "
         "costly exact validation.",
         "A screening score is not the final selection metric. The retained-pool policy changes the chance "
-        "of losing the optimum and must be reported; outer validation remains necessary.",
-        "`n4m.model_selection.aom_campaign.aom_chain_screen_refit_campaign`; no standalone C ABI symbol.",
+        "of losing the optimum and needs external assessment. "
+        "The [portable workflow qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows) "
+        "covers explicit chains, head grids and retention quotas.",
+        "`n4m.model_selection.aom_campaign.aom_chain_screen_refit_campaign` and the named DAG-ML screen/refit recipe. "
+        "The portable C++ workflow calls the DAG coordinator and the Methods batch-scoring and fixed-refit roles.",
         _REPO + "bindings/python/src/n4m/model_selection/aom_campaign.py",
     ),
     "aom_chain_sweep_run": _record(
@@ -234,8 +237,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "then exact-CV-refit the retained union. Optional impact and rank diagnostics compare screen and refit evidence.",
         "Campaigns that need resumable, auditable search across compact, wide, or focused strict-linear banks.",
         "Stage labels and external audits must not choose the winner; only train-side exact-CV refit may do so. "
-        "A partial screen is not evidence that unvisited candidates are inferior.",
-        "`n4m.model_selection.aom_campaign.aom_staged_chain_campaign`; Python orchestration over libn4m, no new C ABI.",
+        "The [portable workflow qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows) "
+        "covers a complete sequence of explicitly declared stages.",
+        "`n4m.model_selection.aom_campaign.aom_staged_chain_campaign` and the named DAG-ML staged recipe. "
+        "The portable C++ workflow calls the DAG coordinator and the Methods batch-scoring and fixed-refit roles.",
         _REPO + "bindings/python/src/n4m/model_selection/aom_campaign.py",
     ),
     "aom_sweep_run": _record(

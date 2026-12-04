@@ -72,11 +72,11 @@ Large but finite strict-chain searches where an auditable two-stage reduction is
 
 ### Limits and validation
 
-A screening score is not the final selection metric. The retained-pool policy changes the chance of losing the optimum and must be reported; outer validation remains necessary.
+A screening score is not the final selection metric. The retained-pool policy changes the chance of losing the optimum and needs external assessment. The [portable workflow qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows) covers explicit chains, head grids and retention quotas.
 
 ### Implementation
 
-`n4m.model_selection.aom_campaign.aom_chain_screen_refit_campaign`; no standalone C ABI symbol.
+`n4m.model_selection.aom_campaign.aom_chain_screen_refit_campaign` and the named DAG-ML screen/refit recipe. The portable C++ workflow calls the DAG coordinator and the Methods batch-scoring and fixed-refit roles.
 
 ### Sources and provenance
 
