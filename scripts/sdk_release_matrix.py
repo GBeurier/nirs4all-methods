@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Audit the SDK pipeline release matrix against the native qualification record.
 
-Each qualifying SDK test scope (one method, one case, its operation and dataset)
-must hold an archive-backed SDK pipeline for every route the native record
-declares for that method: the paired external reference, the portable Methods
-build, each comparable third party, each verified language binding and each
-measured CPU build. A route is covered only by a sealed `.n4a` archive whose
-run records an SDK engine and whose declared comparison passed or carries a
-reviewed limit. The audit never infers that an unmeasured route is technically
-unavailable, and never matches evidence by display labels or name prefixes.
+Each qualifying case in the SDK index is a declared test scope: one method, one
+operation, one dataset. Every scope must hold an archive-backed SDK pipeline
+for each required route: the paired external reference, the method's portable
+baseline build, each binding route, each identified accelerated CPU build and
+each comparable third-party package. A route is covered only by a sealed `.n4a`
+archive whose run records an SDK engine, on the primary's dataset, with an
+accepted comparison. Unmeasured routes stay missing, and the audit never
+matches evidence by display labels or scenario names.
 """
 
 from __future__ import annotations
@@ -45,30 +45,38 @@ NATIVE_BUILD_RECEIPTS = (
     "native-variant-registry-diagnostics-v1.json",
     "compute-variants-evidence-v1.json",
     "role-cpu-builds-evidence-v1.json",
+    "diagnostics-live-evidence-v1.json",
 )
+ACCELERATED = {"blas-on", "omp-on", "blas-omp", "cuda-on"}
 ARCHIVE_PATH = re.compile(r"[a-zA-Z0-9_./-]+")
 POLICY = {
+    "scopes": "Each qualifying case in the SDK index is a declared SDK scope. Every catalog "
+              "method needs at least one, and every declared scope must cover all required routes.",
     "coverage": "A route is covered for a scope only by an archive whose run.json records "
                 "mode in-n4a and an SDK engine, whose manifest-verified dataset.json digest "
-                "equals the primary archive's, "
-                "and whose declared comparison passed or carries a reviewed limit.",
+                "equals the primary archive's, and whose declared comparison passed or carries "
+                "a reviewed limit.",
     "reference": "Standalone-owner conformance, analytical witnesses, standalone engines and "
                  "independent scientific references are controls, not paired SDK external "
                  "references. Original methods have no external reference obligation.",
-    "bindings": "Each natively verified binding route keeps two axes: a primary SDK run "
-                "hosted in that language, and a matched binding check against the portable "
-                "pipeline. Either axis covers the route; both are reported.",
-    "builds": "Build identities are computed from libn4m SHA-256 fingerprints recorded in "
-              "native build receipts. A recorded build profile that disagrees is an error; "
-              "an unknown fingerprint is reported as unidentified.",
+    "bindings": "Every binding route is required for every scope. A primary SDK run hosted in "
+                "the route's language and a matched check against the portable pipeline are "
+                "separate axes; the label names the axis that covered the route. Native "
+                "verification is reported beside the status and never waives a route.",
+    "builds": "Build identities come from libn4m SHA-256 digests in published native receipts. "
+              "A recorded profile that disagrees is an error; an unknown digest is unidentified. "
+              "The portable baseline is dev-release unless every unaccelerated native "
+              "measurement of the method used one other build, such as analysis-all for "
+              "optional backends. Each identified accelerated CPU build is required.",
     "third_parties": "Third-party obligations come from the native composition's comparators, "
                      "keyed by package: the R package of `pkg::fn`, the Python import root of a "
                      "dotted symbol, or a single package name. Descriptions and composite "
                      "comparators are listed as unidentified and are not required.",
-    "native_scopes": "A native test scope is linked to an SDK scope only by an identical "
-                     "scenario identifier. Linkage does not prove equal estimator inputs.",
-    "unavailability": "No technical-unavailability record exists in the audited evidence. "
-                      "Unmeasured routes are reported as missing, never as unavailable.",
+    "native_scopes": "Native scenario identifiers equal to SDK scope identifiers are reported as "
+                     "a diagnostic only. Equal names do not prove an equivalent design, and "
+                     "differently named designs can be equivalent.",
+    "unavailability": "Absent evidence is missing. The audited evidence holds no versioned owner "
+                      "refusal or capability proof that a route is unsupported, so none is applied.",
     "exploratory": "Informational or exploratory SDK cases neither cover nor create obligations.",
 }
 
@@ -106,58 +114,65 @@ def _find(directory: Path, name: str) -> Path | None:
 
 
 def native_builds(directory: Path | None) -> tuple[dict, dict, list[str]]:
-    """Map libn4m fingerprints to build presets and methods to measured presets."""
+    """Map libn4m digests to named builds, then attribute native measurements by digest."""
     identities: dict[str, dict] = {}
-    measured: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     errors: list[str] = []
+    receipts = {}
+    for name in NATIVE_BUILD_RECEIPTS if directory else ():
+        if path := _find(directory, name):
+            receipts[name] = json.loads(path.read_bytes())
 
     def identify(sha, build, capabilities, source):
         if not (isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{64}", sha) and build):
             return
-        computed = _capability_build(capabilities) if capabilities else build
-        if computed != build:
-            errors.append(f"{source}: build {build} records capabilities of {computed}")
+        # Capability stamps describe the BLAS/OpenMP/CUDA axis of the named CPU presets only.
+        if capabilities and build in CAPABILITY_BUILDS.values() and _capability_build(capabilities) != build:
+            errors.append(f"{source}: build {build} records capabilities of {_capability_build(capabilities)}")
         record = identities.setdefault(sha, {"build": build, "sources": []})
         if record["build"] != build:
             errors.append(f"{source}: libn4m {sha} is recorded as {record['build']} and {build}")
         if source not in record["sources"]:
             record["sources"].append(source)
 
-    if directory is None:
-        return identities, {}, errors
-    for name in NATIVE_BUILD_RECEIPTS:
-        path = _find(directory, name)
-        if path is None:
-            continue
-        data = json.loads(path.read_bytes())
-        if name == "role-cpu-builds-evidence-v1.json":
-            for build, fixture in data["fixtures"].items():
-                identify(fixture["library_sha256"], build, fixture.get("capabilities"), name)
-            for method, builds in data["methods"].items():
-                for build, row in builds.items():
-                    if row.get("status") == "pass":
-                        measured[method][build].add(name)
-            continue
-        if name == "native-variant-registry-diagnostics-v1.json":
-            for build, sha in data["builds"].items():
-                identify(sha, build, None, name)
-        for cell in data["cells"]:
+    def operands(data):
+        for cell in data.get("cells", ()):
             for key, operand in (cell.get("operands") or {}).items():
-                if not isinstance(operand, dict) or operand.get("status") not in {"measured", "pass"}:
-                    continue
-                versions = operand.get("versions") or {}
-                sha = (operand.get("library_sha256") or operand.get("native_library_sha256")
-                       or versions.get("native_library_sha256"))
-                capabilities = operand.get("build_capabilities") or versions.get("build")
-                build = operand.get("build_preset") or (key.split("@")[0] if "@" in key else None)
-                if build is None and capabilities and operand.get("language") == "C++":
-                    build = _capability_build(capabilities)
-                if build is None or sha is None:
-                    continue
-                identify(sha, build, capabilities, name)
-                for method in _canonical_ids(cell):
+                if isinstance(operand, dict) and operand.get("status") in {"measured", "pass"}:
+                    versions = operand.get("versions") or {}
+                    sha = (operand.get("library_sha256") or operand.get("native_library_sha256")
+                           or versions.get("native_library_sha256"))
+                    yield cell, key, operand, sha, operand.get("build_capabilities") or versions.get("build")
+
+    for name, data in receipts.items():
+        for build, fixture in (data.get("fixtures") or {}).items():
+            identify(fixture["library_sha256"], build, fixture.get("capabilities"), name)
+        for build, sha in (data.get("builds") or {}).items():
+            identify(sha, build, None, name)
+        for build, row in (data.get("native_builds") or {}).items():
+            identify(row["library"]["sha256"], build, None, name)
+        for _, key, operand, sha, capabilities in operands(data):
+            build = operand.get("build_preset") or (key.split("@")[0] if "@" in key else None)
+            if build is None and capabilities and operand.get("language") == "C++":
+                build = _capability_build(capabilities)
+            identify(sha, build, capabilities, name)
+
+    measured: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+    for name, data in receipts.items():
+        for method, builds in (data.get("methods") or {}).items():
+            for build, row in builds.items():
+                if row.get("status") == "pass":
                     measured[method][build].add(name)
+        for cell, _, _, sha, _ in operands(data):
+            if sha in identities:
+                for method in _canonical_ids(cell):
+                    measured[method][identities[sha]["build"]].add(name)
     return identities, {method: dict(builds) for method, builds in measured.items()}, errors
+
+
+def baseline_build(measured: dict) -> str:
+    """Use a non-portable baseline only when every unaccelerated native measurement used it."""
+    plain = set(measured) - ACCELERATED
+    return plain.pop() if len(plain) == 1 and PORTABLE not in plain else PORTABLE
 
 
 def package_id(name: str, language: str | None) -> str | None:
@@ -190,7 +205,7 @@ def _third_party(row: dict) -> tuple[str, dict] | None:
     }
 
 
-def native_obligations(composition: dict, catalog: dict, measured_builds: dict) -> dict:
+def native_obligations(composition: dict, catalog: dict, measured_builds: dict, compute: list[str]) -> dict:
     """Collect the routes declared natively for each catalog method."""
     by_method = {method["id"]: method for method in composition["methods"]}
     obligations = {}
@@ -213,16 +228,18 @@ def native_obligations(composition: dict, catalog: dict, measured_builds: dict) 
                 entry["versions"] = sorted(set(entry["versions"]) | set(value["versions"]))
                 entry["native_scopes"] += 1
         builds = measured_builds.get(method_id, {})
+        baseline = baseline_build(builds)
         obligations[method_id] = {
             "in_catalog": method_id in catalog,
             "in_composition": method_id in by_method,
             "validation_category": (report.get("validation") or {}).get("category"),
             "reference_required": (report.get("validation") or {}).get("category") != "original",
-            "binding_routes": routes,
-            "binding_routes_not_declared": [route for route in BINDING_ROUTES if route not in routes],
+            "binding_routes": list(BINDING_ROUTES),
+            "natively_verified_binding_routes": routes,
             "native_missing_bindings": report.get("missing_bindings", []),
-            "compute_builds": {build: sorted(sources) for build, sources in sorted(builds.items())
-                               if build != PORTABLE},
+            "baseline_build": baseline,
+            "native_measured_builds": {build: sorted(sources) for build, sources in sorted(builds.items())},
+            "compute_builds": [build for build in compute if build != baseline],
             "third_parties": {key: value for key, value in sorted(parties.items()) if value["identified"]},
             "unidentified_third_parties": {key: value for key, value in sorted(parties.items())
                                            if not value["identified"]},
@@ -271,6 +288,7 @@ class Archives:
         runtime = run.get("runtime") or {}
         record = {
             "path": value,
+            "method": run.get("method"),
             "sha256": _sha256(payload),
             "container_id": manifest.get("container_id"),
             "scenario": run.get("scenario"),
@@ -312,17 +330,17 @@ class Archives:
         sha = (runtime.get("native_library_sha256") or runtime.get("methods_library_sha256")
                or runtime.get("native_sha256"))
         recorded = runtime.get("build_profile")
-        capabilities = _capability_build(runtime.get("build_capabilities") or runtime.get("build_info")
+        accelerators = _capability_build(runtime.get("build_capabilities") or runtime.get("build_info")
                                          or runtime.get("methods_build_info"))
         if sha:
             identity = self.identities.get(sha)
             computed = identity["build"] if identity else None
             if computed and recorded and computed != recorded:
                 self.errors.append(f"{value}: records build {recorded} but loaded the {computed} libn4m")
-            if computed and capabilities and computed != capabilities:
-                self.errors.append(f"{value}: loaded {computed} libn4m with {capabilities} capabilities")
+            if computed in CAPABILITY_BUILDS.values() and accelerators and computed != accelerators:
+                self.errors.append(f"{value}: loaded {computed} libn4m with {accelerators} capabilities")
             return {"library_sha256": sha, "computed": computed, "recorded": recorded,
-                    "capabilities": capabilities,
+                    "accelerator_profile": accelerators,
                     "basis": "native build receipt" if computed else "unidentified libn4m fingerprint"}
         if wasm := runtime.get("methodsWasmSha256"):
             packaged = wasm == self.wasm_sha256
@@ -372,8 +390,9 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         "primary": primary,
         "unmapped": [],
     }
-    portable = _cell(primary, verdict, reviewed, dataset, axis="primary SDK run")
-    if portable["status"] == "covered" and (primary["build"]["computed"] != PORTABLE):
+    baseline = obligation["baseline_build"]
+    portable = _cell(primary, verdict, reviewed, dataset, axis="primary SDK run", baseline=baseline)
+    if portable["status"] == "covered" and (primary["build"]["computed"] != baseline):
         computed = primary["build"]["computed"]
         portable["status"] = "unidentified_build" if computed is None else f"build_{computed}"
     scope["portable"] = portable
@@ -383,8 +402,8 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         reference_cell["status"] = "not_an_external_role"
     scope["reference"] = reference_cell
 
-    bindings = {route: {"declared": route in obligation["binding_routes"], "primary_sdk_run": None,
-                        "matched_binding_check": None} for route in BINDING_ROUTES}
+    bindings = {route: {"native_verified": route in obligation["natively_verified_binding_routes"],
+                        "primary_sdk_run": None, "matched_binding_check": None} for route in BINDING_ROUTES}
     if host_route := HOST_ROUTES.get(host):
         bindings[host_route]["primary_sdk_run"] = _cell(primary, verdict, reviewed, dataset)
     elif primary:
@@ -405,21 +424,23 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
             scope["unmapped"].append({"archive": link["path"], "label": row.get("name"),
                                       "reason": "variant without a verified binding route or identified build",
                                       "build": archive["build"] if archive else None})
-    if scope["portable"]["status"] != "covered" and compute.get(PORTABLE, {}).get("status") == "covered":
-        scope["portable"] = {**compute[PORTABLE], "axis": "matched build check",
+    if scope["portable"]["status"] != "covered" and compute.get(baseline, {}).get("status") == "covered":
+        scope["portable"] = {**compute[baseline], "axis": "matched build check", "baseline": baseline,
                              "primary_status": scope["portable"]["status"]}
-    compute.pop(PORTABLE, None)
+    compute.pop(baseline, None)
     for cell in bindings.values():
-        axes = [cell[axis] for axis in ("primary_sdk_run", "matched_binding_check") if cell[axis]]
-        covered = any(axis["status"] == "covered" for axis in axes)
-        cell["status"] = ("covered" if covered else "missing") if cell["declared"] else (
-            "covered_not_declared" if covered else "not_declared")
+        # The two axes answer different questions and are never merged into one label.
+        primary_ok = (cell["primary_sdk_run"] or {}).get("status") == "covered"
+        matched_ok = (cell["matched_binding_check"] or {}).get("status") == "covered"
+        cell["status"] = {(True, True): "covered_by_both", (True, False): "covered_by_primary_sdk_run",
+                          (False, True): "covered_by_matched_check"}.get((primary_ok, matched_ok), "missing")
     scope["bindings"] = bindings
     scope["compute"] = {}
     for build in sorted(set(obligation["compute_builds"]) | set(compute)):
         cell = compute.get(build) or {"archive": None, "verdict": None, "status": "missing"}
+        cell = {**cell, "native_measured": build in obligation["native_measured_builds"]}
         if build not in obligation["compute_builds"]:
-            cell = {**cell, "status": f"{cell['status']}_not_declared"}
+            cell["status"] = f"{cell['status']}_not_required"
         scope["compute"][build] = cell
 
     parties: dict[str, dict] = {}
@@ -462,14 +483,14 @@ def _scope_gaps(scope: dict) -> list[dict]:
         gaps.append({"kind": kind, "scope": scope["id"], "route": route, "status": cell["status"]})
 
     if scope["portable"]["status"] != "covered":
-        add("portable", PORTABLE, scope["portable"])
+        add("portable", scope["portable"].get("baseline", PORTABLE), scope["portable"])
     if scope["reference"]["required"] and scope["reference"]["status"] != "covered":
         add("reference", "paired SDK external reference", scope["reference"])
     for route, cell in scope["bindings"].items():
         if cell["status"] == "missing":
             add("binding", route, cell)
     for build, cell in scope["compute"].items():
-        if not cell["status"].endswith("_not_declared") and cell["status"] != "covered":
+        if not cell["status"].endswith("_not_required") and cell["status"] != "covered":
             add("compute", build, cell)
     for key, cell in scope["third_parties"].items():
         if not cell["status"].endswith(("_not_declared", "_unidentified")) and cell["status"] != "covered":
@@ -495,10 +516,11 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
     """Return the per-scope SDK release matrix and the gaps that block a release."""
     index = json.loads((sdk_root / "index.json").read_bytes())
     identities, measured, errors = native_builds(native_dir)
-    obligations = native_obligations(composition, catalog, measured)
+    compute = sorted({identity["build"] for identity in identities.values()} & ACCELERATED)
+    obligations = native_obligations(composition, catalog, measured, compute)
     archives = Archives(sdk_root, identities, _packaged_wasm(sdk_root))
     for method_id, obligation in obligations.items():
-        if unknown := sorted(set(obligation["binding_routes"]) - set(BINDING_ROUTES)):
+        if unknown := sorted(set(obligation["natively_verified_binding_routes"]) - set(BINDING_ROUTES)):
             errors.append(f"{method_id}: verified binding routes outside the audited set: {unknown}")
     methods = {}
     cells: dict[str, Counter] = defaultdict(Counter)
@@ -532,9 +554,6 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
         linked = sorted({scenario for scope in scopes for scenario in scope["scenario_ids"]}
                         & set(obligation["native_scopes"]))
         unlinked = sorted(set(obligation["native_scopes"]) - set(linked))
-        gaps.extend({"kind": "native_scope", "scope": scope_id, "route": None,
-                     "status": "no SDK scope with this identifier",
-                     "native_status": obligation["native_scope_status"][scope_id]} for scope_id in unlinked)
         if not scopes:
             gaps.append({"kind": "method", "scope": None, "route": None, "status": "no qualifying SDK scope"})
         if not obligation["in_catalog"]:
@@ -542,7 +561,8 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
         gap_counts.update(gap["kind"] for gap in gaps)
         methods[method_id] = {
             "obligations": obligation,
-            "native_scopes": {"linked_by_identifier": linked, "without_sdk_scope": unlinked},
+            "native_scopes": {"basis": "identical scenario identifier (diagnostic only)",
+                              "linked_by_identifier": linked, "without_sdk_scope": unlinked},
             "scopes": scopes,
             "exploratory_scopes": exploratory,
             "gaps": gaps,
@@ -552,6 +572,15 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
         errors.append(f"{method_id}: SDK evidence lists a method outside the catalog report")
     errors.extend(archives.errors)
     executions = Counter(record["execution"] for record in archives.records.values() if record)
+    unidentified: dict[str, dict] = {}
+    for record in archives.records.values():
+        if record and record["build"].get("library_sha256") and not record["build"]["computed"]:
+            entry = unidentified.setdefault(record["build"]["library_sha256"], {
+                "accelerator_profile": record["build"].get("accelerator_profile"), "archives": 0, "methods": set()})
+            entry["archives"] += 1
+            entry["methods"].add(record["method"])
+    for entry in unidentified.values():
+        entry["methods"] = sorted(entry["methods"])
     summary = {
         "catalog_methods": len(catalog),
         "methods_with_qualifying_sdk_scope": sum(bool(row["scopes"]) for row in methods.values()),
@@ -562,9 +591,9 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
         "native_scopes": sum(len(row["obligations"]["native_scopes"]) for row in methods.values()),
         "native_scopes_linked_by_identifier": sum(len(row["native_scopes"]["linked_by_identifier"])
                                                   for row in methods.values()),
-        "native_scopes_without_sdk_by_status": dict(sorted(Counter(
-            str(gap["native_status"]) for row in methods.values() for gap in row["gaps"]
-            if gap["kind"] == "native_scope").items())),
+        "native_scopes_without_identical_sdk_id_by_status": dict(sorted(Counter(
+            str(row["obligations"]["native_scope_status"][scope_id]) for row in methods.values()
+            for scope_id in row["native_scopes"]["without_sdk_scope"]).items())),
         "archives_read": len(archives.records),
         "archives_by_execution": dict(sorted(executions.items())),
         "cells": {route: dict(sorted(counts.items())) for route, counts in sorted(cells.items())},
@@ -573,7 +602,10 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
                                      for scope in row["scopes"] + row["exploratory_scopes"]),
         "unidentified_native_third_parties": sum(len(row["obligations"]["unidentified_third_parties"])
                                                  for row in methods.values()),
-        "native_build_identities": {sha: identity["build"] for sha, identity in sorted(identities.items())},
+        "native_build_identities": {sha: identity for sha, identity in sorted(identities.items())},
+        "non_portable_baselines": {method: row["obligations"]["baseline_build"] for method, row in methods.items()
+                                   if row["obligations"]["baseline_build"] != PORTABLE},
+        "unidentified_sdk_libraries": unidentified,
     }
     return {
         "schema": SCHEMA,

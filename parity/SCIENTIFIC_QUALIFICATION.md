@@ -383,38 +383,43 @@ dispatch in variant builds.
 
 ### SDK release matrix
 
-A passing SDK scenario per method does not qualify the release. The matrix
-audit treats each qualifying SDK case as one test scope: its method, operation,
-comparison protocol and the dataset identity of the primary archive. For each
-scope, it requires an archive-backed SDK pipeline for every route the native
-record declares for the method:
+A passing SDK scenario per method does not qualify the release. Each
+qualifying case in the SDK index is a declared test scope: its method,
+operation, comparison protocol and the dataset identity of the primary
+archive. Every catalog method needs at least one such scope. For each scope,
+the audit requires an archive-backed SDK pipeline for every route below:
 
 - the paired external reference, unless the catalog classifies the method as
   an original;
-- the portable Methods build, identified by its `libn4m` SHA-256 in the
-  native CPU build receipts;
-- each verified binding route from `catalog-execution-v1.json`, either as a
-  primary SDK run hosted in that language or as a matched check against the
-  portable pipeline. Both axes are reported;
-- each CPU build measured natively for the method, identified by its library
-  digest rather than its label;
+- the method's portable baseline build, identified by its `libn4m` SHA-256 in
+  a published native receipt. The baseline is `dev-release`. It is
+  `analysis-all` only for a method whose unaccelerated native measurements all
+  used that build, such as the optional mixed-effects and fANOVA backends;
+- every binding route: Python, R, JavaScript/WASM, Octave and linked and
+  dynamic Rust. A primary SDK run hosted in that language and a matched
+  check against the portable pipeline are separate axes, and the status
+  names the axis that covered the route. Native verification is reported
+  beside it and never waives the route;
+- every accelerated CPU build identified by a native receipt digest;
 - each third-party package among the native comparators, keyed by the R
   package of `pkg::fn`, the Python import root or a single package name.
 
 A route counts only if the archive's Core manifest digests verify, `run.json`
 records `in-n4a` and an SDK engine, its `dataset.json` digest equals the
 primary archive's, and the declared comparison passed or carries a reviewed
-limit. A JavaScript-hosted scope can cover the portable build through a
-matched `dev-release` build archive on the same dataset.
-Standalone-owner conformance, analytical witnesses, standalone engines and
-independent scientific references are controls, not paired SDK references.
-Exploratory or informational cases neither cover nor create obligations. A
-native test scope is linked to an SDK scope only through an identical scenario
-identifier, which does not prove equal estimator inputs. Routes without
-measurements remain missing. The evidence contains no record of technical
-unavailability, so the audit never classifies a route as unavailable. The
-report lists comparator descriptions without a package identity and archives
-without an identified build or binding route without crediting them.
+limit. A scope hosted on another build can cover the baseline through a
+matched baseline build archive on the same dataset. Standalone-owner
+conformance, analytical witnesses, standalone engines and independent
+scientific references are controls, not paired SDK references. Exploratory or
+informational cases neither cover nor create obligations.
+
+Absent evidence is missing. A route is unsupported only with a versioned
+owner refusal or a trustworthy capability proof, and the current evidence
+contains neither. Native scenario identifiers that equal SDK scope identifiers
+are reported as a diagnostic. Equal names do not prove an equivalent design,
+and native witnesses need not be SDK designs. The report lists comparator
+descriptions without a package identity, and `libn4m` digests that no
+published receipt names, without crediting them.
 
 ```sh
 python scripts/sdk_release_matrix.py --sdk "$N4M_PIPELINE_EVIDENCE_ROOT" \

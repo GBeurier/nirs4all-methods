@@ -9,6 +9,17 @@ from scripts.sdk_release_matrix import build_matrix, gap_message, package_id
 METHOD = "models.pls.pls_regression"
 PORTABLE_SHA = "a" * 64
 BLAS_SHA = "b" * 64
+ANALYSIS_SHA = "e" * 64
+# Matched binding archives: route -> (host language, engine provenance recorded by that host).
+MATCHED_ROUTES = {
+    "r": ("R", {"sdk": "nirs4all", "native_sha256": PORTABLE_SHA}),
+    "js_wasm": ("JavaScript", {"sdk": "N4mRolePipeline", "entrypoint": "N4mRolePipeline.fit"}),
+    "octave": ("Octave", {"dag_version": "0.7.1"}),
+    "rust_linked": ("Rust", {"execution_api": "nirs4all::N4mRolePipeline::fit_recipe/predict",
+                             "native_library_sha256": PORTABLE_SHA}),
+    "rust_dynamic": ("Rust", {"execution_api": "nirs4all::N4mRolePipeline::fit_recipe/predict",
+                              "native_library_sha256": PORTABLE_SHA}),
+}
 DATASET = json.dumps({"fit": [1, 2], "evaluate": [3]}).encode()
 
 
@@ -42,16 +53,15 @@ def evidence(tmp_path):
     write_archive(sdk / "m/tall/python-third-party.n4a", "third_party", dict(SDK))
     write_archive(sdk / "m/tall/python-blas-on.n4a", "variant",
                   {**SDK, "native_library_sha256": BLAS_SHA, "build_profile": "blas-on"})
-    write_archive(sdk / "m/tall/rust-core.n4a", "binding",
-                  {"execution_api": "nirs4all::N4mRolePipeline::fit_recipe/predict",
-                   "native_library_sha256": PORTABLE_SHA}, language="Rust")
+    for route, (language, runtime) in MATCHED_ROUTES.items():
+        write_archive(sdk / f"m/tall/{route}.n4a", "binding", runtime, language=language)
     case = {
         "id": "tall", "kind": "prediction", "language": "Python",
         "native": "m/tall/python-binding.n4a", "reference": "m/tall/python-reference.n4a",
         "comparison": {"status": "pass"},
         "libraryArchives": [{"label": "pls", "path": "m/tall/python-third-party.n4a"}],
         "variantArchives": [{"label": "BLAS", "path": "m/tall/python-blas-on.n4a"},
-                            {"label": "Rust", "path": "m/tall/rust-core.n4a"}],
+                            *({"label": route, "path": f"m/tall/{route}.n4a"} for route in MATCHED_ROUTES)],
     }
     scenario = {
         "id": "tall", "comparisonProtocol": "python-sdk-prediction-v1", "status": "pass",
@@ -60,8 +70,8 @@ def evidence(tmp_path):
         "libraries": [{"name": "pls", "language": "R", "version": "2.8.5", "referenceCheck": "pass"}],
         "variants": [
             {"name": "BLAS", "implementationType": "build", "language": "Python", "nativeCheck": "pass"},
-            {"name": "Core Rust", "implementationType": "binding", "bindingRoute": "rust_dynamic",
-             "language": "Rust", "nativeCheck": "pass"},
+            *({"name": route, "implementationType": "binding", "bindingRoute": route,
+               "language": language, "nativeCheck": "pass"} for route, (language, _) in MATCHED_ROUTES.items()),
         ],
     }
     (sdk / "index.json").write_text(json.dumps({METHOD: {"cases": [case], "scenarios": [scenario]}}))
@@ -104,15 +114,30 @@ def test_complete_scope_is_ready_and_keeps_both_binding_axes(evidence):
     (scope,) = row["scopes"]
     assert scope["portable"]["status"] == "covered"
     assert scope["primary"]["build"]["computed"] == "dev-release"
-    assert scope["bindings"]["python"]["primary_sdk_run"]["status"] == "covered"
-    assert scope["bindings"]["rust_dynamic"]["matched_binding_check"]["status"] == "covered"
+    assert scope["bindings"]["python"]["status"] == "covered_by_primary_sdk_run"
+    assert scope["bindings"]["rust_dynamic"]["status"] == "covered_by_matched_check"
     assert scope["bindings"]["rust_dynamic"]["primary_sdk_run"] is None
-    assert scope["bindings"]["r"]["status"] == "not_declared"
+    # Native verification is reported beside the status and never waives a route.
+    assert scope["bindings"]["r"]["native_verified"] is False
+    assert scope["bindings"]["r"]["status"] == "covered_by_matched_check"
     assert scope["compute"]["blas-on"]["status"] == "covered"
     assert set(scope["third_parties"]) == {"python:scikit-learn", "r:pls"}
     assert list(row["obligations"]["unidentified_third_parties"]) == [
         "unidentified:python:NumPy closed-form witness"]
     assert row["native_scopes"]["linked_by_identifier"] == ["tall"]
+
+
+def test_native_scope_names_are_diagnostic_and_declared_scopes_are_required(evidence):
+    _, _, composition, catalog = evidence
+    composition["methods"][0]["scenarios"].append({"id": "standalone-witness-v1", "status": "pass"})
+    matrix = matrix_for(evidence)
+    assert matrix["release_ready"], gap_message(matrix)
+    assert matrix["methods"][METHOD]["native_scopes"]["without_sdk_scope"] == ["standalone-witness-v1"]
+    catalog["models.pls.pcr"] = {"validation": {"category": "reproducible_reference"}, "binding_checks": []}
+    matrix = matrix_for(evidence)
+    assert not matrix["release_ready"]
+    assert matrix["methods"]["models.pls.pcr"]["gaps"] == [
+        {"kind": "method", "scope": None, "route": None, "status": "no qualifying SDK scope"}]
 
 
 def test_standalone_controls_are_not_paired_sdk_references(evidence):
@@ -146,11 +171,10 @@ def test_wasm_hosted_scope_needs_a_matched_portable_build(evidence):
     write_archive(sdk / "m/tall/python-binding.n4a", "binding",
                   {"sdk": "N4mRolePipeline", "methodsWasmSha256": "d" * 64}, language="JavaScript")
     edit_index(sdk, lambda case, scenario: case.update(language="JavaScript"))
-    catalog[METHOD]["binding_checks"].append({"route": "js_wasm", "status": "pass", "verified": True})
     matrix = matrix_for(evidence)
     (scope,) = matrix["methods"][METHOD]["scopes"]
     assert scope["portable"]["status"] == "unidentified_build"
-    assert scope["bindings"]["js_wasm"]["primary_sdk_run"]["status"] == "covered"
+    assert scope["bindings"]["js_wasm"]["status"] == "covered_by_both"
     write_archive(sdk / "m/tall/python-dev-release.n4a", "variant",
                   {**SDK, "native_library_sha256": PORTABLE_SHA, "build_profile": "dev-release"})
 
@@ -169,13 +193,20 @@ def test_wasm_hosted_scope_needs_a_matched_portable_build(evidence):
     assert "outside the audited set" in " ".join(matrix_for(evidence)["errors"])
 
 
-def test_unmeasured_declared_routes_stay_missing(evidence):
-    sdk, _, _, catalog = evidence
-    catalog[METHOD]["binding_checks"].append({"route": "r", "status": "pass", "verified": True})
-    edit_index(sdk, lambda case, scenario: (case.pop("libraryArchives"), scenario.update(libraries=[])))
+def test_unmeasured_routes_stay_missing(evidence):
+    sdk = evidence[0]
+
+    def drop(case, scenario):
+        case.pop("libraryArchives")
+        scenario.update(libraries=[])
+        case["variantArchives"] = [link for link in case["variantArchives"] if link["label"] != "r"]
+        scenario["variants"] = [row for row in scenario["variants"] if row["name"] != "r"]
+
+    edit_index(sdk, drop)
     matrix = matrix_for(evidence)
     (scope,) = matrix["methods"][METHOD]["scopes"]
-    assert scope["bindings"]["r"]["status"] == "missing"
+    assert scope["bindings"]["r"] == {"native_verified": False, "primary_sdk_run": None,
+                                      "matched_binding_check": None, "status": "missing"}
     assert scope["third_parties"]["r:pls"]["status"] == "missing"
     assert matrix["summary"]["gaps"] == {"binding": 1, "third_party": 1}
     assert "unavailable" not in json.dumps(matrix["methods"])
@@ -193,6 +224,37 @@ def test_build_identity_comes_from_native_receipts(evidence):
     assert matrix["errors"] == []
     assert scope["compute"]["blas-on"]["status"] == "missing"
     assert scope["unmapped"][0]["build"]["basis"] == "unidentified libn4m fingerprint"
+
+
+def test_analysis_build_is_a_baseline_only_where_native_evidence_requires_it(evidence):
+    sdk, native, _, _ = evidence
+    write_archive(sdk / "m/tall/python-binding.n4a", "binding",
+                  {**SDK, "native_library_sha256": ANALYSIS_SHA,
+                   "methods_build_info": "n4m-build-capabilities-v1;blas=0;openmp=0;cuda=0"})
+    diagnostics = native / "diagnostics-live-evidence-v1.json"
+    diagnostics.write_text(json.dumps({
+        "native_builds": {"dev-release": {"library": {"sha256": PORTABLE_SHA}},
+                          "analysis-all": {"library": {"sha256": ANALYSIS_SHA}}},
+        "cells": [{"method": METHOD, "operands": {"native_c_abi": {
+            "status": "measured", "library_sha256": ANALYSIS_SHA}}}],
+    }))
+    matrix = matrix_for(evidence)
+    (scope,) = matrix["methods"][METHOD]["scopes"]
+    assert matrix["errors"] == []
+    assert scope["primary"]["build"]["computed"] == "analysis-all"
+    assert scope["portable"]["status"] == "build_analysis-all"
+    registry = native / "native-variant-registry-diagnostics-v1.json"
+    receipt = json.loads(registry.read_bytes())
+    receipt["cells"][0]["operands"].pop("dev-release@1")
+    registry.write_text(json.dumps(receipt))
+    matrix = matrix_for(evidence)
+    (scope,) = matrix["methods"][METHOD]["scopes"]
+    assert matrix["summary"]["non_portable_baselines"] == {METHOD: "analysis-all"}
+    assert scope["portable"]["status"] == "covered"
+    diagnostics.unlink()
+    matrix = matrix_for(evidence)
+    assert matrix["methods"][METHOD]["scopes"][0]["portable"]["status"] == "unidentified_build"
+    assert list(matrix["summary"]["unidentified_sdk_libraries"]) == [ANALYSIS_SHA]
 
 
 def test_archive_integrity_and_dataset_identity(evidence):

@@ -75,10 +75,10 @@ release being packaged. Individual archives record their actual library and SDK
 versions. The publisher checks that each catalog method has a passing SDK
 scenario, the documented limits are retained, and all linked archives ship.
 The [SDK release matrix](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#sdk-release-matrix)
-must also be complete. Each qualifying SDK test scope needs a covered paired
-reference, portable build, verified binding route, native CPU build and
-native third-party comparator. The release build and the publisher refuse
-missing routes.
+must also be complete. Each catalog method needs a qualifying SDK test scope.
+Each scope needs a covered paired reference, portable baseline build, binding
+route, identified accelerated CPU build and native third-party comparator.
+The release build and the publisher refuse missing routes.
 Review the served directory before archiving it. Publish that exact build after
 the release tag has passed the hosted checks. The hosted runs qualify software
 and produce diagnostic previews. The public comparison uses the timings from
