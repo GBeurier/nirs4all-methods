@@ -64,9 +64,11 @@ def _binding_comparison(row, against_native, against_reference):
 
 def _canonical_check(case, row, sdk=False):
     operand = case.get("canonicalReferenceOperand")
-    if operand == "reference" and not (sdk and case["reference"].get("standaloneControl")):
+    if operand == "reference" and row is not case["reference"] and not (sdk and case["reference"].get("standaloneControl")):
         return row.get("referenceCheck")
-    if operand == "native":
+    native = case.get("native") or {}
+    if (operand == "native" and row is not native and native.get("executionRoute") == "native_c_abi"
+            and native.get("language") == "C++" and native.get("implementationType") != "binding"):
         return row.get("nativeCheck")
 
 
@@ -189,6 +191,8 @@ def _matrix_cells(method, report):
         tiers, variants = [], []
         for case in scenarios:
             for row in case.get("libraries", ()):
+                if row.get("canonicalImplementation"):
+                    continue
                 if canonical:
                     check = _canonical_check(case, row, bool(prefix))
                 elif case.get("reference") and category != "nonreplayable_reference":
@@ -208,7 +212,9 @@ def _matrix_cells(method, report):
             cells[f"{prefix}third_party"] = _led("caveat", f"{scope} external warning · different protocols")
         cells[f"{prefix}variants"] = (_measurement_led(variants, f"{scope} compute variants") if variants
                                       else _led("pending", f"{scope} · no compute variant result recorded"))
-    sdk = [(case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")]
+    sdk = [_canonical_check(case, case.get("native") or {}, True) if canonical else
+           (case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")]
+    sdk = [check for check in sdk if check]
     references = [(case.get("native") or {}).get("referenceCheck") for case in pipeline
                   if case.get("reference") and not case["reference"].get("standaloneControl")
                   and (not canonical or case.get("canonicalReferenceOperand") == "reference")]

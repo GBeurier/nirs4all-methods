@@ -603,8 +603,9 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                               'profile of `n4m_estimators_mb_pls_fit`. Supply ordered block widths '
                               'that sum to the feature count. The fitted affine predictor keeps '
                               'the calibration intercept. An independent NumPy reconstruction '
-                              'qualifies this profile. The standardized SIMPLS profile uses R '
-                              '`multiblock::mbpls` as its reference. '
+                              'checks the equations. The R comparison uses the unscaled SIMPLS '
+                              'profile of `multiblock::mbpls`. Its covariance-based block scores '
+                              'can differ from equal block scores. '
                               '[Standardized MB-PLS](mb_pls_standardized_simpls.md)'},
  'mir_pls': {'implementation': 'The pseudoinverse regularizer is fixed at $10^{-6}$. Treat this as '
                                'a compact library-specific variant and validate it directly rather '

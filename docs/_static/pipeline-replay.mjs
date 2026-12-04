@@ -138,7 +138,8 @@ async function start(entry) {
         partition.sample_ids, savedValues, archivedPrediction(reference, stack), scenario.tolerance,
       ) : undefined;
       const comparisons = check ? [{
-        label: "Max |Δ prediction| vs reference", difference: check.maxAbsoluteDifference, passed: check.passed,
+        label: `Max |Δ prediction| vs ${recordedComparatorLabel(entry, scenario).toLowerCase()}`,
+        difference: check.maxAbsoluteDifference, passed: check.passed,
       }] : stack ? scenario.stackOutputs.map(output => ({
         label: output.output === "oof_prediction" ? "Maximum absolute out-of-fold difference" : "Maximum absolute held-out difference",
         difference: output.value, passed: output.status === "pass",
@@ -453,7 +454,7 @@ async function startSpectra(entry) {
             const independent = evidence.compareSpectra(evaluation, referenceValues, reference, current.tolerance, relative);
             if (request === loadRequest) {
               const precision = compareAtStoragePrecision ? " at archived binary32 precision" : "";
-              feedback.textContent = `Replayed ${ids.length} held-out spectra · maximum |Δ| ${saved.maxAbsoluteDifference.toExponential(1)} vs saved WASM run · ${independent.maxAbsoluteDifference.toExponential(1)} vs reference${precision}. ${saved.passed && independent.passed ? "Both comparisons pass." : "A comparison is outside tolerance."}`;
+              feedback.textContent = `Replayed ${ids.length} held-out spectra · maximum |Δ| ${saved.maxAbsoluteDifference.toExponential(1)} vs saved WASM run · ${independent.maxAbsoluteDifference.toExponential(1)} vs ${referenceLabel.toLowerCase()}${precision}. ${saved.passed && independent.passed ? "Both comparisons pass." : "A comparison is outside tolerance."}`;
             }
           } catch (error) {
             if (request === loadRequest) feedback.textContent = `Replay failed. ${error.message}`;

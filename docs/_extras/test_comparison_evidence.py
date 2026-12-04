@@ -151,6 +151,25 @@ def test_missing_cpp_run_keeps_the_identified_external_reference():
     assert "canonicalReferenceOperand" not in control
 
 
+def test_reference_present_as_library_does_not_change_the_recorded_comparator():
+    from comparison_reference import attach_canonical_reference
+
+    r = {"name": "multiblock", "language": "R", "version": "0.8.10", "symbol": "multiblock::mbpls"}
+    cli = {"reference": r, "libraries": [], "variants": []}
+    pipeline_r = {**r, "referenceDelta": {"metric": "Relative RMSE", "value": 0.1}}
+    pipeline = {"reference": {"name": "NumPy", "language": "Python", "version": "1.26.4",
+                              "symbol": "EqualBlockMBPLS", "analyticalControl": True},
+                "libraries": [pipeline_r], "variants": []}
+    method = {"id": "test", "scenarios": [cli], "pipelineScenarios": [pipeline]}
+
+    attach_canonical_reference(method)
+
+    assert cli["canonicalReferenceOperand"] == "reference"
+    assert pipeline_r["canonicalImplementation"] is True
+    assert "canonicalReferenceOperand" not in pipeline
+    assert pipeline_r["referenceDelta"]["value"] == 0.1
+
+
 def test_r_selection_reference_keeps_its_identity_in_the_python_sdk(tmp_path):
     import json
     from zipfile import ZipFile
@@ -740,6 +759,19 @@ def test_validation_matrix_distinguishes_cpp_from_sdk_bindings():
     }]})
     assert row()["cells"]["sdk_native_c_abi"]["state"] == "partial"
     assert row()["sdk_failed_scenarios"] == 1
+
+
+def test_native_reference_matrix_ignores_checks_against_a_python_primary():
+    from comparison_inventory import _canonical_check
+
+    cpp = {"language": "C++", "executionRoute": "native_c_abi"}
+    python = {"language": "Python", "nativeCheck": "pass"}
+    r = {"language": "R", "nativeCheck": "pass"}
+    scenario = {"canonicalReferenceOperand": "native", "native": python, "variants": [cpp, r]}
+    assert _canonical_check(scenario, r) is None
+
+    scenario.update(native=cpp, variants=[python, r])
+    assert _canonical_check(scenario, r) == "pass"
 
 
 

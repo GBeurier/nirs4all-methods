@@ -157,6 +157,12 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
         standalone = "native_c_abi" in measurements
         native_key = "native_c_abi" if standalone else "registry_pls4all"
         canonical = _active_reference(cell, native_key)
+        if featured_reference == "ref_r_multiblock" and featured_reference in measurements:
+            reference = measurements[featured_reference]
+            reference["symbol"] = "multiblock::mbpls"
+            if standalone and any(edge["left"] == native_key and edge["right"] == featured_reference
+                                  and edge.get("value") is not None for edge in cell["comparisons"]):
+                canonical = featured_reference
         former = cell.get("canonical_reference")
         if former and former != canonical and former in measurements:
             measurements[former]["note"] += " · Recorded reference is not qualified as a comparison basis for this scenario."

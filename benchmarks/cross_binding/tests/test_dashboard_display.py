@@ -113,6 +113,9 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             assert "Δ" in card.locator(".n4mc-reference-delta").inner_text()
             assert " ms" not in card.inner_text()
             identity = reference.locator(".n4mc-reference-identity").get_attribute("title")
+            panel = card.get_by_role("tabpanel")
+            assert panel.get_by_text("n4m C++ vs reference", exact=True).is_visible()
+            assert panel.locator(".n4mc-reference-delta").count() == 1
             assert card.get_by_role("group", name="Scientific reference").count() == 1
             assert card.get_by_role("tabpanel").get_by_role("group", name="Scientific reference").count() == 0
             native_tab = card.get_by_role("tab", name="CLI", exact=True)
@@ -120,7 +123,7 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             sdk_tab = card.get_by_role("tab", name="n4a", exact=True)
             assert sdk_tab.get_attribute("aria-selected") == "true"
             assert reference.locator(".n4mc-reference-identity").get_attribute("title") == identity
-            assert "n4a" in card.locator(".n4mc-reference-delta").get_attribute("title")
+            assert "n4a" in panel.locator(".n4mc-reference-delta").get_attribute("title")
             assert card.get_by_role("link", name="Replay nirs4all comparisons for").get_attribute("href") == (
                 "pipeline-replay.html?method=models.pls.pls_regression"
             )

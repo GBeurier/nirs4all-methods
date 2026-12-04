@@ -90,8 +90,8 @@ def _external_reference(direct, pipelines):
                 candidates[key] = rank, row
     if not candidates:
         return None
-    # Prefer the qualification of the native C++ implementation. Use the same
-    # selected package version when opening a pipeline or changing the dataset.
+    # Prefer evidence against the native C++ implementation. Keep the chosen
+    # callable and package version across modes, including when a run is missing.
     key = min(candidates, key=lambda key: (*candidates[key][0], -counts[key], key))
     return candidates[key][1]
 
@@ -176,3 +176,10 @@ def attach_canonical_reference(method):
             scenario["canonicalReferenceOperand"] = "reference"
         elif not reference and _native(scenario):
             scenario["canonicalReferenceOperand"] = "native"
+        # A library can be present in a run without being the operand that was
+        # used to compute its comparisons. Keep the identity, without moving
+        # numerical edges to a different baseline.
+        for library in scenario.get("libraries", ()):
+            library.pop("canonicalImplementation", None)
+            if reference and _named_implementation(library) and _same_reference(library, measurement, known_symbols):
+                library["canonicalImplementation"] = True
