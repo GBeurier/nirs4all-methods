@@ -84,12 +84,21 @@ fn fit(context: &Context, request: &Value) -> Result<Value, Box<dyn std::error::
         .collect::<Vec<_>>();
     let mut pipeline = RolePipeline::new(context, &steps)?;
     let train = Buffer::read(&request["x"])?;
-    let target: Vec<f64> = serde_json::from_value(request["y"].clone())?;
-    let target = MatrixRef::row_major(&target, train.n, 1)?;
-    pipeline.fit(context, &FitInputs::new(train.view()?).y(target))?;
+    let target = &request["y"];
+    let target = if target.get(0).is_some_and(Value::is_array) {
+        Buffer::read(target)?
+    } else {
+        let values: Vec<f64> = serde_json::from_value(target.clone())?;
+        Buffer {
+            n: values.len(),
+            p: 1,
+            data: values,
+        }
+    };
+    pipeline.fit(context, &FitInputs::new(train.view()?).y(target.view()?))?;
     let query = Buffer::read(&request["query"])?;
     let prediction = pipeline.predict(context, query.view()?, None)?;
-    Ok(json!({"prediction": prediction.data}))
+    Ok(json!({"prediction": prediction.data.chunks_exact(prediction.cols).collect::<Vec<_>>()}))
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
