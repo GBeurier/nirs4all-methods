@@ -28,6 +28,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_REFERENCE_BASIS,
     CPP_REFERENCE_OPERATOR,
     CPP_SELECTION_ENTRYPOINT,
+    CPP_SELECTION_OPERATOR,
     collect,
     path_key,
     read_archives,
@@ -187,6 +188,8 @@ def _measure_case(method, case, primary, reference, inputs, build, sdk_runtime):
 
 
 def _selection_runtime(args, library, source):
+    if not (args.r_sdk_source and args.r_cpp_runner):
+        raise ValueError("R selection requires --r-sdk-source and --r-cpp-runner")
     env = r_environment(library, args.r_sdk_source, source["sdk_revision"])
     env["N4M_QUALIFICATION_CPP_ROLE_RUNNER"] = str(args.r_cpp_runner)
     if env["N4M_QUALIFICATION_R_SDK_HASH"] != source["sdk_source_sha256"]:
@@ -199,26 +202,58 @@ def _selection_runtime(args, library, source):
     return driver, env
 
 
-def _selection_case(args, method, case, primary, reference, build):
+def _python_selection(scenario, dataset, recipe, build):
+    from benchmarks.cross_binding.run_selector_qualification import sdk_select
+
+    metadata = build["metadata"]
+    probe = {
+        "executable": str(build["probe"]), "library": str(build["library_path"]),
+        "revision": metadata["library_revision"], "version": metadata["library_version"],
+    }
+    output, engine, _ = sdk_select(scenario, dataset, recipe, native_probe=probe)
+    return output, engine
+
+
+def _selection_case(args, method, case, primary, reference, build, sdk_runtime):
     source = primary["run"]["runtime"]
-    if source.get("native_sha256") != build["metadata"]["library_sha256"]:
+    r_host = primary["recipe"]["language"] == "R"
+    metadata = build["metadata"]
+    fingerprint = "native_sha256" if r_host else "native_library_sha256"
+    if source.get(fingerprint) != metadata["library_sha256"]:
         raise ValueError(f"{method}/{case['id']}: SDK and C++ runs use different library builds")
-    driver, env = _selection_runtime(args, build["library_path"], source)
     recipe = copy.deepcopy(primary["recipe"])
-    recipe["pipeline"][1]["entrypoint"] = CPP_SELECTION_ENTRYPOINT
-    plan = [{"id": "cpp-sdk-method", "role": "methods", "recipe": recipe}]
-    (cpp,) = run_r(driver, env, primary["dataset"], plan, method, case["id"])
+    scenario, dataset = case["id"], primary["dataset"]
+    plan = {"id": "cpp-sdk-method", "role": "methods", "recipe": recipe}
+    if r_host:
+        driver, env = _selection_runtime(args, build["library_path"], source)
+        recipe["pipeline"][1]["entrypoint"] = CPP_SELECTION_ENTRYPOINT
+        (cpp,) = run_r(driver, env, dataset, [plan], method, scenario)
+    else:
+        if any(source.get(field) != value for field, value in sdk_runtime.items()):
+            raise ValueError(f"{method}/{scenario}: C++ selection requires the archived Python SDK environment")
+        recipe["pipeline"][0]["operator"] = CPP_SELECTION_OPERATOR
+        output, engine = _python_selection(scenario, dataset, recipe, build)
+        cpp = {**plan, "mode": "in-n4a", "outputs": [output], "runtime": {
+            **sdk_runtime, **metadata, "engine_receipt": engine, "evidence_basis": CPP_METHOD_BASIS,
+            "implementation_language": "C++", "build_profile": "dev-release",
+            "native_library_sha256": metadata["library_sha256"],
+        }}
     cpp["runtime"].update(source_archive_sha256=primary["sha256"], dataset_sha256=primary["datasetSha256"])
     measured = external_comparisons(case, primary, {"result": cpp}, reference)
     if measured["bindingComparison"]["status"] != "pass":
-        raise ValueError(f"{method}/{case['id']}: C++ and the R binding produced different outputs")
+        raise ValueError(f"{method}/{case['id']}: C++ and the matched binding produced different outputs")
     return (cpp, {"sourceArchiveSha256": primary["sha256"], "referenceArchiveSha256": reference["sha256"],
                    **measured}, measured["referenceComparison"]["status"])
 
 
-def _replay_selection(args, record, library, route):
+def _replay_selection(args, record, build, route):
     run = record["run"]
-    driver, env = _selection_runtime(args, library, run["runtime"])
+    if record["recipe"]["language"] != "R":
+        output, engine = _python_selection(run["scenario"], record["dataset"], record["recipe"], build)
+        if [output] != record["result"]["outputs"] or engine != run["runtime"]["engine_receipt"]:
+            raise ValueError(f"{run['method']}/{run['scenario']}: the C++ Python SDK archive failed exact replay")
+        return
+    driver, env = _selection_runtime(args, build["library_path"], run["runtime"])
     plan = [{"id": route, "role": run["role"], "recipe": record["recipe"]}]
     (fresh,) = run_r(driver, env, record["dataset"], plan, run["method"], run["scenario"])
     expected_runtime = {key: value for key, value in run["runtime"].items()
@@ -233,8 +268,8 @@ def _select(case, scenario, as_reference, kind):
     if case.get("partition") or case.get("cppReference") or case.get("cppNative"):
         return False
     if kind == "selection":
-        return (not as_reference and case["language"] == "R" and case.get("kind") == kind
-                and "predictionTolerance" in case and scenario.get("canonicalReferenceOperand") == "reference")
+        return (not as_reference and case.get("kind") == kind and case["language"] in {"Python", "R"}
+                and scenario.get("canonicalReferenceOperand") == "reference")
     if case["language"] != "Python":
         return False
     if kind == "prediction":
@@ -260,7 +295,7 @@ def campaign(args):
     if args.method:
         methods &= set(args.method)
     build = identify_build(args.build_root, "native_c_abi", "dev-release", args.revision)
-    sdk_runtime = None if args.kind == "selection" else runtime_versions(build["library_path"])[1]
+    sdk_runtime = runtime_versions(build["library_path"])[1]
     counts = Counter()
     methods_run = set()
     external_counts = Counter()
@@ -292,7 +327,7 @@ def campaign(args):
                 reference = None if as_reference else archives[len(candidates) + i]
                 try:
                     if args.kind == "selection":
-                        cpp, receipt, verdict = _selection_case(args, method, case, archive, reference, build)
+                        cpp, receipt, verdict = _selection_case(args, method, case, archive, reference, build, sdk_runtime)
                     else:
                         cpp, receipt, verdict = _measure_case(method, case, archive, reference, inputs, build, sdk_runtime)
                 except (AttributeError, KeyError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
@@ -308,7 +343,8 @@ def campaign(args):
                 continue
             package = work / method
             tested_node = {"prediction": "learner", "spectra": "transform", "selection": "model"}[args.kind]
-            collect({"method_id": method, "cases": measurements}, tested_node, package, args.core_sdk, args.node)
+            collect({"method_id": method, "cases": measurements}, tested_node, package, args.core_sdk, args.node,
+                    language_nodes={"python": "test"} if args.kind == "selection" else None)
             fresh_paths = [package / identifier / f"{route}.n4a" for _, identifier, route, _ in published]
             fresh = read_archives(fresh_paths, args.core_sdk, args.node)
             for (case, identifier, route, receipt), path, record in zip(published, fresh_paths, fresh, strict=True):
@@ -316,7 +352,7 @@ def campaign(args):
                 if record["datasetSha256"] != runtime["dataset_sha256"]:
                     raise ValueError(f"{method}/{identifier}: the sealed C++ run holds a different dataset")
                 if args.kind == "selection":
-                    _replay_selection(args, record, build["library_path"], route)
+                    _replay_selection(args, record, build, route)
                 relative = Path(method) / identifier / "native-cpp" / path.name
                 target = stage / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -348,10 +384,9 @@ def main():
     args.out = args.out.resolve()
     if args.out.exists() or args.out.is_relative_to(args.preview.resolve()):
         parser.error("--out must be a new directory outside the matched preview")
-    if args.kind == "selection":
-        if not (args.r_sdk_source and args.r_cpp_runner):
-            parser.error("--kind selection requires --r-sdk-source and --r-cpp-runner")
+    if args.r_sdk_source:
         args.r_sdk_source = args.r_sdk_source.resolve(strict=True)
+    if args.r_cpp_runner:
         args.r_cpp_runner = args.r_cpp_runner.resolve(strict=True)
     return campaign(args)
 

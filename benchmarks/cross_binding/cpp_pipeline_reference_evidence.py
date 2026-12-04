@@ -5,6 +5,7 @@ from itertools import islice
 
 from benchmarks.cross_binding.matched_route_evidence import edge, recompute
 from benchmarks.cross_binding.pipeline_qualification import (
+    compare_selection,
     graph_shape,
     is_cpp_pipeline_method,
     is_cpp_pipeline_reference,
@@ -26,14 +27,15 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     recognized = is_cpp_pipeline_reference if as_reference else is_cpp_pipeline_method
     prediction = not as_reference and _prediction(case)
     selection = not as_reference and case.get("kind") == "selection"
-    node, position = (("model", 1) if selection else
+    r_selection = selection and recipe["language"] == "R"
+    node, position = (("model", 1) if r_selection else ("test", 0) if selection else
                       ("learner", 1) if prediction else ("transform", 0))
-    library = "native_sha256" if selection else "native_library_sha256"
-    parameters = "steps" if selection else "params"
+    library = "native_sha256" if r_selection else "native_library_sha256"
+    parameters = "steps" if r_selection else "params"
     if (
         not recognized(recipe, run) or run["method"] != method or primary["run"]["method"] != method
         or run["scenario"] != (primary["run"]["scenario"] if as_reference else case["id"])
-        or (not selection and source.get("library_revision") != revision)
+        or (not r_selection and source.get("library_revision") != revision)
         or runtime.get("library_revision") != revision
         or not source.get(library) or runtime.get(library) != source[library]
         or primary["sha256"] != runtime["source_archive_sha256"]
@@ -43,10 +45,10 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
         or primary["recipe"]["pipeline"][position][parameters] != recipe["pipeline"][position][parameters]
     ):
         raise ValueError(f"{method}/{case['id']}: C++ run has different source, inputs or pipeline")
-    if selection and not is_cpp_selection_pipeline(recipe, run):
+    if r_selection and not is_cpp_selection_pipeline(recipe, run):
         raise ValueError(f"{method}/{case['id']}: expected a native C++ selection pipeline")
     environment = (("sdk", "sdk_version", "sdk_revision", "sdk_source_sha256", "language_version", "n4m")
-                   if selection else ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy"))
+                   if r_selection else ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy"))
     if not as_reference and any(runtime.get(key) != source.get(key) for key in environment):
         raise ValueError(f"{method}/{case['id']}: C++ run used a different SDK environment")
     if prediction:
@@ -87,7 +89,8 @@ def external_comparisons(case, primary, cpp, reference):
     """Measure portable C++ against both its binding and the scientific reference."""
     prediction = _prediction(case)
     selection = case.get("kind") == "selection"
-    node = "model" if selection else "learner" if prediction else "transform"
+    r_selection = selection and primary["recipe"]["language"] == "R"
+    node = "model" if r_selection else "test" if selection else "learner" if prediction else "transform"
     if (
         reference["run"]["role"] != "reference" or reference["run"]["mode"] != "in-n4a"
         or reference["run"]["method"] != primary["run"]["method"]
@@ -99,7 +102,7 @@ def external_comparisons(case, primary, cpp, reference):
     ):
         raise ValueError(f"{case['id']}: external archive has a different operation, method or input")
     results = {"cpp": cpp["result"], "reference": reference["result"], "binding": primary["result"]}
-    if selection:
+    if r_selection:
         from benchmarks.cross_binding.run_selection_pipeline_qualification import (
             check_projection,
             compare_runs,
@@ -124,6 +127,18 @@ def external_comparisons(case, primary, cpp, reference):
                 "predictionTolerance": tolerance,
             }
         return comparisons
+    if selection:
+        (output,) = results["cpp"]["outputs"]
+        (binding,) = results["binding"]["outputs"]
+        (control,) = results["reference"]["outputs"]
+        outcome = compare_selection(output, control)
+        conformance = compare_selection(output, binding)
+        return {
+            "referenceComparison": {"status": "pass" if outcome["passed"] else "fail",
+                                    "value": outcome["membership_differences"]},
+            "bindingComparison": {"status": "pass" if output == binding else "fail",
+                                  "value": conformance["membership_differences"]},
+        }
     (output,) = results["cpp"]["outputs"]
     for operand in ("reference", "binding"):
         (compared,) = results[operand]["outputs"]
@@ -160,10 +175,13 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
     metric = case["comparison"]["metric"]
     if case.get("kind") == "selection":
         delta = {"metric": metric, "value": external["value"], "tolerance": 0}
-        row["score"] = {"metric": "Held-out RMSE", "value": cpp["result"]["metrics"]["rmse"]}
-        rank = "matches" if external["selectionOrderEqual"] else "differs"
-        row["note"] = (f"Selection order {rank}. Maximum held-out prediction difference "
-                       f"{external['predictionDifference']:.2g} (tolerance {external['predictionTolerance']:g}).")
+        if "selectionOrderEqual" in external:
+            row["score"] = {"metric": "Held-out RMSE", "value": cpp["result"]["metrics"]["rmse"]}
+            rank = "matches" if external["selectionOrderEqual"] else "differs"
+            row["note"] = (f"Selection order {rank}. Maximum held-out prediction difference "
+                           f"{external['predictionDifference']:.2g} (tolerance {external['predictionTolerance']:g}).")
+        else:
+            row["note"] = "The C++ selector fits the calibration partition and the SDK projects the selected held-out columns."
     elif _prediction(case):
         delta = {"metric": metric, "value": external["value"], "tolerance": external["tolerance"]}
         score = cpp["result"]["metrics"].get("heldout_rmse")

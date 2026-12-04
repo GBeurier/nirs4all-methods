@@ -35,6 +35,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.qualify_registry_selectors import Case, cases
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 from benchmarks.cross_binding.selector_library_evidence import ALTERNATIVES
+from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.parity_timing import registry
 
 UNIT = "cm-1"
@@ -87,6 +88,7 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
         role: str,
         fold_ids: list[int] | None = None,
         alternative: str | None = None,
+        native_probe: dict[str, str] | None = None,
     ):
         self.method = method
         self.registry_id = registry_id
@@ -94,6 +96,7 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
         self.role = role
         self.fold_ids = fold_ids
         self.alternative = alternative
+        self.native_probe = native_probe
 
     def fit(self, X: np.ndarray, y: np.ndarray):
         if type(self).fit_rows is not None:
@@ -101,7 +104,15 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
                 "The selection qualification profile expects one calibration fit"
             )
         type(self).fit_rows = (X.copy(), y.reshape(-1, 1).copy())
-        if self.role == "binding" and self.method == INTERVAL_METHOD:
+        if self.native_probe is not None:
+            probe = self.native_probe
+            mask, _ = probe_transform(
+                Path(probe["executable"]), Path(probe["library"]), probe["revision"],
+                probe["version"], self.method, self.params, X, None, y, None, False,
+                role="selected_indices", threads=1, fold_ids=self.fold_ids,
+            )
+            support = mask[0]
+        elif self.role == "binding" and self.method == INTERVAL_METHOD:
             # The public fixed-window selector uses three contiguous validation
             # folds on these fixtures rather than accepting a fold vector.
             expected = np.minimum(np.arange(len(X)) // (len(X) // 3), 2).tolist()
@@ -175,7 +186,7 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
         return self
 
     def transform(self, X: np.ndarray) -> np.ndarray:
-        if self.role == "binding":
+        if self.role == "binding" and self.native_probe is None:
             return self.selector_.transform(X)
         return X[:, self.columns_]
 
@@ -199,7 +210,9 @@ class CaptureSelection(OperatorController):
         return context, None
 
 
-def sdk_select(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict, float]:
+def sdk_select(
+    scenario: str, inputs: dict, recipe: dict, *, native_probe: dict[str, str] | None = None,
+) -> tuple[dict, dict, float]:
     """Run one real SDK transform and verify calibration-only fit and held-out projection."""
     step, observer = recipe["pipeline"]
     dataset = SpectroDataset(scenario)
@@ -221,6 +234,7 @@ def sdk_select(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict, f
         step["operand"],
         inputs["fit"].get("fold_ids"),
         step.get("alternative"),
+        native_probe=native_probe,
     )
     MeasuredSelector.fit_rows = MeasuredSelector.selected_columns = (
         CaptureSelection.captured
