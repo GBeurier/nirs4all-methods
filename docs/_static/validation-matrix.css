@@ -9,7 +9,16 @@
 .n4-validation-totals > a, .n4-validation-download { font-size: 12px; }
 .n4-validation-failures { margin: 5px 0 10px; }
 .n4-validation-failures summary { color: #962e3d; cursor: pointer; font-weight: 650; }
-.n4-validation-controls { margin-top: 12px; color: #475569; font-size: 12px; }
+.n4-validation-controls {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin-top: 12px;
+  padding-block: 7px;
+  background: var(--bg-alt, #f3f6f7);
+  color: #475569;
+  font-size: 12px;
+}
 .n4-validation-controls label { display: flex; align-items: center; gap: 5px; }
 .n4-validation-controls :is(input, select) { padding: 5px 7px; border: 1px solid #ccd9df; border-radius: 5px; background: white; color: #173549; }
 .n4-validation-legend { gap: 5px; }
