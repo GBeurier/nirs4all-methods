@@ -12,6 +12,7 @@ from sklearn.base import BaseEstimator, RegressorMixin
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_METHOD_BASIS,
     CPP_PREDICTION_OPERATOR,
+    prediction_runtime_identity,
 )
 from benchmarks.cross_binding.run_prediction_qualification import (
     archived_refit_sample_weight,
@@ -68,9 +69,10 @@ def _sdk_predictions(method, scenario, inputs, recipe, build):
 
 def _replay_source(archive, inputs, sdk_runtime):
     run = archive["run"]
-    fields = ("sdk", "sdk_version", "sdk_git_commit", "sdk_source_dirty", "python", "numpy")
-    recorded = run["runtime"]
-    if any(recorded.get(key) != sdk_runtime.get(key) for key in fields):
+    fields = ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy")
+    recorded = prediction_runtime_identity(run["runtime"])
+    if (any(recorded.get(key) != sdk_runtime.get(key) for key in fields)
+            or sdk_runtime.get("sdk_source_dirty") is not False or recorded.get("sdk_source_dirty") is True):
         raise ValueError(f"{run['scenario']}: source replay requires the recorded SDK")
     for key, package in (("scikit_learn", "scikit-learn"), ("scipy", "scipy")):
         if key in recorded and recorded[key] != version(package):
@@ -117,6 +119,7 @@ def run_prediction(method, archive, reference, inputs, build, sdk_runtime):
         "runtime": {**sdk_run_runtime(sdk_runtime, result["engine_receipt"], result["elapsed_ms"]),
                     **metadata, "evidence_basis": CPP_METHOD_BASIS, "implementation_language": "C++",
                     "symbol": "n4m_estimator_fit + n4m_estimator_predict",
+                    "scikit_learn": version("scikit-learn"), "scipy": version("scipy"),
                     "build_profile": "dev-release", "native_library_sha256": metadata["library_sha256"],
                     "source_archive_sha256": archive["sha256"], "dataset_sha256": archive["datasetSha256"],
                     "effective_input_sha256": inputs_observed, **weights, **proof},
@@ -131,6 +134,9 @@ def replay_prediction(scenario, inputs, recipe, archived, current, library):
     fields = ("sdk", "sdk_version", "sdk_git_commit", "sdk_source_dirty", "python", "numpy")
     if any(current.get(key) != archived.get(key) for key in fields):
         raise ValueError(f"{scenario}: replay requires the recorded SDK environment")
+    for key, package in (("scikit_learn", "scikit-learn"), ("scipy", "scipy")):
+        if key in archived and archived[key] != version(package):
+            raise ValueError(f"{scenario}: replay requires {package} {archived[key]}")
     build = identify_build(library.parents[3], "native_c_abi", "dev-release", archived["library_revision"])
     if any(build["metadata"][key] != archived[key] for key in ("native_probe_sha256", "library_version")):
         raise ValueError(f"{scenario}: replay requires the recorded C++ probe")

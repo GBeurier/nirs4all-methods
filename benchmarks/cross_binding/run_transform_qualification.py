@@ -114,7 +114,6 @@ from sklearn.preprocessing import (
     StandardScaler,
 )
 from sklearn.preprocessing import scale as sklearn_scale
-from sklearn.utils import get_tags
 
 from benchmarks.cross_binding.matched_typed_evidence import compare
 from benchmarks.cross_binding.pipeline_qualification import (
@@ -271,6 +270,8 @@ class Float64Transformer(TransformerMixin, BaseEstimator):
         self.orient_components = orient_components
 
     def __sklearn_tags__(self):
+        from sklearn.utils import get_tags
+
         tags = super().__sklearn_tags__()
         tags.target_tags.required = get_tags(self.transformer).target_tags.required
         return tags

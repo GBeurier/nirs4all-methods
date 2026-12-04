@@ -26,6 +26,7 @@ from benchmarks.cross_binding.matched_route_evidence import edge
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_FOLDS_OPERATOR,
     CPP_METHOD_BASIS,
+    CPP_PREDICTION_OPERATOR,
     CPP_REFERENCE_BASIS,
     CPP_REFERENCE_OPERATOR,
     CPP_RETENTION_OPERATOR,
@@ -33,10 +34,17 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_SELECTION_OPERATOR,
     collect,
     path_key,
+    prediction_runtime_identity,
     read_archives,
     write_json,
 )
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
+from benchmarks.cross_binding.run_r_prediction_qualification import (
+    STANDARDIZED_MBPLS,
+)
+from benchmarks.cross_binding.run_r_prediction_qualification import (
+    run_r as run_r_prediction,
+)
 from benchmarks.cross_binding.run_selection_pipeline_qualification import (
     r_environment,
     run_r,
@@ -148,6 +156,11 @@ def _run(method, archive, inputs, build, sdk_runtime, *, as_reference=True):
 
 def _eligible(case, archive, revision):
     source = archive["run"]["runtime"]
+    if case.get("kind") in {None, "prediction"}:
+        if archive["recipe"]["language"] == "R":
+            return (archive["run"]["method"] == STANDARDIZED_MBPLS
+                    and bool(source.get("effective_input_sha256")))
+        source = prediction_runtime_identity(source)
     same_build = source.get("library_revision") == revision
     executed = archive["run"]["mode"] == "in-n4a" and archive["run"]["role"] in {"binding", "methods"}
     if not same_build or not executed or case.get("exploratory") or len(archive["result"]["outputs"]) != 1:
@@ -159,8 +172,7 @@ def _eligible(case, archive, revision):
                 and not pipeline[-1].get("qualification_route")
                 and archive["recipe"].get("compute_dtype") == "float64"
                 and (bool(source.get("effective_input_sha256")) or (
-                    bool(source.get("sdk_git_commit")) and bool(case.get("variantArchives"))
-                    and "fit_influence" not in archive["recipe"])))
+                    bool(source.get("sdk_git_commit")) and "fit_influence" not in archive["recipe"])))
     return (len(pipeline) == 2 and pipeline[0].get("id") == "transform"
             and pipeline[0].get("operator", "").startswith("n4m.roles.")
             and "controller" not in pipeline[0]
@@ -171,6 +183,8 @@ def _eligible(case, archive, revision):
 def _measure_case(method, case, primary, reference, inputs, build, sdk_runtime):
     as_reference = reference is None
     runtime = primary["run"]["runtime"]
+    if case.get("kind") in {None, "prediction"}:
+        runtime = prediction_runtime_identity(runtime)
     if runtime.get("native_library_sha256") != build["metadata"]["library_sha256"]:
         raise ValueError(f"{method}/{case['id']}: SDK and C++ runs use different library builds")
     cpp = (run_prediction(method, primary, reference, inputs, build, sdk_runtime) if case.get("kind") in {None, "prediction"}
@@ -189,13 +203,18 @@ def _measure_case(method, case, primary, reference, inputs, build, sdk_runtime):
     return cpp, {**receipt, **measured, "referenceArchiveSha256": reference["sha256"]}, verdict
 
 
-def _selection_runtime(args, library, source):
+def _r_cpp_environment(args, library, source):
     if not (args.r_sdk_source and args.cpp_role_runner):
-        raise ValueError("R selection requires --r-sdk-source and --cpp-role-runner")
+        raise ValueError("R C++ pipelines require --r-sdk-source and --cpp-role-runner")
     env = r_environment(library, args.r_sdk_source, source["sdk_revision"])
     env["N4M_QUALIFICATION_CPP_ROLE_RUNNER"] = str(args.cpp_role_runner)
     if env["N4M_QUALIFICATION_R_SDK_HASH"] != source["sdk_source_sha256"]:
         raise ValueError("The pinned R SDK source differs from the matched archive")
+    return env
+
+
+def _selection_runtime(args, library, source):
+    env = _r_cpp_environment(args, library, source)
     driver = SimpleNamespace(
         rscript=args.rscript, native_sha256=source["native_sha256"],
         r_sdk_version=source["sdk_version"], r_sdk_revision=source["sdk_revision"],
@@ -250,6 +269,36 @@ def _matched_measurement(method, case, primary, reference, cpp):
         raise ValueError(f"{method}/{case['id']}: C++ and the matched binding produced different outputs")
     return (cpp, {"sourceArchiveSha256": primary["sha256"], "referenceArchiveSha256": reference["sha256"],
                    **measured}, measured["referenceComparison"]["status"])
+
+
+def _r_prediction_case(args, method, case, primary, reference, build):
+    source = primary["run"]["runtime"]
+    if source.get("native_sha256") != build["metadata"]["library_sha256"]:
+        raise ValueError(f"{method}/{case['id']}: R SDK and C++ runs use different library builds")
+    env = _r_cpp_environment(args, build["library_path"], source)
+    recipe = copy.deepcopy(primary["recipe"])
+    recipe["pipeline"][-1].update(call=CPP_PREDICTION_OPERATOR, method=method)
+    plan = [{"id": "cpp-sdk-method", "role": "methods", "recipe": recipe}]
+    (cpp,) = run_r_prediction(args.rscript, env, primary["dataset"], plan, method, case["id"])
+    runtime = cpp["runtime"]
+    fields = ("sdk", "sdk_version", "language_version", "sdk_revision", "sdk_source_sha256",
+              "n4m", "native_sha256", "effective_input_sha256")
+    if (any(runtime.get(field) != source.get(field) for field in fields)
+            or runtime.get("library_revision") != build["metadata"]["library_revision"]):
+        raise ValueError(f"{method}/{case['id']}: R C++ run has a different runtime or input")
+    cpp["runtime"].update(evidence_basis=CPP_METHOD_BASIS, implementation_language="C++", build_profile="dev-release")
+    return _matched_measurement(method, case, primary, reference, cpp)
+
+
+def _replay_r_prediction(args, record, build, route):
+    run = record["run"]
+    runtime = run["runtime"]
+    env = _r_cpp_environment(args, build["library_path"], runtime)
+    plan = [{"id": route, "role": run["role"], "recipe": record["recipe"]}]
+    (fresh,) = run_r_prediction(args.rscript, env, record["dataset"], plan, run["method"], run["scenario"])
+    if (any(fresh["runtime"][key] != runtime[key] for key in fresh["runtime"])
+            or any(fresh[key] != record["result"][key] for key in ("outputs", "metrics"))):
+        raise ValueError(f"{run['method']}/{run['scenario']}: the C++ R prediction archive failed exact replay")
 
 
 def _run_discrete(kind, scenario, dataset, recipe, runner):
@@ -315,7 +364,7 @@ def _select(case, scenario, as_reference, kind):
     if kind == "selection":
         return (not as_reference and case.get("kind") == kind and case["language"] in {"Python", "R"}
                 and scenario.get("canonicalReferenceOperand") == "reference")
-    if case["language"] != "Python":
+    if case["language"] != "Python" and not (kind == "prediction" and case["language"] == "R"):
         return False
     if kind in {"folds", "retention"}:
         return (not as_reference and case.get("kind") == kind and not case.get("exploratory")
@@ -385,6 +434,8 @@ def campaign(args):
                         cpp, receipt, verdict = _selection_case(args, method, case, archive, reference, build, sdk_runtime)
                     elif args.kind in {"folds", "retention"}:
                         cpp, receipt, verdict = _discrete_case(args.kind, method, case, archive, reference, build, sdk_runtime)
+                    elif args.kind == "prediction" and archive["recipe"]["language"] == "R":
+                        cpp, receipt, verdict = _r_prediction_case(args, method, case, archive, reference, build)
                     else:
                         cpp, receipt, verdict = _measure_case(method, case, archive, reference, inputs, build, sdk_runtime)
                 except (AttributeError, KeyError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
@@ -413,6 +464,8 @@ def campaign(args):
                     _replay_selection(args, record, build, route)
                 elif args.kind in {"folds", "retention"}:
                     _replay_discrete(args.kind, record, build)
+                elif args.kind == "prediction" and record["recipe"]["language"] == "R":
+                    _replay_r_prediction(args, record, build, route)
                 relative = Path(method) / identifier / "native-cpp" / path.name
                 target = stage / relative
                 target.parent.mkdir(parents=True, exist_ok=True)

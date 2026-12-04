@@ -308,6 +308,17 @@ fits and applies the two-filter composite inside the Python SDK's exclusion
 step. Qualification compares the keep mask by sample ID and verifies that the
 test partition retains the same rows and values.
 
+Use `--kind prediction` for the portable C++ learner. Archived Python
+recipes without refit input digests first have their binding and reference
+replayed exactly in the recorded SDK and scientific package versions.
+Replay C++ Python archives with the prediction qualification runner's
+`--replay` option and `N4M_LIB_PATH` set to the recorded portable build.
+For standardized MB-PLS in R, first archive the paired R SDK runs through
+`run_r_prediction_qualification`. The C++ campaign uses the same R SDK
+checkout and the standalone C ABI runner passed with `--r-sdk-source`
+and `--cpp-role-runner`. Every route checks the actual calibration and
+held-out inputs received by its SDK controller.
+
 ## Calibration sample exclusion in the Python SDK
 
 Run `benchmarks.cross_binding.run_filter_qualification` with the same

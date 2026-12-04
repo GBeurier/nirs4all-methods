@@ -14,6 +14,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     is_cpp_pipeline_method,
     is_cpp_pipeline_reference,
     is_cpp_selection_pipeline,
+    prediction_runtime_identity,
     read_archives,
 )
 
@@ -27,21 +28,24 @@ def _prediction(case):
 def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     run, recipe = cpp["run"], cpp["recipe"]
     runtime = run["runtime"]
-    source = primary["run"]["runtime"]
     recognized = is_cpp_pipeline_reference if as_reference else is_cpp_pipeline_method
     prediction = not as_reference and _prediction(case)
+    source = primary["run"]["runtime"]
+    if prediction:
+        source = prediction_runtime_identity(source)
     selection = not as_reference and case.get("kind") == "selection"
     folds = not as_reference and case.get("kind") == "folds"
     retention = not as_reference and case.get("kind") == "retention"
     r_selection = selection and recipe["language"] == "R"
     node, position = (("model", 1) if r_selection else ("test", 0) if selection or folds or retention else
                       ("learner", 1) if prediction else ("transform", 0))
-    library = "native_sha256" if r_selection else "native_library_sha256"
+    r_host = recipe["language"] == "R"
+    library = "native_sha256" if r_host else "native_library_sha256"
     parameters = "steps" if r_selection else "params"
     if (
         not recognized(recipe, run) or run["method"] != method or primary["run"]["method"] != method
         or run["scenario"] != (primary["run"]["scenario"] if as_reference else case["id"])
-        or (not r_selection and source.get("library_revision") != revision)
+        or (not r_host and source.get("library_revision") != revision)
         or runtime.get("library_revision") != revision
         or not source.get(library) or runtime.get(library) != source[library]
         or primary["sha256"] != runtime["source_archive_sha256"]
@@ -63,7 +67,7 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
                       or primary["recipe"]["pipeline"][position]["method"] != method):
         raise ValueError(f"{method}/{case['id']}: expected a native C++ exclusion pipeline")
     environment = (("sdk", "sdk_version", "sdk_revision", "sdk_source_sha256", "language_version", "n4m")
-                   if r_selection else ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy"))
+                   if r_host else ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy"))
     if not as_reference and any(runtime.get(key) != source.get(key) for key in environment):
         raise ValueError(f"{method}/{case['id']}: C++ run used a different SDK environment")
     if prediction:
@@ -221,7 +225,8 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
             row["note"] = "The C++ selector fits the calibration partition and the SDK projects the selected held-out columns."
     elif _prediction(case):
         delta = {"metric": metric, "value": external["value"], "tolerance": external["tolerance"]}
-        score = cpp["result"]["metrics"].get("heldout_rmse")
+        scores = cpp["result"]["metrics"]
+        score = scores.get("heldout_rmse", scores.get("rmse"))
         if score is not None:
             row["score"] = {"metric": "Held-out RMSE", "value": score}
         row["note"] = "The native probe fits on the calibration supplied by the SDK and predicts its requested rows."

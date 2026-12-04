@@ -130,7 +130,52 @@ reference_operations <- function(params) {
   )
 }
 
-mbpls_operations <- function(params, native) {
+cpp_mbpls_operations <- function(params, sizes) {
+  runner <- Sys.getenv("N4M_QUALIFICATION_CPP_ROLE_RUNNER")
+  if (!nzchar(runner) || file.access(runner, 1L) != 0L || !nzchar(native_path)) {
+    stop("Set the C++ role runner and pinned Methods library.", call. = FALSE)
+  }
+  matrix_input <- function(x) {
+    list(rows = nrow(x), cols = ncol(x), data = as.list(as.vector(t(x))))
+  }
+  identity <- NULL
+  list(
+    fit = function(x, y) {
+      list(X = matrix_input(x), Y = matrix_input(as.matrix(y)), blocks = as.list(sizes))
+    },
+    predict = function(state, x) {
+      request <- list(id = "native-mbpls", op = "fit", method_id = args[[3L]],
+                      params = params["n_components"], inputs = state,
+                      eval = list(X = matrix_input(x)), roles = list("predict"))
+      lines <- system2(runner, stdout = TRUE, input = jsonlite::toJSON(
+        request, auto_unbox = TRUE, digits = I(17L)), timeout = 60L)
+      if (!is.null(attr(lines, "status")) || length(lines) != 2L) {
+        stop("The C++ prediction runner did not return a result.", call. = FALSE)
+      }
+      identity <<- jsonlite::fromJSON(lines[[1L]])$identity
+      result <- jsonlite::fromJSON(lines[[2L]])
+      if (!identical(normalizePath(identity$library_path, mustWork = TRUE), mapped)) {
+        stop("The C++ prediction runner used a different Methods library.", call. = FALSE)
+      }
+      if (!identical(result$id, request$id) || !identical(result$status, "ok")) {
+        stop("C++ prediction runner failed: ", result$message, call. = FALSE)
+      }
+      prediction <- result$outputs$predict
+      if (prediction$rows != nrow(x) || prediction$cols != 1L) {
+        stop("The C++ runner returned an invalid prediction shape.", call. = FALSE)
+      }
+      as.numeric(prediction$data)
+    },
+    name = "n4m:cpp-standardized-mbpls-simpls",
+    provenance = function() list(
+      library_revision = identity$git_revision,
+      build_capabilities = identity$build_info,
+      native_probe_sha256 = digest::digest(file = runner, algo = "sha256")
+    )
+  )
+}
+
+mbpls_operations <- function(params, native, cpp = FALSE) {
   sizes <- unlist(params$blocks, use.names = FALSE)
   if (length(sizes) < 2L || !is.numeric(sizes) || any(!is.finite(sizes)) ||
       any(sizes <= 0L | sizes != trunc(sizes)) || sum(sizes) != ncol(fit$x)) {
@@ -140,6 +185,7 @@ mbpls_operations <- function(params, native) {
     if (!setequal(names(params), c("n_components", "blocks"))) {
       stop("Expected explicit standardized MB-PLS component count and blocks.", call. = FALSE)
     }
+    if (cpp) return(cpp_mbpls_operations(params, sizes))
     return(list(
       fit = function(x, y) n4m::n4m_estimator_fit(
         n4m::n4m_mb_pls_standardized_simpls(n_components = params$n_components),
@@ -191,10 +237,16 @@ measure <- function(alternative) {
     stop("Expected an R local-controller input and supported learner recipe.", call. = FALSE)
   }
   ids <- vapply(nodes, `[[`, character(1), "id")
+  model <- nodes[[length(nodes)]]
+  cpp <- multiblock && identical(model$call, "n4m_cpp.standalone_fit_predict")
+  if (cpp && !identical(model$method, args[[3L]])) {
+    stop("The R C++ learner must identify the qualified MB-PLS method.", call. = FALSE)
+  }
   properties <- c("id", "kind", "inputs", "call", "library", "library_version", "params")
   if (any(!nzchar(ids)) || anyDuplicated(ids) ||
       !all(vapply(seq.int(2L, length(nodes)), function(i) {
-        setequal(names(nodes[[i]]), properties) && identical(nodes[[i]]$inputs, list(ids[[i - 1L]]))
+        expected <- if (cpp && i == length(nodes)) c(properties, "method") else properties
+        setequal(names(nodes[[i]]), expected) && identical(nodes[[i]]$inputs, list(ids[[i - 1L]]))
       }, logical(1)))) {
     stop("Expected a linear recipe with explicit step parameters and distinct node IDs.", call. = FALSE)
   }
@@ -208,9 +260,8 @@ measure <- function(alternative) {
     }
     snv <- transform$params
   }
-  model <- nodes[[length(nodes)]]
   native_call <- if (multiblock) profile$native else "nirs4all_pls"
-  native <- identical(model$call, native_call)
+  native <- cpp || identical(model$call, native_call)
   library <- if (native) "n4m" else if (identical(model$call, profile$call)) {
     if (multiblock) "multiblock" else "pls"
   }
@@ -219,8 +270,22 @@ measure <- function(alternative) {
     stop("The installed R libraries differ from the saved recipe versions.", call. = FALSE)
   }
   if (multiblock) {
-    operations <- mbpls_operations(model$params, native)
-    learner <- nirs4all::nirs4all_controller(operations$fit, operations$predict, operations$name)
+    operations <- mbpls_operations(model$params, native, cpp)
+    learner <- nirs4all::nirs4all_controller(
+      function(x, y) {
+        if (!identical(rownames(x), fit$ids) || raw_sha256(t(x)) != input_digests$x_train ||
+            raw_sha256(y) != input_digests$y_train) {
+          stop("The R SDK changed the MB-PLS calibration data.", call. = FALSE)
+        }
+        operations$fit(x, y)
+      },
+      function(state, x) {
+        if (!identical(rownames(x), evaluate$ids) || raw_sha256(t(x)) != input_digests$x_eval) {
+          stop("The R SDK changed the MB-PLS held-out data.", call. = FALSE)
+        }
+        operations$predict(state, x)
+      },
+      operations$name)
   } else if (native) {
     supported <- c("algo", "n_components", "center_x", "center_y", "scale_x", "scale_y")
     if (!setequal(names(model$params), supported) || !identical(model$params$algo, profile$algo)) {
@@ -255,6 +320,7 @@ measure <- function(alternative) {
                     platform = R.version$platform, library = library,
                     library_version = versions(library), n4m = n4m::n4m_version(),
                     input_raw_f64le_sha256 = input_digests), provenance)
+  if (multiblock) runtime$effective_input_sha256 <- input_digests
   if (responses) runtime$response_pipelines <- responses
   observation <- function(predictions, mode, runtime) {
     width <- max(responses, 1L)
@@ -281,6 +347,7 @@ measure <- function(alternative) {
     }))
   }
   predictions <- fit_predict()
+  if (cpp) runtime <- c(runtime, operations$provenance())
   if (timing_repeats) {
     samples <- vapply(seq_len(timing_repeats), function(index) {
       started <- clock()

@@ -7,6 +7,7 @@ import argparse
 import ctypes
 import hashlib
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -1303,9 +1304,24 @@ def replay_archive(archive: Path, core_sdk: Path, node: str) -> dict:
             raise ValueError(
                 f"{archive.name}: third-party runtime differs from the original run"
             )
-    fresh = sdk_predictions(run["scenario"], evidence["dataset"], evidence["recipe"])[
-        "outputs"
-    ][0]
+    recipe = evidence["recipe"]
+    if recipe["pipeline"][-1].get("operator") == CPP_PREDICTION_OPERATOR:
+        from benchmarks.cross_binding.cpp_pipeline_prediction import replay_prediction
+        from benchmarks.cross_binding.run_transform_qualification import (
+            runtime_versions,
+        )
+
+        location = os.environ.get("N4M_LIB_PATH")
+        if not location:
+            raise ValueError("Set N4M_LIB_PATH to the recorded portable Methods build for C++ replay")
+        library = Path(location).resolve(strict=True)
+        _, current = runtime_versions(library)
+        result = replay_prediction(run["scenario"], evidence["dataset"], recipe, run["runtime"], current, library)
+        if result["metrics"] != evidence["result"]["metrics"]:
+            raise ValueError(f"{archive.name}: replayed C++ scores differ from the archive")
+    else:
+        result = sdk_predictions(run["scenario"], evidence["dataset"], recipe)
+    (fresh,) = result["outputs"]
     (saved,) = evidence["result"]["outputs"]
     if saved["name"] != fresh["name"] or saved["sample_ids"] != fresh["sample_ids"]:
         raise ValueError(

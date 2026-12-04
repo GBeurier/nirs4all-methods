@@ -32,9 +32,12 @@ CPP_METHOD_BASIS = "native-cpp-pipeline-method"
 def _is_cpp_pipeline_run(recipe, run, role, basis, index, node_id, operator):
     pipeline = recipe.get("pipeline", [])
     runtime = run.get("runtime", {})
+    if len(pipeline) != 2:
+        return False
+    step = pipeline[index]
     return (
-        len(pipeline) == 2 and pipeline[index].get("id") == node_id
-        and pipeline[index].get("operator") == operator and pipeline[index].get("method") == run.get("method")
+        step.get("id") == node_id
+        and step.get("operator", step.get("call")) == operator and step.get("method") == run.get("method")
         and run.get("mode") == "in-n4a" and run.get("role") == role
         and runtime.get("evidence_basis") == basis and runtime.get("implementation_language") == "C++"
         and runtime.get("build_profile") == "dev-release" and bool(runtime.get("native_probe_sha256"))
@@ -71,6 +74,19 @@ def is_cpp_selection_pipeline(recipe, run):
         and runtime.get("evidence_basis") == CPP_METHOD_BASIS and runtime.get("implementation_language") == "C++"
         and runtime.get("build_profile") == "dev-release" and bool(runtime.get("native_probe_sha256"))
     )
+
+
+def prediction_runtime_identity(runtime):
+    """Read the identity fields of a Python SDK prediction receipt."""
+    if runtime.get("sdk") != "nirs4all.run":
+        return runtime
+    return {
+        **runtime,
+        "sdk": "nirs4all",
+        "sdk_git_commit": runtime.get("sdk_source_revision"),
+        "library_revision": runtime.get("methods_revision"),
+        "native_library_sha256": runtime.get("methods_library_sha256"),
+    }
 
 
 def write_json(path: Path, value: Any) -> None:
