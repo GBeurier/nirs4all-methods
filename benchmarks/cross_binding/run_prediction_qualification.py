@@ -349,8 +349,39 @@ METHOD_IDS = {
     "simple_pls": "models.pls.pls_fit_simple",
     **{key: spec["id"] for key, spec in MATCHED_MODELS.items()},
 }
+PLS_SOLVER_WITNESSES = {
+    f"{case.id.removesuffix('-v1')}-{solver.replace('_', '-')}-solver-v1": (
+        case,
+        solver,
+    )
+    for case in SCENARIOS
+    if case.id in {"pls-normal-tall-v1", "pls-normal-wide-v1"}
+    for solver in (
+        "nipals",
+        "orthogonal_scores",
+        "kernel_algorithm",
+        "wide_kernel",
+        "power",
+        "randomized_svd",
+    )
+}
+KERNEL_WITNESSES = {
+    f"kernel_pls-{shape}-{kernel}-v1": (
+        Scenario("", "kernel_pls", rows, cols, 1, 2, distribution, seed),
+        {"kernel": kernel, "gamma": 0.03, "coef0": 0.1, "degree": 2},
+    )
+    for shape, rows, cols, distribution, seed in (
+        ("tall", 72, 12, "normal", 7001),
+        ("wide", 48, 64, "student_t", 7007),
+    )
+    for kernel in ("linear", "sigmoid")
+}
 SDK_SCENARIOS = (
     *SCENARIOS,
+    *(
+        replace(case, id=label, profiles=("explicit-solvers",))
+        for label, (case, _) in (PLS_SOLVER_WITNESSES | KERNEL_WITNESSES).items()
+    ),
     *(
         replace(case, method=method, id=f"{method}-{case.id.removeprefix('pls-')}")
         for method in ("ridge", "simple_pls")
@@ -609,9 +640,12 @@ class LatentReference(RegressorMixin, BaseEstimator):
             }[self.symbol]
             parameters = dict(self.parameters)
             if self.symbol == "kernlab_pls_reference.KernelPLS":
-                parameters["kernel_type"] = {"rbf": 1, "polynomial": 2}[
-                    parameters.pop("kernel")
-                ]
+                parameters["kernel_type"] = {
+                    "linear": 0,
+                    "rbf": 1,
+                    "polynomial": 2,
+                    "sigmoid": 3,
+                }[parameters.pop("kernel")]
             fit_inputs = {}
             if self.symbol == "r_reference.PLSGLM":
                 parameters["poisson"] = parameters.pop("family") == "poisson"
@@ -979,9 +1013,20 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
         ]
         inputs["evaluate"]["physical_sample_ids"] = inputs["evaluate"]["sample_ids"]
     runs = []
-    for route in prediction_recipes(
+    recipes = prediction_recipes(
         scenario.method, scenario.components, scenario.features, scenario.distribution
-    ):
+    )
+    _, binding = recipes
+    if scenario.id in PLS_SOLVER_WITNESSES:
+        binding["recipe"]["pipeline"][-1]["params"]["solver"] = PLS_SOLVER_WITNESSES[
+            scenario.id
+        ][1]
+    if scenario.id in KERNEL_WITNESSES:
+        for route in recipes:
+            route["recipe"]["pipeline"][-1]["params"].update(
+                KERNEL_WITNESSES[scenario.id][1]
+            )
+    for route in recipes:
         result = sdk_predictions(scenario.id, inputs, route["recipe"])
         receipt = result.pop("engine_receipt")
         elapsed_ms = result.pop("elapsed_ms")
@@ -1119,6 +1164,14 @@ def preview_index(by_method: dict, runtime: dict) -> dict:
             reference_language, reference_version = reference_identity(
                 reference_symbol, runtime
             )
+            learner = binding["recipe"]["pipeline"][-1]
+            explicit = (
+                f" Methods selects the {learner['params']['solver']} solver."
+                if label in PLS_SOLVER_WITNESSES
+                else f" Both recipes use the {learner['params']['kernel']} kernel."
+                if label in KERNEL_WITNESSES
+                else ""
+            )
             scenarios.append(
                 {
                     "id": label,
@@ -1159,6 +1212,7 @@ def preview_index(by_method: dict, runtime: dict) -> dict:
                         "The SDK resolves nonuniform weights from shared physical sample IDs for each calibration fold and the final refit. Both estimators receive the exact weights."
                         if binding["recipe"].get("fit_influence")
                         else "Both Python SDK recipes refit on the same calibration rows using binary64 estimator arithmetic. The difference covers all held-out outputs."
+                        + explicit
                     ),
                 }
             )
@@ -1212,7 +1266,21 @@ def main() -> int:
         action="store_true",
         help="Measure tensor, ECR, GLM and sparse regressors",
     )
+    parser.add_argument(
+        "--explicit-solvers",
+        action="store_true",
+        help="Measure explicit PLS solvers and linear and sigmoid KernelPLS",
+    )
     args = parser.parse_args()
+    if args.explicit_solvers and (
+        args.additional_models
+        or args.r_latent
+        or args.kernel_continuum
+        or args.extended_models
+        or args.scenario
+        or args.replay
+    ):
+        parser.error("--explicit-solvers selects its own fresh campaign")
     if args.additional_models and (
         args.r_latent
         or args.kernel_continuum
@@ -1286,7 +1354,9 @@ def main() -> int:
     by_method = defaultdict(list)
     observations = []
     active_profile = (
-        "kernel-continuum"
+        "explicit-solvers"
+        if args.explicit_solvers
+        else "kernel-continuum"
         if args.kernel_continuum
         else "extended"
         if args.extended_models
@@ -1296,8 +1366,10 @@ def main() -> int:
         if args.r_latent
         else "release"
     )
-    if args.kernel_continuum or any(
-        item.startswith("kernel_pls-") for item in (args.scenario or [])
+    if (
+        args.explicit_solvers
+        or args.kernel_continuum
+        or any(item.startswith("kernel_pls-") for item in (args.scenario or []))
     ):
         runtime["r_kernel_reference"] = r_kernel_runtime()
     if args.additional_models or any(
