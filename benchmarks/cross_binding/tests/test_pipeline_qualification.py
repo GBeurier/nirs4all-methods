@@ -425,6 +425,31 @@ def test_cpp_selection_compares_order_and_predictions_even_with_zero_column_delt
     assert comparisons["bindingComparison"]["status"] == "pass"
 
 
+def test_cpp_fold_comparison_preserves_binding_order_and_reports_reference_order():
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+        external_comparisons,
+    )
+
+    recipe = {"language": "python", "pipeline": [
+        {"id": "test", "kind": "splitter"},
+        {"id": "observe", "kind": "fold_observer"},
+    ]}
+    run = {"role": "binding", "mode": "in-n4a", "method": "splitters.kennard_stone", "scenario": "test"}
+    fold = {"name": "fold-0", "input_partition": "fit", "sample_ids": ["one", "two", "three"],
+            "values": [1, 2, -1]}
+    binding = {"recipe": recipe, "run": run, "datasetSha256": "dataset", "result": {"outputs": [fold]}}
+    reference = {**binding, "run": {**run, "role": "reference"},
+                 "result": {"outputs": [{**fold, "values": [2, 1, -1]}]}}
+    case = {"id": "test", "kind": "folds"}
+
+    comparison = external_comparisons(case, binding, binding, reference)
+    assert comparison["referenceComparison"] == {"status": "pass", "value": 0, "orderDifferences": 2}
+    assert comparison["bindingComparison"] == {"status": "pass", "value": 0, "orderDifferences": 0}
+    assert external_comparisons(case, binding, reference, reference)["bindingComparison"] == {
+        "status": "fail", "value": 0, "orderDifferences": 2,
+    }
+
+
 def test_cpp_prediction_pipeline_requires_attested_refit_inputs():
     from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
         _verify_cpp,

@@ -291,11 +291,17 @@ Supply the raw preview, the catalog's `comparison-predict.json` as
 archives. The Python SDK runs the C++ selector probe on its calibration
 partition and projects the held-out rows using the returned support.
 The R SDK cases also require the pinned R SDK checkout as `--r-sdk-source`,
-the `n4m_standalone_role_runner` executable as `--r-cpp-runner`, and the
+the `n4m_standalone_role_runner` executable as `--cpp-role-runner`, and the
 original R dependencies. The R controller executes the C++ role pipeline
 and must reproduce the binding's selected features, order and held-out
 predictions exactly. Both hosts rerun their sealed C++ archives and
 compare to the existing scientific reference.
+
+Use the same runner with `--kind folds --cpp-role-runner PATH` for the
+matched X-only splitter cases. The Python SDK captures the ordered fold
+indices returned by the standalone C ABI. The binding must reproduce the
+candidate membership and order exactly. The scientific reference is compared
+by membership and any difference in within-fold order is reported separately.
 
 ## Calibration sample exclusion in the Python SDK
 

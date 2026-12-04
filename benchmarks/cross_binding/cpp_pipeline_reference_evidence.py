@@ -5,6 +5,8 @@ from itertools import islice
 
 from benchmarks.cross_binding.matched_route_evidence import edge, recompute
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_FOLDS_OPERATOR,
+    compare_fold_outputs,
     compare_selection,
     graph_shape,
     is_cpp_pipeline_method,
@@ -27,8 +29,9 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     recognized = is_cpp_pipeline_reference if as_reference else is_cpp_pipeline_method
     prediction = not as_reference and _prediction(case)
     selection = not as_reference and case.get("kind") == "selection"
+    folds = not as_reference and case.get("kind") == "folds"
     r_selection = selection and recipe["language"] == "R"
-    node, position = (("model", 1) if r_selection else ("test", 0) if selection else
+    node, position = (("model", 1) if r_selection else ("test", 0) if selection or folds else
                       ("learner", 1) if prediction else ("transform", 0))
     library = "native_sha256" if r_selection else "native_library_sha256"
     parameters = "steps" if r_selection else "params"
@@ -47,6 +50,12 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
         raise ValueError(f"{method}/{case['id']}: C++ run has different source, inputs or pipeline")
     if r_selection and not is_cpp_selection_pipeline(recipe, run):
         raise ValueError(f"{method}/{case['id']}: expected a native C++ selection pipeline")
+    if folds:
+        split = recipe["pipeline"][position]
+        original = primary["recipe"]["pipeline"][position]
+        if (split["operator"] != CPP_FOLDS_OPERATOR or split["adapter"] != original["adapter"]
+                or split["method"] != f"splitters.{original['method']}"):
+            raise ValueError(f"{method}/{case['id']}: C++ splitter used a different method or adapter")
     environment = (("sdk", "sdk_version", "sdk_revision", "sdk_source_sha256", "language_version", "n4m")
                    if r_selection else ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy"))
     if not as_reference and any(runtime.get(key) != source.get(key) for key in environment):
@@ -89,8 +98,9 @@ def external_comparisons(case, primary, cpp, reference):
     """Measure portable C++ against both its binding and the scientific reference."""
     prediction = _prediction(case)
     selection = case.get("kind") == "selection"
+    folds = case.get("kind") == "folds"
     r_selection = selection and primary["recipe"]["language"] == "R"
-    node = "model" if r_selection else "test" if selection else "learner" if prediction else "transform"
+    node = "model" if r_selection else "test" if selection or folds else "learner" if prediction else "transform"
     if (
         reference["run"]["role"] != "reference" or reference["run"]["mode"] != "in-n4a"
         or reference["run"]["method"] != primary["run"]["method"]
@@ -125,6 +135,18 @@ def external_comparisons(case, primary, cpp, reference):
                 "selectionOrderEqual": rows["selection_order"]["passed"],
                 "predictionDifference": difference,
                 "predictionTolerance": tolerance,
+            }
+        return comparisons
+    if folds:
+        outputs = results["cpp"]["outputs"]
+        comparisons = {}
+        for right in ("reference", "binding"):
+            target = results[right]["outputs"]
+            outcome = compare_fold_outputs(outputs, target)
+            passed = outcome["passed"] if right == "reference" else outputs == target
+            comparisons[f"{right}Comparison"] = {
+                "status": "pass" if passed else "fail", "value": outcome["membership_differences"],
+                "orderDifferences": outcome["order_differences"],
             }
         return comparisons
     if selection:
@@ -173,7 +195,11 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
         raise ValueError(f"{method}/{case['id']}: C++ comparisons differ from their archives")
     external, conformance = measured["referenceComparison"], measured["bindingComparison"]
     metric = case["comparison"]["metric"]
-    if case.get("kind") == "selection":
+    if case.get("kind") == "folds":
+        delta = {"metric": metric, "value": external["value"], "tolerance": 0}
+        row["note"] = (f"Within-fold order differences against the reference: {external['orderDifferences']}. "
+                       "The validation checks train and validation membership by sample ID.")
+    elif case.get("kind") == "selection":
         delta = {"metric": metric, "value": external["value"], "tolerance": 0}
         if "selectionOrderEqual" in external:
             row["score"] = {"metric": "Held-out RMSE", "value": cpp["result"]["metrics"]["rmse"]}

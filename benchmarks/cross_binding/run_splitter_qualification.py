@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import warnings
 from collections.abc import Iterator
@@ -49,6 +50,7 @@ from benchmarks.cross_binding.qualify_registry_splitters import (
     sklearn_kmeans,
     twinning,
 )
+from benchmarks.cross_binding.run_standalone_originals import mat
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 
 CAPTURE = "qualification_capture_folds"
@@ -182,6 +184,41 @@ class XOnlyMethodsSplitter:
         yield from self.splitter.split(X)
 
 
+class CppMethodsSplitter:
+    """Run the X-only C ABI splitter and return ordered SDK fold indices."""
+
+    def __init__(self, method: str, params: dict, runner: dict, input_sha256: str):
+        self.method = method
+        self.params = params
+        self.runner = runner
+        self.input_sha256 = input_sha256
+
+    def split(self, X: np.ndarray) -> Iterator[tuple]:
+        if splitter_input_sha256(X) != self.input_sha256:
+            raise ValueError(f"{self.method}: SDK supplied different calibration inputs")
+        request = {"id": self.method, "op": "procedure", "method_id": self.method,
+                   "params": self.params, "inputs": {"X": mat(X)}}
+        output = subprocess.check_output(
+            [self.runner["executable"]], input=json.dumps(request, allow_nan=False) + "\n",
+            text=True, timeout=60,
+        )
+        identity, result = map(json.loads, output.splitlines())
+        runtime = identity["identity"]
+        if (Path(runtime["library_path"]).resolve() != Path(self.runner["library"])
+                or runtime["git_revision"] != self.runner["revision"]
+                or runtime["version"] != self.runner["version"]):
+            raise ValueError(f"{self.method}: C++ splitter loaded a different library")
+        if result.get("id") != self.method or result.get("status") != "ok":
+            raise ValueError(f"{self.method}: C++ splitter failed: {result.get('message', 'unexpected response')}")
+        for train, validation in result["outputs"]["folds"]:
+            yield np.asarray(train, dtype=np.intp), np.asarray(validation, dtype=np.intp)
+
+
+def splitter_input_sha256(values) -> str:
+    matrix = np.ascontiguousarray(values, dtype="<f8")
+    return hashlib.sha256(matrix.tobytes()).hexdigest()
+
+
 def systematic_split(y: np.ndarray, fraction: float, seed: int) -> tuple:
     count = len(y) - int(np.ceil(len(y) * fraction))
     offset = int(np.random.default_rng(seed).random() * len(y))
@@ -262,20 +299,27 @@ def spxy_group_folds(
 
 
 def sdk_split(
-    scenario: str, inputs: dict, recipe: dict
+    scenario: str, inputs: dict, recipe: dict, *, native_runner: dict | None = None,
 ) -> tuple[list[dict], dict, float]:
     """Capture SDK fold assignments; positive ordinal is train, negative is validation."""
     split, observer = recipe["pipeline"]
-    method = split["method"]
-    native = METHODS[method]
-    operator = {
-        f"n4m.roles.{native.__name__}": lambda: native(**split["params"]),
-        REFERENCES[method][0]: lambda: IndependentSplitter(
-            method, split["params"], split.get("quantile_method")
-        ),
-    }[split["operator"]]()
-    if split["adapter"] == "x-only":
-        operator = XOnlyMethodsSplitter(operator)
+    if native_runner:
+        if split["adapter"] != "x-only" or split.get("group_by"):
+            raise ValueError(f"{scenario}: the C++ runner expects an X-only splitter without groups")
+        operator = CppMethodsSplitter(
+            split["method"], split["params"], native_runner, splitter_input_sha256(inputs["fit"]["x"]),
+        )
+    else:
+        method = split["method"]
+        native = METHODS[method]
+        operator = {
+            f"n4m.roles.{native.__name__}": lambda: native(**split["params"]),
+            REFERENCES[method][0]: lambda: IndependentSplitter(
+                method, split["params"], split.get("quantile_method")
+            ),
+        }[split["operator"]]()
+        if split["adapter"] == "x-only":
+            operator = XOnlyMethodsSplitter(operator)
     dataset = SpectroDataset(scenario)
     for role, partition in (("fit", "train"), ("evaluate", "test")):
         block = inputs[role]
