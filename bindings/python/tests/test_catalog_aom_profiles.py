@@ -435,3 +435,33 @@ def test_fixed_stack_roles_portable_recipes(profile):
         expected = np.asarray(fixture[name])
         np.testing.assert_allclose(actual, expected, rtol=2e-8, atol=2e-8)
         print(f"python {name} {np.max(np.abs(actual - expected)):.17e}")
+
+
+def test_score_only_chain_role_returns_only_candidate_observations(calibration):
+    from n4m.roles import AOMChainScores
+
+    x, y, _ = calibration
+    folds = np.arange(len(x), dtype=np.int32) % 3
+    strengths = [0.125, 1.0]
+    result = AOMChainScores(
+        chain_offsets=[0, 1], op_kinds=[0], param_offsets=[0, 0],
+        chain_params=[], ridge_lambdas=strengths, scale_x=False, scale_y=False,
+    ).run(x, y, fold_ids=folds)
+    expected_scores = []
+    for alpha in strengths:
+        residuals = np.empty_like(y)
+        for fold in range(3):
+            train = folds != fold
+            x_train, y_train = x[train], y[train]
+            x_mean, y_mean = x_train.mean(axis=0), y_train.mean()
+            centered = x_train - x_mean
+            coef = np.linalg.solve(
+                centered.T @ centered + alpha * np.eye(x.shape[1]),
+                centered.T @ (y_train - y_mean),
+            )
+            residuals[~train] = y[~train] - ((x[~train] - x_mean) @ coef + y_mean)
+        expected_scores.append(np.sqrt(np.mean(np.square(residuals))))
+    np.testing.assert_array_equal(result["candidate_scores"][:, 3], strengths)
+    np.testing.assert_allclose(result["candidate_scores"][:, 4], expected_scores, rtol=0, atol=1e-10)
+    assert result["score_only"] == 1
+    assert result["predictions"].size == result["oof_predictions"].size == result["input_coefficients"].size == 0

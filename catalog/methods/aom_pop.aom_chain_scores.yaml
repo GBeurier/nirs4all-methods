@@ -1,0 +1,106 @@
+catalog_version: 1
+method_id: "aom_pop.aom_chain_scores"
+family: "aom_pop.aom"
+category: "aom_pop"
+subcategory: "aom"
+since_abi: "2.25.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/aom_sweep.cpp"
+  - "cpp/src/core/estimator/aom_adapters.cpp"
+headers:
+  - "cpp/include/n4m/model_selection.h"
+carry_along_tu: []
+parity:
+  qualification:
+    category: "original"
+    reason: "Score-only transport of the original explicit-chain AOM batch kernel. Numerical controls use independent fold-local Ridge fits."
+  fixtures: []
+  tolerance_row: "n4m/aom_chain_scores-contract"
+  divergence_id: null
+  references: []
+  tolerances: []
+  profiles:
+    - id: "identity_fixed_ridge_v1"
+      operation: "score"
+      kind: "analytic_original"
+      reference: "Independent centered NumPy Ridge normal equations on explicit calibration folds."
+      scenario: "The identity chain, two fixed Ridge strengths and three calibration folds."
+      output: "Candidate score rows with no fitted coefficients or predictions."
+      metric: "Absolute candidate RMSE difference 1e-10."
+      test: "bindings/python/tests/test_catalog_aom_profiles.py:test_score_only_chain_role_returns_only_candidate_observations"
+bench:
+  bench_id: "aom_pop.aom_chain_scores"
+  registry_entry: "benchmarks/cross_binding/bench_aom_sweep_timing.py"
+feature_flags: []
+vendored_licenses: []
+bindings:
+  python:
+    module: "n4m.roles"
+    class: "AOMChainScores"
+    legacy_aliases: []
+publications: []
+notes: "Score-only transport for exact or proxy-ranked explicit AOM chain batches. Fold IDs address the calibration population. This procedure never fits or returns a selected model."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "aom_chain_scores"
+  roles: "[generic]"
+  inputs:
+    y: "required"
+    fold_ids: "required"
+  params:
+    - name: "chain_offsets"
+      type: "int_array"
+      min: 0
+    - name: "op_kinds"
+      type: "int_array"
+      min: 0
+      max: 18
+    - name: "param_offsets"
+      type: "int_array"
+      min: 0
+    - name: "chain_params"
+      type: "double_array"
+      default: []
+    - name: "cv"
+      type: "int"
+      default: 5
+      min: 2
+    - name: "ridge_lambdas"
+      type: "double_array"
+      default: "[0.01, 0.1, 1.0, 10.0]"
+      min: 0.0
+    - name: "pls_components"
+      type: "int_array"
+      default: []
+      min: 1
+    - name: "heads"
+      type: "enum"
+      default: "ridge"
+      choices: "[ridge, pls, ridge_pls]"
+    - name: "center_x"
+      type: "bool"
+      default: true
+    - name: "scale_x"
+      type: "bool"
+      default: true
+    - name: "center_y"
+      type: "bool"
+      default: true
+    - name: "scale_y"
+      type: "bool"
+      default: true
+    - name: "moment_policy"
+      type: "enum"
+      default: "auto"
+      choices: "[auto, materialized, force]"
+    - name: "pls_score_mode"
+      type: "enum"
+      default: "cv"
+      choices: "[cv, gcv_proxy]"
+fq_name: "n4m.model_selection.aom_search.aom_chain_scores"
+leaf: "aom_chain_scores"
+legacy_ids:
+  - "aom_pop.aom_chain_scores"
+namespace: "model_selection.aom_search"

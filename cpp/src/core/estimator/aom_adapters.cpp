@@ -1042,4 +1042,23 @@ std::unique_ptr<Adapter> make_aom_preprocessing(const MethodSpec&) {
     return std::make_unique<AomPreprocessingAdapter>();
 }
 
+n4m_status_t run_aom_chain_scores(n4m_context_t* ctx, const Params& params,
+                                  const FitInputs& inputs, n4m_method_result_t** out) {
+    n4m_config_t* raw = nullptr;
+    n4m_status_t status = n4m_config_create(&raw);
+    if (status != N4M_OK) return status;
+    const std::unique_ptr<n4m_config_t, decltype(&n4m_config_destroy)> config(raw, n4m_config_destroy);
+    status = n4m_config_set_aom_score_only(raw, 1);
+    if (status == N4M_OK) status = n4m_config_set_center_x(raw, params.get_bool("center_x"));
+    if (status == N4M_OK) status = n4m_config_set_scale_x(raw, params.get_bool("scale_x"));
+    if (status == N4M_OK) status = n4m_config_set_center_y(raw, params.get_bool("center_y"));
+    if (status == N4M_OK) status = n4m_config_set_scale_y(raw, params.get_bool("scale_y"));
+    if (status == N4M_OK) {
+        status = n4m_config_set_aom_pls_score_mode(
+            raw, static_cast<n4m_aom_pls_score_mode_t>(params.get_int("pls_score_mode")));
+    }
+    if (status != N4M_OK) return status;
+    return fit_aom_chain_sweep(ctx, raw, params, inputs, out);
+}
+
 }  // namespace n4m::estimator

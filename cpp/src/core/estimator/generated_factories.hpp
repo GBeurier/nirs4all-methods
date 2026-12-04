@@ -33,6 +33,7 @@ std::unique_ptr<Adapter> make_affine_weighted_pls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_aom_calibration(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_aom_chain_fixed_fit(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_aom_chain_ridge_pls(const MethodSpec& spec);
+n4m_status_t run_aom_chain_scores(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_aom_chain_sweep(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_aom_operator_pls_stack(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_aom_pls(const MethodSpec& spec);

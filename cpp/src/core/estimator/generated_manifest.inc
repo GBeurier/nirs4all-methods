@@ -43,6 +43,36 @@ const ParamSpec kParams_aom_pop_aom_chain_ridge_pls[] = {
     {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_ridge_pls_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"center_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_ridge_pls_center_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
 };
+const double kDefault_aom_pop_aom_chain_scores_chain_params[] = {0};
+const std::int64_t kDefault_aom_pop_aom_chain_scores_cv[] = {5};
+const double kDefault_aom_pop_aom_chain_scores_ridge_lambdas[] = {0.01, 0.1, 1.0, 10.0};
+const std::int64_t kDefault_aom_pop_aom_chain_scores_pls_components[] = {0};
+const std::int64_t kDefault_aom_pop_aom_chain_scores_heads[] = {0};
+const char* const kChoices_aom_pop_aom_chain_scores_heads[] = {"ridge", "pls", "ridge_pls"};
+const std::int64_t kDefault_aom_pop_aom_chain_scores_center_x[] = {1};
+const std::int64_t kDefault_aom_pop_aom_chain_scores_scale_x[] = {1};
+const std::int64_t kDefault_aom_pop_aom_chain_scores_center_y[] = {1};
+const std::int64_t kDefault_aom_pop_aom_chain_scores_scale_y[] = {1};
+const std::int64_t kDefault_aom_pop_aom_chain_scores_moment_policy[] = {0};
+const char* const kChoices_aom_pop_aom_chain_scores_moment_policy[] = {"auto", "materialized", "force"};
+const std::int64_t kDefault_aom_pop_aom_chain_scores_pls_score_mode[] = {0};
+const char* const kChoices_aom_pop_aom_chain_scores_pls_score_mode[] = {"cv", "gcv_proxy"};
+const ParamSpec kParams_aom_pop_aom_chain_scores[] = {
+    {"chain_offsets", N4M_METHOD_PARAM_INT_ARRAY, false, nullptr, nullptr, 0, 0.0, kNaN, nullptr, 0, false, false},
+    {"op_kinds", N4M_METHOD_PARAM_INT_ARRAY, false, nullptr, nullptr, 0, 0.0, 18.0, nullptr, 0, false, false},
+    {"param_offsets", N4M_METHOD_PARAM_INT_ARRAY, false, nullptr, nullptr, 0, 0.0, kNaN, nullptr, 0, false, false},
+    {"chain_params", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_aom_chain_scores_chain_params, 0, kNaN, kNaN, nullptr, 0, false, false},
+    {"cv", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_chain_scores_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
+    {"ridge_lambdas", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_aom_chain_scores_ridge_lambdas, 4, 0.0, kNaN, nullptr, 0, false, false},
+    {"pls_components", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_chain_scores_pls_components, nullptr, 0, 1.0, kNaN, nullptr, 0, false, false},
+    {"heads", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_scores_heads, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_scores_heads, 3, false, false},
+    {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_scores_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"scale_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_scores_scale_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"center_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_scores_center_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_scores_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"moment_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_scores_moment_policy, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_scores_moment_policy, 3, false, false},
+    {"pls_score_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_scores_pls_score_mode, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_scores_pls_score_mode, 2, false, false},
+};
 const double kDefault_aom_pop_aom_chain_sweep_chain_params[] = {0};
 const std::int64_t kDefault_aom_pop_aom_chain_sweep_cv[] = {5};
 const double kDefault_aom_pop_aom_chain_sweep_ridge_lambdas[] = {0.01, 0.1, 1.0, 10.0};
@@ -2172,6 +2202,7 @@ const ParamSpec kParams_utilities_transfer_metrics[] = {
 const MethodSpec kMethods[] = {
     {"aom_pop.aom_chain_fixed_fit", "n4m.model_selection.aom_search.aom_chain_fixed_fit", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_chain_fixed_fit, 10, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_chain_fixed_fit, nullptr},
     {"aom_pop.aom_chain_ridge_pls", "n4m.model_selection.aom_search.aom_chain_ridge_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_chain_ridge_pls, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "n4mm", &make_aom_chain_ridge_pls, nullptr},
+    {"aom_pop.aom_chain_scores", "n4m.model_selection.aom_search.aom_chain_scores", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_aom_pop_aom_chain_scores, 14, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED}, "", nullptr, &run_aom_chain_scores},
     {"aom_pop.aom_chain_sweep", "n4m.model_selection.aom_search.aom_chain_sweep", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_chain_sweep, 13, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "n4mm", &make_aom_chain_sweep, nullptr},
     {"aom_pop.aom_pls", "n4m.model_selection.aom_search.aom_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_pls, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "n4mm", &make_aom_pls, nullptr},
     {"aom_pop.aom_pls_superblock", "n4m.compose.aom_superblock.aom_pls_superblock", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_pls_superblock, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "n4mm", &make_aom_pls_superblock, nullptr},
