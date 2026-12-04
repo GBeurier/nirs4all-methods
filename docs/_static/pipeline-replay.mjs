@@ -305,6 +305,7 @@ async function startSpectra(entry) {
       const archiveLabel = ["n4m Python SDK archive", "Independent reference archive"];
       const archiveLinks = [
         ...paths.map((path, i) => ({ path, label: archiveLabel[i] })),
+        ...(current.libraryArchives ?? []),
         ...(current.variantArchives ?? []),
       ];
       links.replaceChildren(...archiveLinks.map(({ path, label }) => {

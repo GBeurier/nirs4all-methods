@@ -557,7 +557,7 @@ def area_normalization_reference(X, *, method, axis):
 
 PYBASELINES_METHODS = {
     f"pybaselines.Baseline.{method}": method
-    for method in ("asls", "arpls", "airpls", "iasls", "modpoly", "imodpoly", "snip")
+    for method in ("asls", "arpls", "airpls", "beads", "iasls", "modpoly", "imodpoly", "snip")
 }
 
 
@@ -2316,6 +2316,7 @@ def collect_live_spectral_witnesses(output: Path, core_sdk: Path, node: str) -> 
         BEADS_PARAMS,
         {"octave": octave, "beads_toolbox": BEADS_TOOLBOX_VERSION},
     )
+    external_versions = {name: version(name) for name in ("pybaselines", "numpy", "scipy")}
     for shape, X, _ in live_spectra():
         witnesses.append((f"authors-toolbox-{shape}", profile, X[::2], X[1::2], 1e-6))
 
@@ -2334,8 +2335,19 @@ def collect_live_spectral_witnesses(output: Path, core_sdk: Path, node: str) -> 
             }
             for block, values in (("fit", fit), ("evaluate", evaluation))
         }
+        recipes = profile.alternatives()
+        if profile.reference == "BEADS toolbox.beads":
+            third_party = recipe_alternatives(recipes[0]["recipe"], "transform", [{
+                "id": "pybaselines-beads",
+                "role": "third_party",
+                "implementation": {
+                    "operator": "pybaselines.Baseline.beads",
+                    "params": {**BEADS_PARAMS, "freq_cutoff": 0.005, "fit_parabola": True},
+                },
+            }])
+            recipes.extend(third_party)
         runs = []
-        for recipe in profile.alternatives():
+        for recipe in recipes:
             result, route, elapsed = sdk_transform(case_id, inputs, recipe["recipe"])
             if (
                 result["axis"] != axis
@@ -2345,9 +2357,11 @@ def collect_live_spectral_witnesses(output: Path, core_sdk: Path, node: str) -> 
                 raise ValueError(
                     f"{case_id}: altered evaluation coordinates or identities"
                 )
-            versions = (
-                native if recipe["role"] == "binding" else profile.reference_versions
-            )
+            versions = {
+                "binding": native,
+                "reference": profile.reference_versions,
+                "third_party": external_versions,
+            }[recipe["role"]]
             runs.append(
                 {
                     **recipe,
@@ -2356,7 +2370,7 @@ def collect_live_spectral_witnesses(output: Path, core_sdk: Path, node: str) -> 
                     "runtime": sdk_run_runtime({**sdk, **versions}, route, elapsed),
                 }
             )
-        reference, binding = (run["outputs"][0] for run in runs)
+        reference, binding = (run["outputs"][0] for run in runs[:2])
         comparison = compare(
             binding,
             reference,
@@ -2369,8 +2383,17 @@ def collect_live_spectral_witnesses(output: Path, core_sdk: Path, node: str) -> 
                 "The high-amplitude uniform case exceeds the absolute tolerance against the "
                 "authors' fixed-iteration Octave implementation. Both saved SDK routes replay exactly."
             )
+        comparisons = [{**comparison, "left": "python-binding", "right": "python-reference"}]
+        for run in runs[2:]:
+            external = compare(run["outputs"][0], reference, "pybaselines vs the authors' toolbox",
+                               atol, record_failure=True)
+            comparisons.append({
+                **external, "left": run["id"], "right": "python-reference",
+                "external_note": "The authors' Octave solver and the pybaselines solver use different "
+                                 "floating-point implementations of the weighted normal-equation solves.",
+            })
         cases.setdefault(profile.method, []).append(
-            {"id": case_id, "inputs": inputs, "runs": runs, "comparisons": [comparison]}
+            {"id": case_id, "inputs": inputs, "runs": runs, "comparisons": comparisons}
         )
     for method, runs in cases.items():
         collect(

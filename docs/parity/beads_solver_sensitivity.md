@@ -8,6 +8,14 @@ The native validation runs the [authors’ BEADS toolbox dated 2014-10-29](https
 
 The BEADS method page shows direct execution through the n4m C ABI and `pybaselines.Baseline.beads` against the authors’ Octave reference. The Python binding is checked against the direct n4m output. A difference in the pybaselines row leaves the n4m verdict unchanged. The version and measured difference appear on each implementation’s row.
 
+The paired n4a run executes all three alternatives through the Python SDK
+on the same held-out spectra stored in float32. At a maximum absolute
+tolerance of `1e-6`, both alternatives agree with the Octave toolbox on the
+Gaussian and Laplace cases. On the high-amplitude uniform case, n4m differs
+from the toolbox by `9.64e-4` and pybaselines differs by `1.04e-3`. The table
+records the n4m limit and the external comparison separately. The replay page
+links all three archives for each dataset.
+
 ## Floating-point sensitivity on the uniform dataset
 
 Each BEADS iteration recomputes penalty weights from the current signal estimate. The authors’ MATLAB code forms the weighted normal-equation matrix `BᵀB + AᵀMA` and solves it with Octave’s sparse left division. pybaselines 1.2.1 forms the same mathematical system and, in the measured environment without Numba, solves it with SciPy `spsolve`. The estimated 2-norm condition number of the normal system reaches `6.1e13` on the uniform dataset. At that conditioning, small differences in the floating-point solve can affect the recovered signal and the weights for the next iteration. [BEADS paper, Table 3](https://eeweb.engineering.nyu.edu/iselesni/pubs/BEADS_2014.pdf) · [pybaselines 1.2.1 source](https://github.com/derb12/pybaselines/blob/v1.2.1/pybaselines/misc.py)

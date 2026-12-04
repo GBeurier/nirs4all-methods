@@ -18,6 +18,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     compare_fold_outputs,
     compare_retention,
     compare_selection,
+    graph_shape,
     path_key,
     read_archive,
     validate_mixed_calibration,
@@ -47,6 +48,56 @@ REFERENCE_PACKAGES = {
     "specdal": ("specdal", "specdal"),
     "sklearn": ("scikit-learn", "scikit_learn"),
 }
+
+
+def spectral_libraries(directory, method, identifier, case, reference, sdk, node):
+    """Verify third-party spectral runs against the same external target."""
+    libraries, links = [], []
+    for run in case.get("runs", []):
+        if run["role"] != "third_party":
+            continue
+        route = path_key(run["id"])
+        archive = f"{identifier}/{route}.n4a"
+        if run["mode"] != "in-n4a" or run["archive"] != archive:
+            raise ValueError(f"{method}/{identifier}: invalid third-party archive path")
+        observed = read_archive(directory / archive, sdk, node)
+        if (
+            (observed["run"]["method"], observed["run"]["scenario"], observed["run"]["role"])
+            != (method, identifier, "third_party")
+            or observed["datasetSha256"] != reference["datasetSha256"]
+            or graph_shape(observed["recipe"], "transform") != graph_shape(reference["recipe"], "transform")
+        ):
+            raise ValueError(f"{method}/{identifier}: unrelated third-party run")
+        (left,), (right,) = (record["result"]["outputs"] for record in (observed, reference))
+        if any(left.get(key) != right.get(key) for key in ("name", "axis", "axis_unit", "sample_ids", "shape")):
+            raise ValueError(f"{method}/{identifier}: third-party coordinates differ")
+        left_values, right_values = align_outputs(left["values"], right["values"])
+        difference = float(np.max(np.abs(left_values - right_values)))
+        (comparison,) = (
+            row for row in case["comparisons"]
+            if (row.get("left"), row.get("right")) == (route, "python-reference")
+        )
+        tolerance = comparison["atol"]
+        passed = difference <= tolerance
+        if (comparison["rtol"] != 0 or difference != comparison["max_abs_error"]
+                or not math.isfinite(tolerance) or tolerance < 0
+                or comparison["status"] != ("pass" if passed else "fail")):
+            raise ValueError(f"{method}/{identifier}: third-party verdict disagrees with archive outputs")
+        node_spec = observed["recipe"]["pipeline"][0]
+        symbol = node_spec["operator"]
+        package, version_key = REFERENCE_PACKAGES[symbol.split(".", 1)[0]]
+        runtime = observed["run"]["runtime"]
+        warning = comparison.get("external_note") if not passed else None
+        libraries.append({
+            "name": package, "symbol": symbol, "version": runtime[version_key],
+            "language": observed["recipe"]["language"], "status": "measured",
+            "referenceDelta": {"metric": "Max absolute spectral difference", "value": difference, "tolerance": tolerance},
+            "referenceCheck": "pass" if passed else "informational" if warning else "fail",
+            "externalWarning": bool(warning),
+            "note": warning or f"Compared against the external reference using {node_spec['params']}.",
+        })
+        links.append({"label": f"{package} SDK archive", "path": f"{method}/{archive}"})
+    return libraries, links
 
 
 def spectral_pair(directory, method, case, sdk, node):
@@ -180,9 +231,10 @@ def spectral_pair(directory, method, case, sdk, node):
         basis_note = "Compare all held-out values on the same recorded axis and ordered sample IDs."
     if exploratory:
         protocol += "-exploratory"
+    libraries, library_archives = spectral_libraries(directory, method, identifier, case, right_record, sdk, node)
     scenario = {"id": identifier, "label": identifier, "comparisonProtocol": protocol,
                 "status": check, "reference": operands["reference"], "native": operands["binding"],
-                "libraries": [], "variants": [],
+                "libraries": libraries, "variants": [],
                 "basisNote": comparison.get(
                     "basis_note",
                     basis_note,
@@ -201,6 +253,8 @@ def spectral_pair(directory, method, case, sdk, node):
         item["outputKind"] = left["name"]
     if "input_partition" in left:
         item["inputPartition"] = left["input_partition"]
+    if library_archives:
+        item["libraryArchives"] = library_archives
     return scenario, item
 
 
@@ -757,15 +811,21 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         for method, entry in catalog.items():
             indexed = {scenario["id"]: scenario for scenario in entry["scenarios"]}
             diagnostics = {}
-            if any(case.get("kind") == "diagnostics" for case in entry["cases"]):
+            if any(case.get("kind") == "diagnostics" or case.get("libraryArchives") for case in entry["cases"]):
                 receipt = json.loads((stage / method / "comparison-index.json").read_bytes())
                 diagnostics = {case["id"]: case for case in receipt["cases"]}
             for case in entry["cases"]:
-                if case.get("kind") in {None, "prediction", "diagnostics"}:
+                if case.get("kind") in {None, "prediction", "diagnostics"} or case.get("libraryArchives"):
                     yield method, case, indexed[case["id"]], diagnostics.get(case["id"])
 
     def verify(claim):
         method, case, scenario, diagnostic = claim
+        if case.get("libraryArchives"):
+            verified, verified_case = spectral_pair(stage / method, method, diagnostic, sdk, node)
+            if (verified["libraries"] != scenario["libraries"]
+                    or verified_case["libraryArchives"] != case["libraryArchives"]):
+                raise ValueError(f"{method}/{case['id']}: third-party rows differ from their archives")
+            return
         if diagnostic is None:
             if case.get("kind") == "diagnostics":
                 raise ValueError(f"{method}/{case['id']}: missing original diagnostic observation")

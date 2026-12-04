@@ -1,9 +1,8 @@
 # R2 native artifact preflight
 
-This page connects the R2 nirs4all native training route to the Methods wire
-APIs. It describes a locally qualified release candidate, not a published
-package or installer. Availability and digests are authoritative only after the
-signed release manifest is locked.
+Use the Methods wire inspectors to check the N4MM payload produced by the
+R2 nirs4all native training profile. Consult the release manifest for the
+supported runtime versions and artifact digests.
 
 An R2 `nirs4all.run(..., engine="native")` result is a Core Archive V2. The
 archive manifest identifies a raw N4MM Methods payload; filename suffixes do

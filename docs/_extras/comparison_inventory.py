@@ -145,7 +145,7 @@ def _matrix_cells(method, report):
             row.get("externalWarning") for case in scenarios for row in case.get("libraries", ())
         ):
             cells[f"{prefix}third_party"] = _led("caveat", f"{scope} external warning · different protocols")
-        cells[f"{prefix}variants"] = (_measurement_led(variants, f"{scope} CPU variants") if variants
+        cells[f"{prefix}variants"] = (_measurement_led(variants, f"{scope} compute variants") if variants
                                       else _led("pending", f"{scope} · no compute variant result recorded"))
     sdk = [(case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")]
     qualification = method.get("pipelineValidation")

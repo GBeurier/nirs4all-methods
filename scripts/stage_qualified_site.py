@@ -56,7 +56,8 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
             if any(row.get("nativeCheck") != "pass" for row in scenario.get("variants", ())):
                 raise ValueError(f"{where}: an SDK variant is outside tolerance or unchecked")
             counts[status] += 1
-            paths = [case["native"], case["reference"], *(item["path"] for item in case.get("variantArchives", ()))]
+            paths = [case["native"], case["reference"]]
+            paths.extend(item["path"] for group in ("variantArchives", "libraryArchives") for item in case.get(group, ()))
             if len(set(paths)) != len(paths):
                 raise ValueError(f"{where}: comparison archive paths must be distinct")
             for value in paths:
