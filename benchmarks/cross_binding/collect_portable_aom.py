@@ -322,13 +322,11 @@ def collect_hosts(args, environment, root, library, wasm_entry):
         ),
         "octave_dag": (mex, "octave", dag_libraries),
     }
-    for path, route, expected in paths.values():
+    for path, route, _ in paths.values():
         trace = root / f"{route}-linkage.log"
         report = trace.read_text(encoding="utf-8")
-        if (
-            f"calling init: {path}" not in report
-            and f"calling init: {path.resolve()}" not in report
-        ):
+        prefix = "initialize program:" if route == "c" else "calling init:"
+        if not any(f"{prefix} {host}" in report for host in (path, path.resolve())):
             raise ValueError(f"{trace}: host artifact {path} was not initialized")
     return {
         name: {
