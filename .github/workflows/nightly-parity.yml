@@ -211,6 +211,7 @@ jobs:
             cargo install --locked --root "$hosts/bindgen" --version "$bindgen_ver" wasm-bindgen-cli
             "$hosts/bindgen/bin/wasm-bindgen" --target nodejs --out-dir "$hosts/dag-node" \
               target/wasm32-unknown-unknown/release/dag_ml_wasm.wasm
+            printf '%s\n' '{"type":"commonjs"}' > "$hosts/dag-node/package.json"
             cp bindings/js/n4m_controller.mjs "$hosts/dag-node/"
             "$hosts/python/bin/maturin" build --locked --manifest-path crates/dag-ml-py/Cargo.toml \
               --interpreter "$aom_python" --compatibility linux --out "$hosts/wheels"
