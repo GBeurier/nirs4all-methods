@@ -200,8 +200,9 @@ async function startSpectra(entry) {
   const scenarioSelect = select("Scenario");
   const mixture = entry.cases.every(item => item.partition === "generated_calibration_mixture");
   const generated = mixture || entry.cases.every(item => item.partition === "generated_calibration");
+  const observations = entry.cases.every(item => item.inputPartition);
   const sampleSelect = select(mixture ? "Generated row and calibration parents" :
-    generated ? "Generated row and calibration origin" : "Held-out sample");
+    generated ? "Generated row and calibration origin" : observations ? "Sample" : "Held-out sample");
   scenarioSelect.replaceChildren(...entry.cases.map(item => new Option(item.label, item.id)));
   if (entry.cases.some(item => item.id === initialScenario)) scenarioSelect.value = initialScenario;
   const [core, evidence] = await Promise.all([
@@ -234,13 +235,21 @@ async function startSpectra(entry) {
         wavelet_features: "wavelet features",
         filter_bank_features: "filter-bank features",
         positional_features: "positional features",
+        block_reconstruction: "reconstructed block channels",
+        calibration_fitted_values: "fitted responses",
+        heldout_response_values: "predicted responses",
+        oof_base_predictions: "base-model OOF predictions",
       }[outputKind];
-      const ids = generated ? bindingOutput.sample_ids : binding.dataset.evaluate.sample_ids;
+      const partition = current.inputPartition ?? "evaluate";
+      evidence.requireEvidence(["fit", "evaluate"].includes(partition), "Unsupported observation partition.");
+      const rowScope = partition === "fit" ? "Calibration" : "Held-out";
+      const ids = generated ? bindingOutput.sample_ids : binding.dataset[partition].sample_ids;
       const fitIds = binding.dataset.fit.sample_ids;
       evidence.requireEvidence(ids.length > 0 && new Set(ids).size === ids.length, "Invalid spectral row identities.");
       const spectra = [binding, reference].map(record => {
         const [output] = record.result.outputs;
         evidence.requireEvidence(record.result.outputs.length === 1 && output.name === outputKind
+          && (output.input_partition ?? "evaluate") === partition
           && output.axis.length > 0 && output.axis.every(Number.isFinite)
           && output.sample_ids.length === ids.length && output.sample_ids.every((id, i) => id === ids[i])
           && output.values.length === ids.length && output.values.every(row =>
@@ -309,7 +318,7 @@ async function startSpectra(entry) {
         const row = sampleSelect.selectedIndex;
         const title = mixture ? `Mixed row ${ids[row]} · target ${left.y[row].toPrecision(5)}` :
           generated ? `Generated row ${ids[row]} from ${originLabel(row)}` :
-            `Held-out ${featureLabel ?? "spectra"}`;
+            `${rowScope} ${featureLabel ?? "spectra"}`;
         const props = { title, axis: left.axis, axisUnit: left.axis_unit,
           yLabel: "Transformed value", locale: "en", series: [
             { id: "reference", label: "Independent reference", color: "#6454a1", values: right.values[row] },
@@ -320,7 +329,7 @@ async function startSpectra(entry) {
       };
       sampleSelect.onchange();
       const cohort = generated ? "generated calibration spectra" : "held-out spectra";
-      const shape = featureLabel ? `${ids.length} held-out samples · ${left.axis.length} ${featureLabel}` :
+      const shape = featureLabel ? `${ids.length} ${rowScope.toLowerCase()} samples · ${left.axis.length} ${featureLabel}` :
         `${ids.length} ${cohort} · ${left.axis.length} bands`;
       const observed = `${shape} · maximum |Δ| ${difference.toExponential(1)}`;
       if (current.exploratory) {

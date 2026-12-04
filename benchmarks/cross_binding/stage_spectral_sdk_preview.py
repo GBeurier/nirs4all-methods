@@ -26,6 +26,8 @@ from benchmarks.cross_binding.validation_limits import SDK_LIMITS
 from benchmarks.parity_timing._comparator import align_outputs, reference_parity, rmse
 
 REFERENCE_PACKAGES = {
+    "OnPLS": ("OnPLS", "OnPLS"),
+    "multiblock": ("R multiblock", "multiblock"),
     "astropy": ("Astropy", "astropy"),
     "numpy": ("NumPy", "numpy"),
     "octave": ("Authors’ BEADS toolbox", "beads_toolbox"),
@@ -50,9 +52,14 @@ def spectral_pair(directory, method, case, sdk, node):
         (output,) = evidence["result"]["outputs"]
         if output["name"] not in {
             "spectra", "component_scores", "wavelet_coefficients", "wavelet_features",
-            "filter_bank_features", "positional_features",
+            "filter_bank_features", "positional_features", "block_reconstruction",
+            "calibration_fitted_values", "heldout_response_values", "oof_base_predictions",
         }:
             raise ValueError(f"{method}/{identifier}: expected an observed feature matrix")
+        partition = output.get("input_partition")
+        if partition is not None and (partition not in {"fit", "evaluate"}
+                or output["sample_ids"] != evidence["dataset"][partition]["sample_ids"]):
+            raise ValueError(f"{method}/{identifier}: invalid observation partition")
         generated = output.get("partition") in {"generated_calibration", MIXED_CALIBRATION}
         if generated:
             (step,) = (node for node in evidence["recipe"]["pipeline"] if node["id"] == "augmenter")
@@ -91,7 +98,7 @@ def spectral_pair(directory, method, case, sdk, node):
         if generated and role == "reference" and module == "scipy":
             package = "NumPy and SciPy"
             version = f"{runtime['numpy']} / {version}"
-        language = "Octave" if module == "octave" else "Python"
+        language = {"octave": "Octave", "multiblock": "R"}.get(module, "Python")
         operands[role] = {
             "name": package, "symbol": symbol,
             "version": version, "language": language, "status": "measured",
@@ -103,7 +110,7 @@ def spectral_pair(directory, method, case, sdk, node):
     if (left_record["datasetSha256"] != right_record["datasetSha256"] or
             any(left.get(key) != right.get(key) for key in (
                 "name", "axis", "axis_unit", "sample_ids", "shape", "partition",
-                "origin_ids", "origin_sample_indices", "parent_ids",
+                "origin_ids", "origin_sample_indices", "parent_ids", "input_partition",
             ))):
         raise ValueError(f"{method}/{identifier}: incompatible archived spectra")
     comparisons = case["comparisons"]
@@ -152,6 +159,9 @@ def spectral_pair(directory, method, case, sdk, node):
     elif generated:
         protocol = "python-sdk-generated-calibration-v1"
         basis_note = "Compare each generated calibration spectrum and inherited target by its recorded SDK row and origin IDs."
+    elif left.get("input_partition") == "fit":
+        protocol = "python-sdk-calibration-output-v1"
+        basis_note = "Compare the observed calibration values by sample ID and reported output columns."
     elif left["name"] != "spectra":
         protocol = "python-sdk-feature-output-v1"
         basis_note = "Compare all held-out outputs in declared order by sample ID and non-physical feature index."
@@ -179,6 +189,8 @@ def spectral_pair(directory, method, case, sdk, node):
         item["partition"] = left["partition"]
     if left["name"] != "spectra":
         item["outputKind"] = left["name"]
+    if "input_partition" in left:
+        item["inputPartition"] = left["input_partition"]
     return scenario, item
 
 

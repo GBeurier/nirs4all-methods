@@ -1345,3 +1345,28 @@ weighted parents. Use `--replay` to verify and recompute each archive.
 Use `stage_spectral_sdk_preview --recorded <output>` to stage the paired
 recipes locally. This qualification route is separate from the SDK's
 single-origin `sample_augmentation` controller.
+
+## OnPLS, SO-PLS and fixed Moment Stack SDK observations
+
+Run `python -m benchmarks.cross_binding.run_multiblock_observation_sdk`
+with the usual SDK and Core arguments and R 4.3.3 with multiblock 0.8.10.
+Both recipes run a qualification controller inside public `nirs4all.run`.
+Each archived output identifies its calibration or evaluation partition.
+
+- OnPLS compares the dedicated Methods joint-component reconstruction of
+  centered block zero with the vendored OnPLS implementation. The generic
+  OnPLS transform exposes joint scores as a separate operation.
+- SO-PLS compares calibration fitted responses with the full component
+  slice of `multiblock::sopls` on two and three blocks. A separate
+  held-out profile compares Methods predictions with independent NumPy
+  rank-one sequential projections. R's `predict.sopls` uses PKPLS.
+- Pass `--moment-fixture parity/fixtures/moment_stack_fixed_roles_v1.json`
+  to run the public Moment Stack wrapper on the named fixed-role data
+  and folds. The SDK's binary32 inputs are shared by both recipes. NumPy
+  independently fits each fixed Ridge and unscaled rank-one PLS base in
+  each calibration fold, then fits the Ridge meta-head on the resulting
+  out-of-fold columns. The archive stores base OOF observations and
+  held-out responses in separate replayable cases.
+
+Use `--replay` to verify stored outputs through Core and rerun the recipe.
+Stage the result with `stage_spectral_sdk_preview --recorded`.
