@@ -20,11 +20,13 @@ export function sdkInputPartitions(recipe, dataset) {
     }
     return { ...partition, feature_names: partition.feature_names ?? (partition.x[0] ?? []).map((_, index) => `column-${index}`) };
   };
-  if (!fit.y.every(row => Array.isArray(row) && row.length === 1 && Number.isFinite(row[0]) && Number.isFinite(Math.fround(row[0])))) {
-    throw new Error("Expected one finite binary32 target per calibration row.");
+  const targets = fit.y[0]?.length;
+  if (!targets || !fit.y.every(row => Array.isArray(row) && row.length === targets
+      && row.every(value => Number.isFinite(value) && Number.isFinite(Math.fround(value))))) {
+    throw new Error("Expected equally wide finite binary32 target rows.");
   }
   return {
-    fit: { ...materialize(fit), y: fit.y.map(([value]) => Math.fround(value)) },
+    fit: { ...materialize(fit), y: fit.y.map(row => row.map(Math.fround)) },
     evaluate: materialize(evaluate),
   };
 }
@@ -49,22 +51,26 @@ async function fittedEvaluation(N4mRolePipeline, methods, recipe, dataset) {
   if (evaluate.sample_ids.some(id => fitIds.has(id))) {
     throw new Error("Held-out sample IDs overlap the fit partition.");
   }
-  if (fit.y.length !== fitInput.rows || !fit.y.every(Number.isFinite)) {
-    throw new Error("Expected one finite training target per fit sample.");
+  const targets = inputProfile === "matched-float32-storage-v1" ? fit.y[0].length : 1;
+  if (fit.y.length !== fitInput.rows || (!inputProfile && !fit.y.every(Number.isFinite))) {
+    throw new Error("Training targets do not match the qualification profile.");
   }
 
   const pipeline = await N4mRolePipeline.fit(config, { ...fitInput, y: fit.y }, { methods });
-  return { pipeline, evaluation };
+  return { pipeline, evaluation, targets };
 }
 
 export async function sdkPredictions(N4mRolePipeline, methods, recipe, dataset) {
-  const { pipeline, evaluation } = await fittedEvaluation(N4mRolePipeline, methods, recipe, dataset);
+  const { pipeline, evaluation, targets } = await fittedEvaluation(N4mRolePipeline, methods, recipe, dataset);
   try {
     const output = pipeline.predict(evaluation);
-    if (output.rows !== evaluation.rows || output.cols !== 1 || !output.data.every(Number.isFinite)) {
-      throw new Error("The qualification profile requires one finite prediction per held-out sample.");
+    if (output.rows !== evaluation.rows || output.cols !== targets || !output.data.every(Number.isFinite)) {
+      throw new Error("Prediction rows and columns do not match the qualification profile.");
     }
-    return Array.from(output.data);
+    if (targets === 1) return Array.from(output.data);
+    return Array.from({ length: output.rows }, (_, row) => (
+      Array.from(output.data.slice(row * targets, (row + 1) * targets))
+    ));
   } finally {
     pipeline.dispose();
   }

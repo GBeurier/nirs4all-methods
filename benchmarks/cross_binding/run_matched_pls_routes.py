@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Compare standalone C++ and freshly executed Python SDK SIMPLS on one Core dataset."""
+"""Compare standalone C++ and freshly executed Python SDK PLS and PCR on one Core dataset."""
 
 from __future__ import annotations
 
@@ -30,16 +30,16 @@ from benchmarks.cross_binding.run_sdk_prediction_variants import (
     sha,
 )
 
-METHOD = "models.pls.pls_regression"
-PLS_SCENARIOS = {
+METHODS = {"pls": "models.pls.pls_regression", "pcr": "models.pls.pcr"}
+PREDICTION_SCENARIOS = {
     scenario.id: scenario
     for scenario in SCENARIOS
-    if scenario.method == "pls" and not scenario.refusal
+    if scenario.method in METHODS and not scenario.refusal
 }
 CPU_BUILDS = {"dev-release", "blas-on", "omp-on", "blas-omp"}
 
 
-def run_wasm(args, dataset_path, learner, effective_arrays):
+def run_wasm(args, method, dataset_path, learner, effective_arrays):
     plan = args.out / "wasm-job.json"
     write_json(
         plan,
@@ -51,7 +51,7 @@ def run_wasm(args, dataset_path, learner, effective_arrays):
                     "language": "JavaScript",
                     "inputProfile": "matched-float32-storage-v1",
                     "pipeline": [
-                        {"class": f"n4m:{METHOD}", "params": learner["params"]}
+                        {"class": f"n4m:{method}", "params": learner["params"]}
                     ],
                 },
             }
@@ -70,7 +70,7 @@ def run_wasm(args, dataset_path, learner, effective_arrays):
             "--dataset",
             str(dataset_path),
             "--method",
-            METHOD,
+            method,
             "--scenario",
             f"{args.scenario}-matched-routes",
         ],
@@ -99,18 +99,21 @@ def run_wasm(args, dataset_path, learner, effective_arrays):
 
 
 def compare_routes(args: argparse.Namespace) -> bool:
-    scenario = PLS_SCENARIOS[args.scenario]
+    scenario = PREDICTION_SCENARIOS[args.scenario]
+    method = METHODS[scenario.method]
     index = json.loads((args.preview / "index.json").read_bytes())
     _, _, source, reference_source, reference_tolerance = get_case(
-        index, f"{METHOD}:{scenario.id}", args.preview, args.core_sdk, args.node
+        index, f"{method}:{scenario.id}", args.preview, args.core_sdk, args.node
     )
     inputs, recipe = source["dataset"], source["recipe"]
     learner = {
         "id": "learner",
-        "operator": "n4m.roles.PLSRegression",
+        "operator": "n4m.roles.PLSRegression"
+        if scenario.method == "pls"
+        else "n4m.roles.PCR",
         "params": {
             "n_components": scenario.components,
-            "solver": "simpls",
+            **({"solver": "simpls"} if scenario.method == "pls" else {}),
             "center_x": True,
             "scale_x": False,
             "center_y": True,
@@ -119,7 +122,7 @@ def compare_routes(args: argparse.Namespace) -> bool:
     }
     if recipe["pipeline"][-1] != learner:
         raise ValueError(
-            "Archived learner settings differ from the C++ SIMPLS endpoint"
+            "Archived learner settings differ from the C++ prediction endpoint"
         )
     args.out.mkdir(parents=True)
     dataset_path = args.out / "dataset.json"
@@ -265,10 +268,14 @@ def compare_routes(args: argparse.Namespace) -> bool:
         }
     )
     if args.methods_sdk:
-        wasm = run_wasm(args, dataset_path, learner, native_inputs)
+        wasm = run_wasm(args, method, dataset_path, learner, native_inputs)
         (output,) = wasm["outputs"]
         aligned = {
-            "outputs": [{**output, "values": [[value] for value in output["values"]]}]
+            "outputs": [
+                {**output, "values": [[value] for value in output["values"]]}
+                if scenario.targets == 1
+                else output
+            ]
         }
         runs.append(wasm)
         checks.append(
@@ -283,7 +290,7 @@ def compare_routes(args: argparse.Namespace) -> bool:
         )
     collect(
         {
-            "method_id": METHOD,
+            "method_id": method,
             "cases": [
                 {
                     "id": f"{scenario.id}-matched-routes",
@@ -325,7 +332,7 @@ def main() -> int:
         "--methods-sdk", type=Path, help="Optional Methods WASM entrypoint"
     )
     parser.add_argument(
-        "--scenario", choices=PLS_SCENARIOS, default=ANCHOR_SCENARIOS[0].id
+        "--scenario", choices=PREDICTION_SCENARIOS, default=ANCHOR_SCENARIOS[0].id
     )
     parser.add_argument("--node", default="node")
     parser.add_argument("--revision", required=True)

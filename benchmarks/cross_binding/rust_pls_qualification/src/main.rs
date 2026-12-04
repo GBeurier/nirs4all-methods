@@ -8,7 +8,6 @@ use nirs4all::{
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-const METHOD: &str = "models.pls.pls_regression";
 const CORE_REVISION: &str = "53f53b727e983057f137f42ca0f87d7368db5990";
 
 fn sha(data: &[u8]) -> String {
@@ -56,11 +55,12 @@ fn predict(
     pipeline: &N4mRolePipeline,
     x_eval: &[f64],
     eval_rows: usize,
+    target_cols: usize,
     names: &[&str],
 ) -> Result<Vec<f64>, String> {
     match pipeline.predict(x_eval, eval_rows, Some(names))? {
         RolePredictions::Values { data, rows, cols }
-            if rows == eval_rows && cols == 1 && data.iter().all(|v| v.is_finite()) =>
+            if rows == eval_rows && cols == target_cols && data.iter().all(|v| v.is_finite()) =>
         {
             Ok(data)
         }
@@ -103,10 +103,23 @@ fn main() -> Result<(), String> {
         serde_json::from_slice(member("recipe.json")?).map_err(|e| e.to_string())?;
     let source_run: Value =
         serde_json::from_slice(member("run.json")?).map_err(|e| e.to_string())?;
-    if source_run["method"] != METHOD
-        || source_run["role"] != "binding"
+    let method = source_run["method"].as_str().ok_or("missing method id")?;
+    let operator = match method {
+        "models.pls.pls_regression" => "n4m.roles.PLSRegression",
+        "models.pls.pcr" => "n4m.roles.PCR",
+        _ => return Err("unsupported regression profile".into()),
+    };
+    let build = source_run["runtime"]["build_profile"]
+        .as_str()
+        .ok_or("missing build profile")?;
+    let role = if build == "dev-release" {
+        "binding"
+    } else {
+        "variant"
+    };
+    if source_run["role"] != role
         || source_run["mode"] != "in-n4a"
-        || source_recipe["pipeline"][1]["operator"] != "n4m.roles.PLSRegression"
+        || source_recipe["pipeline"][1]["operator"] != operator
         || source_recipe["compute_dtype"] != "float64"
     {
         return Err("unsupported source qualification profile".into());
@@ -125,7 +138,6 @@ fn main() -> Result<(), String> {
     let (mut y_fit, targets) = matrix(&fit["y"], fit_ids.len())?;
     let (x_eval, eval_width) = matrix(&eval["x"], eval_ids.len())?;
     if width != eval_width
-        || targets != 1
         || fit["x_dtype"] != "float32"
         || eval["x_dtype"] != "float32"
         || x_fit
@@ -134,7 +146,8 @@ fn main() -> Result<(), String> {
             .any(|&v| f64::from(v as f32) != v)
     {
         return Err(
-            "only the matched float32-storage, float64-estimator PLS profile is supported".into(),
+            "only the matched float32-storage, float64-estimator regression profile is supported"
+                .into(),
         );
     }
     // Preserve the effective numeric targets in the qualified Python SDK profile.
@@ -144,7 +157,7 @@ fn main() -> Result<(), String> {
     let effective = json!({
         "x_train": raw_matrix(&x_fit), "y_train": raw_matrix(&y_fit), "x_eval": raw_matrix(&x_eval),
     });
-    let owner_recipe = json!({"pipeline":[{"class":format!("n4m:{METHOD}"),
+    let owner_recipe = json!({"pipeline":[{"class":format!("n4m:{method}"),
         "params": source_recipe["pipeline"][1]["params"].clone()}]});
     let path = Path::new(&library_path)
         .canonicalize()
@@ -169,27 +182,30 @@ fn main() -> Result<(), String> {
             cols: targets,
         },
     )?;
-    let predicted = predict(&fitted, &x_eval, eval_ids.len(), &names)?;
+    let predicted = predict(&fitted, &x_eval, eval_ids.len(), targets, &names)?;
     let fitted_state = fitted.to_json(false)?;
     let restored = N4mRolePipeline::from_json(&fitted_state)?;
-    if predict(&restored, &x_eval, eval_ids.len(), &names)? != predicted {
+    if predict(&restored, &x_eval, eval_ids.len(), targets, &names)? != predicted {
         return Err("Core restored state changed the ordered prediction".into());
     }
-    let values: Vec<_> = predicted.into_iter().map(|value| [value]).collect();
+    let values: Vec<_> = predicted
+        .chunks_exact(targets)
+        .map(<[f64]>::to_vec)
+        .collect();
     let raw = json!({
-        "id": "rust-core-dynamic",
-        "role": "binding",
+        "id": format!("rust-core-dynamic-{build}"),
+        "role": role,
         "mode": "in-n4a",
         "recipe": { "language":"Rust", "engine":"nirs4all-core-role-pipeline",
             "compute_dtype":"float64",
-            "pipeline":[{"id":"learner","operator":format!("n4m:{METHOD}"),"params":owner_recipe["pipeline"][0]["params"]}] },
+            "pipeline":[{"id":"learner","operator":format!("n4m:{method}"),"params":owner_recipe["pipeline"][0]["params"]}] },
         "runtime": {
             "execution_api": "nirs4all::N4mRolePipeline::fit_recipe/predict",
             "core_archive_api": "nirs4all::n4a::open_n4a_bytes",
             "core_version": "0.5.0", "core_revision": CORE_REVISION,
             "methods_crate_version":"0.4.2",
             "methods_runtime_abi": n4m::runtime_abi_version().map_err(|e| e.to_string())?,
-            "library_revision":revision, "native_library_sha256":library_sha,
+            "library_revision":revision, "native_library_sha256":library_sha, "build_profile":build,
             "native_version":read_native_string(&library,b"n4m_get_version_string")?,
             "build_info":read_native_string(&library,b"n4m_get_build_info")?,
             "input_archive_sha256":sha(&archive), "dataset_sha256":sha(dataset_raw),

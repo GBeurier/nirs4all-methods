@@ -12,7 +12,7 @@ from benchmarks.cross_binding.pipeline_qualification import collect, read_archiv
 from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, encode_array
 from benchmarks.cross_binding.run_sdk_prediction_variants import compare
 
-METHOD = "models.pls.pls_regression"
+METHODS = {"models.pls.pls_regression", "models.pls.pcr"}
 
 
 def sha(data):
@@ -33,21 +33,24 @@ def main():
     rust = json.loads(args.rust_output.read_bytes())
     identity = rust["runtime"]
     recorded = source["run"]["runtime"]
+    method = source["run"]["method"]
+    scenario = f"{source['run']['scenario']}-rust-core"
+    build = recorded["build_profile"]
+    expected_role = "binding" if build == "dev-release" else "variant"
     if (
-        source["run"]["method"] != METHOD
+        method not in METHODS
         or source["run"]["mode"] != "in-n4a"
-        or source["run"]["role"] != "binding"
+        or source["run"]["role"] != expected_role
         or recorded["engine_receipt"]["engine"] != "legacy"
-        or recorded["build_profile"] != "dev-release"
+        or rust["role"] != expected_role
     ):
-        raise ValueError(
-            "Expected the measured portable Python SDK PLS comparison operand"
-        )
+        raise ValueError("Expected the measured Python SDK regression build operand")
     expected = {
         "input_archive_sha256": source["sha256"],
         "dataset_sha256": source["datasetSha256"],
         "native_library_sha256": sha(args.native_library.read_bytes()),
         "library_revision": recorded["library_revision"],
+        "build_profile": build,
     }
     for key, value in expected.items():
         if identity[key] != value:
@@ -80,16 +83,15 @@ def main():
     identity["compare_scope"] = "full calibration fit and ordered held-out prediction"
     check = {
         **compare(
-            rust, source["result"], BINDING_TOLERANCE, rust["id"], "python-dev-release"
+            rust, source["result"], BINDING_TOLERANCE, rust["id"], f"python-{build}"
         ),
         "right_archive_sha256": source["sha256"],
         "dataset_sha256": source["datasetSha256"],
         "scope": identity["compare_scope"],
     }
-    scenario = f"{source['run']['scenario']}-rust-core"
     collect(
         {
-            "method_id": METHOD,
+            "method_id": method,
             "cases": [
                 {"id": scenario, "inputs": data, "runs": [rust], "comparisons": [check]}
             ],

@@ -52,7 +52,7 @@ for (const { id, role, recipe } of recipes) {
     });
   }
   const effective = recipe.inputProfile === "matched-float32-storage-v1" ? {
-    x_train: hashBinary64(fit.x.flat()), y_train: hashBinary64(fit.y), x_eval: hashBinary64(evaluate.x.flat()),
+    x_train: hashBinary64(fit.x.flat()), y_train: hashBinary64(fit.y.flat()), x_eval: hashBinary64(evaluate.x.flat()),
   } : undefined;
   runs.push({
     id, role, mode: "in-n4a", recipe, runtime: { sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fit", ...runtime,

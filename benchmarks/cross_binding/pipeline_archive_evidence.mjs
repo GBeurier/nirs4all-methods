@@ -49,7 +49,9 @@ export function predictionValues(ids, evidence) {
   "Stored prediction identities do not match the held-out input.");
   return ids.map(id => {
     const value = byId.get(id);
-    requireEvidence(Number.isFinite(value), `Missing or invalid prediction for ${id}.`);
+    requireEvidence(Number.isFinite(value) || (
+      Array.isArray(value) && value.length > 0 && value.every(Number.isFinite)
+    ), `Missing or invalid prediction for ${id}.`);
     return value;
   });
 }
@@ -57,9 +59,15 @@ export function predictionValues(ids, evidence) {
 export function compare(ids, values, evidence, tolerance) {
   const expected = predictionValues(ids, evidence);
   let maxAbsoluteDifference = 0;
+  requireEvidence(values.length === expected.length, "Observed prediction row count differs.");
   expected.forEach((value, index) => {
-    requireEvidence(Number.isFinite(values[index]), `Missing or invalid prediction for ${ids[index]}.`);
-    maxAbsoluteDifference = Math.max(maxAbsoluteDifference, Math.abs(values[index] - value));
+    const expectedRow = Array.isArray(value) ? value : [value];
+    const observedRow = Array.isArray(values[index]) ? values[index] : [values[index]];
+    requireEvidence(observedRow.length === expectedRow.length && observedRow.every(Number.isFinite),
+      `Missing or inconsistent prediction columns for ${ids[index]}.`);
+    expectedRow.forEach((target, column) => {
+      maxAbsoluteDifference = Math.max(maxAbsoluteDifference, Math.abs(observedRow[column] - target));
+    });
   });
   return { maxAbsoluteDifference, passed: maxAbsoluteDifference <= tolerance };
 }
