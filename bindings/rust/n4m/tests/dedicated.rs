@@ -1,15 +1,15 @@
-#[path = "dedicated/hdbscan.rs"]
-mod hdbscan;
 #[path = "dedicated/fanova.rs"]
 mod fanova_witness;
+#[path = "dedicated/hdbscan.rs"]
+mod hdbscan;
 #[path = "dedicated/mixed_effects.rs"]
 mod mixed_effects_witness;
+#[path = "dedicated/model_shap.rs"]
+mod model_shap_witness;
 #[path = "dedicated/preflight.rs"]
 mod preflight_witness;
 #[path = "dedicated/tree_shap.rs"]
 mod tree_shap_witness;
-#[path = "dedicated/model_shap.rs"]
-mod model_shap_witness;
 #[path = "dedicated/variance_components.rs"]
 mod variance_components;
 
@@ -701,10 +701,17 @@ fn energy_distance() {
     .unwrap();
     assert!(result.energy_bounds.data.iter().all(|value| *value >= 0.0));
     assert!(result.statistic_bound >= 0.0);
-    assert_eq!(result.conservative_p_value, case["p_value"].as_f64().unwrap());
-    for (count, expect) in [result.exceedances, result.permutations_executed, result.undecidable]
-        .into_iter()
-        .zip(case["counts"].as_array().unwrap())
+    assert_eq!(
+        result.conservative_p_value,
+        case["p_value"].as_f64().unwrap()
+    );
+    for (count, expect) in [
+        result.exceedances,
+        result.permutations_executed,
+        result.undecidable,
+    ]
+    .into_iter()
+    .zip(case["counts"].as_array().unwrap())
     {
         assert_eq!(count, expect.as_i64().unwrap());
     }
@@ -770,7 +777,15 @@ fn linear_shap() {
         .map(|code| code.as_i64().unwrap())
         .collect::<Vec<_>>();
     let ctx = n4m::Context::new().unwrap();
-    let actual = linear_shap(&ctx, x, coef, &reference, Some(&intercept), Some((&groups, 2))).unwrap();
+    let actual = linear_shap(
+        &ctx,
+        x,
+        coef,
+        &reference,
+        Some(&intercept),
+        Some((&groups, 2)),
+    )
+    .unwrap();
     assert_eq!(actual.n_groups, 2);
     assert_eq!((actual.expected.rows, actual.expected.cols), (2, 2));
     assert_eq!((actual.predictions.rows, actual.predictions.cols), (2, 2));
@@ -798,10 +813,20 @@ fn pca_monitor() {
     let fixture = diagnostic_fixture();
     let pca = &fixture["pca_monitor"];
     let vector = |key: &str| {
-        pca[key].as_array().unwrap().iter().map(|value| value.as_f64().unwrap()).collect::<Vec<_>>()
+        pca[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_f64().unwrap())
+            .collect::<Vec<_>>()
     };
     let column = |key: &str| {
-        pca[key].as_array().unwrap().iter().map(|row| row[0].as_f64().unwrap()).collect::<Vec<_>>()
+        pca[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row[0].as_f64().unwrap())
+            .collect::<Vec<_>>()
     };
     let reference = column("reference");
     let monitored = column("monitored");
@@ -812,7 +837,10 @@ fn pca_monitor() {
     let folds = pca["folds"].as_i64().unwrap().try_into().unwrap();
     let alpha = pca["alpha"].as_f64().unwrap();
     let result = pca_monitor(&ctx, reference, monitored, k, folds, alpha).unwrap();
-    assert_eq!(i64::from(result.effective_components), pca["effective_components"].as_i64().unwrap());
+    assert_eq!(
+        i64::from(result.effective_components),
+        pca["effective_components"].as_i64().unwrap()
+    );
     for (values, key) in [
         (result.above_counts, "above_counts"),
         (result.undetermined_counts, "undetermined_counts"),
@@ -822,9 +850,18 @@ fn pca_monitor() {
         }
     }
     let summary = vec![
-        result.t2_limit, result.q_limit, result.reference_variance, result.monitored_variance,
-        result.centroid_distance, result.centroid_in_subspace, result.centroid_residual, result.centroid_t2,
-        result.retained_fraction, result.tolerance, result.condition_number, result.q_tolerance_scale,
+        result.t2_limit,
+        result.q_limit,
+        result.reference_variance,
+        result.monitored_variance,
+        result.centroid_distance,
+        result.centroid_in_subspace,
+        result.centroid_residual,
+        result.centroid_t2,
+        result.retained_fraction,
+        result.tolerance,
+        result.condition_number,
+        result.q_tolerance_scale,
         result.eigenvalue_resolution,
     ];
     let mut max_error: f64 = 0.0;
@@ -856,14 +893,36 @@ fn permdisp() {
     let fixture = diagnostic_fixture();
     let case = &fixture["permdisp"];
     let vector = |key: &str| {
-        case[key].as_array().unwrap().iter().map(|value| value.as_f64().unwrap()).collect::<Vec<_>>()
+        case[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_f64().unwrap())
+            .collect::<Vec<_>>()
     };
-    let x = case["x"].as_array().unwrap().iter().map(|row| row[0].as_f64().unwrap()).collect::<Vec<_>>();
-    let groups = case["groups"].as_array().unwrap().iter().map(|code| code.as_i64().unwrap()).collect::<Vec<_>>();
+    let x = case["x"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row[0].as_f64().unwrap())
+        .collect::<Vec<_>>();
+    let groups = case["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|code| code.as_i64().unwrap())
+        .collect::<Vec<_>>();
     let ctx = n4m::Context::new().unwrap();
     let draws = case["draws"].as_i64().unwrap().try_into().unwrap();
     let seed = case["seed"].as_str().unwrap().parse().unwrap();
-    let result = permdisp(&ctx, MatrixRef::row_major(&x, x.len(), 1).unwrap(), &groups, draws, seed).unwrap();
+    let result = permdisp(
+        &ctx,
+        MatrixRef::row_major(&x, x.len(), 1).unwrap(),
+        &groups,
+        draws,
+        seed,
+    )
+    .unwrap();
     assert_eq!(result.df_between, case["df"][0].as_i64().unwrap());
     assert_eq!(result.df_within, case["df"][1].as_i64().unwrap());
     assert_eq!(result.exceedances, case["exceedances"].as_i64().unwrap());
@@ -876,7 +935,8 @@ fn permdisp() {
     actual.extend([result.f, result.log10_permutation_bound, result.p_value]);
     let mut expected = vector("distances");
     expected.extend(vector("means"));
-    expected.extend(["f", "log10_permutation_bound", "p_value"].map(|key| case[key].as_f64().unwrap()));
+    expected
+        .extend(["f", "log10_permutation_bound", "p_value"].map(|key| case[key].as_f64().unwrap()));
     assert_eq!(actual.len(), expected.len());
     let mut max_error: f64 = 0.0;
     for (value, wanted) in actual.iter().zip(expected) {
@@ -899,28 +959,55 @@ fn permanova() {
     let fixture = diagnostic_fixture();
     let case = &fixture["permanova"];
     let labels = |key: &str| {
-        case[key].as_array().unwrap().iter().map(|value| value.as_i64().unwrap()).collect::<Vec<_>>()
+        case[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_i64().unwrap())
+            .collect::<Vec<_>>()
     };
-    let x = case["x"].as_array().unwrap().iter().map(|row| row[0].as_f64().unwrap()).collect::<Vec<_>>();
+    let x = case["x"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row[0].as_f64().unwrap())
+        .collect::<Vec<_>>();
     let groups = labels("groups");
     let strata = labels("strata");
-    let conditions = case["conditions"].as_array().unwrap().iter()
+    let conditions = case["conditions"]
+        .as_array()
+        .unwrap()
+        .iter()
         .flat_map(|row| row.as_array().unwrap().iter())
-        .map(|code| code.as_i64().unwrap()).collect::<Vec<_>>();
+        .map(|code| code.as_i64().unwrap())
+        .collect::<Vec<_>>();
     let x = MatrixRef::row_major(&x, x.len(), 1).unwrap();
     let ctx = n4m::Context::new().unwrap();
     let draws = case["draws"].as_i64().unwrap().try_into().unwrap();
     let seed = case["seed"].as_str().unwrap().parse().unwrap();
     let cases = [
-        ("stratified", PermanovaAdjustment::Strata(&strata), (Some(2), Some(2), None)),
-        ("freedman_lane", PermanovaAdjustment::Conditions { codes: &conditions, factors: 2 },
-         (None, None, Some(2))),
+        (
+            "stratified",
+            PermanovaAdjustment::Strata(&strata),
+            (Some(2), Some(2), None),
+        ),
+        (
+            "freedman_lane",
+            PermanovaAdjustment::Conditions {
+                codes: &conditions,
+                factors: 2,
+            },
+            (None, None, Some(2)),
+        ),
     ];
     let mut max_error: f64 = 0.0;
     for (name, adjustment, design) in cases {
         let result = permanova(&ctx, x, &groups, adjustment, draws, seed).unwrap();
         let wanted = &case[name];
-        assert_eq!((result.n_strata, result.n_term_levels, result.reduced_rank), design);
+        assert_eq!(
+            (result.n_strata, result.n_term_levels, result.reduced_rank),
+            design
+        );
         assert_eq!(result.df_term, case["df"][0].as_i64().unwrap());
         assert_eq!(result.df_residual, case["df"][1].as_i64().unwrap());
         assert_eq!(result.exceedances, wanted["exceedances"].as_i64().unwrap());
@@ -928,19 +1015,41 @@ fn permanova() {
         assert_eq!(result.ss_exponent, 0);
         assert_eq!(result.numerically_unresolved, Some(false));
         assert!(result.resolution_ratio >= 0.0);
-        let values = [result.ss_total, result.ss_covariates, result.ss_term, result.ss_residual,
-                      result.r_squared, result.partial_r_squared, result.pseudo_f,
-                      result.log10_permutation_bound, result.p_value];
-        let expected = case["summary"].as_array().unwrap().iter()
-            .chain([&wanted["log10_bound"], &wanted["p_value"]]).map(|value| value.as_f64().unwrap());
+        let values = [
+            result.ss_total,
+            result.ss_covariates,
+            result.ss_term,
+            result.ss_residual,
+            result.r_squared,
+            result.partial_r_squared,
+            result.pseudo_f,
+            result.log10_permutation_bound,
+            result.p_value,
+        ];
+        let expected = case["summary"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain([&wanted["log10_bound"], &wanted["p_value"]])
+            .map(|value| value.as_f64().unwrap());
         for (value, wanted) in values.iter().zip(expected) {
             let error = (value - wanted).abs();
             assert!(error <= 1e-14);
             max_error = max_error.max(error);
         }
     }
-    assert!(permanova(&ctx, x, &groups,
-        PermanovaAdjustment::Conditions { codes: &strata, factors: 2 }, 0, 0).is_err());
+    assert!(permanova(
+        &ctx,
+        x,
+        &groups,
+        PermanovaAdjustment::Conditions {
+            codes: &strata,
+            factors: 2
+        },
+        0,
+        0
+    )
+    .is_err());
     println!("N4M_DIAGNOSTIC_DELTA diagnostics.permanova {max_error:.17e}");
 }
 #[test]

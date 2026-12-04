@@ -502,7 +502,9 @@ pub fn energy_distance(
     let n = n_groups as usize;
     let cells = i64::from(n_groups).pow(2);
     if cells > 10_000_000 {
-        return Err(invalid("energy distance supports at most ten million group pairs"));
+        return Err(invalid(
+            "energy distance supports at most ten million group pairs",
+        ));
     }
     let new_matrix = || Matrix {
         rows: n,
@@ -584,7 +586,9 @@ pub fn pca_monitor(
     alpha: f64,
 ) -> Result<PcaMonitor, Error> {
     if max_components < 1 || max_components as usize > reference.cols() {
-        return Err(invalid("expected a positive component count within the reference width"));
+        return Err(invalid(
+            "expected a positive component count within the reference width",
+        ));
     }
     let mut eigenvalues = vec![0.0; max_components as usize];
     let mut reference_t2 = vec![0.0; reference.rows()];
@@ -597,10 +601,20 @@ pub fn pca_monitor(
     check(
         unsafe {
             n4m_stats_pca_monitor(
-                ctx.ptr(), &reference.raw(), &monitored.raw(), max_components, n_folds, alpha,
-                eigenvalues.as_mut_ptr(), reference_t2.as_mut_ptr(), reference_q.as_mut_ptr(),
-                monitored_t2.as_mut_ptr(), monitored_q.as_mut_ptr(), &mut effective_components,
-                counts.as_mut_ptr(), summary.as_mut_ptr(),
+                ctx.ptr(),
+                &reference.raw(),
+                &monitored.raw(),
+                max_components,
+                n_folds,
+                alpha,
+                eigenvalues.as_mut_ptr(),
+                reference_t2.as_mut_ptr(),
+                reference_q.as_mut_ptr(),
+                monitored_t2.as_mut_ptr(),
+                monitored_q.as_mut_ptr(),
+                &mut effective_components,
+                counts.as_mut_ptr(),
+                summary.as_mut_ptr(),
             )
         },
         Some(ctx.ptr()),
@@ -656,7 +670,9 @@ pub fn permdisp(
     seed: u64,
 ) -> Result<Permdisp, Error> {
     if groups.len() != x.rows() || x.rows() < 2 {
-        return Err(invalid("expected at least two rows and one group code per row"));
+        return Err(invalid(
+            "expected at least two rows and one group code per row",
+        ));
     }
     let mut distances = vec![0.0; x.rows()];
     let mut group_mean_distances = vec![0.0; x.rows()];
@@ -666,8 +682,15 @@ pub fn permdisp(
     check(
         unsafe {
             n4m_stats_permdisp(
-                ctx.ptr(), &x.raw(), groups.as_ptr(), permutations, seed, distances.as_mut_ptr(),
-                group_mean_distances.as_mut_ptr(), summary.as_mut_ptr(), counts.as_mut_ptr(),
+                ctx.ptr(),
+                &x.raw(),
+                groups.as_ptr(),
+                permutations,
+                seed,
+                distances.as_mut_ptr(),
+                group_mean_distances.as_mut_ptr(),
+                summary.as_mut_ptr(),
+                counts.as_mut_ptr(),
                 &mut distance_exponent,
             )
         },
@@ -696,7 +719,10 @@ pub enum PermanovaAdjustment<'a> {
     Unrestricted,
     Strata(&'a [i64]),
     /// Row-major observation-by-factor codes for the Freedman–Lane reduced model.
-    Conditions { codes: &'a [i64], factors: i32 },
+    Conditions {
+        codes: &'a [i64],
+        factors: i32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -733,7 +759,9 @@ pub fn permanova(
     seed: u64,
 ) -> Result<Permanova, Error> {
     if groups.len() != x.rows() || x.rows() < 2 {
-        return Err(invalid("expected at least two rows and one term code per row"));
+        return Err(invalid(
+            "expected at least two rows and one term code per row",
+        ));
     }
     let raw = x.raw();
     let mut summary = [0.0; 15];
@@ -744,11 +772,23 @@ pub fn permanova(
             if factors < 0 || x.rows().checked_mul(factors as usize) != Some(codes.len()) {
                 return Err(invalid("expected one condition code per row and factor"));
             }
-            let conditions = if codes.is_empty() { ptr::null() } else { codes.as_ptr() };
+            let conditions = if codes.is_empty() {
+                ptr::null()
+            } else {
+                codes.as_ptr()
+            };
             let status = unsafe {
                 n4m_stats_permanova_freedman_lane(
-                    ctx.ptr(), &raw, groups.as_ptr(), conditions, factors, permutations, seed,
-                    summary.as_mut_ptr(), counts.as_mut_ptr(), &mut ss_exponent,
+                    ctx.ptr(),
+                    &raw,
+                    groups.as_ptr(),
+                    conditions,
+                    factors,
+                    permutations,
+                    seed,
+                    summary.as_mut_ptr(),
+                    counts.as_mut_ptr(),
+                    &mut ss_exponent,
                 )
             };
             (status, (None, None, Some(summary[9] as i64)), 10)
@@ -763,11 +803,22 @@ pub fn permanova(
             };
             let status = unsafe {
                 n4m_stats_permanova(
-                    ctx.ptr(), &raw, groups.as_ptr(), strata, permutations, seed,
-                    summary.as_mut_ptr(), counts.as_mut_ptr(), &mut ss_exponent,
+                    ctx.ptr(),
+                    &raw,
+                    groups.as_ptr(),
+                    strata,
+                    permutations,
+                    seed,
+                    summary.as_mut_ptr(),
+                    counts.as_mut_ptr(),
+                    &mut ss_exponent,
                 )
             };
-            (status, (Some(summary[10] as i64), Some(summary[9] as i64), None), 11)
+            (
+                status,
+                (Some(summary[10] as i64), Some(summary[9] as i64), None),
+                11,
+            )
         }
     };
     check(status, Some(ctx.ptr()))?;
@@ -824,15 +875,13 @@ pub struct VarianceComponentIntervals {
     pub valid_replicates: Vec<i64>,
 }
 
-fn variance_inputs(
-    x: MatrixRef<'_>,
-    groups: &[i64],
-    mask: Option<&[u8]>,
-) -> Result<(), Error> {
+fn variance_inputs(x: MatrixRef<'_>, groups: &[i64], mask: Option<&[u8]>) -> Result<(), Error> {
     if groups.len() != x.rows()
         || mask.is_some_and(|mask| x.rows().checked_mul(x.cols()) != Some(mask.len()))
     {
-        return Err(invalid("expected a group code per row and a row-major validity mask matching X"));
+        return Err(invalid(
+            "expected a group code per row and a row-major validity mask matching X",
+        ));
     }
     Ok(())
 }
@@ -851,14 +900,20 @@ pub fn variance_components(
     check(
         unsafe {
             n4m_stats_variance_components_reml(
-                ctx.ptr(), &raw, groups.as_ptr(),
+                ctx.ptr(),
+                &raw,
+                groups.as_ptr(),
                 mask.map_or(ptr::null(), |mask| mask.as_ptr()),
-                estimates.as_mut_ptr().cast(), band_status.as_mut_ptr(),
+                estimates.as_mut_ptr().cast(),
+                band_status.as_mut_ptr(),
             )
         },
         Some(ctx.ptr()),
     )?;
-    Ok(VarianceComponents { estimates, band_status })
+    Ok(VarianceComponents {
+        estimates,
+        band_status,
+    })
 }
 
 /// Compute exact and optional cluster-bootstrap intervals per feature.
@@ -870,7 +925,10 @@ pub fn variance_component_intervals(
     options: VarianceIntervalOptions<'_>,
 ) -> Result<VarianceComponentIntervals, Error> {
     variance_inputs(x, groups, mask)?;
-    if options.clusters.is_some_and(|clusters| clusters.len() != x.rows()) {
+    if options
+        .clusters
+        .is_some_and(|clusters| clusters.len() != x.rows())
+    {
         return Err(invalid("expected a cluster code per row"));
     }
     let raw = x.raw();
@@ -879,14 +937,24 @@ pub fn variance_component_intervals(
     check(
         unsafe {
             n4m_stats_variance_components_intervals(
-                ctx.ptr(), &raw, groups.as_ptr(),
-                options.clusters.map_or(ptr::null(), |clusters| clusters.as_ptr()),
+                ctx.ptr(),
+                &raw,
+                groups.as_ptr(),
+                options
+                    .clusters
+                    .map_or(ptr::null(), |clusters| clusters.as_ptr()),
                 mask.map_or(ptr::null(), |mask| mask.as_ptr()),
-                options.confidence, options.bootstrap_draws, options.seed,
-                bounds.as_mut_ptr().cast(), valid_replicates.as_mut_ptr(),
+                options.confidence,
+                options.bootstrap_draws,
+                options.seed,
+                bounds.as_mut_ptr().cast(),
+                valid_replicates.as_mut_ptr(),
             )
         },
         Some(ctx.ptr()),
     )?;
-    Ok(VarianceComponentIntervals { bounds, valid_replicates })
+    Ok(VarianceComponentIntervals {
+        bounds,
+        valid_replicates,
+    })
 }

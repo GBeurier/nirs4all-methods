@@ -368,12 +368,49 @@ extern "C" {
         n_predictions: i64,
     ) -> i32;
     fn n4m_explain_options_init_v1(options: *mut ExplainOptionsRaw) -> i32;
-    fn n4m_explain_session_create_v1(ctx: *mut ContextRaw, x: *const MatrixView, background: *const MatrixView, groups: *const i64, n_groups: i64, options: *const ExplainOptionsRaw, out: *mut *mut ExplainSessionRaw) -> i32;
+    fn n4m_explain_session_create_v1(
+        ctx: *mut ContextRaw,
+        x: *const MatrixView,
+        background: *const MatrixView,
+        groups: *const i64,
+        n_groups: i64,
+        options: *const ExplainOptionsRaw,
+        out: *mut *mut ExplainSessionRaw,
+    ) -> i32;
     fn n4m_explain_session_destroy(session: *mut ExplainSessionRaw);
-    fn n4m_explain_session_info_v1(session: *const ExplainSessionRaw, rows: *mut i64, features: *mut i64, groups: *mut i64, outputs: *mut i64, evaluations: *mut i64) -> i32;
-    fn n4m_explain_session_next_batch_v1(ctx: *mut ContextRaw, session: *mut ExplainSessionRaw, buffer: *mut f64, capacity: i64, rows: *mut i64) -> i32;
-    fn n4m_explain_session_submit_v1(ctx: *mut ContextRaw, session: *mut ExplainSessionRaw, predictions: *const f64, rows: i64) -> i32;
-    fn n4m_explain_session_result_v1(ctx: *mut ContextRaw, session: *const ExplainSessionRaw, attributions: *mut f64, n_attributions: i64, expected: *mut f64, n_expected: i64, predictions: *mut f64, n_predictions: i64, std_error: *mut f64, n_std_error: i64) -> i32;
+    fn n4m_explain_session_info_v1(
+        session: *const ExplainSessionRaw,
+        rows: *mut i64,
+        features: *mut i64,
+        groups: *mut i64,
+        outputs: *mut i64,
+        evaluations: *mut i64,
+    ) -> i32;
+    fn n4m_explain_session_next_batch_v1(
+        ctx: *mut ContextRaw,
+        session: *mut ExplainSessionRaw,
+        buffer: *mut f64,
+        capacity: i64,
+        rows: *mut i64,
+    ) -> i32;
+    fn n4m_explain_session_submit_v1(
+        ctx: *mut ContextRaw,
+        session: *mut ExplainSessionRaw,
+        predictions: *const f64,
+        rows: i64,
+    ) -> i32;
+    fn n4m_explain_session_result_v1(
+        ctx: *mut ContextRaw,
+        session: *const ExplainSessionRaw,
+        attributions: *mut f64,
+        n_attributions: i64,
+        expected: *mut f64,
+        n_expected: i64,
+        predictions: *mut f64,
+        n_predictions: i64,
+        std_error: *mut f64,
+        n_std_error: i64,
+    ) -> i32;
     fn n4m_explain_linear_v1(
         ctx: *mut ContextRaw,
         input: *const MatrixView,
@@ -555,9 +592,7 @@ extern "C" {
         cols: *mut i64,
         assigned: *mut i64,
     ) -> i32;
-    fn n4m_fanova_options_init_v1(
-        options: *mut component_analysis::FanovaOptions,
-    ) -> i32;
+    fn n4m_fanova_options_init_v1(options: *mut component_analysis::FanovaOptions) -> i32;
     fn n4m_fanova_backend_available_v1() -> i32;
     fn n4m_fanova_fit_v1(
         x: *const MatrixView,
@@ -1524,9 +1559,9 @@ c_enum!(TrialStatus { Running=0, Completed=1, Pruned=2, Failed=3, Cancelled=4 })
 pub mod component_analysis;
 pub mod decomposition;
 pub mod diagnostics;
-pub mod preflight;
 pub mod explain;
 pub mod filters;
+pub mod preflight;
 use filters::{CompositeRaw, FilterStats, LeverageRaw, QualityRaw};
 pub mod multimodal;
 pub mod ranking;
