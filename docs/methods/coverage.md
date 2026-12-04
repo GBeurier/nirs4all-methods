@@ -2,14 +2,15 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **256**
-- Curated scientific records: **262**
-- Resolved documentation pages: **256**
+- Catalog entries: **257**
+- Curated scientific records: **263**
+- Resolved documentation pages: **257**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
 | `aom_pop.aom_chain_fixed_fit` | [aom_pop_aom_chain_fixed_fit](aom_pop_aom_chain_fixed_fit.md) | curated |
 | `aom_pop.aom_chain_ridge_pls` | [aom_chain_ridge_pls](aom_chain_ridge_pls.md) | curated |
+| `aom_pop.aom_chain_scores` | [aom_pop_aom_chain_scores](aom_pop_aom_chain_scores.md) | curated |
 | `aom_pop.aom_chain_screen_refit` | [aom_pop_aom_chain_screen_refit](aom_pop_aom_chain_screen_refit.md) | curated |
 | `aom_pop.aom_chain_sweep` | [aom_chain_sweep_run](aom_chain_sweep_run.md) | curated |
 | `aom_pop.aom_pls` | [aom_pls](aom_pls.md) | curated |

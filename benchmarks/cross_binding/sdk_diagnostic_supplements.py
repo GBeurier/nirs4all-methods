@@ -41,7 +41,11 @@ SWEEP_COUNTERS = {
     "n_pls_moment_cuda_many_batched_batches",
     "n_pls_moment_cuda_many_batched_jobs",
 }
+AOM_SCORES = "aom_pop.aom_chain_scores"
 INTEGER_FIELDS = {
+    "candidate_indices",
+    "fitted_elements",
+    "score_only",
     "finite_counts",
     "labels",
     "signal_type",
@@ -95,6 +99,30 @@ def profile(
 
 
 def cases():
+    for label, (rows, columns) in (
+        ("tall-exact-ridge", (15, 5)),
+        ("wide-exact-ridge", (12, 18)),
+    ):
+        rng = np.random.default_rng(625 + columns)
+        x = rng.integers(-15, 16, size=(rows, columns)).astype(np.float64) / 8.0
+        y = 0.75 * x[:, 1] + 0.375 * x[:, 2] + rng.integers(-4, 5, size=rows) / 16.0
+        yield profile(
+            AOM_SCORES,
+            label,
+            {"X": x, "Y": y, "fold_ids": np.arange(rows, dtype=np.int64) % 3},
+            {
+                "chain_offsets": [0, 1, 2],
+                "op_kinds": [0, 15],
+                "param_offsets": [0, 0, 1],
+                "chain_params": [1.0],
+                "ridge_lambdas": [0.125, 1.0],
+                "scale_x": False,
+                "scale_y": False,
+                "cv": 3,
+            },
+            "NumPy fold-local centered Ridge and explicit finite difference",
+            atol=1e-10,
+        )
     fixture = json.loads(
         (REPO / "parity/fixtures/diagnostic_statistics_v1.json").read_bytes()
     )["normalize_loss"]
@@ -565,6 +593,51 @@ def hdbscan_checks(left: dict, right: dict) -> list[dict]:
     ]
 
 
+def score_aom_candidates(data: dict, params: dict, reference: bool) -> dict:
+    from n4m.roles import AomChainScores
+
+    x, y, folds = (data[key] for key in ("X", "Y", "fold_ids"))
+    fit_fields = ("input_coefficients", "predictions", "oof_predictions")
+    if not reference:
+        result = AomChainScores(**params).run(x, y, fold_ids=folds)
+        score_rows = result["candidate_scores"]
+        return {
+            "candidate_indices": score_rows[:, :3],
+            "ridge_lambdas": score_rows[:, 3],
+            "cv_rmse": score_rows[:, 4],
+            "score_only": result["score_only"],
+            "fitted_elements": sum(result[key].size for key in fit_fields),
+        }
+    lambdas = params["ridge_lambdas"]
+    padded = np.pad(x, ((0, 0), (1, 1)))
+    views = (x, (padded[:, 2:] - padded[:, :-2]) / 2.0)
+    candidate_indices, strengths, losses = [], [], []
+    for chain, values in enumerate(views):
+        for strength in lambdas:
+            residuals = np.empty_like(y)
+            for fold in range(params["cv"]):
+                train = folds != fold
+                x_mean, y_mean = values[train].mean(axis=0), y[train].mean()
+                centered = values[train] - x_mean
+                coefficients = np.linalg.solve(
+                    centered.T @ centered + strength * np.eye(x.shape[1]),
+                    centered.T @ (y[train] - y_mean),
+                )
+                residuals[~train] = y[~train] - (
+                    (values[~train] - x_mean) @ coefficients + y_mean
+                )
+            candidate_indices.append([len(losses), chain, 0])
+            strengths.append(strength)
+            losses.append(np.sqrt(np.mean(np.square(residuals))))
+    return {
+        "candidate_indices": candidate_indices,
+        "ridge_lambdas": strengths,
+        "cv_rmse": losses,
+        "score_only": 1,
+        "fitted_elements": 0,
+    }
+
+
 def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
     from n4m import roles
     from n4m._errors import N4MError
@@ -578,6 +651,8 @@ def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
     x = data["X"]
     if profile.method == SWEEP:
         return sweep_outputs(profile, data, reference)
+    if profile.method == AOM_SCORES:
+        return score_aom_candidates(data, params, reference)
     if profile.method == COX:
         return cox_outputs(profile, data, reference)
     if profile.method == SHAP:

@@ -12,6 +12,12 @@
     "name": "aom chain ridge pls"
   },
   {
+    "id": "aom_pop.aom_chain_scores",
+    "family": "aom_pop",
+    "page": "aom_pop_aom_chain_scores",
+    "name": "aom chain scores"
+  },
+  {
     "id": "aom_pop.aom_chain_screen_refit",
     "family": "aom_pop",
     "page": "aom_pop_aom_chain_screen_refit",

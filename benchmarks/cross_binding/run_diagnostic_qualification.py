@@ -64,6 +64,7 @@ ROLES = {
     "tree_shap": {"fit": ("train_X", "train_Y"), "evaluate": ("X", None)},
     "fanova": {"fit": ("X", "Y"), "evaluate": ("validation_X", "validation_Y")},
     "mixed": {"fit": ("X", "Y")},
+    supplements.AOM_SCORES: {"fit": ("X", "Y")},
     supplements.COX: {"fit": ("X", "Y"), "evaluate": ("evaluate_X", None)},
     supplements.SWEEP: {"fit": ("X", "Y")},
 }

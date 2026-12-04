@@ -69,6 +69,7 @@ CAP_SERIALIZABLE = 1 << 7
 INPUT_DATA = {
     "y": "y_train",
     "groups": "groups",
+    "fold_ids": "fold_ids",
     "axis": "axis",
     "X_target": "x_target",
 }
@@ -143,7 +144,7 @@ def procedure_case(cls, data: dict) -> dict:
     """Default-parameter run of a procedure on the fixture data."""
     method_id = cls._method_id
     need = cls.input_requirements()
-    names = [n for n in ("y", "groups", "axis", "X_target") if need[n] == "required"]
+    names = [name for name in INPUT_DATA if need[name] == "required"]
     x_name = PROCEDURE_X.get(method_id, "x_train")
     X = np.asarray(data[x_name])
     kw = {n: np.asarray(data[INPUT_DATA[n]]) for n in names}
@@ -173,6 +174,7 @@ def qualification_params(cls) -> dict:
         roles.ReflectanceFromReferences: {"white_reference": [1.0] * N_FEATURES},
         roles.SpliceCorrection: {"splices": [AXIS[4], AXIS[8]]},
         roles.FiniteColumnQuantiles: {"probabilities": [0.1, 0.5, 0.9]},
+        roles.AomChainScores: {"cv": 3, "ridge_lambdas": [0.125, 1.0]},
         roles.RaggedSummary: {"offsets": [0, 7, 18, 36]},
     }
     return {**params, **required.get(cls, {})}
@@ -191,6 +193,7 @@ def build_fixture() -> dict:
         "x_train": X,
         "y_train": y,
         "groups": np.arange(X.shape[0]) % 18,
+        "fold_ids": np.arange(X.shape[0]) % 3,
         "axis": AXIS,
         "x_target": X_target,
         # Regression metrics read a prediction column against y.
@@ -258,6 +261,7 @@ def build_fixture() -> dict:
         "x_test": X_test.tolist(),
         "y_test": y_test.tolist(),
         "groups": data["groups"].tolist(),
+        "fold_ids": data["fold_ids"].tolist(),
         "x_predictions": data["x_predictions"].tolist(),
         "cases": cases,
         "procedures": procedures,
@@ -316,6 +320,7 @@ def render_r(doc: dict) -> str:
         f"  axis = {r_vector(doc['axis'])},",
         f"  x_test = {r_matrix(doc['x_test'])},",
         f"  groups = {r_vector(doc['groups'])},",
+        f"  fold_ids = {r_int_vector(doc['fold_ids'])},",
         f"  x_predictions = {r_matrix(doc['x_predictions'])},",
         f"  y_test = {r_vector(doc['y_test'])},",
         "  cases = list(",
@@ -402,6 +407,8 @@ def r_output(value) -> str:
     if isinstance(value, list):
         if value and isinstance(value[0], list):
             return r_matrix(value)
+        if value and isinstance(value[0], str):
+            return "c(" + ", ".join(json.dumps(item) for item in value) + ")"
         return r_vector(value) if value else "numeric(0)"
     return repr(float(value))
 

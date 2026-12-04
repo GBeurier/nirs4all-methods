@@ -110,6 +110,7 @@ testthat::test_that("every manifest estimator has a generated R constructor", {
                               "models.pls.opls",
                               "models.multiblock.mb_pls_standardized_simpls",
                               "utilities.ragged_summary",
+                              "aom_pop.aom_chain_scores",
                               "utilities.finite_column_quantiles",
                               "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
                               "diagnostics.spectral_population_events_qc",
@@ -308,11 +309,19 @@ for (case in fx$procedures) {
       if (!is.null(case$outputs)) {
         args <- list(spec, X, y)
         if ("X_target" %in% case$inputs) args$X_target <- fx$x_target
+        if ("fold_ids" %in% case$inputs) args$fold_ids <- fx$fold_ids
         out <- do.call(n4m_run, args)
         testthat::expect_setequal(names(out), names(case$outputs))
         for (name in names(case$outputs)) {
-          check_numeric(unname(out[[name]]), case$outputs[[name]], 1e-9,
-                        case$method_id, "run", name)
+          expected <- case$outputs[[name]]
+          actual <- unname(out[[name]])
+          if (is.character(expected)) {
+            testthat::expect_identical(actual, expected)
+          } else if (length(expected) == 0L) {
+            testthat::expect_length(actual, 0L)
+          } else {
+            check_numeric(actual, expected, 1e-9, case$method_id, "run", name)
+          }
         }
       }
     })

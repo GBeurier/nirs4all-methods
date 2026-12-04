@@ -103,6 +103,23 @@
         },
         {
           "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_sweep.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/aom_adapters.cpp"
+        }
+      ],
+      "page": "aom_pop_aom_chain_scores"
+    },
+    {
+      "links": [
+        {
+          "kind": "url",
+          "value": "https://arxiv.org/abs/2605.13587"
+        },
+        {
+          "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_campaign.py"
         }
       ],
@@ -4487,7 +4504,7 @@
   "schema": 1,
   "source_digests": {
     "docs/_extras/methods_bibliography.py": "3c21c5f1a08b6d66c3eb3f0dd944fc7d90bdb6401a46d678cc360d5fae10fbc8",
-    "docs/_extras/scientific_aom.py": "e502fded5632431cc2ade9245bf3c6059e72b597c532e5e2dbbbd9d5d0a11ba8",
+    "docs/_extras/scientific_aom.py": "e0c76c04fe49842a1f7266789aec78cbcfa914ce6a05a52f368247da5f04b190",
     "docs/_extras/scientific_augmentation_filter_split.py": "feb29582f452a0b4d985c0f7441012a2f0d1a39116a08286abaee47a2c46ef20",
     "docs/_extras/scientific_legacy.py": "ec19c45069a203f8d86f3ba89b26ef4a113ae91d9e57ea6ea9452ed3afc87f69",
     "docs/_extras/scientific_remaining.py": "2621f829dc94f1341eb418a16a5b809e593e177275c26de56c6c09f8104013c3"

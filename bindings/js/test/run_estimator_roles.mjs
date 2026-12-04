@@ -70,7 +70,7 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "preprocessing.scaling.row_l2_normalize", "preprocessing.scaling.block_rms", "models.neural.multibranch_regressor",
     "preprocessing.signal_conversion.reflectance_from_references", "preprocessing.signal_conversion.from_kubelka_munk", "preprocessing.resampling.axis_unit_conversion",
     "preprocessing.signal_conversion.splice_correction"];
-const newProcedures = ["utilities.finite_column_quantiles", "utilities.ragged_summary",
+const newProcedures = ["aom_pop.aom_chain_scores", "utilities.finite_column_quantiles", "utilities.ragged_summary",
     "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
     "diagnostics.spectral_population_events_qc",
     "diagnostics.spectral_noise_proxy", "diagnostics.local_density", "diagnostics.pca_reference_qc"];
@@ -196,14 +196,17 @@ for (const c of fixture.procedures) checkCase(c, "run", () => {
         }
     }
     if (c.outputs) {
-        const inputs = c.inputs.includes("X_target") ? { XTarget: matrix(fixture.x_target) } : {};
+        const inputs = {
+            ...(c.inputs.includes("X_target") ? { XTarget: matrix(fixture.x_target) } : {}),
+            ...(c.inputs.includes("fold_ids") ? { foldIds: fixture.fold_ids } : {}),
+        };
         const out = proc.run(X, y, inputs);
         assert.deepEqual(Object.keys(out).sort(), Object.keys(c.outputs).sort(), c.method_id);
         for (const [name, expected] of Object.entries(c.outputs)) {
             const got = out[name];
             if (typeof expected === "number") close([got], [expected], 1e-9, `${c.method_id}.${name}`);
-            else if (Array.isArray(expected[0])) close(got.data, expected.flat(), 1e-9, `${c.method_id}.${name}`);
-            else close(got, expected, 1e-9, `${c.method_id}.${name}`);
+            else if (typeof expected[0] === "string") assert.deepEqual(got, expected, `${c.method_id}.${name}`);
+            else close(got.data ?? got, expected.flat(), 1e-9, `${c.method_id}.${name}`);
         }
     }
 });

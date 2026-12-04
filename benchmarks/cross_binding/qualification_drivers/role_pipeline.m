@@ -111,6 +111,9 @@ function operands = compare_procedure(fixture, item)
     if any(strcmp(item.inputs, 'groups'))
         aux.groups = int64(fixture.groups);
     end
+    if any(strcmp(item.inputs, 'fold_ids'))
+        aux.fold_ids = int64(fixture.fold_ids);
+    end
     if any(strcmp(item.inputs, 'axis'))
         aux.axis = fixture.axis;
     end
@@ -136,7 +139,11 @@ function operands = compare_procedure(fixture, item)
         for i = 1:numel(names)
             a = actual.(names{i});
             e = item.outputs.(names{i});
-            if isinteger(a)
+            if iscellstr(e)
+                assert(isequal(a(:), e(:)), 'String-vector output differs');
+            elseif isempty(e)
+                assert(isempty(a), 'Empty output differs');
+            elseif isinteger(a)
                 assert(isequal(double(a(:)), e(:)), 'Integer-vector output differs');
             else
                 operands{end + 1} = assert_close(a, e, names{i});

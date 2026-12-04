@@ -2,14 +2,14 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **262**
+- Curated records: **263**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
 ## Source inputs
 
 - `docs/_extras/methods_bibliography.py` — SHA-256 `3c21c5f1a08b6d66c3eb3f0dd944fc7d90bdb6401a46d678cc360d5fae10fbc8`
-- `docs/_extras/scientific_aom.py` — SHA-256 `e502fded5632431cc2ade9245bf3c6059e72b597c532e5e2dbbbd9d5d0a11ba8`
+- `docs/_extras/scientific_aom.py` — SHA-256 `e0c76c04fe49842a1f7266789aec78cbcfa914ce6a05a52f368247da5f04b190`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `feb29582f452a0b4d985c0f7441012a2f0d1a39116a08286abaee47a2c46ef20`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `ec19c45069a203f8d86f3ba89b26ef4a113ae91d9e57ea6ea9452ed3afc87f69`
 - `docs/_extras/scientific_remaining.py` — SHA-256 `2621f829dc94f1341eb418a16a5b809e593e177275c26de56c6c09f8104013c3`
@@ -51,6 +51,12 @@ No publication specifies this ABI-2 superblock wrapper; it composes the AOM-PLS 
 No single canonical paper defines this fixed-candidate ABI wrapper. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_method_result.cpp
+
+### [`aom_pop_aom_chain_scores`](aom_pop_aom_chain_scores.md) — AOM explicit-chain batch scores
+
+This original batch role exposes the Methods AOM score-only calculation. Beurier, G. et al. (2026). *AOM-PLS / POP-PLS* paper companion, arXiv:2605.13587, https://arxiv.org/abs/2605.13587. The product variants below are implementation-specific extensions; the paper does not by itself specify their ABI-2 orchestration.
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_sweep.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/aom_adapters.cpp
 
 ### [`aom_pop_aom_chain_screen_refit`](aom_pop_aom_chain_screen_refit.md) — AOM chain screen and refit
 

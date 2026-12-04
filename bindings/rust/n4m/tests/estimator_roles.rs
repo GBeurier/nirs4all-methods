@@ -160,6 +160,7 @@ struct ExtraInputs {
     blocks: Vec<i64>,
     axis: Vec<f64>,
     groups: Vec<i64>,
+    fold_ids: Vec<i64>,
     x_target: Dense,
     y_train: Dense,
 }
@@ -170,6 +171,7 @@ impl ExtraInputs {
             blocks: ints(&fx["blocks"]),
             axis: floats(&fx["axis"]),
             groups: ints(&fx["groups"]),
+            fold_ids: fx.get("fold_ids").map_or_else(Vec::new, ints),
             x_target: Dense::new(&fx["x_target"]),
             y_train: Dense::new(&fx["y_train"]),
         }
@@ -183,6 +185,7 @@ impl ExtraInputs {
                 "X_target" => inputs.x_target(self.x_target.view()),
                 "y" => inputs.y(self.y_train.view()),
                 "groups" => inputs.groups(&self.groups),
+                "fold_ids" => inputs.fold_ids(&self.fold_ids),
                 other => panic!("fixture input {other}"),
             };
         }
@@ -576,6 +579,7 @@ fn replays_the_cross_language_fixture() {
         assert!(listed.insert("preprocessing.resampling.axis_unit_conversion"));
         assert!(listed.insert("preprocessing.signal_conversion.splice_correction"));
         assert!(listed.insert("utilities.ragged_summary"));
+        assert!(listed.insert("aom_pop.aom_chain_scores"));
         // OPLS and finite-column quantiles postdate the frozen fixture: they are not waived,
         // each is accounted for by its own explicit test below.
         assert!(listed.insert("models.pls.opls"));
@@ -832,7 +836,20 @@ fn replays_the_cross_language_fixture() {
                         .map(|v| v as f64)
                         .collect(),
                     ResultEntryKind::Scalar => vec![result.scalar(name).unwrap()],
-                    ResultEntryKind::StringVector => panic!("{method_id}.{name} must be numerical"),
+                    ResultEntryKind::StringVector => {
+                        let want: Vec<&str> = expected[name]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|item| item.as_str().unwrap())
+                            .collect();
+                        assert_eq!(
+                            result.string_vector(name).unwrap(),
+                            want,
+                            "{method_id}.{name}"
+                        );
+                        continue;
+                    }
                 };
                 close(
                     &got,

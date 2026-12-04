@@ -132,6 +132,23 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "`AOMChainRidgePLSRegressor`; there is no standalone C ABI entry point.",
         _REPO + "cpp/src/core/aom_chain_ridge_pls.cpp; " + _REPO + "bindings/python/src/n4m/model_selection/aom_search.py",
     ),
+    "aom_pop_aom_chain_scores": _record(
+        "AOM explicit-chain batch scores",
+        "This original batch role exposes the Methods AOM score-only calculation. " + _AOM_PAPER,
+        "Given explicit chain descriptors, Ridge or PLS candidate grids, and fold IDs for "
+        "the calibration population, return candidate observations ordered by chain and grid. The "
+        "candidate score table contains candidate ID, chain ID, head ID, head parameter, and loss. "
+        "Exact CV scores and PLS GCV proxy scores have separate declared policies.",
+        "Score finite preprocessing banks while leaving candidate retention, exact rescoring, "
+        "and final refit to the campaign scheduler.",
+        "Proxy screening can change retention. The role leaves fitted coefficients and both "
+        "prediction fields empty. A named original control checks two chains and two Ridge "
+        "strengths against independently fitted training folds.",
+        "Generic role `aom_pop.aom_chain_scores` through C `n4m_procedure_run`, Python "
+        "`n4m.roles.AomChainScores`, JS/WASM `AomChainScores`, R "
+        "through its generated procedure constructor, and MATLAB/Octave `n4m.procedure`.",
+        _REPO + "cpp/src/core/aom_sweep.cpp; " + _REPO + "cpp/src/core/estimator/aom_adapters.cpp",
+    ),
     "aom_pop_aom_chain_fixed_fit": _record(
         "AOM fixed-chain refit",
         "No single canonical paper defines this fixed-candidate ABI wrapper. " + _AOM_PAPER,
