@@ -151,7 +151,8 @@ jobs:
 
       - name: Build named portable AOM host runtimes
         env:
-          AOM_DAG_TAG: v0.6.1
+          AOM_DAG_TAG: v0.7.0
+          AOM_DAG_SHA: acb0d658ca38d22c8d81ecc9b6df5f5141fe28df
           AOM_SDK_SHA: d537664699ced6ec6d10b0567be519a94ca27da1
           AOM_CORE_NPM: "0.5.0"
           RUSTUP_TOOLCHAIN: "1.96.0"
@@ -161,6 +162,7 @@ jobs:
           mkdir -p "$hosts"
           git clone --depth=1 --branch "$AOM_DAG_TAG" \
             https://github.com/GBeurier/dag-ml.git "$hosts/dag"
+          test "$(git -C "$hosts/dag" rev-parse HEAD)" = "$AOM_DAG_SHA"
           git init "$hosts/sdk"
           git -C "$hosts/sdk" fetch --no-tags --depth=1 \
             https://github.com/GBeurier/nirs4all.git "$AOM_SDK_SHA"
