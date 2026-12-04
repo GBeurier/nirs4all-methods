@@ -589,3 +589,27 @@ def test_standalone_cpp_pipeline_reference_requires_a_cpp_operator():
     assert is_cpp_pipeline_reference(recipe, run)
     recipe["pipeline"][0]["operator"] = "n4m.roles.preprocessing.alignment.cow_align"
     assert not is_cpp_pipeline_reference(recipe, run)
+
+
+def test_original_fold_cpp_reference_checks_within_fold_order():
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import native_comparison
+
+    ordered = {"name": "fold-0", "input_partition": "fit", "sample_ids": ["one", "two", "three"],
+               "values": [1, 2, -1]}
+    changed = {**ordered, "values": [2, 1, -1]}
+    case = {"kind": "folds"}
+    check, _, delta = native_comparison(case, {"outputs": [ordered]}, {"outputs": [changed]})
+    assert check["status"] == "fail"
+    assert check["order_differences"] == 2
+    assert delta == 0
+
+
+def test_original_prediction_cpp_reference_measures_the_actual_error():
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import native_comparison
+
+    actual = {"name": "prediction", "sample_ids": ["holdout"], "values": [1.0]}
+    expected = {**actual, "values": [1.125]}
+    case = {"kind": "prediction", "comparison": {"metric": "rmse_rel"}}
+    check, _, delta = native_comparison(case, {"outputs": [actual]}, {"outputs": [expected]})
+    assert check["status"] == "fail"
+    assert delta == pytest.approx(0.125)

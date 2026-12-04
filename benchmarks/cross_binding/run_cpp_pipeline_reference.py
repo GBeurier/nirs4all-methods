@@ -14,10 +14,10 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from zipfile import ZipFile
 
-from benchmarks.cross_binding.cpp_pipeline_prediction import run_prediction
+from benchmarks.cross_binding.cpp_pipeline_prediction import replay_prediction, run_prediction
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     external_comparisons,
-    spectral_comparison,
+    native_comparison,
     spectral_node,
 )
 from benchmarks.cross_binding.cpp_pipeline_spectral import (
@@ -29,6 +29,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_FOLDS_OPERATOR,
     CPP_METHOD_BASIS,
     CPP_PREDICTION_OPERATOR,
+    CPP_REFERENCE_BASIS,
     CPP_RETENTION_OPERATOR,
     CPP_SELECTION_ENTRYPOINT,
     CPP_SELECTION_OPERATOR,
@@ -103,11 +104,8 @@ def _measure_case(method, case, primary, reference, inputs, build, sdk_runtime):
         raise ValueError(f"{method}/{case['id']}: SDK and C++ runs use different library builds")
     cpp = (run_prediction(method, primary, reference, inputs, build, sdk_runtime) if case.get("kind") in {None, "prediction"}
            else run_spectral_pipeline(method, primary, inputs, build, sdk_runtime, as_reference=as_reference))
-    receipt = {"sourceArchiveSha256": primary["sha256"]}
     if as_reference:
-        comparison = spectral_comparison({"binding": primary["result"], "reference": cpp},
-                                         "binding", "reference", "pipeline_vs_native_cpp", {"atol": 0.0, "rtol": 0.0})
-        return cpp, {**receipt, "comparison": comparison}, comparison["status"]
+        return _measure_cpp_reference(case, primary, cpp)
 
     measured = external_comparisons(case, primary, {"result": cpp}, reference)
     if uses_specialized_spectral_adapter(primary) and measured["bindingComparison"]["status"] != "pass":
@@ -116,7 +114,15 @@ def _measure_case(method, case, primary, reference, inputs, build, sdk_runtime):
     if (verdict == "fail" and case.get("reviewedLimit") and case["comparison"]["status"] == "fail"
             and measured["bindingComparison"]["status"] == "pass"):
         verdict = "reviewed_limit"
-    return cpp, {**receipt, **measured, "referenceArchiveSha256": reference["sha256"]}, verdict
+    return cpp, {"sourceArchiveSha256": primary["sha256"], **measured,
+                 "referenceArchiveSha256": reference["sha256"]}, verdict
+
+
+def _measure_cpp_reference(case, primary, cpp):
+    cpp.update(role="reference", id="cpp-sdk-reference")
+    cpp["runtime"]["evidence_basis"] = CPP_REFERENCE_BASIS
+    comparison, _, _ = native_comparison(case, primary["result"], cpp)
+    return cpp, {"sourceArchiveSha256": primary["sha256"], "comparison": comparison}, comparison["status"]
 
 
 def _r_cpp_environment(args, library, source):
@@ -180,6 +186,8 @@ def _selection_case(args, method, case, primary, reference, build, sdk_runtime):
 
 def _matched_measurement(method, case, primary, reference, cpp):
     cpp["runtime"].update(source_archive_sha256=primary["sha256"], dataset_sha256=primary["datasetSha256"])
+    if reference is None:
+        return _measure_cpp_reference(case, primary, cpp)
     measured = external_comparisons(case, primary, {"result": cpp}, reference)
     if measured["bindingComparison"]["status"] != "pass":
         raise ValueError(f"{method}/{case['id']}: C++ and the matched binding produced different outputs")
@@ -284,13 +292,14 @@ def _select(case, scenario, as_reference, kind):
     if case["language"] != "Python" and not (kind == "prediction" and case["language"] == "R"):
         return False
     if kind in {"folds", "retention", "diagnostics"}:
-        return (not as_reference and case.get("kind") == kind and not case.get("exploratory")
-                and scenario.get("canonicalReferenceOperand") == "reference")
+        return (case.get("kind") == kind and not case.get("exploratory")
+                and ((as_reference and kind != "retention") or scenario.get("canonicalReferenceOperand") == "reference"))
     if kind == "prediction":
         comparison = case["comparison"]
-        return (not as_reference and case.get("kind") in {None, "prediction"}
-                and scenario.get("canonicalReferenceOperand") == "reference"
-                and comparison["metric"] in {"rmse_rel", "max_abs"} and "tolerance" in comparison)
+        return (case.get("kind") in {None, "prediction"} and not case.get("exploratory")
+                and comparison["metric"] in {"rmse_rel", "max_abs"} and "tolerance" in comparison
+                and ((as_reference and case["language"] == "Python")
+                     or scenario.get("canonicalReferenceOperand") == "reference"))
     if case.get("kind") != "spectra":
         return False
     if as_reference:
@@ -399,6 +408,11 @@ def campaign(args):
                     cpp_pipeline_diagnostics.verify_replay(record, args.build_root, args.revision)
                 elif args.kind == "prediction" and record["recipe"]["language"] == "R":
                     _replay_r_prediction(args, record, build, route)
+                elif args.kind == "prediction" and as_reference:
+                    replay = replay_prediction(identifier, record["dataset"], record["recipe"], runtime,
+                                               sdk_runtime, build["library_path"])
+                    if any(replay[key] != record["result"][key] for key in ("outputs", "metrics")):
+                        raise ValueError(f"{method}/{identifier}: the C++ prediction archive failed exact replay")
                 elif args.kind == "spectra" and uses_specialized_spectral_adapter(primary_by_case[case["id"]]):
                     replay = run_spectral_pipeline(method, primary_by_case[case["id"]], record["dataset"], build,
                                   sdk_runtime, as_reference=as_reference)

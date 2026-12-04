@@ -419,7 +419,7 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         native_reference = (
             reference and primary and reference["cpp_pipeline_reference"]
             and reference["source_archive_sha256"] == primary["sha256"]
-            and reference["build"]["computed"] == PORTABLE
+            and reference["build"]["computed"] == baseline
             and reference["build"]["library_sha256"] == primary["build"].get("library_sha256")
             and case["cppReference"]["archive"] == reference["path"]
         )

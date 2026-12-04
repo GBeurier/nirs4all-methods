@@ -96,12 +96,14 @@ def run_prediction(method, archive, reference, inputs, build, sdk_runtime):
     proof = {}
     if source_inputs is None:
         source_replay = _replay_source(archive, inputs, sdk_runtime)
-        reference_replay = _replay_source(reference, inputs, sdk_runtime)
         source_inputs = source_replay["effective_input_sha256"]
-        if reference_replay["effective_input_sha256"] != source_inputs:
-            raise ValueError(f"{method}/{scenario}: the source replays used different effective inputs")
-        proof["input_replay"] = {"sourceArchiveSha256": archive["sha256"],
-                                 "referenceArchiveSha256": reference["sha256"]}
+        replay = {"sourceArchiveSha256": archive["sha256"]}
+        if reference is not None:
+            reference_replay = _replay_source(reference, inputs, sdk_runtime)
+            if reference_replay["effective_input_sha256"] != source_inputs:
+                raise ValueError(f"{method}/{scenario}: the source replays used different effective inputs")
+            replay["referenceArchiveSha256"] = reference["sha256"]
+        proof["input_replay"] = replay
     if inputs_observed != source_inputs:
         raise ValueError(f"{method}/{scenario}: C++ prediction used different effective inputs")
     weights = {}

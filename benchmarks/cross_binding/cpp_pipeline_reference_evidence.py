@@ -22,6 +22,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     prediction_runtime_identity,
     read_archives,
 )
+from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_build_outputs
 
 
 def _prediction(case):
@@ -74,14 +75,14 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     run, recipe = cpp["run"], cpp["recipe"]
     runtime = run["runtime"]
     recognized = is_cpp_pipeline_reference if as_reference else is_cpp_pipeline_method
-    prediction = not as_reference and _prediction(case)
+    prediction = _prediction(case)
     source = primary["run"]["runtime"]
     if prediction:
         source = prediction_runtime_identity(source)
     selection = not as_reference and case.get("kind") == "selection"
-    folds = not as_reference and case.get("kind") == "folds"
+    folds = case.get("kind") == "folds"
     retention = not as_reference and case.get("kind") == "retention"
-    diagnostics = not as_reference and case.get("kind") == "diagnostics"
+    diagnostics = case.get("kind") == "diagnostics"
     r_selection = selection and recipe["language"] == "R"
     node = ("model" if r_selection else "test" if selection or folds or retention
             else "learner" if prediction else "diagnostic" if diagnostics else spectral_node(recipe))
@@ -131,7 +132,9 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
                    if r_host else ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy"))
     if diagnostics:
         environment = ("python", "sdk", "sdk_version", "sdk_revision", "sdk_source_dirty")
-    if not as_reference and any(runtime.get(key) != source.get(key) for key in environment):
+    if (not as_reference or prediction or folds or diagnostics) and any(
+        runtime.get(key) != source.get(key) for key in environment
+    ):
         raise ValueError(f"{method}/{case['id']}: C++ run used a different SDK environment")
     if prediction:
         inputs = runtime.get("effective_input_sha256")
@@ -144,10 +147,29 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
             "version": runtime["library_version"], "status": "measured", "executionRoute": "native_c_abi"}
 
 
+def native_comparison(case, binding, cpp):
+    """Compare the archived binding to a C++ reference executed on the same recipe."""
+    outputs = binding["outputs"], cpp["outputs"]
+    kind = case.get("kind")
+    if _prediction(case):
+        check = recompute({"left": "binding", "right": "cpp", "metric": "max_abs", "tolerance": 0.0},
+                          {"binding": binding, "cpp": cpp})
+        return check, "Maximum absolute prediction difference", check["value"]
+    if kind in {"folds", "diagnostics"}:
+        check = compare_build_outputs(kind, *outputs)
+        if kind == "folds":
+            return check, "Fold assignments changed", check["membership_differences"]
+        # Two hosts using the same build must reproduce all typed values exactly.
+        check["status"] = "pass" if outputs[0] == outputs[1] else "fail"
+        return check, "Maximum absolute diagnostic difference", check["max_abs_error"]
+    check = spectral_comparison({"binding": binding, "reference": cpp},
+                                "binding", "reference", "pipeline_vs_native_cpp", {"atol": 0.0, "rtol": 0.0})
+    return check, "Max absolute spectral difference", check["max_abs_error"]
+
+
 def _project(method, case, scenario, primary, reference, revision):
     scenario_reference = _verify_cpp(method, case, primary, reference, revision, case["cppReference"], True)
-    comparison = spectral_comparison({"binding": primary["result"], "reference": reference["result"]},
-                                     "binding", "reference", "pipeline_vs_native_cpp", {"atol": 0.0, "rtol": 0.0})
+    comparison, metric, value = native_comparison(case, primary["result"], reference["result"])
     if comparison != case["cppReference"]["comparison"]:
         raise ValueError(f"{method}/{case['id']}: C++ reference comparison differs from its archives")
     native = scenario["native"]
@@ -156,15 +178,16 @@ def _project(method, case, scenario, primary, reference, revision):
     case.pop("standaloneControl", None)
     case["tolerance"] = 0.0
     case.pop("relativeTolerance", None)
-    delta = {"metric": "Max absolute spectral difference", "value": comparison["max_abs_error"], "tolerance": 0.0}
-    case["comparison"] = {"metric": delta["metric"], "value": delta["value"], "status": comparison["status"]}
+    delta = {"metric": metric, "value": value, "tolerance": 0.0}
+    case["comparison"] = {"metric": "max_abs" if _prediction(case) else metric,
+                          "value": value, "status": comparison["status"]}
     scenario["reference"] = scenario_reference
     scenario["status"] = native["referenceCheck"] = comparison["status"]
     native["referenceDelta"] = delta
     for row in [*scenario["variants"], *scenario["libraries"]]:
         row.pop("referenceCheck", None)
         row.pop("referenceDelta", None)
-    scenario["basisNote"] = "The SDK pipeline executed the portable C++ executable on its calibration and held-out rows."
+    scenario["basisNote"] = "The SDK pipeline executed the n4m C++ probe on the same inputs as the binding."
 
 
 def external_comparisons(case, primary, cpp, reference):

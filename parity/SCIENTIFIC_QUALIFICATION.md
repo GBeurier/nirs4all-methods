@@ -501,6 +501,10 @@ prediction with the corresponding calibration to the C++ probe. It verifies
 the effective features, targets and held-out rows against the paired pipeline
 and retains the observed calibration-weight fingerprint when the recipe uses
 fit influence. The selected reference package and version stay the same.
+For original methods, the native prediction becomes the reference once the
+archived SDK binding reproduces it. The analytical or fixture control stays
+linked in the run record. For splitters (`--kind folds` with
+`--cpp-role-runner`), this also requires exact within-fold ordering.
 Probe calls include fitting and process overhead, so the comparison table
 uses this route for numerical qualification. Replay a sealed C++ prediction with
 `python -m benchmarks.cross_binding.run_sdk_prediction_variants --replay ...`
@@ -517,7 +521,9 @@ in each source archive. The controller reads the same sample-aligned typed
 arrays and executes the public C ABI through the standalone C++ probe. It
 checks each field against the recorded independent implementation and
 requires exact agreement with the matched binding and exact replay of the
-new archive. The results preserve the field-level differences and tolerances.
+new archive. When C++ itself is the reference, the binding must reproduce the
+ordered typed outputs exactly. The results preserve the field-level
+differences and tolerances.
 The mixed-effects reference uses Statsmodels 0.14.6 with SciPy 1.11.4.
 SciPy supplies the optimizer, so both versions are part of the protocol.
 
