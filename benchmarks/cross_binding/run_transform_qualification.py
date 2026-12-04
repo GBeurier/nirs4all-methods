@@ -172,20 +172,40 @@ class MethodsSdkResampler(Resampler):
         return self.native_.transform(X)
 
 
+# Every option of the native splice operator the qualification invokes. Archives
+# record all of them, so a recipe never depends on a native default or on the
+# harness that collected it.
+SPLICE_OPTIONS = ("splices", "reference_segment", "method", "window", "taper")
+
+
+def missing_splice_options(params: dict) -> list[str]:
+    """Name the splice options an archived recipe leaves implicit."""
+    return [name for name in SPLICE_OPTIONS if name not in params]
+
+
 class MethodsSdkSplice(SpectraTransformerMixin):
-    """Lower the SDK's wavelength fit input to the Methods axis keyword."""
+    """Lower the SDK's wavelength fit input to the Methods axis keyword.
+
+    The recipe carries the complete native invocation; this operator forwards
+    it unchanged and supplies no default for any option.
+    """
 
     _requires_wavelengths = True
 
-    def __init__(self, splices, reference_segment):
+    def __init__(self, splices, reference_segment, method, window, taper):
         self.splices = splices
         self.reference_segment = reference_segment
+        self.method = method
+        self.window = window
+        self.taper = taper
 
     def fit(self, X, y=None, wavelengths=None):
         self.native_ = SpliceCorrection(
             splices=self.splices,
             reference_segment=self.reference_segment,
-            method="additive",
+            method=self.method,
+            window=self.window,
+            taper=self.taper,
         ).fit(np.asarray(X, dtype=np.float64), axis=wavelengths)
         return self
 
@@ -977,6 +997,13 @@ def transform_estimator(symbol: str, params: dict):
     if operator is MinMaxScaler and isinstance(params.get("feature_range"), list):
         # JSON recipes and archives carry the range as an array.
         params = {**params, "feature_range": tuple(params["feature_range"])}
+    if operator is MethodsSdkSplice and (missing := missing_splice_options(params)):
+        # Archives collected before the options were recorded gave the native
+        # operator defaults the archive does not attest, so refuse to infer them.
+        raise ValueError(
+            f"The archived splice recipe omits {missing}; its native invocation is "
+            "not recorded, so it cannot be replayed faithfully"
+        )
     return operator(**params)
 
 
@@ -2524,6 +2551,9 @@ def collect_splice_slope(output: Path, core_sdk: Path, node: str) -> None:
         segment = np.digitize(channel, [X.shape[1] // 3, 2 * X.shape[1] // 3])
         return X + np.choose(segment, [0.85, 0.1, 0.55])
 
+    # specdal's jump_correct is additive and has no window or taper; the Methods
+    # recipe states the full invocation instead of relying on native defaults.
+    splice_options = {"method": "additive", "window": 0.0, "taper": False}
     profiles = [
         TransformProfile(
             "preprocessing.transfer.slope_bias",
@@ -2552,6 +2582,7 @@ def collect_splice_slope(output: Path, core_sdk: Path, node: str) -> None:
                     {
                         "splices": [v - 0.5 for v in boundaries],
                         "reference_segment": reference,
+                        **splice_options,
                     },
                     reference_versions,
                     variant=f"reference-detector-{reference}",

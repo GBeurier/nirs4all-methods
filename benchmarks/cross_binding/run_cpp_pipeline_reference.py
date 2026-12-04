@@ -14,7 +14,10 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from zipfile import ZipFile
 
-from benchmarks.cross_binding.cpp_pipeline_prediction import replay_prediction, run_prediction
+from benchmarks.cross_binding.cpp_pipeline_prediction import (
+    replay_prediction,
+    run_prediction,
+)
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     PYTHON_SDK_IDENTITY,
     external_comparisons,
@@ -52,7 +55,10 @@ from benchmarks.cross_binding.run_selection_pipeline_qualification import (
     r_environment,
     run_r,
 )
-from benchmarks.cross_binding.run_transform_qualification import runtime_versions
+from benchmarks.cross_binding.run_transform_qualification import (
+    missing_splice_options,
+    runtime_versions,
+)
 
 
 def _eligible(case, archive, revision):
@@ -92,8 +98,11 @@ def _eligible(case, archive, revision):
     operator = step.get("operator", "")
     if step.get("controller") in CPP_DOMAIN_CONTROLLERS:
         return step.get("id") == "domain-transform" and operator.startswith("n4m.roles.")
+    # A splice archive that leaves native options implicit cannot attest what the
+    # SDK ran, so it stays outside the profile instead of inheriting defaults.
+    explicit_splice = operator == "MethodsSdkSplice" and not missing_splice_options(step.get("params", {}))
     return (step.get("id") == "transform" and "controller" not in step
-            and (operator.startswith("n4m.roles.") or operator == "MethodsSdkSplice")
+            and (operator.startswith("n4m.roles.") or explicit_splice)
             and archive["recipe"].get("compute_dtype") == "float64")
 
 
@@ -320,7 +329,9 @@ def campaign(args):
         methods &= set(args.method)
     if args.kind == "diagnostics":
         from benchmarks.cross_binding import cpp_pipeline_diagnostics
-        from benchmarks.cross_binding.run_diagnostic_qualification import supports_native_diagnostic
+        from benchmarks.cross_binding.run_diagnostic_qualification import (
+            supports_native_diagnostic,
+        )
 
         build, sdk_runtime = {}, {}
     else:

@@ -20,6 +20,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.run_transform_qualification import (
     Float64Transformer,
+    missing_splice_options,
     sdk_run_runtime,
     sdk_transform,
 )
@@ -144,6 +145,9 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
     tested, _ = recipe["pipeline"]
     domain = tested.get("controller")
     splice = tested["operator"] == "MethodsSdkSplice"
+    if splice and (missing := missing_splice_options(tested["params"])):
+        raise ValueError(f"{method}/{archive['run']['scenario']}: the archived splice recipe omits {missing}; "
+                         "the C++ run will not infer native defaults")
     role = None if domain or splice else getattr(roles, tested["operator"].rsplit(".", 1)[-1])
     with_target = role is not None and role.input_requirements()["y"] == "required"
     target = inputs["fit"].get("y") if with_target else None
@@ -164,8 +168,7 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
             output, route, elapsed = sdk_run(label, inputs, recipe, native_probe=probe)
         elif splice:
             output, route, elapsed = sdk_transform(label, inputs, recipe, estimator_factory=lambda _, params:
-                CppProbeSplice(CppProbeTransformer(method, {**params, "method": "additive"},
-                                                   **probe, record_inputs=True)))
+                CppProbeSplice(CppProbeTransformer(method, params, **probe, record_inputs=True)))
         else:
             output, route, elapsed = sdk_transform(label, inputs, recipe, estimator_factory=lambda _, params:
                 CppProbeTransformer(method, params, **probe, with_target=with_target))
