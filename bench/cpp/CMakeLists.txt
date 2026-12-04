@@ -28,6 +28,16 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(n4m_spectral_estimator_probe PRIVATE n4m_c ${CMAKE_DL_LIBS})
     target_include_directories(n4m_spectral_estimator_probe PRIVATE ${PROJECT_BINARY_DIR}/generated)
     n4m_add_warnings(n4m_spectral_estimator_probe)
+
+    # Method-agnostic JSON role runner for standalone qualification receipts
+    # (benchmarks/cross_binding/run_standalone_originals.py). Opt-in target.
+    add_executable(n4m_standalone_role_runner EXCLUDE_FROM_ALL
+                   ${PROJECT_SOURCE_DIR}/benchmarks/cross_binding/standalone_role_runner.cpp)
+    target_link_libraries(n4m_standalone_role_runner PRIVATE n4m_c ${CMAKE_DL_LIBS})
+    target_include_directories(n4m_standalone_role_runner PRIVATE ${PROJECT_BINARY_DIR}/generated)
+    target_include_directories(n4m_standalone_role_runner SYSTEM PRIVATE
+                               ${PROJECT_SOURCE_DIR}/cpp/backends/rfr/include)
+    n4m_add_warnings(n4m_standalone_role_runner)
 endif()
 
 # A successful LAPACKE call in the real AOM Ridge route is witnessed separately

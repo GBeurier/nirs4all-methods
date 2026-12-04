@@ -1563,3 +1563,53 @@ incompatible dependency. The output contains build and runner transcripts,
 raw JSON observations, runtime and linkage hashes, Core archives and the
 verified `named-portable-aom-v1.json`. A failed run leaves its transcripts
 in the requested directory. Use a fresh directory for a new attempt.
+
+## Standalone C++ outputs for original methods
+
+`run_standalone_originals.py` runs catalog IDs through
+`n4m_standalone_role_runner` (`standalone_role_runner.cpp`). The runner is a
+C++ executable over the public C ABI with no numerical code. It reads one JSON
+request per line. It can create, fit and query manifest estimators, import N4ME
+states, run manifest procedures with every typed result entry and fold, and
+call `n4m_component_normalize_loss_v1`. A non-OK ABI status is printed as a
+refusal with its code and context message. The binding operand is Python. No
+Python process loads the library for the native operand.
+
+The inputs come from three deterministic sources:
+
+- `owning_test_capture`. The owning pytest tests run with the
+  `standalone_originals_capture` plugin loaded. The plugin wraps the generic
+  manifest entry points and the dedicated normalize-loss call. It records the
+  exact resolved parameters, fit and evaluation inputs, status and binding
+  outputs. The tests' independent assertions run on those binding outputs.
+- `role_fixture`. `scripts/generate_estimator_fixtures.py` produces a fresh
+  cross-language role fixture. The runner refits each target and imports the
+  binding's N4ME state.
+- `independent_invariant`. NumPy type-7 quantiles check
+  `utilities.finite_column_quantiles` on the fixture and on the exact
+  non-finite matrix of its C test.
+
+Floating outputs must satisfy `|native - comparator| <= 1e-12 + 1e-12 * |comparator|`.
+Indices, folds, strings and refusal codes must match exactly. The receipt also
+reports bitwise identity. If a catalog ID is missing from the C ABI manifest,
+the runner's `n4m_method_find` refusal is recorded with the owner API that the
+catalog declares.
+
+```sh
+B=/path/to/methods/build/dev-release
+c++ -std=c++17 -O2 -I cpp/include -I "$B/generated" -isystem cpp/backends/rfr/include \
+  benchmarks/cross_binding/standalone_role_runner.cpp -o "$OUT/bin/n4m_standalone_role_runner" \
+  -L "$B/cpp/src" -l:libn4m.so.2 -Wl,-rpath,"$B/cpp/src" -ldl
+python -m benchmarks.cross_binding.run_standalone_originals \
+  --handoff standalone-originals.json --library "$B/cpp/src/libn4m.so.2.25.0" \
+  --runner "$OUT/bin/n4m_standalone_role_runner" --revision "$(git -C "$B/../.." rev-parse HEAD)" \
+  --out "$OUT"
+python -m benchmarks.cross_binding.project_standalone_originals "$OUT" \
+  --revision "$REVISION" --library-sha256 "$LIBRARY_SHA256"
+```
+
+In-tree builds can use the opt-in `n4m_standalone_role_runner` target
+(`-DN4M_BUILD_BENCH=ON`). The projector re-hashes every archived array. It
+recomputes every comparison from the archive and checks the single candidate
+identity. Then it writes `standalone-originals-projection-v1.json` with one
+row per catalog ID.
