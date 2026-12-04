@@ -196,26 +196,23 @@ def test_method_pages_batch_all_scenarios_for_the_shared_renderer(monkeypatch, t
     method = {"id": "models.alpha", "documentation": "methods/alpha.html", "scenarios": [first, second],
               "pipelineReplay": "pipeline-replay.html?method=models.alpha"}
     empty = {"id": "models.empty", "documentation": "methods/empty.html", "scenarios": []}
-    archive = {**method, "scenarios": [{"id": "archived", "label": "archive case"}]}
     views = {
         "predict": {"date": "2026-12-02", "methods": [method, empty]},
-        "archive": {"date": "2026-05-01", "methods": [archive]},
     }
     calls = []
 
     def render(path, scenarios):
         calls.append((path, scenarios))
-        return ["<div>shared candidate table</div>", "<div>shared archive table</div>"]
+        return ["<div>shared candidate table</div>"]
 
     monkeypatch.setattr(comparison_site, "_render_documentation_tables", render)
     comparison_site._install_method_evidence(app, views, {}, renderer)
     callbacks["builder-inited"](app)
     source = ["# Alpha\n\n### Benchmarks\n\nPrevious table.\n"]
     callbacks["source-read"](app, "methods/alpha", source)
-    assert calls == [(renderer, [method, archive])]
+    assert calls == [(renderer, [method])]
     assert "Previous table" not in source[0]
     assert "<div>shared candidate table</div>" in source[0]
-    assert "<div>shared archive table</div>" in source[0]
     assert "method=models.alpha&amp;evidence=predict" in source[0]
     assert 'href="../pipeline-replay.html?method=models.alpha"' in source[0]
     missing = ["# Empty"]
@@ -445,7 +442,7 @@ def test_catalog_status_refuses_a_stale_receipt_from_the_same_source(tmp_path, m
     assert catalog.name not in load_qualification(predict)[1]
 
 
-def test_historical_benchmarks_remain_until_both_release_reports_pass():
+def test_publication_requires_matching_catalog_and_coverage_reports():
     from comparison_site import REFERENCE_POLICY, qualification_passed
 
     catalog = {"status": "qualified"}

@@ -19,7 +19,6 @@ from comparison_bindings import (
 )
 from comparison_data import (
     build_catalog_comparison,
-    build_comparison,
     build_predict_comparison,
 )
 from comparison_direct import (
@@ -219,11 +218,6 @@ def presentation(docs, raw, key, companions=None):
         data = build_catalog_comparison(docs)
         data["caption"] = f"{data['catalogCount']} catalog methods · No measurements available in this build."
         data["source"] = None
-    elif key == "archive":
-        data = build_comparison(docs, raw)
-        attach_hardware(data, raw, archived=True)
-        data["caption"] = f"{data['date']} · {data['catalogCount']} catalog methods · {len(data['methods']) - data['catalogCount']} archive-only operations · {data['scenarioCount']} scenario records"
-        data["source"] = "benchmark-csv-results.json"
     else:
         raise ValueError(f"Unknown comparison data set: {key}")
     return data
