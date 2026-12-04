@@ -1363,6 +1363,57 @@ def _build_row(record, comparison, language):
     return row
 
 
+def _archived_rust_spectra(method, item, native, archived, run, comparison):
+    """Check the Rust route and its ordered calibration inputs after sealing."""
+    from benchmarks.cross_binding.rust_pls_qualification.collect_rust_transforms import (
+        TRANSFORM_API, archived_inputs,
+    )
+    from benchmarks.cross_binding.run_matched_transform_routes import WASM_TERMINAL, digest
+
+    baseline, runtime = native["run"]["runtime"], archived["run"]["runtime"]
+    recipe = archived["recipe"]
+    linkage = runtime.get("methods_binding_linkage")
+    attestation = runtime.get("runtime_attestation", {})
+    mapped = attestation.get("library_path")
+    source = attestation.get("source_library_path")
+    mapping = runtime.get("loaded_libn4m", {})
+    paired = native["recipe"]["pipeline"][0].get("controller") == "qualification_paired_calibration"
+    fit_inputs = {"X_target": "target_domain rows in fit.sample_ids order by source_sample_ids"} if paired else {}
+    inputs = archived_inputs(native["dataset"], paired)
+    expected_steps = [
+        {"id": "transform", "operator": f"n4m:{method}", "params": native["recipe"]["pipeline"][0].get("params") or {}},
+        {"id": "terminal", "operator": WASM_TERMINAL["class"], "params": WASM_TERMINAL["params"]},
+    ]
+    if (
+        comparison["comparison_kind"] != "pipeline_binding_vs_portable"
+        or comparison["primary_run"] != comparison["left"]
+        or comparison["metric"] != "elementwise_allclose"
+        or comparison["atol"] != 0.0 or comparison["rtol"] != 0.0
+        or not comparison["right_rounded_to_binary32"]
+        or native["result"]["outputs"][0].get("dtype") != "float32"
+        or run["role"] != "binding" or run["id"] != f"rust-core-{linkage}-dev-release"
+        or linkage not in {"linked", "dynamic"}
+        or runtime.get("core_feature") != f"methods-{linkage}"
+        or runtime.get("execution_api") != TRANSFORM_API
+        or runtime.get("library_revision") != baseline.get("library_revision")
+        or runtime.get("build_profile") != "dev-release"
+        or runtime.get("native_library_sha256") != baseline.get("native_library_sha256")
+        or runtime.get("source_archive_sha256") != native["sha256"]
+        or runtime.get("source_dataset_sha256") != native["datasetSha256"]
+        or attestation.get("library_sha256") != runtime["native_library_sha256"]
+        or attestation.get("linkage") != linkage or not mapped or not source
+        or (mapped == source) != (linkage == "linked")
+        or mapping.get("before_first_call") != ([source] if linkage == "linked" else [])
+        or mapping.get("after_run") != [mapped]
+        or not runtime.get("fitted_state_replay_exact")
+        or recipe["pipeline"] != expected_steps
+        or recipe.get("fit_inputs", {}) != fit_inputs
+        or runtime.get("effective_input_raw_f64le_sha256") != {key: digest(value) for key, value in inputs.items()}
+        or runtime.get("effective_input_shapes") != {key: list(value.shape) for key, value in inputs.items()}
+    ):
+        raise ValueError(f"{method}/{item['id']}: incompatible archived Rust spectral replay")
+
+
 def spectral_host_rows(stage, method, item, hosts, sdk, node):
     """Verify spectral replay archives against the exact portable SDK archive."""
     native = read_archive(stage / item["native"], sdk, node)
@@ -1401,6 +1452,11 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node):
                     raise ValueError(f"{method}/{item['id']}: incompatible R SDK spectral replay")
                 identity, details = _binding_route(run, archived)
                 row = {**details, "language": "R", "implementationType": "binding", "bindingRoute": identity,
+                       "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
+            elif archived["recipe"]["language"] == "Rust":
+                _archived_rust_spectra(method, item, native, archived, run, comparison)
+                identity, details = _binding_route(run, archived)
+                row = {**details, "language": "Rust", "implementationType": "binding", "bindingRoute": identity,
                        "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
             else:
                 recipe = archived["recipe"]

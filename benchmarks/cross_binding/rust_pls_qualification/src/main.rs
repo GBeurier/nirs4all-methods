@@ -3,7 +3,11 @@
 //! Core runtime feature: `methods-linked` (libn4m mapped by the loader before
 //! `main`) or `methods-dynamic` (Core attests the requested file and loads a
 //! private snapshot of it).
-use std::{collections::HashSet, env, fs, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    env, fs,
+    path::{Path, PathBuf},
+};
 
 use n4m::{
     roles::{self, FitInputs, InputRequirement},
@@ -42,27 +46,239 @@ const CLASS_FIELDS: [(&str, u64); 2] = [
     ("prediction_probabilities", roles::CAP_PREDICT_PROBA),
 ];
 
+// Python SDK spectra operands: one owner role step, then the spectra observer.
+const SPECTRA_OBSERVER: &str = "qualification_capture_spectra";
+const SPECTRA_RECIPE_KEYS: &[&str] = &["compute_dtype", "engine", "language", "pipeline"];
+// A paired transfer step fitted on calibration spectra and their target-domain rows.
+const PAIRED_CONTROLLER: &str = "qualification_paired_calibration";
+// Archived Python SDK spectra previews omit the build profile of their portable
+// run; the staged preview reads an absent profile as this one.
+const PORTABLE_BUILD: &str = "dev-release";
+const AOM_METHOD: &str = "aom_pop.aom_preprocessing";
+
 enum Profile {
     /// Full calibration fit and ordered held-out prediction.
     Regression { state_retains_training_rows: bool },
     /// Calibration fit and ordered held-out spectra on the input feature axis.
-    Transform { operator: &'static str },
+    Transform { basis: AxisBasis },
 }
 
-fn transform_operator(method: &str) -> Option<&'static str> {
-    Some(match method {
-        "preprocessing.derivatives.savitzky_golay" => "n4m.roles.SavitzkyGolay",
-        "preprocessing.smoothing.gaussian" => "n4m.roles.Gaussian",
-        "preprocessing.derivatives.first_derivative" => "n4m.roles.FirstDerivative",
-        "preprocessing.derivatives.second_derivative" => "n4m.roles.SecondDerivative",
-        "preprocessing.baselines.detrend" => "n4m.roles.Detrend",
-        "preprocessing.scaling.standard_scale" => "n4m.roles.StandardScale",
-        "preprocessing.scatter.snv" => "n4m.roles.SNV",
-        "preprocessing.scaling.baseline" => "n4m.roles.BaselineCenter",
-        "preprocessing.scaling.normalize" => "n4m.roles.Normalize",
-        "preprocessing.scaling.row_l2_normalize" => "n4m.roles.RowL2Normalize",
-        _ => return None,
-    })
+/// Why output column j of the tested transformer is input axis position j,
+/// with the rules of the Core WASM archived-spectra route.
+#[derive(Clone, Copy, PartialEq)]
+enum AxisBasis {
+    /// The loaded Methods manifest declares `column_aligned`.
+    ColumnAligned,
+    /// The AOM bank of identity and zero-padded centred first difference, whose
+    /// operators share each input position.
+    AomIdentityDifference,
+    /// A paired transfer fitted on target-domain rows on the archived axis.
+    PairedTargetDomain,
+}
+
+impl AxisBasis {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::ColumnAligned => "manifest_column_aligned",
+            Self::AomIdentityDifference => "aom_identity_first_difference_bank",
+            Self::PairedTargetDomain => "paired_target_domain",
+        }
+    }
+}
+
+/// The entry of `method` in the manifest of the loaded Methods library.
+fn manifest_entry(method: &str) -> Result<Value, String> {
+    let manifest: Value = serde_json::from_str(&roles::manifest_json().map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    manifest["methods"]
+        .as_array()
+        .and_then(|methods| methods.iter().find(|entry| entry["method_id"] == method))
+        .cloned()
+        .ok_or_else(|| format!("{method} is not in the loaded Methods manifest"))
+}
+
+fn listed(entry: &Value, key: &str, name: &str) -> bool {
+    entry[key]
+        .as_array()
+        .is_some_and(|values| values.iter().any(|value| value == name))
+}
+
+fn numbers(value: Option<&Value>) -> Option<Vec<f64>> {
+    value?.as_array()?.iter().map(Value::as_f64).collect()
+}
+
+/// The parameters of a source role step; an absent mapping means defaults.
+fn step_params(step: &Value) -> Result<serde_json::Map<String, Value>, String> {
+    match step.get("params") {
+        None | Some(Value::Null) => Ok(serde_json::Map::new()),
+        Some(Value::Object(params)) => Ok(params.clone()),
+        Some(_) => Err("expected a transform parameter mapping".into()),
+    }
+}
+
+/// Admit one Methods role transformer of an archived spectra operand, as the
+/// Core WASM archived-spectra plan does: the loaded manifest declares the
+/// method a transformer with every archived parameter, the archive holds only
+/// the fit inputs the method requires, and the output keeps the input axis.
+fn transform_profile(method: &str, step: &Value, dataset: &Value) -> Result<AxisBasis, String> {
+    let entry = manifest_entry(method)?;
+    if !step["operator"]
+        .as_str()
+        .is_some_and(|operator| operator.starts_with("n4m.roles."))
+        || step
+            .get("method")
+            .is_some_and(|recorded| recorded != method)
+        || !listed(&entry, "roles", "transformer")
+        || !listed(&entry, "capabilities", "transform")
+    {
+        return Err("the source step is not one Methods role transformer".into());
+    }
+    let params = step_params(step)?;
+    let declared: HashSet<&str> = entry["params"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|param| param["name"].as_str())
+        .collect();
+    if let Some(name) = params.keys().find(|name| !declared.contains(name.as_str())) {
+        return Err(format!("parameter {name} is not in the Methods manifest"));
+    }
+    let mut required: Vec<&str> = entry["inputs"]
+        .as_object()
+        .ok_or("the manifest entry has no fit inputs")?
+        .iter()
+        .filter(|(name, need)| *need == "required" && name.as_str() != "y")
+        .map(|(name, _)| name.as_str())
+        .collect();
+    required.sort_unstable();
+    let mut partitions: Vec<&str> = dataset
+        .as_object()
+        .ok_or("expected a dataset mapping")?
+        .keys()
+        .map(String::as_str)
+        .collect();
+    partitions.sort_unstable();
+    if step["controller"] == PAIRED_CONTROLLER {
+        if required != ["target_domain"] || partitions != ["evaluate", "fit", "target_domain"] {
+            return Err("unsupported paired fit input profile".into());
+        }
+        return Ok(AxisBasis::PairedTargetDomain);
+    }
+    if !required.is_empty() {
+        return Err(format!("the method requires named fit inputs {required:?}"));
+    }
+    if partitions != ["evaluate", "fit"] {
+        return Err("the archive holds partitions besides fit and evaluate".into());
+    }
+    let aom_bank = method == AOM_METHOD
+        && numbers(params.get("op_kinds")) == Some(vec![0.0, 15.0])
+        && numbers(params.get("param_offsets")) == Some(vec![0.0, 0.0, 1.0])
+        && numbers(params.get("op_params")) == Some(vec![1.0])
+        && matches!(
+            params.get("gating_mode").and_then(Value::as_str),
+            Some("hard" | "soft")
+        );
+    if aom_bank {
+        Ok(AxisBasis::AomIdentityDifference)
+    } else if listed(&entry, "capabilities", "column_aligned") {
+        Ok(AxisBasis::ColumnAligned)
+    } else {
+        Err("the Methods manifest does not declare column_aligned for this transformer".into())
+    }
+}
+
+/// Calibration targets of an archived spectra run as its Python SDK held
+/// them: the stored responses (scalars or rows) rounded to binary32, or the
+/// row-ordinal bookkeeping target when the dataset has none, as in the Core
+/// WASM archived-spectra route.
+fn spectra_targets(
+    value: Option<&Value>,
+    rows: usize,
+) -> Result<(Vec<f64>, usize, &'static str), String> {
+    let Some(value) = value else {
+        return Ok(((0..rows).map(|row| row as f64).collect(), 1, "row_ordinal"));
+    };
+    let entries = value
+        .as_array()
+        .filter(|entries| entries.len() == rows)
+        .ok_or("expected one archived target per calibration row")?;
+    let width = entries
+        .first()
+        .map_or(1, |entry| entry.as_array().map_or(1, Vec::len));
+    let mut values = Vec::with_capacity(rows * width);
+    for entry in entries {
+        let row: Vec<&Value> = match entry.as_array() {
+            Some(row) => row.iter().collect(),
+            None => vec![entry],
+        };
+        if row.len() != width || width == 0 {
+            return Err("ragged archived targets".into());
+        }
+        for value in row {
+            let rounded = value.as_f64().map(|v| f64::from(v as f32));
+            values.push(
+                rounded
+                    .filter(|v| v.is_finite())
+                    .ok_or("invalid archived binary32 target")?,
+            );
+        }
+    }
+    Ok((values, width, "archived_binary32"))
+}
+
+/// Target-domain spectra of a paired calibration in the archived fit order:
+/// `target_domain.source_sample_ids` names the calibration sample of each
+/// target row. The pairing must be one-to-one, on the archived axis and unit,
+/// with binary32 values.
+fn paired_target(
+    dataset: &Value,
+    fit_ids: &[String],
+    other_ids: &HashSet<&String>,
+    width: usize,
+) -> Result<Vec<f64>, String> {
+    let (fit, eval, domain) = (
+        &dataset["fit"],
+        &dataset["evaluate"],
+        &dataset["target_domain"],
+    );
+    let sources: Vec<String> =
+        serde_json::from_value(domain["source_sample_ids"].clone()).map_err(|e| e.to_string())?;
+    let targets: Vec<String> =
+        serde_json::from_value(domain["sample_ids"].clone()).map_err(|e| e.to_string())?;
+    let rows: HashMap<&str, usize> = sources
+        .iter()
+        .enumerate()
+        .map(|(row, id)| (id.as_str(), row))
+        .collect();
+    let distinct: HashSet<&String> = targets.iter().collect();
+    let (x, cols) = matrix(&domain["x"], sources.len())?;
+    if rows.len() != sources.len()
+        || distinct.len() != targets.len()
+        || targets.len() != sources.len()
+        || sources.len() != fit_ids.len()
+        || fit_ids.iter().any(|id| !rows.contains_key(id.as_str()))
+        || !distinct.is_disjoint(other_ids)
+        || cols != width
+        || domain["axis"] != fit["axis"]
+        || domain["axis"] != eval["axis"]
+        || !domain["axis_unit"].is_string()
+        || domain["axis_unit"] != fit["axis_unit"]
+        || domain["axis_unit"] != eval["axis_unit"]
+        || x.iter().any(|&v| f64::from(v as f32) != v)
+    {
+        return Err(
+            "expected paired binary32 target spectra on the archived axis, \
+            one per calibration sample ID"
+                .into(),
+        );
+    }
+    Ok(fit_ids
+        .iter()
+        .flat_map(|id| {
+            let row = rows[id.as_str()];
+            x[row * cols..(row + 1) * cols].iter().copied()
+        })
+        .collect())
 }
 
 /// A regressor qualifies when the loaded Methods manifest declares prediction.
@@ -240,16 +456,17 @@ fn transform(
     Ok(out.data)
 }
 
-fn main() -> Result<(), String> {
-    let args: Vec<_> = env::args().skip(1).collect();
-    let [input, library_path, revision, remaining @ ..] = args.as_slice() else {
-        return Err(
-            "usage: n4m-rust-pls-qualification SOURCE_N4A LIBN4M REVISION [WEIGHT_REPLAY]".into(),
-        );
-    };
-    if remaining.len() > 1 {
-        return Err("expected at most one weight replay".into());
-    }
+/// The Methods library that this process uses, attested by Core.
+struct Library {
+    path: PathBuf,
+    sha: String,
+    identity: MethodsRuntimeAttestation,
+    mapped_before_first_call: Vec<String>,
+}
+
+/// Attest the requested Methods library: linked, it is the image the loader
+/// mapped before `main`; dynamic, Core loads a private snapshot of its bytes.
+fn attach_library(library_path: &str, revision: &str) -> Result<Library, String> {
     let linked = METHODS_RUNTIME_LINKAGE == MethodsRuntimeLinkage::Linked;
     // Linked: the loader maps libn4m before main and nothing selects it later.
     // Dynamic: no libn4m is mapped until Core attests and loads the requested file.
@@ -257,23 +474,7 @@ fn main() -> Result<(), String> {
     if env::var_os("N4M_LIBRARY_PATH").is_some() {
         return Err("N4M_LIBRARY_PATH must be unset: the library is the argument".into());
     }
-    let archive = fs::read(input).map_err(|e| e.to_string())?;
-    let package =
-        open_n4a_bytes(&archive, N4aMemoryBudget::default()).map_err(|e| e.to_string())?;
-    let member = |path| {
-        package
-            .member(path)
-            .map(|view| view.bytes)
-            .ok_or("missing qualification member")
-    };
-    let dataset_raw = member("dataset.json")?;
-    let dataset: Value = serde_json::from_slice(dataset_raw).map_err(|e| e.to_string())?;
-    let source_recipe: Value =
-        serde_json::from_slice(member("recipe.json")?).map_err(|e| e.to_string())?;
-    let source_run: Value =
-        serde_json::from_slice(member("run.json")?).map_err(|e| e.to_string())?;
-    let method = source_run["method"].as_str().ok_or("missing method id")?;
-    let path = Path::new(&library_path)
+    let path = Path::new(library_path)
         .canonicalize()
         .map_err(|e| e.to_string())?;
     let library_sha = sha(&fs::read(&path).map_err(|e| e.to_string())?);
@@ -290,39 +491,144 @@ fn main() -> Result<(), String> {
         preflight_methods_archive_v2_library(&path, &library_sha).map_err(|e| e.to_string())?;
     }
     let identity = methods_runtime_attestation().map_err(|e| e.to_string())?;
-    if identity.runtime.git_revision != revision.as_str() {
+    if identity.runtime.git_revision != revision {
         return Err("Methods revision differs from the requested revision".into());
     }
-    let build = source_run["runtime"]["build_profile"]
-        .as_str()
-        .ok_or("missing build profile")?;
-    let role = if build == "dev-release" {
+    Ok(Library {
+        path,
+        sha: library_sha,
+        identity,
+        mapped_before_first_call,
+    })
+}
+
+/// Kernel receipt. Linked: exactly the requested file is the process's libn4m.
+/// Dynamic: exactly one image is mapped and its bytes are the requested file's.
+fn mapped_after_run(library: &Library) -> Result<Vec<String>, String> {
+    let mapped_after_run = mapped_libn4m()?;
+    let linked = METHODS_RUNTIME_LINKAGE == MethodsRuntimeLinkage::Linked;
+    if linked && mapped_after_run != [library.path.to_string_lossy()] {
+        return Err("the process mapped a libn4m other than the requested file".into());
+    }
+    if !linked {
+        let [mapped] = mapped_after_run.as_slice() else {
+            return Err("the process must map exactly one libn4m image".into());
+        };
+        if sha(&fs::read(mapped).map_err(|e| e.to_string())?) != library.sha {
+            return Err("the mapped libn4m bytes differ from the requested file".into());
+        }
+    }
+    Ok(mapped_after_run)
+}
+
+/// Print the native manifest of the attested library, which plans the
+/// archived spectra cases with the rules of the Core WASM route.
+fn manifest_report(library_path: &str, revision: &str) -> Result<(), String> {
+    let library = attach_library(library_path, revision)?;
+    let manifest: Value = serde_json::from_str(&roles::manifest_json().map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    let after_run = mapped_after_run(&library)?;
+    println!(
+        "{}",
+        json!({
+            "manifest": manifest,
+            "runtime": {
+                "core_version": env!("N4A_CORE_VERSION"), "core_revision": CORE_REVISION,
+                "methods_crate_version": env!("N4M_CRATE_VERSION"),
+                "methods_binding_linkage": METHODS_RUNTIME_LINKAGE.as_str(),
+                "runtime_attestation": library.identity,
+                "loaded_libn4m": {"source": "/proc/self/maps",
+                    "before_first_call": library.mapped_before_first_call, "after_run": after_run},
+                "library_revision": revision, "native_library_sha256": library.sha,
+            },
+        })
+    );
+    Ok(())
+}
+
+fn main() -> Result<(), String> {
+    let args: Vec<_> = env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--manifest") {
+        let [_, library_path, revision] = args.as_slice() else {
+            return Err("usage: n4m-rust-pls-qualification --manifest LIBN4M REVISION".into());
+        };
+        return manifest_report(library_path, revision);
+    }
+    let [input, library_path, revision, remaining @ ..] = args.as_slice() else {
+        return Err(
+            "usage: n4m-rust-pls-qualification SOURCE_N4A LIBN4M REVISION [WEIGHT_REPLAY]".into(),
+        );
+    };
+    if remaining.len() > 1 {
+        return Err("expected at most one weight replay".into());
+    }
+    let library = attach_library(library_path, revision)?;
+    let archive = fs::read(input).map_err(|e| e.to_string())?;
+    let package =
+        open_n4a_bytes(&archive, N4aMemoryBudget::default()).map_err(|e| e.to_string())?;
+    let member = |path| {
+        package
+            .member(path)
+            .map(|view| view.bytes)
+            .ok_or("missing qualification member")
+    };
+    let dataset_raw = member("dataset.json")?;
+    let dataset: Value = serde_json::from_slice(dataset_raw).map_err(|e| e.to_string())?;
+    let source_recipe: Value =
+        serde_json::from_slice(member("recipe.json")?).map_err(|e| e.to_string())?;
+    let source_run: Value =
+        serde_json::from_slice(member("run.json")?).map_err(|e| e.to_string())?;
+    let method = source_run["method"].as_str().ok_or("missing method id")?;
+    let recorded = &source_run["runtime"];
+    let mut build_source = serde_json::Map::new();
+    let build = match recorded["build_profile"].as_str() {
+        Some(build) => build,
+        // An archived Python SDK spectra preview omits the build profile of its
+        // portable run. Admit it only for the exact library bytes and revision
+        // that the archive records.
+        None if recorded["native_library_sha256"] == library.sha.as_str()
+            && recorded["library_revision"] == revision.as_str() =>
+        {
+            build_source.insert(
+                "build_profile_source".into(),
+                json!(
+                    "absent from the source run; portable preview operand of the \
+                    recorded native_library_sha256 and library_revision"
+                ),
+            );
+            PORTABLE_BUILD
+        }
+        None => return Err("missing build profile".into()),
+    };
+    let role = if build == PORTABLE_BUILD {
         "binding"
     } else {
         "variant"
     };
     if source_recipe["profile"] == CLASSIFICATION_PROFILE {
-        let measured = classification_run(method, &dataset, &source_recipe, &source_run, role)?;
+        let mut measured = classification_run(method, &dataset, &source_recipe, &source_run, role)?;
+        measured.runtime_extra.extend(build_source);
         return report(Receipt {
             measured,
             build,
             role,
             revision,
-            path: &path,
-            identity: &identity,
-            library_sha,
-            mapped_before_first_call,
+            library: &library,
             archive: &archive,
             dataset_raw,
         });
     }
-    let profile = match transform_operator(method) {
-        Some(operator) => Profile::Transform { operator },
-        None => regression_profile(method)?,
-    };
     let source_steps = source_recipe["pipeline"]
         .as_array()
         .ok_or("missing source pipeline")?;
+    // An operand that captures spectra after one step tests that step's transform.
+    let profile = if source_steps.len() == 2 && source_steps[1]["operator"] == SPECTRA_OBSERVER {
+        Profile::Transform {
+            basis: transform_profile(method, &source_steps[0], &dataset)?,
+        }
+    } else {
+        regression_profile(method)?
+    };
     // Position of the tested step in the Python SDK qualification recipe.
     let tested = match profile {
         Profile::Regression { .. } => (source_steps.len() == 2
@@ -335,18 +641,25 @@ fn main() -> Result<(), String> {
                     .all(|key| REGRESSION_RECIPE_KEYS.contains(&key.as_str()))
             }))
         .then_some(1),
-        Profile::Transform { operator } => (source_steps.len() == 2
-            && source_steps[0]["operator"] == operator
-            && source_steps[1]["operator"] == "qualification_capture_spectra")
-            .then_some(0),
+        Profile::Transform { .. } => (source_recipe["language"] == "Python"
+            && source_recipe.as_object().is_some_and(|recipe| {
+                recipe
+                    .keys()
+                    .all(|key| SPECTRA_RECIPE_KEYS.contains(&key.as_str()))
+            }))
+        .then_some(0),
     };
     let Some(tested) = tested else {
         return Err("unsupported source qualification profile".into());
     };
-    if source_run["role"] != role
-        || source_run["mode"] != "in-n4a"
-        || source_recipe["compute_dtype"] != "float64"
-    {
+    // Python SDK transforms compute in binary64 unless the recipe says otherwise.
+    let compute_dtype = match profile {
+        Profile::Regression { .. } => source_recipe["compute_dtype"] == "float64",
+        Profile::Transform { .. } => source_recipe
+            .get("compute_dtype")
+            .map_or(true, |dtype| dtype == "float64"),
+    };
+    if source_run["role"] != role || source_run["mode"] != "in-n4a" || !compute_dtype {
         return Err("unsupported source qualification profile".into());
     }
     let fit = &dataset["fit"];
@@ -361,7 +674,6 @@ fn main() -> Result<(), String> {
     }
     let allow_missing = source_recipe["na_policy"] == "ignore";
     let (x_fit, width) = spectra_matrix(&fit["x"], fit_ids.len(), allow_missing)?;
-    let (mut y_fit, targets) = matrix(&fit["y"], fit_ids.len())?;
     let (x_eval, eval_width) = spectra_matrix(&eval["x"], eval_ids.len(), allow_missing)?;
     if width != eval_width
         || fit["x_dtype"] != "float32"
@@ -375,14 +687,32 @@ fn main() -> Result<(), String> {
             "only the matched float32-storage, float64-estimator profile is supported".into(),
         );
     }
+    let mut runtime_extra = build_source;
     // Preserve the effective numeric targets in the qualified Python SDK profile.
-    for value in &mut y_fit {
-        *value = f64::from(*value as f32);
-    }
-    let effective = json!({
+    let (y_fit, targets) = match profile {
+        Profile::Regression { .. } => {
+            let (mut y_fit, targets) = matrix(&fit["y"], fit_ids.len())?;
+            for value in &mut y_fit {
+                *value = f64::from(*value as f32);
+            }
+            (y_fit, targets)
+        }
+        Profile::Transform { basis } => {
+            let (y_fit, targets, origin) = spectra_targets(fit.get("y"), fit_ids.len())?;
+            runtime_extra.insert("calibration_target".into(), json!(origin));
+            runtime_extra.insert("spectra_axis_basis".into(), json!(basis.as_str()));
+            (y_fit, targets)
+        }
+    };
+    let mut effective = json!({
         "x_train": raw_matrix(&x_fit), "y_train": raw_matrix(&y_fit), "x_eval": raw_matrix(&x_eval),
     });
-    let mut params = source_steps[tested]["params"].clone();
+    let mut shapes = json!({"x_train":[fit_ids.len(),width],"y_train":[fit_ids.len(),targets],
+        "x_eval":[eval_ids.len(),width]});
+    let mut params = match profile {
+        Profile::Regression { .. } => source_steps[tested]["params"].clone(),
+        Profile::Transform { .. } => Value::Object(step_params(&source_steps[tested])?),
+    };
     let params_object = params
         .as_object_mut()
         .ok_or("expected an estimator parameter mapping")?;
@@ -404,24 +734,46 @@ fn main() -> Result<(), String> {
         named.insert(name.to_owned(), value);
         Ok(Some(values))
     };
-    let blocks = integer_input("blocks")?;
-    let groups = integer_input("feature_groups")?;
-    let target = if let Some(domain) = dataset.get("target_domain") {
-        let ids: Vec<String> =
-            serde_json::from_value(domain["sample_ids"].clone()).map_err(|e| e.to_string())?;
-        let target_ids: HashSet<_> = ids.iter().collect();
-        if target_ids.len() != ids.len() || !target_ids.is_disjoint(&unique) {
-            return Err("target-domain calibration IDs overlap another partition or repeat".into());
+    // Multiblock boundaries and feature groups are regression fit inputs; a
+    // transform keeps every archived parameter.
+    let (blocks, groups) = match profile {
+        Profile::Regression { .. } => (integer_input("blocks")?, integer_input("feature_groups")?),
+        Profile::Transform { .. } => (None, None),
+    };
+    let target = match profile {
+        Profile::Transform {
+            basis: AxisBasis::PairedTargetDomain,
+        } => {
+            let values = paired_target(&dataset, &fit_ids, &unique, width)?;
+            effective["x_target"] = json!(raw_matrix(&values));
+            shapes["x_target"] = json!([fit_ids.len(), width]);
+            named.insert(
+                "X_target".into(),
+                json!("target_domain rows in fit.sample_ids order by source_sample_ids"),
+            );
+            Some((values, fit_ids.len()))
         }
-        let (values, target_width) = matrix(&domain["x"], ids.len())?;
-        if target_width != width {
-            return Err("target-domain calibration width differs from the fit input".into());
-        }
-        fingerprints.insert("X_target".into(), json!(raw_matrix(&values)));
-        named.insert("X_target".into(), json!("target_domain"));
-        Some((values, ids.len()))
-    } else {
-        None
+        Profile::Transform { .. } => None,
+        Profile::Regression { .. } => match dataset.get("target_domain") {
+            Some(domain) => {
+                let ids: Vec<String> = serde_json::from_value(domain["sample_ids"].clone())
+                    .map_err(|e| e.to_string())?;
+                let target_ids: HashSet<_> = ids.iter().collect();
+                if target_ids.len() != ids.len() || !target_ids.is_disjoint(&unique) {
+                    return Err(
+                        "target-domain calibration IDs overlap another partition or repeat".into(),
+                    );
+                }
+                let (values, target_width) = matrix(&domain["x"], ids.len())?;
+                if target_width != width {
+                    return Err("target-domain calibration width differs from the fit input".into());
+                }
+                fingerprints.insert("X_target".into(), json!(raw_matrix(&values)));
+                named.insert("X_target".into(), json!("target_domain"));
+                Some((values, ids.len()))
+            }
+            None => None,
+        },
     };
     let weights = if let [path] = remaining {
         let document: Value = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
@@ -501,7 +853,8 @@ fn main() -> Result<(), String> {
         Profile::Transform { .. } => {
             let steps = fitted.pipeline().steps().map_err(|e| e.to_string())?;
             let aligned = |step: &roles::RoleStepInfo| {
-                step.role == roles::ROLE_TRANSFORMER
+                step.method_id == method
+                    && step.role == roles::ROLE_TRANSFORMER
                     && step.n_features_in == width
                     && step.n_features_out == width
             };
@@ -509,18 +862,48 @@ fn main() -> Result<(), String> {
                 return Err("the same-axis profile requires one column-aligned transformer".into());
             }
             let axis = eval["axis"].as_array().ok_or("missing evaluation axis")?;
-            if axis.len() != width || fit["axis"] != eval["axis"] || !eval["axis_unit"].is_string()
+            if axis.len() != width
+                || fit["axis"] != eval["axis"]
+                || !axis
+                    .iter()
+                    .all(|value| value.as_f64().is_some_and(f64::is_finite))
+                || !eval["axis_unit"].is_string()
+                || fit["axis_unit"] != eval["axis_unit"]
             {
                 return Err("fit and evaluation spectra must share one feature axis".into());
             }
+            // The archived operand is the held-out spectra on that axis.
+            let source_result: Value =
+                serde_json::from_slice(member("result.json")?).map_err(|e| e.to_string())?;
+            let stored = source_result["outputs"]
+                .as_array()
+                .filter(|outputs| outputs.len() == 1)
+                .map(|outputs| &outputs[0])
+                .ok_or("the source run must record one output")?;
+            if stored["name"] != "spectra"
+                || stored.get("partition").is_some()
+                || stored
+                    .get("input_partition")
+                    .is_some_and(|partition| partition != "evaluate")
+                || stored["sample_ids"] != eval["sample_ids"]
+                || stored["axis"] != eval["axis"]
+                || stored["axis_unit"] != eval["axis_unit"]
+            {
+                return Err(
+                    "the source run did not record held-out spectra on the input axis".into(),
+                );
+            }
+            // Methods marks a fitted step whose state embeds calibration rows;
+            // only those export them, in memory.
+            let retains = steps.iter().any(|step| step.contains_training_rows);
             let spectra = transform(&fitted, &x_eval, rows, width, &names)?;
-            let restored = N4mRolePipeline::from_json(&fitted.to_json(false)?)?;
+            let restored = N4mRolePipeline::from_json(&fitted.to_json(retains)?)?;
             if transform(&restored, &x_eval, rows, width, &names)? != spectra {
                 return Err("Core restored state changed the ordered spectra".into());
             }
             let values: Vec<_> = spectra.chunks_exact(width).map(<[f64]>::to_vec).collect();
             (
-                false,
+                retains,
                 json!({"name":"spectra","sample_ids":eval_ids,"axis":eval["axis"],
                     "axis_unit":eval["axis_unit"],"shape":[rows,width],"values":values}),
             )
@@ -546,19 +929,17 @@ fn main() -> Result<(), String> {
             weight_replay: weights.map(|(_, attestation)| attestation),
             outputs: vec![output],
             effective,
-            shapes: json!({"x_train":[fit_ids.len(),width],"y_train":[fit_ids.len(),targets],"x_eval":[rows,width]}),
+            shapes,
             fitted_envelope_sha256: sha(fitted_state.as_bytes()),
             retains_rows,
             execution_api,
             scope,
+            runtime_extra,
         },
         build,
         role,
         revision,
-        path: &path,
-        identity: &identity,
-        library_sha,
-        mapped_before_first_call,
+        library: &library,
         archive: &archive,
         dataset_raw,
     })
@@ -578,6 +959,8 @@ struct Measured {
     retains_rows: bool,
     execution_api: &'static str,
     scope: &'static str,
+    /// Route-specific runtime facts, such as the spectra axis basis.
+    runtime_extra: serde_json::Map<String, Value>,
 }
 
 /// A measurement with the identities of its source archive and Methods library.
@@ -586,10 +969,7 @@ struct Receipt<'a> {
     build: &'a str,
     role: &'a str,
     revision: &'a str,
-    path: &'a Path,
-    identity: &'a MethodsRuntimeAttestation,
-    library_sha: String,
-    mapped_before_first_call: Vec<String>,
+    library: &'a Library,
     archive: &'a [u8],
     dataset_raw: &'a [u8],
 }
@@ -600,28 +980,13 @@ fn report(receipt: Receipt) -> Result<(), String> {
         build,
         role,
         revision,
-        path,
-        identity,
-        library_sha,
-        mapped_before_first_call,
+        library,
         archive,
         dataset_raw,
     } = receipt;
-    // Kernel receipt. Linked: exactly the requested file is the process's libn4m.
-    // Dynamic: exactly one image is mapped and its bytes are the requested file's.
-    let mapped_after_run = mapped_libn4m()?;
-    let linked = METHODS_RUNTIME_LINKAGE == MethodsRuntimeLinkage::Linked;
-    if linked && mapped_after_run != [path.to_string_lossy()] {
-        return Err("the process mapped a libn4m other than the requested file".into());
-    }
-    if !linked {
-        let [mapped] = mapped_after_run.as_slice() else {
-            return Err("the process must map exactly one libn4m image".into());
-        };
-        if sha(&fs::read(mapped).map_err(|e| e.to_string())?) != library_sha {
-            return Err("the mapped libn4m bytes differ from the requested file".into());
-        }
-    }
+    let mapped_after_run = mapped_after_run(library)?;
+    let (identity, library_sha) = (&library.identity, &library.sha);
+    let mapped_before_first_call = &library.mapped_before_first_call;
     let mode = METHODS_RUNTIME_LINKAGE.as_str();
     let mut raw = json!({
         "id": format!("rust-core-{mode}-{build}"),
@@ -663,6 +1028,12 @@ fn report(receipt: Receipt) -> Result<(), String> {
     }
     if let Some(replay) = measured.weight_replay {
         raw["runtime"]["weight_refit_replay"] = replay;
+    }
+    for (key, value) in measured.runtime_extra {
+        if raw["runtime"].get(&key).is_some() {
+            return Err(format!("runtime field {key} is already recorded"));
+        }
+        raw["runtime"][key] = value;
     }
     println!("{raw}");
     Ok(())
@@ -785,5 +1156,6 @@ fn classification_run(
         retains_rows: false,
         execution_api: "nirs4all::N4mRolePipeline::fit_recipe/predict+pipeline().decision_function/predict_proba",
         scope: "full calibration fit and ordered held-out classification",
+        runtime_extra: Default::default(),
     })
 }

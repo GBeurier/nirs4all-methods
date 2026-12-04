@@ -61,16 +61,24 @@ field of the operand at `1e-12`, with labels exact.
 
 ## Matched spectral transforms
 
-The same executable runs the ten transforms of the
+The same executable runs the transforms of the
 [matched spectral transform cohort](../../../parity/SCIENTIFIC_QUALIFICATION.md#matched-spectral-transforms-across-c-python-and-core-wasm).
 Its source is that cohort's portable Python SDK archive
-(`python-binding-dev-release.n4a`). The Rust recipe is the owner transform
-followed by the terminal Ridge learner of the Core WASM route. Core requires
-a terminal learner. `N4mRolePipeline::pipeline().transform` returns that
-learner's input, so the learner never reaches the compared spectra. The host
-checks that the transform is the only transformer and keeps the input width.
-It also checks that calibration and held-out rows share one feature axis. It
-returns typed spectra with the held-out sample IDs, axis and axis unit.
+(`python-binding-dev-release.n4a`). A source recipe of one `n4m.roles` step
+followed by `qualification_capture_spectra` selects the transform profile.
+The manifest of the loaded library must declare the method a transformer
+that accepts every archived parameter. The output must also keep the input
+axis, by one of three bases. Either the manifest declares `column_aligned`,
+or the step is the AOM bank of identity and centred first difference, or it
+is a paired transfer. These are the rules of the Core WASM archived route.
+The Rust recipe is the owner transform followed by the terminal Ridge learner
+of the Core WASM route. Core requires a terminal learner.
+`N4mRolePipeline::pipeline().transform` returns that learner's input, so the
+learner never reaches the compared spectra. The host checks that the
+transform is the only transformer and keeps the input width. It also checks
+that calibration and held-out rows share one finite feature axis. The
+archived output must be held-out spectra on that axis. The host returns typed
+spectra with the held-out sample IDs, axis and axis unit.
 
 ```bash
 python -m benchmarks.cross_binding.rust_pls_qualification.collect_rust_transforms \
@@ -90,6 +98,56 @@ exact, because the same library bytes run the same owner kernel. The second,
 against the live third-party function, uses `rtol=1e-10, atol=1e-11`. The third
 compares the binary32 Python SDK spectra exactly with the Rust spectra rounded to
 binary32. `summary.json` records counts, maximum errors and omissions.
+
+## Archived Python SDK spectra
+
+The same executable and collector replay the archived Python SDK spectra
+cases (`python-binding.n4a`) of a staged qualification preview. These are the
+cases that the Core WASM route replays with `run_archived_wasm_transforms`.
+
+```bash
+python -m benchmarks.cross_binding.rust_pls_qualification.collect_rust_transforms \
+    --preview "$staged_preview_evidence_root" --rust-executable "$examiner" \
+    --native-library "$methods_library" --revision "$methods_revision" \
+    --core-sdk "$core_js" --node "$node" --linkage dynamic \
+    --output "$new_output_directory" [--method "$catalog_id" ...]
+```
+
+The collector first runs `"$examiner" --manifest "$methods_library"
+"$methods_revision"`. This prints the native manifest of the attested
+library with the same loaded-library receipt. The collector plans each case
+with that manifest and the `plan` function of the WASM route. The plan checks
+the role class, method, parameters, required fit inputs and same-axis basis.
+The host checks the same rules independently. Its recipe must equal the
+planned owner method, parameters and terminal learner.
+
+The host fits the archived binary32 spectra. The targets are the archived
+responses rounded to binary32. Without stored responses, the host uses the
+row-ordinal target `[[0], [1], …]` that the Python SDK keeps for
+bookkeeping. A paired transfer
+(`qualification_paired_calibration`) also fits `target_domain` spectra. They
+are reordered to the calibration order through `source_sample_ids`. The
+pairing must be one-to-one and on the archived axis and unit, with distinct
+target IDs and binary32 values. The receipt records the effective binary64
+input digests, including `x_target`. It also records `calibration_target`
+(`archived_binary32` or `row_ordinal`) and `spectra_axis_basis`. These
+archives have no build profile. The host accepts them as `dev-release` only
+when the archive records the exact library bytes and revision it loaded. The
+receipt notes this inference in `build_profile_source`.
+
+The collector checks the source identities, linkage attestation, planned
+recipe, effective inputs and exact fitted-state replay. It rounds the Rust
+spectra to binary32. They must then equal the archived spectra exactly, on
+the same sample IDs, axis and unit. The receipt also records the unrounded
+difference. Each Rust run is sealed with the source `dataset.json` bytes and
+verified with `verify_host_receipt`, as an attachable host receipt of the
+source archive. Planned cases that the host refuses or that fail
+verification are listed in `execution_errors`. Cases outside the route keep
+their gap name from the WASM route in `not_run`. When a role recipe exists,
+the host also runs them and `observed_refusal` holds its error. If the host
+runs a case that the plan refused, the collector stops. Run it once per
+linkage (`--linkage linked` with the linked executable). The command exits
+with status 1 on any execution error or comparison failure.
 
 Every Rust receipt records the `libn4m` files mapped in `/proc/self/maps`.
 The linked mode requires the requested image before and after the pipeline.

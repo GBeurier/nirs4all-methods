@@ -46,6 +46,11 @@ def _at_archived_output_precision(case, path, candidate, reference_output):
     if runtime.get("engine") == "nirs4all-r-sdk":
         return (reference_output.get("dtype") == "float32" and candidate["recipe"]["language"] == "R"
                 and runtime.get("input_archive_sha256") == cpp["sourceArchiveSha256"])
+    if candidate["recipe"].get("language") == "Rust":
+        return (reference_output.get("dtype") == "float32"
+                and runtime.get("methods_binding_linkage") in {"linked", "dynamic"}
+                and runtime.get("spectra_axis_basis") and runtime.get("fitted_state_replay_exact")
+                and runtime.get("input_archive_sha256") == cpp["sourceArchiveSha256"])
     return (path == case.get("wasmReplay") and runtime.get("engine") == "core-wasm-sdk"
             and candidate["recipe"].get("inputProfile") == "archived-python-sdk-spectra-v1")
 
