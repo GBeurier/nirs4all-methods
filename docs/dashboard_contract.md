@@ -86,7 +86,9 @@ before a timed rerun, is listed in the staging report instead.
 Typed cohorts use the same table. Pass splitter cohorts with `--matched-folds`
 and training-only augmentation cohorts with `--matched-generated`. The stager
 recomputes every fold membership and rank difference, every generated-row
-comparison and every recorded fit-scope audit from the archives.
+comparison and every recorded fit-scope audit from the archives. Pass matched
+classifier sweeps with `--matched-classification`. Every per-class field is
+recomputed and compared only with the field of the same name.
 
 - Fold host rows compare their splits with the Python SDK by sample ID. Native
   split and portable pipeline routes must reproduce the owner fold ranks. The

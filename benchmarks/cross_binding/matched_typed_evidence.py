@@ -14,6 +14,10 @@ from collections import Counter
 
 import numpy as np
 
+from benchmarks.cross_binding.matched_classification_evidence import (
+    project_classification_case,
+    verify_classification_case,
+)
 from benchmarks.cross_binding.matched_route_evidence import read_runs
 from benchmarks.cross_binding.pipeline_qualification import compare_fold_outputs
 
@@ -244,10 +248,10 @@ FOLD_REFERENCE_PACKAGES = {"prospectr": "prospectr", "twinning": "twinning", "sc
                            "scipy": "SciPy", "numpy": "NumPy"}
 
 
-def verify_fold_case(directory, method: str, case: dict, sdk, node, controls=()) -> dict:
+def verify_fold_case(directory, method: str, case: dict, sdk, node, controls=(), replays=()) -> dict:
     """Verify every fold route of one splitter case against the owner Python SDK run."""
     label = f"{method}/{case['id']}"
-    _require(not controls, f"{label}: fold cases take no separate controls")
+    _require(not controls and not replays, f"{label}: fold cases take no separate controls or replays")
     runs, records = read_runs(directory, method, case, sdk, node)
     dataset = _one_dataset(label, records)
     _require(set(runs) == set(records), f"{label}: every fold route must be a sealed SDK run")
@@ -375,9 +379,10 @@ def _reference_comparison(owner: dict, reference: dict, recorded: dict, label: s
     return compare(owner, reference, recorded["comparison"], recorded["atol"], record_failure=True)
 
 
-def verify_generated_case(directory, method: str, case: dict, sdk, node, controls=()) -> dict:
+def verify_generated_case(directory, method: str, case: dict, sdk, node, controls=(), replays=()) -> dict:
     """Verify the owner, reference and alternate-host rows of one training-only augmentation case."""
     label = f"{method}/{case['id']}"
+    _require(not replays, f"{label}: generated-row cases take no WASM replays")
     runs, records = read_runs(directory, method, case, sdk, node)
     dataset = _one_dataset(label, records)
     _require(set(runs) == set(records), f"{label}: every generated-row route must be a sealed SDK run")
@@ -508,4 +513,5 @@ def is_generated_control(case: dict) -> bool:
 TYPED_CASES = {
     "folds": (verify_fold_case, project_fold_case),
     "generated": (verify_generated_case, project_generated_case),
+    "classification": (verify_classification_case, project_classification_case),
 }

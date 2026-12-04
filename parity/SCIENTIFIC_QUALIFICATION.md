@@ -486,6 +486,17 @@ and Rust archive of a sweep through Core. It checks the dataset, revision,
 library bytes, binary64 inputs, held-out order, class order and fields, and
 requires every comparison and exact WASM replay to pass.
 
+`stage_spectral_sdk_preview --matched-classification <root>` stages a sweep
+(`full/` and `host-sweep/`) into the `.n4a` preview as `<scenario>-matched-routes`
+beside the original case. The stager reopens and recomputes every route, then
+attaches three kinds of control: the live reference, sealed separately as
+`<scenario>-reference` with only its declared field; the preview's sealed SDK
+binding; and one Rust result per build. The portable SDK pipeline is the
+native row. The other builds, Core WASM and Rust dev-release are variant rows.
+The Rust results for the other builds are listed as host checks. The browser
+compares only the reference's declared field and selects the field with the
+same name from the binding outputs.
+
 ### Matched spectral transforms across C++, Python and Core WASM
 
 This cohort covers 25 option sets across ten transforms. Each set has a live

@@ -4,6 +4,7 @@ import pytest
 
 pytest.importorskip("nirs4all")
 
+from benchmarks.cross_binding.pipeline_qualification import classification_check
 from benchmarks.cross_binding.run_classification_qualification import (
     CLASSES,
     CLASSIFIERS,
@@ -14,7 +15,6 @@ from benchmarks.cross_binding.run_classification_qualification import (
 )
 from benchmarks.cross_binding.run_matched_classification_routes import (
     case_id,
-    classification_check,
     exposed_fields,
     find_case,
     scenarios,

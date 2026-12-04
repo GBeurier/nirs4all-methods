@@ -646,7 +646,7 @@ async function startResultTable(entry, kind) {
         selection: evidence.selectionComparison, retention: evidence.retentionComparison,
         classification: evidence.classificationComparison, folds: evidence.foldComparison,
       }[kind];
-      const outcome = compare(binding, reference);
+      const outcome = compare(binding, reference, current.referenceScenario);
       evidence.requireEvidence(outcome.membershipDifferences === current.comparison.value
         && (kind !== "folds" || outcome.orderDifferences === current.orderDifferences)
         && (!matched || (outcome.byName && outcome.orderEqual === current.selectionOrderEqual
@@ -677,6 +677,7 @@ async function startResultTable(entry, kind) {
       const archiveLinks = [
         ...paths.map((path, i) => ({ path, label: archiveLabel[i] })),
         ...(current.libraryArchives ?? []),
+        ...(current.variantArchives ?? []),
       ];
       links.replaceChildren(...archiveLinks.map(({ path, label }) => {
         const link = document.createElement("a");

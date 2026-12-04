@@ -123,8 +123,9 @@ export function compareSpectra(partition, values, evidence, tolerance, relativeT
   return { maxAbsoluteDifference, passed };
 }
 
-export function verifyReference(archived, reference) {
-  requireEvidence(reference.run.method === archived.run.method && reference.run.scenario === archived.run.scenario
+export function verifyReference(archived, reference, scenario = archived.run.scenario) {
+  // A matched case seals its live reference under its own named scenario; the dataset must still match.
+  requireEvidence(reference.run.method === archived.run.method && reference.run.scenario === scenario
     && reference.run.role === "reference", "Expected a reference archive for the same method and scenario.");
   requireEvidence(reference.datasetSha256 === archived.datasetSha256,
     "The compared archive does not contain the exact same input data.");
@@ -250,24 +251,28 @@ export function retentionComparison(binding, reference) {
   };
 }
 
-export function classificationComparison(binding, reference) {
-  verifyReference(binding, reference);
+export function classificationComparison(binding, reference, referenceScenario) {
+  // A separately sealed reference returns only its declared field, while the binding may return every
+  // manifest-exposed per-class field. Fields are then selected by name; otherwise they must be identical.
+  verifyReference(binding, reference, referenceScenario);
   const { classes, evaluate } = binding.dataset;
   const ids = evaluate.sample_ids;
   requireEvidence(classes.length > 0 && new Set(classes).size === classes.length
     && ids.length > 0 && new Set(ids).size === ids.length && evaluate.y.length === ids.length
     && evaluate.y.every(code => Number.isSafeInteger(code) && code >= 0 && code < classes.length),
   "Invalid archived classifier class or evaluation identities.");
-  const output = record => {
-    const [labels, numeric] = record.result.outputs;
-    requireEvidence(record.result.outputs.length <= 2 && labels.name === "prediction_labels"
+  const output = (record, limit) => {
+    const [labels, ...fields] = record.result.outputs;
+    const names = fields.map(row => row.name);
+    requireEvidence(record.result.outputs.length <= limit && labels.name === "prediction_labels"
+      && new Set(names).size === names.length
       && labels.values.every(value => classes.includes(value)), "Invalid archived predicted classes.");
     for (const row of record.result.outputs) {
       requireEvidence(row.sample_ids.length === ids.length && row.sample_ids.every((id, i) => id === ids[i])
         && row.classes.length === classes.length && row.classes.every((value, i) => value === classes[i])
         && row.values.length === ids.length, "Archived classification outputs have different sample IDs or class order.");
     }
-    if (numeric) {
+    for (const numeric of fields) {
       requireEvidence(["decision_scores", "prediction_probabilities"].includes(numeric.name)
         && numeric.values.every(values => values.length === classes.length && values.every(Number.isFinite)),
       "Invalid archived per-class output.");
@@ -277,12 +282,17 @@ export function classificationComparison(binding, reference) {
         "Invalid archived class probability normalization.");
       }
     }
-    return { labels, numeric };
+    return { labels, fields };
   };
-  const native = output(binding);
-  const independent = output(reference);
-  const field = native.numeric?.name;
-  requireEvidence(field === independent.numeric?.name, "The compared classifier result fields differ.");
+  const separate = referenceScenario !== undefined && referenceScenario !== binding.run.scenario;
+  const independent = output(reference, 2);
+  const all = output(binding, separate ? 3 : 2);
+  const field = independent.fields[0]?.name;
+  requireEvidence(separate || all.fields.length === independent.fields.length,
+    "The compared classifier result fields differ.");
+  const native = { labels: all.labels, numeric: field && all.fields.find(row => row.name === field) };
+  independent.numeric = independent.fields[0];
+  requireEvidence(!field || native.numeric, "The compared classifier result fields differ.");
   let numericDelta = 0;
   const fieldLabel = field === "decision_scores" ? "Decision score" : "Probability";
   const observations = ids.map((_, sample) => {

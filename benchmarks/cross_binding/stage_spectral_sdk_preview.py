@@ -1555,13 +1555,14 @@ def matched_sources(recorded, timed, host_roots, typed=()):
 
 def verify_matched_source(source, hosts, replays, sdk, node):
     directory, method, case, hardware, kind = source
+    digests = {_archive_sha(directory / run["archive"]) for run in case["runs"] if run["mode"] == "in-n4a"}
     if kind != "routes":
         verify, _ = TYPED_CASES[kind]
         controls = [(path, control) for path, _, control in hosts.get((method, case["id"]), ())]
-        verified = verify(directory, method, case, sdk, node, tuple(controls))
+        replayed = tuple(replay for digest in sorted(digests) for replay in replays.get(digest, ()))
+        verified = verify(directory, method, case, sdk, node, tuple(controls), replayed)
         return {"directory": directory, "method": method, "hardware": None, "verified": verified,
-                "hosts": controls, "replays": []}
-    digests = {_archive_sha(directory / run["archive"]) for run in case["runs"] if run["mode"] == "in-n4a"}
+                "hosts": controls, "replays": list(replayed)}
     # A host receipt that names several archives of the case is attached once. A receipt that
     # also names an archive outside this case was run against another recording of it (for
     # example a deterministic WASM archive shared by a later timed rerun) and is not attached.
@@ -1575,6 +1576,37 @@ def verify_matched_source(source, hosts, replays, sdk, node):
     return {"directory": directory, "method": method, "hardware": hardware, "verified": verified,
             "hosts": attached, "replays": list(replayed),
             "other_recording_hosts": sorted(f"{path}#{host['id']}" for path, host in other)}
+
+
+def classification_sources(root, stage):
+    """List matched classifier cohorts with their separately sealed controls and WASM replays.
+
+    ``root`` holds ``full/<case>/`` from run_matched_classification_routes and ``host-sweep/``
+    with the Rust results and WASM replays. Each case's controls are its live reference, the
+    staged preview's sealed SDK binding that the fresh portable run reproduces, and one Rust
+    result per build. Controls are attached by role and verified with the case.
+    """
+    sources, hosts, replays = [], defaultdict(list), defaultdict(list)
+    for folder in sorted(path for path in (root / "full").iterdir() if path.is_dir()):
+        receipt = json.loads((folder / "evidence" / "comparison-index.json").read_bytes())
+        method = path_key(receipt["method_id"])
+        (case,) = receipt["cases"]
+        key = (method, case["id"])
+        sources.append((folder / "evidence", method, case, None, "classification"))
+        reference = json.loads((folder / "reference-evidence" / "comparison-index.json").read_bytes())
+        hosts[key] += [(folder / "reference-evidence", method, control) for control in reference["cases"]]
+        staged = json.loads((stage / method / "comparison-index.json").read_bytes())
+        (original,) = (row for row in staged["cases"] if row["id"] == case["id"].removesuffix("-matched-routes"))
+        hosts[key].append((stage / method, method, {
+            **original, "runs": [run for run in original["runs"] if run["id"] == "python-binding"]}))
+        for build in sorted((root / "host-sweep" / "rust" / folder.name).iterdir()):
+            if (build / "exit").read_text().strip() != "0":
+                raise ValueError(f"{build}: the Rust host run did not exit cleanly")
+            sealed = json.loads((build / "sealed" / "comparison-index.json").read_bytes())
+            hosts[key] += [(build / "sealed", method, control) for control in sealed["cases"]]
+        replay = json.loads((root / "host-sweep" / "wasm-replay" / folder.name / "replay.json").read_bytes())
+        replays[replay["sourceArchiveSha256"]].append(replay)
+    return sources, hosts, replays
 
 
 def remove_staged_case(stage, catalog, method, identifier):
@@ -1665,7 +1697,7 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
     hosts = tuple((directory, host) for host in stored["hosts"])
     if "type" in stored:
         verify, _ = TYPED_CASES[stored["type"]]
-        verified = verify(directory, method, stored["case"], sdk, node, hosts)
+        verified = verify(directory, method, stored["case"], sdk, node, hosts, tuple(stored["replays"]))
     else:
         verified = verify_matched_case(directory, method, stored["case"], sdk, node, hosts, tuple(stored["replays"]))
     expected = project_matched(verified, method, case["id"], stored["hardware"])
@@ -1704,6 +1736,8 @@ def main():
                         help="Matched training-only augmentation cohort root, with its fold-scope controls")
     parser.add_argument("--matched-selection", action="append", type=Path, default=[],
                         help="Matched feature-selection cohort root (R SDK, Octave, WASM and R policies)")
+    parser.add_argument("--matched-classification", action="append", type=Path, default=[],
+                        help="Matched classifier cohort root (full/ and host-sweep/ of run_matched_classification_routes)")
     parser.add_argument("--matched-report", type=Path, help="Write the matched projection counts here")
     args = parser.parse_args()
     if args.out.exists():
@@ -1722,6 +1756,13 @@ def main():
         typed += [("generated", root) for root in args.matched_generated]
         typed += [("selection", root) for root in args.matched_selection]
         sources, hosts, replays = matched_sources(args.matched_recorded, args.matched_timed, args.matched_hosts, typed)
+        for root in args.matched_classification:
+            extra, controls, replayed = classification_sources(root, stage)
+            sources += extra
+            for key, rows in controls.items():
+                hosts[key] += rows
+            for key, rows in replayed.items():
+                replays[key] += rows
         verified = list(executor.map(
             lambda source: verify_matched_source(source, hosts, replays, args.core_sdk, args.node), sources))
         report = stage_matched(stage, catalog, verified, args.core_sdk, args.node)

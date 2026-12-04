@@ -449,6 +449,27 @@ def compare_classification(left: list[dict], right: list[dict], tolerance: float
     return result
 
 
+def classification_check(
+    left: dict, right: dict, tolerance: float, left_id: str, right_id: str
+) -> dict:
+    """Compare every field of ``right`` with the field of the same name in ``left``."""
+    by_name = {output["name"]: output for output in left["outputs"]}
+    missing = [output["name"] for output in right["outputs"] if output["name"] not in by_name]
+    if missing:
+        raise ValueError(f"{left_id} has no {', '.join(missing)} output")
+    outputs = [by_name[output["name"]] for output in right["outputs"]]
+    fields = compare_classification(outputs, right["outputs"], tolerance)
+    numeric = [field["maximum_absolute_difference"] for field in fields if "atol" in field]
+    return {
+        "left": left_id,
+        "right": right_id,
+        "fields": fields,
+        "tolerance": tolerance,
+        "max_absolute_difference": max(numeric, default=0.0),
+        "status": "pass" if all(field["passed"] for field in fields) else "fail",
+    }
+
+
 def archive_members(directory: Path, method: str, case: dict, run: dict, route: str) -> list[dict]:
     directory.mkdir(parents=True)
     records = {
