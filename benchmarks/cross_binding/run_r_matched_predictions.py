@@ -51,8 +51,8 @@ def plan_case(args, method, case, work):
               "x_eval": np.asarray(evaluate["x"], dtype="<f8")}
     if not all(np.all(np.isfinite(values)) for values in arrays.values()):
         raise ValueError("The R SDK role recipe requires finite spectra and calibration targets")
-    if any(key in fit for key in ("sample_weight", "sample_weights", "weights", "blocks", "feature_groups", "target_domain")):
-        raise ValueError("The R SDK role recipe cannot pass the archived fit's additional inputs")
+    if any(fit.get(key) is not None for key in ("sample_weight", "sample_weights", "weights")):
+        raise ValueError("The R SDK qualification requires an attested sample-influence policy")
     effective = {key: sha(encode_array(values)) for key, values in arrays.items()}
     if runtime.get("effective_input_sha256") != effective or runtime.get("native_library_sha256") != args.native_sha:
         raise ValueError("The archive did not record the same model inputs or Methods library")
@@ -60,20 +60,33 @@ def plan_case(args, method, case, work):
     folder = work / label
     folder.mkdir()
     write_json(folder / "inputs.json", {**data, "fit": {**fit, "y": targets.tolist()}})
-    steps = [{"class": f"n4m:{method}", "params": pipeline[-1]["params"]}]
+    parameters = dict(pipeline[-1]["params"])
+    fit_inputs = {name: parameters.pop(name) for name in ("blocks", "feature_groups") if name in parameters}
+    inputs_sha = {name: sha(np.asarray(values, dtype="<f8").tobytes()) for name, values in fit_inputs.items()}
+    if source["recipe"].get("target_domain"):
+        domain = data["target_domain"]
+        domain_ids = domain["sample_ids"]
+        target_x = np.asarray(domain["x"], dtype="<f8")
+        if (len(set(domain_ids)) != len(domain_ids) or set(domain_ids) & set(fit["sample_ids"] + evaluate["sample_ids"])
+                or target_x.shape != (len(domain_ids), arrays["x_train"].shape[1]) or not np.all(np.isfinite(target_x))):
+            raise ValueError("Target-domain calibration rows have invalid sample IDs or features")
+        fit_inputs["X_target"] = "target_domain"
+        inputs_sha["X_target"] = sha(target_x.tobytes())
+    steps = [{"class": f"n4m:{method}", "params": parameters}]
     write_json(folder / "recipe.json", {"pipeline": steps})
     return {"id": label, "recipe": str(folder / "recipe.json"), "dataset": str(folder / "inputs.json"),
-            "operation": "predict"}, data, source, steps, arrays, effective
+            "operation": "predict", "fit_inputs": fit_inputs}, data, source, steps, arrays, effective, inputs_sha
 
 
 def verified_run(args, host, row, plan):
-    _, data, source, steps, arrays, effective = plan
+    planned, data, source, steps, arrays, effective, inputs_sha = plan
     identifier = source["run"]["scenario"]
     sample_ids = data["evaluate"]["sample_ids"]
     shape = [len(sample_ids), arrays["y_train"].shape[1]]
     if (row["sample_ids"] != sample_ids or row["shape"] != shape
             or row["effective_input_raw_f64le_sha256"] != {key: sha(v.tobytes()) for key, v in arrays.items()}
             or row["effective_input_shapes"] != {key: list(v.shape) for key, v in arrays.items()}
+            or (row["fit_input_raw_f64le_sha256"] or {}) != inputs_sha
             or row["fitted_state_replay_exact"] is not True
             or [step["method_id"] for step in row["steps"]] != [steps[0]["class"].removeprefix("n4m:")]):
         raise ValueError(f"{identifier}: R used different inputs, method, or model state")
@@ -88,8 +101,12 @@ def verified_run(args, host, row, plan):
     for key in ("effective_input_raw_f64le_sha256", "effective_input_shapes", "fitted_state_replay_exact",
                 "fitted_envelope_sha256"):
         runtime[key] = row[key]
+    recipe = {"language": "R", "pipeline": [{"id": "learner", **steps[0]}]}
+    if inputs_sha:
+        recipe["fit_inputs"] = planned["fit_inputs"]
+        runtime["fit_input_raw_f64le_sha256"] = inputs_sha
     run = {"id": R_RUN, "role": "binding", "mode": "in-n4a", "runtime": runtime,
-           "recipe": {"language": "R", "pipeline": [{"id": "learner", **steps[0]}]},
+           "recipe": recipe,
            "outputs": [{"name": "prediction", "sample_ids": sample_ids, "values": values.tolist()}]}
     comparison = compare(run, source["result"], BINDING_TOLERANCE, R_RUN, PORTABLE_RUN)
     return {"id": f"{identifier}-r-sdk", "inputs": data, "runs": [run],

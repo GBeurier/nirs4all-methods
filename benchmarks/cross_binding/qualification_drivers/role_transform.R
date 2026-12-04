@@ -73,7 +73,16 @@ measure <- function(item) {
     stop("The transform qualification requires one calibration target per sample.", call. = FALSE)
   }
   target <- if (target_count == 1L) fit$y else matrix(fit$y, nrow = length(fit$ids), byrow = TRUE)
-  fitted <- nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, target)
+  fit_inputs <- lapply(item$fit_inputs, unlist, use.names = FALSE)
+  if (!is.null(item$fit_inputs$X_target)) {
+    domain <- partition(data$target_domain)
+    if (length(intersect(domain$ids, c(fit$ids, evaluate$ids))) || ncol(domain$x) != ncol(fit$x))
+      stop("Target-domain inputs must have distinct sample IDs and the same feature width.", call. = FALSE)
+    fit_inputs$X_target <- domain$x
+  }
+  fitted <- if (length(fit_inputs))
+    nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, target, fit_inputs = fit_inputs) else
+    nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, target)
   steps <- n4m::n4m_role_pipeline_steps(fitted$role_pipeline)
   prediction <- nirs4all::nirs4all_predict(fitted, evaluate$x)
   envelope <- nirs4all::nirs4all_export_trained_pipeline(fitted, allow_training_rows = prediction_only)
@@ -98,6 +107,7 @@ measure <- function(item) {
       x_eval = raw_sha256(t(evaluate$x))),
     effective_input_shapes = list(x_train = dim(fit$x), y_train = c(length(fit$ids), target_count),
                                   x_eval = dim(evaluate$x)),
+    fit_input_raw_f64le_sha256 = lapply(fit_inputs, function(input) raw_sha256(if (is.matrix(input)) t(input) else input)),
     steps = lapply(seq_len(nrow(steps)), function(k) list(
       method_id = steps$method_id[k], role = steps$role[k],
       n_features_in = steps$n_features_in[k], n_features_out = steps$n_features_out[k])),
