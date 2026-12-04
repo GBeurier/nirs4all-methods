@@ -114,6 +114,29 @@ function runCase(c) {
             r.nBeyondT2, r.nBeyondQ, r.nBeyondEither, r.nNearT2, r.nNearQ, r.nNearEither, r.effectiveComponents];
         return [1, values.length, values];
     }
+    case "diagnostics.variance_components": {
+        const x = matrix(c.x), groups = labels(c.groups);
+        const fit = api.statsVarianceComponentsReml(x, groups);
+        const intervals = api.statsVarianceComponentsIntervals(x, groups, { confidence: 0.95, nBootstrap: 0, seed: 0n });
+        // Per feature: between, within, ICC, exact within-SD lower and upper bounds.
+        const values = [];
+        for (let j = 0; j < x.cols; ++j) {
+            values.push(fit.sigma2Between[j], fit.sigma2Within[j], fit.icc[j],
+                intervals.sdChiSquare[2 * j], intervals.sdChiSquare[2 * j + 1]);
+        }
+        return [x.cols, 5, values];
+    }
+    case "diagnostics.explain.linear_shap": {
+        const groups = labels(c.feature_group).map(Number);
+        const r = api.linearShap({
+            X: matrix(c.x), coefficients: matrix(c.coefficients), intercept: doubles(c.intercept),
+            reference: doubles(c.reference),
+            grouping: groups.length ? { featureGroup: Int32Array.from(groups), nGroups: c.n_groups } : undefined,
+        });
+        // Attributions are [row][group][output]; expected and predictions are row-major.
+        const values = [...r.attributions, ...r.expected, ...r.predictions];
+        return [1, values.length, values];
+    }
     case "model_selection.normalize_loss": {
         const ratios = Array.from(api.normalizeLoss(doubles(c.values), doubles(c.baselines)));
         return [ratios.length, 1, ratios];

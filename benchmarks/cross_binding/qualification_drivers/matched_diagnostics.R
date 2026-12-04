@@ -112,6 +112,25 @@ run_case <- function(case) {
                summary[["monitored_variance"]], summary[["centroid_distance"]], r$above_counts,
                r$undetermined_counts, r$effective_components), nrow = 1L)
     },
+    "diagnostics.variance_components" = {
+      # Default 0.95 confidence without bootstrap. Per feature: between, within, ICC and
+      # the exact within-SD lower and upper bounds.
+      r <- variance_components(matrix_input(case$x), decimal_labels(case$groups_decimal))
+      cbind(r$estimates[, 1:3, drop = FALSE], r$bounds[, 1:2, drop = FALSE])
+    },
+    "diagnostics.explain.linear_shap" = {
+      groups <- decimal_labels(case$feature_group_decimal)
+      r <- if (length(groups)) {
+        linear_shap(matrix_input(case$x), matrix_input(case$coefficients), hex_double(case$reference),
+                    hex_double(case$intercept), groups, case$n_groups)
+      } else {
+        linear_shap(matrix_input(case$x), matrix_input(case$coefficients), hex_double(case$reference),
+                    hex_double(case$intercept))
+      }
+      # Attributions are rows x groups x outputs; flatten as [row][group][output].
+      matrix(c(as.vector(aperm(r$attributions, c(3L, 2L, 1L))), row_major(r$expected),
+               row_major(r$predictions)), nrow = 1L)
+    },
     "model_selection.normalize_loss" = {
       matrix(normalize_loss(hex_double(case$values), hex_double(case$baselines)), ncol = 1L)
     },

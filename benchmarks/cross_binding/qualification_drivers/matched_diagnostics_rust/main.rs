@@ -242,6 +242,50 @@ fn run(ctx: &Context, case: &Value) -> Result<(usize, usize, Vec<f64>), n4m::Err
             values.push(f64::from(r.effective_components));
             Ok((1, values.len(), values))
         }
+        "diagnostics.variance_components" => {
+            let (data, rows, cols) = matrix();
+            let x = MatrixRef::row_major(&data, rows, cols)?;
+            let groups = labels(case, "groups");
+            let fit = diagnostics::variance_components(ctx, x, &groups, None)?;
+            let options = diagnostics::VarianceIntervalOptions {
+                clusters: None,
+                confidence: 0.95,
+                bootstrap_draws: 0,
+                seed: 0,
+            };
+            let intervals = diagnostics::variance_component_intervals(ctx, x, &groups, None, options)?;
+            // Per feature: between, within, ICC, exact within-SD lower and upper bounds.
+            let values = fit
+                .estimates
+                .iter()
+                .zip(&intervals.bounds)
+                .flat_map(|(e, b)| [e[0], e[1], e[2], b[0], b[1]])
+                .collect();
+            Ok((cols, 5, values))
+        }
+        "diagnostics.explain.linear_shap" => {
+            let (data, rows, cols) = matrix();
+            let x = MatrixRef::row_major(&data, rows, cols)?;
+            let c = &case["coefficients"];
+            let (cdata, crows, ccols) = (doubles(c, "data"), count(c, "rows"), count(c, "cols"));
+            let coefficients = MatrixRef::row_major(&cdata, crows, ccols)?;
+            let groups = labels(case, "feature_group");
+            let grouping = (!groups.is_empty()).then(|| (groups.as_slice(), count(case, "n_groups")));
+            let intercept = doubles(case, "intercept");
+            let r = n4m::explain::linear_shap(
+                ctx,
+                x,
+                coefficients,
+                &doubles(case, "reference"),
+                Some(&intercept),
+                grouping,
+            )?;
+            // Attributions are [row][group][output]; expected and predictions are row-major.
+            let mut values = r.attributions.clone();
+            values.extend_from_slice(&r.expected.data);
+            values.extend_from_slice(&r.predictions.data);
+            Ok((1, values.len(), values))
+        }
         "model_selection.normalize_loss" => {
             let ratios =
                 diagnostics::normalize_loss(&doubles(case, "values"), &doubles(case, "baselines"))?;

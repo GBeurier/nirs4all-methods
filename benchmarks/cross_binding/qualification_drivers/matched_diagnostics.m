@@ -115,6 +115,23 @@ switch c.method
             s.t2_limit, s.q_limit, s.reference_variance, s.monitored_variance, s.centroid_distance, ...
             reshape(double(r.above_counts), 1, []), reshape(double(r.undetermined_counts), 1, []), ...
             double(r.effective_components)];
+    case 'diagnostics.variance_components'
+        % Default 0.95 confidence without bootstrap. Per feature: between, within, ICC and
+        % the exact within-SD lower and upper bounds.
+        r = n4m.variance_components(matrix_input(c.x), labels(c.groups));
+        result = [r.estimates(:, 1:3), r.bounds(:, 1:2)];
+    case 'diagnostics.explain.linear_shap'
+        groups = labels(c.feature_group);
+        if isempty(groups)
+            r = n4m.linear_shap(matrix_input(c.x), matrix_input(c.coefficients), doubles(c.reference), ...
+                doubles(c.intercept));
+        else
+            r = n4m.linear_shap(matrix_input(c.x), matrix_input(c.coefficients), doubles(c.reference), ...
+                doubles(c.intercept), groups, c.n_groups);
+        end
+        % Attributions are rows x groups x outputs; flatten as [row][group][output].
+        result = [reshape(permute(r.attributions, [3, 2, 1]), 1, []), reshape(r.expected.', 1, []), ...
+            reshape(r.predictions.', 1, [])];
     case 'model_selection.normalize_loss'
         result = reshape(n4m.normalize_loss(doubles(c.values), doubles(c.baselines)), [], 1);
     otherwise

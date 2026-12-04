@@ -68,6 +68,8 @@ METHODS = (
     "diagnostics.permdisp",
     "diagnostics.permanova",
     "diagnostics.pca_monitor",
+    "diagnostics.variance_components",
+    "diagnostics.explain.linear_shap",
 )
 ROUTES = ("python", "r", "octave", "js_wasm", "rust_linked", "rust_dynamic")
 NATIVE = "native_c_abi"
@@ -244,7 +246,7 @@ def host_case(s: dict) -> dict:
             entry[key] = bool(params[key])
     if "scheme" in params:
         entry["scheme"] = params["scheme"]
-    for key in ("codes", "groups", "strata"):
+    for key in ("codes", "groups", "strata", "feature_group"):
         if key in params:
             entry[key] = [hex_i64(v) for v in params[key]]
             entry[f"{key}_decimal"] = [str(int(v)) for v in params[key]]
@@ -253,6 +255,13 @@ def host_case(s: dict) -> dict:
         entry["seed_decimal"] = str(int(params["seed"]))
     if s["method"] == "diagnostics.correlation_test":
         entry["correlation"] = params["method"]
+    if s["method"] == "diagnostics.explain.linear_shap":
+        # The Python binding receives the background column means; every host receives the same vector.
+        coefficients = np.asarray(s["target"], float)
+        entry["coefficients"] = {"rows": coefficients.shape[0], "cols": coefficients.shape[1],
+                                 "data": [hex_f64(v) for v in coefficients.ravel()]}
+        entry["reference"] = [hex_f64(v) for v in np.asarray(s["target_domain"], float).mean(axis=0)]
+        entry["intercept"] = [hex_f64(v) for v in params["intercept"]]
     if "alpha" in params:
         entry["alpha"] = [hex_f64(params["alpha"])]
     if s.get("target_domain") is not None:
