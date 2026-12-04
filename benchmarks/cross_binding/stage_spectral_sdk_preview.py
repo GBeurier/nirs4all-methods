@@ -54,6 +54,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     diagnostic_fields,
     graph_shape,
     path_key,
+    prediction_runtime_identity,
     read_archive,
     validate_mixed_calibration,
     write_json,
@@ -999,6 +1000,16 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
 
     def verify(claim):
         method, case, scenario, receipt = claim
+        if relative := case.get("predictionHostReceipt"):
+            expected = (Path(case["native"]).parent / "prediction-hosts.json").as_posix()
+            if relative != expected:
+                raise ValueError(f"{method}/{case['id']}: invalid prediction host receipt path")
+            hosts = json.loads((stage / relative).read_bytes())
+            rows, links = archived_prediction_host_rows(stage, method, case, hosts, sdk, node)
+            if any(row not in scenario["variants"] for row in rows) or any(
+                link not in case["variantArchives"] for link in links
+            ):
+                raise ValueError(f"{method}/{case['id']}: archived prediction host rows differ from their archives")
         if relative := case.get("spectralHostReceipt"):
             expected = (Path(case["native"]).parent / "spectral-hosts.json").as_posix()
             if relative != expected:
@@ -1413,15 +1424,74 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node):
     return rows, links
 
 
-def stage_spectral_hosts(stage, catalog, roots, sdk, node):
-    """Attach independently sealed CPU or WASM replays to their indexed archive."""
+def archived_prediction_host_rows(stage, method, item, hosts, sdk, node):
+    """Verify later R SDK final fits on the exact archived Python operand."""
+    from benchmarks.cross_binding.qualify_predict import encode_array
+
+    native = read_archive(stage / item["native"], sdk, node)
+    baseline = prediction_runtime_identity(native["run"]["runtime"])
+    route = native["run"].get("id", Path(item["native"]).stem)
+    primary = {"dataset_sha256": native["datasetSha256"], "records": {route: native},
+               "outputs": {route: native["result"]}}
+    data = native["dataset"]
+    arrays = {"x_train": np.asarray(data["fit"]["x"], dtype="<f8"),
+              "y_train": np.asarray(data["fit"]["y"], dtype="<f4").astype("<f8"),
+              "x_eval": np.asarray(data["evaluate"]["x"], dtype="<f8")}
+    effective = {key: sha256(encode_array(values)).hexdigest() for key, values in arrays.items()}
+    raw = {key: sha256(values.tobytes()).hexdigest() for key, values in arrays.items()}
+    parameters = dict(native["recipe"]["pipeline"][-1]["params"])
+    named = {key: parameters.pop(key) for key in ("blocks", "feature_groups") if key in parameters}
+    fingerprints = {key: sha256(np.asarray(values, dtype="<f8").tobytes()).hexdigest()
+                    for key, values in named.items()}
+    if domain := data.get("target_domain"):
+        named["X_target"] = "target_domain"
+        fingerprints["X_target"] = sha256(np.asarray(domain["x"], dtype="<f8").tobytes()).hexdigest()
+    rows, links = [], []
+    for folder, case in hosts:
+        directory = Path(folder)
+        if directory.is_absolute() or ".." in directory.parts:
+            raise ValueError(f"{method}/{item['id']}: invalid prediction host archive directory")
+        verified = verify_host_receipt(stage / directory, method, case, primary, sdk, node)
+        for comparison in verified["comparisons"]:
+            run = verified["runs"][comparison["host_run"]]
+            record = verified["records"][run["id"]]
+            recipe, runtime = record["recipe"], record["run"]["runtime"]
+            refit = runtime.get("python_refit_replay")
+            if (comparison["comparison_kind"] != "host_vs_same_build_pipeline" or run["role"] != "binding"
+                    or recipe["language"] != "R" or runtime.get("engine") != "nirs4all-r-sdk"
+                    or runtime.get("native_library_sha256") != baseline.get("native_library_sha256")
+                    or runtime.get("library_revision") != baseline.get("library_revision")
+                    or runtime.get("effective_input_sha256") != effective
+                    or runtime.get("effective_input_raw_f64le_sha256") != raw
+                    or not runtime.get("fitted_state_replay_exact")
+                    or recipe["pipeline"] != [{"id": "learner", "class": f"n4m:{method}", "params": parameters}]
+                    or recipe.get("fit_inputs", {}) != named
+                    or runtime.get("fit_input_raw_f64le_sha256", {}) != fingerprints):
+                raise ValueError(f"{method}/{item['id']}: incompatible archived R prediction")
+            if baseline.get("effective_input_sha256") != effective and refit != {
+                "source_archive_sha256": native["sha256"], "sdk_git_commit": baseline["sdk_git_commit"],
+                "dataset_sha256": native["datasetSha256"], "effective_input_sha256": effective,
+            }:
+                raise ValueError(f"{method}/{item['id']}: R prediction lacks an exact Python refit receipt")
+            identity, details = _binding_route(run, record)
+            rows.append({**details, "language": "R", "implementationType": "binding", "bindingRoute": identity,
+                         "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)})
+            links.append({"label": f"{details['name']} archive", "path": (directory / run["archive"]).as_posix()})
+    return rows, links
+
+
+def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
+    """Attach independently sealed host replays to their indexed archive."""
     _, hosts, _ = matched_sources([], [], roots)
     remaining = set(hosts)
     count = 0
+    verify = spectral_host_rows if output == "spectra" else archived_prediction_host_rows
+    field = "spectralHostReceipt" if output == "spectra" else "predictionHostReceipt"
+    receipt_filename = "spectral-hosts.json" if output == "spectra" else "prediction-hosts.json"
     for method, entry in catalog.items():
         scenarios = {row["id"]: row for row in entry["scenarios"]}
         for item in entry["cases"]:
-            if item.get("kind") != "spectra" or item.get("matchedReceipt"):
+            if (item.get("kind") or "prediction") != output or item.get("matchedReceipt"):
                 continue
             native = stage / item["native"]
             archive_id = _archive_sha(native)
@@ -1429,42 +1499,49 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node):
             if not attached:
                 continue
             scenario = scenarios[item["id"]]
-            previous = item.get("spectralHostReceipt")
-            if item.get("variantArchives") and not previous:
+            previous = item.get(field)
+            if output == "spectra" and item.get("variantArchives") and not previous:
                 raise ValueError(f"{method}/{item['id']}: stage all spectral host replays together from the portable preview")
             folder = native.parent.relative_to(stage)
-            relative = (folder / "spectral-hosts.json").as_posix()
-            if previous and previous != relative:
-                raise ValueError(f"{method}/{item['id']}: invalid spectral host receipt path")
+            receipt_path = (folder / receipt_filename).as_posix()
+            if previous and previous != receipt_path:
+                raise ValueError(f"{method}/{item['id']}: invalid host receipt path")
+            if previous and output == "prediction":
+                raise ValueError(f"{method}/{item['id']}: an archived prediction host receipt already exists")
             receipts = json.loads((stage / previous).read_bytes()) if previous else []
             for source, host in attached:
                 host = deepcopy(host)
                 for run in host["runs"]:
                     group, name = Path(run["archive"]).parts
-                    filename = f"{path_key(run['id'])}.n4a"
-                    if run["mode"] != "in-n4a" or name != filename:
+                    host_filename = f"{path_key(run['id'])}.n4a"
+                    if run["mode"] != "in-n4a" or name != host_filename:
                         raise ValueError(f"{method}/{item['id']}: invalid build archive name")
-                    relative = Path(path_key(group)) / filename
-                    target = stage / folder / relative
+                    archive_path = Path(path_key(group)) / host_filename
+                    target = stage / folder / archive_path
                     target.parent.mkdir(exist_ok=True)
                     temporary = target.with_suffix(".n4a.tmp")
-                    shutil.copyfile(source / relative, temporary)
+                    shutil.copyfile(source / archive_path, temporary)
                     temporary.replace(target)
-                    run["archive"] = relative.as_posix()
+                    run["archive"] = archive_path.as_posix()
                 receipts.append([folder.as_posix(), host])
-            rows, links = spectral_host_rows(stage, method, item, receipts, sdk, node)
-            temporary = (stage / relative).with_suffix(".json.tmp")
+            rows, links = verify(stage, method, item, receipts, sdk, node)
+            temporary = (stage / receipt_path).with_suffix(".json.tmp")
             write_json(temporary, receipts)
-            temporary.replace(stage / relative)
-            scenario["variants"] = rows
-            item.update(variantArchives=links, spectralHostReceipt=relative)
+            temporary.replace(stage / receipt_path)
+            if output == "prediction":
+                scenario["variants"].extend(rows)
+                item.setdefault("variantArchives", []).extend(links)
+            else:
+                scenario["variants"] = rows
+                item["variantArchives"] = links
+            item[field] = receipt_path
             wasm = [link["path"] for row, link in zip(rows, links, strict=True) if row.get("bindingRoute") == "js_wasm"]
             if wasm:
                 (item["wasmReplay"],) = wasm
             remaining.discard(archive_id)
             count += len(rows)
     if remaining:
-        raise ValueError(f"{len(remaining)} spectral host receipts do not identify an indexed portable case")
+        raise ValueError(f"{len(remaining)} host receipts do not identify an indexed portable case")
     return count
 
 
@@ -1969,6 +2046,8 @@ def main():
                         help="Sealed host receipts and WASM replays of the matched SDK archives")
     parser.add_argument("--spectral-host-replays", action="append", type=Path, default=[],
                         help="Attach sealed CPU or WASM replays of archived Python preprocessing recipes")
+    parser.add_argument("--prediction-host-replays", action="append", type=Path, default=[],
+                        help="Attach sealed R SDK replays of archived Python regressions")
     parser.add_argument("--refresh-hosts", action="store_true", help="Attach matched hosts to cases already in --preview")
     parser.add_argument("--matched-folds", action="append", type=Path, default=[],
                         help="Matched splitter cohort root (fold membership across SDK hosts)")
@@ -2013,6 +2092,9 @@ def main():
         if args.spectral_host_replays:
             report["spectral_host_replays"] = stage_spectral_hosts(stage, catalog, args.spectral_host_replays,
                                                                   args.core_sdk, args.node)
+        if args.prediction_host_replays:
+            report["prediction_host_replays"] = stage_spectral_hosts(stage, catalog, args.prediction_host_replays,
+                                                                     args.core_sdk, args.node, output="prediction")
         verify_preview_results(stage, catalog, args.core_sdk, args.node, executor)
         for source in args.predictions:
             stage_predictions(source, stage, catalog, args.core_sdk, args.node)

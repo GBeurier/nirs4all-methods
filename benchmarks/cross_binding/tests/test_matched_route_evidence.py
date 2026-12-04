@@ -160,6 +160,36 @@ def test_refresh_host_keeps_the_native_receipt_and_timing(tmp_path, monkeypatch)
     assert (staging / new_link["path"]).read_bytes() == b"new host"
 
 
+def test_archived_host_stage_keeps_receipt_paths_for_multiple_cases(tmp_path, monkeypatch):
+    preview, receipts = tmp_path / "preview", tmp_path / "receipts"
+    cases, scenarios, hosts = [], [], {}
+    for identifier in ("first", "second"):
+        folder = preview / METHOD / identifier
+        folder.mkdir(parents=True)
+        native = folder / "python-binding.n4a"
+        native.write_bytes(identifier.encode())
+        host = receipts / identifier / "r-sdk-role-pipeline.n4a"
+        host.parent.mkdir(parents=True)
+        host.write_bytes(b"R")
+        cases.append({"id": identifier, "kind": "spectra", "native": native.relative_to(preview).as_posix()})
+        scenarios.append({"id": identifier})
+        hosts[hashlib.sha256(native.read_bytes()).hexdigest()] = [(receipts, METHOD, {
+            "id": identifier, "runs": [{"mode": "in-n4a", "id": host.stem,
+                                        "archive": host.relative_to(receipts).as_posix()}],
+            "comparisons": [{"left_archive_sha256": hashlib.sha256(native.read_bytes()).hexdigest()}],
+        })]
+    monkeypatch.setattr(stage_spectral_sdk_preview, "matched_sources", lambda *args: ([], hosts, {}))
+    monkeypatch.setattr(stage_spectral_sdk_preview, "spectral_host_rows",
+                        lambda *args: ([{"bindingRoute": "r"}], [{"path": "binding.n4a"}]))
+    methods = {METHOD: {"cases": cases, "scenarios": scenarios}}
+    assert stage_spectral_sdk_preview.stage_spectral_hosts(preview, methods, [receipts], tmp_path, "node") == 2
+    for case in cases:
+        root = preview / METHOD / case["id"]
+        assert (root / case["id"] / "r-sdk-role-pipeline.n4a").read_bytes() == b"R"
+        assert case["spectralHostReceipt"] == (root / "spectral-hosts.json").relative_to(preview).as_posix()
+        assert (preview / case["spectralHostReceipt"]).is_file()
+
+
 def test_spectral_pair_keeps_its_elementwise_rule(archives, tmp_path):
     spectra = [[1.0, 2.0], [3.0, 4.0]]
     native = record("python-binding-dev-release", "binding", "Python",

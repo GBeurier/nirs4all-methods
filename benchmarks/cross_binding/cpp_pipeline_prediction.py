@@ -68,7 +68,8 @@ def _sdk_predictions(method, scenario, inputs, recipe, build):
     return sdk_predictions(scenario, inputs, recipe, model_factory=model_factory, record_refit_inputs=True)
 
 
-def _replay_source(archive, inputs, sdk_runtime):
+def replay_sdk_prediction_source(archive, inputs, sdk_runtime):
+    """Reproduce the exact archived SDK result and capture the inputs to its final fit."""
     run = archive["run"]
     fields = ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy")
     recorded = prediction_runtime_identity(run["runtime"])
@@ -101,11 +102,11 @@ def run_prediction(method, archive, reference, inputs, build, sdk_runtime):
     source_inputs = runtime.get("effective_input_sha256")
     proof = {}
     if source_inputs is None:
-        source_replay = _replay_source(archive, inputs, sdk_runtime)
+        source_replay = replay_sdk_prediction_source(archive, inputs, sdk_runtime)
         source_inputs = source_replay["effective_input_sha256"]
         replay = {"sourceArchiveSha256": archive["sha256"]}
         if reference is not None:
-            reference_replay = _replay_source(reference, inputs, sdk_runtime)
+            reference_replay = replay_sdk_prediction_source(reference, inputs, sdk_runtime)
             if reference_replay["effective_input_sha256"] != source_inputs:
                 raise ValueError(f"{method}/{scenario}: the source replays used different effective inputs")
             replay["referenceArchiveSha256"] = reference["sha256"]

@@ -10,14 +10,17 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding.cpp_pipeline_prediction import replay_sdk_prediction_source
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
+    prediction_runtime_identity,
     read_archive,
     write_json,
 )
 from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, encode_array
 from benchmarks.cross_binding.run_r_prediction_qualification import r_environment
 from benchmarks.cross_binding.run_sdk_prediction_variants import compare
+from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 
 DRIVER = Path(__file__).with_name("qualification_drivers") / "role_transform.R"
 PORTABLE_RUN = "python-dev-release"
@@ -28,9 +31,15 @@ def sha(data):
     return sha256(data).hexdigest()
 
 
-def plan_case(args, method, case, work):
-    archive = args.preview / case["native"]
+def plan_case(args, method, case, work, sdk_runtime=None, source_digest=None):
+    archive = (args.preview / case["native"]).resolve()
+    if not archive.is_relative_to(args.preview.resolve()):
+        raise ValueError(f"{case['id']}: source archive leaves the preview")
     source = read_archive(archive, args.core_sdk, args.node)
+    if (source_digest is not None and source_digest != source["sha256"]
+            or source["run"]["method"] != method or source["run"]["mode"] != "in-n4a"
+            or source["run"]["role"] != "binding" or source["recipe"]["language"] != "Python"):
+        raise ValueError(f"{case['id']}: different source SDK operand")
     with zipfile.ZipFile(archive) as bundle:
         raw = bundle.read("dataset.json")
     if sha(raw) != source["datasetSha256"]:
@@ -44,7 +53,7 @@ def plan_case(args, method, case, work):
     if (len(pipeline) != 2 or pipeline[0].get("operator") != "sklearn.model_selection.KFold"
             or not pipeline[-1].get("operator", "").startswith("n4m.roles.")):
         raise ValueError("Expected the archived final fit of a single Methods role after fold selection")
-    runtime = source["run"]["runtime"]
+    runtime = prediction_runtime_identity(source["run"]["runtime"])
     arrays = {"x_train": np.asarray(fit["x"], dtype="<f8"), "y_train": targets,
               "x_eval": np.asarray(evaluate["x"], dtype="<f8")}
     finite = all(np.all(np.isfinite(values)) for values in arrays.values())
@@ -56,7 +65,16 @@ def plan_case(args, method, case, work):
     if any(fit.get(key) is not None for key in ("sample_weight", "sample_weights", "weights")):
         raise ValueError("The R SDK qualification requires an attested sample-influence policy")
     effective = {key: sha(encode_array(values)) for key, values in arrays.items()}
-    if runtime.get("effective_input_sha256") != effective or runtime.get("native_library_sha256") != args.native_sha:
+    if runtime.get("native_library_sha256") != args.native_sha:
+        raise ValueError("The archived Python operand used a different Methods library")
+    attested = runtime.get("effective_input_sha256")
+    refit = None
+    if attested is None and sdk_runtime:
+        fresh = replay_sdk_prediction_source(source, data, sdk_runtime)
+        attested = fresh["effective_input_sha256"]
+        refit = {"source_archive_sha256": source["sha256"], "sdk_git_commit": sdk_runtime["sdk_git_commit"],
+                 "dataset_sha256": source["datasetSha256"], "effective_input_sha256": attested}
+    if attested != effective:
         raise ValueError("The archive did not record the same model inputs or Methods library")
     label = f"{method}--{case['id']}"
     folder = work / label
@@ -83,6 +101,9 @@ def plan_case(args, method, case, work):
     write_json(folder / "recipe.json", {"pipeline": steps})
     job = {"id": label, "recipe": str(folder / "recipe.json"), "dataset": str(folder / "inputs.json"),
            "operation": "predict", "fit_inputs": fit_inputs, "allow_missing": allow_missing}
+    job["source_run"] = archive.stem
+    if refit:
+        job["python_refit_replay"] = refit
     return job, data, source, steps, arrays, effective, inputs_sha, weight_replay
 
 
@@ -101,8 +122,9 @@ def verified_run(args, host, row, plan):
     values = np.asarray(row["values"], dtype="<f8").reshape(shape)
     if sha(values.tobytes()) != row["terminal_prediction_raw_f64le_sha256"]:
         raise ValueError(f"{identifier}: converting R decimal observations did not preserve their values")
+    primary = prediction_runtime_identity(source["run"]["runtime"])
     runtime = {**host, "build_profile": "dev-release", "engine": "nirs4all-r-sdk",
-               "library_revision": source["run"]["runtime"]["library_revision"], "native_library_sha256": args.native_sha,
+               "library_revision": primary["library_revision"], "native_library_sha256": args.native_sha,
                "input_archive_sha256": source["sha256"], "dataset_sha256": source["datasetSha256"],
                "effective_input_sha256": effective, "driver_sha256": args.driver_sha,
                "scope": "calibration final fit and ordered held-out prediction"}
@@ -117,13 +139,45 @@ def verified_run(args, host, row, plan):
         if inputs_sha["sample_weight"] != weight_replay["sample_weight_sha256"]:
             raise ValueError(f"{identifier}: the R fit used different weights from the verified Python replay")
         runtime["weight_refit_replay"] = weight_replay
+    if "python_refit_replay" in planned:
+        runtime["python_refit_replay"] = planned["python_refit_replay"]
     run = {"id": R_RUN, "role": "binding", "mode": "in-n4a", "runtime": runtime,
            "recipe": recipe,
            "outputs": [{"name": "prediction", "sample_ids": sample_ids, "values": values.tolist()}]}
-    comparison = compare(run, source["result"], BINDING_TOLERANCE, R_RUN, PORTABLE_RUN)
+    comparison = compare(run, source["result"], BINDING_TOLERANCE, R_RUN, planned["source_run"])
     return {"id": f"{identifier}-r-sdk", "inputs": data, "runs": [run],
             "comparisons": [{**comparison, "right_archive_sha256": source["sha256"],
                              "dataset_sha256": source["datasetSha256"]}]}
+
+
+def source_cases(args, index):
+    requested = set(args.case or ())
+    if args.matrix is None:
+        for method, entry in index.items():
+            if not args.method or method in args.method:
+                for case in entry["cases"]:
+                    if (case.get("kind") == "prediction" and Path(case["native"]).stem == PORTABLE_RUN
+                            and (not requested or f"{method}/{case['id']}" in requested)):
+                        yield method, case, None
+        return
+    matrix = json.loads(args.matrix.read_bytes())
+    if matrix["errors"] or matrix["release_sha"] != args.revision:
+        raise ValueError("Expected an audited release matrix for the candidate revision")
+    for method, entry in sorted(matrix["methods"].items()):
+        if args.method and method not in args.method:
+            continue
+        by_id = {case["id"]: case for case in index[method]["cases"]}
+        for scope in entry["scopes"]:
+            if scope["operation"] != "prediction" or scope["host"] != "Python" or (
+                scope["bindings"]["r"]["status"] != "missing"
+            ):
+                continue
+            case = by_id[scope["id"]]
+            if requested and f"{method}/{case['id']}" not in requested:
+                continue
+            if case["native"] != scope["primary"]["path"]:
+                raise ValueError(f"{method}/{case['id']}: different source archive from the matrix")
+            yield method, case, scope["primary"]["sha256"]
 
 
 def main():
@@ -133,27 +187,32 @@ def main():
     parser.add_argument("--r-sdk-revision", required=True)
     parser.add_argument("--rscript", default="Rscript")
     parser.add_argument("--node", default="node")
+    parser.add_argument("--matrix", type=Path, help="Replay the missing R predictions in this audited matrix")
+    parser.add_argument("--revision", help="Methods revision required when qualifying additional matrix cases")
     parser.add_argument("--method", action="append", help="Restrict to these method IDs (repeatable)")
+    parser.add_argument("--case", action="append", help="Restrict to these METHOD/SCENARIO pairs (repeatable)")
     args = parser.parse_args()
     args.native_library = args.native_library.resolve(strict=True)
     args.native_sha = sha(args.native_library.read_bytes())
     args.driver_sha = sha(DRIVER.read_bytes())
+    sdk_runtime = None
+    if args.matrix:
+        if not args.revision:
+            parser.error("--matrix requires --revision")
+        runtime, sdk_runtime = runtime_versions(args.native_library)
+        if runtime["library_revision"] != args.revision or runtime["native_library_sha256"] != args.native_sha:
+            raise ValueError("The Python qualification environment loaded a different Methods library")
     work = args.out / "work"
     work.mkdir(parents=True)
     index = json.loads((args.preview / "index.json").read_bytes())
     plans, rejected = {}, []
-    for method, entry in index.items():
-        if args.method and method not in args.method:
+    for method, case, digest in source_cases(args, index):
+        try:
+            plan = plan_case(args, method, case, work, sdk_runtime, digest)
+        except (KeyError, ValueError, RuntimeError) as error:
+            rejected.append({"method": method, "case": case["id"], "reason": str(error)})
             continue
-        for case in entry["cases"]:
-            if case.get("kind") != "prediction" or Path(case["native"]).stem != PORTABLE_RUN:
-                continue
-            try:
-                plan = plan_case(args, method, case, work)
-            except ValueError as error:
-                rejected.append({"method": method, "case": case["id"], "reason": str(error)})
-                continue
-            plans[plan[0]["id"]] = (method, plan)
+        plans[plan[0]["id"]] = (method, plan)
     if not plans:
         raise ValueError("No eligible portable regression archives")
     path = work / "plan.json"
@@ -163,6 +222,10 @@ def main():
         subprocess.run([args.rscript, "--vanilla", str(DRIVER), str(path)], env=env,
                        stdout=output, stderr=errors, check=True)
     results = json.loads((work / "r-results.json").read_bytes())
+    if args.matrix:
+        replay = subprocess.check_output([args.rscript, "--vanilla", str(DRIVER), str(path)], env=env)
+        if json.loads(replay) != results:
+            raise ValueError("A fresh R process did not reproduce the archived predictions or their refusals")
     runtime = results["runtime"]
     if runtime["native_sha256"] != args.native_sha or Path(runtime["loaded_libn4m"]) != args.native_library:
         raise ValueError("R did not run with the specified Methods library")
