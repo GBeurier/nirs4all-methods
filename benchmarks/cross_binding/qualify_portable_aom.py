@@ -446,7 +446,7 @@ def verify_sdk_case(
 
 
 def verify_rust(root: Path, provenance: dict) -> tuple[dict, dict]:
-    receipt = read_json(root / "runtime-provenance.json")
+    receipt = read_json(root / "rust-runtime-provenance.json")
     native = provenance["methods_shared"]
     rust_native = receipt["methods_shared"]
     require(
@@ -457,7 +457,7 @@ def verify_rust(root: Path, provenance: dict) -> tuple[dict, dict]:
         == provenance["dag_native_code_revision"],
         "Rust runtime differs from the measured Methods or DAG identity",
     )
-    verify_artifact(root, rust_native)
+    library = verify_artifact(root, rust_native)
     fixture = receipt["fixture"]
     require(
         fixture["sha256"] == provenance["observations"]["fixture.json"]["sha256"],
@@ -468,6 +468,14 @@ def verify_rust(root: Path, provenance: dict) -> tuple[dict, dict]:
     for kind in RUST_RUNS:
         run = receipt["rust"][kind]
         verify_artifact(root, run["executable"])
+        linkage = verify_artifact(root, run["linkage"]).read_text(encoding="utf-8")
+        loaded = {
+            Path(path.strip()).resolve()
+            for path in re.findall(
+                r"calling init: (.+/libn4m\.so(?:\.[\d.]+)?)$", linkage, re.MULTILINE
+            )
+        }
+        require(loaded == {library}, f"Rust {kind} loaded Methods runtime differs")
         outcomes[kind] = by_scope(
             read_json(verify_artifact(root, run["observations"])),
             lambda row: (row["method"], (*row["shape"], row["screening"])),
