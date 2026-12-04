@@ -22,7 +22,7 @@ def test_kennard_stone_test_fraction_keeps_the_fixture_training_count():
         assert rows - int(np.ceil(case.params["test_size"] * rows)) == fixture
 
 
-def test_two_target_fixtures_stay_in_python_and_first_target_variants_run_everywhere():
+def test_native_split_routes_accept_two_targets_and_the_dag_learner_uses_one():
     cases = list(cohort_cases("spxy_g_fold"))
     two = [case for case in cases if case.y.shape[1] == 2]
     one = [case for case in cases if case.label.endswith("-target0")]
@@ -30,6 +30,7 @@ def test_two_target_fixtures_stay_in_python_and_first_target_variants_run_everyw
     assert [route["id"] for route in plan_routes("spxy_g_fold", two[0])] == [
         "python-sdk-methods",
         "python-sdk-reference",
+        "r-sdk-native-split",
     ]
     assert [route["id"] for route in plan_routes("spxy_g_fold", one[0])] == [
         "python-sdk-methods",

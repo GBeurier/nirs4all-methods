@@ -49,7 +49,8 @@ fold_output <- function(index, train, test) {
 run_route <- function(node) {
   kind <- node$r_kind
   spec <- do.call(nirs4all_native_splitter, c(list(kind), node$r_params))
-  y <- if (isTRUE(node$r_uses_y)) stats::setNames(targets[, 1L], ids) else NULL
+  y <- if (!isTRUE(node$r_uses_y)) NULL else if (ncol(targets) == 1L)
+    stats::setNames(targets[, 1L], ids) else `rownames<-`(targets, ids)
   folds <- if (is.null(node$r_params$n_splits)) 1L else as.integer(node$r_params$n_splits)
   observations <- list()
   if (identical(node$workflow, "native_split")) {
@@ -58,6 +59,8 @@ run_route <- function(node) {
       fold_output(index, split$train_sample_ids, split$test_sample_ids)
     })
   } else if (identical(node$workflow, "dag_cv_refit_predict")) {
+    if (ncol(targets) != 1L)
+      stop("The DAG CV learner fixture requires a single target.", call. = FALSE)
     workdir <- tempfile("splitter-cohort-dag-")
     on.exit(unlink(workdir, recursive = TRUE), add = TRUE)
     outcome <- nirs4all_dag_cv_refit_predict(

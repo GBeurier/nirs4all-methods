@@ -19,8 +19,8 @@ from the deterministic splitter fixtures and runs these routes on it:
   the portable ``KennardStoneSplitter -> SNV -> PLS`` pipeline in the R SDK
   and in nirs4all-core Python, both of which split with Methods.
 
-The R SDK accepts a single target vector, so two-target fixtures run only in
-Python; their first-target variants run on every route. Each run is audited
+The R SDK native SPXY split accepts the full target matrix. The DAG CV learner
+fixture uses a single target. Each run is audited
 for sample and group leakage and compared with the owner Python SDK run.
 Core seals every run in a results-only archive; ``--replay`` reruns each
 archived route in a fresh process and requires the exact recorded order.
@@ -32,21 +32,26 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
+from zipfile import ZipFile
 
 import numpy as np
 
 from benchmarks.cross_binding.matched_typed_evidence import (
     fold_comparison as comparison,
+    project_fold_case,
+    verify_fold_case,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     compare_fold_outputs,
+    path_key,
     read_archive,
     write_json,
 )
@@ -76,6 +81,7 @@ R_KINDS = {
     "systematic_circular": "systematic_circular",
     "split_splitter": "data_twinning",
 }
+MULTIRESPONSE_METHODS = {"spxy", "spxy_fold", "spxy_g_fold"}
 # The R binding takes the native enum codes (catalog choice order).
 R_CODES = {
     "y_metric": {"x_only": 0, "euclidean": 1, "hamming": 2},
@@ -150,6 +156,14 @@ def r_params(params: dict) -> dict:
     }
 
 
+def r_native_route(method: str, params: dict) -> dict:
+    node = {"host": "nirs4all-r-sdk", "method": method, "params": params,
+            "r_kind": R_KINDS[method], "r_params": r_params(params),
+            "r_uses_y": method not in X_ONLY_METHODS,
+            "workflow": "native_split", "operator": "nirs4all::nirs4all_native_split"}
+    return {"id": "r-sdk-native-split", "role": "binding", "node": node, "recipe": recipe(node)}
+
+
 def plan_routes(method: str, case: Case) -> list[dict]:
     """Return every route eligible for this case, owner Python SDK run first."""
     native = METHODS[method]
@@ -182,27 +196,12 @@ def plan_routes(method: str, case: Case) -> list[dict]:
             },
         },
     ]
-    if case.y is not None and case.y.shape[1] > 1:
-        return routes
-    r_node = {
-        "host": "nirs4all-r-sdk",
-        "method": method,
-        "params": case.params,
-        "r_kind": R_KINDS[method],
-        "r_params": r_params(case.params),
-        "r_uses_y": method not in X_ONLY_METHODS,
-    }
-    routes.append(
-        {
-            "id": "r-sdk-native-split",
-            "role": "binding",
-            "node": {
-                **r_node,
-                "workflow": "native_split",
-                "operator": "nirs4all::nirs4all_native_split",
-            },
-        }
-    )
+    multiresponse = case.y is not None and case.y.shape[1] > 1
+    r_route = r_native_route(method, case.params)
+    if multiresponse:
+        return [*routes, r_route] if method in MULTIRESPONSE_METHODS else routes
+    r_node = r_route["node"]
+    routes.append(r_route)
     if method in FOLD_METHODS:
         routes.append(
             {
@@ -450,24 +449,108 @@ def experiment(method: str, settings: dict) -> dict:
 
 
 def r_settings(args: argparse.Namespace) -> dict:
-    cli_version = subprocess.check_output([str(args.dag_cli), "--version"], text=True)
     env = os.environ | {
         "LD_PRELOAD": str(args.native_library),
         "R_LIBS": args.r_libs,
         "N4M_QUALIFICATION_R_NATIVE_LIBRARY": str(args.native_library),
-        "N4M_QUALIFICATION_DAG_CLI": str(args.dag_cli),
     }
+    provenance = {
+        "r_sdk_revision": args.r_sdk_revision,
+        "r_libs": args.r_libs,
+        "r_driver_sha256": hashlib.sha256(DRIVER.read_bytes()).hexdigest(),
+    }
+    if args.dag_cli:
+        env["N4M_QUALIFICATION_DAG_CLI"] = str(args.dag_cli)
+        provenance.update(
+            dag_ml_cli_version=subprocess.check_output([str(args.dag_cli), "--version"], text=True).strip(),
+            dag_ml_cli_sha256=hashlib.sha256(args.dag_cli.read_bytes()).hexdigest(),
+        )
     return {
         "rscript": args.rscript,
         "env": env,
-        "provenance": {
-            "r_sdk_revision": args.r_sdk_revision,
-            "r_libs": args.r_libs,
-            "dag_ml_cli_version": cli_version.strip(),
-            "dag_ml_cli_sha256": hashlib.sha256(args.dag_cli.read_bytes()).hexdigest(),
-            "r_driver_sha256": hashlib.sha256(DRIVER.read_bytes()).hexdigest(),
-        },
+        "provenance": provenance,
     }
+
+
+def measure_multiresponse(record, method, settings):
+    """Reexecute the archived fold design through the R SDK native splitter."""
+    inputs = record["dataset"]
+    route = r_native_route(method, record["recipe"]["pipeline"][0]["params"])
+    (run,) = run_r(settings, inputs, [route])["runs"]
+    runtime = run["runtime"]
+    if runtime["native_sha256"] != record["run"]["runtime"]["native_library_sha256"]:
+        raise ValueError(f"{method}: R SDK and Python archive used different native libraries")
+    audit = leakage_audit(method, inputs, run["outputs"])
+    if not audit["passed"]:
+        raise ValueError(f"{method}: R split failed the sample and group leakage audit")
+    row = comparison(route, record["result"], run)
+    observed = {"id": route["id"], "role": route["role"], "mode": "in-n4a", "recipe": route["recipe"],
+                "runtime": {**runtime, **settings["provenance"], "leakage_audit": audit,
+                            "input_archive_sha256": record["sha256"]},
+                "outputs": run["outputs"]}
+    return observed, row
+
+
+def extend_multiresponse(args):
+    """Attach the new R routes while retaining the sealed Python operands and CPU receipts."""
+    root = args.preview.resolve()
+    if args.out.exists() or args.out.resolve().is_relative_to(root):
+        raise ValueError("The output must be a new directory outside the source preview")
+    index = json.loads((root / "index.json").read_bytes())
+    settings = r_settings(args)
+    count = failures = 0
+    with TemporaryDirectory(prefix="r-multiresponse-splits-", dir=args.out.parent) as temp:
+        work = Path(temp)
+        stage = work / "preview"
+        shutil.copytree(root, stage, copy_function=os.link if root.stat().st_dev == work.stat().st_dev else shutil.copy2)
+        for method in sorted(MULTIRESPONSE_METHODS.intersection(args.method or MULTIRESPONSE_METHODS)):
+            identifier = f"splitters.{method}"
+            entry = index[identifier]
+            scenarios = {scenario["id"]: scenario for scenario in entry["scenarios"]}
+            for case in entry["cases"]:
+                if any(row.get("bindingRoute") == "r" for row in scenarios[case["id"]]["variants"]):
+                    continue
+                portable = root / case["native"]
+                record = read_archive(portable, args.core_sdk, args.node)
+                with ZipFile(portable) as archive:
+                    data = archive.read("dataset.json")
+                if hashlib.sha256(data).hexdigest() != record["datasetSha256"]:
+                    raise ValueError(f"{portable}: input bytes differ from the sealed dataset")
+                record["dataset"] = json.loads(data)
+                if len(record["dataset"]["fit"]["y"][0]) < 2:
+                    continue
+                run, check = measure_multiresponse(record, method, settings)
+                case_id = path_key(case["id"])
+                sealed = work / "r-case"
+                collect({"method_id": identifier, "cases": [
+                    {"id": case_id, "inputs": record["dataset"], "runs": [run]}
+                ]}, "test", sealed, args.core_sdk, args.node)
+                filename = f"{run['id']}.n4a"
+                generated = sealed / case_id / filename
+                receipt_path = stage / case["matchedReceipt"]
+                receipt = json.loads(receipt_path.read_bytes())
+                original = receipt["case"]
+                if original["id"] != case_id or receipt["type"] != "folds":
+                    raise ValueError(f"{identifier}/{case_id}: expected the matched fold receipt")
+                shutil.copyfile(generated, receipt_path.parent / filename)
+                original["runs"].append({"id": run["id"], "mode": run["mode"], "role": run["role"],
+                                         "runtime": run["runtime"], "archive": f"{case_id}/{filename}"})
+                original["comparisons"].append(check)
+                verified = verify_fold_case(stage / identifier, identifier, original, args.core_sdk, args.node)
+                scenario, projected = project_fold_case(verified, identifier, case_id)
+                scenarios[case_id]["variants"] = scenario["variants"]
+                case["variantArchives"] = projected["variantArchives"]
+                temporary = receipt_path.with_suffix(".tmp")
+                write_json(temporary, receipt)
+                temporary.replace(receipt_path)
+                shutil.rmtree(sealed)
+                count += 1
+                failures += not check["passed"]
+        write_json(stage / "index.tmp", index)
+        (stage / "index.tmp").replace(stage / "index.json")
+        stage.rename(args.out)
+    print(json.dumps({"r_multiresponse_splits": count, "failed": failures}))
+    return int(not count or failures > 0)
 
 
 def replay(archives: list[Path], args: argparse.Namespace) -> int:
@@ -506,11 +589,18 @@ def main() -> int:
     )
     parser.add_argument("--r-sdk-revision", required=True)
     parser.add_argument("--native-library", required=True, type=Path)
-    parser.add_argument("--dag-cli", required=True, type=Path)
+    parser.add_argument("--dag-cli", type=Path)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--preview", type=Path, help="Extend the sealed preview with native R multiresponse SPXY runs")
     parser.add_argument("--method", choices=METHODS, action="append")
     parser.add_argument("--replay", type=Path, action="append")
     args = parser.parse_args()
+    if args.preview:
+        if args.out is None or args.replay:
+            parser.error("--preview requires a new --out directory")
+        return extend_multiresponse(args)
+    if args.dag_cli is None:
+        parser.error("--dag-cli is required for the full cohort and DAG replay")
     if args.replay:
         return replay(args.replay, args)
     if args.out is None:

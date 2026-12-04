@@ -901,7 +901,8 @@ inputs, parameters and seeds:
   `KennardStoneSplitter -> SNV -> PLS` pipeline in the R SDK and in
   nirs4all-core Python. Both split with Methods.
 
-The R SDK takes one target vector, so two-target fixtures run only in Python.
+The R SDK native SPXY splitters preserve the full target matrix in the
+two-target fixtures. The DAG CV learner fixture uses a single target.
 Each run must report one partition of the cohort per fold. Fold splitters must
 validate each sample once, and grouped splitters must keep each group on one
 side of every fold. Methods routes must match the owner membership and order.
@@ -919,6 +920,13 @@ python -m benchmarks.cross_binding.run_splitter_cohort --out /tmp/splitter-cohor
 `R_SDK_LIBS` must provide the nirs4all R SDK, the n4m R binding linked to the
 same library, and `dagml`. The Python process also needs `prospectr` and
 `twinning` for the references.
+
+To qualify the R native split on the multiresponse cases in an existing
+preview, use `--preview "$MATCHED_PREVIEW"` with a new `--out` directory.
+This mode uses the sealed calibration inputs and retains the original
+Python SDK archives and reference. It requires the R SDK revision with
+multiresponse SPXY support and the same Methods library as the Python SDK
+archive. The native split mode does not require the DAG CLI.
 
 ### Matched training-only augmentation across SDK hosts
 
