@@ -162,20 +162,34 @@ archived recipes in fresh R processes. Pass the output directory to
 to select SIMPLS and PCR.
 
 The Octave Methods MEX profile reads the input cohort and recipes from the R
-`tall-normal` SIMPLS archives and runs both R pipelines anew. It
-preserves those exact records and sample IDs. The pinned
+cohort archives above. It covers SIMPLS and PCR on the tall normal, wide
+heavy-tailed and nearly square bounded designs. For each case, it reruns both R
+pipelines in a fresh R process. They must reproduce their archived predictions
+exactly with the archived R SDK, package versions and Methods library hash. The
+runner preserves the archived records and sample IDs. The pinned
 DAG-ML 0.7.1 Python binding drives one explicit REFIT in an Octave worker using
-the public `n4m.RolePipeline` MEX. A fresh Octave worker with no targets
-hydrates the in-memory fitted package and predicts the 11 held-out rows. The
-runner verifies both workers' loaded library and MEX paths on Linux and
+the public `n4m.RolePipeline` MEX. The worker receives SNV followed by
+`models.pls.pls_regression` or `models.pls.pcr`, plus the case rank and
+feature-scaling setting. A fresh Octave worker with no targets hydrates the
+in-memory fitted package. It then predicts the held-out rows, which the host
+supplies in reverse order. The runner verifies both workers' loaded library and MEX paths on Linux and
 compares their output with the portable R Methods pipeline and the fresh R
 reference at absolute tolerance `1e-8`. Core verifies the new results archives
 on read-back.
 
+The R and Octave processes must load the same Methods library bytes as the
+archived R runs. The installed `n4m` R binding resolves `libn4m.so.2` through
+its build RPATH. Both runners therefore preload `--native-library`, and the R
+driver refuses any other mapped `libn4m`. Pass the R SDK snapshot and revision
+that produced the R archives. Activate the Octave environment or set
+`OCTAVE_HOME`; a bare conda `octave-10.3.0` cannot find its function library.
+Use `--r-campaign` to run all six cases, or `--r-reference` with `--r-binding`
+to run a single case.
+
 ```sh
 PYTHONPATH="$DAG_PYTHON" python -m benchmarks.cross_binding.run_octave_dag_prediction_qualification \
-  --r-reference "/tmp/qualification-r/models.pls.pls_regression/tall-normal/r-reference.n4a" \
-  --r-binding "/tmp/qualification-r/models.pls.pls_regression/tall-normal/r-methods.n4a" \
+  --r-campaign /tmp/qualification-r \
+  --r-sdk-source "$R_SDK_SOURCE" --r-sdk-revision "$R_SDK_BASE_REVISION" \
   --rscript "$RSCRIPT" \
   --dag-source "$DAG_071_SOURCE" --octave "$OCTAVE" --methods-octave "$N4M_OCTAVE_ROOT" \
   --native-library "$METHODS_SO_2" \
@@ -185,8 +199,12 @@ PYTHONPATH="$DAG_PYTHON" python -m benchmarks.cross_binding.run_octave_dag_predi
 Use the DAG-ML checkout at `220fb3e4fd57b729dd7a565ecd000b2ae78f461b`
 and its matching Python 0.7.1 release, an Octave 10.3.0 executable, and the
 candidate Methods binding directory containing
-`+n4m/n4m_role_pipeline_mex.mex`. The output contains three results-only archives
-and a comparison index. The fitted package stays in memory. This profile
+`+n4m/n4m_role_pipeline_mex.mex`. The output holds one directory per method.
+Each case contains three results-only archives, and each method has a
+comparison index. The fitted package stays in memory. The standardized
+multiblock profile is not part of this route. Its block widths are fit inputs
+of the R controller, and this runner does not pass them through the DAG
+RolePipeline. This profile
 measures the DAG callback route that executes the Octave MEX. The Core Octave
 facade's `n4aProduce` calls the native Core CLI and has a separate execution
 profile.

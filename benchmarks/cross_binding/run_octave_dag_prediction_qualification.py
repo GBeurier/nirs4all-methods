@@ -17,14 +17,20 @@ import dag_ml
 from dag_ml import _dag_ml as dag_native
 
 from benchmarks.cross_binding import pipeline_qualification as evidence
-from benchmarks.cross_binding.run_r_prediction_qualification import compare, run_r
+from benchmarks.cross_binding.run_r_prediction_qualification import (
+    PROFILES,
+    SCENARIOS,
+    compare,
+    r_environment,
+    run_r,
+)
 
-METHOD = "models.pls.pls_regression"
+SIMPLS = "models.pls.pls_regression"
 DAG_REVISION = "220fb3e4fd57b729dd7a565ecd000b2ae78f461b"
 OWNER_DRIVER = "scripts/qualify_multimodal_methods_hpo_octave.py"
 OWNER_ADAPTER = "examples/adapters/octave_methods_roles_adapter.m"
 SOURCE = "spectra"
-NODE = "model:snv-pls"
+NODE = "model:snv-latent-regression"
 ENTRYPOINTS = (
     "dag_ml.execute_phase_in_process",
     "dag_ml.replay_initial_full_refit_in_process",
@@ -45,64 +51,70 @@ def file_sha256(path):
 
 
 def matched_reference(path, sdk, node):
-    """Read the fixed scalar SIMPLS scenario from the R campaign through Core."""
+    """Read a pinned scalar SNV plus latent-regression profile through Core."""
     reference = evidence.read_archive(path, sdk, node)
     run = reference["run"]
     recipe = reference["recipe"]
+    method = run["method"]
+    scenarios = {scenario[0]: scenario[1:] for scenario in SCENARIOS}
     if (
-        run["method"] != METHOD
-        or run["scenario"] != "tall-normal"
+        method not in PROFILES
+        or run["scenario"] not in scenarios
         or run["role"] != "reference"
         or recipe["language"] != "R"
         or recipe["preprocessing"] != "legacy"
         or run["runtime"]["language_version"] != "4.3.3"
     ):
-        raise ValueError("Expected the pinned R tall-normal SIMPLS reference archive")
+        raise ValueError("Expected a pinned R SIMPLS or PCR cohort reference archive")
+    n_fit, width, n_query, rank, scale, ddof, _ = scenarios[run["scenario"]]
+    algo, call, algorithm = PROFILES[method]
     _, snv, model = recipe["pipeline"]
     if (
         snv["call"] != "nirs4all_snv"
-        or snv["params"] != {"ddof": 0, "with_mean": True, "with_std": True}
-        or model["call"] != "pls::plsr"
+        or snv["params"] != {"ddof": ddof, "with_mean": True, "with_std": True}
+        or model["call"] != call
         or model["library_version"] != "2.8.5"
         or model["params"]
         != {
-            "ncomp": 3,
+            "ncomp": rank,
             "center": True,
-            "scale": False,
+            "scale": scale,
             "validation": "none",
-            "method": "simpls",
+            "method": algorithm,
         }
     ):
         raise ValueError(
-            "The reference recipe does not match the SNV and SIMPLS profile"
+            "The reference recipe does not match the pinned SNV and learner profile"
         )
     fit, evaluate = (reference["dataset"][part] for part in ("fit", "evaluate"))
     train_ids, query_ids = fit["sample_ids"], evaluate["sample_ids"]
     if (
-        len(set(train_ids)) != 41
-        or len(train_ids) != 41
-        or len(set(query_ids)) != 11
-        or len(query_ids) != 11
+        len(set(train_ids)) != n_fit
+        or len(train_ids) != n_fit
+        or len(set(query_ids)) != n_query
+        or len(query_ids) != n_query
         or set(train_ids) & set(query_ids)
         or fit["feature_names"] != evaluate["feature_names"]
-        or len(fit["feature_names"]) != 12
+        or len(fit["feature_names"]) != width
     ):
         raise ValueError(
-            "Expected 41 calibration and 11 disjoint evaluation rows on 12 named features"
+            "The reference partitions do not match the pinned cohort design"
         )
-    return reference, [
+    model_params = {
+        "center_x": True,
+        "center_y": True,
+        "scale_x": scale,
+        "scale_y": False,
+    }
+    methods_pipeline = [
         {"methodId": "preprocessing.scatter.snv", "params": snv["params"]},
         {
-            "methodId": METHOD,
-            "params": {
-                "solver": "simpls",
-                "center_x": True,
-                "center_y": True,
-                "scale_x": False,
-                "scale_y": False,
-            },
+            "methodId": method,
+            "params": {**model_params, **({"solver": "simpls"} if method == SIMPLS else {})},
         },
     ]
+    r_model_params = {"algo": algo, "n_components": rank, **model_params}
+    return reference, methods_pipeline, r_model_params
 
 
 def relation_set(sample_ids, *, labeled):
@@ -122,11 +134,11 @@ def relation_set(sample_ids, *, labeled):
     }
 
 
-def phase_inputs(fit, evaluate, operator):
+def phase_inputs(fit, evaluate, operator, rank, label):
     """Bind the host's dense materialized table to one DAG model and an external cohort."""
     table = "tabular_numeric"
     plan = {
-        "id": "octave-snv-pls-materialized",
+        "id": f"octave-{label}-materialized",
         "output_representation": table,
         "issues": [],
         "steps": [
@@ -178,8 +190,8 @@ def phase_inputs(fit, evaluate, operator):
         ),
     }
     dsl = {
-        "id": "dsl:octave-snv-pls",
-        "campaign_id": "campaign:octave-snv-pls",
+        "id": f"dsl:octave-{label}",
+        "campaign_id": f"campaign:octave-{label}",
         "root_seed": 7,
         "input": {"name": "x", "representation": table},
         "leakage_policy": {
@@ -217,7 +229,7 @@ def phase_inputs(fit, evaluate, operator):
                 "kind": "model",
                 "id": NODE,
                 "operator": operator,
-                "params": {"n_components": 3},
+                "params": {"n_components": rank},
             }
         ],
     }
@@ -313,10 +325,12 @@ def attest_worker(worker, args):
     }
 
 
-def run_dag_octave(args, adapter, reference, steps, work):
+def run_dag_octave(args, adapter, reference, steps, rank, label, work):
     fit, evaluate = (reference["dataset"][part] for part in ("fit", "evaluate"))
     operator = {"type": "N4mRolePipeline", "steps": steps}
-    dsl, training_envelope, predict_envelope = phase_inputs(fit, evaluate, operator)
+    dsl, training_envelope, predict_envelope = phase_inputs(
+        fit, evaluate, operator, rank, label
+    )
     targets = {
         "sample_ids": fit["sample_ids"],
         "values": [[target] for target in fit["y"]],
@@ -332,7 +346,7 @@ def run_dag_octave(args, adapter, reference, steps, work):
                 worker.operator,
                 "REFIT",
                 training_sample_ids=fit["sample_ids"],
-                package_id="package:octave-mex-snv-pls",
+                package_id=f"package:octave-mex-{label}",
                 artifact_callback=worker.artifact,
             )
         )
@@ -361,7 +375,7 @@ def run_dag_octave(args, adapter, reference, steps, work):
             worker.operator,
             {},
             [output["output_id"]],
-            "run:octave-mex-snv-pls:holdout",
+            f"run:octave-mex-{label}:holdout",
             artifact_callback=worker.artifact,
         )
         predict_calls = [call["operation"] for call in worker.calls]
@@ -408,82 +422,59 @@ def run_dag_octave(args, adapter, reference, steps, work):
     return values, runtime, dsl
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    for name in (
-        "r-reference",
-        "r-binding",
-        "dag-source",
-        "octave",
-        "methods-octave",
-        "native-library",
-        "core-sdk",
-        "out",
-    ):
-        parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument(
-        "--rscript",
-        default="Rscript",
-        help="R executable for the fresh reference pipeline",
+def qualify_case(args, adapter, env, runtime_sha, reference_path, binding_path):
+    """Rerun both R pipelines and the DAG/Octave route for one archived R cohort case."""
+    reference, steps, r_model_params = matched_reference(
+        reference_path, args.core_sdk, args.node
     )
-    parser.add_argument("--node", default="node")
-    args = parser.parse_args()
-    args.native_library = args.native_library.resolve(strict=True)
-    args.methods_octave = args.methods_octave.resolve(strict=True)
-    args.octave = args.octave.resolve(strict=True)
-    if args.out.exists():
-        raise FileExistsError(args.out)
-    os.environ["DAG_ML_OCTAVE_METHODS_PATH"] = str(args.methods_octave)
-    os.environ["N4M_QUALIFICATION_R_NATIVE_LIBRARY"] = str(args.native_library)
-    args.dag_source = args.dag_source.resolve(strict=True)
-    adapter = owner_adapter(args.dag_source)
-    reference, steps = matched_reference(args.r_reference, args.core_sdk, args.node)
-    r_binding = evidence.read_archive(args.r_binding, args.core_sdk, args.node)
+    method, scenario = (reference["run"][key] for key in ("method", "scenario"))
+    r_binding = evidence.read_archive(binding_path, args.core_sdk, args.node)
     if (
         r_binding["datasetSha256"] != reference["datasetSha256"]
-        or r_binding["run"]["method"] != METHOD
+        or r_binding["run"]["method"] != method
         or r_binding["run"]["role"] != "methods"
-        or r_binding["run"]["scenario"] != reference["run"]["scenario"]
+        or r_binding["run"]["scenario"] != scenario
+        or r_binding["recipe"]["pipeline"][:2] != reference["recipe"]["pipeline"][:2]
+        or r_binding["recipe"]["pipeline"][2]["call"] != "nirs4all_pls"
+        or r_binding["recipe"]["pipeline"][2]["params"] != r_model_params
     ):
         raise ValueError(
             "The portable R recipe and reference must describe the same input cohort"
         )
     control, portable = run_r(
         args.rscript,
-        os.environ.copy(),
+        env,
         reference["dataset"],
         [
             {"id": "r-reference", "role": "reference", "recipe": reference["recipe"]},
             {"id": "r-portable", "role": "methods", "recipe": r_binding["recipe"]},
         ],
-        METHOD,
-        reference["run"]["scenario"],
+        method,
+        scenario,
     )
-    if (
-        control["mode"] != "in-n4a"
-        or portable["mode"] != "in-n4a"
-        or any(
-            control["runtime"][key] != reference["run"]["runtime"][key]
-            for key in ("sdk_version", "language_version", "library", "library_version")
-        )
-    ):
-        raise ValueError(
-            "The fresh R pipeline did not execute the archived reference recipe and versions"
-        )
-    library = ctypes.CDLL(str(args.native_library))
-    library.n4m_get_git_revision.restype = ctypes.c_char_p
-    runtime_sha = file_sha256(args.native_library)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(
-        prefix="dag-octave-qualification-", dir=args.out.parent
-    ) as temp:
+    for fresh, archived in ((control, reference), (portable, r_binding)):
+        if (
+            fresh["mode"] != "in-n4a"
+            or fresh["runtime"]["native_sha256"] != runtime_sha
+            or any(fresh["runtime"].get(key) != value for key, value in archived["run"]["runtime"].items())
+        ):
+            raise ValueError(
+                "The fresh R pipelines did not rerun the archived recipes with the "
+                "archived R SDK, packages and exact Methods library"
+            )
+    learner = "snv-pls" if method == SIMPLS else "snv-pcr"
+    with TemporaryDirectory(prefix="dag-octave-qualification-", dir=args.out) as temp:
         values, runtime, dsl = run_dag_octave(
-            args, adapter, reference, steps, Path(temp)
+            args,
+            adapter,
+            reference,
+            steps,
+            r_model_params["n_components"],
+            learner,
+            Path(temp),
         )
-    if file_sha256(args.native_library) != runtime_sha:
-        raise ValueError("Methods runtime changed during qualification")
     runtime.update(
-        methods_revision=library.n4m_get_git_revision().decode(),
+        methods_revision=args.methods_revision,
         native_library_sha256=runtime_sha,
         dag_revision=DAG_REVISION,
         dag_version=importlib.metadata.version("dag-ml"),
@@ -491,6 +482,7 @@ def main():
         dag_octave_adapter_sha256=file_sha256(args.dag_source / OWNER_ADAPTER),
         dag_octave_driver_sha256=file_sha256(args.dag_source / OWNER_DRIVER),
         reference_archive_sha256=reference["sha256"],
+        portable_archive_sha256=r_binding["sha256"],
     )
     ids = reference["dataset"]["evaluate"]["sample_ids"]
     observed = {
@@ -521,6 +513,10 @@ def main():
         ],
     }
     comparisons = [
+        # Fresh R processes must reproduce their archived predictions bit for bit.
+        compare("r-reference-rerun-vs-archive", ids, control, reference["result"], 0.0),
+        compare("r-portable-rerun-vs-archive", ids, portable, r_binding["result"], 0.0),
+    ] + [
         compare(label, ids, left, right)
         for label, left, right in (
             ("r-portable-vs-r-reference", portable, control),
@@ -529,32 +525,130 @@ def main():
         )
     ]
     case = {
-        "id": "dag-octave-mex-snv-pls-tall-normal-v1",
+        "id": f"dag-octave-mex-{learner}-{scenario}-v1",
         "inputs": reference["dataset"],
         "runs": [observed, portable, control],
         "comparisons": comparisons,
     }
-    evidence.collect(
-        {"method_id": METHOD, "cases": [case]},
-        "learner",
-        args.out,
-        args.core_sdk,
-        args.node,
-    )
-    for run in case["runs"]:
-        path = args.out / case["id"] / f"{run['id']}.n4a"
-        stored = evidence.read_archive(path, args.core_sdk, args.node)
-        if (
-            stored["datasetSha256"] != reference["datasetSha256"]
-            or stored["run"]["runtime"] != run["runtime"]
-            or stored["recipe"] != run["recipe"]
-            or stored["result"]["outputs"] != run["outputs"]
-        ):
-            raise ValueError(
-                f"{path}: results-only archive changed inputs, recipe, runtime or predictions"
+    return method, case, reference["datasetSha256"]
+
+
+def campaign_archives(campaign):
+    """List the reference and portable archives of every SIMPLS/PCR cohort case."""
+    pairs = []
+    for method in PROFILES:
+        for scenario, *_ in SCENARIOS:
+            directory = campaign / method / scenario
+            pairs.append(
+                tuple(
+                    (directory / f"{run}.n4a").resolve(strict=True)
+                    for run in ("r-reference", "r-methods")
+                )
             )
-    print(json.dumps(comparisons, indent=2))
-    return int(any(not row["passed"] for row in comparisons))
+    return pairs
+
+
+def verify_archives(out, method, cases, datasets, sdk, node):
+    """Reopen every results-only archive and require the recorded run unchanged."""
+    for case in cases:
+        for run in case["runs"]:
+            path = out / case["id"] / f"{run['id']}.n4a"
+            stored = evidence.read_archive(path, sdk, node)
+            if (
+                stored["datasetSha256"] != datasets[case["id"]]
+                or stored["run"]["method"] != method
+                or stored["run"]["runtime"] != run["runtime"]
+                or stored["recipe"] != run["recipe"]
+                or stored["result"]["outputs"] != run["outputs"]
+            ):
+                raise ValueError(
+                    f"{path}: results-only archive changed inputs, recipe, runtime or predictions"
+                )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument(
+        "--r-campaign",
+        type=Path,
+        help="Output of run_r_prediction_qualification.py; qualify all six SIMPLS/PCR cases",
+    )
+    source.add_argument(
+        "--r-reference", type=Path, help="One archived R reference (with --r-binding)"
+    )
+    parser.add_argument("--r-binding", type=Path)
+    for name in (
+        "r-sdk-source",
+        "dag-source",
+        "octave",
+        "methods-octave",
+        "native-library",
+        "core-sdk",
+        "out",
+    ):
+        parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument(
+        "--r-sdk-revision",
+        required=True,
+        help="Git revision of the R SDK snapshot used by the archived R runs",
+    )
+    parser.add_argument(
+        "--rscript",
+        default="Rscript",
+        help="R executable for the fresh reference pipeline",
+    )
+    parser.add_argument("--node", default="node")
+    args = parser.parse_args()
+    if (args.r_reference is None) != (args.r_binding is None):
+        parser.error("--r-reference and --r-binding must be given together")
+    args.native_library = args.native_library.resolve(strict=True)
+    args.methods_octave = args.methods_octave.resolve(strict=True)
+    args.octave = args.octave.resolve(strict=True)
+    args.dag_source = args.dag_source.resolve(strict=True)
+    sdk_source = args.r_sdk_source.resolve(strict=True)
+    if args.out.exists():
+        raise FileExistsError(args.out)
+    pairs = (
+        campaign_archives(args.r_campaign)
+        if args.r_campaign
+        else [(args.r_reference, args.r_binding)]
+    )
+    os.environ["DAG_ML_OCTAVE_METHODS_PATH"] = str(args.methods_octave)
+    env = r_environment(args.native_library, sdk_source, args.r_sdk_revision)
+    adapter = owner_adapter(args.dag_source)
+    library = ctypes.CDLL(str(args.native_library))
+    library.n4m_get_git_revision.restype = ctypes.c_char_p
+    args.methods_revision = library.n4m_get_git_revision().decode()
+    runtime_sha = file_sha256(args.native_library)
+    args.out.mkdir(parents=True)
+    by_method, datasets = {}, {}
+    for reference_path, binding_path in pairs:
+        method, case, dataset_sha = qualify_case(
+            args, adapter, env, runtime_sha, reference_path, binding_path
+        )
+        by_method.setdefault(method, []).append(case)
+        datasets[case["id"]] = dataset_sha
+    if file_sha256(args.native_library) != runtime_sha:
+        raise ValueError("Methods runtime changed during qualification")
+    summary = []
+    for method, cases in by_method.items():
+        destination = args.out / method
+        evidence.collect(
+            {"method_id": method, "cases": cases},
+            "learner",
+            destination,
+            args.core_sdk,
+            args.node,
+        )
+        verify_archives(destination, method, cases, datasets, args.core_sdk, args.node)
+        summary.extend(
+            {"method": method, "case": case["id"], **row}
+            for case in cases
+            for row in case["comparisons"]
+        )
+    print(json.dumps(summary, indent=2))
+    return int(any(not row["passed"] for row in summary))
 
 
 if __name__ == "__main__":

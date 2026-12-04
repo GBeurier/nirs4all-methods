@@ -178,6 +178,23 @@ def source_sha256(source):
     return hashlib.sha256(manifest.encode()).hexdigest()
 
 
+def r_environment(native, source, revision):
+    """Bind Rscript to one exact Methods library and one pinned R SDK snapshot.
+
+    The installed ``n4m`` R binding resolves ``libn4m.so.2`` through its build
+    RPATH. Preloading the supplied library makes the dynamic loader satisfy that
+    dependency with these exact bytes; the R driver then refuses any other mapped
+    ``libn4m`` and records its hash.
+    """
+    return os.environ | {
+        "LD_PRELOAD": str(native),
+        "N4M_QUALIFICATION_R_SDK_SOURCE": str(source),
+        "N4M_QUALIFICATION_R_SDK_REVISION": revision,
+        "N4M_QUALIFICATION_R_SDK_HASH": source_sha256(source),
+        "N4M_QUALIFICATION_R_NATIVE_LIBRARY": str(native),
+    }
+
+
 def run_r(rscript, env, inputs, plan, method, label, with_direct=False):
     with TemporaryDirectory(prefix="r-qualification-") as directory:
         dataset, recipe = [Path(directory) / name for name in ("dataset.json", "plan.json")]
@@ -230,13 +247,7 @@ def main():
     library = ctypes.CDLL(str(native))
     library.n4m_get_git_revision.restype = ctypes.c_char_p
     native_revision = library.n4m_get_git_revision().decode()
-    env = os.environ | {
-        "LD_PRELOAD": str(native),
-        "N4M_QUALIFICATION_R_SDK_SOURCE": str(source),
-        "N4M_QUALIFICATION_R_SDK_REVISION": args.r_sdk_revision,
-        "N4M_QUALIFICATION_R_SDK_HASH": source_hash,
-        "N4M_QUALIFICATION_R_NATIVE_LIBRARY": str(native),
-    }
+    env = r_environment(native, source, args.r_sdk_revision)
     args.out.mkdir(parents=True)
     campaign = {"native_revision": native_revision, "native_sha256": native_hash,
                 "r_sdk_base_revision": args.r_sdk_revision, "r_sdk_source_sha256": source_hash,
