@@ -1,9 +1,13 @@
 """Check the SDK matrix gap campaign: planning, filtered views, shard outcomes, resume and staging."""
 
+import ast
+import dataclasses
 import hashlib
+import io
 import json
 import sys
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
@@ -53,6 +57,13 @@ def fake_family(requires=()):
                            "--spectral-host-replays", "test runner")
 
 
+def install(monkeypatch, *families):
+    """Make these families the whole registry, with the route table derived from them."""
+    monkeypatch.setattr(campaign, "FAMILIES", {family.name: family for family in families})
+    monkeypatch.setattr(campaign, "ANSWERS", {route: tuple(family for family in families if route in family.routes)
+                                               for family in families for route in family.routes})
+
+
 def scope(name, archive, host="Python"):
     return {"id": name, "host": host, "primary": {"path": archive, "sha256": None},
             "reference": {"archive": None}, "bindings": {"js_wasm": {"matched_binding_check": None,
@@ -94,9 +105,7 @@ def world(tmp_path, monkeypatch):
     matrix = tmp_path / "matrix.json"
     matrix.write_text(json.dumps({"schema": campaign.MATRIX_SCHEMA, "release_sha": "abc", "summary": {},
                                   "errors": [], "sdk_index_sha256": digest(index), "methods": matrix_methods}))
-    family = fake_family()
-    monkeypatch.setattr(campaign, "FAMILIES", {"fake": family})
-    monkeypatch.setattr(campaign, "ANSWERS", {route: family for route in family.routes})
+    install(monkeypatch, fake_family())
     return tmp_path
 
 
@@ -106,9 +115,9 @@ def cli(world, command, *extra):
 
 
 @pytest.fixture
-def counted(monkeypatch, world):
+def counted(monkeypatch, tmp_path):
     """Count runner invocations through the stand-in's own side effect."""
-    counter = world / "counter"
+    counter = tmp_path / "counter"
     original = campaign.parser
 
     def parser():
@@ -236,9 +245,7 @@ def test_resume_refuses_a_different_matrix(world, counted):
 
 
 def test_unmet_requirements_stay_pending_without_running(world, counted, monkeypatch):
-    family = fake_family(requires=("core_sdk",))
-    monkeypatch.setattr(campaign, "FAMILIES", {"fake": family})
-    monkeypatch.setattr(campaign, "ANSWERS", {route: family for route in family.routes})
+    install(monkeypatch, fake_family(requires=("core_sdk",)))
     assert cli(world, "run") == 0
     report = json.loads((world / "out" / "report.json").read_text())
     assert report["jobs"]["pending"] == 8 and counted() == 0
@@ -305,20 +312,32 @@ REQUIRED_FLAGS = {  # the required options of each runner's own argument parser
                                 "--revision"},
     "rust_dynamic_predictions": {"--preview", "--native-library", "--rust-executable", "--core-sdk", "--out",
                                  "--revision", "--linkage"},
+    "rust_linked_spectra": {"--preview", "--native-library", "--rust-executable", "--core-sdk", "--output",
+                            "--revision", "--node", "--linkage"},
+    "rust_dynamic_spectra": {"--preview", "--native-library", "--rust-executable", "--core-sdk", "--output",
+                             "--revision", "--node", "--linkage"},
 }
 MODULES = {"wasm_transforms": "run_archived_wasm_transforms", "cpu_transforms": "replay_transform_builds",
            "r_predictions": "run_r_matched_predictions", "octave_predictions": "run_octave_matched_predictions",
            "r_libraries": "run_r_matched_libraries", "rust_linked_predictions": "rust_pls_qualification.replay_preview",
-           "rust_dynamic_predictions": "rust_pls_qualification.replay_preview"}
+           "rust_dynamic_predictions": "rust_pls_qualification.replay_preview",
+           "rust_linked_spectra": "rust_pls_qualification.collect_rust_transforms",
+           "rust_dynamic_spectra": "rust_pls_qualification.collect_rust_transforms"}
 
 
-@pytest.mark.parametrize("name", sorted(REQUIRED_FLAGS))
-def test_family_commands_pass_every_required_runner_option(name):
+def command_args():
+    """Parsed options with every runtime option set."""
     values = {option: f"/x/{option}" for option in campaign.PATH_OPTIONS}
     args = campaign.parser().parse_args(["plan", "--matrix", "m", "--evidence", "e", "--out", "o"])
     for option in ("r_sdk_revision", "r_sdk_version", "dag_adapter_revision"):
         values[option] = option
     args.__dict__.update(values, revision="abc")
+    return args
+
+
+@pytest.mark.parametrize("name", sorted(REQUIRED_FLAGS))
+def test_family_commands_pass_every_required_runner_option(name):
+    args = command_args()
     shard = {"family": name, "method": "m.x", "cases": ["c1", "c2"]}
     argv, environment = campaign.FAMILIES[name].command(args, Path("/v"), Path("/r"), shard)
     assert argv[:2] == ["-m", f"benchmarks.cross_binding.{MODULES[name]}"]
@@ -326,7 +345,229 @@ def test_family_commands_pass_every_required_runner_option(name):
     assert ("measure" in argv) == (name == "r_libraries") and argv.count("--method") == 1
     assert ("PYTHONPATH" in environment) == (name == "octave_predictions")
     if name.startswith("rust_"):
-        linkage = "dynamic" if name == "rust_dynamic_predictions" else "linked"
+        linkage = "dynamic" if name.startswith("rust_dynamic_") else "linked"
         assert argv[argv.index("--linkage") + 1] == linkage
         expected = args.rust_dynamic_executable if linkage == "dynamic" else args.rust_executable
         assert argv[argv.index("--rust-executable") + 1] == expected
+
+
+# --- Rust spectra and prediction families on the same routes -----------------------------------------------
+
+METHOD = "preprocessing.rust"
+RUST = ("rust_linked_predictions", "rust_linked_spectra", "rust_dynamic_predictions", "rust_dynamic_spectra")
+RUST_ROUTES = (("binding", "rust_linked"), ("binding", "rust_dynamic"))
+MATCHED = f"{METHOD}/matched-receipt.json"
+HOSTS = [{"label": "other host", "path": f"{METHOD}/augmented/other-host.n4a"}]
+# (case id, source archive, index fields, archived output names, profile of the family that takes it)
+RUST_CASES = (
+    ("plain", "python-binding", {"kind": "spectra"}, ("spectra",), "spectra"),
+    ("augmented", "python-binding", {"kind": "spectra", "variantArchives": HOSTS,
+                                     "spectralHostReceipt": f"{METHOD}/augmented/spectral-hosts.json"},
+     ("spectra",), "spectra"),
+    ("variants", "python-binding", {"kind": "spectra", "variantArchives": HOSTS}, ("spectra",), None),
+    ("cohort", "python-binding", {"kind": "spectra", "matchedReceipt": MATCHED}, ("spectra",), None),
+    ("auxiliary", "python-binding", {"kind": "spectra"}, ("spectra", "scores"), "spectra"),
+    ("regression", "python-dev-release", {"kind": "prediction", "matchedReceipt": MATCHED},
+     ("prediction",), "predictions"),
+    ("classes", "python-dev-release", {"kind": "classification", "matchedReceipt": MATCHED},
+     ("labels",), "predictions"),
+    ("unmatched", "python-dev-release", {"kind": "prediction"}, ("prediction",), None),
+)
+
+
+def zipped(*outputs):
+    """A source archive reduced to the member that the plan reads."""
+    buffer = io.BytesIO()
+    with ZipFile(buffer, "w") as package:
+        package.writestr("result.json", json.dumps({"outputs": [{"name": name} for name in outputs]}))
+    return buffer.getvalue()
+
+
+@pytest.fixture
+def rust_world(tmp_path):
+    """One method with a case of each profile a Rust family may meet, and a gap on both Rust routes."""
+    evidence, cases, scopes, receipts, gaps = tmp_path / "evidence", [], [], [], []
+    for name, stem, fields, outputs, _ in RUST_CASES:
+        archive = f"{METHOD}/{name}/{stem}.n4a"
+        (evidence / METHOD / name).mkdir(parents=True)
+        (evidence / archive).write_bytes(zipped(*outputs))
+        cases.append({"id": name, "language": "Python", "native": archive, **fields})
+        row = scope(name, archive)
+        row["primary"]["sha256"], row["bindings"] = digest(evidence / archive), {}
+        scopes.append(row)
+        receipts.append({"id": name, "runs": [
+            {"id": stem, "mode": "in-n4a", "role": "binding", "archive": f"{name}/{stem}.n4a"},
+            {"id": "python-reference", "mode": "in-n4a", "role": "reference", "archive": f"{name}/python-reference.n4a"}]})
+        gaps += [{"kind": "binding", "scope": name, "route": route, "status": "missing"}
+                 for _, route in RUST_ROUTES]
+    (evidence / METHOD / "comparison-index.json").write_text(json.dumps({"method_id": METHOD, "cases": receipts}))
+    index = evidence / "index.json"
+    index.write_text(json.dumps({METHOD: {"name": METHOD, "scenarios": [{"id": case["id"]} for case in cases],
+                                          "cases": cases}}))
+    (tmp_path / "matrix.json").write_text(json.dumps({
+        "schema": campaign.MATRIX_SCHEMA, "release_sha": "abc", "summary": {}, "errors": [],
+        "sdk_index_sha256": digest(index), "methods": {METHOD: {"scopes": scopes, "gaps": gaps}}}))
+    return tmp_path
+
+
+def plan_of(world, *extra):
+    assert cli(world, "plan", *extra) == 0
+    return json.loads((world / "out" / "plan.json").read_text())
+
+
+def test_rust_families_take_a_case_by_its_profile(rust_world):
+    plan = plan_of(rust_world)
+    taken = {}
+    for job in plan["jobs"]:
+        taken.setdefault(job["family"], []).append(job["scope"])
+    spectra, predictions = ["augmented", "plain"], ["classes", "regression"]
+    assert {family: sorted(scopes) for family, scopes in taken.items()} == {
+        "rust_linked_spectra": spectra, "rust_dynamic_spectra": spectra,
+        "rust_linked_predictions": predictions, "rust_dynamic_predictions": predictions}
+    assert [shard["id"] for shard in plan["shards"]] == sorted(f"{family}/{METHOD}" for family in RUST)
+    assert {name: row["jobs"] for name, row in plan["families"].items() if name in RUST} == dict.fromkeys(RUST, 2)
+    # Each refused case reports the reason of the family of its own profile only.
+    expected = {}
+    for route in ("rust_linked", "rust_dynamic"):
+        expected[route, f"{route}_spectra: case already carries matched or variant host archives"] = ["variants"]
+        expected[route, (f"{route}_spectra: matched cohort receipts are measured by the collector's "
+                         "--evidence mode, not by this family")] = ["cohort"]
+        expected[route, "the Rust spectra runner cannot compare outputs ['spectra', 'scores']"] = ["auxiliary"]
+        expected[route, (f"{route}_predictions: the Rust host needs a matched portable prediction "
+                         "or classification archive")] = ["unmatched"]
+    assert {(group["route"], group["reason"]): group["by_method"][METHOD]
+            for group in plan["unanswered"]} == expected
+
+
+@pytest.mark.parametrize("name,stem,fields,outputs,taker", RUST_CASES)
+def test_at_most_one_rust_family_takes_a_case(name, stem, fields, outputs, taker):
+    case = {"id": name, "language": "Python", "native": f"{METHOD}/{name}/{stem}.n4a", **fields}
+    for _, route in RUST_ROUTES:
+        taking = [family.name for family in campaign.ANSWERS[("binding", route)]
+                  if family.accepts(METHOD, case, {}) is None]
+        assert taking == ([f"{route}_{taker}"] if taker else [])
+
+
+def test_family_choice_does_not_depend_on_registry_order(rust_world, monkeypatch):
+    first = plan_of(rust_world)
+    monkeypatch.setattr(campaign, "ANSWERS", {route: families[::-1] for route, families in campaign.ANSWERS.items()})
+    again = plan_of(rust_world)  # the campaign root records the first plan's identity
+    assert again == first
+
+
+def test_family_and_shard_options_select_rust_spectra_shards(rust_world):
+    plan = plan_of(rust_world)
+    shards = [f"{family}/{METHOD}" for family in sorted(RUST)]
+    parse = campaign.parser().parse_args
+    base = ["plan", "--matrix", "m", "--evidence", "e", "--out", "o"]
+    assert [shard["id"] for shard in campaign.selected(plan, parse([*base, "--family", "rust_dynamic_spectra"]))] == [
+        "rust_dynamic_spectra/" + METHOD]
+    assert [shard["id"] for shard in campaign.selected(plan, parse([*base, "--shard", shards[2]]))] == [shards[2]]
+    assert len(campaign.selected(plan, parse(base))) == 4
+    with pytest.raises(SystemExit):
+        parse([*base, "--family", "rust_spectra"])
+
+
+def test_rust_spectra_families_wait_for_their_own_executable(rust_world):
+    executable = rust_world / "examiner"
+    executable.write_bytes(b"linked")
+    plan = plan_of(rust_world, "--rust-executable", str(executable))
+    pending = {name: row["pending"] for name, row in plan["families"].items() if name.startswith("rust_")}
+    assert pending["rust_linked_spectra"] == ["--core-sdk not supplied", "--native-library not supplied"]
+    assert pending["rust_dynamic_spectra"] == ["--core-sdk not supplied", "--native-library not supplied",
+                                               "--rust-dynamic-executable not supplied"]
+    assert cli(rust_world, "run", "--resume") == 0  # nothing runs without the runtime options
+    report = json.loads((rust_world / "out" / "report.json").read_text())
+    assert report["jobs"] == {"pending": 8, "not_selected": 0} and not (rust_world / "out" / "shards").exists()
+
+
+def test_rust_spectra_commands_use_the_options_of_the_collector_parser():
+    source = campaign.REPO / "benchmarks/cross_binding/rust_pls_qualification/collect_rust_transforms.py"
+    declared, required = set(), set()
+    for call in ast.walk(ast.parse(source.read_text())):
+        if isinstance(call, ast.Call) and getattr(call.func, "attr", None) == "add_argument":
+            flag = next(item.value for item in call.args if str(item.value).startswith("--"))
+            declared.add(flag)
+            if any(keyword.arg == "required" and ast.literal_eval(keyword.value) for keyword in call.keywords):
+                required.add(flag)
+    for name in ("rust_linked_spectra", "rust_dynamic_spectra"):
+        shard = {"family": name, "method": METHOD, "cases": []}
+        argv, _ = campaign.FAMILIES[name].command(command_args(), Path("/v"), Path("/r"), shard)
+        flags = {item for item in argv if item.startswith("--")}
+        assert flags <= declared and required <= flags
+        # the preview mode, not the matched cohort's --evidence mode
+        assert "--preview" in flags and "--evidence" not in flags
+        assert argv[argv.index("--preview") + 1] == "/v" and argv[argv.index("--output") + 1] == "/r"
+
+
+def view_sources(view):
+    """The archive that each archived-spectra runner opens: the python-binding run of every
+    comparison-index case, as ``run_archived_wasm_transforms.source_cases`` reads it."""
+    sources = {}
+    for receipt in sorted(view.glob("*/comparison-index.json")):
+        for case in json.loads(receipt.read_bytes())["cases"]:
+            run = next((run for run in case["runs"] if run["id"] == "python-binding"), None)
+            if run is not None:
+                sources[case["id"]] = receipt.parent / run["archive"]
+    return sources
+
+
+def test_view_gives_the_spectra_runner_the_original_python_binding_cases(rust_world):
+    plan = plan_of(rust_world)
+    evidence = rust_world / "evidence"
+    index = json.loads((evidence / "index.json").read_text())
+    original = json.loads((evidence / METHOD / "comparison-index.json").read_text())
+    shard = next(shard for shard in plan["shards"] if shard["id"] == f"rust_linked_spectra/{METHOD}")
+    assert shard["scopes"] == shard["cases"] == ["augmented", "plain"]
+    view = campaign.make_view(rust_world / "view", evidence, index, shard)
+    # The rows are the originals, filtered, not rebuilt.
+    kept = json.loads((view / "index.json").read_text())[METHOD]
+    assert kept["cases"] == [row for row in index[METHOD]["cases"] if row["id"] in shard["scopes"]]
+    assert all((view / row["native"]).is_file() for row in kept["cases"])
+    assert json.loads((view / METHOD / "comparison-index.json").read_text())["cases"] == [
+        row for row in original["cases"] if row["id"] in shard["scopes"]]
+    # The runner's python-binding archives are the planned jobs' own archives.
+    jobs = {job["scope"]: job for job in plan["jobs"] if job["family"] == shard["family"]}
+    opened = view_sources(view)
+    assert opened.keys() == jobs.keys()
+    for scope_id, path in opened.items():
+        assert path.resolve() == (evidence / jobs[scope_id]["archive"]).resolve()
+        assert campaign.sha256_file(path) == jobs[scope_id]["sources"][0]
+    assert sorted(item.name for item in (view / METHOD).iterdir()) == [
+        "augmented", "comparison-index.json", "plain"]
+
+
+@pytest.fixture
+def rust_runs(rust_world, counted, monkeypatch):
+    """The Rust families with the stand-in runner, so campaigns run without a Rust build."""
+    install(monkeypatch, *(dataclasses.replace(campaign.FAMILIES[name], requires=(), command=fake_command)
+                           for name in RUST))
+    return rust_world
+
+
+def test_rust_shards_run_resume_and_stage_with_their_own_flags(rust_runs, counted, stager):
+    core = rust_runs / "core.js"
+    core.write_text("//")
+    assert cli(rust_runs, "stage", "--core-sdk", str(core)) == 0
+    report = json.loads((rust_runs / "out" / "report.json").read_text())
+    assert report["jobs"] == {"pass": 8, "not_selected": 0} and counted() == 4
+    (argv,) = stager
+
+    def families(flag):
+        return sorted(Path(argv[at + 1]).parts[-3] for at, item in enumerate(argv) if item == flag)
+
+    assert families("--spectral-host-replays") == ["rust_dynamic_spectra", "rust_linked_spectra"]
+    assert families("--matched-hosts") == ["rust_dynamic_predictions", "rust_linked_predictions"]
+    assert "--refresh-hosts" in argv
+    assert cli(rust_runs, "stage", "--resume", "--core-sdk", str(core)) == 0
+    assert counted() == 4 and len(stager) == 1  # shards and stage kept
+
+
+def test_resume_redoes_a_rust_shard_when_its_executable_changes(rust_runs, counted):
+    executable = rust_runs / "examiner-dynamic"
+    executable.write_bytes(b"first build")
+    args = ("--shard", f"rust_dynamic_spectra/{METHOD}", "--rust-dynamic-executable", str(executable))
+    assert cli(rust_runs, "run", *args) == 0 and counted() == 1
+    assert cli(rust_runs, "run", "--resume", *args) == 0 and counted() == 1
+    executable.write_bytes(b"second build")
+    assert cli(rust_runs, "run", "--resume", *args) == 0 and counted() == 2

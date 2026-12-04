@@ -1124,6 +1124,9 @@ byte-identical for identical inputs.
 | `r_predictions` | `run_r_matched_predictions` | `binding:r` | archived portable regressions |
 | `octave_predictions` | `run_octave_matched_predictions` | `binding:octave` | archived portable regressions |
 | `rust_linked_predictions` | `rust_pls_qualification.replay_preview` | `binding:rust_linked` | matched portable predictions and classifications |
+| `rust_dynamic_predictions` | `rust_pls_qualification.replay_preview` | `binding:rust_dynamic` | matched portable predictions and classifications |
+| `rust_linked_spectra` | `rust_pls_qualification.collect_rust_transforms --preview` | `binding:rust_linked` | archived Python SDK spectra |
+| `rust_dynamic_spectra` | `rust_pls_qualification.collect_rust_transforms --preview` | `binding:rust_dynamic` | archived Python SDK spectra |
 | `r_libraries` | `run_r_matched_libraries measure` | `third_party:r:pls` | eligible matched recipes and reference peers |
 
 ```sh
@@ -1141,7 +1144,11 @@ python -m benchmarks.cross_binding.run_sdk_gap_campaign stage --resume \
 
 Each family takes the options of its runner (`--build-root`, `--native-library`,
 `--r-sdk-source`, `--octave`, `--dag-source` and so on). `--family` and
-`--shard` select part of the plan. `run` leaves the evidence untouched. Each
+`--shard` select part of the plan. Both Rust routes have a prediction family
+and a spectra family. A case goes to the family of its profile: `spectra`
+cases to the spectra family, every other kind to the prediction family. Each
+family still applies its own rule. A case that the family of its profile does
+not take is listed as unanswered with that family's reason. `run` leaves the evidence untouched. Each
 shard runs the unchanged runner over a view that holds only its planned
 cases, as symlinks to the original archive folders, so the runner measures
 exactly those scopes with its own recipes and timings. A runner measures all
@@ -1161,9 +1168,9 @@ also redoes intact shards whose runner exited non-zero.
 
 `stage` runs the missing shards, withholds any shard with a failed,
 unaccounted or digest-mismatched result, and passes the rest to
-`stage_spectral_sdk_preview` in one call. It uses `--matched-hosts` for R and
-Octave predictions and R library comparisons, and `--spectral-host-replays`
-for WASM and CPU replays. The stager
+`stage_spectral_sdk_preview` in one call. It uses `--matched-hosts` for R,
+Octave and Rust predictions and R library comparisons, and
+`--spectral-host-replays` for WASM, CPU and Rust spectra replays. The stager
 reopens and recomputes the archives, and writes `<out>/stage/preview`, apart
 from the input. Reusing the staged preview checks the entire archive tree.
 Creating it needs free space for a copy of the preview and otherwise
@@ -1178,12 +1185,27 @@ the other builds also preserve partition, sample IDs, parent identities,
 weights and mixed responses. A recipe that asks for a capability missing
 from the frozen build is recorded as a refusal or execution error.
 
-The linked Rust family takes `--rust-executable` and `--native-library`. The
-executable must use Core's exclusive linked runtime and the portable Methods
-library from the Python SDK archive. The collector checks the linked image's
-path and digest, the effective fit and held-out arrays, the output identities
-and the fitted-state replay. It records prediction deltas and compares
-classifier labels, probabilities and decision scores by field.
+The linked Rust families take `--rust-executable` and `--native-library`, and
+the dynamic ones `--rust-dynamic-executable` and `--native-library`. The
+executable must use Core's exclusive runtime of its linkage and the portable
+Methods library from the Python SDK archive. The prediction collector checks
+the loaded image's path and digest, the effective fit and held-out arrays,
+the output identities and the fitted-state replay. It records prediction
+deltas and compares classifier labels, probabilities and decision scores by
+field.
+
+The Rust spectra families replay the same archived Python SDK spectra cases
+as `wasm_transforms`, with the same filter: the archive's only output must be
+`spectra`. They run `collect_rust_transforms --preview` on the view, once per
+linkage, and need no Methods SDK entry point. The
+[collector](../benchmarks/cross_binding/rust_pls_qualification/README.md#archived-python-sdk-spectra)
+plans each case with the manifest of the loaded library. Cases outside the
+route become `refused` jobs with the host's own reason. A case that already
+carries spectral host receipts of other bindings, such as WASM or a CPU build,
+is accepted. The stager adds the Rust receipt to the existing ones. A case
+with variant archives but no spectral host receipt is not taken. A case of the
+matched spectral cohort carries a matched receipt. It needs the collector's
+`--evidence` mode, which the campaign does not run, so it stays unanswered.
 
 ## Reproduce the verifications
 

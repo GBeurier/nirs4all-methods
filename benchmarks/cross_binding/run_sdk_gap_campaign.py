@@ -125,6 +125,17 @@ def _portable_rust(method: str, case: dict, scope: dict) -> str | None:
     return None
 
 
+def _rust_spectral(method: str, case: dict, scope: dict) -> str | None:
+    """Archived Python SDK spectra, which may already carry spectral host receipts of other bindings.
+
+    The matched spectral cohort carries a matched receipt. The Rust collector measures it in its
+    ``--evidence`` mode, which this family does not run, so those cases stay unanswered.
+    """
+    if case.get("kind") == "spectra" and case.get("matchedReceipt"):
+        return "matched cohort receipts are measured by the collector's --evidence mode, not by this family"
+    return _cpu_spectral(method, case, scope)
+
+
 def _matched_receipt(method: str, case: dict, scope: dict) -> str | None:
     if case.get("kind") != "prediction":
         return "the R pls runner needs an archived regression prediction"
@@ -171,14 +182,27 @@ def _octave(a, view, result, shard):
                  ("--allow-transient-training-rows", a.allow_transient_training_rows)), {"PYTHONPATH": str(a.dag_python)}
 
 
+def _rust_linkage(a, shard) -> tuple[str, Path]:
+    """The Core linkage of a Rust shard and the executable that was built for it."""
+    if shard["family"].startswith("rust_dynamic_"):
+        return "dynamic", a.rust_dynamic_executable
+    return "linked", a.rust_executable
+
+
 def _rust_predictions(a, view, result, shard):
-    dynamic = shard["family"] == "rust_dynamic_predictions"
-    executable = a.rust_dynamic_executable if dynamic else a.rust_executable
+    linkage, executable = _rust_linkage(a, shard)
     return _argv("rust_pls_qualification.replay_preview", ("--preview", view), ("--out", result),
                  ("--core-sdk", a.core_sdk), ("--native-library", a.native_library),
                  ("--rust-executable", executable), ("--revision", a.revision),
-                 ("--linkage", "dynamic" if dynamic else "linked"),
-                 ("--node", a.node), ("--method", shard["method"])), {}
+                 ("--linkage", linkage), ("--node", a.node), ("--method", shard["method"])), {}
+
+
+def _rust_spectra(a, view, result, shard):
+    linkage, executable = _rust_linkage(a, shard)
+    return _argv("rust_pls_qualification.collect_rust_transforms", ("--preview", view),
+                 ("--rust-executable", executable), ("--native-library", a.native_library),
+                 ("--revision", a.revision), ("--core-sdk", a.core_sdk), ("--node", a.node),
+                 ("--linkage", linkage), ("--output", result), ("--method", shard["method"])), {}
 
 
 def _r_libraries(a, view, result, shard):
@@ -201,6 +225,15 @@ class Family:
     command: object        # (args, view, result, shard) -> (argv after the interpreter, extra environment)
     stage_flag: str | None  # stage_spectral_sdk_preview option that attaches its results
     owner: str
+    profile: str | None = None  # case_profile it takes when several families measure one route
+
+
+def case_profile(case: dict) -> str:
+    """The archive profile that picks among families measuring the same route.
+
+    The stager treats a case without a kind as a prediction.
+    """
+    return "spectra" if case.get("kind") == "spectra" else "prediction"
 
 
 FAMILIES = {family.name: family for family in (
@@ -218,15 +251,46 @@ FAMILIES = {family.name: family for family in (
            "DAG-ML Octave RolePipeline controller over archived portable regressions"),
     Family("rust_linked_predictions", (("binding", "rust_linked"),),
            ("core_sdk", "native_library", "rust_executable"), _portable_rust, _rust_predictions,
-           "--matched-hosts", "Linked Core Rust SDK role replay of portable predictions and classifications"),
+           "--matched-hosts", "Linked Core Rust SDK role replay of portable predictions and classifications",
+           "prediction"),
     Family("rust_dynamic_predictions", (("binding", "rust_dynamic"),),
            ("core_sdk", "native_library", "rust_dynamic_executable"), _portable_rust, _rust_predictions,
-           "--matched-hosts", "Dynamic Core Rust SDK role replay of portable predictions and classifications"),
+           "--matched-hosts", "Dynamic Core Rust SDK role replay of portable predictions and classifications",
+           "prediction"),
+    Family("rust_linked_spectra", (("binding", "rust_linked"),),
+           ("core_sdk", "native_library", "rust_executable"), _rust_spectral, _rust_spectra,
+           "--spectral-host-replays", "Linked Core Rust SDK N4mRolePipeline over archived Python SDK spectra",
+           "spectra"),
+    Family("rust_dynamic_spectra", (("binding", "rust_dynamic"),),
+           ("core_sdk", "native_library", "rust_dynamic_executable"), _rust_spectral, _rust_spectra,
+           "--spectral-host-replays", "Dynamic Core Rust SDK N4mRolePipeline over archived Python SDK spectra",
+           "spectra"),
     Family("r_libraries", (("third_party", "r:pls"),),
            ("core_sdk", "native_library", "r_sdk_source", "r_sdk_revision", "r_sdk_version"),
            _matched_receipt, _r_libraries, "--matched-hosts", "R pls learner in the nirs4all R SDK on matched regressions"),
 )}
-ANSWERS = {route: family for family in FAMILIES.values() for route in family.routes}
+# Route -> the families that measure it, in registry order.
+ANSWERS = {route: tuple(family for family in FAMILIES.values() if route in family.routes)
+           for route in sorted({route for family in FAMILIES.values() for route in family.routes})}
+# Families whose runner reads archived Python SDK spectra through ``run_archived_wasm_transforms.source_cases``,
+# which takes only cases with the single output ``spectra``.
+SPECTRA_RUNNERS = {"wasm_transforms": "WASM", "rust_linked_spectra": "Rust", "rust_dynamic_spectra": "Rust"}
+
+
+def choose_family(candidates: tuple, method: str, case: dict, scope: dict) -> Family | str:
+    """The first family of the case's profile, in registry order, that takes the case.
+
+    When none does, the reasons of the families of that profile, as a string. A family without a
+    profile always counts.
+    """
+    profile = case_profile(case)
+    eligible = [family for family in candidates if family.profile in (None, profile)] or candidates
+    reasons = []
+    for family in eligible:
+        if (reason := family.accepts(method, case, scope)) is None:
+            return family
+        reasons.append(f"{family.name}: {reason}")
+    return "; ".join(reasons)
 
 
 def pending_reasons(family: Family, args) -> list[str]:
@@ -276,7 +340,7 @@ def build_plan(matrix: dict, index: dict, evidence: Path, identity: dict, args) 
         cases = {case["id"]: case for case in index.get(method, {}).get("cases", [])}
         for gap in sorted(row["gaps"], key=lambda g: (g["scope"] or "", g["kind"], str(g["route"]))):
             kind, route, scope_id = gap["kind"], gap["route"], gap["scope"]
-            scope, family = scopes.get(scope_id), ANSWERS.get((kind, route))
+            scope, candidates = scopes.get(scope_id), ANSWERS.get((kind, route))
             if kind == "canonical_reference":
                 unanswered(kind, route, gap["status"], method, scope_id)
             elif scope is None:
@@ -286,13 +350,14 @@ def build_plan(matrix: dict, index: dict, evidence: Path, identity: dict, args) 
             elif gap["status"] != "missing":
                 unanswered(kind, route, f"recorded evidence has matrix status {gap['status']}; "
                            "a rerun needs a scientific decision", method, scope_id)
-            elif family is None:
+            elif candidates is None:
                 unanswered(kind, route, "no executable runner family measures this route", method, scope_id)
             elif (case := cases.get(scope_id)) is None:
                 unanswered(kind, route, "scope has no case in the evidence index", method, scope_id)
-            elif reason := family.accepts(method, case, scope):
-                unanswered(kind, route, f"{family.name}: {reason}", method, scope_id)
+            elif isinstance(chosen := choose_family(candidates, method, case, scope), str):
+                unanswered(kind, route, chosen, method, scope_id)
             else:
+                family = chosen
                 source = scope["primary"]["path"]
                 if source != case["native"]:
                     raise ValueError(f"{method}/{scope_id}: matrix primary archive differs from the index")
@@ -305,12 +370,12 @@ def build_plan(matrix: dict, index: dict, evidence: Path, identity: dict, args) 
                         unanswered(kind, route, "the CPU replay does not implement this spectral capture recipe",
                                    method, scope_id)
                         continue
-                if family.name == "wasm_transforms":
+                if family.name in SPECTRA_RUNNERS:
                     with ZipFile(evidence / source) as archive:
                         names = [output["name"] for output in json.loads(archive.read("result.json"))["outputs"]]
                     if names != ["spectra"]:
-                        unanswered(kind, route, f"the WASM spectra runner cannot compare outputs {names}",
-                                   method, scope_id)
+                        unanswered(kind, route, f"the {SPECTRA_RUNNERS[family.name]} spectra runner "
+                                   f"cannot compare outputs {names}", method, scope_id)
                         continue
                 sources = [source] + ([scope["reference"]["archive"]] if kind == "third_party"
                                       and scope["reference"]["archive"] else [])
