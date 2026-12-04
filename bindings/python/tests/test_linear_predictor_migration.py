@@ -75,11 +75,15 @@ def test_fitted_sklearn_pls_can_be_replayed_as_an_affine_predictor(shape, scale)
     evaluation = rng.standard_t(5, size=(11, features)) * gains + offsets
     source = PLSRegression(n_components=3, scale=scale).fit(train, target)
 
-    # Use the public prediction equation in raw feature units. The storage
-    # convention for sklearn's coefficient array has changed across versions.
+    # Recover the public affine equation without relying on sklearn's
+    # version-specific coefficient storage. Symmetric probes at a wider
+    # scale reduce roundoff when the intercept dominates a feature's effect.
     intercept = source.predict(np.zeros((1, features)))[0]
-    unit_steps = np.maximum(1.0, np.max(np.abs(train), axis=0))
-    coefficients = (source.predict(np.diag(unit_steps)) - intercept) / unit_steps[:, None]
+    feature_steps = 16.0 * np.maximum(1.0, np.max(np.abs(train), axis=0))
+    probes = np.diag(feature_steps)
+    coefficients = (source.predict(probes) - source.predict(-probes)) / (
+        2 * feature_steps[:, None]
+    )
     payload = export_linear_predictor_n4mm(
         coefficients, intercept, source_training_samples=rows
     )

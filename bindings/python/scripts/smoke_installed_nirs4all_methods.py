@@ -400,7 +400,7 @@ def _child_program() -> str:
 
 def _install_and_run(artifact: Path, tmp: Path, python: str) -> dict[str, object]:
     venv_dir = tmp / "venv"
-    _run([python, "-m", "venv", "--system-site-packages", str(venv_dir)])
+    _run([python, "-m", "venv", str(venv_dir)])
     vpy = _venv_python(venv_dir)
     _run(
         [
@@ -408,8 +408,6 @@ def _install_and_run(artifact: Path, tmp: Path, python: str) -> dict[str, object
             "-m",
             "pip",
             "install",
-            "--no-deps",
-            "--force-reinstall",
             str(artifact),
         ]
     )

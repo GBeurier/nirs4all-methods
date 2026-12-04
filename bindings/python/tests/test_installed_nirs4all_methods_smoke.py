@@ -175,9 +175,13 @@ def test_install_and_run_scrubs_host_python_and_lib_overrides(
     assert result["finetune_estimator"] == "PCR"
     assert result["finetune_best_n_components"] == 2
     assert result["finetune_best_score"] == 0.125
-    assert [call[0][:3] for call in calls[:2]] == [
-        ["python3", "-m", "venv"],
-        [str(tmp_path / "venv" / "bin" / "python"), "-m", "pip"],
+    assert calls[0][0] == ["python3", "-m", "venv", str(tmp_path / "venv")]
+    assert calls[1][0] == [
+        str(tmp_path / "venv" / "bin" / "python"),
+        "-m",
+        "pip",
+        "install",
+        str(wheel),
     ]
     child_cmd, child_cwd, child_env = calls[2]
     assert child_cmd[:2] == [str(tmp_path / "venv" / "bin" / "python"), "-c"]
