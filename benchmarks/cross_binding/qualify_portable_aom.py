@@ -24,11 +24,11 @@ ABI_ROUTES = {
     "cpp": "c.json",
     "r": "r.json",
     "octave": "octave.json",
-    "js-wasm": "wasm.json",
+    "js_wasm": "wasm.json",
 }
 CORE_TOLERANCE = 1e-10
 RUST_RUNS = ("linked", "dynamic")
-ROUTES = ("cpp", "python", "python-sdk", "r", "octave", "js-wasm", "rust")
+ROUTES = ("cpp", "python", "r", "octave", "js_wasm", "rust_linked", "rust_dynamic")
 
 
 def read_json(path: Path):
@@ -492,6 +492,7 @@ def qualify(
     rust, rust_provenance = verify_rust(rust_root, provenance)
     rows = []
     reference_cases = []
+    sdk_rows = []
     for key in SCOPES:
         baseline = indexed["reference"][key]
         python = indexed["python"][key]
@@ -506,29 +507,26 @@ def qualify(
         reference_cases.append(
             {**scope, **observed_output(baseline["outcome"], baseline["predictions"])}
         )
+        sdk_rows.append(
+            {
+                **scope,
+                "route": "python_sdk",
+                "status": "pass",
+                **verify_sdk_case(
+                    root, key, indexed["sdk-fixture"][key], provenance, core_sdk, node
+                ),
+            }
+        )
         for route in ROUTES:
             try:
-                if route == "python-sdk":
-                    result = verify_sdk_case(
-                        root,
-                        key,
-                        indexed["sdk-fixture"][key],
-                        provenance,
-                        core_sdk,
-                        node,
+                if route.startswith("rust_"):
+                    build = route.removeprefix("rust_")
+                    actual = rust[build][key]
+                    require(
+                        actual["stages"] == len(scope["stages"]),
+                        "Rust stage count differs",
                     )
-                elif route == "rust":
-                    result = {
-                        "builds": {
-                            build: raw_comparison(rust[build][key], baseline)
-                            for build in RUST_RUNS
-                        }
-                    }
-                    for build in RUST_RUNS:
-                        require(
-                            rust[build][key]["stages"] == len(scope["stages"]),
-                            "Rust stage count differs",
-                        )
+                    result = raw_comparison(actual, baseline)
                 else:
                     actual = indexed[route][key]
                     if route in ABI_ROUTES:
@@ -573,18 +571,21 @@ def qualify(
     return {
         "schema_version": 1,
         "status": "pass",
+        "profile_id": "named-portable-aom-v1",
         "routes": list(ROUTES),
         "cell_count": len(rows),
         "methods_revision": methods_revision,
         "dag_revision": dag_revision,
         "absolute_tolerance": CORE_TOLERANCE,
         "rows": rows,
+        "sdk_rows": sdk_rows,
+        "total_observation_count": len(rows) + len(sdk_rows),
         "reference_cases": reference_cases,
         "provenance": provenance,
         "rust_provenance": rust_provenance,
         "reference_scope": {
             "native": "same binary64 calibration rows, fold set, stages and held-out rows as the independent control",
-            "python-sdk": "same SDK-sealed calibration rows, fold set, stages and held-out rows as the standalone owner control",
+            "python_sdk": "same SDK-sealed calibration rows, fold set, stages and held-out rows as the standalone owner control",
             "excluded": [
                 "wide gcv_proxy",
                 "checkpoint and resume",
