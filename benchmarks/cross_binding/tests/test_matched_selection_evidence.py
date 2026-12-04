@@ -35,8 +35,8 @@ PLS = {"class": "n4m:models.pls.pls_regression", "params": {"n_components": 2}}
 @pytest.fixture
 def archives(monkeypatch):
     stored = {}
-    monkeypatch.setattr(matched_route_evidence, "read_archive",
-                        lambda path, sdk, node: deepcopy(stored[path.name.removesuffix(".n4a")]))
+    monkeypatch.setattr(matched_route_evidence, "read_archives",
+                        lambda paths, sdk, node: [deepcopy(stored[path.stem]) for path in paths])
     return stored
 
 

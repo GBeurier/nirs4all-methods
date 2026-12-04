@@ -57,8 +57,8 @@ class Cohort:
 
     def __init__(self, root: Path, monkeypatch):
         self.root, self.stored = root, {}
-        monkeypatch.setattr(matched_route_evidence, "read_archive",
-                            lambda path, sdk, node: deepcopy(self.stored[path.name.removesuffix(".n4a")]))
+        monkeypatch.setattr(matched_route_evidence, "read_archives",
+                            lambda paths, sdk, node: [deepcopy(self.stored[path.stem]) for path in paths])
 
     def seal(self, folder, case_id, run_id, role, recipe, runtime, result):
         path = self.root / folder / case_id / f"{run_id}.n4a"

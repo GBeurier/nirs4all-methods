@@ -26,19 +26,34 @@ def write_json(path: Path, value: Any) -> None:
 
 def read_archive(archive: Path, core_sdk: Path, node: str) -> dict:
     """Read typed qualification records after Core verifies the archived members."""
+    (record,) = read_archives([archive], core_sdk, node)
+    return record
+
+
+def read_archives(archives: list[Path], core_sdk: Path, node: str) -> list[dict]:
+    """Verify the archives of one qualification case in a single Core process."""
+    if not archives:
+        return []
     reader = r"""
         import { readFile } from "node:fs/promises";
         import { pathToFileURL } from "node:url";
-        const [readerPath, sdkPath, archivePath] = process.argv.slice(1);
+        const [readerPath, sdkPath, ...archivePaths] = process.argv.slice(1);
         const { readEvidence } = await import(pathToFileURL(readerPath));
         const { openN4aContainer } = await import(pathToFileURL(sdkPath));
-        console.log(JSON.stringify(await readEvidence(openN4aContainer, await readFile(archivePath))));
+        for (const archivePath of archivePaths) {
+            try {
+                console.log(JSON.stringify(await readEvidence(openN4aContainer, await readFile(archivePath))));
+            } catch (error) {
+                throw new Error(`${archivePath}: ${error.message}`, { cause: error });
+            }
+        }
     """
-    return json.loads(subprocess.check_output([
+    output = subprocess.check_output([
         node, "--input-type=module", "-e", reader,
         str(Path(__file__).with_name("pipeline_archive_evidence.mjs").resolve()),
-        str(core_sdk.resolve()), str(archive.resolve()),
-    ], text=True))
+        str(core_sdk.resolve()), *(str(archive.resolve()) for archive in archives),
+    ], text=True)
+    return [json.loads(line) for line in output.rstrip("\n").split("\n")]
 
 
 def path_key(value: str) -> str:

@@ -22,7 +22,7 @@ from pathlib import Path, PurePosixPath
 
 import numpy as np
 
-from benchmarks.cross_binding.pipeline_qualification import path_key, read_archive
+from benchmarks.cross_binding.pipeline_qualification import path_key, read_archives
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     compare as compare_predictions,
 )
@@ -156,6 +156,7 @@ def read_runs(directory: Path, method: str, case: dict, sdk: Path, node: str) ->
         raise ValueError(f"{method}/{case['id']}: duplicate run IDs")
     records = {}
     folders = set()
+    sealed = {}
     for identifier, run in runs.items():
         if run["mode"] == "out-n4a":
             if "archive" in run or not run.get("outputs"):
@@ -165,14 +166,16 @@ def read_runs(directory: Path, method: str, case: dict, sdk: Path, node: str) ->
             raise ValueError(f"{method}/{case['id']}/{identifier}: unknown execution mode")
         folder, _ = _archive_name(run)
         folders.add(folder)
-        record = read_archive(directory / run["archive"], sdk, node)
+        sealed[identifier] = directory / run["archive"]
+    if len(folders) != 1:
+        raise ValueError(f"{method}/{case['id']}: sealed runs must share one case directory")
+    for identifier, record in zip(sealed, read_archives(list(sealed.values()), sdk, node), strict=True):
+        run = runs[identifier]
         observed = record["run"]
         if ((observed["method"], observed["scenario"], observed["mode"], observed["role"])
                 != (method, case["id"], "in-n4a", run["role"]) or observed["runtime"] != run["runtime"]):
             raise ValueError(f"{method}/{case['id']}/{identifier}: archive differs from the receipt run")
         records[identifier] = record
-    if len(folders) != 1:
-        raise ValueError(f"{method}/{case['id']}: sealed runs must share one case directory")
     return runs, records
 
 

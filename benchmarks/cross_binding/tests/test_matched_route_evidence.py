@@ -72,10 +72,10 @@ def prediction_case():
 def archives(monkeypatch):
     stored = {}
 
-    def read(path, sdk, node):
-        return deepcopy(stored[path.name.removesuffix(".n4a")])
+    def read(paths, sdk, node):
+        return [deepcopy(stored[path.stem]) for path in paths]
 
-    monkeypatch.setattr(matched_route_evidence, "read_archive", read)
+    monkeypatch.setattr(matched_route_evidence, "read_archives", read)
     return stored
 
 
