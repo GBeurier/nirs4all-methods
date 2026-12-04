@@ -341,6 +341,9 @@ MATCHED_MODELS = (
 REFERENCE_LABELS = {
     spec["reference"]: spec["reference_label"] for spec in MATCHED_MODELS.values()
 }
+REFERENCE_LABELS["sklearn.linear_model.LinearRegression"] = (
+    "scikit-learn SVD least squares"
+)
 
 
 METHOD_IDS = {
@@ -376,8 +379,23 @@ KERNEL_WITNESSES = {
     )
     for kernel in ("linear", "sigmoid")
 }
+ZERO_RIDGE_WITNESSES = {
+    f"ridge-zero-penalty-{shape}-v1": Scenario(
+        f"ridge-zero-penalty-{shape}-v1",
+        "ridge",
+        rows,
+        cols,
+        2,
+        1,
+        "normal",
+        3112,
+        profiles=("zero-ridge",),
+    )
+    for shape, rows, cols in (("tall", 72, 12), ("wide-rank-deficient", 32, 80))
+}
 SDK_SCENARIOS = (
     *SCENARIOS,
+    *ZERO_RIDGE_WITNESSES.values(),
     *(
         replace(case, id=label, profiles=("explicit-solvers",))
         for label, (case, _) in (PLS_SOLVER_WITNESSES | KERNEL_WITNESSES).items()
@@ -693,6 +711,7 @@ def sdk_model(step: dict):
     model = {
         "sklearn.cross_decomposition.PLSRegression": PLSRegression,
         "sklearn.linear_model.Ridge": Ridge,
+        "sklearn.linear_model.LinearRegression": LinearRegression,
         "n4m.roles.PLSRegression": roles.PLSRegression,
         "n4m.roles.PCR": roles.PCR,
         "n4m.roles.Ridge": roles.Ridge,
@@ -976,6 +995,13 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
         arrays = {"x_train": x, "x_eval": query, "y_train": y, "y_eval": response}
     else:
         arrays = generate(scenario)
+    if scenario.id == "ridge-zero-penalty-wide-rank-deficient-v1":
+        # Repeated columns survive binary32 storage exactly. The new design
+        # remains rank deficient even after calibration centering.
+        for key in ("x_train", "x_eval"):
+            arrays[key][:, scenario.features // 2 :] = arrays[key][
+                :, : scenario.features // 2
+            ]
     if scenario.method == "weighted_pls":
         n = scenario.train_rows
         even, odd = np.arange(n // 4), np.arange(n // 4, n // 2)
@@ -1016,7 +1042,13 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
     recipes = prediction_recipes(
         scenario.method, scenario.components, scenario.features, scenario.distribution
     )
-    _, binding = recipes
+    reference, binding = recipes
+    if scenario.id in ZERO_RIDGE_WITNESSES:
+        reference["recipe"]["pipeline"][-1].update(
+            operator="sklearn.linear_model.LinearRegression",
+            params={"fit_intercept": True},
+        )
+        binding["recipe"]["pipeline"][-1]["params"]["alpha"] = 0.0
     if scenario.id in PLS_SOLVER_WITNESSES:
         binding["recipe"]["pipeline"][-1]["params"]["solver"] = PLS_SOLVER_WITNESSES[
             scenario.id
@@ -1170,6 +1202,8 @@ def preview_index(by_method: dict, runtime: dict) -> dict:
                 if label in PLS_SOLVER_WITNESSES
                 else f" Both recipes use the {learner['params']['kernel']} kernel."
                 if label in KERNEL_WITNESSES
+                else " Methods Ridge uses its zero-penalty minimum-norm solver."
+                if label in ZERO_RIDGE_WITNESSES
                 else ""
             )
             scenarios.append(
