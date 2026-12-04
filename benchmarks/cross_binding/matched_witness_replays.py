@@ -87,21 +87,14 @@ API_LIMITS = {
         "the witness seed 9007199254740993 exceeds 2^53, so the route refuses it.")),
 }
 
-# Measured runtime portability limits, keyed (method, route, build). A cell outside the native
-# row only in these canonical positions is recorded as ``runtime_limit``: never agreement, with
-# its measured deltas kept; any other difference fails. The fANOVA positions are the p = 2
-# witness values that depend on the fitted forest (mains, pair, marginal evaluations, variance,
-# remainder and train/validation metrics); fit state, n, p, trees and informative trees must
-# still be identical.
-RUNTIME_LIMITS = {
-    ("model_selection.fanova", "js_wasm", "analysis"): ((*range(6), *range(11, 17)), (
-        "The forest draws its bootstrap rows, feature order and split points through "
-        "std::uniform_int_distribution, std::shuffle, std::uniform_real_distribution and "
-        "std::bernoulli_distribution, whose results are implementation-defined. The std::mt19937_64 "
-        "stream is identical, but libstdc++ (native) and Emscripten libc++ (WASM) map it to different "
-        "draws, so the same exact seed fits a different forest (docs/FANOVA.md, "
-        "qualification_drivers/rng_portability_probe.cpp).")),
-}
+# Measured runtime portability limits, keyed (method, route, build): (positions, reason). A cell
+# outside the native row only in these canonical positions is recorded as ``runtime_limit``: never
+# agreement, with its measured deltas kept; any other difference fails. Receipts store the entry
+# they were judged with, so earlier runs still verify. None is current: the fANOVA forest used
+# libstdc++/libc++ std:: distributions (a different forest per toolchain for the same seed) until
+# its draws, tie order and arithmetic were specified (fanova_random.hpp, cpp/backends/rfr/README.md);
+# native and WASM rows must now be bit-identical.
+RUNTIME_LIMITS: dict[tuple[str, str, str], tuple[tuple[int, ...], str]] = {}
 
 FANOVA_FORM = "fanova_unique_pairs/1"
 FANOVA_DIAGNOSTICS = 11  # trailing summary values; index 2 is the feature count p
