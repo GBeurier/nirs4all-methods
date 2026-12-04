@@ -34,7 +34,7 @@ SCENARIO = ANCHOR_SCENARIOS[0]
 
 def compare_routes(args: argparse.Namespace) -> bool:
     index = json.loads((args.preview / "index.json").read_bytes())
-    _, _, source, _, _ = get_case(
+    _, _, source, reference_source, reference_tolerance = get_case(
         index, f"{METHOD}:{SCENARIO.id}", args.preview, args.core_sdk, args.node
     )
     inputs, recipe = source["dataset"], source["recipe"]
@@ -76,6 +76,7 @@ def compare_routes(args: argparse.Namespace) -> bool:
     )
 
     runs, checks = [], []
+    sdk_runs = {}
     for build, executable, library in args.build:
         library_path = Path(library).resolve(strict=True)
         measured = run_build(job, build, library_path, args.auditor, "")
@@ -103,8 +104,12 @@ def compare_routes(args: argparse.Namespace) -> bool:
             raise ValueError(f"{build}: no Python SDK workflow engine receipt")
         measured["runtime"]["input_archive_sha256"] = source["sha256"]
         measured.update(
-            id=f"python-{build}", role="binding", mode="in-n4a", recipe=recipe
+            id=f"python-{build}",
+            role="binding" if build == "dev-release" else "variant",
+            mode="in-n4a",
+            recipe=recipe,
         )
+        sdk_runs[build] = measured
         direct = {
             "id": f"cpp-{build}",
             "role": "direct",
@@ -132,10 +137,66 @@ def compare_routes(args: argparse.Namespace) -> bool:
             {
                 **check,
                 "build_profile": build,
+                "comparison_kind": "binding_vs_standalone",
                 "dataset_sha256": fingerprint,
                 "comparison_scope": "final calibration refit and held-out predictions",
             }
         )
+    portable = sdk_runs["dev-release"]
+    for build, variant in sdk_runs.items():
+        if variant is portable:
+            continue
+        checks.append(
+            {
+                **compare(
+                    variant, portable, BINDING_TOLERANCE, variant["id"], portable["id"]
+                ),
+                "build_profile": build,
+                "comparison_kind": "pipeline_variant_vs_portable",
+                "dataset_sha256": fingerprint,
+                "comparison_scope": "final calibration refit and held-out predictions",
+            }
+        )
+    reference_job = args.out / "reference-job.json"
+    reference_recipe = reference_source["recipe"]
+    write_json(
+        reference_job,
+        {
+            "case": SCENARIO.id,
+            "inputs": inputs,
+            "recipe": reference_recipe,
+            "record_refit_inputs": True,
+        },
+    )
+    portable_library = next(
+        Path(library) for build, _, library in args.build if build == "dev-release"
+    )
+    reference = run_build(
+        reference_job, "dev-release", portable_library.resolve(), None, ""
+    )
+    if reference["runtime"].get("effective_input_sha256") != effective:
+        raise ValueError(
+            "The external SDK reference did not receive the matched estimator inputs"
+        )
+    reference["runtime"].update(dataset_sha256=fingerprint)
+    reference.update(
+        id="python-reference", role="reference", mode="in-n4a", recipe=reference_recipe
+    )
+    runs.append(reference)
+    checks.append(
+        {
+            **compare(
+                portable,
+                reference,
+                reference_tolerance,
+                portable["id"],
+                reference["id"],
+            ),
+            "comparison_kind": "pipeline_vs_reference",
+            "dataset_sha256": fingerprint,
+            "comparison_scope": "final calibration refit and held-out predictions",
+        }
+    )
     collect(
         {
             "method_id": METHOD,
@@ -194,6 +255,10 @@ def main() -> int:
     }:
         parser.error(
             "Provide each supported SIMPLS build at most once (dev-release, blas-on)"
+        )
+    if "dev-release" not in profiles:
+        parser.error(
+            "The portable dev-release build is required as the pipeline baseline"
         )
     return 0 if compare_routes(args) else 1
 
