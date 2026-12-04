@@ -77,3 +77,9 @@ Seed repeatability is defined within the same compiled artifact. C++ standard
 library random-distribution implementations may differ between toolchains;
 native/WASM qualification uses mathematical decomposition oracles and numerical
 tolerances, rather than promising identical continuous-tree thresholds.
+
+The seed is a `uint64`. Python takes any exact integer. npm takes a safe-integer
+`number` or a `bigint`, which keeps seeds above 2^53 exact; the result `options`
+echo such a value as its decimal string, and a safe value as a `number`. The
+pair array is symmetric with a NaN diagonal, so the Python and npm results list
+each unordered pair once, as `indices: [i, j]` with i < j.

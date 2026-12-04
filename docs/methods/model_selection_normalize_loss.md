@@ -8,7 +8,7 @@ _Namespace_: **`n4m.component_analysis`** · _Fully-qualified_: `n4m.component_a
 
 **Python (verified public re-export):** `from n4m.component_analysis import normalize_loss`
 
-**Signature:** [`normalize_loss(values: ArrayLike, baselines: ArrayLike)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/component_analysis.py#L92)
+**Signature:** [`normalize_loss(values: ArrayLike, baselines: ArrayLike)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/component_analysis.py#L97)
 
 **R (source-verified):** [`normalize_loss(values, baselines)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 

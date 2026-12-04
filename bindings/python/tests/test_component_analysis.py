@@ -72,6 +72,7 @@ def test_mixed_binding_analytic_and_refusal():
     result = ca.mixed_effects(X, y, g)
     if not lib.n4m_mixed_effects_backend_available_v1():
         assert result["reason"] == "mixed_effects_backend_not_compiled"
+        assert result["nonfinite_diagnostics"] == {}
         return
     assert result["state"] == "ready", result
     np.testing.assert_allclose(result["beta"], [3, 0.75], atol=1e-7)
@@ -79,9 +80,19 @@ def test_mixed_binding_analytic_and_refusal():
     assert result["standard_errors"][1] > 0
     json.dumps(result, allow_nan=False)
     # Duplicate fixed columns cannot produce an authoritative effect.
+    assert result["nonfinite_diagnostics"] == {}
     refused = ca.mixed_effects(np.column_stack([X, X[:, 1]]), y, g)
     assert refused["state"] == "unavailable" and refused["reason"] == "fixed_rank"
     assert all(v is None for v in refused["beta"])
+    # None keeps the existing JSON-safe value; the additive map separates undefined
+    # (NaN objective) from unbounded (+Inf condition number of the singular design).
+    assert refused["diagnostics"]["condition_number"] is None
+    assert refused["nonfinite_diagnostics"] == {
+        "objective": "NaN", "log_likelihood": "NaN", "condition_number": "Infinity"}
+    assert float(refused["nonfinite_diagnostics"]["condition_number"]) == np.inf
+    assert {k for k, v in refused["diagnostics"].items() if v is None} == set(
+        refused["nonfinite_diagnostics"])
+    json.dumps(refused, allow_nan=False)
     repeated = ca.mixed_effects(X[::-1], y[::-1], g[::-1])
     np.testing.assert_allclose(repeated["beta"], result["beta"], atol=1e-7)
 

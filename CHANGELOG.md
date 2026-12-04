@@ -4,6 +4,18 @@ All notable changes to `nirs4all-methods` (`n4m`) will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Python `component_analysis.mixed_effects` and npm `mixedEffects` add a
+  JSON-safe `nonfinite_diagnostics` map. It distinguishes an undefined (`"NaN"`)
+  diagnostic from an unbounded one (`"Infinity"`, for example the condition
+  number of a rank-deficient design). Existing `None`/`null` values are unchanged.
+- npm `fanova` and `mixedEffects` accept a `bigint` for 64-bit integer options.
+  A `uint64` fANOVA seed above 2^53 is now exact; `options` echoes it as a
+  decimal string. Safe-integer `number` inputs and their echoes are unchanged.
+
 ## [1.6.0] - 2026-12-04
 
 ABI 2.25.0 adds generic UTF-8 string result vectors. AOM calibration, AOM/POP-PLS

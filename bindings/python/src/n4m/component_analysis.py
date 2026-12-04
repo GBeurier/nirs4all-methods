@@ -36,6 +36,11 @@ def _nullable(value: float) -> float | None:
     return float(value) if math.isfinite(value) else None
 
 
+def _nonfinite_kind(value: float) -> str:
+    """JSON-safe spelling that ``float()`` and JavaScript ``Number()`` both parse back."""
+    return "NaN" if math.isnan(value) else "Infinity" if value > 0 else "-Infinity"
+
+
 def _matrix(values: ArrayLike, *, integer: bool = False, vector: bool = False):
     raw = np.asarray(values)
     if integer and (
@@ -114,6 +119,8 @@ def mixed_effects(
 
     Include any intercept explicitly in X. Estimates preserve column order.
     SEs are conditional plug-in values; variance-parameter uncertainty is omitted.
+    Nonfinite diagnostics read None; ``nonfinite_diagnostics`` names each one as
+    ``"NaN"`` (undefined) or ``"Infinity"``/``"-Infinity"`` (unbounded).
     """
     opt, resolved = _options(
         MixedEffectsOptionsV1, lib.n4m_mixed_effects_options_init_v1, options
@@ -130,6 +137,7 @@ def mixed_effects(
             "variances": None,
             "uncertainty_kind": "conditional_plugin_standard_error",
             "diagnostics": {},
+            "nonfinite_diagnostics": {},
             "warnings": [],
         }
     x, xv = _matrix(X)
@@ -186,6 +194,14 @@ def mixed_effects(
         if name != "struct_size"
     }
     diagnostics["fit_state"] = states[summary.fit_state]
+    # ``diagnostics`` keeps None for every nonfinite value; this additive map keeps the
+    # native meaning: "NaN" is undefined/missing, "Infinity" is unbounded (for example
+    # the condition number of a rank-deficient design).
+    nonfinite = {
+        name: _nonfinite_kind(getattr(summary, name))
+        for name, typ in summary._fields_
+        if typ is ct.c_double and not math.isfinite(getattr(summary, name))
+    }
     return {
         "schema_version": "n4m.mixed_effects/1",
         "state": "ready" if summary.fit_state <= 1 else "unavailable",
@@ -195,6 +211,7 @@ def mixed_effects(
         "covariance": [[_nullable(v) for v in row] for row in cov],
         "variances": [_nullable(v) for v in var],
         "diagnostics": diagnostics,
+        "nonfinite_diagnostics": nonfinite,
         "options": resolved,
         "uncertainty_kind": "conditional_plugin_standard_error",
         "warnings": [

@@ -22,10 +22,20 @@ else{
  assert.equal(lmm.state,'ready',JSON.stringify(lmm));
  assert.ok(Math.abs(lmm.beta[0]-3)<1e-7);assert.ok(Math.abs(lmm.beta[1]-.75)<1e-7);
  assert.ok(lmm.standard_errors[1]>0);assert.equal(lmm.variances.length,2);
+ assert.deepEqual(lmm.nonfinite_diagnostics,{});
+ // Duplicate fixed columns: null keeps the JSON-safe value, the additive map keeps the meaning.
+ const dup=[];for(let i=0;i<20;i++) dup.push(data[2*i],data[2*i+1],data[2*i+1]);
+ const refused=mixedEffects(matrix(dup,20,3),matrix(y,20,1),{data:new BigInt64Array(groups),rows:20,cols:1},{max_evaluations:500n});
+ assert.equal(refused.reason,'fixed_rank');assert.equal(refused.diagnostics.condition_number,null);
+ assert.deepEqual(refused.nonfinite_diagnostics,{objective:'NaN',log_likelihood:'NaN',condition_number:'Infinity'});
+ assert.equal(Number(refused.nonfinite_diagnostics.condition_number),Infinity);
+ assert.equal(refused.options.max_evaluations,500);assert.equal(JSON.stringify(refused).includes('NaN,'),false);
 }
 const xx=[],yy=[];for(let repeat=0;repeat<16;repeat++) for(const [a,b] of [[0,0],[0,1],[1,0],[1,1]]){xx.push(a,b);yy.push(a+2*b);}
 const bounds=matrix([0,1,0,1],2,2),X=matrix(xx,64,2),types=new Uint32Array([2,2]);
 const f=fanova(X,matrix(yy,64,1),types,bounds,{n_trees:12,min_samples_leaf:1,max_depth:4});
+// Options resolve before the backend check: a bigint uint64 seed is exact and echoes losslessly.
+assert.equal(fanova(X,matrix(yy,64,1),types,bounds,{seed:9007199254740993n}).options.seed,'9007199254740993');
 if(f.reason==='fanova_backend_not_compiled') assert.equal(f.state,'unavailable');
 else{
  assert.equal(f.state,'ready',JSON.stringify(f));
@@ -39,5 +49,15 @@ else{
  assert.equal(constant.options.max_depth,8);assert.equal(constant.options.seed,0);
  assert.equal(f.options.max_depth,4);
  assert.equal(JSON.stringify(constant).includes('NaN'),false);
+ // uint64 seeds above 2^53 are exact through a bigint and echo as a decimal string.
+ const big=fanova(X,matrix(yy,64,1),types,bounds,{n_trees:12,min_samples_leaf:1,max_depth:4,seed:9007199254740993n});
+ assert.equal(big.options.seed,'9007199254740993');assert.equal(JSON.parse(JSON.stringify(big)).options.seed,'9007199254740993');
+ const small=fanova(X,matrix(yy,64,1),types,bounds,{n_trees:12,min_samples_leaf:1,max_depth:4,seed:42n});
+ assert.deepEqual(small,fanova(X,matrix(yy,64,1),types,bounds,{n_trees:12,min_samples_leaf:1,max_depth:4,seed:42}));
+ assert.equal(small.options.seed,42);
+ assert.equal(fanova(X,matrix(yy,64,1),types,bounds,{seed:18446744073709551615n}).options.seed,'18446744073709551615');
+ for (const [seed,message] of [[2**60,/safe integer/],[1.5,/safe integer/],[-1n,/nonnegative/],[2n**64n,/uint64 range/],['5',/finite/]])
+  assert.throws(()=>fanova(X,matrix(yy,64,1),types,bounds,{seed}),message);
+ assert.throws(()=>fanova(X,matrix(yy,64,1),types,bounds,{n_trees:2n**31n}),/int32 range/);
 }
 console.log('component analysis: native normalization, mixed effects and fANOVA bindings passed');

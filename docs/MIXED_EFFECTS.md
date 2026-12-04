@@ -65,6 +65,13 @@ certificate of model adequacy or a global likelihood optimum. Statistical
 refusals withhold **all** estimate buffers atomically, rather than retaining a
 best-so-far coefficient as a valid result.
 
+The Python and npm results stay JSON-safe: every nonfinite value reads `None`
+or `null`. Their additive `nonfinite_diagnostics` map names each nonfinite
+summary diagnostic as `"NaN"` (undefined, for example the objective of a refused
+fit) or `"Infinity"`/`"-Infinity"` (unbounded, for example the condition number
+of a rank-deficient design). Both spellings parse back with Python `float()` and
+JavaScript `Number()`.
+
 The adapter checks fixed rank with a scaled SVD and also checks the rank the
 upstream design actually retains. A separate covariance trace Gram checks linear
 independence of residual and group covariance directions after projecting out X.
