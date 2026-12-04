@@ -1370,3 +1370,33 @@ Each archived output identifies its calibration or evaluation partition.
 
 Use `--replay` to verify stored outputs through Core and rerun the recipe.
 Stage the result with `stage_spectral_sdk_preview --recorded`.
+
+## Python SDK prediction build variants
+
+`run_sdk_prediction_variants` takes an existing paired SDK preview and
+one or more `--case METHOD:SCENARIO` selectors. Supply `--library
+BUILD=PATH` for dev-release and each requested accelerated build,
+`--revision` for the common owner revision, and the Core SDK, output and
+witness paths. The original Core-verified archives provide the complete
+dataset and alternative recipes. The driver refits the independent
+recipe and the portable Methods recipe, then refits Methods with each
+selected build in separate processes on the same host. It checks all
+held-out rows in their recorded identity order.
+
+Compile `sdk_backend_audit.c` as a Linux forwarding witness with a
+separate shared object named for each accelerated build. Enable
+`N4M_TRACE_BLAS` for `blas-on.so`, `N4M_TRACE_OMP` for `omp-on.so`,
+both for `blas-omp.so`, and `N4M_TRACE_CUDA` for `cuda-on.so`. Use the
+linked provider's CBLAS/LAPACKE or cuBLAS headers. Pass the directory
+containing these files via `--auditor`. This witness is used separately
+from the numerical comparison. It forwards calls from libn4m, records
+successful LAPACKE and cuBLAS returns, and reports an OpenMP team only
+when a thread sees more than one worker inside the owner region.
+
+A case enters the preview when a relevant backend call was observed.
+Unwitnessed builds retain their numerical results in the raw comparison
+receipt. The command records the library, witness and provider hashes.
+Use `--replay` with the recorded native library to re-execute an
+archive and compare the complete output. Use `stage_spectral_sdk_preview
+--predictions` to stage the resulting archive pairs and dispatch
+witnesses locally.

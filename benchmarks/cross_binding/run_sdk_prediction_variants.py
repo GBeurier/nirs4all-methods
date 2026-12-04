@@ -1,0 +1,457 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Re-run matched SDK prediction recipes on the same-revision native builds."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from importlib.metadata import version
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    path_key,
+    read_archive,
+    write_json,
+)
+from benchmarks.parity_timing._comparator import reference_parity
+
+PORTABLE = "dev-release"
+BUILDS = {
+    PORTABLE: ("Portable", 1, set()),
+    "blas-on": ("BLAS", 1, {"cblas", "lapacke"}),
+    "omp-on": ("OpenMP", 2, {"openmp-team"}),
+    "blas-omp": ("BLAS + OpenMP", 2, {"cblas", "lapacke", "openmp-team"}),
+    "cuda-on": ("CUDA", 1, {"cublas"}),
+}
+WITNESS = re.compile(r"^N4M_SDK_BACKEND (\S+) (\S+) (.+)$", re.MULTILINE)
+
+
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def worker(job: Path) -> None:
+    from n4m._ffi import library_path
+
+    from benchmarks.cross_binding.run_prediction_qualification import sdk_predictions
+    from benchmarks.cross_binding.run_transform_qualification import runtime_versions
+
+    plan = json.loads(job.read_bytes())
+    # Keep tracing in this SDK process. Descendant probes and Core do not
+    # participate in the backend observation.
+    os.environ.pop("LD_PRELOAD", None)
+    native, sdk = runtime_versions(Path(library_path()).resolve())
+    native["qualification_source_sha256"] = sha(Path(__file__))
+    runtime = {**native, **sdk, "scikit_learn": version("scikit-learn")}
+    value = sdk_predictions(plan["case"], plan["inputs"], plan["recipe"])
+    runtime["engine_receipt"] = value.pop("engine_receipt")
+    # Tracing is an eligibility check, not a timing measurement.
+    value.pop("elapsed_ms")
+    print(json.dumps({**value, "runtime": runtime}, allow_nan=False))
+
+
+def run_build(
+    job: Path,
+    build: str,
+    library: Path,
+    auditor: Path | None,
+    device: str,
+) -> dict:
+    _, threads, _ = BUILDS[build]
+    env = os.environ.copy()
+    for variable in (
+        "LD_AUDIT",
+        "LD_DEBUG",
+        "LD_DEBUG_OUTPUT",
+        "LD_PRELOAD",
+        "LD_BIND_NOW",
+    ):
+        env.pop(variable, None)
+    env.update(
+        N4M_LIB_PATH=str(library),
+        OMP_NUM_THREADS=str(threads),
+        OMP_DYNAMIC="FALSE",
+        OPENBLAS_NUM_THREADS="1",
+        MKL_NUM_THREADS="1",
+        BLIS_NUM_THREADS="1",
+        CUDA_VISIBLE_DEVICES=device,
+    )
+    command = [
+        sys.executable,
+        "-m",
+        "benchmarks.cross_binding.run_sdk_prediction_variants",
+        "--worker",
+        str(job),
+    ]
+
+    def execute(result_env, suffix):
+        child = subprocess.run(
+            command,
+            env=result_env,
+            capture_output=True,
+            text=True,
+            timeout=600,
+            check=False,
+        )
+        job.with_suffix(f".{build}.{suffix}.log").write_text(
+            child.stderr, encoding="utf-8"
+        )
+        if child.returncode != 0:
+            raise RuntimeError(
+                f"{build} SDK run exited {child.returncode}: {child.stderr[-1600:]}"
+            )
+        return json.loads(child.stdout), child.stderr
+
+    result, _ = execute(env, "run")
+    dispatched = []
+    if build != PORTABLE and auditor is not None:
+        witness = auditor / f"{build}.so"
+        libraries = subprocess.check_output(["ldd", str(library)], text=True, env=env)
+        provider_environment = {}
+        for match in re.finditer(r"^\s*(\S+) => (\S+) ", libraries, re.MULTILINE):
+            label, path = match.groups()
+            if label.startswith("libopenblas"):
+                provider_environment["N4M_WITNESS_BLAS"] = path
+            elif label.startswith("libgomp"):
+                provider_environment["N4M_WITNESS_OMP"] = path
+            elif label.startswith("libcublas.so"):
+                provider_environment["N4M_WITNESS_CUDA"] = path
+        trace, trace_stderr = execute(
+            {**env, **provider_environment, "LD_PRELOAD": str(witness)}, "witness"
+        )
+        agreement = compare(trace, result, 1e-8, "witness", "unmodified")
+        if agreement["status"] != "pass":
+            raise ValueError(
+                f"{build}: observed SDK run differs from the unmodified run"
+            )
+        for kind, symbol, provider in WITNESS.findall(trace_stderr):
+            provider_path = Path(provider)
+            dispatched.append(
+                {
+                    "kind": kind,
+                    "symbol": symbol,
+                    "provider": provider_path.name,
+                    "provider_sha256": sha(provider_path),
+                }
+            )
+        result["runtime"]["auditor_sha256"] = sha(witness)
+        result["runtime"]["auditor_max_absolute_difference"] = agreement[
+            "max_absolute_difference"
+        ]
+    result["runtime"].update(
+        build_profile=build,
+        openmp_requested_threads=threads,
+        blas_requested_threads=1,
+        cuda_visible_devices=device,
+        backend_dispatch=dispatched,
+    )
+    return result
+
+
+def compare(
+    left: dict, right: dict, tolerance: float, left_id: str, right_id: str
+) -> dict:
+    (output,), (expected,) = left["outputs"], right["outputs"]
+    if output["sample_ids"] != expected["sample_ids"]:
+        raise ValueError("Builds returned different prediction identities")
+    actual, reference = (np.asarray(row["values"]) for row in (output, expected))
+    parity = reference_parity(actual, reference, tolerance)
+    return {
+        "left": left_id,
+        "right": right_id,
+        "metric": "rmse_rel",
+        "value": parity.rmse_rel,
+        "tolerance": tolerance,
+        "max_absolute_difference": float(np.max(np.abs(actual - reference))),
+        "status": "pass" if parity.ok else "fail",
+    }
+
+
+def get_case(index: dict, selection: str, root: Path, core: Path, node: str) -> tuple:
+    method, scenario = map(path_key, selection.split(":", 1))
+    (case,) = (row for row in index[method]["cases"] if row["id"] == scenario)
+    (native, reference) = (
+        read_archive(root / case[key], core, node) for key in ("native", "reference")
+    )
+    if native["datasetSha256"] != reference["datasetSha256"]:
+        raise ValueError(f"{selection}: archived inputs differ")
+    for record, role in ((native, "binding"), (reference, "reference")):
+        run = record["run"]
+        if (run["method"], run["scenario"], run["role"]) != (
+            method,
+            case.get("archiveScenario", scenario),
+            role,
+        ):
+            raise ValueError(f"{selection}: incorrect archived recipe")
+        if record["recipe"].get("engine") != "legacy":
+            raise ValueError(
+                f"{selection}: this driver requires paired Python SDK recipes"
+            )
+    return method, scenario, native, reference, case["tolerance"]
+
+
+def measure(case: tuple, args, builds: dict[str, Path], logs: Path) -> tuple[str, dict]:
+    method, scenario, native, reference, tolerance = case
+    archive_base = f"{method}-{scenario}"
+    runs = []
+    for build, library, candidate in (
+        (PORTABLE, builds[PORTABLE], reference),
+        *((build, library, native) for build, library in builds.items()),
+    ):
+        independent = candidate is reference
+        role = "reference" if independent else "binding"
+        suffix = role if independent or build == PORTABLE else build
+        job = logs / f"{archive_base}-{suffix}.json"
+        data = {
+            "case": scenario,
+            "inputs": candidate["dataset"],
+            "recipe": candidate["recipe"],
+        }
+        write_json(job, data)
+        run = run_build(job, build, library, args.auditor, args.device)
+        if run["runtime"]["library_revision"] != args.revision:
+            raise ValueError(
+                f"{selection_name(method, scenario)}/{build}: mismatched owner build revision"
+            )
+        if run["runtime"]["native_library_sha256"] != sha(library):
+            raise ValueError(
+                f"{selection_name(method, scenario)}/{build}: mismatched owner library"
+            )
+        run["runtime"]["input_archive_sha256"] = candidate["sha256"]
+        run.update(
+            id=f"python-{suffix}",
+            role=role,
+            mode="in-n4a",
+            recipe=candidate["recipe"],
+        )
+        runs.append(run)
+    reference_run, baseline, *variants = runs
+    checks = [
+        compare(baseline, reference_run, tolerance, baseline["id"], reference_run["id"])
+    ]
+    checks.extend(
+        compare(
+            variant, baseline, args.variant_tolerance, variant["id"], baseline["id"]
+        )
+        for variant in variants
+    )
+    return method, {
+        "id": f"{scenario}-builds-{args.revision[:8]}",
+        "inputs": native["dataset"],
+        "runs": runs,
+        "comparisons": checks,
+    }
+
+
+def selection_name(method: str, scenario: str) -> str:
+    return f"{method}/{scenario}"
+
+
+def project(cases_by_method: dict) -> dict:
+    """Verify every live pair and expose only runtime-observed backend dispatch."""
+    from benchmarks.cross_binding.run_prediction_qualification import preview_index
+
+    catalog = {}
+    for method, cases in cases_by_method.items():
+        first = cases[0]["runs"][1]["runtime"]
+        catalog.update(
+            preview_index(
+                {
+                    method: [
+                        {
+                            **case,
+                            "runs": case["runs"][:2],
+                            "comparisons": case["comparisons"][:1],
+                        }
+                        for case in cases
+                    ]
+                },
+                first,
+            )
+        )
+        entry = catalog[method]
+        for case, view, linked in zip(
+            cases, entry["scenarios"], entry["cases"], strict=True
+        ):
+            linked["variantArchives"] = []
+            view["basisNote"] += (
+                " The portable build and candidate builds independently rerun the same archived SDK recipes. "
+                "Variant rows require a relevant call from libn4m in this SDK run."
+            )
+            for run, check in zip(
+                case["runs"][2:], case["comparisons"][1:], strict=True
+            ):
+                build = run["runtime"]["build_profile"]
+                label, _, eligible = BUILDS[build]
+                calls = [
+                    call
+                    for call in run["runtime"]["backend_dispatch"]
+                    if call["kind"] in eligible
+                ]
+                if not calls:
+                    continue
+                call_note = ", ".join(sorted({call["symbol"] for call in calls}))
+                label += " · " + call_note
+                view["variants"].append(
+                    {
+                        "name": label,
+                        "version": run["runtime"]["library_revision"][:8],
+                        "implementationType": "build",
+                        "language": "Python",
+                        "status": "measured",
+                        "nativeCheck": check["status"],
+                        "nativeDelta": {
+                            "metric": "Relative RMSE vs portable",
+                            "value": check["value"],
+                            "tolerance": check["tolerance"],
+                        },
+                        "note": "The OpenMP witness observed multiple workers inside a native parallel region."
+                        if "GOMP_parallel" in call_note
+                        else "Runtime dispatch observed from libn4m during the SDK recipe.",
+                    }
+                )
+                linked["variantArchives"].append(
+                    {
+                        "label": f"{label} SDK archive",
+                        "path": f"{method}/{case['id']}/{run['id']}.n4a",
+                    }
+                )
+        visible = {case["id"] for case in entry["cases"] if case["variantArchives"]}
+        entry["cases"] = [case for case in entry["cases"] if case["id"] in visible]
+        entry["scenarios"] = [
+            scenario for scenario in entry["scenarios"] if scenario["id"] in visible
+        ]
+        if not visible:
+            del catalog[method]
+    return catalog
+
+
+def replay(archives: list[Path], args, builds: dict[str, Path]) -> int:
+    report = []
+    with TemporaryDirectory() as temp:
+        for i, path in enumerate(archives):
+            record = read_archive(path, args.core_sdk, args.node)
+            run = record["run"]
+            runtime = run["runtime"]
+            build = runtime["build_profile"]
+            if sha(builds[build]) != runtime["native_library_sha256"]:
+                raise ValueError(
+                    f"{path}: replay requires matching native library bytes"
+                )
+            job = Path(temp) / f"replay-{i}.json"
+            write_json(
+                job,
+                {
+                    "case": run["scenario"],
+                    "inputs": record["dataset"],
+                    "recipe": record["recipe"],
+                },
+            )
+            result = run_build(job, build, builds[build], None, args.device)
+            report.append(
+                {
+                    "method": run["method"],
+                    "scenario": run["scenario"],
+                    "role": run["role"],
+                    "build_profile": build,
+                    "archive_sha256": record["sha256"],
+                    "exact_replay": all(
+                        result[key] == record["result"][key]
+                        for key in ("outputs", "metrics")
+                    ),
+                }
+            )
+    print(json.dumps(report, indent=2))
+    return int(any(not item["exact_replay"] for item in report))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preview", type=Path)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--core-sdk", type=Path)
+    parser.add_argument("--node", default="node")
+    parser.add_argument("--case", action="append", default=[])
+    parser.add_argument("--replay", type=Path, action="append")
+    parser.add_argument("--library", action="append", default=[], metavar="BUILD=PATH")
+    parser.add_argument("--revision")
+    parser.add_argument("--auditor", type=Path)
+    parser.add_argument("--device", default="0")
+    parser.add_argument("--jobs", type=int, default=3)
+    parser.add_argument("--variant-tolerance", type=float, default=1e-8)
+    parser.add_argument("--worker", type=Path, help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.worker:
+        worker(args.worker)
+        return 0
+    parsed = {
+        build: Path(path).resolve(strict=True)
+        for build, path in (value.split("=", 1) for value in args.library)
+    }
+    if not parsed or set(parsed) - BUILDS.keys():
+        parser.error("Provide supported variant library paths")
+    if args.replay:
+        if not args.core_sdk:
+            parser.error("Replay requires the Core SDK")
+        return replay(args.replay, args, parsed)
+    if not all(
+        (args.preview, args.out, args.core_sdk, args.auditor, args.revision, args.case)
+    ):
+        parser.error(
+            "Provide preview, out, Core SDK, auditor, build revision and at least one case"
+        )
+    args.auditor = args.auditor.resolve(strict=True)
+    if PORTABLE not in parsed or len(parsed) < 2:
+        parser.error("Provide dev-release and at least one supported variant library")
+    builds = {key: parsed[key] for key in BUILDS if key in parsed}
+    index = json.loads((args.preview / "index.json").read_bytes())
+    selected = [
+        get_case(index, text, args.preview, args.core_sdk, args.node)
+        for text in args.case
+    ]
+    args.out.mkdir(parents=True, exist_ok=False)
+    logs = args.out / "logs"
+    logs.mkdir()
+    grouped = defaultdict(list)
+    with ThreadPoolExecutor(max_workers=args.jobs) as executor:
+        for method, case in executor.map(
+            lambda item: measure(item, args, builds, logs), selected
+        ):
+            grouped[method].append(case)
+            print(
+                f"{method}/{case['id']}: {[check['status'] for check in case['comparisons']]}",
+                flush=True,
+            )
+    for method, cases in grouped.items():
+        collect(
+            {"method_id": method, "cases": cases},
+            "learner",
+            args.out / method,
+            args.core_sdk,
+            args.node,
+        )
+    os.environ["N4M_LIB_PATH"] = str(builds[PORTABLE])
+    write_json(args.out / "index.json", project(grouped))
+    return int(
+        any(
+            check["status"] != "pass"
+            for cases in grouped.values()
+            for case in cases
+            for check in case["comparisons"]
+        )
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
