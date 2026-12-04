@@ -822,7 +822,11 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         method, case, scenario, diagnostic = claim
         if case.get("libraryArchives"):
             verified, verified_case = spectral_pair(stage / method, method, diagnostic, sdk, node)
-            if (verified["libraries"] != scenario["libraries"]
+            expected = verified["libraries"]
+            published = scenario["libraries"]
+            if (len(expected) != len(published)
+                    or any(any(row.get(key) != value for key, value in verified_row.items())
+                           for row, verified_row in zip(published, expected))
                     or verified_case["libraryArchives"] != case["libraryArchives"]):
                 raise ValueError(f"{method}/{case['id']}: third-party rows differ from their archives")
             return
@@ -873,9 +877,8 @@ def verify_sdk_numerical_limits(stage, catalog, sdk, node):
 def stage_local_timings(stage, catalog, machine, sdk, node, executor):
     """Project full SDK call times with explicitly supplied local host provenance."""
     def measure(job):
-        method, case, role, scenario = job
-        row = scenario[role]
-        relative = Path(case[role])
+        method, case, scenario, row, archive = job
+        relative = Path(archive)
         if relative.is_absolute() or ".." in relative.parts or relative.parts[0] != method:
             raise ValueError(f"Invalid timing archive path for {method}/{case['id']}")
         run = read_archive(stage / relative, sdk, node)["run"]
@@ -892,9 +895,13 @@ def stage_local_timings(stage, catalog, machine, sdk, node, executor):
         for method, entry in catalog.items():
             cases = {case["id"]: case for case in entry["cases"]}
             for scenario in entry["scenarios"]:
+                case = cases[scenario["id"]]
                 for role in ("reference", "native"):
                     if scenario[role].get("milliseconds") is None:
-                        yield method, cases[scenario["id"]], role, scenario
+                        yield method, case, scenario, scenario[role], case[role]
+                for row, link in zip(scenario.get("libraries", ()), case.get("libraryArchives", ()), strict=True):
+                    if row.get("milliseconds") is None:
+                        yield method, case, scenario, row, link["path"]
 
     for scenario, row, timing in executor.map(measure, jobs()):
         if timing:
