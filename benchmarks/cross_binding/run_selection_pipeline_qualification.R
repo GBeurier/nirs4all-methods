@@ -19,6 +19,9 @@ if (!nzchar(sdk_source) || !nzchar(native_path)) {
   stop("Set the pinned R SDK source and Methods library.", call. = FALSE)
 }
 pkgload::load_all(sdk_source, export_all = FALSE, quiet = TRUE)
+if (!("nirs4all_preprocess" %in% getNamespaceExports("nirs4all"))) {
+  stop("The pinned R SDK must export nirs4all_preprocess().", call. = FALSE)
+}
 invisible(loadNamespace("n4m"))
 entries <- grep("/libn4m[.]so([.][0-9]+)*$", readLines("/proc/self/maps"), value = TRUE)
 mapped <- unique(normalizePath(sub("^[^/]*", "", entries), mustWork = TRUE))
@@ -97,7 +100,7 @@ methods_route <- function(model) {
   order <- as.integer(n4m::n4m_selected_indices(selector))
   list(
     order = order, selected = sort(order),
-    projected = n4m::n4m_estimator_transform(fitted$role_pipeline, evaluate$x),
+    projected = nirs4all::nirs4all_preprocess(fitted, evaluate$x),
     predictions = nirs4all::nirs4all_predict(fitted, evaluate$x),
     state_sha256 = digest::digest(states[[1L]]$n4me, algo = "sha256", serialize = FALSE)
   )

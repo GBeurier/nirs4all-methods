@@ -335,7 +335,6 @@ def run_octave(args, adapter, dataset, method, params, label, work):
     from n4m.roles._base import NativeEstimator
 
     from benchmarks.cross_binding.run_octave_dag_prediction_qualification import (
-        DAG_REVISION,
         ENTRYPOINTS,
         OWNER_ADAPTER,
         OWNER_DRIVER,
@@ -375,7 +374,7 @@ def run_octave(args, adapter, dataset, method, params, label, work):
     runtime.update(
         methods_revision=args.methods_revision,
         native_library_sha256=args.native_sha256,
-        dag_revision=DAG_REVISION,
+        dag_revision=args.dag_adapter_revision,
         dag_version=importlib.metadata.version("dag-ml"),
         dag_extension_sha256=file_sha256(Path(dag_native.__file__)),
         dag_octave_adapter_sha256=file_sha256(args.dag_source / OWNER_ADAPTER),
@@ -646,6 +645,11 @@ def replay_r(args, env, destination, method, case):
 
 
 def main():
+    from benchmarks.cross_binding.run_octave_dag_prediction_qualification import (
+        DAG_REVISION,
+        owner_adapter,
+    )
+
     parser = argparse.ArgumentParser(description=__doc__)
     for name in (
         "r-sdk-source",
@@ -659,7 +663,9 @@ def main():
     ):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--r-sdk-revision", required=True)
-    parser.add_argument("--r-sdk-version", default="0.7.4")
+    parser.add_argument("--r-sdk-version", default="0.8.0")
+    parser.add_argument("--dag-adapter-revision", default=DAG_REVISION,
+                        help="Exact Git commit of the DAG Octave driver and adapter source")
     parser.add_argument("--rscript", default="Rscript")
     parser.add_argument("--node", default="node")
     parser.add_argument(
@@ -675,10 +681,6 @@ def main():
         help="Repeat to select designs (default: all)",
     )
     args = parser.parse_args()
-    from benchmarks.cross_binding.run_octave_dag_prediction_qualification import (
-        owner_adapter,
-    )
-
     args.native_library = args.native_library.resolve(strict=True)
     args.methods_octave = args.methods_octave.resolve(strict=True)
     args.octave = args.octave.resolve(strict=True)
@@ -697,7 +699,7 @@ def main():
     args.methods_revision = library.n4m_get_git_revision().decode()
     os.environ["DAG_ML_OCTAVE_METHODS_PATH"] = str(args.methods_octave)
     env = r_environment(args.native_library, source, args.r_sdk_revision)
-    adapter = owner_adapter(args.dag_source)
+    adapter = owner_adapter(args.dag_source, args.dag_adapter_revision)
     args.out.mkdir(parents=True)
     profiles = args.profile or list(DETERMINISTIC)
     designs = [d for d in DESIGNS if not args.design or d[0] in args.design]

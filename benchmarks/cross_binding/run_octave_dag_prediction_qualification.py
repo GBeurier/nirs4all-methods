@@ -254,7 +254,7 @@ def phase_inputs(fit, evaluate, operator, rank, label, node=NODE):
     return dsl, envelope, prediction_envelope
 
 
-def owner_adapter(source, expected_revision):
+def owner_adapter(source, expected_revision=DAG_REVISION):
     revision = subprocess.check_output(
         ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
     ).strip()
