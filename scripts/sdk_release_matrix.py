@@ -30,6 +30,7 @@ HOST_ROUTES = {"python": "python", "r": "r", "javascript": "js_wasm", "octave": 
 BINDING_LANGUAGES = {route: language for language, route in HOST_ROUTES.items()} | {
     "rust_linked": "rust", "rust_dynamic": "rust",
 }
+RUST_LINKAGE = {"rust_linked": "linked", "rust_dynamic": "dynamic"}
 CAPABILITY_BUILDS = {
     (False, False, False): PORTABLE,
     (True, False, False): "blas-on",
@@ -296,6 +297,7 @@ class Archives:
             "role": run.get("role"),
             "mode": run.get("mode"),
             "language": recipe.get("language"),
+            "methods_binding_linkage": runtime.get("methods_binding_linkage"),
             "execution": self._execution(run),
             "engine": self._engine(runtime),
             "dataset_member_sha256": members.get("dataset.json"),
@@ -428,12 +430,13 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
             cell["comparator"] = "portable"
             if independent and row.get("referenceCheck") == "pass":
                 cell = _cell(archive, "pass", False, dataset, label=row.get("name"), comparator="reference")
-            if archive and (
-                _language(archive["language"]) != BINDING_LANGUAGES[route]
-                or archive["role"] not in {"binding", "methods"}
-            ):
+            linkage = archive["methods_binding_linkage"] if archive else None
+            expected_linkage = RUST_LINKAGE.get(route)
+            bad_linkage = expected_linkage and (linkage is not None or route == "rust_linked") and linkage != expected_linkage
+            if archive and (_language(archive["language"]) != BINDING_LANGUAGES[route]
+                            or archive["role"] not in {"binding", "methods"} or bad_linkage):
                 cell["status"] = "archive_binding_identity_mismatch"
-                archives.errors.append(f"{link['path']}: archived language or role disagrees with binding {route}")
+                archives.errors.append(f"{link['path']}: archived language, role or linkage disagrees with binding {route}")
             previous = bindings[route]["matched_binding_check"]
             if previous is None or (previous["status"] != "covered" and cell["status"] == "covered"):
                 bindings[route]["matched_binding_check"] = cell

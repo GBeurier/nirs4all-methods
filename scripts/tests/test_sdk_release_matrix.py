@@ -16,9 +16,9 @@ MATCHED_ROUTES = {
     "js_wasm": ("JavaScript", {"sdk": "N4mRolePipeline", "entrypoint": "N4mRolePipeline.fit"}),
     "octave": ("Octave", {"dag_version": "0.7.1"}),
     "rust_linked": ("Rust", {"execution_api": "nirs4all::N4mRolePipeline::fit_recipe/predict",
-                             "native_library_sha256": PORTABLE_SHA}),
+                             "native_library_sha256": PORTABLE_SHA, "methods_binding_linkage": "linked"}),
     "rust_dynamic": ("Rust", {"execution_api": "nirs4all::N4mRolePipeline::fit_recipe/predict",
-                              "native_library_sha256": PORTABLE_SHA}),
+                              "native_library_sha256": PORTABLE_SHA, "methods_binding_linkage": "dynamic"}),
 }
 DATASET = json.dumps({"fit": [1, 2], "evaluate": [3]}).encode()
 
@@ -250,6 +250,15 @@ def test_build_identity_comes_from_native_receipts(evidence):
     assert matrix["errors"] == []
     assert scope["compute"]["blas-on"]["status"] == "missing"
     assert scope["unmapped"][0]["build"]["basis"] == "unidentified libn4m fingerprint"
+
+
+def test_linked_rust_coverage_requires_recorded_linkage(evidence):
+    sdk = evidence[0]
+    write_archive(sdk / "m/tall/rust_linked.n4a", "binding", MATCHED_ROUTES["rust_dynamic"][1], language="Rust")
+    matrix = matrix_for(evidence)
+    cell = matrix["methods"][METHOD]["scopes"][0]["bindings"]["rust_linked"]
+    assert cell["status"] == "missing"
+    assert any("linkage disagrees with binding rust_linked" in error for error in matrix["errors"])
 
 
 def test_analysis_build_is_a_baseline_only_where_native_evidence_requires_it(evidence):
