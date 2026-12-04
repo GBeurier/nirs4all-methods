@@ -134,6 +134,33 @@ prediction equality. This profile covers local R pipeline execution and
 from-scratch refitting. Its archives contain evidence records rather than
 portable fitted models or R DAG entrypoints.
 
+To qualify standardized multiblock SIMPLS through the same R SDK and Core
+collector, select the paired profile below and install `multiblock` 0.8.10 in the
+R 4.3.3 environment. This case uses the shared MB-PLS qualification bank with
+80 calibration rows, 20 shifted held-out rows, three components, one response
+and feature blocks of widths 20, 20 and 21. The Methods controller supplies
+those widths as fit inputs to `n4m_mb_pls_standardized_simpls`. The independent
+`multiblock::mbpls` controller fits with `scale = TRUE`, `blockScale = "sqrtnvar"`
+and `method = "simpls"`. It uses the fitted coefficients and calibration
+centering and scaling for prediction. The bulk prediction helper would
+recenter the held-out batch.
+
+```sh
+python -m benchmarks.cross_binding.run_r_prediction_qualification \
+  --method models.multiblock.mb_pls_standardized_simpls \
+  --rscript "$RSCRIPT" --r-sdk-source "$R_SDK_SOURCE" \
+  --r-sdk-revision "$R_SDK_BASE_REVISION" --native-library "$METHODS_SO_2" \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --node "$NODE" --out /tmp/qualification-r-mbpls
+```
+
+With a pinned nirs4all R 0.7.4 snapshot, add `--r-sdk-version 0.7.4`.
+This profile compares the paired predictions at relative RMSE tolerance
+`1e-8`, records the ordered predictions and held-out RMSE, and refits the two
+archived recipes in fresh R processes. Pass the output directory to
+`stage_spectral_sdk_preview --predictions` to validate and stage its
+`index.json` and paired Core results archives. The no-option cohort continues
+to select SIMPLS and PCR.
+
 Collect the results with Node.js and the Core SDK module for the selected
 test cohort. Core verifies the archived members on read-back. The index
 includes both execution modes and links the SDK results to their archives. Supply

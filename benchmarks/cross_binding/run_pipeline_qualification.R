@@ -25,9 +25,12 @@ if (nzchar(native_path)) {
 }
 profile <- switch(args[[3L]],
   "models.pls.pls_regression" = list(algo = "pls_simpls", call = "pls::plsr", method = "simpls"),
-  "models.pls.pcr" = list(algo = "pcr_svd", call = "pls::pcr", method = "svdpc")
+  "models.pls.pcr" = list(algo = "pcr_svd", call = "pls::pcr", method = "svdpc"),
+  "models.multiblock.mb_pls_standardized_simpls" = list(
+    call = "multiblock::mbpls", native = "n4m_mb_pls_standardized_simpls")
 )
 if (is.null(profile)) stop("Unsupported R learner profile.", call. = FALSE)
+multiblock <- !is.null(profile$native)
 
 plan <- jsonlite::read_json(args[[1L]])
 inputs <- jsonlite::read_json(args[[2L]])
@@ -90,44 +93,105 @@ reference_operations <- function(params) {
   )
 }
 
+mbpls_operations <- function(params, native) {
+  sizes <- unlist(params$blocks, use.names = FALSE)
+  if (length(sizes) < 2L || !is.numeric(sizes) || any(!is.finite(sizes)) ||
+      any(sizes <= 0L | sizes != trunc(sizes)) || sum(sizes) != ncol(fit$x)) {
+    stop("Expected positive block widths covering the feature layout.", call. = FALSE)
+  }
+  if (native) {
+    if (!setequal(names(params), c("n_components", "blocks"))) {
+      stop("Expected explicit standardized MB-PLS component count and blocks.", call. = FALSE)
+    }
+    return(list(
+      fit = function(x, y) n4m::n4m_estimator_fit(
+        n4m::n4m_mb_pls_standardized_simpls(n_components = params$n_components),
+        x, y, blocks = sizes),
+      predict = function(state, x) stats::predict(state, x),
+      name = "n4m:standardized-mbpls-simpls"
+    ))
+  }
+  if (!setequal(names(params), c("ncomp", "blocks", "scale", "blockScale", "method")) ||
+      !identical(params$method, "simpls") || !identical(params$scale, TRUE) ||
+      !identical(params$blockScale, "sqrtnvar")) {
+    stop("Expected the standardized multiblock SIMPLS reference profile.", call. = FALSE)
+  }
+  columns <- split(seq_len(sum(sizes)), rep(seq_along(sizes), sizes))
+  list(
+    fit = function(x, y) {
+      blocks <- lapply(columns, function(i) x[, i, drop = FALSE])
+      names(blocks) <- paste0("block", seq_along(blocks))
+      model <- multiblock::mbpls(X = blocks, Y = matrix(y, ncol = 1L), ncomp = params$ncomp,
+                                 scale = params$scale, blockScale = params$blockScale,
+                                 method = params$method)
+      list(model = model, calibration = lapply(blocks, scale))
+    },
+    predict = function(state, x) {
+      # Use calibration scales: predict.mbpls recenters the evaluation cohort.
+      transformed <- Map(function(calibrated, indices) {
+        heldout <- sweep(x[, indices, drop = FALSE], 2L, attr(calibrated, "scaled:center"))
+        sweep(heldout, 2L, attr(calibrated, "scaled:scale"), "/") / sqrt(length(indices))
+      }, state$calibration, columns)
+      model <- state$model
+      coefficients <- matrix(model$coefficients[, , params$ncomp], nrow = sum(sizes))
+      sweep(sweep(do.call(cbind, transformed), 2L, model$Xmeans) %*% coefficients,
+            2L, model$Ymeans, "+")
+    },
+    name = "multiblock:simpls"
+  )
+}
+
 measure <- function(alternative) {
   recipe <- alternative$recipe
   nodes <- recipe$pipeline
+  expected_kinds <- if (multiblock) c("input", "model") else c("input", "transform", "model")
   if (!setequal(names(recipe), c("language", "pipeline", "preprocessing")) ||
       !identical(recipe$language, "R") || !identical(recipe$preprocessing, "legacy") ||
-      length(nodes) != 3L ||
-      !identical(vapply(nodes, `[[`, character(1), "kind"), c("input", "transform", "model")) ||
+      !identical(vapply(nodes, `[[`, character(1), "kind"), expected_kinds) ||
       !setequal(names(nodes[[1L]]), c("id", "kind", "inputs")) ||
-      length(nodes[[1L]]$inputs) || !identical(nodes[[2L]]$inputs, list(nodes[[1L]]$id)) ||
-      !identical(nodes[[3L]]$inputs, list(nodes[[2L]]$id)) ||
-      !identical(nodes[[2L]]$call, "nirs4all_snv")) {
-    stop("Expected an R local-controller input, SNV and one supported learner.", call. = FALSE)
+      length(nodes[[1L]]$inputs)) {
+    stop("Expected an R local-controller input and supported learner recipe.", call. = FALSE)
   }
   ids <- vapply(nodes, `[[`, character(1), "id")
   properties <- c("id", "kind", "inputs", "call", "library", "library_version", "params")
   if (any(!nzchar(ids)) || anyDuplicated(ids) ||
-      !setequal(names(nodes[[2L]]), properties) || !setequal(names(nodes[[3L]]), properties) ||
-      !setequal(names(nodes[[2L]]$params), c("ddof", "with_mean", "with_std"))) {
-    stop("Expected explicit step parameters and distinct node IDs.", call. = FALSE)
+      !all(vapply(seq.int(2L, length(nodes)), function(i) {
+        setequal(names(nodes[[i]]), properties) && identical(nodes[[i]]$inputs, list(ids[[i - 1L]]))
+      }, logical(1)))) {
+    stop("Expected a linear recipe with explicit step parameters and distinct node IDs.", call. = FALSE)
   }
-  model <- nodes[[3L]]
-  native <- identical(model$call, "nirs4all_pls")
-  library <- if (native) "n4m" else if (identical(model$call, profile$call)) "pls"
+  snv <- NULL
+  if (!multiblock) {
+    transform <- nodes[[2L]]
+    if (!identical(transform$call, "nirs4all_snv") || !identical(transform$library, "n4m") ||
+        !identical(transform$library_version, versions("n4m")) ||
+        !setequal(names(transform$params), c("ddof", "with_mean", "with_std"))) {
+      stop("Expected the installed n4m SNV transform with explicit parameters.", call. = FALSE)
+    }
+    snv <- transform$params
+  }
+  model <- nodes[[length(nodes)]]
+  native_call <- if (multiblock) profile$native else "nirs4all_pls"
+  native <- identical(model$call, native_call)
+  library <- if (native) "n4m" else if (identical(model$call, profile$call)) {
+    if (multiblock) "multiblock" else "pls"
+  }
   if (is.null(library) || !identical(library, model$library) ||
-      !identical(model$library_version, versions(library)) ||
-      !identical(nodes[[2L]]$library, "n4m") ||
-      !identical(nodes[[2L]]$library_version, versions("n4m"))) {
+      !identical(model$library_version, versions(library))) {
     stop("The installed R libraries differ from the saved recipe versions.", call. = FALSE)
   }
-  if (native) {
+  if (multiblock) {
+    operations <- mbpls_operations(model$params, native)
+    learner <- nirs4all::nirs4all_controller(operations$fit, operations$predict, operations$name)
+  } else if (native) {
     supported <- c("algo", "n_components", "center_x", "center_y", "scale_x", "scale_y")
     if (!setequal(names(model$params), supported) || !identical(model$params$algo, profile$algo)) {
       stop("Expected explicit n4m learner parameters.", call. = FALSE)
     }
     learner <- do.call(nirs4all::nirs4all_pls, model$params)
   } else {
-    reference <- reference_operations(model$params)
-    learner <- nirs4all::nirs4all_controller(reference$fit, reference$predict, reference$name)
+    operations <- reference_operations(model$params)
+    learner <- nirs4all::nirs4all_controller(operations$fit, operations$predict, operations$name)
   }
   runtime <- c(list(sdk = "nirs4all", sdk_version = versions("nirs4all"),
                     language_version = as.character(getRversion()),
@@ -143,10 +207,8 @@ measure <- function(alternative) {
            sample_ids = as.list(evaluate$ids), values = as.list(predictions))),
          metrics = list(rmse = sqrt(mean((predictions - evaluate$y)^2))))
   }
-  snv <- nodes[[2L]]$params
-  pipeline <- nirs4all::nirs4all_pipeline(
-    steps = list(do.call(nirs4all::nirs4all_snv, snv)), learner = learner
-  )
+  steps <- if (is.null(snv)) list() else list(do.call(nirs4all::nirs4all_snv, snv))
+  pipeline <- nirs4all::nirs4all_pipeline(steps = steps, learner = learner)
   fit_predict <- function() {
     state <- nirs4all::nirs4all_fit(pipeline, fit$x, fit$y, preprocessing = recipe$preprocessing)
     nirs4all::nirs4all_predict(state, evaluate$x)
@@ -166,14 +228,15 @@ measure <- function(alternative) {
   }
   runs <- list(observation(predictions, "in-n4a", runtime))
   if (length(args) == 5L) {
-    x_fit <- do.call(n4m::snv_transform, c(list(X = fit$x), snv))
-    x_evaluate <- do.call(n4m::snv_transform, c(list(X = evaluate$x), snv))
-    if (native) {
+    x_fit <- if (is.null(snv)) fit$x else do.call(n4m::snv_transform, c(list(X = fit$x), snv))
+    x_evaluate <- if (is.null(snv)) evaluate$x else do.call(
+      n4m::snv_transform, c(list(X = evaluate$x), snv))
+    if (native && !multiblock) {
       direct_state <- do.call(n4m::n4m_fit, c(list(X = x_fit, Y = fit$y), model$params))
       direct <- n4m::n4m_predict(direct_state, x_evaluate)
     } else {
-      direct_state <- reference$fit(x_fit, fit$y)
-      direct <- reference$predict(direct_state, x_evaluate)
+      direct_state <- operations$fit(x_fit, fit$y)
+      direct <- operations$predict(direct_state, x_evaluate)
     }
     runtime$sdk <- "direct R packages"
     runtime$sdk_version <- NULL
