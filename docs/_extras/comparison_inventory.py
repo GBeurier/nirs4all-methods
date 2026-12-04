@@ -52,28 +52,38 @@ def _led(state, detail):
     return {"state": state, "detail": detail}
 
 
-def _binding_led(route, report, native_cases):
+def _binding_comparison(row, against_native, against_reference):
+    checks = []
+    if against_native:
+        checks.append(row.get("nativeCheck"))
+    if against_reference:
+        checks.append(row.get("referenceCheck"))
+    return next((check for check in ("pass", "fail", "informational") if check in checks), None)
+
+
+def _binding_led(route, report, cases, direct_cases, independent):
     checks = [check for check in report.get("binding_checks", ()) if check["route"] == route and check["verified"]]
     failed = [check for check in checks if check["status"] in {"fail", "failed", "failure"}]
     if failed:
         failures = ", ".join(dict.fromkeys(check.get("operation") or "dedicated conformance" for check in failed))
         return _led("fail", f"Failed · {failures}")
-    direct = [row.get("nativeCheck") for case in native_cases for row in case.get("variants", ())
-              if row.get("bindingRoute") == route and row.get("executionRoute") != "native_c_abi"]
-    if direct:
-        return _measurement_led(direct, "Binding versus direct native C++")
+    compared = [result for case in cases for row in (case.get("native") or {}, *case.get("variants", ()))
+                if row.get("bindingRoute") == route and row.get("executionRoute") != "native_c_abi"
+                if (result := _binding_comparison(row, id(case) in direct_cases, independent and case.get("reference"))) is not None]
+    if compared:
+        return _measurement_led(compared, "Binding versus the reference or standalone C++")
     if route in report.get("missing_bindings", ()) or not checks:
         scoped = [row for row in report.get("portable_binding_profiles", ()) if row["route"] == route]
         if scoped:
             evidence = ", ".join(f"{row['profile_id']} (max difference {max(row['max_absolute_differences'].values()):.3g})"
                                  for row in scoped)
-            status = "fail" if any(row["status"] != "pass" for row in scoped) else "caveat"
+            status = "fail" if any(row["status"] != "pass" for row in scoped) else "pending"
             return _led(status, f"Fixed recipe evidence · {evidence} · unrestricted workflow pending")
         return _led("pending", "Required conformance evidence is missing")
     executed = [check for check in checks if check["status"] in {"pass", "baseline"}]
     if executed:
         operations = ", ".join(dict.fromkeys(check.get("operation") or "dedicated conformance" for check in executed))
-        return _led("caveat", f"Host conformance recorded for {operations}. Direct C++ comparison is missing.")
+        return _led("pending", f"Binding checks passed · {operations} · comparison against the reference or standalone C++ not recorded")
     return _led("pending", "No passing binding check was recorded")
 
 
@@ -118,21 +128,25 @@ def _sdk_qualification_led(checks, label):
 
 def _matrix_cells(method, report):
     native = method.get("scenarios", ())
+    category = method["validation"]["category"]
+    independent = category == "reproducible_reference"
     direct = [(case, row) for case in native for row in (case.get("native") or {}, *case.get("variants", ()))
               if row.get("executionRoute") == "native_c_abi"]
-    direct_cases = {id(case) for case, _ in direct}
-    native_cases = [case for case in native if id(case) in direct_cases]
+    outputs = [(case, row) for case, row in direct if row.get("status") == "measured"
+               or "referenceDelta" in row or "diagnosticDelta" in row]
+    direct_cases = {id(case) for case, _ in outputs}
     cells = {"reference": _reference_led(method, direct)}
     for route, _, _ in BINDING_VALIDATION_ROUTES:
-        cells[route] = _binding_led(route, report, native_cases)
-    measured = [row for _, row in direct if row.get("status") == "measured"
-                or "referenceDelta" in row or "diagnosticDelta" in row]
+        cells[route] = _binding_led(route, report, native, direct_cases, independent)
+    measured = [row for _, row in outputs]
     if any(row.get("status") in FAILED_CASES and row not in measured for _, row in direct):
         cells["native_c_abi"] = _led("fail", "Direct execution did not produce the required output")
-    elif measured:
+    elif measured and category == "original":
         cells["native_c_abi"] = _led("pass", f"{len(measured)} direct execution records with measured outputs")
+    elif measured:
+        cells["native_c_abi"] = cells["reference"]
     else:
-        cells["native_c_abi"] = _led("pending", "Direct native output is missing")
+        cells["native_c_abi"] = _led("pending", "Standalone C++ output not recorded for these scenarios")
     pipeline = method.get("pipelineScenarios", ())
     for scenarios, prefix, scope in ((native, "", "Native"), (pipeline, "sdk_", "SDK")):
         tiers = [row.get("referenceCheck") if case.get("reference")
@@ -162,9 +176,11 @@ def _matrix_cells(method, report):
                               else _sdk_qualification_led(references, "Independent SDK reference"))
     for route, language in (("sdk_python", "Python"), ("sdk_r", "R"), ("sdk_wasm", "JavaScript"),
                             ("sdk_octave", "Octave"), ("sdk_rust", "Rust")):
-        checks = [(row.get("bindingConformance") or {}).get("outcome") or row.get("nativeCheck")
-                  for case in pipeline for row in (case.get("native") or {}, *case.get("variants", ()))
-                  if row.get("language") == language and row.get("implementationType") != "build"]
+        checks = [result for case in pipeline for row in (case.get("native") or {}, *case.get("variants", ()))
+                  if row.get("language") == language and row.get("implementationType") != "build"
+                  if (result := _binding_comparison(row, case.get("native"),
+                                                    independent and case.get("reference")
+                                                    and not case["reference"].get("standaloneControl"))) is not None]
         cells[route] = _sdk_qualification_led(checks, f"{language} SDK binding conformance")
     return cells
 

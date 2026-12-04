@@ -408,7 +408,7 @@ def test_validation_matrix_keeps_native_and_sdk_provenance_separate():
     groups = validation_inventory({"methods": [method]}, {method["id"]: report})
     cells = groups[1]["rows"][0]["cells"]
     assert cells["reference"]["state"] == "fail"
-    assert cells["native_c_abi"]["state"] == "pass"
+    assert cells["native_c_abi"]["state"] == "fail"
     assert cells["third_party"]["state"] == "caveat"
     assert cells["n4a"]["state"] == "pass"
     assert cells["python"]["state"] == "pass"
@@ -419,7 +419,14 @@ def test_validation_matrix_keeps_native_and_sdk_provenance_separate():
     cells = groups[1]["rows"][0]["cells"]
     assert cells["reference"]["state"] == "pending"
     assert cells["native_c_abi"]["state"] == "pending"
-    assert cells["python"]["state"] == "caveat"
+    assert cells["python"]["state"] == "pending"
+    assert "Binding checks passed" in cells["python"]["detail"]
+
+    method["scenarios"][0]["variants"][0]["referenceCheck"] = "pass"
+    groups = validation_inventory({"methods": [method]}, {method["id"]: report})
+    cells = groups[1]["rows"][0]["cells"]
+    assert cells["python"]["state"] == "pass"
+    assert cells["native_c_abi"]["state"] == "pending"
 
 
 def test_inventory_links_the_failing_sdk_scenario_without_changing_the_native_verdict():
@@ -455,7 +462,7 @@ def test_inventory_keeps_pass_beside_sdk_scientific_caveat():
     for route in ("n4a", "sdk_reference"):
         assert row["cells"][route]["state"] == "pass"
         assert "1 additional comparison with scientific caveats" in row["cells"][route]["detail"]
-    assert row["cells"]["sdk_python"]["state"] == "pending"
+    assert row["cells"]["sdk_python"]["state"] == "pass"
 
 
 def test_inventory_does_not_count_standalone_control_or_build_as_sdk_binding():

@@ -19,6 +19,8 @@ A native pass qualifies the measured native operation and bindings. An n4a pass 
 
 Bindings and compute variants are checked against the portable Methods implementation for the same operation and execution mode. Where a build also has a measured comparison with the scientific reference, both results are retained. The card displays Python, R, WASM, Octave and Rust binding families in a fixed order. The matrix lists linked and dynamic Rust separately where measured. A limited comparison uses an alternative scientific protocol or lacks a compatible acceptance rule. When a third-party output agrees within the reference tolerance on matched inputs, the table reports that numerical agreement for those cases.
 
+In the Native matrix, green means agreement within tolerance. The C++ column compares the standalone output with the independent reference, or records standalone evidence for an original method. Bindings can agree with the reference or the standalone C++ output. Third-party implementations are compared with the reference when available. Each marker's tooltip gives the comparison scope.
+
 A substitution candidate requires matched pipeline runs for the original and replacement nodes, with explicit parameter mappings, the same materialized input values and aligned output identities. A standalone scientific control can check the output of a pipeline. It supplies no execution evidence for a reference SDK route. The `.n4a` container records the recipe and results for a run. Execution provenance determines whether it qualifies for the SDK matrix.
 
 ## Synthetic datasets and metrics
