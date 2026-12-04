@@ -48,6 +48,12 @@ REFERENCE_PACKAGES = {
     "specdal": ("specdal", "specdal"),
     "sklearn": ("scikit-learn", "scikit_learn"),
 }
+TIMING_FIELDS = {"milliseconds", "timingScope", "statistic", "samples", "timingComparable"}
+
+
+def library_rows_match(expected, published):
+    observed = [{key: value for key, value in row.items() if key not in TIMING_FIELDS} for row in published]
+    return expected == observed
 
 
 def spectral_libraries(directory, method, identifier, case, reference, sdk, node):
@@ -485,8 +491,16 @@ def prediction_operand(record, role):
     symbol = node["operator"]
     prefix, _, operator = symbol.rpartition(".")
     language = recipe["language"]
-    if role == "native" or runtime.get("evidence_basis") == "standalone-owner-conformance":
+    staged_control = (
+        symbol == "dag_ml.execute_staged_selection_json"
+        and record["run"]["method"] in {"aom_pop.aom_chain_screen_refit", "aom_pop.aom_staged_chain_campaign"}
+        and node.get("qualification_route") == "standalone-owner-conformance"
+        and runtime.get("entrypoint") == symbol
+    )
+    if role == "native" or runtime.get("evidence_basis") == "standalone-owner-conformance" or staged_control:
         name = "n4m (Python SDK)" if role == "native" else "Standalone Methods control"
+        if staged_control:
+            name = "Standalone DAG and Methods control"
         version = runtime["methods_version"]
     elif prefix == "r_reference":
         name, operator = R_PREDICTIONS[operator]
@@ -566,7 +580,7 @@ def verify_prediction_pair(source, method, case, scenario, sdk, node):
     )
 
     libraries, links = prediction_libraries(source, method, paths[0].parent, reference, sdk, node)
-    if libraries != scenario.get("libraries", []) or links != case.get("libraryArchives", []):
+    if not library_rows_match(libraries, scenario.get("libraries", [])) or links != case.get("libraryArchives", []):
         raise ValueError(f"{label}: third-party prediction rows differ from their archives")
     if libraries and graph_shape(native["recipe"], "learner") != graph_shape(reference["recipe"], "learner"):
         raise ValueError(f"{label}: native and reference recipes differ outside the tested learner")
@@ -836,11 +850,7 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             return
         if case.get("libraryArchives"):
             verified, verified_case = spectral_pair(stage / method, method, diagnostic, sdk, node)
-            expected = verified["libraries"]
-            published = scenario["libraries"]
-            if (len(expected) != len(published)
-                    or any(any(row.get(key) != value for key, value in verified_row.items())
-                           for row, verified_row in zip(published, expected))
+            if (not library_rows_match(verified["libraries"], scenario["libraries"])
                     or verified_case["libraryArchives"] != case["libraryArchives"]):
                 raise ValueError(f"{method}/{case['id']}: third-party rows differ from their archives")
             return

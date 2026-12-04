@@ -44,7 +44,7 @@ from comparison_registry import (
     add_registry_variants,
     add_role_cpu_builds,
 )
-from method_parity_protocols import protocol_sections
+from method_parity_protocols import protocol_sections, sdk_protocol_section
 
 from benchmarks.cross_binding.qualify_role_cpu_builds import ARTIFACT as ROLE_CPU
 from benchmarks.cross_binding.qualify_role_cpu_builds import (
@@ -301,15 +301,17 @@ def _install_method_evidence(app, views, protocols, renderer):
                     f'<script type="application/json">{payload}</script></div>'
                     f'<p><a href="{link}">Full details →</a></p>'
                 ))
-        method_ids = dict.fromkeys(method["id"] for _, _, method in by_page[docname])
+        methods = {method["id"]: method for _, _, method in by_page[docname]}
         blocks.extend(["### Parity test protocols", ""])
-        for method_id in method_ids:
+        for method_id, method in methods.items():
             sections = protocols.get(method_id)
             if sections:
                 blocks.append(f'<p>Tests recorded for <code>{html.escape(method_id)}</code>.</p>')
                 blocks.append(_raw_html("\n".join(sections)))
             else:
                 blocks.append(f'<p>No executed parity test protocol is documented for <code>{html.escape(method_id)}</code> in this build.</p>')
+            if sdk_protocols := sdk_protocol_section(method):
+                blocks.append(_raw_html(sdk_protocols))
         block = "\n\n".join(blocks) + "\n"
         source[0] = (replace_benchmark_section(source[0], block) if "### Benchmarks" in source[0]
                      else source[0] + "\n" + block)

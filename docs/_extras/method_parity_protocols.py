@@ -2,7 +2,7 @@
 
 from collections import Counter, defaultdict
 from html import escape
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from comparison_families import scientific_reference
 
@@ -89,7 +89,7 @@ def _field(label, value):
 
 INFORMATIONAL = {
     "expected_refusal", "native_invariant", "native_invariant_required",
-    "non_independent_oracle", "optional_runtime_unavailable", "reference_withdrawn",
+    "informational", "non_independent_oracle", "optional_runtime_unavailable", "reference_withdrawn",
     "related_comparison",
 }
 
@@ -246,3 +246,29 @@ def protocol_sections(receipts, *, link_source=True):
                 f'<p>{purpose}</p><p>{source} · {version}</p>{environment}{items}</details>'
             )
     return by_method
+
+
+def sdk_protocol_section(method):
+    """Summarize measured pipeline procedures and link their archived recipes."""
+    scenarios = method.get("pipelineScenarios", [])
+    if not scenarios:
+        return ""
+    groups = defaultdict(list)
+    for scenario in scenarios:
+        protocol = scenario.get("comparisonProtocol") or "SDK comparison"
+        groups[protocol].append(scenario)
+    items = []
+    for protocol, runs in groups.items():
+        counts = Counter(run["native"]["referenceCheck"] for run in runs)
+        summary = " ".join(f"<span>{count} {_status(status)}</span>" for status, count in counts.items())
+        notes = " ".join(dict.fromkeys(run["basisNote"] for run in runs if run.get("basisNote")))
+        deltas = [run["native"].get("referenceDelta", {}) for run in runs]
+        rules = sorted({f'{delta["metric"]} ≤ {delta["tolerance"]:g}' for delta in deltas if "tolerance" in delta})
+        link = "../pipeline-replay.html?" + urlencode({"method": method["id"], "scenario": runs[0]["id"]})
+        details = f"<p>{escape(notes)}</p>" if notes else ""
+        thresholds = f"<p>{escape(' · '.join(rules))}</p>" if rules else ""
+        items.append(
+            f'<li><strong>{escape(protocol)}</strong> {summary}{details}{thresholds}'
+            f'<p><a href="{escape(link, quote=True)}">Inspect the archived recipes and results</a></p></li>'
+        )
+    return '<div class="n4-sdk-protocols"><h4>n4a procedures</h4><ul>' + "".join(items) + "</ul></div>"
