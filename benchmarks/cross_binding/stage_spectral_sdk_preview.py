@@ -1933,7 +1933,7 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
 
     def scientific_fields(row):
         return {
-            key: ({field: value for field, value in operand.items() if field not in TIMING_FIELDS}
+            key: ({field: value for field, value in operand.items() if field not in TIMING_FIELDS and field != "note"}
                   if key in {"native", "reference"} else operand)
             for key, operand in row.items() if key not in {"hardware", "basisNote", "reviewedLimit"}
         }

@@ -153,7 +153,7 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                 if _at_archived_output_precision(case, path, candidate, expected):
                     # The verified host output retains float64. The SDK capture stores binary32.
                     effective_rule.update(left="reference", right="candidate", right_rounded_to_binary32=True)
-                    if candidate["recipe"]["language"] == "R":
+                    if candidate["recipe"].get("language") == "R":
                         raw = recompute({**effective_rule, "right_rounded_to_binary32": False}, runs)
                         row["note"] += (f" · Comparison uses the C++ archive's binary32 storage precision "
                                         f"(before rounding, max |Δ| {raw['max_abs_error']:.3g}).")
