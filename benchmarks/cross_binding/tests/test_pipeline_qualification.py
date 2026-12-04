@@ -59,6 +59,27 @@ def test_staged_prediction_verdict_is_replayed_from_core_results(tmp_path, monke
         verify_prediction_pair(tmp_path, "model", case, scenario, tmp_path, "node")
 
 
+def test_cpu_diagnostic_comparison_keeps_exact_integer_fields_and_missing_values():
+    from benchmarks.cross_binding.diagnostic_build_evidence import compare
+
+    def run(score, label):
+        return {
+            "name": "diagnostic", "kind": "diagnostic_fields", "operation": "fixture",
+            "fields": {
+                "scores": {"dtype": "float64", "shape": [2], "values": [score, None]},
+                "labels": {"dtype": "int64", "shape": [1], "values": [label]},
+            },
+        }
+
+    portable = run(1.0, 2**60)
+    nearby = compare(run(1.0 + 1e-14, 2**60), portable)
+    assert nearby["status"] == "pass"
+    assert nearby["fields"]["scores"]["max_abs_error"] > 0
+    changed = compare(run(1.0, 2**60 + 1), portable)
+    assert changed["status"] == "fail"
+    assert changed["fields"]["labels"] == {"max_abs_error": 1, "passed": False}
+
+
 def test_diagnostic_fields_reject_lossy_discrete_values():
     from benchmarks.cross_binding.pipeline_qualification import diagnostic_fields
 

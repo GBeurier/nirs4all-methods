@@ -481,6 +481,8 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
             if previous is None or (previous["status"] != "covered" and cell["status"] == "covered"):
                 bindings[route]["matched_binding_check"] = cell
         elif row.get("implementationType") == "build" and archive and archive["build"]["computed"]:
+            if independent and case.get("kind") == "diagnostics" and row.get("referenceCheck"):
+                cell = _cell(archive, row["referenceCheck"], False, dataset, label=row.get("name"), comparator="reference")
             compute.setdefault(archive["build"]["computed"], cell)
         else:
             scope["unmapped"].append({"archive": link["path"], "label": row.get("name"),

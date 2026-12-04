@@ -5,12 +5,14 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from benchmarks.cross_binding.matched_route_evidence import recompute
-from benchmarks.cross_binding.pipeline_qualification import read_archives
+from benchmarks.cross_binding.pipeline_qualification import compare_diagnostic_outputs, read_archives
 
 
 def _rule(case):
     if "tolerance" not in case or case.get("exploratory"):
         return None
+    if case.get("kind") == "diagnostics" and (case.get("diagnosticBuilds") or case.get("diagnosticHostReceipt")):
+        return {"metric": "diagnostic_fields"}
     metric = case["comparison"]["metric"]
     tolerance = case["tolerance"]
     if case.get("kind") == "spectra":
@@ -81,6 +83,16 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                 if candidate["run"]["method"] != method or candidate["datasetSha256"] != reference["datasetSha256"]:
                     raise ValueError(f"Different method or input for {method}/{case['id']}: {path}")
                 (output,) = candidate["result"]["outputs"]
+                if rule["metric"] == "diagnostic_fields":
+                    checks = compare_diagnostic_outputs(output, expected)
+                    row["referenceCheck"] = "pass" if all(check["status"] == "pass" for check in checks) else "fail"
+                    if len(checks) == 1 and "measured_difference" in checks[0]:
+                        check = checks[0]
+                        row["referenceDelta"] = {"metric": check["field"], "value": check["measured_difference"]}
+                    else:
+                        row["referenceDelta"] = {"metric": "Max absolute diagnostic difference",
+                                                 "value": max(check["max_absolute_error"] for check in checks)}
+                    continue
                 if any(output.get(key) != expected.get(key) for key in
                        ("name", "sample_ids", "axis", "axis_unit", "partition", "origin_ids")):
                     # A binding can correctly exercise a different output role,

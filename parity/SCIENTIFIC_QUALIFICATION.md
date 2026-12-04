@@ -521,6 +521,21 @@ new archive. The results preserve the field-level differences and tolerances.
 The mixed-effects reference uses Statsmodels 0.14.6 with SciPy 1.11.4.
 SciPy supplies the optimizer, so both versions are part of the protocol.
 
+Replay the portable diagnostic cohort on the BLAS, OpenMP and combined CPU
+builds with the same SDK and Python interpreter as the source archives:
+
+```sh
+python -m benchmarks.cross_binding.replay_diagnostic_builds \
+  --preview "$MATCHED_PREVIEW" --out "$MATCHED_PREVIEW_WITH_DIAGNOSTIC_BUILDS" \
+  --build-root build --revision "$N4M_REVISION" --core-sdk "$NIRS4ALL_SDK_MODULE"
+```
+
+The portable run must reproduce the archived typed outputs exactly before the
+three build comparisons are published. Each result records the input archive
+digest and the comparison of every field. This protocol measures agreement
+between builds. Backend dispatch measurements use the separate runtime
+witness protocols.
+
 ### Matched regression through the R SDK
 
 Use the portable Python SDK archives from the matched regression cohort.
