@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 from urllib.parse import urlencode
@@ -36,6 +37,19 @@ def _annotate_pipeline_references(root, entries, revision=None):
                 runtime = json.loads(archive.read("run.json"))["runtime"]
                 recipe = json.loads(archive.read("recipe.json"))
             language = recipe["language"]
+            versions = runtime.get("reference_versions", {})
+            if (recipe.get("profile") == "python-sdk-supervised-selection-v1"
+                    and versions.get("R") and versions.get("pls")):
+                # The Python SDK hosts this selector; the independent fits run in R.
+                reference.update(name="pls", language="R", version=versions["pls"])
+            if case.get("kind") == "selection" and language == "R":
+                policy = next((step for node in recipe["pipeline"] for step in node.get("steps", ())
+                               if step.get("call") == reference.get("symbol") and step.get("r_source")), None)
+                if policy and policy["library"] == reference["name"]:
+                    package = re.escape(policy["library"])
+                    calls = set(re.findall(rf"\b{package}::[A-Za-z][A-Za-z0-9._]*", policy["r_source"]))
+                    if len(calls) == 1:
+                        reference["displaySymbol"] = calls.pop()
             if runtime.get("evidence_basis") == "analytical-witness" or any(
                 node.get("operator", "").startswith("numpy_reference.") for node in recipe.get("pipeline", ())
             ):

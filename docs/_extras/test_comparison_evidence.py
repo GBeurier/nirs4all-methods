@@ -151,6 +151,44 @@ def test_missing_cpp_run_keeps_the_identified_external_reference():
     assert "canonicalReferenceOperand" not in control
 
 
+def test_r_selection_reference_keeps_its_identity_in_the_python_sdk(tmp_path):
+    import json
+    from zipfile import ZipFile
+
+    from comparison_pipeline import _annotate_pipeline_references
+    from comparison_reference import attach_canonical_reference
+
+    symbol = "_BackwardPlsReference"
+    records = {
+        "cli": {"name": "pls", "language": "R", "version": "2.8-5", "symbol": symbol},
+        "python": {"name": "R pls", "language": "Python", "version": "2.8-5", "symbol": symbol},
+        "r": {"name": "pls", "language": "R", "version": "2.8.5", "symbol": symbol},
+    }
+    scenarios = {key: {"id": key, "reference": row, "variants": []} for key, row in records.items()}
+    recipes = {
+        "python": {"language": "python", "profile": "python-sdk-supervised-selection-v1"},
+        "r": {"language": "R", "pipeline": [{"steps": [
+            {"call": symbol, "library": "pls", "r_source": "fit <- pls::simpls.fit(x, y, 2)"},
+        ]}]},
+    }
+    cases = [{"id": key, "kind": "selection", "reference": f"{key}.n4a"} for key in recipes]
+    for key, recipe in recipes.items():
+        with ZipFile(tmp_path / f"{key}.n4a", "w") as archive:
+            archive.writestr("run.json", json.dumps({
+                "runtime": {"reference_versions": {"R": "4.3.3", "pls": "2.8-5"}} if key == "python" else {},
+            }))
+            archive.writestr("recipe.json", json.dumps(recipe))
+    pipeline = [scenarios[key] for key in recipes]
+    _annotate_pipeline_references(tmp_path, {"selection.bipls": {"cases": cases, "scenarios": pipeline}})
+    method = {"id": "selection.bipls", "scenarios": [scenarios["cli"]], "pipelineScenarios": pipeline}
+    attach_canonical_reference(method)
+
+    reference = method["canonicalReference"]["measurement"]
+    assert (reference["language"], reference["symbol"]) == ("R", "pls::simpls.fit")
+    assert records["python"]["executionHost"] == "python"
+    assert all(row["canonicalReferenceOperand"] == "reference" for row in scenarios.values())
+
+
 def test_witness_description_does_not_become_a_reference_callable():
     from comparison_reference import attach_canonical_reference
 

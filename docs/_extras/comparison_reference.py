@@ -133,6 +133,12 @@ def attach_canonical_reference(method):
         # Implementation metadata is shared. Timing and transport belong to a run.
         fields = ("name", "implementationName", "language", "symbol", "version", "note")
         display = {field: measurement[field] for field in fields if field in measurement}
+        calls = {row["displaySymbol"] for scenario in scenarios if (row := scenario.get("reference"))
+                 and row.get("displaySymbol") and _same_reference(row, measurement, known_symbols)}
+        if len(calls) == 1:
+            display["symbol"] = calls.pop()
+            policy = f"Selection policy {measurement['symbol']}"
+            display["note"] = " · ".join(filter(None, (policy, display.get("note"))))
         if (method["id"] == "models.regularized.weighted_pls" and (language, package, leaf)
                 == ("python", "scikit-learn", "WeightedPLS")):
             display.update(symbol="sklearn.cross_decomposition.PLSRegression",
