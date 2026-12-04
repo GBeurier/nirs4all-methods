@@ -21,6 +21,7 @@ from benchmarks.cross_binding.matched_route_evidence import (
     PORTABLE_KINDS,
     PRIMARY_KINDS,
     RECORDED_ONLY_KINDS,
+    edge,
     verify_matched_case,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
@@ -1305,10 +1306,9 @@ def matched_pair(verified, method, identifier, hardware=None):
     """Project one verified matched case into the existing catalog scenario and replay case.
 
     The native row is the portable SDK pipeline compared with the paired
-    reference. Other builds and host bindings become variant rows only when the
-    receipt compares them with that pipeline, or for a binding, with the
-    portable standalone C++ baseline. Standalone C++ operands and live calls
-    outside the SDK stay separate direct controls.
+    reference. Other builds and host bindings become variant rows when compared
+    with that pipeline. Standalone C++ operands and live calls outside the SDK
+    stay separate direct controls.
     """
     case, runs, records = verified["case"], verified["runs"], verified["records"]
     comparisons = case["comparisons"]
@@ -1352,7 +1352,14 @@ def matched_pair(verified, method, identifier, hardware=None):
             if (left not in records or direct["mode"] != "out-n4a" or direct["role"] != "direct"
                     or direct["runtime"].get("build_profile") != PORTABLE):
                 raise ValueError(f"{method}/{case['id']}: {left} lacks a portable direct baseline")
-            bindings[left] = (comparison, " vs portable C++")
+            if output != "spectra":
+                raise ValueError(f"{method}/{case['id']}: cannot compare {output} at spectral storage precision")
+            sdk_outputs = {run_id: records[run_id]["result"] for run_id in (native_id, left)}
+            measured = edge(
+                sdk_outputs, native_id, left, "pipeline_binding_vs_portable",
+                {"atol": 0.0, "rtol": 0.0}, binary32_right=True,
+            )
+            bindings[left] = (measured, " vs portable SDK (binary32)")
     replays = {replay["run"]: replay for replay in verified["replays"]}
     for run_id, (comparison, against) in bindings.items():
         route, identity = _binding_route(runs[run_id], records[run_id])
@@ -1360,8 +1367,8 @@ def matched_pair(verified, method, identifier, hardware=None):
                "bindingRoute": route, "status": "measured", "nativeCheck": comparison["status"],
                "nativeDelta": _delta(comparison, against)}
         if against:
-            row["note"] += (" · Compared with the standalone portable C++ operand on the same binary64 inputs, "
-                            "because the Python SDK pipeline stores binary32 output")
+            row["note"] += (" · Both operands are archived SDK runs. The binding output is "
+                            "rounded to the portable Python SDK storage precision")
         if rule := _rule(comparison):
             row["note"] += f" · Rule: {rule}"
         if replay := replays.pop(run_id, None):
@@ -1376,15 +1383,17 @@ def matched_pair(verified, method, identifier, hardware=None):
         for comparison in host["comparisons"]:
             host_checks.append({key: comparison[key] for key in (
                 "left", "right", "metric", "value", "tolerance", "max_absolute_difference", "status",
-                "right_archive_sha256") if key in comparison})
-            if comparison["right"] != native_id:
+                "max_abs_error", "left_archive_sha256", "right_archive_sha256", "primary_run") if key in comparison})
+            if comparison["primary_run"] != native_id:
                 continue
-            run_id = comparison["left"]
+            run_id = comparison["host_run"]
             route, identity = _binding_route(host["runs"][run_id], host["records"][run_id])
+            if comparison.get("right_rounded_to_binary32"):
+                identity["note"] += " · The binding output is compared at portable SDK binary32 precision."
             add(run_id, {**identity, "language": host["records"][run_id]["recipe"]["language"],
                          "implementationType": "binding", "bindingRoute": route, "status": "measured",
                          "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)})
-    others = [check for check in host_checks if check["right"] != native_id]
+    others = [check for check in host_checks if check["primary_run"] != native_id]
     for row in variants:
         if row["implementationType"] == "binding" and row["bindingRoute"].startswith("rust_") and others:
             exact = sum(check["status"] == "pass" for check in others)
@@ -1394,8 +1403,7 @@ def matched_pair(verified, method, identifier, hardware=None):
     if unused:
         raise ValueError(f"{method}/{case['id']}: sealed runs without a projected comparison: {unused}")
     controls = [row for row in comparisons
-                if row["comparison_kind"] in CONTROL_KINDS | RECORDED_ONLY_KINDS
-                or (row["comparison_kind"] in DIRECT_BASELINE_KINDS and bindings.get(row["left"], (None,))[0] is not row)]
+                if row["comparison_kind"] in CONTROL_KINDS | RECORDED_ONLY_KINDS | DIRECT_BASELINE_KINDS]
     direct = [{key: value for key, value in run.items() if key != "outputs"}
               for run in runs.values() if run["mode"] == "out-n4a"]
     operands["native"]["note"] += f" · Dataset sha256 {verified['dataset_sha256'][:12]}"
@@ -1431,9 +1439,9 @@ def matched_pair(verified, method, identifier, hardware=None):
         item["comparison"] = {key: primary[key] for key in (
             "left", "right", "metric", "value", "tolerance", "max_absolute_difference", "status") if key in primary}
         item["tolerance"] = primary["tolerance"]
-        wasm = [link["path"] for row, link in zip(variants, links, strict=True) if row.get("bindingRoute") == "js_wasm"]
-        if wasm:
-            (item["wasmReplay"],) = wasm
+    wasm = [link["path"] for row, link in zip(variants, links, strict=True) if row.get("bindingRoute") == "js_wasm"]
+    if wasm:
+        (item["wasmReplay"],) = wasm
     if identifier != case["id"]:
         item["archiveScenario"] = case["id"]
     if host_checks:
@@ -1463,7 +1471,9 @@ def matched_sources(recorded, timed, host_roots):
         for path in sorted(root.rglob("comparison-index.json")):
             receipt = json.loads(path.read_bytes())
             for case in receipt["cases"]:
-                for digest in {row.get("right_archive_sha256") for row in case["comparisons"]} - {None}:
+                digests = {row.get(key) for row in case["comparisons"]
+                           for key in ("left_archive_sha256", "right_archive_sha256")} - {None}
+                for digest in digests:
                     hosts[digest].append((path.parent, path_key(receipt["method_id"]), case))
         for path in sorted(root.rglob("replay.json")):
             replay = json.loads(path.read_bytes())

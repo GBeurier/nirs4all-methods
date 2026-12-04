@@ -220,12 +220,22 @@ def verify_host_receipt(directory: Path, method: str, case: dict, primary: dict,
     outputs = {**primary["outputs"], **_outputs(runs, records)}
     comparisons = []
     for comparison in case["comparisons"]:
-        source = by_sha.get(comparison.get("right_archive_sha256"))
-        if (source is None or comparison["right"] != source or comparison["left"] not in records
-                or runs[comparison["left"]]["runtime"].get("input_archive_sha256") != comparison["right_archive_sha256"]):
+        primary_side = "left" if "left_archive_sha256" in comparison else "right"
+        host_side = "right" if primary_side == "left" else "left"
+        digest = comparison.get(f"{primary_side}_archive_sha256")
+        kind = comparison.get("comparison_kind", "host_vs_same_build_pipeline")
+        if digest is None and kind in CONTROL_KINDS | DIRECT_BASELINE_KINDS:
+            if any(comparison[operand] not in runs for operand in ("left", "right")):
+                raise ValueError(f"{label}: host control does not name its own operands")
+            _check(label, comparison, recompute(comparison, outputs))
+            continue
+        host_run, primary_run = comparison[host_side], comparison[primary_side]
+        if (by_sha.get(digest) != primary_run or host_run not in records
+                or runs[host_run]["runtime"].get("input_archive_sha256") != digest):
             raise ValueError(f"{label}: host comparison does not name a verified primary archive")
-        _check(f"{label}/{comparison['left']}", comparison, recompute(comparison, outputs))
-        comparisons.append({**comparison, "comparison_kind": comparison.get("comparison_kind", "host_vs_same_build_pipeline")})
+        _check(f"{label}/{host_run}", comparison, recompute(comparison, outputs))
+        comparisons.append({**comparison, "comparison_kind": kind, "host_run": host_run,
+                            "primary_run": primary_run})
     if not comparisons:
         raise ValueError(f"{label}: host receipt records no comparison")
     return {"case": case, "runs": runs, "records": records, "comparisons": comparisons}
@@ -285,7 +295,7 @@ def verify_matched_case(directory: Path, method: str, case: dict, sdk: Path, nod
         _check(f"{label}/{comparison['left']} vs {comparison['right']}", comparison, recompute(comparison, outputs))
     verified = {"case": case, "runs": runs, "records": records, "outputs": outputs, "dataset_sha256": dataset}
     verified["hosts"] = [verify_host_receipt(path, method, host, verified, sdk, node) for path, host in hosts]
-    identifiers = [*runs, *(identifier for host in verified["hosts"] for identifier in host["runs"])]
+    identifiers = [*runs, *(identifier for host in verified["hosts"] for identifier in host["records"])]
     if len(set(identifiers)) != len(identifiers):
         raise ValueError(f"{label}: host run IDs collide with other runs of the case")
     verified["replays"] = [verify_replay_receipt(replay, verified) for replay in replays]
