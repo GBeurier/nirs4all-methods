@@ -6,7 +6,9 @@ from itertools import islice
 from benchmarks.cross_binding.matched_route_evidence import edge, recompute
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_FOLDS_OPERATOR,
+    CPP_RETENTION_OPERATOR,
     compare_fold_outputs,
+    compare_retention,
     compare_selection,
     graph_shape,
     is_cpp_pipeline_method,
@@ -30,8 +32,9 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     prediction = not as_reference and _prediction(case)
     selection = not as_reference and case.get("kind") == "selection"
     folds = not as_reference and case.get("kind") == "folds"
+    retention = not as_reference and case.get("kind") == "retention"
     r_selection = selection and recipe["language"] == "R"
-    node, position = (("model", 1) if r_selection else ("test", 0) if selection or folds else
+    node, position = (("model", 1) if r_selection else ("test", 0) if selection or folds or retention else
                       ("learner", 1) if prediction else ("transform", 0))
     library = "native_sha256" if r_selection else "native_library_sha256"
     parameters = "steps" if r_selection else "params"
@@ -56,6 +59,9 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
         if (split["operator"] != CPP_FOLDS_OPERATOR or split["adapter"] != original["adapter"]
                 or split["method"] != f"splitters.{original['method']}"):
             raise ValueError(f"{method}/{case['id']}: C++ splitter used a different method or adapter")
+    if retention and (recipe["pipeline"][position]["operator"] != CPP_RETENTION_OPERATOR
+                      or primary["recipe"]["pipeline"][position]["method"] != method):
+        raise ValueError(f"{method}/{case['id']}: expected a native C++ exclusion pipeline")
     environment = (("sdk", "sdk_version", "sdk_revision", "sdk_source_sha256", "language_version", "n4m")
                    if r_selection else ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy"))
     if not as_reference and any(runtime.get(key) != source.get(key) for key in environment):
@@ -99,8 +105,9 @@ def external_comparisons(case, primary, cpp, reference):
     prediction = _prediction(case)
     selection = case.get("kind") == "selection"
     folds = case.get("kind") == "folds"
+    retention = case.get("kind") == "retention"
     r_selection = selection and primary["recipe"]["language"] == "R"
-    node = "model" if r_selection else "test" if selection or folds else "learner" if prediction else "transform"
+    node = "model" if r_selection else "test" if selection or folds or retention else "learner" if prediction else "transform"
     if (
         reference["run"]["role"] != "reference" or reference["run"]["mode"] != "in-n4a"
         or reference["run"]["method"] != primary["run"]["method"]
@@ -149,12 +156,13 @@ def external_comparisons(case, primary, cpp, reference):
                 "orderDifferences": outcome["order_differences"],
             }
         return comparisons
-    if selection:
+    if selection or retention:
         (output,) = results["cpp"]["outputs"]
         (binding,) = results["binding"]["outputs"]
         (control,) = results["reference"]["outputs"]
-        outcome = compare_selection(output, control)
-        conformance = compare_selection(output, binding)
+        compare = compare_retention if retention else compare_selection
+        outcome = compare(output, control)
+        conformance = compare(output, binding)
         return {
             "referenceComparison": {"status": "pass" if outcome["passed"] else "fail",
                                     "value": outcome["membership_differences"]},
@@ -199,6 +207,9 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
         delta = {"metric": metric, "value": external["value"], "tolerance": 0}
         row["note"] = (f"Within-fold order differences against the reference: {external['orderDifferences']}. "
                        "The validation checks train and validation membership by sample ID.")
+    elif case.get("kind") == "retention":
+        delta = {"metric": metric, "value": external["value"], "tolerance": 0}
+        row["note"] = "The C++ filter supplies the calibration keep mask and the SDK verifies the untouched test partition."
     elif case.get("kind") == "selection":
         delta = {"metric": metric, "value": external["value"], "tolerance": 0}
         if "selectionOrderEqual" in external:

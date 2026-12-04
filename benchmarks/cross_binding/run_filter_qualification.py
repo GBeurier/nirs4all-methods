@@ -36,6 +36,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archive,
 )
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
+from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 
 PROFILE = "python-sdk-calibration-exclusion-v1"
 CAPTURE = "qualification_capture_retained_samples"
@@ -174,6 +175,49 @@ class CompositeSampleFilter(SampleFilter):
         return mask
 
 
+class CppCompositeSampleFilter(SampleFilter):
+    """Run the standalone C ABI composite on the SDK calibration partition."""
+
+    def __init__(self, params: dict, runner: dict, input_sha256: str):
+        super().__init__()
+        self.params = params
+        self.runner = runner
+        self.input_sha256 = input_sha256
+
+    def fit(self, X, y=None):
+        if calibration_sha256(X) != self.input_sha256:
+            raise ValueError("The SDK supplied a different composite calibration matrix")
+        self.calibration_ = X
+        return self
+
+    def get_mask(self, X, y=None) -> np.ndarray:
+        if calibration_sha256(X) != self.input_sha256:
+            raise ValueError("The SDK applied calibration exclusion to a different partition")
+        probe = self.runner
+        parameters = self.params
+        mode, leverage, quality = (parameters[key] for key in ("mode", "leverage", "quality"))
+        quality_keys = ("max_nan_ratio", "max_zero_ratio", "min_variance", "min_value", "max_value")
+        threshold = leverage.get("absolute_threshold")
+        if (set(parameters) != {"mode", "leverage", "quality"} or threshold is None
+                or leverage != {"method": "hat", "n_components": 0, "center": True,
+                                "absolute_threshold": threshold}
+                or set(quality) != set(quality_keys)):
+            raise ValueError("The C++ probe requires the qualified two-filter composite configuration")
+        mask, _ = probe_transform(
+            Path(probe["executable"]), Path(probe["library"]), probe["revision"], probe["version"],
+            "filters.composite", {"mode": mode, "absolute_threshold": threshold,
+                                  **{key: quality[key] for key in quality_keys}},
+            self.calibration_, X, None, None, False, threads=1,
+        )
+        if mask.shape != (len(X), 1) or not np.isin(mask, [0, 1]).all():
+            raise ValueError("The C++ probe returned an invalid composite keep mask")
+        return mask[:, 0].astype(bool)
+
+
+def calibration_sha256(values) -> str:
+    return hashlib.sha256(np.ascontiguousarray(values, dtype="<f8").tobytes()).hexdigest()
+
+
 @register_controller
 class CaptureRetention(OperatorController):
     captured: dict | None = None
@@ -200,10 +244,16 @@ class CaptureRetention(OperatorController):
         return context, None
 
 
-def sdk_filter(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict, float]:
+def sdk_filter(
+    scenario: str, inputs: dict, recipe: dict, *, native_runner: dict | None = None,
+) -> tuple[dict, dict, float]:
     step, observer = recipe["pipeline"]
     method, params = step["method"], step["params"]
-    if step["operand"] == "reference":
+    if native_runner:
+        if method != "filters.composite" or step["operand"] != "binding":
+            raise ValueError(f"{scenario}: the C++ probe requires a composite Methods route")
+        operator = CppCompositeSampleFilter(params, native_runner, calibration_sha256(inputs["fit"]["x"]))
+    elif step["operand"] == "reference":
         operator = IndependentSampleFilter(method, params)
     elif method == "filters.composite":
         operator = CompositeSampleFilter(params)

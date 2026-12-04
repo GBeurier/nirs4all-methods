@@ -22,6 +22,7 @@ CPP_PREDICTION_OPERATOR = "n4m_cpp.standalone_fit_predict"
 CPP_SELECTION_ENTRYPOINT = "nirs4all_cpp_selection_pipeline"
 CPP_SELECTION_OPERATOR = "n4m_cpp.standalone_fit_selection"
 CPP_FOLDS_OPERATOR = "n4m_cpp.standalone_split"
+CPP_RETENTION_OPERATOR = "n4m_cpp.standalone_filter"
 CPP_REFERENCE_BASIS = "native-cpp-pipeline-reference"
 
 
@@ -50,6 +51,7 @@ def is_cpp_pipeline_method(recipe, run):
         or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 1, "learner", CPP_PREDICTION_OPERATOR)
         or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "test", CPP_SELECTION_OPERATOR)
         or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "test", CPP_FOLDS_OPERATOR)
+        or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "test", CPP_RETENTION_OPERATOR)
         or is_cpp_selection_pipeline(recipe, run)
     )
 

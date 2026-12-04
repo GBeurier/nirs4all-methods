@@ -303,6 +303,11 @@ indices returned by the standalone C ABI. The binding must reproduce the
 candidate membership and order exactly. The scientific reference is compared
 by membership and any difference in within-fold order is reported separately.
 
+Use `--kind retention` for the composite exclusion cases. The native probe
+fits and applies the two-filter composite inside the Python SDK's exclusion
+step. Qualification compares the keep mask by sample ID and verifies that the
+test partition retains the same rows and values.
+
 ## Calibration sample exclusion in the Python SDK
 
 Run `benchmarks.cross_binding.run_filter_qualification` with the same

@@ -28,6 +28,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_METHOD_BASIS,
     CPP_REFERENCE_BASIS,
     CPP_REFERENCE_OPERATOR,
+    CPP_RETENTION_OPERATOR,
     CPP_SELECTION_ENTRYPOINT,
     CPP_SELECTION_OPERATOR,
     collect,
@@ -251,19 +252,30 @@ def _matched_measurement(method, case, primary, reference, cpp):
                    **measured}, measured["referenceComparison"]["status"])
 
 
-def _fold_case(method, case, primary, reference, build, sdk_runtime):
+def _run_discrete(kind, scenario, dataset, recipe, runner):
+    if kind == "retention":
+        from benchmarks.cross_binding.run_filter_qualification import sdk_filter
+
+        output, engine, _ = sdk_filter(scenario, dataset, recipe, native_runner=runner)
+        return [output], engine
     from benchmarks.cross_binding.run_splitter_qualification import sdk_split
 
+    outputs, engine, _ = sdk_split(scenario, dataset, recipe, native_runner=runner)
+    return outputs, engine
+
+
+def _discrete_case(kind, method, case, primary, reference, build, sdk_runtime):
     source = primary["run"]["runtime"]
     metadata = build["metadata"]
     scenario = case["id"]
     if source.get("native_library_sha256") != metadata["library_sha256"]:
         raise ValueError(f"{method}/{scenario}: SDK and C++ runs use different library builds")
     if any(source.get(field) != value for field, value in sdk_runtime.items()):
-        raise ValueError(f"{method}/{scenario}: C++ splitter requires the archived Python SDK environment")
+        raise ValueError(f"{method}/{scenario}: C++ run requires the archived Python SDK environment")
     recipe = copy.deepcopy(primary["recipe"])
-    recipe["pipeline"][0].update(method=method, operator=CPP_FOLDS_OPERATOR)
-    outputs, engine, _ = sdk_split(scenario, primary["dataset"], recipe, native_runner=build["role_runner"])
+    operator = CPP_FOLDS_OPERATOR if kind == "folds" else CPP_RETENTION_OPERATOR
+    recipe["pipeline"][0].update(method=method, operator=operator)
+    outputs, engine = _run_discrete(kind, scenario, primary["dataset"], recipe, build["role_runner"])
     cpp = {"id": "cpp-sdk-method", "role": "methods", "mode": "in-n4a", "recipe": recipe, "outputs": outputs,
            "runtime": {**sdk_runtime, **metadata, "engine_receipt": engine, "evidence_basis": CPP_METHOD_BASIS,
                        "implementation_language": "C++", "build_profile": "dev-release",
@@ -272,14 +284,11 @@ def _fold_case(method, case, primary, reference, build, sdk_runtime):
     return _matched_measurement(method, case, primary, reference, cpp)
 
 
-def _replay_folds(record, build):
-    from benchmarks.cross_binding.run_splitter_qualification import sdk_split
-
+def _replay_discrete(kind, record, build):
     run = record["run"]
-    outputs, engine, _ = sdk_split(run["scenario"], record["dataset"], record["recipe"],
-                                   native_runner=build["role_runner"])
+    outputs, engine = _run_discrete(kind, run["scenario"], record["dataset"], record["recipe"], build["role_runner"])
     if outputs != record["result"]["outputs"] or engine != run["runtime"]["engine_receipt"]:
-        raise ValueError(f"{run['method']}/{run['scenario']}: the C++ splitter archive failed exact replay")
+        raise ValueError(f"{run['method']}/{run['scenario']}: the C++ {kind} archive failed exact replay")
 
 
 def _replay_selection(args, record, build, route):
@@ -308,7 +317,7 @@ def _select(case, scenario, as_reference, kind):
                 and scenario.get("canonicalReferenceOperand") == "reference")
     if case["language"] != "Python":
         return False
-    if kind == "folds":
+    if kind in {"folds", "retention"}:
         return (not as_reference and case.get("kind") == kind and not case.get("exploratory")
                 and scenario.get("canonicalReferenceOperand") == "reference")
     if kind == "prediction":
@@ -334,12 +343,13 @@ def campaign(args):
     if args.method:
         methods &= set(args.method)
     build = identify_build(args.build_root, "native_c_abi", "dev-release", args.revision)
-    if args.kind == "folds":
+    if args.kind in {"folds", "retention"}:
+        executable = args.cpp_role_runner if args.kind == "folds" else build["probe"]
         build["role_runner"] = {
-            "executable": str(args.cpp_role_runner), "library": str(build["library_path"]),
+            "executable": str(executable), "library": str(build["library_path"]),
             "revision": args.revision, "version": build["metadata"]["library_version"],
         }
-        build["role_runner_sha256"] = hashlib.sha256(args.cpp_role_runner.read_bytes()).hexdigest()
+        build["role_runner_sha256"] = hashlib.sha256(executable.read_bytes()).hexdigest()
     sdk_runtime = runtime_versions(build["library_path"])[1]
     counts = Counter()
     methods_run = set()
@@ -373,8 +383,8 @@ def campaign(args):
                 try:
                     if args.kind == "selection":
                         cpp, receipt, verdict = _selection_case(args, method, case, archive, reference, build, sdk_runtime)
-                    elif args.kind == "folds":
-                        cpp, receipt, verdict = _fold_case(method, case, archive, reference, build, sdk_runtime)
+                    elif args.kind in {"folds", "retention"}:
+                        cpp, receipt, verdict = _discrete_case(args.kind, method, case, archive, reference, build, sdk_runtime)
                     else:
                         cpp, receipt, verdict = _measure_case(method, case, archive, reference, inputs, build, sdk_runtime)
                 except (AttributeError, KeyError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
@@ -389,7 +399,8 @@ def campaign(args):
             if not measurements:
                 continue
             package = work / method
-            tested_node = {"prediction": "learner", "spectra": "transform", "selection": "model", "folds": "test"}[args.kind]
+            tested_node = {"prediction": "learner", "spectra": "transform", "selection": "model",
+                           "folds": "test", "retention": "test"}[args.kind]
             collect({"method_id": method, "cases": measurements}, tested_node, package, args.core_sdk, args.node,
                     language_nodes={"python": "test"} if args.kind == "selection" else None)
             fresh_paths = [package / identifier / f"{route}.n4a" for _, identifier, route, _ in published]
@@ -400,8 +411,8 @@ def campaign(args):
                     raise ValueError(f"{method}/{identifier}: the sealed C++ run holds a different dataset")
                 if args.kind == "selection":
                     _replay_selection(args, record, build, route)
-                elif args.kind == "folds":
-                    _replay_folds(record, build)
+                elif args.kind in {"folds", "retention"}:
+                    _replay_discrete(args.kind, record, build)
                 relative = Path(method) / identifier / "native-cpp" / path.name
                 target = stage / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -425,7 +436,7 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument("--method", action="append")
-    parser.add_argument("--kind", choices=("spectra", "prediction", "selection", "folds"), default="spectra")
+    parser.add_argument("--kind", choices=("spectra", "prediction", "selection", "folds", "retention"), default="spectra")
     parser.add_argument("--cpp-role-runner", type=Path)
     parser.add_argument("--r-sdk-source", type=Path)
     parser.add_argument("--rscript", default="Rscript")
