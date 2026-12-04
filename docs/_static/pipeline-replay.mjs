@@ -594,9 +594,14 @@ async function startResultTable(entry, kind) {
       }
       observations.input.disabled = false;
       renderObservation();
-      links.replaceChildren(...paths.map((path, i) => {
+      const archiveLabel = ["n4m Python SDK archive", "Independent reference archive"];
+      const archiveLinks = [
+        ...paths.map((path, i) => ({ path, label: archiveLabel[i] })),
+        ...(current.libraryArchives ?? []),
+      ];
+      links.replaceChildren(...archiveLinks.map(({ path, label }) => {
         const link = document.createElement("a");
-        link.textContent = ["n4m Python SDK archive", "Independent reference archive"][i];
+        link.textContent = label;
         link.href = new URL(path, root).href;
         return link;
       }));

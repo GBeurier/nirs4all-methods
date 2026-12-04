@@ -33,6 +33,10 @@ from benchmarks.cross_binding.run_sdk_prediction_variants import (
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     compare as compare_build_outputs,
 )
+from benchmarks.cross_binding.selector_library_evidence import (
+    ALTERNATIVES,
+    EXPECTED_VERSIONS,
+)
 from benchmarks.cross_binding.validation_limits import SDK_LIMITS
 from benchmarks.parity_timing._comparator import align_outputs, reference_parity, rmse
 
@@ -344,6 +348,70 @@ def fold_pair(directory, method, case, sdk, node):
     return scenario, item
 
 
+def selection_output(record, context):
+    """Check selected columns and axis against the archived held-out data."""
+    (output,) = record["result"]["outputs"]
+    block = record["dataset"]["evaluate"]
+    columns = output["selected_columns"]
+    if (output["name"] != "selected-spectra" or output["sample_ids"] != block["sample_ids"]
+            or not columns or columns != sorted(set(columns))
+            or any(not isinstance(col, int) or col < 0 or col >= len(block["axis"]) for col in columns)
+            or output["selected_axis_unit"] != block["axis_unit"]
+            or output["selected_axis"] != [block["axis"][col] for col in columns]
+            or output["values"] != [[row[col] for col in columns] for row in block["x"]]):
+        raise ValueError(f"{context}: invalid held-out spectral projection")
+    return output
+
+
+def selection_libraries(directory, method, case, reference, sdk, node):
+    identifier = path_key(case["id"])
+    context = f"{method}/{identifier}"
+    alternatives = ALTERNATIVES.get(method, {})
+    rows, links, comparisons = [], [], []
+    for run in case.get("runs", []):
+        if run["role"] != "third_party":
+            continue
+        alternative = run["runtime"]["alternative"]
+        package, symbol, runtime_name, note = alternatives[alternative]
+        route = f"python-third-party-{alternative}"
+        filename = f"{route}.n4a"
+        if run["id"] != route or run["archive"] != f"{identifier}/{filename}":
+            raise ValueError(f"{context}: unmatched alternate selector path")
+        record = read_archive(directory / identifier / filename, sdk, node)
+        metadata = record["run"]
+        runtime = metadata["runtime"]
+        recipe = record["recipe"]
+        step = recipe["pipeline"][0]
+        if ((metadata["method"], metadata["scenario"], metadata["role"]) != (method, identifier, "third_party")
+                or runtime != run["runtime"]
+                or record["datasetSha256"] != reference["datasetSha256"]
+                or recipe["profile"] != reference["recipe"]["profile"]
+                or graph_shape(recipe, "test") != graph_shape(reference["recipe"], "test")
+                or (step["method"], step["operand"], step["alternative"], step["operator"])
+                != (method, "third_party", alternative, symbol)):
+            raise ValueError(f"{context}: unmatched alternate selector archive")
+        output = selection_output(record, context)
+        difference = compare_selection(output, reference["result"]["outputs"][0])
+        versions = runtime["reference_versions"]
+        if versions != EXPECTED_VERSIONS[alternative]:
+            raise ValueError(f"{context}: alternate selector runtime pin differs")
+        rows.append({
+            "name": package, "symbol": symbol, "version": versions[package],
+            "language": "Python", "status": "measured", "referenceCheck": "informational",
+            "externalWarning": True,
+            "note": f"nirs4all {runtime['sdk_version']} · {runtime_name} {versions[runtime_name]}. {note}",
+            "referenceDelta": {"metric": "Different selected columns", "value": difference["membership_differences"]},
+        })
+        links.append({
+            "path": f"{method}/{identifier}/{filename}", "label": f"{package} SDK archive",
+            "sha256": record["sha256"],
+        })
+        comparisons.append({"route": route, "status": "informational", "different_columns": difference["different_columns"]})
+    if len({row["symbol"] for row in rows}) != len(rows):
+        raise ValueError(f"{context}: duplicate alternate selector")
+    return rows, links, comparisons
+
+
 def selection_pair(directory, method, case, sdk, node):
     """Project verified held-out feature selections into the preview catalog."""
     identifier = path_key(case["id"])
@@ -353,16 +421,7 @@ def selection_pair(directory, method, case, sdk, node):
         record = read_archive(directory / identifier / filename, sdk, node)
         if (record["run"]["method"], record["run"]["scenario"], record["run"]["role"]) != (method, identifier, role):
             raise ValueError(f"{method}/{identifier}: unmatched {role} archive")
-        (output,) = record["result"]["outputs"]
-        block = record["dataset"]["evaluate"]
-        columns = output["selected_columns"]
-        if (output["name"] != "selected-spectra" or output["sample_ids"] != block["sample_ids"]
-                or not columns or columns != sorted(set(columns))
-                or any(not isinstance(col, int) or col < 0 or col >= len(block["axis"]) for col in columns)
-                or output["selected_axis_unit"] != block["axis_unit"]
-                or output["selected_axis"] != [block["axis"][col] for col in columns]
-                or output["values"] != [[row[col] for col in columns] for row in block["x"]]):
-            raise ValueError(f"{method}/{identifier}: invalid held-out spectral projection")
+        output = selection_output(record, f"{method}/{identifier}")
         records[role] = record
         outputs[role] = output
         paths[field] = f"{method}/{identifier}/{filename}"
@@ -391,8 +450,10 @@ def selection_pair(directory, method, case, sdk, node):
     if profile != records["reference"]["recipe"]["profile"]:
         raise ValueError(f"{method}/{identifier}: selector comparison profiles differ")
     outcome = compare_selection(outputs["binding"], outputs["reference"])
-    (comparison,) = case["comparisons"]
-    if comparison != outcome:
+    libraries, library_archives, library_comparisons = selection_libraries(
+        directory, method, case, records["reference"], sdk, node
+    )
+    if case["comparisons"] != [outcome, *library_comparisons]:
         raise ValueError(f"{method}/{identifier}: selector comparison disagrees with archive outputs")
     check = "pass" if outcome["passed"] else "fail"
     metric = "Different selected columns"
@@ -401,13 +462,15 @@ def selection_pair(directory, method, case, sdk, node):
                               referenceDelta={"metric": metric, "value": difference, "tolerance": 0})
     scenario = {
         "id": identifier, "label": identifier, "comparisonProtocol": profile,
-        "status": check, **operands, "libraries": [], "variants": [],
+        "status": check, **operands, "libraries": libraries, "variants": [],
         "basisNote": "Fit on calibration rows, then compare selected columns and held-out projection by sample ID.",
     }
     item = {
         "id": identifier, "label": identifier, "kind": "selection", "language": "Python",
         "comparison": {"metric": metric, "value": difference, "status": check}, "tolerance": 0, **paths,
     }
+    if library_archives:
+        item["libraryArchives"] = library_archives
     return scenario, item
 
 
@@ -857,7 +920,8 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             verify_prediction_pair(stage, method, case, scenario, sdk, node)
             return
         if case.get("libraryArchives"):
-            verified, verified_case = spectral_pair(stage / method, method, diagnostic, sdk, node)
+            project = selection_pair if case.get("kind") == "selection" else spectral_pair
+            verified, verified_case = project(stage / method, method, diagnostic, sdk, node)
             if (not library_rows_match(verified["libraries"], scenario["libraries"])
                     or verified_case["libraryArchives"] != case["libraryArchives"]):
                 raise ValueError(f"{method}/{case['id']}: third-party rows differ from their archives")

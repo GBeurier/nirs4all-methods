@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import warnings
 from contextlib import redirect_stdout
@@ -33,6 +34,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.qualify_registry_selectors import Case, cases
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
+from benchmarks.cross_binding.selector_library_evidence import ALTERNATIVES
 from benchmarks.parity_timing import registry
 
 UNIT = "cm-1"
@@ -45,6 +47,23 @@ COLUMN_REFERENCES = {
     "filters.correlation": ("scipy.stats.pearsonr", "scipy"),
     "filters.variance": ("sklearn.feature_selection.VarianceThreshold", "scikit-learn"),
 }
+
+
+def alternative_versions(package: str, language: str, adapter) -> dict:
+    if language == "R":
+        return {
+            "R": registry.R_PACKAGE_VERSIONS["base"],
+            package: registry.R_PACKAGE_VERSIONS[package],
+        }
+    octave, env = registry._resolve_octave()
+    if octave is None:
+        raise RuntimeError("Octave is required for the selected libPLS procedure")
+    release = subprocess.check_output(
+        [octave, "--quiet", "--eval", "disp(version());"], env=env, text=True
+    ).strip()
+    return {language: release, package: adapter.library_version}
+
+
 SELECTORS = {
     cls._method_id: cls
     for cls in vars(roles).values()
@@ -67,12 +86,14 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
         params: dict,
         role: str,
         fold_ids: list[int] | None = None,
+        alternative: str | None = None,
     ):
         self.method = method
         self.registry_id = registry_id
         self.params = params
         self.role = role
         self.fold_ids = fold_ids
+        self.alternative = alternative
 
     def fit(self, X: np.ndarray, y: np.ndarray):
         if type(self).fit_rows is not None:
@@ -124,11 +145,19 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
                     for column in x64.T
                 ]
             )
-        elif self.role == "reference":
+        elif self.role in {"reference", "third_party"}:
             x64 = X.astype(np.float64)
-            self.selector_ = registry.get_method(self.registry_id).r_reference(
-                **self.params
+            spec = registry.get_method(self.registry_id)
+            factory = (
+                spec.r_reference
+                if self.role == "reference"
+                else dict(spec.extra_references)[self.alternative]
             )
+            self.selector_ = factory(**self.params)
+            if self.selector_ is None:
+                raise RuntimeError(
+                    f"Selector reference {self.alternative} is unavailable"
+                )
             self.selector_.fit(x64, y.astype(np.float64).reshape(-1, 1))
             support = np.asarray(self.selector_.predict(x64)).ravel()
         else:
@@ -191,6 +220,7 @@ def sdk_select(scenario: str, inputs: dict, recipe: dict) -> tuple[dict, dict, f
         step["params"],
         step["operand"],
         inputs["fit"].get("fold_ids"),
+        step.get("alternative"),
     )
     MeasuredSelector.fit_rows = MeasuredSelector.selected_columns = (
         CaptureSelection.captured
@@ -283,7 +313,7 @@ def column_filter_cases():
                 )
 
 
-def experiment(method: str, library: Path) -> dict:
+def experiment(method: str, library: Path, third_party: bool = False) -> dict:
     native_runtime, sdk_runtime = runtime_versions(library)
     native_runtime["qualification_source_sha256"] = hashlib.sha256(
         Path(__file__).read_bytes()
@@ -333,7 +363,7 @@ def experiment(method: str, library: Path) -> dict:
             reference_versions = {"R": versions["base"], "pls": versions["pls"]}
             profile = PROFILE
         runs = []
-        for role, operator, params, runtime in (
+        operands = [
             (
                 "binding",
                 INTERVAL_OPERATOR
@@ -351,7 +381,33 @@ def experiment(method: str, library: Path) -> dict:
                     "reference_versions": reference_versions,
                 },
             ),
-        ):
+        ]
+        if third_party:
+            for alternative, (package, operator, language, _) in ALTERNATIVES[
+                method
+            ].items():
+                spec = registry.get_method(case.registry_method)
+                params = {**spec.cell_params, **case.reference_parameters}
+                adapter = dict(spec.extra_references)[alternative](**params)
+                if adapter is None:
+                    raise RuntimeError(
+                        f"{method}: reference {alternative} is unavailable"
+                    )
+                operands.append(
+                    (
+                        "third_party",
+                        operator,
+                        params,
+                        {
+                            **sdk_runtime,
+                            "alternative": alternative,
+                            "reference_versions": alternative_versions(
+                                package, language, adapter
+                            ),
+                        },
+                    )
+                )
+        for role, operator, params, runtime in operands:
             recipe = {
                 "language": "python",
                 "profile": profile,
@@ -372,9 +428,15 @@ def experiment(method: str, library: Path) -> dict:
                     },
                 ],
             }
+            route = {}
+            if role == "third_party":
+                alternative = runtime["alternative"]
+                recipe["pipeline"][0]["alternative"] = alternative
+                route["id"] = f"python-third-party-{alternative}"
             output, receipt, elapsed_ms = sdk_select(identifier, inputs, recipe)
             runs.append(
                 {
+                    **route,
                     "role": role,
                     "mode": "in-n4a",
                     "recipe": recipe,
@@ -387,13 +449,24 @@ def experiment(method: str, library: Path) -> dict:
                     },
                 }
             )
-        comparison = compare_selection(*(run["outputs"][0] for run in runs))
+        binding, reference, *alternatives = [run["outputs"][0] for run in runs]
+        comparisons = [compare_selection(binding, reference)]
+        for run, output in zip(runs[2:], alternatives, strict=True):
+            comparisons.append(
+                {
+                    "route": run["id"],
+                    "status": "informational",
+                    "different_columns": compare_selection(output, reference)[
+                        "different_columns"
+                    ],
+                }
+            )
         rows.append(
             {
                 "id": identifier,
                 "inputs": inputs,
                 "runs": runs,
-                "comparisons": [comparison],
+                "comparisons": comparisons,
             }
         )
     return {"method_id": method, "cases": rows}
@@ -408,6 +481,7 @@ def main() -> int:
     parser.add_argument("--node", default="node")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--method", choices=sorted(available | {INTERVAL_METHOD}))
+    parser.add_argument("--third-party", action="store_true")
     parser.add_argument("--replay", type=Path, action="append")
     args = parser.parse_args()
     if args.replay:
@@ -430,7 +504,11 @@ def main() -> int:
         return int(not all(item["exact_replay"] for item in report))
     if args.out is None or args.method is None:
         parser.error("--method and --out are required for new experiments")
-    results = experiment(args.method, Path(os.environ["N4M_LIB_PATH"]))
+    if args.third_party and args.method not in ALTERNATIVES:
+        parser.error("--third-party is available for CARS, IRIV and Random Frog")
+    results = experiment(
+        args.method, Path(os.environ["N4M_LIB_PATH"]), args.third_party
+    )
     collect(results, "test", args.out, args.core_sdk, args.node)
     return int(any(not row["comparisons"][0]["passed"] for row in results["cases"]))
 
