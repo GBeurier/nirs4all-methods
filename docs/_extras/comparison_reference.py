@@ -14,7 +14,22 @@ _ANALYTICAL = re.compile(
 
 
 def _callable(row):
-    return tuple(re.split(r"::|\.", (row.get("symbol") or "").split("(", 1)[0].strip()))
+    symbol = (row.get("symbol") or "").split("(", 1)[0].strip()
+    if row["language"].casefold() == "r":
+        # A dot is part of an R function name, as in pls::simpls.fit.
+        return tuple(symbol.split(" on ", 1)[0].split("::"))
+    return tuple(re.split(r"::|\.", symbol))
+
+
+def _package_version(row, package, language):
+    version = row.get("version") or ""
+    prefix = f"{package} "
+    if version.casefold().startswith(prefix) and re.fullmatch(r"[0-9][0-9.\-]*", version[len(prefix):]):
+        version = version[len(prefix):]
+    # R package_version() treats dots and hyphens as numeric separators.
+    if language == "r" and re.fullmatch(r"[0-9]+(?:[.-][0-9]+)+", version):
+        return ".".join(str(int(part)) for part in re.split(r"[.-]", version))
+    return version
 
 
 def _identity(row):
@@ -31,7 +46,8 @@ def _identity(row):
     elif "." in name and name == symbol:
         name = name.split(".", 1)[0]
     leaf = _callable(row)[-1]
-    return language, name.casefold(), row.get("version") or "", leaf
+    package = name.casefold()
+    return language, package, _package_version(row, package, language), leaf
 
 
 def _native(scenario):

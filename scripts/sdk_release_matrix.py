@@ -616,6 +616,19 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
                 if not covered:
                     gaps.append({"kind": "canonical_reference", "scope": None, "route": mode,
                                  "status": "no executed comparison with the canonical reference"})
+            for mode, cases in (("CLI", direct), ("n4a", scenarios.values())):
+                for case in cases:
+                    if case.get("canonicalReferenceOperand") != "reference" or case["reference"].get("standaloneControl"):
+                        continue
+                    native = case.get("native") or {}
+                    for row in (native, *case.get("variants", ()), *case.get("libraries", ())):
+                        if row.get("referenceCheck") != "fail":
+                            continue
+                        limit = case.get("reviewedLimit")
+                        if limit and (row is native or row.get("reviewedReferenceLimit") == limit):
+                            continue
+                        gaps.append({"kind": "canonical_divergence", "scope": case["id"], "route": mode,
+                                     "status": f"{row['name']} exceeds the canonical tolerance without a reviewed limit"})
         if not obligation["in_catalog"]:
             errors.append(f"{method_id}: the native composition lists a method outside the catalog report")
         gap_counts.update(gap["kind"] for gap in gaps)

@@ -7,13 +7,15 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
+from comparison_matched_direct import project_matched_direct
 from comparison_reference import attach_canonical_reference
 
 from benchmarks.cross_binding.pipeline_reference_checks import add_reference_checks
 
 
-def _annotate_pipeline_references(root, entries):
-    for entry in entries.values():
+def _annotate_pipeline_references(root, entries, revision=None):
+    direct = {}
+    for method, entry in entries.items():
         cases = {case["id"]: case for case in entry["cases"]}
         for scenario in entry["scenarios"]:
             case = cases[scenario["id"]]
@@ -40,9 +42,14 @@ def _annotate_pipeline_references(root, entries):
                 case["standaloneControl"] = True
             elif language != reference.get("language"):
                 reference["executionHost"] = language
+            if revision and not reference.get("standaloneControl"):
+                cli = project_matched_direct(root, method, case, scenario, recipe, runtime, revision)
+                if cli:
+                    direct.setdefault(method, []).append(cli)
+    return direct
 
 
-def configure_pipeline_preview(views, public_revision=None):
+def configure_pipeline_preview(views, public_revision=None, evidence_revision=None):
     root = os.environ.get("N4M_PIPELINE_PREVIEW_ROOT")
     public = os.environ.get("N4M_PIPELINE_EVIDENCE_ROOT")
     if public_revision:
@@ -53,9 +60,9 @@ def configure_pipeline_preview(views, public_revision=None):
         raise ValueError("SDK evidence requires a qualified release site or an explicit local preview")
     root = Path(root).resolve() if root else None
     cases = json.loads((root / "index.json").read_bytes()) if root else {}
-    if root:
-        _annotate_pipeline_references(root, cases)
+    direct = _annotate_pipeline_references(root, cases, evidence_revision) if root else {}
     for view in views.values():
+        extra = 0
         for method in view["methods"]:
             method_id = method["id"]
             method["pipelineReplay"] = "pipeline-replay.html?" + urlencode({"method": method_id})
@@ -68,7 +75,13 @@ def configure_pipeline_preview(views, public_revision=None):
                         "status": "partial",
                         "reason": " ".join(dict.fromkeys(scenario["reviewedLimit"] for scenario in failures)),
                     }
+            if rows := direct.get(method_id):
+                method["scenarios"].extend(rows)
+                extra += len(rows)
             attach_canonical_reference(method)
+        if extra:
+            view["scenarioCount"] += extra
+            view["caption"] += f" · {extra} matched CLI runs"
     if root:
         add_reference_checks(root, cases)
     return root, cases

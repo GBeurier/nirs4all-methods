@@ -202,6 +202,10 @@ def build_predict_comparison(docs: Path, evidence: dict) -> dict:
             elif op.get("native_version"):
                 m["version"] = f'engine {op["native_version"]}'
             notes = [op.get("predict_symbol"), op.get("reason")]
+            if (key == "sklearn" and cell["catalog_id"] == "models.pls.pcr"
+                    and m.get("symbol") == "sklearn.decomposition.PCA(svd_solver=full) + sklearn.linear_model.LinearRegression"):
+                # The direct runner fits this composition with sklearn.make_pipeline.
+                m["symbol"] = "sklearn.pipeline.Pipeline"
             if op.get("native_abi_version"):
                 notes.append(f'ABI {op["native_abi_version"]}')
             if op.get("language_version"):

@@ -152,6 +152,25 @@ def test_analytic_control_does_not_replace_the_native_reference():
     assert "canonicalReferenceOperand" not in pipeline
 
 
+@pytest.mark.parametrize(("language", "name", "call", "raw_version", "sdk_version"), [
+    ("R", "pls", "pls::simpls.fit", "2.8-5", "2.8.5"),
+    ("Python", "scikit-learn", "sklearn.preprocessing.MinMaxScaler", "scikit-learn 1.9.1", "1.9.1"),
+])
+def test_reference_identity_uses_package_version_not_its_display_format(language, name, call, raw_version, sdk_version):
+    from comparison_reference import attach_canonical_reference
+
+    reference = {"name": name, "language": language, "symbol": call, "version": raw_version}
+    native = {"language": "C++", "executionRoute": "native_c_abi", "referenceCheck": "pass"}
+    cli = {"native": native, "reference": reference, "variants": [], "libraries": []}
+    sdk = {**cli, "reference": {**reference, "version": sdk_version}}
+    method = {"id": "test", "scenarios": [cli], "pipelineScenarios": [sdk]}
+
+    attach_canonical_reference(method)
+
+    assert cli["canonicalReferenceOperand"] == sdk["canonicalReferenceOperand"] == "reference"
+    assert cli["reference"]["version"] == raw_version
+    assert sdk["reference"]["version"] == sdk_version
+
 def test_pipeline_variant_checks_compare_outputs_to_the_reference(tmp_path, monkeypatch):
     from benchmarks.cross_binding import pipeline_reference_checks
 

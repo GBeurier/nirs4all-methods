@@ -509,7 +509,8 @@ def configure_comparison(app, docs):
             add_role_cpu_builds(views["predict"], role_cpu)
             views["predict"]["sources"].append({"name": "Public-role CPU build measurements", "path": ROLE_CPU})
     public_revision = evidence["release_sha"] if release_site else None
-    pipeline_preview, pipeline_entries = configure_pipeline_preview(views, public_revision)
+    evidence_revision = evidence["release_sha"] if predict_path else None
+    pipeline_preview, pipeline_entries = configure_pipeline_preview(views, public_revision, evidence_revision)
     app.config.html_context["pipeline_preview"] = pipeline_preview is not None
     labels = {"predict": "Current validation results", "catalog": "Method catalog"}
     app.config.html_context["comparison_sets"] = [(key, labels[key]) for key in views]
