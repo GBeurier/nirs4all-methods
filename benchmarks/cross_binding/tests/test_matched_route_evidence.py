@@ -1,16 +1,22 @@
 """Check that matched-route receipts are verified from their archives and projected without new comparisons."""
 
-from copy import deepcopy
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
 import shutil
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from types import MappingProxyType
 
 import pytest
 
 from benchmarks.cross_binding import matched_route_evidence, stage_spectral_sdk_preview
-from benchmarks.cross_binding.matched_route_evidence import edge, verify_matched_case
+from benchmarks.cross_binding.matched_route_evidence import (
+    edge,
+    read_runs,
+    verify_host_receipt,
+    verify_matched_case,
+)
 from benchmarks.cross_binding.run_sdk_prediction_variants import compare
 from benchmarks.cross_binding.stage_spectral_sdk_preview import matched_pair
 
@@ -179,6 +185,7 @@ def test_archived_host_stage_keeps_receipt_paths_for_multiple_cases(tmp_path, mo
             "comparisons": [{"left_archive_sha256": hashlib.sha256(native.read_bytes()).hexdigest()}],
         })]
     monkeypatch.setattr(stage_spectral_sdk_preview, "matched_sources", lambda *args: ([], hosts, {}))
+    monkeypatch.setattr(stage_spectral_sdk_preview, "read_archives", lambda paths, sdk, node: [{} for _ in paths])
     monkeypatch.setattr(stage_spectral_sdk_preview, "spectral_host_rows",
                         lambda *args: ([{"bindingRoute": "r"}], [{"path": "binding.n4a"}]))
     methods = {METHOD: {"cases": cases, "scenarios": scenarios}}
@@ -188,6 +195,111 @@ def test_archived_host_stage_keeps_receipt_paths_for_multiple_cases(tmp_path, mo
         assert (root / case["id"] / "r-sdk-role-pipeline.n4a").read_bytes() == b"R"
         assert case["spectralHostReceipt"] == (root / "spectral-hosts.json").relative_to(preview).as_posix()
         assert (preview / case["spectralHostReceipt"]).is_file()
+
+
+def test_read_runs_reads_only_archives_that_are_not_preopened(archives, tmp_path, monkeypatch):
+    case, records = prediction_case()
+    archives.update(records)
+    reads, stored_read = [], matched_route_evidence.read_archives
+
+    def counting(paths, sdk, node):
+        reads.append([path.stem for path in paths])
+        return stored_read(paths, sdk, node)
+
+    monkeypatch.setattr(matched_route_evidence, "read_archives", counting)
+    sealed = [run["id"] for run in case["runs"] if run["mode"] == "in-n4a"]
+
+    def key(name):
+        return (tmp_path / CASE / f"{name}.n4a").resolve()
+
+    _, fresh = read_runs(tmp_path, METHOD, case, tmp_path, "node")
+    assert reads == [sealed]  # by default one Core read covers the scope
+
+    preopened = deepcopy(records["python-reference"])
+    _, mixed = read_runs(tmp_path, METHOD, case, tmp_path, "node",
+                         MappingProxyType({key("python-reference"): preopened}))
+    assert reads[1:] == [[name for name in sealed if name != "python-reference"]]
+    assert mixed["python-reference"] is preopened and mixed["wasm-core-sdk"] == fresh["wasm-core-sdk"]
+
+    everything = MappingProxyType({key(name): deepcopy(records[name]) for name in sealed})
+    read_runs(tmp_path, METHOD, case, tmp_path, "node", everything)
+    assert reads[2:] == [[]]  # nothing left for Core to read
+
+    tampered = deepcopy(records["python-reference"])
+    tampered["run"]["runtime"] = {**tampered["run"]["runtime"], "python": "0.0.0"}
+    with pytest.raises(ValueError, match="archive differs from the receipt run"):
+        read_runs(tmp_path, METHOD, case, tmp_path, "node", MappingProxyType({key("python-reference"): tampered}))
+
+
+def test_host_receipt_hands_its_preopened_records_to_read_runs(tmp_path, monkeypatch):
+    seen = []
+
+    def stop(*args):
+        seen.append(args)
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(matched_route_evidence, "read_runs", stop)
+    opened = MappingProxyType({})
+    with pytest.raises(RuntimeError, match="stop"):
+        verify_host_receipt(tmp_path, METHOD, {}, {}, tmp_path, "node", opened)
+    with pytest.raises(RuntimeError, match="stop"):
+        verify_host_receipt(tmp_path, METHOD, {}, {}, tmp_path, "node")
+    assert seen[0][-1] is opened and len(seen[1]) == 6
+
+
+def test_primary_archive_prefers_its_preopened_record(tmp_path, monkeypatch):
+    archive, fresh = tmp_path / "python-binding.n4a", []
+    monkeypatch.setattr(stage_spectral_sdk_preview, "read_archive",
+                        lambda path, sdk, node: fresh.append(path) or {"read": True})
+    record = {"opened": True}
+    read = stage_spectral_sdk_preview._read_primary
+    assert read(archive, tmp_path, "node", MappingProxyType({archive.resolve(): record})) is record
+    assert fresh == []
+    assert read(archive, tmp_path, "node", None) == read(archive, tmp_path, "node", MappingProxyType({})) == {"read": True}
+    assert fresh == [archive] * 2
+
+
+def test_archived_host_stage_opens_each_case_in_one_core_read(tmp_path, monkeypatch):
+    preview, receipts = tmp_path / "preview", tmp_path / "receipts"
+    cases, scenarios, hosts = [], [], {}
+    for identifier in ("first", "second"):
+        folder = preview / METHOD / identifier
+        folder.mkdir(parents=True)
+        native = folder / "python-binding.n4a"
+        native.write_bytes(identifier.encode())
+        digest = hashlib.sha256(native.read_bytes()).hexdigest()
+        (receipts / identifier).mkdir(parents=True)
+        runs = []
+        for name in ("r-sdk-role-pipeline", "js-wasm-role-pipeline"):
+            (receipts / identifier / f"{name}.n4a").write_bytes(b"host")
+            runs.append({"mode": "in-n4a", "id": name, "archive": f"{identifier}/{name}.n4a"})
+        cases.append({"id": identifier, "kind": "spectra", "native": native.relative_to(preview).as_posix()})
+        scenarios.append({"id": identifier})
+        hosts[digest] = [(receipts, METHOD, {"id": identifier, "runs": runs,
+                                             "comparisons": [{"left_archive_sha256": digest}]})]
+    reads, handed = [], []
+
+    def read(paths, sdk, node):
+        reads.append(list(paths))
+        return [{"archive": path.name} for path in paths]
+
+    def verify(stage, method, item, scopes, sdk, node, opened=None):
+        handed.append(opened)
+        return [{"bindingRoute": "r"}], [{"path": "binding.n4a"}]
+
+    monkeypatch.setattr(stage_spectral_sdk_preview, "matched_sources", lambda *args: ([], hosts, {}))
+    monkeypatch.setattr(stage_spectral_sdk_preview, "read_archives", read)
+    monkeypatch.setattr(stage_spectral_sdk_preview, "spectral_host_rows", verify)
+    methods = {METHOD: {"cases": cases, "scenarios": scenarios}}
+    assert stage_spectral_sdk_preview.stage_spectral_hosts(preview, methods, [receipts], tmp_path, "node") == 2
+    for case, paths, opened in zip(cases, reads, handed, strict=True):
+        root = preview / METHOD / case["id"]
+        assert paths == [root / "python-binding.n4a", root / case["id"] / "r-sdk-role-pipeline.n4a",
+                         root / case["id"] / "js-wasm-role-pipeline.n4a"]
+        assert list(opened) == [path.resolve() for path in paths]
+        assert [record["archive"] for record in opened.values()] == [path.name for path in paths]
+        with pytest.raises(TypeError):
+            opened[paths[0].resolve()] = {}
 
 
 def test_spectral_pair_keeps_its_elementwise_rule(archives, tmp_path):

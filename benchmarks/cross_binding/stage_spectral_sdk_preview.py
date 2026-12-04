@@ -12,6 +12,7 @@ from hashlib import sha256
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
+from types import MappingProxyType
 
 import numpy as np
 
@@ -56,6 +57,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     path_key,
     prediction_runtime_identity,
     read_archive,
+    read_archives,
     validate_mixed_calibration,
     write_json,
 )
@@ -1369,7 +1371,10 @@ def _build_row(record, comparison, language):
 def _archived_rust_spectra(method, item, native, archived, run, comparison):
     """Check the Rust route and its ordered calibration inputs after sealing."""
     from benchmarks.cross_binding.spectral_replay_evidence import (
-        RUST_TRANSFORM_API, WASM_TERMINAL, archived_inputs, digest,
+        RUST_TRANSFORM_API,
+        WASM_TERMINAL,
+        archived_inputs,
+        digest,
     )
 
     baseline, runtime = native["run"]["runtime"], archived["run"]["runtime"]
@@ -1416,9 +1421,18 @@ def _archived_rust_spectra(method, item, native, archived, run, comparison):
         raise ValueError(f"{method}/{item['id']}: incompatible archived Rust spectral replay")
 
 
-def spectral_host_rows(stage, method, item, hosts, sdk, node):
-    """Verify spectral replay archives against the exact portable SDK archive."""
-    native = read_archive(stage / item["native"], sdk, node)
+def _read_primary(archive, sdk, node, opened):
+    """The Core-verified record of an archive: the preopened one when given, else read here."""
+    key = archive.resolve()
+    return opened[key] if opened and key in opened else read_archive(archive, sdk, node)
+
+
+def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
+    """Verify spectral replay archives against the exact portable SDK archive.
+
+    ``opened`` maps resolved archive paths to records Core already verified.
+    """
+    native = _read_primary(stage / item["native"], sdk, node, opened)
     baseline = native["run"]["runtime"]
     route = native["run"].get("id", Path(item["native"]).stem)
     primary = {"dataset_sha256": native["datasetSha256"], "records": {route: native},
@@ -1428,7 +1442,7 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node):
         directory = Path(folder)
         if directory.is_absolute() or ".." in directory.parts:
             raise ValueError(f"{method}/{item['id']}: invalid build archive directory")
-        verified = verify_host_receipt(stage / directory, method, case, primary, sdk, node)
+        verified = verify_host_receipt(stage / directory, method, case, primary, sdk, node, opened)
         for comparison in verified["comparisons"]:
             run = verified["runs"][comparison["host_run"]]
             archived = verified["records"][run["id"]]
@@ -1460,7 +1474,9 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node):
                 if language == "Rust":
                     _archived_rust_spectra(method, item, native, archived, run, comparison)
                 else:
-                    from benchmarks.cross_binding.spectral_replay_evidence import verify_octave_typed_transform
+                    from benchmarks.cross_binding.spectral_replay_evidence import (
+                        verify_octave_typed_transform,
+                    )
 
                     verify_octave_typed_transform(method, native, archived, run, comparison)
                 identity, details = _binding_route(run, archived)
@@ -1488,11 +1504,11 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node):
     return rows, links
 
 
-def archived_prediction_host_rows(stage, method, item, hosts, sdk, node):
+def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=None):
     """Verify later R SDK final fits on the exact archived Python operand."""
     from benchmarks.cross_binding.qualify_predict import encode_array
 
-    native = read_archive(stage / item["native"], sdk, node)
+    native = _read_primary(stage / item["native"], sdk, node, opened)
     baseline = prediction_runtime_identity(native["run"]["runtime"])
     route = native["run"].get("id", Path(item["native"]).stem)
     primary = {"dataset_sha256": native["datasetSha256"], "records": {route: native},
@@ -1515,7 +1531,7 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node):
         directory = Path(folder)
         if directory.is_absolute() or ".." in directory.parts:
             raise ValueError(f"{method}/{item['id']}: invalid prediction host archive directory")
-        verified = verify_host_receipt(stage / directory, method, case, primary, sdk, node)
+        verified = verify_host_receipt(stage / directory, method, case, primary, sdk, node, opened)
         for comparison in verified["comparisons"]:
             run = verified["runs"][comparison["host_run"]]
             record = verified["records"][run["id"]]
@@ -1573,6 +1589,7 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
             if previous and output == "prediction":
                 raise ValueError(f"{method}/{item['id']}: an archived prediction host receipt already exists")
             receipts = json.loads((stage / previous).read_bytes()) if previous else []
+            archives = [native]
             for source, host in attached:
                 host = deepcopy(host)
                 for run in host["runs"]:
@@ -1587,8 +1604,12 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
                     shutil.copyfile(source / archive_path, temporary)
                     temporary.replace(target)
                     run["archive"] = archive_path.as_posix()
+                    archives.append(target)
                 receipts.append([folder.as_posix(), host])
-            rows, links = verify(stage, method, item, receipts, sdk, node)
+            # One Core process verifies the item's portable and newly attached archives for the verifier.
+            paths = [archive.resolve() for archive in archives]
+            opened = MappingProxyType(dict(zip(paths, read_archives(paths, sdk, node), strict=True)))
+            rows, links = verify(stage, method, item, receipts, sdk, node, opened)
             temporary = (stage / receipt_path).with_suffix(".json.tmp")
             write_json(temporary, receipts)
             temporary.replace(stage / receipt_path)

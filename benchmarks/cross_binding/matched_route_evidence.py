@@ -18,6 +18,7 @@ verified records for a catalog projection; it never creates a comparison.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 
@@ -161,8 +162,14 @@ def _archive_name(run: dict) -> tuple[str, str]:
     return path_key(path.parts[0]), path_key(run["id"])
 
 
-def read_runs(directory: Path, method: str, case: dict, sdk: Path, node: str) -> tuple[dict, dict]:
-    """Return the receipt runs by ID and the Core-verified record of each sealed run."""
+def read_runs(directory: Path, method: str, case: dict, sdk: Path, node: str,
+              opened: Mapping[Path, dict] | None = None) -> tuple[dict, dict]:
+    """Return the receipt runs by ID and the Core-verified record of each sealed run.
+
+    ``opened`` holds records Core already verified, keyed by resolved archive path; the other
+    archives are read here in one Core process.
+    """
+    opened = opened or {}
     runs = {run["id"]: run for run in case["runs"]}
     if len(runs) != len(case["runs"]):
         raise ValueError(f"{method}/{case['id']}: duplicate run IDs")
@@ -181,7 +188,10 @@ def read_runs(directory: Path, method: str, case: dict, sdk: Path, node: str) ->
         sealed[identifier] = directory / run["archive"]
     if len(folders) != 1:
         raise ValueError(f"{method}/{case['id']}: sealed runs must share one case directory")
-    for identifier, record in zip(sealed, read_archives(list(sealed.values()), sdk, node), strict=True):
+    unread = [identifier for identifier, path in sealed.items() if path.resolve() not in opened]
+    fresh = dict(zip(unread, read_archives([sealed[identifier] for identifier in unread], sdk, node), strict=True))
+    for identifier, path in sealed.items():
+        record = fresh[identifier] if identifier in fresh else opened[path.resolve()]
         run = runs[identifier]
         observed = record["run"]
         if ((observed["method"], observed["scenario"], observed["mode"], observed["role"])
@@ -249,9 +259,10 @@ def _verify_refit_weights(label: str, host: dict, primary: dict) -> None:
         raise ValueError(f"{label}: sealed weights differ from the verified Python refit")
 
 
-def verify_host_receipt(directory: Path, method: str, case: dict, primary: dict, sdk: Path, node: str) -> dict:
+def verify_host_receipt(directory: Path, method: str, case: dict, primary: dict, sdk: Path, node: str,
+                        opened: Mapping[Path, dict] | None = None) -> dict:
     """Verify a later host run of one primary archive, such as a sealed Rust Core pipeline."""
-    runs, records = read_runs(directory, method, case, sdk, node)
+    runs, records = read_runs(directory, method, case, sdk, node, opened)
     label = f"{method}/{case['id']}"
     _require_one_dataset(label, records, runs, primary["dataset_sha256"])
     by_sha = {record["sha256"]: identifier for identifier, record in primary["records"].items()}
