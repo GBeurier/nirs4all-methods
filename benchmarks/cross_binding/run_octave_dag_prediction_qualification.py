@@ -7,6 +7,7 @@ import hashlib
 import importlib.metadata
 import importlib.util
 import json
+import math
 import os
 import shlex
 import struct
@@ -135,13 +136,19 @@ def relation_set(sample_ids, *, labeled):
     }
 
 
-def phase_inputs(fit, evaluate, operator, node_params, label, node=NODE, *, target_names=("y",)):
+def phase_inputs(fit, evaluate, operator, node_params, label, node=NODE, *, target_names=("y",), allow_missing=False):
     """Bind the host's dense materialized table to one DAG model and an external cohort.
 
     ``node_params`` are the DAG-planned parameters; the owner adapter applies them to
     the last RolePipeline step.
     """
     table = "tabular_numeric"
+    def content_digest(partition):
+        rows = partition["x"]
+        if allow_missing:
+            rows = [[None if math.isnan(value) else value for value in row] for row in rows]
+        return fingerprint({"sample_ids": partition["sample_ids"], "rows": rows})
+
     plan = {
         "id": f"octave-{label}-materialized",
         "output_representation": table,
@@ -187,9 +194,7 @@ def phase_inputs(fit, evaluate, operator, node_params, label, node=NODE, *, targ
         "output_representation": table,
         "coordinator_relations": relations,
         "metadata": {},
-        "data_content_fingerprint": fingerprint(
-            {"sample_ids": fit["sample_ids"], "rows": fit["x"]}
-        ),
+        "data_content_fingerprint": content_digest(fit),
         "target_content_fingerprint": fingerprint(
             {"sample_ids": fit["sample_ids"], "y": fit["y"]}
         ),
@@ -238,9 +243,7 @@ def phase_inputs(fit, evaluate, operator, node_params, label, node=NODE, *, targ
             }
         ],
     }
-    query_hash = fingerprint(
-        {"sample_ids": evaluate["sample_ids"], "rows": evaluate["x"]}
-    )
+    query_hash = content_digest(evaluate)
     prediction_envelope = dag_ml.attach_predict_cohort_to_envelope(
         {
             **envelope,
@@ -290,7 +293,7 @@ def owner_adapter(source, expected_revision=DAG_REVISION):
 
 def prepared_worker(
     adapter, args, work, stage, partition, operator, targets, node=NODE, *, target_names=("y",),
-    allow_training_rows=False, fit_inputs=None,
+    allow_training_rows=False, fit_inputs=None, allow_missing=False,
 ):
     sources = {
         SOURCE: {
@@ -304,6 +307,8 @@ def prepared_worker(
         response_options["allow_training_rows"] = True
     if fit_inputs:
         response_options["fit_inputs"] = fit_inputs
+    if allow_missing:
+        response_options["allow_missing_features"] = True
     prepared = adapter.prepare_octave(args.octave, work, stage, sources, {node: operator}, targets, **response_options)
     wrapper = Path(prepared["workdir"]) / "run-frozen-worker"
     wrapper.write_text(
@@ -342,7 +347,7 @@ def binary64_digest(values):
 
 
 def run_dag_octave(args, adapter, dataset, steps, node_params, label, work, node=NODE, *,
-                   target_names=None, allow_training_rows=False, fit_inputs=None):
+                   target_names=None, allow_training_rows=False, fit_inputs=None, allow_missing=False):
     """Fit one RolePipeline by DAG REFIT, then replay it in a fresh target-free worker.
 
     Returns the held-out predictions in evaluation order, the route runtime, the
@@ -355,7 +360,7 @@ def run_dag_octave(args, adapter, dataset, steps, node_params, label, work, node
     target_rows = fit["y"] if target_names else [[target] for target in fit["y"]]
     operator = {"type": "N4mRolePipeline", "steps": steps}
     dsl, training_envelope, predict_envelope = phase_inputs(
-        fit, evaluate, operator, node_params, label, node, target_names=target_columns
+        fit, evaluate, operator, node_params, label, node, target_names=target_columns, allow_missing=allow_missing
     )
     targets = {
         "sample_ids": fit["sample_ids"],
@@ -363,7 +368,7 @@ def run_dag_octave(args, adapter, dataset, steps, node_params, label, work, node
     }
     capture = prepared_worker(
         adapter, args, work, "capture", fit, operator, targets, node, target_names=target_columns,
-        allow_training_rows=allow_training_rows, fit_inputs=fit_inputs,
+        allow_training_rows=allow_training_rows, fit_inputs=fit_inputs, allow_missing=allow_missing,
     )
     binary64_transport = isinstance(json.loads(Path(capture["config"]).read_bytes())["sources"][SOURCE]["rows"], dict)
     exported = []
@@ -403,7 +408,8 @@ def run_dag_octave(args, adapter, dataset, steps, node_params, label, work, node
         "sample_ids": evaluate["sample_ids"][::-1],
     }
     predict = prepared_worker(
-        adapter, args, work, "replay", reversed_query, operator, None, node, target_names=target_columns
+        adapter, args, work, "replay", reversed_query, operator, None, node, target_names=target_columns,
+        allow_missing=allow_missing,
     )
     with adapter.OctaveWorker(predict) as worker:
         predict_runtime = attest_worker(worker, args)

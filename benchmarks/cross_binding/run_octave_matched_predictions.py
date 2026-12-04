@@ -110,7 +110,11 @@ def plan_case(args, adapter, method, case):
     if targets.ndim != 2 or targets.shape[0] != len(fit["sample_ids"]) or not targets.shape[1]:
         raise ValueError(f"{case['id']}: the archived calibration target must be an aligned matrix")
     target_names = ("y",) if targets.shape[1] == 1 else tuple(f"y{i}" for i in range(targets.shape[1]))
-    if not all(np.all(np.isfinite(values)) for values in arrays.values()):
+    finite = all(np.all(np.isfinite(values)) for values in arrays.values())
+    allow_missing = (not finite and method == "models.specialized.missing_aware_nipals"
+                     and np.all(np.isfinite(targets))
+                     and not any(np.any(np.isinf(arrays[key])) for key in ("x_train", "x_eval")))
+    if not finite and not allow_missing:
         return None, refusal(method, case["id"], "owner-input", owner_input_refusal(adapter, args, arrays, data, target_names))
     params = dict(pipeline[-1]["params"])
     additional = {name: params.pop(alias) for name, alias in (("block_sizes", "blocks"), ("feature_groups", "feature_groups"))
@@ -127,7 +131,7 @@ def plan_case(args, adapter, method, case):
         fit_recipe["X_target"] = "target_domain"
     plan = {"method": method, "case": case, "source": source, "data": data, "arrays": arrays,
             "effective": effective, "params": params, "target_names": target_names,
-            "fit_inputs": additional, "fit_recipe": fit_recipe}
+            "fit_inputs": additional, "fit_recipe": fit_recipe, "allow_missing": allow_missing}
     return plan, None
 
 
@@ -148,7 +152,8 @@ def execute(args, adapter, plan):
         try:
             values, runtime, dsl, artifact = run_dag_octave(
                 args, adapter, dataset, steps, {}, label, Path(temp), target_names=plan["target_names"],
-                allow_training_rows=args.allow_transient_training_rows, fit_inputs=plan["fit_inputs"])
+                allow_training_rows=args.allow_transient_training_rows, fit_inputs=plan["fit_inputs"],
+                allow_missing=plan["allow_missing"])
         except OWNER_REFUSALS as error:
             # Keep the owner's own message: an Octave "error:" line from the worker's
             # stderr, else the last line of a wrapped callback traceback.

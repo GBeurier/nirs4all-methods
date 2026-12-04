@@ -483,8 +483,11 @@ PYTHONPATH="$DAG_ML_PYTHON" python -m benchmarks.cross_binding.run_octave_matche
   --core-sdk "$CORE_ENTRY" --node "$NODE" --out "$evidence/octave-matched-predictions"
 ```
 
-Use the DAG adapter revision with exact binary64 transport and named response
-columns. The runner writes results-only archives in `receipt/`. For methods
+Use the DAG adapter revision with exact binary64 transport, named response
+columns and named calibration inputs. The runner records and compares block
+sizes, feature groups and target-domain inputs when present. The missing-aware
+NIPALS cohort preserves its missing spectra as NaN in the binary64 transport.
+The runner writes results-only archives in `receipt/`. For methods
 whose predictor needs calibration rows, pass `--allow-transient-training-rows`
 on the synthetic cohort to authorize those rows in the in-memory replay state.
 Each archive contains the pipeline, input data and ordered results. The summary
