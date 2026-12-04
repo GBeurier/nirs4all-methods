@@ -1986,7 +1986,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "partitions on subsamples when assessing cluster stability.",
         "Every label value, including -1, is an ordinary class: callers must filter noise first. "
         "The result is NaN for fewer than two rows or for identical trivial partitions (one class "
-        "or all singletons), where scikit-learn returns 1.0 by convention. ARI can be negative.",
+        "or all singletons), where scikit-learn returns 1.0 by convention. ARI can be negative. "
+        "The R numeric interface accepts integer labels from −2⁵³ to 2⁵³. The binding agrees with "
+        "C++ inside that range and rejects labels outside it before computing ARI. The C ABI "
+        "accepts the full signed 64-bit range.",
         "The ABI-2 symbol `n4m_preflight_adjusted_rand_index` in `n4m/metrics.h` is implemented "
         "in `cpp/src/c_api/c_api_preflight.cpp` and wrapped in JS/WASM by "
         "`preflightAdjustedRandIndex`. scikit-learn 1.9.1 reference values are pinned in "

@@ -41,7 +41,7 @@ Measuring the agreement of two clusterings of the same rows, for example HDBSCAN
 
 ### Limits and validation
 
-Every label value, including -1, is an ordinary class: callers must filter noise first. The result is NaN for fewer than two rows or for identical trivial partitions (one class or all singletons), where scikit-learn returns 1.0 by convention. ARI can be negative.
+Every label value, including -1, is an ordinary class: callers must filter noise first. The result is NaN for fewer than two rows or for identical trivial partitions (one class or all singletons), where scikit-learn returns 1.0 by convention. ARI can be negative. The R numeric interface accepts integer labels from −2⁵³ to 2⁵³. The binding agrees with C++ inside that range and rejects labels outside it before computing ARI. The C ABI accepts the full signed 64-bit range.
 
 ### Implementation
 

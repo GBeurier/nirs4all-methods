@@ -860,6 +860,33 @@ python -m benchmarks.cross_binding.replay_evidence \
   live-spectral/preprocessing.baselines.beads/uniform/beads
 ```
 
+### Dedicated diagnostic binding comparisons
+
+Run the standalone C++ probe and the default Python, R, GNU Octave, npm/WASM
+and Rust bindings on the same recorded inputs. The driver also evaluates the
+available independent references in the configured reference environment.
+It records each binding's numeric output, both comparison bases and any host
+refusals. Binding execution time is outside this protocol.
+
+```sh
+python -m benchmarks.cross_binding.run_matched_diagnostic_hosts \
+  --out "$evidence/matched-diagnostic-hosts" --methods-source "$METHODS" \
+  --library "$METHODS_SO" --revision "$METHODS_REVISION" \
+  --library-sha256 "$METHODS_SO_SHA256" \
+  --probe "$NATIVE_BUILD/bench/cpp/n4m_spectral_estimator_probe" \
+  --runner "$NATIVE_BUILD/bench/cpp/n4m_standalone_role_runner" \
+  --archive "$evidence" --r-library "$R_BINDING_LIBRARY" \
+  --reference-r "$REFERENCE_ENV" --node "$NODE"
+python -m benchmarks.cross_binding.run_matched_diagnostic_hosts \
+  --verify "$evidence/matched-diagnostic-hosts"
+```
+
+Use the candidate checkout and its installed R and built npm bindings. The
+reference environment must provide `Rscript` and `octave-cli`. The catalog
+reads the verified receipt next to the standard native report. A binding can
+agree with either the independent reference or the same-input standalone C++
+result. The method retains a separate verdict against the independent reference.
+
 ### Generic binding conformance
 
 The role campaign fits or runs each generic method in a fresh portable build,
