@@ -8,6 +8,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     graph_shape,
     is_cpp_pipeline_method,
     is_cpp_pipeline_reference,
+    is_cpp_selection_pipeline,
     read_archives,
 )
 
@@ -24,21 +25,29 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     source = primary["run"]["runtime"]
     recognized = is_cpp_pipeline_reference if as_reference else is_cpp_pipeline_method
     prediction = not as_reference and _prediction(case)
-    node, position = ("learner", 1) if prediction else ("transform", 0)
+    selection = not as_reference and case.get("kind") == "selection"
+    node, position = (("model", 1) if selection else
+                      ("learner", 1) if prediction else ("transform", 0))
+    library = "native_sha256" if selection else "native_library_sha256"
+    parameters = "steps" if selection else "params"
     if (
         not recognized(recipe, run) or run["method"] != method or primary["run"]["method"] != method
         or run["scenario"] != (primary["run"]["scenario"] if as_reference else case["id"])
-        or source.get("library_revision") != revision or runtime.get("library_revision") != revision
-        or runtime["native_library_sha256"] != source["native_library_sha256"]
+        or (not selection and source.get("library_revision") != revision)
+        or runtime.get("library_revision") != revision
+        or not source.get(library) or runtime.get(library) != source[library]
         or primary["sha256"] != runtime["source_archive_sha256"]
         or runtime["source_archive_sha256"] != receipt["sourceArchiveSha256"]
         or cpp["datasetSha256"] != primary["datasetSha256"] or runtime["dataset_sha256"] != primary["datasetSha256"]
         or graph_shape(primary["recipe"], node) != graph_shape(recipe, node)
-        or primary["recipe"]["pipeline"][position]["params"] != recipe["pipeline"][position]["params"]
+        or primary["recipe"]["pipeline"][position][parameters] != recipe["pipeline"][position][parameters]
     ):
         raise ValueError(f"{method}/{case['id']}: C++ run has different source, inputs or pipeline")
-    if not as_reference and any(runtime.get(key) != source.get(key)
-                               for key in ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy")):
+    if selection and not is_cpp_selection_pipeline(recipe, run):
+        raise ValueError(f"{method}/{case['id']}: expected a native C++ selection pipeline")
+    environment = (("sdk", "sdk_version", "sdk_revision", "sdk_source_sha256", "language_version", "n4m")
+                   if selection else ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy"))
+    if not as_reference and any(runtime.get(key) != source.get(key) for key in environment):
         raise ValueError(f"{method}/{case['id']}: C++ run used a different SDK environment")
     if prediction:
         inputs = runtime.get("effective_input_sha256")
@@ -77,7 +86,8 @@ def _project(method, case, scenario, primary, reference, revision):
 def external_comparisons(case, primary, cpp, reference):
     """Measure portable C++ against both its binding and the scientific reference."""
     prediction = _prediction(case)
-    node = "learner" if prediction else "transform"
+    selection = case.get("kind") == "selection"
+    node = "model" if selection else "learner" if prediction else "transform"
     if (
         reference["run"]["role"] != "reference" or reference["run"]["mode"] != "in-n4a"
         or reference["run"]["method"] != primary["run"]["method"]
@@ -89,6 +99,31 @@ def external_comparisons(case, primary, cpp, reference):
     ):
         raise ValueError(f"{case['id']}: external archive has a different operation, method or input")
     results = {"cpp": cpp["result"], "reference": reference["result"], "binding": primary["result"]}
+    if selection:
+        from benchmarks.cross_binding.run_selection_pipeline_qualification import (
+            check_projection,
+            compare_runs,
+        )
+
+        dataset = primary["dataset"]
+        runs = {name: {"id": name, **result} for name, result in results.items()}
+        if not all(check_projection(run, dataset)["passed"] for run in runs.values()):
+            raise ValueError(f"{case['id']}: invalid held-out spectral projection")
+        comparisons = {}
+        for right in ("reference", "binding"):
+            rows = {row["kind"]: row for row in compare_runs(
+                runs["cpp"], runs[right], dataset["evaluate"]["sample_ids"])}
+            difference = rows["prediction"]["max_absolute_difference"]
+            tolerance = case["predictionTolerance"] if right == "reference" else 0.0
+            comparisons[f"{right}Comparison"] = {
+                "status": "pass" if rows["selection"]["passed"] and rows["selection_order"]["passed"]
+                and difference <= tolerance else "fail",
+                "value": rows["selection"]["membership_differences"],
+                "selectionOrderEqual": rows["selection_order"]["passed"],
+                "predictionDifference": difference,
+                "predictionTolerance": tolerance,
+            }
+        return comparisons
     (output,) = results["cpp"]["outputs"]
     for operand in ("reference", "binding"):
         (compared,) = results[operand]["outputs"]
@@ -123,7 +158,13 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
         raise ValueError(f"{method}/{case['id']}: C++ comparisons differ from their archives")
     external, conformance = measured["referenceComparison"], measured["bindingComparison"]
     metric = case["comparison"]["metric"]
-    if _prediction(case):
+    if case.get("kind") == "selection":
+        delta = {"metric": metric, "value": external["value"], "tolerance": 0}
+        row["score"] = {"metric": "Held-out RMSE", "value": cpp["result"]["metrics"]["rmse"]}
+        rank = "matches" if external["selectionOrderEqual"] else "differs"
+        row["note"] = (f"Selection order {rank}. Maximum held-out prediction difference "
+                       f"{external['predictionDifference']:.2g} (tolerance {external['predictionTolerance']:g}).")
+    elif _prediction(case):
         delta = {"metric": metric, "value": external["value"], "tolerance": external["tolerance"]}
         score = cpp["result"]["metrics"].get("heldout_rmse")
         if score is not None:

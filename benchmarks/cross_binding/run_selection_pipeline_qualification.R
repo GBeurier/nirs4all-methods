@@ -106,6 +106,73 @@ methods_route <- function(model) {
   )
 }
 
+# Execute the same role recipe in the native executable from an R SDK controller.
+# The executable owns the fit and receives evaluation features without targets.
+cpp_route <- function(model) {
+  check_library(model, "n4m")
+  runner <- Sys.getenv("N4M_QUALIFICATION_CPP_ROLE_RUNNER")
+  if (!nzchar(runner) || file.access(runner, 1L) != 0L) {
+    stop("Set N4M_QUALIFICATION_CPP_ROLE_RUNNER to the compiled C++ runner.", call. = FALSE)
+  }
+  matrix_input <- function(x) {
+    list(rows = nrow(x), cols = ncol(x), data = as.list(as.vector(t(x))))
+  }
+  matrix_output <- function(x) {
+    matrix(unlist(x$data), nrow = x$rows, ncol = x$cols, byrow = TRUE)
+  }
+  steps <- model$steps
+  run_native <- function(state, x) {
+    if (!identical(dim(x), dim(evaluate$x)) ||
+        !identical(as.vector(x), as.vector(evaluate$x))) {
+      stop("The R SDK changed the held-out input to the native pipeline.", call. = FALSE)
+    }
+    request <- list(
+      id = "selection-pipeline", op = "selection_pipeline",
+      method_id = sub("^n4m:", "", steps[[1L]]$class), params = steps[[1L]]$params,
+      learner = list(method_id = sub("^n4m:", "", steps[[2L]]$class), params = steps[[2L]]$params),
+      features = as.list(features), inputs = state, eval = list(X = matrix_input(x)))
+    response <- system2(runner, stdout = TRUE, input = jsonlite::toJSON(
+      request, auto_unbox = TRUE, digits = I(17L)))
+    if (!is.null(attr(response, "status")) || length(response) != 2L) {
+      stop("The native selection runner did not return a result.", call. = FALSE)
+    }
+    identity <- jsonlite::fromJSON(response[[1L]])$identity
+    result <- jsonlite::fromJSON(response[[2L]])
+    if (!identical(normalizePath(identity$library_path, mustWork = TRUE), mapped) ||
+        !identical(result$id, request$id) || !identical(result$status, "ok")) {
+      detail <- if (is.null(result$message)) "unexpected library or response" else result$message
+      stop("Native selection runner: ", detail, call. = FALSE)
+    }
+    list(outputs = result$outputs, identity = identity)
+  }
+  # Capture the other observe-only roles from this same execution.
+  observed <- NULL
+  controller <- nirs4all::nirs4all_controller(
+    fit = function(x, y) {
+      if (!identical(dim(x), dim(fit$x)) || !identical(as.vector(x), as.vector(fit$x)) ||
+          !identical(as.numeric(y), as.numeric(fit$y))) {
+        stop("The R SDK changed the calibration input to the native pipeline.", call. = FALSE)
+      }
+      list(X = matrix_input(x), Y = matrix_input(matrix(y, ncol = 1L)))
+    },
+    predict = function(state, x) {
+      observed <<- run_native(state, x)
+      as.numeric(matrix_output(observed$outputs$predict))
+    },
+    name = "n4m:cpp_selection_pipeline"
+  )
+  fitted <- nirs4all::nirs4all_fit(nirs4all::nirs4all_pipeline(learner = controller),
+                                   fit$x, fit$y, preprocessing = "legacy")
+  predictions <- nirs4all::nirs4all_predict(fitted, evaluate$x)
+  order <- as.integer(observed$outputs$selected_indices) + 1L
+  list(order = order, selected = sort(order), projected = matrix_output(observed$outputs$transform),
+       predictions = predictions, state_sha256 = NULL,
+       runtime = list(evidence_basis = "native-cpp-pipeline-method", implementation_language = "C++",
+                      build_profile = "dev-release", library_revision = observed$identity$git_revision,
+                      library_version = observed$identity$version,
+                      native_probe_sha256 = digest::digest(file = runner, algo = "sha256")))
+}
+
 # Independent R selection policy (pls or mdatools) and pls::plsr wrapped as
 # one SDK controller.
 reference_route <- function(model) {
@@ -178,6 +245,7 @@ measure <- function(alternative) {
   outcome <- switch(entrypoint,
     nirs4all_fit_role_recipe = methods_route(model),
     nirs4all_controller = reference_route(model),
+    nirs4all_cpp_selection_pipeline = cpp_route(model),
     stop("Unsupported R SDK entrypoint.", call. = FALSE))
   selected <- outcome$selected
   projected <- outcome$projected
@@ -195,7 +263,7 @@ measure <- function(alternative) {
     selection_mask = as.list(mask), selection_order = as.list(outcome$order - 1L))
   if (!is.null(outcome$state_sha256)) selection$selector_state_sha256 <- outcome$state_sha256
   list(id = alternative$id, role = alternative$role, mode = "in-n4a", recipe = recipe,
-       runtime = c(provenance, list(entrypoint = entrypoint)),
+       runtime = c(provenance, list(entrypoint = entrypoint), outcome$runtime),
        outputs = list(selection, list(name = "prediction", sample_ids = as.list(evaluate$ids),
                                       values = as.list(predictions))),
        metrics = list(rmse = sqrt(mean((predictions - evaluate$y)^2))))

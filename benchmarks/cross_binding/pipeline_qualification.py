@@ -19,6 +19,7 @@ MODES = {"in-n4a", "out-n4a"}
 NODE_STRUCTURE = ("id", "kind", "inputs")
 CPP_REFERENCE_OPERATOR = "n4m_cpp.standalone_fit_transform"
 CPP_PREDICTION_OPERATOR = "n4m_cpp.standalone_fit_predict"
+CPP_SELECTION_ENTRYPOINT = "nirs4all_cpp_selection_pipeline"
 CPP_REFERENCE_BASIS = "native-cpp-pipeline-reference"
 
 
@@ -45,6 +46,24 @@ def is_cpp_pipeline_method(recipe, run):
     return (
         _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "transform", CPP_REFERENCE_OPERATOR)
         or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 1, "learner", CPP_PREDICTION_OPERATOR)
+        or is_cpp_selection_pipeline(recipe, run)
+    )
+
+
+def is_cpp_selection_pipeline(recipe, run):
+    pipeline = recipe.get("pipeline", [])
+    runtime = run.get("runtime", {})
+    if len(pipeline) != 2 or recipe.get("language") != "R":
+        return False
+    model = pipeline[1]
+    steps = model.get("steps", [])
+    return (
+        model.get("id") == "model" and model.get("entrypoint") == CPP_SELECTION_ENTRYPOINT
+        and len(steps) == 2 and steps[0].get("class") == f"n4m:{run.get('method')}"
+        and steps[1].get("class") == "n4m:models.pls.pls_regression"
+        and run.get("role") == "methods" and run.get("mode") == "in-n4a"
+        and runtime.get("evidence_basis") == CPP_METHOD_BASIS and runtime.get("implementation_language") == "C++"
+        and runtime.get("build_profile") == "dev-release" and bool(runtime.get("native_probe_sha256"))
     )
 
 

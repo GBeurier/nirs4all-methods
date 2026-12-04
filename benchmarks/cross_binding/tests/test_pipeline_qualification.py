@@ -388,6 +388,43 @@ def test_cpp_pipeline_method_uses_the_unique_case_id():
 
 
 
+def test_cpp_selection_compares_order_and_predictions_even_with_zero_column_delta():
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+        external_comparisons,
+    )
+
+    recipe = {"language": "R", "pipeline": [
+        {"id": "input", "kind": "input", "inputs": []},
+        {"id": "model", "kind": "model", "inputs": ["input"]},
+    ]}
+    run = {"role": "methods", "mode": "in-n4a", "method": "selection.spa", "scenario": "test"}
+    selection = {
+        "name": "selected-spectra", "sample_ids": ["one"], "values": [[2.0, 3.0]],
+        "selected_columns": [0, 1], "selected_feature_names": ["a", "b"],
+        "selection_mask": [1, 1, 0], "selection_order": [0, 1],
+    }
+    prediction = {"name": "prediction", "sample_ids": ["one"], "values": [5.0]}
+    binding = {
+        "recipe": recipe, "run": run, "datasetSha256": "dataset",
+        "dataset": {"evaluate": {"sample_ids": ["one"], "x": [[2.0, 3.0, 4.0]]}},
+        "result": {"outputs": [selection, prediction]},
+    }
+    reference = {
+        **binding, "run": {**run, "role": "reference"},
+        "result": {"outputs": [{**selection, "selection_order": [1, 0]},
+                               {**prediction, "values": [5.01]}]},
+    }
+    case = {"id": "test", "kind": "selection", "predictionTolerance": 1e-8}
+
+    comparisons = external_comparisons(case, binding, binding, reference)
+    external = comparisons["referenceComparison"]
+    assert external["value"] == 0
+    assert external["selectionOrderEqual"] is False
+    assert external["predictionDifference"] == pytest.approx(0.01)
+    assert external["status"] == "fail"
+    assert comparisons["bindingComparison"]["status"] == "pass"
+
+
 def test_cpp_prediction_pipeline_requires_attested_refit_inputs():
     from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
         _verify_cpp,

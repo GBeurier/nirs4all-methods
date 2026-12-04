@@ -284,6 +284,18 @@ DAG-ML through the Octave MEX, and in the Core JavaScript SDK on WASM. See
 [SDK pipeline qualification](../../parity/SCIENTIFIC_QUALIFICATION.md#sdk-pipeline-qualification)
 for the command, scope and comparisons.
 
+To add the portable C++ operand to a matched R selection preview, build
+`n4m_standalone_role_runner` and run
+`python -m benchmarks.cross_binding.run_cpp_pipeline_reference --kind selection`.
+Supply the raw preview, the catalog's `comparison-predict.json` as
+`--composition`, the pinned R SDK checkout as `--r-sdk-source`, and the
+executable as `--r-cpp-runner`. Use the R dependencies and environment
+from the original R cohort. Each C++ observation fits the role pipeline
+through the public C ABI inside an R SDK controller. It must reproduce the
+binding's selected features, order and held-out predictions exactly. The
+scientific comparison uses the existing R reference, and the runner refits
+each sealed C++ archive in a fresh R process.
+
 ## Calibration sample exclusion in the Python SDK
 
 Run `benchmarks.cross_binding.run_filter_qualification` with the same

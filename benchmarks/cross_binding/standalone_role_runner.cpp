@@ -11,12 +11,14 @@
 //
 //   n4m_standalone_role_runner [--identity] < requests.jsonl
 //
-// Request:  {"id", "op": "find"|"fit"|"import"|"procedure"|"normalize_loss",
+// Request:  {"id", "op": "find"|"fit"|"import"|"procedure"|"normalize_loss"|"selection_pipeline",
 //            "method_id", "params": {name: value}, "inputs": {X, Y, labels,
 //            sample_weight, groups, feature_groups, blocks, axis, X_target,
 //            fold_ids}, "eval": {"X", "Y"}, "roles": [...], "n4me_hex",
 //            "values", "baselines"}
 // Matrices are {"rows", "cols", "data": [row-major values]}.
+// The selection pipeline takes the selector as method_id and a learner
+// object with its own method_id and params.
 #include <n4m/component_analysis.h>
 #include <n4m/estimator.h>
 #include <n4m/n4m.h>
@@ -456,6 +458,66 @@ std::string method_json(const Method& method) {
 
 // ---- Operations -----------------------------------------------------------
 
+std::string selection_pipeline(n4m_context_t* ctx, const json::Value& request,
+                               const std::string& method_id, const Method& method) {
+    const auto& learner = *member(request, "learner");
+    const auto learner_id = member(learner, "method_id")->GetString();
+    const auto selector_params = build_params(ctx, method, member(request, "params"));
+    const auto learner_params = build_params(ctx, find_method(learner_id), member(learner, "params"));
+    const char* methods[] = {method_id.c_str(), learner_id};
+    const n4m_params_t* params[] = {selector_params.get(), learner_params.get()};
+    n4m_role_pipeline_t* raw = nullptr;
+    check(n4m_role_pipeline_create(ctx, 2, methods, params, &raw), "n4m_role_pipeline_create", ctx);
+    std::unique_ptr<n4m_role_pipeline_t, decltype(&n4m_role_pipeline_destroy)> pipeline(
+        raw, n4m_role_pipeline_destroy);
+
+    FitData fit;
+    read_fit(*member(request, "inputs"), fit);
+    const auto& features_json = *member(request, "features");
+    std::vector<const char*> features;
+    for (const auto& feature : features_json.GetArray()) features.push_back(feature.GetString());
+    check(n4m_role_pipeline_set_feature_names(ctx, pipeline.get(), features.data(), features.size()),
+          "n4m_role_pipeline_set_feature_names", ctx);
+    check(n4m_role_pipeline_fit(ctx, pipeline.get(), &fit.inputs), "n4m_role_pipeline_fit", ctx);
+
+    n4m_role_pipeline_step_info_v1_t step{};
+    step.struct_size = sizeof(step);
+    check(n4m_role_pipeline_step_info_v1(pipeline.get(), 0, &step), "n4m_role_pipeline_step_info_v1");
+    size_t bytes = 0;
+    check(n4m_role_pipeline_export_state_size(ctx, pipeline.get(), step.state_index, 0, &bytes),
+          "n4m_role_pipeline_export_state_size", ctx);
+    std::vector<unsigned char> state(bytes);
+    check(n4m_role_pipeline_export_state_to_buffer(ctx, pipeline.get(), step.state_index, 0,
+                                                  state.data(), state.size(), &bytes),
+          "n4m_role_pipeline_export_state_to_buffer", ctx);
+    n4m_estimator_t* selector_raw = nullptr;
+    check(n4m_estimator_import_from_buffer(ctx, state.data(), bytes, &selector_raw),
+          "n4m_estimator_import_from_buffer", ctx);
+    Estimator selector(selector_raw, n4m_estimator_destroy);
+    int64_t count = 0;
+    check(n4m_estimator_selected_indices(selector.get(), nullptr, 0, &count),
+          "n4m_estimator_selected_indices(count)");
+    std::vector<int64_t> selected(static_cast<std::size_t>(count));
+    check(n4m_estimator_selected_indices(selector.get(), selected.data(), count, &count),
+          "n4m_estimator_selected_indices");
+
+    auto query = read_matrix(*member(*member(request, "eval"), "X"));
+    const auto query_view = query.view();
+    const auto output = [&](auto width, auto apply, const char* symbol) {
+        int64_t cols = 0;
+        check(width(pipeline.get(), &cols), symbol);
+        Matrix result{query.rows, cols, std::vector<double>(static_cast<std::size_t>(query.rows * cols))};
+        auto view = result.view();
+        check(apply(ctx, pipeline.get(), &query_view, &view), symbol, ctx);
+        return matrix_json(result.data.data(), result.rows, result.cols);
+    };
+    return "\"selected_indices\":" + array(selected.data(), count)
+        + ",\"transform\":" + output(n4m_role_pipeline_transform_cols, n4m_role_pipeline_transform,
+                                       "n4m_role_pipeline_transform")
+        + ",\"predict\":" + output(n4m_role_pipeline_n_outputs, n4m_role_pipeline_predict,
+                                     "n4m_role_pipeline_predict");
+}
+
 std::string handle(n4m_context_t* ctx, const json::Value& request) {
     const std::string op = member(request, "op")->GetString();
     if (op == "normalize_loss") {
@@ -479,7 +541,10 @@ std::string handle(n4m_context_t* ctx, const json::Value& request) {
     const auto started = std::chrono::steady_clock::now();
     std::string outputs;
     std::string symbols;
-    if (op == "procedure") {
+    if (op == "selection_pipeline") {
+        outputs = selection_pipeline(ctx, request, method_id, method);
+        symbols = "\"n4m_role_pipeline_fit\",\"n4m_role_pipeline_transform\",\"n4m_role_pipeline_predict\"";
+    } else if (op == "procedure") {
         auto params = build_params(ctx, method, member(request, "params"));
         FitData fit;
         read_fit(*member(request, "inputs"), fit);
