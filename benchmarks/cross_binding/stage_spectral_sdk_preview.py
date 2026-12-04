@@ -1566,16 +1566,54 @@ def verify_matched_source(source, hosts, replays, sdk, node):
     # A host receipt that names several archives of the case is attached once. A receipt that
     # also names an archive outside this case was run against another recording of it (for
     # example a deterministic WASM archive shared by a later timed rerun) and is not attached.
-    candidates = {(str(path), host["id"]): (path, host) for digest in sorted(digests)
-                  for path, host_method, host in hosts.get(digest, ()) if host_method == method}
-    attached, other = [], []
-    for path, host in candidates.values():
-        (attached if _named_archives(host) <= digests else other).append((path, host))
+    attached, other = matching_hosts(method, digests, hosts)
     replayed = tuple(replay for digest in sorted(digests) for replay in replays.get(digest, ()))
     verified = verify_matched_case(directory, method, case, sdk, node, tuple(attached), replayed)
     return {"directory": directory, "method": method, "hardware": hardware, "verified": verified,
             "hosts": attached, "replays": list(replayed),
             "other_recording_hosts": sorted(f"{path}#{host['id']}" for path, host in other)}
+
+
+def matching_hosts(method, digests, hosts):
+    candidates = {(str(path), host["id"]): (path, host) for digest in sorted(digests)
+                  for path, host_method, host in hosts.get(digest, ()) if host_method == method}
+    attached, other = [], []
+    for path, host in candidates.values():
+        (attached if _named_archives(host) <= digests else other).append((path, host))
+    return attached, other
+
+
+def refresh_matched_hosts(preview, stage, catalog, hosts, sdk, node, executor):
+    """Refresh exact already-staged regression and spectral cases with newly measured hosts."""
+    pending = []
+    for method, entry in catalog.items():
+        directory = preview / method
+        for item in entry["cases"]:
+            if not (relative := item.get("matchedReceipt")):
+                continue
+            old = json.loads((preview / relative).read_bytes())
+            if old.get("type"):
+                continue
+            case = old["case"]
+            digests = {_archive_sha(directory / run["archive"]) for run in case["runs"] if run["mode"] == "in-n4a"}
+            attached, _ = matching_hosts(method, digests, hosts)
+            if not attached:
+                continue
+            fresh_ids = {row["id"] for _, host in attached for row in host["runs"] if row["mode"] == "in-n4a"}
+            attached.extend((directory, host) for host in old["hosts"]
+                            if not any(row["id"] in fresh_ids for row in host["runs"]))
+            pending.append((method, item["id"], directory, case, old, attached))
+
+    def verify(job):
+        method, _, directory, case, old, attached = job
+        verified = verify_matched_case(directory, method, case, sdk, node, tuple(attached), tuple(old["replays"]))
+        return {"directory": directory, "method": method, "hardware": old["hardware"], "verified": verified,
+                "hosts": attached, "replays": old["replays"]}
+
+    replacements = list(executor.map(verify, pending))
+    for method, identifier, *_ in pending:
+        remove_staged_case(stage, catalog, method, identifier)
+    return stage_matched(stage, catalog, replacements, sdk, node)["projected"]
 
 
 def classification_sources(root, stage):
@@ -1730,6 +1768,7 @@ def main():
                         help="Matched-route root measured one worker at a time; supersedes the same recorded cases")
     parser.add_argument("--matched-hosts", action="append", type=Path, default=[],
                         help="Sealed host receipts and WASM replays of the matched SDK archives")
+    parser.add_argument("--refresh-hosts", action="store_true", help="Attach matched hosts to cases already in --preview")
     parser.add_argument("--matched-folds", action="append", type=Path, default=[],
                         help="Matched splitter cohort root (fold membership across SDK hosts)")
     parser.add_argument("--matched-generated", action="append", type=Path, default=[],
@@ -1756,6 +1795,8 @@ def main():
         typed += [("generated", root) for root in args.matched_generated]
         typed += [("selection", root) for root in args.matched_selection]
         sources, hosts, replays = matched_sources(args.matched_recorded, args.matched_timed, args.matched_hosts, typed)
+        refreshed = (refresh_matched_hosts(args.preview, stage, catalog, hosts, args.core_sdk, args.node, executor)
+                     if args.refresh_hosts else None)
         for root in args.matched_classification:
             extra, controls, replayed = classification_sources(root, stage)
             sources += extra
@@ -1766,6 +1807,8 @@ def main():
         verified = list(executor.map(
             lambda source: verify_matched_source(source, hosts, replays, args.core_sdk, args.node), sources))
         report = stage_matched(stage, catalog, verified, args.core_sdk, args.node)
+        if refreshed is not None:
+            report["refreshed_cases"] = refreshed
         verify_preview_results(stage, catalog, args.core_sdk, args.node, executor)
         for source in args.predictions:
             stage_predictions(source, stage, catalog, args.core_sdk, args.node)

@@ -458,6 +458,13 @@ differences and the exact causes of exclusions, including unsupported fit
 inputs, sample-influence policies and non-finite spectra. Staging attaches
 the R archives to their Python SDK cases by archive digest.
 
+```sh
+python -m benchmarks.cross_binding.stage_spectral_sdk_preview \
+  --preview "$PIPELINE_PREVIEW" --out "$UPDATED_PREVIEW" \
+  --core-sdk "$CORE_ENTRY" --node "$NODE" \
+  --matched-hosts "$evidence/r-matched-predictions" --refresh-hosts
+```
+
 ### Matched classifiers across Python SDK builds, Core WASM and Rust
 
 This cohort reuses the eight archived Python SDK classification cases: PLS-LDA,
