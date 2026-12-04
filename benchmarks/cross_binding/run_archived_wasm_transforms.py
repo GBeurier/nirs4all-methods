@@ -166,7 +166,11 @@ def plan(
             "operators": [step.get("operator") for step in steps],
             "dataset_partitions": sorted(source["dataset"]),
         }
-    if not paired and "column_aligned" not in entry["capabilities"]:
+    aom_bank = (method == "aom_pop.aom_preprocessing"
+                and {key: params.get(key) for key in ("op_kinds", "param_offsets", "op_params")}
+                == {"op_kinds": [0, 15], "param_offsets": [0, 0, 1], "op_params": [1]}
+                and params.get("gating_mode") in {"hard", "soft"})
+    if not (paired or aom_bank or "column_aligned" in entry["capabilities"]):
         return "owner_not_column_aligned", {"recipe": recipe}
     return None, {"recipe": recipe}
 

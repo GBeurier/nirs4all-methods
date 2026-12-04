@@ -112,6 +112,16 @@ export async function sdkPredictions(N4mRolePipeline, methods, recipe, dataset) 
   }
 }
 
+function preservesAomAxis(step, fit, evaluate) {
+  const { op_kinds, param_offsets, op_params, gating_mode } = step.params ?? {};
+  // Identity and the zero-padded centered first difference share each input position.
+  return step.class === "n4m:aom_pop.aom_preprocessing"
+    && JSON.stringify(op_kinds) === "[0,15]" && JSON.stringify(param_offsets) === "[0,0,1]"
+    && JSON.stringify(op_params) === "[1]" && ["hard", "soft"].includes(gating_mode)
+    && fit.axis_unit === evaluate.axis_unit && fit.axis.length === evaluate.axis.length
+    && fit.axis.length === fit.x[0].length
+    && fit.axis.every((value, col) => Number.isFinite(value) && value === evaluate.axis[col]);
+}
 
 export async function sdkSpectra(N4mRolePipeline, methods, recipe, dataset) {
   const { pipeline, evaluation } = await fittedEvaluation(N4mRolePipeline, methods, recipe, dataset);
@@ -119,8 +129,10 @@ export async function sdkSpectra(N4mRolePipeline, methods, recipe, dataset) {
     const { X, rows, cols, featureNames } = evaluation;
     const steps = pipeline.pipeline.stepsInfo();
     const prefix = steps.slice(0, -1);
-    const paired = recipe.inputProfile === PAIRED_SPECTRA_PROFILE && prefix.length === 1;
-    if (!prefix.length || prefix.some(step => step.role !== "transformer" || (!paired && !step.columnAligned))) {
+    const qualifiedAxis = prefix.length === 1 && (recipe.inputProfile === PAIRED_SPECTRA_PROFILE
+      || (recipe.inputProfile === ARCHIVED_SPECTRA_PROFILE
+        && preservesAomAxis(recipe.pipeline[0], dataset.fit, dataset.evaluate)));
+    if (!prefix.length || prefix.some(step => step.role !== "transformer" || (!qualifiedAxis && !step.columnAligned))) {
       throw new Error("The same-axis profile requires a column-aligned preprocessing prefix.");
     }
     const output = pipeline.pipeline.transform({ data: Float64Array.from(X.flat()), rows, cols }, featureNames);

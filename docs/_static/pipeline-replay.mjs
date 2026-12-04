@@ -423,7 +423,7 @@ async function startSpectra(entry) {
           replay.disabled = true;
           feedback.textContent = "Executing the archived transform…";
           try {
-            const [methods, { sdkSpectra }, replayBinding] = await Promise.all([
+            const [methods, { ARCHIVED_SPECTRA_PROFILE, sdkSpectra }, replayBinding] = await Promise.all([
               import(new URL("runtime/methods/index.js", root)),
               import(new URL("sdk_pipeline_prediction.mjs", root)),
               replayPath === current.native ? binding :
@@ -436,9 +436,15 @@ async function startSpectra(entry) {
             const values = await sdkSpectra(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset);
             const evaluation = replayBinding.dataset.evaluate;
             const saved = evidence.compareSpectra(evaluation, values, replayBinding, 0);
-            const independent = evidence.compareSpectra(evaluation, values, reference, current.tolerance, relative);
+            const compareAtStoragePrecision = current.cppReference && current.spectralHostReceipt
+              && current.wasmReplay === replayPath && replayBinding.recipe.inputProfile === ARCHIVED_SPECTRA_PROFILE
+              && replayBinding.run.runtime.engine === "core-wasm-sdk"
+              && replayBinding.run.runtime.source_archive_sha256 === current.cppReference.sourceArchiveSha256;
+            const referenceValues = compareAtStoragePrecision ? values.map(row => row.map(Math.fround)) : values;
+            const independent = evidence.compareSpectra(evaluation, referenceValues, reference, current.tolerance, relative);
             if (request === loadRequest) {
-              feedback.textContent = `Replayed ${ids.length} held-out spectra · maximum |Δ| ${saved.maxAbsoluteDifference.toExponential(1)} vs saved WASM run · ${independent.maxAbsoluteDifference.toExponential(1)} vs reference. ${saved.passed && independent.passed ? "Both comparisons pass." : "A comparison is outside tolerance."}`;
+              const precision = compareAtStoragePrecision ? " at archived binary32 precision" : "";
+              feedback.textContent = `Replayed ${ids.length} held-out spectra · maximum |Δ| ${saved.maxAbsoluteDifference.toExponential(1)} vs saved WASM run · ${independent.maxAbsoluteDifference.toExponential(1)} vs reference${precision}. ${saved.passed && independent.passed ? "Both comparisons pass." : "A comparison is outside tolerance."}`;
             }
           } catch (error) {
             if (request === loadRequest) feedback.textContent = `Replay failed. ${error.message}`;

@@ -131,6 +131,18 @@ def test_paired_transfer_keeps_its_named_calibration_input():
     assert detail["recipe"]["pipeline"][0]["class"] == "n4m:models.transfer.ds"
 
 
+def test_archived_aom_axis_profile_covers_the_witness_operator_bank():
+    method = "aom_pop.aom_preprocessing"
+    operator = "n4m.roles.AOMPreprocessing"
+    params = {"op_kinds": [0, 15], "param_offsets": [0, 0, 1], "op_params": [1], "gating_mode": "hard"}
+    manifest = {method: {"params": [{"name": name} for name in params], "inputs": NONE,
+                         "capabilities": ["transform"]}}
+
+    assert plan(method, source(operator, params), manifest, {operator: method})[0] is None
+    other_bank = {**params, "op_kinds": [0, 7]}
+    assert plan(method, source(operator, other_bank), manifest, {operator: method})[0] == "owner_not_column_aligned"
+
+
 def test_missing_column_alignment_keeps_the_recipe_for_the_observed_refusal():
     roles = {
         **ROLES,

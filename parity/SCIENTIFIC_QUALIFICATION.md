@@ -779,6 +779,11 @@ and target axis and fingerprints the reordered target matrix. Use a Core
 WASM SDK with named fit-input forwarding. The receipt includes the Core role
 module digest.
 
+The AOM hard and soft gating witness uses identity and the zero-padded
+centered first difference. Both operators keep the input column positions.
+This replay checks the axes of both partitions and qualifies that specific
+operator bank on the original wavelength coordinates.
+
 Rounded to binary32, the held-out WASM spectra must equal the archived spectra
 exactly, with the same ordered sample IDs, axis and unit. Core seals each
 WASM run in a results-only archive with the source dataset bytes. Its
