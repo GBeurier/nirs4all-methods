@@ -18,6 +18,7 @@ from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, encode_a
 from benchmarks.cross_binding.run_sdk_prediction_variants import compare
 
 REGRESSION_API = "nirs4all::N4mRolePipeline::fit_recipe/predict"
+LINKED_REGRESSION_API = "nirs4all::methods_linked::N4mRolePipeline::fit_recipe/predict"
 CLASSIFICATION_API = (
     "nirs4all::N4mRolePipeline::fit_recipe/predict"
     "+pipeline().decision_function/predict_proba"
@@ -48,11 +49,21 @@ def main():
     build = recorded["build_profile"]
     expected_role = "binding" if build == "dev-release" else "variant"
     classification = source["recipe"].get("profile") == CLASSIFICATION_PROFILE
+    entrypoint = CLASSIFICATION_API if classification else REGRESSION_API
+    if identity["execution_api"] == LINKED_REGRESSION_API and not classification:
+        library = str(args.native_library.resolve(strict=True))
+        if (identity.get("methods_binding") != "linked" or identity.get("linked_library") != library
+                or identity.get("libn4m_mapped_before_first_call") != [library]
+                or identity.get("libn4m_mapped_after_run") != [library]):
+            raise ValueError("Linked Rust must use exactly the requested Methods library from process start")
+        identity["methods_binding_linkage"] = "linked"
+        identity["build_profile"] = build
+        rust["id"] = f"rust-core-linked-{build}"
+        entrypoint = LINKED_REGRESSION_API
     # The Rust host admits a regressor or classifier from the native manifest
     # of the library it loaded and fits the owner method of the source archive.
     if (
-        identity["execution_api"]
-        != (CLASSIFICATION_API if classification else REGRESSION_API)
+        identity["execution_api"] != entrypoint
         or [step["operator"] for step in rust["recipe"]["pipeline"]]
         != [f"n4m:{method}"]
         or source["run"]["mode"] != "in-n4a"
