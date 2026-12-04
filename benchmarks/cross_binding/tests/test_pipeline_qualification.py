@@ -1,6 +1,8 @@
 """Check recipe identity and the state-free SDK archive inventory."""
 
 import json
+from copy import deepcopy
+from pathlib import Path
 
 import pytest
 
@@ -10,7 +12,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
     recipe_alternatives,
     verify_case,
 )
-from benchmarks.cross_binding.stage_spectral_sdk_preview import verify_prediction_pair
+from benchmarks.cross_binding.stage_spectral_sdk_preview import (
+    verify_prediction_pair,
+    verify_prediction_variants,
+)
 
 
 def recipe():
@@ -60,6 +65,60 @@ def test_diagnostic_fields_reject_lossy_discrete_values():
     output["fields"]["labels"]["values"] = [2**63]
     with pytest.raises(ValueError, match="exact JSON integers"):
         diagnostic_fields(output)
+
+
+def test_staged_variant_verdict_and_link_are_replayed_from_core_results(tmp_path, monkeypatch):
+    directory = Path("model/case")
+    (tmp_path / directory).mkdir(parents=True)
+    path = directory / "python-blas-omp.n4a"
+    (tmp_path / path).touch()
+    runtime = {
+        "build_profile": "dev-release",
+        "build_capabilities": {"schema_version": 1, "blas": False, "openmp": False, "cuda": False},
+        "library_revision": "a" * 40,
+        "native_library_sha256": "b" * 64,
+        "qualification_source_sha256": "c" * 64,
+        "input_archive_sha256": "d" * 64,
+        "methods_version": "1.6.0",
+        "abi_version": [2, 25, 0],
+        "sdk_version": "2.0.0",
+        "variant_tolerance": 1e-8,
+    }
+    portable = {
+        "run": {"method": "model", "role": "binding", "scenario": "case", "runtime": runtime},
+        "recipe": {},
+        "datasetSha256": "e" * 64,
+        "result": {"outputs": [{"name": "prediction", "sample_ids": ["one"], "values": [2.0]}]},
+    }
+    candidate = deepcopy(portable)
+    candidate["run"]["runtime"].update(
+        build_profile="blas-omp",
+        build_capabilities={"schema_version": 1, "blas": True, "openmp": True, "cuda": False},
+        native_library_sha256="f" * 64,
+        auditor_sha256="1" * 64,
+        backend_dispatch=[{"kind": "cblas", "symbol": "cblas_dgemm", "provider_sha256": "2" * 64}],
+    )
+    monkeypatch.setattr("benchmarks.cross_binding.stage_spectral_sdk_preview.read_archive", lambda *_: candidate)
+    label = "BLAS + OpenMP build · BLAS observed · cblas_dgemm"
+    case = {"variantArchives": [{"label": f"{label} SDK archive", "path": path.as_posix()}]}
+    row = {
+        "name": label, "version": "aaaaaaaa", "implementationType": "build", "language": "Python",
+        "status": "measured", "nativeCheck": "pass",
+        "nativeDelta": {"metric": "Relative RMSE vs portable", "value": 0.0, "tolerance": 1e-8},
+        "note": "Runtime dispatch observed from libn4m during the SDK recipe.",
+    }
+    scenario = {"variants": [row]}
+    verify_prediction_variants(tmp_path, directory, portable, case, scenario, tmp_path, "node")
+    row["nativeDelta"]["value"] = 42.0
+    with pytest.raises(ValueError, match="disagree with the recorded runs"):
+        verify_prediction_variants(tmp_path, directory, portable, case, scenario, tmp_path, "node")
+    row["nativeDelta"]["value"] = 0.0
+    case["variantArchives"][0]["path"] = "missing.n4a"
+    with pytest.raises(ValueError, match="disagree with the recorded runs"):
+        verify_prediction_variants(tmp_path, directory, portable, case, scenario, tmp_path, "node")
+    candidate["run"]["runtime"]["build_capabilities"]["openmp"] = False
+    with pytest.raises(ValueError, match="does not match the requested build"):
+        verify_prediction_variants(tmp_path, directory, portable, case, scenario, tmp_path, "node")
 
 
 def test_alternative_changes_only_the_tested_node():

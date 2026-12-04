@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -21,6 +22,15 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archive,
     validate_mixed_calibration,
     write_json,
+)
+from benchmarks.cross_binding.run_sdk_prediction_variants import (
+    BUILDS,
+    PORTABLE,
+    require_build,
+    variant_display,
+)
+from benchmarks.cross_binding.run_sdk_prediction_variants import (
+    compare as compare_build_outputs,
 )
 from benchmarks.cross_binding.validation_limits import SDK_LIMITS
 from benchmarks.parity_timing._comparator import align_outputs, reference_parity, rmse
@@ -497,7 +507,64 @@ def verify_prediction_pair(source, method, case, scenario, sdk, node):
     delta["metric"] = metric
     for role, record in (("native", native), ("reference", reference)):
         scenario[role].update(prediction_operand(record, role))
+    verify_prediction_variants(source, paths[0].parent, native, case, scenario, sdk, node)
     return paths[0].parent, archive_scenario
+
+
+def verify_prediction_variants(source, directory, portable, case, scenario, sdk, node):
+    runtime = portable["run"]["runtime"]
+    tolerance = runtime.get("variant_tolerance")
+    if tolerance is None and not (case.get("variantArchives") or scenario.get("variants")):
+        return
+    require_build(runtime, PORTABLE)
+    if runtime["build_profile"] != PORTABLE or not math.isfinite(tolerance) or tolerance < 0:
+        raise ValueError(f"{directory}: invalid portable build or variant tolerance")
+    fields = ("library_revision", "qualification_source_sha256", "input_archive_sha256",
+              "methods_version", "abi_version", "sdk_version", "variant_tolerance")
+    rows, links = [], []
+    starting_run = portable["run"]
+    (baseline,) = portable["result"]["outputs"]
+    fingerprints = {runtime["native_library_sha256"]}
+    for build in BUILDS:
+        if build == PORTABLE:
+            continue
+        path = directory / f"python-{build}.n4a"
+        if not (source / path).is_file():
+            continue
+        candidate = read_archive(source / path, sdk, node)
+        run = candidate["run"]
+        build_runtime = run["runtime"]
+        require_build(build_runtime, build)
+        fingerprint = build_runtime["native_library_sha256"]
+        if (
+            any(run[key] != starting_run[key] for key in ("method", "role", "scenario"))
+            or candidate["recipe"] != portable["recipe"]
+            or candidate["datasetSha256"] != portable["datasetSha256"]
+            or any(build_runtime[key] != runtime[key] for key in fields)
+            or build_runtime["build_profile"] != build
+            or fingerprint in fingerprints or not re.fullmatch(r"[a-f0-9]{64}", fingerprint)
+        ):
+            raise ValueError(f"{path}: build archive differs in its input, recipe or runtime")
+        fingerprints.add(fingerprint)
+        calls = build_runtime["backend_dispatch"]
+        if calls and (
+            not re.fullmatch(r"[a-f0-9]{64}", build_runtime["auditor_sha256"])
+            or any(not re.fullmatch(r"[a-f0-9]{64}", call["provider_sha256"]) for call in calls)
+        ):
+            raise ValueError(f"{path}: dispatch receipt lacks a provider or witness fingerprint")
+        (output,) = candidate["result"]["outputs"]
+        if {key: value for key, value in output.items() if key != "values"} != {
+            key: value for key, value in baseline.items() if key != "values"
+        }:
+            raise ValueError(f"{path}: variant output identities differ")
+        align_outputs(output["values"], baseline["values"])
+        check = compare_build_outputs(candidate["result"], portable["result"], tolerance, build, PORTABLE)
+        row = variant_display(build_runtime, check)
+        if row:
+            rows.append(row)
+            links.append({"label": f"{row['name']} SDK archive", "path": path.as_posix()})
+    if rows != scenario.get("variants", []) or links != case.get("variantArchives", []):
+        raise ValueError(f"{directory}: variant rows or archive links disagree with the recorded runs")
 
 
 CLASSIFICATION_NAMES = {

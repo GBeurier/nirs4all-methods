@@ -12,6 +12,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -34,6 +35,13 @@ BUILDS = {
     "blas-omp": ("BLAS + OpenMP", 2, {"cblas", "lapacke", "openmp-team"}),
     "cuda-on": ("CUDA", 1, {"cublas"}),
 }
+CAPABILITIES = {
+    PORTABLE: (False, False, False),
+    "blas-on": (True, False, False),
+    "omp-on": (False, True, False),
+    "blas-omp": (True, True, False),
+    "cuda-on": (False, False, True),
+}
 WITNESS = re.compile(r"^N4M_SDK_BACKEND (\S+) (\S+) (.+)$", re.MULTILINE)
 
 
@@ -42,6 +50,7 @@ def sha(path: Path) -> str:
 
 
 def worker(job: Path) -> None:
+    from n4m import build_capabilities
     from n4m._ffi import library_path
 
     from benchmarks.cross_binding.run_prediction_qualification import (
@@ -57,11 +66,19 @@ def worker(job: Path) -> None:
     os.environ.pop("LD_PRELOAD", None)
     native, sdk = runtime_versions(Path(library_path()).resolve())
     native["qualification_source_sha256"] = sha(Path(__file__))
+    native["build_capabilities"] = asdict(build_capabilities())
     runtime = {**native, **sdk, "scikit_learn": version("scikit-learn")}
-    symbol = plan["recipe"]["pipeline"][-1]["operator"]
+    learner = plan["recipe"]["pipeline"][-1]
+    symbol = learner["operator"]
     if symbol in R_LATENT_PACKAGES:
         runtime["r_latent_reference"] = r_latent_runtime({R_LATENT_PACKAGES[symbol]})
-    value = sdk_predictions(plan["case"], plan["inputs"], plan["recipe"])
+    if "qualification_route" in learner:
+        from benchmarks.cross_binding.run_aom_sdk_qualification import run_recipe
+
+        value = run_recipe(plan["case"], plan["inputs"], plan["recipe"])
+        runtime["evidence_basis"] = learner["qualification_route"]
+    else:
+        value = sdk_predictions(plan["case"], plan["inputs"], plan["recipe"])
     runtime["engine_receipt"] = value.pop("engine_receipt")
     # Tracing is an eligibility check, not a timing measurement.
     value.pop("elapsed_ms")
@@ -121,6 +138,7 @@ def run_build(
         return json.loads(child.stdout), child.stderr
 
     result, _ = execute(env, "run")
+    require_build(result["runtime"], build)
     dispatched = []
     if build != PORTABLE and auditor is not None:
         witness = auditor / f"{build}.so"
@@ -137,6 +155,9 @@ def run_build(
         trace, trace_stderr = execute(
             {**env, **provider_environment, "LD_PRELOAD": str(witness)}, "witness"
         )
+        require_build(trace["runtime"], build)
+        if trace["runtime"]["native_library_sha256"] != result["runtime"]["native_library_sha256"]:
+            raise ValueError(f"{build}: witness loaded different Methods library bytes")
         agreement = compare(trace, result, 1e-8, "witness", "unmodified")
         if agreement["status"] != "pass":
             raise ValueError(
@@ -164,6 +185,14 @@ def run_build(
         backend_dispatch=dispatched,
     )
     return result
+
+
+def require_build(runtime: dict, build: str) -> None:
+    """Verify the compile stamp from the libn4m loaded by the SDK worker."""
+    stamp = runtime.get("build_capabilities", {})
+    expected = dict(zip(("blas", "openmp", "cuda"), CAPABILITIES[build], strict=True))
+    if stamp.get("schema_version") != 1 or any(stamp.get(key) is not value for key, value in expected.items()):
+        raise ValueError(f"{build}: the loaded libn4m does not match the requested build")
 
 
 def compare(
@@ -261,6 +290,7 @@ def measure(case: tuple, args, builds: dict[str, Path], logs: Path) -> tuple[str
                 f"{selection_name(method, scenario)}/{build}: mismatched owner library"
             )
         run["runtime"]["input_archive_sha256"] = candidate["sha256"]
+        run["runtime"]["variant_tolerance"] = args.variant_tolerance
         run.update(
             id=f"python-{suffix}",
             role=role,
@@ -288,6 +318,39 @@ def measure(case: tuple, args, builds: dict[str, Path], logs: Path) -> tuple[str
 
 def selection_name(method: str, scenario: str) -> str:
     return f"{method}/{scenario}"
+
+
+def variant_display(runtime: dict, check: dict) -> dict | None:
+    """Describe the observed numerical path and the result against portable."""
+    build = runtime["build_profile"]
+    label, _, eligible = BUILDS[build]
+    calls = [call for call in runtime["backend_dispatch"] if call["kind"] in eligible]
+    if not calls and check["status"] == "pass":
+        return None
+    observed_blas = any(call["kind"] in {"cblas", "lapacke"} for call in calls)
+    observed_openmp = any(call["kind"] == "openmp-team" for call in calls)
+    if calls and build == "blas-omp" and not (observed_blas and observed_openmp):
+        observed = "BLAS" if observed_blas else "OpenMP"
+        label = f"{label} build · {observed} observed"
+    symbols = ", ".join(sorted({call["symbol"] for call in calls}))
+    return {
+        "name": f"{label} · {symbols}" if calls else f"{label} build · dispatch unconfirmed",
+        "version": runtime["library_revision"][:8],
+        "implementationType": "build",
+        "language": "Python",
+        "status": "measured",
+        "nativeCheck": check["status"],
+        "nativeDelta": {
+            "metric": "Relative RMSE vs portable",
+            "value": check["value"],
+            "tolerance": check["tolerance"],
+        },
+        "note": (
+            "The OpenMP witness observed multiple workers inside a native parallel region."
+            if observed_openmp else "Runtime dispatch observed from libn4m during the SDK recipe."
+            if calls else "The build differs from portable. The witness observed no target dispatch."
+        ),
+    }
 
 
 def project(cases_by_method: dict) -> dict:
@@ -329,38 +392,13 @@ def project(cases_by_method: dict) -> dict:
             for run, check in zip(
                 case["runs"][2:], case["comparisons"][1:], strict=True
             ):
-                build = run["runtime"]["build_profile"]
-                label, _, eligible = BUILDS[build]
-                calls = [
-                    call
-                    for call in run["runtime"]["backend_dispatch"]
-                    if call["kind"] in eligible
-                ]
-                if not calls:
+                display = variant_display(run["runtime"], check)
+                if display is None:
                     continue
-                call_note = ", ".join(sorted({call["symbol"] for call in calls}))
-                label += " · " + call_note
-                view["variants"].append(
-                    {
-                        "name": label,
-                        "version": run["runtime"]["library_revision"][:8],
-                        "implementationType": "build",
-                        "language": "Python",
-                        "status": "measured",
-                        "nativeCheck": check["status"],
-                        "nativeDelta": {
-                            "metric": "Relative RMSE vs portable",
-                            "value": check["value"],
-                            "tolerance": check["tolerance"],
-                        },
-                        "note": "The OpenMP witness observed multiple workers inside a native parallel region."
-                        if "GOMP_parallel" in call_note
-                        else "Runtime dispatch observed from libn4m during the SDK recipe.",
-                    }
-                )
+                view["variants"].append(display)
                 linked["variantArchives"].append(
                     {
-                        "label": f"{label} SDK archive",
+                        "label": f"{display['name']} SDK archive",
                         "path": f"{method}/{case['id']}/{run['id']}.n4a",
                     }
                 )
