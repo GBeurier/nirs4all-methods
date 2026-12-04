@@ -72,6 +72,7 @@ async function start(entry) {
     const props = { scenarios, selected, status, busy, canRun, result, sourceName: local?.name,
       archives: [[bindingLabel, scenario.native], ["Reference archive", scenario.reference],
         ...(scenario.variantArchives ?? []).map(({ label, path }) => [label, path]),
+        ...(scenario.libraryArchives ?? []).map(({ label, path }) => [label, path]),
       ].map(([label, path]) => ({ label, href: new URL(path, root).href })),
       onSelect: load, onRun: run, onDataset: setDataset, onDownloadDataset: downloadDataset };
     if (ui) ui.update(props);

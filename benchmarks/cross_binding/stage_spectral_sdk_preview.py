@@ -561,6 +561,13 @@ def verify_prediction_pair(source, method, case, scenario, sdk, node):
     delta["metric"] = metric
     for role, record in (("native", native), ("reference", reference)):
         scenario[role].update(prediction_operand(record, role))
+    from benchmarks.cross_binding.prediction_library_evidence import (
+        prediction_libraries,
+    )
+
+    libraries, links = prediction_libraries(source, method, paths[0].parent, reference, sdk, node)
+    if libraries != scenario.get("libraries", []) or links != case.get("libraryArchives", []):
+        raise ValueError(f"{label}: third-party prediction rows differ from their archives")
     verify_prediction_variants(source, paths[0].parent, native, case, scenario, sdk, node)
     return paths[0].parent, archive_scenario
 
@@ -811,7 +818,9 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         for method, entry in catalog.items():
             indexed = {scenario["id"]: scenario for scenario in entry["scenarios"]}
             diagnostics = {}
-            if any(case.get("kind") == "diagnostics" or case.get("libraryArchives") for case in entry["cases"]):
+            if any(case.get("kind") == "diagnostics" or (
+                case.get("kind") not in {None, "prediction"} and case.get("libraryArchives")
+            ) for case in entry["cases"]):
                 receipt = json.loads((stage / method / "comparison-index.json").read_bytes())
                 diagnostics = {case["id"]: case for case in receipt["cases"]}
             for case in entry["cases"]:
@@ -820,6 +829,9 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
 
     def verify(claim):
         method, case, scenario, diagnostic = claim
+        if case.get("kind") in {None, "prediction"}:
+            verify_prediction_pair(stage, method, case, scenario, sdk, node)
+            return
         if case.get("libraryArchives"):
             verified, verified_case = spectral_pair(stage / method, method, diagnostic, sdk, node)
             expected = verified["libraries"]

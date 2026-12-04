@@ -41,6 +41,14 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archive,
     recipe_alternatives,
 )
+from benchmarks.cross_binding.prediction_library_evidence import (
+    PROFILES as PREDICTION_LIBRARIES,
+)
+from benchmarks.cross_binding.prediction_library_evidence import (
+    compare_library,
+    library_implementation,
+    prediction_libraries,
+)
 from benchmarks.cross_binding.qualification_scenarios import (
     SCENARIOS,
     Scenario,
@@ -64,6 +72,7 @@ from benchmarks.parity_timing.registry import (
     MbPlsMultiblockRReference,
     NPlsNumPyReference,
     O2PlsNumPyReference,
+    PcrRReference,
     PlsRReference,
     RidgePlsSklearnReference,
     RosaNumPyReference,
@@ -319,6 +328,9 @@ ADDITIONAL_MODELS.update(
 )
 
 R_LATENT_PACKAGES = {
+    "r_reference.PairedPLS": "pls",
+    "r_reference.PairedPCR": "pls",
+    "r_reference.CovarianceMBPLS": "multiblock",
     "r_reference.CPPLS": "pls",
     "r_reference.SparseSIMPLS": "spls",
     "r_reference.OPLS": "ropls",
@@ -492,6 +504,24 @@ SDK_SCENARIOS = (
     ),
 )
 
+THIRD_PARTY_WITNESSES = {
+    f"{case.id.removesuffix('-v1')}-libraries-v1": case
+    for case in SDK_SCENARIOS
+    if case.id
+    in {
+        "pls-normal-tall-v1",
+        "pls-normal-wide-v1",
+        "pcr-heavy-tall-v1",
+        "pcr-collinear-wide-v1",
+        "mb_pls_equal-tall-normal-seed7001-components1-v1",
+        "mb_pls_equal-wide-student_t-seed7007-components2-v1",
+    }
+}
+SDK_SCENARIOS += tuple(
+    replace(case, id=label, profiles=("third-party",))
+    for label, case in THIRD_PARTY_WITNESSES.items()
+)
+
 
 def prediction_recipes(
     method: str, components: int, features: int, distribution: str | None = None
@@ -633,6 +663,9 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 "numpy_reference.ContinuumRegression": ContinuumPyReference,
                 "kernlab_pls_reference.KernelPLS": _KernelPlsKernlabReference,
                 "r_reference.CPPLS": _CpplsRReference,
+                "r_reference.PairedPLS": PlsRReference,
+                "r_reference.PairedPCR": PcrRReference,
+                "r_reference.CovarianceMBPLS": MbPlsMultiblockRReference,
                 "r_reference.SparseSIMPLS": SparseSimplsRReference,
                 "r_reference.OPLS": _OplsRoplsReference,
                 "r_reference.BaggingPLS": MatchedEnsemblePlsRReference,
@@ -1058,6 +1091,23 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
             route["recipe"]["pipeline"][-1]["params"].update(
                 KERNEL_WITNESSES[scenario.id][1]
             )
+    method = METHOD_IDS[scenario.method]
+    if scenario.id in THIRD_PARTY_WITNESSES:
+        recipes.extend(
+            recipe_alternatives(
+                reference["recipe"],
+                "learner",
+                [
+                    {
+                        "id": "python-third-party",
+                        "role": "third_party",
+                        "implementation": library_implementation(
+                            method, reference["recipe"]
+                        ),
+                    }
+                ],
+            )
+        )
     for route in recipes:
         result = sdk_predictions(scenario.id, inputs, route["recipe"])
         receipt = result.pop("engine_receipt")
@@ -1075,7 +1125,7 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
                 },
             }
         )
-    reference, binding = (np.asarray(run["outputs"][0]["values"]) for run in runs)
+    reference, binding = (np.asarray(run["outputs"][0]["values"]) for run in runs[:2])
     comparison = reference_parity(binding, reference, REFERENCE_TOLERANCE)
     return {
         "id": scenario.id,
@@ -1091,6 +1141,13 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
                 "status": "pass" if comparison.ok else "fail",
                 "max_absolute_difference": float(np.max(np.abs(binding - reference))),
             }
+        ]
+        + [
+            {"left": library["id"], "right": runs[0]["id"], "status": status, **delta}
+            for library in runs[2:]
+            for delta, status in (
+                compare_library(method, library["outputs"][0], runs[0]["outputs"][0]),
+            )
         ],
     }
 
@@ -1106,6 +1163,16 @@ def replay_archive(archive: Path, core_sdk: Path, node: str) -> dict:
         raise ValueError(
             f"{archive.name}: the R reference runtime differs from the original run"
         )
+    if run["role"] == "third_party":
+        _, package, *_ = PREDICTION_LIBRARIES[run["method"]]
+        versions = r_latent_runtime({package})
+        if any(
+            run["runtime"]["r_latent_reference"][key] != value
+            for key, value in versions.items()
+        ):
+            raise ValueError(
+                f"{archive.name}: third-party runtime differs from the original run"
+            )
     fresh = sdk_predictions(run["scenario"], evidence["dataset"], evidence["recipe"])[
         "outputs"
     ][0]
@@ -1188,8 +1255,8 @@ def preview_index(by_method: dict, runtime: dict) -> dict:
     for method, runs in by_method.items():
         scenarios, archives = [], []
         for case in runs:
-            (comparison,) = case["comparisons"]
-            reference, binding = case["runs"]
+            comparison = case["comparisons"][0]
+            reference, binding = case["runs"][:2]
             label = case["id"]
             reference_symbol = reference["recipe"]["pipeline"][-1]["operator"]
             archive_dir = f"{method}/{label}"
@@ -1305,7 +1372,22 @@ def main() -> int:
         action="store_true",
         help="Measure explicit PLS solvers and linear and sigmoid KernelPLS",
     )
+    parser.add_argument(
+        "--third-party",
+        action="store_true",
+        help="Measure the independent R libraries in paired SDK recipes",
+    )
     args = parser.parse_args()
+    if args.third_party and (
+        args.additional_models
+        or args.r_latent
+        or args.kernel_continuum
+        or args.extended_models
+        or args.explicit_solvers
+        or args.scenario
+        or args.replay
+    ):
+        parser.error("--third-party selects its own fresh campaign")
     if args.explicit_solvers and (
         args.additional_models
         or args.r_latent
@@ -1388,7 +1470,9 @@ def main() -> int:
     by_method = defaultdict(list)
     observations = []
     active_profile = (
-        "explicit-solvers"
+        "third-party"
+        if args.third_party
+        else "explicit-solvers"
         if args.explicit_solvers
         else "kernel-continuum"
         if args.kernel_continuum
@@ -1433,12 +1517,17 @@ def main() -> int:
             else case.id in args.scenario
         )
     }
-    if r_methods:
+    if r_methods or args.third_party:
         runtime["r_latent_reference"] = r_latent_runtime(
             {
                 R_LATENT_PACKAGES[MATCHED_MODELS[method]["reference"]]
                 for method in r_methods
             }
+            | (
+                {spec[1] for spec in PREDICTION_LIBRARIES.values()}
+                if args.third_party
+                else set()
+            )
         )
     for scenario in SDK_SCENARIOS:
         if (args.scenario and scenario.id not in args.scenario) or (
@@ -1473,9 +1562,22 @@ def main() -> int:
             args.node,
         )
     counts = dict(Counter(row["status"] for row in observations))
-    (args.out / "index.json").write_text(
-        json.dumps(preview_index(by_method, runtime), allow_nan=False) + "\n"
-    )
+    index = preview_index(by_method, runtime)
+    for method, entry in index.items():
+        for case, scenario in zip(entry["cases"], entry["scenarios"], strict=True):
+            if case["id"] in THIRD_PARTY_WITNESSES:
+                reference = read_archive(
+                    args.out / case["reference"], args.core_sdk, args.node
+                )
+                scenario["libraries"], case["libraryArchives"] = prediction_libraries(
+                    args.out,
+                    method,
+                    Path(case["native"]).parent,
+                    reference,
+                    args.core_sdk,
+                    args.node,
+                )
+    (args.out / "index.json").write_text(json.dumps(index, allow_nan=False) + "\n")
     (args.out / "sdk-prediction-campaign-v1.json").write_text(
         json.dumps(
             {
@@ -1493,6 +1595,12 @@ def main() -> int:
     print(counts)
     return int(
         any(row["status"] in {"fail", "execution_error"} for row in observations)
+        or any(
+            edge["status"] == "fail"
+            for cases in by_method.values()
+            for case in cases
+            for edge in case["comparisons"]
+        )
     )
 
 
