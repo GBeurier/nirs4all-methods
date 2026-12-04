@@ -44,12 +44,41 @@ for case in entry["cases"]:
 """
 
 
+# A stand-in for the matched collector. It reads the cohort root as the collector does (summary.json, the
+# method's comparison-index.json and each case's python-binding-dev-release.n4a) and seals one comparison per
+# case that names the source archive digest.
+FAKE_MATCHED_RUNNER = """
+import hashlib, json, sys
+from pathlib import Path
+view, result, counter = (Path(value) for value in sys.argv[1:4])
+with counter.open("a") as stream:
+    stream.write("run\\n")
+((method, _),) = json.loads((view / "summary.json").read_text())["methods"].items()
+root, cases = view / "evidence" / method, []
+for case in json.loads((root / "comparison-index.json").read_text())["cases"]:
+    source = hashlib.sha256((root / case["id"] / "python-binding-dev-release.n4a").read_bytes()).hexdigest()
+    archive = Path(case["id"]) / "rust-core-linked-dev-release.n4a"
+    (result / "evidence" / method / archive).parent.mkdir(parents=True, exist_ok=True)
+    (result / "evidence" / method / archive).write_bytes(b"fixture archive")
+    cases.append({"id": case["id"], "runs": [{"id": "rust-core-linked-dev-release", "mode": "in-n4a",
+                                              "role": "binding", "archive": str(archive)}],
+                  "comparisons": [{"left": "python-binding-dev-release", "right": "rust-core-linked-dev-release",
+                                   "left_archive_sha256": source, "status": "pass"}]})
+(result / "evidence" / method / "comparison-index.json").write_text(json.dumps({"method_id": method, "cases": cases}))
+(result / "summary.json").write_text(json.dumps({"failures": []}))
+"""
+
+
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def fake_command(args, view, result, shard):
     return ["-c", FAKE_RUNNER, str(view), str(result), str(args.counter)], {}
+
+
+def fake_matched_command(args, view, result, shard):
+    return ["-c", FAKE_MATCHED_RUNNER, str(view), str(result), str(args.counter)], {}
 
 
 def fake_family(requires=()):
@@ -316,13 +345,19 @@ REQUIRED_FLAGS = {  # the required options of each runner's own argument parser
                             "--revision", "--node", "--linkage"},
     "rust_dynamic_spectra": {"--preview", "--native-library", "--rust-executable", "--core-sdk", "--output",
                              "--revision", "--node", "--linkage"},
+    "rust_linked_matched_spectra": {"--evidence", "--native-library", "--rust-executable", "--core-sdk", "--output",
+                                    "--revision", "--node", "--linkage"},
+    "rust_dynamic_matched_spectra": {"--evidence", "--native-library", "--rust-executable", "--core-sdk", "--output",
+                                     "--revision", "--node", "--linkage"},
 }
 MODULES = {"wasm_transforms": "run_archived_wasm_transforms", "cpu_transforms": "replay_transform_builds",
            "r_predictions": "run_r_matched_predictions", "octave_predictions": "run_octave_matched_predictions",
            "r_libraries": "run_r_matched_libraries", "rust_linked_predictions": "rust_pls_qualification.replay_preview",
            "rust_dynamic_predictions": "rust_pls_qualification.replay_preview",
            "rust_linked_spectra": "rust_pls_qualification.collect_rust_transforms",
-           "rust_dynamic_spectra": "rust_pls_qualification.collect_rust_transforms"}
+           "rust_dynamic_spectra": "rust_pls_qualification.collect_rust_transforms",
+           "rust_linked_matched_spectra": "rust_pls_qualification.collect_rust_transforms",
+           "rust_dynamic_matched_spectra": "rust_pls_qualification.collect_rust_transforms"}
 
 
 def command_args():
@@ -354,18 +389,22 @@ def test_family_commands_pass_every_required_runner_option(name):
 # --- Rust spectra and prediction families on the same routes -----------------------------------------------
 
 METHOD = "preprocessing.rust"
-RUST = ("rust_linked_predictions", "rust_linked_spectra", "rust_dynamic_predictions", "rust_dynamic_spectra")
+RUST = ("rust_linked_predictions", "rust_linked_spectra", "rust_linked_matched_spectra",
+        "rust_dynamic_predictions", "rust_dynamic_spectra", "rust_dynamic_matched_spectra")
 RUST_ROUTES = (("binding", "rust_linked"), ("binding", "rust_dynamic"))
 MATCHED = f"{METHOD}/matched-receipt.json"
+COHORT = f"{METHOD}/cohort/matched-receipt.json"
 HOSTS = [{"label": "other host", "path": f"{METHOD}/augmented/other-host.n4a"}]
-# (case id, source archive, index fields, archived output names, profile of the family that takes it)
+# (case id, source archive, index fields, archived output names, family kind that takes it)
 RUST_CASES = (
     ("plain", "python-binding", {"kind": "spectra"}, ("spectra",), "spectra"),
     ("augmented", "python-binding", {"kind": "spectra", "variantArchives": HOSTS,
                                      "spectralHostReceipt": f"{METHOD}/augmented/spectral-hosts.json"},
      ("spectra",), "spectra"),
     ("variants", "python-binding", {"kind": "spectra", "variantArchives": HOSTS}, ("spectra",), None),
-    ("cohort", "python-binding", {"kind": "spectra", "matchedReceipt": MATCHED}, ("spectra",), None),
+    ("cohort", "python-binding-dev-release", {"kind": "spectra", "matchedReceipt": COHORT}, ("spectra",),
+     "matched_spectra"),
+    ("typed", "python-sdk-methods", {"kind": "spectra", "matchedReceipt": MATCHED}, ("spectra",), None),
     ("auxiliary", "python-binding", {"kind": "spectra"}, ("spectra", "scores"), "spectra"),
     ("regression", "python-dev-release", {"kind": "prediction", "matchedReceipt": MATCHED},
      ("prediction",), "predictions"),
@@ -375,12 +414,27 @@ RUST_CASES = (
 )
 
 
-def zipped(*outputs):
-    """A source archive reduced to the member that the plan reads."""
+def zipped(*outputs, recording=""):
+    """A source archive reduced to the member that the plan reads; another recording has other bytes."""
     buffer = io.BytesIO()
     with ZipFile(buffer, "w") as package:
         package.writestr("result.json", json.dumps({"outputs": [{"name": name} for name in outputs]}))
+        package.writestr("recording", recording)
     return buffer.getvalue()
+
+
+def receipt(case_id, folder):
+    """A matched receipt as the stager writes it. Its case entry holds the recorded runs and comparators."""
+    runs = [{"id": "python-binding-dev-release", "mode": "in-n4a", "role": "binding",
+             "archive": f"{folder}/python-binding-dev-release.n4a"},
+            {"id": "cpp-dev-release", "mode": "out-n4a", "role": "direct", "outputs": [{"name": "spectra"}]},
+            {"id": "python-reference-direct", "mode": "out-n4a", "role": "reference", "outputs": [{"name": "spectra"}]}]
+    comparisons = [{"left": "cpp-dev-release", "right": "python-reference-direct",
+                    "comparison_kind": "direct_vs_live_reference", "status": "pass"},
+                   {"left": "python-binding-dev-release", "right": "cpp-dev-release",
+                    "comparison_kind": "sdk_binding_vs_standalone", "status": "pass"}]
+    return {"schema": "nirs4all-methods.matched-route-case.v1", "case": {"id": case_id, "runs": runs,
+            "comparisons": comparisons}, "hosts": [], "replays": [], "hardware": None}
 
 
 @pytest.fixture
@@ -400,6 +454,13 @@ def rust_world(tmp_path):
             {"id": "python-reference", "mode": "in-n4a", "role": "reference", "archive": f"{name}/python-reference.n4a"}]})
         gaps += [{"kind": "binding", "scope": name, "route": route, "status": "missing"}
                  for _, route in RUST_ROUTES]
+    (evidence / COHORT).write_text(json.dumps(receipt("cohort", "cohort")))
+    return write_inputs(tmp_path, cases, scopes, gaps, receipts)
+
+
+def write_inputs(tmp_path, cases, scopes, gaps, receipts):
+    """The method's comparison index, the SDK index and a matrix that audits it."""
+    evidence = tmp_path / "evidence"
     (evidence / METHOD / "comparison-index.json").write_text(json.dumps({"method_id": METHOD, "cases": receipts}))
     index = evidence / "index.json"
     index.write_text(json.dumps({METHOD: {"name": METHOD, "scenarios": [{"id": case["id"]} for case in cases],
@@ -420,18 +481,20 @@ def test_rust_families_take_a_case_by_its_profile(rust_world):
     taken = {}
     for job in plan["jobs"]:
         taken.setdefault(job["family"], []).append(job["scope"])
-    spectra, predictions = ["augmented", "plain"], ["classes", "regression"]
+    spectra, matched, predictions = ["augmented", "plain"], ["cohort"], ["classes", "regression"]
     assert {family: sorted(scopes) for family, scopes in taken.items()} == {
         "rust_linked_spectra": spectra, "rust_dynamic_spectra": spectra,
+        "rust_linked_matched_spectra": matched, "rust_dynamic_matched_spectra": matched,
         "rust_linked_predictions": predictions, "rust_dynamic_predictions": predictions}
     assert [shard["id"] for shard in plan["shards"]] == sorted(f"{family}/{METHOD}" for family in RUST)
-    assert {name: row["jobs"] for name, row in plan["families"].items() if name in RUST} == dict.fromkeys(RUST, 2)
+    assert {name: row["jobs"] for name, row in plan["families"].items() if name in RUST} == {
+        **dict.fromkeys(RUST, 2), "rust_linked_matched_spectra": 1, "rust_dynamic_matched_spectra": 1}
     # Each refused case reports the reason of the family of its own profile only.
     expected = {}
     for route in ("rust_linked", "rust_dynamic"):
         expected[route, f"{route}_spectra: case already carries matched or variant host archives"] = ["variants"]
-        expected[route, (f"{route}_spectra: matched cohort receipts are measured by the collector's "
-                         "--evidence mode, not by this family")] = ["cohort"]
+        expected[route, (f"{route}_matched_spectra: source archive is 'python-sdk-methods', "
+                         "not 'python-binding-dev-release'")] = ["typed"]
         expected[route, "the Rust spectra runner cannot compare outputs ['spectra', 'scores']"] = ["auxiliary"]
         expected[route, (f"{route}_predictions: the Rust host needs a matched portable prediction "
                          "or classification archive")] = ["unmatched"]
@@ -462,8 +525,10 @@ def test_family_and_shard_options_select_rust_spectra_shards(rust_world):
     base = ["plan", "--matrix", "m", "--evidence", "e", "--out", "o"]
     assert [shard["id"] for shard in campaign.selected(plan, parse([*base, "--family", "rust_dynamic_spectra"]))] == [
         "rust_dynamic_spectra/" + METHOD]
+    assert [shard["id"] for shard in campaign.selected(plan, parse([*base, "--family", "rust_linked_matched_spectra"]))] == [
+        "rust_linked_matched_spectra/" + METHOD]
     assert [shard["id"] for shard in campaign.selected(plan, parse([*base, "--shard", shards[2]]))] == [shards[2]]
-    assert len(campaign.selected(plan, parse(base))) == 4
+    assert len(campaign.selected(plan, parse(base))) == len(RUST)
     with pytest.raises(SystemExit):
         parse([*base, "--family", "rust_spectra"])
 
@@ -476,9 +541,11 @@ def test_rust_spectra_families_wait_for_their_own_executable(rust_world):
     assert pending["rust_linked_spectra"] == ["--core-sdk not supplied", "--native-library not supplied"]
     assert pending["rust_dynamic_spectra"] == ["--core-sdk not supplied", "--native-library not supplied",
                                                "--rust-dynamic-executable not supplied"]
+    assert pending["rust_linked_matched_spectra"] == pending["rust_linked_spectra"]
+    assert pending["rust_dynamic_matched_spectra"] == pending["rust_dynamic_spectra"]
     assert cli(rust_world, "run", "--resume") == 0  # nothing runs without the runtime options
     report = json.loads((rust_world / "out" / "report.json").read_text())
-    assert report["jobs"] == {"pending": 8, "not_selected": 0} and not (rust_world / "out" / "shards").exists()
+    assert report["jobs"] == {"pending": 10, "not_selected": 0} and not (rust_world / "out" / "shards").exists()
 
 
 def test_rust_spectra_commands_use_the_options_of_the_collector_parser():
@@ -490,14 +557,16 @@ def test_rust_spectra_commands_use_the_options_of_the_collector_parser():
             declared.add(flag)
             if any(keyword.arg == "required" and ast.literal_eval(keyword.value) for keyword in call.keywords):
                 required.add(flag)
-    for name in ("rust_linked_spectra", "rust_dynamic_spectra"):
+    for name in ("rust_linked_spectra", "rust_dynamic_spectra", "rust_linked_matched_spectra",
+                 "rust_dynamic_matched_spectra"):
         shard = {"family": name, "method": METHOD, "cases": []}
         argv, _ = campaign.FAMILIES[name].command(command_args(), Path("/v"), Path("/r"), shard)
         flags = {item for item in argv if item.startswith("--")}
         assert flags <= declared and required <= flags
-        # the preview mode, not the matched cohort's --evidence mode
-        assert "--preview" in flags and "--evidence" not in flags
-        assert argv[argv.index("--preview") + 1] == "/v" and argv[argv.index("--output") + 1] == "/r"
+        # a staged preview takes the preview mode; the matched cohort root takes the --evidence mode
+        mode, other = ("--evidence", "--preview") if "matched" in name else ("--preview", "--evidence")
+        assert mode in flags and other not in flags
+        assert argv[argv.index(mode) + 1] == "/v" and argv[argv.index("--output") + 1] == "/r"
 
 
 def view_sources(view):
@@ -540,27 +609,31 @@ def test_view_gives_the_spectra_runner_the_original_python_binding_cases(rust_wo
 @pytest.fixture
 def rust_runs(rust_world, counted, monkeypatch):
     """The Rust families with the stand-in runner, so campaigns run without a Rust build."""
-    install(monkeypatch, *(dataclasses.replace(campaign.FAMILIES[name], requires=(), command=fake_command)
-                           for name in RUST))
+    install(monkeypatch, *(dataclasses.replace(
+        campaign.FAMILIES[name], requires=(),
+        command=fake_matched_command if name in campaign.MATCHED_RUNNERS else fake_command) for name in RUST))
     return rust_world
 
 
 def test_rust_shards_run_resume_and_stage_with_their_own_flags(rust_runs, counted, stager):
-    core = rust_runs / "core.js"
+    core, library = rust_runs / "core.js", rust_runs / "libn4m.so"
     core.write_text("//")
-    assert cli(rust_runs, "stage", "--core-sdk", str(core)) == 0
+    library.write_bytes(b"library")
+    options = ("--core-sdk", str(core), "--native-library", str(library))
+    assert cli(rust_runs, "stage", *options) == 0
     report = json.loads((rust_runs / "out" / "report.json").read_text())
-    assert report["jobs"] == {"pass": 8, "not_selected": 0} and counted() == 4
+    assert report["jobs"] == {"pass": 10, "not_selected": 0} and counted() == 6
     (argv,) = stager
 
     def families(flag):
         return sorted(Path(argv[at + 1]).parts[-3] for at, item in enumerate(argv) if item == flag)
 
     assert families("--spectral-host-replays") == ["rust_dynamic_spectra", "rust_linked_spectra"]
-    assert families("--matched-hosts") == ["rust_dynamic_predictions", "rust_linked_predictions"]
+    assert families("--matched-hosts") == ["rust_dynamic_matched_spectra", "rust_dynamic_predictions",
+                                           "rust_linked_matched_spectra", "rust_linked_predictions"]
     assert "--refresh-hosts" in argv
-    assert cli(rust_runs, "stage", "--resume", "--core-sdk", str(core)) == 0
-    assert counted() == 4 and len(stager) == 1  # shards and stage kept
+    assert cli(rust_runs, "stage", "--resume", *options) == 0
+    assert counted() == 6 and len(stager) == 1  # shards and stage kept
 
 
 def test_resume_redoes_a_rust_shard_when_its_executable_changes(rust_runs, counted):
@@ -571,3 +644,114 @@ def test_resume_redoes_a_rust_shard_when_its_executable_changes(rust_runs, count
     assert cli(rust_runs, "run", "--resume", *args) == 0 and counted() == 1
     executable.write_bytes(b"second build")
     assert cli(rust_runs, "run", "--resume", *args) == 0 and counted() == 2
+
+
+# --- matched spectral cohort on both Rust linkages ---------------------------------------------------------
+
+MATCHED_SOURCE = "python-binding-dev-release"
+
+
+@pytest.fixture
+def cohort_world(tmp_path):
+    """An older campaign case named like a matched case, which a renamed matched case reuses, and a matched
+    case whose receipt records another recording of its portable archive."""
+    evidence, cases, scopes, gaps = tmp_path / "evidence", [], [], []
+
+    def case(folder, stem, recording, recorded_in=None):
+        archive = f"{METHOD}/{folder}/{stem}.n4a"
+        (evidence / METHOD / folder).mkdir(parents=True)
+        (evidence / archive).write_bytes(zipped("spectra", recording=recording))
+        fields = {}
+        if recorded_in:
+            # The receipt keeps the original case ID, as the stager does when it renames a staged case.
+            fields["matchedReceipt"] = f"{METHOD}/{folder}/matched-receipt.json"
+            (evidence / fields["matchedReceipt"]).write_text(
+                json.dumps(receipt(folder.removesuffix("-matched-routes"), recorded_in)))
+        cases.append({"id": folder, "kind": "spectra", "language": "Python", "native": archive, **fields})
+        row = scope(folder, archive)
+        row["primary"]["sha256"], row["bindings"] = digest(evidence / archive), {}
+        scopes.append(row)
+        gaps.extend({"kind": "binding", "scope": folder, "route": route, "status": "missing"} for _, route in RUST_ROUTES)
+
+    case("X", "python-binding", "older campaign")
+    case("X-matched-routes", MATCHED_SOURCE, "matched cohort", "X-matched-routes")
+    case("Z-matched-routes", MATCHED_SOURCE, "this recording", "Z-elsewhere")
+    (evidence / METHOD / "Z-elsewhere").mkdir()
+    (evidence / METHOD / "Z-elsewhere" / f"{MATCHED_SOURCE}.n4a").write_bytes(zipped("spectra", recording="another"))
+    older = {"id": "X", "runs": [{"id": "python-binding", "mode": "in-n4a", "role": "binding",
+                                  "archive": "X/python-binding.n4a"}], "comparisons": []}
+    return write_inputs(tmp_path, cases, scopes, gaps, [older])
+
+
+def test_matched_cases_are_planned_only_for_their_own_recording(cohort_world):
+    plan = plan_of(cohort_world)
+    evidence = cohort_world / "evidence" / METHOD
+    jobs = {(job["family"], job["scope"]): job for job in plan["jobs"]}
+    assert set(jobs) == {("rust_linked_spectra", "X"), ("rust_dynamic_spectra", "X"),
+                         ("rust_linked_matched_spectra", "X-matched-routes"),
+                         ("rust_dynamic_matched_spectra", "X-matched-routes")}
+    # The matched job is bound to the matched archive, not to the older campaign case with the same name.
+    for family in ("rust_linked_matched_spectra", "rust_dynamic_matched_spectra"):
+        assert jobs[family, "X-matched-routes"]["sources"] == [
+            campaign.sha256_file(evidence / "X-matched-routes" / f"{MATCHED_SOURCE}.n4a")]
+    assert jobs["rust_linked_spectra", "X"]["sources"] == [campaign.sha256_file(evidence / "X" / "python-binding.n4a")]
+    refusal = f"the matched receipt records another {MATCHED_SOURCE} archive than the planned one"
+    assert {(group["route"], group["reason"]): group["by_method"][METHOD] for group in plan["unanswered"]} == {
+        ("rust_linked", refusal): ["Z-matched-routes"], ("rust_dynamic", refusal): ["Z-matched-routes"]}
+
+
+def test_matched_view_is_the_cohort_input_of_the_collector(cohort_world):
+    plan = plan_of(cohort_world)
+    evidence = cohort_world / "evidence"
+    index = json.loads((evidence / "index.json").read_text())
+    shard = next(shard for shard in plan["shards"] if shard["id"] == f"rust_linked_matched_spectra/{METHOD}")
+    assert shard["scopes"] == ["X-matched-routes"]
+    view = campaign.make_matched_view(cohort_world / "view", evidence, index, shard, "release", "library")
+    root = view / "evidence" / METHOD
+    stored = json.loads((evidence / METHOD / "X-matched-routes" / "matched-receipt.json").read_text())["case"]
+    older = json.loads((evidence / METHOD / "comparison-index.json").read_text())["cases"][0]
+    assert older["id"] == stored["id"] == "X" and older != stored
+    # The receipt's own case entry keeps every run and comparator; the older campaign's case is not used.
+    assert json.loads((root / "comparison-index.json").read_text()) == {"method_id": METHOD, "cases": [stored]}
+    assert len(stored["runs"]) == 3 and len(stored["comparisons"]) == 2
+    # The case ID names the folder that holds the planned archive, not the older campaign's folder of that name.
+    source = root / "X" / f"{MATCHED_SOURCE}.n4a"
+    assert source.resolve() == (evidence / METHOD / "X-matched-routes" / source.name).resolve()
+    (job,) = (job for job in plan["jobs"] if job["family"] == shard["family"])
+    assert campaign.sha256_file(source) == job["sources"][0]
+    assert sorted(item.name for item in root.iterdir()) == ["X", "comparison-index.json"]
+    assert json.loads((view / "summary.json").read_text()) == {
+        "revision": "release", "environment": {"builds": {"dev-release": {"library_sha256": "library"}}},
+        "methods": {METHOD: {"cases": ["X"]}}}
+
+
+def test_a_result_that_names_another_recording_does_not_pass(cohort_world):
+    plan = plan_of(cohort_world)
+    evidence = cohort_world / "evidence" / METHOD
+    (job,) = (job for job in plan["jobs"] if job["family"] == "rust_linked_matched_spectra")
+    result = cohort_world / "result"
+
+    def seal(source):
+        """The collector's result for case X, with a comparison that names this source archive."""
+        directory = result / "evidence" / METHOD
+        (directory / "X").mkdir(parents=True, exist_ok=True)
+        (directory / "X" / "rust-core-linked-dev-release.n4a").write_bytes(b"sealed")
+        run = {"id": "rust-core-linked-dev-release", "mode": "in-n4a", "role": "binding",
+               "archive": "X/rust-core-linked-dev-release.n4a"}
+        comparison = {"left": MATCHED_SOURCE, "right": run["id"], "left_archive_sha256": source, "status": "pass"}
+        (directory / "comparison-index.json").write_text(json.dumps(
+            {"method_id": METHOD, "cases": [{"id": "X", "runs": [run], "comparisons": [comparison]}]}))
+        return campaign.classify([job], result, [], None)[job["id"]]["status"]
+
+    assert seal(campaign.sha256_file(evidence / "X" / "python-binding.n4a")) == "unaccounted"  # the older campaign
+    assert seal(campaign.sha256_file(evidence / "X-matched-routes" / f"{MATCHED_SOURCE}.n4a")) == "pass"
+
+
+def test_matched_constants_are_those_of_their_producers():
+    from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
+    from benchmarks.cross_binding.rust_pls_qualification import (
+        collect_rust_transforms as collector,
+    )
+
+    assert (campaign.MATCHED_SOURCE, campaign.PORTABLE) == (collector.SOURCE, collector.PORTABLE)
+    assert campaign.MATCHED_SCHEMA == stager.MATCHED_SCHEMA

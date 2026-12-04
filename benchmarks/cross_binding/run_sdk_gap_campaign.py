@@ -7,8 +7,10 @@ method x scenario x route jobs that an executable runner family can answer, grou
 into one shard per (family, method), and the grouped gaps nothing can answer, each
 with its reason. ``run`` executes the shards through the unchanged runners over a view
 of the evidence that holds only the planned cases, as symlinks to the original archives.
-``stage`` hands the verified results to ``stage_spectral_sdk_preview`` on a separate
-root and, when the native receipts are given, audits the staged preview again.
+A matched spectral shard instead gets the cohort root that the Rust collector's ``--evidence``
+mode reads, built from the matched receipts of its cases. ``stage`` hands the verified results
+to ``stage_spectral_sdk_preview`` on a separate root and, when the native receipts are given,
+audits the staged preview again.
 
 The input evidence is never written. Every shard keeps its outcome beside its result
 tree. A rerun with ``--resume`` keeps a shard only when the matrix, the evidence index,
@@ -36,6 +38,9 @@ SCHEMA = "nirs4all-methods.sdk-gap-campaign.v1"
 MATRIX_SCHEMA = "nirs4all-methods.sdk-release-matrix.v1"
 PACKAGE = "benchmarks.cross_binding"
 CPU_BUILDS = ("blas-on", "omp-on", "blas-omp")
+PORTABLE = "dev-release"
+MATCHED_SCHEMA = "nirs4all-methods.matched-route-case.v1"  # the stager's matched receipt wrapper
+MATCHED_SOURCE = f"python-binding-{PORTABLE}"  # the portable Python SDK operand of a matched spectral case
 PATH_OPTIONS = ("core_sdk", "methods_sdk", "build_root", "native_library", "r_sdk_source", "octave",
                 "methods_octave", "dag_source", "dag_python", "rust_executable", "rust_dynamic_executable")
 
@@ -129,11 +134,20 @@ def _rust_spectral(method: str, case: dict, scope: dict) -> str | None:
     """Archived Python SDK spectra, which may already carry spectral host receipts of other bindings.
 
     The matched spectral cohort carries a matched receipt. The Rust collector measures it in its
-    ``--evidence`` mode, which this family does not run, so those cases stay unanswered.
+    ``--evidence`` mode, which the matched spectra families run, not this one.
     """
     if case.get("kind") == "spectra" and case.get("matchedReceipt"):
-        return "matched cohort receipts are measured by the collector's --evidence mode, not by this family"
+        return "matched cohort receipts are measured by the matched spectra families, not by this family"
     return _cpu_spectral(method, case, scope)
+
+
+def _rust_matched_spectral(method: str, case: dict, scope: dict) -> str | None:
+    """A matched spectral transform cohort case: its portable Python SDK archive and matched receipt."""
+    if case.get("kind") != "spectra" or not case.get("matchedReceipt"):
+        return "the matched spectra collector needs a spectral case with a matched receipt"
+    if _stem(case) != MATCHED_SOURCE:
+        return f"source archive is {_stem(case)!r}, not {MATCHED_SOURCE!r}"
+    return None
 
 
 def _matched_receipt(method: str, case: dict, scope: dict) -> str | None:
@@ -197,12 +211,16 @@ def _rust_predictions(a, view, result, shard):
                  ("--linkage", linkage), ("--node", a.node), ("--method", shard["method"])), {}
 
 
-def _rust_spectra(a, view, result, shard):
+def _rust_spectra(a, view, result, shard, source="--preview"):
     linkage, executable = _rust_linkage(a, shard)
-    return _argv("rust_pls_qualification.collect_rust_transforms", ("--preview", view),
+    return _argv("rust_pls_qualification.collect_rust_transforms", (source, view),
                  ("--rust-executable", executable), ("--native-library", a.native_library),
                  ("--revision", a.revision), ("--core-sdk", a.core_sdk), ("--node", a.node),
                  ("--linkage", linkage), ("--output", result), ("--method", shard["method"])), {}
+
+
+def _rust_matched_spectra(a, view, result, shard):
+    return _rust_spectra(a, view, result, shard, "--evidence")
 
 
 def _r_libraries(a, view, result, shard):
@@ -233,7 +251,9 @@ def case_profile(case: dict) -> str:
 
     The stager treats a case without a kind as a prediction.
     """
-    return "spectra" if case.get("kind") == "spectra" else "prediction"
+    if case.get("kind") == "spectra":
+        return "matched_spectra" if case.get("matchedReceipt") else "spectra"
+    return "prediction"
 
 
 FAMILIES = {family.name: family for family in (
@@ -265,6 +285,14 @@ FAMILIES = {family.name: family for family in (
            ("core_sdk", "native_library", "rust_dynamic_executable"), _rust_spectral, _rust_spectra,
            "--spectral-host-replays", "Dynamic Core Rust SDK N4mRolePipeline over archived Python SDK spectra",
            "spectra"),
+    Family("rust_linked_matched_spectra", (("binding", "rust_linked"),),
+           ("core_sdk", "native_library", "rust_executable"), _rust_matched_spectral, _rust_matched_spectra,
+           "--matched-hosts", "Linked Core Rust SDK N4mRolePipeline over the matched spectral transform cohort",
+           "matched_spectra"),
+    Family("rust_dynamic_matched_spectra", (("binding", "rust_dynamic"),),
+           ("core_sdk", "native_library", "rust_dynamic_executable"), _rust_matched_spectral, _rust_matched_spectra,
+           "--matched-hosts", "Dynamic Core Rust SDK N4mRolePipeline over the matched spectral transform cohort",
+           "matched_spectra"),
     Family("r_libraries", (("third_party", "r:pls"),),
            ("core_sdk", "native_library", "r_sdk_source", "r_sdk_revision", "r_sdk_version"),
            _matched_receipt, _r_libraries, "--matched-hosts", "R pls learner in the nirs4all R SDK on matched regressions"),
@@ -275,6 +303,8 @@ ANSWERS = {route: tuple(family for family in FAMILIES.values() if route in famil
 # Families whose runner reads archived Python SDK spectra through ``run_archived_wasm_transforms.source_cases``,
 # which takes only cases with the single output ``spectra``.
 SPECTRA_RUNNERS = {"wasm_transforms": "WASM", "rust_linked_spectra": "Rust", "rust_dynamic_spectra": "Rust"}
+# Families that run the collector's --evidence mode on a cohort view built from the matched receipts.
+MATCHED_RUNNERS = {"rust_linked_matched_spectra", "rust_dynamic_matched_spectra"}
 
 
 def choose_family(candidates: tuple, method: str, case: dict, scope: dict) -> Family | str:
@@ -328,6 +358,21 @@ def load_inputs(matrix_path: Path, evidence: Path) -> tuple[dict, dict, dict]:
     return matrix, strict_json(index_bytes), identity
 
 
+def matched_refusal(evidence: Path, method: str, case: dict, digest: str) -> str | None:
+    """Why the case's matched receipt does not describe the planned archive, or None.
+
+    A same-named case of an older campaign holds another recording. Only the receipt whose portable
+    archive has the planned digest is accepted.
+    """
+    stored = read_json(evidence / case["matchedReceipt"])
+    if stored.get("schema") != MATCHED_SCHEMA or "type" in stored:
+        return "the matched receipt is not a route cohort of spectral transforms"
+    archive = next((run["archive"] for run in stored["case"]["runs"] if run["id"] == MATCHED_SOURCE), None)
+    if archive is None or sha256_file(evidence / method / archive) != digest:
+        return f"the matched receipt records another {MATCHED_SOURCE} archive than the planned one"
+    return None
+
+
 def build_plan(matrix: dict, index: dict, evidence: Path, identity: dict, args) -> dict:
     jobs, shards, groups, hashed = [], {}, defaultdict(lambda: defaultdict(list)), {}
 
@@ -362,7 +407,9 @@ def build_plan(matrix: dict, index: dict, evidence: Path, identity: dict, args) 
                 if source != case["native"]:
                     raise ValueError(f"{method}/{scope_id}: matrix primary archive differs from the index")
                 if family.name == "cpu_transforms":
-                    from benchmarks.cross_binding.replay_transform_builds import supports_capture
+                    from benchmarks.cross_binding.replay_transform_builds import (
+                        supports_capture,
+                    )
 
                     with ZipFile(evidence / source) as archive:
                         recipe = json.loads(archive.read("recipe.json"))
@@ -386,6 +433,10 @@ def build_plan(matrix: dict, index: dict, evidence: Path, identity: dict, args) 
                     digests.append(hashed[relative])
                 if digests[0] != scope["primary"]["sha256"]:
                     raise ValueError(f"{source}: archive differs from the matrix digest")
+                if family.name in MATCHED_RUNNERS and (
+                        reason := matched_refusal(evidence, method, case, digests[0])):
+                    unanswered(kind, route, reason, method, scope_id)
+                    continue
                 cell = scope["bindings"].get(route) if kind == "binding" else None
                 prior = next(({"archive": c["archive"], "status": c["status"]} for c in
                               ((cell or {}).get("matched_binding_check"), (cell or {}).get("primary_sdk_run"))
@@ -451,6 +502,32 @@ def make_view(view: Path, evidence: Path, index: dict, shard: dict) -> Path:
         receipt = json.loads((source / "comparison-index.json").read_bytes())
         write_json(target / "comparison-index.json",
                    {**receipt, "cases": [row for row in receipt["cases"] if row["id"] in folders]})
+    return view
+
+
+def make_matched_view(view: Path, evidence: Path, index: dict, shard: dict, revision: str, library_sha: str) -> Path:
+    """Write the cohort root that ``collect_rust_transforms --evidence`` reads, for the shard's matched cases.
+
+    Each case is the ``case`` entry of its own matched receipt with every comparator, never a same-named
+    case of the method's comparison index. It links the folder of the planned archive under the entry's
+    ID. The summary names the matrix's release and the library digest; the collector still checks both
+    against the recorded runtime of every archive.
+    """
+    from benchmarks.cross_binding.pipeline_qualification import path_key
+
+    method, scopes = shard["method"], set(shard["scopes"])
+    target = view / "evidence" / path_key(method)
+    target.mkdir(parents=True)
+    entries = []
+    for case in index[method]["cases"]:
+        if case["id"] in scopes:
+            entry = read_json(evidence / case["matchedReceipt"])["case"]
+            (target / path_key(entry["id"])).symlink_to((evidence / case["native"]).parent.resolve())
+            entries.append(entry)
+    write_json(target / "comparison-index.json", {"method_id": method, "cases": entries})
+    write_json(view / "summary.json", {
+        "revision": revision, "environment": {"builds": {PORTABLE: {"library_sha256": library_sha}}},
+        "methods": {method: {"cases": [entry["id"] for entry in entries]}}})
     return view
 
 
@@ -574,7 +651,10 @@ def run_shard(plan: dict, shard: dict, jobs: list[dict], index: dict, evidence: 
             return {**recorded, "reused": True}
     if folder.exists():
         shutil.rmtree(folder)
-    make_view(view, evidence, index, shard)
+    if shard["family"] in MATCHED_RUNNERS:
+        make_matched_view(view, evidence, index, shard, plan["matrix"]["release_sha"], inputs["native_library"])
+    else:
+        make_view(view, evidence, index, shard)
     environment = {**os.environ, **extra}
     if "PYTHONPATH" in extra and os.environ.get("PYTHONPATH"):
         environment["PYTHONPATH"] = os.pathsep.join((extra["PYTHONPATH"], os.environ["PYTHONPATH"]))

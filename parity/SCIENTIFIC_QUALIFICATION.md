@@ -1127,6 +1127,8 @@ byte-identical for identical inputs.
 | `rust_dynamic_predictions` | `rust_pls_qualification.replay_preview` | `binding:rust_dynamic` | matched portable predictions and classifications |
 | `rust_linked_spectra` | `rust_pls_qualification.collect_rust_transforms --preview` | `binding:rust_linked` | archived Python SDK spectra |
 | `rust_dynamic_spectra` | `rust_pls_qualification.collect_rust_transforms --preview` | `binding:rust_dynamic` | archived Python SDK spectra |
+| `rust_linked_matched_spectra` | `rust_pls_qualification.collect_rust_transforms --evidence` | `binding:rust_linked` | matched spectral transform cohort |
+| `rust_dynamic_matched_spectra` | `rust_pls_qualification.collect_rust_transforms --evidence` | `binding:rust_dynamic` | matched spectral transform cohort |
 | `r_libraries` | `run_r_matched_libraries measure` | `third_party:r:pls` | eligible matched recipes and reference peers |
 
 ```sh
@@ -1144,10 +1146,11 @@ python -m benchmarks.cross_binding.run_sdk_gap_campaign stage --resume \
 
 Each family takes the options of its runner (`--build-root`, `--native-library`,
 `--r-sdk-source`, `--octave`, `--dag-source` and so on). `--family` and
-`--shard` select part of the plan. Both Rust routes have a prediction family
-and a spectra family. A case goes to the family of its profile: `spectra`
-cases to the spectra family, every other kind to the prediction family. Each
-family still applies its own rule. A case that the family of its profile does
+`--shard` select part of the plan. Both Rust routes have a prediction family,
+a spectra family and a matched spectra family. A case goes to the family of
+its profile: `spectra` cases with a matched receipt to the matched spectra
+family, other `spectra` cases to the spectra family, every other kind to the
+prediction family. Each family still applies its own rule. A case that the family of its profile does
 not take is listed as unanswered with that family's reason. `run` leaves the evidence untouched. Each
 shard runs the unchanged runner over a view that holds only its planned
 cases, as symlinks to the original archive folders, so the runner measures
@@ -1169,7 +1172,7 @@ also redoes intact shards whose runner exited non-zero.
 `stage` runs the missing shards, withholds any shard with a failed,
 unaccounted or digest-mismatched result, and passes the rest to
 `stage_spectral_sdk_preview` in one call. It uses `--matched-hosts` for R,
-Octave and Rust predictions and R library comparisons, and
+Octave and Rust predictions, matched Rust spectra and R library comparisons, and
 `--spectral-host-replays` for WASM, CPU and Rust spectra replays. The stager
 reopens and recomputes the archives, and writes `<out>/stage/preview`, apart
 from the input. Reusing the staged preview checks the entire archive tree.
@@ -1204,8 +1207,34 @@ route become `refused` jobs with the host's own reason. A case that already
 carries spectral host receipts of other bindings, such as WASM or a CPU build,
 is accepted. The stager adds the Rust receipt to the existing ones. A case
 with variant archives but no spectral host receipt is not taken. A case of the
-matched spectral cohort carries a matched receipt. It needs the collector's
-`--evidence` mode, which the campaign does not run, so it stays unanswered.
+matched spectral cohort carries a matched receipt and goes to the matched
+spectra families below.
+
+The matched spectra families take the cases of the
+[matched spectral transform cohort](#matched-spectral-transforms-across-c-python-and-core-wasm):
+a `spectra` case with a matched receipt whose source archive is
+`python-binding-dev-release.n4a`. Typed cohorts, such as matched augmentation,
+have another source archive and stay unanswered. The plan accepts a case only
+when the receipt's `python-binding-dev-release` archive has the digest that
+the matrix records. A same-named case of an older campaign, or a receipt of
+another recording, is unanswered with that reason.
+
+The collector's `--evidence` mode reads a cohort root, not the filtered
+preview. Each shard therefore gets a minimal root with `summary.json` and
+`evidence/<method>/comparison-index.json`. The index holds, for every
+planned case, the `case` entry of its own matched receipt with all runs and
+comparators. It never holds the same-named case of the method's own
+`comparison-index.json`, which another recording produced. A link under the
+entry's ID points to the folder that holds the planned archive, so a case
+that the stager renamed (`<case>-matched-routes`) reaches its own archive.
+`summary.json` records the matrix's release SHA as `revision`, the SHA-256
+of `--native-library` as the portable build's library digest and the planned
+cases. The collector still checks the library bytes, the revision and the
+effective inputs recorded in every archive. A failed check raises, so the
+shard of that method has no result and its jobs are `unaccounted`. `stage`
+passes the results to `--matched-hosts`. The stager attaches each sealed Rust
+archive to the case whose archive digests its comparisons name, and does not
+attach an archive of another recording.
 
 ## Reproduce the verifications
 
