@@ -481,6 +481,10 @@ endpoint has no classifier request or label output. With `--standalone-cpp`,
 the runner sends it a minimal classifier request and records the refusal in
 `routes.json` as an excluded route. Replay a saved Core WASM archive with
 `replay_pipeline_archive.mjs --operation classify --tolerance 0`.
+`verify_matched_classification_routes` reopens every sealed SDK, WASM, reference
+and Rust archive of a sweep through Core. It checks the dataset, revision,
+library bytes, binary64 inputs, held-out order, class order and fields, and
+requires every comparison and exact WASM replay to pass.
 
 ### Matched spectral transforms across C++, Python and Core WASM
 
