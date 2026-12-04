@@ -29,6 +29,12 @@ def test_release_site_requires_sdk_coverage_and_real_archive_links(tmp_path, rep
 
     receipt = sdk_site_receipt(tmp_path, "a" * 40, {"method"})
     assert receipt["scenario_counts"] == {"pass": 1, "fail": 0, "informational": 0}
+    case["wasmReplay"] = "method/other.n4a"
+    index.write_text(json.dumps(entries))
+    with pytest.raises(ValueError, match="one of the recorded archives"):
+        sdk_site_receipt(tmp_path, "a" * 40, {"method"})
+    case.pop("wasmReplay")
+    index.write_text(json.dumps(entries))
     (tmp_path / "runtime/methods/n4m.wasm").write_bytes(b"new replay runtime")
     changed = sdk_site_receipt(tmp_path, "a" * 40, {"method"})
     assert changed["runtime_sha256"]["methods/n4m.wasm"] != receipt["runtime_sha256"]["methods/n4m.wasm"]

@@ -68,7 +68,7 @@ async function start(entry) {
   ]);
   const render = () => {
     const scenario = entry.cases.find(item => item.id === selected);
-    const canRun = archive?.saved.recipe.language === "JavaScript";
+    const canRun = archive?.replay.recipe.language === "JavaScript";
     const bindingLabel = { Python: "Python SDK archive", R: "R SDK archive" }[scenario.language] ?? "WASM archive";
     const props = { scenarios, selected, status, busy, canRun, result, sourceName: local?.name,
       archives: [[bindingLabel, scenario.native], [scenario.standaloneControl ? "Standalone control archive" : "Reference archive", scenario.reference],
@@ -94,6 +94,13 @@ async function start(entry) {
       evidence.requireEvidence(saved.run.method === method && saved.run.scenario === (scenario.archiveScenario ?? id),
         "The stored run does not belong to this method and dataset.");
       evidence.verifyReference(saved, reference);
+      const replay = scenario.wasmReplay
+        ? await evidence.readEvidence(openN4aContainer, await (await fetchFile(scenario.wasmReplay)).arrayBuffer())
+        : saved;
+      evidence.requireEvidence(replay === saved || (replay.recipe.language === "JavaScript"
+        && replay.run.role === "binding" && replay.run.method === saved.run.method
+        && replay.run.scenario === saved.run.scenario && replay.datasetSha256 === saved.datasetSha256),
+      "The WASM binding archive does not match the recorded method, scenario and inputs.");
       const stack = scenario.kind === "stack";
       if (stack) evidence.requireEvidence(saved.sha256 === scenario.archiveSha256.native
         && reference.sha256 === scenario.archiveSha256.reference, "Stack archive fingerprint differs from the verified comparison.");
@@ -102,7 +109,7 @@ async function start(entry) {
       const partition = { ...stored, y: firstResponse(stored.y) };
       const values = evidence.predictionValues(partition.sample_ids, firstArchivedResponse(saved, stack));
       const referenceValues = evidence.predictionValues(partition.sample_ids, firstArchivedResponse(reference, stack));
-      archive = { saved, reference, referenceValues, scenario };
+      archive = { saved, reference, replay, referenceValues, scenario };
       const check = wasm ? evidence.compare(partition.sample_ids, values, reference, scenario.tolerance) : undefined;
       const comparisons = check ? [{
         label: "Max |Δ prediction| vs reference", difference: check.maxAbsoluteDifference, passed: check.passed,
@@ -118,7 +125,7 @@ async function start(entry) {
       const label = width > 1 ? `Archived predictions · response 1 of ${width}` : "Archived predictions";
       result = diagnostics(label, wasm ? "WASM" : `${saved.recipe.language} SDK`,
         partition, values, referenceValues, comparisons);
-      status = wasm ? "Ready to replay the saved pipeline."
+      status = replay.recipe.language === "JavaScript" ? "Ready to replay the saved WASM pipeline."
         : `Archived ${saved.recipe.language} SDK predictions verified. Use the ${saved.recipe.language} SDK command to replay these recipes.`;
     } catch (error) {
       status = `Cannot load comparison runs. ${error.message}`;
@@ -164,11 +171,11 @@ async function start(entry) {
     render();
     try {
       const [{ N4mRolePipeline }, methods, { sdkPredictions }, evidence] = await sdk();
-      const { saved, reference, referenceValues, scenario } = archive;
-      const dataset = local?.dataset ?? saved.dataset;
+      const { reference, replay, referenceValues, scenario } = archive;
+      const dataset = local?.dataset ?? replay.dataset;
       const partition = dataset.evaluate;
-      const predictions = await sdkPredictions(N4mRolePipeline, methods, saved.recipe, dataset);
-      const comparisons = local ? undefined : [["Saved WASM run", saved], ["Independent reference", reference]].map(([label, record]) => {
+      const predictions = await sdkPredictions(N4mRolePipeline, methods, replay.recipe, dataset);
+      const comparisons = local ? undefined : [["Saved WASM run", replay], ["Independent reference", firstArchivedResponse(reference)]].map(([label, record]) => {
         const check = evidence.compare(partition.sample_ids, predictions, record, scenario.tolerance);
         return { label: `Max |Δ| vs ${label}`, difference: check.maxAbsoluteDifference, passed: check.passed };
       });
@@ -685,6 +692,7 @@ try {
         ...(entry.category && { validation: { category: entry.category } }),
       },
       executionMode: "n4a",
+      initialScenario,
     });
   }
   const fixedSpectra = entry?.cases.filter(item => item.kind === "spectra") ?? [];

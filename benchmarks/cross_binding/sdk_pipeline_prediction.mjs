@@ -10,8 +10,27 @@ function matrix(partition) {
   return { X: x, rows: x.length, cols: featureNames.length, featureNames };
 }
 
-async function fittedEvaluation(N4mRolePipeline, methods, recipe, { fit, evaluate }) {
-  const { language, ...config } = recipe;
+export function sdkInputPartitions(recipe, dataset) {
+  if (recipe.inputProfile === undefined) return dataset;
+  if (recipe.inputProfile !== "matched-float32-storage-v1") throw new Error("Unsupported SDK input profile.");
+  const { fit, evaluate } = dataset;
+  const materialize = (partition) => {
+    if (partition.x_dtype !== "float32" || !partition.x.every(row => row.every(value => Math.fround(value) === value))) {
+      throw new Error("Expected archived spectra already stored in binary32.");
+    }
+    return { ...partition, feature_names: partition.feature_names ?? (partition.x[0] ?? []).map((_, index) => `column-${index}`) };
+  };
+  if (!fit.y.every(row => Array.isArray(row) && row.length === 1 && Number.isFinite(row[0]) && Number.isFinite(Math.fround(row[0])))) {
+    throw new Error("Expected one finite binary32 target per calibration row.");
+  }
+  return {
+    fit: { ...materialize(fit), y: fit.y.map(([value]) => Math.fround(value)) },
+    evaluate: materialize(evaluate),
+  };
+}
+
+async function fittedEvaluation(N4mRolePipeline, methods, recipe, dataset) {
+  const { language, inputProfile, ...config } = recipe;
   if (language !== "JavaScript") {
     throw new Error("This SDK route executes JavaScript recipes. Convert other languages explicitly.");
   }
@@ -20,6 +39,7 @@ async function fittedEvaluation(N4mRolePipeline, methods, recipe, { fit, evaluat
         || Object.keys(step).some(key => key !== "class" && key !== "params"))) {
     throw new Error("Expected a sequential JavaScript qualification recipe with class and params steps.");
   }
+  const { fit, evaluate } = sdkInputPartitions({ inputProfile }, dataset);
   const fitInput = matrix(fit);
   const evaluation = matrix(evaluate);
   if (fitInput.cols !== evaluation.cols || fitInput.featureNames.some((name, i) => name !== evaluation.featureNames[i])) {

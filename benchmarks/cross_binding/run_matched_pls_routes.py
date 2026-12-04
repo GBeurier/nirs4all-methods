@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
 from pathlib import Path
 
 from benchmarks.cross_binding.pipeline_qualification import (
@@ -30,6 +31,65 @@ from benchmarks.cross_binding.run_sdk_prediction_variants import (
 
 METHOD = "models.pls.pls_regression"
 SCENARIO = ANCHOR_SCENARIOS[0]
+
+
+def run_wasm(args, dataset_path, learner, effective_arrays):
+    plan = args.out / "wasm-job.json"
+    write_json(
+        plan,
+        [
+            {
+                "id": "wasm-core-sdk",
+                "role": "binding",
+                "recipe": {
+                    "language": "JavaScript",
+                    "inputProfile": "matched-float32-storage-v1",
+                    "pipeline": [
+                        {"class": f"n4m:{METHOD}", "params": learner["params"]}
+                    ],
+                },
+            }
+        ],
+    )
+    response = subprocess.run(
+        [
+            args.node,
+            str(Path(__file__).with_name("run_pipeline_qualification.mjs")),
+            "--core-sdk",
+            str(args.core_sdk),
+            "--methods-sdk",
+            str(args.methods_sdk),
+            "--plan",
+            str(plan),
+            "--dataset",
+            str(dataset_path),
+            "--method",
+            METHOD,
+            "--scenario",
+            f"{SCENARIO.id}-matched-routes",
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if response.returncode:
+        raise ValueError(f"Core WASM qualification failed: {response.stderr.strip()}")
+    result = json.loads(response.stdout)
+    (case,) = result["cases"]
+    (run,) = case["runs"]
+    runtime = run["runtime"]
+    expected = {
+        key: hashlib.sha256(values.astype("<f8", copy=False).tobytes()).hexdigest()
+        for key, values in effective_arrays.items()
+    }
+    if (
+        runtime["methods_revision"] != args.revision
+        or runtime["effective_input_raw_f64le_sha256"] != expected
+    ):
+        raise ValueError(
+            "Core WASM did not execute the matched build and materialized estimator inputs"
+        )
+    return run
 
 
 def compare_routes(args: argparse.Namespace) -> bool:
@@ -197,6 +257,23 @@ def compare_routes(args: argparse.Namespace) -> bool:
             "comparison_scope": "final calibration refit and held-out predictions",
         }
     )
+    if args.methods_sdk:
+        wasm = run_wasm(args, dataset_path, learner, native_inputs)
+        (output,) = wasm["outputs"]
+        aligned = {
+            "outputs": [{**output, "values": [[value] for value in output["values"]]}]
+        }
+        runs.append(wasm)
+        checks.append(
+            {
+                **compare(
+                    aligned, portable, BINDING_TOLERANCE, wasm["id"], portable["id"]
+                ),
+                "comparison_kind": "pipeline_binding_vs_portable",
+                "dataset_sha256": fingerprint,
+                "comparison_scope": "final calibration refit and held-out predictions",
+            }
+        )
     collect(
         {
             "method_id": METHOD,
@@ -213,6 +290,7 @@ def compare_routes(args: argparse.Namespace) -> bool:
         args.out / "evidence",
         args.core_sdk,
         args.node,
+        language_nodes={"JavaScript": "0"},
     )
     case = json.loads((args.out / "evidence/comparison-index.json").read_bytes())[
         "cases"
@@ -223,8 +301,7 @@ def compare_routes(args: argparse.Namespace) -> bool:
                 args.out / "evidence" / run["archive"], args.core_sdk, args.node
             )
             if checked["datasetSha256"] != fingerprint or (
-                checked["run"]["runtime"]["engine_receipt"]
-                != run["runtime"]["engine_receipt"]
+                checked["run"]["runtime"] != run["runtime"]
             ):
                 raise ValueError(
                     "Output archive provenance differs from the measured SDK run"
@@ -237,6 +314,9 @@ def main() -> int:
     parser.add_argument("--preview", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--core-sdk", type=Path, required=True)
+    parser.add_argument(
+        "--methods-sdk", type=Path, help="Optional Methods WASM entrypoint"
+    )
     parser.add_argument("--node", default="node")
     parser.add_argument("--revision", required=True)
     parser.add_argument("--auditor", type=Path)

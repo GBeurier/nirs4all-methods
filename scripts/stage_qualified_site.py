@@ -68,6 +68,8 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
             counts[status] += 1
             paths = [case["native"], case["reference"]]
             paths.extend(item["path"] for group in ("variantArchives", "libraryArchives") for item in case.get(group, ()))
+            if case.get("wasmReplay") is not None and case["wasmReplay"] not in paths:
+                raise ValueError(f"{where}: WASM replay must identify one of the recorded archives")
             if len(set(paths)) != len(paths):
                 raise ValueError(f"{where}: comparison archive paths must be distinct")
             for value in paths:

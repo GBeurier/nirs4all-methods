@@ -1,9 +1,16 @@
 /** Execute a planned JavaScript SDK qualification case from materialized inputs. */
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
-import { sdkPredictions, sdkSpectra } from "./sdk_pipeline_prediction.mjs";
+import { sdkInputPartitions, sdkPredictions, sdkSpectra } from "./sdk_pipeline_prediction.mjs";
+
+function hashBinary64(values) {
+  const data = Buffer.alloc(values.length * 8);
+  values.forEach((value, index) => data.writeDoubleLE(value, index * 8));
+  return createHash("sha256").update(data).digest("hex");
+}
 
 const { values } = parseArgs({
   options: {
@@ -35,6 +42,7 @@ if (!["predict", "transform"].includes(values.operation)) {
 const transform = values.operation === "transform";
 const runs = [];
 for (const { id, role, recipe } of recipes) {
+  const { fit, evaluate } = sdkInputPartitions(recipe, inputs);
   const result = await (transform ? sdkSpectra : sdkPredictions)(core.N4mRolePipeline, methods, recipe, inputs);
   const output = { name: transform ? "spectra" : "prediction", sample_ids: inputs.evaluate.sample_ids, values: result };
   if (transform) {
@@ -43,8 +51,13 @@ for (const { id, role, recipe } of recipes) {
       shape: [result.length, result[0].length],
     });
   }
+  const effective = recipe.inputProfile === "matched-float32-storage-v1" ? {
+    x_train: hashBinary64(fit.x.flat()), y_train: hashBinary64(fit.y), x_eval: hashBinary64(evaluate.x.flat()),
+  } : undefined;
   runs.push({
-    id, role, mode: "in-n4a", recipe, runtime: { sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fit", ...runtime },
+    id, role, mode: "in-n4a", recipe, runtime: { sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fit", ...runtime,
+      ...(effective && { effective_input_raw_f64le_sha256: effective }),
+    },
     outputs: [output],
   });
 }

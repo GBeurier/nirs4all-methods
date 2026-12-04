@@ -5,10 +5,10 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-nirs4all = "=0.5.0"
+nirs4all = "0.5.0"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
 libloading = "0.8"
-n4m = { version = "=0.4.2", default-features = false, features = ["dynamic"] }
+n4m = { version = "0.4.2", default-features = false, features = ["dynamic"] }
 
 [workspace]

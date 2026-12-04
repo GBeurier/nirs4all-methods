@@ -249,6 +249,33 @@ the same saved dataset by evaluation sample ID. Spectral runs show an overlay
 for a selected sample, the maximum difference across the whole evaluation
 partition, and both archived results.
 
+### Matched PLS across C++, Python and Core WASM
+
+Use the staged SDK index from the Python regression campaign for the input
+dataset and recipes. The following command runs the standalone C++ and Python
+Methods endpoints again, runs a fresh scikit-learn reference pipeline, compares
+the BLAS and portable pipelines, and runs an independent Core WASM pipeline.
+Build the portable and BLAS presets with benchmark targets and embed the same
+clean Git revision in both native libraries and the WASM binding. The
+[dispatch witness](../benchmarks/cross_binding/README.md) records eligible BLAS calls.
+
+```sh
+python -m benchmarks.cross_binding.run_matched_pls_routes \
+  --preview "$N4M_SDK_EVIDENCE_ROOT" --out /tmp/qualification-matched-pls \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --methods-sdk "$N4M_WASM_MODULE" \
+  --revision "$(git rev-parse HEAD)" --auditor "$N4M_DISPATCH_WITNESS" \
+  --build dev-release build/dev-release/bench/cpp/n4m_qualify_predict build/dev-release/cpp/src/libn4m.so \
+  --build blas-on build/blas-on/bench/cpp/n4m_qualify_predict build/blas-on/cpp/src/libn4m.so
+```
+
+The runner verifies the exact estimator inputs at full calibration fit and
+held-out prediction. For this profile, numeric targets use the binary32
+storage precision of the Python SDK before binary64 fitting. The C++ operands
+stay in the direct result index. Core seals each pipeline's recipe and results
+in its own archive. The [Rust Core probe](../benchmarks/cross_binding/rust_pls_qualification/README.md)
+runs the same final fit and prediction through the dynamic binding. The shared
+comparison scope covers these operations and their ordered held-out outputs.
+
 ## Reproduce the verifications
 
 Install the Python binding and the locked Python reference environment, and
