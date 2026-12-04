@@ -114,6 +114,9 @@ def spectral_pair(directory, method, case, sdk, node):
     identifier = path_key(case["id"])
     archives = {role: directory / identifier / f"python-{role}.n4a"
                 for role in ("reference", "binding")}
+    wasm = any(run["id"] == "javascript-binding" for run in case["runs"])
+    if wasm:
+        archives["binding"] = directory / identifier / "javascript-binding.n4a"
     operands = {}
     records = {}
     for role, archive in archives.items():
@@ -149,8 +152,19 @@ def spectral_pair(directory, method, case, sdk, node):
                         output["y"] != [fit["y"][index] for index in indices]):
                     raise ValueError(f"{method}/{identifier}: invalid calibration origins")
         else:
-            operator = symbol = evidence["recipe"]["pipeline"][0]["operator"]
+            step = evidence["recipe"]["pipeline"][0]
+            operator = symbol = step["class"] if wasm and role == "binding" else step["operator"]
         runtime = evidence["run"]["runtime"]
+        if wasm and role == "binding":
+            if evidence["recipe"]["language"] != "JavaScript" or runtime.get("entrypoint") != "N4mRolePipeline.fit":
+                raise ValueError(f"{method}/{identifier}: invalid WASM binding route")
+            operands[role] = {
+                "name": "n4m (Core WASM SDK)", "symbol": symbol, "version": runtime["methods_version"],
+                "language": "JavaScript", "status": "measured",
+                "note": f"Core {runtime['sdk_version']} · N4mRolePipeline",
+            }
+            records[role] = (evidence, output)
+            continue
         if (generated and operator.startswith("numpy_reference.")) or operator.startswith("NumPy "):
             module = "numpy"
         elif operator == "BEADS toolbox.beads":
@@ -173,7 +187,8 @@ def spectral_pair(directory, method, case, sdk, node):
         operands[role] = {
             "name": package, "symbol": symbol,
             "version": version, "language": language, "status": "measured",
-            "note": f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
+            "note": "Independent scientific reference" if wasm else
+            f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
         }
         records[role] = (evidence, output)
     left_record, left = records["binding"]
@@ -239,6 +254,8 @@ def spectral_pair(directory, method, case, sdk, node):
     else:
         protocol = "python-sdk-spectra-v1"
         basis_note = "Compare all held-out values on the same recorded axis and ordered sample IDs."
+    if wasm:
+        protocol = "core-wasm-sdk-spectra-v1"
     if exploratory:
         protocol += "-exploratory"
     libraries, library_archives = spectral_libraries(directory, method, identifier, case, right_record, sdk, node)
@@ -249,7 +266,8 @@ def spectral_pair(directory, method, case, sdk, node):
                     "basis_note",
                     basis_note,
                 )}
-    item = {"id": identifier, "label": identifier, "kind": "spectra", "language": "Python",
+    item = {"id": identifier, "label": identifier, "kind": "spectra",
+            "language": "JavaScript" if wasm else "Python",
             "comparison": {"metric": label, "value": difference, "status": check},
             "exploratory": exploratory, **{
                 field: f"{method}/{identifier}/{archives[role].name}"
@@ -551,6 +569,12 @@ def prediction_operand(record, role):
             raise ValueError(f"Recorded prediction library differs from the declared call {node['call']!r}")
         return {"name": name, "symbol": node["call"], "version": version, "language": recipe["language"],
                 "status": "measured", "note": f"{runtime['sdk']} {runtime['sdk_version']} · {recipe['language']} {runtime['language_version']}"}
+    if role == "native" and recipe["language"] == "JavaScript":
+        if runtime.get("entrypoint") != "N4mRolePipeline.fit" or "class" not in node:
+            raise ValueError("Invalid Core WASM prediction route")
+        return {"name": "n4m (Core WASM SDK)", "symbol": node["class"], "language": "JavaScript",
+                "status": "measured", "version": runtime["methods_version"],
+                "note": f"Core {runtime['sdk_version']} · N4mRolePipeline"}
     symbol = node["operator"]
     prefix, _, operator = symbol.rpartition(".")
     language = recipe["language"]

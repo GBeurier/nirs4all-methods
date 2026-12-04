@@ -7,13 +7,18 @@ import { pathToFileURL } from "node:url";
 export async function nodePipelineSDK(corePath, methodsPath) {
   const methodsEntry = await realpath(methodsPath);
   const hash = async path => createHash("sha256").update(await readFile(path)).digest("hex");
-  const [core, methods, coreSdkModuleSha256, methodsModuleSha256, methodsWasmSha256] = await Promise.all([
+  const [core, methods, coreSdkModuleSha256, methodsModuleSha256, methodsWasmSha256, corePackage] = await Promise.all([
     import(pathToFileURL(corePath)), import(pathToFileURL(methodsEntry)), hash(corePath),
     hash(methodsEntry), hash(join(dirname(methodsEntry), "n4m.wasm")),
+    readFile(join(dirname(corePath), "..", "package.json"), "utf8").then(JSON.parse),
   ]);
   await methods.loadModule();
+  const wasmModule = methods.getModule();
+  const revision = wasmModule.ccall("n4m_get_git_revision", "number", [], []);
   return { core, methods, runtime: {
-    node: process.version, n4m: methods.version(), coreSdkModuleSha256,
+    node: process.version, n4m: methods.version(), methods_version: methods.version(),
+    methods_revision: wasmModule.UTF8ToString(revision), abi_version: methods.abiVersion(),
+    sdk_version: corePackage.version, coreSdkModuleSha256,
     methodsModuleSha256, methodsWasmSha256,
   } };
 }

@@ -119,6 +119,30 @@ forwarding an axis. Those SDK routes do not execute this axis-aware
 transform-only profile. The Methods R and WASM binding-level tests are a
 separate qualification.
 
+## Core WASM SDK replay
+
+`python -m benchmarks.cross_binding.run_core_wasm_sdk` takes the installed Core
+and Methods JavaScript entry modules plus a fresh output directory. It fits the
+archived `n4m:<method id>` recipes through `N4mRolePipeline.fit` and runs eight
+held-out regression profiles and ten held-out spectral profiles. The same
+calibration and query inputs go to independent NumPy, SciPy or scikit-learn
+controls. Core verifies the archived dataset, recipe, run and result. The
+collector then regenerates the control and checks that Node WASM reproduces
+every stored native value exactly.
+
+The spectral profiles observe the documented `RolePipeline.transform` output
+before the recorded terminal Ridge step, with the original named axis. This
+covers a column-aligned preprocessing prefix. Transform-only recipes and
+transforms that require a physical-axis input are outside this route.
+
+Pass the output's `predictions` directory to staging with `--predictions` and
+the `transforms` directory with `--recorded`. The unique WASM scenario IDs can
+coexist with the Python SDK scenarios for the same method. Run
+`check_core_wasm_browser.mjs` with that staged preview and the same Core and
+Methods modules, Playwright, Chromium and the shared UI bundle. It exercises
+the documentation replay controls and checks the archived and independent
+outputs. No fitted state is stored in these recipe/result archives.
+
 ## Same-width spectral SDK qualification
 
 The `spectral` profile exercises Gaussian, Savitzky–Golay, first and

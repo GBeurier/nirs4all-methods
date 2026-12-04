@@ -1,4 +1,4 @@
-/** Shared SDK operation for held-out single-target qualification. */
+/** Shared Core SDK operations for held-out predictions and same-axis transformations. */
 
 function matrix(partition) {
   const { x, sample_ids: ids, feature_names: featureNames } = partition;
@@ -10,7 +10,7 @@ function matrix(partition) {
   return { X: x, rows: x.length, cols: featureNames.length, featureNames };
 }
 
-export async function sdkPredictions(N4mRolePipeline, methods, recipe, { fit, evaluate }) {
+async function fittedEvaluation(N4mRolePipeline, methods, recipe, { fit, evaluate }) {
   const { language, ...config } = recipe;
   if (language !== "JavaScript") {
     throw new Error("This SDK route executes JavaScript recipes. Convert other languages explicitly.");
@@ -34,12 +34,37 @@ export async function sdkPredictions(N4mRolePipeline, methods, recipe, { fit, ev
   }
 
   const pipeline = await N4mRolePipeline.fit(config, { ...fitInput, y: fit.y }, { methods });
+  return { pipeline, evaluation };
+}
+
+export async function sdkPredictions(N4mRolePipeline, methods, recipe, dataset) {
+  const { pipeline, evaluation } = await fittedEvaluation(N4mRolePipeline, methods, recipe, dataset);
   try {
     const output = pipeline.predict(evaluation);
     if (output.rows !== evaluation.rows || output.cols !== 1 || !output.data.every(Number.isFinite)) {
       throw new Error("The qualification profile requires one finite prediction per held-out sample.");
     }
     return Array.from(output.data);
+  } finally {
+    pipeline.dispose();
+  }
+}
+
+
+export async function sdkSpectra(N4mRolePipeline, methods, recipe, dataset) {
+  const { pipeline, evaluation } = await fittedEvaluation(N4mRolePipeline, methods, recipe, dataset);
+  try {
+    const { X, rows, cols, featureNames } = evaluation;
+    const steps = pipeline.pipeline.stepsInfo();
+    const prefix = steps.slice(0, -1);
+    if (!prefix.length || prefix.some(step => step.role !== "transformer" || !step.columnAligned)) {
+      throw new Error("The same-axis profile requires a column-aligned preprocessing prefix.");
+    }
+    const output = pipeline.pipeline.transform({ data: Float64Array.from(X.flat()), rows, cols }, featureNames);
+    if (output.rows !== rows || output.cols !== cols || !output.data.every(Number.isFinite)) {
+      throw new Error("The transform must retain the held-out row and feature axes.");
+    }
+    return Array.from({ length: rows }, (_, i) => Array.from(output.data.slice(i * cols, (i + 1) * cols)));
   } finally {
     pipeline.dispose();
   }

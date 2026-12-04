@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
-import { sdkPredictions } from "./sdk_pipeline_prediction.mjs";
+import { sdkPredictions, sdkSpectra } from "./sdk_pipeline_prediction.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -13,6 +13,7 @@ const { values } = parseArgs({
     dataset: { type: "string" },
     method: { type: "string" },
     scenario: { type: "string" },
+    operation: { type: "string", default: "predict" },
   },
 });
 const required = ["core-sdk", "methods-sdk", "plan", "dataset", "method", "scenario"];
@@ -28,12 +29,23 @@ const inputs = JSON.parse(await readFile(values.dataset, "utf8"));
 if (recipes.length === 0 || new Set(recipes.map(route => route.id)).size !== recipes.length) {
   throw new Error("The plan must contain distinct alternatives.");
 }
+if (!["predict", "transform"].includes(values.operation)) {
+  throw new Error("Provide an operation of predict or transform.");
+}
+const transform = values.operation === "transform";
 const runs = [];
 for (const { id, role, recipe } of recipes) {
-  const predictions = await sdkPredictions(core.N4mRolePipeline, methods, recipe, inputs);
+  const result = await (transform ? sdkSpectra : sdkPredictions)(core.N4mRolePipeline, methods, recipe, inputs);
+  const output = { name: transform ? "spectra" : "prediction", sample_ids: inputs.evaluate.sample_ids, values: result };
+  if (transform) {
+    Object.assign(output, {
+      axis: inputs.evaluate.axis, axis_unit: inputs.evaluate.axis_unit,
+      shape: [result.length, result[0].length],
+    });
+  }
   runs.push({
-    id, role, mode: "in-n4a", recipe, runtime: { sdk: "N4mRolePipeline", ...runtime },
-    outputs: [{ name: "prediction", sample_ids: inputs.evaluate.sample_ids, values: predictions }],
+    id, role, mode: "in-n4a", recipe, runtime: { sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fit", ...runtime },
+    outputs: [output],
   });
 }
 console.log(JSON.stringify({

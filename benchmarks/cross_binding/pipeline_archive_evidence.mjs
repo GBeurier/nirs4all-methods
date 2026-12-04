@@ -64,6 +64,27 @@ export function compare(ids, values, evidence, tolerance) {
   return { maxAbsoluteDifference, passed: maxAbsoluteDifference <= tolerance };
 }
 
+export function compareSpectra(partition, values, evidence, tolerance) {
+  const [output] = evidence.result.outputs;
+  const { axis, axis_unit: axisUnit, sample_ids: ids } = partition;
+  requireEvidence(evidence.result.outputs.length === 1 && output.name === "spectra"
+    && output.axis_unit === axisUnit && output.axis.length === axis.length
+    && output.axis.every((coordinate, i) => coordinate === axis[i])
+    && output.sample_ids.length === ids.length && output.sample_ids.every((id, i) => id === ids[i])
+    && output.values.length === ids.length && values.length === ids.length,
+  "Stored spectra axes or sample identities differ.");
+  let maxAbsoluteDifference = 0;
+  output.values.forEach((row, i) => {
+    requireEvidence(row.length === axis.length && values[i].length === axis.length,
+      "Stored spectra width differs.");
+    row.forEach((value, j) => {
+      requireEvidence(Number.isFinite(value) && Number.isFinite(values[i][j]), "Nonfinite spectral value.");
+      maxAbsoluteDifference = Math.max(maxAbsoluteDifference, Math.abs(values[i][j] - value));
+    });
+  });
+  return { maxAbsoluteDifference, passed: maxAbsoluteDifference <= tolerance };
+}
+
 export function verifyReference(archived, reference) {
   requireEvidence(reference.run.method === archived.run.method && reference.run.scenario === archived.run.scenario
     && reference.run.role === "reference", "Expected a reference archive for the same method and scenario.");

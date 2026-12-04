@@ -200,6 +200,12 @@ async function startSpectra(entry) {
     return control;
   }
   const scenarioSelect = select("Scenario");
+  const replay = document.createElement("button");
+  replay.type = "button";
+  replay.textContent = "Run archived transform";
+  replay.hidden = true;
+  feedback.setAttribute("role", "status");
+  controls.append(replay);
   const mixture = entry.cases.every(item => item.partition === "generated_calibration_mixture");
   const generated = mixture || entry.cases.every(item => item.partition === "generated_calibration");
   const observations = entry.cases.every(item => item.inputPartition);
@@ -216,6 +222,8 @@ async function startSpectra(entry) {
   async function load() {
     const request = ++loadRequest;
     sampleSelect.disabled = true;
+    replay.hidden = true;
+    replay.onclick = null;
     links.replaceChildren();
     if (plot) plot.unmount();
     plot = undefined;
@@ -303,7 +311,9 @@ async function startSpectra(entry) {
       }));
       evidence.requireEvidence(difference === current.comparison.value,
         "The measured spectral difference disagrees with the catalog.");
-      const archiveLabel = ["n4m Python SDK archive", "Independent reference archive"];
+      const wasm = current.language === "JavaScript" && binding.recipe.language === "JavaScript";
+      const routeLabel = wasm ? "Core WASM SDK" : "Python SDK";
+      const archiveLabel = [`n4m ${routeLabel} archive`, "Independent reference archive"];
       const archiveLinks = [
         ...paths.map((path, i) => ({ path, label: archiveLabel[i] })),
         ...(current.libraryArchives ?? []),
@@ -331,7 +341,7 @@ async function startSpectra(entry) {
           const values = table.createTBody().insertRow();
           for (const [label, value] of [
             ["Independent reference", right.values[row][0]],
-            ["n4m · Python SDK", left.values[row][0]],
+            [`n4m · ${routeLabel}`, left.values[row][0]],
             ["Absolute difference", Math.abs(left.values[row][0] - right.values[row][0])],
           ]) {
             const heading = document.createElement("th");
@@ -346,7 +356,7 @@ async function startSpectra(entry) {
         const props = { title, axis: left.axis, axisUnit: left.axis_unit,
           yLabel: "Transformed value", locale: "en", series: [
             { id: "reference", label: "Independent reference", color: "#6454a1", values: right.values[row] },
-            { id: "binding", label: "n4m · Python SDK", color: "#087b70", values: left.values[row] },
+            { id: "binding", label: `n4m · ${routeLabel}`, color: "#087b70", values: left.values[row] },
           ] };
         if (plot) plot.update(props);
         else plot = window.Nirs4allUIBrowser.mountSpectraExplorer(plotHost, props);
@@ -360,7 +370,32 @@ async function startSpectra(entry) {
         const note = entry.scenarios.find(scenario => scenario.id === current.id)?.basisNote;
         feedback.textContent = `Scientific caveat · ${observed}. ${note ?? "The comparison uses different settings."}`;
       } else {
-        feedback.textContent = `${observed} · ${difference <= current.tolerance ? "within" : "outside"} tolerance ${current.tolerance.toExponential(1)}. Re-run these recipes through the Python SDK.`;
+        feedback.textContent = `${observed} · ${difference <= current.tolerance ? "within" : "outside"} tolerance ${current.tolerance.toExponential(1)}.`;
+        if (!wasm) feedback.textContent += " Re-run these recipes through the Python SDK.";
+      }
+      if (wasm) {
+        replay.hidden = false;
+        replay.disabled = false;
+        replay.onclick = async () => {
+          replay.disabled = true;
+          feedback.textContent = "Executing the archived transform…";
+          try {
+            const [methods, { sdkSpectra }] = await Promise.all([
+              import(new URL("runtime/methods/index.js", root)),
+              import(new URL("sdk_pipeline_prediction.mjs", root)),
+            ]);
+            const values = await sdkSpectra(core.N4mRolePipeline, methods, binding.recipe, binding.dataset);
+            const [saved, independent] = [binding, reference].map(record =>
+              evidence.compareSpectra(binding.dataset.evaluate, values, record, current.tolerance));
+            if (request === loadRequest) {
+              feedback.textContent = `Replayed ${ids.length} held-out spectra · maximum |Δ| ${saved.maxAbsoluteDifference.toExponential(1)} vs saved WASM run · ${independent.maxAbsoluteDifference.toExponential(1)} vs reference. ${saved.passed && independent.passed ? "Both comparisons pass." : "A comparison is outside tolerance."}`;
+            }
+          } catch (error) {
+            if (request === loadRequest) feedback.textContent = `Replay failed. ${error.message}`;
+          } finally {
+            if (request === loadRequest) replay.disabled = false;
+          }
+        };
       }
     } catch (error) {
       if (request === loadRequest) feedback.textContent = `Cannot load archived spectra. ${error.message}`;
