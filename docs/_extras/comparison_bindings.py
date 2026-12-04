@@ -95,9 +95,11 @@ def add_binding_evidence(view, receipt, standalone=None):
                                 "nativeDelta": {"value": 0, "metric": "Maximum absolute difference"}})
             basis = ("The standalone C++ runner reproduced the Python fixture outputs bit for bit. "
                      "The other bindings were evaluated against those same fixture outputs.")
+        outcomes = {cell["status"] for cell in observations}
+        status = "fail" if "failure" in outcomes else "pass" if direct or "pass" in outcomes else "unavailable"
         method["scenarios"].append({
             "id": SCENARIO, "label": "Binding conformance · shared fixture", "libraries": [],
-            "status": "pass" if all(row["status"] == "pass" for row in variants) else "fail",
+            "status": status,
             "native": native, "basisNote": basis,
             "variants": variants,
         })
@@ -107,6 +109,9 @@ def add_binding_evidence(view, receipt, standalone=None):
 
 def add_missing_bindings(method, routes):
     """Keep uncovered routes visible next to actual binding results."""
+    measured = {row["bindingRoute"] for scenario in method["scenarios"]
+                if scenario["id"].startswith("bindings/") for row in scenario["variants"]}
+    routes = [route for route in routes if route not in measured]
     if not routes:
         return
     variants = []

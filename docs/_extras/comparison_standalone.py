@@ -2,6 +2,7 @@
 
 import json
 from collections import defaultdict
+from math import isfinite
 
 from comparison_bindings import ROUTES
 
@@ -91,7 +92,10 @@ def load_matched_diagnostics(directory, revision, binding_receipt):
 
 
 def _diagnostic_delta(comparison):
-    value = {"metric": "Maximum absolute difference", "value": comparison["max_abs"]}
+    difference = comparison.get("max_abs")
+    if difference is None or not isfinite(difference):
+        return None
+    value = {"metric": "Maximum absolute difference", "value": difference}
     if not comparison["rtol"]:
         value["tolerance"] = comparison["atol"]
     return value
@@ -108,6 +112,8 @@ def add_matched_diagnostics(view, receipt):
             continue
         native = {"name": "n4m", "language": "C++", "version": version,
                   "status": "measured", "executionRoute": "native_c_abi", "symbol": case["native"]["symbol"]}
+        if build := receipt.get("builds", {}).get(case.get("build")):
+            native["note"] = f"{case['build']} build · SHA-256 {build['sha256']}"
         reference = None
         if check := case.get("native_vs_reference"):
             external = case["reference"]
@@ -125,13 +131,20 @@ def add_matched_diagnostics(view, receipt):
         variants = []
         for cell in cells[case["id"]]:
             name, language = ROUTES[cell["route"]]
+            outcome = cell["outcome"]
             row = {"name": name, "language": language, "version": version, "implementationType": "binding",
                    "bindingRoute": cell["route"], "status": "measured" if cell["status"] == "ok" else cell["status"]}
+            if outcome in {"route_refused", "api_limit"}:
+                row["status"] = "Binding API limit"
+                row["nativeCheck"] = "informational" if outcome == "api_limit" else "unavailable"
             for operand, prefix in (("vs_native", "native"), ("vs_reference", "reference")):
                 if check := cell.get(operand):
-                    row.update({f"{prefix}Check": "pass" if check["pass"] else "fail", f"{prefix}Delta": _diagnostic_delta(check)})
-            if cell["status"] != "ok":
-                row["note"] = cell.get("message", "The binding refused the case.")
+                    result = "informational" if outcome == "api_limit" else "pass" if check["pass"] else "fail"
+                    row[f"{prefix}Check"] = result
+                    if delta := _diagnostic_delta(check):
+                        row[f"{prefix}Delta"] = delta
+            if note := cell.get("api_limit") or cell.get("message"):
+                row["note"] = note
             variants.append(row)
         methods[case["method"]]["scenarios"].append({
             "id": f"bindings/{case['id']}", "label": case["description"], "status": "pass",
@@ -143,11 +156,17 @@ def add_matched_diagnostics(view, receipt):
 
 
 def diagnostic_protocols(receipt):
+    limits = defaultdict(list)
+    for cell in receipt["cells"]:
+        if cell["outcome"] in {"route_refused", "api_limit"}:
+            route = ROUTES[cell["route"]][0]
+            limits[cell["scenario_id"]].append(f"{route}: {cell.get('api_limit') or cell['message']}")
     return {
         "release_sha": receipt["driver_source"]["revision"], "source_dirty": receipt["driver_source"]["dirty"],
         "cells": [{"catalog_id": case["method"], "status": "expected_refusal" if case["expected_refusal"] else "pass",
                    "scenario": {"id": case["id"], "parameters": case.get("parameters"), "inputs": case["inputs"]},
                    "operation": case["native"]["symbol"], "witness": case["description"],
-                   "expected_output": "Every supported binding is compared on the recorded data and parameter values."}
+                   "expected_output": "Every supported binding is compared on the recorded data and parameter values.",
+                   "route_limits": limits.get(case["id"], [])}
                   for case in receipt["scenarios"]],
     }

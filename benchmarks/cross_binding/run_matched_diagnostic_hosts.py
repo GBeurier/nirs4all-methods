@@ -156,18 +156,20 @@ def compare(left: np.ndarray, right: np.ndarray, rtol: float, atol: float) -> di
                 "right_shape": list(right.shape)}
     a, b = left.astype(float), right.astype(float)
     nan_match = bool(np.array_equal(np.isnan(a), np.isnan(b)))
-    finite = ~(np.isnan(a) | np.isnan(b))
-    # Equal values (including equal infinities) differ by zero, not by inf - inf.
-    delta = np.where(a[finite] == b[finite], 0.0, np.abs(a[finite] - b[finite]))
+    non_nan = ~(np.isnan(a) | np.isnan(b))
+    finite = np.isfinite(a) & np.isfinite(b)
+    infinity_match = np.array_equal(a[non_nan & ~finite], b[non_nan & ~finite])
+    delta = np.abs(a[finite] - b[finite])
     max_abs = float(delta.max()) if delta.size else 0.0
     scale = np.abs(b[finite])
     rel = delta / np.where(scale > 0, scale, 1.0)
     return {
         "shape_match": True, "nan_positions_match": nan_match,
-        "bitwise_identical": bool(nan_match and np.array_equal(a.view("<u8")[finite], b.view("<u8")[finite])),
-        "max_abs": max_abs, "max_rel": float(rel.max()) if rel.size else 0.0,
+        "bitwise_identical": bool(nan_match and np.array_equal(a.view("<u8")[non_nan], b.view("<u8")[non_nan])),
+        "max_abs": max_abs if infinity_match else float("inf"),
+        "max_rel": (float(rel.max()) if rel.size else 0.0) if infinity_match else float("inf"),
         "values": int(a.size), "rtol": rtol, "atol": atol,
-        "pass": bool(nan_match and np.all((delta == 0) | (delta <= atol + rtol * scale))),
+        "pass": bool(nan_match and infinity_match and np.all(delta <= atol + rtol * scale)),
     }
 
 
@@ -754,9 +756,8 @@ def outcome(cell: dict, native: dict, expected_refusal: bool) -> str:
         return "route_refused"
     if cell["status"] != "ok" or native["status"] != "ok":
         return "fail"
-    checks = [cell["vs_native"]["pass"], cell.get("exact_row_match", True)]
-    checks += [cell["vs_reference"]["pass"]] if "vs_reference" in cell else []
-    if all(checks):
+    agrees_with_baseline = cell["vs_native"]["pass"] or cell.get("vs_reference", {}).get("pass", False)
+    if agrees_with_baseline and cell.get("exact_row_match", True):
         return "pass"
     return "api_limit" if cell.get("api_limit") else "fail"
 

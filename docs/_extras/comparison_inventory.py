@@ -231,11 +231,12 @@ def validation_inventory(view, reports=None):
 
 
 def write_validation_csv(path, groups):
-    fields = ("name", "id", "family", "category", "status", "reason", "variants", "failed_scenarios", "first_failure", "documentation",
+    fields = ("name", "id", "family", "category", "status", "reason", "validation_profiles", "failed_scenarios", "first_failure", "documentation",
               "n4a", "sdk_failed_scenarios", "sdk_first_failure",
               *(route for route, _, _ in (*VALIDATION_ROUTES, *SDK_VALIDATION_ROUTES)))
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
-        writer.writerows({**row, **{route: cell["state"] for route, cell in row["cells"].items()}}
+        writer.writerows({**row, "validation_profiles": row["variants"],
+                          **{route: cell["state"] for route, cell in row["cells"].items()}}
                          for group in groups for row in group["rows"])

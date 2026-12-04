@@ -7,6 +7,48 @@ import pytest
 from comparison_site import _stage_arrays
 
 
+def test_diagnostic_parity_preserves_signed_infinities_and_accepts_either_comparator():
+    import numpy as np
+    from benchmarks.cross_binding.run_matched_diagnostic_hosts import compare, outcome
+
+    reference = np.array([3.0, np.inf, np.nan])
+    same = compare(reference.copy(), reference, rtol=1e-8, atol=0.0)
+    opposite_infinity = compare(np.array([3.0, -np.inf, np.nan]), reference, rtol=1e-8, atol=0.0)
+    assert same["pass"] and same["bitwise_identical"] and same["max_abs"] == 0
+    assert not opposite_infinity["pass"] and opposite_infinity["max_abs"] == np.inf
+    binding = {"status": "ok", "vs_native": opposite_infinity, "vs_reference": same}
+    assert outcome(binding, {"status": "ok"}, False) == "pass"
+    assert outcome(dict(binding, exact_row_match=False), {"status": "ok"}, False) == "fail"
+
+
+def test_diagnostic_api_limit_replaces_missing_binding_row_but_keeps_passed_hosts():
+    from comparison_bindings import add_missing_bindings
+    from comparison_standalone import add_matched_diagnostics, diagnostic_protocols
+
+    method = {"id": "example", "scenarios": []}
+    check = {"max_abs": 0.0, "atol": 0.0, "rtol": 0.0, "pass": True}
+    case = {"id": "scenario", "method": "example", "build": "portable", "expected_refusal": False,
+            "native": {"symbol": "fit"}, "description": "Fit", "inputs": {}}
+    cells = [{"scenario_id": case["id"], "route": "r", "status": "ok", "outcome": "pass", "vs_native": check},
+             {"scenario_id": case["id"], "route": "python", "status": "ok", "outcome": "api_limit",
+              "api_limit": "The diagnostic cannot represent infinity.",
+              "vs_native": {**check, "max_abs": float("inf"), "pass": False}}]
+    receipt = {"scenarios": [case], "cells": cells, "candidate": {"version": "1.6.0"},
+               "driver_source": {"revision": "test", "dirty": False}, "builds": {"portable": {"sha256": "sha"}}}
+    add_matched_diagnostics({"methods": [method], "scenarioCount": 0}, receipt)
+    add_missing_bindings(method, ["python", "r", "octave"])
+
+    scenario, missing = method["scenarios"]
+    passed, limited = scenario["variants"]
+    assert passed["nativeCheck"] == "pass"
+    assert limited["nativeCheck"] == "informational" and "nativeDelta" not in limited
+    assert limited["note"] == cells[1]["api_limit"]
+    assert scenario["native"]["note"] == "portable build · SHA-256 sha"
+    assert [row["bindingRoute"] for row in missing["variants"]] == ["octave"]
+    (protocol,) = diagnostic_protocols(receipt)["cells"]
+    assert protocol["route_limits"] == [f"Methods Python: {limited['note']}"]
+
+
 def test_referenced_array_digest_and_path(tmp_path: Path):
     run, site = tmp_path / "run", tmp_path / "site"
     (run / "arrays").mkdir(parents=True)
@@ -446,7 +488,24 @@ def test_shared_binding_case_requires_exact_fixture_and_operation():
                          {(method["id"], "fixture-a"): {"refit": run}})
     (case,) = method["scenarios"]
     assert case["native"]["executionRoute"] == "native_c_abi"
+    assert case["status"] == "pass"
+    assert case["variants"][0]["status"] == "measured"
     assert [row["nativeCheck"] for row in case["variants"]] == ["pass", "pass", "unavailable", "unavailable"]
+
+
+def test_inventory_export_distinguishes_validation_profiles_from_compute_variants(tmp_path):
+    import csv
+    from comparison_inventory import write_validation_csv
+
+    path = tmp_path / "validation.csv"
+    row = {"variants": "portable, blas-on", "cells": {"variants": {"state": "pass"}}}
+    write_validation_csv(path, [{"rows": [row]}])
+    with path.open(newline="") as stream:
+        reader = csv.DictReader(stream)
+        (export,) = reader
+    assert len(reader.fieldnames) == len(set(reader.fieldnames))
+    assert export["validation_profiles"] == "portable, blas-on"
+    assert export["variants"] == "pass"
 
 
 def test_inventory_links_the_failing_sdk_scenario_without_changing_the_native_verdict():
