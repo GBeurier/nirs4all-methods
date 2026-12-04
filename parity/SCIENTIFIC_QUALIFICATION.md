@@ -907,6 +907,45 @@ python -m benchmarks.cross_binding.run_octave_dag_transform_cohort \
   --manifest "$N4M_OCTAVE_COHORT_MANIFEST" --out evidence/octave-spectra
 ```
 
+#### Direct replay of a staged preview
+
+`run_octave_preview_spectra` replays a staged preview without a release matrix
+or a hand-written manifest. `plan` selects the preview's own cases as the R,
+Rust and Core WASM archived routes do: the `python-binding` archive holds one
+`spectra` output, `index.json` and the method's comparison index list it at
+the same path, and its SHA-256 equals the `container_sha256` of the receipt
+staged beside it. `--revision` must be the full 40-hex Methods revision.
+Indexed cases with another output are withheld with their output names. The
+plan pins the library, MEX, DAG-ML wheel and extension, and the owner adapter
+and driver by content. It refuses a library of another revision, a DAG source
+with uncommitted changes, and any `--expect PIN=SHA` that differs. It writes
+one manifest per method in which every case expects `observed`: the owner
+planner and the Octave controller decide, the run reports the reason, and only
+a sealed exact comparison counts as measured.
+
+`run` executes the per-method shards through the unchanged cohort runner, with
+`--jobs` shards at a time under `nice -n`. A rerun keeps a shard only while its
+plan, manifest, command, harness sources, interpreter, `PYTHONPATH`,
+`N4M_LIB_PATH`, `OCTAVE_HOME`, thread settings and result files still have the
+recorded digests; niceness, concurrency and the timeout are not part of that
+identity. `--retry-failed` redoes intact shards whose runner failed. `report`
+lists the measured, refused, unsupported and failed cases with their reasons,
+and the `--spectral-host-replays` arguments for `stage_spectral_sdk_preview`
+for each verified shard.
+
+```sh
+export N4M_LIB_PATH="$METHODS_SO" OCTAVE_HOME="$OCTAVE_PREFIX"
+export PYTHONPATH="$PWD:$PWD/bindings/python/src:$DAG_ML_PYTHON"  # DAG_ML_PYTHON: the extracted pinned wheel
+python -m benchmarks.cross_binding.run_octave_preview_spectra plan --out "$out" \
+  --preview "$preview" --revision "$METHODS_REVISION" --octave "$OCTAVE" \
+  --octave-home "$OCTAVE_PREFIX" --methods-octave "$METHODS_OCTAVE" \
+  --native-library "$METHODS_SO" --core-sdk "$CORE_ENTRY" --node "$NODE" \
+  --dag-python "$DAG_ML_PYTHON" --dag-wheel "$DAG_WHEEL" --dag-source "$DAG_SOURCE" \
+  --expect native_library_sha256="$METHODS_SO_SHA256"
+python -m benchmarks.cross_binding.run_octave_preview_spectra run --out "$out" --jobs 3
+python -m benchmarks.cross_binding.run_octave_preview_spectra report --out "$out"
+```
+
 ### Archived Python SDK transforms through Core WASM
 
 `run_archived_wasm_transforms` takes every Python SDK case of a staged preview
