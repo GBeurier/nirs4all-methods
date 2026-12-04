@@ -132,7 +132,7 @@ def collect_rust(args, environment, root, library, dag_revision):
     for name in ("main.rs", "Cargo.lock"):
         shutil.copyfile(WITNESS / name, source / name)
     fixture = root / "fixture.json"
-    target = source / "target"
+    target = Path(environment.get("CARGO_TARGET_DIR", source / "target")).resolve()
     build_environment = environment | {
         "CARGO_TARGET_DIR": str(target),
         "N4M_RUNTIME_RPATH": str(library.parent),
@@ -350,12 +350,27 @@ def collect(args):
     root.mkdir(parents=True, exist_ok=False)
     dag_revision = git(args.dag_source)
     methods_revision = git(args.methods_source)
+    sdk_revision = git(args.sdk_source)
     native = root / "methods-native"
     native.mkdir()
     library = native / "libn4m.so.2"
     shutil.copyfile(args.methods_library, library)
     (native / "libn4m.so").symlink_to(library.name)
     methods = native_identity(library)
+    write_json(
+        root / "collection-inputs.json",
+        {
+            "arguments": {
+                name: str(value) if isinstance(value, Path) else value
+                for name, value in vars(args).items()
+            },
+            "source_revisions": {
+                "methods": methods_revision,
+                "dag": dag_revision,
+                "sdk": sdk_revision,
+            },
+        },
+    )
     examples = args.dag_source / "examples"
     environment = {
         key: value
@@ -478,6 +493,7 @@ def collect(args):
             "dag_native_code_revision": dag_revision,
             "dag_qualification_source_revision": dag_revision,
             "methods_sdk_runner_revision": methods_revision,
+            "sdk_source_revision": sdk_revision,
             "reference_source_revision": dag_revision,
             "reference_source_sha256": sha256(examples / "qualify_staged_aom.py"),
             "methods_shared": methods,
