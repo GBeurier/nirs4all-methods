@@ -25,6 +25,7 @@ if (nzchar(native_path)) {
 }
 profile <- switch(args[[3L]],
   "models.pls.pls_regression" = list(algo = "pls_simpls", call = "pls::plsr", method = "simpls"),
+  "models.pls.pls_fit_simple" = list(algo = "pls_simpls", call = "pls::plsr", method = "simpls"),
   "models.pls.pcr" = list(algo = "pcr_svd", call = "pls::pcr", method = "svdpc"),
   "models.multiblock.mb_pls_standardized_simpls" = list(
     call = "multiblock::mbpls", native = "n4m_mb_pls_standardized_simpls")
@@ -47,10 +48,18 @@ dataset_partition <- function(partition) {
     stop("The partition must contain one dense row per unique sample ID.", call. = FALSE)
   }
   values <- unlist(rows, use.names = FALSE)
+  # A response matrix arrives as one nested row of targets per sample.
+  rows_y <- length(partition$y) && all(vapply(partition$y, is.list, logical(1)))
+  responses <- if (rows_y) lengths(partition$y) else 1L
   targets <- unlist(partition$y, use.names = FALSE)
+  width <- responses[[1L]]
   if (!is.numeric(values) || !all(is.finite(values)) || !is.numeric(targets) ||
-      !all(is.finite(targets)) || length(targets) != length(ids)) {
-    stop("Expected finite numeric data and one target per sample.", call. = FALSE)
+      !all(is.finite(targets)) || width < 1L || any(responses != width) ||
+      length(targets) != length(ids) * width) {
+    stop("Expected finite numeric data and one target row per sample.", call. = FALSE)
+  }
+  if (rows_y) {
+    targets <- matrix(targets, nrow = length(ids), byrow = TRUE, dimnames = list(ids, NULL))
   }
   features <- unlist(partition$feature_names, use.names = FALSE)
   if (!is.null(features) && length(features) != length(rows[[1L]])) {
@@ -74,6 +83,14 @@ if (timing_repeats) clock <- microbenchmark::get_nanotime
 
 
 versions <- function(package) as.character(utils::packageVersion(package))
+raw_sha256 <- function(values) {
+  digest::digest(writeBin(as.double(values), raw(), size = 8L, endian = "little"),
+                 algo = "sha256", serialize = FALSE)
+}
+# Row-major float64 digests of the matrices handed to the SDK pipeline.
+input_digests <- list(x_train = raw_sha256(t(fit$x)),
+                      y_train = raw_sha256(if (is.matrix(fit$y)) t(fit$y) else fit$y),
+                      x_eval = raw_sha256(t(evaluate$x)))
 
 reference_operations <- function(params) {
   supported <- c("ncomp", "center", "scale", "validation", "method")
@@ -87,7 +104,12 @@ reference_operations <- function(params) {
       do.call(fit_reference, c(list(formula = y ~ x, data = list(x = x, y = y)), params))
     },
     predict = function(state, x) {
-      as.numeric(stats::predict(state, newdata = list(x = x), ncomp = params$ncomp))
+      predicted <- stats::predict(state, newdata = list(x = x), ncomp = params$ncomp)
+      if (is.matrix(state$Y) && ncol(state$Y) > 1L) {
+        matrix(predicted, nrow = nrow(x))
+      } else {
+        as.numeric(predicted)
+      }
     },
     name = paste0("pls:", profile$method)
   )
@@ -144,10 +166,11 @@ mbpls_operations <- function(params, native) {
 measure <- function(alternative) {
   recipe <- alternative$recipe
   nodes <- recipe$pipeline
-  expected_kinds <- if (multiblock) c("input", "model") else c("input", "transform", "model")
+  kinds <- vapply(nodes, `[[`, character(1), "kind")
   if (!setequal(names(recipe), c("language", "pipeline", "preprocessing")) ||
       !identical(recipe$language, "R") || !identical(recipe$preprocessing, "legacy") ||
-      !identical(vapply(nodes, `[[`, character(1), "kind"), expected_kinds) ||
+      !(identical(kinds, c("input", "model")) ||
+        (!multiblock && identical(kinds, c("input", "transform", "model")))) ||
       !setequal(names(nodes[[1L]]), c("id", "kind", "inputs")) ||
       length(nodes[[1L]]$inputs)) {
     stop("Expected an R local-controller input and supported learner recipe.", call. = FALSE)
@@ -161,7 +184,7 @@ measure <- function(alternative) {
     stop("Expected a linear recipe with explicit step parameters and distinct node IDs.", call. = FALSE)
   }
   snv <- NULL
-  if (!multiblock) {
+  if (length(nodes) == 3L) {
     transform <- nodes[[2L]]
     if (!identical(transform$call, "nirs4all_snv") || !identical(transform$library, "n4m") ||
         !identical(transform$library_version, versions("n4m")) ||
@@ -191,27 +214,56 @@ measure <- function(alternative) {
     learner <- do.call(nirs4all::nirs4all_pls, model$params)
   } else {
     operations <- reference_operations(model$params)
-    learner <- nirs4all::nirs4all_controller(operations$fit, operations$predict, operations$name)
+    # The SDK must hand the learner the calibration rows only, then the held-out rows.
+    learner <- nirs4all::nirs4all_controller(
+      function(x, y) {
+        if (!identical(rownames(x), fit$ids)) {
+          stop("The SDK fitted the learner on rows other than the calibration rows.", call. = FALSE)
+        }
+        operations$fit(x, y)
+      },
+      function(state, x) {
+        if (!identical(rownames(x), evaluate$ids)) {
+          stop("The SDK predicted rows other than the held-out rows.", call. = FALSE)
+        }
+        operations$predict(state, x)
+      },
+      operations$name)
+  }
+  responses <- if (is.matrix(fit$y)) ncol(fit$y) else 0L
+  if (responses > 1L && (native || multiblock || !identical(profile$method, "svdpc"))) {
+    # PCR scores depend on X only, so its responses fit independently; PLS2 scores do not.
+    stop("Only the PCR reference decomposes a response matrix into SDK pipelines.", call. = FALSE)
   }
   runtime <- c(list(sdk = "nirs4all", sdk_version = versions("nirs4all"),
                     language_version = as.character(getRversion()),
                     platform = R.version$platform, library = library,
-                    library_version = versions(library), n4m = n4m::n4m_version()), provenance)
+                    library_version = versions(library), n4m = n4m::n4m_version(),
+                    input_raw_f64le_sha256 = input_digests), provenance)
+  if (responses) runtime$response_pipelines <- responses
   observation <- function(predictions, mode, runtime) {
-    predictions <- as.numeric(predictions)
-    if (length(predictions) != length(evaluate$ids) || !all(is.finite(predictions))) {
-      stop("Expected one finite prediction per held-out sample.", call. = FALSE)
+    width <- max(responses, 1L)
+    predictions <- matrix(as.numeric(predictions), nrow = length(evaluate$ids))
+    if (ncol(predictions) != width || !all(is.finite(predictions)) ||
+        !identical(dim(as.matrix(evaluate$y)), dim(predictions))) {
+      stop("Expected one finite prediction per held-out sample and response.", call. = FALSE)
     }
+    values <- if (responses) lapply(seq_len(nrow(predictions)), function(i) as.list(predictions[i, ]))
+      else as.list(as.numeric(predictions))
     list(id = alternative$id, role = alternative$role, mode = mode, recipe = recipe,
          runtime = runtime, outputs = list(list(name = "prediction",
-           sample_ids = as.list(evaluate$ids), values = as.list(predictions))),
-         metrics = list(rmse = sqrt(mean((predictions - evaluate$y)^2))))
+           sample_ids = as.list(evaluate$ids), values = values)),
+         metrics = list(rmse = sqrt(mean((predictions - as.matrix(evaluate$y))^2))))
   }
   steps <- if (is.null(snv)) list() else list(do.call(nirs4all::nirs4all_snv, snv))
   pipeline <- nirs4all::nirs4all_pipeline(steps = steps, learner = learner)
   fit_predict <- function() {
-    state <- nirs4all::nirs4all_fit(pipeline, fit$x, fit$y, preprocessing = recipe$preprocessing)
-    nirs4all::nirs4all_predict(state, evaluate$x)
+    # One SDK pipeline per response column; a vector target is a single pipeline.
+    columns <- if (responses) lapply(seq_len(responses), function(j) fit$y[, j]) else list(fit$y)
+    do.call(cbind, lapply(columns, function(y) {
+      state <- nirs4all::nirs4all_fit(pipeline, fit$x, y, preprocessing = recipe$preprocessing)
+      nirs4all::nirs4all_predict(state, evaluate$x)
+    }))
   }
   predictions <- fit_predict()
   if (timing_repeats) {
@@ -248,4 +300,4 @@ measure <- function(alternative) {
 result <- list(method_id = args[[3L]], cases = list(list(
   id = args[[4L]], inputs = inputs, runs = unlist(lapply(plan, measure), recursive = FALSE)
 )))
-cat(jsonlite::toJSON(result, auto_unbox = TRUE, digits = NA, pretty = TRUE, null = "null"), "\n")
+cat(jsonlite::toJSON(result, auto_unbox = TRUE, digits = I(17), pretty = TRUE, null = "null"), "\n")

@@ -469,6 +469,47 @@ python -m benchmarks.cross_binding.stage_spectral_sdk_preview \
   --matched-hosts "$evidence/r-matched-predictions" --refresh-hosts
 ```
 
+### R third-party libraries on matched regression cases
+
+Each matched case pairs the portable Python SDK pipeline with a canonical
+reference archive. When that reference has an exact R `pls` counterpart,
+the runner fits the external learner in the public nirs4all R SDK pipeline.
+The learner is a `nirs4all_controller` fitted by `nirs4all_fit`. It uses the
+calibration rows of the reference archive and predicts its ordered held-out
+rows. The counterparts are:
+
+- `PLSRegression(scale=False|True)` with one response: `pls::plsr`
+  with SIMPLS, centering and the same scaling.
+- Full-SVD PCA with least squares: `pls::pcr` with `svdpc`.
+
+The R SDK pipeline fits one response, so PCR fits one pipeline per response
+column. PCR scores depend on X alone. PLS2 has no such decomposition and is
+refused. The runner refuses other settings and cases whose reference already
+runs `pls` in the R SDK.
+
+The R driver attests the binary64 input bytes. These bytes must equal the
+fingerprints of every route of the case. The controller refuses rows other
+than the calibration and held-out rows. Each results-only archive names the
+reference archive by digest. It is compared with the reference at relative
+RMSE `1e-8`. The direct `pls` call outside the SDK, which fits PCR jointly,
+must agree within `1e-12`. A fresh R process must reproduce the archived
+predictions exactly. The `stage` subcommand verifies each archive with the
+staged case it names. It writes only the per-case receipts, the new archives
+and the resulting `libraries` rows in `catalog-delta.json`.
+
+```sh
+python -m benchmarks.cross_binding.run_r_matched_libraries measure \
+  --preview "$PIPELINE_PREVIEW" --r-sdk-source "$R_SDK_SOURCE" \
+  --r-sdk-revision "$R_SDK_REVISION" --r-sdk-version "$R_SDK_VERSION" \
+  --native-library "$METHODS_SO" --core-sdk "$CORE_ENTRY" \
+  --rscript "$RSCRIPT" --node "$NODE" --method models.pls.pls_regression \
+  --method models.pls.pcr --method models.pls.pls_fit_simple \
+  --out "$evidence/r-libraries"
+python -m benchmarks.cross_binding.run_r_matched_libraries stage \
+  --preview "$PIPELINE_PREVIEW" --results "$evidence/r-libraries" \
+  --core-sdk "$CORE_ENTRY" --node "$NODE" --out "$evidence/r-libraries-staged"
+```
+
 ### Matched regression through the DAG Octave controller
 
 The GNU Octave controller refits the archived Methods role and parameters on

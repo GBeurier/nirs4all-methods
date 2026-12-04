@@ -26,6 +26,7 @@ from benchmarks.cross_binding.diagnostic_host_evidence import (
 from benchmarks.cross_binding.matched_route_evidence import (
     CONTROL_KINDS,
     DIRECT_BASELINE_KINDS,
+    LIBRARY_KINDS,
     PORTABLE_KINDS,
     PRIMARY_KINDS,
     RECORDED_ONLY_KINDS,
@@ -1310,6 +1311,25 @@ def _binding_route(run, record):
     raise ValueError(f"{run['id']}: no binding route for {language} pipelines")
 
 
+def _library_row(record, comparison):
+    """Display a sealed third-party SDK pipeline compared with the canonical reference archive."""
+    runtime, recipe = record["run"]["runtime"], record["recipe"]
+    learner = recipe["pipeline"][-1]
+    warning = comparison.get("external_warning")
+    delta = _delta(comparison)
+    if warning:
+        delta.pop("tolerance")
+    responses = runtime.get("response_pipelines", 1)
+    note = (f"{learner['call']} ran in the nirs4all {runtime['sdk_version']} R SDK pipeline controller "
+            f"(R {runtime['language_version']}) and refit on the reference archive's calibration rows")
+    if responses > 1:
+        note += f" · one SDK pipeline per response ({responses}); the PCR scores depend on X only"
+    return {"name": runtime["library"], "symbol": f"{learner['call']} ({learner['params']['method']})",
+            "version": runtime["library_version"], "language": recipe["language"], "status": "measured",
+            "referenceDelta": delta, "referenceCheck": "informational" if warning else comparison["status"],
+            "externalWarning": bool(warning), "note": warning or note}
+
+
 def _build_row(record, comparison, language):
     runtime = record["run"]["runtime"]
     build = runtime["build_profile"]
@@ -1532,7 +1552,7 @@ def matched_pair(verified, method, identifier, hardware=None):
         add(run_id, row)
     if replays:
         raise ValueError(f"{method}/{case['id']}: replay of an archive without a binding row")
-    host_checks = []
+    host_checks, libraries, library_links = [], [], []
     for host in verified["hosts"]:
         for comparison in host["comparisons"]:
             run_id = comparison["host_run"]
@@ -1541,6 +1561,13 @@ def matched_pair(verified, method, identifier, hardware=None):
                 "left", "right", "metric", "value", "tolerance", "max_absolute_difference", "status",
                 "max_abs_error", "left_archive_sha256", "right_archive_sha256", "primary_run",
                 "comparison_kind") if key in comparison})
+            if comparison["comparison_kind"] in LIBRARY_KINDS:
+                if comparison["primary_run"] != reference_id:
+                    raise ValueError(f"{method}/{case['id']}: {run_id} is not compared with the canonical reference")
+                libraries.append(_library_row(archive, comparison))
+                library_links.append({"label": f"{libraries[-1]['name']} SDK archive",
+                                      "path": f"{folder}/{run_id}.n4a", "sha256": archive["sha256"]})
+                continue
             if comparison["primary_run"] != native_id or archive["run"]["runtime"].get("engine") == "standalone":
                 continue
             route, identity = _binding_route(host["runs"][run_id], archive)
@@ -1570,7 +1597,7 @@ def matched_pair(verified, method, identifier, hardware=None):
     status = primary["status"]
     scenario = {
         "id": identifier, "label": f"{case['id']} · {_dataset_shape(native, output)}",
-        "comparisonProtocol": MATCHED_PROTOCOLS[output], "status": status, **operands, "libraries": [],
+        "comparisonProtocol": MATCHED_PROTOCOLS[output], "status": status, **operands, "libraries": libraries,
         "variants": variants, "basisNote": _basis_note(native, verified, primary, output, controls),
     }
     if hardware:
@@ -1603,6 +1630,8 @@ def matched_pair(verified, method, identifier, hardware=None):
         item["archiveScenario"] = case["id"]
     if host_checks:
         item["hostChecks"] = host_checks
+    if library_links:
+        item["libraryArchives"] = library_links
     return scenario, item
 
 

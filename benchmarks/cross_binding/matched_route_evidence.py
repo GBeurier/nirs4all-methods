@@ -46,6 +46,8 @@ CONTROL_KINDS = {
 }
 # Fresh-process reruns compared with their own archive; the rerun outputs are not archived.
 RECORDED_ONLY_KINDS = {"rerun_vs_archive"}
+# A sealed third-party library pipeline compared with the case's canonical reference archive.
+LIBRARY_KINDS = {"third_party_sdk_vs_reference"}
 KINDS = PRIMARY_KINDS | PORTABLE_KINDS | DIRECT_BASELINE_KINDS | CONTROL_KINDS | RECORDED_ONLY_KINDS
 
 # The Octave DAG runner keys its comparisons by route names.
@@ -262,6 +264,9 @@ def verify_host_receipt(directory: Path, method: str, case: dict, primary: dict,
         if (by_sha.get(digest) != primary_run or host_run not in records
                 or source.get(source_key) != digest):
             raise ValueError(f"{label}: host comparison does not name a verified primary archive")
+        if kind in LIBRARY_KINDS and (records[host_run]["run"]["role"] != "third_party"
+                                      or primary["records"][primary_run]["run"]["role"] != "reference"):
+            raise ValueError(f"{label}: a library comparison pairs a third-party run with the reference")
         _verify_refit_weights(f"{label}/{host_run}", records[host_run], primary["records"][primary_run])
         _check(f"{label}/{host_run}", comparison, recompute(comparison, outputs))
         comparisons.append({**comparison, "comparison_kind": kind, "host_run": host_run,
