@@ -352,7 +352,8 @@ act on each row independently. The routes are listed below.
   used only when the documented spectral CPU evidence lists it for the method
   with the same library bytes.
 - `python-reference` and `python-binding-<build>`: Python SDK pipelines, with
-  each Methods build loaded in a separate process.
+  each Methods build loaded in a separate process. These processes run one at
+  a time so that the recorded timings do not include contention between them.
 - `javascript-binding`: a Core WASM `N4mRolePipeline` with the
   `matched-float32-storage-v1` input profile. Its terminal Ridge step is
   fitted but does not affect the compared spectra.

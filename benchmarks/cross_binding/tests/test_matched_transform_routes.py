@@ -5,12 +5,14 @@ import pytest
 
 pytest.importorskip("nirs4all")
 
+from benchmarks.cross_binding import run_matched_transform_routes
 from benchmarks.cross_binding.run_matched_transform_routes import (
     BINARY32_TOLERANCE,
     EXACT,
     cohort,
     digest,
     edge,
+    run_workers,
     sdk_run,
 )
 from benchmarks.cross_binding.run_transform_qualification import (
@@ -82,6 +84,23 @@ def test_sdk_run_rejects_other_estimator_inputs(calls):
             EVALUATE,
             "case",
         )
+
+
+def test_timed_workers_run_one_build_at_a_time(monkeypatch):
+    order = []
+
+    def worker(_work, label, build, items, _args):
+        order.append(label)
+        return {"runtime": build, "results": list(items)}
+
+    monkeypatch.setattr(run_matched_transform_routes, "run_worker", worker)
+    items = {"dev-release": [1, 2], "blas-on": [3]}
+    results = run_workers(
+        None, "sdk", {build: build for build in items}, items, None, parallel=False
+    )
+    assert order == ["sdk-dev-release", "sdk-blas-on"]
+    assert [next(results["dev-release"]["results"]) for _ in range(2)] == [1, 2]
+    assert results["blas-on"]["runtime"] == "blas-on"
 
 
 def spectra(values, ids=("a", "b")):

@@ -71,7 +71,8 @@ NATIVE_RUNTIME = {
 }
 WORKER_SCOPE = (
     "One nirs4all.run call including SDK setup, fitting, transform, capture and "
-    "report generation; excludes dataset construction and archive I/O"
+    "report generation; excludes dataset construction and archive I/O; one SDK "
+    "worker process runs at a time"
 )
 
 OMISSIONS = [
@@ -403,6 +404,26 @@ def run_worker(work: Path, label: str, build: dict, items: list[dict], args) -> 
     ):
         raise ValueError(f"{label}: unexpected Methods revision or library bytes")
     return result
+
+
+def run_workers(
+    work: Path, prefix: str, builds: dict, items: dict, args, *, parallel: bool
+) -> dict:
+    """Run one SDK worker per build and iterate its results in submission order.
+
+    Timed runs must be sequential: concurrent workers inflate each other's timings.
+    """
+
+    def run(build: str) -> dict:
+        result = run_worker(
+            work, f"{prefix}-{build}", builds[build], items[build], args
+        )
+        return {**result, "results": iter(result["results"])}
+
+    if not parallel:
+        return {build: run(build) for build in items}
+    with ThreadPoolExecutor(len(items)) as pool:
+        return dict(zip(items, pool.map(run, items), strict=True))
 
 
 # --------------------------------------------------------------------------- builds
@@ -816,31 +837,17 @@ def campaign(args) -> int:
                     "recipe": binding["recipe"],
                 }
             )
-    with ThreadPoolExecutor(len(items)) as pool:
-        sdk = dict(
-            zip(
-                items,
-                pool.map(
-                    lambda build: run_worker(
-                        work, f"sdk-{build}", builds[build], items[build], args
-                    ),
-                    items,
-                ),
-                strict=True,
-            )
-        )
+    sdk = run_workers(work, "sdk", builds, items, args, parallel=False)
 
-    cursor = Counter()
     by_method: dict[str, list[dict]] = {}
     for case in cases:
         profile, inputs = case["profile"], case["inputs"]
         fit, evaluate = arrays(inputs)
         reference, binding = planned[case["id"], profile.method]
         runs = {}
-        # Each worker returns results in submission order: the portable worker
-        # ran this case's reference recipe immediately before its binding recipe.
-        result = sdk[PORTABLE]["results"][cursor[PORTABLE]]
-        cursor[PORTABLE] += 1
+        # The portable worker ran this case's reference recipe immediately
+        # before its binding recipe.
+        result = next(sdk[PORTABLE]["results"])
         runtime = {
             key: value
             for key, value in sdk[PORTABLE]["runtime"].items()
@@ -857,8 +864,7 @@ def campaign(args) -> int:
         )
         runs[run["id"]] = run
         for build in case["builds"]:
-            result = sdk[build]["results"][cursor[build]]
-            cursor[build] += 1
+            result = next(sdk[build]["results"])
             run = sdk_run(
                 binding, result, sdk[build]["runtime"], build, fit, evaluate, case["id"]
             )
@@ -955,28 +961,11 @@ def replay_archives(
                 expected.append((build, archive, run))
             if len(datasets) > 1:
                 raise ValueError(f"{case['id']}: archived datasets differ")
-    with ThreadPoolExecutor(len(python_items)) as pool:
-        replayed = dict(
-            zip(
-                python_items,
-                pool.map(
-                    lambda build: run_worker(
-                        work,
-                        f"replay-{build}",
-                        builds[build],
-                        python_items[build],
-                        args,
-                    ),
-                    python_items,
-                ),
-                strict=True,
-            )
-        )
-    cursor = Counter()
+    # Replays are untimed, so the builds run concurrently.
+    replayed = run_workers(work, "replay", builds, python_items, args, parallel=True)
     dataset_by_case: dict[tuple[str, str], str] = {}
     for build, archive, run in expected:
-        result = replayed[build]["results"][cursor[build]]
-        cursor[build] += 1
+        result = next(replayed[build]["results"])
         if (
             result["saved_runtime"] != run["runtime"]
             or result["saved_outputs"] != run["outputs"]
