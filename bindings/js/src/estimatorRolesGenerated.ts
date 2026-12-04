@@ -18,6 +18,7 @@ import {
     type Selector,
     type Splitter,
     type TargetMixingAugmenter,
+    type TargetMixingResult,
     type Transformer,
 } from "./estimatorRoles.js";
 import type { Matrix } from "./types.js";
@@ -1341,6 +1342,8 @@ export interface LocalMixupParams {
     k_neighbors?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default false. */
+    return_lineage?: boolean;
 }
 
 /** Native `augmentation.mixup.local_mixup` (augmenter). Required inputs: y. */
@@ -1350,6 +1353,7 @@ export class LocalMixup extends NativeProcedure implements TargetMixingAugmenter
         alpha: "double",
         k_neighbors: "int",
         seed: "int",
+        return_lineage: "bool",
     } as const;
 
     constructor(params: LocalMixupParams = {}) {
@@ -1357,7 +1361,7 @@ export class LocalMixup extends NativeProcedure implements TargetMixingAugmenter
         this.params = { ...params };
     }
 
-    augment(X: Matrix, y: Matrix | Float64Array | ArrayLike<number>, axis?: Float64Array | number[]): { X: Matrix; Y: Matrix } {
+    augment(X: Matrix, y: Matrix | Float64Array | ArrayLike<number>, axis?: Float64Array | number[]): TargetMixingResult {
         return this.augmentWithTargets(X, y, axis);
     }
 }
@@ -1369,6 +1373,8 @@ export interface MixupParams {
     alpha?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default false. */
+    return_lineage?: boolean;
 }
 
 /** Native `augmentation.mixup.mixup` (augmenter). Required inputs: y. */
@@ -1377,6 +1383,7 @@ export class Mixup extends NativeProcedure implements TargetMixingAugmenter {
     readonly paramTypes = {
         alpha: "double",
         seed: "int",
+        return_lineage: "bool",
     } as const;
 
     constructor(params: MixupParams = {}) {
@@ -1384,7 +1391,7 @@ export class Mixup extends NativeProcedure implements TargetMixingAugmenter {
         this.params = { ...params };
     }
 
-    augment(X: Matrix, y: Matrix | Float64Array | ArrayLike<number>, axis?: Float64Array | number[]): { X: Matrix; Y: Matrix } {
+    augment(X: Matrix, y: Matrix | Float64Array | ArrayLike<number>, axis?: Float64Array | number[]): TargetMixingResult {
         return this.augmentWithTargets(X, y, axis);
     }
 }

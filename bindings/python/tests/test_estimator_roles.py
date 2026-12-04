@@ -1358,6 +1358,26 @@ def test_mixup_mixes_targets_with_the_draw_of_x(cls):
         cls().augment(X)
 
 
+@pytest.mark.parametrize("cls", [roles.Mixup, roles.LocalMixup])
+def test_mixup_lineage_reports_the_parents_from_the_same_draw(cls):
+    X, y, _ = _procedure_data()
+    untraced = cls(seed=3).run(X, y)
+    traced = cls(seed=3, return_lineage=True).run(X, y)
+    assert set(untraced) == {"X", "Y"}
+    np.testing.assert_array_equal(traced["X"], untraced["X"])
+    np.testing.assert_array_equal(traced["Y"], untraced["Y"])
+
+    partners = traced["partner_indices"]
+    weights = traced["primary_weights"]
+    assert partners.shape == (len(X),)
+    assert np.all((partners >= 0) & (partners < len(X)))
+    assert weights.shape == (len(X), 1)
+    assert np.all((weights >= 0) & (weights <= 1))
+    np.testing.assert_allclose(traced["X"], weights * X + (1 - weights) * X[partners], atol=1e-14)
+    Y = y.reshape(-1, 1)
+    np.testing.assert_allclose(traced["Y"], weights * Y + (1 - weights) * Y[partners], atol=1e-14)
+
+
 def test_nanometre_augmenters_check_the_axis():
     X, _, _ = _procedure_data()
     axis = 1000.0 + 150.0 * np.arange(X.shape[1])

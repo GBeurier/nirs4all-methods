@@ -226,7 +226,8 @@ n4m_status_t axis_view(const FitInputs& in, n4m_matrix_view_t& axis) {
 }
 
 using MixKernel = std::function<n4m_status_t(n4m_rng_pcg64*, const n4m_matrix_view_t&,
-                                             const n4m_matrix_view_t&, double*, double*)>;
+                                             const n4m_matrix_view_t&, double*, double*,
+                                             std::int64_t*, double*)>;
 
 // Runs a target-mixing kernel on row-major copies of the training rows and
 // targets; returns the mixed rows as "X" and the mixed targets as "Y", both in
@@ -240,13 +241,22 @@ n4m_status_t augment_with_targets(n4m_context_t* ctx, const Params& params, cons
     if (st != N4M_OK) return st;
     std::vector<double> x_mixed(static_cast<std::size_t>(X.rows * X.cols));
     std::vector<double> y_mixed(static_cast<std::size_t>(Y.rows * Y.cols));
+    const bool lineage = params.get_bool("return_lineage");
+    const auto lineage_rows = lineage ? static_cast<std::size_t>(X.rows) : 0;
+    std::vector<std::int64_t> partners(lineage_rows);
+    std::vector<double> weights(lineage_rows);
     n4m_rng_pcg64 rng{};
     n4m_pcg64_engine_seed(&rng, seed_of(params));
-    st = kernel(&rng, X, Y, x_mixed.data(), y_mixed.data());
+    st = kernel(&rng, X, Y, x_mixed.data(), y_mixed.data(),
+                lineage ? partners.data() : nullptr, lineage ? weights.data() : nullptr);
     if (st != N4M_OK) return failed(ctx, params, st);
     auto result = std::make_unique<n4m_method_result_s>();
     result->set_double_matrix("X", std::move(x_mixed), X.rows, X.cols);
     result->set_double_matrix("Y", std::move(y_mixed), Y.rows, Y.cols);
+    if (lineage) {
+        result->set_int64_vector("partner_indices", std::move(partners));
+        result->set_double_matrix("primary_weights", std::move(weights), X.rows, 1);
+    }
     return finish(std::move(result), out);
 }
 
@@ -481,12 +491,12 @@ n4m_status_t run_aug_mixup(n4m_context_t* ctx, const Params& params, const FitIn
     return augment_with_targets(
         ctx, params, in, out,
         [&](n4m_rng_pcg64* rng, const n4m_matrix_view_t& X, const n4m_matrix_view_t& Y,
-            double* x_mixed, double* y_mixed) {
+            double* x_mixed, double* y_mixed, std::int64_t* partner, double* weight) {
             const std::unique_ptr<n4m_aug_mixup_state_t, void (*)(n4m_aug_mixup_state_t*)> state(
                 n4m_aug_mixup_state_new(params.get_double("alpha")), n4m_aug_mixup_state_free);
             if (!state) return N4M_ERR_INVALID_ARGUMENT;
             return n4m_aug_mixup_apply_impl(state.get(), rng, f64(X), X.rows, X.cols, f64(Y),
-                                            Y.cols, x_mixed, y_mixed);
+                                            Y.cols, x_mixed, y_mixed, partner, weight);
         });
 }
 
@@ -495,7 +505,7 @@ n4m_status_t run_aug_local_mixup(n4m_context_t* ctx, const Params& params, const
     return augment_with_targets(
         ctx, params, in, out,
         [&](n4m_rng_pcg64* rng, const n4m_matrix_view_t& X, const n4m_matrix_view_t& Y,
-            double* x_mixed, double* y_mixed) {
+            double* x_mixed, double* y_mixed, std::int64_t* partner, double* weight) {
             const std::unique_ptr<n4m_aug_local_mixup_state_t,
                                   void (*)(n4m_aug_local_mixup_state_t*)>
                 state(n4m_aug_local_mixup_state_new(params.get_double("alpha"),
@@ -503,7 +513,7 @@ n4m_status_t run_aug_local_mixup(n4m_context_t* ctx, const Params& params, const
                       n4m_aug_local_mixup_state_free);
             if (!state) return N4M_ERR_INVALID_ARGUMENT;
             return n4m_aug_local_mixup_apply_impl(state.get(), rng, f64(X), X.rows, X.cols,
-                                                  f64(Y), Y.cols, x_mixed, y_mixed);
+                                                  f64(Y), Y.cols, x_mixed, y_mixed, partner, weight);
         });
 }
 

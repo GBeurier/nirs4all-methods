@@ -531,16 +531,20 @@ const ParamSpec kParams_augmentation_environmental_temperature[] = {
 const double kDefault_augmentation_mixup_local_mixup_alpha[] = {0.2};
 const std::int64_t kDefault_augmentation_mixup_local_mixup_k_neighbors[] = {5};
 const std::int64_t kDefault_augmentation_mixup_local_mixup_seed[] = {0};
+const std::int64_t kDefault_augmentation_mixup_local_mixup_return_lineage[] = {0};
 const ParamSpec kParams_augmentation_mixup_local_mixup[] = {
     {"alpha", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_augmentation_mixup_local_mixup_alpha, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"k_neighbors", N4M_METHOD_PARAM_INT, true, kDefault_augmentation_mixup_local_mixup_k_neighbors, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_augmentation_mixup_local_mixup_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
+    {"return_lineage", N4M_METHOD_PARAM_BOOL, true, kDefault_augmentation_mixup_local_mixup_return_lineage, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
 };
 const double kDefault_augmentation_mixup_mixup_alpha[] = {0.2};
 const std::int64_t kDefault_augmentation_mixup_mixup_seed[] = {0};
+const std::int64_t kDefault_augmentation_mixup_mixup_return_lineage[] = {0};
 const ParamSpec kParams_augmentation_mixup_mixup[] = {
     {"alpha", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_augmentation_mixup_mixup_alpha, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_augmentation_mixup_mixup_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
+    {"return_lineage", N4M_METHOD_PARAM_BOOL, true, kDefault_augmentation_mixup_mixup_return_lineage, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
 };
 const double kDefault_augmentation_noise_gaussian_noise_sigma[] = {0.01};
 const std::int64_t kDefault_augmentation_noise_gaussian_noise_seed[] = {0};
@@ -2230,8 +2234,8 @@ const MethodSpec kMethods[] = {
     {"augmentation.edge_artifacts.truncated_peak", "n4m.augmentation.instrument.truncated_peak", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_edge_artifacts_truncated_peak, 8, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_aug_truncated_peak},
     {"augmentation.environmental.moisture", "n4m.augmentation.instrument.moisture", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_environmental_moisture, 11, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_aug_moisture},
     {"augmentation.environmental.temperature", "n4m.augmentation.instrument.temperature", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_environmental_temperature, 9, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_aug_temperature},
-    {"augmentation.mixup.local_mixup", "n4m.augmentation.mixup.local_mixup", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_mixup_local_mixup, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_aug_local_mixup},
-    {"augmentation.mixup.mixup", "n4m.augmentation.mixup.mixup", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_mixup_mixup, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_aug_mixup},
+    {"augmentation.mixup.local_mixup", "n4m.augmentation.mixup.local_mixup", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_mixup_local_mixup, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_aug_local_mixup},
+    {"augmentation.mixup.mixup", "n4m.augmentation.mixup.mixup", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_mixup_mixup, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_aug_mixup},
     {"augmentation.noise.gaussian_noise", "n4m.augmentation.noise.gaussian_noise", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_noise_gaussian_noise, 2, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_augmentation_dispatch},
     {"augmentation.noise.hetero_noise", "n4m.augmentation.noise.hetero_noise", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_noise_hetero_noise, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_augmentation_dispatch},
     {"augmentation.noise.multiplicative_noise", "n4m.augmentation.noise.multiplicative_noise", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_noise_multiplicative_noise, 2, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_augmentation_dispatch},

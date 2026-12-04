@@ -50,7 +50,7 @@ METHODS = {
 
 def independent_mix(
     x: np.ndarray, target: np.ndarray, params: dict
-) -> tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Compute mixtures with NumPy PCG64 and a SciPy distance matrix."""
     rng = np.random.default_rng(params["seed"])
     alpha = params["alpha"]
@@ -69,6 +69,8 @@ def independent_mix(
     return (
         weights * x + (1 - weights) * x[partners],
         weights * target + (1 - weights) * target[partners],
+        np.asarray(partners),
+        weights.ravel(),
     )
 
 
@@ -90,44 +92,37 @@ class MixCalibration(OperatorController):
         x = np.asarray(dataset.x(train), dtype=np.float64)
         y = np.asarray(dataset.y(train), dtype=np.float64).reshape(-1, 1)
         ids = dataset.metadata(train, columns=["sample_id"])["sample_id"].to_list()
-        # The first column is the real target. The remaining columns are an
-        # audit-only identity basis, jointly mixed by the public owner operation.
-        # They do not affect LocalMixup's X distances or enter the SDK dataset.
-        probe = np.column_stack((y, np.eye(len(x))))
         factory = METHODS[config["method"]]
         if config["operator"] == f"n4m.roles.{factory.__name__}":
-            mixed, observation = factory(**config["params"]).augment(x, y=probe)
+            parameters = {**config["params"], "return_lineage": True}
+            result = factory(**parameters).run(x, y)
+            mixed, targets = result["X"], result["Y"]
+            partners = result["partner_indices"]
+            weights = result["primary_weights"].ravel()
         elif config["operator"] in {
             "numpy_reference.PCG64Mixup",
             "scipy_reference.PCG64Mixup",
         }:
-            mixed, observation = independent_mix(x, probe, config["params"])
+            mixed, targets, partners, weights = independent_mix(x, y, config["params"])
         else:
             raise ValueError(f"Unknown joint augmentation {config['operator']!r}")
-        parent_rows = observation[:, 1:]
         meta = []
-        for row, weights in enumerate(parent_rows):
-            nonzero = np.flatnonzero(weights)
-            if (
-                len(nonzero) != 2
-                or row not in nonzero
-                or not np.isclose(weights.sum(), 1, atol=1e-14, rtol=0)
-            ):
+        for row, (partner, weight) in enumerate(zip(partners, weights, strict=True)):
+            if not (0 <= partner < len(ids) and partner != row and 0 < weight < 1):
                 raise ValueError(
                     "This witness requires two distinct parents with identifiable weights"
                 )
-            (partner,) = nonzero[nonzero != row]
             meta.append(
                 [
                     f"mixture-{row + 1}",
                     ids[row],
                     ids[partner],
-                    float(weights[row]).hex(),
-                    float(weights[partner]).hex(),
+                    float(weight).hex(),
+                    float(1 - weight).hex(),
                 ]
             )
         dataset.add_samples(mixed, indexes={"partition": "train"})
-        dataset.add_targets(observation[:, 0])
+        dataset.add_targets(targets[:, 0])
         dataset.add_metadata(np.asarray(meta), METADATA)
         return context, None
 
@@ -317,7 +312,7 @@ def collect_mixtures(out: Path, core: Path, node: str) -> None:
                         "implementation": {
                             "operator": operator,
                             "method": method,
-                            "params": params,
+                            "params": {**params, "return_lineage": True} if role == "binding" else params,
                         },
                     }
                     for role, operator in (

@@ -210,6 +210,26 @@ for (const c of fixture.procedures) checkCase(c, "run", () => {
         }
     }
 });
+for (const Ctor of [n4m.Mixup, n4m.LocalMixup]) {
+    const sameDraw = new Ctor({ seed: 3 }).augment(xTrain, yTrain);
+    const traced = new Ctor({ seed: 3, return_lineage: true }).augment(xTrain, yTrain);
+    assert.equal(sameDraw.lineage, undefined);
+    assert.deepEqual(traced.X, sameDraw.X);
+    assert.deepEqual(traced.Y, sameDraw.Y);
+    const { partnerIndices, primaryWeights } = traced.lineage;
+    assert.equal(partnerIndices.length, xTrain.rows);
+    assert.equal(primaryWeights.length, xTrain.rows);
+    const mixed = (source, cols) => Float64Array.from(source, (_, i) => {
+        const row = Math.floor(i / cols);
+        const partner = partnerIndices[row];
+        const weight = primaryWeights[row];
+        assert.ok(Number.isInteger(partner) && partner >= 0 && partner < xTrain.rows);
+        assert.ok(weight >= 0 && weight <= 1);
+        return weight * source[i] + (1 - weight) * source[partner * cols + i % cols];
+    });
+    close(traced.X.data, mixed(xTrain.data, xTrain.cols), 1e-14, `${Ctor.name} lineage spectra`);
+    close(traced.Y.data, mixed(yTrain, traced.Y.cols), 1e-14, `${Ctor.name} lineage targets`);
+}
 assert.throws(() => n4m.methodClass("models.pls.missing"), /no n4m role class/);
 const native = n4m.manifest();
 const measuredOrTargeted = new Set([...legacyMethods, ...fixture.procedures.map(c => c.method_id),

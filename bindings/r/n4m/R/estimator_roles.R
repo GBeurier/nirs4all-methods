@@ -406,8 +406,11 @@ print.n4m_method <- function(x, ...) {
 #' @return \code{n4m_split()} a list of folds, each \code{list(train, test)}
 #'   of 1-based row indices; \code{n4m_augment()} the augmented matrix, or
 #'   \code{list(X, Y)} for the augmenters that mix rows (mixup; \code{y}
-#'   required, mixed with the same draw and returned with its shape);
-#'   \code{n4m_run()} a named list of the native outputs.
+#'   required, mixed with the same draw and returned with its shape).
+#'   With \code{return_lineage = TRUE}, the list also contains
+#'   \code{lineage} with 1-based \code{partner_indices} and numeric
+#'   \code{primary_weights}.
+#'   \code{n4m_run()} returns a named list of the native outputs.
 #' @name n4m_procedures
 NULL
 
@@ -433,7 +436,12 @@ n4m_augment.n4m_augmenter <- function(object, X, y = NULL, axis = NULL) {
   if (is.null(out[["Y"]])) return(out[["X"]])
   Y <- out[["Y"]]
   if (is.null(dim(y))) Y <- as.vector(Y)
-  list(X = out[["X"]], Y = Y)
+  result <- list(X = out[["X"]], Y = Y)
+  if (!is.null(out[["partner_indices"]])) {
+    result$lineage <- list(partner_indices = out[["partner_indices"]] + 1,
+                           primary_weights = as.vector(out[["primary_weights"]]))
+  }
+  result
 }
 
 #' @rdname n4m_procedures

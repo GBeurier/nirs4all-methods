@@ -35,3 +35,22 @@ test_that("22 X-only native augmentations preserve shape and seeded result", {
     expect_error(n4m_augmentation_apply("gaussian_noise", X, .03,
                                          seed = 2^53), "exact")
 })
+
+test_that("Mixup lineage uses the same native draw for spectra and targets", {
+    X <- matrix(sin(seq_len(32)), nrow = 8)
+    y <- seq_len(nrow(X)) / 3
+    for (ctor in list(n4m_mixup, n4m_local_mixup)) {
+        plain <- n4m_augment(ctor(seed = 3L), X, y)
+        traced <- n4m_augment(ctor(seed = 3L, return_lineage = TRUE), X, y)
+        expect_identical(names(plain), c("X", "Y"))
+        expect_identical(traced$X, plain$X)
+        expect_identical(traced$Y, plain$Y)
+        partner <- traced$lineage$partner_indices
+        weight <- traced$lineage$primary_weights
+        expect_length(partner, nrow(X))
+        expect_length(weight, nrow(X))
+        expect_true(all(partner %in% seq_len(nrow(X))))
+        expect_equal(traced$X, weight * X + (1 - weight) * X[partner, , drop = FALSE])
+        expect_equal(traced$Y, weight * y + (1 - weight) * y[partner])
+    }
+})

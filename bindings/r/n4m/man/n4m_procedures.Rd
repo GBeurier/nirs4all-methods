@@ -34,8 +34,11 @@ n4m_run(object, X, y = NULL, ...)
 \code{n4m_split()} a list of folds, each \code{list(train, test)} of 1-based
 row indices; \code{n4m_augment()} the augmented matrix, or \code{list(X, Y)}
 for the augmenters that mix rows (mixup; \code{y} required, mixed with the
-same draw and returned with its shape); \code{n4m_run()} a named list of the
-native outputs.
+same draw and returned with its shape).
+With \code{return_lineage = TRUE}, the list also contains
+\code{lineage} with 1-based \code{partner_indices} and numeric
+\code{primary_weights}.
+\code{n4m_run()} returns a named list of the native outputs.
 }
 \description{
 Constructors such as \code{n4m_kennard_stone()}, \code{n4m_gaussian_noise()}

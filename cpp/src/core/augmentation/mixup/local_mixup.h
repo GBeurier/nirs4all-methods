@@ -37,13 +37,14 @@ n4m_aug_local_mixup_state_t* n4m_aug_local_mixup_state_new(double alpha,
 void n4m_aug_local_mixup_state_free(n4m_aug_local_mixup_state_t* state);
 
 /* Y (rows x y_cols, row-major) is optional: with Y == NULL, y_cols and out_y
- * are ignored. Neighbours are searched in X; the same draw mixes X and Y. */
+ * are ignored. The same draw mixes X and Y. Optional partner and weight
+ * buffers receive one entry per row. */
 n4m_status_t n4m_aug_local_mixup_apply_impl(
     const n4m_aug_local_mixup_state_t* state,
     n4m_rng_pcg64* rng,
     const double* X, int64_t rows, int64_t cols,
     const double* Y, int64_t y_cols,
-    double* out, double* out_y);
+    double* out, double* out_y, int64_t* out_partner, double* out_weight);
 
 #ifdef __cplusplus
 }

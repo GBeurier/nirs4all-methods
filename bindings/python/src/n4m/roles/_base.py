@@ -1079,11 +1079,13 @@ class NativeSplitter(_ProcedureBase):
         return len(self._folds(X, y, groups))
 
 
-class NativeAugmenter(_ProcedureBase):
+class NativeAugmenter(NativeProcedure):
     """Augmenter role: Data[n, p] (+ Target) -> augmented Data[n, p], train only.
 
     Methods that mix rows (mixup) require ``y`` and return it mixed with the
     same draw, row for row.
+    With ``return_lineage=True``, ``run`` also returns the zero-based
+    ``partner_indices`` and the input row's ``primary_weights``.
     """
 
     def augment(self, X, y=None, *, axis=None):

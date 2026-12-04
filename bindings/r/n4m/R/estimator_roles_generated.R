@@ -646,14 +646,14 @@ n4m_temperature <- function(temperature_delta = 0.0, use_temp_range = FALSE, tem
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_local_mixup <- function(alpha = 0.2, k_neighbors = 5L, seed = NULL) {
-  .n4m_estimator("augmentation.mixup.local_mixup", c("augmenter"), list(alpha = alpha, k_neighbors = k_neighbors, seed = seed))
+n4m_local_mixup <- function(alpha = 0.2, k_neighbors = 5L, seed = NULL, return_lineage = FALSE) {
+  .n4m_estimator("augmentation.mixup.local_mixup", c("augmenter"), list(alpha = alpha, k_neighbors = k_neighbors, seed = seed, return_lineage = return_lineage))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_mixup <- function(alpha = 0.2, seed = NULL) {
-  .n4m_estimator("augmentation.mixup.mixup", c("augmenter"), list(alpha = alpha, seed = seed))
+n4m_mixup <- function(alpha = 0.2, seed = NULL, return_lineage = FALSE) {
+  .n4m_estimator("augmentation.mixup.mixup", c("augmenter"), list(alpha = alpha, seed = seed, return_lineage = return_lineage))
 }
 
 #' @rdname n4m_estimator_role_constructors

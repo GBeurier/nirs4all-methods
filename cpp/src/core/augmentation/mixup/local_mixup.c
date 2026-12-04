@@ -81,7 +81,7 @@ n4m_status_t n4m_aug_local_mixup_apply_impl(
     n4m_rng_pcg64* rng,
     const double* X, int64_t rows, int64_t cols,
     const double* Y, int64_t y_cols,
-    double* out, double* out_y) {
+    double* out, double* out_y, int64_t* out_partner, double* out_weight) {
     if (state == NULL || rng == NULL || X == NULL || out == NULL ||
         (Y != NULL && out_y == NULL)) {
         return N4M_ERR_NULL_POINTER;
@@ -102,10 +102,13 @@ n4m_status_t n4m_aug_local_mixup_apply_impl(
      * neighbour and weight of every row. */
     double*  dist    = (double*)malloc((size_t)rows * sizeof(double));
     int64_t* idx     = (int64_t*)malloc((size_t)rows * sizeof(int64_t));
-    int64_t* partner = (int64_t*)malloc((size_t)rows * sizeof(int64_t));
-    double*  lam     = (double*)malloc((size_t)rows * sizeof(double));
+    int64_t* partner = out_partner != NULL ? out_partner : (int64_t*)malloc((size_t)rows * sizeof(int64_t));
+    double* lam = out_weight != NULL ? out_weight : (double*)malloc((size_t)rows * sizeof(double));
     if (dist == NULL || idx == NULL || partner == NULL || lam == NULL) {
-        free(dist); free(idx); free(partner); free(lam);
+        free(dist);
+        free(idx);
+        if (out_partner == NULL) free(partner);
+        if (out_weight == NULL) free(lam);
         return N4M_ERR_OUT_OF_MEMORY;
     }
 
@@ -136,7 +139,7 @@ n4m_status_t n4m_aug_local_mixup_apply_impl(
     }
     free(dist);
     free(idx);
-    free(partner);
-    free(lam);
+    if (out_partner == NULL) free(partner);
+    if (out_weight == NULL) free(lam);
     return st;
 }

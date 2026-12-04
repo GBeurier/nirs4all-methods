@@ -793,7 +793,14 @@ export interface Augmenter {
 /** Augmenter that mixes rows (mixup): the targets are mixed with the same draw, row for row. */
 export interface TargetMixingAugmenter {
     augment(X: Matrix, y: Matrix | Float64Array | ArrayLike<number>,
-            axis?: Float64Array | number[]): { X: Matrix; Y: Matrix };
+            axis?: Float64Array | number[]): TargetMixingResult;
+}
+
+export interface TargetMixingResult {
+    X: Matrix;
+    Y: Matrix;
+    /** Present with return_lineage. Row i is the primary row, with the recorded weight. */
+    lineage?: { partnerIndices: number[]; primaryWeights: Float64Array };
 }
 
 /** Generic procedure (diagnostics, utilities): inputs -> named outputs. */
@@ -870,10 +877,16 @@ export abstract class NativeProcedure extends NativeMethod {
     }
 
     protected augmentWithTargets(X: Matrix, y: Matrix | Float64Array | ArrayLike<number>,
-                                 axis?: Float64Array | number[]): { X: Matrix; Y: Matrix } {
+                                 axis?: Float64Array | number[]): TargetMixingResult {
         return this.runRaw(X, y, axis ? { axis } : {}, (result) => ({
             X: readEntry(result, "X", 0) as Matrix,
             Y: readEntry(result, "Y", 0) as Matrix,
+            ...(this.params.return_lineage === true && {
+                lineage: {
+                    partnerIndices: readEntry(result, "partner_indices", 2) as number[],
+                    primaryWeights: (readEntry(result, "primary_weights", 0) as Matrix).data,
+                },
+            }),
         }));
     }
 

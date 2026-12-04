@@ -1275,6 +1275,7 @@ class LocalMixup(NativeAugmenter):
         "alpha": "double",
         "k_neighbors": "int",
         "seed": "int",
+        "return_lineage": "bool",
     }
 
     def __init__(
@@ -1283,10 +1284,12 @@ class LocalMixup(NativeAugmenter):
         alpha=0.2,
         k_neighbors=5,
         seed=None,
+        return_lineage=False,
     ) -> None:
         self.alpha = alpha
         self.k_neighbors = k_neighbors
         self.seed = seed
+        self.return_lineage = return_lineage
 
 
 class Mixup(NativeAugmenter):
@@ -1296,6 +1299,7 @@ class Mixup(NativeAugmenter):
     _param_types: ClassVar[dict[str, str]] = {
         "alpha": "double",
         "seed": "int",
+        "return_lineage": "bool",
     }
 
     def __init__(
@@ -1303,9 +1307,11 @@ class Mixup(NativeAugmenter):
         *,
         alpha=0.2,
         seed=None,
+        return_lineage=False,
     ) -> None:
         self.alpha = alpha
         self.seed = seed
+        self.return_lineage = return_lineage
 
 
 class GaussianNoise(NativeAugmenter):

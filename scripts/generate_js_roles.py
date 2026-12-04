@@ -45,7 +45,7 @@ PROCEDURE_METHODS = {
         "TargetMixingAugmenter",
         (
             "augment(X: Matrix, y: Matrix | Float64Array | ArrayLike<number>,"
-            " axis?: Float64Array | number[]): { X: Matrix; Y: Matrix }"
+            " axis?: Float64Array | number[]): TargetMixingResult"
         ),
         "return this.augmentWithTargets(X, y, axis);",
     ),
@@ -95,6 +95,7 @@ def render(manifest: dict) -> str:
         "    type Selector,",
         "    type Splitter,",
         "    type TargetMixingAugmenter,",
+        "    type TargetMixingResult,",
         "    type Transformer,",
         '} from "./estimatorRoles.js";',
         'import type { Matrix } from "./types.js";',

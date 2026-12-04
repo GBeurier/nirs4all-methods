@@ -100,7 +100,8 @@ n4m_status_t n4m_aug_mixup_apply_impl(const n4m_aug_mixup_state_t* state,
                                       n4m_rng_pcg64* rng,
                                       const double* X, int64_t rows, int64_t cols,
                                       const double* Y, int64_t y_cols,
-                                      double* out, double* out_y) {
+                                      double* out, double* out_y,
+                                      int64_t* out_partner, double* out_weight) {
     if (state == NULL || rng == NULL || X == NULL || out == NULL ||
         (Y != NULL && out_y == NULL)) {
         return N4M_ERR_NULL_POINTER;
@@ -112,10 +113,11 @@ n4m_status_t n4m_aug_mixup_apply_impl(const n4m_aug_mixup_state_t* state,
         return N4M_OK;
     }
 
-    int64_t* indices = (int64_t*)malloc((size_t)rows * sizeof(int64_t));
-    double*  lam     = (double*)malloc((size_t)rows * sizeof(double));
+    int64_t* indices = out_partner != NULL ? out_partner : (int64_t*)malloc((size_t)rows * sizeof(int64_t));
+    double* lam = out_weight != NULL ? out_weight : (double*)malloc((size_t)rows * sizeof(double));
     if (indices == NULL || lam == NULL) {
-        free(indices); free(lam);
+        if (out_partner == NULL) free(indices);
+        if (out_weight == NULL) free(lam);
         return N4M_ERR_OUT_OF_MEMORY;
     }
 
@@ -139,7 +141,7 @@ n4m_status_t n4m_aug_mixup_apply_impl(const n4m_aug_mixup_state_t* state,
     if (st == N4M_OK && Y != NULL && y_cols > 0) {
         st = n4m_aug_mix_rows(Y, rows, y_cols, indices, lam, out_y);
     }
-    free(indices);
-    free(lam);
+    if (out_partner == NULL) free(indices);
+    if (out_weight == NULL) free(lam);
     return st;
 }

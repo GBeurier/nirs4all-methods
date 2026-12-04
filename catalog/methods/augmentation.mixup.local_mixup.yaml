@@ -63,6 +63,9 @@ estimator:
       default: 0
       optional: true
       min: 0
+    - name: "return_lineage"
+      type: "bool"
+      default: false
 fq_name: "n4m.augmentation.mixup.local_mixup"
 leaf: "local_mixup"
 legacy_ids:

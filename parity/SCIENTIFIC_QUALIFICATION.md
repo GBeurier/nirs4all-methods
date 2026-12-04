@@ -914,6 +914,21 @@ python -m benchmarks.cross_binding.run_augmentation_cohort \
   --native-library "$N4M_LIB_PATH" --dag-cli "$DAG_ML_CLI"
 ```
 
+### Joint spectra and targets in Mixup recipes
+
+Set `return_lineage` on a Mixup or LocalMixup role to record the parents from
+the same native draw that generated the spectra and targets. The named native
+result supplies `partner_indices` and `primary_weights`. Output row (i) uses
+input row (i) with the recorded weight and its zero-based partner with the
+complementary weight. The Python role exposes these entries through `run`.
+The JavaScript role returns them as `augment(...).lineage`.
+The R role returns `n4m_augment(...)$lineage` with 1-based indices.
+
+The calibration-only SDK experiment maps the native indices to archived sample
+IDs. It verifies both original partitions, then compares the generated
+spectra, targets and parent weights with NumPy PCG64 and SciPy neighbor
+references. Each result archive can be replayed independently.
+
 ### SDK release matrix
 
 A passing SDK scenario per method does not qualify the release. Each

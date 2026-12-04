@@ -39,12 +39,13 @@ void                   n4m_aug_mixup_state_free(n4m_aug_mixup_state_t* state);
 
 /* Y (rows x y_cols, row-major) is optional: with Y == NULL, y_cols and out_y
  * are ignored. The same draw mixes X and Y; out may alias X, out_y may alias
- * Y. */
+ * Y. Optional partner and weight buffers receive one entry per row. */
 n4m_status_t n4m_aug_mixup_apply_impl(const n4m_aug_mixup_state_t* state,
                                       n4m_rng_pcg64* rng,
                                       const double* X, int64_t rows, int64_t cols,
                                       const double* Y, int64_t y_cols,
-                                      double* out, double* out_y);
+                                      double* out, double* out_y,
+                                      int64_t* out_partner, double* out_weight);
 
 /* dst[i] = lam[i] * src[i] + (1 - lam[i]) * src[partner[i]] over row-major
  * rows x cols; dst may alias src. */
