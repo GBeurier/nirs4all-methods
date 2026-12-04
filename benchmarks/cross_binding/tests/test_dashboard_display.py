@@ -112,11 +112,15 @@ def test_candidate_scientific_page_and_browser_share_the_record(published):
             card.get_by_label("How this reference was tested").click()
             assert "Δ" in card.locator(".n4mc-reference-delta").inner_text()
             assert " ms" not in card.inner_text()
-            assert card.locator(".n4mc-card-checks .n4mc-parity-ref").count() > 5
-            native_tab = card.get_by_role("tab", name="Native", exact=True)
+            identity = reference.locator(".n4mc-reference-identity").get_attribute("title")
+            assert card.get_by_role("group", name="Scientific reference").count() == 1
+            assert card.get_by_role("tabpanel").get_by_role("group", name="Scientific reference").count() == 0
+            native_tab = card.get_by_role("tab", name="CLI", exact=True)
             native_tab.press("ArrowDown")
-            sdk_tab = card.get_by_role("tab", name="nirs4all", exact=True)
+            sdk_tab = card.get_by_role("tab", name="n4a", exact=True)
             assert sdk_tab.get_attribute("aria-selected") == "true"
+            assert reference.locator(".n4mc-reference-identity").get_attribute("title") == identity
+            assert "n4a" in card.locator(".n4mc-reference-delta").get_attribute("title")
             assert card.get_by_role("link", name="Replay nirs4all comparisons for").get_attribute("href") == (
                 "pipeline-replay.html?method=models.pls.pls_regression"
             )

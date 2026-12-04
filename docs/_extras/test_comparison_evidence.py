@@ -135,6 +135,36 @@ def test_catalog_uses_the_same_implementation_and_version_in_both_modes():
     assert other["reference"]["name"] == "pls"
 
 
+def test_missing_cpp_run_keeps_the_identified_external_reference():
+    from comparison_reference import attach_canonical_reference
+
+    external = {"name": "multiblock", "language": "R", "version": "0.8.10", "symbol": "multiblock::mbpls"}
+    scenario = {"reference": external, "libraries": [], "variants": []}
+    control = {**scenario, "reference": {**external, "standaloneControl": True}}
+    method = {"id": "test", "scenarios": [scenario], "pipelineScenarios": [control]}
+
+    attach_canonical_reference(method)
+
+    assert method["canonicalReference"]["kind"] == "external"
+    assert method["canonicalReference"]["measurement"]["symbol"] == "multiblock::mbpls"
+    assert scenario["canonicalReferenceOperand"] == "reference"
+    assert "canonicalReferenceOperand" not in control
+
+
+def test_witness_description_does_not_become_a_reference_callable():
+    from comparison_reference import attach_canonical_reference
+
+    witness = {"name": "Symmetric beta mixing law", "language": "Python", "version": "SciPy 1.11.4",
+               "status": "Executed witness"}
+    scenario = {"reference": witness, "libraries": [], "variants": []}
+    method = {"id": "test", "scenarios": [scenario], "validation": {"category": "reproducible_reference"}}
+
+    attach_canonical_reference(method)
+
+    assert method["canonicalReference"]["kind"] == "native"
+    assert "canonicalReferenceOperand" not in scenario
+
+
 def test_analytic_control_does_not_replace_the_native_reference():
     from comparison_reference import attach_canonical_reference
 

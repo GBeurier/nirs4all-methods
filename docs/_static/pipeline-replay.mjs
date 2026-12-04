@@ -52,6 +52,15 @@ function showRecordedComparator(entry, selected) {
   }
 }
 
+function recordedComparatorLabel(entry, run) {
+  const scenario = entry.scenarios?.find(item => item.id === run.id);
+  if (run.standaloneControl) return "Standalone control";
+  if (scenario?.canonicalReferenceOperand === "reference") {
+    return entry.canonicalReference?.kind === "native" ? "n4m C++ reference" : "Scientific reference";
+  }
+  return "Recorded comparator";
+}
+
 function diagnostics(label, executionLabel, partition, predictions, references, comparisons) {
   const actual = observedValues(partition);
   const observations = partition.sample_ids.map((id, index) => ({
@@ -83,7 +92,7 @@ async function start(entry) {
     const canRun = archive?.replay.recipe.language === "JavaScript";
     const bindingLabel = { Python: "Python SDK archive", R: "R SDK archive" }[scenario.language] ?? "WASM archive";
     const props = { scenarios, selected, status, busy, canRun, result, sourceName: local?.name,
-      archives: [[bindingLabel, scenario.native], [scenario.standaloneControl ? "Standalone control archive" : "Reference archive", scenario.reference],
+      archives: [[bindingLabel, scenario.native], [`${recordedComparatorLabel(entry, scenario)} archive`, scenario.reference],
         ...(scenario.variantArchives ?? []).map(({ label, path }) => [label, path]),
         ...(scenario.libraryArchives ?? []).map(({ label, path }) => [label, path]),
       ].map(([label, path]) => ({ label, href: new URL(path, root).href })),
@@ -192,7 +201,7 @@ async function start(entry) {
       const dataset = local?.dataset ?? replay.dataset;
       const partition = { ...dataset.evaluate, y: firstResponse(dataset.evaluate.y) };
       const predictions = await sdkPredictions(N4mRolePipeline, methods, replay.recipe, dataset);
-      const comparisons = local ? undefined : [["Saved WASM run", replay], ["Independent reference", archivedPrediction(reference, scenario.kind === "stack")]].map(([label, record]) => {
+      const comparisons = local ? undefined : [["Saved WASM run", replay], [recordedComparatorLabel(entry, scenario), archivedPrediction(reference, scenario.kind === "stack")]].map(([label, record]) => {
         const check = evidence.compare(partition.sample_ids, predictions, record, scenario.tolerance);
         return { label: `Max |Δ| vs ${label}`, difference: check.maxAbsoluteDifference, passed: check.passed };
       });
@@ -352,8 +361,8 @@ async function startSpectra(entry) {
       const wasm = current.language === "JavaScript" && binding.recipe.language === "JavaScript";
       const replayPath = current.wasmReplay ?? (wasm ? current.native : undefined);
       const routeLabel = wasm ? "Core WASM SDK" : `${binding.recipe.language} SDK`;
-      const referenceLabel = current.cppReference ? "n4m C++ reference" : "Independent reference";
-      const archiveLabel = [`n4m ${routeLabel} archive`, current.standaloneControl ? "Standalone control archive" : `${referenceLabel} archive`];
+      const referenceLabel = recordedComparatorLabel(entry, current);
+      const archiveLabel = [`n4m ${routeLabel} archive`, `${referenceLabel} archive`];
       const archiveLinks = [
         ...paths.map((path, i) => ({ path, label: archiveLabel[i] })),
         ...(current.scientificControl ? [{ path: current.scientificControl.archive, label: "Scientific control archive" }] : []),
@@ -555,7 +564,7 @@ async function startDiagnosticTable(entry) {
       }
       links.replaceChildren(...routes.map((role, i) => {
         const link = document.createElement("a");
-        link.textContent = ["Methods Python SDK archive", "Independent reference archive"][i];
+        link.textContent = ["Methods Python SDK archive", `${recordedComparatorLabel(entry, current)} archive`][i];
         link.href = new URL(current[role], root).href;
         return link;
       }));
@@ -697,7 +706,7 @@ async function startResultTable(entry, kind) {
       }
       observations.input.disabled = false;
       renderObservation();
-      const archiveLabel = [`${primaryLabel} archive`, "Independent reference archive"];
+      const archiveLabel = [`${primaryLabel} archive`, `${recordedComparatorLabel(entry, current)} archive`];
       const archiveLinks = [
         ...paths.map((path, i) => ({ path, label: archiveLabel[i] })),
         ...(current.libraryArchives ?? []),

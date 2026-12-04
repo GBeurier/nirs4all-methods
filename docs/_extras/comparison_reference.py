@@ -53,7 +53,10 @@ def _identity(row):
 def _native(scenario):
     return next((row for row in (scenario.get("native"), *scenario["variants"])
                  if row and row.get("executionRoute") == "native_c_abi"
-                 and row["language"].casefold() == "c++"), None)
+                 and row["language"].casefold() == "c++"
+                 and (not row.get("implementationType") or (
+                     row["implementationType"] == "build" and row.get("name") == "Portable libn4m"
+                 ))), None)
 
 
 def _named_implementation(row):
@@ -74,16 +77,15 @@ def _external_reference(direct, pipelines):
     for mode, scenarios in enumerate((direct, pipelines)):
         for scenario in scenarios:
             row = scenario.get("reference")
-            if not _named_implementation(row) or row.get("standaloneControl"):
+            if not _named_implementation(row) or not row.get("symbol"):
                 continue
             native = _native(scenario) if mode == 0 else scenario.get("native")
-            # Selection follows an identified implementation and executed edge.
-            # A failure is evidence for its identity just like a passing edge.
-            if not native or native.get("referenceCheck") not in {"pass", "fail", "informational"}:
-                continue
+            # Absence of a matched execution does not turn an identified
+            # external implementation into an original method.
+            executed = native and native.get("referenceCheck") in {"pass", "fail", "informational"}
             key = _identity(row)
             counts[key] += 1
-            rank = (mode, not bool(row.get("symbol")), not bool(scenario.get("reviewedLimit")))
+            rank = (bool(row.get("standaloneControl")), not bool(executed), mode)
             if key not in candidates or rank < candidates[key][0]:
                 candidates[key] = rank, row
     if not candidates:
@@ -156,6 +158,7 @@ def attach_canonical_reference(method):
         return
 
     for scenario in scenarios:
+        scenario.pop("canonicalReferenceOperand", None)
         row = scenario.get("reference")
         if row and not row.get("analyticalControl") and (
             _ANALYTICAL.search(row.get("symbol") or "") or _ANALYTICAL.search(row["name"])
@@ -163,7 +166,7 @@ def attach_canonical_reference(method):
             row["analyticalControl"] = True
         external = reference and _named_implementation(row) and _same_reference(row, measurement, known_symbols)
         native_pipeline = not reference and row and row.get("executionRoute") == "native_c_abi" and row.get("language") == "C++"
-        if external or native_pipeline:
+        if (external and not row.get("standaloneControl")) or native_pipeline:
             scenario["canonicalReferenceOperand"] = "reference"
         elif not reference and _native(scenario):
             scenario["canonicalReferenceOperand"] = "native"
