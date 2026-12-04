@@ -303,10 +303,13 @@ REQUIRED_FLAGS = {  # the required options of each runner's own argument parser
                     "--core-sdk", "--rscript", "--node", "--method", "--out", "--case"},
     "rust_linked_predictions": {"--preview", "--native-library", "--rust-executable", "--core-sdk", "--out",
                                 "--revision"},
+    "rust_dynamic_predictions": {"--preview", "--native-library", "--rust-executable", "--core-sdk", "--out",
+                                 "--revision", "--linkage"},
 }
 MODULES = {"wasm_transforms": "run_archived_wasm_transforms", "cpu_transforms": "replay_transform_builds",
            "r_predictions": "run_r_matched_predictions", "octave_predictions": "run_octave_matched_predictions",
-           "r_libraries": "run_r_matched_libraries", "rust_linked_predictions": "rust_pls_qualification.replay_preview"}
+           "r_libraries": "run_r_matched_libraries", "rust_linked_predictions": "rust_pls_qualification.replay_preview",
+           "rust_dynamic_predictions": "rust_pls_qualification.replay_preview"}
 
 
 @pytest.mark.parametrize("name", sorted(REQUIRED_FLAGS))
@@ -316,9 +319,14 @@ def test_family_commands_pass_every_required_runner_option(name):
     for option in ("r_sdk_revision", "r_sdk_version", "dag_adapter_revision"):
         values[option] = option
     args.__dict__.update(values, revision="abc")
-    shard = {"method": "m.x", "cases": ["c1", "c2"]}
+    shard = {"family": name, "method": "m.x", "cases": ["c1", "c2"]}
     argv, environment = campaign.FAMILIES[name].command(args, Path("/v"), Path("/r"), shard)
     assert argv[:2] == ["-m", f"benchmarks.cross_binding.{MODULES[name]}"]
     assert REQUIRED_FLAGS[name] <= set(argv)
     assert ("measure" in argv) == (name == "r_libraries") and argv.count("--method") == 1
     assert ("PYTHONPATH" in environment) == (name == "octave_predictions")
+    if name.startswith("rust_"):
+        linkage = "dynamic" if name == "rust_dynamic_predictions" else "linked"
+        assert argv[argv.index("--linkage") + 1] == linkage
+        expected = args.rust_dynamic_executable if linkage == "dynamic" else args.rust_executable
+        assert argv[argv.index("--rust-executable") + 1] == expected

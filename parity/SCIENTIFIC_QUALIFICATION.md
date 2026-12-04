@@ -805,13 +805,23 @@ WASM archives with Core. It passes the exact source dataset and the WASM role
 recipe, the tested transform followed by the terminal Ridge, to two hosts:
 
 - `r-sdk-role-pipeline`: the nirs4all R SDK fits the recipe with
-  `nirs4all_fit_role_recipe()`. The R SDK has no transform verb, so the
-  spectra come from `n4m_estimator_transform()` applied to the SDK-fitted
-  role pipeline (`fitted$role_pipeline`, which `nirs4all_predict()` also
-  uses). This is the input of the terminal learner.
+  `nirs4all_fit_role_recipe()`. The SDK returns the input of the terminal
+  learner through `nirs4all_preprocess()`.
 - `octave-mex-role-pipeline`: `n4m.RolePipeline.transform` in Octave.
   Octave's `jsondecode` is not correctly rounded for long decimals, so the
   host reads the archived matrices from binary64 files.
+
+The R SDK can also replay indexed spectral cases outside that matched cohort.
+Run `python -m benchmarks.cross_binding.run_archived_r_transforms --help` for
+the release matrix, preview, SDK source and binary options. The collector
+verifies the input archive against the matrix digest, fits on the calibration
+rows and captures the ordered held-out spectra. The C++ role pipeline forwards
+targets to a nonterminal step only when that step requires them.
+For archives without targets, zero-based calibration row indices fit the
+terminal Ridge step, which does not contribute to the compared spectra.
+The R process runs twice, and both runs must produce identical results before
+Core seals the new binding archive. Comparisons with binary32 SDK spectra
+round the R output to the archived storage precision.
 
 Each host must load only the requested `libn4m`. Its input fingerprints must
 equal those of the archived operands, and an in-memory fitted-state round trip

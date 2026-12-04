@@ -70,6 +70,14 @@ measure <- function(item) {
   allow_missing <- isTRUE(item$allow_missing)
   fit <- partition(data$fit, allow_missing)
   evaluate <- partition(data$evaluate, allow_missing)
+  if (isTRUE(item$terminal_row_targets)) {
+    if (length(fit$y)) stop("Archived targets must take precedence.", call. = FALSE)
+    fit$y <- seq_len(nrow(fit$x)) - 1L
+  }
+  if (isTRUE(item$binary32_targets)) {
+    fit$y <- readBin(writeBin(as.double(fit$y), raw(), size = 4L, endian = "little"),
+                     double(), length(fit$y), size = 4L, endian = "little")
+  }
   if (!is.numeric(fit$y) || !all(is.finite(fit$y)) || length(fit$y) %% length(fit$ids) != 0L) {
     stop("Expected finite, rectangular calibration targets.", call. = FALSE)
   }
@@ -83,7 +91,14 @@ measure <- function(item) {
     domain <- partition(data$target_domain)
     if (length(intersect(domain$ids, c(fit$ids, evaluate$ids))) || ncol(domain$x) != ncol(fit$x))
       stop("Target-domain inputs must have distinct sample IDs and the same feature width.", call. = FALSE)
-    fit_inputs$X_target <- domain$x
+    if (isTRUE(item$paired_target)) {
+      paired_ids <- vapply(data$target_domain$source_sample_ids, identity, character(1))
+      if (anyDuplicated(paired_ids) || !setequal(fit$ids, paired_ids) || length(paired_ids) != nrow(domain$x))
+        stop("The paired target domain must name exactly one row for each calibration ID.", call. = FALSE)
+      fit_inputs$X_target <- domain$x[match(fit$ids, paired_ids), , drop = FALSE]
+    } else {
+      fit_inputs$X_target <- domain$x
+    }
   }
   fitted <- if (length(fit_inputs))
     nirs4all::nirs4all_fit_role_recipe(item$recipe, fit$x, target, fit_inputs = fit_inputs) else
@@ -127,7 +142,7 @@ measure <- function(item) {
 }
 
 results <- lapply(plan, function(item) {
-  if (!prediction_only) return(measure(item))
+  if (!prediction_only && !isTRUE(item$record_refusal)) return(measure(item))
   tryCatch(measure(item), error = function(error) list(id = item$id, refusal = conditionMessage(error)))
 })
 if (!identical(mapped_libraries(), mapped)) {

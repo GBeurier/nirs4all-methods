@@ -208,14 +208,14 @@ def host_command(host: str, plan: Path, output: Path, args) -> tuple[list[str], 
     return command, env
 
 
-def run_host(host: str, work: Path, items: list[tuple[str, Path, Path]], args) -> dict:
+def run_host(host: str, work: Path, items: list[tuple[str, Path, Path]], args, options=None) -> dict:
     """Run one fresh host process over (id, dataset, recipe) items."""
     plan = work / f"{host}-plan.json"
     output = work / f"{host}-output.json"
     write_json(
         plan,
         [
-            {"id": key, "dataset": str(data), "recipe": str(recipe)}
+            {"id": key, "dataset": str(data), "recipe": str(recipe), **(options or {}).get(key, {})}
             for key, data, recipe in items
         ],
     )
@@ -324,7 +324,7 @@ def host_run(host: str, case: dict, result: dict, runtime: dict, args) -> dict:
             # The portable Python SDK archive that supplied the dataset bytes.
             "input_archive_sha256": case["source"]["sha256"],
             "source_archive_sha256": case["source"]["sha256"],
-            "recipe_archive_sha256": case["wasm"]["sha256"],
+            **({"recipe_archive_sha256": case["wasm"]["sha256"]} if "wasm" in case else {}),
             "source_dataset_sha256": case["source"]["datasetSha256"],
             "scope": SCOPE,
         },

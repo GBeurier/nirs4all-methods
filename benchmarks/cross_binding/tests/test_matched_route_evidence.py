@@ -1,6 +1,11 @@
 """Check that matched-route receipts are verified from their archives and projected without new comparisons."""
 
 from copy import deepcopy
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+import os
+import shutil
 
 import pytest
 
@@ -113,6 +118,46 @@ def test_archive_from_another_dataset_is_rejected(archives, tmp_path):
     archives.update(records)
     with pytest.raises(ValueError, match="different datasets"):
         verify_matched_case(tmp_path, METHOD, case, tmp_path, "node")
+
+
+def test_refresh_host_keeps_the_native_receipt_and_timing(tmp_path, monkeypatch):
+    preview, staging, host_root = (tmp_path / name for name in ("preview", "staging", "host"))
+    source = preview / METHOD / CASE
+    source.mkdir(parents=True)
+    baseline = source / "python-dev-release.n4a"
+    baseline.write_bytes(b"baseline")
+    control = source / "cpp-native.n4a"
+    control.write_bytes(b"native")
+    new_host = host_root / CASE / "rust-core-dynamic-dev-release.n4a"
+    new_host.parent.mkdir(parents=True)
+    new_host.write_bytes(b"new host")
+    run = {"mode": "in-n4a", "id": new_host.stem, "archive": f"{CASE}/{new_host.name}"}
+    old = {"case": {"runs": [{"mode": "in-n4a", "archive": f"{CASE}/{baseline.name}"}]},
+           "hosts": [], "replays": [], "hardware": None}
+    receipt = source / stage_spectral_sdk_preview.MATCHED_RECEIPT
+    receipt.write_text(json.dumps(old))
+    shutil.copytree(preview, staging, copy_function=os.link)
+    primary = {"native": f"{METHOD}/{CASE}/{baseline.name}", "reference": "reference", "comparison": {"value": 0.0}}
+    item = {**primary, "id": CASE, "matchedReceipt": f"{METHOD}/{CASE}/{receipt.name}",
+            "cppNative": {"archive": f"{METHOD}/{CASE}/{control.name}"}}
+    scenario = {"id": CASE, "native": {"milliseconds": 0.27}, "variants": []}
+    methods = {METHOD: {"cases": [item], "scenarios": [scenario]}}
+    companion = {"id": CASE, "runs": [run],
+                 "comparisons": [{"right_archive_sha256": hashlib.sha256(baseline.read_bytes()).hexdigest()}]}
+    hosts = {companion["comparisons"][0]["right_archive_sha256"]: [(host_root, METHOD, companion)]}
+    new_link = {"path": f"{METHOD}/{CASE}/{new_host.name}"}
+    monkeypatch.setattr(stage_spectral_sdk_preview, "verify_matched_case", lambda *args: {})
+    monkeypatch.setattr(stage_spectral_sdk_preview, "project_matched",
+                        lambda *args: ({"variants": [{"name": "Rust"}]}, {**primary, "variantArchives": [new_link]}))
+    with ThreadPoolExecutor() as executor:
+        assert stage_spectral_sdk_preview.refresh_matched_hosts(
+            preview, staging, methods, hosts, tmp_path, "node", executor,
+        ) == 1
+    assert json.loads(receipt.read_bytes()) == old
+    assert scenario["native"]["milliseconds"] == 0.27
+    assert scenario["variants"] == [{"name": "Rust"}]
+    assert (staging / item["cppNative"]["archive"]).read_bytes() == b"native"
+    assert (staging / new_link["path"]).read_bytes() == b"new host"
 
 
 def test_spectral_pair_keeps_its_elementwise_rule(archives, tmp_path):

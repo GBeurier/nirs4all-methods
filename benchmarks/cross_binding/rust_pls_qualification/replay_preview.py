@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Replay portable prediction and classification archives in the linked Core SDK."""
+"""Replay portable prediction and classification archives in either Core Rust runtime."""
 
 import argparse
 import json
@@ -65,8 +65,8 @@ def replay(args):
         if process.returncode:
             return None, process.stderr.strip() or f"Rust exited with status {process.returncode}"
         result = json.loads(process.stdout)
-        if result["runtime"].get("core_feature") != "methods-linked":
-            raise ValueError(f"{path}: expected the exclusive Rust linked runtime")
+        if result["runtime"].get("core_feature") != f"methods-{args.linkage}":
+            raise ValueError(f"{path}: expected the exclusive Rust {args.linkage} runtime")
         try:
             _, case = prepare_case(source, path, result, library, library_sha, executable_sha, weights)
         except ValueError as error:
@@ -123,7 +123,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("preview", "native-library", "rust-executable", "core-sdk", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--revision", required=True, help="Methods revision of the portable source and linked host")
+    parser.add_argument("--revision", required=True, help="Methods revision of the portable source and Rust host")
+    parser.add_argument("--linkage", choices=("linked", "dynamic"), default="linked")
     parser.add_argument("--node", default="node")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--method", action="append", help="Restrict the batch to these catalog method IDs")

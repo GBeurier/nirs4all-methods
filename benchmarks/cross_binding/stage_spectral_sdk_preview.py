@@ -1353,7 +1353,7 @@ def _build_row(record, comparison, language):
 
 
 def spectral_host_rows(stage, method, item, hosts, sdk, node):
-    """Verify CPU and WASM replay archives against the exact portable SDK archive."""
+    """Verify spectral replay archives against the exact portable SDK archive."""
     native = read_archive(stage / item["native"], sdk, node)
     baseline = native["run"]["runtime"]
     route = native["run"].get("id", Path(item["native"]).stem)
@@ -1378,6 +1378,19 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node):
                     raise ValueError(f"{method}/{item['id']}: incompatible spectral CPU build replay")
                 require_build(runtime, build)
                 identity, row = build, _build_row(archived, comparison, "Python")
+            elif archived["recipe"]["language"] == "R":
+                recipe = archived["recipe"]
+                if (comparison["comparison_kind"] != "pipeline_binding_vs_portable" or run["role"] != "binding"
+                        or runtime.get("engine") != "nirs4all-r-sdk"
+                        or runtime.get("library_revision") != baseline.get("library_revision")
+                        or runtime.get("native_library_sha256") != baseline.get("native_library_sha256")
+                        or recipe["pipeline"][0] != {
+                            "class": f"n4m:{method}", "params": native["recipe"]["pipeline"][0]["params"]}
+                        or comparison["left"] != route or not runtime.get("fitted_state_replay_exact")):
+                    raise ValueError(f"{method}/{item['id']}: incompatible R SDK spectral replay")
+                identity, details = _binding_route(run, archived)
+                row = {**details, "language": "R", "implementationType": "binding", "bindingRoute": identity,
+                       "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
             else:
                 recipe = archived["recipe"]
                 if (comparison["comparison_kind"] != "pipeline_binding_vs_portable" or run["role"] != "binding"
@@ -1416,10 +1429,14 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node):
             if not attached:
                 continue
             scenario = scenarios[item["id"]]
-            if item.get("variantArchives"):
+            previous = item.get("spectralHostReceipt")
+            if item.get("variantArchives") and not previous:
                 raise ValueError(f"{method}/{item['id']}: stage all spectral host replays together from the portable preview")
             folder = native.parent.relative_to(stage)
-            receipts = []
+            relative = (folder / "spectral-hosts.json").as_posix()
+            if previous and previous != relative:
+                raise ValueError(f"{method}/{item['id']}: invalid spectral host receipt path")
+            receipts = json.loads((stage / previous).read_bytes()) if previous else []
             for source, host in attached:
                 host = deepcopy(host)
                 for run in host["runs"]:
@@ -1430,12 +1447,15 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node):
                     relative = Path(path_key(group)) / filename
                     target = stage / folder / relative
                     target.parent.mkdir(exist_ok=True)
-                    shutil.copyfile(source / relative, target)
+                    temporary = target.with_suffix(".n4a.tmp")
+                    shutil.copyfile(source / relative, temporary)
+                    temporary.replace(target)
                     run["archive"] = relative.as_posix()
                 receipts.append([folder.as_posix(), host])
             rows, links = spectral_host_rows(stage, method, item, receipts, sdk, node)
-            relative = (folder / "spectral-hosts.json").as_posix()
-            write_json(stage / relative, receipts)
+            temporary = (stage / relative).with_suffix(".json.tmp")
+            write_json(temporary, receipts)
+            temporary.replace(stage / relative)
             scenario["variants"] = rows
             item.update(variantArchives=links, spectralHostReceipt=relative)
             wasm = [link["path"] for row, link in zip(rows, links, strict=True) if row.get("bindingRoute") == "js_wasm"]
@@ -1744,19 +1764,43 @@ def refresh_matched_hosts(preview, stage, catalog, hosts, sdk, node, executor):
             fresh_ids = {row["id"] for _, host in attached for row in host["runs"] if row["mode"] == "in-n4a"}
             attached.extend((directory, host) for host in old["hosts"]
                             if not any(row["id"] in fresh_ids for row in host["runs"]))
-            pending.append((method, item["id"], directory, case, old, attached))
+            pending.append((method, item, directory, case, old, attached))
 
     def verify(job):
-        method, _, directory, case, old, attached = job
+        method, item, directory, case, old, attached = job
         verify_case = TYPED_CASES["classification"][0] if old.get("type") == "classification" else verify_matched_case
         verified = verify_case(directory, method, case, sdk, node, tuple(attached), tuple(old["replays"]))
-        return {"directory": directory, "method": method, "hardware": old["hardware"], "verified": verified,
-                "hosts": attached, "replays": old["replays"]}
+        scenario, projection = project_matched(verified, method, item["id"], old["hardware"])
+        if any(projection[key] != item[key] for key in ("native", "reference", "comparison")):
+            raise ValueError(f"{method}/{item['id']}: a host refresh changed the primary comparison")
+        return scenario, projection
 
     replacements = list(executor.map(verify, pending))
-    for method, identifier, *_ in pending:
-        remove_staged_case(stage, catalog, method, identifier)
-    return stage_matched(stage, catalog, replacements, sdk, node)["projected"]
+    for (method, item, directory, _, old, attached), (scenario, projection) in zip(pending, replacements, strict=True):
+        identifier = item["id"]
+        target = stage / method / identifier
+        refreshed_hosts = []
+        for folder, host in attached:
+            host = deepcopy(host)
+            for run in host["runs"]:
+                if run["mode"] == "in-n4a" and folder != directory:
+                    destination = target / f"{path_key(run['id'])}.n4a"
+                    temporary = destination.with_suffix(".n4a.tmp")
+                    shutil.copyfile(folder / run["archive"], temporary)
+                    temporary.replace(destination)
+                    run["archive"] = f"{identifier}/{run['id']}.n4a"
+            refreshed_hosts.append(host)
+        temporary = target / f"{MATCHED_RECEIPT}.tmp"
+        write_json(temporary, {**old, "hosts": refreshed_hosts})
+        temporary.replace(target / MATCHED_RECEIPT)
+        (existing,) = (row for row in catalog[method]["scenarios"] if row["id"] == identifier)
+        existing["variants"] = scenario["variants"]
+        for key in ("variantArchives", "hostChecks", "wasmReplay"):
+            if key in projection:
+                item[key] = projection[key]
+            else:
+                item.pop(key, None)
+    return len(pending)
 
 
 def classification_sources(root, stage):
@@ -1881,8 +1925,20 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
         verified = verify(directory, method, stored["case"], sdk, node, hosts, tuple(stored["replays"]))
     else:
         verified = verify_matched_case(directory, method, stored["case"], sdk, node, hosts, tuple(stored["replays"]))
-    expected = project_matched(verified, method, case["id"], stored["hardware"])
-    if expected != (scenario, case):
+    projected, indexed = project_matched(verified, method, case["id"], stored["hardware"])
+    # C++ receipts, checked limits and local timing receipts are verified by
+    # their own producers. Compare the matched receipt's scientific fields.
+    supplemental = {"cppNative", "cppReference", "reviewedLimit", "selectionBuilds", "partitionBuilds"}
+    case_fields = {key: value for key, value in case.items() if key not in supplemental}
+
+    def scientific_fields(row):
+        return {
+            key: ({field: value for field, value in operand.items() if field not in TIMING_FIELDS}
+                  if key in {"native", "reference"} else operand)
+            for key, operand in row.items() if key not in {"hardware", "basisNote", "reviewedLimit"}
+        }
+
+    if indexed != case_fields or scientific_fields(projected) != scientific_fields(scenario):
         raise ValueError(f"{method}/{case['id']}: staged matched rows differ from their archives")
 
 
