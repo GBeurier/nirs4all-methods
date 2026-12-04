@@ -1170,7 +1170,11 @@ def stage_replay_timings(stage, catalog, source, sdk, node, executor):
             or any(type(value) not in {int, float} or not math.isfinite(value) or value <= 0 for value in samples)
         ):
             raise ValueError(f"{source}: invalid timing measurements for {path}")
-        return scenario, role, median(samples), len(samples), scope
+        runtime = record["runtime"]
+        r_runtime = (runtime.get("sdk"), runtime.get("sdk_version"), runtime.get("language_version"),
+                     runtime.get("sdk_source_sha256"), runtime.get("timing_clock"))
+        pairing = (scope, len(samples), r_runtime) if evidence["recipe"]["language"] == "R" and all(r_runtime) else None
+        return (method, case["id"]), scenario, role, median(samples), len(samples), scope, pairing
 
     jobs = []
     for method, entry in catalog.items():
@@ -1180,14 +1184,17 @@ def stage_replay_timings(stage, catalog, source, sdk, node, executor):
                 record = records.pop(case[role], None)
                 if record is not None:
                     scenario = by_id[case["id"]]
-                    if scenario[role].get("milliseconds") is not None:
-                        raise ValueError(f"{source}: timing already present for {case[role]}")
                     jobs.append((method, case, role, scenario, record))
     if records:
         raise ValueError(f"{source}: unmatched timing archives {sorted(records)}")
-    for scenario, role, elapsed, samples, scope in executor.map(verify, jobs):
+    verified = list(executor.map(verify, jobs))
+    pairs = defaultdict(dict)
+    for key, _, role, _, _, _, pairing in verified:
+        pairs[key][role] = pairing
+    for key, scenario, role, elapsed, samples, scope, pairing in verified:
+        matched = pairing is not None and pairs[key].get("native") == pairs[key].get("reference")
         scenario[role].update(milliseconds=elapsed, timingScope=scope, statistic="median",
-                              samples=samples, timingComparable=False)
+                              samples=samples, timingComparable=matched)
         scenario["hardware"] = hardware
 
 
