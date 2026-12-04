@@ -56,7 +56,7 @@ def refusal(method, case, stage, reason):
     return {"method": method, "case": case, "stage": stage, "reason": reason}
 
 
-def owner_input_refusal(adapter, args, arrays, data):
+def owner_input_refusal(adapter, args, arrays, data, target_names):
     """Ask the owner's controller preparation to accept matrices it cannot carry."""
     fit = data["fit"]
     width = arrays["x_train"].shape[1]
@@ -65,7 +65,8 @@ def owner_input_refusal(adapter, args, arrays, data):
     targets = {"sample_ids": fit["sample_ids"], "values": arrays["y_train"].tolist()}
     with TemporaryDirectory(prefix="octave-refusal-", dir=args.out) as temp:
         try:
-            adapter.prepare_octave(args.octave, Path(temp), "probe", source, {}, targets)
+            options = {} if target_names == ("y",) else {"target_names": target_names}
+            adapter.prepare_octave(args.octave, Path(temp), "probe", source, {}, targets, **options)
         except AssertionError as error:
             return str(error)
     raise ValueError("The owner controller accepted inputs this runner expected it to refuse")
@@ -105,11 +106,14 @@ def plan_case(args, adapter, method, case):
         return None, refusal(method, case["id"], "controller-input",
                              f"The DAG Octave RolePipeline controller takes only X and the target; "
                              f"it has no input for the archived {inputs}")
-    if arrays["y_train"].ndim != 2 or arrays["y_train"].shape[1] != 1 or not all(
-            np.all(np.isfinite(values)) for values in arrays.values()):
-        return None, refusal(method, case["id"], "owner-input", owner_input_refusal(adapter, args, arrays, data))
+    targets = arrays["y_train"]
+    if targets.ndim != 2 or targets.shape[0] != len(fit["sample_ids"]) or not targets.shape[1]:
+        raise ValueError(f"{case['id']}: the archived calibration target must be an aligned matrix")
+    target_names = ("y",) if targets.shape[1] == 1 else tuple(f"y{i}" for i in range(targets.shape[1]))
+    if not all(np.all(np.isfinite(values)) for values in arrays.values()):
+        return None, refusal(method, case["id"], "owner-input", owner_input_refusal(adapter, args, arrays, data, target_names))
     plan = {"method": method, "case": case, "source": source, "data": data, "arrays": arrays,
-            "effective": effective, "params": pipeline[-1]["params"]}
+            "effective": effective, "params": pipeline[-1]["params"], "target_names": target_names}
     return plan, None
 
 
@@ -121,14 +125,16 @@ def execute(args, adapter, plan):
     names = [f"x{i}" for i in range(arrays["x_train"].shape[1])]
     # The DAG table carries the effective binary64 values; feature names are positional.
     dataset = {"fit": {"sample_ids": fit["sample_ids"], "x": arrays["x_train"].tolist(),
-                       "y": arrays["y_train"][:, 0].tolist(), "feature_names": names},
+                       "y": arrays["y_train"].tolist(), "feature_names": names},
                "evaluate": {"sample_ids": evaluate["sample_ids"], "x": arrays["x_eval"].tolist(),
                             "feature_names": names}}
     steps = [{"methodId": method, "params": plan["params"]}]
     label = "reg-" + sha(f"{method}/{identifier}".encode())[:12]
     with TemporaryDirectory(prefix="octave-matched-", dir=args.out) as temp:
         try:
-            values, runtime, dsl, artifact = run_dag_octave(args, adapter, dataset, steps, {}, label, Path(temp))
+            values, runtime, dsl, artifact = run_dag_octave(
+                args, adapter, dataset, steps, {}, label, Path(temp), target_names=plan["target_names"],
+                allow_training_rows=args.allow_transient_training_rows)
         except OWNER_REFUSALS as error:
             # Keep the owner's own message: an Octave "error:" line from the worker's
             # stderr, else the last line of a wrapped callback traceback.
@@ -152,6 +158,7 @@ def execute(args, adapter, plan):
         effective_input_sha256=plan["effective"], effective_input_raw_f64le_sha256=raw,
         effective_input_shapes={key: list(v.shape) for key, v in arrays.items()},
         refit_artifact_sha256=sha(artifact), dag_label=label,
+        transient_training_rows_allowed=args.allow_transient_training_rows,
         dag_revision=args.dag_adapter_revision, dag_version=importlib.metadata.version("dag-ml"),
         dag_extension_sha256=file_sha256(Path(dag_native.__file__)),
         dag_octave_adapter_sha256=file_sha256(args.dag_source / OWNER_ADAPTER),
@@ -165,7 +172,7 @@ def execute(args, adapter, plan):
                       "pipeline": [{"id": "learner", "kind": "model", "inputs": [],
                                     "operator": "n4m.RolePipeline", "steps": steps}],
                       "dag_recipe": dsl},
-           "outputs": [{"name": "prediction", "sample_ids": sample_ids, "values": [[v] for v in values]}]}
+           "outputs": [{"name": "prediction", "sample_ids": sample_ids, "values": values}]}
     comparison = compare(run, source["result"], BINDING_TOLERANCE, OCTAVE_RUN, PORTABLE_RUN)
     return {"id": f"{identifier}-octave-dag", "inputs": data, "runs": [run],
             "comparisons": [{**comparison, "right_archive_sha256": source["sha256"],
@@ -190,6 +197,8 @@ def main():
     parser.add_argument("--dag-adapter-revision", required=True,
                         help="Exact Git commit of the DAG Octave driver and adapter source")
     parser.add_argument("--method", action="append", help="Restrict to these method IDs (repeatable)")
+    parser.add_argument("--allow-transient-training-rows", action="store_true",
+                        help="Allow retained synthetic training rows in the in-memory replay state. The .n4a stores results only.")
     parser.add_argument("--node", default="node")
     args = parser.parse_args()
     for key in ("native_library", "methods_octave", "octave", "dag_source", "core_sdk"):

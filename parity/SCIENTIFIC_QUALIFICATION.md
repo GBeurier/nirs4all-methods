@@ -465,6 +465,32 @@ python -m benchmarks.cross_binding.stage_spectral_sdk_preview \
   --matched-hosts "$evidence/r-matched-predictions" --refresh-hosts
 ```
 
+### Matched regression through the DAG Octave controller
+
+The GNU Octave controller refits the archived Methods role and parameters on
+the calibration rows. A fresh worker receives the portable state in memory
+and predicts the held-out rows. The runner reverses the lookup row order and
+verifies sample identity and response column order before comparing with the
+archived Python prediction at relative RMSE `1e-12`. Both workers attest the
+binary64 matrix bytes they received. The stage verifies the archives and
+attaches them by the source archive digest.
+
+```sh
+PYTHONPATH="$DAG_ML_PYTHON" python -m benchmarks.cross_binding.run_octave_matched_predictions \
+  --preview "$PIPELINE_PREVIEW" --dag-source "$DAG_SOURCE" \
+  --dag-adapter-revision "$DAG_REVISION" --octave "$OCTAVE" \
+  --methods-octave "$METHODS_OCTAVE" --native-library "$METHODS_SO" \
+  --core-sdk "$CORE_ENTRY" --node "$NODE" --out "$evidence/octave-matched-predictions"
+```
+
+Use the DAG adapter revision with exact binary64 transport and named response
+columns. The runner writes results-only archives in `receipt/`. For methods
+whose predictor needs calibration rows, pass `--allow-transient-training-rows`
+on the synthetic cohort to authorize those rows in the in-memory replay state.
+Each archive contains the pipeline, input data and ordered results. The summary
+records numerical failures and controller refusals by scenario and stage.
+The `--matched-hosts` argument takes the `receipt/` directory.
+
 ### Matched classifiers across Python SDK builds, Core WASM and Rust
 
 This cohort reuses the eight archived Python SDK classification cases: PLS-LDA,
