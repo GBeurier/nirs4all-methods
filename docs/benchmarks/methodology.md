@@ -1,21 +1,23 @@
 # Qualification methodology
 
-## Native and n4a
+## CLI and n4a
 
 Each comparison identifies an exact method, operation, implementation, version, input and expected output. The catalog exposes two independently executed modes.
 
 | Mode | What runs | Evidence |
 | --- | --- | --- |
-| **Native** (`out-n4a`) | Direct Methods entry points, public bindings, build variants and independent libraries run on matched inputs. | Numerical deltas, explicit verdicts, real implementation and language versions, and local timing when the work is comparable. |
+| **CLI** (`out-n4a`) | Direct Methods entry points, public bindings, build variants and independent libraries run on matched inputs. | Numerical deltas, explicit verdicts, real implementation and language versions, and local timing when the work is comparable. |
 | **n4a** (`in-n4a`) | A nirs4all SDK executes the recipe for its language. Every alternative within that language uses the same pipeline except for the tested node. | The `.n4a` contains the exact input, recipe, execution metadata and detailed outputs. A replay refits the recipe from those inputs. |
 
 A native pass qualifies the measured native operation and bindings. An n4a pass qualifies the SDK route, method parameters and outputs in that case. The validation matrix has a Native and n4a switch. In n4a mode a grey binding mark means a matched pipeline comparison is still missing, even if a direct binding check passed. **Partially validated** identifies a measured profile with passing comparisons and a reproduced, documented numerical limit on a specific scenario. The original threshold and the out-of-tolerance result remain visible. A comparison outside the documented limit still fails. Consult the method page to decide whether that limitation affects your application. Choose the grid on a catalog card to open the corresponding comparison table. The n4a table also links to the archived runs and replay controls.
 
-## Reference and comparator selection
+## One reference per method
 
-- **Original or theory-based method.** An analytic result, an independent calculation or a documented invariant supplies the expected result where no independent implementation exists.
-- **Reproducible reference.** One independent implementation is the primary reference, with its version, parameters and random state recorded when applicable. Methods and other comparable libraries are measured against that reference. A reproducible mismatch fails its recorded test.
-- **Reference with a technical replay limit.** The method page explains the limit and the comparison that could be performed, such as a statistic for a hidden random state. When an independent comparable implementation exists, it can become the primary reference. Other libraries can also be measured against the portable native implementation when a suitable reference is unavailable.
+Each card identifies one native n4m C++ method. It shows a single scientific reference in both execution modes. An independent implementation of the same method is preferred, with its callable, language and library version recorded. For an original method or a method implemented from theory without an independent implementation, n4m C++ is the reference. Equation checks, invariants and fixture replays remain available as scientific controls. Those methods have no external delta on the card.
+
+The card's delta is the measured difference between direct n4m C++ and the external reference. The CLI and n4a tables measure each implementation against the same reference using observations from the selected mode and dataset. The n4a table identifies the language bindings and links to the executed pipelines. An unexecuted comparison stays blank. A different package, version, method or test protocol keeps its identity in the run details.
+
+When a reference has a technical replay limit, the method page describes the limit and the observation that could be made, such as a statistic for a hidden random state. A reproducible mismatch fails its recorded test unless the method page documents a reproduced numerical limitation. Build and binding conformance checks retain their actual comparator in the run details.
 
 Bindings and compute variants are checked against the portable Methods implementation for the same operation and execution mode. Where a build also has a measured comparison with the scientific reference, both results are retained. The card displays Python, R, WASM, Octave and Rust binding families in a fixed order. The matrix lists linked and dynamic Rust separately where measured. A limited comparison uses an alternative scientific protocol or lacks a compatible acceptance rule. When a third-party output agrees within the reference tolerance on matched inputs, the table reports that numerical agreement for those cases.
 

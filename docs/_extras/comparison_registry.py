@@ -39,6 +39,8 @@ def _operand(key, data):
     runtime = versions.get("language") or ""
     language = "Octave" if runtime.startswith("GNU Octave ") else data.get("language", "Unrecorded")
     record = {"name": name, "language": language, "version": version, "status": data["status"]}
+    if key == "ref_python_numpy" and versions.get("reference_profile") == "Equal block scores":
+        record.update(symbol="EqualBlockMBPLS", analyticalControl=True)
     if key == "native_c_abi":
         record["executionRoute"] = "native_c_abi"
     if symbol := data.get("fit_symbol") or data.get("predict_symbol") or data.get("symbol"):

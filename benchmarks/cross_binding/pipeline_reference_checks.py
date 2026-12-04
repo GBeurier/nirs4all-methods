@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Compare matched SDK variant and binding outputs with the actual reference run."""
+
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from benchmarks.cross_binding.matched_route_evidence import recompute
+from benchmarks.cross_binding.pipeline_qualification import read_archives
+
+
+def _rule(case):
+    if "tolerance" not in case or case.get("exploratory"):
+        return None
+    metric = case["comparison"]["metric"]
+    tolerance = case["tolerance"]
+    if case.get("kind") == "spectra":
+        if not (case.get("spectralHostReceipt") or case.get("matchedReceipt")):
+            return None
+        return {"metric": "elementwise_allclose", "atol": tolerance, "rtol": case.get("relativeTolerance", 0.0),
+                "right_rounded_to_binary32": False, "comparison_kind": "pipeline_variant_vs_reference"}
+    if case.get("kind") in {None, "prediction"} and metric in {"rmse_rel", "max_abs"}:
+        return {"metric": metric, "tolerance": tolerance}
+    return None
+
+
+def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
+    """Derive exact reference edges for mutually verified operands on the same input.
+
+    The route checks from the staging verifier qualify the variant's recipe and
+    effective input. This step compares its stored output independently of the
+    portable route's reported delta. It leaves the original route check intact.
+    """
+    sdk = root / "runtime/core/src/index.js"
+    yaml = root / "runtime/yaml/index.js"
+    jobs = []
+    for method, entry in entries.items():
+        cases = {case["id"]: case for case in entry["cases"]}
+        for scenario in entry["scenarios"]:
+            if scenario.get("canonicalReferenceOperand") != "reference" or scenario["reference"].get("standaloneControl"):
+                continue
+            case = cases[scenario["id"]]
+            archives = case.get("variantArchives")
+            if not archives or not (rule := _rule(case)):
+                continue
+            operands = [(row, link["path"]) for row, link in zip(scenario["variants"], archives, strict=True)
+                        if row.get("nativeCheck") in {"pass", "fail"} and not row.get("referenceCheck")]
+            if operands:
+                jobs.append((method, case, scenario, rule, operands))
+
+    def resolve(path):
+        resolved = (root / path).resolve()
+        if not resolved.is_relative_to(root) or resolved.suffix != ".n4a":
+            raise ValueError(f"Invalid matched SDK archive path: {path}")
+        return resolved
+
+    def evaluate(batch):
+        paths = {path: resolve(path) for _, case, _, _, operands in batch
+                 for path in (case["reference"], *(path for _, path in operands))}
+        archives = read_archives(list(paths.values()), sdk, node, packaged_yaml=yaml)
+        records = dict(zip(paths, archives, strict=True))
+        for method, case, scenario, rule, operands in batch:
+            reference = records[case["reference"]]
+            if reference["run"]["method"] != method or reference["run"]["role"] != "reference":
+                raise ValueError(f"Invalid reference archive for {method}/{case['id']}")
+            (expected,) = reference["result"]["outputs"]
+            for row, path in operands:
+                candidate = records[path]
+                if candidate["run"]["method"] != method or candidate["datasetSha256"] != reference["datasetSha256"]:
+                    raise ValueError(f"Different method or input for {method}/{case['id']}: {path}")
+                (output,) = candidate["result"]["outputs"]
+                if any(output.get(key) != expected.get(key) for key in
+                       ("name", "sample_ids", "axis", "axis_unit", "partition", "origin_ids")):
+                    # A binding can correctly exercise a different output role,
+                    # such as generated calibration rows instead of held-out rows.
+                    row["note"] = " · ".join(filter(None, (row.get("note"),
+                        "Canonical comparison unavailable: the archived output rows or axes differ.")))
+                    continue
+                comparison = recompute({**rule, "left": "candidate", "right": "reference"},
+                                       {"candidate": candidate["result"], "reference": reference["result"]})
+                primary = scenario["native"]["referenceDelta"]
+                value = comparison.get("max_abs_error", comparison.get("value"))
+                row["referenceCheck"] = comparison["status"]
+                row["referenceDelta"] = {"metric": primary["metric"], "value": value,
+                                         **({"tolerance": primary["tolerance"]} if "tolerance" in primary else {})}
+                if (comparison["status"] == "fail" and scenario["native"].get("referenceCheck") == "fail"
+                        and row["nativeCheck"] == "pass" and (limit := case.get("reviewedLimit"))
+                        and limit == scenario.get("reviewedLimit")):
+                    row["reviewedReferenceLimit"] = limit
+
+    if jobs:
+        batches = (jobs[start:start + 8] for start in range(0, len(jobs), 8))
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            for _ in executor.map(evaluate, batches):
+                pass

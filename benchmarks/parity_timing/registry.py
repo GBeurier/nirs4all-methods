@@ -8827,9 +8827,10 @@ METHODS: list[MethodSpec] = [
         ),
         rmse_rel_tol=1e-8,
         profile_label="Equal block scores",
-        notes=("Strict parity uses the NumPy reference for centered, "
-               "equal-block-score MB-PLS. Python mbpls and the R packages "
-               "use separately weighted block score profiles."),
+        notes=("The n4m C++ implementation is the catalog reference for centered, "
+               "equal-block-score MB-PLS. An independent NumPy reconstruction checks the equations. "
+               "Python mbpls and the R packages use separately weighted block score profiles "
+               "and remain visible in the detailed comparisons."),
     ),
     MethodSpec(
         name="mb_pls_standardized_simpls",

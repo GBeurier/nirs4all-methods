@@ -19,6 +19,8 @@ Use this guide to take a contribution from a fresh clone to a pull request.
 
 ## Implement and verify
 
+Set one reference per C++ method for both CLI tests and n4a pipelines. Record the independent implementation's language, callable and package version. When the method has no independent implementation, use C++ as its reference and record equation tests as separate controls. Run both modes on matched inputs before reporting their parity.
+
 - For a new operation, add one `catalog/methods/<method_id>.yaml` file with the
   declared role or standalone C surface. Update the implementation and relevant
   host entry points. See the [live spectral runner](parity/SCIENTIFIC_QUALIFICATION.md#live-spectral-preprocessing)

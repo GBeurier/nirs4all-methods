@@ -61,7 +61,20 @@ def _binding_comparison(row, against_native, against_reference):
     return next((check for check in ("pass", "fail", "informational") if check in checks), None)
 
 
-def _binding_led(route, report, cases, direct_cases, independent):
+def _canonical_check(case, row, sdk=False):
+    operand = case.get("canonicalReferenceOperand")
+    if operand == "reference" and not (sdk and case["reference"].get("standaloneControl")):
+        return row.get("referenceCheck")
+    if operand == "native":
+        return row.get("nativeCheck")
+
+
+def _binding_led(route, report, cases, direct_cases, independent, canonical=None):
+    if canonical:
+        compared = [check for case in cases for row in (case.get("native") or {}, *case.get("variants", ()))
+                    if row.get("bindingRoute") == route and row.get("executionRoute") != "native_c_abi"
+                    if (check := _canonical_check(case, row))]
+        return _measurement_led(compared, "Binding versus the canonical reference")
     checks = [check for check in report.get("binding_checks", ()) if check["route"] == route and check["verified"]]
     failed = [check for check in checks if check["status"] in {"fail", "failed", "failure"}]
     if failed:
@@ -89,13 +102,16 @@ def _binding_led(route, report, cases, direct_cases, independent):
 
 def _reference_led(method, native):
     category = method["validation"]["category"]
+    canonical = method.get("canonicalReference")
+    if canonical and canonical["kind"] == "native":
+        return _led("na", "n4m C++ is the scientific reference")
     if category == "original":
         return _led("na", "Original or theory-based method · no independent implementation")
     if category == "nonreplayable_reference":
         return _led("caveat", "An independent implementation exists with a documented replay limit")
     checks = []
     for case, row in native:
-        if case.get("reference") is None:
+        if case.get("reference") is None or (canonical and case.get("canonicalReferenceOperand") != "reference"):
             continue
         check = row.get("referenceCheck")
         if check == "fail" and method["validation"]["status"] != "partial":
@@ -128,6 +144,7 @@ def _sdk_qualification_led(checks, label):
 
 def _matrix_cells(method, report):
     native = method.get("scenarios", ())
+    canonical = method.get("canonicalReference")
     category = method["validation"]["category"]
     independent = category == "reproducible_reference"
     direct = [(case, row) for case in native for row in (case.get("native") or {}, *case.get("variants", ()))
@@ -137,11 +154,11 @@ def _matrix_cells(method, report):
     direct_cases = {id(case) for case, _ in outputs}
     cells = {"reference": _reference_led(method, direct)}
     for route, _, _ in BINDING_VALIDATION_ROUTES:
-        cells[route] = _binding_led(route, report, native, direct_cases, independent)
+        cells[route] = _binding_led(route, report, native, direct_cases, independent, canonical)
     measured = [row for _, row in outputs]
     if any(row.get("status") in FAILED_CASES and row not in measured for _, row in direct):
         cells["native_c_abi"] = _led("fail", "Direct execution did not produce the required output")
-    elif measured and category == "original":
+    elif measured and (category == "original" or (canonical and canonical["kind"] == "native")):
         cells["native_c_abi"] = _led("pass", f"{len(measured)} direct execution records with measured outputs")
     elif measured:
         cells["native_c_abi"] = cells["reference"]
@@ -149,13 +166,21 @@ def _matrix_cells(method, report):
         cells["native_c_abi"] = _led("pending", "Standalone C++ output not recorded for these scenarios")
     pipeline = method.get("pipelineScenarios", ())
     for scenarios, prefix, scope in ((native, "", "Native"), (pipeline, "sdk_", "SDK")):
-        tiers = [row.get("referenceCheck") if case.get("reference")
-                 and method["validation"]["category"] != "nonreplayable_reference"
-                 else row.get("nativeCheck") if (prefix and case.get("native")) or id(case) in direct_cases else None
-                 for case in scenarios for row in case.get("libraries", ())]
-        variants = [row.get("nativeCheck") for case in scenarios for row in case.get("variants", ())
-                    if row.get("implementationType") == "build"
-                    if row.get("nativeCheck") not in {None, "unavailable"}]
+        tiers, variants = [], []
+        for case in scenarios:
+            for row in case.get("libraries", ()):
+                if canonical:
+                    check = _canonical_check(case, row, bool(prefix))
+                elif case.get("reference") and category != "nonreplayable_reference":
+                    check = row.get("referenceCheck")
+                else:
+                    check = row.get("nativeCheck") if (prefix and case.get("native")) or id(case) in direct_cases else None
+                tiers.append(check)
+            for row in case.get("variants", ()):
+                if row.get("implementationType") == "build":
+                    check = _canonical_check(case, row, bool(prefix)) if canonical else row.get("nativeCheck")
+                    if check not in {None, "unavailable"}:
+                        variants.append(check)
         cells[f"{prefix}third_party"] = _measurement_led(tiers, f"{scope} third-party comparisons")
         if cells[f"{prefix}third_party"]["state"] == "caveat" and any(
             row.get("externalWarning") for case in scenarios for row in case.get("libraries", ())
@@ -165,7 +190,8 @@ def _matrix_cells(method, report):
                                       else _led("pending", f"{scope} · no compute variant result recorded"))
     sdk = [(case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")]
     references = [(case.get("native") or {}).get("referenceCheck") for case in pipeline
-                  if case.get("reference") and not case["reference"].get("standaloneControl")]
+                  if case.get("reference") and not case["reference"].get("standaloneControl")
+                  and (not canonical or case.get("canonicalReferenceOperand") == "reference")]
     qualification = method.get("pipelineValidation")
     partial = qualification and qualification["status"] == "partial"
     cells["n4a"] = (_led("partial", qualification["reason"]) if partial
@@ -174,11 +200,15 @@ def _matrix_cells(method, report):
                               if method["validation"]["category"] == "original"
                               else cells["n4a"] if partial and references == sdk
                               else _sdk_qualification_led(references, "Independent SDK reference"))
+    if canonical and canonical["kind"] == "native":
+        cells["sdk_reference"] = _led("pass", "n4m C++ reference executed in a pipeline") if any(
+            case.get("canonicalReferenceOperand") == "native" for case in pipeline
+        ) else _led("pending", "n4m C++ is the reference · native C++ pipeline not recorded")
     for route, language in (("sdk_python", "Python"), ("sdk_r", "R"), ("sdk_wasm", "JavaScript"),
                             ("sdk_octave", "Octave"), ("sdk_rust", "Rust")):
         checks = [result for case in pipeline for row in (case.get("native") or {}, *case.get("variants", ()))
                   if row.get("language") == language and row.get("implementationType") != "build"
-                  if (result := _binding_comparison(row, case.get("native"),
+                  if (result := _canonical_check(case, row, True) if canonical else _binding_comparison(row, case.get("native"),
                                                     independent and case.get("reference")
                                                     and not case["reference"].get("standaloneControl"))) is not None]
         cells[route] = _sdk_qualification_led(checks, f"{language} SDK binding conformance")
@@ -206,6 +236,13 @@ def validation_inventory(view, reports=None):
         if validation is None:
             continue
         category = validation["category"]
+        canonical = method.get("canonicalReference")
+        if canonical and canonical["kind"] == "native":
+            category = "original"
+        reference = canonical["measurement"] if canonical else {}
+        name = reference.get("implementationName") or reference.get("name")
+        call = reference.get("symbol")
+        reference_details = " · ".join(dict.fromkeys(filter(None, (reference.get("language"), name, call, reference.get("version")))))
         failures = _failed_scenarios(method)
         sdk_failures = [case for case in method.get("pipelineScenarios", ())
                         if case.get("status") in FAILED_CASES or (case.get("native") or {}).get("referenceCheck") == "fail"]
@@ -215,6 +252,11 @@ def validation_inventory(view, reports=None):
             "family": method["family"],
             "documentation": method.get("documentation"),
             "category": CATEGORIES[category],
+            "reference_details": reference_details,
+            "reference_library": name,
+            "reference_callable": call,
+            "reference_language": reference.get("language"),
+            "reference_version": reference.get("version"),
             "status": STATUSES[validation["status"]],
             "status_id": validation["status"],
             "reason": validation["reason"],
@@ -231,7 +273,8 @@ def validation_inventory(view, reports=None):
 
 
 def write_validation_csv(path, groups):
-    fields = ("name", "id", "family", "category", "status", "reason", "validation_profiles", "failed_scenarios", "first_failure", "documentation",
+    fields = ("name", "id", "family", "category", "reference_language", "reference_library", "reference_callable", "reference_version",
+              "status", "reason", "validation_profiles", "failed_scenarios", "first_failure", "documentation",
               "n4a", "sdk_failed_scenarios", "sdk_first_failure",
               *(route for route, _, _ in (*VALIDATION_ROUTES, *SDK_VALIDATION_ROUTES)))
     with path.open("w", encoding="utf-8", newline="") as stream:

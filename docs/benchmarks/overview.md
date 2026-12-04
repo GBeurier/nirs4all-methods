@@ -4,7 +4,7 @@
 
 The method's numerical agreement is evaluated for the stated operation and test settings. For a method with a reproducible independent reference, read the difference against that reference and the recorded tolerance. For an original method, the method page documents the mathematical or experimental expectation. A technical limitation in replay is described with the available checks.
 
-The compact comparison table shows the measured observations for each implementation. Use the scope selector to isolate a protocol or dataset. Open **Full details** to inspect the individual runs and the actual pairs used for comparison. Binding and build variant checks describe agreement with the portable native implementation. Other libraries use the recorded reference where a valid comparison is available.
+The catalog card shows the same reference and direct C++ delta in both modes. The comparison table gives each implementation's measured difference from that reference for the selected mode. For an original or theory-based method without an independent implementation, n4m C++ is the reference and the card has no external delta. Use the scope selector to isolate a test or dataset. Open **Full details** to inspect the recorded runs, including conformance checks and tests with other comparators.
 
 ## Prediction score and discrepancy
 

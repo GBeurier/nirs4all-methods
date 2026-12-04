@@ -11,7 +11,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/methods_bibliography.py` — SHA-256 `3c21c5f1a08b6d66c3eb3f0dd944fc7d90bdb6401a46d678cc360d5fae10fbc8`
 - `docs/_extras/scientific_aom.py` — SHA-256 `a2d0dc7bf40477ca5744534e4f4b8b7555c409c1d0504310bc130ce0e1f617f2`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `c89034fa5f96c86dfdcce01b69e7f0a70981f76be3a612d73a7717483545f144`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `ec19c45069a203f8d86f3ba89b26ef4a113ae91d9e57ea6ea9452ed3afc87f69`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `d6c13f67c0bb273f249fb5b770a4683d13acd9b0b71ea96c96b8ad6d14871ddd`
 - `docs/_extras/scientific_remaining.py` — SHA-256 `44fc00d88c898477774f13baf7283d391ac851efb2ca6763cb997303f9d13d03`
 
 ## References by documentation page

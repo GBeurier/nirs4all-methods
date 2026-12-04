@@ -16,8 +16,8 @@ from comparison_bindings import (
     add_dedicated_evidence,
     add_missing_bindings,
     add_named_workflow_scenarios,
-    add_portable_stack_scenarios,
     add_portable_binding_profiles,
+    add_portable_stack_scenarios,
 )
 from comparison_data import (
     build_catalog_comparison,
@@ -48,6 +48,8 @@ from comparison_registry import (
 )
 from comparison_standalone import (
     ARTIFACT as STANDALONE,
+)
+from comparison_standalone import (
     MATCHED_DIAGNOSTICS,
     add_matched_diagnostics,
     add_standalone_evidence,
@@ -199,12 +201,6 @@ def presentation(docs, raw, key, companions=None):
                     for case in method["scenarios"]:
                         if case["id"] in limits:
                             case["reviewedLimit"] = limits[case["id"]]
-                    if row["validation"]["category"] == "reproducible_reference":
-                        cases = method["scenarios"]
-                        lead = next((i for i, case in enumerate(cases)
-                                     if case.get("reference") and case.get("status") == "pass"), 0)
-                        if lead:
-                            cases.insert(0, cases.pop(lead))
         data["methods"].sort(key=lambda m: (m["id"] != "models.pls.pls_regression", not m["scenarios"], m["name"], m["id"]))
         prefix = "Development preview" if raw["source_dirty"] else f"Source {raw['release_sha'][:12]}"
         data["caption"] = f"{prefix} · {data['date'][:10]} · {raw.get('profile', 'unspecified')} profile · {data['scenarioCount']} scenario records"
@@ -267,7 +263,9 @@ def _render_documentation_tables(renderer, scenarios):
         const methods = JSON.parse(readFileSync(0, "utf8"));
         process.stdout.write(JSON.stringify(methods.map(method => renderComparisonSummary(
             method.scenarios,
-            method.validation?.category === "nonreplayable_reference"
+            method.validation?.category === "nonreplayable_reference",
+            "native",
+            method.canonicalReference
         ))));
     """
     result = subprocess.run(

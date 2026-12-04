@@ -30,14 +30,22 @@ def read_archive(archive: Path, core_sdk: Path, node: str) -> dict:
     return record
 
 
-def read_archives(archives: list[Path], core_sdk: Path, node: str) -> list[dict]:
+def read_archives(archives: list[Path], core_sdk: Path, node: str, *, packaged_yaml: Path | None = None) -> list[dict]:
     """Verify the archives of one qualification case in a single Core process."""
     if not archives:
         return []
     reader = r"""
         import { readFile } from "node:fs/promises";
+        import { register } from "node:module";
         import { pathToFileURL } from "node:url";
-        const [readerPath, sdkPath, ...archivePaths] = process.argv.slice(1);
+        const [readerPath, sdkPath, yamlPath, ...archivePaths] = process.argv.slice(1);
+        if (yamlPath) {
+            const yaml = JSON.stringify(pathToFileURL(yamlPath).href);
+            const loader = `export function resolve(name, context, next) {
+                return next(name === "yaml" ? ${yaml} : name, context);
+            }`;
+            register("data:text/javascript," + encodeURIComponent(loader));
+        }
         const { readEvidence } = await import(pathToFileURL(readerPath));
         const { openN4aContainer } = await import(pathToFileURL(sdkPath));
         for (const archivePath of archivePaths) {
@@ -51,7 +59,8 @@ def read_archives(archives: list[Path], core_sdk: Path, node: str) -> list[dict]
     output = subprocess.check_output([
         node, "--input-type=module", "-e", reader,
         str(Path(__file__).with_name("pipeline_archive_evidence.mjs").resolve()),
-        str(core_sdk.resolve()), *(str(archive.resolve()) for archive in archives),
+        str(core_sdk.resolve()), str(packaged_yaml.resolve()) if packaged_yaml else "",
+        *(str(archive.resolve()) for archive in archives),
     ], text=True)
     return [json.loads(line) for line in output.rstrip("\n").split("\n")]
 

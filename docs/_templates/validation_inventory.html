@@ -69,9 +69,9 @@
 {% for row in group.rows %}<tr data-status="{{ row.status_id }}" data-sdk-status="{{ {"pass":"validated", "partial":"partial", "fail":"failed"}.get(row.cells.n4a.state, "pending") }}" data-search="{{ (row.id ~ ' ' ~ row.name ~ ' ' ~ row.family) | e }}">
 <th scope="row"><a href="{{ row.documentation | e }}" title="{{ row.id | e }}">{{ row.name | e }}</a><small>{{ row.family | e }}</small></th>
 <td data-evidence-mode="native">{{ indicator({"validated":"pass", "partial":"partial", "pending":"pending", "failed":"fail"}[row.status_id], row.status ~ " · " ~ row.reason) }}</td>
-{% for key, short, name in validation_routes %}<td data-evidence-mode="native">{{ indicator(row.cells[key].state, name ~ " · " ~ row.cells[key].detail) }}</td>{% endfor %}
+{% for key, short, name in validation_routes %}<td data-evidence-mode="native">{{ indicator(row.cells[key].state, (row.reference_details if key == "reference" and row.reference_details else name) ~ " · " ~ row.cells[key].detail) }}</td>{% endfor %}
 <td data-evidence-mode="n4a" hidden>{{ indicator(row.cells.n4a.state, row.cells.n4a.detail) }}</td>
-{% for key, short, name in sdk_validation_routes %}<td data-evidence-mode="n4a" hidden>{{ indicator(row.cells[key].state, row.cells[key].detail) }}</td>{% endfor %}
+{% for key, short, name in sdk_validation_routes %}<td data-evidence-mode="n4a" hidden>{{ indicator(row.cells[key].state, (row.reference_details ~ " · " if key == "sdk_reference" and row.reference_details else "") ~ row.cells[key].detail) }}</td>{% endfor %}
 </tr>{% endfor %}</tbody>{% endfor %}
 </table></div>
 {% else %}<p>This documentation build has no matching validation report.</p>{% endif %}

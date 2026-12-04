@@ -38,6 +38,8 @@ Changing only Octave’s sparse solver selection with `spparms('bandden', 1)` mo
 
 That validation table uses the original inner solve at 30 iterations and reports the uniform case outside tolerance. The QR control and the high-precision solve test the numerical formulation independently.
 
+The n4a archives reproduce the same limitation with the authors’ toolbox as the common reference. On the uniform dataset the BLAS, OpenMP, BLAS + OpenMP and Core WASM SDK rows each differ from the toolbox by about `9.64e-4`, against an absolute tolerance of `1e-6` for these archives. The same routes pass their conformance checks against the portable n4m pipeline.
+
 ## Reproduction
 
 Download the source archive above and make GNU Octave 10.3.0 available on `PATH`. On Linux, use a Python 3.14 environment with [`parity/environments/spectral-live-python.lock`](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/environments/spectral-live-python.lock) and `mpmath==1.3.0`. Run the following commands at the repository root to build the required native probe.

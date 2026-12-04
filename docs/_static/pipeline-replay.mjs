@@ -40,6 +40,18 @@ function archivedPrediction(evidence, stack = false) {
   return { ...evidence, result: { outputs: [{ ...output, name: "prediction" }] } };
 }
 
+function showRecordedComparator(entry, selected) {
+  const element = document.querySelector("#pipeline-recorded-comparator");
+  const scenario = entry.scenarios?.find(item => item.id === selected);
+  const operand = scenario?.reference;
+  const same = scenario?.canonicalReferenceOperand === "reference" && !operand?.standaloneControl;
+  element.hidden = !entry.canonicalReference || !operand || same;
+  if (!element.hidden) {
+    const identity = [...new Set([operand.language, operand.implementationName ?? operand.name, operand.symbol, operand.version].filter(Boolean))];
+    element.textContent = `Archived run comparator · ${identity.join(" · ")}. The plots below show this recorded pair.`;
+  }
+}
+
 function diagnostics(label, executionLabel, partition, predictions, references, comparisons) {
   const actual = observedValues(partition);
   const observations = partition.sample_ids.map((id, index) => ({
@@ -82,6 +94,7 @@ async function start(entry) {
 
   async function load(id) {
     selected = id;
+    showRecordedComparator(entry, id);
     busy = true;
     archive = local = result = undefined;
     status = "Loading archived pipeline runs…";
@@ -251,6 +264,7 @@ async function startSpectra(entry) {
     feedback.textContent = "Verifying archived spectra…";
     try {
       const current = entry.cases[scenarioSelect.selectedIndex];
+      showRecordedComparator(entry, current.id);
       const paths = [current.native, current.reference];
       const [binding, reference] = await Promise.all(paths.map(async path =>
         evidence.readEvidence(core.openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
@@ -491,6 +505,7 @@ async function startDiagnosticTable(entry) {
     feedback.textContent = "Verifying archived diagnostic runs…";
     try {
       const current = entry.cases.find(item => item.id === select.value);
+      showRecordedComparator(entry, current.id);
       const routes = ["native", "reference"];
       const [binding, reference] = await Promise.all(routes.map(async role =>
         evidence.readEvidence(core.openN4aContainer, await (await fetchFile(current[role])).arrayBuffer())));
@@ -623,6 +638,7 @@ async function startResultTable(entry, kind) {
     feedback.textContent = `Verifying archived ${resultLabel}…`;
     try {
       const current = entry.cases[scenarios.input.selectedIndex];
+      showRecordedComparator(entry, current.id);
       // A matched selection cohort runs the Methods recipe through the R SDK, with no Python SDK profile.
       const matched = selections && Boolean(current.matchedReceipt);
       const primaryLabel = matched ? "n4m R SDK" : "n4m Python SDK";
@@ -734,7 +750,7 @@ function showRunOverview(entry) {
   const overview = document.querySelector("#pipeline-run-overview");
   const ui = window.Nirs4allUIBrowser;
   if (!overview || !ui.mountPipelineRunOverview || !entry?.scenarios?.length) return;
-  const runs = ui.projectPipelineRuns(entry.cases, entry.scenarios, entry.category);
+  const runs = ui.projectPipelineRuns(entry.cases, entry.scenarios, entry.category, entry.canonicalReference);
   if (!runs.length) return;
   const cases = new Map(entry.cases.map(item => [item.id, item]));
   let selected, details, status, runtime, request = 0;
@@ -790,6 +806,7 @@ try {
     window.Nirs4allUIBrowser.mountComparisonSummary(document.querySelector("#pipeline-comparisons"), {
       method: {
         id: method, name: entry.name, family: "", scenarios: [], pipelineScenarios: entry.scenarios,
+        canonicalReference: entry.canonicalReference,
         ...(entry.category && { validation: { category: entry.category } }),
       },
       executionMode: "n4a",

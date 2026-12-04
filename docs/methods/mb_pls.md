@@ -6,7 +6,7 @@ _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-08`
 
 MB-PLS with equal block scores
 
-> **Registry note** — Strict parity uses the NumPy reference for centered, equal-block-score MB-PLS. Python mbpls and the R packages use separately weighted block score profiles.
+> **Registry note** — The n4m C++ implementation is the catalog reference for centered, equal-block-score MB-PLS. An independent NumPy reconstruction checks the equations. Python mbpls and the R packages use separately weighted block score profiles and remain visible in the detailed comparisons.
 
 ### Parameters
 
@@ -36,7 +36,7 @@ Block scaling determines influence; concatenation-compatible outputs should not 
 
 ### Implementation
 
-The generic `models.multiblock.mb_pls` role uses the equal-block-score profile of `n4m_estimators_mb_pls_fit`. Supply ordered block widths that sum to the feature count. The fitted affine predictor keeps the calibration intercept. An independent NumPy reconstruction qualifies this profile.
+The generic `models.multiblock.mb_pls` role uses the equal-block-score profile of `n4m_estimators_mb_pls_fit`. Supply ordered block widths that sum to the feature count. The fitted affine predictor keeps the calibration intercept. An independent NumPy reconstruction qualifies this profile. The standardized SIMPLS profile uses R `multiblock::mbpls` as its reference. [Standardized MB-PLS](mb_pls_standardized_simpls.md)
 
 ### Sources and provenance
 

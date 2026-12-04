@@ -63,6 +63,8 @@ POLICY = {
     "reference": "Standalone-owner conformance, analytical witnesses, standalone engines and "
                  "independent scientific references are controls, not paired SDK external "
                  "references. Original methods have no external reference obligation.",
+    "canonical_reference": "The catalog and SDK index identify the same language, implementation and "
+                           "version. Each mode needs measured evidence for that reference.",
     "bindings": "A binding can agree with the independent reference or the portable Methods pipeline "
                 "on the same inputs. Standalone binding checks are reported separately from SDK coverage.",
     "builds": "Build identities come from libn4m SHA-256 digests in published native receipts. "
@@ -557,6 +559,7 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
     identities, measured, errors = native_builds(native_dir)
     compute = sorted({identity["build"] for identity in identities.values()} & ACCELERATED)
     obligations = native_obligations(composition, catalog, measured, compute)
+    composition_methods = {method["id"]: method for method in composition["methods"]}
     archives = Archives(sdk_root, identities, _packaged_wasm(sdk_root))
     for method_id, obligation in obligations.items():
         if unknown := sorted(set(obligation["natively_verified_binding_routes"]) - set(BINDING_ROUTES)):
@@ -595,11 +598,30 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
         unlinked = sorted(set(obligation["native_scopes"]) - set(linked))
         if not scopes:
             gaps.append({"kind": "method", "scope": None, "route": None, "status": "no qualifying SDK scope"})
+        method = composition_methods.get(method_id, {})
+        canonical = method.get("canonicalReference")
+        if canonical:
+            if method_id in index and entry.get("canonicalReference") != canonical:
+                errors.append(f"{method_id}: the SDK index and CLI catalog disagree on the canonical reference")
+            role = "reference" if canonical["kind"] == "external" else "native"
+            direct = [case for case in method.get("scenarios", ())
+                      if case.get("canonicalReferenceOperand") == role]
+            cli = any(row.get("executionRoute") == "native_c_abi"
+                      and (role == "native" or row.get("referenceCheck") in {"pass", "fail"})
+                      for case in direct for row in (case.get("native") or {}, *case.get("variants", ())))
+            sdk = any(scenarios[scope["id"]].get("canonicalReferenceOperand") == role
+                      and (scope["reference"] if role == "reference" else scope["portable"])["status"] == "covered"
+                      for scope in scopes)
+            for mode, covered in (("CLI", cli), ("n4a", sdk)):
+                if not covered:
+                    gaps.append({"kind": "canonical_reference", "scope": None, "route": mode,
+                                 "status": "no executed comparison with the canonical reference"})
         if not obligation["in_catalog"]:
             errors.append(f"{method_id}: the native composition lists a method outside the catalog report")
         gap_counts.update(gap["kind"] for gap in gaps)
         methods[method_id] = {
             "obligations": obligation,
+            "canonical_reference": canonical,
             "native_scopes": {"basis": "identical scenario identifier (diagnostic only)",
                               "linked_by_identifier": linked, "without_sdk_scope": unlinked},
             "scopes": scopes,

@@ -7,6 +7,10 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
+from comparison_reference import attach_canonical_reference
+
+from benchmarks.cross_binding.pipeline_reference_checks import add_reference_checks
+
 
 def _annotate_pipeline_references(root, entries):
     for entry in entries.values():
@@ -21,7 +25,12 @@ def _annotate_pipeline_references(root, entries):
                 raise ValueError(f"Reference archive leaves SDK evidence directory: {case['reference']}")
             with ZipFile(path) as archive:
                 runtime = json.loads(archive.read("run.json"))["runtime"]
-                language = json.loads(archive.read("recipe.json"))["language"]
+                recipe = json.loads(archive.read("recipe.json"))
+            language = recipe["language"]
+            if runtime.get("evidence_basis") == "analytical-witness" or any(
+                node.get("operator", "").startswith("numpy_reference.") for node in recipe.get("pipeline", ())
+            ):
+                reference["analyticalControl"] = True
             if (
                 runtime.get("sdk") == "Independent scientific reference"
                 or runtime.get("engine") == "standalone"
@@ -59,6 +68,9 @@ def configure_pipeline_preview(views, public_revision=None):
                         "status": "partial",
                         "reason": " ".join(dict.fromkeys(scenario["reviewedLimit"] for scenario in failures)),
                     }
+            attach_canonical_reference(method)
+    if root:
+        add_reference_checks(root, cases)
     return root, cases
 
 
@@ -74,6 +86,8 @@ def stage_pipeline_preview(root, entries, repository, out, methods):
             entry["documentation"] = metadata["documentation"]
         if metadata.get("validation"):
             entry["category"] = metadata["validation"]["category"]
+        if metadata.get("canonicalReference"):
+            entry["canonicalReference"] = metadata["canonicalReference"]
     index.write_text(json.dumps(entries, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
     for name in ("sdk_pipeline_prediction.mjs", "pipeline_archive_evidence.mjs"):
         shutil.copyfile(repository / "benchmarks/cross_binding" / name, destination / name)

@@ -1,0 +1,143 @@
+"""Publish one scientific reference per method for both execution modes."""
+
+import re
+from collections import Counter
+
+from benchmarks.parity_timing.reference_identity import is_owner_reference
+
+_ANALYTICAL = re.compile(
+    r"\b(?:independent|equations?|analytical|closed.form|planted|invariant|"
+    r"reconstruction|composition|fixture|exhaustive|hand.computed|PCG64)\b"
+    r"|[+×]|^numpy_reference\.",
+    re.IGNORECASE,
+)
+
+
+def _callable(row):
+    return tuple(re.split(r"::|\.", (row.get("symbol") or "").split("(", 1)[0].strip()))
+
+
+def _identity(row):
+    """Normalize display labels while preserving callable, language and version."""
+    name = row.get("implementationName") or row["name"]
+    symbol = row.get("symbol") or ""
+    language = row["language"].casefold()
+    if symbol.startswith("BEADS toolbox.") or name == "Authors’ BEADS toolbox":
+        name = "BEADS toolbox"
+    elif symbol.startswith("sklearn.") or name.casefold() == "sklearn":
+        name = "scikit-learn"
+    elif "::" in name:
+        name = name.split("::", 1)[0]
+    elif "." in name and name == symbol:
+        name = name.split(".", 1)[0]
+    leaf = _callable(row)[-1]
+    return language, name.casefold(), row.get("version") or "", leaf
+
+
+def _native(scenario):
+    return next((row for row in (scenario.get("native"), *scenario["variants"])
+                 if row and row.get("executionRoute") == "native_c_abi"
+                 and row["language"].casefold() == "c++"), None)
+
+
+def _named_implementation(row):
+    if not row or not row.get("version") or not row.get("language"):
+        return False
+    symbol = row.get("symbol") or ""
+    name = row.get("implementationName") or row["name"]
+    return (not row.get("implementationType") and not row.get("analyticalControl")
+            and not _ANALYTICAL.search(symbol)
+            and not _ANALYTICAL.search(name)
+            and not is_owner_reference(name, symbol)
+            and (bool(symbol) or bool(re.fullmatch(r"[a-z0-9][a-z0-9 _-]*", name, re.IGNORECASE))))
+
+
+def _external_reference(direct, pipelines):
+    counts = Counter()
+    candidates = {}
+    for mode, scenarios in enumerate((direct, pipelines)):
+        for scenario in scenarios:
+            row = scenario.get("reference")
+            if not _named_implementation(row) or row.get("standaloneControl"):
+                continue
+            native = _native(scenario) if mode == 0 else scenario.get("native")
+            # Selection follows an identified implementation and executed edge.
+            # A failure is evidence for its identity just like a passing edge.
+            if not native or native.get("referenceCheck") not in {"pass", "fail", "informational"}:
+                continue
+            key = _identity(row)
+            counts[key] += 1
+            rank = (mode, not bool(row.get("symbol")), not bool(scenario.get("reviewedLimit")))
+            if key not in candidates or rank < candidates[key][0]:
+                candidates[key] = rank, row
+    if not candidates:
+        return None
+    # Prefer the qualification of the native C++ implementation. Use the same
+    # selected package version when opening a pipeline or changing the dataset.
+    key = min(candidates, key=lambda key: (*candidates[key][0], -counts[key], key))
+    return candidates[key][1]
+
+
+def _same_reference(left, right, known_symbols):
+    if not left:
+        return False
+    one, two = _identity(left), _identity(right)
+    if one == two:
+        a, b = sorted((_callable(left), _callable(right)), key=len)
+        return b[-len(a):] == a
+    return one[:3] == two[:3] and not (one[3] and two[3]) and len(known_symbols.get(one[:3], ())) == 1
+
+
+def attach_canonical_reference(method):
+    """Describe the canonical identity and mark its actual operands in every run."""
+    direct = method["scenarios"]
+    pipelines = method.get("pipelineScenarios", [])
+    scenarios = [*direct, *pipelines]
+    known_symbols = {}
+    for scenario in scenarios:
+        row = scenario.get("reference")
+        if _named_implementation(row):
+            *package, leaf = _identity(row)
+            if leaf:
+                symbols = known_symbols.setdefault(tuple(package), {})
+                qualified = row["symbol"]
+                if leaf not in symbols or len(qualified) > len(symbols[leaf]):
+                    symbols[leaf] = qualified
+    category = (method.get("validation") or {}).get("category")
+    reference = _external_reference(direct, pipelines) if category != "original" else None
+    if reference:
+        language, package, version, leaf = _identity(reference)
+        name = "BEADS toolbox" if package == "beads toolbox" else package
+        measurement = dict(reference, implementationName=name)
+        symbols = known_symbols.get((language, package, version), {})
+        if not leaf and len(symbols) == 1:
+            measurement["symbol"] = next(iter(symbols.values()))
+        # Implementation metadata is shared. Timing and transport belong to a run.
+        fields = ("name", "implementationName", "language", "symbol", "version", "note")
+        method["canonicalReference"] = {
+            "kind": "external",
+            "measurement": {**{field: measurement[field] for field in fields if field in measurement},
+                            "status": "Reference"},
+        }
+    elif category:
+        row = next((row for scenario in direct if (row := _native(scenario))), {})
+        method["canonicalReference"] = {
+            "kind": "native",
+            "measurement": {
+                "name": "n4m", "language": "C++", "symbol": method["id"], "status": "Reference",
+                **({"version": row["version"]} if row.get("version") else {}),
+            },
+        }
+    else:
+        return
+
+    for scenario in scenarios:
+        row = scenario.get("reference")
+        if row and not row.get("analyticalControl") and (
+            _ANALYTICAL.search(row.get("symbol") or "") or _ANALYTICAL.search(row["name"])
+        ):
+            row["analyticalControl"] = True
+        if reference and _named_implementation(row) and _same_reference(row, measurement, known_symbols):
+            scenario["canonicalReferenceOperand"] = "reference"
+        elif not reference and _native(scenario):
+            scenario["canonicalReferenceOperand"] = "native"

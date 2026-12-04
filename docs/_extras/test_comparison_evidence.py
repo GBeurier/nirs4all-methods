@@ -109,6 +109,87 @@ def test_pipeline_controls_are_identified_by_execution_provenance(tmp_path: Path
     assert all(scenario["reference"]["standaloneControl"] for scenario in scenarios[2:])
 
 
+def test_catalog_uses_the_same_implementation_and_version_in_both_modes():
+    from comparison_reference import attach_canonical_reference
+
+    sklearn = {"name": "scikit-learn", "language": "Python", "version": "1.4.2",
+               "symbol": "sklearn.cross_decomposition.PLSRegression(scale=False)", "status": "measured"}
+    direct = {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi", "referenceCheck": "pass"}
+    binding = {"name": "n4m (Python SDK)", "language": "Python", "referenceCheck": "pass"}
+    scenario = {"libraries": [], "variants": []}
+    cli = dict(scenario, reference=sklearn, native=direct)
+    same = dict(scenario, reference=dict(sklearn, symbol="PLSRegression"), native=binding)
+    new_version = dict(scenario, reference=dict(sklearn, version="1.9.1"), native=binding)
+    other = dict(scenario, reference=dict(name="pls", language="R", version="2.8.5", symbol="pls::plsr"), native=binding)
+    method = {"id": "models.pls.pls_regression", "scenarios": [cli],
+              "pipelineScenarios": [other, new_version, same]}
+
+    attach_canonical_reference(method)
+
+    assert method["canonicalReference"]["measurement"]["symbol"] == sklearn["symbol"]
+    assert method["canonicalReference"]["measurement"]["version"] == "1.4.2"
+    assert cli["canonicalReferenceOperand"] == same["canonicalReferenceOperand"] == "reference"
+    assert all("canonicalReferenceOperand" not in row for row in (other, new_version))
+    assert other["reference"]["name"] == "pls"
+
+
+def test_analytic_control_does_not_replace_the_native_reference():
+    from comparison_reference import attach_canonical_reference
+
+    native = {"name": "n4m", "language": "C++", "version": "1.6.0", "executionRoute": "native_c_abi",
+              "referenceCheck": "pass"}
+    analytical = {"name": "NumPy", "language": "Python", "version": "1.26.4", "symbol": "EqualBlockMBPLS",
+                  "analyticalControl": True}
+    cli = {"native": native, "reference": analytical, "libraries": [], "variants": []}
+    pipeline = {**cli, "native": {"name": "n4m", "language": "Python", "referenceCheck": "pass"}}
+    method = {"id": "models.multiblock.mb_pls", "scenarios": [cli], "pipelineScenarios": [pipeline],
+              "validation": {"category": "reproducible_reference"}}
+
+    attach_canonical_reference(method)
+
+    assert method["canonicalReference"]["kind"] == "native"
+    assert cli["canonicalReferenceOperand"] == "native"
+    assert "canonicalReferenceOperand" not in pipeline
+
+
+def test_pipeline_variant_checks_compare_outputs_to_the_reference(tmp_path, monkeypatch):
+    from benchmarks.cross_binding import pipeline_reference_checks
+
+    def archived(role, sample, value):
+        return {
+            "run": {"method": "test", "role": role}, "datasetSha256": "matched",
+            "result": {"outputs": [{"name": "prediction", "sample_ids": [sample], "values": [[value]]}]},
+        }
+
+    archives = {
+        "reference.n4a": archived("reference", "held-out", 2.0),
+        "variant.n4a": archived("variant", "held-out", 1.5),
+        "binding.n4a": archived("binding", "calibration", 2.0),
+    }
+    monkeypatch.setattr(pipeline_reference_checks, "read_archives",
+                        lambda paths, *_, **__: [archives[path.name] for path in paths])
+    case = {
+        "id": "test-fit", "kind": "prediction", "reference": "reference.n4a",
+        "comparison": {"metric": "max_abs"}, "tolerance": 0.1, "reviewedLimit": "Documented solver limit.",
+        "variantArchives": [{"path": "variant.n4a"}, {"path": "binding.n4a"}],
+    }
+    scenario = {
+        "id": "test-fit", "reference": {}, "canonicalReferenceOperand": "reference",
+        "reviewedLimit": case["reviewedLimit"],
+        "native": {"referenceCheck": "fail", "referenceDelta": {"metric": "Maximum absolute error", "value": 0.5,
+                                                                 "tolerance": 0.1}},
+        "variants": [{"nativeCheck": "pass", "nativeDelta": {"value": 0.0}}, {"nativeCheck": "pass"}],
+    }
+
+    pipeline_reference_checks.add_reference_checks(tmp_path, {"test": {"cases": [case], "scenarios": [scenario]}})
+
+    variant, binding = scenario["variants"]
+    assert variant["referenceDelta"] == {"metric": "Maximum absolute error", "value": 0.5, "tolerance": 0.1}
+    assert variant["referenceCheck"] == "fail"
+    assert variant["reviewedReferenceLimit"] == case["reviewedLimit"]
+    assert "referenceDelta" not in binding
+    assert "output rows or axes differ" in binding["note"]
+
 def test_registry_operands_render_the_measured_octave_runtime():
     from comparison_registry import _operand
 

@@ -270,7 +270,9 @@ def build_plan(matrix: dict, index: dict, evidence: Path, identity: dict, args) 
         for gap in sorted(row["gaps"], key=lambda g: (g["scope"] or "", g["kind"], str(g["route"]))):
             kind, route, scope_id = gap["kind"], gap["route"], gap["scope"]
             scope, family = scopes.get(scope_id), ANSWERS.get((kind, route))
-            if scope is None:
+            if kind == "canonical_reference":
+                unanswered(kind, route, gap["status"], method, scope_id)
+            elif scope is None:
                 unanswered(kind, route, "method has no qualifying SDK scope", method, scope_id)
             elif scope["primary"] is None:
                 unanswered(kind, route, "scope has no readable primary archive", method, scope_id)

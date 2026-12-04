@@ -19,7 +19,11 @@ The observed pybaselines solve treats both as negative and runs another update.
 
 The independent control agrees at 50 and 80 decimal digits. The SDK table
 retains the measured divergence against pybaselines. The control applies to the
-worst archived spectrum under these parameters. To reproduce it, download both
+worst archived spectrum under these parameters. On the same held-out dataset,
+the BLAS, OpenMP and BLAS + OpenMP pipeline outputs each differ from pybaselines by
+`9.34e-2` at a tolerance of `5e-7`. The Core WASM SDK shows the same divergence
+to three significant figures. These routes agree with the portable n4m pipeline
+within their respective conformance bounds. To reproduce the high-precision check, download both
 archives for `pls-normal-tall-v1` from the SDK replay page, install `mpmath` in
 the qualification environment and run the [diagnostic](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/diagnose_airpls_stopping.py).
 
