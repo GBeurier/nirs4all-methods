@@ -1,12 +1,13 @@
 # Exact live registry reference versions for R 4.3.3.
 stopifnot(getRversion() == "4.3.3")
-versions <- c(pls = "2.8-5", OmicsPLS = "2.1.0", mdatools = "0.15.0",
+versions <- c(survival = "3.8-3", softImpute = "1.4-3",
+              pls = "2.8-5", OmicsPLS = "2.1.0", mdatools = "0.15.0",
               plsVarSel = "0.10.0", mboost = "2.9-11", chemometrics = "1.4.4",
-              enpls = "6.1.1", softImpute = "1.4-3", plsRglm = "1.7.0",
+              spls = "2.3-2", enpls = "6.1.1", plsRglm = "1.7.0",
               multiblock = "0.8.10", ade4 = "1.7-24", MBAnalysis = "2.1.1",
-              prospectr = "0.2.8", survival = "3.8-3", quadprog = "1.5-8",
+              prospectr = "0.2.8", quadprog = "1.5-8",
               twinning = "1.1", JICO = "0.1", kernlab = "0.9-33",
-              spls = "2.3-2", sgPLS = "1.8.1")
+              sgPLS = "1.8.1")
 bioc <- c(mixOmics = "6.26.0", ropls = "1.34.0")
 requested <- commandArgs(trailingOnly = TRUE)
 if (length(requested)) {
@@ -15,10 +16,13 @@ if (length(requested)) {
   versions <- versions[names(versions) %in% requested]
   bioc <- bioc[names(bioc) %in% requested]
 }
-repos <- "https://cloud.r-project.org"
+# Keep resolution of transitive CRAN dependencies on a fixed snapshot. Some
+# recommended packages and praznik have already dropped R 4.3 in that snapshot.
+repos <- "https://packagemanager.posit.co/cran/2026-05-16"
 options(repos = c(CRAN = repos))
 has_version <- function(name, version) {
-  requireNamespace(name, quietly = TRUE) && packageVersion(name) == package_version(version)
+  installed <- suppressWarnings(packageDescription(name, fields = "Version"))
+  !is.na(installed) && package_version(installed) == package_version(version)
 }
 if (!has_version("remotes", "2.5.0")) {
   tarball <- tempfile(fileext = ".tar.gz")
@@ -38,27 +42,29 @@ if (!has_version("remotes", "2.5.0")) {
   unlink(tarball)
 }
 stopifnot(has_version("remotes", "2.5.0"))
-if (!has_version("jsonlite", "2.0.0")) {
-  remotes::install_version("jsonlite", "2.0.0", repos = repos, upgrade = "never")
-}
-stopifnot(has_version("jsonlite", "2.0.0"))
-if (length(bioc)) {
-  if (!has_version("BiocManager", "1.30.27")) {
-    remotes::install_version("BiocManager", "1.30.27", repos = repos, upgrade = "never")
+install_locked <- function(name, version) {
+  if (!has_version(name, version)) {
+    remotes::install_version(name, version = version, repos = repos,
+                             dependencies = NA, upgrade = "never")
   }
+}
+required <- c(Matrix = "1.6-5", MASS = "7.3-60.0.1", mgcv = "1.9-3",
+              Deriv = "4.2.0", praznik = "11.0.0", jsonlite = "2.0.0")
+if (!length(requested)) required <- c(required, testthat = "3.3.2")
+for (name in names(required)) install_locked(name, required[[name]])
+if (length(bioc)) {
+  install_locked("BiocManager", "1.30.27")
+  required <- c(required, BiocManager = "1.30.27")
   missing_bioc <- names(bioc)[!mapply(has_version, names(bioc), bioc)]
   if (length(missing_bioc)) {
     BiocManager::install(missing_bioc, version = "3.18", ask = FALSE, update = FALSE)
   }
 }
-for (name in names(versions)) {
-  if (!has_version(name, versions[[name]])) {
-    remotes::install_version(name, version = versions[[name]], repos = repos,
-                             dependencies = NA, upgrade = "never")
-  }
-}
-locked <- c(versions, bioc)
-bad <- names(locked)[!mapply(has_version, names(locked), locked)]
+for (name in names(versions)) install_locked(name, versions[[name]])
+locked <- c(required, versions, bioc)
+bad <- names(locked)[!mapply(function(name, version) {
+  has_version(name, version) && requireNamespace(name, quietly = TRUE)
+}, names(locked), locked)]
 if (length(bad)) {
   stop("Missing locked reference versions: ", paste(paste(bad, locked[bad]), collapse = ", "))
 }

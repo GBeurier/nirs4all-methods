@@ -29,8 +29,11 @@ python -m pip install --target ./build/hdbscan-reference -r parity/environments/
 export N4M_HDBSCAN_REFERENCE_DIR="$PWD/build/hdbscan-reference"
 ```
 
-For the full R inventory, run the installer with R 4.3.3. It uses Bioconductor
-3.18 for `mixOmics` and `ropls` and verifies the declared packages' versions.
+For the full R inventory, run the installer with R 4.3.3. It resolves CRAN
+dependencies against the 2026-05-16 snapshot and uses Bioconductor 3.18
+for `mixOmics` and `ropls`. It verifies versions and loads all declared
+references. The nightly Conda environment supplies the R 4.3 recommended
+packages and builds of `fs` and `curl` matched to its system libraries.
 
 ```sh
 Rscript --vanilla parity/environments/registry-r-v1.R
