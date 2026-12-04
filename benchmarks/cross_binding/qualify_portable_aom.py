@@ -112,9 +112,8 @@ def verify_provenance(root: Path, methods_revision: str, dag_revision: str) -> d
         "WASM runtime observation differs from artifact identity",
     )
     dag = receipt["dag"]
-    for entry in dag.values():
-        verify_artifact(root, entry)
-    dag_library = verify_artifact(root, dag["c_library"])
+    dag_artifacts = {name: verify_artifact(root, entry) for name, entry in dag.items()}
+    dag_library = dag_artifacts["c_library"]
     for route, dependencies in {
         "c": {"libn4m.so.2": library, "libdag_ml_capi.so": dag_library},
         "r": {"libn4m.so.2": library},
@@ -452,6 +451,12 @@ def verify_rust(root: Path, provenance: dict) -> tuple[dict, dict]:
         "Rust runtime differs from the measured Methods or DAG identity",
     )
     verify_artifact(root, rust_native)
+    fixture = receipt["fixture"]
+    require(
+        fixture["sha256"] == provenance["observations"]["fixture.json"]["sha256"],
+        "Rust input fixture differs from the native campaign",
+    )
+    verify_artifact(root, fixture)
     outcomes = {}
     for kind in RUST_RUNS:
         run = receipt["rust"][kind]
