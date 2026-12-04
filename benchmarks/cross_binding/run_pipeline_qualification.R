@@ -65,6 +65,11 @@ if (length(intersect(fit$ids, evaluate$ids)) || ncol(fit$x) != ncol(evaluate$x) 
        call. = FALSE)
 }
 
+timing_repeats <- as.integer(Sys.getenv("N4M_QUALIFICATION_R_TIMING_REPEATS", "0"))
+if (is.na(timing_repeats) || timing_repeats < 0L) stop("Invalid timing repeat count.")
+if (timing_repeats) clock <- microbenchmark::get_nanotime
+
+
 versions <- function(package) as.character(utils::packageVersion(package))
 
 reference_operations <- function(params) {
@@ -142,8 +147,24 @@ measure <- function(alternative) {
   pipeline <- nirs4all::nirs4all_pipeline(
     steps = list(do.call(nirs4all::nirs4all_snv, snv)), learner = learner
   )
-  state <- nirs4all::nirs4all_fit(pipeline, fit$x, fit$y, preprocessing = recipe$preprocessing)
-  runs <- list(observation(nirs4all::nirs4all_predict(state, evaluate$x), "in-n4a", runtime))
+  fit_predict <- function() {
+    state <- nirs4all::nirs4all_fit(pipeline, fit$x, fit$y, preprocessing = recipe$preprocessing)
+    nirs4all::nirs4all_predict(state, evaluate$x)
+  }
+  predictions <- fit_predict()
+  if (timing_repeats) {
+    samples <- vapply(seq_len(timing_repeats), function(index) {
+      started <- clock()
+      replay <- fit_predict()
+      elapsed <- (clock() - started) / 1e6
+      if (!identical(replay, predictions)) stop("R timing replay changed the predictions.")
+      elapsed
+    }, numeric(1))
+    runtime$timing_samples_ms <- as.list(samples)
+    runtime$timing_clock <- paste("microbenchmark", versions("microbenchmark"), "get_nanotime")
+    runtime$r_binding_sha256 <- digest::digest(file = getLoadedDLLs()[["n4m"]][["path"]], algo = "sha256")
+  }
+  runs <- list(observation(predictions, "in-n4a", runtime))
   if (length(args) == 5L) {
     x_fit <- do.call(n4m::snv_transform, c(list(X = fit$x), snv))
     x_evaluate <- do.call(n4m::snv_transform, c(list(X = evaluate$x), snv))

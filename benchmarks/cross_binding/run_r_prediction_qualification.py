@@ -10,12 +10,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from pipeline_qualification import (
-    collect,
-    read_archive,
-    recipe_alternatives,
-    write_json,
-)
+if __package__:
+    from . import pipeline_qualification
+else:
+    import pipeline_qualification
 
 TOLERANCE = 1e-8
 PROFILES = {
@@ -63,7 +61,7 @@ def make_case(scenario, profile, seed):
         {"id": "learner", "kind": "model", "inputs": ["snv"]},
     ]}
     algo, call, method = profile
-    plan = recipe_alternatives(template, "learner", [
+    plan = pipeline_qualification.recipe_alternatives(template, "learner", [
         {"id": "r-methods", "role": "methods", "implementation": {
             "call": "nirs4all_pls", "library": "n4m", "library_version": "1.6.0",
             "params": {"algo": algo, "n_components": rank, "center_x": True,
@@ -89,8 +87,8 @@ def source_sha256(source):
 def run_r(rscript, env, inputs, plan, method, label, with_direct=False):
     with TemporaryDirectory(prefix="r-qualification-") as directory:
         dataset, recipe = [Path(directory) / name for name in ("dataset.json", "plan.json")]
-        write_json(dataset, inputs)
-        write_json(recipe, plan)
+        pipeline_qualification.write_json(dataset, inputs)
+        pipeline_qualification.write_json(recipe, plan)
         driver = Path(__file__).with_name("run_pipeline_qualification.R")
         command = [rscript, "--vanilla", str(driver), str(recipe), str(dataset), method, label]
         if with_direct:
@@ -177,15 +175,15 @@ def main():
             cases.append({"id": label, "seed": seed, "inputs": inputs, "runs": runs,
                           "comparisons": comparisons})
             outcomes.extend(comparisons)
-        write_json(args.out / f"{method}.observations.json", {"method_id": method, "cases": cases})
-        collect({"method_id": method, "cases": cases}, "learner", destination, core, args.node)
+        pipeline_qualification.write_json(args.out / f"{method}.observations.json", {"method_id": method, "cases": cases})
+        pipeline_qualification.collect({"method_id": method, "cases": cases}, "learner", destination, core, args.node)
         replays = []
         for case in cases:
             for run in case["runs"]:
                 if run["mode"] != "in-n4a":
                     continue
                 path = destination / case["id"] / f"{run['id']}.n4a"
-                archived = read_archive(path, core, args.node)
+                archived = pipeline_qualification.read_archive(path, core, args.node)
                 receipt, data = archived["run"], archived["dataset"]
                 if (receipt["method"], receipt["scenario"], receipt["role"], receipt["runtime"]) != (
                     method, case["id"], run["role"], run["runtime"]
@@ -208,7 +206,7 @@ def main():
     if source_sha256(source) != source_hash or sha256(native) != native_hash:
         raise ValueError("R SDK or Methods runtime source changed during qualification")
     campaign["passed"] = all(outcome["passed"] for outcome in outcomes)
-    write_json(args.out / "campaign.json", campaign)
+    pipeline_qualification.write_json(args.out / "campaign.json", campaign)
     if not campaign["passed"]:
         raise SystemExit("One or more R comparisons or archive replays failed")
 

@@ -14,6 +14,7 @@ const { values } = parseArgs({
     reference: { type: "string", multiple: true, default: [] },
     tolerance: { type: "string" },
     operation: { type: "string", default: "predict" },
+    "timing-repeats": { type: "string", default: "0" },
   },
 });
 
@@ -34,13 +35,27 @@ const archived = await loadEvidence(values.archive);
 const references = await Promise.all(values.reference.map(loadEvidence));
 for (const reference of references) verifyReference(archived, reference);
 const { fit, evaluate } = archived.dataset;
-const observations = await (transform ? sdkSpectra : sdkPredictions)(core.N4mRolePipeline, methods, archived.recipe, archived.dataset);
+const execute = () => (transform ? sdkSpectra : sdkPredictions)(
+  core.N4mRolePipeline, methods, archived.recipe, archived.dataset,
+);
+const check = (observations, evidence = archived) => transform
+  ? compareSpectra(evaluate, observations, evidence, tolerance)
+  : compare(evaluate.sample_ids, observations, evidence, tolerance);
+const observations = await execute();
 const comparisons = [archived, ...references].map(evidence => ({
   archiveSha256: evidence.sha256,
   role: evidence.run.role,
-  ...(transform ? compareSpectra(evaluate, observations, evidence, tolerance)
-    : compare(evaluate.sample_ids, observations, evidence, tolerance)),
+  ...check(observations, evidence),
 }));
+const repeats = Number(values["timing-repeats"]);
+if (!Number.isSafeInteger(repeats) || repeats < 0) throw new Error("Invalid timing repeat count.");
+const timingSamplesMs = [];
+for (let index = 0; index < repeats; index++) {
+  const started = performance.now();
+  const sampled = await execute();
+  timingSamplesMs.push(performance.now() - started);
+  if (check(sampled).maxAbsoluteDifference !== 0) throw new Error("WASM timing replay differs from saved observations.");
+}
 console.log(JSON.stringify({
   mode: "in-n4a",
   operation: transform ? "fit and transform" : "refit and predict",
@@ -54,5 +69,6 @@ console.log(JSON.stringify({
   ...(transform ? { spectra: observations } : { predictions: observations }),
   tolerance,
   comparisons,
+  ...(repeats ? { timingSamplesMs } : {}),
 }, null, 2));
 process.exitCode = Number(comparisons.some(comparison => !comparison.passed));

@@ -8,6 +8,7 @@ import shutil
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
+from statistics import median
 from tempfile import TemporaryDirectory
 
 import numpy as np
@@ -1071,6 +1072,60 @@ def stage_local_timings(stage, catalog, machine, sdk, node, executor):
             scenario["hardware"] = {"source": "local", "cpu": machine}
 
 
+def stage_replay_timings(stage, catalog, source, sdk, node, executor):
+    """Attach replay timings only to the exact Core-verified source observations."""
+    receipt = json.loads(source.read_bytes())
+    machine = receipt.get("machine")
+    if receipt.get("schema_version") != 1 or not isinstance(machine, str) or not machine.strip():
+        raise ValueError(f"{source}: invalid local timing receipt")
+    records = {record["archive"]: record for record in receipt["records"]}
+    if not records or len(records) != len(receipt["records"]):
+        raise ValueError(f"{source}: missing or duplicate timing records")
+
+    def verify(job):
+        method, case, role, scenario, record = job
+        path = Path(case[role])
+        if path.is_absolute() or ".." in path.parts or path.parts[0] != method:
+            raise ValueError(f"{source}: invalid timed archive path {path}")
+        evidence = read_archive(stage / path, sdk, node)
+        run = evidence["run"]
+        if (
+            run["method"] != method
+            or run["scenario"] != case.get("archiveScenario", case["id"])
+            or any(run[key] != record[key] for key in ("method", "scenario", "role"))
+            or record["archiveSha256"] != evidence["sha256"]
+            or record["datasetSha256"] != evidence["datasetSha256"]
+            or any(record["runtime"].get(key) != value for key, value in run["runtime"].items())
+            or record["maxSavedDifference"] != 0
+        ):
+            raise ValueError(f"{source}: replay timing provenance differs from {path}")
+        samples, scope = record["samplesMs"], record["scope"]
+        if (
+            not samples or not isinstance(scope, str) or not scope.strip()
+            or any(type(value) not in {int, float} or not math.isfinite(value) or value <= 0 for value in samples)
+        ):
+            raise ValueError(f"{source}: invalid timing measurements for {path}")
+        return scenario, role, median(samples), len(samples), scope
+
+    jobs = []
+    for method, entry in catalog.items():
+        by_id = {scenario["id"]: scenario for scenario in entry["scenarios"]}
+        for case in entry["cases"]:
+            for role in ("native", "reference"):
+                record = records.pop(case[role], None)
+                if record is not None:
+                    scenario = by_id[case["id"]]
+                    if scenario[role].get("milliseconds") is not None:
+                        raise ValueError(f"{source}: timing already present for {case[role]}")
+                    jobs.append((method, case, role, scenario, record))
+    if records:
+        raise ValueError(f"{source}: unmatched timing archives {sorted(records)}")
+    for scenario, role, elapsed, samples, scope in executor.map(verify, jobs):
+        scenario[role].update(milliseconds=elapsed, timingScope=scope, statistic="median",
+                              samples=samples, timingComparable=False)
+        scenario["hardware"] = {"source": "local", "cpu": machine}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recorded", action="append", type=Path, default=[])
@@ -1085,6 +1140,7 @@ def main():
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--methods-sdk", type=Path, help="Use the measured Methods WASM index.js and its package assets for browser replay")
     parser.add_argument("--node", default="node")
+    parser.add_argument("--timing-receipt", action="append", type=Path, default=[])
     parser.add_argument("--timing-machine", help="Host CPU name for SDK timings measured on the local machine")
     args = parser.parse_args()
     if args.out.exists():
@@ -1133,6 +1189,8 @@ def main():
                 write_json(receipt_path, {"method_id": method, "cases": cases})
         verify_sdk_numerical_limits(stage, catalog, args.core_sdk, args.node)
         verify_wasm_replay_runtime(stage, catalog, args.core_sdk, args.node, executor)
+        for source in args.timing_receipt:
+            stage_replay_timings(stage, catalog, source, args.core_sdk, args.node, executor)
         if args.timing_machine:
             stage_local_timings(stage, catalog, args.timing_machine, args.core_sdk, args.node, executor)
         write_json(index, catalog)

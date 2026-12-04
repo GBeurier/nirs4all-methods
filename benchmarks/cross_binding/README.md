@@ -146,6 +146,26 @@ Methods modules, Playwright, Chromium and the shared UI bundle. It exercises
 the documentation replay controls and checks the archived and independent
 outputs. No fitted state is stored in these recipe/result archives.
 
+## Archived R and Core WASM SDK timings
+
+`python -m benchmarks.cross_binding.collect_sdk_replay_timings` reads a
+staged preview through Core. It runs the existing R SDK recipe or the
+exact archived Core WASM recipe, plus the paired reference, and records
+the individual wall-clock observations after one warm-up run. The timer
+excludes runtime and archive loading. A changed output or a different
+runtime identity fails collection. The R timing uses the original SDK
+source and Methods shared library; the WASM timing uses the exact staged
+Methods binary. NumPy, SciPy and scikit-learn controls run independently
+of the Python SDK.
+
+Attach the resulting sidecar with `stage_spectral_sdk_preview --timing-receipt`.
+Staging verifies each original container digest, dataset digest, result identity
+and runtime. Timings are local medians with their original operation scopes.
+A WASM prefix-transform fit includes the terminal learner and the independent
+transform scope may differ. The preview displays these measurements as raw
+milliseconds, with no speed ratio. The input, recipe, result and all archive
+bytes are preserved.
+
 ## Same-width spectral SDK qualification
 
 The `spectral` profile exercises Gaussian, Savitzky–Golay, first and
