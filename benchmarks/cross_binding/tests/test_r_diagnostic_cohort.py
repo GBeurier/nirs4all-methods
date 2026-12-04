@@ -6,10 +6,13 @@ import numpy as np
 import pytest
 
 from benchmarks.cross_binding import sdk_diagnostic_profiles
+from benchmarks.cross_binding import sdk_diagnostic_supplements as supplements
 from benchmarks.cross_binding.run_r_diagnostic_cohort import (
     DRIVER,
     EXCLUDED,
     ROUTED,
+    SUPPLEMENTS,
+    comparison,
     effective_input_audit,
     r_values,
     tensor,
@@ -22,9 +25,9 @@ PREFLIGHT = {
 }
 
 
-def driver_branches(function: str) -> set[str]:
+def driver_branches(function: str, path=DRIVER) -> set[str]:
     """Quoted switch labels of one R adapter function."""
-    source = DRIVER.read_text()
+    source = path.read_text()
     body = re.search(rf"^{function} <- function.*?^}}$", source, re.DOTALL | re.MULTILINE)
     return set(re.findall(r'^\s+"([\w.]+)" = ', body.group(0), re.MULTILINE))
 
@@ -36,7 +39,14 @@ def test_every_routed_operation_has_an_r_adapter_and_declared_reference():
     binding = driver_branches("binding_packed") | procedures | {"diagnostics.local_density"}
     preflight = driver_branches("preflight_fields") | {"tree_shap"}
     references = driver_branches("reference_packed")
+    supplemental = {profile.method for profile in supplements.profiles().values()}
+    assert supplemental <= set(ROUTED)
     for entry, (_, reference) in ROUTED.items():
+        if entry in supplemental:
+            assert entry in driver_branches("supplemental_fields", SUPPLEMENTS), entry
+            assert (reference is not None) == (
+                entry in driver_branches("supplemental_reference", SUPPLEMENTS)), entry
+            continue
         assert entry in (preflight if entry in PREFLIGHT else binding), entry
         assert (reference is not None) == (entry in references), entry
     assert not {entry for entry, _ in EXCLUDED} - set(ROUTED) - {
@@ -65,6 +75,46 @@ def test_extended_outputs_use_the_python_field_layout_and_integer_types():
     with pytest.raises(AssertionError):
         typed_output("extended", profile.method, profile.label,
                      {"packed": packed[:-1] + [0.5]})
+
+
+def test_supplemental_outputs_use_the_python_layout_and_keep_hdbscan_infinities():
+    profile = supplements.profiles()["diagnostics.hdbscan", "pure_noise"]
+    raw = {"fields": {
+        "labels": {"shape": [2], "values": [-1, -1]},
+        "tree_lambda_death": {"shape": [1], "values": ["inf"]},
+    }}
+    output = typed_output("supplemental", profile.method, profile.label, raw)
+    assert output["comparison_tolerance"] == profile.tolerance
+    assert output["fields"]["labels"]["dtype"] == "int64"
+    assert output["fields"]["tree_lambda_death"]["values"] == ["inf"]
+    with pytest.raises(ValueError, match="Infinite"):
+        typed_output("supplemental", "aom_pop.linear_ridge_grid", "tall-normal",
+                     {"fields": {"scale": {"shape": [], "values": ["inf"]}}})
+
+
+def test_sampled_shap_bindings_compare_every_field_including_the_standard_error():
+    profile = supplements.profiles()[
+        "diagnostics.explain.model_agnostic", "nonlinear-sampled-permutation"
+    ]
+
+    def output(error):
+        fields = {"attributions": np.ones((1, 2)), "expected": np.zeros(1),
+                  "predictions": np.full(1, 2.0), "attribution_standard_error": error}
+        return {"name": "diagnostic", "kind": "diagnostic_fields",
+                "operation": profile.method, "comparison_tolerance": profile.tolerance,
+                "fields": {key: tensor(value) for key, value in fields.items()}}
+
+    binding = output(np.full((1, 2), 0.25))
+    kind = "r_sdk_binding_vs_python_sdk_binding"
+    rows = comparison(binding, binding, kind, "r", "python")
+    assert {row["field"] for row in rows} >= {"attribution_standard_error"}
+    assert all(row["status"] == "pass" and row["bitwise_identical_outputs"] for row in rows)
+    rows = comparison(binding, output(np.full((1, 2), 0.5)), kind, "r", "python")
+    assert {row["field"]: row["status"] for row in rows}[
+        "attribution_standard_error"] == "divergence"
+    reference = comparison(binding, output(np.zeros((1, 2))),
+                           "r_sdk_binding_vs_python_sdk_reference", "r", "reference")
+    assert all(row["status"] == "pass" for row in reference)
 
 
 def inputs():

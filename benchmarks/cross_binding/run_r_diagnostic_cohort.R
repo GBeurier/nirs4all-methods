@@ -11,7 +11,11 @@
 #
 # Extended routes return the packed vector of the Python profile layout
 # (benchmarks/cross_binding/diagnostic_live_cases.py, binding()); preflight
-# routes return named fields as run_diagnostic_qualification.binding() does.
+# routes return named fields as run_diagnostic_qualification.binding() does,
+# and supplemental routes the named fields of run_r_diagnostic_supplements.R.
+# When the SDK refuses the rows before fit, the binding route also calls its
+# adapter directly on the archived rows (outside the SDK) to record whether the
+# refusal belongs to the SDK contract.
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 1L) stop("Usage: Rscript run_r_diagnostic_cohort.R PLAN", call. = FALSE)
 suppressPackageStartupMessages(library(nirs4all))
@@ -22,6 +26,9 @@ if (!nzchar(native_path) || !identical(mapped, normalizePath(native_path, mustWo
   stop("The R binding did not load exactly the requested Methods library.", call. = FALSE)
 }
 plan <- jsonlite::read_json(args[[1L]])
+driver <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+source(file.path(dirname(normalizePath(driver, mustWork = TRUE)),
+                 "run_r_diagnostic_supplements.R"))
 version_of <- function(package) as.character(utils::packageVersion(package))
 runtime <- list(
   R = paste(R.version$major, R.version$minor, sep = "."),
@@ -343,6 +350,11 @@ sdk_block <- function(block, axis_names) {
   X
 }
 
+output_of <- function(result) {
+  if (!is.null(result$packed)) list(packed = encode(result$packed)) else
+    list(fields = lapply(result$fields, field))
+}
+
 run_route <- function(route) {
   node <- route$recipe$pipeline[[1L]]
   dataset <- route$dataset
@@ -359,8 +371,14 @@ run_route <- function(route) {
   evaluate <- !is.null(dataset$evaluate)
   reference <- identical(node$role, "reference")
   seen <- new.env()
-  compute <- function(X) {
+  compute <- function(X, y) {
     data <- c(list(X = unname(X)), auxiliary)
+    if (identical(node$sdk_y, "fit_y")) data$Y <- unname(as.numeric(y))
+    if (identical(node$suite, "supplemental")) {
+      fields <- if (reference) supplemental_reference(node$entry, data, params) else
+        supplemental_fields(node$entry, data, params)
+      return(list(fields = fields, native_message = attr(fields, "native_message")))
+    }
     if (identical(node$suite, "initial")) {
       if (identical(node$entry, "tree_shap")) return(list(fields = tree_shap_fields(
         auxiliary, params, unname(X))))
@@ -373,12 +391,12 @@ run_route <- function(route) {
     fit = function(X, y) {
       seen$fit_x <- X
       seen$fit_y <- y
-      if (!evaluate) seen$result <- compute(X)
+      if (!evaluate) seen$result <- compute(X, y)
       list()
     },
     predict = function(state, X) {
       seen$predict_x <- X
-      seen$result <- compute(X)
+      seen$result <- compute(X, seen$fit_y)
       as.numeric(seen$result$fields$predictions)
     },
     name = "qualification_diagnostic")
@@ -393,17 +411,23 @@ run_route <- function(route) {
   }, error = function(error) conditionMessage(error))
   elapsed_ms <- (proc.time()[["elapsed"]] - started) * 1000
   if (!is.null(refusal)) {
+    received <- !is.null(seen$fit_x)
+    direct <- NULL
+    if (!received && !reference && !evaluate) {
+      direct <- tryCatch(list(computed = TRUE, output = output_of(compute(fit_x, sdk_y))),
+                         error = function(error) list(computed = FALSE,
+                                                      message = conditionMessage(error)))
+    }
     return(list(id = route$id, refused = refusal,
-                observations = list(sdk_called = TRUE, fit_received = !is.null(seen$fit_x)),
+                observations = list(sdk_called = TRUE, fit_received = received),
+                direct_binding_probe = direct,
                 runtime = c(runtime, list(elapsed_ms = elapsed_ms))))
   }
-  result <- seen$result
-  output <- if (!is.null(result$packed)) list(packed = encode(result$packed)) else
-    list(fields = lapply(result$fields, field))
+  output <- output_of(seen$result)
   observations <- list(
     fit_ids = as.list(rownames(seen$fit_x)), fit_feature_names = as.list(colnames(seen$fit_x)),
     fit_x = rows(seen$fit_x), fit_y = encode(seen$fit_y),
-    fitted_state_retained = FALSE)
+    fitted_state_retained = FALSE, native_message = seen$result$native_message)
   if (evaluate) observations <- c(observations, list(
     predict_ids = as.list(rownames(seen$predict_x)),
     predict_feature_names = as.list(colnames(seen$predict_x)),

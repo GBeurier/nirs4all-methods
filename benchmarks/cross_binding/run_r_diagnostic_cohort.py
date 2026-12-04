@@ -2,7 +2,8 @@
 """Run typed Methods diagnostics through the nirs4all R SDK on sealed Python inputs.
 
 The cohort reads the Core-sealed Python SDK diagnostic evidence of
-``run_diagnostic_qualification`` (the ``initial`` and ``extended`` suites). For
+``run_diagnostic_qualification`` (the ``initial``, ``extended`` and
+``supplemental`` suites). For
 each case whose operation has a typed n4m R API, it replays the archived
 dataset through the R SDK:
 
@@ -25,7 +26,8 @@ R archive in a fresh R process and requires identical typed outputs.
 
 Operations whose operands the R SDK cannot carry, or that have no typed R
 API, are listed with their category in ``route-scope.json``. Live SDK refusals
-(for example non-finite matrices) are recorded rather than archived. The
+(for example non-finite matrices) are recorded rather than archived, with a
+direct binding probe (outside the SDK) on the same rows. The
 optional fANOVA and mixed-effects backends are probed through their public R
 entry points on the same library.
 """
@@ -45,6 +47,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from benchmarks.cross_binding import sdk_diagnostic_profiles
+from benchmarks.cross_binding import sdk_diagnostic_supplements as supplements
 from benchmarks.cross_binding.diagnostics_live_evidence import (
     INTEGER_FIELDS as PREFLIGHT_INTEGER_FIELDS,
 )
@@ -62,11 +65,8 @@ SCOPE = (
     "learner (local R host; not DAG-ML execution)"
 )
 DRIVER = Path(__file__).with_name("run_r_diagnostic_cohort.R")
-SUITES = ("initial", "extended")
-# The supplemental suite has its own field layout module
-# (sdk_diagnostic_supplements). Its operations have typed n4m R APIs, but this
-# batch does not route them.
-DEFERRED_SUITE = "supplemental"
+SUPPLEMENTS = Path(__file__).with_name("run_r_diagnostic_supplements.R")
+SUITES = ("initial", "extended", "supplemental")
 BINDING = "Methods R binding (n4m)"
 
 # Operations routed through the R SDK: SDK target source and the independent
@@ -122,6 +122,38 @@ ROUTED: dict[str, tuple[str, str | None]] = {
     "factor_association": ("row_index", None),
     "pca_resolved": ("row_index", None),
     "tree_shap": ("fit_y", None),
+    # Supplemental suite (sdk_diagnostic_supplements field layout).
+    supplements.AOM_SCORES: (
+        "fit_y",
+        (
+            "base R fold-local centered ridge on the identity and zero-padded central "
+            "difference chains"
+        ),
+    ),
+    supplements.AOM_RIDGE_GRID: (
+        "row_index",
+        "base R population column variance sum times 10^seq(-6, 6, length.out = 50)",
+    ),
+    supplements.SHAP: (
+        "row_index",
+        (
+            "base R exhaustive interventional Shapley enumeration over the background "
+            "with the declared predictor"
+        ),
+    ),
+    supplements.HDBSCAN: ("row_index", None),
+    supplements.NORMALIZE: (
+        "row_index",
+        (
+            "base R quotient with the documented n4m domain (finite nonnegative loss, "
+            "finite positive baseline, finite ratio)"
+        ),
+    ),
+    supplements.QUANTILES: (
+        "row_index",
+        "base R finite-column min/max and stats::quantile(type = 7)",
+    ),
+    supplements.SIGNAL: ("row_index", None),
 }
 PARAMETER_ONLY = (
     "parameter_only_operands",
@@ -194,6 +226,9 @@ def typed_output(suite: str, entry: str, label: str, raw: dict) -> dict:
             for key, field in raw["fields"].items()
         }
         integer_fields = PREFLIGHT_INTEGER_FIELDS
+        if suite == "supplemental":
+            integer_fields = supplements.INTEGER_FIELDS
+            extra["comparison_tolerance"] = supplements.profiles()[entry, label].tolerance
     fields = {}
     for key, value in unpacked.items():
         array = np.asarray(value, dtype=np.float64)
@@ -201,7 +236,8 @@ def typed_output(suite: str, entry: str, label: str, raw: dict) -> dict:
             integers = array.astype(np.int64)
             np.testing.assert_array_equal(array, integers, err_msg=key)
             array = integers
-        fields[key] = tensor(array)
+        # HDBSCAN lambdas may be infinite, as in run_diagnostic_qualification.
+        fields[key] = tensor(array, input_data=entry == supplements.HDBSCAN)
     return {
         "name": "diagnostic",
         "kind": "diagnostic_fields",
@@ -286,6 +322,9 @@ def comparison(left: dict, right: dict, kind: str, left_id: str, right_id: str,
     if layout != expected:
         raise ValueError(f"{left_id} vs {right_id}: field layout {layout} != {expected}")
     exact = bitwise_identical(left, right)
+    # Binding against binding: a sampled SHAP run has a nonzero standard error.
+    sampled = kind.endswith("_vs_python_sdk_binding") and "attribution_standard_error" in b
+    edges = same_seed_edges(left, right) if sampled else compare_diagnostic_outputs(left, right)
     provenance = {}
     if right_archive is not None:
         provenance = {
@@ -301,7 +340,30 @@ def comparison(left: dict, right: dict, kind: str, left_id: str, right_id: str,
             "bitwise_identical_outputs": exact,
             **provenance,
         }
-        for edge in compare_diagnostic_outputs(left, right)
+        for edge in edges
+    ]
+
+
+def same_seed_edges(left: dict, right: dict) -> list[dict]:
+    """Two sampled SHAP runs of one library and seed: every field, standard error included.
+
+    compare_diagnostic_outputs checks a sampled run against an exact reference
+    (zero standard error on the right), so it does not apply between two bindings.
+    """
+    a, b = diagnostic_fields(left), diagnostic_fields(right)
+    tolerance = left["comparison_tolerance"]
+    if tolerance != right.get("comparison_tolerance") or tolerance.get("field_overrides"):
+        raise ValueError("Compared sampled diagnostics have different tolerances")
+    thresholds = {key: tolerance[key] for key in ("atol", "rtol")}
+    return [
+        {
+            "metric": "same_seed_elementwise_allclose",
+            "field": field,
+            **thresholds,
+            "max_absolute_error": float(np.abs(a[field] - b[field]).max(initial=0)),
+            "status": "pass" if np.allclose(a[field], b[field], **thresholds) else "divergence",
+        }
+        for field in sorted(a)
     ]
 
 
@@ -333,6 +395,7 @@ def r_settings(args: argparse.Namespace) -> dict:
             "r_sdk_revision": args.r_sdk_revision,
             "r_libs": args.r_libs,
             "r_driver_sha256": hashlib.sha256(DRIVER.read_bytes()).hexdigest(),
+            "r_supplements_sha256": hashlib.sha256(SUPPLEMENTS.read_bytes()).hexdigest(),
             "qualification_source_sha256": hashlib.sha256(
                 Path(__file__).read_bytes()
             ).hexdigest(),
@@ -493,6 +556,47 @@ def plan_routes(items: list[dict]) -> list[dict]:
     return routes
 
 
+def refusal_record(item: dict, route: dict, run: dict) -> dict:
+    """An SDK refusal before fit, with the direct binding probe on the same rows.
+
+    The probe calls the R adapter outside the SDK; it only shows whether the
+    refusal belongs to the SDK input contract and is never archived.
+    """
+    if run["observations"]["fit_received"]:
+        raise ValueError(
+            f"{item['method']}/{item['case']}/{route['id']}: the R route failed "
+            f"after the SDK delivered its rows: {run['refused']}"
+        )
+    record = {
+        "method": item["method"],
+        "operation": item["node"]["entry"],
+        "case": item["case"],
+        "route": route["id"],
+        "status": "refused",
+        "code": "r_sdk_input_validation",
+        "message": run["refused"],
+    }
+    probe = run.get("direct_binding_probe")
+    if probe is not None:
+        summary = {"scope": "direct n4m R call outside the SDK (not an SDK route)",
+                   "computed": probe["computed"]}
+        if probe["computed"]:
+            node = item["node"]
+            direct = typed_output(item["suite"], node["entry"], node["label"],
+                                  probe["output"])
+            rows = comparison(direct, item["python"]["binding"]["output"],
+                              "direct_r_binding_vs_python_sdk_binding", "direct-r-binding",
+                              "python-sdk-binding")
+            summary["matches_python_sdk_binding"] = all(
+                row["status"] == "pass" for row in rows)
+            summary["bitwise_identical_to_python_sdk_binding"] = rows[0][
+                "bitwise_identical_outputs"]
+        else:
+            summary["message"] = probe["message"]
+        record["direct_binding_probe"] = summary
+    return record
+
+
 def evaluate_case(item: dict, runs: list[dict], routes: list[dict], settings: dict,
                   expected_sha: str) -> tuple[dict | None, dict | None]:
     """Return the sealed case, or the recorded refusal of an SDK route."""
@@ -505,20 +609,7 @@ def evaluate_case(item: dict, runs: list[dict], routes: list[dict], settings: di
         if run["runtime"]["native_sha256"] != expected_sha:
             raise ValueError("The R SDK did not run the frozen Methods library")
         if run.get("refused") is not None:
-            if run["observations"]["fit_received"]:
-                raise ValueError(
-                    f"{item['method']}/{item['case']}/{route['id']}: the R route failed "
-                    f"after the SDK delivered its rows: {run['refused']}"
-                )
-            return None, {
-                "method": item["method"],
-                "operation": entry,
-                "case": item["case"],
-                "route": route["id"],
-                "status": "refused",
-                "code": "r_sdk_input_validation",
-                "message": run["refused"],
-            }
+            return None, refusal_record(item, route, run)
         source = route["recipe"]["pipeline"][0]["sdk_y"]
         audit = effective_input_audit(item["inputs"], source, run["observations"])
         if not audit["passed"]:
@@ -528,7 +619,12 @@ def evaluate_case(item: dict, runs: list[dict], routes: list[dict], settings: di
             )
         output = typed_output(item["suite"], entry, label, run)
         outputs[route["id"]] = output
-        records.append(r_run_record(route, run, settings, output, audit, item))
+        record = r_run_record(route, run, settings, output, audit, item)
+        if run["observations"].get("native_message") is not None:
+            # The R binding reports a native failure by its status string.
+            record["runtime"]["r_binding_native_message"] = run["observations"][
+                "native_message"]
+        records.append(record)
     python = item["python"]
     comparisons = comparison(
         outputs["r-sdk-binding"], python["binding"]["output"],
@@ -571,21 +667,6 @@ def case_row(method: str, case: dict, item: dict) -> dict:
             "r_sdk_binding_vs_python_sdk_binding"],
         "passed": all(row["status"] == "pass" for row in case["comparisons"]),
     }
-
-
-def deferred_cases(evidence: Path) -> list[dict]:
-    rows = []
-    for index in sorted((evidence / DEFERRED_SUITE).glob("*/comparison-index.json")):
-        receipt = json.loads(index.read_text())
-        for case in sorted(receipt["cases"], key=lambda item: item["id"]):
-            rows.append({
-                "method": receipt["method_id"],
-                "case": case["id"],
-                "category": "deferred_supplemental_suite",
-                "reason": "Not routed in this batch; the supplemental field layout "
-                "(sdk_diagnostic_supplements) has no R adapter yet.",
-            })
-    return rows
 
 
 def summary_rows(method: str, case: dict, item: dict) -> list[dict]:
@@ -654,7 +735,6 @@ def experiment(args: argparse.Namespace) -> int:
         collect({"method_id": method, "cases": cases}, "diagnostic", args.out / method,
                 args.core_sdk, args.node)
     backends = run_r(settings, {"kind": "optional_backends"})
-    deferred = deferred_cases(args.python_evidence)
     write_json(args.out / "r-diagnostic-cohort.json",
                {"cases": case_rows, "comparisons": summary})
     write_json(args.out / "route-scope.json", {
@@ -665,7 +745,7 @@ def experiment(args: argparse.Namespace) -> int:
         "runtime": result["runtime"],
         **settings["provenance"],
         "counts": {
-            "python_cases": len(items) + len(exclusions) + len(deferred),
+            "python_cases": len(items) + len(exclusions),
             "routed_cases": len(items),
             "sealed_cases": sum(map(len, grouped.values())),
             "sealed_methods": len(grouped),
@@ -674,11 +754,9 @@ def experiment(args: argparse.Namespace) -> int:
             "comparisons": Counter(row["comparison_kind"] for row in summary),
             "refused_cases": len(refusals),
             "excluded_cases": len(exclusions),
-            "deferred_cases": len(deferred),
         },
         "refusals": refusals,
         "exclusions": exclusions,
-        "deferred": deferred,
         "optional_backends": {
             "status": "unsupported on this library",
             "python_suite_refusals": "fanova (4 cases) and mixed (4 cases) are refused "
@@ -729,7 +807,7 @@ def main() -> int:
     parser.add_argument("--r-sdk-revision", required=True)
     parser.add_argument("--native-library", required=True, type=Path)
     parser.add_argument("--python-evidence", type=Path,
-                        help="Sealed Python SDK diagnostic evidence (initial/ and extended/)")
+                        help="Sealed Python SDK diagnostic evidence (one directory per suite)")
     parser.add_argument("--method", action="append", default=[])
     parser.add_argument("--out", type=Path)
     parser.add_argument("--replay", type=Path, action="append")
