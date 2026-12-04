@@ -4522,23 +4522,30 @@ n4m_status_t fit_pcr_svd(
         }
     }
 
-    if (resolved != 0U) {
-        n4m::linalg::gemm(
-            n4m::linalg::Trans_No, n4m::linalg::Trans_No,
-            n, resolved, p,
-            1.0,
-            xs.data(), p,
-            directions.data(), a,
-            0.0,
-            scores_t.data(), a);
-        n4m::linalg::gemm(
-            n4m::linalg::Trans_Yes, n4m::linalg::Trans_No,
-            q, resolved, n,
-            1.0,
-            ys.data(), q,
-            scores_t.data(), a,
-            0.0,
-            model->y_loadings_q.data(), a);
+    n4m::linalg::gemm(
+        n4m::linalg::Trans_No, n4m::linalg::Trans_No,
+        n, a, p,
+        1.0,
+        xs.data(), p,
+        directions.data(), a,
+        0.0,
+        scores_t.data(), a);
+    n4m::linalg::gemm(
+        n4m::linalg::Trans_Yes, n4m::linalg::Trans_No,
+        q, a, n,
+        1.0,
+        ys.data(), q,
+        scores_t.data(), a,
+        0.0,
+        model->y_loadings_q.data(), a);
+    // Publish canonical positive zero for directions outside the resolved X rank.
+    if (resolved < a) {
+        for (std::size_t row = 0; row < n; ++row) {
+            std::fill_n(scores_t.data() + idx(row, a, resolved), a - resolved, 0.0);
+        }
+        for (std::size_t target = 0; target < q; ++target) {
+            std::fill_n(model->y_loadings_q.data() + idx(target, a, resolved), a - resolved, 0.0);
+        }
     }
     for (std::size_t comp = 0; comp < resolved; ++comp) {
         const double inv_score_ss = 1.0 / eigenvalues[comp];
@@ -4568,10 +4575,11 @@ n4m_status_t fit_pcr_svd(
         }
     }
 
-    if (cfg.store_scores != 0 && resolved != 0U) {
+    if (cfg.store_scores != 0) {
+        resize_fill(y_scores_u, n * a, 0.0);
         std::vector<double> scaled_y_loadings;
         resize_fill(scaled_y_loadings, q * a, 0.0);
-        for (std::size_t comp = 0; comp < resolved; ++comp) {
+        for (std::size_t comp = 0; comp < a; ++comp) {
             if (unresolved[comp] == 0.0) {
                 const double inv = 1.0 / y_loading_ss[comp];
                 for (std::size_t target = 0; target < q; ++target) {
@@ -4582,14 +4590,14 @@ n4m_status_t fit_pcr_svd(
         }
         n4m::linalg::gemm(
             n4m::linalg::Trans_No, n4m::linalg::Trans_No,
-            n, resolved, q,
+            n, a, q,
             1.0,
             ys.data(), q,
             scaled_y_loadings.data(), a,
             0.0,
             y_scores_u.data(), a);
-        // A backend can produce negative zero when multiplying by a null loading.
-        for (std::size_t comp = 0; comp < resolved; ++comp) {
+        // Different GEMM backends can produce negative zero for unresolved scores.
+        for (std::size_t comp = 0; comp < a; ++comp) {
             if (unresolved[comp] != 0.0) {
                 for (std::size_t row = 0; row < n; ++row) {
                     y_scores_u[idx(row, a, comp)] = 0.0;
