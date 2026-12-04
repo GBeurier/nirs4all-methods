@@ -300,7 +300,7 @@ def campaign(args) -> int:
     roles = role_methods(args.revision)
     manifest = methods_manifest(args)
     selected = source_cases(args)
-    measured, gaps, checks, replays, attached = {}, [], [], [], 0
+    measured, gaps, execution_errors, checks, replays, attached = {}, [], [], [], [], 0
     sources = {}
     by_method: dict[str, list] = {}
     for method, case, archive in selected:
@@ -333,12 +333,14 @@ def campaign(args) -> int:
                         detail["recipe"], data, method, case["id"], work, args
                     )
                     if error is not None:
-                        raise RuntimeError(
-                            f"{label}: the supported WASM route failed: {error}"
-                        )
-                    measured.setdefault(method, []).append(
-                        host_case(source, run, case["id"], args)
-                    )
+                        execution_errors.append({"case": label, "error": error})
+                        continue
+                    try:
+                        matched = host_case(source, run, case["id"], args)
+                    except ValueError as error:
+                        execution_errors.append({"case": label, "error": str(error)})
+                        continue
+                    measured.setdefault(method, []).append(matched)
                     sources[method, case["id"]] = source
                     continue
                 row = {
@@ -383,10 +385,10 @@ def campaign(args) -> int:
                 attached += len(verified["comparisons"])
                 checks.extend(case["comparisons"])
                 replays.append(replay(directory / indexed["runs"][0]["archive"], args))
-    return summarize(args, selected, measured, gaps, checks, replays, attached)
+    return summarize(args, selected, measured, gaps, execution_errors, checks, replays, attached)
 
 
-def summarize(args, selected, measured, gaps, checks, replays, attached) -> int:
+def summarize(args, selected, measured, gaps, execution_errors, checks, replays, attached) -> int:
     hashes = {
         "core_sdk_module_sha256": sha(args.core_sdk.read_bytes()),
         "methods_wasm_module_sha256": sha(args.methods_sdk.read_bytes()),
@@ -424,6 +426,7 @@ def summarize(args, selected, measured, gaps, checks, replays, attached) -> int:
             "attached_host_comparisons": attached,
             "replays": Counter(row["status"] for row in replays),
             "not_run": Counter(row["status"] for row in gaps),
+            "execution_errors": len(execution_errors),
         },
         "max_abs_error": max(
             (check["max_abs_error"] for check in checks), default=None
@@ -435,6 +438,7 @@ def summarize(args, selected, measured, gaps, checks, replays, attached) -> int:
             method: [case["id"] for case in cases] for method, cases in measured.items()
         },
         "failures": [check for check in checks if check["status"] != "pass"],
+        "execution_errors": execution_errors,
         "gap_reasons": GAPS,
         "not_run": gaps,
         "replays": replays,
@@ -448,7 +452,7 @@ def summarize(args, selected, measured, gaps, checks, replays, attached) -> int:
     )
     return (
         1
-        if summary["failures"] or any(row["status"] != "pass" for row in replays)
+        if execution_errors or summary["failures"] or any(row["status"] != "pass" for row in replays)
         else 0
     )
 
