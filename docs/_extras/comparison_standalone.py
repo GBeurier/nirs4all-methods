@@ -137,13 +137,15 @@ def add_matched_diagnostics(view, receipt):
             if outcome in {"route_refused", "api_limit"}:
                 row["status"] = "Binding API limit"
                 row["nativeCheck"] = "informational" if outcome == "api_limit" else "unavailable"
+            if outcome == "runtime_limit":
+                row["status"] = "Runtime reproducibility limit"
             for operand, prefix in (("vs_native", "native"), ("vs_reference", "reference")):
                 if check := cell.get(operand):
                     result = "informational" if outcome == "api_limit" else "pass" if check["pass"] else "fail"
                     row[f"{prefix}Check"] = result
                     if delta := _diagnostic_delta(check):
                         row[f"{prefix}Delta"] = delta
-            if note := cell.get("api_limit") or cell.get("message"):
+            if note := cell.get("api_limit") or cell.get("runtime_limit") or cell.get("message"):
                 row["note"] = note
             variants.append(row)
         methods[case["method"]]["scenarios"].append({
@@ -158,9 +160,10 @@ def add_matched_diagnostics(view, receipt):
 def diagnostic_protocols(receipt):
     limits = defaultdict(list)
     for cell in receipt["cells"]:
-        if cell["outcome"] in {"route_refused", "api_limit"}:
+        if cell["outcome"] in {"route_refused", "api_limit", "runtime_limit"}:
             route = ROUTES[cell["route"]][0]
-            limits[cell["scenario_id"]].append(f"{route}: {cell.get('api_limit') or cell['message']}")
+            reason = cell.get("api_limit") or cell.get("runtime_limit") or cell["message"]
+            limits[cell["scenario_id"]].append(f"{route}: {reason}")
     return {
         "release_sha": receipt["driver_source"]["revision"], "source_dirty": receipt["driver_source"]["dirty"],
         "cells": [{"catalog_id": case["method"], "status": "expected_refusal" if case["expected_refusal"] else "pass",

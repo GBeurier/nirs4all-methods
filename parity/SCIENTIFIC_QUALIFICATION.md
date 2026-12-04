@@ -443,6 +443,10 @@ predicts the ordered holdout. The test verifies the effective feature and
 target bytes used by both hosts, compares every response column, and checks
 prediction after an in-memory round trip of fitted state. Each results-only
 archive contains the R recipe, input rows and predictions.
+Missing-aware NIPALS preserves missing spectra as NaN. For weighted regressions,
+the runner replays the archived Python SDK recipe with its recorded package
+and binary versions, captures the ordered weights passed to the final fit, and
+verifies that the R role received the same weights.
 
 ```sh
 python -m benchmarks.cross_binding.run_r_matched_predictions \
@@ -490,7 +494,8 @@ NIPALS cohort preserves its missing spectra as NaN in the binary64 transport.
 The runner writes results-only archives in `receipt/`. For methods
 whose predictor needs calibration rows, pass `--allow-transient-training-rows`
 on the synthetic cohort to authorize those rows in the in-memory replay state.
-Each archive contains the pipeline, input data and ordered results. The summary
+The same archived Python refit attests the weights used in weighted Octave
+regression. Each archive contains the pipeline, input data and ordered results. The summary
 records numerical failures and controller refusals by scenario and stage.
 The `--matched-hosts` argument takes the `receipt/` directory.
 

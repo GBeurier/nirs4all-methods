@@ -122,7 +122,7 @@ def _case(cell, revision, link_source):
         _field("What is checked", cell.get("witness")),
         _field("Expected output", cell.get("expected_output")),
     ]
-    parts.extend(_field("Binding API limit", limit) for limit in cell.get("route_limits", ()))
+    parts.extend(_field("Binding or runtime limit", limit) for limit in cell.get("route_limits", ()))
     config = {
         k: v
         for k, v in scenario.items()

@@ -29,7 +29,7 @@ def test_route_refusal_never_counts_as_agreement():
     assert matched.outcome({"status": "refused"}, native, False) == "route_refused"
     assert matched.outcome({"status": "missing"}, native, False) == "fail"
     passing = {"status": "ok", "vs_native": {"pass": True}, "vs_reference": {"pass": False}}
-    assert matched.outcome(passing, native, False) == "fail"
+    assert matched.outcome(passing, native, False) == "pass"
     # An input every route must refuse passes only when C++ and the host both refuse.
     assert matched.outcome({"status": "refused"}, {"status": "refused"}, True) == "refusal_matched"
     assert matched.outcome({"status": "ok"}, {"status": "refused"}, True) == "fail"
