@@ -30,6 +30,7 @@ from benchmarks.cross_binding.matched_route_evidence import (
     PRIMARY_KINDS,
     RECORDED_ONLY_KINDS,
     edge,
+    verify_host_receipt,
     verify_matched_case,
 )
 from benchmarks.cross_binding.matched_selection_evidence import (
@@ -986,15 +987,25 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         for method, entry in catalog.items():
             indexed = {scenario["id"]: scenario for scenario in entry["scenarios"]}
             receipts = {}
-            if any(needs_receipt(case) and "matchedReceipt" not in case for case in entry["cases"]):
+            if any((needs_receipt(case) or "spectralBuildReceipt" in case) and "matchedReceipt" not in case
+                   for case in entry["cases"]):
                 receipt = json.loads((stage / method / "comparison-index.json").read_bytes())
                 receipts = {case["id"]: case for case in receipt["cases"]}
             for case in entry["cases"]:
-                if "matchedReceipt" in case or case.get("kind") in {None, "prediction"} or needs_receipt(case):
+                if ("matchedReceipt" in case or "spectralBuildReceipt" in case
+                        or case.get("kind") in {None, "prediction"} or needs_receipt(case)):
                     yield method, case, indexed[case["id"]], receipts.get(case["id"])
 
     def verify(claim):
         method, case, scenario, receipt = claim
+        if relative := case.get("spectralBuildReceipt"):
+            expected = (Path(case["native"]).parent / "spectral-builds.json").as_posix()
+            if relative != expected:
+                raise ValueError(f"{method}/{case['id']}: invalid spectral build receipt path")
+            hosts = json.loads((stage / relative).read_bytes())
+            rows, links = spectral_build_rows(stage, method, case, hosts, sdk, node)
+            if scenario["variants"] != rows or case["variantArchives"] != links:
+                raise ValueError(f"{method}/{case['id']}: CPU build rows differ from their archives")
         if "matchedReceipt" in case:
             verify_staged_matched(stage, method, case, scenario, sdk, node)
             return
@@ -1313,6 +1324,81 @@ def _build_row(record, comparison, language):
     if rule := _rule(comparison):
         row["note"] += f" Rule: {rule}."
     return row
+
+
+def spectral_build_rows(stage, method, item, hosts, sdk, node):
+    """Verify attached CPU replay archives against the original portable SDK archive."""
+    native = read_archive(stage / item["native"], sdk, node)
+    baseline = native["run"]["runtime"]
+    route = native["run"].get("id", Path(item["native"]).stem)
+    primary = {"dataset_sha256": native["datasetSha256"], "records": {route: native},
+               "outputs": {route: native["result"]}}
+    rows, links, builds = [], [], set()
+    for folder, case in hosts:
+        directory = Path(folder)
+        if directory.is_absolute() or ".." in directory.parts:
+            raise ValueError(f"{method}/{item['id']}: invalid build archive directory")
+        verified = verify_host_receipt(stage / directory, method, case, primary, sdk, node)
+        for comparison in verified["comparisons"]:
+            run = verified["runs"][comparison["host_run"]]
+            archived = verified["records"][run["id"]]
+            runtime = archived["run"]["runtime"]
+            build = runtime.get("build_profile")
+            if (comparison["comparison_kind"] != "sdk_build_replay_vs_portable" or run["role"] != "variant"
+                    or build in builds or build not in BUILDS or build == PORTABLE or archived["recipe"] != native["recipe"]
+                    or runtime.get("library_revision") != baseline.get("library_revision")
+                    or any(runtime.get(key) != baseline.get(key) for key in ("python", "numpy", "sdk_git_commit", "sdk_version"))):
+                raise ValueError(f"{method}/{item['id']}: incompatible or duplicate spectral CPU build replay")
+            require_build(runtime, build)
+            builds.add(build)
+            row = _build_row(archived, comparison, "Python")
+            rows.append(row)
+            links.append({"label": f"{row['name']} archive", "path": (directory / run["archive"]).as_posix()})
+    return rows, links
+
+
+def stage_spectral_builds(stage, catalog, roots, sdk, node):
+    """Attach independently sealed builds to their exact indexed archive."""
+    _, hosts, _ = matched_sources([], [], roots)
+    remaining = set(hosts)
+    count = 0
+    for method, entry in catalog.items():
+        scenarios = {row["id"]: row for row in entry["scenarios"]}
+        for item in entry["cases"]:
+            if item.get("kind") != "spectra" or item.get("matchedReceipt"):
+                continue
+            native = stage / item["native"]
+            archive_id = _archive_sha(native)
+            attached, _ = matching_hosts(method, {archive_id}, hosts)
+            if not attached:
+                continue
+            if item.get("variantArchives"):
+                raise ValueError(f"{method}/{item['id']}: spectral build rows already exist")
+            folder = native.parent.relative_to(stage)
+            receipts = []
+            for source, host in attached:
+                host = deepcopy(host)
+                for run in host["runs"]:
+                    group, name = Path(run["archive"]).parts
+                    filename = f"{path_key(run['id'])}.n4a"
+                    if run["mode"] != "in-n4a" or name != filename:
+                        raise ValueError(f"{method}/{item['id']}: invalid build archive name")
+                    relative = Path(path_key(group)) / filename
+                    target = stage / folder / relative
+                    target.parent.mkdir(exist_ok=True)
+                    shutil.copyfile(source / relative, target)
+                    run["archive"] = relative.as_posix()
+                receipts.append([folder.as_posix(), host])
+            rows, links = spectral_build_rows(stage, method, item, receipts, sdk, node)
+            relative = (folder / "spectral-builds.json").as_posix()
+            write_json(stage / relative, receipts)
+            scenarios[item["id"]]["variants"] = rows
+            item.update(variantArchives=links, spectralBuildReceipt=relative)
+            remaining.discard(archive_id)
+            count += len(rows)
+    if remaining:
+        raise ValueError(f"{len(remaining)} spectral build receipts do not identify an indexed portable case")
+    return count
 
 
 def _dataset_shape(native, output):
@@ -1768,6 +1854,8 @@ def main():
                         help="Matched-route root measured one worker at a time; supersedes the same recorded cases")
     parser.add_argument("--matched-hosts", action="append", type=Path, default=[],
                         help="Sealed host receipts and WASM replays of the matched SDK archives")
+    parser.add_argument("--spectral-build-replays", action="append", type=Path, default=[],
+                        help="Attach CPU builds sealed by replay_transform_builds")
     parser.add_argument("--refresh-hosts", action="store_true", help="Attach matched hosts to cases already in --preview")
     parser.add_argument("--matched-folds", action="append", type=Path, default=[],
                         help="Matched splitter cohort root (fold membership across SDK hosts)")
@@ -1809,6 +1897,9 @@ def main():
         report = stage_matched(stage, catalog, verified, args.core_sdk, args.node)
         if refreshed is not None:
             report["refreshed_cases"] = refreshed
+        if args.spectral_build_replays:
+            report["spectral_build_replays"] = stage_spectral_builds(stage, catalog, args.spectral_build_replays,
+                                                                      args.core_sdk, args.node)
         verify_preview_results(stage, catalog, args.core_sdk, args.node, executor)
         for source in args.predictions:
             stage_predictions(source, stage, catalog, args.core_sdk, args.node)

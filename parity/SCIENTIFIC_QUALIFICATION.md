@@ -1159,6 +1159,24 @@ python -m benchmarks.cross_binding.qualify_role_cpu_builds \
 
 ### Spectral transform CPU build parity
 
+Use the archived preprocessing recipes to check the same Python SDK call on
+the portable, BLAS, OpenMP and combined CPU builds. The replay verifies the
+portable output and records the differences for the other builds on the same
+dataset and spectral coordinates. The results-only archives name the exact
+portable archive they reproduced. This replay measures numerical agreement.
+
+```sh
+python -m benchmarks.cross_binding.replay_transform_builds \
+  --preview "$PIPELINE_PREVIEW" --build-root build \
+  --core-sdk "$CORE_ENTRY" --node "$NODE" \
+  --revision "$METHODS_REVISION" --out "$evidence/spectral-build-replays"
+```
+
+To attach those runs to their original cases, pass
+`--spectral-build-replays "$evidence/spectral-build-replays"` to
+`stage_spectral_sdk_preview`. Staging reopens and recomputes the archived
+comparisons before showing the variant rows.
+
 Use a live spectral receipt and its adjacent arrays as the scenario source.
 The runner checks the input digests and repeats fit and transform through
 the standalone C++ probe against all four builds of the current revision.
