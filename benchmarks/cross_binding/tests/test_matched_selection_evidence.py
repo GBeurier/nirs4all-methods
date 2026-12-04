@@ -58,7 +58,7 @@ def model(**fields):
     return [{"id": "input", "kind": "input", "inputs": []}, {"id": "model", "kind": "model", **fields}]
 
 
-def selection_case(stored, third_party=True):
+def selection_case(stored, third_party=True, third_agrees=False):
     state = {"selector_state_sha256": "c" * 64}
     plls = {"call": "pls::plsr", "library": "pls"}
     runs = [
@@ -80,9 +80,10 @@ def selection_case(stored, third_party=True):
                outputs([1, 3], [3, 1], [1.0, 2.0], **state), DATASET),
     ]
     if third_party:
+        third_output = outputs([1, 3], [3, 1], [1.0, 2.0]) if third_agrees else outputs([0, 3], [3, 0], [1.5, 2.0])
         runs.append(sealed(stored, METHOD, CASE, "r-third-party-pls-loading-weights", DISCREPANCY, "R",
                            model(entrypoint="nirs4all_controller", steps=[policy("_VipKernel", "pls"), plls]),
-                           R_RUNTIME, outputs([0, 3], [3, 0], [1.5, 2.0]), DATASET))
+                           R_RUNTIME, third_output, DATASET))
     views = [{"id": run["id"], "role": run["role"], "outputs": stored[run["id"]]["result"]["outputs"]} for run in runs]
     comparisons = [check_projection(view, DATASET) for view in views]
     for index, left in enumerate(views[1:], start=1):
@@ -107,6 +108,13 @@ def test_selection_case_projects_bindings_against_the_r_sdk_and_the_third_party_
     assert item["kind"] == "selection" and item["comparison"]["value"] == 0 and item["selectionOrderEqual"]
     assert item["predictionDifference"] == pytest.approx(1e-15)
     assert item["libraryArchives"][0]["path"].endswith("/r-third-party-pls-loading-weights.n4a")
+
+
+def test_third_party_is_green_when_its_outputs_agree(tmp_path, archives):
+    verified = verify_selection_case(tmp_path, METHOD, selection_case(archives, third_agrees=True), "sdk", "node")
+    scenario, _ = project_selection_case(verified, METHOD, CASE)
+    (library,) = scenario["libraries"]
+    assert library["referenceCheck"] == "pass" and not library["externalWarning"]
 
 
 def test_selection_case_rejects_a_mask_that_does_not_match_the_selected_columns(tmp_path, archives):

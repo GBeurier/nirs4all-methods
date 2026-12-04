@@ -100,6 +100,7 @@ def _replay(cell):
                        version=operation.get("versions", {}).get("pybaselines"))
             if comparison["status"] == "divergence":
                 row["referenceCheck"] = "informational"
+                row["externalWarning"] = True
                 row["note"] = "Third-party output differs from the authors’ reference. " + row["note"]
             scenario["libraries"].append(row)
         elif direct_native:

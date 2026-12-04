@@ -62,10 +62,8 @@ POLICY = {
     "reference": "Standalone-owner conformance, analytical witnesses, standalone engines and "
                  "independent scientific references are controls, not paired SDK external "
                  "references. Original methods have no external reference obligation.",
-    "bindings": "Every binding route is required for every scope. A primary SDK run hosted in "
-                "the route's language and a matched check against the portable pipeline are "
-                "separate axes; the label names the axis that covered the route. Native "
-                "verification is reported beside the status and never waives a route.",
+    "bindings": "A binding can agree with the independent reference or the portable Methods pipeline "
+                "on the same inputs. Standalone binding checks are reported separately from SDK coverage.",
     "builds": "Build identities come from libn4m SHA-256 digests in published native receipts. "
               "A recorded profile that disagrees is an error; an unknown digest is unidentified. "
               "The portable baseline is dev-release unless every unaccelerated native "
@@ -406,11 +404,15 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
     if reference and reference["role"] not in {"reference", "third_party"}:
         reference_cell["status"] = "not_an_external_role"
     scope["reference"] = reference_cell
+    independent = (obligation["validation_category"] == "reproducible_reference" and reference
+                   and reference["execution"] == "sdk_pipeline" and reference["dataset_member_sha256"] == dataset
+                   and reference["role"] in {"reference", "third_party"})
 
     bindings = {route: {"native_verified": route in obligation["natively_verified_binding_routes"],
                         "primary_sdk_run": None, "matched_binding_check": None} for route in BINDING_ROUTES}
     if host_route := HOST_ROUTES.get(host):
-        bindings[host_route]["primary_sdk_run"] = _cell(primary, verdict, reviewed, dataset)
+        bindings[host_route]["primary_sdk_run"] = _cell(primary, verdict, reviewed, dataset,
+                                                        comparator="reference" if independent else "portable")
     elif primary:
         scope["unmapped"].append({"archive": primary["path"], "reason": f"primary host {case.get('language')} "
                                   "does not identify a binding route"})
@@ -423,6 +425,9 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         cell = _cell(archive, row.get("nativeCheck"), False, dataset, label=row.get("name"))
         route = row.get("bindingRoute")
         if row.get("implementationType") == "binding" and route in bindings:
+            cell["comparator"] = "portable"
+            if independent and row.get("referenceCheck") == "pass":
+                cell = _cell(archive, "pass", False, dataset, label=row.get("name"), comparator="reference")
             if archive and (
                 _language(archive["language"]) != BINDING_LANGUAGES[route]
                 or archive["role"] not in {"binding", "methods"}
@@ -448,15 +453,16 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         primary_ok = primary_check.get("status") == "covered"
         matched_ok = matched_check.get("status") == "covered"
         baseline_check = scope["portable"]
-        if (primary_ok or matched_ok) and (
-            baseline_check["status"] != "covered"
-            or (not primary_ok and baseline_check["axis"] == "matched build check"
-                and matched_check["archive"] != baseline_check["archive"])
-        ):
+        portable_covered = baseline_check["status"] == "covered"
+        matched_portable = portable_covered and (baseline_check["axis"] != "matched build check"
+                                                 or matched_check.get("archive") == baseline_check["archive"])
+        primary_qualified = primary_ok and (primary_check.get("comparator") == "reference" or portable_covered)
+        matched_qualified = matched_ok and (matched_check.get("comparator") == "reference" or matched_portable)
+        if (primary_ok or matched_ok) and not (primary_qualified or matched_qualified):
             cell["status"] = "missing_direct_baseline_comparison"
             continue
         cell["status"] = {(True, True): "covered_by_both", (True, False): "covered_by_primary_sdk_run",
-                          (False, True): "covered_by_matched_check"}.get((primary_ok, matched_ok), "missing")
+                          (False, True): "covered_by_matched_check"}.get((primary_qualified, matched_qualified), "missing")
     scope["bindings"] = bindings
     scope["compute"] = {}
     for build in sorted(set(obligation["compute_builds"]) | set(compute)):
@@ -484,7 +490,12 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         # A documented third-party discrepancy is an external definition; its check stays informational.
         if archive and archive["role"] not in {"reference", "third_party", "third-party-discrepancy"}:
             cell["status"] = "not_an_external_role"
-        if parties.get(found[0], {}).get("status") != "covered":
+        if (cell["status"] == "comparison_not_accepted" and cell["verdict"] == "informational"
+                and independent and _accepted(verdict, reviewed) and row.get("externalWarning")
+                and row.get("referenceDelta") is not None and row.get("note")):
+            cell.update(status="documented_external_difference", reason=row["note"])
+        previous = parties.get(found[0], {}).get("status")
+        if previous not in {"covered", "documented_external_difference"} or cell["status"] == "covered":
             parties[found[0]] = cell
     scope["third_parties"] = {}
     for key in sorted(set(obligation["third_parties"]) | set(parties)):
@@ -517,7 +528,8 @@ def _scope_gaps(scope: dict) -> list[dict]:
         if not cell["status"].endswith("_not_required") and cell["status"] != "covered":
             add("compute", build, cell)
     for key, cell in scope["third_parties"].items():
-        if not cell["status"].endswith(("_not_declared", "_unidentified")) and cell["status"] != "covered":
+        if (not cell["status"].endswith(("_not_declared", "_unidentified"))
+                and cell["status"] not in {"covered", "documented_external_difference"}):
             add("third_party", key, cell)
     return gaps
 

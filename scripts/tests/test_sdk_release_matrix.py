@@ -175,7 +175,8 @@ def test_wasm_hosted_scope_needs_a_matched_portable_build(evidence):
     (scope,) = matrix["methods"][METHOD]["scopes"]
     assert scope["portable"]["status"] == "unidentified_build"
     assert scope["bindings"]["js_wasm"]["primary_sdk_run"]["status"] == "covered"
-    assert scope["bindings"]["js_wasm"]["status"] == "missing_direct_baseline_comparison"
+    assert scope["bindings"]["js_wasm"]["status"] == "covered_by_primary_sdk_run"
+    assert scope["bindings"]["js_wasm"]["primary_sdk_run"]["comparator"] == "reference"
     write_archive(sdk / "m/tall/python-dev-release.n4a", "variant",
                   {**SDK, "native_library_sha256": PORTABLE_SHA, "build_profile": "dev-release"})
 
@@ -187,11 +188,20 @@ def test_wasm_hosted_scope_needs_a_matched_portable_build(evidence):
     matrix = matrix_for(evidence)
     (scope,) = matrix["methods"][METHOD]["scopes"]
     assert scope["portable"]["axis"] == "matched build check"
-    assert scope["bindings"]["js_wasm"]["status"] == "covered_by_both"
+    assert scope["bindings"]["js_wasm"]["status"] == "covered_by_primary_sdk_run"
     assert scope["bindings"]["python"]["status"] == "missing"
     assert scope["bindings"]["rust_dynamic"]["status"] == "missing_direct_baseline_comparison"
     assert matrix["summary"]["gaps"] == {"binding": 5}
     assert "dev-release" not in scope["compute"]
+    def compare_rust_to_reference(case, scenario):
+        for row in scenario["variants"]:
+            if row.get("bindingRoute") == "rust_dynamic":
+                row["referenceCheck"] = "pass"
+
+    edit_index(sdk, compare_rust_to_reference)
+    (scope,) = matrix_for(evidence)["methods"][METHOD]["scopes"]
+    assert scope["bindings"]["rust_dynamic"]["status"] == "covered_by_matched_check"
+    assert scope["bindings"]["rust_dynamic"]["matched_binding_check"]["comparator"] == "reference"
     catalog[METHOD]["binding_checks"].append({"route": "matlab", "status": "pass", "verified": True})
     assert "outside the audited set" in " ".join(matrix_for(evidence)["errors"])
 

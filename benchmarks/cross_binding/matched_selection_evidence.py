@@ -189,7 +189,7 @@ def project_selection_case(verified: dict, method: str, identifier: str, hardwar
         agrees = all(row["passed"] for row in rows.values())
         library = _policy(records[run_id])
         library.update(
-            referenceCheck="informational", externalWarning=True,
+            referenceCheck="pass" if agrees else "informational", externalWarning=not agrees,
             referenceDelta={"metric": COLUMNS, "value": rows["selection"]["membership_differences"]},
             note=(f"{library['note']}. Different definition of the same operation, gated as a documented "
                   f"discrepancy: {'it agrees with' if agrees else 'it differs from'} the reference here "
