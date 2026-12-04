@@ -351,6 +351,7 @@ def declared_python_results() -> list[dict]:
             cwd=REPO, check=False, capture_output=True, text=True, timeout=600,
         )
         if not xml.exists():
+            sys.stderr.write(result.stderr or result.stdout)
             return [{"status": "suite_error", "exit_code": result.returncode}]
         cases = _witness_cases(xml)
 

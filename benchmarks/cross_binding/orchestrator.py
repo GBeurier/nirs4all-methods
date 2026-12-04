@@ -400,7 +400,9 @@ def _subprocess_failure_reason(out: subprocess.CompletedProcess) -> str:
         if low.startswith("warning: ignoring environment value of r_home"):
             continue
         return clean[:200]
-    return "exit != 0"
+    if out.returncode < 0:
+        return f"backend terminated by signal {-out.returncode}"
+    return f"backend exited with status {out.returncode}"
 
 
 def run_backend(name: str, script: str, language: str, tier: str,

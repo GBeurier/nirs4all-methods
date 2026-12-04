@@ -195,7 +195,7 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument(
-        "--timeout", type=int, default=300,
+        "--timeout", type=int, default=900,
         help="Per-driver deadline in seconds, including wide IRIV sampling and timing repeats.",
     )
     args = parser.parse_args()

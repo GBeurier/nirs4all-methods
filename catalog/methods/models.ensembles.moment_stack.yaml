@@ -32,7 +32,7 @@ parity:
   profiles:
     - id: "two_base_oof_stack_v1"
       operation: "fit_predict"
-      kind: "independent_reference"
+      kind: "analytic_witness"
       reference: "scikit-learn SVD Ridge and one-component unscaled PLS; separate SVD Ridge meta fit on independent OOF predictions."
       scenario: "Four specified calibration folds, ridge and PLS bases, and separate query values."
       output: "Both base OOF columns and held-out predictions of the final stacked model."
