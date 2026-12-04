@@ -105,6 +105,32 @@ def test_matches_the_chain_run_by_hand():
     assert info[2]["n_features_out"] == 3
 
 
+def test_input_affine_coefficients_include_all_predictive_steps():
+    X, y = data()
+    steps = [
+        ("preprocessing.baselines.detrend", {"polyorder": 1}),
+        "models.regularized.ridge",
+    ]
+    model = RolePipeline.from_steps(steps)
+    with pytest.raises(N4MError, match="NOT_FITTED"):
+        model.input_affine_coefficients()
+    targets = np.column_stack([y, 2 * y + X[:, 0]])
+    model.fit(X[:-5], targets[:-5])
+    coefficients, intercept = model.input_affine_coefficients()
+    assert coefficients.shape == (X.shape[1], 2)
+    assert intercept.shape == (2,)
+    expected = model.predict(X[-5:])
+    model.close()
+    np.testing.assert_allclose(X[-5:] @ coefficients + intercept, expected, atol=1e-10)
+    nonaffine = RolePipeline.from_steps(["preprocessing.scatter.snv", steps[-1]])
+    try:
+        nonaffine.fit(X, y)
+        with pytest.raises(N4MError, match="step 0.*snv"):
+            nonaffine.input_affine_coefficients()
+    finally:
+        nonaffine.close()
+
+
 def test_multi_target_reaches_the_supervised_transformer():
     X, _ = data()
     Y = np.column_stack([X[:, 0] - X[:, 1], X[:, 2] + 0.5 * X[:, 3]])

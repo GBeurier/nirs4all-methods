@@ -419,6 +419,40 @@ class RolePipeline(BaseEstimator):
             "n4m_role_pipeline_decision_function", "n4m_role_pipeline_n_outputs", X
         )
 
+    def input_affine_coefficients(self) -> tuple[np.ndarray, np.ndarray]:
+        """Return the fitted raw-input affine map ``(coefficients, intercept)``.
+
+        ``coefficients`` is shaped ``(n_features_in, n_outputs)`` and
+        ``intercept`` is shaped ``(n_outputs,)``. The owner refuses a recipe
+        with any non-affine step in its prediction path.
+        """
+        handle = self._handle()
+        rows, cols = ctypes.c_int64(), ctypes.c_int64()
+        check(
+            lib.n4m_role_pipeline_n_features_in(handle, ctypes.byref(rows)),
+            "n4m_role_pipeline_n_features_in",
+        )
+        check(
+            lib.n4m_role_pipeline_n_outputs(handle, ctypes.byref(cols)),
+            "n4m_role_pipeline_n_outputs",
+        )
+        coefficients = np.empty((rows.value, cols.value), dtype=np.float64)
+        intercept = np.empty(cols.value, dtype=np.float64)
+        pointer = ctypes.POINTER(ctypes.c_double)
+        with _Context() as ctx:
+            ctx.check(
+                lib.n4m_role_pipeline_input_affine_coefficients_v1(
+                    ctx.handle,
+                    handle,
+                    coefficients.ctypes.data_as(pointer),
+                    coefficients.size,
+                    intercept.ctypes.data_as(pointer),
+                    intercept.size,
+                ),
+                "n4m_role_pipeline_input_affine_coefficients_v1",
+            )
+        return coefficients, intercept
+
     def predict_proba(self, X) -> np.ndarray:
         """Class probabilities, for final classifiers that define them."""
         return self._matrix(
