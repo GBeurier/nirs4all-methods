@@ -5,6 +5,28 @@ import os
 import shutil
 from pathlib import Path
 from urllib.parse import urlencode
+from zipfile import ZipFile
+
+
+def _annotate_pipeline_references(root, entries):
+    for entry in entries.values():
+        cases = {case["id"]: case for case in entry["cases"]}
+        for scenario in entry["scenarios"]:
+            case = cases[scenario["id"]]
+            reference = scenario.get("reference")
+            if not reference:
+                continue
+            path = (root / case["reference"]).resolve()
+            if not path.is_relative_to(root):
+                raise ValueError(f"Reference archive leaves SDK evidence directory: {case['reference']}")
+            with ZipFile(path) as archive:
+                runtime = json.loads(archive.read("run.json"))["runtime"]
+                language = json.loads(archive.read("recipe.json"))["language"]
+            if runtime.get("sdk") == "Independent scientific reference" or runtime.get("engine") == "standalone":
+                reference["standaloneControl"] = True
+                case["standaloneControl"] = True
+            elif language != reference.get("language"):
+                reference["executionHost"] = language
 
 
 def configure_pipeline_preview(views, public_revision=None):
@@ -16,8 +38,10 @@ def configure_pipeline_preview(views, public_revision=None):
         root = public
     elif public or (root and os.environ.get("N4M_COMPARISON_PREVIEW") != "1"):
         raise ValueError("SDK evidence requires a qualified release site or an explicit local preview")
-    root = Path(root) if root else None
+    root = Path(root).resolve() if root else None
     cases = json.loads((root / "index.json").read_bytes()) if root else {}
+    if root:
+        _annotate_pipeline_references(root, cases)
     for view in views.values():
         for method in view["methods"]:
             method_id = method["id"]
@@ -31,19 +55,21 @@ def configure_pipeline_preview(views, public_revision=None):
                         "status": "partial",
                         "reason": " ".join(dict.fromkeys(scenario["reviewedLimit"] for scenario in failures)),
                     }
-    return root
+    return root, cases
 
 
-def stage_pipeline_preview(root, repository, out, documentation):
+def stage_pipeline_preview(root, entries, repository, out, methods):
     if root is None:
         return
     destination = out / "pipeline-preview"
     shutil.copytree(root, destination, dirs_exist_ok=True)
     index = destination / "index.json"
-    entries = json.loads(index.read_bytes())
     for method, entry in entries.items():
-        if method in documentation:
-            entry["documentation"] = documentation[method]
+        metadata = methods.get(method, {})
+        if metadata.get("documentation"):
+            entry["documentation"] = metadata["documentation"]
+        if metadata.get("validation"):
+            entry["category"] = metadata["validation"]["category"]
     index.write_text(json.dumps(entries, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
     for name in ("sdk_pipeline_prediction.mjs", "pipeline_archive_evidence.mjs"):
         shutil.copyfile(repository / "benchmarks/cross_binding" / name, destination / name)

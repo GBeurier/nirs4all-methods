@@ -71,7 +71,7 @@ async function start(entry) {
     const canRun = archive?.saved.recipe.language === "JavaScript";
     const bindingLabel = { Python: "Python SDK archive", R: "R SDK archive" }[scenario.language] ?? "WASM archive";
     const props = { scenarios, selected, status, busy, canRun, result, sourceName: local?.name,
-      archives: [[bindingLabel, scenario.native], [scenario.kind === "stack" ? "Standalone control archive" : "Reference archive", scenario.reference],
+      archives: [[bindingLabel, scenario.native], [scenario.standaloneControl ? "Standalone control archive" : "Reference archive", scenario.reference],
         ...(scenario.variantArchives ?? []).map(({ label, path }) => [label, path]),
         ...(scenario.libraryArchives ?? []).map(({ label, path }) => [label, path]),
       ].map(([label, path]) => ({ label, href: new URL(path, root).href })),
@@ -320,7 +320,7 @@ async function startSpectra(entry) {
         "The measured spectral difference disagrees with the catalog.");
       const wasm = current.language === "JavaScript" && binding.recipe.language === "JavaScript";
       const routeLabel = wasm ? "Core WASM SDK" : "Python SDK";
-      const archiveLabel = [`n4m ${routeLabel} archive`, "Independent reference archive"];
+      const archiveLabel = [`n4m ${routeLabel} archive`, current.standaloneControl ? "Standalone control archive" : "Independent reference archive"];
       const archiveLinks = [
         ...paths.map((path, i) => ({ path, label: archiveLabel[i] })),
         ...(current.libraryArchives ?? []),
@@ -679,10 +679,11 @@ try {
     heading.replaceChildren(documentation);
   }
   if (entry?.scenarios?.length) {
-    const summary = document.createElement("div");
-    target.after(summary);
-    window.Nirs4allUIBrowser.mountComparisonSummary(summary, {
-      method: { id: method, name: entry.name, family: "", scenarios: entry.scenarios },
+    window.Nirs4allUIBrowser.mountComparisonSummary(document.querySelector("#pipeline-comparisons"), {
+      method: {
+        id: method, name: entry.name, family: "", scenarios: [], pipelineScenarios: entry.scenarios,
+        ...(entry.category && { validation: { category: entry.category } }),
+      },
       executionMode: "n4a",
     });
   }

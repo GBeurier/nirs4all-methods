@@ -41,6 +41,7 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
         runtimes[name] = sha256(asset)
 
     counts = dict.fromkeys(("pass", "fail", "informational"), 0)
+    standalone_controls = 0
     for method, entry in entries.items():
         cases = {case["id"]: case for case in entry["cases"]}
         scenarios = {scenario["id"]: scenario for scenario in entry["scenarios"]}
@@ -52,6 +53,10 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
             scenario = scenarios[identifier]
             where = f"{method}/{identifier}"
             status = scenario["native"]["referenceCheck"]
+            control = bool(case.get("standaloneControl"))
+            if control != bool((scenario.get("reference") or {}).get("standaloneControl")):
+                raise ValueError(f"{where}: reference execution mode differs from the displayed comparison")
+            standalone_controls += control
             if status not in counts or scenario["status"] != status or case["comparison"]["status"] != status:
                 raise ValueError(f"{where}: mismatched or unrecorded SDK verdict")
             if status == "fail" and not (scenario.get("reviewedLimit") and scenario["reviewedLimit"] == case.get("reviewedLimit")):
@@ -75,6 +80,7 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
         "release_sha": revision,
         "catalog_method_count": len(methods),
         "scenario_counts": counts,
+        "standalone_control_count": standalone_controls,
         "index_sha256": sha256(index),
         "runtime_sha256": runtimes,
     }

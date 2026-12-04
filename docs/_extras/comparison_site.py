@@ -483,7 +483,7 @@ def configure_comparison(app, docs):
             add_role_cpu_builds(views["predict"], role_cpu)
             views["predict"]["sources"].append({"name": "Public-role CPU build measurements", "path": ROLE_CPU})
     public_revision = evidence["release_sha"] if release_site else None
-    pipeline_preview = configure_pipeline_preview(views, public_revision)
+    pipeline_preview, pipeline_entries = configure_pipeline_preview(views, public_revision)
     app.config.html_context["pipeline_preview"] = pipeline_preview is not None
     labels = {"predict": "Current validation results", "catalog": "Method catalog"}
     app.config.html_context["comparison_sets"] = [(key, labels[key]) for key in views]
@@ -513,9 +513,8 @@ def configure_comparison(app, docs):
         out = Path(app.outdir) / "_static"
         out.mkdir(exist_ok=True)
         _stage_ui(package, out)
-        documentation = {method["id"]: method["documentation"] for view in views.values()
-                         for method in view["methods"] if method.get("documentation")}
-        stage_pipeline_preview(pipeline_preview, docs.parent, out, documentation)
+        methods = {method["id"]: method for view in views.values() for method in view["methods"]}
+        stage_pipeline_preview(pipeline_preview, pipeline_entries, docs.parent, out, methods)
         if public_revision:
             from scripts.stage_qualified_site import SDK_SITE_RECEIPT, sdk_site_receipt
 

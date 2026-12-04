@@ -40,6 +40,30 @@ def test_sibling_receipts_must_match_revision(tmp_path: Path):
         load_qualification(predict)
 
 
+def test_pipeline_controls_are_identified_by_execution_provenance(tmp_path: Path):
+    import json
+    from zipfile import ZipFile
+
+    from comparison_pipeline import _annotate_pipeline_references
+
+    scenarios, cases = [], []
+    for label, runtime in (
+        ("direct", {"sdk": "Independent scientific reference"}),
+        ("sdk", {"sdk": "nirs4all"}),
+    ):
+        path = f"{label}.n4a"
+        with ZipFile(tmp_path / path, "w") as archive:
+            archive.writestr("run.json", json.dumps({"runtime": runtime}))
+            archive.writestr("recipe.json", json.dumps({"language": "Python"}))
+        cases.append({"id": label, "kind": "prediction", "language": "JavaScript", "reference": path})
+        scenarios.append({"id": label, "reference": {"name": "R library", "language": "R"}})
+    _annotate_pipeline_references(tmp_path, {"example": {"cases": cases, "scenarios": scenarios}})
+    assert scenarios[0]["reference"]["standaloneControl"] and cases[0]["standaloneControl"]
+    assert "standaloneControl" not in scenarios[1]["reference"]
+    assert "standaloneControl" not in cases[1]
+    assert scenarios[1]["reference"]["executionHost"] == "Python"
+
+
 def test_registry_operands_render_the_measured_octave_runtime():
     from comparison_registry import _operand
 
