@@ -809,25 +809,47 @@ class Float64Regressor(RegressorMixin, BaseEstimator):
             receipts = _WEIGHT_RECEIPTS.get()
             if receipts is not None:
                 receipts.append(tuple(np.asarray(sample_weight, dtype=float)))
-        self.estimator_ = clone(self.estimator).fit(
-            np.asarray(X, dtype=np.float64),
-            np.asarray(y, dtype=np.float64),
-            **fit_inputs,
-        )
+        x_fit, y_fit = (np.asarray(array, dtype=np.float64) for array in (X, y))
+        receipt = _REFIT_RECEIPT.get()
+        if receipt is not None and len(x_fit) == receipt["fit_rows"]:
+            if "estimator" in receipt:
+                raise ValueError("Expected one full-calibration estimator fit")
+            receipt["estimator"] = self
+            receipt["inputs"].update(
+                prediction_fit_fingerprints(
+                    {
+                        "x_train": x_fit,
+                        "y_train": y_fit.reshape(len(x_fit), -1),
+                    }
+                )
+            )
+        self.estimator_ = clone(self.estimator).fit(x_fit, y_fit, **fit_inputs)
         return self
 
     def predict(self, X):
-        return self.estimator_.predict(np.asarray(X, dtype=np.float64))
+        x_eval = np.asarray(X, dtype=np.float64)
+        receipt = _REFIT_RECEIPT.get()
+        if (
+            receipt is not None
+            and receipt.get("estimator") is self
+            and len(x_eval) == receipt["eval_rows"]
+        ):
+            fingerprint = prediction_fit_fingerprints({"x_eval": x_eval})["x_eval"]
+            values = self.estimator_.predict(x_eval)
+            receipt["predictions"].append((fingerprint, values.copy()))
+            return values
+        return self.estimator_.predict(x_eval)
 
 
-def sdk_predictions(
-    case: str,
-    inputs: dict,
-    recipe: dict,
-    *,
-    model_factory: Callable = sdk_model,
-) -> dict:
-    """Return only the full-calibration refit prediction, joined by recorded sample IDs."""
+_REFIT_RECEIPT: ContextVar[dict | None] = ContextVar(
+    "prediction_refit_receipt", default=None
+)
+
+
+def materialize_prediction_dataset(
+    case: str, inputs: dict, recipe: dict
+) -> tuple[SpectroDataset, list[str]]:
+    """Materialize the recorded fit and evaluation partitions in the SDK."""
     data = SpectroDataset(case)
     sample_ids: list[str] = []
     for role, partition in (("fit", "train"), ("evaluate", "test")):
@@ -852,6 +874,43 @@ def sdk_predictions(
             raise ValueError(f"{case}: SDK changed the {role} input values or dtype")
 
     data.set_task_type("regression")
+    return data, sample_ids
+
+
+def prediction_fit_arrays(data: SpectroDataset) -> dict[str, np.ndarray]:
+    """Record the complete calibration and held-out estimator inputs."""
+    train, test = {"partition": "train"}, {"partition": "test"}
+    return {
+        "x_train": np.asarray(data.x(train), dtype=np.float64),
+        "y_train": np.asarray(data.y(train), dtype=np.float64),
+        "x_eval": np.asarray(data.x(test), dtype=np.float64),
+    }
+
+
+def prediction_fit_fingerprints(arrays: dict[str, np.ndarray]) -> dict[str, str]:
+    from benchmarks.cross_binding.qualify_predict import digest, encode_array
+
+    return {key: digest(encode_array(matrix)) for key, matrix in arrays.items()}
+
+
+def sdk_predictions(
+    case: str,
+    inputs: dict,
+    recipe: dict,
+    *,
+    model_factory: Callable = sdk_model,
+    record_refit_inputs: bool = False,
+) -> dict:
+    """Return only the full-calibration refit prediction, joined by recorded sample IDs."""
+    data, sample_ids = materialize_prediction_dataset(case, inputs, recipe)
+    refit = None
+    if record_refit_inputs:
+        refit = {
+            "fit_rows": len(inputs["fit"]["sample_ids"]),
+            "eval_rows": len(inputs["evaluate"]["sample_ids"]),
+            "inputs": {},
+            "predictions": [],
+        }
     folds, learner = recipe["pipeline"]
     if recipe["compute_dtype"] != "float64":
         raise ValueError(
@@ -884,6 +943,7 @@ def sdk_predictions(
         started = perf_counter()
         weights = [] if recipe.get("fit_influence") else None
         token = _WEIGHT_RECEIPTS.set(weights)
+        refit_token = _REFIT_RECEIPT.set(refit)
         try:
             result = nirs4all.run(
                 [KFold(**folds["params"]), model_config],
@@ -897,6 +957,7 @@ def sdk_predictions(
             )
         finally:
             _WEIGHT_RECEIPTS.reset(token)
+            _REFIT_RECEIPT.reset(refit_token)
         elapsed_ms = (perf_counter() - started) * 1000
         records = result.predictions.filter_predictions(
             partition="test", fold_id="final"
@@ -948,8 +1009,24 @@ def sdk_predictions(
     expected = np.asarray(inputs["evaluate"]["y"])
     if ordered.shape != expected.shape or not np.isfinite(ordered).all():
         raise ValueError(f"{case}: unusable SDK prediction shape or values")
+    receipt = {}
+    if refit is not None:
+        fingerprints = {
+            fingerprint
+            for fingerprint, prediction in refit["predictions"]
+            if np.array_equal(prediction.reshape(values.shape), values)
+        }
+        if len(fingerprints) != 1 or "estimator" not in refit:
+            raise ValueError(
+                f"{case}: no unique estimator input for the SDK's final prediction"
+            )
+        receipt["effective_input_sha256"] = {
+            **refit["inputs"],
+            "x_eval": fingerprints.pop(),
+        }
     residuals = ordered - expected
     return {
+        **receipt,
         "outputs": [
             {
                 "name": "prediction",

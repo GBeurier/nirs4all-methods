@@ -101,7 +101,14 @@ def worker(job: Path) -> None:
         value = run_recipe(plan["case"], plan["inputs"], plan["recipe"])
         runtime["evidence_basis"] = learner["qualification_route"]
     else:
-        value = sdk_predictions(plan["case"], plan["inputs"], plan["recipe"])
+        value = sdk_predictions(
+            plan["case"],
+            plan["inputs"],
+            plan["recipe"],
+            record_refit_inputs=plan.get("record_refit_inputs", False),
+        )
+        if "effective_input_sha256" in value:
+            runtime["effective_input_sha256"] = value.pop("effective_input_sha256")
     if learner.get("qualification_route", "sdk") == "sdk":
         runtime["engine_receipt"] = value.pop("engine_receipt")
         # Tracing is an eligibility check, not a timing measurement.
