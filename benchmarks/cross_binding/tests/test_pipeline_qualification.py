@@ -177,3 +177,19 @@ def test_diagnostic_fields_keep_aggregate_shape_and_missing_values():
     right["fields"]["icc"]["shape"] = [1, 2]
     with pytest.raises(ValueError, match="different field types or dimensions"):
         compare_diagnostic_outputs(left, right)
+
+
+def test_cox_risk_comparison_uses_the_same_held_out_ids():
+    left = {
+        "name": "diagnostic", "kind": "diagnostic_fields", "operation": "models.heads.pls_cox",
+        "fields": {"linear_risk": {"dtype": "float64", "shape": [2], "values": [0.8, -0.5]}},
+        "field_sample_ids": {"linear_risk": ["first", "second"]},
+        "comparison_tolerance": {"risk_relative_rms": 1e-6},
+    }
+    right = json.loads(json.dumps(left))
+    [comparison] = compare_diagnostic_outputs(left, right)
+    assert comparison["metric"] == "relative_rms"
+    assert comparison["measured_difference"] == 0
+    right["field_sample_ids"]["linear_risk"].reverse()
+    with pytest.raises(ValueError, match="different sample identities"):
+        compare_diagnostic_outputs(left, right)

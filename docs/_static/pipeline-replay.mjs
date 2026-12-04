@@ -391,7 +391,22 @@ async function startDiagnosticTable(entry) {
   }
   const body = table.createTBody();
   const command = document.createElement("code");
-  target.append(controls, links, table, command);
+  const riskDetails = document.createElement("details");
+  const riskSummary = document.createElement("summary");
+  riskSummary.textContent = "Held-out linear risk scores";
+  const riskTable = document.createElement("table");
+  riskTable.className = "docutils align-default";
+  const riskHead = riskTable.createTHead().insertRow();
+  for (const title of ["Sample ID", "Methods risk", "Reference risk"]) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = title;
+    riskHead.append(cell);
+  }
+  const riskBody = riskTable.createTBody();
+  riskDetails.append(riskSummary, riskTable);
+  riskDetails.hidden = true;
+  target.append(controls, links, table, riskDetails, command);
   const [core, evidence] = await Promise.all([
     import(new URL("runtime/core/src/index.js", root)),
     import(new URL("pipeline_archive_evidence.mjs", root)),
@@ -400,7 +415,7 @@ async function startDiagnosticTable(entry) {
   async function load() {
     const request = ++loadRequest;
     links.replaceChildren();
-    table.hidden = command.hidden = true;
+    table.hidden = riskDetails.hidden = command.hidden = true;
     feedback.textContent = "Verifying archived diagnostic runs…";
     try {
       const current = entry.cases.find(item => item.id === select.value);
@@ -419,13 +434,30 @@ async function startDiagnosticTable(entry) {
         const tolerance = field.standard_error_multiplier === undefined
           ? `${field.atol.toPrecision(3)} / ${field.rtol.toPrecision(3)}`
           : `${field.standard_error_multiplier} × standard error + ${field.atol.toPrecision(3)}`;
-        for (const value of [field.field.replaceAll("_", " "), field.max_absolute_error.toPrecision(4),
+        for (const value of [field.field.replaceAll("_", " "), (field.measured_difference ?? field.max_absolute_error).toPrecision(4),
           tolerance, field.status === "pass" ? "Pass" : "Divergence"]) {
           row.insertCell().textContent = value;
         }
         return row;
       });
       body.replaceChildren(...rows);
+      if (method === "models.heads.pls_cox") {
+        const ids = binding.dataset.evaluate.sample_ids;
+        const outcomes = [binding, reference].map(run => run.result.outputs[0]);
+        for (const output of outcomes) {
+          evidence.requireEvidence(output.fields.linear_risk.values.length === ids.length
+            && output.field_sample_ids.linear_risk.every((id, i) => id === ids[i]),
+          "Linear risk outputs do not match the held-out sample IDs.");
+        }
+        riskBody.replaceChildren(...ids.map((id, i) => {
+          const row = document.createElement("tr");
+          for (const value of [id, ...outcomes.map(output => output.fields.linear_risk.values[i].toPrecision(8))]) {
+            row.insertCell().textContent = value;
+          }
+          return row;
+        }));
+        riskDetails.hidden = false;
+      }
       links.replaceChildren(...routes.map((role, i) => {
         const link = document.createElement("a");
         link.textContent = ["Methods Python SDK archive", "Independent reference archive"][i];

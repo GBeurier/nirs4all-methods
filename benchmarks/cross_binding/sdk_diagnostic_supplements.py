@@ -27,6 +27,7 @@ from benchmarks.cross_binding.hdbscan_reference_evidence import (
 from benchmarks.cross_binding.qualify_predict import REPO
 
 HDBSCAN = "diagnostics.hdbscan"
+COX = "models.heads.pls_cox"
 SHAP = "diagnostics.explain.model_agnostic"
 NORMALIZE = "model_selection.normalize_loss"
 QUANTILES = "utilities.finite_column_quantiles"
@@ -229,6 +230,55 @@ def profiles() -> dict[tuple[str, str], Profile]:
     return {(case.method, case.label): case for case in cases()}
 
 
+@lru_cache(maxsize=1)
+def cox_profiles() -> dict:
+    from benchmarks.cross_binding.qualify_registry_predictions import (
+        EXTENDED_R_PINS,
+        R_PINS,
+        transfer_and_specialized_cases,
+    )
+    from benchmarks.parity_timing.registry import R_PACKAGE_VERSIONS
+
+    required = {
+        "pls": R_PINS["pls"],
+        **{key: EXTENDED_R_PINS[key] for key in ("base", "survival", "quadprog")},
+    }
+    installed = {key: R_PACKAGE_VERSIONS.get(key) for key in required}
+    if installed != required:
+        raise ValueError(f"PLS-Cox R reference versions differ: {installed}")
+    return {
+        (case.method, case.scenario.rsplit("/", 1)[-1]): (
+            Profile(
+                case.method,
+                case.scenario.rsplit("/", 1)[-1],
+                {"X": case.train, "Y": case.target, "evaluate_X": case.evaluate},
+                case.params,
+                case.reference_name,
+                {
+                    "R": installed["base"],
+                    **{key: installed[key] for key in ("pls", "survival", "quadprog")},
+                },
+                {"risk_relative_rms": case.tolerance},
+            ),
+            case.reference,
+        )
+        for case in transfer_and_specialized_cases()
+        if case.method == COX
+    }
+
+
+def cox_outputs(profile: Profile, data: dict, reference: bool) -> dict:
+    from n4m.roles import PLSCox
+
+    if reference:
+        _, oracle = cox_profiles()[profile.method, profile.label]
+        risk = oracle()
+    else:
+        fitted = PLSCox(**profile.parameters).fit(data["X"], data["Y"])
+        risk = fitted.predict(data["evaluate_X"])
+    return {"linear_risk": np.asarray(risk).reshape(len(data["evaluate_X"]))}
+
+
 def shap_outputs(profile: Profile, data: dict, reference: bool) -> dict:
     from n4m.explain import explain
 
@@ -412,6 +462,8 @@ def evaluate(profile: Profile, data: dict, reference: bool) -> dict:
         np.testing.assert_array_equal(data[name], expected, err_msg=name)
     params = profile.parameters
     x = data["X"]
+    if profile.method == COX:
+        return cox_outputs(profile, data, reference)
     if profile.method == SHAP:
         return shap_outputs(profile, data, reference)
     if profile.method == HDBSCAN:

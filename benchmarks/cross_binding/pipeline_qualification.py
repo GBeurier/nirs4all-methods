@@ -131,10 +131,31 @@ def compare_diagnostic_outputs(left: dict, right: dict) -> list[dict]:
         for name, field in actual.items()
     ):
         raise ValueError("Compared diagnostics have different field types or dimensions")
+    sample_ids = left.get("field_sample_ids")
+    if sample_ids != right.get("field_sample_ids"):
+        raise ValueError("Compared diagnostics have different sample identities")
     tolerance = left.get("comparison_tolerance")
     if tolerance != right.get("comparison_tolerance"):
         raise ValueError("Compared diagnostics have different tolerances")
-    if left["operation"] == "diagnostics.hdbscan":
+    if left["operation"] == "models.heads.pls_cox":
+        from benchmarks.parity_timing._comparator import reference_parity, rms
+
+        ids = sample_ids["linear_risk"]
+        a, b = actual["linear_risk"], reference["linear_risk"]
+        if actual.keys() != {"linear_risk"} or len(ids) != len(a) or len(set(ids)) != len(ids):
+            raise ValueError("Expected one linear risk for each distinct held-out row")
+        parity = reference_parity(a, b, tolerance["risk_relative_rms"])
+        near_zero = rms(b) <= 1e-9
+        edges = [{
+            "metric": "absolute_rms" if near_zero else "relative_rms",
+            "field": "Linear risk score RMS difference" if near_zero else "Linear risk score relative RMS difference",
+            "atol": 1e-9 if near_zero else 0.0,
+            "rtol": 0.0 if near_zero else parity.tolerance,
+            "measured_difference": parity.rmse_abs if near_zero else parity.rmse_rel,
+            "max_absolute_error": float(abs(a - b).max()),
+            "status": "pass" if parity.ok else "divergence",
+        }]
+    elif left["operation"] == "diagnostics.hdbscan":
         from benchmarks.cross_binding.sdk_diagnostic_supplements import hdbscan_checks
 
         edges = hdbscan_checks(actual, reference)
@@ -266,7 +287,10 @@ def verify_case(case: dict, tested_node: str, language_nodes: dict[str, str] | N
                 name = output["name"]
                 if not typed or name in names or "sample_ids" in output:
                     raise ValueError(f"{case['id']}: invalid diagnostic output identity")
-                diagnostic_fields(output)
+                fields = diagnostic_fields(output)
+                for key, ids in output.get("field_sample_ids", {}).items():
+                    if ids != expected or fields[key].shape != (len(ids),):
+                        raise ValueError(f"{case['id']}: sampled output does not match the held-out rows")
                 names.add(name)
                 continue
             name, ids, values = output["name"], output["sample_ids"], output["values"]

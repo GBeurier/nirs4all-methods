@@ -63,6 +63,7 @@ ROLES = {
     "tree_shap": {"fit": ("train_X", "train_Y"), "evaluate": ("X", None)},
     "fanova": {"fit": ("X", "Y"), "evaluate": ("validation_X", "validation_Y")},
     "mixed": {"fit": ("X", "Y")},
+    supplements.COX: {"fit": ("X", "Y"), "evaluate": ("evaluate_X", None)},
 }
 
 
@@ -98,6 +99,11 @@ def archived_inputs(label: str, entry: str, inputs: dict) -> dict:
                 ],
                 "x": tensor(inputs[x_name], input_data=True),
                 **({"y": tensor(inputs[y_name], input_data=True)} if y_name else {}),
+                **(
+                    {"target_columns": ["survival_time", "event_observed"]}
+                    if entry == supplements.COX and role == "fit"
+                    else {}
+                ),
             }
             for role, (x_name, y_name) in roles.items()
         },
@@ -363,12 +369,19 @@ class DiagnosticController(OperatorController):
                     f"Unsupported diagnostic implementation {implementation}"
                 )
         else:
-            group = (
-                supplements
-                if (entry, label) in supplements.profiles()
-                else sdk_diagnostic_profiles
-            )
-            profile = group.profiles()[entry, label]
+            if entry == supplements.COX:
+                group = supplements
+                profile, _ = supplements.cox_profiles()[entry, label]
+                extra["field_sample_ids"] = {
+                    "linear_risk": contract["evaluate"]["sample_ids"]
+                }
+            else:
+                group = (
+                    supplements
+                    if (entry, label) in supplements.profiles()
+                    else sdk_diagnostic_profiles
+                )
+                profile = group.profiles()[entry, label]
             if params != profile.parameters or implementation not in {
                 BINDING,
                 profile.implementation,
@@ -419,11 +432,12 @@ def sdk_run(inputs: dict, recipe: dict) -> tuple[dict, dict, float]:
             header_unit="index",
         )
         # A target is required by the SDK even for operations without a target input.
-        y = (
-            decode_tensor(block["y"])
-            if "y" in block
-            else np.arange(len(raw), dtype=float)
-        )
+        if "y" in block:
+            y = decode_tensor(block["y"])
+        elif entry == supplements.COX:
+            y = np.full((len(raw), 2), np.nan)
+        else:
+            y = np.arange(len(raw), dtype=float)
         dataset.add_targets(y)
         # SpectroDataset stores ordinary feature values in binary32. Preserve
         # qualification precision in sample-aligned SDK metadata.
@@ -500,6 +514,19 @@ def runtime() -> dict:
 
 
 def suite_cases(suite: str, selected: set[str]):
+    if suite == "survival":
+        for (entry, label), (item, _) in supplements.cox_profiles().items():
+            if not selected or entry in selected:
+                yield (
+                    label,
+                    entry,
+                    entry,
+                    item.inputs,
+                    item.parameters,
+                    item.implementation,
+                    item.reference_versions,
+                )
+        return
     if suite == "supplemental":
         for (entry, label), item in supplements.profiles().items():
             if not selected or entry in selected:
@@ -563,6 +590,11 @@ def collect_all(
                         "route": engine,
                         "elapsed_ms": elapsed,
                         "reference_versions": reference_versions,
+                        **(
+                            {"reference_language": "R"}
+                            if entry == supplements.COX
+                            else {}
+                        ),
                         "timing_scope": "One nirs4all.run call through the registered diagnostic controller",
                     },
                 }
@@ -644,11 +676,15 @@ def main() -> int:
     parser.add_argument("--node", default="node")
     parser.add_argument("--entry", action="append", default=[])
     parser.add_argument(
-        "--suite", choices=["initial", "extended", "supplemental"], default="initial"
+        "--suite",
+        choices=["initial", "extended", "supplemental", "survival"],
+        default="initial",
     )
     args = parser.parse_args()
     if args.suite == "initial":
         available = set(REF_GENERATORS)
+    elif args.suite == "survival":
+        available = {supplements.COX}
     else:
         profiles = (
             supplements.profiles()

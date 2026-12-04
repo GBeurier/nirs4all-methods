@@ -517,6 +517,7 @@ def classification_pair(directory, method, case, sdk, node):
 
 
 DIAGNOSTIC_METHOD_NAMES = {
+    "models.heads.pls_cox": "PLS-Cox",
     "diagnostics.explain.model_agnostic": "Model-agnostic explanations",
     "diagnostics.hdbscan": "HDBSCAN",
     "model_selection.normalize_loss": "Loss normalization",
@@ -554,26 +555,42 @@ def diagnostic_pair(directory, method, case, sdk, node):
             "version": runtime["methods_version"] if role == "binding" else ", ".join(
                 f"{package} {version}" for package, version in runtime["reference_versions"].items()
             ),
-            "language": "Python", "status": "measured",
+            "language": runtime.get("reference_language", "Python") if role == "reference" else "Python",
+            "status": "measured",
             "note": f"nirs4all {runtime['sdk_version']} · registered diagnostic controller",
         }
     binding, reference = records["binding"], records["reference"]
     if binding["datasetSha256"] != reference["datasetSha256"]:
         raise ValueError(f"{method}/{identifier}: diagnostic test inputs differ")
     [left], [right] = (record["result"]["outputs"] for record in (binding, reference))
+    if method == "models.heads.pls_cox":
+        dataset = binding["dataset"]
+        ids = dataset["evaluate"]["sample_ids"]
+        if (
+            dataset["fit"]["target_columns"] != ["survival_time", "event_observed"]
+            or "y" in dataset["evaluate"]
+            or left.get("field_sample_ids") != {"linear_risk": ids}
+            or right.get("field_sample_ids") != {"linear_risk": ids}
+        ):
+            raise ValueError(f"{method}/{identifier}: invalid survival or risk axes")
     outcome = compare_diagnostic_outputs(left, right)
     if outcome != case["comparisons"]:
         raise ValueError(f"{method}/{identifier}: diagnostic checks differ from archive outputs")
     difference = sum(row["status"] != "pass" for row in outcome)
     check = "fail" if difference else "pass"
-    metric = "Diagnostic fields outside their tolerance"
+    metric = "Fields outside their tolerance" if method == "models.heads.pls_cox" else "Diagnostic fields outside their tolerance"
     operands["native"].update(referenceCheck=check,
                               referenceDelta={"metric": metric, "value": difference, "tolerance": 0})
     scenario = {
         "id": identifier, "label": identifier, "comparisonProtocol": DIAGNOSTIC_PROFILE,
         "status": check, **operands, "libraries": [], "variants": [],
-        "basisNote": "Both alternatives ran through a registered Python SDK controller. "
-                     "Each field uses its declared comparison and tolerance.",
+        "basisNote": (
+            "Both alternatives fit observed survival time and event indicators on the calibration rows. "
+            "The comparison uses only paired linear risk scores on the same held-out rows."
+            if method == "models.heads.pls_cox"
+            else "Both alternatives ran through a registered Python SDK controller. "
+                 "Each field uses its declared comparison and tolerance."
+        ),
     }
     item = {
         "id": identifier, "label": identifier, "kind": "diagnostics", "language": "Python",
