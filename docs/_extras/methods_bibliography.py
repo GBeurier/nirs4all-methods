@@ -1355,9 +1355,11 @@ BIBLIOGRAPHY: dict[str, dict] = {
         ),
         "implementation": (
             "`n4m_estimators_missing_aware_nipals_fit` and the generic regressor role use the "
-            "same kernel. The matched held-out reference uses scikit-learn `SimpleImputer` "
-            "and R `pls::plsr`. A separate external comparison measures the effect of replacing "
-            "calibration predictor means with rank-two `softImpute` matrix completion."
+            "same kernel. The generic role defaults to two components. The held-out reference "
+            "uses scikit-learn `SimpleImputer` and R `pls::plsr`. The "
+            "[imputation comparison](../parity/missing_aware_nipals_imputation.md) gives the "
+            "protocol and the measured effect of replacing calibration means with rank-two "
+            "`softImpute` matrix completion."
         ),
     },
 

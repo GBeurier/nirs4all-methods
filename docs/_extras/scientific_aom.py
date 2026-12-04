@@ -92,7 +92,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "training path and a compact deployment representation.",
         "The inner and outer fold identities are part of the estimator contract. Meta-model "
         "selection is not an unbiased test estimate, correlated bases can destabilize weights, "
-        "and nonlinear or sample-adaptive bases cannot be exported as one affine predictor.",
+        "and nonlinear or sample-adaptive bases cannot be exported as one affine predictor. "
+        "See the [portable fixed-view recipe](../parity/portable_stack_recipes.md#fixed-view-ridge-recipe) "
+        "for the qualified singleton-grid profile and the scope of its evidence.",
         "`n4m.ensemble.LinearRidgeStackRegressor` orchestrates native Ridge sweeps and "
         "`n4m_ensemble_linear_stack_compress`; it has no standalone fit C ABI symbol.",
         _REPO
@@ -304,7 +306,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "combination using out-of-fold predictions, so the stack learns weights without reusing a candidate's own fit rows.",
         "Combining a fixed, auditable set of linear/moment-compatible spectral predictors when complementary errors are expected.",
         "The stack requires a valid OOF plan and can overfit when many highly correlated candidates are included. It is a "
-        "product composition rather than a claim of a new statistical estimator; assess it in an outer validation loop.",
+        "product composition rather than a claim of a new statistical estimator; assess it in an outer validation loop. "
+        "See the [portable fixed Ridge and PLS recipe](../parity/portable_stack_recipes.md#fixed-ridge-and-pls-recipe) "
+        "for the qualified fixed profile and its host routes.",
         "`n4m.ensemble.moment_stack` and `MomentStack`; no standalone C ABI symbol.",
         _REPO + "bindings/python/src/n4m/ensemble.py; " + _REPO + "bindings/python/src/n4m/_impl/moment_facade.py",
     ),

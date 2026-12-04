@@ -8,11 +8,11 @@ This generated index covers the scientific records rendered in the method pages.
 
 ## Source inputs
 
-- `docs/_extras/methods_bibliography.py` — SHA-256 `1f7f9e4661a60f6847c140fac09fe732ce60ba5cf33d09e66b2f5dd599e21786`
-- `docs/_extras/scientific_aom.py` — SHA-256 `43aa30df6c782d2b4a407c09e734e8d1d5a53dbfc21fddae55b916dc16800f93`
+- `docs/_extras/methods_bibliography.py` — SHA-256 `3c21c5f1a08b6d66c3eb3f0dd944fc7d90bdb6401a46d678cc360d5fae10fbc8`
+- `docs/_extras/scientific_aom.py` — SHA-256 `e502fded5632431cc2ade9245bf3c6059e72b597c532e5e2dbbbd9d5d0a11ba8`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `feb29582f452a0b4d985c0f7441012a2f0d1a39116a08286abaee47a2c46ef20`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `e12a616e3637d1b6a7b09de7ad23b2b628b22ad201e79ed747dff491e14f0383`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `9c52aa5649642f48f2751c3da32881800c10c4077906b0c2bbb7ed8f3f7de53a`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `ec19c45069a203f8d86f3ba89b26ef4a113ae91d9e57ea6ea9452ed3afc87f69`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `2621f829dc94f1341eb418a16a5b809e593e177275c26de56c6c09f8104013c3`
 
 ## References by documentation page
 
@@ -734,7 +734,7 @@ Implementation-specific inverse-regression construction; no canonical paper is c
 
 Walczak, B. & Massart, D. L. (2001). *Dealing with missing data: Part I and Part II*. Chemometrics and Intelligent Laboratory Systems 58(1), 15--27 and 29--42. DOIs [10.1016/S0169-7439(01)00131-9](https://doi.org/10.1016/S0169-7439(01)00131-9) and [10.1016/S0169-7439(01)00132-0](https://doi.org/10.1016/S0169-7439(01)00132-0).
 
-**Provenance:** Current implementation: [cpp/src/core/model.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp).
+**Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
 ### [`model_selection_fanova`](model_selection_fanova.md) — Forest functional ANOVA under a declared uniform product measure
 

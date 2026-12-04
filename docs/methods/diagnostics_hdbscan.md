@@ -10,9 +10,13 @@ _Namespace_: **`n4m.cluster`** · _Fully-qualified_: `n4m.cluster.hdbscan` · _C
 
 **Signature:** [`hdbscan(x: ArrayLike, min_cluster_size: int, min_samples: int, *, selection: str = 'eom', allow_single_cluster: bool = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L752)
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R (source-verified):** [`hdbscan(x, min_cluster_size, min_samples, selection = c("eom", "leaf"), allow_single_cluster = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`hdbscan(values, min_cluster_size, min_samples, selection, allow_single_cluster)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/hdbscan.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

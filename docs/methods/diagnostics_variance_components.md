@@ -10,9 +10,13 @@ _Namespace_: **`n4m.stats.variance_components`** · _Fully-qualified_: `n4m.stat
 
 **Signature:** [`variance_components(x: ArrayLike, groups: ArrayLike, *, valid_mask: ArrayLike | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/diagnostics.py#L659)
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R (source-verified):** [`variance_components(x, groups, clusters = NULL, valid_mask = NULL, confidence = 0.95, bootstrap_draws = 0L, seed = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`variance_components(x, groups, clusters, valid_mask, confidence, bootstrap_draws, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/variance_components.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

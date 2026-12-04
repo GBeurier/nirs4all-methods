@@ -294,7 +294,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Removal of smooth fluorescence or background drift when peaks are expected to "
         "lie mainly above the baseline.",
         "The result depends strongly on $\\lambda$ and iteration stopping. Broad, dense, or "
-        "negative bands can be mistaken for baseline; it is not a physical scatter model.",
+        "negative bands can be mistaken for baseline; it is not a physical scatter model. "
+        "The [numerical stopping study](../parity/airpls_stopping.md) reports a paired "
+        "SDK divergence caused by residuals at the stopping boundary and reproduces it "
+        "with an independent high-precision control.",
         "`n4m.transform.baseline.AirPLS` wraps the ABI-2 `n4m_transform_airpls_*` "
         "lifecycle; the numerical loop is in `cpp/src/core/preprocessing/baselines/airpls.c`.",
         "https://doi.org/10.1039/B922045C; "
@@ -718,7 +721,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Fast correction of piecewise-constant local channel shifts when peak order is stable.",
         "This is a fixed-interval, bounded-shift implementation rather than every option in "
         "the original icoshift software. Independent intervals may create seams and weak "
-        "intervals yield unstable correlations.",
+        "intervals yield unstable correlations. "
+        "When several lags maximize the score, n4m takes the smallest signed shift. The paired "
+        "SDK protocol matches that rule in SciPy. On a two-band final interval, four shifts can "
+        "tie. A companion protocol applies the opposite rule to show the effect on edge values.",
         "`n4m.transform.alignment.IcoshiftAlignment` uses "
         "`n4m_transform_icoshift_align_*`; interval search is implemented in "
         "`cpp/src/c_api/c_api_advanced.cpp`.",
@@ -1332,12 +1338,15 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "No canonical paper: this is the affine min–max transform "
         "$(x_j-\\min x_j)/(\\max x_j-\\min x_j)$.",
         "For each column, the operation computes its minimum and maximum over the supplied "
-        "rows and maps the extrema to zero and one, respectively.",
+        "rows and maps the extrema to zero and one, respectively. A zero range uses a unit "
+        "denominator. All representable nonzero ranges are used without a lower cutoff.",
         "Putting wavelength variables on a common bounded numeric scale before distance- or "
         "regularization-sensitive procedures.",
-        "Extrema are outlier-sensitive and, in this stateless operation, are recomputed on each "
-        "input matrix rather than retained from training. Constant columns require guarded "
-        "handling and absolute spectral scale is lost.",
+        "Extrema are sensitive to outliers. The stateless C ABI and Python callable recompute "
+        "them for every input and map constant columns to zero. The generic estimator and "
+        "Python `n4m.roles.SimpleScale` retain the calibration extrema. On a constant "
+        "calibration column they subtract the calibration minimum from held-out values. "
+        "Held-out values can fall outside [0, 1].",
         "`n4m.transform.scaling.SimpleScale` uses `n4m_transform_simple_scale_*`; column extrema "
         "and affine scaling are in `preprocessing/scaling/simple_scale.c`.",
         _REPO + "cpp/src/core/preprocessing/scaling/simple_scale.c",

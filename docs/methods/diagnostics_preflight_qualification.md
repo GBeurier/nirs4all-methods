@@ -10,7 +10,9 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 **Signature:** [`pca(x: ArrayLike, n_components: int)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/metrics/preflight.py#L110)
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R (source-verified):** [`preflight_pca(x, components)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preflight.R).
+
+The source signature has additional required inputs, so no example call is fabricated.
 
 **MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
 

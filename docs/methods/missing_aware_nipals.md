@@ -1,16 +1,18 @@
 # `missing_aware_nipals` — Missing-aware NIPALS
 
-_Group_: **Missing data**
+_Group_: **Missing data** · _Registry tolerance_: `1e-08`
 
 ## Description
 
-Latent regression with column-mean imputation learned on the calibration partition and a centered, unscaled SIMPLS fit.
+Missing-aware NIPALS PLS (§13)
+
+> **Registry note** — Centered, unscaled R `pls::plsr` on complete inputs. The held-out model-observation profile exercises missing data and compares two imputation policies.
 
 ### Parameters
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `2` | Number of latent components requested |
+| `n_components` | `int` | `4` | registry benchmark cell value |
 
 ## Explanations
 
@@ -20,7 +22,7 @@ Walczak, B. & Massart, D. L. (2001). *Dealing with missing data: Part I and Part
 
 ### Mathematical principle
 
-The implementation estimates each predictor and response mean using finite calibration values, with zero used for a column with no finite observations. A missing entry contributes zero after centering. The centered matrices enter SIMPLS. At prediction, missing predictors use the stored calibration means.
+The finite calibration values define a mean for each predictor and response. An empty column uses zero. Missing entries contribute zero to the centered matrices used by SIMPLS. At prediction, missing predictors use the stored calibration means.
 
 ### Appropriate uses
 
@@ -28,15 +30,15 @@ Latent regression when predictor matrices contain scattered missing entries and 
 
 ### Limits and validation
 
-Column means capture the location of each predictor. Matrix completion uses the joint low-rank structure of the calibration predictors, so the two policies can give different predictions on the same held-out spectra.
+Column-mean imputation captures predictor location. Matrix completion uses low-rank joint structure, and the two policies can give different held-out predictions.
 
 ### Implementation
 
-`n4m_estimators_missing_aware_nipals_fit` and the generic regressor role `models.specialized.missing_aware_nipals` use the same calibration and prediction implementation.
+`n4m_estimators_missing_aware_nipals_fit` and the generic regressor role use the same kernel. The generic role defaults to two components. The held-out reference uses scikit-learn `SimpleImputer` and R `pls::plsr`. The [imputation comparison](../parity/missing_aware_nipals_imputation.md) gives the protocol and the measured effect of replacing calibration means with rank-two `softImpute` matrix completion.
 
 ### Sources and provenance
 
-Current implementation in [extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
 
 ### API and bindings
@@ -53,18 +55,14 @@ The source signature has additional required inputs, so no example call is fabri
 
 The source signature has additional required inputs, so no example call is fabricated.
 
-### Native comparison protocol
+**Registry parity references** 📐
 
-The independent reference runs scikit-learn 1.4.2 `SimpleImputer(strategy="mean")` followed by R `pls::plsr` 2.8-5 (centered, unscaled SIMPLS). The imputer learns predictor means on calibration samples and applies them to held-out predictors. The measured native comparison passes on both scenarios, with maximum relative RMSE of `1.70e-14` and tolerance `1e-8`.
+:::{card}
+:class-card: external-refs
 
-**External warning.** The third-party chain uses R `softImpute` 1.4-3 rank-two matrix completion (`lambda=0`) for the calibration predictors and the same R SIMPLS fit. Both chains use the same response imputation and held-out inputs. The following differences illustrate the sensitivity to the calibration imputation policy. They are informational and carry no pass/fail threshold.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — Centered, unscaled SIMPLS on complete inputs. The separate held-out profile qualifies mean imputation and records the external softImpute discrepancy.
 
-| Seed | Calibration samples × features | Held-out samples | Components | Relative RMSE between external chains |
-| --- | ---: | ---: | ---: | ---: |
-| `5513` | 73 × 9 | 16 | 1 | 0.107244 |
-| `6041` | 58 × 15 | 16 | 3 | 0.094974 |
-
-The [live comparison driver](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/qualify_model_observations.py) gives the input generation, missing-value sampling, parameters and library versions. The comparison table below links the measured runs in qualified documentation builds.
+:::
 
 ### Benchmarks
 

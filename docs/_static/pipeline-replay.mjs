@@ -39,7 +39,7 @@ function firstArchivedResponse(evidence) {
   return { ...evidence, result: { outputs: [{ ...output, values: firstResponse(output.values) }] } };
 }
 
-function diagnostics(label, partition, predictions, references, comparisons) {
+function diagnostics(label, executionLabel, partition, predictions, references, comparisons) {
   const actual = observedValues(partition);
   const observations = partition.sample_ids.map((id, index) => ({
     id, observed: actual?.[index], prediction: predictions[index], reference: references?.[index],
@@ -50,7 +50,7 @@ function diagnostics(label, partition, predictions, references, comparisons) {
   const rmse = values => values && actual && Math.sqrt(actual.reduce((sum, y, i) => sum + (y - values[i]) ** 2 / actual.length, 0));
   const score = rmse(predictions);
   const referenceScore = rmse(references);
-  return { label, observations, rmse: score, referenceRmse: referenceScore, comparisons,
+  return { label, executionLabel, observations, rmse: score, referenceRmse: referenceScore, comparisons,
     rmseDifference: score === undefined || referenceScore === undefined ? undefined : score - referenceScore };
 }
 
@@ -108,7 +108,8 @@ async function start(entry) {
       }];
       const width = Array.isArray(stored.y?.[0]) ? stored.y[0].length : 1;
       const label = width > 1 ? `Archived predictions · response 1 of ${width}` : "Archived predictions";
-      result = diagnostics(label, partition, values, referenceValues, comparisons);
+      result = diagnostics(label, wasm ? "WASM" : `${saved.recipe.language} SDK`,
+        partition, values, referenceValues, comparisons);
       status = wasm ? "Ready to replay the saved pipeline."
         : `Archived ${saved.recipe.language} SDK predictions verified. Use the ${saved.recipe.language} SDK command to replay these recipes.`;
     } catch (error) {
@@ -163,7 +164,7 @@ async function start(entry) {
         const check = evidence.compare(partition.sample_ids, predictions, record, scenario.tolerance);
         return { label: `Max |Δ| vs ${label}`, difference: check.maxAbsoluteDifference, passed: check.passed };
       });
-      result = diagnostics(local ? "Local dataset predictions" : "Replayed predictions", partition, predictions,
+      result = diagnostics(local ? "Local dataset predictions" : "Replayed predictions", "WASM", partition, predictions,
         local ? undefined : referenceValues, comparisons);
       status = `${partition.sample_ids.length} held-out predictions · n4m ${methods.version()}${local ? "" : ` · tolerance ${scenario.tolerance}`}.`;
     } catch (error) {

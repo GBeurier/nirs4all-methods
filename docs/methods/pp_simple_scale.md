@@ -12,7 +12,7 @@ _No constructor parameters._
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_simple_scale_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L26) · [`n4m_transform_simple_scale_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L28) · [`n4m_transform_simple_scale_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L30). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_transform_simple_scale_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L28) · [`n4m_transform_simple_scale_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L30) · [`n4m_transform_simple_scale_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L32). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -34,13 +34,7 @@ No canonical paper: this is the affine min–max transform $(x_j-\min x_j)/(\max
 
 ### Mathematical principle
 
-Each nonconstant column uses its observed minimum and maximum to map the
-extrema to zero and one. A zero range uses a unit denominator. The stateless
-operation maps a constant column to zero. The fitted estimator retains
-calibration extrema, so a held-out value in a constant calibration column is
-transformed by subtracting the calibration minimum. For any representable
-nonzero range, the fitted and stateless routes use that range as the
-denominator without a lower cutoff.
+For each column, the operation computes its minimum and maximum over the supplied rows and maps the extrema to zero and one, respectively. A zero range uses a unit denominator. All representable nonzero ranges are used without a lower cutoff.
 
 ### Appropriate uses
 
@@ -48,10 +42,7 @@ Putting wavelength variables on a common bounded numeric scale before distance- 
 
 ### Limits and validation
 
-Extrema are sensitive to outliers. The stateless C ABI and the
-`n4m.transform.scaling.SimpleScale` callable recompute them on each input
-matrix. The generic estimator and Python `n4m.roles.SimpleScale` fit and retain
-the calibration extrema. Held-out values can fall outside [0, 1].
+Extrema are sensitive to outliers. The stateless C ABI and Python callable recompute them for every input and map constant columns to zero. The generic estimator and Python `n4m.roles.SimpleScale` retain the calibration extrema. On a constant calibration column they subtract the calibration minimum from held-out values. Held-out values can fall outside [0, 1].
 
 ### Implementation
 

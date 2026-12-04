@@ -10,9 +10,13 @@ _Namespace_: **`n4m.explain`** · _Fully-qualified_: `n4m.explain.tree_shap` · 
 
 **Signature:** [`tree_shap(X: ArrayLike, ensemble: TreeEnsemble, *, feature_group: ArrayLike | None = None, n_groups: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/explain.py#L568)
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R (source-verified):** [`tree_shap(x, ensemble, feature_group = NULL, n_groups = if (is.null(feature_group)) ncol(x) else max(feature_group) + 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/tree_shap.R).
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`tree_shap(x, ensemble, feature_group, n_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/tree_shap.m).
+
+The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

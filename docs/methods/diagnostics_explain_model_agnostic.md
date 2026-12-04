@@ -10,7 +10,9 @@ _Namespace_: **`n4m.explain`** · _Fully-qualified_: `n4m.explain.model_agnostic
 
 **Signature:** [`explain(predict_batch: Callable[[np.ndarray], ArrayLike], X: ArrayLike, *, background: ArrayLike | None = None, feature_group: ArrayLike | None = None, n_groups: int | None = None, method: str = 'permutation_shap', baseline: str = 'background', n_outputs: int | None = None, n_permutations: int = 10, n_coalitions: int = 0, lime_kernel_width: float = 0.0, lime_ridge: float = 1.0, max_batch_rows: int = 4096, seed: int = 0, progress: Callable[[int, int], None] | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/explain.py#L271)
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R (source-verified):** [`model_agnostic_shap(x, background, predict_batch, method = c("permutation_shap", "exact_shap", "kernel_shap"), baseline = c("background", "mean", "interpolate"), feature_group = NULL, n_outputs = 1L, n_permutations = 10L, n_coalitions = 0L, max_batch_rows = 4096L, seed = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/model_agnostic_shap.R).
+
+The source signature has additional required inputs, so no example call is fabricated.
 
 **MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
 
@@ -62,7 +64,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h
 
 ## Catalog note
 
-Ask/tell session (never calls a model): exact group SHAP (G <= 16), antithetic permutation SHAP, Kernel SHAP with exact efficiency, LIME over group masks, occlusion and (ABI 2.24) local central-difference gradients against the background mean, with background, mean or spectral interpolate baselines. Groups are coalition players. Grouping, summary and standard-error helpers, coalition-row previews, and (ABI 2.24) importance-profile aggregation and comparison (Spearman, top-K Jaccard).
+R, Octave and Rust expose exact, permutation and Kernel SHAP via a host batch prediction function. Ask/tell session (never calls a model): exact group SHAP (G <= 16), antithetic permutation SHAP, Kernel SHAP with exact efficiency, LIME over group masks, occlusion and (ABI 2.24) local central-difference gradients against the background mean, with background, mean or spectral interpolate baselines. Groups are coalition players. Grouping, summary and standard-error helpers, coalition-row previews, and (ABI 2.24) importance-profile aggregation and comparison (Spearman, top-K Jaccard).
 
 
 _See also_: [methods index](index.md).
