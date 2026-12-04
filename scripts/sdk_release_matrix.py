@@ -434,8 +434,8 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
             ):
                 cell["status"] = "archive_binding_identity_mismatch"
                 archives.errors.append(f"{link['path']}: archived language or role disagrees with binding {route}")
-            # As in the comparison table, the first row of a binding route is its check.
-            if bindings[route]["matched_binding_check"] is None:
+            previous = bindings[route]["matched_binding_check"]
+            if previous is None or (previous["status"] != "covered" and cell["status"] == "covered"):
                 bindings[route]["matched_binding_check"] = cell
         elif row.get("implementationType") == "build" and archive and archive["build"]["computed"]:
             compute.setdefault(archive["build"]["computed"], cell)

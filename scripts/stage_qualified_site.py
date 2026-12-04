@@ -69,8 +69,10 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
                 raise ValueError(f"{where}: an SDK result exceeds tolerance without a reviewed limit")
             if status == "informational" and not scenario.get("basisNote"):
                 raise ValueError(f"{where}: missing explanation for a limited SDK comparison")
-            if any(row.get("nativeCheck") != "pass" for row in scenario.get("variants", ())):
-                raise ValueError(f"{where}: an SDK variant is outside tolerance or unchecked")
+            if any(row.get("nativeCheck") != "pass" and not (
+                    row.get("implementationType") == "binding" and not control and scenario.get("reference")
+                    and row.get("referenceCheck") == "pass") for row in scenario.get("variants", ())):
+                raise ValueError(f"{where}: an SDK binding or variant is outside tolerance or unchecked")
             counts[status] += 1
             paths = [case["native"], case["reference"]]
             paths.extend(item["path"] for group in ("variantArchives", "libraryArchives") for item in case.get(group, ()))

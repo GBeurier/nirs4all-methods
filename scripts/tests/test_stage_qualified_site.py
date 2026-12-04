@@ -67,3 +67,22 @@ def test_release_site_refuses_unreviewed_sdk_failures(tmp_path, replay_assets):
         item["reviewedLimit"] = "One held-out spectrum crosses the reference stopping boundary."
     index.write_text(json.dumps({"method": entry}))
     assert sdk_site_receipt(tmp_path, "a" * 40, {"method"})["scenario_counts"]["fail"] == 1
+
+
+def test_release_site_accepts_a_binding_compared_to_the_independent_reference(tmp_path, replay_assets):
+    for path in ("native.n4a", "reference.n4a", "binding.n4a"):
+        (tmp_path / path).touch()
+    binding = {"implementationType": "binding", "referenceCheck": "pass"}
+    scenario = {"id": "test", "status": "pass", "native": {"referenceCheck": "pass"},
+                "reference": {"name": "independent"}, "variants": [binding]}
+    case = {"id": "test", "native": "native.n4a", "reference": "reference.n4a",
+            "variantArchives": [{"path": "binding.n4a"}], "comparison": {"status": "pass"}}
+    index = tmp_path / "index.json"
+    entries = {"method": {"cases": [case], "scenarios": [scenario]}}
+    index.write_text(json.dumps(entries))
+    assert sdk_site_receipt(tmp_path, "a" * 40, {"method"})["scenario_counts"]["pass"] == 1
+
+    case["standaloneControl"] = scenario["reference"]["standaloneControl"] = True
+    index.write_text(json.dumps(entries))
+    with pytest.raises(ValueError, match="outside tolerance or unchecked"):
+        sdk_site_receipt(tmp_path, "a" * 40, {"method"})
