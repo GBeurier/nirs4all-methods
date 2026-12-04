@@ -9,7 +9,7 @@ harness=benchmarks/cross_binding/rust_pls_qualification
 cargo build --locked --manifest-path "$harness/Cargo.toml"
 examiner="$harness/target/debug/n4m-rust-pls-qualification"
 "$examiner" "$source_archive" "$methods_library" "$methods_revision" > "$raw_rust_output"
-PYTHONPATH="$PWD" python "$harness/collect_rust.py" \
+python -m benchmarks.cross_binding.rust_pls_qualification.collect_rust \
     --source "$source_archive" --rust-output "$raw_rust_output" \
     --rust-executable "$examiner" --native-library "$methods_library" \
     --core-sdk "$core_js" --node "$node" --output "$new_output_directory"

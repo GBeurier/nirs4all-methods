@@ -13,7 +13,6 @@ from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, encode_a
 from benchmarks.cross_binding.run_sdk_prediction_variants import compare
 
 METHOD = "models.pls.pls_regression"
-SCENARIO = "pls-normal-tall-v1-matched-routes-rust-core"
 
 
 def sha(data):
@@ -87,11 +86,12 @@ def main():
         "dataset_sha256": source["datasetSha256"],
         "scope": identity["compare_scope"],
     }
+    scenario = f"{source['run']['scenario']}-rust-core"
     collect(
         {
             "method_id": METHOD,
             "cases": [
-                {"id": SCENARIO, "inputs": data, "runs": [rust], "comparisons": [check]}
+                {"id": scenario, "inputs": data, "runs": [rust], "comparisons": [check]}
             ],
         },
         "learner",
@@ -100,7 +100,7 @@ def main():
         args.node,
     )
     reopened = read_archive(
-        args.output / SCENARIO / f"{rust['id']}.n4a", args.core_sdk, args.node
+        args.output / scenario / f"{rust['id']}.n4a", args.core_sdk, args.node
     )
     if reopened["datasetSha256"] != source["datasetSha256"] or (
         reopened["result"]["outputs"] != rust["outputs"]

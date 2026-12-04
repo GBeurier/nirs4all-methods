@@ -15,7 +15,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archive,
     write_json,
 )
-from benchmarks.cross_binding.qualification_scenarios import ANCHOR_SCENARIOS
+from benchmarks.cross_binding.qualification_scenarios import ANCHOR_SCENARIOS, SCENARIOS
 from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, native_run
 from benchmarks.cross_binding.run_prediction_qualification import (
     materialize_prediction_dataset,
@@ -23,6 +23,7 @@ from benchmarks.cross_binding.run_prediction_qualification import (
     prediction_fit_fingerprints,
 )
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
+    BUILDS,
     compare,
     get_case,
     run_build,
@@ -30,7 +31,12 @@ from benchmarks.cross_binding.run_sdk_prediction_variants import (
 )
 
 METHOD = "models.pls.pls_regression"
-SCENARIO = ANCHOR_SCENARIOS[0]
+PLS_SCENARIOS = {
+    scenario.id: scenario
+    for scenario in SCENARIOS
+    if scenario.method == "pls" and not scenario.refusal
+}
+CPU_BUILDS = {"dev-release", "blas-on", "omp-on", "blas-omp"}
 
 
 def run_wasm(args, dataset_path, learner, effective_arrays):
@@ -66,7 +72,7 @@ def run_wasm(args, dataset_path, learner, effective_arrays):
             "--method",
             METHOD,
             "--scenario",
-            f"{SCENARIO.id}-matched-routes",
+            f"{args.scenario}-matched-routes",
         ],
         check=False,
         capture_output=True,
@@ -93,16 +99,17 @@ def run_wasm(args, dataset_path, learner, effective_arrays):
 
 
 def compare_routes(args: argparse.Namespace) -> bool:
+    scenario = PLS_SCENARIOS[args.scenario]
     index = json.loads((args.preview / "index.json").read_bytes())
     _, _, source, reference_source, reference_tolerance = get_case(
-        index, f"{METHOD}:{SCENARIO.id}", args.preview, args.core_sdk, args.node
+        index, f"{METHOD}:{scenario.id}", args.preview, args.core_sdk, args.node
     )
     inputs, recipe = source["dataset"], source["recipe"]
     learner = {
         "id": "learner",
         "operator": "n4m.roles.PLSRegression",
         "params": {
-            "n_components": SCENARIO.components,
+            "n_components": scenario.components,
             "solver": "simpls",
             "center_x": True,
             "scale_x": False,
@@ -120,7 +127,7 @@ def compare_routes(args: argparse.Namespace) -> bool:
     fingerprint = hashlib.sha256(dataset_path.read_bytes()).hexdigest()
     if fingerprint != source["datasetSha256"]:
         raise ValueError("Reopened dataset bytes do not match the Core fingerprint")
-    data, _ = materialize_prediction_dataset(SCENARIO.id, inputs, recipe)
+    data, _ = materialize_prediction_dataset(scenario.id, inputs, recipe)
     native_inputs = prediction_fit_arrays(data)
     effective = prediction_fit_fingerprints(native_inputs)
     evaluation = inputs["evaluate"]
@@ -128,7 +135,7 @@ def compare_routes(args: argparse.Namespace) -> bool:
     write_json(
         job,
         {
-            "case": SCENARIO.id,
+            "case": scenario.id,
             "inputs": inputs,
             "recipe": recipe,
             "record_refit_inputs": True,
@@ -140,9 +147,9 @@ def compare_routes(args: argparse.Namespace) -> bool:
     for build, executable, library in args.build:
         library_path = Path(library).resolve(strict=True)
         measured = run_build(job, build, library_path, args.auditor, "")
-        env = {**os.environ, "N4M_QUALIFICATION_THREADS": "1"}
+        env = {**os.environ, "N4M_QUALIFICATION_THREADS": str(BUILDS[build][1])}
         values, runtime = native_run(
-            Path(executable).resolve(strict=True), SCENARIO, native_inputs, 1, env=env
+            Path(executable).resolve(strict=True), scenario, native_inputs, 1, env=env
         )
         for provenance in (runtime, measured["runtime"]):
             if (
@@ -222,7 +229,7 @@ def compare_routes(args: argparse.Namespace) -> bool:
     write_json(
         reference_job,
         {
-            "case": SCENARIO.id,
+            "case": scenario.id,
             "inputs": inputs,
             "recipe": reference_recipe,
             "record_refit_inputs": True,
@@ -279,7 +286,7 @@ def compare_routes(args: argparse.Namespace) -> bool:
             "method_id": METHOD,
             "cases": [
                 {
-                    "id": f"{SCENARIO.id}-matched-routes",
+                    "id": f"{scenario.id}-matched-routes",
                     "inputs": inputs,
                     "runs": runs,
                     "comparisons": checks,
@@ -317,6 +324,9 @@ def main() -> int:
     parser.add_argument(
         "--methods-sdk", type=Path, help="Optional Methods WASM entrypoint"
     )
+    parser.add_argument(
+        "--scenario", choices=PLS_SCENARIOS, default=ANCHOR_SCENARIOS[0].id
+    )
     parser.add_argument("--node", default="node")
     parser.add_argument("--revision", required=True)
     parser.add_argument("--auditor", type=Path)
@@ -329,13 +339,8 @@ def main() -> int:
     )
     args = parser.parse_args()
     profiles = [profile for profile, _, _ in args.build]
-    if len(set(profiles)) != len(profiles) or set(profiles) - {
-        "dev-release",
-        "blas-on",
-    }:
-        parser.error(
-            "Provide each supported SIMPLS build at most once (dev-release, blas-on)"
-        )
+    if len(set(profiles)) != len(profiles) or set(profiles) - CPU_BUILDS:
+        parser.error("Provide each supported CPU build at most once")
     if "dev-release" not in profiles:
         parser.error(
             "The portable dev-release build is required as the pipeline baseline"

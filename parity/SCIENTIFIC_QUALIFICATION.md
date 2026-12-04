@@ -268,6 +268,11 @@ python -m benchmarks.cross_binding.run_matched_pls_routes \
   --build blas-on build/blas-on/bench/cpp/n4m_qualify_predict build/blas-on/cpp/src/libn4m.so
 ```
 
+Select another PLS test with `--scenario` and supply `--build` for `omp-on`
+or `blas-omp` when those profiles are available. Each build uses the thread
+setting of its qualification profile. The run records numerical conformance
+separately from observed accelerator dispatch.
+
 The runner verifies the exact estimator inputs at full calibration fit and
 held-out prediction. For this profile, numeric targets use the binary32
 storage precision of the Python SDK before binary64 fitting. The C++ operands
