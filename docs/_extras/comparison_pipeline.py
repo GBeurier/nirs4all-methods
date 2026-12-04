@@ -15,6 +15,7 @@ from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     apply_cpp_pipeline_runs,
 )
 from benchmarks.cross_binding.pipeline_reference_checks import add_reference_checks
+from benchmarks.cross_binding.qualify_mb_pls_r import EQUAL_BLOCK_EXTERNAL_NOTE, EQUAL_BLOCK_METHOD
 from benchmarks.cross_binding.retime_matched_predictions import (
     RECEIPT,
     verify_projected_timings,
@@ -38,6 +39,11 @@ def _annotate_pipeline_references(root, entries, revision=None):
                 runtime = json.loads(archive.read("run.json"))["runtime"]
                 recipe = json.loads(archive.read("recipe.json"))
             language = recipe["language"]
+            if (method == EQUAL_BLOCK_METHOD and language == "R"
+                    and recipe["pipeline"][-1].get("call") == "multiblock::mbpls"
+                    and recipe["pipeline"][-1].get("params", {}).get("blockScale") == "none"):
+                reference["externalWarning"] = True
+                reference["note"] = " · ".join(filter(None, (reference.get("note"), EQUAL_BLOCK_EXTERNAL_NOTE)))
             versions = runtime.get("reference_versions", {})
             if (recipe.get("profile") == "python-sdk-supervised-selection-v1"
                     and versions.get("R") and versions.get("pls")):

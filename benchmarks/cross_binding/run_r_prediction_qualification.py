@@ -21,7 +21,10 @@ else:
     from benchmarks.parity_timing._comparator import reference_parity
 
 TOLERANCE = 1e-8
-STANDARDIZED_MBPLS = "models.multiblock.mb_pls_standardized_simpls"
+MBPLS_PROFILES = {
+    "models.multiblock.mb_pls": ("mb_pls", False, "none"),
+    "models.multiblock.mb_pls_standardized_simpls": ("mb_pls_standardized_simpls", True, "sqrtnvar"),
+}
 PROFILES = {
     "models.pls.pls_regression": ("pls_simpls", "pls::plsr", "simpls"),
     "models.pls.pcr": ("pcr_svd", "pls::pcr", "svdpc"),
@@ -42,11 +45,11 @@ def prediction_preview(method, cases):
         sdk_runs = {row["role"]: row for row in case["runs"] if row["mode"] == "in-n4a"}
         methods, reference = sdk_runs["methods"], sdk_runs["reference"]
         (check,) = (row for row in case["comparisons"] if row["id"] == "in-n4a")
-        multiblock = method == STANDARDIZED_MBPLS
+        multiblock = method in MBPLS_PROFILES
         metric = "rmse_rel" if multiblock else "max_abs"
         difference = check["rmse_relative"] if multiblock else check["max_absolute_difference"]
         basis = (
-            "Both R SDK recipes fit the same calibration rows and unequal feature blocks. "
+            "Both R SDK recipes fit the same calibration rows and feature blocks. "
             "The multiblock reference applies its fitted calibration transform to the held-out rows."
             if multiblock else
             "Both R SDK recipes fit the same calibration rows after shared SNV and predict the same held-out rows."
@@ -125,47 +128,45 @@ def make_case(scenario, profile, seed):
     return label, inputs, plan
 
 
-def make_standardized_mbpls_case():
-    """Use the shared MB-PLS qualification bank for a scalar, unequal-block case."""
+def mbpls_cases(method):
+    """Use the scalar-response cases from the direct MB-PLS qualification bank."""
     from benchmarks.cross_binding.qualify_mb_pls_r import (
         block_widths,
         paired_data,
         scenarios,
     )
 
-    case, block_count = next(
-        (case, blocks) for case, blocks in scenarios()
-        if case.method == "mb_pls_standardized_simpls" and case.components == 3
-        and blocks > 1 and case.targets == 1
-    )
-    data = paired_data(case)
-    features = [f"band-{i:02d}" for i in range(case.features)]
+    key, scale, block_scale = MBPLS_PROFILES[method]
+    for case, block_count in scenarios():
+        if case.method != key or case.targets != 1:
+            continue
+        data = paired_data(case)
+        features = [f"band-{i:02d}" for i in range(case.features)]
 
-    def partition(suffix, role):
-        x, y = data[f"x_{suffix}"], data[f"y_{suffix}"]
-        return {
-            "sample_ids": [f"{case.id}:{role}:{i:03d}" for i in range(len(x))],
-            "feature_names": features, "x": x.tolist(), "y": y.ravel().tolist(),
-        }
+        def partition(suffix, role):
+            x, y = data[f"x_{suffix}"], data[f"y_{suffix}"]
+            return {
+                "sample_ids": [f"{case.id}:{role}:{i:03d}" for i in range(len(x))],
+                "feature_names": features, "x": x.tolist(), "y": y.ravel().tolist(),
+            }
 
-    inputs = {"fit": partition("train", "fit"), "evaluate": partition("eval", "evaluate")}
-    blocks = block_widths(case.features, block_count)
-    template = {"language": "R", "preprocessing": "legacy", "pipeline": [
-        {"id": "input", "kind": "input", "inputs": []},
-        {"id": "learner", "kind": "model", "inputs": ["input"]},
-    ]}
-    plan = pipeline_qualification.recipe_alternatives(template, "learner", [
-        {"id": "r-methods", "role": "methods", "implementation": {
-            "call": "n4m_mb_pls_standardized_simpls", "library": "n4m",
-            "library_version": "1.6.0",
-            "params": {"n_components": case.components, "blocks": blocks}}},
-        {"id": "r-reference", "role": "reference", "implementation": {
-            "call": "multiblock::mbpls", "library": "multiblock",
-            "library_version": "0.8.10",
-            "params": {"ncomp": case.components, "blocks": blocks, "scale": True,
-                       "blockScale": "sqrtnvar", "method": "simpls"}}},
-    ])
-    return case.seed, case.id, inputs, plan
+        inputs = {"fit": partition("train", "fit"), "evaluate": partition("eval", "evaluate")}
+        blocks = block_widths(case.features, block_count)
+        template = {"language": "R", "preprocessing": "legacy", "pipeline": [
+            {"id": "input", "kind": "input", "inputs": []},
+            {"id": "learner", "kind": "model", "inputs": ["input"]},
+        ]}
+        plan = pipeline_qualification.recipe_alternatives(template, "learner", [
+            {"id": "r-methods", "role": "methods", "implementation": {
+                "call": f"n4m_{key}", "library": "n4m", "library_version": "1.6.0",
+                "params": {"n_components": case.components, "blocks": blocks}}},
+            {"id": "r-reference", "role": "reference", "implementation": {
+                "call": "multiblock::mbpls", "library": "multiblock", "library_version": "0.8.10",
+                "params": {"ncomp": case.components, "blocks": blocks, "scale": scale,
+                           "blockScale": block_scale, "method": "simpls"}}},
+        ])
+        yield case.seed, case.id, inputs, plan
+
 
 
 def sha256(path):
@@ -231,7 +232,7 @@ def main():
         parser.add_argument(f"--{name}", required=True)
     for name in ("r-sdk-source", "native-library", "core-sdk", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--method", action="append", choices=[*PROFILES, STANDARDIZED_MBPLS],
+    parser.add_argument("--method", action="append", choices=[*PROFILES, *MBPLS_PROFILES],
                         help="Repeat to select methods. By default run the existing PLS and PCR campaign.")
     parser.add_argument("--r-sdk-version", default="0.7.5",
                         help="Expected version of the supplied R SDK source (default: 0.7.5).")
@@ -260,7 +261,7 @@ def main():
         cases = []
         destination = args.out / method
         designs = (
-            [make_standardized_mbpls_case()] if method == STANDARDIZED_MBPLS else
+            mbpls_cases(method) if method in MBPLS_PROFILES else
             [(seed, *make_case(scenario, PROFILES[method], seed))
              for seed, scenario in enumerate(SCENARIOS, start=20261203)]
         )
@@ -288,7 +289,7 @@ def main():
                 compare(f"{role}-sdk-vs-direct", ids, index["in-n4a", role], index["out-n4a", role])
                 for role in ("methods", "reference")
             ]
-            if method == STANDARDIZED_MBPLS:
+            if method in MBPLS_PROFILES:
                 for comparison, mode in zip(comparisons[:2], ("in-n4a", "out-n4a"), strict=True):
                     left = index[mode, "methods"]["outputs"][0]["values"]
                     right = index[mode, "reference"]["outputs"][0]["values"]
@@ -296,7 +297,11 @@ def main():
                     comparison.update(rmse_relative=parity.rmse_rel, passed=parity.ok)
             cases.append({"id": label, "seed": seed, "inputs": inputs, "runs": runs,
                           "comparisons": comparisons})
-            outcomes.extend(comparisons)
+            # Equal-block scores and unscaled SIMPLS use different block weights.
+            # The measured discrepancy is preserved. Both routes must still
+            # reproduce their own direct and archived predictions exactly.
+            outcomes.extend(comparisons[2:] if method in MBPLS_PROFILES
+                            and not MBPLS_PROFILES[method][1] else comparisons)
         pipeline_qualification.write_json(args.out / f"{method}.observations.json", {"method_id": method, "cases": cases})
         pipeline_qualification.collect({"method_id": method, "cases": cases}, "learner", destination, core, args.node)
         replays = []

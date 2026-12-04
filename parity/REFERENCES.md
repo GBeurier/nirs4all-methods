@@ -217,13 +217,23 @@ outputs and the simplified libPLS CARS output are measured diagnostics.
 
 | Methods profile | Registry ID | Independent comparison |
 | --- | --- | --- |
-| Equal block scores | `mb_pls` | The NumPy projection reference matches the score and deflation rules. Python `mbpls` NIPALS, R `multiblock` SIMPLS without block scaling, `ade4` uniform inertia, and `MBAnalysis` covariance superposition without scaling provide measured comparisons to distinct variants. |
+| Equal block scores | `mb_pls` | n4m C++ is the scientific reference. An independent NumPy reconstruction checks the score and deflation equations. Python `mbpls` NIPALS, R `multiblock` SIMPLS without block scaling, `ade4` uniform inertia, and `MBAnalysis` covariance superposition without scaling provide measured comparisons to distinct variants. |
 | Standardized SIMPLS | `mb_pls_standardized_simpls` | R `multiblock::mbpls(scale=TRUE, blockScale="sqrtnvar", method="simpls")` matches the column and block scaling of the native C ABI profile with `scale_x=1` and SIMPLS. |
 
 Use the stable generic roles `models.multiblock.mb_pls` for equal block
 scores and `models.multiblock.mb_pls_standardized_simpls` for standardized
 SIMPLS. Both accept the same declared block sizes and component count. Each
 role serializes with its own method ID.
+
+For equal block scores, Methods normalizes the weights of each block
+separately, then averages the resulting scores at each component. Unscaled
+`multiblock::mbpls` uses SIMPLS. The normal three-block comparison gives
+relative RMSE of approximately 0.54 and 0.66 for one and three components
+with R as the denominator, both in direct calls and in R SDK pipelines. On
+the bounded single-block case the relative RMSE is below `1.2e-11`.
+These runs quantify the different weighting protocols. The standardized
+SIMPLS profile agrees with the R reference within `5.4e-15` on the same
+scalar-response designs.
 
 The R `multiblock` adapter uses the package's fitted coefficients and applies
 the training transformations to held-out rows. This preserves calibration

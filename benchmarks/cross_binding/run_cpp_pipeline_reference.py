@@ -43,7 +43,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.run_r_prediction_qualification import (
-    STANDARDIZED_MBPLS,
+    MBPLS_PROFILES,
 )
 from benchmarks.cross_binding.run_r_prediction_qualification import (
     run_r as run_r_prediction,
@@ -59,7 +59,7 @@ def _eligible(case, archive, revision):
     source = archive["run"]["runtime"]
     if case.get("kind") in {None, "prediction"}:
         if archive["recipe"]["language"] == "R":
-            return (archive["run"]["method"] == STANDARDIZED_MBPLS
+            return (archive["run"]["method"] in MBPLS_PROFILES
                     and bool(source.get("effective_input_sha256")))
         source = prediction_runtime_identity(source)
     same_build = source.get("library_revision") == revision
@@ -300,8 +300,7 @@ def _select(case, scenario, as_reference, kind):
         comparison = case["comparison"]
         return (case.get("kind") in {None, "prediction"} and not case.get("exploratory")
                 and comparison["metric"] in {"rmse_rel", "max_abs"} and "tolerance" in comparison
-                and (case["language"] == "Python" if as_reference
-                     else scenario.get("canonicalReferenceOperand") == "reference"))
+                and (as_reference or scenario.get("canonicalReferenceOperand") == "reference"))
     if case.get("kind") != "spectra":
         return False
     if as_reference:

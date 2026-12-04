@@ -64,7 +64,7 @@ def _named_implementation(row):
         return False
     symbol = row.get("symbol") or ""
     name = row.get("implementationName") or row["name"]
-    return (not row.get("implementationType") and not row.get("analyticalControl")
+    return (not row.get("implementationType") and not row.get("analyticalControl") and not row.get("externalWarning")
             and not _ANALYTICAL.search(symbol)
             and not _ANALYTICAL.search(name)
             and not is_owner_reference(name, symbol)

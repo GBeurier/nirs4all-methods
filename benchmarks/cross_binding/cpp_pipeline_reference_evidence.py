@@ -167,13 +167,14 @@ def native_comparison(case, binding, cpp):
     return check, "Max absolute spectral difference", check["max_abs_error"]
 
 
-def _project(method, case, scenario, primary, reference, revision):
+def _project(method, case, scenario, primary, reference, revision, related=None):
     scenario_reference = _verify_cpp(method, case, primary, reference, revision, case["cppReference"], True)
     comparison, metric, value = native_comparison(case, primary["result"], reference["result"])
     if comparison != case["cppReference"]["comparison"]:
         raise ValueError(f"{method}/{case['id']}: C++ reference comparison differs from its archives")
     native = scenario["native"]
-    case["scientificControl"] = {"archive": case["reference"], "comparison": case["comparison"],
+    previous_reference = case["reference"]
+    case["scientificControl"] = {"archive": previous_reference, "comparison": case["comparison"],
                                  "measurement": scenario["reference"]}
     case["reference"] = case["cppReference"]["archive"]
     case.pop("standaloneControl", None)
@@ -188,6 +189,18 @@ def _project(method, case, scenario, primary, reference, revision):
     for row in [*scenario["variants"], *scenario["libraries"]]:
         row.pop("referenceCheck", None)
         row.pop("referenceDelta", None)
+    if related is not None:
+        if (related["run"]["method"] != method or related["run"]["role"] != "reference"
+                or related["datasetSha256"] != reference["datasetSha256"]
+                or graph_shape(related["recipe"], "learner") != graph_shape(reference["recipe"], "learner")):
+            raise ValueError(f"{method}/{case['id']}: different third-party dataset, recipe or operation")
+        difference = recompute({"left": "library", "right": "cpp", "metric": "rmse_rel", "tolerance": 0.0},
+                               {"library": related["result"], "cpp": reference["result"]})
+        measurement = dict(case.pop("scientificControl")["measurement"],
+                           referenceCheck="informational",
+                           referenceDelta={"metric": "Relative RMSE", "value": difference["value"]})
+        scenario["libraries"].append(measurement)
+        case.setdefault("libraryArchives", []).append({"path": previous_reference, "label": "multiblock archive"})
     scenario["basisNote"] = "The SDK pipeline executed the n4m C++ probe on the same inputs as the binding."
 
 
@@ -380,10 +393,10 @@ def apply_cpp_pipeline_runs(root, entries, revision):
     pending = iter(jobs)
     while batch := list(islice(pending, 8)):
         paths = []
-        for method, case, _ in batch:
+        for method, case, scenario in batch:
             receipt = case.get("cppReference") or case["cppNative"]
             names = [case["native"], receipt["archive"]]
-            if "cppNative" in case:
+            if "cppNative" in case or (scenario.get("reference") or {}).get("externalWarning"):
                 names.append(case["reference"])
             for name in names:
                 path = (root / name).resolve()
@@ -396,4 +409,5 @@ def apply_cpp_pipeline_runs(root, entries, revision):
             if "cppNative" in case:
                 _project_external(method, case, scenario, primary, cpp, next(records), revision)
             else:
-                _project(method, case, scenario, primary, cpp, revision)
+                related = next(records) if (scenario.get("reference") or {}).get("externalWarning") else None
+                _project(method, case, scenario, primary, cpp, revision, related)

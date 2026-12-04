@@ -4,7 +4,9 @@ import re
 
 from comparison_data import check_outcome, seed_fields
 
-from benchmarks.parity_timing._comparator import NEAR_ZERO_REFERENCE_RMSE
+from benchmarks.cross_binding.qualify_mb_pls_r import EQUAL_BLOCK_EXTERNAL_NOTE, EQUAL_BLOCK_METHOD
+from benchmarks.cross_binding.replay_evidence import read_output
+from benchmarks.parity_timing._comparator import NEAR_ZERO_REFERENCE_RMSE, reference_parity
 from benchmarks.parity_timing.reference_identity import is_owner_reference
 
 VARIANT_RECEIPT = "native-variant-registry-diagnostics-v1.json"
@@ -161,8 +163,20 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
             reference = measurements[featured_reference]
             reference["symbol"] = "multiblock::mbpls"
             if standalone and any(edge["left"] == native_key and edge["right"] == featured_reference
-                                  and edge.get("value") is not None for edge in cell["comparisons"]):
+                                  and edge.get("tolerance") is not None and edge.get("value") is not None
+                                  for edge in cell["comparisons"]):
                 canonical = featured_reference
+            if (standalone and method["id"] == EQUAL_BLOCK_METHOD and featured_reference != canonical
+                    and evidence_dir is not None and any(edge["left"] == native_key
+                        and edge["right"] == featured_reference and edge["status"] == "related_comparison"
+                        for edge in cell["comparisons"])):
+                recorded = cell["operands"]
+                candidate = read_output(evidence_dir, recorded[featured_reference]["output"])
+                baseline = read_output(evidence_dir, recorded[native_key]["output"])
+                difference = reference_parity(candidate, baseline, 0)
+                reference.update(nativeDelta={"metric": "Relative RMSE", "value": difference.rmse_rel},
+                                 nativeCheck="informational", externalWarning=True,
+                                 note=" · ".join((reference["note"], EQUAL_BLOCK_EXTERNAL_NOTE)))
         former = cell.get("canonical_reference")
         if former and former != canonical and former in measurements:
             measurements[former]["note"] += " · Recorded reference is not qualified as a comparison basis for this scenario."

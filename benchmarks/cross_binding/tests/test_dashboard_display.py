@@ -218,7 +218,7 @@ def test_catalog_validation_filters_and_complete_list(published):
             browser.close()
 
 
-def test_unpaired_sdk_run_keeps_catalog_reference_and_remains_inspectable(published):
+def test_mb_pls_distinguishes_the_two_block_weighting_profiles(published):
     from playwright.sync_api import expect, sync_playwright
 
     with urlopen(f"{published}/") as response:
@@ -226,10 +226,10 @@ def test_unpaired_sdk_run_keeps_catalog_reference_and_remains_inspectable(publis
             pytest.skip("This build has no measurements")
     method_id = "models.multiblock.mb_pls"
     with urlopen(f"{published}/_static/comparison-predict.json") as response:
-        method = next(item for item in json.load(response)["methods"] if item["id"] == method_id)
-    scenarios = method.get("pipelineScenarios", [])
-    if not scenarios or any(item.get("canonicalReferenceOperand") == "reference" for item in scenarios):
-        pytest.skip("This test exercises an archived MB-PLS run without a canonical pair")
+        methods = {item["id"]: item for item in json.load(response)["methods"]}
+    if not any(row.get("externalWarning") for item in methods[method_id].get("pipelineScenarios", [])
+               for row in item["libraries"]):
+        pytest.skip("This build has no archived multiblock comparison")
     with sync_playwright() as runtime:
         browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
         try:
@@ -238,22 +238,23 @@ def test_unpaired_sdk_run_keeps_catalog_reference_and_remains_inspectable(publis
             page.get_by_role("searchbox").fill(method_id)
             card = page.locator(f'[data-algo="{method_id}"]')
             reference = card.get_by_role("group", name="Scientific reference")
-            assert "mbpls" in reference.inner_text()
-            assert card.locator(".n4mc-reference-delta").count() == 1
+            expect(reference).to_contain_text("Native C++")
             card.get_by_role("tab", name="n4a", exact=True).click()
-            assert reference.count() == 1
-            assert "mbpls" in reference.inner_text()
-            assert card.get_by_text("Comparison pending", exact=True).is_visible()
-            assert card.locator(".n4mc-reference-delta").count() == 0
+            expect(reference).to_contain_text("Native C++")
+            expect(card.locator(".n4mc-reference-delta")).to_have_count(0)
             card.get_by_role("link", name="Replay nirs4all comparisons for").click()
             replay = page.frame_locator('iframe[title="Pipeline replay playground"]')
             summary = replay.get_by_role("table", name="Comparison summary")
             row = summary.locator("tr.role-reference")
             expect(row).to_have_count(1)
-            expect(row).to_contain_text("mbpls")
-            expect(row.locator(".n4-summary-state")).to_have_class("n4-summary-state is-pending")
+            expect(row).to_contain_text("n4m")
+            expect(summary.locator('tr[data-implementation="multiblock"]').filter(has_text="External warning")).to_have_count(1)
             replay.get_by_text("Chart data and run details", exact=True).click()
             expect(replay.get_by_role("table", name="Archived run measurements")).to_be_visible()
-            expect(replay.locator("#pipeline-status")).to_contain_text("No paired n4a run")
+            page.get_by_role("button", name="Close replay").click()
+            standardized = page.locator(f'[data-algo="{method_id}_standardized_simpls"]')
+            expect(standardized.get_by_role("group", name="Scientific reference")).to_contain_text("mbpls")
+            standardized.get_by_role("tab", name="n4a", exact=True).click()
+            expect(standardized.locator(".n4mc-reference-delta")).to_be_visible()
         finally:
             browser.close()

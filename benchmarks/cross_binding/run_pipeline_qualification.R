@@ -28,8 +28,10 @@ profile <- switch(args[[3L]],
   "models.pls.pls_fit_simple" = list(algo = "pls_simpls", call = "pls::plsr", method = "simpls"),
   "models.pls.pcr" = list(algo = "pcr_svd", call = "pls::pcr", method = "svdpc"),
   "models.specialized.recursive" = list(call = "pls::plsr", method = "simpls", window = TRUE),
+  "models.multiblock.mb_pls" = list(
+    call = "multiblock::mbpls", native = "n4m_mb_pls", scale = FALSE, block_scale = "none"),
   "models.multiblock.mb_pls_standardized_simpls" = list(
-    call = "multiblock::mbpls", native = "n4m_mb_pls_standardized_simpls")
+    call = "multiblock::mbpls", native = "n4m_mb_pls_standardized_simpls", scale = TRUE, block_scale = "sqrtnvar")
 )
 if (is.null(profile)) stop("Unsupported R learner profile.", call. = FALSE)
 multiblock <- !is.null(profile$native)
@@ -166,7 +168,7 @@ cpp_mbpls_operations <- function(params, sizes) {
       }
       as.numeric(prediction$data)
     },
-    name = "n4m:cpp-standardized-mbpls-simpls",
+    name = paste0("n4m:cpp-", args[[3L]]),
     provenance = function() list(
       library_revision = identity$git_revision,
       build_capabilities = identity$build_info,
@@ -177,27 +179,27 @@ cpp_mbpls_operations <- function(params, sizes) {
 
 mbpls_operations <- function(params, native, cpp = FALSE) {
   sizes <- unlist(params$blocks, use.names = FALSE)
-  if (length(sizes) < 2L || !is.numeric(sizes) || any(!is.finite(sizes)) ||
+  if (!length(sizes) || !is.numeric(sizes) || any(!is.finite(sizes)) ||
       any(sizes <= 0L | sizes != trunc(sizes)) || sum(sizes) != ncol(fit$x)) {
     stop("Expected positive block widths covering the feature layout.", call. = FALSE)
   }
   if (native) {
     if (!setequal(names(params), c("n_components", "blocks"))) {
-      stop("Expected explicit standardized MB-PLS component count and blocks.", call. = FALSE)
+      stop("Expected explicit MB-PLS component count and blocks.", call. = FALSE)
     }
     if (cpp) return(cpp_mbpls_operations(params, sizes))
     return(list(
       fit = function(x, y) n4m::n4m_estimator_fit(
-        n4m::n4m_mb_pls_standardized_simpls(n_components = params$n_components),
+        getExportedValue("n4m", profile$native)(n_components = params$n_components),
         x, y, blocks = sizes),
       predict = function(state, x) stats::predict(state, x),
-      name = "n4m:standardized-mbpls-simpls"
+      name = paste0("n4m:", args[[3L]])
     ))
   }
   if (!setequal(names(params), c("ncomp", "blocks", "scale", "blockScale", "method")) ||
-      !identical(params$method, "simpls") || !identical(params$scale, TRUE) ||
-      !identical(params$blockScale, "sqrtnvar")) {
-    stop("Expected the standardized multiblock SIMPLS reference profile.", call. = FALSE)
+      !identical(params$method, "simpls") || !identical(params$scale, profile$scale) ||
+      !identical(params$blockScale, profile$block_scale)) {
+    stop("Expected the declared multiblock SIMPLS reference profile.", call. = FALSE)
   }
   columns <- split(seq_len(sum(sizes)), rep(seq_along(sizes), sizes))
   list(
@@ -207,13 +209,16 @@ mbpls_operations <- function(params, native, cpp = FALSE) {
       model <- multiblock::mbpls(X = blocks, Y = matrix(y, ncol = 1L), ncomp = params$ncomp,
                                  scale = params$scale, blockScale = params$blockScale,
                                  method = params$method)
-      list(model = model, calibration = lapply(blocks, scale))
+      list(model = model, calibration = lapply(blocks, scale, scale = params$scale))
     },
     predict = function(state, x) {
       # Use calibration scales: predict.mbpls recenters the evaluation cohort.
       transformed <- Map(function(calibrated, indices) {
         heldout <- sweep(x[, indices, drop = FALSE], 2L, attr(calibrated, "scaled:center"))
-        sweep(heldout, 2L, attr(calibrated, "scaled:scale"), "/") / sqrt(length(indices))
+        if (params$scale) {
+          heldout <- sweep(heldout, 2L, attr(calibrated, "scaled:scale"), "/") / sqrt(length(indices))
+        }
+        heldout
       }, state$calibration, columns)
       model <- state$model
       coefficients <- matrix(model$coefficients[, , params$ncomp], nrow = sum(sizes))
