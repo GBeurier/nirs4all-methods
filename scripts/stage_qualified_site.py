@@ -5,8 +5,14 @@ import argparse
 import hashlib
 import json
 import re
+import sys
 import tarfile
 from pathlib import Path, PurePosixPath
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.sdk_release_matrix import MATRIX_RECEIPT, gap_message, site_matrix
 
 TIMED_RECEIPTS = (
     "predict-evidence-v1.json",
@@ -128,6 +134,11 @@ def validate_site(root: Path, revision: str) -> None:
             raise ValueError(f"{filename} requires measurements from a recorded local machine")
     if receipt(SDK_SITE_RECEIPT) != sdk_site_receipt(static / "pipeline-preview", revision, set(methods)):
         raise ValueError("The reviewed site does not match the packaged SDK evidence")
+    matrix = site_matrix(static, revision)
+    if not matrix["release_ready"]:
+        raise ValueError(gap_message(matrix))
+    if receipt(MATRIX_RECEIPT) != json.loads(json.dumps(matrix)):
+        raise ValueError("The reviewed site does not match its SDK release matrix")
 
 
 def main() -> int:

@@ -381,6 +381,52 @@ covered by the CPU evidence. No matching reference exists for `ddof=1` or
 for detrending above linear order. The runner does not trace accelerator
 dispatch in variant builds.
 
+### SDK release matrix
+
+A passing SDK scenario per method does not qualify the release. The matrix
+audit treats each qualifying SDK case as one test scope: its method, operation,
+comparison protocol and the dataset identity of the primary archive. For each
+scope, it requires an archive-backed SDK pipeline for every route the native
+record declares for the method:
+
+- the paired external reference, unless the catalog classifies the method as
+  an original;
+- the portable Methods build, identified by its `libn4m` SHA-256 in the
+  native CPU build receipts;
+- each verified binding route from `catalog-execution-v1.json`, either as a
+  primary SDK run hosted in that language or as a matched check against the
+  portable pipeline. Both axes are reported;
+- each CPU build measured natively for the method, identified by its library
+  digest rather than its label;
+- each third-party package among the native comparators, keyed by the R
+  package of `pkg::fn`, the Python import root or a single package name.
+
+A route counts only if the archive's Core manifest digests verify, `run.json`
+records `in-n4a` and an SDK engine, its `dataset.json` digest equals the
+primary archive's, and the declared comparison passed or carries a reviewed
+limit. A JavaScript-hosted scope can cover the portable build through a
+matched `dev-release` build archive on the same dataset.
+Standalone-owner conformance, analytical witnesses, standalone engines and
+independent scientific references are controls, not paired SDK references.
+Exploratory or informational cases neither cover nor create obligations. A
+native test scope is linked to an SDK scope only through an identical scenario
+identifier, which does not prove equal estimator inputs. Routes without
+measurements remain missing. The evidence contains no record of technical
+unavailability, so the audit never classifies a route as unavailable. The
+report lists comparator descriptions without a package identity and archives
+without an identified build or binding route without crediting them.
+
+```sh
+python scripts/sdk_release_matrix.py --sdk "$N4M_PIPELINE_EVIDENCE_ROOT" \
+  --composition docs/_build/html/_static/comparison-predict.json \
+  --native-evidence "$evidence" --out /tmp/sdk-release-matrix.json --require-ready
+```
+
+The documentation build writes `sdk-release-matrix-v1.json` beside the SDK
+preview. A development preview can publish an incomplete matrix, but a release
+site build and `scripts/stage_qualified_site.py` refuse any gap or integrity
+error.
+
 ## Reproduce the verifications
 
 Install the Python binding and the locked Python reference environment, and

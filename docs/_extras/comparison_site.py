@@ -520,6 +520,17 @@ def configure_comparison(app, docs):
 
             sdk_receipt = sdk_site_receipt(out / "pipeline-preview", public_revision, set(reports))
             _write(out / SDK_SITE_RECEIPT, sdk_receipt)
+        from scripts import sdk_release_matrix as release_matrix
+
+        (out / release_matrix.MATRIX_RECEIPT).unlink(missing_ok=True)
+        if pipeline_preview is not None and predict_path:
+            # Development previews publish the incomplete matrix; a release site must be complete.
+            matrix = release_matrix.build_matrix(
+                out / "pipeline-preview", views["predict"], Path(predict_path).parent,
+                reports, evidence["release_sha"], evidence["source_dirty"])
+            if public_revision and not matrix["release_ready"]:
+                raise ValueError(release_matrix.gap_message(matrix))
+            _write(out / release_matrix.MATRIX_RECEIPT, matrix)
         if role_cpu is not None:
             _write(out / ROLE_CPU, role_cpu)
         for name in ("bench-data.json", "comparison-archive.json"):

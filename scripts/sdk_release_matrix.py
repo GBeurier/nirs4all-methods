@@ -1,0 +1,620 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Audit the SDK pipeline release matrix against the native qualification record.
+
+Each qualifying SDK test scope (one method, one case, its operation and dataset)
+must hold an archive-backed SDK pipeline for every route the native record
+declares for that method: the paired external reference, the portable Methods
+build, each comparable third party, each verified language binding and each
+measured CPU build. A route is covered only by a sealed `.n4a` archive whose
+run records an SDK engine and whose declared comparison passed or carries a
+reviewed limit. The audit never infers that an unmeasured route is technically
+unavailable, and never matches evidence by display labels or name prefixes.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+from collections import Counter, defaultdict
+from pathlib import Path, PurePosixPath
+from zipfile import BadZipFile, ZipFile
+
+SCHEMA = "nirs4all-methods.sdk-release-matrix.v1"
+MATRIX_RECEIPT = "sdk-release-matrix-v1.json"
+PORTABLE = "dev-release"
+BINDING_ROUTES = ("python", "r", "js_wasm", "octave", "rust_linked", "rust_dynamic")
+HOST_ROUTES = {"python": "python", "r": "r", "javascript": "js_wasm", "octave": "octave"}
+CAPABILITY_BUILDS = {
+    (False, False, False): PORTABLE,
+    (True, False, False): "blas-on",
+    (False, True, False): "omp-on",
+    (True, True, False): "blas-omp",
+    (False, False, True): "cuda-on",
+}
+CONTROL_BASES = {
+    "standalone-owner-conformance": "standalone_owner_conformance",
+    "analytical-witness": "analytical_witness",
+}
+NATIVE_WITNESS_STATUSES = {"Executed witness"}
+PYTHON_IMPORT_PACKAGES = {"sklearn": "scikit-learn", "pywt": "pywavelets"}
+NATIVE_BUILD_RECEIPTS = (
+    "spectral-cpu-variants-evidence-v1.json",
+    "native-variant-registry-diagnostics-v1.json",
+    "compute-variants-evidence-v1.json",
+    "role-cpu-builds-evidence-v1.json",
+)
+ARCHIVE_PATH = re.compile(r"[a-zA-Z0-9_./-]+")
+POLICY = {
+    "coverage": "A route is covered for a scope only by an archive whose run.json records "
+                "mode in-n4a and an SDK engine, whose manifest-verified dataset.json digest "
+                "equals the primary archive's, "
+                "and whose declared comparison passed or carries a reviewed limit.",
+    "reference": "Standalone-owner conformance, analytical witnesses, standalone engines and "
+                 "independent scientific references are controls, not paired SDK external "
+                 "references. Original methods have no external reference obligation.",
+    "bindings": "Each natively verified binding route keeps two axes: a primary SDK run "
+                "hosted in that language, and a matched binding check against the portable "
+                "pipeline. Either axis covers the route; both are reported.",
+    "builds": "Build identities are computed from libn4m SHA-256 fingerprints recorded in "
+              "native build receipts. A recorded build profile that disagrees is an error; "
+              "an unknown fingerprint is reported as unidentified.",
+    "third_parties": "Third-party obligations come from the native composition's comparators, "
+                     "keyed by package: the R package of `pkg::fn`, the Python import root of a "
+                     "dotted symbol, or a single package name. Descriptions and composite "
+                     "comparators are listed as unidentified and are not required.",
+    "native_scopes": "A native test scope is linked to an SDK scope only by an identical "
+                     "scenario identifier. Linkage does not prove equal estimator inputs.",
+    "unavailability": "No technical-unavailability record exists in the audited evidence. "
+                      "Unmeasured routes are reported as missing, never as unavailable.",
+    "exploratory": "Informational or exploratory SDK cases neither cover nor create obligations.",
+}
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _language(value: str | None) -> str:
+    return (value or "").strip().lower().replace("js/wasm", "javascript")
+
+
+def _capability_build(value) -> str | None:
+    if isinstance(value, dict):
+        if value.get("schema_version") != 1:
+            return None
+        key = tuple(value.get(name) is True for name in ("blas", "openmp", "cuda"))
+    elif isinstance(value, str) and "n4m-build-capabilities-v1" in value:
+        fields = dict(part.split("=", 1) for part in value.strip().split(";")[1:] if "=" in part)
+        key = tuple(fields.get(name) == "1" for name in ("blas", "openmp", "cuda"))
+    else:
+        return None
+    return CAPABILITY_BUILDS.get(key)
+
+
+def _canonical_ids(cell: dict) -> list[str]:
+    return cell.get("catalog_ids") or [cell.get("catalog_id") or cell["method"]]
+
+
+def _find(directory: Path, name: str) -> Path | None:
+    for candidate in (directory / name, directory / "cpu-roles-verified" / name):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def native_builds(directory: Path | None) -> tuple[dict, dict, list[str]]:
+    """Map libn4m fingerprints to build presets and methods to measured presets."""
+    identities: dict[str, dict] = {}
+    measured: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+    errors: list[str] = []
+
+    def identify(sha, build, capabilities, source):
+        if not (isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{64}", sha) and build):
+            return
+        computed = _capability_build(capabilities) if capabilities else build
+        if computed != build:
+            errors.append(f"{source}: build {build} records capabilities of {computed}")
+        record = identities.setdefault(sha, {"build": build, "sources": []})
+        if record["build"] != build:
+            errors.append(f"{source}: libn4m {sha} is recorded as {record['build']} and {build}")
+        if source not in record["sources"]:
+            record["sources"].append(source)
+
+    if directory is None:
+        return identities, {}, errors
+    for name in NATIVE_BUILD_RECEIPTS:
+        path = _find(directory, name)
+        if path is None:
+            continue
+        data = json.loads(path.read_bytes())
+        if name == "role-cpu-builds-evidence-v1.json":
+            for build, fixture in data["fixtures"].items():
+                identify(fixture["library_sha256"], build, fixture.get("capabilities"), name)
+            for method, builds in data["methods"].items():
+                for build, row in builds.items():
+                    if row.get("status") == "pass":
+                        measured[method][build].add(name)
+            continue
+        if name == "native-variant-registry-diagnostics-v1.json":
+            for build, sha in data["builds"].items():
+                identify(sha, build, None, name)
+        for cell in data["cells"]:
+            for key, operand in (cell.get("operands") or {}).items():
+                if not isinstance(operand, dict) or operand.get("status") not in {"measured", "pass"}:
+                    continue
+                versions = operand.get("versions") or {}
+                sha = (operand.get("library_sha256") or operand.get("native_library_sha256")
+                       or versions.get("native_library_sha256"))
+                capabilities = operand.get("build_capabilities") or versions.get("build")
+                build = operand.get("build_preset") or (key.split("@")[0] if "@" in key else None)
+                if build is None and capabilities and operand.get("language") == "C++":
+                    build = _capability_build(capabilities)
+                if build is None or sha is None:
+                    continue
+                identify(sha, build, capabilities, name)
+                for method in _canonical_ids(cell):
+                    measured[method][build].add(name)
+    return identities, {method: dict(builds) for method, builds in measured.items()}, errors
+
+
+def package_id(name: str, language: str | None) -> str | None:
+    """Return `ecosystem:package` for a package name or qualified symbol, else None.
+
+    R symbols `pkg::fn` name their package. Python names are distributions or
+    dotted import paths; the import root identifies the package. Descriptions
+    and composite comparators (spaces, `+`) have no single package identity.
+    """
+    name = name.strip()
+    ecosystem = _language(language)
+    if "::" in name:
+        ecosystem, name = "r", name.split("::", 1)[0]
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]*", name) or not ecosystem:
+        return None
+    if ecosystem == "python":
+        root = name.split(".", 1)[0].lower()
+        return f"python:{PYTHON_IMPORT_PACKAGES.get(root, root)}"
+    return f"{ecosystem}:{name}"
+
+
+def _third_party(row: dict) -> tuple[str, dict] | None:
+    name = (row.get("name") or "").strip()
+    if not name or row.get("status") in NATIVE_WITNESS_STATUSES:
+        return None
+    identity = package_id(name, row.get("language"))
+    return identity or f"unidentified:{_language(row.get('language'))}:{name}", {
+        "name": name, "language": row.get("language"), "identified": identity is not None,
+        "versions": [row["version"]] if row.get("version") else [],
+    }
+
+
+def native_obligations(composition: dict, catalog: dict, measured_builds: dict) -> dict:
+    """Collect the routes declared natively for each catalog method."""
+    by_method = {method["id"]: method for method in composition["methods"]}
+    obligations = {}
+    for method_id in sorted(set(catalog) | set(by_method)):
+        report = catalog.get(method_id, {})
+        routes = sorted({check["route"] for check in report.get("binding_checks", ())
+                         if check.get("verified") and check.get("status") in {"pass", "baseline"}})
+        parties: dict[str, dict] = {}
+        scopes = {}
+        for scenario in by_method.get(method_id, {}).get("scenarios", ()):
+            if scenario.get("executed") is False:
+                continue
+            scopes[scenario["id"]] = scenario.get("status")
+            for row in [scenario.get("reference") or {}, *scenario.get("libraries", ())]:
+                found = _third_party(row)
+                if found is None:
+                    continue
+                key, value = found
+                entry = parties.setdefault(key, {**value, "versions": [], "native_scopes": 0})
+                entry["versions"] = sorted(set(entry["versions"]) | set(value["versions"]))
+                entry["native_scopes"] += 1
+        builds = measured_builds.get(method_id, {})
+        obligations[method_id] = {
+            "in_catalog": method_id in catalog,
+            "in_composition": method_id in by_method,
+            "validation_category": (report.get("validation") or {}).get("category"),
+            "reference_required": (report.get("validation") or {}).get("category") != "original",
+            "binding_routes": routes,
+            "binding_routes_not_declared": [route for route in BINDING_ROUTES if route not in routes],
+            "native_missing_bindings": report.get("missing_bindings", []),
+            "compute_builds": {build: sorted(sources) for build, sources in sorted(builds.items())
+                               if build != PORTABLE},
+            "third_parties": {key: value for key, value in sorted(parties.items()) if value["identified"]},
+            "unidentified_third_parties": {key: value for key, value in sorted(parties.items())
+                                           if not value["identified"]},
+            "native_scopes": sorted(scopes),
+            "native_scope_status": scopes,
+        }
+    return obligations
+
+
+class Archives:
+    """Read each referenced archive once and verify its Core manifest digests."""
+
+    def __init__(self, root: Path, identities: dict, wasm_sha256: str | None):
+        self.root = root.resolve()
+        self.identities = identities
+        self.wasm_sha256 = wasm_sha256
+        self.records: dict[str, dict] = {}
+        self.errors: list[str] = []
+
+    def read(self, value: str, method: str) -> dict | None:
+        if value in self.records:
+            return self.records[value]
+        path = PurePosixPath(value)
+        resolved = (self.root / path).resolve()
+        if (not ARCHIVE_PATH.fullmatch(value) or path.is_absolute() or ".." in path.parts
+                or path.suffix != ".n4a" or not resolved.is_relative_to(self.root) or not resolved.is_file()):
+            self.errors.append(f"{method}: missing or invalid SDK archive {value}")
+            self.records[value] = None
+            return None
+        payload = resolved.read_bytes()
+        try:
+            with ZipFile(resolved) as archive:
+                manifest = json.loads(archive.read("manifest.json"))
+                members = {item["path"]: item["sha256"] for item in manifest["members"]}
+                for member, digest in members.items():
+                    if _sha256(archive.read(member)) != digest:
+                        self.errors.append(f"{value}: member {member} differs from its manifest digest")
+                run = json.loads(archive.read("run.json"))
+                recipe = json.loads(archive.read("recipe.json"))
+        except (BadZipFile, KeyError, ValueError) as error:
+            self.errors.append(f"{value}: unreadable archive ({error})")
+            self.records[value] = None
+            return None
+        if run.get("method") != method:
+            self.errors.append(f"{value}: archive records method {run.get('method')}, indexed under {method}")
+        runtime = run.get("runtime") or {}
+        record = {
+            "path": value,
+            "sha256": _sha256(payload),
+            "container_id": manifest.get("container_id"),
+            "scenario": run.get("scenario"),
+            "role": run.get("role"),
+            "mode": run.get("mode"),
+            "language": recipe.get("language"),
+            "execution": self._execution(run),
+            "engine": self._engine(runtime),
+            "dataset_member_sha256": members.get("dataset.json"),
+            "declared_dataset_sha256": runtime.get("dataset_sha256"),
+            "build": self._build(value, runtime),
+        }
+        self.records[value] = record
+        return record
+
+    @staticmethod
+    def _execution(run: dict) -> str:
+        runtime = run.get("runtime") or {}
+        if run.get("mode") != "in-n4a":
+            return "archive_only"
+        # The basis names the comparator of a case; the Methods run beside it can still be an SDK run.
+        if runtime.get("evidence_basis") in CONTROL_BASES and run.get("role") in {"reference", "third_party"}:
+            return CONTROL_BASES[runtime["evidence_basis"]]
+        if runtime.get("sdk") == "Independent scientific reference":
+            return "independent_scientific_reference"
+        if runtime.get("engine") == "standalone":
+            return "standalone_engine"
+        if runtime.get("sdk") or runtime.get("execution_api") or runtime.get("dag_version"):
+            return "sdk_pipeline"
+        return "unrecorded_engine"
+
+    @staticmethod
+    def _engine(runtime: dict) -> dict:
+        keys = ("sdk", "sdk_version", "engine", "entrypoint", "execution_api", "core_version",
+                "core_revision", "dag_version", "dag_git_commit", "sdk_git_commit", "sdk_revision")
+        return {key: runtime[key] for key in keys if runtime.get(key) is not None}
+
+    def _build(self, value: str, runtime: dict) -> dict:
+        sha = (runtime.get("native_library_sha256") or runtime.get("methods_library_sha256")
+               or runtime.get("native_sha256"))
+        recorded = runtime.get("build_profile")
+        capabilities = _capability_build(runtime.get("build_capabilities") or runtime.get("build_info")
+                                         or runtime.get("methods_build_info"))
+        if sha:
+            identity = self.identities.get(sha)
+            computed = identity["build"] if identity else None
+            if computed and recorded and computed != recorded:
+                self.errors.append(f"{value}: records build {recorded} but loaded the {computed} libn4m")
+            if computed and capabilities and computed != capabilities:
+                self.errors.append(f"{value}: loaded {computed} libn4m with {capabilities} capabilities")
+            return {"library_sha256": sha, "computed": computed, "recorded": recorded,
+                    "capabilities": capabilities,
+                    "basis": "native build receipt" if computed else "unidentified libn4m fingerprint"}
+        if wasm := runtime.get("methodsWasmSha256"):
+            packaged = wasm == self.wasm_sha256
+            return {"wasm_sha256": wasm, "computed": "wasm" if packaged else None, "recorded": recorded,
+                    "basis": "packaged Methods WASM runtime" if packaged else "unidentified Methods WASM"}
+        return {"computed": None, "recorded": recorded, "basis": "no Methods library fingerprint"}
+
+
+def _accepted(verdict: str | None, reviewed: bool) -> bool:
+    return verdict == "pass" or (verdict == "fail" and reviewed)
+
+
+def _cell(archive: dict | None, verdict: str | None, reviewed: bool, dataset: str | None, **extra) -> dict:
+    cell = {"archive": archive["path"] if archive else None, "verdict": verdict, **extra}
+    if archive is None:
+        cell["status"] = "missing"
+    elif archive["execution"] != "sdk_pipeline":
+        cell["status"] = archive["execution"]
+    elif archive["dataset_member_sha256"] != dataset:
+        cell["status"] = "dataset_mismatch"
+    elif not _accepted(verdict, reviewed):
+        cell["status"] = "comparison_not_accepted"
+    else:
+        cell["status"] = "covered"
+    return cell
+
+
+def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: Archives) -> dict:
+    primary = archives.read(case["native"], method)
+    reference = archives.read(case["reference"], method)
+    verdict = case["comparison"]["status"]
+    reviewed = bool(case.get("reviewedLimit") and case.get("reviewedLimit") == scenario.get("reviewedLimit"))
+    dataset = primary["dataset_member_sha256"] if primary else None
+    qualifying = not (case.get("exploratory") or verdict == "informational")
+    host = _language(case.get("language"))
+    scope = {
+        "id": case["id"],
+        "operation": case.get("kind") or "prediction",
+        "protocol": scenario.get("comparisonProtocol"),
+        "host": case.get("language"),
+        "qualifying": qualifying,
+        "verdict": verdict,
+        "reviewed_limit": case.get("reviewedLimit"),
+        "dataset_sha256": dataset,
+        "scenario_ids": sorted({case["id"], case.get("archiveScenario") or case["id"],
+                                *(r["scenario"] for r in (primary, reference) if r and r.get("scenario"))}),
+        "primary": primary,
+        "unmapped": [],
+    }
+    portable = _cell(primary, verdict, reviewed, dataset, axis="primary SDK run")
+    if portable["status"] == "covered" and (primary["build"]["computed"] != PORTABLE):
+        computed = primary["build"]["computed"]
+        portable["status"] = "unidentified_build" if computed is None else f"build_{computed}"
+    scope["portable"] = portable
+
+    reference_cell = _cell(reference, verdict, reviewed, dataset, required=obligation["reference_required"])
+    if reference and reference["role"] not in {"reference", "third_party"}:
+        reference_cell["status"] = "not_an_external_role"
+    scope["reference"] = reference_cell
+
+    bindings = {route: {"declared": route in obligation["binding_routes"], "primary_sdk_run": None,
+                        "matched_binding_check": None} for route in BINDING_ROUTES}
+    if host_route := HOST_ROUTES.get(host):
+        bindings[host_route]["primary_sdk_run"] = _cell(primary, verdict, reviewed, dataset)
+    elif primary:
+        scope["unmapped"].append({"archive": primary["path"], "reason": f"primary host {case.get('language')} "
+                                  "does not identify a binding route"})
+    compute: dict[str, dict] = {}
+    rows, links = scenario.get("variants", []), case.get("variantArchives", [])
+    if len(rows) != len(links):
+        archives.errors.append(f"{method}/{case['id']}: {len(rows)} variant rows and {len(links)} variant archives")
+    for row, link in zip(rows, links):
+        archive = archives.read(link["path"], method)
+        cell = _cell(archive, row.get("nativeCheck"), False, dataset, label=row.get("name"))
+        if row.get("implementationType") == "binding" and row.get("bindingRoute") in bindings:
+            bindings[row["bindingRoute"]]["matched_binding_check"] = cell
+        elif row.get("implementationType") == "build" and archive and archive["build"]["computed"]:
+            compute.setdefault(archive["build"]["computed"], cell)
+        else:
+            scope["unmapped"].append({"archive": link["path"], "label": row.get("name"),
+                                      "reason": "variant without a verified binding route or identified build",
+                                      "build": archive["build"] if archive else None})
+    if scope["portable"]["status"] != "covered" and compute.get(PORTABLE, {}).get("status") == "covered":
+        scope["portable"] = {**compute[PORTABLE], "axis": "matched build check",
+                             "primary_status": scope["portable"]["status"]}
+    compute.pop(PORTABLE, None)
+    for cell in bindings.values():
+        axes = [cell[axis] for axis in ("primary_sdk_run", "matched_binding_check") if cell[axis]]
+        covered = any(axis["status"] == "covered" for axis in axes)
+        cell["status"] = ("covered" if covered else "missing") if cell["declared"] else (
+            "covered_not_declared" if covered else "not_declared")
+    scope["bindings"] = bindings
+    scope["compute"] = {}
+    for build in sorted(set(obligation["compute_builds"]) | set(compute)):
+        cell = compute.get(build) or {"archive": None, "verdict": None, "status": "missing"}
+        if build not in obligation["compute_builds"]:
+            cell = {**cell, "status": f"{cell['status']}_not_declared"}
+        scope["compute"][build] = cell
+
+    parties: dict[str, dict] = {}
+    found = _third_party(scenario.get("reference") or {}) if reference else None
+    if found and (reference["execution"] == "sdk_pipeline" or found[0] in obligation["third_parties"]):
+        parties[found[0]] = {**_cell(reference, verdict, reviewed, dataset, version=found[1]["versions"]),
+                             **({"status": reference_cell["status"]}
+                                if reference_cell["status"] == "not_an_external_role" else {})}
+    rows, links = scenario.get("libraries", []), case.get("libraryArchives", [])
+    if len(rows) != len(links):
+        archives.errors.append(f"{method}/{case['id']}: {len(rows)} library rows and {len(links)} library archives")
+    for row, link in zip(rows, links):
+        archive = archives.read(link["path"], method)
+        found = _third_party(row)
+        if found is None:
+            continue
+        cell = _cell(archive, row.get("referenceCheck"), False, dataset, version=found[1]["versions"])
+        if archive and archive["role"] not in {"reference", "third_party"}:
+            cell["status"] = "not_an_external_role"
+        if parties.get(found[0], {}).get("status") != "covered":
+            parties[found[0]] = cell
+    scope["third_parties"] = {}
+    for key in sorted(set(obligation["third_parties"]) | set(parties)):
+        cell = parties.get(key) or {"archive": None, "verdict": None, "status": "missing"}
+        declared = obligation["third_parties"].get(key)
+        if key.startswith("unidentified:"):
+            cell = {**cell, "status": f"{cell['status']}_unidentified"}
+        elif declared is None:
+            cell = {**cell, "status": f"{cell['status']}_not_declared"}
+        elif cell.get("version") and not set(cell["version"]) & set(declared["versions"]):
+            cell = {**cell, "native_versions": declared["versions"], "version_differs": True}
+        scope["third_parties"][key] = cell
+    return scope
+
+
+def _scope_gaps(scope: dict) -> list[dict]:
+    gaps = []
+
+    def add(kind, route, cell):
+        gaps.append({"kind": kind, "scope": scope["id"], "route": route, "status": cell["status"]})
+
+    if scope["portable"]["status"] != "covered":
+        add("portable", PORTABLE, scope["portable"])
+    if scope["reference"]["required"] and scope["reference"]["status"] != "covered":
+        add("reference", "paired SDK external reference", scope["reference"])
+    for route, cell in scope["bindings"].items():
+        if cell["status"] == "missing":
+            add("binding", route, cell)
+    for build, cell in scope["compute"].items():
+        if not cell["status"].endswith("_not_declared") and cell["status"] != "covered":
+            add("compute", build, cell)
+    for key, cell in scope["third_parties"].items():
+        if not cell["status"].endswith(("_not_declared", "_unidentified")) and cell["status"] != "covered":
+            add("third_party", key, cell)
+    return gaps
+
+
+def _packaged_wasm(root: Path) -> str | None:
+    path = root / "runtime" / "methods" / "n4m.wasm"
+    return _sha256(path.read_bytes()) if path.is_file() else None
+
+
+def gap_message(matrix: dict) -> str:
+    summary = matrix["summary"]
+    gaps = ", ".join(f"{count} {kind}" for kind, count in summary["gaps"].items()) or "none"
+    errors = "; ".join(matrix["errors"][:5]) or "none"
+    return (f"The SDK release matrix is incomplete: {summary['complete_methods']} of "
+            f"{summary['catalog_methods']} methods complete; gaps: {gaps}; errors: {errors}")
+
+
+def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
+                 catalog: dict, revision: str, source_dirty: bool = False) -> dict:
+    """Return the per-scope SDK release matrix and the gaps that block a release."""
+    index = json.loads((sdk_root / "index.json").read_bytes())
+    identities, measured, errors = native_builds(native_dir)
+    obligations = native_obligations(composition, catalog, measured)
+    archives = Archives(sdk_root, identities, _packaged_wasm(sdk_root))
+    for method_id, obligation in obligations.items():
+        if unknown := sorted(set(obligation["binding_routes"]) - set(BINDING_ROUTES)):
+            errors.append(f"{method_id}: verified binding routes outside the audited set: {unknown}")
+    methods = {}
+    cells: dict[str, Counter] = defaultdict(Counter)
+    gap_counts: Counter = Counter()
+    for method_id, obligation in obligations.items():
+        entry = index.get(method_id, {"cases": [], "scenarios": []})
+        scenarios = {scenario["id"]: scenario for scenario in entry["scenarios"]}
+        scopes, exploratory, gaps = [], [], []
+        for case in entry["cases"]:
+            if case["id"] not in scenarios:
+                errors.append(f"{method_id}/{case['id']}: SDK case lacks its displayed scenario")
+                continue
+            scope = _scope(method_id, case, scenarios[case["id"]], obligation, archives)
+            if not scope["qualifying"]:
+                exploratory.append(scope)
+                continue
+            scopes.append(scope)
+            gaps.extend(_scope_gaps(scope))
+            cells["portable"][scope["portable"]["status"]] += 1
+            cells["reference" if obligation["reference_required"] else "reference (not required)"][
+                scope["reference"]["status"]] += 1
+            for route, cell in scope["bindings"].items():
+                cells[f"binding:{route}"][cell["status"]] += 1
+                for axis in ("primary_sdk_run", "matched_binding_check"):
+                    if cell[axis]:
+                        cells[f"binding:{route}:{axis}"][cell[axis]["status"]] += 1
+            for build, cell in scope["compute"].items():
+                cells[f"compute:{build}"][cell["status"]] += 1
+            for cell in scope["third_parties"].values():
+                cells["third_party"][cell["status"]] += 1
+        linked = sorted({scenario for scope in scopes for scenario in scope["scenario_ids"]}
+                        & set(obligation["native_scopes"]))
+        unlinked = sorted(set(obligation["native_scopes"]) - set(linked))
+        gaps.extend({"kind": "native_scope", "scope": scope_id, "route": None,
+                     "status": "no SDK scope with this identifier",
+                     "native_status": obligation["native_scope_status"][scope_id]} for scope_id in unlinked)
+        if not scopes:
+            gaps.append({"kind": "method", "scope": None, "route": None, "status": "no qualifying SDK scope"})
+        if not obligation["in_catalog"]:
+            errors.append(f"{method_id}: the native composition lists a method outside the catalog report")
+        gap_counts.update(gap["kind"] for gap in gaps)
+        methods[method_id] = {
+            "obligations": obligation,
+            "native_scopes": {"linked_by_identifier": linked, "without_sdk_scope": unlinked},
+            "scopes": scopes,
+            "exploratory_scopes": exploratory,
+            "gaps": gaps,
+            "complete": not gaps,
+        }
+    for method_id in sorted(set(index) - set(obligations)):
+        errors.append(f"{method_id}: SDK evidence lists a method outside the catalog report")
+    errors.extend(archives.errors)
+    executions = Counter(record["execution"] for record in archives.records.values() if record)
+    summary = {
+        "catalog_methods": len(catalog),
+        "methods_with_qualifying_sdk_scope": sum(bool(row["scopes"]) for row in methods.values()),
+        "complete_methods": sum(row["complete"] for row in methods.values()),
+        "qualifying_scopes": sum(len(row["scopes"]) for row in methods.values()),
+        "exploratory_scopes": sum(len(row["exploratory_scopes"]) for row in methods.values()),
+        "primary_hosts": dict(Counter(scope["host"] for row in methods.values() for scope in row["scopes"])),
+        "native_scopes": sum(len(row["obligations"]["native_scopes"]) for row in methods.values()),
+        "native_scopes_linked_by_identifier": sum(len(row["native_scopes"]["linked_by_identifier"])
+                                                  for row in methods.values()),
+        "native_scopes_without_sdk_by_status": dict(sorted(Counter(
+            str(gap["native_status"]) for row in methods.values() for gap in row["gaps"]
+            if gap["kind"] == "native_scope").items())),
+        "archives_read": len(archives.records),
+        "archives_by_execution": dict(sorted(executions.items())),
+        "cells": {route: dict(sorted(counts.items())) for route, counts in sorted(cells.items())},
+        "gaps": dict(sorted(gap_counts.items())),
+        "unmapped_sdk_archives": sum(len(scope["unmapped"]) for row in methods.values()
+                                     for scope in row["scopes"] + row["exploratory_scopes"]),
+        "unidentified_native_third_parties": sum(len(row["obligations"]["unidentified_third_parties"])
+                                                 for row in methods.values()),
+        "native_build_identities": {sha: identity["build"] for sha, identity in sorted(identities.items())},
+    }
+    return {
+        "schema": SCHEMA,
+        "release_sha": revision,
+        "source_dirty": bool(source_dirty),
+        "sdk_index_sha256": _sha256((sdk_root / "index.json").read_bytes()),
+        "policy": POLICY,
+        "release_ready": not errors and not gap_counts,
+        "errors": errors,
+        "summary": summary,
+        "methods": methods,
+    }
+
+
+def site_matrix(static: Path, revision: str, composition: dict | None = None) -> dict:
+    """Build the matrix from a staged site's native receipts and packaged SDK evidence."""
+    if composition is None:
+        composition = json.loads((static / "comparison-predict.json").read_bytes())
+    catalog = json.loads((static / "catalog-execution-v1.json").read_bytes())["methods"]
+    return build_matrix(static / "pipeline-preview", composition, static, catalog, revision)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--sdk", type=Path, required=True, help="SDK evidence root containing index.json")
+    parser.add_argument("--composition", type=Path, required=True, help="native comparison-predict.json")
+    parser.add_argument("--native-evidence", type=Path, required=True,
+                        help="directory with catalog-execution-v1.json and native build receipts")
+    parser.add_argument("--revision", help="release SHA (defaults to the catalog report)")
+    parser.add_argument("--out", type=Path, help="write the detailed matrix as JSON")
+    parser.add_argument("--require-ready", action="store_true", help="exit 1 unless the matrix is complete")
+    args = parser.parse_args()
+    report = json.loads((args.native_evidence / "catalog-execution-v1.json").read_bytes())
+    matrix = build_matrix(args.sdk, json.loads(args.composition.read_bytes()), args.native_evidence,
+                          report["methods"], args.revision or report["release_sha"])
+    if args.out:
+        args.out.write_text(json.dumps(matrix, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({"release_ready": matrix["release_ready"], "errors": matrix["errors"][:50],
+                      "error_count": len(matrix["errors"]), **matrix["summary"]}, indent=2))
+    return 0 if matrix["release_ready"] or not (args.require_ready or matrix["errors"]) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
