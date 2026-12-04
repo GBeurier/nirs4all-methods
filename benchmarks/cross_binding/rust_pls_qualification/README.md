@@ -1,8 +1,8 @@
-# Rust Core PLS route qualification
+# Rust Core PLS and PCR route qualification
 
-This probe runs Core v0.5.0's published Rust role pipeline against the portable Python SDK PLS operand from the matched route qualification. It checks full calibration fitting and ordered held-out prediction. The Rust role recipe contains the native learner, and Python's KFold scheduling is outside the comparison scope.
+This probe runs Core v0.5.0's published Rust role pipeline against a Python SDK PLS (`models.pls.pls_regression`) or PCR (`models.pls.pcr`) operand from the matched route qualification. It checks full calibration fitting and ordered held-out prediction for every target column. The Rust role recipe contains the native learner, and Python's KFold scheduling is outside the comparison scope.
 
-Build with a clean dependency lock and point both measurements at the same frozen Methods library. The source archive must be the portable binding operand produced by the matched Python runner. The collector requires its final-estimator input hashes and engine receipt.
+Build with a clean dependency lock and point both measurements at the same frozen Methods library. The source archive must be the portable binding operand (`python-dev-release.n4a`) or a build-variant operand (`python-<profile>.n4a`) produced by the matched Python runner, and the library must be the one that produced that operand. The collector requires its final-estimator input hashes and engine receipt. For OpenMP variants, set the same `OMP_NUM_THREADS` that the Python operand requested (`openmp_requested_threads` in its runtime). The Rust receipt does not record it.
 
 ```bash
 harness=benchmarks/cross_binding/rust_pls_qualification
