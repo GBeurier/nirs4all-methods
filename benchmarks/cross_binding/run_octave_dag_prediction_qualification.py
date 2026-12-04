@@ -289,7 +289,8 @@ def owner_adapter(source, expected_revision=DAG_REVISION):
 
 
 def prepared_worker(
-    adapter, args, work, stage, partition, operator, targets, node=NODE, *, target_names=("y",), allow_training_rows=False
+    adapter, args, work, stage, partition, operator, targets, node=NODE, *, target_names=("y",),
+    allow_training_rows=False, fit_inputs=None,
 ):
     sources = {
         SOURCE: {
@@ -301,6 +302,8 @@ def prepared_worker(
     response_options = {} if target_names == ("y",) else {"target_names": target_names}
     if allow_training_rows:
         response_options["allow_training_rows"] = True
+    if fit_inputs:
+        response_options["fit_inputs"] = fit_inputs
     prepared = adapter.prepare_octave(args.octave, work, stage, sources, {node: operator}, targets, **response_options)
     wrapper = Path(prepared["workdir"]) / "run-frozen-worker"
     wrapper.write_text(
@@ -339,7 +342,7 @@ def binary64_digest(values):
 
 
 def run_dag_octave(args, adapter, dataset, steps, node_params, label, work, node=NODE, *,
-                   target_names=None, allow_training_rows=False):
+                   target_names=None, allow_training_rows=False, fit_inputs=None):
     """Fit one RolePipeline by DAG REFIT, then replay it in a fresh target-free worker.
 
     Returns the held-out predictions in evaluation order, the route runtime, the
@@ -360,7 +363,7 @@ def run_dag_octave(args, adapter, dataset, steps, node_params, label, work, node
     }
     capture = prepared_worker(
         adapter, args, work, "capture", fit, operator, targets, node, target_names=target_columns,
-        allow_training_rows=allow_training_rows,
+        allow_training_rows=allow_training_rows, fit_inputs=fit_inputs,
     )
     binary64_transport = isinstance(json.loads(Path(capture["config"]).read_bytes())["sources"][SOURCE]["rows"], dict)
     exported = []
@@ -473,6 +476,13 @@ def run_dag_octave(args, adapter, dataset, steps, node_params, label, work, node
         runtime["input_transport"] = "binary64 little-endian"
         runtime["attested_input_sha256"] = observed
         runtime["effective_replay_sample_ids"] = replay_ids
+        if fit_inputs:
+            inputs = {key: binary64_digest([value for row in values for value in row] if key == "X_target" else values)
+                      for key, values in fit_inputs.items()}
+            attached = {key: fit_record[f"{key}_sha256"] for key in fit_inputs}
+            if inputs != attached:
+                raise ValueError("The Octave controller received different additional fit input values")
+            runtime["fit_input_raw_f64le_sha256"] = attached
     return values, runtime, dsl, exported[0]
 
 

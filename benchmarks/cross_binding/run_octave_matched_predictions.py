@@ -112,8 +112,22 @@ def plan_case(args, adapter, method, case):
     target_names = ("y",) if targets.shape[1] == 1 else tuple(f"y{i}" for i in range(targets.shape[1]))
     if not all(np.all(np.isfinite(values)) for values in arrays.values()):
         return None, refusal(method, case["id"], "owner-input", owner_input_refusal(adapter, args, arrays, data, target_names))
+    params = dict(pipeline[-1]["params"])
+    additional = {name: params.pop(alias) for name, alias in (("block_sizes", "blocks"), ("feature_groups", "feature_groups"))
+                  if alias in params}
+    fit_recipe = dict(additional)
+    if recipe.get("target_domain"):
+        domain = data["target_domain"]
+        ids = domain["sample_ids"]
+        values = np.asarray(domain["x"], dtype="<f8")
+        if (len(set(ids)) != len(ids) or set(ids) & set(fit["sample_ids"] + evaluate["sample_ids"])
+                or values.shape != (len(ids), arrays["x_train"].shape[1]) or not np.all(np.isfinite(values))):
+            raise ValueError(f"{case['id']}: target-domain rows have invalid sample IDs or features")
+        additional["X_target"] = values.tolist()
+        fit_recipe["X_target"] = "target_domain"
     plan = {"method": method, "case": case, "source": source, "data": data, "arrays": arrays,
-            "effective": effective, "params": pipeline[-1]["params"], "target_names": target_names}
+            "effective": effective, "params": params, "target_names": target_names,
+            "fit_inputs": additional, "fit_recipe": fit_recipe}
     return plan, None
 
 
@@ -134,7 +148,7 @@ def execute(args, adapter, plan):
         try:
             values, runtime, dsl, artifact = run_dag_octave(
                 args, adapter, dataset, steps, {}, label, Path(temp), target_names=plan["target_names"],
-                allow_training_rows=args.allow_transient_training_rows)
+                allow_training_rows=args.allow_transient_training_rows, fit_inputs=plan["fit_inputs"])
         except OWNER_REFUSALS as error:
             # Keep the owner's own message: an Octave "error:" line from the worker's
             # stderr, else the last line of a wrapped callback traceback.
@@ -173,6 +187,8 @@ def execute(args, adapter, plan):
                                     "operator": "n4m.RolePipeline", "steps": steps}],
                       "dag_recipe": dsl},
            "outputs": [{"name": "prediction", "sample_ids": sample_ids, "values": values}]}
+    if plan["fit_recipe"]:
+        run["recipe"]["fit_inputs"] = plan["fit_recipe"]
     comparison = compare(run, source["result"], BINDING_TOLERANCE, OCTAVE_RUN, PORTABLE_RUN)
     return {"id": f"{identifier}-octave-dag", "inputs": data, "runs": [run],
             "comparisons": [{**comparison, "right_archive_sha256": source["sha256"],
