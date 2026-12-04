@@ -130,10 +130,13 @@ def execute(args, adapter, plan):
         try:
             values, runtime, dsl, artifact = run_dag_octave(args, adapter, dataset, steps, {}, label, Path(temp))
         except OWNER_REFUSALS as error:
-            # The owner's own message is the last line of a wrapped callback traceback.
-            message = str(error).strip().splitlines()[-1]
-            return None, refusal(method, plan["case"]["id"], "octave-controller",
-                                 f"{type(error).__name__}: {message}")
+            # Keep the owner's own message: an Octave "error:" line from the worker's
+            # stderr, else the last line of a wrapped callback traceback.
+            lines = [line.strip() for line in str(error).strip().splitlines() if line.strip()]
+            message = next((line[line.index("error:"):] for line in lines
+                            if "error:" in line and not line.endswith("called from")), lines[-1])
+            return None, {**refusal(method, plan["case"]["id"], "octave-controller",
+                                    f"{type(error).__name__}: {message}"), "detail": str(error)}
     raw = {key: sha(values_.tobytes()) for key, values_ in arrays.items()}
     attested = runtime.get("attested_input_sha256")
     if (runtime.get("input_transport") != "binary64 little-endian" or attested is None
