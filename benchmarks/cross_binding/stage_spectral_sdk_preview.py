@@ -5,7 +5,9 @@ import json
 import math
 import re
 import shutil
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 from statistics import median
@@ -13,6 +15,14 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+from benchmarks.cross_binding.matched_route_evidence import (
+    CONTROL_KINDS,
+    DIRECT_BASELINE_KINDS,
+    PORTABLE_KINDS,
+    PRIMARY_KINDS,
+    RECORDED_ONLY_KINDS,
+    verify_matched_case,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     MIXED_CALIBRATION,
     compare_classification,
@@ -40,7 +50,9 @@ from benchmarks.cross_binding.selector_library_evidence import (
     ALTERNATIVES,
     EXPECTED_VERSIONS,
 )
-from benchmarks.cross_binding.stack_sdk_evidence import METHOD_NAMES as STACK_METHOD_NAMES
+from benchmarks.cross_binding.stack_sdk_evidence import (
+    METHOD_NAMES as STACK_METHOD_NAMES,
+)
 from benchmarks.cross_binding.stack_sdk_evidence import stack_pair
 from benchmarks.cross_binding.validation_limits import SDK_LIMITS
 from benchmarks.parity_timing._comparator import align_outputs, reference_parity, rmse
@@ -955,15 +967,18 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         for method, entry in catalog.items():
             indexed = {scenario["id"]: scenario for scenario in entry["scenarios"]}
             receipts = {}
-            if any(needs_receipt(case) for case in entry["cases"]):
+            if any(needs_receipt(case) and "matchedReceipt" not in case for case in entry["cases"]):
                 receipt = json.loads((stage / method / "comparison-index.json").read_bytes())
                 receipts = {case["id"]: case for case in receipt["cases"]}
             for case in entry["cases"]:
-                if case.get("kind") in {None, "prediction"} or needs_receipt(case):
+                if "matchedReceipt" in case or case.get("kind") in {None, "prediction"} or needs_receipt(case):
                     yield method, case, indexed[case["id"]], receipts.get(case["id"])
 
     def verify(claim):
         method, case, scenario, receipt = claim
+        if "matchedReceipt" in case:
+            verify_staged_matched(stage, method, case, scenario, sdk, node)
+            return
         if case.get("kind") in {None, "prediction"}:
             verify_prediction_pair(stage, method, case, scenario, sdk, node)
             return
@@ -999,8 +1014,9 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
 
 
 def verify_wasm_replay_runtime(stage, catalog, sdk, node, executor):
-    paths = [stage / case["native"] for entry in catalog.values() for case in entry["cases"]
-             if case.get("language") == "JavaScript"]
+    paths = [stage / path for entry in catalog.values() for case in entry["cases"]
+             for path in ([case["native"]] if case.get("language") == "JavaScript" else [])
+             + ([case["wasmReplay"]] if "wasmReplay" in case else [])]
     if not paths:
         return
     assets = {
@@ -1073,6 +1089,8 @@ def stage_local_timings(stage, catalog, machine, sdk, node, executor):
             cases = {case["id"]: case for case in entry["cases"]}
             for scenario in entry["scenarios"]:
                 case = cases[scenario["id"]]
+                if "matchedReceipt" in case:
+                    continue
                 for role in ("reference", "native"):
                     if scenario[role].get("milliseconds") is None:
                         yield method, case, scenario, scenario[role], case[role]
@@ -1149,6 +1167,409 @@ def stage_replay_timings(stage, catalog, source, sdk, node, executor):
         scenario["hardware"] = hardware
 
 
+MATCHED_RECEIPT = "matched-receipt.json"
+MATCHED_SCHEMA = "nirs4all-methods.matched-route-case.v1"
+MATCHED_PROTOCOLS = {"prediction": "matched-sdk-prediction-routes-v1", "spectra": "matched-sdk-spectra-routes-v1"}
+DELTA_METRICS = {"rmse_rel": "Relative RMSE", "max_abs": "Maximum absolute error",
+                 "elementwise_allclose": "Max absolute spectral difference"}
+
+
+def _delta(comparison, against=""):
+    """Display a verified comparison; an elementwise relative rule keeps its value without one bound."""
+    metric = DELTA_METRICS[comparison["metric"]] + against
+    if comparison["metric"] == "elementwise_allclose":
+        delta = {"metric": metric, "value": comparison["max_abs_error"]}
+        if comparison["rtol"] == 0:
+            delta["tolerance"] = comparison["atol"]
+        return delta
+    return {"metric": metric, "value": comparison["value"], "tolerance": comparison["tolerance"]}
+
+
+def _rule(comparison):
+    if comparison["metric"] != "elementwise_allclose" or comparison["rtol"] == 0:
+        return ""
+    return f"elementwise |Δ| ≤ {comparison['atol']:g} + {comparison['rtol']:.3g}·|right operand|"
+
+
+def _host_note(record):
+    runtime, recipe = record["run"]["runtime"], record["recipe"]
+    if recipe["language"] == "Python":
+        return f"{runtime['sdk']} {runtime['sdk_version']} ({runtime['engine']} engine) · Python {runtime['python']} · NumPy {runtime['numpy']}"
+    return f"{runtime['sdk']} {runtime['sdk_version']} · {recipe['language']} {runtime['language_version']}"
+
+
+def matched_operand(record, role, output):
+    """Identify the native or reference SDK pipeline from its verified recipe and runtime."""
+    if output == "prediction":
+        operand = prediction_operand(record, role)
+    else:
+        runtime = record["run"]["runtime"]
+        symbol = record["recipe"]["pipeline"][0]["operator"]
+        if role == "native":
+            name, version = "n4m (Python SDK)", runtime["methods_version"]
+        else:
+            name, key = REFERENCE_PACKAGES[symbol.split(".", 1)[0]]
+            version = runtime[key]
+        operand = {"name": name, "symbol": symbol, "version": version, "language": record["recipe"]["language"],
+                   "status": "measured", "note": f"Recorded recipe operator {symbol}"}
+    if "call" not in record["recipe"]["pipeline"][-1]:
+        operand["note"] += f" · {_host_note(record)}"
+    return operand
+
+
+def _binding_route(run, record):
+    """Name a host binding from the archived recipe and runtime, never from a display label."""
+    runtime, recipe = record["run"]["runtime"], record["recipe"]
+    language = recipe["language"]
+    if language == "JavaScript":
+        node = recipe["pipeline"][0]
+        return "js_wasm", {
+            "name": "Core WASM SDK", "symbol": node["class"], "version": runtime["methods_version"],
+            "note": (f"Core {runtime['sdk_version']} · {runtime['entrypoint']} · Node {runtime['node']} · "
+                     f"Methods WASM sha256 {runtime['methodsWasmSha256'][:12]}"),
+        }
+    if language == "Octave":
+        capture, replay = runtime["capture"], runtime["replay"]
+        if capture["worker_pid"] == replay["worker_pid"] or capture["mex_sha256"] != replay["mex_sha256"]:
+            raise ValueError(f"{run['id']}: the Octave replay must run the same MEX in a fresh worker")
+        steps = " → ".join(step["methodId"] for step in recipe["pipeline"][0]["steps"])
+        return "octave", {
+            "name": "Octave MEX via DAG-ML", "symbol": steps, "version": capture["methods_version"],
+            "note": (f"Octave {capture['octave']} · MEX sha256 {capture['mex_sha256'][:12]} · "
+                     f"{' then '.join(runtime['entrypoints'])} in separate workers"),
+        }
+    if language == "Rust":
+        linkage = {"rust-core-dynamic-": "rust_dynamic", "rust-core-linked-": "rust_linked"}
+        (route,) = (value for prefix, value in linkage.items() if run["id"].startswith(prefix))
+        return route, {
+            "name": f"Core Rust SDK · {route.removeprefix('rust_')}", "symbol": runtime["execution_api"],
+            "version": runtime["native_version"],
+            "note": (f"Core {runtime['core_version']} ({runtime['core_revision'][:12]}) · n4m crate "
+                     f"{runtime['methods_crate_version']} · harness sha256 {runtime['rust_executable_sha256'][:12]}"
+                     + (" · fitted-state replay exact" if runtime.get("fitted_state_replay_exact") else "")),
+        }
+    raise ValueError(f"{run['id']}: no binding route for {language} pipelines")
+
+
+def _build_row(record, comparison, language):
+    runtime = record["run"]["runtime"]
+    build = runtime["build_profile"]
+    label = BUILDS[build][0]
+    dispatch = runtime.get("backend_dispatch")
+    row = variant_display(runtime, comparison) if isinstance(dispatch, list) and comparison["metric"] == "rmse_rel" else None
+    if row is None:
+        calls = sorted({call["symbol"] for call in dispatch}) if isinstance(dispatch, list) else []
+        note = ("Accelerator dispatch was not traced in this run." if not isinstance(dispatch, list)
+                else "Runtime dispatch observed from libn4m during the SDK recipe." if calls
+                else "The configured build executed the pipeline. No accelerator calls were observed in this run.")
+        row = {"name": f"{label} · {', '.join(calls)}" if calls else f"{label} build",
+               "version": runtime["library_revision"][:8], "implementationType": "build", "language": language,
+               "status": "measured", "nativeCheck": comparison["status"],
+               "nativeDelta": _delta(comparison, " vs portable"), "note": note}
+    if rule := _rule(comparison):
+        row["note"] += f" Rule: {rule}."
+    return row
+
+
+def _dataset_shape(native, output):
+    fit, evaluate = native["dataset"]["fit"], native["dataset"]["evaluate"]
+    shape = f"{len(fit['sample_ids'])} fit + {len(evaluate['sample_ids'])} held-out × {len(fit['x'][0])}"
+    if output == "prediction":
+        targets = fit["y"]
+        width = len(targets[0]) if isinstance(targets[0], list) else 1
+        shape += f" · {width} response{'s' if width != 1 else ''}"
+    return shape
+
+
+def _basis_note(native, verified, primary, output, controls):
+    """State the comparison basis shared by every case of a matched runner; case facts stay in the rows."""
+    fit = native["dataset"]["fit"]
+    stored = f", with X stored as {fit['x_dtype']}" if "x_dtype" in fit else ""
+    sentences = [f"Every route ran the same recipe on the same Core-verified dataset{stored}."]
+    if verified["effective_inputs"]:
+        sentences.append("Recorded estimator-input fingerprints agree across routes.")
+    (result,) = native["result"]["outputs"]
+    if result.get("dtype"):
+        sentences.append(f"The Python SDK stores its {output} as {result['dtype']}.")
+    if scope := primary.get("comparison_scope"):
+        sentences.append(f"Compared scope: {scope}.")
+    if rule := _rule(primary):
+        sentences.append(f"The SDK pair passes when {rule}.")
+    sentences.append("Build and host rows are compared with the portable SDK pipeline unless their note names another baseline.")
+    if controls:
+        sentences.append("Standalone C++, live-reference and rerun controls stay with each case receipt.")
+    return " ".join(sentences)
+
+
+def matched_pair(verified, method, identifier, hardware=None):
+    """Project one verified matched case into the existing catalog scenario and replay case.
+
+    The native row is the portable SDK pipeline compared with the paired
+    reference. Other builds and host bindings become variant rows only when the
+    receipt compares them with that pipeline, or for a binding, with the
+    portable standalone C++ baseline. Standalone C++ operands and live calls
+    outside the SDK stay separate direct controls.
+    """
+    case, runs, records = verified["case"], verified["runs"], verified["records"]
+    comparisons = case["comparisons"]
+    (primary,) = (row for row in comparisons if row["comparison_kind"] in PRIMARY_KINDS)
+    native_id, reference_id = primary["left"], primary["right"]
+    native, reference = records.get(native_id), records.get(reference_id)
+    if (native is None or reference is None or runs[native_id]["role"] not in {"binding", "methods"}
+            or runs[reference_id]["role"] != "reference"
+            or native["run"]["runtime"].get("build_profile", PORTABLE) != PORTABLE):
+        raise ValueError(f"{method}/{case['id']}: the primary comparison must pair the portable SDK pipeline with its reference")
+    (result,) = native["result"]["outputs"]
+    output = result["name"]
+    if output not in MATCHED_PROTOCOLS:
+        raise ValueError(f"{method}/{case['id']}: no matched catalog profile for {output} outputs")
+    language = native["recipe"]["language"]
+    operands = {"native": matched_operand(native, "native", output),
+                "reference": matched_operand(reference, "reference", output)}
+    operands["native"].update(referenceCheck=primary["status"], referenceDelta=_delta(primary))
+    folder = f"{method}/{identifier}"
+    variants, links, used = [], [], {native_id, reference_id}
+    bindings = {}
+
+    def add(run_id, row):
+        variants.append(row)
+        links.append({"label": f"{row['name']} archive", "path": f"{folder}/{run_id}.n4a"})
+        used.add(run_id)
+
+    for comparison in comparisons:
+        left = comparison["left"]
+        if comparison["comparison_kind"] in PORTABLE_KINDS:
+            if comparison["right"] != native_id or left not in records:
+                raise ValueError(f"{method}/{case['id']}: {left} is not compared with the portable pipeline")
+            if records[left]["recipe"]["language"] == language:
+                add(left, _build_row(records[left], comparison, language))
+            else:
+                bindings[left] = (comparison, "")
+    for comparison in comparisons:
+        left, right = comparison["left"], comparison["right"]
+        if comparison["comparison_kind"] in DIRECT_BASELINE_KINDS and left not in bindings:
+            direct = runs[right]
+            if (left not in records or direct["mode"] != "out-n4a" or direct["role"] != "direct"
+                    or direct["runtime"].get("build_profile") != PORTABLE):
+                raise ValueError(f"{method}/{case['id']}: {left} lacks a portable direct baseline")
+            bindings[left] = (comparison, " vs portable C++")
+    replays = {replay["run"]: replay for replay in verified["replays"]}
+    for run_id, (comparison, against) in bindings.items():
+        route, identity = _binding_route(runs[run_id], records[run_id])
+        row = {**identity, "language": records[run_id]["recipe"]["language"], "implementationType": "binding",
+               "bindingRoute": route, "status": "measured", "nativeCheck": comparison["status"],
+               "nativeDelta": _delta(comparison, against)}
+        if against:
+            row["note"] += (" · Compared with the standalone portable C++ operand on the same binary64 inputs, "
+                            "because the Python SDK pipeline stores binary32 output")
+        if rule := _rule(comparison):
+            row["note"] += f" · Rule: {rule}"
+        if replay := replays.pop(run_id, None):
+            row["note"] += (" · A fresh Core WASM refit of the saved recipe "
+                            + ("reproduced its predictions exactly" if replay["max_abs"] == 0 else
+                               f"stayed within {replay['tolerance']:g} (max |Δ| {replay['max_abs']:.3g})"))
+        add(run_id, row)
+    if replays:
+        raise ValueError(f"{method}/{case['id']}: replay of an archive without a binding row")
+    host_checks = []
+    for host in verified["hosts"]:
+        for comparison in host["comparisons"]:
+            host_checks.append({key: comparison[key] for key in (
+                "left", "right", "metric", "value", "tolerance", "max_absolute_difference", "status",
+                "right_archive_sha256") if key in comparison})
+            if comparison["right"] != native_id:
+                continue
+            run_id = comparison["left"]
+            route, identity = _binding_route(host["runs"][run_id], host["records"][run_id])
+            add(run_id, {**identity, "language": host["records"][run_id]["recipe"]["language"],
+                         "implementationType": "binding", "bindingRoute": route, "status": "measured",
+                         "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)})
+    others = [check for check in host_checks if check["right"] != native_id]
+    for row in variants:
+        if row["implementationType"] == "binding" and row["bindingRoute"].startswith("rust_") and others:
+            exact = sum(check["status"] == "pass" for check in others)
+            row["note"] += (f" · The same host matched {exact}/{len(others)} other-build Python SDK pipelines "
+                            f"(max |Δ| {max(check['max_absolute_difference'] for check in others):g})")
+    unused = [run_id for run_id, record in records.items() if run_id not in used]
+    if unused:
+        raise ValueError(f"{method}/{case['id']}: sealed runs without a projected comparison: {unused}")
+    controls = [row for row in comparisons
+                if row["comparison_kind"] in CONTROL_KINDS | RECORDED_ONLY_KINDS
+                or (row["comparison_kind"] in DIRECT_BASELINE_KINDS and bindings.get(row["left"], (None,))[0] is not row)]
+    direct = [{key: value for key, value in run.items() if key != "outputs"}
+              for run in runs.values() if run["mode"] == "out-n4a"]
+    operands["native"]["note"] += f" · Dataset sha256 {verified['dataset_sha256'][:12]}"
+    if controls:
+        passed = sum(row["status"] == "pass" for row in controls)
+        operands["native"]["note"] += f" · Separate controls {passed}/{len(controls)} pass"
+    status = primary["status"]
+    scenario = {
+        "id": identifier, "label": f"{case['id']} · {_dataset_shape(native, output)}",
+        "comparisonProtocol": MATCHED_PROTOCOLS[output], "status": status, **operands, "libraries": [],
+        "variants": variants, "basisNote": _basis_note(native, verified, primary, output, controls),
+    }
+    if hardware:
+        for role, record in (("native", native), ("reference", reference)):
+            runtime = record["run"]["runtime"]
+            scenario[role].update(milliseconds=runtime["elapsed_ms"], timingScope=runtime["timing_scope"],
+                                  statistic="single run", samples=1, timingComparable=False)
+        scenario["hardware"] = hardware
+    item = {
+        "id": identifier, "label": scenario["label"], "kind": output, "language": language,
+        "native": f"{folder}/{native_id}.n4a", "reference": f"{folder}/{reference_id}.n4a",
+        "matchedReceipt": f"{folder}/{MATCHED_RECEIPT}", "variantArchives": links,
+        "directControls": {"operands": direct, "comparisons": controls},
+    }
+    if output == "spectra":
+        if primary["right_rounded_to_binary32"]:
+            raise ValueError(f"{method}/{case['id']}: the catalog pair must compare the stored spectra unrounded")
+        item["comparison"] = {"metric": DELTA_METRICS[primary["metric"]], "value": primary["max_abs_error"], "status": status}
+        item["tolerance"] = primary["atol"]
+        if primary["rtol"]:
+            item["relativeTolerance"] = primary["rtol"]
+    else:
+        item["comparison"] = {key: primary[key] for key in (
+            "left", "right", "metric", "value", "tolerance", "max_absolute_difference", "status") if key in primary}
+        item["tolerance"] = primary["tolerance"]
+        wasm = [link["path"] for row, link in zip(variants, links, strict=True) if row.get("bindingRoute") == "js_wasm"]
+        if wasm:
+            (item["wasmReplay"],) = wasm
+    if identifier != case["id"]:
+        item["archiveScenario"] = case["id"]
+    if host_checks:
+        item["hostChecks"] = host_checks
+    return scenario, item
+
+
+def _archive_sha(path):
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def matched_sources(recorded, timed, host_roots):
+    """List matched receipts in supersession order, with candidate host receipts and replays."""
+    sources = []
+    for root, timing in [(root, False) for root in recorded] + [(root, True) for root in timed]:
+        hardware = None
+        if timing:
+            host = json.loads((root / "summary.json").read_bytes())["host"]
+            hardware = {"source": host["measurement_source"], "cpu": host["cpu"], "os": host["os"],
+                        "logicalCpus": host["logical_cpus_available"]}
+        for path in sorted(root.rglob("comparison-index.json")):
+            receipt = json.loads(path.read_bytes())
+            method = path_key(receipt["method_id"])
+            sources.extend((path.parent, method, case, hardware) for case in receipt["cases"])
+    hosts, replays = defaultdict(list), defaultdict(list)
+    for root in host_roots:
+        for path in sorted(root.rglob("comparison-index.json")):
+            receipt = json.loads(path.read_bytes())
+            for case in receipt["cases"]:
+                for digest in {row.get("right_archive_sha256") for row in case["comparisons"]} - {None}:
+                    hosts[digest].append((path.parent, path_key(receipt["method_id"]), case))
+        for path in sorted(root.rglob("replay.json")):
+            replay = json.loads(path.read_bytes())
+            replays[replay["sourceArchiveSha256"]].append(replay)
+    return sources, hosts, replays
+
+
+def verify_matched_source(source, hosts, replays, sdk, node):
+    directory, method, case, hardware = source
+    digests = {_archive_sha(directory / run["archive"]) for run in case["runs"] if run["mode"] == "in-n4a"}
+    attached = [(path, host) for digest in sorted(digests) for path, host_method, host in hosts.get(digest, ())
+                if host_method == method]
+    replayed = tuple(replay for digest in sorted(digests) for replay in replays.get(digest, ()))
+    verified = verify_matched_case(directory, method, case, sdk, node, tuple(attached), replayed)
+    return {"directory": directory, "method": method, "hardware": hardware, "verified": verified,
+            "hosts": attached, "replays": list(replayed)}
+
+
+def remove_staged_case(stage, catalog, method, identifier):
+    """Drop a superseded case and every staged file that only it referenced."""
+    entry = catalog[method]
+    (case,) = (case for case in entry["cases"] if case["id"] == identifier)
+    entry["cases"].remove(case)
+    entry["scenarios"] = [scenario for scenario in entry["scenarios"] if scenario["id"] != identifier]
+
+    def referenced(item):
+        paths = [item["native"], item["reference"], *(row["path"] for group in ("variantArchives", "libraryArchives")
+                                                       for row in item.get(group, ()))]
+        return {Path(path).parent for path in paths}
+
+    keep = {folder for other in entry["cases"] for folder in referenced(other)}
+    for folder in referenced(case) - keep:
+        shutil.rmtree(stage / folder)
+    receipt = stage / method / "comparison-index.json"
+    if receipt.is_file():
+        recorded = json.loads(receipt.read_bytes())
+        recorded["cases"] = [row for row in recorded["cases"] if row["id"] != identifier]
+        write_json(receipt, recorded)
+
+
+def stage_matched(stage, catalog, verified_sources, sdk, node):
+    """Add verified matched cases; later receipts supersede the same case on the same dataset."""
+    staged, report = {}, {"projected": 0, "superseded_receipts": [], "replaced_preview_cases": [], "renamed": []}
+    original = {(method, case["id"]): case for method, entry in catalog.items() for case in entry["cases"]}
+    for source in verified_sources:
+        verified, method = source["verified"], source["method"]
+        case_id, dataset = verified["case"]["id"], verified["dataset_sha256"]
+        identifier = case_id
+        if (method, case_id) in staged:
+            if staged[(method, case_id)][1] != dataset:
+                raise ValueError(f"{method}/{case_id}: superseding receipt holds a different dataset")
+            identifier = staged[(method, case_id)][0]
+            remove_staged_case(stage, catalog, method, identifier)
+            report["superseded_receipts"].append(f"{method}/{case_id}")
+        elif (method, case_id) in original:
+            previous = read_archive(stage / original[(method, case_id)]["native"], sdk, node)
+            if previous["datasetSha256"] == dataset:
+                remove_staged_case(stage, catalog, method, case_id)
+                report["replaced_preview_cases"].append(f"{method}/{case_id}")
+            else:
+                identifier = f"{case_id}-matched-routes"
+                report["renamed"].append(f"{method}/{case_id}")
+        entry = catalog.setdefault(method, {"name": method, "scenarios": [], "cases": []})
+        if any(case["id"] == identifier for case in entry["cases"]):
+            raise ValueError(f"{method}/{identifier}: matched case collides with a staged case")
+        scenario, item = matched_pair(verified, method, identifier, source["hardware"])
+        target = stage / method / identifier
+        target.mkdir(parents=True)
+        stored = deepcopy(verified["case"])
+        for run in stored["runs"]:
+            if run["mode"] == "in-n4a":
+                shutil.copyfile(source["directory"] / run["archive"], target / f"{run['id']}.n4a")
+                run["archive"] = f"{identifier}/{run['id']}.n4a"
+        hosts = []
+        for folder, host in source["hosts"]:
+            host = deepcopy(host)
+            for run in host["runs"]:
+                if run["mode"] == "in-n4a":
+                    shutil.copyfile(folder / run["archive"], target / f"{run['id']}.n4a")
+                    run["archive"] = f"{identifier}/{run['id']}.n4a"
+            hosts.append(host)
+        write_json(target / MATCHED_RECEIPT, {
+            "schema": MATCHED_SCHEMA, "case": stored, "hosts": hosts,
+            "replays": source["replays"], "hardware": source["hardware"],
+        })
+        entry["scenarios"].append(scenario)
+        entry["cases"].append(item)
+        staged[(method, case_id)] = (identifier, dataset)
+        report["projected"] += 1
+    report["projected_cases"] = len(staged)
+    return report
+
+
+def verify_staged_matched(stage, method, case, scenario, sdk, node):
+    """Re-project a staged matched case from its stored receipt and sealed archives."""
+    stored = json.loads((stage / case["matchedReceipt"]).read_bytes())
+    if stored["schema"] != MATCHED_SCHEMA or case["matchedReceipt"] != f"{method}/{case['id']}/{MATCHED_RECEIPT}":
+        raise ValueError(f"{method}/{case['id']}: invalid matched receipt")
+    directory = stage / method
+    verified = verify_matched_case(directory, method, stored["case"], sdk, node,
+                                   tuple((directory, host) for host in stored["hosts"]), tuple(stored["replays"]))
+    expected = matched_pair(verified, method, case["id"], stored["hardware"])
+    if expected != (scenario, case):
+        raise ValueError(f"{method}/{case['id']}: staged matched rows differ from their archives")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recorded", action="append", type=Path, default=[])
@@ -1166,6 +1587,13 @@ def main():
     parser.add_argument("--node", default="node")
     parser.add_argument("--timing-receipt", action="append", type=Path, default=[])
     parser.add_argument("--timing-machine", help="Host CPU name for SDK timings measured on the local machine")
+    parser.add_argument("--matched-recorded", action="append", type=Path, default=[],
+                        help="Matched-route evidence root; its timings are not shown")
+    parser.add_argument("--matched-timed", action="append", type=Path, default=[],
+                        help="Matched-route root measured one worker at a time; supersedes the same recorded cases")
+    parser.add_argument("--matched-hosts", action="append", type=Path, default=[],
+                        help="Sealed host receipts and WASM replays of the matched SDK archives")
+    parser.add_argument("--matched-report", type=Path, help="Write the matched projection counts here")
     args = parser.parse_args()
     if args.out.exists():
         raise FileExistsError(args.out)
@@ -1179,6 +1607,10 @@ def main():
             shutil.copytree(entry.parent, stage / "runtime" / "methods", dirs_exist_ok=True)
         index = stage / "index.json"
         catalog = json.loads(index.read_bytes())
+        sources, hosts, replays = matched_sources(args.matched_recorded, args.matched_timed, args.matched_hosts)
+        verified = list(executor.map(
+            lambda source: verify_matched_source(source, hosts, replays, args.core_sdk, args.node), sources))
+        report = stage_matched(stage, catalog, verified, args.core_sdk, args.node)
         verify_preview_results(stage, catalog, args.core_sdk, args.node, executor)
         for source in args.predictions:
             stage_predictions(source, stage, catalog, args.core_sdk, args.node)
@@ -1221,6 +1653,8 @@ def main():
             stage_local_timings(stage, catalog, args.timing_machine, args.core_sdk, args.node, executor)
         write_json(index, catalog)
         stage.rename(args.out)
+    if args.matched_report:
+        write_json(args.matched_report, report)
 
 
 if __name__ == "__main__":

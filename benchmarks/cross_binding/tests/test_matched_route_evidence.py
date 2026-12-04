@@ -1,0 +1,144 @@
+"""Check that matched-route receipts are verified from their archives and projected without new comparisons."""
+
+from copy import deepcopy
+
+import pytest
+
+from benchmarks.cross_binding import matched_route_evidence, stage_spectral_sdk_preview
+from benchmarks.cross_binding.matched_route_evidence import edge, verify_matched_case
+from benchmarks.cross_binding.run_sdk_prediction_variants import compare
+from benchmarks.cross_binding.stage_spectral_sdk_preview import matched_pair
+
+METHOD = "models.pls.pcr"
+CASE = "pcr-small-v1-matched-routes"
+DATASET = "d" * 64
+FIT_IDS, HELD_OUT = ["f1", "f2", "f3"], ["e1", "e2"]
+PORTABLE = [[1.0], [2.0]]
+DATASET_MEMBER = {
+    "fit": {"sample_ids": FIT_IDS, "x": [[0.0, 1.0]] * 3, "y": [1.0, 2.0, 3.0], "x_dtype": "float32"},
+    "evaluate": {"sample_ids": HELD_OUT, "x": [[0.0, 1.0]] * 2},
+}
+PYTHON = {"sdk": "nirs4all", "sdk_version": "1.4.15", "engine": "legacy", "python": "3.11.15", "numpy": "2.4.6",
+          "methods_version": "1.6.0", "library_revision": "34576da4" * 5, "scikit_learn": "1.9.1"}
+
+
+def record(run_id, role, language, pipeline, runtime, values, name="prediction"):
+    return {
+        "dataset": DATASET_MEMBER, "datasetSha256": DATASET, "sha256": f"{run_id}-sha",
+        "recipe": {"language": language, "pipeline": pipeline},
+        "run": {"method": METHOD, "scenario": CASE, "mode": "in-n4a", "role": role, "runtime": runtime},
+        "result": {"outputs": [{"name": name, "sample_ids": HELD_OUT, "values": values}]},
+    }
+
+
+def prediction_case():
+    portable = {**PYTHON, "build_profile": "dev-release", "backend_dispatch": []}
+    blas = {**PYTHON, "build_profile": "blas-on",
+            "backend_dispatch": [{"kind": "cblas", "symbol": "cblas_dgemm"}]}
+    wasm = {"sdk_version": "0.5.0", "entrypoint": "N4mRolePipeline.fit", "node": "v22.21.1",
+            "methods_version": "1.6.0", "methodsWasmSha256": "a" * 64}
+    records = {
+        "python-dev-release": record("python-dev-release", "binding", "Python",
+                                     [{"operator": "n4m.roles.PCR"}], portable, PORTABLE),
+        "python-blas-on": record("python-blas-on", "variant", "Python",
+                                 [{"operator": "n4m.roles.PCR"}], blas, [[1.0], [2.0 + 1e-15]]),
+        "python-reference": record("python-reference", "reference", "Python",
+                                   [{"operator": "sklearn.decomposition.PCR"}], PYTHON, [[1.0], [2.0]]),
+        "wasm-core-sdk": record("wasm-core-sdk", "binding", "JavaScript",
+                                [{"class": "n4m:models.pls.pcr"}], wasm, [1.0, 2.0]),
+    }
+    runs = [{"id": key, "mode": "in-n4a", "role": value["run"]["role"], "runtime": value["run"]["runtime"],
+             "archive": f"{CASE}/{key}.n4a"} for key, value in records.items()]
+    runs.append({"id": "cpp-dev-release", "mode": "out-n4a", "role": "direct",
+                 "runtime": {"build_profile": "dev-release"},
+                 "outputs": [{"name": "prediction", "sample_ids": HELD_OUT, "values": PORTABLE}]})
+    outputs = {key: {"outputs": value["result"]["outputs"]} for key, value in records.items()}
+    outputs["cpp-dev-release"] = {"outputs": runs[-1]["outputs"]}
+    column = {"outputs": [{**outputs["wasm-core-sdk"]["outputs"][0], "values": [[1.0], [2.0]]}]}
+    comparisons = [
+        {**compare(outputs["python-dev-release"], outputs["python-reference"], 1e-8,
+                   "python-dev-release", "python-reference"), "comparison_kind": "pipeline_vs_reference"},
+        {**compare(outputs["python-blas-on"], outputs["python-dev-release"], 1e-12,
+                   "python-blas-on", "python-dev-release"), "comparison_kind": "pipeline_variant_vs_portable"},
+        {**compare(column, outputs["python-dev-release"], 1e-12, "wasm-core-sdk", "python-dev-release"),
+         "comparison_kind": "pipeline_binding_vs_portable"},
+        {**compare(outputs["python-dev-release"], outputs["cpp-dev-release"], 1e-12,
+                   "python-dev-release", "cpp-dev-release"), "comparison_kind": "binding_vs_standalone"},
+    ]
+    return {"id": CASE, "runs": runs, "comparisons": comparisons}, records
+
+
+@pytest.fixture
+def archives(monkeypatch):
+    stored = {}
+
+    def read(path, sdk, node):
+        return deepcopy(stored[path.name.removesuffix(".n4a")])
+
+    monkeypatch.setattr(matched_route_evidence, "read_archive", read)
+    return stored
+
+
+def test_matched_prediction_rows_come_from_the_receipt(archives, tmp_path):
+    case, records = prediction_case()
+    archives.update(records)
+    verified = verify_matched_case(tmp_path, METHOD, case, tmp_path, "node")
+    scenario, item = matched_pair(verified, METHOD, CASE)
+
+    assert scenario["native"]["name"] == "n4m (Python SDK)"
+    assert scenario["native"]["referenceDelta"]["tolerance"] == 1e-8
+    assert scenario["reference"]["name"] == "scikit-learn"
+    names = [(row["implementationType"], row.get("bindingRoute")) for row in scenario["variants"]]
+    assert names == [("build", None), ("binding", "js_wasm")]
+    assert len(item["variantArchives"]) == len(scenario["variants"])
+    assert item["wasmReplay"].endswith("/wasm-core-sdk.n4a")
+    assert item["comparison"]["value"] == case["comparisons"][0]["value"]
+    # The standalone C++ operand stays a separate control, never a catalog row.
+    assert [row["right"] for row in item["directControls"]["comparisons"]] == ["cpp-dev-release"]
+    assert "Separate controls 1/1 pass" in scenario["native"]["note"]
+    assert "3 fit + 2 held-out × 2 · 1 response" in scenario["label"]
+
+
+def test_tampered_receipt_value_is_rejected(archives, tmp_path):
+    case, records = prediction_case()
+    archives.update(records)
+    case["comparisons"][1]["value"] = 0.0
+    with pytest.raises(ValueError, match="differs from the archived outputs"):
+        verify_matched_case(tmp_path, METHOD, case, tmp_path, "node")
+
+
+def test_archive_from_another_dataset_is_rejected(archives, tmp_path):
+    case, records = prediction_case()
+    records["python-reference"]["datasetSha256"] = "e" * 64
+    archives.update(records)
+    with pytest.raises(ValueError, match="different datasets"):
+        verify_matched_case(tmp_path, METHOD, case, tmp_path, "node")
+
+
+def test_spectral_pair_keeps_its_elementwise_rule(archives, tmp_path):
+    spectra = [[1.0, 2.0], [3.0, 4.0]]
+    native = record("python-binding-dev-release", "binding", "Python",
+                    [{"operator": "n4m.roles.SavitzkyGolay"}], {**PYTHON, "build_profile": "dev-release"}, spectra,
+                    name="spectra")
+    reference = record("python-reference", "reference", "Python",
+                       [{"operator": "scipy.signal.savgol_filter"}], {**PYTHON, "scipy": "1.17.1"},
+                       [[1.0, 2.0], [3.0, 4.0 + 1e-7]], name="spectra")
+    for row in (native, reference):
+        row["result"]["outputs"][0].update(axis=[1, 2], axis_unit="index", dtype="float32")
+    archives.update({"python-binding-dev-release": native, "python-reference": reference})
+    runs = {key: {"outputs": value["result"]["outputs"]} for key, value in archives.items()}
+    tolerance = {"rtol": 2.0**-23, "atol": 1e-11}
+    case = {"id": CASE, "runs": [
+        {"id": key, "mode": "in-n4a", "role": value["run"]["role"], "runtime": value["run"]["runtime"],
+         "archive": f"{CASE}/{key}.n4a"} for key, value in archives.items()],
+        "comparisons": [edge(runs, "python-binding-dev-release", "python-reference",
+                             "sdk_binding_vs_sdk_reference", tolerance)]}
+    verified = verify_matched_case(tmp_path, METHOD, case, tmp_path, "node")
+    scenario, item = matched_pair(verified, METHOD, CASE)
+
+    assert scenario["comparisonProtocol"] == "matched-sdk-spectra-routes-v1"
+    assert "tolerance" not in scenario["native"]["referenceDelta"]
+    assert item["tolerance"] == 1e-11 and item["relativeTolerance"] == 2.0**-23
+    assert item["comparison"]["value"] == pytest.approx(1e-7)
+    assert "elementwise" in scenario["basisNote"]
+    assert stage_spectral_sdk_preview.MATCHED_PROTOCOLS["spectra"] == scenario["comparisonProtocol"]

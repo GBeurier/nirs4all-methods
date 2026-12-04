@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from benchmarks.cross_binding.execution_host import execution_host
+from benchmarks.cross_binding.matched_route_evidence import edge
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     path_key,
@@ -636,40 +637,6 @@ def wasm_run(
 
 
 # --------------------------------------------------------------------------- comparisons
-
-
-def edge(
-    runs: dict,
-    left: str,
-    right: str,
-    kind: str,
-    tolerance: dict,
-    *,
-    binary32_right: bool = False,
-) -> dict:
-    (a,), (b,) = runs[left]["outputs"], runs[right]["outputs"]
-    for key in ("sample_ids", "axis", "axis_unit"):
-        if a[key] != b[key]:
-            raise ValueError(f"{left} vs {right}: different {key}")
-    actual = np.asarray(a["values"], dtype=np.float64)
-    expected = np.asarray(b["values"], dtype=np.float64)
-    if binary32_right:
-        expected = expected.astype(np.float32).astype(np.float64)
-    if actual.shape != expected.shape:
-        raise ValueError(f"{left} vs {right}: different shapes")
-    error = np.abs(actual - expected)
-    bound = tolerance["atol"] + tolerance["rtol"] * np.abs(expected)
-    return {
-        "left": left,
-        "right": right,
-        "comparison_kind": kind,
-        "metric": "elementwise_allclose",
-        **tolerance,
-        "right_rounded_to_binary32": binary32_right,
-        "max_abs_error": float(error.max()),
-        "status": "pass" if np.all(error <= bound) else "fail",
-        "comparison_scope": "calibration fit and ordered held-out spectra",
-    }
 
 
 def comparisons(runs: dict, builds: list[str]) -> list[dict]:

@@ -62,6 +62,28 @@ the elapsed time and timing scope stored in each archive. These are individual
 SDK workflow measurements. The table leaves elapsed time blank when an archive
 has no timing and omits speed ratios for these runs.
 
+Matched-route campaigns run one case through several builds and hosts. Pass
+each evidence root with `--matched-recorded`. Pass a root whose `summary.json`
+records sequential timings with `--matched-timed`; its cases replace the same
+cases from recorded roots, and only these timings are shown. Pass sealed Rust
+host receipts and Core WASM replays with `--matched-hosts`. The stager opens
+every archive through Core and checks the method, scenario, role, runtime and
+dataset of each run. It then recomputes every recorded comparison before
+projecting the case into the existing table.
+
+- The portable SDK pipeline and its reference form the native and reference
+  rows.
+- Other builds and host bindings become variant rows only when the receipt
+  compares them with that pipeline. A binding row may instead use the declared
+  portable standalone C++ baseline, which its metric names.
+- Standalone C++ operands, live references and fresh-process reruns stay in the
+  case receipt as separate controls.
+
+A matched case replaces a preview case with the same identifier only when both
+use the same dataset. Otherwise it is staged as `<id>-matched-routes`.
+`matched-receipt.json` beside the copied archives lets later staging runs verify
+the projection again.
+
 Both `index.html` and the historical `matrix.html` address render the same
 component. The query keys `evidence`, `method`, `scenario` and `metric` retain the
 selected records across reloads. [Timing methodology](benchmarks/methodology.md)

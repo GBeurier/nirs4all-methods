@@ -1,0 +1,294 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Verify matched-route qualification receipts against their sealed archives.
+
+A matched receipt (``comparison-index.json``) records one case executed by
+several routes: Core-sealed SDK pipelines (``in-n4a``), standalone C ABI
+operands and live reference calls outside the SDK (``out-n4a``), and the
+declared comparisons between them. Host receipts written later, such as a
+sealed Rust Core run or a fresh Core WASM replay, name the primary archive
+they used by its SHA-256.
+
+``verify_matched_case`` reopens every sealed archive through Core, checks
+that it belongs to the declared method, scenario, role and dataset, checks
+that shared effective-input fingerprints agree, and recomputes every declared
+comparison with the comparator of the runner that recorded it. It returns the
+verified records for a catalog projection; it never creates a comparison.
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path, PurePosixPath
+
+import numpy as np
+
+from benchmarks.cross_binding.pipeline_qualification import path_key, read_archive
+from benchmarks.cross_binding.run_sdk_prediction_variants import (
+    compare as compare_predictions,
+)
+from benchmarks.parity_timing._comparator import align_outputs
+
+PORTABLE = "dev-release"
+FINGERPRINTS = ("effective_input_sha256", "effective_input_raw_f64le_sha256")
+
+# What each recorded comparison kind establishes. A new runner must name its
+# kinds here before its receipts can be projected.
+PRIMARY_KINDS = {"pipeline_vs_reference", "sdk_binding_vs_sdk_reference"}
+PORTABLE_KINDS = {"pipeline_variant_vs_portable", "sdk_variant_vs_portable", "pipeline_binding_vs_portable"}
+DIRECT_BASELINE_KINDS = {"alternate_sdk_vs_standalone"}
+CONTROL_KINDS = {
+    "binding_vs_standalone", "sdk_binding_vs_standalone", "standalone_variant_vs_portable",
+    "direct_vs_live_reference", "sdk_reference_vs_live_reference", "alternate_sdk_vs_live_reference",
+    "binding_vs_reference", "host_vs_same_build_pipeline",
+}
+# Fresh-process reruns compared with their own archive; the rerun outputs are not archived.
+RECORDED_ONLY_KINDS = {"rerun_vs_archive"}
+KINDS = PRIMARY_KINDS | PORTABLE_KINDS | DIRECT_BASELINE_KINDS | CONTROL_KINDS | RECORDED_ONLY_KINDS
+
+# The Octave DAG runner keys its comparisons by route names.
+OCTAVE_R_OPERANDS = {"octave-mex": "octave-dag-mex-binding", "r-portable": "r-portable", "r-reference": "r-reference"}
+OCTAVE_R_KINDS = {
+    ("r-portable", "r-reference"): "pipeline_vs_reference",
+    ("octave-dag-mex-binding", "r-portable"): "pipeline_binding_vs_portable",
+    ("octave-dag-mex-binding", "r-reference"): "binding_vs_reference",
+}
+
+
+def edge(runs: dict, left: str, right: str, kind: str, tolerance: dict, *, binary32_right: bool = False) -> dict:
+    """Compare two spectral outputs elementwise, as the matched transform runner records them."""
+    (a,), (b,) = runs[left]["outputs"], runs[right]["outputs"]
+    for key in ("sample_ids", "axis", "axis_unit"):
+        if a[key] != b[key]:
+            raise ValueError(f"{left} vs {right}: different {key}")
+    actual = np.asarray(a["values"], dtype=np.float64)
+    expected = np.asarray(b["values"], dtype=np.float64)
+    if binary32_right:
+        expected = expected.astype(np.float32).astype(np.float64)
+    if actual.shape != expected.shape:
+        raise ValueError(f"{left} vs {right}: different shapes")
+    error = np.abs(actual - expected)
+    bound = tolerance["atol"] + tolerance["rtol"] * np.abs(expected)
+    return {
+        "left": left,
+        "right": right,
+        "comparison_kind": kind,
+        "metric": "elementwise_allclose",
+        **tolerance,
+        "right_rounded_to_binary32": binary32_right,
+        "max_abs_error": float(error.max()),
+        "status": "pass" if np.all(error <= bound) else "fail",
+        "comparison_scope": "calibration fit and ordered held-out spectra",
+    }
+
+
+def max_abs(runs: dict, left: str, right: str, tolerance: float) -> dict:
+    """Compare predictions by sample ID with an absolute bound."""
+    (a,), (b,) = runs[left]["outputs"], runs[right]["outputs"]
+    if a["sample_ids"] != b["sample_ids"]:
+        raise ValueError(f"{left} vs {right}: different prediction identities")
+    actual, expected = align_outputs(a["values"], b["values"])
+    value = float(np.max(np.abs(actual - expected)))
+    return {"left": left, "right": right, "metric": "max_abs", "value": value,
+            "tolerance": tolerance, "status": "pass" if value <= tolerance else "fail"}
+
+
+def _single_target_columns(run: dict, other: dict) -> dict:
+    """Store one-response predictions as a column when the other operand does, as the runner aligned them."""
+    (output,), (paired,) = run["outputs"], other["outputs"]
+    values, paired_values = output["values"], paired["values"]
+    if (values and not isinstance(values[0], list) and paired_values
+            and all(isinstance(row, list) and len(row) == 1 for row in paired_values)):
+        return {"outputs": [{**output, "values": [[value] for value in values]}]}
+    return run
+
+
+def recompute(comparison: dict, runs: dict) -> dict:
+    """Recompute a recorded comparison from the verified outputs of its operands."""
+    left, right, metric = comparison["left"], comparison["right"], comparison["metric"]
+    if metric == "elementwise_allclose":
+        tolerance = {key: comparison[key] for key in ("rtol", "atol")}
+        return edge(runs, left, right, comparison["comparison_kind"], tolerance,
+                    binary32_right=comparison["right_rounded_to_binary32"])
+    if metric == "rmse_rel":
+        actual = _single_target_columns(runs[left], runs[right])
+        expected = _single_target_columns(runs[right], runs[left])
+        return compare_predictions(actual, expected, comparison["tolerance"], left, right)
+    if metric == "max_abs":
+        return max_abs(runs, left, right, comparison["tolerance"])
+    raise ValueError(f"Unsupported matched comparison metric {metric!r}")
+
+
+def normalize_octave_r(case: dict) -> dict:
+    """Name the operands and kinds of the Octave DAG runner's route-keyed comparisons."""
+    if all("left" in row for row in case["comparisons"]):
+        return case
+    comparisons = []
+    for row in case["comparisons"]:
+        first, separator, second = row["id"].partition("-vs-")
+        if not separator or set(row) != {"id", "max_absolute_difference", "rmse_difference", "tolerance", "passed"}:
+            raise ValueError(f"{case['id']}: unrecognized comparison {row['id']!r}")
+        recorded = {"metric": "max_abs", "value": row["max_absolute_difference"], "tolerance": row["tolerance"],
+                    "status": "pass" if row["passed"] else "fail", "rmse_difference": row["rmse_difference"]}
+        if second == "archive" and first.endswith("-rerun"):
+            route = OCTAVE_R_OPERANDS[first.removesuffix("-rerun")]
+            comparisons.append({**recorded, "left": f"{route} (fresh process)", "right": route,
+                                "comparison_kind": "rerun_vs_archive"})
+            continue
+        left, right = OCTAVE_R_OPERANDS[first], OCTAVE_R_OPERANDS[second]
+        comparisons.append({**recorded, "left": left, "right": right,
+                            "comparison_kind": OCTAVE_R_KINDS[(left, right)]})
+    return {**case, "comparisons": comparisons}
+
+
+def _archive_name(run: dict) -> tuple[str, str]:
+    path = PurePosixPath(run["archive"])
+    if len(path.parts) != 2 or path.name != f"{run['id']}.n4a":
+        raise ValueError(f"{run['id']}: archive must be <case directory>/<run id>.n4a")
+    return path_key(path.parts[0]), path_key(run["id"])
+
+
+def _read_runs(directory: Path, method: str, case: dict, sdk: Path, node: str) -> tuple[dict, dict]:
+    """Return the receipt runs by ID and the Core-verified record of each sealed run."""
+    runs = {run["id"]: run for run in case["runs"]}
+    if len(runs) != len(case["runs"]):
+        raise ValueError(f"{method}/{case['id']}: duplicate run IDs")
+    records = {}
+    folders = set()
+    for identifier, run in runs.items():
+        if run["mode"] == "out-n4a":
+            if "archive" in run or not run.get("outputs"):
+                raise ValueError(f"{method}/{case['id']}/{identifier}: a direct operand records its outputs")
+            continue
+        if run["mode"] != "in-n4a":
+            raise ValueError(f"{method}/{case['id']}/{identifier}: unknown execution mode")
+        folder, _ = _archive_name(run)
+        folders.add(folder)
+        record = read_archive(directory / run["archive"], sdk, node)
+        observed = record["run"]
+        if ((observed["method"], observed["scenario"], observed["mode"], observed["role"])
+                != (method, case["id"], "in-n4a", run["role"]) or observed["runtime"] != run["runtime"]):
+            raise ValueError(f"{method}/{case['id']}/{identifier}: archive differs from the receipt run")
+        records[identifier] = record
+    if len(folders) != 1:
+        raise ValueError(f"{method}/{case['id']}: sealed runs must share one case directory")
+    return runs, records
+
+
+def _require_one_dataset(label: str, records: dict, runs: dict, dataset: str) -> None:
+    for identifier, record in records.items():
+        if record["datasetSha256"] != dataset:
+            raise ValueError(f"{label}/{identifier}: archive holds a different dataset")
+    for identifier, run in runs.items():
+        declared = run.get("runtime", {}).get("dataset_sha256")
+        if declared is not None and declared != dataset:
+            raise ValueError(f"{label}/{identifier}: runtime declares a different dataset")
+
+
+def _require_effective_inputs(label: str, runs: list[dict]) -> dict:
+    """Fingerprints recorded under the same name must agree across every route."""
+    shared: dict[str, dict] = {}
+    for run in runs:
+        for field in FINGERPRINTS:
+            for key, digest in (run.get("runtime", {}).get(field) or {}).items():
+                if shared.setdefault(field, {}).setdefault(key, digest) != digest:
+                    raise ValueError(f"{label}/{run['id']}: {field}.{key} differs between routes")
+    return shared
+
+
+def _check(label: str, recorded: dict, observed: dict) -> None:
+    for key, value in observed.items():
+        expected = recorded.get(key)
+        if key == "value" and isinstance(value, float) and isinstance(expected, (int, float)):
+            matches = math.isclose(value, expected, rel_tol=1e-12, abs_tol=0)
+        else:
+            matches = value == expected
+        if not matches:
+            raise ValueError(f"{label}: recorded {key} {expected!r} differs from the archived outputs ({value!r})")
+
+
+def _outputs(runs: dict, records: dict) -> dict:
+    return {identifier: {"outputs": records[identifier]["result"]["outputs"] if identifier in records
+                         else run["outputs"]} for identifier, run in runs.items()}
+
+
+def verify_host_receipt(directory: Path, method: str, case: dict, primary: dict, sdk: Path, node: str) -> dict:
+    """Verify a later host run of one primary archive, such as a sealed Rust Core pipeline."""
+    runs, records = _read_runs(directory, method, case, sdk, node)
+    label = f"{method}/{case['id']}"
+    _require_one_dataset(label, records, runs, primary["dataset_sha256"])
+    by_sha = {record["sha256"]: identifier for identifier, record in primary["records"].items()}
+    outputs = {**primary["outputs"], **_outputs(runs, records)}
+    comparisons = []
+    for comparison in case["comparisons"]:
+        source = by_sha.get(comparison.get("right_archive_sha256"))
+        if (source is None or comparison["right"] != source or comparison["left"] not in records
+                or runs[comparison["left"]]["runtime"].get("input_archive_sha256") != comparison["right_archive_sha256"]):
+            raise ValueError(f"{label}: host comparison does not name a verified primary archive")
+        _check(f"{label}/{comparison['left']}", comparison, recompute(comparison, outputs))
+        comparisons.append({**comparison, "comparison_kind": comparison.get("comparison_kind", "host_vs_same_build_pipeline")})
+    if not comparisons:
+        raise ValueError(f"{label}: host receipt records no comparison")
+    return {"case": case, "runs": runs, "records": records, "comparisons": comparisons}
+
+
+# A replay receipt restates the runtime fields that identify the replayed WASM assets.
+REPLAY_RUNTIME = {"methods_version", "coreSdkModuleSha256", "coreWasmSha256", "methodsWasmSha256"}
+
+
+def verify_replay_receipt(replay: dict, primary: dict) -> dict:
+    """Verify a fresh Core WASM refit of a saved recipe against the archive it replayed."""
+    by_sha = {record["sha256"]: identifier for identifier, record in primary["records"].items()}
+    source = by_sha.get(replay["sourceArchiveSha256"])
+    if source is None:
+        raise ValueError(f"{replay['scenario']}: replay names an unknown archive")
+    record = primary["records"][source]
+    (saved,) = record["result"]["outputs"]
+    if ((replay["method"], replay["scenario"], replay["mode"]) != (record["run"]["method"], record["run"]["scenario"], "in-n4a")
+            or replay["datasetSha256"] != record["datasetSha256"]
+            or not REPLAY_RUNTIME <= replay["runtime"].keys()
+            or any(record["run"]["runtime"].get(key) != value for key, value in replay["runtime"].items())
+            or record["recipe"]["language"] != "JavaScript" or replay["sampleIds"] != saved["sample_ids"]):
+        raise ValueError(f"{replay['scenario']}: replay differs from the saved WASM archive")
+    fresh, stored = align_outputs(replay["predictions"], saved["values"])
+    difference = float(np.max(np.abs(fresh - stored)))
+    (check,) = replay["comparisons"]
+    if (check["archiveSha256"] != replay["sourceArchiveSha256"] or check["maxAbsoluteDifference"] != difference
+            or check["passed"] != (difference <= replay["tolerance"])):
+        raise ValueError(f"{replay['scenario']}: replay verdict differs from the replayed predictions")
+    return {"run": source, "tolerance": replay["tolerance"], "max_abs": difference, "passed": check["passed"],
+            "fit_rows": replay["fitRows"], "runtime": replay["runtime"]}
+
+
+def verify_matched_case(directory: Path, method: str, case: dict, sdk: Path, node: str,
+                        hosts: tuple = (), replays: tuple = ()) -> dict:
+    """Verify one matched case, its host receipts and replays from their sealed archives."""
+    case = normalize_octave_r(case)
+    label = f"{method}/{case['id']}"
+    runs, records = _read_runs(directory, method, case, sdk, node)
+    datasets = {record["datasetSha256"] for record in records.values()}
+    if len(datasets) != 1:
+        raise ValueError(f"{label}: sealed runs hold different datasets")
+    (dataset,) = datasets
+    _require_one_dataset(label, records, runs, dataset)
+    outputs = _outputs(runs, records)
+    for comparison in case["comparisons"]:
+        if comparison["comparison_kind"] not in KINDS:
+            raise ValueError(f"{label}: unclassified comparison kind {comparison['comparison_kind']!r}")
+        if comparison["comparison_kind"] in RECORDED_ONLY_KINDS:
+            if comparison["right"] not in records:
+                raise ValueError(f"{label}: a rerun must name its sealed archive")
+            continue
+        if comparison["left"] not in runs or comparison["right"] not in runs:
+            raise ValueError(f"{label}: comparison names an unknown run")
+        if comparison.get("dataset_sha256", dataset) != dataset:
+            raise ValueError(f"{label}: comparison declares a different dataset")
+        _check(f"{label}/{comparison['left']} vs {comparison['right']}", comparison, recompute(comparison, outputs))
+    verified = {"case": case, "runs": runs, "records": records, "outputs": outputs, "dataset_sha256": dataset}
+    verified["hosts"] = [verify_host_receipt(path, method, host, verified, sdk, node) for path, host in hosts]
+    identifiers = [*runs, *(identifier for host in verified["hosts"] for identifier in host["runs"])]
+    if len(set(identifiers)) != len(identifiers):
+        raise ValueError(f"{label}: host run IDs collide with other runs of the case")
+    verified["replays"] = [verify_replay_receipt(replay, verified) for replay in replays]
+    verified["effective_inputs"] = _require_effective_inputs(
+        label, [*runs.values(), *(run for host in verified["hosts"] for run in host["runs"].values())])
+    return verified
