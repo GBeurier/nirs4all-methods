@@ -69,10 +69,10 @@ def _model(record: dict) -> dict:
     return next(step for step in record["recipe"]["pipeline"] if step["id"] == "model")
 
 
-def verify_selection_case(directory, method: str, case: dict, sdk, node, controls=()) -> dict:
+def verify_selection_case(directory, method: str, case: dict, sdk, node, controls=(), replays=()) -> dict:
     """Recompute every recorded projection and pairwise comparison of one selection case."""
     label = f"{method}/{case['id']}"
-    _require(not controls, f"{label}: selection cases take no separate controls")
+    _require(not controls and not replays, f"{label}: selection cases take no separate controls or replays")
     runs, records = read_runs(directory, method, case, sdk, node)
     dataset = _one_dataset(label, records)
     order = [run["id"] for run in case["runs"]]
