@@ -201,18 +201,17 @@ implementation.
 
 - [Coding agent instructions](AGENT_OPERATIONS.md)
 
-- 🌐 **Sphinx site** : (configurer GitHub Pages — voir
-  [`.github/workflows/docs.yml`](.github/workflows/docs.yml))
+- 🌐 **[Documentation site](https://methods.nirs4all.org/)** — method catalog, validation matrix and API guides
 - 📊 **[Cross-binding benchmarks](docs/benchmarks/index.md)** — local runs and release evidence
 - 🧪 **[Cross-binding runbook](benchmarks/cross_binding/README.md)** — registry refs, clean sweeps, git-pinned refs, and legacy fixed-reference modes
 - 🔬 **[Methodology](docs/benchmarks/methodology.md)** — reference policy, tolerances, threading, hardware
 - 🏗️ **[Architecture](docs/architecture/overview.md)** — memory model · error model · threading · serialization
 - 🔎 **[R2 native artifact preflight](docs/native-default-r2.md)** — N4MM v2 inspectors, limitations, archive boundary, and scientific links
 - 📜 **[ABI reference](docs/abi/reference.md)** — `n4m_*` C ABI surface, stability policy, changes log
-- **[Shared diagnostics and frozen PCA](docs/diagnostics_reuse.md)** — verified API reuse, wide-matrix support, calibration-only projection and protocol gaps
+- **[Shared diagnostics and frozen PCA](docs/methods/intrinsic_diagnostics.md)** — method IDs, masks, calibration-only projection and binding examples
 - 🔌 **Bindings** — [Python](docs/bindings/python.md) · [R](docs/bindings/r.md) · [MATLAB / Octave](docs/bindings/matlab.md) · [JS / WASM](docs/bindings/js.md)
 - 🗃️ **Archived bindings** — [Android / JNI status](docs/bindings/android.md) and frozen PoCs under `bindings/_archive/`
-- ✅ **[Parity methodology](docs/parity/methodology.md)** — every algorithm cross-checked against an external library
+- ✅ **[Parity methodology](docs/parity/methodology.md)** — external comparisons and verification of original methods
 - 🛠️ **[Dev workflow](docs/dev/workflow.md)** · [build](docs/dev/build.md) · [testing](docs/dev/testing.md)
 - 📦 **[Published releases](https://github.com/GBeurier/nirs4all-methods/releases/latest)** — published assets only; the local R2 candidate is unavailable until its signed release manifest and artifacts are locked
 - 🚀 **[Release & registration process](docs/dev/release_process.md)** — per-binding publish, the **exact files to upload**, and CRAN / R-universe registration

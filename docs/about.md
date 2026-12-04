@@ -54,8 +54,6 @@ benchmarks/cross_binding_threads
 benchmarks/methodology
 benchmarks/representative_nirs_pca
 benchmarks/cuda_diagnostic
-datasets_kernel_reuse_inventory
-diagnostics_reuse
 landing/dashboard
 dashboard_contract
 integration_boundaries

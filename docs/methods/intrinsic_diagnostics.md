@@ -111,7 +111,4 @@ report = n4m.procedure('diagnostics.spectral_reference_qc', X, ...
 Independent tests compare OLS, RMS/SAM, masks, smooth/rough spectra, injected
 spikes/jumps, sensor bounds, physical axes, noise normalization, genuine training
 and novelty LOF, and frozen PCA against NumPy/sklearn. A shared transport fixture
-is replayed by native Python, R, WASM and Octave. The exhaustive
-[61-function Datasets inventory](../datasets_kernel_reuse_inventory.md) identifies
-KEEP/DELEGATE/MIGRATE/REPLACE/DEPRECATED decisions; retaining a distinct legacy or
-task/identity protocol is not a claim of numerical equivalence.
+is replayed through the Python, R, WASM and Octave bindings.
