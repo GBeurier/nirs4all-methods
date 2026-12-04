@@ -11,7 +11,8 @@ Every scenario executes, in this run and on the same inputs:
   normalize-loss ratio, which keeps a closed-form fixture witness);
 - the six default host bindings: Python (in process), R (installed package),
   Octave (``n4m`` package MEX built against the candidate), npm / WASM, and
-  the Rust crate linked and dynamically loaded.
+  the Rust crate linked and dynamically loaded. The npm route stages the WASM of
+  the default ``emscripten`` preset, as ``npm run stage:wasm`` does.
 
 The live-spectral scenarios are regenerated from ``diagnostic_live_cases`` and
 their input digests are checked against the frozen live-spectral archive, so
@@ -346,6 +347,16 @@ def build_octave(out: Path, args, env: dict, commands: list) -> Path:
     return package
 
 
+def stage_wasm(out: Path, args) -> Path:
+    """Stage the compiled JS API with the WASM of the requested preset, as ``npm run stage:wasm`` does."""
+    dist = out / "js-dist"
+    shutil.copytree(args.methods_source / "bindings/js/dist", dist,
+                    ignore=shutil.ignore_patterns("n4m.js", "n4m.wasm"))
+    for name in ("n4m.js", "n4m.wasm"):
+        shutil.copyfile(args.methods_source / "build" / args.wasm_preset / "bindings/js" / name, dist / name)
+    return dist
+
+
 def build_rust(out: Path, args, env: dict, commands: list) -> dict[str, Path]:
     crate = out / "rust-driver"
     crate.mkdir()
@@ -413,6 +424,7 @@ def run(args) -> int:
     commands: list[dict] = []
     octave_package = build_octave(out, args, env, commands)
     rust = build_rust(out, args, env, commands)
+    js_dist = stage_wasm(out, args)
     env["OCTAVE_PATH"] = str(octave_package)
 
     header, archived = archive_index(args.archive)
@@ -440,7 +452,7 @@ def run(args) -> int:
         "octave": ["octave-cli", "--quiet", "--norc", "--eval",
                    f"addpath('{DRIVERS}'); matched_diagnostics('{cases_path}');"],
         "js_wasm": [args.node, str(DRIVERS / "matched_diagnostics.mjs"),
-                    str(args.methods_source / "bindings/js/dist/index.js"), cases_path],
+                    str(js_dist / "index.js"), cases_path],
         "rust_linked": [str(rust["rust_linked"]), cases_path],
         "rust_dynamic": [str(rust["rust_dynamic"]), cases_path],
     }
@@ -548,8 +560,9 @@ def run(args) -> int:
             "r_package": {"library": str(args.r_library)},
             "octave_mex": {"path": str(octave_package / "+n4m/n4m_diagnostic_statistics_mex.mex"),
                            "sha256": sha256(octave_package / "+n4m/n4m_diagnostic_statistics_mex.mex")},
-            "js_wasm": {"path": str(args.methods_source / "bindings/js/dist/n4m.wasm"),
-                        "sha256": sha256(args.methods_source / "bindings/js/dist/n4m.wasm")},
+            "js_wasm": {"preset": args.wasm_preset, "path": str(js_dist / "n4m.wasm"),
+                        "sha256": sha256(js_dist / "n4m.wasm"),
+                        "source": str(args.methods_source / "build" / args.wasm_preset / "bindings/js/n4m.wasm")},
             **{route: {"path": str(path), "sha256": sha256(path)} for route, path in rust.items()},
         },
         "tools": tools,
@@ -708,6 +721,8 @@ def main() -> int:
     parser.add_argument("--archive", type=Path, help="directory of the frozen live-spectral-v1.json")
     parser.add_argument("--r-library", type=Path, help="R library holding the installed n4m package")
     parser.add_argument("--reference-r", type=Path, help="conda prefix providing R and octave-cli")
+    parser.add_argument("--wasm-preset", default="emscripten",
+                        help="CMake preset whose WASM is staged for npm (the package default is emscripten)")
     parser.add_argument("--node", default="node")
     parser.add_argument("--cargo", default="cargo")
     args = parser.parse_args()
