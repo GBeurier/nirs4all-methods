@@ -10,6 +10,7 @@ import pytest
 from benchmarks.cross_binding.pipeline_qualification import (
     archive_members,
     compare_diagnostic_outputs,
+    is_cpp_pipeline_reference,
     recipe_alternatives,
     verify_case,
 )
@@ -354,3 +355,21 @@ def test_cox_risk_comparison_uses_the_same_held_out_ids():
     right["field_sample_ids"]["linear_risk"].reverse()
     with pytest.raises(ValueError, match="different sample identities"):
         compare_diagnostic_outputs(left, right)
+
+
+def test_standalone_cpp_pipeline_reference_requires_a_cpp_operator():
+    method = "preprocessing.alignment.cow_align"
+    recipe = {"language": "Python", "pipeline": [
+        {"id": "transform", "operator": "n4m_cpp.standalone_fit_transform", "method": method},
+        {"id": "capture", "operator": "qualification_capture_spectra"},
+    ]}
+    run = {"method": method, "mode": "in-n4a", "role": "reference", "runtime": {
+        "evidence_basis": "native-cpp-pipeline-reference",
+        "implementation_language": "C++",
+        "build_profile": "dev-release",
+        "native_probe_sha256": "a" * 64,
+    }}
+
+    assert is_cpp_pipeline_reference(recipe, run)
+    recipe["pipeline"][0]["operator"] = "n4m.roles.preprocessing.alignment.cow_align"
+    assert not is_cpp_pipeline_reference(recipe, run)

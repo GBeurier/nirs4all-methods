@@ -130,10 +130,14 @@ def attach_canonical_reference(method):
             measurement["symbol"] = next(iter(symbols.values()))
         # Implementation metadata is shared. Timing and transport belong to a run.
         fields = ("name", "implementationName", "language", "symbol", "version", "note")
+        display = {field: measurement[field] for field in fields if field in measurement}
+        if (method["id"] == "models.regularized.weighted_pls" and (language, package, leaf)
+                == ("python", "scikit-learn", "WeightedPLS")):
+            display.update(symbol="sklearn.cross_decomposition.PLSRegression",
+                           note="Weighted centering and square-root row scaling are applied before fitting PLSRegression.")
         method["canonicalReference"] = {
             "kind": "external",
-            "measurement": {**{field: measurement[field] for field in fields if field in measurement},
-                            "status": "Reference"},
+            "measurement": {**display, "status": "Reference"},
         }
     elif category:
         row = next((row for scenario in direct if (row := _native(scenario))), {})
@@ -153,7 +157,9 @@ def attach_canonical_reference(method):
             _ANALYTICAL.search(row.get("symbol") or "") or _ANALYTICAL.search(row["name"])
         ):
             row["analyticalControl"] = True
-        if reference and _named_implementation(row) and _same_reference(row, measurement, known_symbols):
+        external = reference and _named_implementation(row) and _same_reference(row, measurement, known_symbols)
+        native_pipeline = not reference and row and row.get("executionRoute") == "native_c_abi" and row.get("language") == "C++"
+        if external or native_pipeline:
             scenario["canonicalReferenceOperand"] = "reference"
         elif not reference and _native(scenario):
             scenario["canonicalReferenceOperand"] = "native"

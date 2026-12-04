@@ -10,6 +10,9 @@ from zipfile import ZipFile
 from comparison_matched_direct import project_matched_direct
 from comparison_reference import attach_canonical_reference
 
+from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+    apply_cpp_pipeline_references,
+)
 from benchmarks.cross_binding.pipeline_reference_checks import add_reference_checks
 
 
@@ -61,6 +64,8 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
     root = Path(root).resolve() if root else None
     cases = json.loads((root / "index.json").read_bytes()) if root else {}
     direct = _annotate_pipeline_references(root, cases, evidence_revision) if root else {}
+    if root and evidence_revision:
+        apply_cpp_pipeline_references(root, cases, evidence_revision)
     for view in views.values():
         extra = 0
         for method in view["methods"]:

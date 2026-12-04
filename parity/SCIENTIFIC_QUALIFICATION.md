@@ -453,9 +453,39 @@ python -m benchmarks.cross_binding.run_matched_prediction_cli \
 ```
 
 Use the same Python environment as the recorded reference, including its
-NumPy and scikit-learn versions. This campaign covers the dense unweighted
-prediction profile. Weighted fits, declared blocks, feature groups, missing
-data and target-domain inputs use their own qualification protocols.
+NumPy and scikit-learn versions. For weighted fits the runner first replays
+both SDK refits, verifies their predictions, and records the exact weight
+vector fingerprint. It then supplies those weights to the direct C++ and
+scikit-learn calls. Declared blocks, feature groups, missing data and
+target-domain inputs use their own qualification protocols.
+
+### Standalone C++ reference executed in an nirs4all pipeline
+
+The catalogue uses one reference identity in both execution modes. When a
+method has no independent implementation, its portable n4m C++ implementation
+is the reference and the card has no external delta. Analytical controls are
+kept as separate evidence of the specification.
+
+For eligible spectral pipelines, the qualification runner replaces only the
+method node with an estimator that invokes the standalone C++ probe. The Python
+SDK drives the pipeline and the probe calls the public C ABI. The runner
+verifies the calibration and held-out inputs, compares the held-out outputs
+with the binding pipeline, and seals the results-only reference archive. The
+original numerical control remains available in the run details.
+For a verified WASM replay of a binary32 SDK capture, the WASM output is
+rounded to the capture's storage precision before comparison. The table
+explains the precision and reports the unrounded difference in the run note.
+
+```sh
+python -m benchmarks.cross_binding.run_cpp_pipeline_reference \
+  --preview "$MATCHED_PREVIEW" --composition "$COMPARISON_JSON" \
+  --out "$MATCHED_PREVIEW_WITH_CPP" --build-root build \
+  --revision "$N4M_REVISION" --core-sdk "$NIRS4ALL_SDK_MODULE"
+```
+
+This runner covers the float64 spectral fit and transform profile without
+additional fit inputs. Its report counts the available cases outside that
+profile separately. Those cases require their own reference run.
 
 ### Matched regression through the R SDK
 

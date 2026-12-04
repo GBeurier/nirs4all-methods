@@ -201,9 +201,7 @@ def _matrix_cells(method, report):
                               else cells["n4a"] if partial and references == sdk
                               else _sdk_qualification_led(references, "Independent SDK reference"))
     if canonical and canonical["kind"] == "native":
-        cells["sdk_reference"] = _led("pass", "n4m C++ reference executed in a pipeline") if any(
-            case.get("canonicalReferenceOperand") == "native" for case in pipeline
-        ) else _led("pending", "n4m C++ is the reference · native C++ pipeline not recorded")
+        cells["sdk_reference"] = _measurement_led(references, "n4m C++ reference in a pipeline")
     for route, language in (("sdk_python", "Python"), ("sdk_r", "R"), ("sdk_wasm", "JavaScript"),
                             ("sdk_octave", "Octave"), ("sdk_rust", "Rust")):
         checks = [result for case in pipeline for row in (case.get("native") or {}, *case.get("variants", ()))

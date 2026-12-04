@@ -9,6 +9,7 @@ from comparison_site import _stage_arrays
 
 def test_diagnostic_parity_preserves_signed_infinities_and_accepts_either_comparator():
     import numpy as np
+
     from benchmarks.cross_binding.run_matched_diagnostic_hosts import compare, outcome
 
     reference = np.array([3.0, np.inf, np.nan])
@@ -120,7 +121,8 @@ def test_catalog_uses_the_same_implementation_and_version_in_both_modes():
     cli = dict(scenario, reference=sklearn, native=direct)
     same = dict(scenario, reference=dict(sklearn, symbol="PLSRegression"), native=binding)
     new_version = dict(scenario, reference=dict(sklearn, version="1.9.1"), native=binding)
-    other = dict(scenario, reference=dict(name="pls", language="R", version="2.8.5", symbol="pls::plsr"), native=binding)
+    other_reference = {"name": "pls", "language": "R", "version": "2.8.5", "symbol": "pls::plsr"}
+    other = dict(scenario, reference=other_reference, native=binding)
     method = {"id": "models.pls.pls_regression", "scenarios": [cli],
               "pipelineScenarios": [other, new_version, same]}
 
@@ -247,6 +249,43 @@ def test_pipeline_variant_checks_compare_outputs_to_the_reference(tmp_path, monk
     assert variant["reviewedReferenceLimit"] == case["reviewedLimit"]
     assert "referenceDelta" not in binding
     assert "output rows or axes differ" in binding["note"]
+
+
+def test_cpp_pipeline_reference_respects_the_verified_wasm_output_precision(tmp_path, monkeypatch):
+    from benchmarks.cross_binding import pipeline_reference_checks
+
+    def archived(role, value, source):
+        return {
+            "run": {"method": "test", "role": role, "runtime": {
+                "engine": "core-wasm-sdk", "source_archive_sha256": source,
+            }},
+            "recipe": {"inputProfile": "archived-python-sdk-spectra-v1"},
+            "datasetSha256": "matched",
+            "result": {"outputs": [{"name": "spectra", "sample_ids": ["one"], "axis": [400],
+                                    "axis_unit": "nm", "values": [[value]]}]},
+        }
+
+    archives = {
+        "reference.n4a": archived("reference", 1.0, "source"),
+        "wasm.n4a": archived("binding", 1.0 + 2.0**-30, "source"),
+        "unlinked.n4a": archived("binding", 1.0 + 2.0**-30, "another-source"),
+    }
+    monkeypatch.setattr(pipeline_reference_checks, "read_archives",
+                        lambda paths, *_, **__: [archives[path.name] for path in paths])
+    case = {"id": "test-transform", "kind": "spectra", "reference": "reference.n4a", "tolerance": 0.0,
+            "comparison": {"metric": "Max absolute spectral difference"}, "spectralHostReceipt": "hosts.json",
+            "wasmReplay": "wasm.n4a", "cppReference": {"sourceArchiveSha256": "source"},
+            "variantArchives": [{"path": "wasm.n4a"}, {"path": "unlinked.n4a"}]}
+    scenario = {"id": case["id"], "reference": {}, "canonicalReferenceOperand": "reference",
+                "native": {"referenceDelta": {"metric": case["comparison"]["metric"], "tolerance": 0.0}},
+                "variants": [{"nativeCheck": "pass"}, {"nativeCheck": "pass"}]}
+
+    pipeline_reference_checks.add_reference_checks(tmp_path, {"test": {"cases": [case], "scenarios": [scenario]}})
+
+    wasm, unlinked = scenario["variants"]
+    assert (wasm["referenceCheck"], wasm["referenceDelta"]["value"]) == ("pass", 0.0)
+    assert (unlinked["referenceCheck"], unlinked["referenceDelta"]["value"]) == ("fail", 2.0**-30)
+
 
 def test_registry_operands_render_the_measured_octave_runtime():
     from comparison_registry import _operand
@@ -634,6 +673,7 @@ def test_shared_binding_case_requires_exact_fixture_and_operation():
 
 def test_inventory_export_distinguishes_validation_profiles_from_compute_variants(tmp_path):
     import csv
+
     from comparison_inventory import write_validation_csv
 
     path = tmp_path / "validation.csv"

@@ -352,9 +352,11 @@ async function startSpectra(entry) {
       const wasm = current.language === "JavaScript" && binding.recipe.language === "JavaScript";
       const replayPath = current.wasmReplay ?? (wasm ? current.native : undefined);
       const routeLabel = wasm ? "Core WASM SDK" : `${binding.recipe.language} SDK`;
-      const archiveLabel = [`n4m ${routeLabel} archive`, current.standaloneControl ? "Standalone control archive" : "Independent reference archive"];
+      const referenceLabel = current.cppReference ? "n4m C++ reference" : "Independent reference";
+      const archiveLabel = [`n4m ${routeLabel} archive`, current.standaloneControl ? "Standalone control archive" : `${referenceLabel} archive`];
       const archiveLinks = [
         ...paths.map((path, i) => ({ path, label: archiveLabel[i] })),
+        ...(current.scientificControl ? [{ path: current.scientificControl.archive, label: "Scientific control archive" }] : []),
         ...(current.libraryArchives ?? []),
         ...(current.variantArchives ?? []),
       ];
@@ -379,7 +381,7 @@ async function startSpectra(entry) {
           const headings = table.createTHead().insertRow();
           const values = table.createTBody().insertRow();
           for (const [label, value] of [
-            ["Independent reference", right.values[row][0]],
+            [referenceLabel, right.values[row][0]],
             [`n4m · ${routeLabel}`, left.values[row][0]],
             ["Absolute difference", Math.abs(left.values[row][0] - right.values[row][0])],
           ]) {
@@ -394,7 +396,7 @@ async function startSpectra(entry) {
         }
         const props = { title, axis: left.axis, axisUnit: left.axis_unit,
           yLabel: "Transformed value", locale: "en", series: [
-            { id: "reference", label: "Independent reference", color: "#6454a1", values: right.values[row] },
+            { id: "reference", label: referenceLabel, color: "#6454a1", values: right.values[row] },
             { id: "binding", label: `n4m · ${routeLabel}`, color: "#087b70", values: left.values[row] },
           ] };
         if (plot) plot.update(props);
@@ -777,8 +779,10 @@ function showRunOverview(entry) {
       if (active !== request) return;
       const hostRuntime = current.run.runtime;
       const scope = hostRuntime.comparison_scope ?? hostRuntime.scope;
+      const language = hostRuntime.implementation_language && hostRuntime.implementation_language !== current.recipe.language
+        ? `${hostRuntime.implementation_language} · ${current.recipe.language} pipeline host` : current.recipe.language;
       details = { archive: run.archive, href: new URL(run.archive, root).href,
-        runtime: [current.recipe.language, hostRuntime.sdk, hostRuntime.sdk_version, hostRuntime.entrypoint,
+        runtime: [language, hostRuntime.sdk, hostRuntime.sdk_version, hostRuntime.entrypoint,
           scope].filter(Boolean).join(" · "),
         recipe: current.recipe };
       status = undefined;

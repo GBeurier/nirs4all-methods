@@ -22,6 +22,8 @@ from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
+from benchmarks.cross_binding.pipeline_qualification import is_cpp_pipeline_reference
+
 SCHEMA = "nirs4all-methods.sdk-release-matrix.v1"
 MATRIX_RECEIPT = "sdk-release-matrix-v1.json"
 PORTABLE = "dev-release"
@@ -302,6 +304,8 @@ class Archives:
             "methods_binding_linkage": runtime.get("methods_binding_linkage"),
             "execution": self._execution(run),
             "engine": self._engine(runtime),
+            "cpp_pipeline_reference": is_cpp_pipeline_reference(recipe, run),
+            "source_archive_sha256": runtime.get("source_archive_sha256"),
             "dataset_member_sha256": members.get("dataset.json"),
             "declared_dataset_sha256": runtime.get("dataset_sha256"),
             "build": self._build(value, runtime),
@@ -407,8 +411,21 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
     reference_cell = _cell(reference, verdict, reviewed, dataset, required=obligation["reference_required"])
     if reference and reference["role"] not in {"reference", "third_party"}:
         reference_cell["status"] = "not_an_external_role"
+    if case.get("cppReference"):
+        native_reference = (
+            reference and primary and reference["cpp_pipeline_reference"]
+            and reference["source_archive_sha256"] == primary["sha256"]
+            and reference["build"]["computed"] == PORTABLE
+            and reference["build"]["library_sha256"] == primary["build"].get("library_sha256")
+            and case["cppReference"]["archive"] == reference["path"]
+        )
+        reference_cell["required"] = True
+        reference_cell["cpp_pipeline"] = bool(native_reference)
+        if not native_reference:
+            reference_cell["status"] = "native_pipeline_reference_identity_mismatch"
     scope["reference"] = reference_cell
     independent = (obligation["validation_category"] == "reproducible_reference" and reference
+                   and not reference["cpp_pipeline_reference"]
                    and reference["execution"] == "sdk_pipeline" and reference["dataset_member_sha256"] == dataset
                    and reference["role"] in {"reference", "third_party"})
 
@@ -609,8 +626,9 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
             cli = any(row.get("executionRoute") == "native_c_abi"
                       and (role == "native" or row.get("referenceCheck") in {"pass", "fail"})
                       for case in direct for row in (case.get("native") or {}, *case.get("variants", ())))
-            sdk = any(scenarios[scope["id"]].get("canonicalReferenceOperand") == role
-                      and (scope["reference"] if role == "reference" else scope["portable"])["status"] == "covered"
+            sdk = any(scenarios[scope["id"]].get("canonicalReferenceOperand") == "reference"
+                      and scope["reference"]["status"] == "covered"
+                      and (role == "reference" or scope["reference"].get("cpp_pipeline"))
                       for scope in scopes)
             for mode, covered in (("CLI", cli), ("n4a", sdk)):
                 if not covered:

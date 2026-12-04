@@ -14,13 +14,26 @@ def _rule(case):
     metric = case["comparison"]["metric"]
     tolerance = case["tolerance"]
     if case.get("kind") == "spectra":
-        if not (case.get("spectralHostReceipt") or case.get("matchedReceipt")):
+        if not (case.get("spectralHostReceipt") or case.get("matchedReceipt") or case.get("cppReference")):
             return None
         return {"metric": "elementwise_allclose", "atol": tolerance, "rtol": case.get("relativeTolerance", 0.0),
                 "right_rounded_to_binary32": False, "comparison_kind": "pipeline_variant_vs_reference"}
     if case.get("kind") in {None, "prediction"} and metric in {"rmse_rel", "max_abs"}:
         return {"metric": metric, "tolerance": tolerance}
     return None
+
+
+def _at_wasm_output_precision(case, path, candidate):
+    """Verify that the WASM archive replays the source's declared binary32 output profile."""
+    cpp = case.get("cppReference")
+    if not cpp or not case.get("spectralHostReceipt") or path != case.get("wasmReplay"):
+        return False
+    run = candidate["run"]
+    runtime = run["runtime"]
+    return (run["role"] == "binding"
+            and candidate["recipe"]["inputProfile"] == "archived-python-sdk-spectra-v1"
+            and runtime["engine"] == "core-wasm-sdk"
+            and runtime["source_archive_sha256"] == cpp["sourceArchiveSha256"])
 
 
 def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
@@ -75,7 +88,11 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                     row["note"] = " · ".join(filter(None, (row.get("note"),
                         "Canonical comparison unavailable: the archived output rows or axes differ.")))
                     continue
-                comparison = recompute({**rule, "left": "candidate", "right": "reference"},
+                effective_rule = {**rule, "left": "candidate", "right": "reference"}
+                if _at_wasm_output_precision(case, path, candidate):
+                    # The verified WASM output retains float64. The SDK capture stores binary32.
+                    effective_rule.update(left="reference", right="candidate", right_rounded_to_binary32=True)
+                comparison = recompute(effective_rule,
                                        {"candidate": candidate["result"], "reference": reference["result"]})
                 primary = scenario["native"]["referenceDelta"]
                 value = comparison.get("max_abs_error", comparison.get("value"))

@@ -34,11 +34,15 @@ Set one reference per C++ method for both CLI tests and n4a pipelines. Record th
   raises `n4m.N4MError` with `status_name == "SHAPE_MISMATCH"`.
 - Record the operation and parameterization, exact reference and license,
   data/fixture lineage, fit and evaluation scope, output shape and meaning,
-  metric/tolerance and executable test. Record direct C++ versus the live
-  reference separately from binding and build comparisons. Add focused
+  metric/tolerance and executable test. Use one reference callable, package
+  and version in both CLI and nirs4all runs. Record direct C++ versus that
+  reference for the card's delta. Compare bindings, builds and third-party
+  implementations with the same reference on the same inputs. Add focused
   binding conformance, a registered CTest case where appropriate, and
   an expected refusal for invalid input.
-  For an original, specify a known result or invariant and name an incorrect
+  For an original or theory-based method without an independent implementation,
+  use portable n4m C++ as the reference. Keep scientific controls separately.
+  Specify a known result or invariant and name an incorrect
   result that it would detect. Link the original specification or owner source
   from the scientific entry so the reference index can resolve its provenance.
   See the [parity guide](parity/README.md) and

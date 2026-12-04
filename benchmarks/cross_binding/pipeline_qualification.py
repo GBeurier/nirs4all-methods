@@ -17,6 +17,20 @@ from typing import Any
 OWNER = "nirs4all-methods"
 MODES = {"in-n4a", "out-n4a"}
 NODE_STRUCTURE = ("id", "kind", "inputs")
+CPP_REFERENCE_OPERATOR = "n4m_cpp.standalone_fit_transform"
+CPP_REFERENCE_BASIS = "native-cpp-pipeline-reference"
+
+
+def is_cpp_pipeline_reference(recipe, run):
+    pipeline = recipe.get("pipeline", [])
+    runtime = run.get("runtime", {})
+    return (
+        len(pipeline) == 2 and pipeline[0].get("id") == "transform"
+        and pipeline[0].get("operator") == CPP_REFERENCE_OPERATOR and pipeline[0].get("method") == run.get("method")
+        and run.get("mode") == "in-n4a" and run.get("role") == "reference"
+        and runtime.get("evidence_basis") == CPP_REFERENCE_BASIS and runtime.get("implementation_language") == "C++"
+        and runtime.get("build_profile") == "dev-release" and bool(runtime.get("native_probe_sha256"))
+    )
 
 
 def write_json(path: Path, value: Any) -> None:

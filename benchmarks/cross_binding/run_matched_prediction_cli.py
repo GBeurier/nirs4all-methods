@@ -2,6 +2,7 @@
 """Run C++ and the sklearn reference outside n4a on matched prediction inputs."""
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -22,10 +23,12 @@ from benchmarks.cross_binding.matched_route_evidence import (
 from benchmarks.cross_binding.pipeline_qualification import write_json
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.run_prediction_qualification import (
+    archived_refit_sample_weight,
     materialize_prediction_dataset,
     prediction_fit_arrays,
     prediction_fit_fingerprints,
     sdk_model,
+    sdk_predictions,
 )
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.cross_binding.stage_spectral_sdk_preview import (
@@ -52,6 +55,26 @@ def _prediction_run(identifier, role, language, learner, values, runtime, sample
     }
 
 
+def _sample_weight(native, reference):
+    """Re-observe both SDK refits before applying weights to a direct call."""
+    influence = native["recipe"].get("fit_influence")
+    if influence != reference["recipe"].get("fit_influence"):
+        raise ValueError("The paired SDK recipes use different fit-influence policies")
+    if influence is None:
+        return None, {}
+    values, proof = archived_refit_sample_weight(native, native["dataset"])
+    replay = sdk_predictions(reference["run"]["scenario"], reference["dataset"], reference["recipe"],
+                             record_refit_inputs=True)
+    if (replay.get("effective_refit_sample_weight") != values
+            or replay["effective_input_sha256"] != reference["run"]["runtime"]["effective_input_sha256"]
+            or replay["outputs"] != reference["result"]["outputs"]):
+        raise ValueError("The reference SDK refit did not reproduce the observed fit weights and predictions")
+    weights = np.asarray(values, dtype="<f8")
+    if hashlib.sha256(weights.tobytes()).hexdigest() != proof["sample_weight_sha256"]:
+        raise ValueError("Direct fit weights differ from their attestation")
+    return weights, {"weight_refit_replay": proof}
+
+
 def _measure(method, verified, builds, revision, versions):
     case = verified["case"]
     primary, = (row for row in case["comparisons"] if row["comparison_kind"] in PRIMARY_KINDS)
@@ -61,8 +84,8 @@ def _measure(method, verified, builds, revision, versions):
     if (reference["recipe"].get("language") != "Python"
             or not ref_learner.get("operator", "").startswith(("sklearn.", "sklearn_reference."))):
         return "reference outside the sklearn prediction cohort"
-    if native["recipe"].get("fit_influence") or native["recipe"].get("na_policy") or native["recipe"].get("target_domain"):
-        return "requires the named-input, missing-data or domain-specific direct protocol"
+    if native["recipe"].get("na_policy") or native["recipe"].get("target_domain"):
+        return "requires the missing-data or domain-specific direct protocol"
     if set(learner["params"]) & {"feature_groups", "blocks"}:
         return "requires declared block widths or feature-group IDs"
     if not learner["operator"].startswith("n4m.roles."):
@@ -79,12 +102,18 @@ def _measure(method, verified, builds, revision, versions):
     ):
         raise ValueError(f"{method}/{case['id']}: materialized inputs differ from the archived refit")
     train, target, test = (arrays[key] for key in ("x_train", "y_train", "x_eval"))
+    weights, proof = _sample_weight(native, reference)
     sample_ids = native["dataset"]["evaluate"]["sample_ids"]
-    expected = sdk_model(ref_learner).fit(train, target).predict(test)
+    fit_args = {"sample_weight": weights} if weights is not None else {}
+    expected = sdk_model(ref_learner).fit(train, target, **fit_args).predict(test)
     expected = np.asarray(expected).reshape(len(sample_ids), -1)
     shared = {"dataset_sha256": verified["dataset_sha256"], "effective_input_sha256": inputs}
+    if proof:
+        shared["effective_input_sha256"] = {**inputs, "sample_weight": proof["weight_refit_replay"]["sample_weight_sha256"]}
     live = _prediction_run("python-reference-direct", "reference", "Python", ref_learner,
                            expected, {**shared, **versions}, sample_ids)
+    if proof:
+        live.update(proof)
     runs = [live]
     for build, info in builds.items():
         recorded = next((entry["run"]["runtime"] for entry in verified["records"].values()
@@ -101,11 +130,13 @@ def _measure(method, verified, builds, revision, versions):
         prediction, _ = probe_transform(
             info["probe"], info["library_path"], revision, metadata["library_version"],
             method, learner["params"], train, test, target, None, False,
-            env=info["env"], threads=metadata["effective_threads"], role="predict",
+            env=info["env"], threads=metadata["effective_threads"], role="predict", sample_weights=weights,
         )
         cpp_learner = {**learner, "operator": "n4m_estimator_fit + n4m_estimator_predict", "method": method}
         runs.append(_prediction_run(f"cli-cpp-{build}", "direct", "C++", cpp_learner, prediction,
                                     {**metadata, **shared, "build_profile": build}, sample_ids))
+        if proof:
+            runs[-1].update(proof)
 
     outputs = {**verified["outputs"], **{run["id"]: run for run in runs}}
 

@@ -980,7 +980,7 @@ def transform_estimator(symbol: str, params: dict):
 
 
 def sdk_transform(
-    scenario: str, inputs: dict, recipe: dict
+    scenario: str, inputs: dict, recipe: dict, *, estimator_factory=transform_estimator,
 ) -> tuple[dict, dict, float]:
     if "controller" in recipe["pipeline"][0]:
         # Paired-domain, external-parameter, axis-conversion and encoding
@@ -1016,7 +1016,7 @@ def sdk_transform(
                 )
 
     transform, observer = recipe["pipeline"]
-    estimator = transform_estimator(transform["operator"], transform["params"])
+    estimator = estimator_factory(transform["operator"], transform["params"])
     output_kind = observer.get("params", {}).get("output", True)
     if recipe.get("compute_dtype") == "float64" and not isinstance(
         estimator, MethodsSdkSplice
