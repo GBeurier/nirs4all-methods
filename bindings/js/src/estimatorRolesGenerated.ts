@@ -511,6 +511,27 @@ export class AOMCalibration extends NativeEstimator implements Regressor {
 }
 NativeMethod.register("aom_pop.calibration", AOMCalibration);
 
+/** Parameters of LinearRidgeGrid; unset values take the native defaults. */
+export interface LinearRidgeGridParams {
+}
+
+/** Native `aom_pop.linear_ridge_grid` (generic). */
+export class LinearRidgeGrid extends NativeProcedure implements Procedure {
+    readonly methodId = "aom_pop.linear_ridge_grid";
+    readonly paramTypes = {
+    } as const;
+
+    constructor(params: LinearRidgeGridParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("aom_pop.linear_ridge_grid", LinearRidgeGrid);
+
 /** Parameters of LinearStackCompress; unset values take the native defaults. */
 export interface LinearStackCompressParams {
     /** Required. */

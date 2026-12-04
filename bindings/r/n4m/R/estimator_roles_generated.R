@@ -13,6 +13,7 @@
   "aom_pop.aom_ridge_pls_superblock" = c("regressor"),
   "aom_pop.aom_sweep" = c("regressor"),
   "aom_pop.calibration" = c("regressor"),
+  "aom_pop.linear_ridge_grid" = c("generic"),
   "aom_pop.linear_stack_compress" = c("generic"),
   "aom_pop.operator_pls_stack" = c("regressor"),
   "aom_pop.pop_pls" = c("regressor"),
@@ -243,6 +244,7 @@
   "aom_pop.aom_ridge_pls_superblock" = "n4m_aom_ridge_pls_superblock",
   "aom_pop.aom_sweep" = "n4m_aom_sweep",
   "aom_pop.calibration" = "n4m_calibration",
+  "aom_pop.linear_ridge_grid" = "n4m_linear_ridge_grid",
   "aom_pop.linear_stack_compress" = "n4m_linear_stack_compress",
   "aom_pop.operator_pls_stack" = "n4m_operator_pls_stack",
   "aom_pop.pop_pls" = "n4m_pop_pls",
@@ -520,6 +522,12 @@ n4m_aom_sweep <- function(profile = "compact", cv = 5L, ridge_lambdas = c(0.01, 
 #' @export
 n4m_calibration <- function(head = "pls", fast = FALSE, max_components = 25L, alphas = c(), cv = 3L, branches = c(0L, 1L, 2L), max_depth = 1L, rank = 200L) {
   .n4m_estimator("aom_pop.calibration", c("regressor"), list(head = head, fast = fast, max_components = max_components, alphas = alphas, cv = cv, branches = branches, max_depth = max_depth, rank = rank))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_linear_ridge_grid <- function() {
+  .n4m_estimator("aom_pop.linear_ridge_grid", c("generic"), list())
 }
 
 #' @rdname n4m_estimator_role_constructors

@@ -1,0 +1,50 @@
+catalog_version: 1
+method_id: "aom_pop.linear_ridge_grid"
+family: "aom_pop.aom"
+category: "aom_pop"
+subcategory: "aom"
+since_abi: "2.25.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/aom_calibration.cpp"
+  - "cpp/src/core/estimator/procedures.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  qualification:
+    category: "original"
+    reason: "This preparation procedure emits the deterministic 50-point grid of the existing Linear Ridge Stack policy; its reference is the independent population-variance formula."
+  fixtures: []
+  tolerance_row: "n4m/linear-ridge-grid-contract"
+  divergence_id: null
+  references: []
+  tolerances: []
+  profiles:
+    - id: "raw_centered_trace_v1"
+      operation: "prepare"
+      kind: "analytic_witness"
+      reference: "NumPy center, sum of squares divided by training count, floor at 1e-12, and np.logspace(-6, 6, 50)."
+      scenario: "Full and smaller ordered training matrices with different raw variance, constant features, and a nonfinite input refusal."
+      output: "Clamped centered trace and all 50 absolute Ridge strengths in ascending order."
+      metric: "Relative tolerance 1e-13 on the scale and grid."
+      test: "bindings/python/tests/test_linear_ridge_stack.py:test_native_preparation_matches_legacy_trace_grid"
+bench:
+  bench_id: "aom_pop.linear_ridge_grid"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications: []
+notes: "Fit-scope preparation on raw feature rows or aligned meta OOF rows, with O(p) workspace. Caller declares the training cohort."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "linear_ridge_grid"
+  roles: "[generic]"
+  params: []
+fq_name: "n4m.ensemble.linear_ridge_grid"
+leaf: "linear_ridge_grid"
+legacy_ids:
+  - "aom_pop.linear_ridge_grid"
+namespace: "ensemble"

@@ -508,6 +508,32 @@ std::pair<std::size_t, std::size_t> screen(Context& ctx,
     return selected;
 }
 }  // namespace
+
+n4m_status_t raw_ridge_alpha_scale(const n4m_matrix_view_t& X, double& scale) {
+    if (X.rows <= 0 || X.cols <= 0) return N4M_ERR_SHAPE_MISMATCH;
+    if (X.dtype != N4M_DTYPE_F64) return N4M_ERR_DTYPE_MISMATCH;
+    const auto* data = static_cast<const double*>(X.data);
+    const double sample_count = static_cast<double>(X.rows);
+    Vec means(static_cast<std::size_t>(X.cols));
+    for (std::int64_t row = 0; row < X.rows; ++row) {
+        for (std::int64_t col = 0; col < X.cols; ++col) {
+            const double value = data[row * X.row_stride + col * X.col_stride];
+            if (!std::isfinite(value)) return N4M_ERR_INVALID_ARGUMENT;
+            means[static_cast<std::size_t>(col)] += value / sample_count;
+        }
+    }
+    double trace = 0;
+    for (std::int64_t row = 0; row < X.rows; ++row) {
+        for (std::int64_t col = 0; col < X.cols; ++col) {
+            const double centered = data[row * X.row_stride + col * X.col_stride] -
+                                    means[static_cast<std::size_t>(col)];
+            trace += centered * centered / sample_count;
+        }
+    }
+    if (!std::isfinite(trace)) return N4M_ERR_NUMERICAL_FAILURE;
+    scale = std::max(trace, 1e-12);
+    return N4M_OK;
+}
 n4m_status_t fit_aom_calibration(Context& ctx,
                                  const n4m_matrix_view_t& X,
                                  const n4m_matrix_view_t& Y,
@@ -588,17 +614,7 @@ n4m_status_t fit_aom_calibration(Context& ctx,
         double alpha_base = 1.0;
         Vec absolute_alphas;
         if (head == 2) {
-            const double sample_count = static_cast<double>(n);
-            Vec mean_x(p);
-            for (std::size_t i = 0; i < n; ++i)
-                for (std::size_t j = 0; j < p; ++j)
-                    mean_x[j] += x[i * p + j] / sample_count;
-            alpha_base = 0;
-            for (std::size_t i = 0; i < n; ++i)
-                for (std::size_t j = 0; j < p; ++j)
-                    alpha_base +=
-                        (x[i * p + j] - mean_x[j]) * (x[i * p + j] - mean_x[j]) / sample_count;
-            alpha_base = std::max(alpha_base, 1e-12);
+            require(raw_ridge_alpha_scale(view(x, n, p), alpha_base));
             absolute_alphas.assign(alphas, alphas + np);
             for (double& a : absolute_alphas)
                 a *= alpha_base;

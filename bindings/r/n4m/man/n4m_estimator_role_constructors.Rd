@@ -11,6 +11,7 @@
 \alias{n4m_aom_ridge_pls_superblock}
 \alias{n4m_aom_sweep}
 \alias{n4m_calibration}
+\alias{n4m_linear_ridge_grid}
 \alias{n4m_linear_stack_compress}
 \alias{n4m_operator_pls_stack}
 \alias{n4m_pop_pls}
@@ -240,6 +241,7 @@ n4m_aom_preprocessing(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_
 n4m_aom_ridge_pls_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), pls_components = c(2L), ridge_lambdas = c(0.0, 0.1, 1.0, 10.0), cv = 5L, block_scaling = "rms", center_x = TRUE)
 n4m_aom_sweep(profile = "compact", cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto")
 n4m_calibration(head = "pls", fast = FALSE, max_components = 25L, alphas = c(), cv = 3L, branches = c(0L, 1L, 2L), max_depth = 1L, rank = 200L)
+n4m_linear_ridge_grid()
 n4m_linear_stack_compress(base_intercepts = NULL, meta_weights = NULL, meta_intercept = NULL)
 n4m_operator_pls_stack(profile = "compact", cv = 5L, components = c(2L, 4L, 8L), alphas = c(0.001, 0.01, 0.1, 1.0, 10.0, 100.0), std_penalty = 0.0, gap_penalty = 0.0, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_pop_pls(max_components = 3L, op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), cv = 3L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
@@ -843,6 +845,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_aom_ridge_pls_superblock}: \code{aom_pop.aom_ridge_pls_superblock} (regressor)
 \item \code{n4m_aom_sweep}: \code{aom_pop.aom_sweep} (regressor)
 \item \code{n4m_calibration}: \code{aom_pop.calibration} (regressor)
+\item \code{n4m_linear_ridge_grid}: \code{aom_pop.linear_ridge_grid} (generic)
 \item \code{n4m_linear_stack_compress}: \code{aom_pop.linear_stack_compress} (generic)
 \item \code{n4m_operator_pls_stack}: \code{aom_pop.operator_pls_stack} (regressor)
 \item \code{n4m_pop_pls}: \code{aom_pop.pop_pls} (regressor)

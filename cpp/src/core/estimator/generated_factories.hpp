@@ -78,6 +78,7 @@ n4m_status_t run_finite_column_quantiles(n4m_context_t* ctx, const Params& param
 std::unique_ptr<Adapter> make_gpr_pls(const MethodSpec& spec);
 n4m_status_t run_hotelling_t2(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_kernel_pls(const MethodSpec& spec);
+n4m_status_t run_linear_ridge_grid(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_linear_stack_compress(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_local_density(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_lw_pls(const MethodSpec& spec);

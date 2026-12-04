@@ -17,6 +17,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "core/aom_calibration.hpp"
 #include "core/augmentation/mixup/local_mixup.h"
 #include "core/augmentation/mixup/mixup.h"
 #include "core/common/rng_pcg64.h"
@@ -966,6 +967,25 @@ n4m_status_t run_sweep(n4m_context_t* ctx, const Params& params, const FitInputs
         lambdas.empty() ? nullptr : lambdas.data(), static_cast<std::int64_t>(lambdas.size()),
         components.empty() ? nullptr : components.data(),
         static_cast<std::int64_t>(components.size()), heads, out);
+}
+
+n4m_status_t run_linear_ridge_grid(n4m_context_t* ctx, const Params& params,
+                                   const FitInputs& in, n4m_method_result_t** out) {
+    double scale = 0;
+    const auto st = core::raw_ridge_alpha_scale(*in.X, scale);
+    if (st != N4M_OK) return failed(ctx, params, st);
+    constexpr std::int64_t count = 50;
+    std::vector<double> alphas(static_cast<std::size_t>(count));
+    for (std::int64_t i = 0; i < count; ++i) {
+        const double exponent = -6.0 + static_cast<double>(i) * (12.0 / (count - 1));
+        const double value = scale * std::pow(10.0, exponent);
+        if (!std::isfinite(value)) return failed(ctx, params, N4M_ERR_NUMERICAL_FAILURE);
+        alphas[static_cast<std::size_t>(i)] = value;
+    }
+    auto result = std::make_unique<n4m_method_result_s>();
+    result->set_scalar("scale", scale);
+    result->set_double_matrix("alphas", std::move(alphas), 1, count);
+    return finish(std::move(result), out);
 }
 
 // Affine stack compression: X holds the base coefficients (features x base

@@ -13,6 +13,8 @@ struct AomCalibrationResult {
     std::vector<double> screen_scores;
     std::int32_t branch{0}, chain{0}, parameter{0};
 };
+// Population centered trace used by the raw-scale Ridge grid policy.
+n4m_status_t raw_ridge_alpha_scale(const n4m_matrix_view_t&, double& scale);
 n4m_status_t fit_aom_calibration(Context&,
                                  const n4m_matrix_view_t&,
                                  const n4m_matrix_view_t&,

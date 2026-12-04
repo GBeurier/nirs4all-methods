@@ -511,6 +511,16 @@ class AOMCalibration(NativeRegressor):
         self.rank = rank
 
 
+class LinearRidgeGrid(NativeProcedure):
+    """Native ``aom_pop.linear_ridge_grid`` (generic)."""
+
+    _method_id = "aom_pop.linear_ridge_grid"
+    _param_types: ClassVar[dict[str, str]] = {}
+
+    def __init__(self) -> None:
+        pass
+
+
 class LinearStackCompress(NativeProcedure):
     """Native ``aom_pop.linear_stack_compress`` (generic)."""
 
@@ -6227,6 +6237,7 @@ __all__ = [
     "KernelPLS",
     "KubelkaMunk",
     "LinearDrift",
+    "LinearRidgeGrid",
     "LinearStackCompress",
     "LocalCentering",
     "LocalClip",

@@ -174,3 +174,25 @@ def test_smaller_gram_route_preserves_pooled_cv_selection(operator):
         old["input_coefficients"], new["input_coefficients"], rtol=2e-6, atol=2e-7
     )
     np.testing.assert_allclose(old["intercept"], new["intercept"], rtol=2e-6, atol=2e-7)
+
+
+def test_native_preparation_matches_legacy_trace_grid():
+    from n4m._errors import N4MError
+    from n4m.roles import LinearRidgeGrid
+
+    X = np.array(
+        [[10.0, -8.0, 0.0], [12.0, -1.0, 2.0], [16.0, 2.0, 0.0], [4.0, 4.0, 3.0]]
+    )
+    for training in (X, X[::2], np.ones((3, 5)), X[2:3]):
+        centered = training - training.mean(axis=0)
+        scale = max(float(np.sum(centered**2)) / len(training), 1e-12)
+        grid = LinearRidgeGrid().run(training)
+        np.testing.assert_allclose(grid["scale"], scale, rtol=1e-13, atol=0)
+        np.testing.assert_allclose(
+            grid["alphas"],
+            (scale * np.logspace(-6, 6, 50))[None, :],
+            rtol=1e-13,
+            atol=0,
+        )
+    with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
+        LinearRidgeGrid().run(np.array([[np.inf]]))
