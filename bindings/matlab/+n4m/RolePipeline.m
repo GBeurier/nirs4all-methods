@@ -98,6 +98,11 @@ classdef RolePipeline < handle
                 'decision_function', obj.handle(), X, featureNames);
         end
 
+        function [coefficients, intercept] = inputAffineCoefficients(obj)
+            %INPUTAFFINECOEFFICIENTS Raw-input affine map of a fitted pipeline.
+            [coefficients, intercept] = n4m.n4m_role_pipeline_mex('input_affine_coefficients', obj.handle());
+        end
+
         function value = predictProba(obj, X, featureNames)
             if nargin < 3, featureNames = {}; end
             value = n4m.n4m_role_pipeline_mex( ...

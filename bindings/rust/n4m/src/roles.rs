@@ -1246,6 +1246,32 @@ impl RolePipeline {
     fn n_outputs(&self) -> Result<usize, Error> {
         self.width(|p, out| unsafe { n4m_role_pipeline_n_outputs(p, out) })
     }
+    /// Fitted raw-input affine map `X * coefficients + intercept`.
+    /// A non-affine predictive step is refused by the native pipeline.
+    pub fn input_affine_coefficients(&self, ctx: &Context) -> Result<(Matrix, Vec<f64>), Error> {
+        let rows = self.n_features_in()?;
+        let cols = self.n_outputs()?;
+        let cells = rows
+            .checked_mul(cols)
+            .and_then(|size| i64::try_from(size).ok())
+            .ok_or_else(|| invalid("affine output dimensions overflow"))?;
+        let mut data = vec![0.0; cells as usize];
+        let mut intercept = vec![0.0; cols];
+        check(
+            unsafe {
+                n4m_role_pipeline_input_affine_coefficients_v1(
+                    ctx.ptr(),
+                    self.ptr(),
+                    data.as_mut_ptr(),
+                    cells,
+                    intercept.as_mut_ptr(),
+                    cols as i64,
+                )
+            },
+            Some(ctx.ptr()),
+        )?;
+        Ok((Matrix { rows, cols, data }, intercept))
+    }
     /// Predictions of a final regressor.
     pub fn predict(
         &self,

@@ -178,6 +178,9 @@
 #'   finite numbers with an entry for every class id of the fitted state.
 #' @param x A role pipeline to print.
 #' @param ... Unused.
+#' @details \code{n4m_role_pipeline_input_affine()} returns the fitted raw-input
+#'   affine map as a list with a coefficient matrix and an intercept vector.
+#'   The native pipeline refuses a recipe with a non-affine predictive step.
 #' @return \code{n4m_role_pipeline()} an unfitted pipeline;
 #'   \code{n4m_estimator_fit()} and \code{n4m_role_pipeline_import()} a fitted
 #'   one; \code{predict()} and \code{n4m_estimator_transform()} numeric results
@@ -257,6 +260,12 @@ predict.n4m_role_pipeline <- function(object, newdata, type = c("class", "prob",
 #' @export
 n4m_estimator_transform.n4m_role_pipeline <- function(object, X, ...) {
   .n4m_role_op(object, X, 1L)
+}
+
+#' @rdname n4m_role_pipeline
+#' @export
+n4m_role_pipeline_input_affine <- function(object) {
+  .Call("r_n4m_role_pipeline_input_affine", .n4m_role_pointer(object), PACKAGE = "n4m")
 }
 
 #' @rdname n4m_role_pipeline

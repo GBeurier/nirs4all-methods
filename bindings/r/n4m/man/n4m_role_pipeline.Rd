@@ -7,6 +7,7 @@
 \alias{n4m_role_pipeline_import}
 \alias{n4m_role_pipeline_steps}
 \alias{n4m_role_pipeline_info}
+\alias{n4m_role_pipeline_input_affine}
 \alias{n4m_classes.n4m_role_pipeline}
 \alias{print.n4m_role_pipeline}
 \title{Native role pipelines}
@@ -20,6 +21,8 @@ n4m_role_pipeline(steps)
 \method{predict}{n4m_role_pipeline}(object, newdata, type = c("class", "prob", "decision"), ...)
 
 \method{n4m_estimator_transform}{n4m_role_pipeline}(object, X, ...)
+
+n4m_role_pipeline_input_affine(object)
 
 n4m_role_pipeline_export(object, allow_training_rows = FALSE)
 
@@ -80,6 +83,11 @@ fitted on labels (index = class id + 1; unlike \code{classes} it keeps labels
 whose rows a sample filter removed; \code{NULL} otherwise) and the \code{steps}
 data frame.
 \code{n4m_classes()} the classes of a classifier pipeline.
+}
+\details{
+\code{n4m_role_pipeline_input_affine()} returns the fitted raw-input affine
+map as a list with a coefficient matrix and an intercept vector. The native
+pipeline refuses a recipe with a non-affine predictive step.
 }
 \description{
 \code{n4m_role_pipeline()} builds a trained linear recipe of catalog

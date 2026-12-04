@@ -220,6 +220,7 @@ macro_rules! n4m_symbols {
             n4m_role_pipeline_feature_name(pipeline: *const RolePipelineRaw, index: i64, out_borrowed: *mut *const c_char) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_role_pipeline_check_features(ctx: *mut ContextRaw, pipeline: *const RolePipelineRaw, n_columns: i64, names: *const *const c_char) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_role_pipeline_transform_cols(pipeline: *const RolePipelineRaw, out: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
+            n4m_role_pipeline_input_affine_coefficients_v1(ctx: *mut ContextRaw, pipeline: *const RolePipelineRaw, coefficients: *mut f64, coefficients_size: i64, intercept: *mut f64, intercept_size: i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_role_pipeline_n_outputs(pipeline: *const RolePipelineRaw, out: *mut i64) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_role_pipeline_transform(ctx: *mut ContextRaw, pipeline: *const RolePipelineRaw, x: *const MatrixView, out: *mut MatrixView) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_role_pipeline_predict(ctx: *mut ContextRaw, pipeline: *const RolePipelineRaw, x: *const MatrixView, out: *mut MatrixView) -> i32 => RUNTIME_UNAVAILABLE;

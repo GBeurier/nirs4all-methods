@@ -805,6 +805,41 @@ SEXP r_n4m_role_pipeline_op(SEXP ptr, SEXP X, SEXP names, SEXP kind) {
     return out;
 }
 
+SEXP r_n4m_role_pipeline_input_affine(SEXP ptr) {
+    n4m_role_pipeline_t* p = r_rp_get(ptr);
+    int64_t rows = 0, cols = 0;
+    n4m_status_t st = n4m_role_pipeline_n_features_in(p, &rows);
+    if (st == N4M_OK) st = n4m_role_pipeline_n_outputs(p, &cols);
+    if (st != N4M_OK) r_est_fail("n4m_role_pipeline affine dimensions", st, NULL, NULL, NULL);
+    if (rows <= 0 || cols <= 0 || rows > INT_MAX || cols > INT_MAX ||
+        rows * cols > R_XLEN_T_MAX || (uint64_t)(rows * cols) > SIZE_MAX / sizeof(double)) {
+        Rf_error("RolePipeline affine dimensions exceed R matrix limits");
+    }
+    double* row_major = (double*)R_alloc((size_t)(rows * cols), sizeof(double));
+    SEXP B = PROTECT(Rf_allocMatrix(REALSXP, (int)rows, (int)cols));
+    SEXP b = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)cols));
+    SEXP out = PROTECT(Rf_allocVector(VECSXP, 2));
+    SEXP names = PROTECT(Rf_allocVector(STRSXP, 2));
+    n4m_context_t* ctx = r_est_context();
+    st = n4m_role_pipeline_input_affine_coefficients_v1(ctx, p, row_major, rows * cols, REAL(b), cols);
+    if (st != N4M_OK) {
+        UNPROTECT(4);
+        r_est_fail("n4m_role_pipeline_input_affine_coefficients_v1", st, ctx, NULL, NULL);
+    }
+    n4m_context_destroy(ctx);
+    double* B_data = REAL(B);
+    for (int64_t j = 0; j < cols; ++j) {
+        for (int64_t i = 0; i < rows; ++i) B_data[i + j * rows] = row_major[i * cols + j];
+    }
+    SET_VECTOR_ELT(out, 0, B);
+    SET_VECTOR_ELT(out, 1, b);
+    SET_STRING_ELT(names, 0, Rf_mkChar("coefficients"));
+    SET_STRING_ELT(names, 1, Rf_mkChar("intercept"));
+    Rf_setAttrib(out, R_NamesSymbol, names);
+    UNPROTECT(4);
+    return out;
+}
+
 /* One N4ME raw vector per stateful step. */
 SEXP r_n4m_role_pipeline_export(SEXP ptr, SEXP allow_training_rows) {
     n4m_role_pipeline_t* p = r_rp_get(ptr);

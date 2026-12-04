@@ -505,6 +505,7 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_role_pipeline_n_feature_names, n4m_stat
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_role_pipeline_feature_name, n4m_status_t (*)(const n4m_role_pipeline_t*, int64_t, const char**)), "n4m_role_pipeline_feature_name signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_role_pipeline_check_features, n4m_status_t (*)(n4m_context_t*, const n4m_role_pipeline_t*, int64_t, const char* const*)), "n4m_role_pipeline_check_features signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_role_pipeline_transform_cols, n4m_status_t (*)(const n4m_role_pipeline_t*, int64_t*)), "n4m_role_pipeline_transform_cols signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_role_pipeline_input_affine_coefficients_v1, n4m_status_t (*)(n4m_context_t*, const n4m_role_pipeline_t*, double*, int64_t, double*, int64_t)), "n4m_role_pipeline_input_affine_coefficients_v1 signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_role_pipeline_n_outputs, n4m_status_t (*)(const n4m_role_pipeline_t*, int64_t*)), "n4m_role_pipeline_n_outputs signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_role_pipeline_transform, n4m_status_t (*)(n4m_context_t*, const n4m_role_pipeline_t*, const n4m_matrix_view_t*, n4m_matrix_view_t*)), "n4m_role_pipeline_transform signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_role_pipeline_predict, n4m_status_t (*)(n4m_context_t*, const n4m_role_pipeline_t*, const n4m_matrix_view_t*, n4m_matrix_view_t*)), "n4m_role_pipeline_predict signature drifted");

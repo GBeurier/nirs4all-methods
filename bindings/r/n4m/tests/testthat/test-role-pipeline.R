@@ -231,3 +231,20 @@ testthat::test_that("numeric labels stay exact numbers in predictions", {
   testthat::expect_identical(anyDuplicated(colnames(prob)), 0L)
   testthat::expect_identical(as.numeric(colnames(prob)), close)
 })
+
+
+testthat::test_that("role pipelines expose the fitted raw-input affine map", {
+  X <- matrix(sin(seq_len(60)), ncol = 4)
+  y <- cbind(X[, 1L] - X[, 3L], X[, 2L] + X[, 4L])
+  ridge <- "models.regularized.ridge"
+  steps <- list(list(method_id = "preprocessing.baselines.detrend", params = list(polyorder = 1L)), ridge)
+  model <- n4m_role_pipeline(steps)
+  testthat::expect_error(n4m_role_pipeline_input_affine(model), "not fitted")
+  model <- n4m_estimator_fit(model, X[1:10, ], y[1:10, ])
+  map <- n4m_role_pipeline_input_affine(model)
+  testthat::expect_identical(dim(map$coefficients), c(4L, 2L))
+  testthat::expect_equal(sweep(X[11:15, ] %*% map$coefficients, 2L, map$intercept, `+`),
+                         predict(model, X[11:15, ]), tolerance = 1e-10)
+  snv <- n4m_estimator_fit(n4m_role_pipeline(list("preprocessing.scatter.snv", ridge)), X, y)
+  testthat::expect_error(n4m_role_pipeline_input_affine(snv), "step 0.*snv")
+})

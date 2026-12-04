@@ -540,6 +540,25 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     } else if (command == "export_states") {
         require(nrhs == 3 && nlhs == 1, "export_states(handle, allow_training_rows) requires one output");
         plhs[0] = export_states(entry, boolean(prhs[2]));
+    } else if (command == "input_affine_coefficients") {
+        require(nrhs == 2 && nlhs == 2, "input_affine_coefficients(handle) requires two outputs");
+        int64_t rows = 0, cols = 0;
+        check(n4m_role_pipeline_n_features_in(entry.pipeline.get(), &rows), entry.context, "n_features_in");
+        check(n4m_role_pipeline_n_outputs(entry.pipeline.get(), &cols), entry.context, "n_outputs");
+        require(rows > 0 && cols > 0 && rows <= INT64_MAX / cols &&
+                    static_cast<uint64_t>(rows * cols) <= std::numeric_limits<mwSize>::max(),
+                "affine dimensions exceed host matrix limits");
+        std::vector<double> row_major(static_cast<size_t>(rows * cols));
+        MxOwner B(mxCreateDoubleMatrix(static_cast<mwSize>(rows), static_cast<mwSize>(cols), mxREAL));
+        MxOwner b(mxCreateDoubleMatrix(1, static_cast<mwSize>(cols), mxREAL));
+        check(n4m_role_pipeline_input_affine_coefficients_v1(entry.context, entry.pipeline.get(),
+                  row_major.data(), rows * cols, mxGetPr(b.get()), cols),
+              entry.context, "input_affine_coefficients");
+        double* B_data = mxGetPr(B.get());
+        for (int64_t j = 0; j < cols; ++j)
+            for (int64_t i = 0; i < rows; ++i) B_data[i + j * rows] = row_major[i * cols + j];
+        plhs[0] = B.release();
+        plhs[1] = b.release();
     } else if (command == "classes") {
         require(nrhs == 2 && nlhs == 1, "classes(handle) requires one output");
         plhs[0] = classes(entry);

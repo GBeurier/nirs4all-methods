@@ -14,6 +14,19 @@ assert(model.isFitted() && model.nFeaturesIn() == 3 && model.nOutputs() == 2);
 assert(isequal(model.featureNames(), featureNames));
 % Independent exact affine targets check both strides and target-column order.
 assert_close(model.predict(X, featureNames), Y);
+[B, b] = model.inputAffineCoefficients();
+assert(isequal(size(B), [3 2]) && isequal(size(b), [1 2]));
+assert_close(X * B + b, Y);
+ridge = step('models.regularized.ridge', struct('alpha', 0.1));
+affine = n4m.RolePipeline({step('preprocessing.baselines.detrend', struct('polyorder', 1)), ridge});
+affine.fit(X, Y);
+[B, b] = affine.inputAffineCoefficients();
+assert_close(X * B + b, affine.predict(X));
+affine.close();
+nonaffine = n4m.RolePipeline({step('preprocessing.scatter.snv', struct()), ridge});
+nonaffine.fit(X, Y);
+expect_refusal(@() affine_result(nonaffine), 'step 0');
+nonaffine.close();
 assert_close(model.transform(X, featureNames), X);
 assert(isequal(size(model.predict(zeros(0, 3), featureNames)), [0 2]));
 info = model.stepsInfo();
@@ -241,6 +254,10 @@ catch failure
     assert(~isempty(strfind(lower(failure.message), lower(fragment)))); %#ok<STREMP>
 end
 assert(caught, 'Expected native/binding refusal did not occur');
+end
+
+function value = affine_result(model)
+[value, ~] = model.inputAffineCoefficients();
 end
 
 function value = mex_result(command, varargin)

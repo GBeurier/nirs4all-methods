@@ -360,3 +360,44 @@ fn training_rows_need_an_opt_in() {
     assert!(error.message.contains("state retains training rows"));
     assert_eq!(pipeline.export_states(&ctx, true).unwrap().len(), 2);
 }
+
+#[test]
+fn raw_input_affine_exports_predictive_transforms_and_refuses_nonlinear_steps() {
+    let fx = fixture();
+    let ctx = Context::new().unwrap();
+    let train = Dense::new(&fx["x_train"]);
+    let targets = Dense::new(&fx["y_train"]);
+    let query = Dense::new(&fx["x_test"]);
+    let ridge = ("models.regularized.ridge", None);
+    let mut pipe =
+        RolePipeline::new(&ctx, &[("preprocessing.baselines.detrend", None), ridge]).unwrap();
+    assert!(pipe.input_affine_coefficients(&ctx).is_err());
+    pipe.fit(&ctx, &FitInputs::new(train.view()).y(targets.view()))
+        .unwrap();
+    let (b, intercept) = pipe.input_affine_coefficients(&ctx).unwrap();
+    let predicted = pipe.predict(&ctx, query.view(), None).unwrap();
+    assert_eq!((b.rows, b.cols), (query.cols, predicted.cols));
+    for (row, predicted) in query
+        .data
+        .chunks_exact(query.cols)
+        .zip(predicted.data.chunks_exact(b.cols))
+    {
+        for (j, (&baseline, expected)) in intercept.iter().zip(predicted).enumerate() {
+            let actual = row
+                .iter()
+                .enumerate()
+                .fold(baseline, |sum, (i, &x)| sum + x * b.data[i * b.cols + j]);
+            assert!((actual - expected).abs() <= 1e-10);
+        }
+    }
+    let mut nonaffine =
+        RolePipeline::new(&ctx, &[("preprocessing.scatter.snv", None), ridge]).unwrap();
+    nonaffine
+        .fit(&ctx, &FitInputs::new(train.view()).y(targets.view()))
+        .unwrap();
+    assert!(nonaffine
+        .input_affine_coefficients(&ctx)
+        .unwrap_err()
+        .message
+        .contains("step 0"));
+}

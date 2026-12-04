@@ -1250,6 +1250,14 @@ extern "C" {
         names: *const *const c_char,
     ) -> i32;
     fn n4m_role_pipeline_transform_cols(pipeline: *const RolePipelineRaw, out: *mut i64) -> i32;
+    fn n4m_role_pipeline_input_affine_coefficients_v1(
+        ctx: *mut ContextRaw,
+        pipeline: *const RolePipelineRaw,
+        coefficients: *mut f64,
+        coefficients_size: i64,
+        intercept: *mut f64,
+        intercept_size: i64,
+    ) -> i32;
     fn n4m_role_pipeline_n_outputs(pipeline: *const RolePipelineRaw, out: *mut i64) -> i32;
     fn n4m_role_pipeline_transform(
         ctx: *mut ContextRaw,
