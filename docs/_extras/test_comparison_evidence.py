@@ -4,7 +4,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from comparison_site import _stage_arrays
 
 
@@ -30,6 +29,7 @@ def test_referenced_array_digest_and_path(tmp_path: Path):
 
 def test_sibling_receipts_must_match_revision(tmp_path: Path):
     import json
+
     from comparison_site import load_qualification
 
     base = {"release_sha": "a" * 40, "source_dirty": False}
@@ -134,8 +134,9 @@ def test_dataset_seed_does_not_imply_stochastic_operation_seed():
     assert seed_fields({}, {}, 47) == {"seed": 47}
 
 
-def test_qualification_report_requires_consistent_counts_and_revision(tmp_path: Path):
+def test_qualification_report_requires_consistent_counts_and_revision(tmp_path: Path, monkeypatch):
     import json
+
     from comparison_site import load_qualification, presentation
 
     docs = tmp_path / "docs"
@@ -152,6 +153,18 @@ def test_qualification_report_requires_consistent_counts_and_revision(tmp_path: 
     coverage.write_text(json.dumps(report))
     evidence, companions = load_qualification(predict)
     assert "0/1 methods with qualifying evidence" in presentation(docs, evidence, "predict", companions)["caption"]
+    (docs / "methods/comparison-index.json").write_text(json.dumps([
+        {"id": "test.pls", "page": "pls", "name": "PLS", "family": "models"},
+        {"id": "test.ridge", "page": "ridge", "name": "Ridge", "family": "models"},
+    ]))
+    with pytest.raises(ValueError, match="disagree"):
+        presentation(docs, evidence, "predict", companions)
+    monkeypatch.setenv("N4M_COMPARISON_PREVIEW", "1")
+    assert "C++ report covers 1/2 current catalog entries" in presentation(docs, evidence, "predict", companions)["caption"]
+    monkeypatch.setenv("N4M_REQUIRE_RELEASE_EVIDENCE", "1")
+    with pytest.raises(ValueError, match="disagree"):
+        presentation(docs, evidence, "predict", companions)
+    monkeypatch.delenv("N4M_REQUIRE_RELEASE_EVIDENCE")
     companions["coverage-v1.json"][0]["qualified_method_count"] = 1
     with pytest.raises(ValueError, match="disagree"):
         presentation(docs, evidence, "predict", companions)
@@ -255,6 +268,7 @@ def test_owner_implementations_are_never_the_external_reference(library):
 
 def test_third_party_matrix_uses_the_right_operand_and_keeps_incompatible_outputs_blank(tmp_path):
     import numpy as np
+
     from benchmarks.cross_binding.qualify_predict import store_array
     from benchmarks.cross_binding.registry_pairwise import compare_third_party_outputs
 
@@ -283,7 +297,6 @@ def test_direct_projection_keeps_the_native_delta_and_live_third_party_failure(t
     import json
 
     import pytest
-
     from comparison_direct import SPECTRAL, add_direct_evidence, verified_cases
 
     method = {"id": "preprocessing.baselines.beads", "scenarios": []}
@@ -510,8 +523,8 @@ def test_mb_pls_features_the_successful_r_holdout_and_keeps_other_profiles():
 
 def test_mb_pls_projects_same_input_native_bindings_scores_and_third_party_pairs(tmp_path):
     import numpy as np
-
     from comparison_registry import add_registry_evidence
+
     from benchmarks.cross_binding.qualify_predict import store_array
 
     methods = ["models.multiblock.mb_pls", "models.multiblock.mb_pls_standardized_simpls"]
@@ -629,11 +642,11 @@ def test_cpu_scaling_uses_all_samples_from_balanced_timing_blocks():
 
 def test_spectral_cpu_compares_measured_outputs_to_the_matching_portable_run(tmp_path):
     import numpy as np
+    from comparison_families import add_spectral_cpu_evidence
 
     from benchmarks.cross_binding.qualify_compute_variants import BASELINE, VARIANTS
     from benchmarks.cross_binding.qualify_predict import store_array
     from benchmarks.cross_binding.qualify_spectral_variants import ATOL, RTOL
-    from comparison_families import add_spectral_cpu_evidence
 
     output = store_array(tmp_path, np.array([[1.0, 2.0]]))
     scenario = {"id": "test/case", "inputs": {}}

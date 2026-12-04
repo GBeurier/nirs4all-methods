@@ -194,7 +194,14 @@ def presentation(docs, raw, key, companions=None):
             report = coverage[0]
             accepted = report["qualified_method_count"]
             total = report["catalog_method_count"]
-            if total != data["catalogCount"] or len(set(report["qualified_methods"])) != accepted:
+            qualified_ids = set(report["qualified_methods"])
+            catalog_ids = {method["id"] for method in data["methods"]}
+            report_ids = qualified_ids | set(report["missing_methods"])
+            ahead_of_report = (os.environ.get("N4M_COMPARISON_PREVIEW") == "1"
+                               and os.environ.get("N4M_REQUIRE_RELEASE_EVIDENCE") != "1"
+                               and report_ids < catalog_ids)
+            if (len(qualified_ids) != accepted or len(report_ids) != total
+                    or (report_ids != catalog_ids and not ahead_of_report)):
                 raise ValueError("Coverage report and catalog disagree")
             result = (
                 "release evidence passed" if qualification_passed(companions)
@@ -213,6 +220,8 @@ def presentation(docs, raw, key, companions=None):
                 data["caption"] += f" · {direct} methods with direct C++ reference comparisons · {result}"
             else:
                 data["caption"] += f" · {accepted}/{total} methods with qualifying evidence · {result}"
+            if ahead_of_report:
+                data["caption"] += f" · C++ report covers {total}/{len(catalog_ids)} current catalog entries"
         data["source"] = "predict-evidence-v1.json"
     elif key == "catalog":
         data = build_catalog_comparison(docs)
