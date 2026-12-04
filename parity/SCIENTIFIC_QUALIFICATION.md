@@ -533,6 +533,57 @@ python -m benchmarks.cross_binding.run_splitter_cohort --out /tmp/splitter-cohor
 same library, and `dagml`. The Python process also needs `prospectr` and
 `twinning` for the references.
 
+### Matched training-only augmentation across SDK hosts
+
+The R SDK accepts the 22 augmentations that `n4m_augmentation_run`
+dispatches. This cohort reuses every seeded witness of
+`run_augmentation_qualification` for them: the six NumPy PCG64 profiles on
+three scenarios and the shared native oracles on tall and wide cohorts,
+including mode and variation-scope variants. Every route receives the same
+calibration and held-out cohorts, parameters and seed. The R routes receive
+the same parameters as positional n4m values, with enums as choice indices.
+
+- `python-sdk-methods`: the owner run. The Python SDK `sample_augmentation`
+  controller runs the `n4m.roles` augmenter. Each generated row records its
+  SDK row ID, calibration origin ID and inherited target. The held-out rows,
+  identities and targets must be unchanged.
+- `python-sdk-reference`: the same recipe with the independent NumPy/SciPy
+  equation. It draws from NumPy PCG64 with the same seed and draw order, so it
+  is a matched replay within the existing binary32 tolerance `5e-7`. Spline
+  smoothing is deterministic and has no draws.
+- `r-sdk-fit`: the nirs4all R SDK fits `nirs4all_pipeline(augmentations =
+  list(nirs4all_native_augmentation(...)))` with a capture controller. The
+  learner must receive the calibration cohort in order, with its row names,
+  targets and feature names. Prediction must receive the held-out rows
+  unchanged. After rounding to the Python SDK's binary32 storage, the R rows
+  must equal the owner rows exactly. Both hosts call the same native kernel
+  with the same seed on the same full calibration batch.
+- `r-sdk-dag-cv`: `nirs4all_dag_cv_refit_predict` runs three-fold DAG-ML CV
+  with two-component PLS and the same augmentation. The DAG model node must
+  carry the recipe's kind, values and seed. The out-of-fold predictions must
+  equal a fold-local R SDK refit on the DAG's training rows exactly. Each
+  sample must be validated once. The runner also records the predictions
+  without augmentation and with augmentation of the whole cohort before the
+  split. If the route leaked augmentation into the held-out rows, its
+  predictions would match the latter. These variants test training-fold
+  scope. They are not a second numerical reference.
+
+Core seals the matched runs and the fold-scope runs as two collections for
+each method. `--replay` reruns an archived route in a new process and
+requires the recorded outputs exactly. `host-availability.json` records the
+live R SDK refusal for the other 17 augmentation methods, including Mixup and
+LocalMixup, whose targets change. It also records the Core Python portable
+refusal of `n4m.NativeXAugmentation` and the R SDK exports that match a
+sample filter. The Core JS SDK validates `train_augmentation` definitions but
+has no executor for them.
+
+```sh
+python -m benchmarks.cross_binding.run_augmentation_cohort \
+  --out /tmp/augmentation-cohort --core-sdk "$NIRS4ALL_SDK_MODULE" \
+  --rscript Rscript --r-libs "$R_SDK_LIBS" --r-sdk-revision "$R_SDK_REVISION" \
+  --native-library "$N4M_LIB_PATH" --dag-cli "$DAG_ML_CLI"
+```
+
 ### SDK release matrix
 
 A passing SDK scenario per method does not qualify the release. Each

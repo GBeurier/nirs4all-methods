@@ -1251,6 +1251,10 @@ refit. The reference recipe calls the named R package (`pls`, `spls` or
 
 ## Sample augmentation in the Python SDK
 
+To compare the same training-only augmentations in the Python SDK, the R SDK
+fit route and R SDK DAG-ML CV, use `run_augmentation_cohort`. See
+[matched training-only augmentation](../../parity/SCIENTIFIC_QUALIFICATION.md#matched-training-only-augmentation-across-sdk-hosts).
+
 Run `python -m benchmarks.cross_binding.run_augmentation_qualification` with
 the same Core and Python SDK arguments. Both recipes run the SDK
 `sample_augmentation` controller with one generated row per calibration
