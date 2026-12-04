@@ -83,6 +83,23 @@ A host receipt attaches to a case only when every archive it names belongs to
 that case. A receipt run against another recording of the case, for example
 before a timed rerun, is listed in the staging report instead.
 
+For matched Python regression, `retime_matched_predictions` refreshes the SDK
+times on one specified logical CPU. It runs both archived recipes through the
+recorded SDK and library, performs one warmup, and checks inputs, scores and
+predictions on every measured repetition. It removes an older catalog scenario
+only when the recipes, data, reference identity, rule and results match the
+verified replacement. The source evidence stays intact. The timing receipt
+records sample times and archive digests. The timing ratio describes the full
+SDK workflows. The C++ probe's numerical result stays separate.
+
+
+```sh
+python -m benchmarks.cross_binding.retime_matched_predictions \
+  --preview "$MATCHED_PREVIEW" --out "$TIMED_PREVIEW" \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --cpu "$LOCAL_CPU_ID" --machine "$CPU_MODEL"
+```
+
+
 Typed cohorts use the same table. Pass splitter cohorts with `--matched-folds`
 and training-only augmentation cohorts with `--matched-generated`. The stager
 recomputes every fold membership and rank difference, every generated-row

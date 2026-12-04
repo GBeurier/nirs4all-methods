@@ -14,6 +14,10 @@ from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     apply_cpp_pipeline_runs,
 )
 from benchmarks.cross_binding.pipeline_reference_checks import add_reference_checks
+from benchmarks.cross_binding.retime_matched_predictions import (
+    RECEIPT,
+    verify_projected_timings,
+)
 
 
 def _annotate_pipeline_references(root, entries, revision=None):
@@ -63,6 +67,8 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
         raise ValueError("SDK evidence requires a qualified release site or an explicit local preview")
     root = Path(root).resolve() if root else None
     cases = json.loads((root / "index.json").read_bytes()) if root else {}
+    if root and verify_projected_timings(root, cases) and "predict" in views:
+        views["predict"]["sources"].append({"name": "Local SDK prediction timings", "path": f"pipeline-preview/{RECEIPT}"})
     direct = _annotate_pipeline_references(root, cases, evidence_revision) if root else {}
     if root and evidence_revision:
         apply_cpp_pipeline_runs(root, cases, evidence_revision)
