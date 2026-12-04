@@ -5,11 +5,16 @@ import pytest
 from scripts.stage_qualified_site import sdk_site_receipt
 
 
-def test_release_site_requires_sdk_coverage_and_real_archive_links(tmp_path):
-    for runtime in ("core/src/index.js", "methods/index.js", "yaml/index.js"):
+@pytest.fixture
+def replay_assets(tmp_path):
+    for runtime in ("core/src/index.js", "core/native/nirs4all_core_wasm_native_bg.wasm",
+                    "methods/index.js", "methods/n4m.wasm", "yaml/index.js"):
         path = tmp_path / "runtime" / runtime
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
+
+
+def test_release_site_requires_sdk_coverage_and_real_archive_links(tmp_path, replay_assets):
     native = "method/native.n4a"
     reference = "method/reference.n4a"
     (tmp_path / "method").mkdir()
@@ -23,6 +28,9 @@ def test_release_site_requires_sdk_coverage_and_real_archive_links(tmp_path):
 
     receipt = sdk_site_receipt(tmp_path, "a" * 40, {"method"})
     assert receipt["scenario_counts"] == {"pass": 1, "fail": 0, "informational": 0}
+    (tmp_path / "runtime/methods/n4m.wasm").write_bytes(b"new replay runtime")
+    changed = sdk_site_receipt(tmp_path, "a" * 40, {"method"})
+    assert changed["runtime_sha256"]["methods/n4m.wasm"] != receipt["runtime_sha256"]["methods/n4m.wasm"]
     with pytest.raises(ValueError, match="inventory differs"):
         sdk_site_receipt(tmp_path, "a" * 40, {"method", "unmeasured"})
     (tmp_path / reference).unlink()
@@ -30,11 +38,7 @@ def test_release_site_requires_sdk_coverage_and_real_archive_links(tmp_path):
         sdk_site_receipt(tmp_path, "a" * 40, {"method"})
 
 
-def test_release_site_refuses_unreviewed_sdk_failures(tmp_path):
-    for runtime in ("core/src/index.js", "methods/index.js", "yaml/index.js"):
-        path = tmp_path / "runtime" / runtime
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.touch()
+def test_release_site_refuses_unreviewed_sdk_failures(tmp_path, replay_assets):
     native, reference = "native.n4a", "reference.n4a"
     (tmp_path / native).touch()
     (tmp_path / reference).touch()

@@ -136,8 +136,11 @@ covers a column-aligned preprocessing prefix. Transform-only recipes and
 transforms that require a physical-axis input are outside this route.
 
 Pass the output's `predictions` directory to staging with `--predictions` and
-the `transforms` directory with `--recorded`. The unique WASM scenario IDs can
-coexist with the Python SDK scenarios for the same method. Run
+the `transforms` directory with `--recorded`. Pass the measured Methods entry
+module again as `--methods-sdk` to bundle it for browser replay. The packer
+checks the deployed Methods module and WASM binary against the hashes in every
+JavaScript run. The same check applies to the staged Core module.
+WASM and Python SDK scenario IDs can coexist for the same method. Run
 `check_core_wasm_browser.mjs` with that staged preview and the same Core and
 Methods modules, Playwright, Chromium and the shared UI bundle. It exercises
 the documentation replay controls and checks the archived and independent

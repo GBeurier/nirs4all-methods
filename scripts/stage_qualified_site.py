@@ -31,9 +31,13 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
     entries = json.loads(index.read_bytes())
     if set(entries) != methods:
         raise ValueError(f"SDK evidence inventory differs from the release catalog: {sorted(set(entries) ^ methods)}")
-    for runtime in ("core/src/index.js", "methods/index.js", "yaml/index.js"):
-        if not (root / "runtime" / runtime).is_file():
-            raise ValueError(f"Packaged SDK replay is missing {runtime}")
+    runtimes = {}
+    for name in ("core/src/index.js", "core/native/nirs4all_core_wasm_native_bg.wasm",
+                 "methods/index.js", "methods/n4m.wasm", "yaml/index.js"):
+        asset = root / "runtime" / name
+        if not asset.is_file():
+            raise ValueError(f"Packaged SDK replay is missing {name}")
+        runtimes[name] = sha256(asset)
 
     counts = dict.fromkeys(("pass", "fail", "informational"), 0)
     for method, entry in entries.items():
@@ -71,6 +75,7 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
         "catalog_method_count": len(methods),
         "scenario_counts": counts,
         "index_sha256": sha256(index),
+        "runtime_sha256": runtimes,
     }
 
 

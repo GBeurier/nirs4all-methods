@@ -6,6 +6,7 @@ import math
 import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -930,12 +931,13 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             indexed = {scenario["id"]: scenario for scenario in entry["scenarios"]}
             diagnostics = {}
             if any(case.get("kind") == "diagnostics" or (
-                case.get("kind") not in {None, "prediction"} and case.get("libraryArchives")
+                case.get("kind") not in {None, "prediction"} and (case.get("libraryArchives") or case.get("language") == "JavaScript")
             ) for case in entry["cases"]):
                 receipt = json.loads((stage / method / "comparison-index.json").read_bytes())
                 diagnostics = {case["id"]: case for case in receipt["cases"]}
             for case in entry["cases"]:
-                if case.get("kind") in {None, "prediction", "diagnostics"} or case.get("libraryArchives"):
+                if (case.get("kind") in {None, "prediction", "diagnostics"}
+                        or case.get("libraryArchives") or case.get("language") == "JavaScript"):
                     yield method, case, indexed[case["id"]], diagnostics.get(case["id"])
 
     def verify(claim):
@@ -943,12 +945,14 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         if case.get("kind") in {None, "prediction"}:
             verify_prediction_pair(stage, method, case, scenario, sdk, node)
             return
-        if case.get("libraryArchives"):
+        if case.get("libraryArchives") or case.get("language") == "JavaScript":
             project = selection_pair if case.get("kind") == "selection" else spectral_pair
             verified, verified_case = project(stage / method, method, diagnostic, sdk, node)
-            if (not library_rows_match(verified["libraries"], scenario["libraries"])
-                    or verified_case["libraryArchives"] != case["libraryArchives"]):
-                raise ValueError(f"{method}/{case['id']}: third-party rows differ from their archives")
+            if (verified_case["comparison"] != case["comparison"]
+                    or verified["native"]["referenceDelta"] != scenario["native"]["referenceDelta"]
+                    or not library_rows_match(verified["libraries"], scenario["libraries"])
+                    or verified_case.get("libraryArchives", []) != case.get("libraryArchives", [])):
+                raise ValueError(f"{method}/{case['id']}: comparison rows differ from their archives")
             return
         if diagnostic is None:
             if case.get("kind") == "diagnostics":
@@ -962,6 +966,28 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             case.update(verified_case)
 
     for _ in executor.map(verify, claims()):
+        pass
+
+
+def verify_wasm_replay_runtime(stage, catalog, sdk, node, executor):
+    paths = [stage / case["native"] for entry in catalog.values() for case in entry["cases"]
+             if case.get("language") == "JavaScript"]
+    if not paths:
+        return
+    assets = {
+        "coreSdkModuleSha256": "core/src/index.js",
+        "methodsModuleSha256": "methods/index.js",
+        "methodsWasmSha256": "methods/n4m.wasm",
+    }
+    expected = {key: sha256((stage / "runtime" / path).read_bytes()).hexdigest()
+                for key, path in assets.items()}
+
+    def verify(path):
+        runtime = read_archive(path, sdk, node)["run"]["runtime"]
+        if any(runtime.get(key) != value for key, value in expected.items()):
+            raise ValueError(f"{path.relative_to(stage)}: packaged WASM replay runtime differs from the measured runtime")
+
+    for _ in executor.map(verify, paths):
         pass
 
 
@@ -1041,6 +1067,7 @@ def main():
     parser.add_argument("--preview", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--core-sdk", type=Path, required=True)
+    parser.add_argument("--methods-sdk", type=Path, help="Use the measured Methods WASM index.js and its package assets for browser replay")
     parser.add_argument("--node", default="node")
     parser.add_argument("--timing-machine", help="Host CPU name for SDK timings measured on the local machine")
     args = parser.parse_args()
@@ -1049,6 +1076,11 @@ def main():
     with TemporaryDirectory(dir=args.out.parent) as temp, ThreadPoolExecutor(max_workers=4) as executor:
         stage = Path(temp) / "preview"
         shutil.copytree(args.preview, stage)
+        if args.methods_sdk:
+            entry = args.methods_sdk.resolve(strict=True)
+            if entry.name != "index.js" or not entry.with_name("n4m.wasm").is_file():
+                parser.error("--methods-sdk requires a built index.js beside n4m.wasm")
+            shutil.copytree(entry.parent, stage / "runtime" / "methods", dirs_exist_ok=True)
         index = stage / "index.json"
         catalog = json.loads(index.read_bytes())
         verify_preview_results(stage, catalog, args.core_sdk, args.node, executor)
@@ -1084,6 +1116,7 @@ def main():
                     cases.append(case)
                 write_json(receipt_path, {"method_id": method, "cases": cases})
         verify_sdk_numerical_limits(stage, catalog, args.core_sdk, args.node)
+        verify_wasm_replay_runtime(stage, catalog, args.core_sdk, args.node, executor)
         if args.timing_machine:
             stage_local_timings(stage, catalog, args.timing_machine, args.core_sdk, args.node, executor)
         write_json(index, catalog)
