@@ -1,0 +1,20 @@
+[package]
+name = "qualify-staged-aom-rust"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "qualify-staged-aom-rust"
+path = "main.rs"
+
+[features]
+linked = ["n4m/linked"]
+dynamic = ["n4m/dynamic"]
+
+[dependencies]
+anyhow = "1"
+dag-ml-core = { path = @DAG_CORE@ }
+n4m = { path = @METHODS_RUST@, default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
