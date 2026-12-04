@@ -208,6 +208,31 @@ def get_case(index: dict, selection: str, root: Path, core: Path, node: str) -> 
     return method, scenario, native, reference, case["tolerance"]
 
 
+def select_pls_svd(case: tuple) -> tuple:
+    """Retain archived inputs while explicitly selecting the native SVD solver."""
+    method, scenario, native, reference, tolerance = case
+    learners = native["recipe"]["pipeline"]
+    learner = learners[-1]
+    if learner["operator"] != "n4m.roles.PLSRegression":
+        raise ValueError(
+            "The SVD solver selection requires an archived PLSRegression recipe"
+        )
+    recipe = {
+        **native["recipe"],
+        "pipeline": [
+            *learners[:-1],
+            {**learner, "params": {**learner["params"], "solver": "svd"}},
+        ],
+    }
+    return (
+        method,
+        f"{scenario}-svd-solver",
+        {**native, "recipe": recipe},
+        reference,
+        tolerance,
+    )
+
+
 def measure(case: tuple, args, builds: dict[str, Path], logs: Path) -> tuple[str, dict]:
     method, scenario, native, reference, tolerance = case
     archive_base = f"{method}-{scenario}"
@@ -293,6 +318,10 @@ def project(cases_by_method: dict) -> dict:
             cases, entry["scenarios"], entry["cases"], strict=True
         ):
             linked["variantArchives"] = []
+            if "-svd-solver-" in case["id"]:
+                view["basisNote"] += (
+                    " The native recipes select the SVD solver on the archived PLS inputs."
+                )
             view["basisNote"] += (
                 " The portable build and candidate builds independently rerun the same archived SDK recipes. "
                 "Variant rows require a relevant call from libn4m in this SDK run."
@@ -391,6 +420,11 @@ def main() -> int:
     parser.add_argument("--core-sdk", type=Path)
     parser.add_argument("--node", default="node")
     parser.add_argument("--case", action="append", default=[])
+    parser.add_argument(
+        "--pls-svd",
+        action="store_true",
+        help="Select the native SVD solver on the archived PLS inputs",
+    )
     parser.add_argument("--replay", type=Path, action="append")
     parser.add_argument("--library", action="append", default=[], metavar="BUILD=PATH")
     parser.add_argument("--revision")
@@ -428,6 +462,8 @@ def main() -> int:
         get_case(index, text, args.preview, args.core_sdk, args.node)
         for text in args.case
     ]
+    if args.pls_svd:
+        selected = [select_pls_svd(case) for case in selected]
     args.out.mkdir(parents=True, exist_ok=False)
     logs = args.out / "logs"
     logs.mkdir()

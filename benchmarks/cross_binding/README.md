@@ -1400,3 +1400,9 @@ Use `--replay` with the recorded native library to re-execute an
 archive and compare the complete output. Use `stage_spectral_sdk_preview
 --predictions` to stage the resulting archive pairs and dispatch
 witnesses locally.
+
+For an archived PLSRegression case, `--pls-svd` measures a separately
+named SVD-solver profile on exactly the archived inputs with the original
+independent reference. The derived native recipe explicitly changes the
+solver parameter and uses that solver for every build. The scenario ID
+contains `svd-solver`.
