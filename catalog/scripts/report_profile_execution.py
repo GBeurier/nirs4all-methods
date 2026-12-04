@@ -14,6 +14,8 @@ from typing import Any
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from benchmarks.cross_binding.qualify_portable_aom import ARTIFACT as PORTABLE_AOM
+from benchmarks.cross_binding.qualify_portable_aom import compare as compare_workflow
 from catalog.scripts.validation_status import (
     archived_reference,
     direct_native_reference,
@@ -318,6 +320,39 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             mb_pls_native = {cell["catalog_id"] for cell in json.loads(raw_mb_pls)["cells"]
                              if cell["status"] == "pass" and direct_native_reference(cell, revision)}
     portable_profiles = defaultdict(list)
+    named_workflows = defaultdict(list)
+    if (path := directory / PORTABLE_AOM).is_file():
+        raw = path.read_bytes()
+        fingerprint = hashlib.sha256(raw).hexdigest()
+        matching = gate_match and gate.get("portable_aom_check", {}).get("sha256") == fingerprint
+        artifacts[PORTABLE_AOM] = {"sha256": fingerprint, "release_sha": revision,
+                                   "status": "matching" if matching else "unverified", "source_dirty": False}
+        if matching:
+            workflow = json.loads(raw)
+            groups = defaultdict(list)
+            for row in workflow["rows"]:
+                groups[row["method"], row["scenario"]].append(row)
+            for (method, scenario), rows in groups.items():
+                native = next(row for row in rows if row["route"] == "cpp")
+                bindings = []
+                for row in rows:
+                    route = row["route"]
+                    if route not in REQUIRED_BINDINGS:
+                        continue
+                    delta = compare_workflow(row["observed"], native["observed"])
+                    binding_variants[method].add(route)
+                    binding_observations[method].append({
+                        "route": route, "operation": "staged selection", "status": "pass",
+                        "verified": True, "artifact": PORTABLE_AOM,
+                    })
+                    bindings.append({"route": route, "differences": delta})
+                named_workflows[method].append({
+                    "id": scenario, "shape": native["shape"], "screening": native["screening"],
+                    "stages": native["stages"], "heldout_rows": native["heldout_rows"],
+                    "version": workflow["provenance"]["methods_shared"]["version"],
+                    "dag_revision": workflow["dag_revision"], "tolerance": workflow["absolute_tolerance"],
+                    "native_control_differences": native["comparison"], "bindings": bindings,
+                })
     fixed_stack_path = directory / FIXED_STACK_ROLES
     if fixed_stack_path.is_file():
         raw_fixed_stack = fixed_stack_path.read_bytes()
@@ -386,6 +421,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             "missing_bindings": missing_bindings,
             "binding_checks": binding_checks,
             "portable_binding_profiles": portable_profiles[identifier],
+            "named_workflow_scenarios": named_workflows[identifier],
             "observations": cells,
         }
 

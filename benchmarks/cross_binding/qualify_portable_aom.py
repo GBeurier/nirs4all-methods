@@ -18,6 +18,7 @@ METHODS = (
     "aom_pop.aom_chain_screen_refit",
     "aom_pop.aom_staged_chain_campaign",
 )
+ARTIFACT = "named-portable-aom-v1.json"
 PROFILES = ((39, 12, "cv"), (39, 12, "gcv_proxy"), (24, 35, "cv"))
 SCOPES = tuple(product(METHODS, PROFILES))
 ABI_ROUTES = {
@@ -616,6 +617,41 @@ def qualify(
             ],
         },
     }
+
+
+def verify_report(path: Path, revision: str, native_sha256: str) -> dict:
+    """Recheck the normalized report against the qualified native build and raw observations."""
+    report = read_json(path)
+    native = report["provenance"]["methods_shared"]
+    require(
+        report["schema_version"] == 1 and report["profile_id"] == "named-portable-aom-v1"
+        and report["status"] == "pass" and report["methods_revision"] == native["revision"] == revision
+        and native["sha256"] == native_sha256 and re.fullmatch(r"[a-f0-9]{40}", report["dag_revision"])
+        and report["absolute_tolerance"] == CORE_TOLERANCE,
+        "Portable workflow report does not match the qualified Methods build",
+    )
+    expected = {(method, scenario_id(profile)) for method, profile in SCOPES}
+    controls = {(row["method"], row["scenario"]): row for row in report["reference_cases"]}
+    require(controls.keys() == expected and len(controls) == len(report["reference_cases"]),
+            "Incomplete original-workflow controls")
+    seen = set()
+    native_outputs = {(row["method"], row["scenario"]): row["observed"]
+                      for row in report["rows"] if row["route"] == "cpp"}
+    for row in report["rows"]:
+        key = (row["method"], row["scenario"])
+        cell = (*key, row["route"])
+        control = controls[key]
+        require(
+            cell not in seen and row["status"] == "pass" and row["heldout_rows"] == control["heldout_rows"]
+            and len(row["observed"]["predictions"]) == control["heldout_rows"]
+            and compare(row["observed"], control) == row["comparison"],
+            f"Invalid portable workflow result {cell}",
+        )
+        compare(row["observed"], native_outputs[key])
+        seen.add(cell)
+    require(seen == {(*key, route) for key in expected for route in ROUTES}
+            and len(seen) == report["cell_count"], "Incomplete portable workflow binding coverage")
+    return {"sha256": sha256(path), "cell_count": len(seen), "dag_revision": report["dag_revision"]}
 
 
 def main() -> None:

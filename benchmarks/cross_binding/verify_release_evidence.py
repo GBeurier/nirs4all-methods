@@ -51,10 +51,18 @@ from benchmarks.cross_binding.qualify_dedicated_bindings import (
 from benchmarks.cross_binding.qualify_fixed_stack_roles import (
     ARTIFACT as FIXED_STACK_ROLES_ARTIFACT,
 )
-from benchmarks.cross_binding.qualify_fixed_stack_roles import verify as verify_fixed_stack_roles
+from benchmarks.cross_binding.qualify_fixed_stack_roles import (
+    verify as verify_fixed_stack_roles,
+)
 from benchmarks.cross_binding.qualify_mb_pls_r import ARTIFACT as MB_PLS_ARTIFACT
 from benchmarks.cross_binding.qualify_mb_pls_r import CATALOG_IDS as MB_PLS_IDS
 from benchmarks.cross_binding.qualify_mb_pls_r import verify as verify_mb_pls
+from benchmarks.cross_binding.qualify_portable_aom import (
+    ARTIFACT as PORTABLE_AOM_ARTIFACT,
+)
+from benchmarks.cross_binding.qualify_portable_aom import (
+    verify_report as verify_portable_aom,
+)
 from benchmarks.cross_binding.qualify_predict import (
     BINDING_TOLERANCE,
     CATALOG_IDS,
@@ -98,7 +106,9 @@ from benchmarks.cross_binding.registry_variant_evidence import (
 )
 from benchmarks.cross_binding.replay_evidence import read_output, replay
 from benchmarks.cross_binding.shap_reference_evidence import ARTIFACT as SHAP_ARTIFACT
-from benchmarks.cross_binding.shap_reference_evidence import verify as verify_shap_reference
+from benchmarks.cross_binding.shap_reference_evidence import (
+    verify as verify_shap_reference,
+)
 from benchmarks.cross_binding.spectral_estimator_probe import (
     DIAGNOSTIC_SYMBOLS,
     find_probe,
@@ -780,6 +790,15 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
         fixed_stack_roles_check, issues = verify_fixed_stack_roles(directory, revision, scoped_portable)
         errors.extend(f"{FIXED_STACK_ROLES_ARTIFACT}: {issue}" for issue in issues)
 
+    portable_aom_check = {}
+    if (path := directory / PORTABLE_AOM_ARTIFACT).is_file():
+        try:
+            if scoped_portable is None:
+                raise ValueError("Missing the qualified native library digest")
+            portable_aom_check = verify_portable_aom(path, revision, scoped_portable)
+        except (OSError, KeyError, TypeError, ValueError, IndexError) as error:
+            errors.append(f"{PORTABLE_AOM_ARTIFACT}: {error}")
+
     missing = sorted(catalog - qualified)
     return {
         "schema_version": 1, "release_sha": revision, "catalog_method_count": len(catalog),
@@ -794,6 +813,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
         "registry_variant_check": native_variant_check,
         "mb_pls_check": mb_pls_check,
         "fixed_stack_roles_check": fixed_stack_roles_check,
+        "portable_aom_check": portable_aom_check,
     }
 
 

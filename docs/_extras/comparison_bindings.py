@@ -120,6 +120,40 @@ def add_portable_binding_profiles(method, checks):
         })
 
 
+def add_named_workflow_scenarios(method, cases):
+    """Display the native workflow and each binding on the same fit and evaluation rows."""
+    for case in cases:
+        rows, features = case["shape"]
+        stages = len(case["stages"])
+        screening = "GCV proxy" if case["screening"] == "gcv_proxy" else "Exact CV"
+        controls = case["native_control_differences"]
+        variants = []
+        for binding in case["bindings"]:
+            route = binding["route"]
+            name, language = ROUTES[route]
+            values = binding["differences"]
+            variants.append({
+                "name": name, "language": language, "version": case["version"],
+                "implementationType": "binding", "bindingRoute": route, "status": "measured",
+                "nativeCheck": "pass", "bindingConformance": {"basis": case["id"], "outcome": "pass"},
+                "nativeDelta": {"metric": "Maximum absolute prediction difference",
+                                "value": values["heldout_prediction_max_abs"], "tolerance": case["tolerance"]},
+                "note": f"Maximum exact CV loss difference {values['exact_loss_max_abs']:.3g}",
+            })
+        method["scenarios"].append({
+            "id": case["id"], "label": f"{rows} × {features} · {screening}", "status": "pass",
+            "comparisonProtocol": "named-portable-workflow-v1", "reference": None, "libraries": [],
+            "basisNote": f"The same {stages}-stage recipe and {case['heldout_rows']} held-out rows ran in each host. "
+                         "The original C++ workflow was checked against independent fold-local calculations.",
+            "native": {"name": "n4m", "language": "C++", "version": case["version"],
+                       "status": "measured", "symbol": method["id"], "referenceCheck": "pass",
+                       "executionRoute": "native_c_abi",
+                       "note": f"DAG revision {case['dag_revision'][:12]} · Independent prediction control max difference "
+                               f"{controls['heldout_prediction_max_abs']:.3g}"},
+            "variants": variants,
+        })
+
+
 def add_dedicated_evidence(view, receipt):
     """Show actual routed dedicated tests and explicit build refusals."""
     methods = {row["id"]: row for row in view["methods"]}
