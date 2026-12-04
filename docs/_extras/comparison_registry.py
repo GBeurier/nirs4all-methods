@@ -301,12 +301,15 @@ def add_role_cpu_builds(view, report):
     """Project role-suite build results where the same operation has no existing variant evidence."""
     for method in view["methods"]:
         builds = report["methods"].get(method["id"])
-        if builds is None or any(row.get("implementationType") == "build" and row.get("nativeCheck") in {"pass", "fail"}
-                                 for case in method["scenarios"] for row in case["variants"]):
+        if builds is None:
             continue
+        existing = any(row.get("implementationType") == "build" and row.get("nativeCheck") == "pass"
+                       for case in method["scenarios"] for row in case["variants"])
+        failed = any(build["status"] == "fail" for build in builds.values())
+        observed_difference = any(field.get("max_absolute_difference", 0) > 0
+                                  for build in builds.values() for field in build["fields"])
         # Equal results on globally enabled builds do not prove that a method has a separate accelerated path.
-        if not any(build["status"] == "fail" or any(field.get("max_absolute_difference", 0) > 0 for field in build["fields"])
-                   for build in builds.values()):
+        if not failed and (existing or not observed_difference):
             continue
         native = {"name": "Methods Python · Portable", "language": "Python", "status": "measured",
                   "version": report["fixtures"]["dev-release"]["version"]}

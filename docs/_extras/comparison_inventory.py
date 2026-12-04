@@ -156,12 +156,13 @@ def _matrix_cells(method, report):
                               if method["validation"]["category"] == "original"
                               else cells["n4a"] if partial else _sdk_qualification_led(sdk, "Independent SDK reference"))
     for route, language in (("sdk_python", "Python"), ("sdk_r", "R"), ("sdk_wasm", "JavaScript")):
-        checks = [row.get("nativeCheck") or row.get("referenceCheck") for case in pipeline
-                  for row in [case.get("native") or {}, *case.get("variants", ())]
-                  if row.get("language") == language]
-        rows = [case for case in pipeline if (case.get("native") or {}).get("language") == language
-                and case["native"].get("referenceCheck") == "fail"]
-        cells[route] = (_led("partial", qualification["reason"]) if partial and rows and all(case.get("reviewedLimit") for case in rows)
+        observations = [(case, row, row.get("nativeCheck") or row.get("referenceCheck")) for case in pipeline
+                        for row in [case.get("native") or {}, *case.get("variants", ())]
+                        if row.get("language") == language]
+        checks = [check for _, _, check in observations]
+        failures = [(case, row) for case, row, check in observations if check == "fail"]
+        scoped = failures and all(row is case.get("native") and case.get("reviewedLimit") for case, row in failures)
+        cells[route] = (_led("partial", qualification["reason"]) if partial and scoped
                         else _sdk_qualification_led(checks, f"{language} SDK"))
     return cells
 
