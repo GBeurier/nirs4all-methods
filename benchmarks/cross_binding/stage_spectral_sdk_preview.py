@@ -410,8 +410,15 @@ R_PREDICTIONS = {
 def prediction_operand(record, role):
     """Use the verified recipe and runtime to identify a measured prediction operand."""
     recipe = record["recipe"]
-    symbol = recipe["pipeline"][-1]["operator"]
+    node = recipe["pipeline"][-1]
     runtime = record["run"]["runtime"]
+    if "call" in node:
+        name, version = node["library"], node["library_version"]
+        if runtime.get("library") != name or runtime.get("library_version") != version:
+            raise ValueError(f"Recorded prediction library differs from the declared call {node['call']!r}")
+        return {"name": name, "symbol": node["call"], "version": version, "language": recipe["language"],
+                "status": "measured", "note": f"{runtime['sdk']} {runtime['sdk_version']} · {recipe['language']} {runtime['language_version']}"}
+    symbol = node["operator"]
     prefix, _, operator = symbol.rpartition(".")
     language = recipe["language"]
     if role == "native" or runtime.get("evidence_basis") == "standalone-owner-conformance":
