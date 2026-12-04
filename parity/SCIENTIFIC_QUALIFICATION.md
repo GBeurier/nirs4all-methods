@@ -469,10 +469,11 @@ python -m benchmarks.cross_binding.run_matched_transform_routes \
 ```
 
 `summary.json` records the host, libraries, probes, packages, counts, maximum
-errors and replay receipts. It also lists the omissions. The R SDK and Octave
-MEX routes have no transform adapter. CUDA builds are not covered by the CPU
-evidence. No matching reference exists for `ddof=1` or for detrending above
-linear order. The runner does not trace accelerator dispatch in variant builds.
+errors and replay receipts. It also lists the omissions. The R SDK, Octave
+MEX and Rust Core routes run in separate collectors over its archives. CUDA
+builds are not covered by the CPU evidence. No matching reference exists for
+`ddof=1` or for detrending above linear order. The runner does not trace
+accelerator dispatch in variant builds.
 
 The [Rust Core probe](../benchmarks/cross_binding/rust_pls_qualification/README.md#matched-spectral-transforms)
 runs every case in a Core `N4mRolePipeline` through the dynamic binding. It
@@ -481,6 +482,39 @@ C++ operand exactly, because the library bytes are the same. They must match
 the live function within `rtol=1e-10, atol=1e-11`. Rounded to binary32, they
 must equal the portable Python SDK spectra. Published Core crates cannot use
 the linked Methods binding, so that Core route is unsupported.
+
+`run_matched_transform_hosts` reopens each case's portable Python SDK and Core
+WASM archives with Core. It passes the exact source dataset and the WASM role
+recipe, the tested transform followed by the terminal Ridge, to two hosts:
+
+- `r-sdk-role-pipeline`: the nirs4all R SDK fits the recipe with
+  `nirs4all_fit_role_recipe()`. The R SDK has no transform verb, so the
+  spectra come from `n4m_estimator_transform()` applied to the SDK-fitted
+  role pipeline (`fitted$role_pipeline`, which `nirs4all_predict()` also
+  uses). This is the input of the terminal learner.
+- `octave-mex-role-pipeline`: `n4m.RolePipeline.transform` in Octave.
+  Octave's `jsondecode` is not correctly rounded for long decimals, so the
+  host reads the archived matrices from binary64 files.
+
+Each host must load only the requested `libn4m`. Its input fingerprints must
+equal those of the archived operands, and an in-memory fitted-state round trip
+must reproduce its spectra. The spectra must equal portable C++, Core WASM and
+the other host exactly, and match the live function within
+`rtol=1e-10, atol=1e-11`. Rounded to binary32, they must equal the portable
+Python SDK spectra. Both terminal predictions must have the same digest. Core
+seals each host run in a results-only archive with no fitted state, and a
+fresh host process must reproduce it exactly. `probe_octave_dag_transform`
+records why the DAG-ML Octave Methods controller cannot provide this route:
+it builds regressor-terminated role pipelines and returns only predictions.
+
+```sh
+python -m benchmarks.cross_binding.run_matched_transform_hosts \
+  --evidence /tmp/qualification-matched-transforms --out /tmp/matched-transform-hosts \
+  --native-library build/dev-release/cpp/src/libn4m.so --revision "$(git rev-parse HEAD)" \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --node node \
+  --rscript Rscript --r-sdk-source "$NIRS4ALL_R_SOURCE" --r-sdk-revision "$NIRS4ALL_R_REVISION" \
+  --octave octave --methods-octave bindings/matlab
+```
 
 ### Matched splitter fold membership across SDK hosts
 

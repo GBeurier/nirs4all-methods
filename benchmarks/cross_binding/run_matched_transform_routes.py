@@ -78,16 +78,11 @@ WORKER_SCOPE = (
 
 OMISSIONS = [
     {
-        "route": "R SDK pipeline",
-        "status": "unsupported_route",
-        "reason": "run_pipeline_qualification.R admits only the PLS, PCR and "
-        "standardized MB-PLS learner profiles; it has no transform output.",
-    },
-    {
-        "route": "Octave MEX role pipeline",
-        "status": "unsupported_route",
-        "reason": "The Octave DAG replay route qualifies held-out predictions only; "
-        "no archive-backed transform adapter exists.",
+        "route": "R SDK pipeline and Octave MEX role pipeline",
+        "status": "separate_runner",
+        "reason": "run_matched_transform_hosts.py measures both hosts on this "
+        "runner's portable Python SDK and Core WASM archives. The DAG-ML Octave "
+        "controller returns predictions only (probe_octave_dag_transform.py).",
     },
     {
         "route": "Rust Core N4mRolePipeline",
