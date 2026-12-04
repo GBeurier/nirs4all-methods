@@ -5459,7 +5459,15 @@ Y <- as.matrix(read.csv('{y_path}', header=FALSE))
 Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
 {k_def}
 K_train <- kernelMatrix(kernel, X)
-K_test  <- kernelMatrix(kernel, Xn, X)
+# kernlab 0.9-33's two-matrix tanh S4 method does not bind the
+# scale parameter. Evaluate the same public scalar kernel on each pair.
+if ({self._kernel_type} == 3L) {{
+    K_test <- vapply(seq_len(nrow(X)), function(j)
+        vapply(seq_len(nrow(Xn)), function(i) as.numeric(kernel(Xn[i,], X[j,])),
+               numeric(1L)), numeric(nrow(Xn)))
+}} else {{
+    K_test <- kernelMatrix(kernel, Xn, X)
+}}
 # The RBF self-distance is exactly zero. kernlab's dot-product
 # distance formula can leave a rounding residual on the diagonal.
 if ({self._kernel_type} == 1L) {{
