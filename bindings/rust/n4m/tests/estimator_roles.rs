@@ -1212,3 +1212,37 @@ fn fixed_stack_roles(profile: &str) {
         );
     }
 }
+
+#[test]
+fn linear_ridge_grid_uses_only_the_supplied_training_trace() {
+    let context = Context::new().unwrap();
+    let method = "aom_pop.linear_ridge_grid";
+    for (column_major, rows, cols, scale) in [
+        (
+            &[10., 12., 16., 4., -8., -1., 2., 4., 0., 2., 0., 3.][..],
+            4,
+            3,
+            41.125,
+        ),
+        (&[10., 16., -8., 2., 0., 0.][..], 2, 3, 34.0),
+        (&[1.0; 15][..], 3, 5, 1e-12),
+    ] {
+        let x = MatrixRef::strided(column_major, rows, cols, 1, rows).unwrap();
+        let grid = roles::run_procedure(&context, method, None, &FitInputs::new(x)).unwrap();
+        assert_eq!(grid.scalar("scale").unwrap(), scale);
+        let alphas = grid.double_matrix("alphas").unwrap();
+        assert_eq!((alphas.rows, alphas.cols), (1, 50));
+        for (index, actual) in alphas.data.into_iter().enumerate() {
+            let expected = scale * 10_f64.powf(-6.0 + 12.0 * index as f64 / 49.0);
+            assert!((actual / expected - 1.0).abs() <= 1e-13);
+        }
+    }
+    let x = MatrixRef::row_major(&[f64::INFINITY], 1, 1).unwrap();
+    assert_eq!(
+        roles::run_procedure(&context, method, None, &FitInputs::new(x))
+            .err()
+            .expect("nonfinite input must be refused")
+            .kind,
+        ErrorKind::InvalidArgument,
+    );
+}
