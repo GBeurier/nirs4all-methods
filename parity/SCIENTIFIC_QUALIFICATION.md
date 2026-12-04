@@ -962,6 +962,51 @@ python -m benchmarks.cross_binding.run_archived_wasm_transforms \
   --node node --output /tmp/archived-wasm-transforms
 ```
 
+### Archived Python SDK regressions through Core WASM
+
+`run_archived_wasm_predictions` replays the exact sealed `python-dev-release`
+archive that the R and Rust hosts replay, for every regression case that a
+staged matched preview indexes with a matched receipt. Core reopens each
+archive and the live reference archive of the case. Only archives of the
+requested Methods `--revision` run; others are counted as `other_revision`.
+The archive must be the legacy Python SDK final fit of one `n4m.roles` class
+that resolves to the catalog method at that revision, after fold selection, with
+parameters in the Methods manifest.
+
+The calibration spectra, binary32 targets held as binary64 and held-out spectra
+that the WASM SDK fits and predicts must equal the `effective_input_sha256`
+that the Python SDK recorded. The driver's raw binary64 fingerprints must equal
+those inputs, and `methods_revision` of the WASM runtime must be the candidate
+revision. The recipe uses the `matched-float32-storage-v1` profile of the
+matched WASM route and the Core-verified dataset bytes.
+
+Core seals each WASM run as `core-wasm-sdk` in a results-only archive with the
+source dataset bytes. Its `input_archive_sha256` and the comparison's
+`right_archive_sha256` name the source archive. The sealed comparison is the
+same-build pipeline check (`rmse_rel <= 1e-12`) on the ordered held-out sample
+IDs, verified with the host-receipt verifier that staging uses. A fresh Core
+WASM process then refits each sealed recipe and must reproduce its predictions
+exactly. The live reference (at the matched comparison's tolerance) and the
+standalone C++ operand, where the matched receipt records one for PLS and PCR,
+are recomputed from the archived outputs and listed in `summary.json`. The
+receipt does not copy them. Stage the output with `--matched-hosts` and
+`--refresh-hosts`.
+
+`summary.json` lists each case that this route does not run, with its reason:
+
+- `other_revision`: the archive was produced with another Methods revision.
+- `core_role_limitation`: the Core role pipelines pass only X and y to Methods,
+  so a required fit input, SDK row weights or missing values stop the route.
+
+```sh
+python -m benchmarks.cross_binding.run_archived_wasm_predictions \
+  --preview "$MATCHED_PREVIEW" --revision "$N4M_REVISION" \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --methods-sdk "$N4M_WASM_MODULE" \
+  --node node --output /tmp/archived-wasm-predictions
+```
+
+Use `--method` or `--case METHOD/SCENARIO` to restrict the cohort.
+
 ### Matched splitter fold membership across SDK hosts
 
 This cohort reuses the deterministic fixtures of all nine Methods splitters.

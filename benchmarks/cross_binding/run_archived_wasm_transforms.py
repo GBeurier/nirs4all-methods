@@ -268,7 +268,8 @@ def host_case(source: dict, run: dict, case_id: str, args) -> dict:
     return {"id": case_id, "inputs": data, "runs": [run], "comparisons": [check]}
 
 
-def replay(archive: Path, args) -> dict:
+def replay(archive: Path, args, operation: str = "transform") -> dict:
+    """Refit a sealed WASM archive in a fresh Core process and compare it exactly."""
     response = subprocess.run(
         [
             args.node,
@@ -282,7 +283,7 @@ def replay(archive: Path, args) -> dict:
             "--tolerance",
             "0",
             "--operation",
-            "transform",
+            operation,
         ],
         capture_output=True,
         text=True,
@@ -297,6 +298,7 @@ def replay(archive: Path, args) -> dict:
         "archive": str(archive.relative_to(args.output)),
         "archive_sha256": replayed["sourceArchiveSha256"],
         "dataset_sha256": replayed["datasetSha256"],
+        "methods_revision": replayed["runtime"]["methods_revision"],
         "max_abs_error": check["maxAbsoluteDifference"],
         "status": "pass" if check["passed"] else "fail",
     }
@@ -394,17 +396,25 @@ def campaign(args) -> int:
     return summarize(args, selected, measured, gaps, execution_errors, checks, replays, attached)
 
 
-def summarize(args, selected, measured, gaps, execution_errors, checks, replays, attached) -> int:
-    hashes = {
+def environment(args, collector: Path) -> dict:
+    """Identify the Node, Core and Methods WASM assets and the collector of a WASM replay."""
+    return {
+        "node": subprocess.check_output([args.node, "--version"], text=True).strip(),
+        "core_sdk_module": str(args.core_sdk),
+        "methods_wasm_module": str(args.methods_sdk),
+        "python": sys.version.split()[0],
         "core_sdk_module_sha256": sha(args.core_sdk.read_bytes()),
         "methods_wasm_module_sha256": sha(args.methods_sdk.read_bytes()),
         "methods_wasm_sha256": sha(args.methods_sdk.with_name("n4m.wasm").read_bytes()),
-        "collector_sha256": sha(Path(__file__).read_bytes()),
+        "collector_sha256": sha(collector.read_bytes()),
         "driver_sha256": sha(DRIVER.read_bytes()),
         "sdk_operations_sha256": sha(
             HERE.joinpath("sdk_pipeline_prediction.mjs").read_bytes()
         ),
     }
+
+
+def summarize(args, selected, measured, gaps, execution_errors, checks, replays, attached) -> int:
     summary = {
         "schema_version": 1,
         "profile": "archived-python-sdk-transforms-core-wasm-v1",
@@ -412,15 +422,7 @@ def summarize(args, selected, measured, gaps, execution_errors, checks, replays,
         "host": execution_host(),
         "source_evidence": str(args.evidence),
         "source_index_sha256": sha((args.evidence / "index.json").read_bytes()),
-        "environment": {
-            "node": subprocess.check_output(
-                [args.node, "--version"], text=True
-            ).strip(),
-            "core_sdk_module": str(args.core_sdk),
-            "methods_wasm_module": str(args.methods_sdk),
-            "python": sys.version.split()[0],
-            **hashes,
-        },
+        "environment": environment(args, Path(__file__)),
         "comparison_rule": "WASM held-out spectra rounded to binary32 equal the archived "
         "binary32 Python SDK spectra exactly, on the same ordered sample IDs, axis and unit.",
         "counts": {

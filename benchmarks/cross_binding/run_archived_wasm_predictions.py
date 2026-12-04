@@ -1,0 +1,494 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Replay archived Python SDK regressions through the Core WASM SDK.
+
+For every portable ``python-dev-release`` regression archive of a staged matched
+preview, the collector reopens the archive with Core: the sealed input that the R
+and Rust hosts replay. The archived final fit of one Methods role becomes the Core
+``N4mRolePipeline`` recipe of the matched WASM prediction route, with the same
+catalog method and parameters. The WASM SDK fits the exact archived calibration
+rows and targets (binary32 storage, binary64 fit) and predicts the ordered
+held-out rows. The effective inputs must equal both the fingerprints that the
+Python SDK recorded and the ones the WASM driver observed, and the WASM runtime
+revision must be the candidate revision.
+
+Each WASM run is sealed as a results-only Core archive with the source dataset
+bytes. Its receipt names the source archive by hash and is verified as an
+attachable host receipt (``--matched-hosts``); a fresh Core WASM process then
+refits the sealed recipe and must reproduce its predictions exactly. The sealed
+comparison is the same-build pipeline check (``rmse_rel <= 1e-12``). The live
+reference and, where the matched receipt records one, the standalone C++ operand
+are recomputed from the archived outputs and reported in the summary; they are not
+copied into the receipt.
+
+Cases of another Methods revision are filtered. Recipes that the Core role
+pipelines cannot carry (required fit inputs beyond X and y, SDK row weights or
+missing values) are reported with the owner limitation and are not executed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import zipfile
+from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+import numpy as np
+
+from benchmarks.cross_binding.execution_host import execution_host
+from benchmarks.cross_binding.matched_route_evidence import (
+    PORTABLE,
+    recompute,
+    verify_host_receipt,
+)
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    prediction_runtime_identity,
+    read_archives,
+    write_json,
+)
+from benchmarks.cross_binding.qualify_predict import (
+    BINDING_TOLERANCE,
+    digest,
+    encode_array,
+)
+from benchmarks.cross_binding.run_archived_wasm_transforms import (
+    HOST,
+    environment,
+    methods_manifest,
+    replay,
+    role_methods,
+    sha,
+)
+from benchmarks.cross_binding.run_matched_pls_routes import (
+    core_role_limitation,
+    run_wasm,
+)
+
+SOURCE = f"python-{PORTABLE}"
+PROFILE = "archived-python-sdk-predictions-core-wasm-v1"
+SCOPE = "final calibration refit and ordered held-out predictions"
+FINAL_FIT = "sklearn.model_selection.KFold"
+GAPS = {
+    "other_revision": "The archive was produced with another Methods revision than the candidate.",
+    "core_role_limitation": "The Core role pipelines pass only X and y to Methods; the reason "
+    "names the fit input, SDK row weights or missing values that the recipe needs.",
+}
+
+
+def source_cases(args) -> list[tuple[str, dict, Path]]:
+    """List the portable Python SDK regression archives that the staged matched preview indexes."""
+    preview = args.preview.resolve(strict=True)
+    index = json.loads((preview / "index.json").read_bytes())
+    requested = set(args.case or ())
+    cases = []
+    for method in sorted(index):
+        if args.method and method not in args.method:
+            continue
+        for case in index[method]["cases"]:
+            archive = (preview / case["native"]).resolve(strict=True)
+            if not archive.is_relative_to(preview):
+                raise ValueError(
+                    f"{method}/{case['id']}: source archive leaves the preview"
+                )
+            if (
+                case.get("kind") == "prediction"
+                and case.get("matchedReceipt")
+                and archive.stem == SOURCE
+                and (not requested or f"{method}/{case['id']}" in requested)
+            ):
+                cases.append((method, case, archive))
+    unknown = requested - {f"{method}/{case['id']}" for method, case, _ in cases}
+    if unknown:
+        raise ValueError(
+            f"No matched portable regression archive for {sorted(unknown)}"
+        )
+    return cases
+
+
+def plan(
+    method: str, source: dict, data: dict, manifest: dict, roles: dict, revision: str
+) -> tuple[str | None, dict]:
+    """Return a gap name, or None, with the estimator inputs of one archived regression."""
+    run, recipe = source["run"], source["recipe"]
+    runtime = prediction_runtime_identity(run["runtime"])
+    steps = recipe["pipeline"]
+    if (
+        run["method"],
+        run["mode"],
+        run["role"],
+        recipe["language"],
+        recipe.get("engine"),
+    ) != (
+        method,
+        "in-n4a",
+        "binding",
+        "Python",
+        "legacy",
+    ):
+        raise ValueError(
+            "Expected the archived legacy Python SDK binding run of the method"
+        )
+    if (
+        len(steps) != 2
+        or steps[0].get("operator") != FINAL_FIT
+        or roles.get(steps[1].get("operator")) != method
+    ):
+        raise ValueError(
+            "Expected the archived final fit of one Methods role after fold selection"
+        )
+    if runtime.get("library_revision") != revision:
+        return "other_revision", {"library_revision": runtime.get("library_revision")}
+    if reason := core_role_limitation(method, recipe, manifest):
+        return "core_role_limitation", {"reason": reason}
+    learner = steps[1]
+    unknown = set(learner.get("params") or {}) - {
+        param["name"] for param in manifest[method]["params"]
+    }
+    if unknown:
+        raise ValueError(f"Parameters {sorted(unknown)} are not in the manifest")
+    fit, evaluate = data["fit"], data["evaluate"]
+    arrays = {
+        "x_train": np.asarray(fit["x"], dtype="<f8"),
+        # The Python SDK holds numeric targets in binary32.
+        "y_train": np.asarray(fit["y"], dtype="<f4").astype("<f8"),
+        "x_eval": np.asarray(evaluate["x"], dtype="<f8"),
+    }
+    effective = {key: digest(encode_array(values)) for key, values in arrays.items()}
+    if arrays["y_train"].ndim != 2 or effective != runtime.get(
+        "effective_input_sha256"
+    ):
+        raise ValueError("The archive did not record the same estimator inputs")
+    return None, {"learner": learner, "arrays": arrays, "effective": effective}
+
+
+def host_case(
+    source: dict, data: dict, run: dict, effective: dict, revision: str
+) -> dict:
+    """Verify one WASM run against its source identities and compare its predictions."""
+    runtime, (output,) = run["runtime"], run["outputs"]
+    if (
+        runtime["methods_revision"] != revision
+        or output["sample_ids"] != data["evaluate"]["sample_ids"]
+    ):
+        raise ValueError(
+            "Core WASM did not run the candidate build on the ordered held-out rows"
+        )
+    if len(data["fit"]["y"][0]) == 1:
+        # One response is a column, as the Python SDK and the other hosts store it.
+        output["values"] = [[value] for value in output["values"]]
+    runtime.update(
+        engine="core-wasm-sdk",
+        semantic_role="core_wasm_sdk",
+        input_archive_sha256=source["sha256"],
+        dataset_sha256=source["datasetSha256"],
+        effective_input_sha256=effective,
+        scope=SCOPE,
+    )
+    run["id"] = HOST
+    check = recompute(
+        {
+            "left": HOST,
+            "right": SOURCE,
+            "metric": "rmse_rel",
+            "tolerance": BINDING_TOLERANCE,
+        },
+        {SOURCE: source["result"], HOST: run},
+    )
+    check.update(
+        right_archive_sha256=source["sha256"],
+        dataset_sha256=source["datasetSha256"],
+        scope=SCOPE,
+    )
+    scenario = source["run"]["scenario"]
+    return {
+        "id": f"{scenario}-core-wasm",
+        "inputs": data,
+        "runs": [run],
+        "comparisons": [check],
+    }
+
+
+def controls(
+    run: dict, case: dict, matched: dict, source: dict, reference: dict, args
+) -> list[dict]:
+    """Recompute the live reference and standalone C++ comparisons from archived outputs."""
+    runs = {HOST: run, SOURCE: source["result"], "reference": reference["result"]}
+    limits = {"reference": case["tolerance"]}
+    for direct in matched["case"]["runs"]:
+        if direct["mode"] != "out-n4a":
+            continue
+        used = direct["runtime"]
+        if (
+            used["dataset_sha256"],
+            used["library_revision"],
+            used["effective_input_sha256"],
+        ) != (
+            source["datasetSha256"],
+            args.revision,
+            source["run"]["runtime"]["effective_input_sha256"],
+        ):
+            raise ValueError(
+                f"{direct['id']}: the standalone operand used other inputs or another build"
+            )
+        runs[direct["id"]] = {"outputs": direct["outputs"]}
+        limits[direct["id"]] = BINDING_TOLERANCE
+    return [
+        {
+            **recompute(
+                {
+                    "left": HOST,
+                    "right": right,
+                    "metric": "rmse_rel",
+                    "tolerance": limit,
+                },
+                runs,
+            ),
+            "comparison_kind": "wasm_vs_reference"
+            if right == "reference"
+            else "wasm_vs_standalone",
+        }
+        for right, limit in limits.items()
+    ]
+
+
+def measure(method, case, archive, source, reference, manifest, roles, work, args):
+    """Run one archived case; return a gap row, or the host case and its recomputed controls."""
+    with zipfile.ZipFile(archive) as package:
+        raw = package.read("dataset.json")
+    # Node's JSON round trip turns integral binary64 targets into integers; the WASM SDK
+    # and the sealed archive use the Core-verified bytes.
+    ref = reference["run"]
+    if (
+        sha(raw) != source["datasetSha256"]
+        or reference["datasetSha256"] != source["datasetSha256"]
+        or (ref["method"], ref["scenario"], ref["role"])
+        != (method, source["run"]["scenario"], "reference")
+    ):
+        raise ValueError(
+            "The dataset bytes or the reference differ from the source archive"
+        )
+    data = json.loads(raw)
+    gap, detail = plan(method, source, data, manifest, roles, args.revision)
+    if gap is not None:
+        return {
+            "method": method,
+            "case": case["id"],
+            "status": gap,
+            "source_archive_sha256": source["sha256"],
+            **detail,
+        }, []
+    work.mkdir(parents=True)
+    (work / "dataset.json").write_bytes(raw)
+    run = run_wasm(
+        SimpleNamespace(
+            **{**vars(args), "out": work, "scenario": source["run"]["scenario"]}
+        ),
+        method,
+        work / "dataset.json",
+        detail["learner"],
+        detail["arrays"],
+    )
+    hosted = host_case(source, data, run, detail["effective"], args.revision)
+    matched = json.loads((args.preview / case["matchedReceipt"]).read_bytes())
+    return hosted, controls(run, case, matched, source, reference, args)
+
+
+def seal(method: str, measured: list, args) -> tuple[list, int]:
+    """Seal the WASM runs of one method, verify their host receipts and replay them exactly."""
+    directory = args.output / "evidence" / method
+    collect(
+        {"method_id": method, "cases": [hosted for hosted, _ in measured]},
+        "learner",
+        directory,
+        args.core_sdk,
+        args.node,
+        language_nodes={"JavaScript": "0"},
+    )
+    index = json.loads((directory / "comparison-index.json").read_bytes())
+    replays, attached = [], 0
+    for (hosted, source), indexed in zip(measured, index["cases"], strict=True):
+        primary = {
+            "dataset_sha256": source["datasetSha256"],
+            "records": {SOURCE: source},
+            "outputs": {SOURCE: {"outputs": source["result"]["outputs"]}},
+        }
+        verified = verify_host_receipt(
+            directory, method, indexed, primary, args.core_sdk, args.node
+        )
+        attached += len(verified["comparisons"])
+        row = replay(
+            directory / indexed["runs"][0]["archive"], args, operation="predict"
+        )
+        if row["methods_revision"] != args.revision:
+            row["status"] = "fail"
+        replays.append({"method": method, "case": source["run"]["scenario"], **row})
+    return replays, attached
+
+
+def campaign(args) -> int:
+    roles = role_methods(args.revision)
+    manifest = methods_manifest(args)
+    selected = source_cases(args)
+    by_method: dict[str, list] = {}
+    for method, case, archive in selected:
+        by_method.setdefault(method, []).append((case, archive))
+    gaps, errors, checks, controls_rows, replays, measured, attached = (
+        [],
+        [],
+        [],
+        [],
+        [],
+        {},
+        0,
+    )
+    with TemporaryDirectory(
+        prefix="archived-wasm-predictions-", dir=args.output.parent
+    ) as temp:
+        (args.output / "evidence").mkdir()
+        for method, items in by_method.items():
+            records = read_archives(
+                [archive for _, archive in items]
+                + [args.preview / case["reference"] for case, _ in items],
+                args.core_sdk,
+                args.node,
+            )
+            sources, references = records[: len(items)], records[len(items) :]
+            sealed = []
+            for (case, archive), source, reference in zip(
+                items, sources, references, strict=True
+            ):
+                try:
+                    result, rows = measure(
+                        method,
+                        case,
+                        archive,
+                        source,
+                        reference,
+                        manifest,
+                        roles,
+                        Path(temp) / method / case["id"],
+                        args,
+                    )
+                except (KeyError, ValueError) as error:
+                    errors.append(
+                        {
+                            "method": method,
+                            "case": case["id"],
+                            "error": f"{type(error).__name__}: {error}",
+                        }
+                    )
+                    continue
+                if "status" in result:
+                    gaps.append(result)
+                    continue
+                sealed.append((result, source))
+                checks.extend(result["comparisons"])
+                controls_rows.extend(
+                    {"method": method, "case": case["id"], **row} for row in rows
+                )
+            if sealed:
+                rows, count = seal(method, sealed, args)
+                measured[method] = [hosted["id"] for hosted, _ in sealed]
+                replays.extend(rows)
+                attached += count
+    return summarize(
+        args, selected, measured, gaps, errors, checks, controls_rows, replays, attached
+    )
+
+
+def summarize(
+    args, selected, measured, gaps, errors, checks, controls_rows, replays, attached
+) -> int:
+    failures = [row for row in checks + controls_rows if row["status"] != "pass"]
+    summary = {
+        "schema_version": 1,
+        "profile": PROFILE,
+        "revision": args.revision,
+        "host": execution_host(),
+        "source_preview": str(args.preview),
+        "source_index_sha256": sha((args.preview / "index.json").read_bytes()),
+        "environment": environment(args, Path(__file__)),
+        "comparison_rule": f"Sealed: the WASM predictions equal the archived Python SDK dev-release "
+        f"predictions within rmse_rel {BINDING_TOLERANCE:g} on the same ordered held-out sample IDs. "
+        "Recomputed from archived outputs and not sealed: the live reference, within the tolerance "
+        "of the matched pipeline-vs-reference comparison, and the standalone C++ operand.",
+        "counts": {
+            "source_cases": len(selected),
+            "source_methods": len({method for method, _, _ in selected}),
+            "measured_cases": sum(len(ids) for ids in measured.values()),
+            "measured_methods": len(measured),
+            "sealed_comparisons": dict(Counter(row["status"] for row in checks)),
+            "recomputed_comparisons": dict(
+                Counter(
+                    f"{row['comparison_kind']}/{row['status']}" for row in controls_rows
+                )
+            ),
+            "attached_host_comparisons": attached,
+            "replays": dict(Counter(row["status"] for row in replays)),
+            "not_run": dict(Counter(row["status"] for row in gaps)),
+            "execution_errors": len(errors),
+        },
+        "max_abs_error": max(
+            (row["max_absolute_difference"] for row in checks), default=None
+        ),
+        "measured": measured,
+        "failures": failures,
+        "execution_errors": errors,
+        "gap_reasons": GAPS,
+        "not_run": gaps,
+        "comparisons": controls_rows,
+        "replays": replays,
+    }
+    write_json(args.output / "summary.json", summary)
+    print(
+        json.dumps(
+            {"counts": summary["counts"], "max_abs_error": summary["max_abs_error"]},
+            indent=2,
+        )
+    )
+    return (
+        1
+        if errors or failures or any(row["status"] != "pass" for row in replays)
+        else 0
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--preview", type=Path, required=True, help="Staged matched SDK preview root"
+    )
+    parser.add_argument(
+        "--revision", required=True, help="Methods revision of the source archives"
+    )
+    parser.add_argument(
+        "--core-sdk", type=Path, required=True, help="Core JS SDK entry module"
+    )
+    parser.add_argument(
+        "--methods-sdk", type=Path, required=True, help="Methods WASM index.js"
+    )
+    parser.add_argument("--node", default="node")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--method", action="append", help="Restrict to these catalog IDs"
+    )
+    parser.add_argument(
+        "--case",
+        action="append",
+        metavar="METHOD/SCENARIO",
+        help="Restrict to these cases",
+    )
+    args = parser.parse_args()
+    args.core_sdk, args.methods_sdk = (
+        args.core_sdk.resolve(),
+        args.methods_sdk.resolve(),
+    )
+    args.output.mkdir(parents=True)
+    return campaign(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

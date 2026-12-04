@@ -74,12 +74,17 @@ SCOPE = "final calibration refit and held-out predictions"
 CORE_ROLE_FIT = "Core 0.5.0 N4mRolePipeline.fit passes only X and y to Methods"
 
 
-def core_role_limitation(method_id: str, recipe: dict) -> str | None:
-    """Return why the Core WASM and Rust role routes cannot run a recipe, if they cannot."""
-    entry = next(
-        (entry for entry in roles.manifest()["methods"] if entry["method_id"] == method_id),
-        None,
-    )
+def core_role_limitation(
+    method_id: str, recipe: dict, manifest: dict[str, dict] | None = None
+) -> str | None:
+    """Return why the Core WASM and Rust role routes cannot run a recipe, if they cannot.
+
+    ``manifest`` maps method IDs to the entries of the executing runtime; it defaults to
+    the manifest of the loaded Methods binding.
+    """
+    if manifest is None:
+        manifest = {entry["method_id"]: entry for entry in roles.manifest()["methods"]}
+    entry = manifest.get(method_id)
     if entry is None:
         raise ValueError(f"The loaded Methods runtime does not declare {method_id}. Set N4M_LIB_PATH to the candidate library.")
     if "regressor" not in entry["roles"] or "predict" not in entry["capabilities"]:
