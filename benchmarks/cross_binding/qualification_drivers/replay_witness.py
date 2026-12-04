@@ -8,7 +8,9 @@ preflight. Each method calls the public API on the inputs embedded in the
 matching R driver (ranking.R, hdbscan.R, ...) and prints the rows of the
 standalone C++ witness. The script is an I/O adapter only: it reorders and
 flattens API results and casts integers to binary64 as the native witness
-does. Values the API reports as ``None`` (nonfinite) are printed as NaN.
+does. Values the API reports as ``None`` (nonfinite) are printed as NaN, unless
+the result names their nonfinite kind (``nonfinite_diagnostics``). fANOVA rows
+hold the API's unique i < j pairs (see matched_witness_replays.canonical_rows).
 """
 
 from __future__ import annotations
@@ -139,13 +141,16 @@ def run_fanova() -> None:
             raise AssertionError(f"unexpected fANOVA state for {name}")
         p = x.shape[1]
         mains = [v for row in fit["feature_importance"] for v in (row["fraction"], row["tree_sd"])]
-        # The API reports unordered pairs i < j only; other cells are absent (NaN).
-        pairs = np.full((p, p, 2), np.nan)
-        for entry in fit["interactions"]:
-            i, j = entry["indices"]
-            pairs[i, j] = [math.nan if v is None else v for v in (entry["fraction"], entry["tree_sd"])]
+        # The API lists each unordered pair once (i < j, row-major). With max_order=1 it
+        # lists none, and the ABI contract reports every pair as NaN (absent).
+        upper = [[i, j] for i in range(p) for j in range(i + 1, p)]
+        listed = [entry["indices"] for entry in fit["interactions"]]
+        if listed not in (upper, []):
+            raise AssertionError(f"unexpected fANOVA interaction listing for {name}: {listed}")
+        pairs = ([v for e in fit["interactions"] for v in (e["fraction"], e["tree_sd"])]
+                 or [math.nan] * (2 * len(upper)))
         diagnostics_ = [fit["diagnostics"][key] for key in FANOVA_DIAGNOSTICS]
-        emit("FANOVA", name, [*mains, *pairs.ravel(), *diagnostics_])
+        emit("FANOVA", name, [*mains, *pairs, *diagnostics_])
 
 
 MIXED_STATES = ["fitted", "fitted_boundary", "rank_deficient", "unidentifiable",
@@ -175,6 +180,11 @@ def run_mixed() -> None:
             raise AssertionError(f"unexpected mixed-effects state for {name}")
         diag = dict(fit["diagnostics"])
         diag["fit_state"] = MIXED_STATES.index(diag["fit_state"])
+        # Bindings with the additive map keep +/-Inf distinct from NaN (older ones: absent).
+        for key, kind in fit.get("nonfinite_diagnostics", {}).items():
+            if diag[key] is not None:
+                raise AssertionError(f"{key} is finite but listed as {kind}")
+            diag[key] = float(kind)
         emit("MIXED", name, [
             *fit["beta"], *(v for row in fit["covariance"] for v in row),
             *fit["standard_errors"], *fit["variances"],

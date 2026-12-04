@@ -8,7 +8,9 @@
 // in the matching R driver (ranking.R, hdbscan.R, ...) and prints the rows of
 // the standalone C++ witness. The script contains no numerical code: it only
 // reorders and flattens results and casts integers to binary64. Values the API
-// reports as null (nonfinite) are printed as NaN.
+// reports as null (nonfinite) are printed as NaN, unless the result names their
+// nonfinite kind (nonfinite_diagnostics). fANOVA rows hold the API's unique i < j
+// pairs (see matched_witness_replays.canonical_rows).
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -96,7 +98,7 @@ function runFanova() {
         constant: new Array(32).fill(2),
     };
     // The options parser runs before the backend check, so probe availability
-    // without the seed (the seed is above 2^53, see the report below).
+    // without the seed (bindings without bigint options refuse a seed above 2^53).
     const probe = api.fanova(x, matrix(32, 1, plans.constant), types, bounds, { n_trees: 12 });
     if (probe.reason === "fanova_backend_not_compiled") {
         emit("FANOVA", "backend_off", [0]);
@@ -110,13 +112,14 @@ function runFanova() {
         if (fit.state !== (id === "constant" ? "unavailable" : "ready")) throw new Error(`unexpected fANOVA state for ${id}`);
         const p = 2;
         const mains = fit.feature_importance.flatMap((e) => [e.fraction, e.tree_sd]);
-        // The API reports unordered pairs i < j only; other cells are absent (NaN).
-        const pairs = new Array(p * p * 2).fill(NaN);
-        for (const e of fit.interactions) {
-            const [i, j] = e.indices;
-            pairs[(i * p + j) * 2] = e.fraction;
-            pairs[(i * p + j) * 2 + 1] = e.tree_sd;
-        }
+        // The API lists each unordered pair once (i < j, row-major). With max_order=1 it
+        // lists none, and the ABI contract reports every pair as NaN (absent).
+        const upper = [];
+        for (let i = 0; i < p; ++i) for (let j = i + 1; j < p; ++j) upper.push([i, j]);
+        const listed = JSON.stringify(fit.interactions.map((e) => e.indices));
+        if (listed !== JSON.stringify(upper) && listed !== "[]") throw new Error(`unexpected fANOVA interaction listing for ${id}: ${listed}`);
+        const pairs = fit.interactions.length ? fit.interactions.flatMap((e) => [e.fraction, e.tree_sd])
+            : new Array(2 * upper.length).fill(NaN);
         emit("FANOVA", id, [...mains, ...pairs, ...FANOVA_DIAGNOSTICS.map((key) => fit.diagnostics[key])]);
     }
 }
@@ -148,6 +151,11 @@ function runMixed() {
         }
         if (fit.state !== (id === "rank_deficient" ? "unavailable" : "ready")) throw new Error(`unexpected mixed-effects state for ${id}`);
         const diagnostics = { ...fit.diagnostics, fit_state: MIXED_STATES.indexOf(fit.diagnostics.fit_state) };
+        // Bindings with the additive map keep +/-Inf distinct from NaN (older ones: absent).
+        for (const [key, kind] of Object.entries(fit.nonfinite_diagnostics ?? {})) {
+            if (diagnostics[key] !== null) throw new Error(`${key} is finite but listed as ${kind}`);
+            diagnostics[key] = Number(kind);
+        }
         emit("MIXED", id, [...fit.beta, ...fit.covariance.flat(), ...fit.standard_errors, ...fit.variances,
             ...MIXED_DIAGNOSTICS.map((key) => diagnostics[key])]);
     }

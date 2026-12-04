@@ -946,6 +946,34 @@ reads the verified receipt next to the standard native report. A binding can
 agree with either the independent reference or the same-input standalone C++
 result. The method retains a separate verdict against the independent reference.
 
+The dedicated native witnesses compare every route exactly with the C++ row.
+For fANOVA, the C ABI pair array is symmetric with a NaN diagonal, and the
+Python and npm results list each unordered pair once. The comparison reduces
+the C ABI row to those unique pairs. It first checks that mirrored cells are
+bit-identical and that mirroring restores the row exactly. The receipt keeps
+both rows. Documented limits never count as agreement. `api_limit` marks a
+binding interface limit. `runtime_limit` marks a measured runtime difference,
+for example the npm/WASM fANOVA forest. Emscripten libc++ maps the same
+`std::mt19937_64` stream to different standard-distribution draws (see
+[fANOVA](../docs/FANOVA.md)). Its fitted state, n, p and tree counts must still
+match exactly.
+
+To measure a binding-only change against frozen candidate assets, replay those
+witnesses with the working-tree Python and npm bindings. The R, Octave and Rust
+routes reuse the artifacts of a verified matched-hosts run.
+
+```sh
+python -m benchmarks.cross_binding.replay_witness_bindings \
+  --out "$evidence/witness-binding-replay" --methods-source "$METHODS" \
+  --revision "$METHODS_REVISION" --library "$METHODS_SO" \
+  --analysis-library "$METHODS_ANALYSIS_SO" \
+  --baseline-run "$evidence/matched-diagnostic-hosts" \
+  --r-library "$R_BINDING_LIBRARY" --reference-r "$REFERENCE_ENV" \
+  --node "$NODE" --tsc "$METHODS/bindings/js/node_modules/typescript/bin/tsc"
+python -m benchmarks.cross_binding.replay_witness_bindings \
+  --verify "$evidence/witness-binding-replay"
+```
+
 ### Generic binding conformance
 
 The role campaign fits or runs each generic method in a fresh portable build,

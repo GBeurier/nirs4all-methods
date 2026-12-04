@@ -17,6 +17,10 @@ matched refusal, never as agreement.
 
 The R, Octave and Rust routes are the owner drivers of the candidate source
 tree; the Python and npm routes are ``qualification_drivers/replay_witness``.
+Rows that present the same mathematical result in different layouts are
+compared in one reversible canonical form (``canonical_rows``): the native
+fANOVA pair array is reduced to its unique i < j pairs only after the mirrored
+cells and the NaN diagonal are checked and the reduction restores it exactly.
 Each native process runs with ``LD_DEBUG=libs`` so the receipt records which
 libn4m image it initialised.
 """
@@ -69,10 +73,9 @@ HEX = re.compile(r"[0-9a-f]{16}")
 # Owner API limitations measured on these witnesses. A cell outside the native row only in the
 # listed value positions (or a listed route refusal, position None) is recorded as an API
 # limit with this reason; it is never counted as agreement, and any other difference fails.
+# The three entries describe the 34576da4 bindings. Later bindings carry the nonfinite kind
+# (``nonfinite_diagnostics``) and take a bigint seed, so these limits no longer arise there.
 API_LIMITS = {
-    ("model_selection.fanova", "python", "analysis", "interaction"): ((8, 9), (
-        "The Python fANOVA result lists interactions for i < j only (n4m.component_analysis, "
-        "component_analysis.py:331-333); the native pair array also holds the mirrored (1, 0) cell.")),
     ("model_selection.mixed_effects", "python", "analysis", "rank_deficient"): ((25,), (
         "The Python mixed-effects result maps every nonfinite diagnostic to None "
         "(component_analysis.py:35, :182), so the native +Inf condition number reads back as NaN.")),
@@ -83,6 +86,73 @@ API_LIMITS = {
         "The npm fanova options accept only a safe-integer number seed (componentAnalysis.ts:36, :40, :113); "
         "the witness seed 9007199254740993 exceeds 2^53, so the route refuses it.")),
 }
+
+# Measured runtime portability limits, keyed (method, route, build). A cell outside the native
+# row only in these canonical positions is recorded as ``runtime_limit``: never agreement, with
+# its measured deltas kept; any other difference fails. The fANOVA positions are the p = 2
+# witness values that depend on the fitted forest (mains, pair, marginal evaluations, variance,
+# remainder and train/validation metrics); fit state, n, p, trees and informative trees must
+# still be identical.
+RUNTIME_LIMITS = {
+    ("model_selection.fanova", "js_wasm", "analysis"): ((*range(6), *range(11, 17)), (
+        "The forest draws its bootstrap rows, feature order and split points through "
+        "std::uniform_int_distribution, std::shuffle, std::uniform_real_distribution and "
+        "std::bernoulli_distribution, whose results are implementation-defined. The std::mt19937_64 "
+        "stream is identical, but libstdc++ (native) and Emscripten libc++ (WASM) map it to different "
+        "draws, so the same exact seed fits a different forest (docs/FANOVA.md, "
+        "qualification_drivers/rng_portability_probe.cpp).")),
+}
+
+FANOVA_FORM = "fanova_unique_pairs/1"
+FANOVA_DIAGNOSTICS = 11  # trailing summary values; index 2 is the feature count p
+
+
+def canonical_fanova(values: np.ndarray) -> tuple[np.ndarray, dict]:
+    """Reduce a fANOVA witness row to ``fanova_unique_pairs/1``.
+
+    Canonical: mains (2p), the pairs i < j in row-major order (2 values each), then the
+    summary. The C ABI row holds the full p x p x 2 pair array, documented symmetric with a
+    NaN diagonal (fanova.h). It is reduced only after checking that every (j, i) cell is
+    bit-identical to (i, j), the diagonal is NaN and mirroring the reduction restores the
+    row bit for bit. A row that already lists unique pairs (the Python and npm results) is
+    canonical as printed; no value is added or inferred.
+    """
+    v = np.asarray(values, dtype=float).ravel()
+    p = int(v[-FANOVA_DIAGNOSTICS + 2]) if v.size > FANOVA_DIAGNOSTICS and np.isfinite(
+        v[-FANOVA_DIAGNOSTICS + 2]) else 0
+    full, unique = 2 * p + 2 * p * p + FANOVA_DIAGNOSTICS, 2 * p + p * (p - 1) + FANOVA_DIAGNOSTICS
+    if p < 1 or v.size not in (full, unique):
+        return v, {"form": FANOVA_FORM, "layout": "unrecognized", "values": int(v.size), "valid": False}
+    if v.size == unique:
+        return v, {"form": FANOVA_FORM, "layout": "unique_pairs", "valid": True}
+    pairs = v[2 * p:2 * p + 2 * p * p].reshape(p, p, 2)
+    upper = np.triu_indices(p, 1)
+    bits = pairs.view("<u8")
+    mirrored = bool(np.array_equal(bits[upper], bits[upper[1], upper[0]]))
+    diagonal_nan = bool(np.isnan(pairs[np.arange(p), np.arange(p)]).all())
+    canonical = np.concatenate([v[:2 * p], pairs[upper].ravel(), v[-FANOVA_DIAGNOSTICS:]])
+    restored = np.full((p, p, 2), np.nan)
+    restored[upper] = restored[upper[1], upper[0]] = pairs[upper]
+    restores = bool(np.array_equal(restored.view("<u8"), bits))
+    return canonical, {"form": FANOVA_FORM, "layout": "full_pair_array", "mirror_bitwise_equal": mirrored,
+                       "diagonal_nan": diagonal_nan, "restores_bitwise": restores,
+                       "valid": mirrored and diagonal_nan and restores}
+
+
+CANONICAL_FORMS = {FANOVA_FORM: canonical_fanova}
+CANONICAL = {"FANOVA ": FANOVA_FORM}
+
+
+def canonical_rows(rows: dict, prefix: str) -> dict:
+    """Put parsed rows of a prefix with a canonical form into it (backend-off rows unchanged)."""
+    form = CANONICAL.get(prefix)
+    for case, row in rows.items() if form else ():
+        if case == BACKEND_OFF:
+            continue
+        values, check = CANONICAL_FORMS[form](row["values"])
+        row.update(raw_values=row["values"], values=values[None, :], canonicalization=check,
+                   parsed=[case, *(struct.pack(">d", value).hex() for value in values)])
+    return rows
 
 
 def _number(value) -> float:
@@ -149,8 +219,11 @@ def build_rust_witnesses(out: Path, source: Path, cargo: str, env: dict, command
 
 
 def run_witnesses(out: Path, args, env: dict, commands: list, run_logged, store, compare, sha256,
-                  builds: dict, octave_package: Path, rust: dict) -> dict:
-    """Return the witness scenario rows, cells and per-process library identities."""
+                  builds: dict, octave_package: Path, rust: dict, methods=None) -> dict:
+    """Return the witness scenario rows, cells and per-process library identities.
+
+    ``methods`` restricts the replay to these WITNESSES keys (default: all).
+    """
     source = args.methods_source
     bins = out / "witness-bin"
     bins.mkdir()
@@ -167,6 +240,8 @@ def run_witnesses(out: Path, args, env: dict, commands: list, run_logged, store,
         return receipt, (out / receipt["stdout"]["path"]).read_text(), ld_libraries(trace)
 
     for method, (key, fixture, native_source, prefix, rust_test, method_builds) in WITNESSES.items():
+        if methods is not None and method not in methods:
+            continue
         fixture_path = source / fixture if fixture else None
         for path in filter(None, (fixture_path, source / native_source)):
             sources[str(path.relative_to(source))] = sha256(path)
@@ -194,7 +269,7 @@ def run_witnesses(out: Path, args, env: dict, commands: list, run_logged, store,
                                "binary": {"path": str(binary), "sha256": sha256(binary)}})
             if receipt["exit"]:
                 raise SystemExit(f"Native witness failed for {method} ({build_name})")
-            native_rows = parse_rows(stdout, prefix)
+            native_rows = canonical_rows(parse_rows(stdout, prefix), prefix)
 
             preload = {"LD_PRELOAD": str(library)}
             # Runtime-loading routes read either variable; both name this build.
@@ -229,7 +304,8 @@ def run_witnesses(out: Path, args, env: dict, commands: list, run_logged, store,
                                               if line.startswith("N4M_REPLAY_LIBRARY ")), None)
                 identities.append(entry)
                 try:
-                    host_rows[route] = parse_rows(stdout, prefix) if receipt["exit"] == 0 and marker else None
+                    host_rows[route] = (canonical_rows(parse_rows(stdout, prefix), prefix)
+                                        if receipt["exit"] == 0 and marker else None)
                 except ValueError as error:
                     host_rows[route] = None
                     entry["parse_error"] = str(error)
@@ -248,6 +324,9 @@ def run_witnesses(out: Path, args, env: dict, commands: list, run_logged, store,
                     row["native"].update(status="refused", message="optional backend not compiled in this build")
                 else:
                     row["native"].update(status="ok", output=store(out, native["values"]))
+                    if "canonicalization" in native:
+                        row["native"].update(raw_output=store(out, native["raw_values"]),
+                                             canonicalization=native["canonicalization"])
                 scenario_rows.append(row)
                 for route in routes:
                     rows = host_rows[route]
@@ -266,8 +345,15 @@ def run_witnesses(out: Path, args, env: dict, commands: list, run_logged, store,
                     elif refusal:
                         cell.update(status="refused", message="optional backend not compiled in this build",
                                     exact_row_match=rows[case]["parsed"] == native["parsed"])
+                    elif not rows[case].get("canonicalization", {"valid": True})["valid"]:
+                        cell.update(status="fail", raw_output=store(out, rows[case]["raw_values"]),
+                                    canonicalization=rows[case]["canonicalization"],
+                                    message="row is not a valid layout of the canonical form")
                     else:
                         result = rows[case]
+                        if "canonicalization" in result:
+                            cell.update(raw_output=store(out, result["raw_values"]),
+                                        canonicalization=result["canonicalization"])
                         cell.update(status="ok", output=store(out, result["values"]),
                                     exact_row_match=result["parsed"] == native["parsed"],
                                     vs_native=compare(result["values"], native["values"], 0.0, 0.0))
@@ -276,13 +362,29 @@ def run_witnesses(out: Path, args, env: dict, commands: list, run_logged, store,
                             differs = np.flatnonzero(left.view("<u8") != right.view("<u8"))
                             cell["differing_positions"] = differs.tolist()
                             limit = API_LIMITS.get((method, route, build_name, case))
+                            runtime = RUNTIME_LIMITS.get((method, route, build_name))
                             if limit and set(differs.tolist()) <= set(limit[0]):
                                 cell["api_limit"] = limit[1]
+                            elif runtime and set(differs.tolist()) <= set(runtime[0]):
+                                cell["runtime_limit"] = runtime[1]
                     extra_rows = sorted(set(rows or {}) - set(native_rows))
                     if extra_rows:
                         cell["unexpected_rows"] = extra_rows
                     cells.append(cell)
     return {"sources": sources, "scenarios": scenario_rows, "cells": cells, "identities": identities}
+
+
+def canonicalization_errors(label: str, entry: dict, load) -> list[str]:
+    """Recompute a stored canonical output from the stored raw row (receipts with the field)."""
+    check = entry.get("canonicalization")
+    if check is None:
+        return []
+    values, again = CANONICAL_FORMS[check["form"]](load(entry["raw_output"]))
+    errors = [] if again == check else [f"{label}: canonicalization check differs"]
+    if "output" in entry and not np.array_equal(
+            np.atleast_2d(values).view("<u8"), np.atleast_2d(load(entry["output"])).view("<u8")):
+        errors.append(f"{label}: canonical output differs from its raw row")
+    return errors
 
 
 def identity_errors(witness: dict, builds: dict) -> list[str]:

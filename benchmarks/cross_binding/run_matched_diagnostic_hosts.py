@@ -736,7 +736,9 @@ def run(args) -> int:
                     "rust_tests": {route: {"path": str(path), "sha256": sha256(path)}
                                    for route, path in witness_rust.items()},
                     "api_limits": {" | ".join(str(k) for k in key): {"positions": value[0], "reason": value[1]}
-                                   for key, value in replays.API_LIMITS.items()}},
+                                   for key, value in replays.API_LIMITS.items()},
+                    "runtime_limits": {" | ".join(key): {"positions": list(value[0]), "reason": value[1]}
+                                       for key, value in replays.RUNTIME_LIMITS.items()}},
         "scenarios": scenario_rows,
         "cells": cells,
     }
@@ -759,7 +761,8 @@ def outcome(cell: dict, native: dict, expected_refusal: bool) -> str:
     agrees_with_baseline = cell["vs_native"]["pass"] or cell.get("vs_reference", {}).get("pass", False)
     if agrees_with_baseline and cell.get("exact_row_match", True):
         return "pass"
-    return "api_limit" if cell.get("api_limit") else "fail"
+    return ("api_limit" if cell.get("api_limit") else "runtime_limit" if cell.get("runtime_limit")
+            else "fail")
 
 
 def identity_checks(receipt: dict, library: Path) -> dict:
@@ -811,6 +814,8 @@ def summarize(receipt: dict) -> dict:
                 errors.append(f"{row['id']}: standalone C++ accepted an input that must be refused")
         elif row["native"]["status"] != "ok":
             errors.append(f"{row['id']}: standalone C++ failed")
+        elif not row["native"].get("canonicalization", {"valid": True})["valid"]:
+            errors.append(f"{row['id']}: standalone C++ row is not a valid layout of its canonical form")
         elif "native_vs_reference" in row and not row["native_vs_reference"]["pass"]:
             errors.append(f"{row['id']}: standalone C++ outside reference tolerance")
     by_method: dict = {}
@@ -818,7 +823,7 @@ def summarize(receipt: dict) -> dict:
         if cell["outcome"] == "fail":
             errors.append(f"{cell['scenario_id']} {cell['route']}: {cell['status']}")
         entry = by_method.setdefault(cell["method"], {}).setdefault(cell["route"], {
-            "pass": 0, "refusal_matched": 0, "route_refused": 0, "api_limit": 0, "fail": 0,
+            "pass": 0, "refusal_matched": 0, "route_refused": 0, "api_limit": 0, "runtime_limit": 0, "fail": 0,
             "max_abs_vs_native": 0.0,
             "max_abs_vs_reference": None, "all_bitwise_identical_to_native": True})
         entry[cell["outcome"]] += 1
@@ -833,6 +838,7 @@ def summarize(receipt: dict) -> dict:
     for routes in by_method.values():
         for entry in routes.values():
             entry["status"] = ("fail" if entry["fail"] else "api_limit" if entry["api_limit"]
+                               else "runtime_limit" if entry["runtime_limit"]
                                else "pass" if entry["pass"] else "route_limit")
     return {"scenarios": len(receipt["scenarios"]), "cells": len(receipt["cells"]),
             "methods": by_method, "errors": errors}
@@ -862,6 +868,7 @@ def verification_errors(root: Path, receipt: dict) -> list[str]:
                             row["tolerance"]["rtol"], row["tolerance"]["atol"])
             if again != row["native_vs_reference"]:
                 errors.append(f"{row['id']}: native-vs-reference recomputation differs")
+        errors += replays.canonicalization_errors(row["id"], row["native"], lambda ref: load(root, ref))
     for cell in receipt["cells"]:
         row = rows[cell["scenario_id"]]
         tol = row["tolerance"]
@@ -874,6 +881,8 @@ def verification_errors(root: Path, receipt: dict) -> list[str]:
                             tol["rtol"], tol["atol"])
             if again != cell["vs_reference"]:
                 errors.append(f"{cell['scenario_id']} {cell['route']}: vs-reference recomputation differs")
+        errors += replays.canonicalization_errors(f"{cell['scenario_id']} {cell['route']}", cell,
+                                                  lambda ref: load(root, ref))
         native = row["native"]
         if outcome(cell, native, row["expected_refusal"]) != cell["outcome"]:
             errors.append(f"{cell['scenario_id']} {cell['route']}: outcome differs")
