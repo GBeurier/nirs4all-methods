@@ -133,6 +133,8 @@ def test_catalog_uses_the_same_implementation_and_version_in_both_modes():
     assert cli["canonicalReferenceOperand"] == same["canonicalReferenceOperand"] == "reference"
     assert all("canonicalReferenceOperand" not in row for row in (other, new_version))
     assert other["reference"]["name"] == "pls"
+    assert new_version["reference"]["referenceOtherVersion"]
+    assert "referenceOtherVersion" not in other["reference"]
 
 
 def test_missing_cpp_run_keeps_the_identified_external_reference():

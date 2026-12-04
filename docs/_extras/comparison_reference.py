@@ -79,7 +79,7 @@ def _external_reference(direct, pipelines):
             row = scenario.get("reference")
             if not _named_implementation(row) or not row.get("symbol"):
                 continue
-            native = _native(scenario) if mode == 0 else scenario.get("native")
+            native = _native(scenario)
             # Absence of a matched execution does not turn an identified
             # external implementation into an original method.
             executed = native and native.get("referenceCheck") in {"pass", "fail", "informational"}
@@ -96,11 +96,11 @@ def _external_reference(direct, pipelines):
     return candidates[key][1]
 
 
-def _same_reference(left, right, known_symbols):
+def _same_reference(left, right, known_symbols, *, exact_version=True):
     if not left:
         return False
     one, two = _identity(left), _identity(right)
-    if one == two:
+    if one[:2] == two[:2] and one[3] and one[3] == two[3] and (not exact_version or one[2] == two[2]):
         a, b = sorted((_callable(left), _callable(right)), key=len)
         return b[-len(a):] == a
     return one[:3] == two[:3] and not (one[3] and two[3]) and len(known_symbols.get(one[:3], ())) == 1
@@ -170,16 +170,26 @@ def attach_canonical_reference(method):
             _ANALYTICAL.search(row.get("symbol") or "") or _ANALYTICAL.search(row["name"])
         ):
             row["analyticalControl"] = True
-        external = reference and _named_implementation(row) and _same_reference(row, measurement, known_symbols)
-        native_pipeline = not reference and row and row.get("executionRoute") == "native_c_abi" and row.get("language") == "C++"
-        if (external and not row.get("standaloneControl")) or native_pipeline:
+        for candidate in (row, *scenario.get("libraries", ())):
+            if candidate is None:
+                continue
+            candidate.pop("canonicalImplementation", None)
+            candidate.pop("referenceOtherVersion", None)
+            if not reference or not _named_implementation(candidate):
+                continue
+            if _same_reference(candidate, measurement, known_symbols):
+                candidate["canonicalImplementation"] = True
+            elif _same_reference(candidate, measurement, known_symbols, exact_version=False):
+                candidate["referenceOtherVersion"] = True
+        native_pipeline = (
+            not reference and row and row.get("executionRoute") == "native_c_abi"
+            and row["language"].casefold() == "c++"
+            and not row.get("standaloneControl") and row.get("symbol") == method["id"]
+            and row.get("name") in {"n4m", "Portable libn4m"}
+            and row.get("implementationType") != "binding"
+        )
+        if (row and row.get("canonicalImplementation") and not row.get("standaloneControl")) or native_pipeline:
             scenario["canonicalReferenceOperand"] = "reference"
         elif not reference and _native(scenario):
             scenario["canonicalReferenceOperand"] = "native"
-        # A library can be present in a run without being the operand that was
-        # used to compute its comparisons. Keep the identity, without moving
-        # numerical edges to a different baseline.
-        for library in scenario.get("libraries", ()):
-            library.pop("canonicalImplementation", None)
-            if reference and _named_implementation(library) and _same_reference(library, measurement, known_symbols):
-                library["canonicalImplementation"] = True
+        # Only the operand used to compute a recorded edge can supply a parity score.

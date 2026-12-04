@@ -40,18 +40,6 @@ function archivedPrediction(evidence, stack = false) {
   return { ...evidence, result: { outputs: [{ ...output, name: "prediction" }] } };
 }
 
-function showRecordedComparator(entry, selected) {
-  const element = document.querySelector("#pipeline-recorded-comparator");
-  const scenario = entry.scenarios?.find(item => item.id === selected);
-  const operand = scenario?.reference;
-  const same = scenario?.canonicalReferenceOperand === "reference" && !operand?.standaloneControl;
-  element.hidden = !entry.canonicalReference || !operand || same;
-  if (!element.hidden) {
-    const identity = [...new Set([operand.language, operand.implementationName ?? operand.name, operand.symbol, operand.version].filter(Boolean))];
-    element.textContent = `Archived run comparator · ${identity.join(" · ")}. The plots below show this recorded pair.`;
-  }
-}
-
 function recordedComparatorLabel(entry, run) {
   const scenario = entry.scenarios?.find(item => item.id === run.id);
   if (run.standaloneControl) return "Standalone control";
@@ -103,7 +91,6 @@ async function start(entry) {
 
   async function load(id) {
     selected = id;
-    showRecordedComparator(entry, id);
     busy = true;
     archive = local = result = undefined;
     status = "Loading archived pipeline runs…";
@@ -274,7 +261,6 @@ async function startSpectra(entry) {
     feedback.textContent = "Verifying archived spectra…";
     try {
       const current = entry.cases[scenarioSelect.selectedIndex];
-      showRecordedComparator(entry, current.id);
       const paths = [current.native, current.reference];
       const [binding, reference] = await Promise.all(paths.map(async path =>
         evidence.readEvidence(core.openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
@@ -523,7 +509,6 @@ async function startDiagnosticTable(entry) {
     feedback.textContent = "Verifying archived diagnostic runs…";
     try {
       const current = entry.cases.find(item => item.id === select.value);
-      showRecordedComparator(entry, current.id);
       const routes = ["native", "reference"];
       const [binding, reference] = await Promise.all(routes.map(async role =>
         evidence.readEvidence(core.openN4aContainer, await (await fetchFile(current[role])).arrayBuffer())));
@@ -656,7 +641,6 @@ async function startResultTable(entry, kind) {
     feedback.textContent = `Verifying archived ${resultLabel}…`;
     try {
       const current = entry.cases[scenarios.input.selectedIndex];
-      showRecordedComparator(entry, current.id);
       // A matched selection cohort runs the Methods recipe through the R SDK, with no Python SDK profile.
       const matched = selections && Boolean(current.matchedReceipt);
       const primaryLabel = matched ? "n4m R SDK" : "n4m Python SDK";
@@ -833,8 +817,21 @@ try {
       initialScenario,
     });
   }
-  const fixedSpectra = entry?.cases.filter(item => item.kind === "spectra") ?? [];
-  const stacks = entry?.cases.filter(item => item.kind === "stack") ?? [];
+  // The run overview keeps every archive inspectable. Paired plots require
+  // a measured run of the method's scientific reference on the same input.
+  const comparable = entry?.canonicalReference
+    ? new Set(entry.scenarios.filter(scenario => scenario.canonicalReferenceOperand === "reference"
+        && !scenario.reference?.standaloneControl).map(scenario => scenario.id))
+    : undefined;
+  const replayCases = comparable ? entry.cases.filter(run => comparable.has(run.id)) : entry?.cases ?? [];
+  if (entry?.canonicalReference && initialScenario && !comparable.has(initialScenario)) {
+    const message = document.querySelector("#pipeline-recorded-comparator");
+    message.hidden = false;
+    message.textContent = "The selected run has no paired measurement against the scientific reference. Inspect its archive in the run overview.";
+  }
+  const replayEntry = entry && { ...entry, cases: replayCases };
+  const fixedSpectra = replayCases.filter(item => item.kind === "spectra");
+  const stacks = replayCases.filter(item => item.kind === "stack");
   if (fixedSpectra.length && stacks.length) {
     const showStack = !fixedSpectra.some(item => item.id === initialScenario);
     const modes = document.createElement("nav");
@@ -852,15 +849,16 @@ try {
       modes.append(link);
     }
     target.before(modes);
-    if (showStack) await start({ ...entry, cases: stacks });
-    else await startSpectra({ ...entry, cases: fixedSpectra });
+    if (showStack) await start({ ...replayEntry, cases: stacks });
+    else await startSpectra({ ...replayEntry, cases: fixedSpectra });
   }
-  else if (entry?.cases[0]?.kind === "spectra") await startSpectra(entry);
-  else if (entry?.cases[0]?.kind === "diagnostics") await startDiagnosticTable(entry);
-  else if (["folds", "selection", "retention", "classification"].includes(entry?.cases[0]?.kind)) {
-    await startResultTable(entry, entry.cases[0].kind);
+  else if (replayCases[0]?.kind === "spectra") await startSpectra(replayEntry);
+  else if (replayCases[0]?.kind === "diagnostics") await startDiagnosticTable(replayEntry);
+  else if (["folds", "selection", "retention", "classification"].includes(replayCases[0]?.kind)) {
+    await startResultTable(replayEntry, replayCases[0].kind);
   }
-  else if (entry?.cases?.length) await start(entry);
+  else if (replayCases.length) await start(replayEntry);
+  else if (entry?.cases.length) feedback.textContent = "No paired n4a run against the scientific reference is available. The comparison table and run overview show the recorded evidence.";
   else feedback.textContent = method ? "No recorded SDK comparison is available for this method."
     : "Select a method to inspect its archived runs.";
 } catch (error) {

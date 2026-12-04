@@ -604,6 +604,14 @@ python -m benchmarks.cross_binding.stage_spectral_sdk_preview \
   --matched-hosts "$evidence/r-matched-predictions" --refresh-hosts
 ```
 
+The release-matrix route accepts `--matrix "$SDK_RELEASE_MATRIX"` and
+`--revision "$METHODS_REVISION"`. It selects the uncovered R prediction
+cases, verifies archive identities, and reproduces the saved Python SDK
+outputs and scores with the recorded dependencies before the R refit.
+Two fresh R processes must reproduce the held-out results. Unsupported
+recipes appear in the summary as refusals. Add verified runs to the preview
+with `stage_spectral_sdk_preview --prediction-host-replays`.
+
 ### R third-party libraries on matched regression cases
 
 Each matched case pairs the portable Python SDK pipeline with a canonical
@@ -1220,7 +1228,15 @@ python -m benchmarks.cross_binding.registry_evidence --csv /tmp/qualification-re
 A registry run writes scratch predictions. Refreshing a stored oracle requires
 the explicit flag `--write-reference-oracles`. Use the live-only option for a
 fresh required check. The canonical reference slot retains its identity when
-a runtime is unavailable. The release checker also requires a successful full
+a runtime is unavailable. The catalog displays one reference implementation
+and version per method in both CLI and n4a. Each mode shows the observed
+difference between that reference and n4m C++, with locally paired timing when
+available. With no independent implementation, n4m C++ is the reference and the
+card omits its self-comparison. Results from other library versions and
+scientific controls remain inspectable as run records. The n4a paired plots
+require an archive of the canonical implementation and version on the same input.
+
+The release checker also requires a successful full
 held-out profile, actual binding operands and their comparison edges, native
 compute-profile receipts, and catalog coverage for the same clean Git revision.
 
