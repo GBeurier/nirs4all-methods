@@ -619,16 +619,19 @@ def summarize(receipt: dict) -> dict:
 # ---------------------------------------------------------------------------
 # Verification from the sealed arrays alone
 # ---------------------------------------------------------------------------
-def verify(root: Path) -> int:
-    receipt = json.loads((root / ARTIFACT).read_text())
+def verification_errors(root: Path, receipt: dict) -> list[str]:
     if receipt["schema"] != SCHEMA:
-        raise SystemExit("Unexpected schema")
+        raise ValueError("Unexpected diagnostic evidence schema")
     errors = []
     for command in receipt["commands"]:
         for key in ("stdout", "stderr"):
             if key in command and sha256(root / command[key]["path"]) != command[key]["sha256"]:
                 errors.append(f"{command['name']}: {key} log digest differs")
     rows = {row["id"]: row for row in receipt["scenarios"]}
+    expected_cells = {(identifier, route) for identifier in rows for route in ROUTES}
+    actual_cells = {(cell["scenario_id"], cell["route"]) for cell in receipt["cells"]}
+    if len(rows) != len(receipt["scenarios"]) or len(actual_cells) != len(receipt["cells"]) or actual_cells != expected_cells:
+        errors.append("Diagnostic cases and binding routes are incomplete or duplicated")
     for row in receipt["scenarios"]:
         for ref in row["inputs"].values():
             load(root, ref)
@@ -652,6 +655,12 @@ def verify(root: Path) -> int:
         if outcome(cell, native, row["expected_refusal"]) != cell["outcome"]:
             errors.append(f"{cell['scenario_id']} {cell['route']}: outcome differs")
     errors += receipt["summary"]["errors"]
+    return errors
+
+
+def verify(root: Path) -> int:
+    receipt = json.loads((root / ARTIFACT).read_text())
+    errors = verification_errors(root, receipt)
     print(json.dumps({"verified": not errors, "errors": errors[:20], "cells": len(receipt["cells"])}, indent=1))
     return 0 if not errors else 1
 

@@ -3,7 +3,11 @@
 import json
 from collections import defaultdict
 
+from comparison_bindings import ROUTES
+
 from benchmarks.cross_binding.project_standalone_originals import ARTIFACT, project
+from benchmarks.cross_binding.run_matched_diagnostic_hosts import ARTIFACT as MATCHED_DIAGNOSTICS
+from benchmarks.cross_binding.run_matched_diagnostic_hosts import verification_errors
 
 
 def load_standalone(directory, revision, binding_receipt):
@@ -71,4 +75,77 @@ def standalone_protocols(receipt):
                    "witness": cell["provenance"].get("invariant"),
                    "test": {"path": cell["provenance"]["test"]} if "test" in cell["provenance"] else {}}
                   for cell in receipt["cells"]],
+    }
+
+
+def load_matched_diagnostics(directory, revision, binding_receipt):
+    path = directory / MATCHED_DIAGNOSTICS
+    receipt = json.loads(path.read_bytes())
+    candidate = receipt["candidate"]
+    if (candidate["git_revision"] != revision or candidate["sha256"] != binding_receipt["native"]["sha256"]
+            or receipt["driver_source"]["dirty"] or not receipt["host_source"]["clean"]):
+        raise ValueError("Matched diagnostics have different source or library provenance")
+    if errors := verification_errors(directory, receipt):
+        raise ValueError(f"Invalid matched diagnostic evidence: {errors[:5]}")
+    return receipt, path
+
+
+def _diagnostic_delta(comparison):
+    value = {"metric": "Maximum absolute difference", "value": comparison["max_abs"]}
+    if not comparison["rtol"]:
+        value["tolerance"] = comparison["atol"]
+    return value
+
+
+def add_matched_diagnostics(view, receipt):
+    methods = {method["id"]: method for method in view["methods"]}
+    cells = defaultdict(list)
+    for cell in receipt["cells"]:
+        cells[cell["scenario_id"]].append(cell)
+    version = receipt["candidate"]["version"]
+    for case in receipt["scenarios"]:
+        if case["expected_refusal"]:
+            continue
+        native = {"name": "n4m", "language": "C++", "version": version,
+                  "status": "measured", "executionRoute": "native_c_abi", "symbol": case["native"]["symbol"]}
+        reference = None
+        if check := case.get("native_vs_reference"):
+            external = case["reference"]
+            if external.get("kind") == "analytic_witness":
+                native["diagnosticDelta"] = _diagnostic_delta(check)
+            else:
+                packages = external.get("packages", {})
+                library = next((name for name in packages if external["symbol"].lower().startswith(name.lower())),
+                               next(iter(packages), external["language"]))
+                reference = {"name": library, "language": external["language"], "version": packages.get(library),
+                             "status": "measured", "symbol": external["symbol"]}
+                native.update(referenceCheck="pass" if check["pass"] else "fail", referenceDelta=_diagnostic_delta(check))
+        variants = []
+        for cell in cells[case["id"]]:
+            name, language = ROUTES[cell["route"]]
+            row = {"name": name, "language": language, "version": version, "implementationType": "binding",
+                   "bindingRoute": cell["route"], "status": "measured" if cell["status"] == "ok" else cell["status"]}
+            for operand, prefix in (("vs_native", "native"), ("vs_reference", "reference")):
+                if check := cell.get(operand):
+                    row.update({f"{prefix}Check": "pass" if check["pass"] else "fail", f"{prefix}Delta": _diagnostic_delta(check)})
+            if cell["status"] != "ok":
+                row["note"] = cell.get("message", "The binding refused the case.")
+            variants.append(row)
+        methods[case["method"]]["scenarios"].append({
+            "id": f"bindings/{case['id']}", "label": case["description"], "status": "pass",
+            "comparisonProtocol": "Live diagnostic binding comparison", "reference": reference, "native": native,
+            "variants": variants, "libraries": [],
+            "basisNote": "The standalone C++ probe and the default binding APIs received the same recorded inputs.",
+        })
+        view["scenarioCount"] += 1
+
+
+def diagnostic_protocols(receipt):
+    return {
+        "release_sha": receipt["driver_source"]["revision"], "source_dirty": receipt["driver_source"]["dirty"],
+        "cells": [{"catalog_id": case["method"], "status": "expected_refusal" if case["expected_refusal"] else "pass",
+                   "scenario": {"id": case["id"], "parameters": case.get("parameters"), "inputs": case["inputs"]},
+                   "operation": case["native"]["symbol"], "witness": case["description"],
+                   "expected_output": "Every supported binding is compared on the recorded data and parameter values."}
+                  for case in receipt["scenarios"]],
     }

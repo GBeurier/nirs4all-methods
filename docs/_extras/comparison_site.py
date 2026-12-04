@@ -48,8 +48,12 @@ from comparison_registry import (
 )
 from comparison_standalone import (
     ARTIFACT as STANDALONE,
+    MATCHED_DIAGNOSTICS,
+    add_matched_diagnostics,
     add_standalone_evidence,
+    diagnostic_protocols,
     exact_role_fixtures,
+    load_matched_diagnostics,
     load_standalone,
     standalone_protocols,
 )
@@ -171,6 +175,9 @@ def presentation(docs, raw, key, companions=None):
             elif source == STANDALONE:
                 add_standalone_evidence(data, receipt)
                 label = "Standalone C++ and exact shared binding fixtures"
+            elif source == MATCHED_DIAGNOSTICS:
+                add_matched_diagnostics(data, receipt)
+                label = "Matched diagnostic binding results"
             else:
                 label = "Catalog qualification report"
             if source in {"family-evidence-v1.json", "registry-evidence-v1.json", "synthetic-registry-evidence-v1.json", VARIANT_RECEIPT, MB_PLS_RECEIPT}:
@@ -363,6 +370,8 @@ def _stage_arrays(evidence, raw_dir, out):
                 visit(child)
 
     visit(evidence["cells"])
+    if evidence.get("schema") == "nirs4all-methods.matched-diagnostic-hosts.v1":
+        visit(evidence["scenarios"])
     (out / "arrays").mkdir(exist_ok=True)
     for sha, path in descriptors.items():
         contents = (raw_dir / path).read_bytes()
@@ -420,8 +429,12 @@ def load_qualification(path, families=None, registry=None):
             else:
                 raise ValueError("Catalog report does not match the evidence bytes: " + ", ".join(stale))
     standalone = path.parent / "standalone-native"
-    if (standalone / STANDALONE).is_file() and ROLES in companions and "catalog-execution-v1.json" in companions:
-        companions[STANDALONE] = load_standalone(standalone, evidence["release_sha"], companions[ROLES][0])
+    if ROLES in companions and "catalog-execution-v1.json" in companions:
+        if (standalone / STANDALONE).is_file():
+            companions[STANDALONE] = load_standalone(standalone, evidence["release_sha"], companions[ROLES][0])
+        matched = path.parent / "matched-diagnostic-hosts"
+        if (matched / MATCHED_DIAGNOSTICS).is_file():
+            companions[MATCHED_DIAGNOSTICS] = load_matched_diagnostics(matched, evidence["release_sha"], companions[ROLES][0])
     return evidence, companions
 
 
@@ -450,7 +463,8 @@ def configure_comparison(app, docs):
             raise ValueError("Prediction evidence does not qualify the selected source SHA")
         recorded = {"predict-evidence-v1.json": evidence}
         for name, (receipt, path) in companions.items():
-            recorded[name] = standalone_protocols(receipt) if name == STANDALONE else receipt
+            formatter = {STANDALONE: standalone_protocols, MATCHED_DIAGNOSTICS: diagnostic_protocols}.get(name)
+            recorded[name] = formatter(receipt) if formatter else receipt
             if name in SCOPED_PROFILES:
                 cells = verified_cases(name, receipt, path, companions["coverage-v1.json"][0])
                 recorded[name] = {**receipt, "cells": cells}

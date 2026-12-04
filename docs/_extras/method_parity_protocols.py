@@ -70,6 +70,11 @@ PROTOCOLS = {
         "Execute the same operation through the public C ABI and compare the recorded typed outputs.",
         "run_standalone_originals.py",
     ),
+    "matched-diagnostic-hosts-v1": (
+        "Dedicated diagnostic binding tests",
+        "Run the standalone C++ probe and the default bindings on the same recorded inputs.",
+        "run_matched_diagnostic_hosts.py",
+    ),
 }
 
 
@@ -212,7 +217,7 @@ def protocol_sections(receipts, *, link_source=True):
     """Group only actually recorded runs by stable method ID and test procedure."""
     by_method = defaultdict(list)
     for filename, receipt in receipts.items():
-        name = filename.removesuffix("-evidence-v1.json")
+        name = filename.removesuffix("-evidence-v1.json").removesuffix(".json")
         if name not in PROTOCOLS:
             continue
         title, purpose, producer = PROTOCOLS[name]
