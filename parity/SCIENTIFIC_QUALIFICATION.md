@@ -501,10 +501,21 @@ prediction with the corresponding calibration to the C++ probe. It verifies
 the effective features, targets and held-out rows against the paired pipeline
 and retains the observed calibration-weight fingerprint when the recipe uses
 fit influence. The selected reference package and version stay the same.
-For original methods, the native prediction becomes the reference once the
-archived SDK binding reproduces it. The analytical or fixture control stays
-linked in the run record. For splitters (`--kind folds` with
-`--cpp-role-runner`), this also requires exact within-fold ordering.
+For original methods, the native prediction is the reference for the SDK
+binding. The analytical or fixture control stays linked in the run record.
+Backend variants keep their declared comparison metric and tolerance when
+their difference is recomputed against the C++ prediction.
+For splitters (`--kind folds` with `--cpp-role-runner`), agreement also
+requires exact within-fold ordering. The runner verifies the calibration
+targets and the ordered group membership for supervised group splitters.
+Replay C++ fold archives with
+`python -m benchmarks.cross_binding.run_splitter_qualification --cpp-role-runner ... --replay ...`.
+Replay C++ spectral augmentation archives with
+`python -m benchmarks.cross_binding.run_augmentation_qualification --replay ...`.
+Both commands require `--core-sdk`, the recorded Python SDK and
+`N4M_LIB_PATH` pointing to the recorded library. Augmenters that require
+wavelengths receive the coordinates supplied by the SDK from the recorded
+input axis.
 Probe calls include fitting and process overhead, so the comparison table
 uses this route for numerical qualification. Replay a sealed C++ prediction with
 `python -m benchmarks.cross_binding.run_sdk_prediction_variants --replay ...`

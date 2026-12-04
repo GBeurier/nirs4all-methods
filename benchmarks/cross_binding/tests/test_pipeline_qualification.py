@@ -613,3 +613,15 @@ def test_original_prediction_cpp_reference_measures_the_actual_error():
     check, _, delta = native_comparison(case, {"outputs": [actual]}, {"outputs": [expected]})
     assert check["status"] == "fail"
     assert delta == pytest.approx(0.125)
+
+
+def test_original_prediction_variant_keeps_its_verified_backend_tolerance():
+    from benchmarks.cross_binding.pipeline_reference_checks import _prediction_variant_rule
+
+    case = {"kind": "prediction", "cppReference": {"archive": "native.n4a"}}
+    rule = {"metric": "max_abs", "tolerance": 0.0}
+    row = {"nativeDelta": {"metric": "Relative RMSE vs portable", "value": 2e-15, "tolerance": 1e-12}}
+    assert _prediction_variant_rule(case, rule, row) == (
+        {"metric": "rmse_rel", "tolerance": 1e-12}, "Relative RMSE",
+    )
+    assert _prediction_variant_rule({"kind": "prediction"}, rule, row) == (rule, None)

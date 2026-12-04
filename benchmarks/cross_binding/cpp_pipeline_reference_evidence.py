@@ -24,6 +24,8 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_build_outputs
 
+PYTHON_SDK_IDENTITY = ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy")
+
 
 def _prediction(case):
     return (case.get("kind") in {None, "prediction"}
@@ -129,12 +131,10 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
                        ("route", "methods_build_info", "methods_version", "entrypoint"))):
             raise ValueError(f"{method}/{case['id']}: different diagnostic route, operator or build")
     environment = (("sdk", "sdk_version", "sdk_revision", "sdk_source_sha256", "language_version", "n4m")
-                   if r_host else ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy"))
+                   if r_host else PYTHON_SDK_IDENTITY)
     if diagnostics:
         environment = ("python", "sdk", "sdk_version", "sdk_revision", "sdk_source_dirty")
-    if (not as_reference or prediction or folds or diagnostics) and any(
-        runtime.get(key) != source.get(key) for key in environment
-    ):
+    if any(runtime.get(key) != source.get(key) for key in environment):
         raise ValueError(f"{method}/{case['id']}: C++ run used a different SDK environment")
     if prediction:
         inputs = runtime.get("effective_input_sha256")
@@ -173,7 +173,8 @@ def _project(method, case, scenario, primary, reference, revision):
     if comparison != case["cppReference"]["comparison"]:
         raise ValueError(f"{method}/{case['id']}: C++ reference comparison differs from its archives")
     native = scenario["native"]
-    case["scientificControl"] = {"archive": case["reference"], "comparison": case["comparison"]}
+    case["scientificControl"] = {"archive": case["reference"], "comparison": case["comparison"],
+                                 "measurement": scenario["reference"]}
     case["reference"] = case["cppReference"]["archive"]
     case.pop("standaloneControl", None)
     case["tolerance"] = 0.0

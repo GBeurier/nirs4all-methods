@@ -24,6 +24,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_PREDICTION_OPERATOR,
     collect,
     is_cpp_pipeline_method,
+    is_cpp_pipeline_reference,
     path_key,
     read_archive,
     write_json,
@@ -503,13 +504,14 @@ def replay(archives: list[Path], args, builds: dict[str, Path]) -> int:
                     f"{path}: replay requires matching native library bytes"
                 )
             job = Path(temp) / f"replay-{i}.json"
+            is_cpp = is_cpp_pipeline_method(record["recipe"], run) or is_cpp_pipeline_reference(record["recipe"], run)
             write_json(
                 job,
                 {
                     "case": run["scenario"],
                     "inputs": record["dataset"],
                     "recipe": record["recipe"],
-                    **({"cpp_replay": runtime} if is_cpp_pipeline_method(record["recipe"], run) else {}),
+                    **({"cpp_replay": runtime} if is_cpp else {}),
                 },
             )
             device = runtime.get("cuda_device", {}).get("uuid", args.device)

@@ -35,6 +35,7 @@ from nirs4all.data.dataset import SpectroDataset
 from scipy.spatial.distance import cdist
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_FOLDS_OPERATOR,
     collect,
     compare_fold_outputs,
     read_archive,
@@ -184,19 +185,35 @@ class XOnlyMethodsSplitter:
 
 
 class CppMethodsSplitter:
-    """Run the X-only C ABI splitter and return ordered SDK fold indices."""
+    """Run the C ABI splitter on the SDK's calibration rows and groups."""
 
-    def __init__(self, method: str, params: dict, runner: dict, input_sha256: str):
+    def __init__(self, method: str, params: dict, runner: dict, x_sha256: str,
+                 y_sha256: str | None = None, groups_sha256: str | None = None):
         self.method = method
         self.params = params
         self.runner = runner
-        self.input_sha256 = input_sha256
+        self.x_sha256 = x_sha256
+        self.y_sha256 = y_sha256
+        self.groups_sha256 = groups_sha256
 
-    def split(self, X: np.ndarray) -> Iterator[tuple]:
-        if splitter_input_sha256(X) != self.input_sha256:
+    def input_requirements(self) -> dict[str, str]:
+        return {"groups": "none" if self.groups_sha256 is None else "required"}
+
+    def split(self, X: np.ndarray, y=None, groups=None) -> Iterator[tuple]:
+        actual_y = None if y is None else splitter_input_sha256(y)
+        if splitter_input_sha256(X) != self.x_sha256 or actual_y != self.y_sha256:
             raise ValueError(f"{self.method}: SDK supplied different calibration inputs")
+        observed_groups = np.asarray(groups, dtype="<i8") if groups is not None else None
+        actual_groups = None if observed_groups is None else splitter_group_sha256(observed_groups)
+        if actual_groups != self.groups_sha256:
+            raise ValueError(f"{self.method}: SDK supplied different calibration group IDs")
+        inputs = {"X": mat(X)}
+        if y is not None:
+            inputs["Y"] = mat(y)
+        if observed_groups is not None:
+            inputs["groups"] = observed_groups.tolist()
         request = {"id": self.method, "op": "procedure", "method_id": self.method,
-                   "params": self.params, "inputs": {"X": mat(X)}}
+                   "params": self.params, "inputs": inputs}
         for train, validation in run_role_request(self.runner, request)["folds"]:
             yield np.asarray(train, dtype=np.intp), np.asarray(validation, dtype=np.intp)
 
@@ -204,6 +221,13 @@ class CppMethodsSplitter:
 def splitter_input_sha256(values) -> str:
     matrix = np.ascontiguousarray(values, dtype="<f8")
     return hashlib.sha256(matrix.tobytes()).hexdigest()
+
+
+def splitter_group_sha256(groups) -> str:
+    """Identify ordered group membership independently of the SDK's group codes."""
+    codes = {}
+    partition = np.asarray([codes.setdefault(group, len(codes)) for group in groups], dtype="<i8")
+    return hashlib.sha256(partition.tobytes()).hexdigest()
 
 
 def systematic_split(y: np.ndarray, fraction: float, seed: int) -> tuple:
@@ -291,10 +315,13 @@ def sdk_split(
     """Capture SDK fold assignments; positive ordinal is train, negative is validation."""
     split, observer = recipe["pipeline"]
     if native_runner:
-        if split["adapter"] != "x-only" or split.get("group_by"):
-            raise ValueError(f"{scenario}: the C++ runner expects an X-only splitter without groups")
+        fit = inputs["fit"]
+        y = np.asarray(fit["y"], dtype=np.float32) if split["adapter"] != "x-only" else None
+        groups = np.asarray(fit["groups"], dtype="<i8") if split.get("group_by") else None
         operator = CppMethodsSplitter(
-            split["method"], split["params"], native_runner, splitter_input_sha256(inputs["fit"]["x"]),
+            split["method"], split["params"], native_runner, splitter_input_sha256(fit["x"]),
+            None if y is None else splitter_input_sha256(y),
+            None if groups is None else splitter_group_sha256(groups),
         )
     else:
         method = split["method"]
@@ -305,8 +332,8 @@ def sdk_split(
                 method, split["params"], split.get("quantile_method")
             ),
         }[split["operator"]]()
-        if split["adapter"] == "x-only":
-            operator = XOnlyMethodsSplitter(operator)
+    if split["adapter"] == "x-only":
+        operator = XOnlyMethodsSplitter(operator)
     dataset = SpectroDataset(scenario)
     for role, partition in (("fit", "train"), ("evaluate", "test")):
         block = inputs[role]
@@ -622,6 +649,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path)
     parser.add_argument("--method", choices=METHODS)
     parser.add_argument("--replay", type=Path, action="append")
+    parser.add_argument("--cpp-role-runner", type=Path, help="Standalone role runner required by C++ fold archives")
     parser.add_argument(
         "--default-quantile",
         action="store_true",
@@ -635,14 +663,33 @@ def main() -> int:
             recipe = archived["recipe"]
             if recipe.get("profile") != "sdk-fold-membership-v1":
                 raise ValueError("Unsupported splitter qualification recipe")
-            fresh, _, _ = sdk_split(
-                archived["run"]["scenario"], archived["dataset"], recipe
+            runner = None
+            run = archived["run"]
+            if recipe["pipeline"][0]["operator"] == CPP_FOLDS_OPERATOR:
+                from benchmarks.cross_binding.cpp_pipeline_reference_evidence import PYTHON_SDK_IDENTITY
+                from n4m._ffi import library_path
+
+                if args.cpp_role_runner is None:
+                    parser.error("Pass --cpp-role-runner for a C++ fold archive")
+                executable = args.cpp_role_runner.resolve(strict=True)
+                library = Path(library_path()).resolve()
+                native, sdk = runtime_versions(library)
+                runtime = run["runtime"]
+                if (any(sdk.get(key) != runtime.get(key) for key in PYTHON_SDK_IDENTITY)
+                        or native["native_library_sha256"] != runtime["native_library_sha256"]
+                        or hashlib.sha256(executable.read_bytes()).hexdigest() != runtime["native_probe_sha256"]):
+                    raise ValueError(f"{archive.name}: replay requires the recorded SDK, library and C++ runner")
+                runner = {"executable": str(executable), "library": str(library),
+                          "revision": runtime["library_revision"], "version": runtime["library_version"]}
+            fresh, route, _ = sdk_split(
+                run["scenario"], archived["dataset"], recipe, native_runner=runner
             )
             outcome = compare_fold_outputs(fresh, archived["result"]["outputs"])
             report.append(
                 {
                     "archive": str(archive),
-                    "exact_replay": outcome["order_differences"] == 0,
+                    "exact_replay": outcome["order_differences"] == 0
+                    and (runner is None or route == run["runtime"]["engine_receipt"]),
                     **outcome,
                 }
             )

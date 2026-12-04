@@ -1281,10 +1281,7 @@ def replay_archive(archive: Path, core_sdk: Path, node: str) -> dict:
     """Verify all archived members with Core and rerun the recorded SDK recipe."""
     evidence = read_archive(archive, core_sdk, node)
     run = evidence["run"]
-    if (
-        run["method"] == "models.pls.kernel"
-        and r_kernel_runtime() != run["runtime"]["r_kernel_reference"]
-    ):
+    if "r_kernel_reference" in run["runtime"] and r_kernel_runtime() != run["runtime"]["r_kernel_reference"]:
         raise ValueError(
             f"{archive.name}: the R reference runtime differs from the original run"
         )

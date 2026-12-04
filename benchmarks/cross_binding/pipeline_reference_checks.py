@@ -47,6 +47,18 @@ def _at_wasm_output_precision(case, path, candidate):
             and runtime["source_archive_sha256"] == cpp["sourceArchiveSha256"])
 
 
+def _prediction_variant_rule(case, rule, row):
+    """Keep the variant's declared tolerance when its baseline becomes the C++ run."""
+    if not case.get("cppReference") or case.get("kind") not in {None, "prediction"}:
+        return rule, None
+    verified = row.get("nativeDelta", {})
+    label = verified.get("metric", "").removesuffix(" vs portable")
+    metric = {"Relative RMSE": "rmse_rel", "Maximum absolute error": "max_abs"}.get(label)
+    if metric and "tolerance" in verified:
+        return {**rule, "metric": metric, "tolerance": verified["tolerance"]}, label
+    return rule, None
+
+
 def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
     """Derive exact reference edges for mutually verified operands on the same input.
 
@@ -132,7 +144,8 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                     row["note"] = " · ".join(filter(None, (row.get("note"),
                         "Canonical comparison unavailable: the archived output rows or axes differ.")))
                     continue
-                effective_rule = {**rule, "left": "candidate", "right": "reference"}
+                effective_rule, variant_metric = _prediction_variant_rule(case, rule, row)
+                effective_rule = {**effective_rule, "left": "candidate", "right": "reference"}
                 if _at_wasm_output_precision(case, path, candidate):
                     # The verified WASM output retains float64. The SDK capture stores binary32.
                     effective_rule.update(left="reference", right="candidate", right_rounded_to_binary32=True)
@@ -141,8 +154,12 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                 primary = scenario["native"]["referenceDelta"]
                 value = comparison.get("max_abs_error", comparison.get("value"))
                 row["referenceCheck"] = comparison["status"]
-                row["referenceDelta"] = {"metric": primary["metric"], "value": value,
-                                         **({"tolerance": primary["tolerance"]} if "tolerance" in primary else {})}
+                if variant_metric:
+                    row["referenceDelta"] = {"metric": variant_metric, "value": value,
+                                             "tolerance": effective_rule["tolerance"]}
+                else:
+                    row["referenceDelta"] = {"metric": primary["metric"], "value": value,
+                                             **({"tolerance": primary["tolerance"]} if "tolerance" in primary else {})}
                 if (comparison["status"] == "fail" and scenario["native"].get("referenceCheck") == "fail"
                         and row["nativeCheck"] == "pass" and (limit := case.get("reviewedLimit"))
                         and limit == scenario.get("reviewedLimit")):

@@ -205,7 +205,7 @@ def package_id(name: str, language: str | None) -> str | None:
 
 def _third_party(row: dict) -> tuple[str, dict] | None:
     name = (row.get("name") or "").strip()
-    if not name or row.get("status") in NATIVE_WITNESS_STATUSES:
+    if not name or row.get("analyticalControl") or row.get("status") in NATIVE_WITNESS_STATUSES:
         return None
     identity = package_id(name, row.get("language"))
     return identity or f"unidentified:{_language(row.get('language'))}:{name}", {
@@ -525,6 +525,14 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         parties[found[0]] = {**_cell(reference, verdict, reviewed, dataset, version=found[1]["versions"]),
                              **({"status": reference_cell["status"]}
                                 if reference_cell["status"] == "not_an_external_role" else {})}
+    if reference_cell.get("cpp_pipeline") and verdict == "pass" and (control := case.get("scientificControl")):
+        # The previous comparison used exactly the same outputs as the verified C++ operand.
+        found = _third_party(control.get("measurement", {}))
+        if found and found[0] in obligation["third_parties"]:
+            archive = archives.read(control["archive"], method)
+            if archive and archive["role"] == "reference":
+                parties[found[0]] = _cell(archive, control["comparison"]["status"], False, dataset,
+                                          version=found[1]["versions"], comparator="reference")
     rows, links = scenario.get("libraries", []), case.get("libraryArchives", [])
     if len(rows) != len(links):
         archives.errors.append(f"{method}/{case['id']}: {len(rows)} library rows and {len(links)} library archives")

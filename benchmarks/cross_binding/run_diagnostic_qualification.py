@@ -372,6 +372,11 @@ def routes(label: str, entry: str, params: dict, reference: str) -> list[dict]:
     )
 
 
+def supports_native_diagnostic(entry: str, params: dict) -> bool:
+    """Return whether the standalone probe implements this diagnostic profile."""
+    return entry in REF_GENERATORS or (entry == supplements.SHAP and params.get("model") == "nonlinear")
+
+
 def native_diagnostic(config: dict, entry: str, arrays: dict, params: dict) -> dict:
     """Run the standalone C ABI probe on the arrays read by the SDK controller."""
     completed = native_run(Path(config["executable"]), entry, encode(entry, arrays, params), os.environ)
@@ -461,7 +466,7 @@ class DiagnosticController(OperatorController):
                     f"{entry}/{label}: archived diagnostic parameters or implementation differ"
                 )
             if is_cpp:
-                if entry != supplements.SHAP or params["model"] != "nonlinear":
+                if not supports_native_diagnostic(entry, params):
                     raise ValueError(f"{entry}/{label}: no standalone C++ diagnostic fixture")
                 output = native_diagnostic(config["native"], entry, arrays, {"n_permutations": 10, "seed": 0, **params})
             else:

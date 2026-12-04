@@ -16,6 +16,7 @@ from zipfile import ZipFile
 
 from benchmarks.cross_binding.cpp_pipeline_prediction import replay_prediction, run_prediction
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+    PYTHON_SDK_IDENTITY,
     external_comparisons,
     native_comparison,
     spectral_node,
@@ -69,7 +70,8 @@ def _eligible(case, archive, revision):
     if case.get("kind") in {None, "prediction"}:
         return (len(pipeline) == 2 and pipeline[-1].get("id") == "learner"
                 and pipeline[-1].get("operator", "").startswith("n4m.roles.")
-                and not pipeline[-1].get("qualification_route")
+                and pipeline[-1].get("qualification_route") in {None, "sdk"}
+                and not pipeline[-1].get("sdk_adapter")
                 and archive["recipe"].get("compute_dtype") == "float64"
                 and (bool(source.get("effective_input_sha256")) or (
                     bool(source.get("sdk_git_commit")) and "fit_influence" not in archive["recipe"])))
@@ -293,13 +295,13 @@ def _select(case, scenario, as_reference, kind):
         return False
     if kind in {"folds", "retention", "diagnostics"}:
         return (case.get("kind") == kind and not case.get("exploratory")
-                and ((as_reference and kind != "retention") or scenario.get("canonicalReferenceOperand") == "reference"))
+                and (kind != "retention" if as_reference else scenario.get("canonicalReferenceOperand") == "reference"))
     if kind == "prediction":
         comparison = case["comparison"]
         return (case.get("kind") in {None, "prediction"} and not case.get("exploratory")
                 and comparison["metric"] in {"rmse_rel", "max_abs"} and "tolerance" in comparison
-                and ((as_reference and case["language"] == "Python")
-                     or scenario.get("canonicalReferenceOperand") == "reference"))
+                and (case["language"] == "Python" if as_reference
+                     else scenario.get("canonicalReferenceOperand") == "reference"))
     if case.get("kind") != "spectra":
         return False
     if as_reference:
@@ -319,6 +321,7 @@ def campaign(args):
         methods &= set(args.method)
     if args.kind == "diagnostics":
         from benchmarks.cross_binding import cpp_pipeline_diagnostics
+        from benchmarks.cross_binding.run_diagnostic_qualification import supports_native_diagnostic
 
         build, sdk_runtime = {}, {}
     else:
@@ -358,10 +361,17 @@ def campaign(args):
                 if args.kind in {"spectra", "prediction"} and not _eligible(case, archive, args.revision):
                     outside_profile[method] += 1
                     continue
-                if (args.kind == "diagnostics"
-                        and cpp_pipeline_diagnostics.profile(archive["recipe"]["pipeline"][0]["entry"]) != args.diagnostic_build):
+                if args.kind == "spectra" and any(
+                    archive["run"]["runtime"].get(key) != sdk_runtime.get(key) for key in PYTHON_SDK_IDENTITY
+                ):
                     outside_profile[method] += 1
                     continue
+                if args.kind == "diagnostics":
+                    [step] = archive["recipe"]["pipeline"]
+                    if (cpp_pipeline_diagnostics.profile(step["entry"]) != args.diagnostic_build
+                            or not supports_native_diagnostic(step["entry"], step["parameters"])):
+                        outside_profile[method] += 1
+                        continue
                 with ZipFile(source / case["native"]) as bundle:
                     inputs = json.loads(bundle.read("dataset.json"))
                 reference = None if as_reference else archives[len(candidates) + i]

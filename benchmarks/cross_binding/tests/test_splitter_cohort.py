@@ -66,3 +66,30 @@ def test_leakage_audit_rejects_group_crossing_and_incomplete_validation():
     audit = leakage_audit("binned_strat_group_kfold", inputs, crossing)
     assert audit["group_leaks"] == 4 and not audit["passed"]
     assert not leakage_audit("binned_strat_group_kfold", inputs, clean[:1])["passed"]
+
+
+def test_cpp_splitter_passes_sdk_targets_and_recoded_groups(monkeypatch):
+    from benchmarks.cross_binding import run_splitter_qualification as qualification
+
+    x = np.arange(6).reshape(3, 2)
+    y = np.array([[1.0], [4.0], [2.0]])
+    verified = [30, -10, 30]
+    sdk_groups = np.array([0, 1, 0])
+    splitter = qualification.CppMethodsSplitter(
+        "splitters.spxy_g_fold", {}, {}, qualification.splitter_input_sha256(x),
+        qualification.splitter_input_sha256(y), qualification.splitter_group_sha256(verified),
+    )
+
+    def run(_runner, request):
+        assert request["inputs"]["groups"] == sdk_groups.tolist()
+        assert request["inputs"]["Y"] == qualification.mat(y)
+        return {"folds": [[[2, 0], [1]]]}
+
+    monkeypatch.setattr(qualification, "run_role_request", run)
+    (train, test), = splitter.split(x, y, sdk_groups)
+    assert train.tolist() == [2, 0]
+    assert test.tolist() == [1]
+    with pytest.raises(ValueError, match="different calibration group IDs"):
+        list(splitter.split(x, y, np.array([0, 1, 1])))
+    with pytest.raises(ValueError, match="different calibration inputs"):
+        list(splitter.split(x, y[::-1], sdk_groups))

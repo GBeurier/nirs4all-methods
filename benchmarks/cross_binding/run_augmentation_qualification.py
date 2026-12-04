@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from importlib.metadata import version
 from itertools import chain
 from pathlib import Path
+from subprocess import CalledProcessError
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
@@ -23,6 +24,7 @@ from n4m import roles
 from n4m._ffi import library_path
 from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
+from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
 from sklearn.base import BaseEstimator, TransformerMixin
 
 from benchmarks.cross_binding.augmentation_physical_references import (
@@ -153,7 +155,7 @@ def _calibration_digest(values):
     return hashlib.sha256(np.ascontiguousarray(values, dtype="<f8").tobytes()).hexdigest()
 
 
-class CppAugmenter(TransformerMixin, BaseEstimator):
+class CppAugmenter(SpectraTransformerMixin):
     """Run the native augmentation on the SDK's full calibration batch."""
 
     def __init__(self, method, params, probe, input_sha256):
@@ -162,17 +164,22 @@ class CppAugmenter(TransformerMixin, BaseEstimator):
         self.probe = probe
         self.input_sha256 = input_sha256
 
-    def fit(self, X, y=None):
-        return self
+    @property
+    def _requires_wavelengths(self):
+        requirement = roles.method_class(self.method).input_requirements()["axis"]
+        return {"none": False, "optional": "optional", "required": True}[requirement]
 
-    def transform(self, X):
+    def _transform_impl(self, X, wavelengths):
         if _calibration_digest(X) != self.input_sha256:
             raise ValueError(f"{self.method}: the SDK passed a different calibration batch")
         probe = self.probe
-        values, _ = probe_transform(
-            Path(probe["probe"]), Path(probe["library"]), probe["revision"], probe["version"],
-            self.method, self.params, X, X, None, None, False, threads=1,
-        )
+        try:
+            values, _ = probe_transform(
+                Path(probe["probe"]), Path(probe["library"]), probe["revision"], probe["version"],
+                self.method, self.params, X, X, None, wavelengths, False, threads=1,
+            )
+        except CalledProcessError as error:
+            raise RuntimeError(f"{self.method}: {error.stderr.strip() or error}") from error
         return values
 
 
@@ -579,9 +586,28 @@ def main() -> None:
         for archive in args.replay:
             evidence = read_archive(archive, args.core_sdk, args.node)
             run = evidence["run"]
-            fresh, _, _ = sdk_augmentation(
-                run["scenario"], evidence["dataset"], evidence["recipe"]
+            recipe = evidence["recipe"]
+            probe = None
+            if recipe["pipeline"][1]["operator"] == CPP_AUGMENTATION_OPERATOR:
+                from benchmarks.cross_binding.cpp_pipeline_reference_evidence import PYTHON_SDK_IDENTITY
+                from benchmarks.cross_binding.qualify_spectral_variants import identify_build
+
+                runtime = run["runtime"]
+                library = Path(library_path()).resolve()
+                _, sdk = runtime_versions(library)
+                build = identify_build(library.parents[3], "native_c_abi", "dev-release", runtime["library_revision"])
+                metadata = build["metadata"]
+                if (any(sdk.get(key) != runtime.get(key) for key in PYTHON_SDK_IDENTITY)
+                        or metadata["library_sha256"] != runtime["native_library_sha256"]
+                        or metadata["native_probe_sha256"] != runtime["native_probe_sha256"]):
+                    raise ValueError(f"{archive.name}: replay requires the recorded SDK, library and C++ probe")
+                probe = {"library": str(library), "probe": str(build["probe"]),
+                         "revision": runtime["library_revision"], "version": runtime["library_version"]}
+            fresh, route, _ = sdk_augmentation(
+                run["scenario"], evidence["dataset"], recipe, native_probe=probe
             )
+            if probe is not None and route != run["runtime"]["route"]:
+                raise ValueError(f"{archive.name}: C++ augmentation replay used a different SDK route")
             (saved,) = evidence["result"]["outputs"]
             check = compare_augmentation(
                 fresh, saved, "Python SDK augmentation replay", 0

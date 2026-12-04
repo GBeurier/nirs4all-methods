@@ -16,6 +16,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.run_prediction_qualification import (
     archived_refit_sample_weight,
+    sdk_model,
     sdk_predictions,
 )
 from benchmarks.cross_binding.run_transform_qualification import sdk_run_runtime
@@ -77,7 +78,12 @@ def _replay_source(archive, inputs, sdk_runtime):
     for key, package in (("scikit_learn", "scikit-learn"), ("scipy", "scipy")):
         if key in recorded and recorded[key] != version(package):
             raise ValueError(f"{run['scenario']}: source replay requires {package} {recorded[key]}")
-    fresh = sdk_predictions(run["scenario"], inputs, archive["recipe"], record_refit_inputs=True)
+    if archive["recipe"]["pipeline"][-1].get("qualification_route") == "sdk":
+        from benchmarks.cross_binding.run_aom_sdk_qualification import model_factory as original_model
+    else:
+        original_model = sdk_model
+    fresh = sdk_predictions(run["scenario"], inputs, archive["recipe"], model_factory=original_model,
+                            record_refit_inputs=True)
     if any(fresh[key] != archive["result"][key] for key in ("outputs", "metrics")):
         raise ValueError(f"{run['scenario']}: source replay did not reproduce the archived results")
     return fresh
