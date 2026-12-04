@@ -40,6 +40,8 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from benchmarks.cross_binding.qualify_binding_roles import case_sha256
+
 REPO = Path(__file__).resolve().parents[2]
 ARTIFACT = "standalone-originals-evidence-v1.json"
 SCHEMA = "nirs4all-methods.standalone-originals.v1"
@@ -447,13 +449,15 @@ def main() -> int:
     parser.add_argument("--runner", type=Path, required=True, help="compiled n4m_standalone_role_runner")
     parser.add_argument("--revision", required=True, help="full Git SHA the library must report")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--all-roles", action="store_true", help="Also execute every generic binding fixture through C++")
     parser.add_argument("--compile-command", default=None, help="recorded runner build command")
     args = parser.parse_args()
 
     out = args.out.resolve()
     (out / "logs").mkdir(parents=True, exist_ok=True)
     store = Store(out)
-    targets = list(json.loads(args.handoff.read_text()))
+    handoff = json.loads(args.handoff.read_text())
+    targets = set(handoff)
     library = args.library.resolve()
     runner = args.runner.resolve()
     env = {**os.environ, "N4M_LIB_PATH": str(library),
@@ -469,12 +473,11 @@ def main() -> int:
         raise SystemExit(f"Runner loaded {identity}, expected {library} at {args.revision}")
 
     # Owning tests with the capture plugin.
-    handoff = json.loads(args.handoff.read_text())
     tests = sorted({obs["test"]["path"].replace(":", "::", 1) for row in handoff.values()
                     for obs in row["observations"] if (obs.get("test") or {}).get("path")})
     capture = out / "capture.jsonl"
     capture_env = {**env, "N4M_STANDALONE_CAPTURE": str(capture),
-                   "N4M_STANDALONE_METHODS": ",".join(targets)}
+                   "N4M_STANDALONE_METHODS": ",".join(sorted(targets))}
     commands.append(run_logged(out, "owning-tests-capture",
                                [sys.executable, "-m", "pytest", "-q", "-p", CAPTURE_PLUGIN,
                                 "-p", "no:cacheprovider", *tests], env=capture_env))
@@ -486,19 +489,26 @@ def main() -> int:
                                [sys.executable, "scripts/generate_estimator_fixtures.py",
                                 "--out", str(fixture_path), "--r-out", str(out / "role-fixture.R")],
                                env=env))
+    if any(command["exit"] != 0 for command in commands):
+        raise SystemExit(f"A qualification prerequisite failed. See {out / 'logs'}.")
     fixture = json.loads(fixture_path.read_text())
+    fixture_sha256 = sha256(fixture_path)
 
     manifest_ids = {case["method_id"] for case in fixture["cases"]} | {
         case["method_id"] for case in fixture["procedures"]}
-    absent = [method for method in targets if method not in manifest_ids]
-    pairs = (capture_requests(events) + fixture_requests(fixture, set(targets))
-             + invariant_requests(fixture, set(targets)))
+    if args.all_roles:
+        targets.update(manifest_ids)
+    absent = sorted(targets - manifest_ids)
+    pairs = (capture_requests(events) + fixture_requests(fixture, targets)
+             + invariant_requests(fixture, targets))
     requests = [request for request, _ in pairs] + [
         {"id": f"find/{method}", "op": "find", "method_id": method} for method in absent]
     request_path = out / "runner-requests.jsonl"
     request_path.write_text("".join(json.dumps(r, allow_nan=True) + "\n" for r in requests))
     commands.append(run_logged(out, "standalone-runner", [str(runner)], stdin=request_path,
                                stdout=out / "runner-responses.jsonl"))
+    if commands[-1]["exit"] != 0:
+        raise SystemExit(f"The standalone runner failed. See {out / 'logs'}.")
     lines = (out / "runner-responses.jsonl").read_text().splitlines()
     runner_identity = json.loads(lines[0])["identity"]
     responses = {row["id"]: row for row in map(json.loads, lines[1:])}
@@ -535,7 +545,8 @@ def main() -> int:
             binding, comparison = evaluate_fixture(fixture_case, case["operation"], response)
             method, operation = fixture_case["method_id"], case["operation"]
             provenance = {"fixture": "role-fixture.json",
-                          "fixture_sha256": sha256(fixture_path),
+                          "fixture_sha256": fixture_sha256,
+                          "fixture_case_sha256": case_sha256(fixture_case),
                           "generator": "scripts/generate_estimator_fixtures.py"}
             expected_refusal = False
         right = "independent_invariant" if case["cohort"] == "independent_invariant" else "python_binding"
@@ -574,7 +585,7 @@ def main() -> int:
                     **({"kind": "independent_invariant", "implementation": case["invariant"],
                         "versions": {"numpy": np.__version__}}
                        if right == "independent_invariant" else
-                       {"kind": "binding", "route": "python", "library_sha256": sha256(library)}),
+                       {"kind": "binding", "route": "python", "library_sha256": native_base["library_sha256"]}),
                 },
             },
             "comparisons": [{"left": "native_c_abi", "right": right, **TOLERANCE,
@@ -586,7 +597,7 @@ def main() -> int:
 
     refusals = owner_refusals(responses, absent)
     methods = {}
-    for method in targets:
+    for method in sorted(targets):
         rows = [cell for cell in cells if cell["method"] == method]
         passing_outputs = [c for c in rows if c["status"] == "pass" and not c["expected_refusal"]]
         if rows and all(c["status"] == "pass" for c in rows) and passing_outputs:
@@ -619,7 +630,7 @@ def main() -> int:
         "created_unix": int(time.time()),
         "candidate": {
             "library_revision": runner_identity["git_revision"],
-            "library_sha256": sha256(library),
+            "library_sha256": native_base["library_sha256"],
             "library_path": str(library),
             "version": runner_identity["version"],
             "build_capabilities": runner_identity["build_info"].strip(),
