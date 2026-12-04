@@ -15,6 +15,14 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+from benchmarks.cross_binding.diagnostic_host_evidence import (
+    RECEIPT as DIAGNOSTIC_HOST_RECEIPT,
+)
+from benchmarks.cross_binding.diagnostic_host_evidence import (
+    diagnostic_hosts,
+    require_same_diagnostic_experiment,
+    stage_diagnostic_hosts,
+)
 from benchmarks.cross_binding.matched_route_evidence import (
     CONTROL_KINDS,
     DIRECT_BASELINE_KINDS,
@@ -1007,6 +1015,17 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         verified_scenario, verified_case = diagnostic_pair(stage / method, method, receipt, sdk, node)
         if any(case[key] != verified_case[key] for key in ("diagnosticFields", "archiveSha256", "native", "reference")):
             raise ValueError(f"{method}/{case['id']}: staged diagnostic claim differs from its archives")
+        if host_path := case.get("diagnosticHostReceipt"):
+            if host_path != f"{method}/{case['id']}/{DIAGNOSTIC_HOST_RECEIPT}":
+                raise ValueError(f"{method}/{case['id']}: invalid R diagnostic receipt path")
+            recorded_host = json.loads((stage / host_path).read_bytes())
+            rows, links = diagnostic_hosts(stage / method, stage, method, case, recorded_host, sdk, node)
+            if any(scenario.get(key) != value for key, value in rows.items()) or any(
+                case.get(key) != value for key, value in links.items()
+            ):
+                raise ValueError(f"{method}/{case['id']}: staged R diagnostics disagree with their receipt")
+            verified_scenario.update(rows)
+            verified_case.update(links)
         scenario.update(verified_scenario)
         case.update(verified_case)
 
@@ -1597,6 +1616,8 @@ def main():
     parser.add_argument("--retention-recorded", action="append", type=Path, default=[])
     parser.add_argument("--classification-recorded", action="append", type=Path, default=[])
     parser.add_argument("--diagnostic-recorded", action="append", type=Path, default=[])
+    parser.add_argument("--diagnostic-hosts", action="append", type=Path, default=[],
+                        help="Attach matched R SDK diagnostics to their archived Python peers")
     parser.add_argument("--stack-recorded", action="append", type=Path, default=[])
     parser.add_argument("--predictions", action="append", type=Path, default=[])
     parser.add_argument("--preview", type=Path, required=True)
@@ -1656,14 +1677,26 @@ def main():
                 directory.mkdir(exist_ok=True)
                 receipt_path = directory / path.name
                 cases = json.loads(receipt_path.read_bytes())["cases"] if receipt_path.is_file() else []
+                existing = {item["id"]: item for item in entry["cases"]}
                 for case, job in zip(receipt["cases"], jobs, strict=True):
                     scenario, item = job.result()
                     identifier = item["id"]
-                    shutil.copytree(path.parent / identifier, directory / identifier)
+                    source_dir, target_dir = path.parent / identifier, directory / identifier
+                    if output_kind == "diagnostics" and identifier in existing:
+                        if "diagnosticHostReceipt" in existing[identifier]:
+                            raise ValueError(f"{method}/{identifier}: cannot replace a paired diagnostic baseline")
+                        require_same_diagnostic_experiment(target_dir, source_dir, args.core_sdk, args.node)
+                        for records in (entry["scenarios"], entry["cases"], cases):
+                            records[:] = [row for row in records if row["id"] != identifier]
+                        shutil.copytree(source_dir, target_dir, dirs_exist_ok=True)
+                    else:
+                        shutil.copytree(source_dir, target_dir)
                     entry["scenarios"].append(scenario)
                     entry["cases"].append(item)
                     cases.append(case)
                 write_json(receipt_path, {"method_id": method, "cases": cases})
+        for source in args.diagnostic_hosts:
+            stage_diagnostic_hosts(source, stage, catalog, args.core_sdk, args.node)
         verify_sdk_numerical_limits(stage, catalog, args.core_sdk, args.node)
         verify_wasm_replay_runtime(stage, catalog, args.core_sdk, args.node, executor)
         for source in args.timing_receipt:
