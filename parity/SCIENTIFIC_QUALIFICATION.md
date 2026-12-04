@@ -1173,7 +1173,7 @@ python -m benchmarks.cross_binding.replay_transform_builds \
 ```
 
 To attach those runs to their original cases, pass
-`--spectral-build-replays "$evidence/spectral-build-replays"` to
+`--spectral-host-replays "$evidence/spectral-build-replays"` to
 `stage_spectral_sdk_preview`. Staging reopens and recomputes the archived
 comparisons before showing the variant rows.
 

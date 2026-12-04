@@ -987,27 +987,29 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         for method, entry in catalog.items():
             indexed = {scenario["id"]: scenario for scenario in entry["scenarios"]}
             receipts = {}
-            if any((needs_receipt(case) or "spectralBuildReceipt" in case) and "matchedReceipt" not in case
+            if any((needs_receipt(case) or "spectralHostReceipt" in case) and "matchedReceipt" not in case
                    for case in entry["cases"]):
                 receipt = json.loads((stage / method / "comparison-index.json").read_bytes())
                 receipts = {case["id"]: case for case in receipt["cases"]}
             for case in entry["cases"]:
-                if ("matchedReceipt" in case or "spectralBuildReceipt" in case
+                if ("matchedReceipt" in case or "spectralHostReceipt" in case
                         or case.get("kind") in {None, "prediction"} or needs_receipt(case)):
                     yield method, case, indexed[case["id"]], receipts.get(case["id"])
 
     def verify(claim):
         method, case, scenario, receipt = claim
-        if relative := case.get("spectralBuildReceipt"):
-            expected = (Path(case["native"]).parent / "spectral-builds.json").as_posix()
+        if relative := case.get("spectralHostReceipt"):
+            expected = (Path(case["native"]).parent / "spectral-hosts.json").as_posix()
             if relative != expected:
-                raise ValueError(f"{method}/{case['id']}: invalid spectral build receipt path")
+                raise ValueError(f"{method}/{case['id']}: invalid spectral host receipt path")
             hosts = json.loads((stage / relative).read_bytes())
-            rows, links = spectral_build_rows(stage, method, case, hosts, sdk, node)
-            indexed = [(row, link) for row, link in zip(scenario["variants"], case["variantArchives"], strict=True)
-                       if row.get("implementationType") == "build"]
-            if indexed != list(zip(rows, links, strict=True)):
-                raise ValueError(f"{method}/{case['id']}: CPU build rows differ from their archives")
+            rows, links = spectral_host_rows(stage, method, case, hosts, sdk, node)
+            if scenario["variants"] != rows or case["variantArchives"] != links:
+                raise ValueError(f"{method}/{case['id']}: spectral host rows differ from their archives")
+            (wasm,) = [link["path"] for row, link in zip(rows, links, strict=True)
+                       if row.get("bindingRoute") == "js_wasm"] or [None]
+            if wasm != case.get("wasmReplay"):
+                raise ValueError(f"{method}/{case['id']}: mismatched WASM replay archive")
         if "matchedReceipt" in case:
             verify_staged_matched(stage, method, case, scenario, sdk, node)
             return
@@ -1328,14 +1330,14 @@ def _build_row(record, comparison, language):
     return row
 
 
-def spectral_build_rows(stage, method, item, hosts, sdk, node):
-    """Verify attached CPU replay archives against the original portable SDK archive."""
+def spectral_host_rows(stage, method, item, hosts, sdk, node):
+    """Verify CPU and WASM replay archives against the exact portable SDK archive."""
     native = read_archive(stage / item["native"], sdk, node)
     baseline = native["run"]["runtime"]
     route = native["run"].get("id", Path(item["native"]).stem)
     primary = {"dataset_sha256": native["datasetSha256"], "records": {route: native},
                "outputs": {route: native["result"]}}
-    rows, links, builds = [], [], set()
+    rows, links, identities = [], [], set()
     for folder, case in hosts:
         directory = Path(folder)
         if directory.is_absolute() or ".." in directory.parts:
@@ -1345,22 +1347,39 @@ def spectral_build_rows(stage, method, item, hosts, sdk, node):
             run = verified["runs"][comparison["host_run"]]
             archived = verified["records"][run["id"]]
             runtime = archived["run"]["runtime"]
-            build = runtime.get("build_profile")
-            if (comparison["comparison_kind"] != "sdk_build_replay_vs_portable" or run["role"] != "variant"
-                    or build in builds or build not in BUILDS or build == PORTABLE or archived["recipe"] != native["recipe"]
-                    or runtime.get("library_revision") != baseline.get("library_revision")
-                    or any(runtime.get(key) != baseline.get(key) for key in ("python", "numpy", "sdk_git_commit", "sdk_version"))):
-                raise ValueError(f"{method}/{item['id']}: incompatible or duplicate spectral CPU build replay")
-            require_build(runtime, build)
-            builds.add(build)
-            row = _build_row(archived, comparison, "Python")
+            if comparison["comparison_kind"] == "sdk_build_replay_vs_portable":
+                build = runtime.get("build_profile")
+                if (run["role"] != "variant" or build not in BUILDS or build == PORTABLE
+                        or archived["recipe"] != native["recipe"]
+                        or runtime.get("library_revision") != baseline.get("library_revision")
+                        or any(runtime.get(key) != baseline.get(key) for key in ("python", "numpy", "sdk_git_commit", "sdk_version"))):
+                    raise ValueError(f"{method}/{item['id']}: incompatible spectral CPU build replay")
+                require_build(runtime, build)
+                identity, row = build, _build_row(archived, comparison, "Python")
+            else:
+                recipe = archived["recipe"]
+                if (comparison["comparison_kind"] != "pipeline_binding_vs_portable" or run["role"] != "binding"
+                        or recipe["language"] != "JavaScript" or runtime.get("engine") != "core-wasm-sdk"
+                        or runtime.get("methods_revision") != baseline.get("library_revision")
+                        or recipe["pipeline"][0]["class"] != f"n4m:{method}"
+                        or comparison["left"] != route or not comparison.get("right_rounded_to_binary32")):
+                    raise ValueError(f"{method}/{item['id']}: incompatible spectral WASM replay")
+                identity, details = _binding_route(run, archived)
+                raw = edge({route: native["result"], run["id"]: archived["result"]}, route, run["id"],
+                           comparison["comparison_kind"], {"atol": 0.0, "rtol": 0.0})
+                row = {**details, "language": "JavaScript", "implementationType": "binding", "bindingRoute": identity,
+                       "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
+                row["note"] += f" · Rounded to the archived SDK storage precision (unrounded max |Δ| {raw['max_abs_error']:.3g})."
+            if identity in identities:
+                raise ValueError(f"{method}/{item['id']}: duplicate spectral replay {identity}")
+            identities.add(identity)
             rows.append(row)
             links.append({"label": f"{row['name']} archive", "path": (directory / run["archive"]).as_posix()})
     return rows, links
 
 
-def stage_spectral_builds(stage, catalog, roots, sdk, node):
-    """Attach independently sealed builds to their exact indexed archive."""
+def stage_spectral_hosts(stage, catalog, roots, sdk, node):
+    """Attach independently sealed CPU or WASM replays to their indexed archive."""
     _, hosts, _ = matched_sources([], [], roots)
     remaining = set(hosts)
     count = 0
@@ -1375,8 +1394,8 @@ def stage_spectral_builds(stage, catalog, roots, sdk, node):
             if not attached:
                 continue
             scenario = scenarios[item["id"]]
-            if any(row.get("implementationType") == "build" for row in scenario["variants"]):
-                raise ValueError(f"{method}/{item['id']}: spectral build rows already exist")
+            if item.get("variantArchives"):
+                raise ValueError(f"{method}/{item['id']}: stage all spectral host replays together from the portable preview")
             folder = native.parent.relative_to(stage)
             receipts = []
             for source, host in attached:
@@ -1392,16 +1411,18 @@ def stage_spectral_builds(stage, catalog, roots, sdk, node):
                     shutil.copyfile(source / relative, target)
                     run["archive"] = relative.as_posix()
                 receipts.append([folder.as_posix(), host])
-            rows, links = spectral_build_rows(stage, method, item, receipts, sdk, node)
-            relative = (folder / "spectral-builds.json").as_posix()
+            rows, links = spectral_host_rows(stage, method, item, receipts, sdk, node)
+            relative = (folder / "spectral-hosts.json").as_posix()
             write_json(stage / relative, receipts)
-            scenario["variants"].extend(rows)
-            item.setdefault("variantArchives", []).extend(links)
-            item["spectralBuildReceipt"] = relative
+            scenario["variants"] = rows
+            item.update(variantArchives=links, spectralHostReceipt=relative)
+            wasm = [link["path"] for row, link in zip(rows, links, strict=True) if row.get("bindingRoute") == "js_wasm"]
+            if wasm:
+                (item["wasmReplay"],) = wasm
             remaining.discard(archive_id)
             count += len(rows)
     if remaining:
-        raise ValueError(f"{len(remaining)} spectral build receipts do not identify an indexed portable case")
+        raise ValueError(f"{len(remaining)} spectral host receipts do not identify an indexed portable case")
     return count
 
 
@@ -1858,8 +1879,8 @@ def main():
                         help="Matched-route root measured one worker at a time; supersedes the same recorded cases")
     parser.add_argument("--matched-hosts", action="append", type=Path, default=[],
                         help="Sealed host receipts and WASM replays of the matched SDK archives")
-    parser.add_argument("--spectral-build-replays", action="append", type=Path, default=[],
-                        help="Attach CPU builds sealed by replay_transform_builds")
+    parser.add_argument("--spectral-host-replays", action="append", type=Path, default=[],
+                        help="Attach sealed CPU or WASM replays of archived Python preprocessing recipes")
     parser.add_argument("--refresh-hosts", action="store_true", help="Attach matched hosts to cases already in --preview")
     parser.add_argument("--matched-folds", action="append", type=Path, default=[],
                         help="Matched splitter cohort root (fold membership across SDK hosts)")
@@ -1901,9 +1922,9 @@ def main():
         report = stage_matched(stage, catalog, verified, args.core_sdk, args.node)
         if refreshed is not None:
             report["refreshed_cases"] = refreshed
-        if args.spectral_build_replays:
-            report["spectral_build_replays"] = stage_spectral_builds(stage, catalog, args.spectral_build_replays,
-                                                                      args.core_sdk, args.node)
+        if args.spectral_host_replays:
+            report["spectral_host_replays"] = stage_spectral_hosts(stage, catalog, args.spectral_host_replays,
+                                                                  args.core_sdk, args.node)
         verify_preview_results(stage, catalog, args.core_sdk, args.node, executor)
         for source in args.predictions:
             stage_predictions(source, stage, catalog, args.core_sdk, args.node)
