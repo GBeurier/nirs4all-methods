@@ -1,0 +1,17 @@
+[package]
+name = "qualify-matched-diagnostics-rust"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "qualify-matched-diagnostics-rust"
+path = "main.rs"
+
+[features]
+linked = ["n4m/linked"]
+dynamic = ["n4m/dynamic"]
+
+[dependencies]
+n4m = { path = @METHODS_RUST@, default-features = false }
+serde_json = "1"
