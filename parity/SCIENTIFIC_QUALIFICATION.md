@@ -73,6 +73,29 @@ Replay each archived recipe with the same driver, `--core-sdk` and
 versions before refitting. The archives capture calibrated prediction
 evidence for the declared SDK pipeline and dataset split.
 
+The Python `--additional-models` profile exercises tensor PLS, ECR,
+Gaussian and Poisson PLS-GLM, group and fused sparse PLS, weighted and robust
+PLS, DI-PLS and Missing-aware NIPALS. The recipe records the fit influence and
+unpaired target-domain calibration rows where applicable. Missing spectral
+values remain missing in the SDK input. For original AOM, POP and multibranch
+methods, the SDK comparison uses an analytical witness or the same operation
+outside the SDK. It reports the tested execution path.
+
+```sh
+python -m benchmarks.cross_binding.run_prediction_qualification \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --additional-models \
+  --out /tmp/qualification-additional-models
+python -m benchmarks.cross_binding.run_aom_sdk_qualification \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --multibranch \
+  --out /tmp/qualification-multibranch
+```
+
+The [family driver index](../benchmarks/cross_binding/README.md) lists
+reference dependencies, commands and replay scopes. The typed diagnostics
+profile compares numerical fields, array dimensions and declared output IDs
+through a Python SDK qualification controller. A host-specific comparison
+reports the exact controller and engine that ran it.
+
 The R driver qualifies SIMPLS and PCR through the R SDK's local-controller path. Its
 recipe declares `language: R` and `preprocessing: legacy`. It chains an input
 node and `nirs4all_snv` into a Methods learner or an independent R learner.
@@ -436,6 +459,21 @@ warms up once and retains seven fit-and-predict elapsed samples by default.
 The speed ratio is the single-CPU median divided by the four-CPU median for
 the same case. It applies to the reported host, build and workload. Timing
 from CI cannot be substituted for this run.
+
+### Public-role CPU builds
+
+After building `dev-release`, `blas-on`, `omp-on` and `blas-omp` on the same
+revision, run the common public role fixtures through all four libraries.
+This verifies actual loaded capabilities and compares the recorded fit and
+procedure outputs for each method. Each fixture and library is bound to the
+report by SHA-256. An operation that agrees on two builds can still take the
+same execution path on both. Call a path accelerated only when its dispatch
+is witnessed or follows from the tested operation's contract.
+
+```sh
+python -m benchmarks.cross_binding.qualify_role_cpu_builds \
+  --revision "$(git rev-parse HEAD)" --out /tmp/qualification-role-cpu-builds
+```
 
 ### Spectral transform CPU build parity
 

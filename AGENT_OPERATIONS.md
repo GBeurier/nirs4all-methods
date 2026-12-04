@@ -41,6 +41,12 @@ Use this guide to take a contribution from a fresh clone to a pull request.
   from the scientific entry so the reference index can resolve its provenance.
   See the [parity guide](parity/README.md) and
   [ABI ownership and compatibility policy](docs/abi/stability_policy.md).
+- For a runnable SDK operation, add a scenario to the appropriate qualification
+  driver. Seal both runs through Core, then replay each archive with its own
+  execution profile. Compare ordered sample identities and typed outputs.
+  Record supported SDK hosts separately from native bindings. Use
+  [SDK pipeline qualification](parity/SCIENTIFIC_QUALIFICATION.md#sdk-pipeline-qualification)
+  for the executable commands and public evidence scope.
 
 From the repository root, use Python 3.11 or newer and the native toolchain
 in the [build guide](docs/dev/build.md). For the Linux native and Python profile:
