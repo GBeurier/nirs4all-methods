@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "profile": "archived-python-sdk-transforms-dag-octave-typed-v1",
+  "source": {
+    "preview": "evidence/preview",
+    "index_sha256": "<sha256 of preview/index.json>",
+    "methods_revision": "<Methods build revision>"
+  },
+  "environment": {
+    "octave": "/usr/bin/octave",
+    "octave_home": "/usr",
+    "methods_octave": "evidence/runtime/octave",
+    "native_library": "evidence/runtime/libn4m.so",
+    "core_sdk": "node_modules/nirs4all/src/index.js",
+    "node": "/usr/bin/node",
+    "dag_python": "evidence/runtime/dag-python",
+    "dag_wheel": "evidence/runtime/dag_ml.whl",
+    "dag_source": "../dag-ml"
+  },
+  "pins": {
+    "native_library_sha256": "<native_library_sha256>",
+    "native_library_revision": "<native_library_revision>",
+    "methods_octave_mex_sha256": "<methods_octave_mex_sha256>",
+    "dag_wheel_sha256": "<dag_wheel_sha256>",
+    "dag_extension_sha256": "<dag_extension_sha256>",
+    "dag_source_base_revision": "<dag_source_base_revision>",
+    "dag_octave_adapter_sha256": "<dag_octave_adapter_sha256>",
+    "dag_octave_driver_sha256": "<dag_octave_driver_sha256>"
+  },
+  "typed_port": {
+    "name": "x_transformed",
+    "representation": "tabular_numeric"
+  },
+  "cases": [
+    {
+      "method": "preprocessing.scatter.snv",
+      "case": "pls-normal-tall-v1-center-1-scale-1-ddof-0"
+    },
+    {
+      "method": "preprocessing.scatter.snv",
+      "case": "pcr-heavy-square-v1-center-0-scale-1-ddof-1"
+    },
+    {
+      "method": "preprocessing.scatter.robust_snv",
+      "case": "pls-normal-tall-v1-center-1-scale-1"
+    },
+    {
+      "method": "preprocessing.scatter.msc",
+      "case": "pls-reflectance-wide-v1-fitted-reference"
+    },
+    {
+      "method": "preprocessing.scatter.emsc",
+      "case": "pls-normal-tall-v1"
+    },
+    {
+      "method": "preprocessing.scatter.vsn",
+      "case": "pls-normal-tall-v1"
+    },
+    {
+      "method": "preprocessing.scaling.standard_scale",
+      "case": "pls-normal-tall-v1"
+    },
+    {
+      "method": "preprocessing.scaling.normalize",
+      "case": "pls-reflectance-wide-v1"
+    },
+    {
+      "method": "preprocessing.derivatives.savitzky_golay",
+      "case": "pls-normal-tall-v1-mirror"
+    },
+    {
+      "method": "preprocessing.smoothing.gaussian",
+      "case": "pls-normal-tall-v1-reflect"
+    },
+    {
+      "method": "preprocessing.baselines.asls",
+      "case": "pls-normal-tall-v1"
+    },
+    {
+      "method": "preprocessing.baselines.snip",
+      "case": "pls-normal-tall-v1-window-3"
+    },
+    {
+      "method": "preprocessing.baselines.detrend",
+      "case": "pls-normal-tall-v1-linear"
+    },
+    {
+      "method": "preprocessing.baselines.beads",
+      "case": "authors-toolbox-gaussian"
+    },
+    {
+      "method": "preprocessing.signal_conversion.kubelka_munk",
+      "case": "pls-normal-tall-v1-fraction"
+    },
+    {
+      "method": "preprocessing.wavelets.wavelet_denoise",
+      "case": "pls-normal-tall-v1-db4-symmetric-level-2"
+    },
+    {
+      "method": "preprocessing.orthogonalization.osc",
+      "case": "pls-normal-tall-v1-1-orthogonal-components"
+    },
+    {
+      "method": "preprocessing.transfer.slope_bias",
+      "case": "pls-normal-tall-v1"
+    },
+    {
+      "method": "aom_pop.aom_preprocessing",
+      "case": "pls-normal-tall-v1-hard"
+    },
+    {
+      "method": "preprocessing.transfer.direct_standardization",
+      "case": "coupled-affine-width4",
+      "expect": "refused"
+    },
+    {
+      "method": "preprocessing.resampling.kbins_discretizer",
+      "case": "pls-normal-tall-v1-uniform",
+      "expect": "owner_not_column_aligned"
+    },
+    {
+      "method": "preprocessing.alignment.icoshift_align",
+      "case": "pcr-heavy-square-v1",
+      "expect": "owner_not_column_aligned"
+    },
+    {
+      "method": "preprocessing.resampling.axis_unit_conversion",
+      "case": "nm-to-cm-1-density-false",
+      "expect": "unsupported_fit_input_profile"
+    },
+    {
+      "method": "preprocessing.resampling.resampler",
+      "case": "linear-nonuniform-contracting",
+      "expect": "unsupported_fit_input_profile"
+    },
+    {
+      "method": "augmentation.scattering.particle_size",
+      "case": "pls-normal-tall-v1-augmentation-positive-absorbance-seed107",
+      "expect": "generated_calibration_output"
+    },
+    {
+      "method": "preprocessing.orthogonalization.epo",
+      "case": "external-d-centered-false",
+      "expect": "no_owner_role_recipe"
+    }
+  ]
+}

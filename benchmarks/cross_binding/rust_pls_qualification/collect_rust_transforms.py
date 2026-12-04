@@ -59,19 +59,24 @@ from benchmarks.cross_binding.run_matched_transform_routes import (
     EXACT,
     PORTABLE,
     REFERENCE_TOLERANCE,
-    WASM_TERMINAL,
-    digest,
     edge,
 )
 from benchmarks.cross_binding.rust_pls_qualification.collect_rust import (
     verify_runtime_attestation,
+)
+from benchmarks.cross_binding.spectral_replay_evidence import (
+    RUST_TRANSFORM_API as TRANSFORM_API,
+)
+from benchmarks.cross_binding.spectral_replay_evidence import (
+    WASM_TERMINAL,
+    archived_inputs,
+    digest,
 )
 
 SOURCE = f"python-binding-{PORTABLE}"
 DIRECT = f"cpp-{PORTABLE}"
 LIVE = "python-reference-direct"
 SCOPE = "calibration fit and ordered held-out spectra"
-TRANSFORM_API = "nirs4all::N4mRolePipeline::fit_recipe/pipeline().transform"
 ARCHIVED_PROFILE = "archived-python-sdk-transforms-core-rust-v1"
 AOM_METHOD = "aom_pop.aom_preprocessing"
 # Variables that would choose another Methods image than the argument.
@@ -245,28 +250,6 @@ def axis_basis(method: str, params: dict, entry: dict, paired: bool) -> str:
     if "column_aligned" in entry["capabilities"]:
         return "manifest_column_aligned"
     raise ValueError(f"{method}: the planned recipe has no same-axis basis")
-
-
-def archived_inputs(data: dict, paired: bool) -> dict[str, np.ndarray]:
-    """The binary64 inputs of the archived run, as the Core WASM archived route fits them."""
-    fit = np.asarray(data["fit"]["x"], dtype="<f8")
-    targets = data["fit"].get("y", range(len(fit)))
-    # The Python SDK holds the archived targets in binary32; without targets it
-    # fits its row-ordinal bookkeeping target.
-    inputs = {
-        "x_train": fit,
-        "y_train": np.asarray(
-            [value if isinstance(value, list) else [value] for value in targets], dtype="<f4"
-        ).astype("<f8"),
-        "x_eval": np.asarray(data["evaluate"]["x"], dtype="<f8"),
-    }
-    if paired:
-        domain = data["target_domain"]
-        rows = dict(zip(domain["source_sample_ids"], domain["x"], strict=True))
-        inputs["x_target"] = np.asarray(
-            [rows[identifier] for identifier in data["fit"]["sample_ids"]], dtype="<f8"
-        )
-    return inputs
 
 
 def archived_rust_case(source: dict, raw: dict, detail: dict, manifest: dict, case_id: str,

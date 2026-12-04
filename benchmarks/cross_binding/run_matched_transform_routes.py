@@ -42,6 +42,7 @@ from benchmarks.cross_binding.spectral_estimator_probe import (
     TIMING_SCOPE,
     probe_transform,
 )
+from benchmarks.cross_binding.spectral_replay_evidence import WASM_TERMINAL, digest
 
 DRIVER = Path(__file__).with_name("run_pipeline_qualification.mjs")
 REPLAY = Path(__file__).with_name("replay_pipeline_archive.mjs")
@@ -51,10 +52,6 @@ UNIT = "cm-1"
 INPUT_PROFILE = "matched-float32-storage-v1"
 # The Core WASM transform profile needs a terminal learner; it is fitted on the
 # transformed calibration rows but never contributes to the compared spectra.
-WASM_TERMINAL = {
-    "class": "n4m:models.regularized.ridge",
-    "params": {"alpha": 0.125, "center_x": True, "center_y": True, "scale_x": False},
-}
 # Binary64 tolerances: live references and builds use the documented spectral
 # tolerances. SDK spectra are stored in binary32, so independently computed
 # binary64 results may round to adjacent binary32 values.
@@ -81,8 +78,8 @@ OMISSIONS = [
         "route": "R SDK pipeline and Octave MEX role pipeline",
         "status": "separate_runner",
         "reason": "run_matched_transform_hosts.py measures both hosts on this "
-        "runner's portable Python SDK and Core WASM archives. The DAG-ML Octave "
-        "controller returns predictions only (probe_octave_dag_transform.py).",
+        "runner's portable Python SDK and Core WASM archives. The separate Octave DAG "
+        "cohort measures the controller's typed spectral output on archived Python SDK inputs.",
     },
     {
         "route": "Rust Core N4mRolePipeline",
@@ -262,12 +259,6 @@ def cohort() -> list[TransformProfile]:
     return profiles
 
 
-def digest(values: np.ndarray) -> str:
-    return hashlib.sha256(
-        np.ascontiguousarray(values, dtype="<f8").tobytes()
-    ).hexdigest()
-
-
 def file_sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -341,7 +332,9 @@ def worker(job: Path) -> None:
         try:
             capture = recipe["pipeline"][-1].get("operator")
             if capture == "qualification_capture_augmented_calibration":
-                from benchmarks.cross_binding.run_augmentation_qualification import sdk_augmentation
+                from benchmarks.cross_binding.run_augmentation_qualification import (
+                    sdk_augmentation,
+                )
 
                 output, route, elapsed = sdk_augmentation(scenario, inputs, recipe)
             elif capture == "qualification_capture_mixed_calibration":

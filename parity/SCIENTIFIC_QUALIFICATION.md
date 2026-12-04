@@ -855,10 +855,6 @@ the Octave binding, which is not SDK execution) and a `semantic_role`. Each
 comparison names the semantic role of both operands and the hash of any
 archived operand. Archives keep the basenames of the mapped `libn4m` and MEX
 with their SHA-256, and the local summary keeps the verified paths.
-`probe_octave_dag_transform`
-records why the DAG-ML Octave Methods controller cannot provide this route:
-it builds regressor-terminated role pipelines and returns only predictions.
-
 ```sh
 python -m benchmarks.cross_binding.run_matched_transform_hosts \
   --evidence /tmp/qualification-matched-transforms --out /tmp/matched-transform-hosts \
@@ -866,6 +862,26 @@ python -m benchmarks.cross_binding.run_matched_transform_hosts \
   --core-sdk "$NIRS4ALL_SDK_MODULE" --node node \
   --rscript Rscript --r-sdk-source "$NIRS4ALL_R_SOURCE" --r-sdk-revision "$NIRS4ALL_R_REVISION" \
   --octave octave --methods-octave bindings/matlab
+```
+
+### Archived spectra through the Octave DAG controller
+
+Start with [`octave_dag_transform_cohort.example.json`](../benchmarks/cross_binding/octave_dag_transform_cohort.example.json).
+Set the paths, the Methods build revision, and the SHA-256 values for the
+staged index, native library, Octave MEX, DAG-ML wheel and owner adapter. The
+Python environment must load the DAG-ML package extracted from the pinned
+wheel. The example names cases from the shared synthetic spectral cohorts.
+
+The runner fits a Methods role pipeline in Octave and requests its typed
+spectral output through DAG-ML. A fresh worker replays the fitted state on
+the held-out rows in reverse physical order. The comparison restores the
+archived sample order and requires exact equality at the archive's binary32
+storage precision. The Core archive contains the recipe, inputs and outputs.
+The run report lists the measured cases, refusals and unsupported profiles.
+
+```sh
+python -m benchmarks.cross_binding.run_octave_dag_transform_cohort \
+  --manifest "$N4M_OCTAVE_COHORT_MANIFEST" --out evidence/octave-spectra
 ```
 
 ### Archived Python SDK transforms through Core WASM

@@ -26,6 +26,9 @@ from benchmarks.cross_binding.run_r_prediction_qualification import (
     r_environment,
     run_r,
 )
+from benchmarks.cross_binding.spectral_replay_evidence import (
+    OCTAVE_DAG_ENTRYPOINTS as ENTRYPOINTS,
+)
 
 SIMPLS = "models.pls.pls_regression"
 DAG_REVISION = "220fb3e4fd57b729dd7a565ecd000b2ae78f461b"
@@ -33,12 +36,6 @@ OWNER_DRIVER = "scripts/qualify_multimodal_methods_hpo_octave.py"
 OWNER_ADAPTER = "examples/adapters/octave_methods_roles_adapter.m"
 SOURCE = "spectra"
 NODE = "model:snv-latent-regression"
-ENTRYPOINTS = (
-    "dag_ml.execute_phase_in_process",
-    "dag_ml.replay_initial_full_refit_in_process",
-)
-
-
 def canonical_json(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 

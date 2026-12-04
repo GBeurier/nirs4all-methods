@@ -1298,9 +1298,12 @@ def _binding_route(run, record):
         if capture["worker_pid"] == replay["worker_pid"] or capture["mex_sha256"] != replay["mex_sha256"]:
             raise ValueError(f"{run['id']}: the Octave replay must run the same MEX in a fresh worker")
         steps = " → ".join(step["methodId"] for step in recipe["pipeline"][0]["steps"])
+        dag = f"DAG-ML {runtime['dag_version']}" if runtime.get("dag_version") else "DAG-ML"
+        if runtime.get("dag_source_dirty"):
+            dag += " with local source changes"
         return "octave", {
             "name": "Octave MEX via DAG-ML", "symbol": steps, "version": capture["methods_version"],
-            "note": (f"Octave {capture['octave']} · MEX sha256 {capture['mex_sha256'][:12]} · "
+            "note": (f"Octave {capture['octave']} · {dag} · MEX sha256 {capture['mex_sha256'][:12]} · "
                      f"{' then '.join(runtime['entrypoints'])} in separate workers"),
         }
     if language == "Rust":
@@ -1365,10 +1368,9 @@ def _build_row(record, comparison, language):
 
 def _archived_rust_spectra(method, item, native, archived, run, comparison):
     """Check the Rust route and its ordered calibration inputs after sealing."""
-    from benchmarks.cross_binding.rust_pls_qualification.collect_rust_transforms import (
-        TRANSFORM_API, archived_inputs,
+    from benchmarks.cross_binding.spectral_replay_evidence import (
+        RUST_TRANSFORM_API, WASM_TERMINAL, archived_inputs, digest,
     )
-    from benchmarks.cross_binding.run_matched_transform_routes import WASM_TERMINAL, digest
 
     baseline, runtime = native["run"]["runtime"], archived["run"]["runtime"]
     recipe = archived["recipe"]
@@ -1394,7 +1396,7 @@ def _archived_rust_spectra(method, item, native, archived, run, comparison):
         or run["role"] != "binding" or run["id"] != f"rust-core-{linkage}-dev-release"
         or linkage not in {"linked", "dynamic"}
         or runtime.get("core_feature") != f"methods-{linkage}"
-        or runtime.get("execution_api") != TRANSFORM_API
+        or runtime.get("execution_api") != RUST_TRANSFORM_API
         or runtime.get("library_revision") != baseline.get("library_revision")
         or runtime.get("build_profile") != "dev-release"
         or runtime.get("native_library_sha256") != baseline.get("native_library_sha256")
@@ -1453,10 +1455,16 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node):
                 identity, details = _binding_route(run, archived)
                 row = {**details, "language": "R", "implementationType": "binding", "bindingRoute": identity,
                        "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
-            elif archived["recipe"]["language"] == "Rust":
-                _archived_rust_spectra(method, item, native, archived, run, comparison)
+            elif archived["recipe"]["language"] in {"Rust", "Octave"}:
+                language = archived["recipe"]["language"]
+                if language == "Rust":
+                    _archived_rust_spectra(method, item, native, archived, run, comparison)
+                else:
+                    from benchmarks.cross_binding.spectral_replay_evidence import verify_octave_typed_transform
+
+                    verify_octave_typed_transform(method, native, archived, run, comparison)
                 identity, details = _binding_route(run, archived)
-                row = {**details, "language": "Rust", "implementationType": "binding", "bindingRoute": identity,
+                row = {**details, "language": language, "implementationType": "binding", "bindingRoute": identity,
                        "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
             else:
                 recipe = archived["recipe"]
