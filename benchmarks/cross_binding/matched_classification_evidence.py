@@ -79,7 +79,7 @@ def _controls(label: str, case_id: str, scenario: str, controls) -> tuple:
         elif run["id"] == "python-binding" and control["id"] == scenario:
             _require(source is None, f"{label}: more than one sealed SDK source")
             source = (folder, control)
-        elif run["id"].startswith("rust-core-dynamic-") and control["id"] == f"{case_id}-rust-core":
+        elif run["id"].startswith(("rust-core-dynamic-", "rust-core-linked-")) and control["id"] == f"{case_id}-rust-core":
             rust.append((folder, control))
         else:
             raise ValueError(f"{label}: unknown control receipt {control['id']}/{run['id']}")
@@ -194,11 +194,13 @@ def verify_classification_case(directory, method: str, case: dict, sdk, node, co
         ((run_id, record),) = host_records.items()
         runtime = record["run"]["runtime"]
         build = runtime["build_profile"]
+        linkage = runtime["methods_binding_linkage"]
         operand_id = builds[build]
         operand_sha = _sha(directory / runs[operand_id]["archive"])
         (row,) = host["comparisons"]
         route(record, run_id)
-        _require(run_id == f"rust-core-dynamic-{build}" and host_runs[run_id]["role"] == runs[operand_id]["role"]
+        _require(linkage in {"dynamic", "linked"} and run_id == f"rust-core-{linkage}-{build}"
+                 and host_runs[run_id]["role"] == runs[operand_id]["role"]
                  and runtime["native_library_sha256"] == records[operand_id]["run"]["runtime"]["native_library_sha256"]
                  and runtime["input_archive_sha256"] == operand_sha == row["right_archive_sha256"]
                  and runtime["fitted_state_replay_exact"] is True and row["dataset_sha256"] == dataset
@@ -211,11 +213,13 @@ def verify_classification_case(directory, method: str, case: dict, sdk, node, co
         _require(row["fields"] == fields_check and row["status"] == status
                  and row["tolerance"] == BINDING_TOLERANCE,
                  f"{label}/{run_id}: recorded Rust comparison differs from the archives")
-        hosts.append({"run": run_id, "build": build, "operand": operand_id, "fields": fields_check,
+        hosts.append({"run": run_id, "build": build, "linkage": linkage, "operand": operand_id, "fields": fields_check,
                       "status": status, "runs": host_runs, "record": record})
-    _require(sorted(host["build"] for host in hosts) == sorted(builds),
-             f"{label}: one Rust host result per build is required")
-    hosts.sort(key=lambda host: list(builds).index(host["build"]))
+    dynamic = [host["build"] for host in hosts if host["linkage"] == "dynamic"]
+    linked = [host["build"] for host in hosts if host["linkage"] == "linked"]
+    _require(sorted(dynamic) == sorted(builds) and linked in ([], [PORTABLE]),
+             f"{label}: expected one dynamic result per build and at most one portable linked result")
+    hosts.sort(key=lambda host: (host["linkage"], list(builds).index(host["build"])))
     wasm_sha = _sha(directory / runs[wasm_id]["archive"])
     _require(len(replays) == 1, f"{label}: one Core WASM replay is required")
     (replay,) = replays
@@ -325,22 +329,24 @@ def project_classification_case(verified: dict, method: str, identifier: str, ha
                   "status": "measured", "nativeCheck": wasm_row["status"], "nativeDelta": _delta(wasm_row, ""),
                   "note": (f"{identity['note']} · {_field_summary(wasm_row['fields'])} · A fresh Core WASM refit "
                            "of the saved recipe reproduced every field exactly")})
-    rust = {host["build"]: host for host in verified["rust"]}
-    portable_host = rust[PORTABLE]
-    route, identity = _binding_route(portable_host["runs"][portable_host["run"]], portable_host["record"])
-    others = [host for build, host in rust.items() if build != PORTABLE]
-    matched = sum(host["status"] == "pass" for host in others)
-    worst = max((field.get("maximum_absolute_difference", 0.0) for host in others for field in host["fields"]),
-                default=0.0)
-    rust_check = {"fields": portable_host["fields"], "tolerance": BINDING_TOLERANCE,
-                  "max_absolute_difference": max((field.get("maximum_absolute_difference", 0.0)
-                                                  for field in portable_host["fields"]), default=0.0)}
-    add(portable_host["run"], {
-        **identity, "language": "Rust", "implementationType": "binding", "bindingRoute": route,
-        "status": "measured", "nativeCheck": portable_host["status"], "nativeDelta": _delta(rust_check, ""),
-        "note": (f"{identity['note']} · {_field_summary(portable_host['fields'])} · The same host matched "
-                 f"{matched}/{len(others)} other-build Python SDK pipelines (max |Δ| {worst:g})"),
-    })
+    for portable_host in (host for host in verified["rust"] if host["build"] == PORTABLE):
+        run_id = portable_host["run"]
+        route, identity = _binding_route(portable_host["runs"][run_id], portable_host["record"])
+        fields = portable_host["fields"]
+        rust_check = {"fields": fields, "tolerance": BINDING_TOLERANCE,
+                      "max_absolute_difference": max((field.get("maximum_absolute_difference", 0.0)
+                                                      for field in fields), default=0.0)}
+        others = [host for host in verified["rust"]
+                  if host["build"] != PORTABLE and host["linkage"] == portable_host["linkage"]]
+        note = f"{identity['note']} · {_field_summary(fields)}"
+        if others:
+            matched = sum(host["status"] == "pass" for host in others)
+            worst = max((field.get("maximum_absolute_difference", 0.0)
+                         for host in others for field in host["fields"]), default=0.0)
+            note += f" · The same host matched {matched}/{len(others)} other-build Python SDK pipelines (max |Δ| {worst:g})"
+        add(run_id, {**identity, "language": "Rust", "implementationType": "binding", "bindingRoute": route,
+                     "status": "measured", "nativeCheck": portable_host["status"], "nativeDelta": _delta(rust_check, ""),
+                     "note": note})
     fit, evaluate = portable["dataset"]["fit"], portable["dataset"]["evaluate"]
     label = (f"{case['id']} · {len(fit['sample_ids'])} fit + {len(evaluate['sample_ids'])} held-out × "
              f"{len(fit['x'][0])} · {len(portable['dataset']['classes'])} classes")

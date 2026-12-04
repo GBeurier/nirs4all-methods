@@ -923,6 +923,7 @@ byte-identical for identical inputs.
 | `cpu_transforms` | `replay_transform_builds` | `compute:blas-on`, `omp-on`, `blas-omp` | archived Python preprocessing |
 | `r_predictions` | `run_r_matched_predictions` | `binding:r` | archived portable regressions |
 | `octave_predictions` | `run_octave_matched_predictions` | `binding:octave` | archived portable regressions |
+| `rust_linked_predictions` | `rust_pls_qualification.replay_preview` | `binding:rust_linked` | matched portable predictions and classifications |
 | `r_libraries` | `run_r_matched_libraries measure` | `third_party:r:pls` | eligible matched recipes and reference peers |
 
 ```sh
@@ -969,6 +970,13 @@ Creating it needs free space for a copy of the preview and otherwise
 reports itself pending. With `--composition` and `--native-evidence` it audits
 the staged preview with `scripts/sdk_release_matrix.py` and records the
 remaining gaps.
+
+The linked Rust family takes `--rust-executable` and `--native-library`. The
+executable must use Core's exclusive linked runtime and the portable Methods
+library from the Python SDK archive. The collector checks the linked image's
+path and digest, the effective fit and held-out arrays, the output identities
+and the fitted-state replay. It records prediction deltas and compares
+classifier labels, probabilities and decision scores by field.
 
 ## Reproduce the verifications
 

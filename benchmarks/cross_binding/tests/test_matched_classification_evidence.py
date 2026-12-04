@@ -123,6 +123,7 @@ def cohort(tmp_path, monkeypatch):
                                                     "params": STEP["params"]}]}
         runtime = {"build_profile": build, "library_revision": REVISION, "native_library_sha256": LIBRARIES[build],
                    "input_archive_sha256": operand_sha, "fitted_state_replay_exact": True,
+                   "methods_binding_linkage": "dynamic",
                    "effective_input_raw_f64le_sha256": EFFECTIVE, "execution_api": "N4mRolePipeline",
                    "native_version": "1.6.0", "core_version": "0.5.0", "core_revision": "c" * 40,
                    "methods_crate_version": "0.4.2", "rust_executable_sha256": "e" * 64}

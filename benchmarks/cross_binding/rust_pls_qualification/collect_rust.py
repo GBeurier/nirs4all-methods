@@ -30,18 +30,8 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, required=True)
-    parser.add_argument("--rust-output", type=Path, required=True)
-    parser.add_argument("--rust-executable", type=Path, required=True)
-    parser.add_argument("--native-library", type=Path, required=True)
-    parser.add_argument("--core-sdk", type=Path, required=True)
-    parser.add_argument("--node", required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
-    source = read_archive(args.source, args.core_sdk, args.node)
-    rust = json.loads(args.rust_output.read_bytes())
+def prepare_case(source, source_path, rust, native_library, library_sha, executable_sha):
+    """Verify one Rust host result and prepare the portable comparison for sealing."""
     identity = rust["runtime"]
     recorded = source["run"]["runtime"]
     method = source["run"]["method"]
@@ -51,7 +41,7 @@ def main():
     classification = source["recipe"].get("profile") == CLASSIFICATION_PROFILE
     entrypoint = CLASSIFICATION_API if classification else REGRESSION_API
     if identity["execution_api"] == LINKED_REGRESSION_API and not classification:
-        library = str(args.native_library.resolve(strict=True))
+        library = str(native_library.resolve(strict=True))
         if (identity.get("methods_binding") != "linked" or identity.get("linked_library") != library
                 or identity.get("libn4m_mapped_before_first_call") != [library]
                 or identity.get("libn4m_mapped_after_run") != [library]):
@@ -60,6 +50,15 @@ def main():
         identity["build_profile"] = build
         rust["id"] = f"rust-core-linked-{build}"
         entrypoint = LINKED_REGRESSION_API
+    elif identity.get("core_feature") == "methods-linked":
+        path = str(native_library.resolve(strict=True))
+        mapping = identity["loaded_libn4m"]
+        attested = identity["runtime_attestation"]
+        if (rust["id"] != f"rust-core-linked-{build}" or identity.get("methods_binding_linkage") != "linked"
+                or mapping.get("before_first_call") != [path] or mapping.get("after_run") != [path]
+                or attested.get("linkage") != "linked" or attested.get("library_path") != path
+                or attested.get("library_sha256") != library_sha):
+            raise ValueError("Core's linked route did not attest the single mapped Methods image")
     # The Rust host admits a regressor or classifier from the native manifest
     # of the library it loaded and fits the owner method of the source archive.
     if (
@@ -76,7 +75,7 @@ def main():
     expected = {
         "input_archive_sha256": source["sha256"],
         "dataset_sha256": source["datasetSha256"],
-        "native_library_sha256": sha(args.native_library.read_bytes()),
+        "native_library_sha256": library_sha,
         "library_revision": recorded["library_revision"],
         "build_profile": build,
     }
@@ -87,7 +86,7 @@ def main():
         raise ValueError("Python and Rust loaded different Methods binaries")
     # Reseal the dataset member that Core verified. Node's JSON round trip turns
     # integral binary64 targets, such as Poisson counts, into integers.
-    with zipfile.ZipFile(args.source) as archive:
+    with zipfile.ZipFile(source_path) as archive:
         dataset_bytes = archive.read("dataset.json")
     if sha(dataset_bytes) != source["datasetSha256"]:
         raise ValueError("The source dataset member differs from the Core fingerprint")
@@ -123,7 +122,7 @@ def main():
     if not identity["fitted_state_replay_exact"]:
         raise ValueError("Rust Core did not reproduce its fitted state predictions")
     identity["effective_input_sha256"] = effective
-    identity["rust_executable_sha256"] = sha(args.rust_executable.read_bytes())
+    identity["rust_executable_sha256"] = executable_sha
     identity["compare_scope"] = identity["scope"] if classification else (
         "full calibration fit and ordered held-out prediction"
     )
@@ -148,12 +147,28 @@ def main():
         "dataset_sha256": source["datasetSha256"],
         "scope": identity["compare_scope"],
     }
+    return method, {"id": scenario, "inputs": data, "runs": [rust], "comparisons": [check]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--rust-output", type=Path, required=True)
+    parser.add_argument("--rust-executable", type=Path, required=True)
+    parser.add_argument("--native-library", type=Path, required=True)
+    parser.add_argument("--core-sdk", type=Path, required=True)
+    parser.add_argument("--node", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    source = read_archive(args.source, args.core_sdk, args.node)
+    rust = json.loads(args.rust_output.read_bytes())
+    method, case = prepare_case(source, args.source, rust, args.native_library,
+                                sha(args.native_library.read_bytes()), sha(args.rust_executable.read_bytes()))
+    (check,) = case["comparisons"]
     collect(
         {
             "method_id": method,
-            "cases": [
-                {"id": scenario, "inputs": data, "runs": [rust], "comparisons": [check]}
-            ],
+            "cases": [case],
         },
         "learner",
         args.output,
@@ -161,11 +176,11 @@ def main():
         args.node,
     )
     reopened = read_archive(
-        args.output / scenario / f"{rust['id']}.n4a", args.core_sdk, args.node
+        args.output / case["id"] / f"{rust['id']}.n4a", args.core_sdk, args.node
     )
     if reopened["datasetSha256"] != source["datasetSha256"] or (
         reopened["result"]["outputs"] != rust["outputs"]
-        or reopened["run"]["runtime"] != identity
+        or reopened["run"]["runtime"] != rust["runtime"]
     ):
         raise ValueError("Sealed Rust archive differs from the verified Rust output")
     print(json.dumps(check))

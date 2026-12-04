@@ -301,10 +301,12 @@ REQUIRED_FLAGS = {  # the required options of each runner's own argument parser
                            "--native-library", "--core-sdk", "--out"},
     "r_libraries": {"--preview", "--r-sdk-source", "--r-sdk-revision", "--r-sdk-version", "--native-library",
                     "--core-sdk", "--rscript", "--node", "--method", "--out", "--case"},
+    "rust_linked_predictions": {"--preview", "--native-library", "--rust-executable", "--core-sdk", "--out",
+                                "--revision"},
 }
 MODULES = {"wasm_transforms": "run_archived_wasm_transforms", "cpu_transforms": "replay_transform_builds",
            "r_predictions": "run_r_matched_predictions", "octave_predictions": "run_octave_matched_predictions",
-           "r_libraries": "run_r_matched_libraries"}
+           "r_libraries": "run_r_matched_libraries", "rust_linked_predictions": "rust_pls_qualification.replay_preview"}
 
 
 @pytest.mark.parametrize("name", sorted(REQUIRED_FLAGS))

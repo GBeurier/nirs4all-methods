@@ -37,7 +37,7 @@ MATRIX_SCHEMA = "nirs4all-methods.sdk-release-matrix.v1"
 PACKAGE = "benchmarks.cross_binding"
 CPU_BUILDS = ("blas-on", "omp-on", "blas-omp")
 PATH_OPTIONS = ("core_sdk", "methods_sdk", "build_root", "native_library", "r_sdk_source", "octave",
-                "methods_octave", "dag_source", "dag_python")
+                "methods_octave", "dag_source", "dag_python", "rust_executable")
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -117,6 +117,13 @@ def _portable_prediction(method: str, case: dict, scope: dict) -> str | None:
     return None
 
 
+def _portable_rust(method: str, case: dict, scope: dict) -> str | None:
+    if (case.get("kind") not in {"prediction", "classification"} or not case.get("matchedReceipt")
+            or _stem(case) != "python-dev-release"):
+        return "the Rust host needs a matched portable prediction or classification archive"
+    return None
+
+
 def _matched_receipt(method: str, case: dict, scope: dict) -> str | None:
     if case.get("kind") != "prediction":
         return "the R pls runner needs an archived regression prediction"
@@ -163,6 +170,13 @@ def _octave(a, view, result, shard):
                  ("--allow-transient-training-rows", a.allow_transient_training_rows)), {"PYTHONPATH": str(a.dag_python)}
 
 
+def _rust_linked(a, view, result, shard):
+    return _argv("rust_pls_qualification.replay_preview", ("--preview", view), ("--out", result),
+                 ("--core-sdk", a.core_sdk), ("--native-library", a.native_library),
+                 ("--rust-executable", a.rust_executable), ("--revision", a.revision),
+                 ("--node", a.node), ("--method", shard["method"])), {}
+
+
 def _r_libraries(a, view, result, shard):
     argv = _argv("run_r_matched_libraries", ("measure", True))  # `measure` is the subcommand
     argv += ["--preview", str(view), "--r-sdk-source", str(a.r_sdk_source), "--r-sdk-revision", a.r_sdk_revision,
@@ -198,6 +212,9 @@ FAMILIES = {family.name: family for family in (
            ("core_sdk", "native_library", "octave", "methods_octave", "dag_source", "dag_python",
             "dag_adapter_revision"), _portable_prediction, _octave, "--matched-hosts",
            "DAG-ML Octave RolePipeline controller over archived portable regressions"),
+    Family("rust_linked_predictions", (("binding", "rust_linked"),),
+           ("core_sdk", "native_library", "rust_executable"), _portable_rust, _rust_linked,
+           "--matched-hosts", "Linked Core Rust SDK role replay of portable predictions and classifications"),
     Family("r_libraries", (("third_party", "r:pls"),),
            ("core_sdk", "native_library", "r_sdk_source", "r_sdk_revision", "r_sdk_version"),
            _matched_receipt, _r_libraries, "--matched-hosts", "R pls learner in the nirs4all R SDK on matched regressions"),
@@ -357,7 +374,7 @@ def make_view(view: Path, evidence: Path, index: dict, shard: dict) -> Path:
 def runtime_digests(args, family: str) -> dict:
     """Fingerprint the selected runtime files, including binaries behind SDK entry points."""
     paths = {}
-    for name in ("native_library", "methods_sdk", "core_sdk", "octave"):
+    for name in ("native_library", "methods_sdk", "core_sdk", "octave", "rust_executable"):
         if value := getattr(args, name, None):
             paths[name] = Path(value)
     if args.methods_sdk:

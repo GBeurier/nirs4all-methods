@@ -1732,7 +1732,7 @@ def refresh_matched_hosts(preview, stage, catalog, hosts, sdk, node, executor):
             if not (relative := item.get("matchedReceipt")):
                 continue
             old = json.loads((preview / relative).read_bytes())
-            if old.get("type"):
+            if old.get("type") not in {None, "classification"}:
                 continue
             case = old["case"]
             digests = {_archive_sha(directory / run["archive"]) for run in case["runs"] if run["mode"] == "in-n4a"}
@@ -1746,7 +1746,8 @@ def refresh_matched_hosts(preview, stage, catalog, hosts, sdk, node, executor):
 
     def verify(job):
         method, _, directory, case, old, attached = job
-        verified = verify_matched_case(directory, method, case, sdk, node, tuple(attached), tuple(old["replays"]))
+        verify_case = TYPED_CASES["classification"][0] if old.get("type") == "classification" else verify_matched_case
+        verified = verify_case(directory, method, case, sdk, node, tuple(attached), tuple(old["replays"]))
         return {"directory": directory, "method": method, "hardware": old["hardware"], "verified": verified,
                 "hosts": attached, "replays": old["replays"]}
 
