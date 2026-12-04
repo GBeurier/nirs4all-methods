@@ -237,3 +237,40 @@ permutation, and Kernel SHAP. The result carries row-major
 observation-by-group-by-output attributions, expected values, predictions
 and optional permutation standard errors. Callback errors are returned
 unchanged. Both the linked and dynamic library routes use this API.
+
+## Runtime linkage and identity
+
+Each build uses exactly one runtime feature. `linked` (the default) and
+`dynamic` are mutually exclusive, and enabling both is a compile error. Cargo
+unifies features across the dependency graph, so a dependent that wants
+`dynamic` declares
+`n4m = { version = "0.6", default-features = false, features = ["dynamic"] }`.
+If the error still appears, run `cargo tree -e features -i n4m` to find the
+crate that enables the other feature.
+
+`n4m::RUNTIME_LINKAGE` (`RuntimeLinkage::Linked` or `RuntimeLinkage::Dynamic`)
+is the compiled choice. `n4m::build_identity()` reads the library in use
+through its C ABI: linkage, ABI version, version string, git revision and
+build information. In `dynamic` mode it also returns the canonical configured
+file. It negotiates the ABI like `Context::new()`, so an unconfigured dynamic
+runtime returns the same error.
+
+```rust
+let identity = n4m::build_identity()?;
+assert_eq!(identity.linkage, n4m::RUNTIME_LINKAGE);
+println!("{} {}", identity.version, identity.git_revision);
+```
+
+The package declares `links = "n4m"`. Build scripts of direct dependents
+receive `DEP_N4M_LINKAGE` (`linked` or `dynamic`). In `linked` mode they also
+receive the canonical `DEP_N4M_LIB_DIR` and, when it is set,
+`DEP_N4M_RUNTIME_RPATH`. `N4M_RUNTIME_RPATH` sets the runtime path only for
+this package's own tests and examples. An executable in another package sets
+its own:
+
+```rust
+// build.rs of a crate that depends on n4m with the `linked` feature
+if let Ok(dir) = std::env::var("DEP_N4M_RUNTIME_RPATH") {
+    println!("cargo:rustc-link-arg-bins=-Wl,-rpath,{dir}");
+}
+```

@@ -17,6 +17,19 @@ use std::{
 #[cfg(not(any(feature = "linked", feature = "dynamic")))]
 compile_error!("n4m requires exactly one runtime feature: `linked` or `dynamic`");
 
+// One process maps one libn4m image. With both features the build would pick
+// one silently, so refuse it. Cargo unifies features across the dependency
+// graph: a crate asking for `dynamic` without `default-features = false`, or
+// two dependents asking for different features, both land here.
+#[cfg(all(feature = "linked", feature = "dynamic"))]
+compile_error!(
+    "n4m features `linked` and `dynamic` are mutually exclusive, but both are enabled. \
+     `linked` is a default feature: a dependent that wants `dynamic` must declare \
+     `n4m = { version = \"0.6\", default-features = false, features = [\"dynamic\"] }`. \
+     If every direct dependent already does so, another crate in the graph enables the \
+     other feature; locate it with `cargo tree -e features -i n4m`."
+);
+
 const ABI_MAJOR: u32 = 2;
 const ABI_MINOR: u32 = 25;
 const OK: i32 = 0;
@@ -786,6 +799,9 @@ extern "C" {
     fn n4m_get_abi_version_major() -> u32;
     fn n4m_get_abi_version_minor() -> u32;
     fn n4m_get_abi_version_patch() -> u32;
+    fn n4m_get_version_string() -> *const c_char;
+    fn n4m_get_build_info() -> *const c_char;
+    fn n4m_get_git_revision() -> *const c_char;
     fn n4m_check_abi_compatibility(major: u32, minor: u32) -> i32;
     fn n4m_status_to_string(status: i32) -> *const c_char;
     fn n4m_context_create(out: *mut *mut ContextRaw) -> i32;
@@ -1694,6 +1710,106 @@ pub fn runtime_abi_version() -> Result<(u32, u32, u32), Error> {
             n4m_get_abi_version_minor(),
             n4m_get_abi_version_patch(),
         )
+    })
+}
+
+/// How this build of the crate reaches `libn4m`, fixed by its Cargo feature.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RuntimeLinkage {
+    /// Feature `linked`: the executable records `libn4m` as a load-time
+    /// dependency and the system loader maps it before `main`.
+    Linked,
+    /// Feature `dynamic`: the process opens one explicitly selected `libn4m`
+    /// file at run time (`n4m::configure_library` or `N4M_LIBRARY_PATH`).
+    Dynamic,
+}
+
+impl RuntimeLinkage {
+    /// Stable lowercase name, equal to the Cargo feature that selects it.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Linked => "linked",
+            Self::Dynamic => "dynamic",
+        }
+    }
+}
+
+impl std::fmt::Display for RuntimeLinkage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Runtime linkage selected when this crate was compiled.
+#[cfg(feature = "dynamic")]
+pub const RUNTIME_LINKAGE: RuntimeLinkage = RuntimeLinkage::Dynamic;
+/// Runtime linkage selected when this crate was compiled.
+#[cfg(not(feature = "dynamic"))]
+pub const RUNTIME_LINKAGE: RuntimeLinkage = RuntimeLinkage::Linked;
+
+/// Identity of the `libn4m` image this process executes, read through the
+/// public C ABI of that image.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct BuildIdentity {
+    /// Linkage this crate was compiled with ([`RUNTIME_LINKAGE`]).
+    pub linkage: RuntimeLinkage,
+    /// `n4m_get_abi_version_{major,minor,patch}`.
+    pub abi_version: (u32, u32, u32),
+    /// `n4m_get_version_string`, for example `1.6.0+abi.2.25.0`.
+    pub version: String,
+    /// `n4m_get_git_revision`; empty when the library was built outside git.
+    pub git_revision: String,
+    /// `n4m_get_build_info`: compiler, flags and enabled backends.
+    pub build_info: String,
+    /// Canonical file opened by the dynamic runtime. `None` for `linked`
+    /// builds, where the system loader resolves the library.
+    pub configured_library: Option<std::path::PathBuf>,
+}
+
+/// Read the identity of the `libn4m` image used by this process.
+///
+/// It negotiates the ABI exactly like [`Context::new`], so an unconfigured or
+/// incompatible dynamic runtime returns the same error.
+pub fn build_identity() -> Result<BuildIdentity, Error> {
+    let abi_version = runtime_abi_version()?;
+    let text = |name: &str, ptr: *const c_char| -> Result<String, Error> {
+        if ptr.is_null() {
+            return Err(Error {
+                kind: ErrorKind::Internal,
+                status: 255,
+                message: format!("libn4m {name} returned a null string"),
+            });
+        }
+        // SAFETY: the C ABI returns a static NUL-terminated string owned by
+        // the library, which stays mapped for the life of the process.
+        unsafe { CStr::from_ptr(ptr) }
+            .to_str()
+            .map(str::to_owned)
+            .map_err(|_| Error {
+                kind: ErrorKind::Internal,
+                status: 255,
+                message: format!("libn4m {name} returned non-UTF-8 text"),
+            })
+    };
+    // SAFETY: no-argument getters of the ABI negotiated above.
+    let (version, git_revision, build_info) = unsafe {
+        (
+            n4m_get_version_string(),
+            n4m_get_git_revision(),
+            n4m_get_build_info(),
+        )
+    };
+    Ok(BuildIdentity {
+        linkage: RUNTIME_LINKAGE,
+        abi_version,
+        version: text("n4m_get_version_string", version)?,
+        git_revision: text("n4m_get_git_revision", git_revision)?,
+        build_info: text("n4m_get_build_info", build_info)?,
+        #[cfg(feature = "dynamic")]
+        configured_library: dynamic::configured_library(),
+        #[cfg(not(feature = "dynamic"))]
+        configured_library: None,
     })
 }
 

@@ -21,6 +21,17 @@ binding advances to `n4m` 0.6.0.
   detailed results. The Core WASM profiles can be refitted from these archives
   in the browser. The named AOM and stack profiles use DAG-ML 0.7.1.
   [Portable stack profiles](docs/dev/stack_qualification.md)
+- The `n4m` 0.6.0 Rust binding reports how it reaches `libn4m`:
+  `n4m::RUNTIME_LINKAGE` and `n4m::build_identity()` return the linkage and the
+  ABI, version, git revision and build information of the library in use.
+  Dependent build scripts read `DEP_N4M_LINKAGE`, `DEP_N4M_LIB_DIR` and
+  `DEP_N4M_RUNTIME_RPATH`. [Rust binding](bindings/rust/n4m/README.md#runtime-linkage-and-identity)
+
+### Changed
+
+- `n4m` 0.6.0 refuses to compile when both `linked` and `dynamic` are enabled.
+  Earlier versions silently used `dynamic`. Request `dynamic` with
+  `default-features = false`.
 
 ### Fixed
 

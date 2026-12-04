@@ -24,18 +24,31 @@ fn main() {
         );
     }
 
+    // Neither or both runtime features: src/lib.rs stops the build with
+    // `compile_error!`, which names the fix.
+    let linked = env::var_os("CARGO_FEATURE_LINKED").is_some();
+    let dynamic = env::var_os("CARGO_FEATURE_DYNAMIC").is_some();
+    if linked == dynamic {
+        return;
+    }
+    // `links = "n4m"` exposes these values to the build scripts of direct
+    // dependents as DEP_N4M_LINKAGE, DEP_N4M_LIB_DIR and DEP_N4M_RUNTIME_RPATH.
+    // `rustc-link-arg` below reaches only this package's own targets, so a
+    // dependent that builds an executable sets its runtime path from them.
+    //
     // The dynamic feature deliberately does not require a build-tree library
     // or generated headers.  It validates the ABI only after opening the
     // explicitly selected runtime at execution time.
-    if env::var_os("CARGO_FEATURE_LINKED").is_none()
-        || env::var_os("CARGO_FEATURE_DYNAMIC").is_some()
-    {
+    if dynamic {
+        println!("cargo:LINKAGE=dynamic");
         return;
     }
 
     let target_os = env::var("CARGO_CFG_TARGET_OS").expect("Cargo did not set CARGO_CFG_TARGET_OS");
     let lib_dir = required_dir("N4M_LIB_DIR");
     validate_library_dir(&lib_dir, &target_os);
+    println!("cargo:LINKAGE=linked");
+    println!("cargo:LIB_DIR={}", lib_dir.display());
     let include_dirs = include_dirs(&lib_dir);
     compile_header_probe(&include_dirs);
 
@@ -46,6 +59,7 @@ fn main() {
     println!("cargo:rustc-link-lib=dylib=n4m");
     if let Some(rpath) = env::var_os("N4M_RUNTIME_RPATH") {
         let rpath = canonical_dir(PathBuf::from(rpath), "N4M_RUNTIME_RPATH");
+        println!("cargo:RUNTIME_RPATH={}", rpath.display());
         match target_os.as_str() {
             "linux" | "macos" => {
                 println!("cargo:rustc-link-arg=-Wl,-rpath,{}", rpath.display());

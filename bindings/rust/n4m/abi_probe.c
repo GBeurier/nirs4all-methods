@@ -254,6 +254,12 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_get_abi_version_minor, uint32_t (*)(voi
                "n4m_get_abi_version_minor signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_get_abi_version_patch, uint32_t (*)(void)),
                "n4m_get_abi_version_patch signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_get_version_string, const char* (*)(void)),
+               "n4m_get_version_string signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_get_build_info, const char* (*)(void)),
+               "n4m_get_build_info signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_get_git_revision, const char* (*)(void)),
+               "n4m_get_git_revision signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_check_abi_compatibility,
                                      n4m_status_t (*)(uint32_t, uint32_t)),
                "n4m_check_abi_compatibility signature drifted");

@@ -9,6 +9,9 @@ repository = "https://github.com/GBeurier/nirs4all-methods"
 categories = ["api-bindings", "science"]
 keywords = ["nirs", "chemometrics", "ffi"]
 build = "build.rs"
+# One native library per graph. Direct dependents read DEP_N4M_LINKAGE,
+# DEP_N4M_LIB_DIR and DEP_N4M_RUNTIME_RPATH in their build scripts.
+links = "n4m"
 include = [
     "Cargo.toml",
     "README.md",
@@ -29,6 +32,8 @@ default = ["linked"]
 linked = []
 # Distribution consumers load an explicitly selected libn4m at runtime.  This
 # keeps the public safe API while removing N4M_LIB_DIR from their build path.
+# `linked` and `dynamic` are mutually exclusive: enable `dynamic` with
+# `default-features = false`. Enabling both is a compile error.
 dynamic = ["dep:libloading"]
 
 [lints.rust]

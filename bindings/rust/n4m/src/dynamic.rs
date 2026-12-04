@@ -82,6 +82,9 @@ macro_rules! n4m_symbols {
             n4m_get_abi_version_major() -> u32 => 0;
             n4m_get_abi_version_minor() -> u32 => 0;
             n4m_get_abi_version_patch() -> u32 => 0;
+            n4m_get_version_string() -> *const c_char => std::ptr::null();
+            n4m_get_build_info() -> *const c_char => std::ptr::null();
+            n4m_get_git_revision() -> *const c_char => std::ptr::null();
             n4m_check_abi_compatibility(major: u32, minor: u32) -> i32 => RUNTIME_UNAVAILABLE;
             n4m_status_to_string(status: i32) -> *const c_char => UNCONFIGURED_STATUS.as_ptr().cast();
             n4m_context_create(out: *mut *mut ContextRaw) -> i32 => RUNTIME_UNAVAILABLE;
@@ -342,6 +345,11 @@ pub fn configure_library(path: impl AsRef<Path>) -> Result<(), Error> {
             }
         }
     }
+}
+
+/// Canonical file of the configured runtime, if any.
+pub(super) fn configured_library() -> Option<PathBuf> {
+    NATIVE_API.get().map(|api| api.path.clone())
 }
 
 pub(super) fn ensure_runtime() -> Result<(), Error> {
