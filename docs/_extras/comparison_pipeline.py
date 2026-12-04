@@ -14,12 +14,12 @@ from comparison_reference import attach_canonical_reference
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     apply_cpp_pipeline_runs,
 )
-from benchmarks.cross_binding.diagnostic_build_evidence import apply_diagnostic_builds
 from benchmarks.cross_binding.pipeline_reference_checks import add_reference_checks
 from benchmarks.cross_binding.retime_matched_predictions import (
     RECEIPT,
     verify_projected_timings,
 )
+from benchmarks.cross_binding.sdk_cpu_build_evidence import apply_sdk_cpu_builds
 
 
 def _annotate_pipeline_references(root, entries, revision=None):
@@ -87,7 +87,7 @@ def configure_pipeline_preview(views, public_revision=None, evidence_revision=No
     direct = _annotate_pipeline_references(root, cases, evidence_revision) if root else {}
     if root and evidence_revision:
         apply_cpp_pipeline_runs(root, cases, evidence_revision)
-        apply_diagnostic_builds(root, cases, evidence_revision)
+        apply_sdk_cpu_builds(root, cases, evidence_revision)
     for view in views.values():
         extra = 0
         for method in view["methods"]:

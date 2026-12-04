@@ -525,7 +525,7 @@ Replay the portable diagnostic cohort on the BLAS, OpenMP and combined CPU
 builds with the same SDK and Python interpreter as the source archives:
 
 ```sh
-python -m benchmarks.cross_binding.replay_diagnostic_builds \
+python -m benchmarks.cross_binding.replay_sdk_cpu_builds \
   --preview "$MATCHED_PREVIEW" --out "$MATCHED_PREVIEW_WITH_DIAGNOSTIC_BUILDS" \
   --build-root build --revision "$N4M_REVISION" --core-sdk "$NIRS4ALL_SDK_MODULE"
 ```
@@ -535,6 +535,14 @@ three build comparisons are published. Each result records the input archive
 digest and the comparison of every field. This protocol measures agreement
 between builds. Backend dispatch measurements use the separate runtime
 witness protocols.
+
+Use the same command with `--kind folds` or `--kind retention` to replay
+splitters or calibration filters on all three builds. For splitters, build
+agreement requires identical membership and within-fold order. Comparison
+with a scientific reference follows its declared membership rule and also
+reports ordering differences. For calibration filters, the comparison checks
+the mask and retained sample identities. The controller verifies that the
+held-out test partition stays intact.
 
 ### Matched regression through the R SDK
 

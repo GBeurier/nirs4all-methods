@@ -60,7 +60,7 @@ def test_staged_prediction_verdict_is_replayed_from_core_results(tmp_path, monke
 
 
 def test_cpu_diagnostic_comparison_keeps_exact_integer_fields_and_missing_values():
-    from benchmarks.cross_binding.diagnostic_build_evidence import compare
+    from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_diagnostic_builds
 
     def run(score, label):
         return {
@@ -72,12 +72,25 @@ def test_cpu_diagnostic_comparison_keeps_exact_integer_fields_and_missing_values
         }
 
     portable = run(1.0, 2**60)
-    nearby = compare(run(1.0 + 1e-14, 2**60), portable)
+    nearby = compare_diagnostic_builds(run(1.0 + 1e-14, 2**60), portable)
     assert nearby["status"] == "pass"
     assert nearby["fields"]["scores"]["max_abs_error"] > 0
-    changed = compare(run(1.0, 2**60 + 1), portable)
+    changed = compare_diagnostic_builds(run(1.0, 2**60 + 1), portable)
     assert changed["status"] == "fail"
     assert changed["fields"]["labels"] == {"max_abs_error": 1, "passed": False}
+
+
+def test_cpu_fold_comparison_distinguishes_membership_from_order():
+    from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_build_outputs
+
+    baseline = {"name": "fold-0", "input_partition": "fit", "sample_ids": ["one", "two", "three"],
+                "values": [1, 2, -1]}
+    reordered = {**baseline, "values": [2, 1, -1]}
+    assert compare_build_outputs("folds", [baseline], [baseline])["status"] == "pass"
+    comparison = compare_build_outputs("folds", [reordered], [baseline])
+    assert comparison["membership_differences"] == 0
+    assert comparison["order_differences"] == 2
+    assert comparison["status"] == "fail"
 
 
 def test_diagnostic_fields_reject_lossy_discrete_values():

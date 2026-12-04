@@ -5,14 +5,21 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from benchmarks.cross_binding.matched_route_evidence import recompute
-from benchmarks.cross_binding.pipeline_qualification import compare_diagnostic_outputs, read_archives
+from benchmarks.cross_binding.pipeline_qualification import (
+    compare_diagnostic_outputs, compare_fold_outputs, compare_retention, read_archives,
+)
+from benchmarks.cross_binding.sdk_cpu_build_evidence import measurement
 
 
 def _rule(case):
-    if "tolerance" not in case or case.get("exploratory"):
+    if case.get("exploratory"):
         return None
+    if case.get("partitionBuilds"):
+        return {"metric": case["kind"]}
     if case.get("kind") == "diagnostics" and (case.get("diagnosticBuilds") or case.get("diagnosticHostReceipt")):
         return {"metric": "diagnostic_fields"}
+    if "tolerance" not in case:
+        return None
     metric = case["comparison"]["metric"]
     tolerance = case["tolerance"]
     if case.get("kind") == "spectra":
@@ -77,12 +84,24 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
             reference = records[case["reference"]]
             if reference["run"]["method"] != method or reference["run"]["role"] != "reference":
                 raise ValueError(f"Invalid reference archive for {method}/{case['id']}")
-            (expected,) = reference["result"]["outputs"]
+            expected_outputs = reference["result"]["outputs"]
             for row, path in operands:
                 candidate = records[path]
                 if candidate["run"]["method"] != method or candidate["datasetSha256"] != reference["datasetSha256"]:
                     raise ValueError(f"Different method or input for {method}/{case['id']}: {path}")
-                (output,) = candidate["result"]["outputs"]
+                actual_outputs = candidate["result"]["outputs"]
+                if rule["metric"] in {"folds", "retention"}:
+                    if rule["metric"] == "folds":
+                        check = compare_fold_outputs(actual_outputs, expected_outputs)
+                    else:
+                        (actual,), (expected,) = actual_outputs, expected_outputs
+                        check = compare_retention(actual, expected)
+                    delta, _ = measurement(rule["metric"], check)
+                    row.update(referenceCheck="pass" if check["passed"] else "fail", referenceDelta=delta)
+                    if rule["metric"] == "folds":
+                        row["note"] += f" Within-fold order changes against the reference: {check['order_differences']}."
+                    continue
+                (output,), (expected,) = actual_outputs, expected_outputs
                 if rule["metric"] == "diagnostic_fields":
                     checks = compare_diagnostic_outputs(output, expected)
                     row["referenceCheck"] = "pass" if all(check["status"] == "pass" for check in checks) else "fail"
