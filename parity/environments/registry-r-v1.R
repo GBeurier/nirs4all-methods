@@ -20,9 +20,28 @@ options(repos = c(CRAN = repos))
 has_version <- function(name, version) {
   requireNamespace(name, quietly = TRUE) && packageVersion(name) == package_version(version)
 }
-tools <- c("jsonlite", "remotes")
-missing <- tools[!vapply(tools, requireNamespace, logical(1), quietly = TRUE)]
-if (length(missing)) install.packages(missing, repos = repos)
+if (!has_version("remotes", "2.5.0")) {
+  tarball <- tempfile(fileext = ".tar.gz")
+  urls <- paste0(repos, c("/src/contrib/", "/src/contrib/Archive/remotes/"),
+                 "remotes_2.5.0.tar.gz")
+  downloaded <- FALSE
+  for (url in urls) {
+    status <- tryCatch(utils::download.file(url, tarball, mode = "wb", quiet = TRUE),
+                       error = function(error) 1L)
+    if (status == 0L) {
+      downloaded <- TRUE
+      break
+    }
+  }
+  if (!downloaded) stop("Could not retrieve remotes 2.5.0")
+  install.packages(tarball, repos = NULL, type = "source")
+  unlink(tarball)
+}
+stopifnot(has_version("remotes", "2.5.0"))
+if (!has_version("jsonlite", "2.0.0")) {
+  remotes::install_version("jsonlite", "2.0.0", repos = repos, upgrade = "never")
+}
+stopifnot(has_version("jsonlite", "2.0.0"))
 if (length(bioc)) {
   if (!has_version("BiocManager", "1.30.27")) {
     remotes::install_version("BiocManager", "1.30.27", repos = repos, upgrade = "never")

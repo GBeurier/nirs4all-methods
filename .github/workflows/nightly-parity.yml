@@ -31,6 +31,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.0
       - uses: actions/setup-python@v6.3.0
+        id: spectral-python
+        with:
+          python-version: "3.14.3"
+      - uses: actions/setup-python@v6.3.0
+        id: registry-python
         with:
           python-version: "3.11"
 
@@ -44,23 +49,66 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-emscripten
+      - uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+        id: reference-environment
+        with:
+          micromamba-version: "2.0.5-0"
+          environment-name: n4m-reference
+          init-shell: none
+          create-args: >-
+            --override-channels -c conda-forge
+            r-base=4.3.3=hc28aa72_21
+            octave=10.3.0=he2007bc_0
 
-      - name: Install build toolchain and Octave
+      - name: Select locked R and Octave
+        env:
+          REGISTRY_PYTHON: ${{ steps.registry-python.outputs.python-path }}
+          REFERENCE_PREFIX: ${{ steps.reference-environment.outputs.environment-path }}
+        run: |
+          "$REFERENCE_PREFIX/bin/Rscript" --vanilla -e 'stopifnot(getRversion() == "4.3.3")'
+          OCTAVE_HOME="$REFERENCE_PREFIX" "$REFERENCE_PREFIX/bin/octave-cli" \
+            --no-gui --quiet --norc --eval 'assert(strcmp(version(), "10.3.0"));'
+          echo "$REFERENCE_PREFIX/bin" >> "$GITHUB_PATH"
+          dirname "$REGISTRY_PYTHON" >> "$GITHUB_PATH"
+          {
+            echo "N4M_R_ENV=$REFERENCE_PREFIX"
+            echo "OCTAVE_HOME=$REFERENCE_PREFIX"
+            echo "OCTAVE_EXECUTABLE=$REFERENCE_PREFIX/bin/octave-cli"
+          } >> "$GITHUB_ENV"
+
+      - name: Install the system build toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            gcc-12 g++-12 ninja-build cmake octave octave-dev r-base-dev libuv1-dev libcurl4-openssl-dev \
+            gcc-12 g++-12 gfortran ninja-build cmake libuv1-dev libcurl4-openssl-dev \
             libopenblas-pthread-dev liblapacke-dev libssl-dev libxml2-dev libglpk-dev
       - name: Build native endpoints and tests
         run: |
           cmake --preset ci-linux-gcc12-release -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$GITHUB_SHA"
           cmake --build --preset ci-linux-gcc12-release --parallel
       - name: Install locked references and Python binding
+        env:
+          SPECTRAL_PYTHON: ${{ steps.spectral-python.outputs.python-path }}
         run: |
           python -m pip install -r parity/environments/env-py-registry-v1/requirements.lock -r parity/environments/shap-references.lock -r parity/environments/ranking-references.lock
           python -m pip install --target "$RUNNER_TEMP/n4m-hdbscan-reference" -r parity/environments/hdbscan-references.lock
           python -m pip install --no-deps -r parity/environments/env-py-registry-v1/source-references.lock
           python -m pip install -e bindings/python pytest
+          "$SPECTRAL_PYTHON" -m venv "$RUNNER_TEMP/n4m-spectral-python"
+          "$RUNNER_TEMP/n4m-spectral-python/bin/python" -m pip install -r parity/environments/spectral-live-python.lock
+          "$RUNNER_TEMP/n4m-spectral-python/bin/python" -m pip install --no-deps -e bindings/python
+          {
+            echo "N4M_SCIPY_FITPACK_PYTHON=$(command -v python)"
+            echo "N4M_SPECTRAL_PYTHON=$RUNNER_TEMP/n4m-spectral-python/bin/python"
+            echo "N4M_HDBSCAN_REFERENCE_DIR=$RUNNER_TEMP/n4m-hdbscan-reference"
+            echo "N4M_BEADS_TOOLBOX=$RUNNER_TEMP/BEADS_toolbox.zip"
+          } >> "$GITHUB_ENV"
+          # The authors' HTTPS host has an expired certificate. Verify the
+          # pinned archive bytes before the qualification runner opens it.
+          curl --fail --location --retry 3 --insecure --proto '=https' --proto-redir '=https' \
+            https://eeweb.engineering.nyu.edu/iselesni/pubs/BEADS_toolbox.zip \
+            --output "$RUNNER_TEMP/BEADS_toolbox.zip"
+          echo "e4536acb5586e9874e17ad3254c4a5d278725669db4f8da84775ff83609cf8f5  $RUNNER_TEMP/BEADS_toolbox.zip" | sha256sum --check
 
       - name: Build and stage WASM npm binding
         run: |
@@ -86,10 +134,11 @@ jobs:
           N4M_R_LINK_PREBUILT: "1"
         run: |
           mkdir -p "$R_LIBS_USER"
-          Rscript --vanilla -e 'stopifnot(getRversion() == "4.3.3")'
-          R CMD INSTALL --preclean --no-multiarch --no-staged-install bindings/r/n4m
           Rscript --vanilla parity/environments/registry-r-v1.R
-          Rscript --vanilla -e 'install.packages("testthat", repos="https://cloud.r-project.org"); stopifnot(requireNamespace("jsonlite", quietly=TRUE), requireNamespace("testthat", quietly=TRUE))'
+          Rscript --vanilla -e 'remotes::install_version("testthat", "3.3.2", repos="https://cloud.r-project.org", upgrade="never"); stopifnot(packageVersion("testthat") == "3.3.2")'
+          mkdir -p "$RUNNER_TEMP/n4m-r-source"
+          git archive "$GITHUB_SHA:bindings/r/n4m" | tar -xf - -C "$RUNNER_TEMP/n4m-r-source"
+          R CMD INSTALL --preclean --no-multiarch --no-staged-install "$RUNNER_TEMP/n4m-r-source"
 
       - name: Build the Octave role-pipeline MEX
         env:
@@ -108,13 +157,49 @@ jobs:
             --rust-linked "$(rust_test /tmp/n4m-rust-linked-tests.jsonl)" \
             --rust-dynamic "$(rust_test /tmp/n4m-rust-dynamic-tests.jsonl)" \
             --octave-package bindings/matlab --out /tmp/qualification-evidence
+          python -m benchmarks.cross_binding.qualify_fixed_stack_roles \
+            --native "$N4M_LIB_PATH" --runtime-revision "$GITHUB_SHA" \
+            --rust-linked "$(rust_test /tmp/n4m-rust-linked-tests.jsonl)" \
+            --rust-dynamic "$(rust_test /tmp/n4m-rust-dynamic-tests.jsonl)" \
+            --octave-package bindings/matlab --out /tmp/qualification-evidence
 
-      - name: Record family fixture and native-invariant receipts
-        env:
-          N4M_HDBSCAN_REFERENCE_DIR: ${{ runner.temp }}/n4m-hdbscan-reference
+      - name: Record family and live spectral receipts
         run: |
+          python catalog/scripts/render_profile_crosswalk.py --output /tmp/qualification-crosswalk.json
+          status=0
           python -m benchmarks.cross_binding.family_evidence \
-            --preset ci-linux-gcc12-release --out /tmp/qualification-evidence
+            --preset ci-linux-gcc12-release --out /tmp/qualification-evidence \
+            --crosswalk /tmp/qualification-crosswalk.json \
+            --live-spectral-python "$N4M_SPECTRAL_PYTHON" || status=$?
+          if [[ "$status" != 0 ]]; then
+            [[ "$status" == 1 ]] || exit "$status"
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          from benchmarks.cross_binding.validation_limits import native_numerical_limit
+
+          receipt = json.loads(Path("/tmp/qualification-evidence/family-evidence-v1.json").read_bytes())
+          failures = [row for row in receipt["cells"]
+                      if row["status"] not in {"pass", "native_invariant", "expected_refusal"}]
+          if not failures or any(not native_numerical_limit(row) for row in failures):
+              raise SystemExit("Unreviewed failure in family evidence")
+          PY
+          fi
+
+      - name: Record scoped live native comparisons
+        env:
+          CXX: /usr/bin/g++-12
+        run: |
+          out=/tmp/qualification-evidence
+          python -m benchmarks.cross_binding.qualify_registry_predictions --extended-models \
+            --library "$N4M_LIB_PATH" --revision "$GITHUB_SHA" --out "$out"
+          python -m benchmarks.cross_binding.qualify_registry_selectors --library "$N4M_LIB_PATH" --out "$out"
+          python -m benchmarks.cross_binding.qualify_registry_splitters --library "$N4M_LIB_PATH" --out "$out"
+          python -m benchmarks.cross_binding.qualify_model_observations --library "$N4M_LIB_PATH" --out "$out"
+          python -m benchmarks.cross_binding.hdbscan_reference_evidence --library "$N4M_LIB_PATH" \
+            --revision "$GITHUB_SHA" --references "$N4M_HDBSCAN_REFERENCE_DIR" --out "$out"
+          python -m benchmarks.cross_binding.shap_reference_evidence --library "$N4M_LIB_PATH" \
+            --revision "$GITHUB_SHA" --reference-python "$(command -v python)" --out "$out"
 
       - name: Record release-sized held-out prediction evidence
         env:
@@ -139,9 +224,9 @@ jobs:
           ln -s "/usr/lib/$multiarch/libopenblas.so" "$CONDA_PREFIX/lib/libopenblas.so"
           for preset in blas-on omp-on blas-omp; do
             cmake --preset "$preset" -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$GITHUB_SHA"
-            cmake --build --preset "$preset" --target n4m_qualify_predict --parallel 4
+            cmake --build --preset "$preset" --target n4m_qualify_predict n4m_spectral_estimator_probe --parallel 4
           done
-          python -m benchmarks.cross_binding.qualify_compute_variants \
+          env -u LD_LIBRARY_PATH python -m benchmarks.cross_binding.qualify_compute_variants \
             --portable build/ci-linux-gcc12-release/bench/cpp/n4m_qualify_predict \
             --blas build/blas-on/bench/cpp/n4m_qualify_predict \
             --openmp build/omp-on/bench/cpp/n4m_qualify_predict \
@@ -180,6 +265,8 @@ jobs:
         env:
           N4M_BENCH_DATA_DIR: ${{ runner.temp }}/n4m-variants
         run: |
+          env -u LD_LIBRARY_PATH python -m benchmarks.cross_binding.qualify_spectral_variants \
+            --scenarios /tmp/qualification-evidence/live-spectral-v1.json --out /tmp/qualification-evidence
           python -u benchmarks/cross_binding/orchestrator.py --algorithms all --registry-cells \
             --threads 1 2 --libn4m-build all-cpu --reference-backends none --only registry_pls4all \
             --n-runs 1 --workers 2 --timeout 120 --flush-each-cell --out-csv /tmp/nightly-variants.csv
@@ -192,12 +279,26 @@ jobs:
             --out /tmp/qualification-evidence --crosswalk /tmp/qualification-crosswalk.json \
             --runs 3 --workers 2
       - name: Exercise dedicated APIs with optional analysis backends enabled
+        env:
+          CC: /usr/bin/gcc-12
+          CXX: /usr/bin/g++-12
         run: |
           python -m venv "$RUNNER_TEMP/n4m-dedicated-python"
           "$RUNNER_TEMP/n4m-dedicated-python/bin/python" -m pip install \
             'numpy==1.26.4' 'scipy==1.11.4' 'scikit-learn==1.7.2' pytest pyyaml
           N4M_QUALIFICATION_PYTHON="$RUNNER_TEMP/n4m-dedicated-python/bin/python" \
             bash scripts/qualify_analysis_bindings.sh /tmp/qualification-evidence/dedicated
+      - name: Record live diagnostic comparisons from portable and analysis builds
+        env:
+          CC: /usr/bin/gcc-12
+          CXX: /usr/bin/g++-12
+        run: |
+          cmake --preset analysis-all -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$GITHUB_SHA"
+          cmake --build --preset analysis-all --target n4m_diagnostics_live_native --parallel 4
+          env -u LD_LIBRARY_PATH python -m benchmarks.cross_binding.diagnostics_live_evidence \
+            --portable build/ci-linux-gcc12-release/bench/cpp/n4m_diagnostics_live_native \
+            --analysis build/analysis-all/bench/cpp/n4m_diagnostics_live_native \
+            --out /tmp/qualification-evidence
       - name: Report executed catalog coverage
         run: |
           python -m benchmarks.cross_binding.verify_release_evidence /tmp/qualification-evidence \
