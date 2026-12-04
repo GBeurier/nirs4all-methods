@@ -50,10 +50,28 @@ def library_implementation(method: str, canonical: dict) -> dict:
     if learner["id"] != "learner" or learner["operator"] != expected[method]:
         raise ValueError(f"{method}: unexpected canonical prediction recipe")
     params = learner["params"]
-    if method == "models.pls.pls_regression" and params.get("scale") is not False:
+    if method == "models.pls.pls_regression" and (
+        set(params) != {"n_components", "scale"} or params["scale"] is not False
+    ):
         raise ValueError("The matched R SIMPLS profile requires unscaled inputs")
     if method == "models.pls.pcr":
+        if (
+            set(params) != {"pca", "linear_regression"}
+            or set(params["pca"]) != {"n_components", "svd_solver"}
+            or params["pca"]["svd_solver"] != "full"
+            or params["linear_regression"] != {"fit_intercept": True}
+        ):
+            raise ValueError(
+                "The matched R PCR profile requires centered PCA and least squares"
+            )
         params = {"n_components": params["pca"]["n_components"]}
+    elif method == "models.multiblock.mb_pls" and set(params) != {
+        "n_components",
+        "n_blocks",
+    }:
+        raise ValueError(
+            "The equal-block reference requires a component count and block count"
+        )
     else:
         params = {
             name: params[name]

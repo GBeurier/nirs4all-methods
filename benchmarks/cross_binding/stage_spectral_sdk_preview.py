@@ -568,6 +568,8 @@ def verify_prediction_pair(source, method, case, scenario, sdk, node):
     libraries, links = prediction_libraries(source, method, paths[0].parent, reference, sdk, node)
     if libraries != scenario.get("libraries", []) or links != case.get("libraryArchives", []):
         raise ValueError(f"{label}: third-party prediction rows differ from their archives")
+    if libraries and graph_shape(native["recipe"], "learner") != graph_shape(reference["recipe"], "learner"):
+        raise ValueError(f"{label}: native and reference recipes differ outside the tested learner")
     verify_prediction_variants(source, paths[0].parent, native, case, scenario, sdk, node)
     return paths[0].parent, archive_scenario
 
