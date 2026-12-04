@@ -333,12 +333,12 @@ def campaign(args) -> int:
                         detail["recipe"], data, method, case["id"], work, args
                     )
                     if error is not None:
-                        execution_errors.append({"case": label, "error": error})
+                        execution_errors.append({"method": method, "case": case["id"], "error": error})
                         continue
                     try:
                         matched = host_case(source, run, case["id"], args)
                     except ValueError as error:
-                        execution_errors.append({"case": label, "error": str(error)})
+                        execution_errors.append({"method": method, "case": case["id"], "error": str(error)})
                         continue
                     measured.setdefault(method, []).append(matched)
                     sources[method, case["id"]] = source

@@ -1,0 +1,670 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Plan and run the unmeasured routes of an SDK release matrix through the existing runners.
+
+Inputs are a ``scripts/sdk_release_matrix.py`` JSON and the staged preview evidence
+root whose ``index.json`` it audited (the SHA-256 must match). ``plan`` writes the
+method x scenario x route jobs that an executable runner family can answer, grouped
+into one shard per (family, method), and the grouped gaps nothing can answer, each
+with its reason. ``run`` executes the shards through the unchanged runners over a view
+of the evidence that holds only the planned cases, as symlinks to the original archives.
+``stage`` hands the verified results to ``stage_spectral_sdk_preview`` on a separate
+root and, when the native receipts are given, audits the staged preview again.
+
+The input evidence is never written. Every shard keeps its outcome beside its result
+tree. A rerun with ``--resume`` keeps a shard only when the matrix, the evidence index,
+the plan, its command and every result file still have the recorded digests; otherwise
+it deletes the shard and redoes the experiment. A refused, failed or unproduced job is
+never counted as measured.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from zipfile import ZipFile
+
+REPO = Path(__file__).resolve().parents[2]
+SCHEMA = "nirs4all-methods.sdk-gap-campaign.v1"
+MATRIX_SCHEMA = "nirs4all-methods.sdk-release-matrix.v1"
+PACKAGE = "benchmarks.cross_binding"
+CPU_BUILDS = ("blas-on", "omp-on", "blas-omp")
+PATH_OPTIONS = ("core_sdk", "methods_sdk", "build_root", "native_library", "r_sdk_source", "octave",
+                "methods_octave", "dag_source", "dag_python")
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def tree_sha256(root: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(item for item in root.rglob("*") if item.is_file()):
+        digest.update(f"{path.relative_to(root).as_posix()}\0{sha256_file(path)}\n".encode())
+    return digest.hexdigest()
+
+
+def dump(value) -> str:
+    return json.dumps(value, indent=1, sort_keys=True) + "\n"
+
+
+def write_json(path: Path, value) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".part")
+    temporary.write_text(dump(value), encoding="utf-8")
+    temporary.replace(path)
+
+
+def strict_json(data: bytes):
+    def reject(token):
+        raise ValueError(f"non-finite JSON number {token}")
+
+    def unique(pairs):
+        keys = [key for key, _ in pairs]
+        if len(keys) != len(set(keys)):
+            raise ValueError("duplicate JSON object key")
+        return dict(pairs)
+
+    return json.loads(data, parse_constant=reject, object_pairs_hook=unique)
+
+
+# --- runner families -------------------------------------------------------------------------
+
+
+def _stem(case: dict) -> str:
+    return PurePosixPath(case["native"]).stem
+
+
+def _spectral_python(method: str, case: dict, scope: dict) -> str | None:
+    if case.get("kind") != "spectra":
+        return f"case kind is {case.get('kind')!r}, not 'spectra'"
+    if _stem(case) != "python-binding":
+        return f"source archive is {_stem(case)!r}, not 'python-binding'"
+    if case.get("language") != "Python":
+        return f"case host is {case.get('language')!r}, not Python"
+    if case.get("matchedReceipt") or case.get("variantArchives"):
+        return "case already carries matched or variant host archives"
+    return None
+
+
+def _cpu_spectral(method: str, case: dict, scope: dict) -> str | None:
+    # replay_transform_builds replays only the preprocessing namespace; its summary reports the rest.
+    if not method.startswith("preprocessing."):
+        return "the CPU build replay selects only preprocessing.* methods"
+    return _spectral_python(method, case, scope)
+
+
+def _portable_prediction(method: str, case: dict, scope: dict) -> str | None:
+    if case.get("kind") != "prediction":
+        return f"case kind is {case.get('kind')!r}, not 'prediction'"
+    if _stem(case) != "python-dev-release":
+        return f"source archive is {_stem(case)!r}, not 'python-dev-release'"
+    return None
+
+
+def _matched_receipt(method: str, case: dict, scope: dict) -> str | None:
+    if not case.get("matchedReceipt"):
+        return "case has no matched receipt for the runner's peer and recipe discovery"
+    return None
+
+
+def _argv(module: str, *pairs) -> list[str]:
+    argv = ["-m", f"{PACKAGE}.{module}"]
+    for flag, value in pairs:
+        if value is True:
+            argv.append(flag)
+        elif value not in (None, False):
+            argv += [flag, str(value)]
+    return argv
+
+
+def _wasm(a, view, result, shard):
+    return _argv("run_archived_wasm_transforms", ("--evidence", view), ("--revision", a.revision),
+                 ("--core-sdk", a.core_sdk), ("--methods-sdk", a.methods_sdk), ("--node", a.node),
+                 ("--output", result), ("--method", shard["method"])), {}
+
+
+def _cpu(a, view, result, shard):
+    return _argv("replay_transform_builds", ("--preview", view), ("--build-root", a.build_root),
+                 ("--core-sdk", a.core_sdk), ("--out", result), ("--revision", a.revision),
+                 ("--node", a.node), ("--method", shard["method"])), {}
+
+
+def _r_predictions(a, view, result, shard):
+    return _argv("run_r_matched_predictions", ("--preview", view), ("--r-sdk-source", a.r_sdk_source),
+                 ("--r-sdk-revision", a.r_sdk_revision), ("--rscript", a.rscript),
+                 ("--native-library", a.native_library), ("--core-sdk", a.core_sdk), ("--node", a.node),
+                 ("--out", result), ("--method", shard["method"])), {}
+
+
+def _octave(a, view, result, shard):
+    return _argv("run_octave_matched_predictions", ("--preview", view), ("--dag-source", a.dag_source),
+                 ("--dag-adapter-revision", a.dag_adapter_revision), ("--octave", a.octave),
+                 ("--methods-octave", a.methods_octave), ("--native-library", a.native_library),
+                 ("--core-sdk", a.core_sdk), ("--node", a.node), ("--out", result),
+                 ("--method", shard["method"]),
+                 ("--allow-transient-training-rows", a.allow_transient_training_rows)), {"PYTHONPATH": str(a.dag_python)}
+
+
+def _r_libraries(a, view, result, shard):
+    argv = _argv("run_r_matched_libraries", ("measure", True))  # `measure` is the subcommand
+    argv += ["--preview", str(view), "--r-sdk-source", str(a.r_sdk_source), "--r-sdk-revision", a.r_sdk_revision,
+             "--r-sdk-version", a.r_sdk_version, "--native-library", str(a.native_library),
+             "--core-sdk", str(a.core_sdk), "--rscript", a.rscript, "--node", a.node,
+             "--method", shard["method"], "--out", str(result)]
+    for folder in shard["cases"]:
+        argv += ["--case", folder]
+    return argv, {}
+
+
+@dataclass(frozen=True)
+class Family:
+    name: str
+    routes: tuple          # (kind, route) pairs the runner measures, as named by the matrix gaps
+    requires: tuple        # options that must be supplied to run it
+    accepts: object        # (method, case, scope) -> reason the runner cannot take the case, or None
+    command: object        # (args, view, result, shard) -> (argv after the interpreter, extra environment)
+    stage_flag: str | None  # stage_spectral_sdk_preview option that attaches its results
+    owner: str
+
+
+FAMILIES = {family.name: family for family in (
+    Family("wasm_transforms", (("binding", "js_wasm"),), ("core_sdk", "methods_sdk"), _spectral_python, _wasm,
+           "--spectral-host-replays", "Core WASM N4mRolePipeline over archived Python SDK spectra"),
+    Family("cpu_transforms", tuple(("compute", build) for build in CPU_BUILDS), ("core_sdk", "build_root"),
+           _cpu_spectral, _cpu, "--spectral-host-replays",
+           "Python SDK replay of archived preprocessing on the documented CPU builds"),
+    Family("r_predictions", (("binding", "r"),),
+           ("core_sdk", "native_library", "r_sdk_source", "r_sdk_revision"), _portable_prediction,
+           _r_predictions, "--matched-hosts", "nirs4all R SDK role refit of archived portable regressions"),
+    Family("octave_predictions", (("binding", "octave"),),
+           ("core_sdk", "native_library", "octave", "methods_octave", "dag_source", "dag_python",
+            "dag_adapter_revision"), _portable_prediction, _octave, "--matched-hosts",
+           "DAG-ML Octave RolePipeline controller over archived portable regressions"),
+    Family("r_libraries", (("third_party", "r:pls"),),
+           ("core_sdk", "native_library", "r_sdk_source", "r_sdk_revision", "r_sdk_version"),
+           _matched_receipt, _r_libraries, "--matched-hosts", "R pls learner in the nirs4all R SDK on matched regressions"),
+)}
+ANSWERS = {route: family for family in FAMILIES.values() for route in family.routes}
+
+
+def pending_reasons(family: Family, args) -> list[str]:
+    reasons = []
+    for option in family.requires:
+        value = getattr(args, option, None)
+        if value is None:
+            reasons.append(f"--{option.replace('_', '-')} not supplied")
+        elif option in PATH_OPTIONS and not Path(value).exists():
+            reasons.append(f"--{option.replace('_', '-')} does not exist")
+    if shutil.which(args.node) is None:
+        reasons.append(f"node executable {args.node!r} not found")
+    return reasons
+
+
+# --- plan ------------------------------------------------------------------------------------
+
+
+def load_inputs(matrix_path: Path, evidence: Path) -> tuple[dict, dict, dict]:
+    raw = matrix_path.read_bytes()
+    matrix = strict_json(raw)
+    required = {"schema", "release_sha", "sdk_index_sha256", "summary", "methods", "errors"}
+    if not isinstance(matrix, dict) or required - set(matrix) or matrix["schema"] != MATRIX_SCHEMA:
+        raise ValueError(f"{matrix_path}: not an {MATRIX_SCHEMA} document")
+    if matrix["errors"]:
+        raise ValueError(f"{matrix_path}: the matrix records {len(matrix['errors'])} audit errors")
+    for method, row in matrix["methods"].items():
+        if not isinstance(row, dict) or {"scopes", "gaps"} - set(row):
+            raise ValueError(f"{matrix_path}: method {method} lacks scopes or gaps")
+    index_bytes = (evidence / "index.json").read_bytes()
+    if sha256_bytes(index_bytes) != matrix["sdk_index_sha256"]:
+        raise ValueError(f"{evidence}/index.json is not the SDK index that the matrix audited")
+    identity = {"path": str(matrix_path), "sha256": sha256_bytes(raw), "release_sha": matrix["release_sha"],
+                "sdk_index_sha256": matrix["sdk_index_sha256"]}
+    return matrix, strict_json(index_bytes), identity
+
+
+def build_plan(matrix: dict, index: dict, evidence: Path, identity: dict, args) -> dict:
+    jobs, shards, groups, hashed = [], {}, defaultdict(lambda: defaultdict(list)), {}
+
+    def unanswered(kind, route, reason, method, scope):
+        groups[(kind, str(route), reason)][method].append(scope)
+
+    for method in sorted(matrix["methods"]):
+        row = matrix["methods"][method]
+        scopes = {scope["id"]: scope for scope in row["scopes"]}
+        cases = {case["id"]: case for case in index.get(method, {}).get("cases", [])}
+        for gap in sorted(row["gaps"], key=lambda g: (g["scope"] or "", g["kind"], str(g["route"]))):
+            kind, route, scope_id = gap["kind"], gap["route"], gap["scope"]
+            scope, family = scopes.get(scope_id), ANSWERS.get((kind, route))
+            if scope is None:
+                unanswered(kind, route, "method has no qualifying SDK scope", method, scope_id)
+            elif scope["primary"] is None:
+                unanswered(kind, route, "scope has no readable primary archive", method, scope_id)
+            elif gap["status"] != "missing":
+                unanswered(kind, route, f"recorded evidence has matrix status {gap['status']}; "
+                           "a rerun needs a scientific decision", method, scope_id)
+            elif family is None:
+                unanswered(kind, route, "no executable runner family measures this route", method, scope_id)
+            elif (case := cases.get(scope_id)) is None:
+                unanswered(kind, route, "scope has no case in the evidence index", method, scope_id)
+            elif reason := family.accepts(method, case, scope):
+                unanswered(kind, route, f"{family.name}: {reason}", method, scope_id)
+            else:
+                source = scope["primary"]["path"]
+                if source != case["native"]:
+                    raise ValueError(f"{method}/{scope_id}: matrix primary archive differs from the index")
+                if family.name == "wasm_transforms":
+                    with ZipFile(evidence / source) as archive:
+                        names = [output["name"] for output in json.loads(archive.read("result.json"))["outputs"]]
+                    if names != ["spectra"]:
+                        unanswered(kind, route, f"the WASM spectra runner cannot compare outputs {names}",
+                                   method, scope_id)
+                        continue
+                sources = [source] + ([scope["reference"]["archive"]] if kind == "third_party"
+                                      and scope["reference"]["archive"] else [])
+                digests = []
+                for relative in sources:
+                    if relative not in hashed:
+                        hashed[relative] = sha256_file(evidence / relative)
+                    digests.append(hashed[relative])
+                if digests[0] != scope["primary"]["sha256"]:
+                    raise ValueError(f"{source}: archive differs from the matrix digest")
+                cell = scope["bindings"].get(route) if kind == "binding" else None
+                prior = next(({"archive": c["archive"], "status": c["status"]} for c in
+                              ((cell or {}).get("matched_binding_check"), (cell or {}).get("primary_sdk_run"))
+                              if c and c.get("archive")), None)
+                folder = PurePosixPath(case["native"]).parent.name
+                jobs.append({"id": f"{method}/{scope_id}/{kind}:{route}", "family": family.name,
+                             "method": method, "scope": scope_id, "case_folder": folder, "kind": kind,
+                             "route": route, "archive": source, "sources": digests, "prior": prior})
+                shard = shards.setdefault(f"{family.name}/{method}", {
+                    "id": f"{family.name}/{method}", "family": family.name, "method": method,
+                    "scopes": set(), "cases": set(), "routes": set(), "jobs": 0})
+                shard["scopes"].add(scope_id)
+                shard["cases"].add(folder)
+                shard["routes"].add(f"{kind}:{route}")
+                shard["jobs"] += 1
+    shard_list = [{**shard, **{key: sorted(shard[key]) for key in ("scopes", "cases", "routes")}}
+                  for _, shard in sorted(shards.items())]
+    gaps = [{"kind": kind, "route": route, "reason": reason, "scopes": sum(map(len, by_method.values())),
+             "methods": len(by_method), "by_method": {m: sorted(set(s)) for m, s in sorted(by_method.items(), key=lambda i: i[0])}}
+            for (kind, route, reason), by_method in sorted(groups.items())]
+    body = {"matrix_sha256": identity["sha256"], "evidence_index_sha256": identity["sdk_index_sha256"],
+            "jobs": jobs, "shards": shard_list, "unanswered": gaps}
+    plan_sha = sha256_bytes(dump(body).encode())
+    families = {name: {"owner": family.owner, "routes": [list(route) for route in family.routes],
+                       "jobs": sum(job["family"] == name for job in jobs),
+                       "pending": pending_reasons(family, args)} for name, family in sorted(FAMILIES.items())}
+    return {"schema": SCHEMA, "plan_sha256": plan_sha, "matrix": identity,
+            "evidence": {"root": str(evidence), "index_sha256": identity["sdk_index_sha256"]},
+            "families": families, **body}
+
+
+def plan_summary(plan: dict) -> dict:
+    return {"plan_sha256": plan["plan_sha256"], "jobs": len(plan["jobs"]), "shards": len(plan["shards"]),
+            "jobs_by_family": {name: row["jobs"] for name, row in plan["families"].items()},
+            "pending_families": {name: row["pending"] for name, row in plan["families"].items()
+                                 if row["pending"] and row["jobs"]},
+            "unanswered_scopes_by_kind_route": _tally(plan), "unanswered_groups": len(plan["unanswered"])}
+
+
+def _tally(plan: dict) -> dict:
+    total = Counter()
+    for group in plan["unanswered"]:
+        total[f"{group['kind']}:{group['route']}"] += group["scopes"]
+    return dict(sorted(total.items()))
+
+
+# --- views and shards ------------------------------------------------------------------------
+
+
+def make_view(view: Path, evidence: Path, index: dict, shard: dict) -> Path:
+    """Write an index holding only the shard's cases and link their original archive folders."""
+    method, scopes, folders = shard["method"], set(shard["scopes"]), set(shard["cases"])
+    entry = index[method]
+    write_json(view / "index.json", {method: {**entry,
+               "scenarios": [row for row in entry["scenarios"] if row["id"] in scopes],
+               "cases": [row for row in entry["cases"] if row["id"] in scopes]}})
+    source, target = evidence / method, view / method
+    target.mkdir(parents=True)
+    for item in sorted(source.iterdir()):
+        if item.name != "comparison-index.json" and (item.is_file() or item.name in folders):
+            (target / item.name).symlink_to(item.resolve())
+    if (source / "comparison-index.json").is_file():
+        receipt = json.loads((source / "comparison-index.json").read_bytes())
+        write_json(target / "comparison-index.json",
+                   {**receipt, "cases": [row for row in receipt["cases"] if row["id"] in folders]})
+    return view
+
+
+def identity_of(plan: dict, shard: dict, argv: list[str], args) -> dict:
+    inputs = {name: sha256_file(Path(getattr(args, name))) for name in ("native_library", "methods_sdk", "core_sdk")
+              if getattr(args, name, None) and Path(getattr(args, name)).is_file()}
+    runner = REPO / (argv[argv.index("-m") + 1].replace(".", "/") + ".py") if "-m" in argv else None
+    return {"plan_sha256": plan["plan_sha256"], "matrix_sha256": plan["matrix"]["sha256"],
+            "evidence_index_sha256": plan["evidence"]["index_sha256"], "shard": shard["id"],
+            "command_sha256": sha256_bytes(json.dumps(argv).encode()), "input_files": inputs,
+            "runner_sha256": sha256_file(runner) if runner and runner.is_file() else None}
+
+
+def named_sources(result: Path) -> dict[str, list[tuple[str, str]]]:
+    """Index comparison verdicts by the archived operand they identify."""
+    named = defaultdict(list)
+    for path in sorted(result.rglob("comparison-index.json")):
+        for case in json.loads(path.read_bytes()).get("cases", []):
+            for comparison in case.get("comparisons", []):
+                for side, peer in (("left", "right"), ("right", "left")):
+                    if digest := comparison.get(f"{side}_archive_sha256"):
+                        named[digest].append((str(comparison.get(peer)), str(comparison.get("status"))))
+    return named
+
+
+def read_json(path: Path):
+    return json.loads(path.read_bytes())
+
+
+def summary_rows(summary: dict) -> list[dict]:
+    rows = []
+    for key, kind in (("failures", "failure"), ("execution_errors", "failure"),
+                      ("refusals", "refusal"), ("rejected", "refusal"),
+                      ("not_run", "refusal")):
+        for row in summary.get(key) or []:
+            if not isinstance(row, dict):
+                continue
+            detail = row.get("comparison") if isinstance(row.get("comparison"), dict) else {}
+            reason = "; ".join(str(row[name]) for name in ("status", "reason", "error", "observed_refusal", "stage", "comparison_kind")
+                               if row.get(name)) or (
+                f"comparison {detail.get('status')} ({detail.get('comparison_kind')})" if detail else key)
+            rows.append({"kind": kind, "case": row.get("case") or row.get("scenario") or row.get("id"),
+                         "build": row.get("build"), "reason": reason[:300]})
+    return rows
+
+
+def classify(jobs: list[dict], result: Path, rows: list[dict], error: str | None) -> dict:
+    named = named_sources(result) if result.is_dir() else {}
+    outcomes = {}
+    for job in jobs:
+        observed = [(left, status) for digest in job["sources"] for left, status in named.get(digest, [])]
+        if job["kind"] == "compute":
+            observed = [(left, status) for left, status in observed if left.endswith(job["route"])]
+        own = [row for row in rows if row["case"] in (job["scope"], job["case_folder"])
+               and row["build"] in (None, job["route"])]
+        if observed and any(status != "pass" for _, status in observed):
+            outcomes[job["id"]] = {"status": "fail", "reason": "a sealed comparison did not pass"}
+        elif observed:
+            outcomes[job["id"]] = {"status": "pass", "reason": None}
+        elif own:
+            outcomes[job["id"]] = {"status": "fail" if own[0]["kind"] == "failure" else "refused",
+                                   "reason": own[0]["reason"]}
+        else:
+            outcomes[job["id"]] = {"status": "unaccounted",
+                                   "reason": error or "the runner produced and reported nothing for this job"}
+    return outcomes
+
+
+def run_shard(plan: dict, shard: dict, jobs: list[dict], index: dict, evidence: Path, args, root: Path) -> dict:
+    family = FAMILIES[shard["family"]]
+    folder = root / "shards" / shard["family"] / shard["method"]
+    view, result = folder / "view", folder / "result"
+    outcome_path = folder / "outcome.json"
+    argv, extra = family.command(args, view, result, shard)
+    expected = identity_of(plan, shard, argv, args)
+    if outcome_path.is_file():
+        recorded = read_json(outcome_path)
+        intact = (recorded.get("identity") == expected and recorded.get("result_tree_sha256")
+                  == (tree_sha256(result) if result.is_dir() else None))
+        if intact and (recorded["status"] == "done" or not args.retry_failed):
+            return {**recorded, "reused": True}
+    if folder.exists():
+        shutil.rmtree(folder)
+    make_view(view, evidence, index, shard)
+    environment = {**os.environ, **extra}
+    if "PYTHONPATH" in extra and os.environ.get("PYTHONPATH"):
+        environment["PYTHONPATH"] = os.pathsep.join((extra["PYTHONPATH"], os.environ["PYTHONPATH"]))
+    try:
+        with (folder / "stdout.log").open("w") as out, (folder / "stderr.log").open("w") as err:
+            process = subprocess.run([args.python, *argv], cwd=REPO, env=environment,
+                                     timeout=args.timeout, stdout=out, stderr=err, check=False)
+        status, code = ("done" if process.returncode == 0 else "failed"), process.returncode
+    except subprocess.TimeoutExpired:
+        status, code = "timeout", None
+    summary_path = result / "summary.json"
+    summary = read_json(summary_path) if summary_path.is_file() else {}
+    rows = summary_rows(summary)
+    tail = (folder / "stderr.log").read_text(errors="replace").strip().splitlines()[-1:] or [""]
+    error = None if status == "done" else (f"timeout after {args.timeout}s" if status == "timeout" else tail[0][:300])
+    outcome = {"shard": shard["id"], "status": status, "returncode": code, "command": [args.python, *argv],
+               "identity": expected, "result_tree_sha256": tree_sha256(result) if result.is_dir() else None,
+               "paths": {"shard": str(folder), "result": str(result), "stdout": str(folder / "stdout.log"),
+                         "stderr": str(folder / "stderr.log"), "summary": str(summary_path)},
+               "rows": rows, "error": error, "jobs": classify(jobs, result, rows, error)}
+    write_json(outcome_path, outcome)
+    return {**outcome, "reused": False}
+
+
+# --- campaign --------------------------------------------------------------------------------
+
+
+def init_root(root: Path, plan: dict, args) -> None:
+    campaign = root / "campaign.json"
+    if campaign.is_file():
+        if not args.resume and args.command != "plan":
+            raise FileExistsError(f"{root} holds a campaign; pass --resume to continue it")
+        recorded = read_json(campaign)
+        for key, value in (("matrix", plan["matrix"]["sha256"]), ("index", plan["evidence"]["index_sha256"]),
+                           ("plan", plan["plan_sha256"])):
+            if recorded["identity"][key] != value:
+                raise ValueError(f"{root}: recorded {key} identity differs from the current inputs")
+    elif root.exists() and any(root.iterdir()):
+        raise FileExistsError(f"{root} is not empty and holds no campaign")
+    root.mkdir(parents=True, exist_ok=True)
+    write_json(root / "plan.json", plan)
+    write_json(campaign, {"schema": SCHEMA, "identity": {"matrix": plan["matrix"]["sha256"],
+               "index": plan["evidence"]["index_sha256"], "plan": plan["plan_sha256"]}})
+
+
+def selected(plan: dict, args) -> list[dict]:
+    chosen = []
+    for shard in plan["shards"]:
+        if args.family and shard["family"] not in args.family:
+            continue
+        if args.shard and shard["id"] not in args.shard:
+            continue
+        chosen.append(shard)
+    return chosen
+
+
+def run(plan: dict, index: dict, evidence: Path, args, root: Path) -> dict:
+    by_shard = defaultdict(list)
+    for job in plan["jobs"]:
+        by_shard[f"{job['family']}/{job['method']}"].append(job)
+    outcomes = {}
+    for shard in selected(plan, args):
+        pending = plan["families"][shard["family"]]["pending"]
+        if pending:
+            outcomes[shard["id"]] = {"shard": shard["id"], "status": "pending", "error": "; ".join(pending),
+                                     "jobs": {job["id"]: {"status": "pending", "reason": "; ".join(pending)}
+                                              for job in by_shard[shard["id"]]}, "rows": [], "paths": {}}
+            continue
+        outcomes[shard["id"]] = run_shard(plan, shard, by_shard[shard["id"]], index, evidence, args, root)
+        print(f"{shard['id']}: {outcomes[shard['id']]['status']}"
+              f"{' (kept)' if outcomes[shard['id']].get('reused') else ''}", flush=True)
+    return outcomes
+
+
+def report(plan: dict, outcomes: dict, root: Path) -> dict:
+    counts, groups = Counter(), defaultdict(lambda: {"count": 0, "jobs": [], "paths": set()})
+    for shard_id, outcome in outcomes.items():
+        for job_id, result in outcome["jobs"].items():
+            counts[result["status"]] += 1
+            if result["status"] != "pass":
+                key = (shard_id.split("/", 1)[0], result["status"], result["reason"])
+                group = groups[key]
+                group["count"] += 1
+                group["jobs"] = (group["jobs"] + [job_id])[:5]
+                group["paths"] |= {value for name, value in outcome.get("paths", {}).items()
+                                   if name in ("stderr", "summary")}
+    planned = len(plan["jobs"])
+    counts["not_selected"] = planned - sum(counts.values())
+    data = {"schema": SCHEMA, "plan_sha256": plan["plan_sha256"], "planned_jobs": planned,
+            "jobs": dict(sorted(counts.items())),
+            "shards": {shard_id: {"status": outcome["status"], "error": outcome.get("error"),
+                                  "outcome": str(Path(outcome["paths"]["shard"]) / "outcome.json")
+                                  if outcome.get("paths") else None}
+                       for shard_id, outcome in sorted(outcomes.items())},
+            "groups": [{"family": family, "status": status, "reason": reason, "count": group["count"],
+                        "example_jobs": group["jobs"], "paths": sorted(group["paths"])}
+                       for (family, status, reason), group in sorted(groups.items())],
+            "unanswered": [{key: group[key] for key in ("kind", "route", "reason", "scopes", "methods")}
+                           for group in plan["unanswered"]]}
+    write_json(root / "report.json", data)
+    return data
+
+
+# --- staging ---------------------------------------------------------------------------------
+
+
+def directory_bytes(path: Path) -> int:
+    return sum(item.stat().st_size for item in path.rglob("*") if item.is_file())
+
+
+def stage(plan: dict, outcomes: dict, evidence: Path, args, root: Path) -> dict:
+    stage_root = Path(args.stage_root) if args.stage_root else root / "stage"
+    for forbidden in (evidence.resolve(), Path(plan["matrix"]["path"]).resolve()):
+        resolved = stage_root.resolve()
+        if resolved == forbidden or forbidden in resolved.parents or resolved in forbidden.parents:
+            raise ValueError(f"stage root {stage_root} overlaps the input {forbidden}")
+    flags, withheld = defaultdict(list), []
+    for shard_id, outcome in sorted(outcomes.items()):
+        family = FAMILIES[shard_id.split("/", 1)[0]]
+        states = {row["status"] for row in outcome["jobs"].values()}
+        result = Path(outcome["paths"].get("result", ""))
+        if outcome["status"] != "done" or "pass" not in states or states & {"fail", "unaccounted"}:
+            withheld.append({"shard": shard_id, "reason": outcome.get("error") or f"job states {sorted(states)}"})
+        elif tree_sha256(result) != outcome["result_tree_sha256"]:
+            withheld.append({"shard": shard_id, "reason": "result tree differs from its recorded digest"})
+        elif family.stage_flag is None:
+            withheld.append({"shard": shard_id, "reason": "no verified stager path merges this family; "
+                             "its results stay in the shard"})
+        else:
+            flags[family.stage_flag].append(str(result))
+    result = {"withheld": withheld, "staged_roots": {flag: len(paths) for flag, paths in sorted(flags.items())}}
+    if not flags:
+        return {**result, "status": "pending", "reason": "no verified shard results to stage"}
+    if args.core_sdk is None:
+        return {**result, "status": "pending", "reason": "--core-sdk not supplied"}
+    needed = int(directory_bytes(evidence) * 1.2)
+    free = shutil.disk_usage(next(path for path in (stage_root, *stage_root.parents) if path.exists())).free
+    if free < needed:
+        return {**result, "status": "pending", "reason": f"the stager copies the preview: {needed} bytes needed, "
+                f"{free} free"}
+    argv = _argv("stage_spectral_sdk_preview", ("--preview", evidence), ("--out", stage_root / "preview"),
+                 ("--core-sdk", args.core_sdk), ("--node", args.node), ("--methods-sdk", args.methods_sdk),
+                 ("--matched-report", stage_root / "matched-report.json"),
+                 ("--refresh-hosts", "--matched-hosts" in flags))
+    for flag, paths in sorted(flags.items()):
+        for path in paths:
+            argv += [flag, path]
+    identity = {"plan": plan["plan_sha256"], "argv": sha256_bytes(json.dumps(argv).encode()),
+                "results": {shard: outcomes[shard]["result_tree_sha256"] for shard in sorted(outcomes)
+                            if outcomes[shard].get("result_tree_sha256")}}
+    marker = stage_root / "outcome.json"
+    if marker.is_file():
+        recorded = read_json(marker)
+        if recorded.get("status") == "staged" and recorded.get("identity") == identity \
+                and sha256_file(stage_root / "preview" / "index.json") == recorded.get("staged_index_sha256"):
+            return {**result, **recorded, "reused": True}
+        shutil.rmtree(stage_root)  # an earlier or different attempt of this campaign: redo it
+    elif stage_root.exists():
+        raise FileExistsError(f"{stage_root} exists and is not a staged campaign output")
+    write_json(marker, {"status": "running", "identity": identity})
+    with (stage_root / "stdout.log").open("w") as out, (stage_root / "stderr.log").open("w") as err:
+        process = subprocess.run([args.python, *argv], cwd=REPO, stdout=out, stderr=err, timeout=args.timeout, check=False)
+    staged = {"status": "staged" if process.returncode == 0 else "failed", "returncode": process.returncode,
+              "identity": identity, "command": [args.python, *argv], "stderr": str(stage_root / "stderr.log"),
+              "preview": str(stage_root / "preview")}
+    if process.returncode == 0:
+        staged["staged_index_sha256"] = sha256_file(stage_root / "preview" / "index.json")
+        if args.composition and args.native_evidence:
+            with (stage_root / "audit.log").open("w") as log:
+                staged["audit_returncode"] = subprocess.run(
+                    [args.python, str(REPO / "scripts" / "sdk_release_matrix.py"), "--sdk",
+                     str(stage_root / "preview"), "--composition", str(args.composition), "--native-evidence",
+                     str(args.native_evidence), "--out", str(stage_root / "matrix.json")],
+                    cwd=REPO, stdout=log, stderr=subprocess.STDOUT, check=False).returncode
+            if (stage_root / "matrix.json").is_file():
+                staged["gaps_after"] = read_json(stage_root / "matrix.json")["summary"]["gaps"]
+    write_json(marker, staged)
+    return {**result, **staged}
+
+
+# --- command line ----------------------------------------------------------------------------
+
+
+def parser() -> argparse.ArgumentParser:
+    cli = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    cli.add_argument("command", choices=("plan", "run", "stage"))
+    cli.add_argument("--matrix", type=Path, required=True, help="sdk_release_matrix.py JSON")
+    cli.add_argument("--evidence", type=Path, required=True, help="staged preview evidence root (holds index.json)")
+    cli.add_argument("--out", type=Path, required=True, help="campaign root (never inside the evidence)")
+    cli.add_argument("--resume", action="store_true", help="continue a campaign after verifying its identities")
+    cli.add_argument("--retry-failed", action="store_true", help="redo intact shards whose runner failed")
+    cli.add_argument("--family", action="append", choices=sorted(FAMILIES), help="restrict to a family")
+    cli.add_argument("--shard", action="append", help="restrict to a shard id such as wasm_transforms/<method>")
+    cli.add_argument("--timeout", type=int, default=3600, help="seconds allowed per runner")
+    cli.add_argument("--python", default=sys.executable)
+    cli.add_argument("--node", default="node")
+    cli.add_argument("--rscript", default="Rscript")
+    cli.add_argument("--revision", help="Methods revision of the archives (default: the matrix release SHA)")
+    for option in PATH_OPTIONS:
+        cli.add_argument(f"--{option.replace('_', '-')}", type=Path)
+    for option in ("r_sdk_revision", "r_sdk_version", "dag_adapter_revision"):
+        cli.add_argument(f"--{option.replace('_', '-')}")
+    cli.add_argument("--allow-transient-training-rows", action="store_true")
+    cli.add_argument("--stage-root", type=Path, help="separate root for the staged preview (default: <out>/stage)")
+    cli.add_argument("--composition", type=Path, help="comparison-predict.json for the post-stage audit")
+    cli.add_argument("--native-evidence", type=Path, help="native receipts directory for the post-stage audit")
+    return cli
+
+
+def main(argv=None) -> int:
+    args = parser().parse_args(argv)
+    evidence, root = args.evidence.resolve(strict=True), args.out.resolve()
+    for forbidden in (evidence, args.matrix.resolve(strict=True)):
+        if root == forbidden or forbidden in root.parents or root in forbidden.parents:
+            parser().error(f"--out {args.out} overlaps the input {forbidden}")
+    matrix, index, identity = load_inputs(args.matrix.resolve(), evidence)
+    args.revision = args.revision or matrix["release_sha"]
+    plan = build_plan(matrix, index, evidence, identity, args)
+    init_root(root, plan, args)
+    print(dump(plan_summary(plan)), end="")
+    if args.command == "plan":
+        return 0
+    outcomes = run(plan, index, evidence, args, root)
+    summary = report(plan, outcomes, root)
+    print(dump({"jobs": summary["jobs"], "groups": len(summary["groups"])}), end="")
+    if args.command == "stage":
+        staged = stage(plan, outcomes, evidence, args, root)
+        write_json(root / "stage-report.json", staged)
+        print(dump({key: staged.get(key) for key in ("status", "reason", "staged_roots", "gaps_after")}), end="")
+        return 0 if staged["status"] in {"staged", "pending"} and not staged.get("audit_returncode") else 1
+    return 0 if not any(group["status"] in {"fail", "unaccounted"} for group in summary["groups"]) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

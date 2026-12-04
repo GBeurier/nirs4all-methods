@@ -900,6 +900,75 @@ preview. A development preview can publish an incomplete matrix, but a release
 site build and `scripts/stage_qualified_site.py` refuse any gap or integrity
 error.
 
+### Closing matrix gaps in batches
+
+`run_sdk_gap_campaign` turns the gaps of a matrix into whole runner cohorts. It
+takes the matrix JSON and the evidence root whose `index.json` the matrix
+audited. For a built site, use the packaged `_static/pipeline-preview`. The
+index SHA-256 must equal the matrix `sdk_index_sha256`. The command rejects
+a matrix with audit errors, duplicate keys or non-finite
+numbers, and any archive that differs from the digest the matrix records.
+
+`plan` writes `plan.json` without running anything. It lists each
+method x qualifying scenario x route job that an executable runner family can
+answer, grouped into one shard per family and method. The remaining gaps are
+grouped by route and reason, including missing runners, unsupported archive
+profiles and existing measurements that need a scientific decision. Families
+with missing runtime paths are reported as pending while the others proceed. The plan is
+byte-identical for identical inputs.
+
+| Family | Runner | Routes it measures | Takes |
+| --- | --- | --- | --- |
+| `wasm_transforms` | `run_archived_wasm_transforms` | `binding:js_wasm` | archived Python SDK spectra |
+| `cpu_transforms` | `replay_transform_builds` | `compute:blas-on`, `omp-on`, `blas-omp` | archived Python preprocessing |
+| `r_predictions` | `run_r_matched_predictions` | `binding:r` | archived portable regressions |
+| `octave_predictions` | `run_octave_matched_predictions` | `binding:octave` | archived portable regressions |
+| `r_libraries` | `run_r_matched_libraries measure` | `third_party:r:pls` | eligible matched recipes and reference peers |
+
+```sh
+python -m benchmarks.cross_binding.run_sdk_gap_campaign plan \
+  --matrix "$MATRIX" --evidence "$PIPELINE_PREVIEW" --out "$CAMPAIGN"
+python -m benchmarks.cross_binding.run_sdk_gap_campaign run --resume \
+  --matrix "$MATRIX" --evidence "$PIPELINE_PREVIEW" --out "$CAMPAIGN" \
+  --core-sdk "$CORE_ENTRY" --methods-sdk "$N4M_WASM_MODULE" --node "$NODE"
+python -m benchmarks.cross_binding.run_sdk_gap_campaign stage --resume \
+  --matrix "$MATRIX" --evidence "$PIPELINE_PREVIEW" --out "$CAMPAIGN" \
+  --core-sdk "$CORE_ENTRY" --methods-sdk "$N4M_WASM_MODULE" --node "$NODE" \
+  --composition "$NATIVE_EVIDENCE/comparison-predict.json" \
+  --native-evidence "$NATIVE_EVIDENCE"
+```
+
+Each family takes the options of its runner (`--build-root`, `--native-library`,
+`--r-sdk-source`, `--octave`, `--dag-source` and so on). `--family` and
+`--shard` select part of the plan. `run` leaves the evidence untouched. Each
+shard runs the unchanged runner over a view that holds only its planned
+cases, as symlinks to the original archive folders, so the runner measures
+exactly those scopes with its own recipes and timings. A runner measures all
+its routes at once, so a scope that lacks one CPU build is replayed on all
+three. Choose `--out` outside the evidence and the matrix, on a disk with room
+for the sealed results.
+
+A shard keeps `outcome.json` beside its `result/`. A job is `pass` only when a
+sealed comparison names its source archive by digest and every such comparison
+passed. Otherwise it is `fail`, `refused` (the runner's own reason),
+`unaccounted` (nothing produced, with the last stderr line) or `pending`.
+`report.json` groups these with the shard paths. `--resume` keeps a shard only
+if the matrix, the evidence index, the plan, the command, the runner source,
+the supplied library digests and every result file still have their recorded
+digests; otherwise it deletes the shard and runs it again. `--retry-failed`
+also redoes intact shards whose runner exited non-zero.
+
+`stage` runs the missing shards, withholds any shard with a failed,
+unaccounted or digest-mismatched result, and passes the rest to
+`stage_spectral_sdk_preview` in one call. It uses `--matched-hosts` for R and
+Octave predictions and R library comparisons, and `--spectral-host-replays`
+for WASM and CPU replays. The stager
+reopens and recomputes the archives, and writes `<out>/stage/preview`, apart
+from the input. It needs free space for a copy of the preview and otherwise
+reports itself pending. With `--composition` and `--native-evidence` it audits
+the staged preview with `scripts/sdk_release_matrix.py` and records the
+remaining gaps.
+
 ## Reproduce the verifications
 
 The p-value adjustment, scaled PLS1 and SPXY experiments use the

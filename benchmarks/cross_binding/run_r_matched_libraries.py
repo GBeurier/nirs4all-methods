@@ -301,6 +301,9 @@ def measure(args) -> int:
                     plans.append(plan_case(args, method, folder))
                 except (ValueError, KeyError) as error:
                     rejected.append({"method": method, "case": folder.name, "reason": str(error)})
+            if not plans:
+                summary[method] = {"cases": 0, "library_pass": 0}
+                continue
             cases = list(pool.map(lambda plan: measured_case(args, env, plan), plans))
             collect({"method_id": method, "cases": cases}, "learner", args.out / method, args.core_sdk, args.node)
             records = read_archives([args.out / method / case["id"] / f"{RUN_ID}.n4a" for case in cases],
