@@ -5,6 +5,7 @@ import dataclasses
 import hashlib
 import io
 import json
+import os
 import sys
 from pathlib import Path
 from zipfile import ZipFile
@@ -335,6 +336,7 @@ REQUIRED_FLAGS = {  # the required options of each runner's own argument parser
     "r_predictions": {"--preview", "--r-sdk-source", "--r-sdk-revision", "--native-library", "--core-sdk", "--out"},
     "octave_predictions": {"--preview", "--dag-source", "--dag-adapter-revision", "--octave", "--methods-octave",
                            "--native-library", "--core-sdk", "--out"},
+    "octave_spectra": {"--manifest", "--out"},
     "r_libraries": {"--preview", "--r-sdk-source", "--r-sdk-revision", "--r-sdk-version", "--native-library",
                     "--core-sdk", "--rscript", "--node", "--method", "--out", "--case"},
     "rust_linked_predictions": {"--preview", "--native-library", "--rust-executable", "--core-sdk", "--out",
@@ -352,6 +354,7 @@ REQUIRED_FLAGS = {  # the required options of each runner's own argument parser
 }
 MODULES = {"wasm_transforms": "run_archived_wasm_transforms", "cpu_transforms": "replay_transform_builds",
            "r_predictions": "run_r_matched_predictions", "octave_predictions": "run_octave_matched_predictions",
+           "octave_spectra": "run_octave_dag_transform_cohort",
            "r_libraries": "run_r_matched_libraries", "rust_linked_predictions": "rust_pls_qualification.replay_preview",
            "rust_dynamic_predictions": "rust_pls_qualification.replay_preview",
            "rust_linked_spectra": "rust_pls_qualification.collect_rust_transforms",
@@ -377,7 +380,8 @@ def test_family_commands_pass_every_required_runner_option(name):
     argv, environment = campaign.FAMILIES[name].command(args, Path("/v"), Path("/r"), shard)
     assert argv[:2] == ["-m", f"benchmarks.cross_binding.{MODULES[name]}"]
     assert REQUIRED_FLAGS[name] <= set(argv)
-    assert ("measure" in argv) == (name == "r_libraries") and argv.count("--method") == 1
+    # the typed Octave runner takes its method and cases from the manifest that ``prepare`` writes
+    assert ("measure" in argv) == (name == "r_libraries") and argv.count("--method") == int(name != "octave_spectra")
     assert ("PYTHONPATH" in environment) == (name == "octave_predictions")
     if name.startswith("rust_"):
         linkage = "dynamic" if name.startswith("rust_dynamic_") else "linked"
@@ -548,8 +552,8 @@ def test_rust_spectra_families_wait_for_their_own_executable(rust_world):
     assert report["jobs"] == {"pending": 10, "not_selected": 0} and not (rust_world / "out" / "shards").exists()
 
 
-def test_rust_spectra_commands_use_the_options_of_the_collector_parser():
-    source = campaign.REPO / "benchmarks/cross_binding/rust_pls_qualification/collect_rust_transforms.py"
+def parser_flags(source):
+    """The options that a runner's argument parser declares, and those it requires."""
     declared, required = set(), set()
     for call in ast.walk(ast.parse(source.read_text())):
         if isinstance(call, ast.Call) and getattr(call.func, "attr", None) == "add_argument":
@@ -557,6 +561,12 @@ def test_rust_spectra_commands_use_the_options_of_the_collector_parser():
             declared.add(flag)
             if any(keyword.arg == "required" and ast.literal_eval(keyword.value) for keyword in call.keywords):
                 required.add(flag)
+    return declared, required
+
+
+def test_rust_spectra_commands_use_the_options_of_the_collector_parser():
+    declared, required = parser_flags(
+        campaign.REPO / "benchmarks/cross_binding/rust_pls_qualification/collect_rust_transforms.py")
     for name in ("rust_linked_spectra", "rust_dynamic_spectra", "rust_linked_matched_spectra",
                  "rust_dynamic_matched_spectra"):
         shard = {"family": name, "method": METHOD, "cases": []}
@@ -755,3 +765,284 @@ def test_matched_constants_are_those_of_their_producers():
 
     assert (campaign.MATCHED_SOURCE, campaign.PORTABLE) == (collector.SOURCE, collector.PORTABLE)
     assert campaign.MATCHED_SCHEMA == stager.MATCHED_SCHEMA
+
+
+# --- typed Octave spectra family ---------------------------------------------------------------------------
+
+EXAMPLE_PROFILE = campaign.REPO / "benchmarks/cross_binding/octave_dag_transform_cohort.example.json"
+OCTAVE_DIRECTORIES = {"octave_home", "methods_octave", "dag_python", "dag_source"}
+# (case id, source archive, index fields, archived output names, family that takes it)
+OCTAVE_CASES = (
+    ("plain", "python-binding", {"kind": "spectra"}, ("spectra",), "octave_spectra"),
+    ("augmented", "python-binding", {"kind": "spectra", "variantArchives": HOSTS,
+                                     "spectralHostReceipt": f"{METHOD}/augmented/spectral-hosts.json"},
+     ("spectra",), "octave_spectra"),
+    ("variants", "python-binding", {"kind": "spectra", "variantArchives": HOSTS}, ("spectra",), None),
+    ("cohort", "python-binding-dev-release", {"kind": "spectra", "matchedReceipt": COHORT}, ("spectra",), None),
+    ("auxiliary", "python-binding", {"kind": "spectra"}, ("spectra", "scores"), "octave_spectra"),
+    ("regression", "python-dev-release", {"kind": "prediction", "matchedReceipt": MATCHED},
+     ("prediction",), "octave_predictions"),
+)
+
+
+def write_profile(root, revision="abc"):
+    """The public example profile, with an environment of files that exist and the revision of the matrix."""
+    profile = json.loads(EXAMPLE_PROFILE.read_bytes())
+    for key in profile["environment"]:
+        path = root / "runtime" / key
+        if key in OCTAVE_DIRECTORIES:
+            path.mkdir(parents=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(key.encode())
+        profile["environment"][key] = str(path)
+    profile["source"]["methods_revision"] = revision
+    (root / "profile.json").write_text(json.dumps(profile))
+    return root / "profile.json"
+
+
+def octave_options(root):
+    return ("--octave-spectral-manifest", str(root / "profile.json"))
+
+
+@pytest.fixture
+def octave_world(tmp_path):
+    """One method with a case of each profile that an Octave family may meet, and a gap on the Octave route."""
+    evidence, cases, scopes, receipts, gaps = tmp_path / "evidence", [], [], [], []
+    for name, stem, fields, outputs, _ in OCTAVE_CASES:
+        archive = f"{METHOD}/{name}/{stem}.n4a"
+        (evidence / METHOD / name).mkdir(parents=True)
+        (evidence / archive).write_bytes(zipped(*outputs))
+        cases.append({"id": name, "language": "Python", "native": archive, **fields})
+        row = scope(name, archive)
+        row["primary"]["sha256"], row["bindings"] = digest(evidence / archive), {}
+        scopes.append(row)
+        receipts.append({"id": name, "runs": [
+            {"id": stem, "mode": "in-n4a", "role": "binding", "archive": f"{name}/{stem}.n4a"}]})
+        gaps.append({"kind": "binding", "scope": name, "route": "octave", "status": "missing"})
+    write_profile(tmp_path)
+    return write_inputs(tmp_path, cases, scopes, gaps, receipts)
+
+
+def test_octave_spectra_family_takes_archived_python_spectra_by_profile(octave_world):
+    plan = plan_of(octave_world, *octave_options(octave_world))
+    taken = {}
+    for job in plan["jobs"]:
+        taken.setdefault(job["family"], []).append(job["scope"])
+    assert {family: sorted(scopes) for family, scopes in taken.items()} == {
+        "octave_spectra": ["augmented", "plain"], "octave_predictions": ["regression"]}
+    assert [shard["id"] for shard in plan["shards"]] == [f"octave_predictions/{METHOD}", f"octave_spectra/{METHOD}"]
+    assert plan["families"]["octave_spectra"]["pending"] == []
+    # Each refusal names its own family; a matched cohort case, which the collector cannot find, names both.
+    assert {group["reason"]: group["by_method"][METHOD] for group in plan["unanswered"]} == {
+        "octave_spectra: case already carries matched or variant host archives": ["variants"],
+        "the Octave spectra runner cannot compare outputs ['spectra', 'scores']": ["auxiliary"],
+        "octave_predictions: case kind is 'spectra', not 'prediction'; octave_spectra: the typed Octave "
+        "collector reads archived python-binding spectra, not matched cohort receipts": ["cohort"]}
+
+
+@pytest.mark.parametrize("name,stem,fields,outputs,taker", OCTAVE_CASES)
+def test_at_most_one_octave_family_takes_a_case(name, stem, fields, outputs, taker):
+    case = {"id": name, "language": "Python", "native": f"{METHOD}/{name}/{stem}.n4a", **fields}
+    taking = [family.name for family in campaign.ANSWERS[("binding", "octave")]
+              if family.accepts(METHOD, case, {}) is None]
+    assert taking == ([taker] if taker else [])
+
+
+def test_octave_spectra_family_waits_for_a_profile_that_serves_the_campaign(octave_world):
+    def pending(*extra):
+        return plan_of(octave_world, *extra)["families"]["octave_spectra"]["pending"]
+
+    assert pending() == ["--octave-spectral-manifest not supplied"]
+    profile = json.loads((octave_world / "profile.json").read_text())
+    other = octave_world / "other-profile.json"
+    other.write_text(json.dumps({**profile, "source": {**profile["source"], "methods_revision": "def"}}))
+    assert pending("--octave-spectral-manifest", str(other)) == [
+        "the profile pins Methods revision def, not the campaign revision abc"]
+    other.write_text("{}")
+    assert pending("--octave-spectral-manifest", str(other)) == [
+        "--octave-spectral-manifest is not a typed Octave profile (KeyError: 'environment')"]
+    environment = {key: value for key, value in profile["environment"].items() if key != "dag_python"}
+    other.write_text(json.dumps({**profile, "environment": environment}))
+    assert pending("--octave-spectral-manifest", str(other)) == [
+        "--octave-spectral-manifest is not a typed Octave profile (environment lacks ['dag_python'])"]
+    Path(profile["environment"]["octave"]).unlink()
+    (reason,) = pending(*octave_options(octave_world))
+    assert reason.startswith("profile environment octave ") and reason.endswith(" does not exist")
+
+
+def octave_manifest(world):
+    """Prepare the first Octave shard of the world as ``run`` does: its view, its manifest and its environment."""
+    plan = plan_of(world, *octave_options(world))
+    shard = next(shard for shard in plan["shards"] if shard["family"] == campaign.OCTAVE_SPECTRA)
+    evidence = world / "evidence"
+    view = campaign.make_view(world / "shard" / "view", evidence, json.loads((evidence / "index.json").read_text()), shard)
+    args = campaign.parser().parse_args(["run", "--matrix", "m", "--evidence", "e", "--out", "o", *octave_options(world)])
+    environment = campaign.FAMILIES[campaign.OCTAVE_SPECTRA].prepare(args, view, shard)
+    return view, view.parent / "manifest.json", environment
+
+
+def test_octave_manifest_is_the_profile_over_the_view_of_its_shard(octave_world):
+    view, path, environment = octave_manifest(octave_world)
+    manifest, profile = (json.loads(item.read_text()) for item in (path, octave_world / "profile.json"))
+    # Environment, pins and typed port are the profile's own; the source and the cases are the shard's.
+    assert {key: manifest[key] for key in profile if key not in {"source", "cases"}} == {
+        key: profile[key] for key in profile if key not in {"source", "cases"}}
+    assert manifest["source"] == {"preview": str(view), "index_sha256": campaign.sha256_file(view / "index.json"),
+                                  "methods_revision": "abc"}
+    assert manifest["cases"] == [{"method": METHOD, "case": name, "expect": "observed"}
+                                 for name in ("augmented", "plain")]
+    assert sorted(view_sources(view)) == ["augmented", "plain"]  # the runner's reader finds exactly these cases
+    assert environment == {
+        "PYTHONPATH": os.pathsep.join((profile["environment"]["dag_python"],
+                                       str(campaign.REPO / "bindings/python/src"))),
+        "N4M_LIB_PATH": profile["environment"]["native_library"]}
+
+
+def test_octave_manifest_is_valid_for_the_runner_and_names_its_constants(octave_world):
+    pytest.importorskip("nirs4all")
+    pytest.importorskip("dag_ml")
+    from benchmarks.cross_binding import run_octave_dag_transform_cohort as runner
+
+    _, path, _ = octave_manifest(octave_world)
+    manifest = runner.load_manifest(path)  # strict keys, no duplicate cases, known expectations
+    assert {case["expect"] for case in manifest["cases"]} == {runner.OBSERVED} == {campaign.OBSERVED}
+
+
+def test_octave_command_uses_the_options_of_the_runner_parser():
+    declared, required = parser_flags(campaign.REPO / "benchmarks/cross_binding/run_octave_dag_transform_cohort.py")
+    shard = {"family": campaign.OCTAVE_SPECTRA, "method": METHOD, "cases": []}
+    argv, _ = campaign.FAMILIES[campaign.OCTAVE_SPECTRA].command(command_args(), Path("/s/view"), Path("/s/result"), shard)
+    flags = {item for item in argv if item.startswith("--")}
+    assert flags <= declared and required <= flags
+    assert argv[argv.index("--manifest") + 1] == "/s/manifest.json" and argv[argv.index("--out") + 1] == "/s/result"
+
+
+# A stand-in for the typed Octave runner. It reads the shard's manifest as the runner does, answers each case by the
+# prefix of its name and writes the runner's own layout: summary outcomes, and sealed archives that name the source.
+FAKE_OCTAVE_RUNNER = """
+import hashlib, json, sys
+from pathlib import Path
+manifest, result, counter = (Path(value) for value in sys.argv[1:4])
+with counter.open("a") as stream:
+    stream.write("run\\n")
+manifest = json.loads(manifest.read_text())
+view = Path(manifest["source"]["preview"])
+assert hashlib.sha256((view / "index.json").read_bytes()).hexdigest() == manifest["source"]["index_sha256"]
+assert {case["expect"] for case in manifest["cases"]} == {"observed"}
+outcomes, sealed = [], {}
+for entry in manifest["cases"]:
+    method, name = entry["method"], entry["case"]
+    status = name.split("-")[0]
+    source = hashlib.sha256((view / method / name / "python-binding.n4a").read_bytes()).hexdigest()
+    row = {"method": method, "case": name, "source_archive_sha256": source,
+           "status": "measured" if status in {"foreign", "silent"} else status}
+    if status == "refused":
+        row["message"] = "RuntimeError: error: owner refusal"
+    elif status == "owner_not_column_aligned":
+        row["message"] = "owner_not_column_aligned: the manifest does not declare column_aligned"
+    elif status == "failed":
+        row["message"] = "held-out spectra differ from the archive by 0.5"
+    if status in {"measured", "foreign"}:  # a foreign case seals a comparison that names another recording
+        sealed[name] = source if status == "measured" else "0" * 64
+    outcomes.append(row)
+cases = []
+for name, left in sealed.items():
+    archive = Path(name) / "octave-dag-typed-transform-dev-release.n4a"
+    (result / "evidence" / method / archive).parent.mkdir(parents=True, exist_ok=True)
+    (result / "evidence" / method / archive).write_bytes(b"sealed")
+    cases.append({"id": name, "runs": [{"id": "octave-dag-typed-transform-dev-release", "mode": "in-n4a",
+                                        "role": "binding", "archive": str(archive)}],
+                  "comparisons": [{"left": "python-binding", "right": "octave-dag-typed-transform-dev-release",
+                                   "left_archive_sha256": left, "status": "pass"}]})
+result.mkdir(parents=True, exist_ok=True)
+if cases:
+    (result / "evidence" / method / "comparison-index.json").write_text(json.dumps({"method_id": method, "cases": cases}))
+(result / "summary.json").write_text(json.dumps({"outcomes": outcomes}))
+sys.exit(1 if any(row["status"] == "failed" for row in outcomes) else 0)
+"""
+OCTAVE_LAYOUT = {  # method -> its cases; the prefix of a case name is what the stand-in runner does with it
+    "preprocessing.mixed": ("measured-1", "refused-1", "owner_not_column_aligned-1"),
+    "preprocessing.failing": ("measured-1", "failed-1"),
+    "preprocessing.unaccounted": ("foreign-1", "silent-1"),
+    "preprocessing.clean": ("measured-1", "measured-2"),
+}
+
+
+def fake_octave_command(args, view, result, shard):
+    return ["-c", FAKE_OCTAVE_RUNNER, str(view.parent / "manifest.json"), str(result), str(args.counter)], {}
+
+
+@pytest.fixture
+def octave_runs(tmp_path, monkeypatch):
+    """The typed Octave family, with the stand-in runner, over methods that each end differently."""
+    evidence, index, methods = tmp_path / "evidence", {}, {}
+    for method, names in OCTAVE_LAYOUT.items():
+        cases, scopes = [], []
+        for name in names:
+            archive = f"{method}/{name}/python-binding.n4a"
+            (evidence / method / name).mkdir(parents=True)
+            (evidence / archive).write_bytes(zipped("spectra", recording=archive))
+            cases.append({"id": name, "kind": "spectra", "language": "Python", "native": archive})
+            row = scope(name, archive)
+            row["primary"]["sha256"], row["bindings"] = digest(evidence / archive), {}
+            scopes.append(row)
+        index[method] = {"name": method, "scenarios": [{"id": name} for name in names], "cases": cases}
+        methods[method] = {"scopes": scopes, "gaps": [{"kind": "binding", "scope": name, "route": "octave",
+                                                       "status": "missing"} for name in names]}
+    (evidence / "index.json").write_text(json.dumps(index))
+    (tmp_path / "matrix.json").write_text(json.dumps({
+        "schema": campaign.MATRIX_SCHEMA, "release_sha": "abc", "summary": {}, "errors": [],
+        "sdk_index_sha256": digest(evidence / "index.json"), "methods": methods}))
+    write_profile(tmp_path)
+    install(monkeypatch, dataclasses.replace(campaign.FAMILIES[campaign.OCTAVE_SPECTRA], command=fake_octave_command))
+    return tmp_path
+
+
+def test_octave_shards_report_every_outcome_and_count_only_sealed_measurements(octave_runs, counted):
+    assert cli(octave_runs, "run", *octave_options(octave_runs)) == 1
+    assert counted() == 4
+    report = json.loads((octave_runs / "out" / "report.json").read_text())
+    assert report["jobs"] == {"pass": 3, "refused": 2, "fail": 1, "unaccounted": 3, "not_selected": 0}
+    reasons = {(group["status"], group["reason"]) for group in report["groups"]}
+    assert reasons == {
+        ("refused", "RuntimeError: error: owner refusal"),
+        ("refused", "owner_not_column_aligned: the manifest does not declare column_aligned"),
+        ("fail", "held-out spectra differ from the archive by 0.5"),
+        ("unaccounted", "the runner produced and reported nothing for this job"),  # another recording, no seal
+        ("unaccounted", "runner exited with status 1")}  # the measured case of a shard whose runner failed
+    outcome = json.loads((octave_runs / "out/shards/octave_spectra/preprocessing.mixed/outcome.json").read_text())
+    assert outcome["status"] == "done"
+    assert {job.split("/")[1]: row["status"] for job, row in outcome["jobs"].items()} == {
+        "measured-1": "pass", "refused-1": "refused", "owner_not_column_aligned-1": "refused"}
+
+
+def test_octave_stage_passes_completed_scopes_to_the_spectral_host_replays(octave_runs, counted, stager):
+    core = octave_runs / "core.js"
+    core.write_text("//")
+    assert cli(octave_runs, "stage", "--core-sdk", str(core), *octave_options(octave_runs)) == 0
+    (argv,) = stager
+    roots = [Path(argv[at + 1]) for at, item in enumerate(argv) if item == "--spectral-host-replays"]
+    assert sorted(root.parts[-2] for root in roots) == ["preprocessing.clean", "preprocessing.mixed"]
+    assert "--matched-hosts" not in argv
+    staged = json.loads((octave_runs / "out" / "stage-report.json").read_text())
+    assert {row["shard"] for row in staged["withheld"]} == {
+        "octave_spectra/preprocessing.failing", "octave_spectra/preprocessing.unaccounted"}
+
+
+def test_resume_redoes_octave_shards_when_the_profile_changes(octave_runs, counted):
+    cli(octave_runs, "run", *octave_options(octave_runs))
+    cli(octave_runs, "run", "--resume", *octave_options(octave_runs))
+    assert counted() == 4  # every shard is intact
+    profile = json.loads((octave_runs / "profile.json").read_text())
+    profile["pins"]["dag_wheel_sha256"] = "another wheel"
+    (octave_runs / "profile.json").write_text(json.dumps(profile))
+    cli(octave_runs, "run", "--resume", *octave_options(octave_runs))
+    assert counted() == 8
+
+
+def test_octave_shards_stay_pending_without_a_profile(octave_runs, counted):
+    assert cli(octave_runs, "run") == 0
+    report = json.loads((octave_runs / "out" / "report.json").read_text())
+    assert report["jobs"] == {"pending": 9, "not_selected": 0} and counted() == 0
+    assert report["groups"][0]["reason"] == "--octave-spectral-manifest not supplied"

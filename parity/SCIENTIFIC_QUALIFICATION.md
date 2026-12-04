@@ -1153,6 +1153,7 @@ byte-identical for identical inputs.
 | `cpu_transforms` | `replay_transform_builds` | `compute:blas-on`, `omp-on`, `blas-omp` | archived Python spectral transforms and calibration augmentation |
 | `r_predictions` | `run_r_matched_predictions` | `binding:r` | archived portable regressions |
 | `octave_predictions` | `run_octave_matched_predictions` | `binding:octave` | archived portable regressions |
+| `octave_spectra` | `run_octave_dag_transform_cohort` | `binding:octave` | archived Python SDK spectra |
 | `rust_linked_predictions` | `rust_pls_qualification.replay_preview` | `binding:rust_linked` | matched portable predictions and classifications |
 | `rust_dynamic_predictions` | `rust_pls_qualification.replay_preview` | `binding:rust_dynamic` | matched portable predictions and classifications |
 | `rust_linked_spectra` | `rust_pls_qualification.collect_rust_transforms --preview` | `binding:rust_linked` | archived Python SDK spectra |
@@ -1203,7 +1204,7 @@ also redoes intact shards whose runner exited non-zero.
 unaccounted or digest-mismatched result, and passes the rest to
 `stage_spectral_sdk_preview` in one call. It uses `--matched-hosts` for R,
 Octave and Rust predictions, matched Rust spectra and R library comparisons, and
-`--spectral-host-replays` for WASM, CPU and Rust spectra replays. The stager
+`--spectral-host-replays` for WASM, CPU, Rust and Octave spectra replays. The stager
 reopens and recomputes the archives, and writes `<out>/stage/preview`, apart
 from the input. Reusing the staged preview checks the entire archive tree.
 Creating it needs free space for a copy of the preview and otherwise

@@ -157,6 +157,20 @@ def test_outcomes_are_grouped_by_measured_refused_failed_and_unsupported_scope()
     assert all(group["reason"] for group in groups["not_run"])
 
 
+def test_observed_cases_accept_any_explained_outcome_and_the_others_stay_strict(tmp_path):
+    manifest = json.loads(MANIFEST.read_bytes())
+    manifest["cases"][0]["expect"] = cohort.OBSERVED
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(manifest))
+    assert cohort.load_manifest(path)["cases"][0]["expect"] == "observed"
+    row = {"method": "m", "source_archive_sha256": "s"}
+    outcomes = [{**row, "case": name, "status": status} for name, status in (
+        ("a", "measured"), ("b", "refused"), ("c", "owner_not_column_aligned"), ("d", "failed"), ("e", "measured"))]
+    expected = {("m", name): cohort.OBSERVED for name in "abcd"} | {("m", "e"): "refused"}
+    # Only the case that states another outcome is unexpected; a failed comparison is counted as failed elsewhere.
+    assert cohort.unexpected_outcomes(outcomes, expected) == [{"case": "m/e", "expected": "refused", "observed": "measured"}]
+
+
 def test_owner_driver_pins_are_checked_before_anything_is_executed(tmp_path):
     for relative in (cohort.OWNER_DRIVER, cohort.OWNER_ADAPTER):
         path = tmp_path / relative

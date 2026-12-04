@@ -26,6 +26,11 @@ holds the source dataset bytes, then reopened and verified.
 
 The preview stager verifies the seals and projects the Octave checks from the recorded spectra.
 
+A case normally states its expected outcome. ``"expect": "observed"`` accepts any explained one: measured,
+refused by the owner controller or one of the gap classes. It is for a campaign that schedules cases from
+an SDK matrix and cannot know which of them the owner planner admits. A failed comparison, a failure of
+the route and a seal failure still fail the run.
+
 Required environment: the interpreter needs ``dag_ml`` from the pinned wheel
 and the Methods Python sources (``N4M_LIB_PATH`` naming the pinned library
 and ``bindings/python/src`` on ``PYTHONPATH``) because the owner planner
@@ -132,6 +137,7 @@ PIN_KEYS = {
 # is a defect of this runner or of the route and is reported as a failure.
 OWNER_REFUSALS = (AssertionError, RuntimeError, dag_native.DagMlRuntimeError)
 GAP_CLASSES = dict(GAPS)
+OBSERVED = "observed"
 
 
 def sha(data: bytes) -> str:
@@ -154,7 +160,7 @@ def load_manifest(path: Path) -> dict:
     port = manifest["typed_port"]
     if set(port) != {"name", "representation"} or port["representation"] != TABLE:
         raise ValueError(f"{path}: the typed port must be a {TABLE} data port with a name")
-    seen, expected = set(), {"measured", *GAP_CLASSES, "refused"}
+    seen, expected = set(), {"measured", *GAP_CLASSES, "refused", OBSERVED}
     for case in manifest["cases"]:
         key = (case["method"], case["case"])
         if set(case) - {"method", "case", "expect"} or key in seen or case.get("expect", "measured") not in expected:
@@ -540,6 +546,15 @@ def observe(route: Route, case: dict) -> dict:
     return {"status": "completed", "typed_output_shape": refit["fitted"]["shape"], "compared": False}
 
 
+def unexpected_outcomes(outcomes: list[dict], expected: dict) -> list[dict]:
+    """The outcomes that differ from the manifest; an ``observed`` case accepts any outcome."""
+    return [
+        {"case": f"{row['method']}/{row['case']}", "expected": expected[row["method"], row["case"]],
+         "observed": row["status"]}
+        for row in outcomes if expected[row["method"], row["case"]] not in {row["status"], OBSERVED}
+    ]
+
+
 def group_outcomes(outcomes: list[dict]) -> dict:
     """Group the per-case outcomes by what was measured, refused by the owner controller or not run."""
     groups: dict = {"measured": [], "refused": defaultdict(list), "failed": [], "not_run": defaultdict(list)}
@@ -655,6 +670,7 @@ def campaign(manifest_path: Path, out: Path, only: set | None) -> int:
             row = {"method": method, "case": name, "source_archive_sha256": source["sha256"], "status": gap}
             print(f"{method}/{name}: planned as {gap or 'measured'}", flush=True)
             if gap is not None:
+                row["message"] = f"{gap}: {GAP_CLASSES[gap]}"
                 if detail.get("recipe"):
                     row["observed"] = observe(route, case_state(entry, source, detail, route.port))
                     if row["observed"]["status"] == "failed":
@@ -689,11 +705,7 @@ def campaign(manifest_path: Path, out: Path, only: set | None) -> int:
         checks, reopened = seal(args, out, measured, sources) if measured else ([], [])
     except ValueError as error:
         checks, reopened, seal_failure = [], [], str(error)
-    unexpected = [
-        {"case": f"{row['method']}/{row['case']}", "expected": expected[row["method"], row["case"]],
-         "observed": row["status"]}
-        for row in outcomes if row["status"] != expected[row["method"], row["case"]]
-    ]
+    unexpected = unexpected_outcomes(outcomes, expected)
     summary = {
         "schema_version": 1,
         "profile": PROFILE,
