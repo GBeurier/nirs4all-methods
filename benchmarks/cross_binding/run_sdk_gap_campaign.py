@@ -607,11 +607,12 @@ def make_matched_view(view: Path, evidence: Path, index: dict, shard: dict, revi
 def runtime_digests(args, family: str) -> dict:
     """Fingerprint the selected runtime files, including binaries behind SDK entry points."""
     paths = {}
-    for name in ("native_library", "methods_sdk", "core_sdk", "octave", "rust_executable", "rust_dynamic_executable"):
-        if value := getattr(args, name, None):
-            paths[name] = Path(value)
-    if args.methods_sdk:
-        paths["methods_wasm"] = args.methods_sdk.with_name("n4m.wasm")
+    if family != OCTAVE_SPECTRA:
+        for name in ("native_library", "methods_sdk", "core_sdk", "octave", "rust_executable", "rust_dynamic_executable"):
+            if value := getattr(args, name, None):
+                paths[name] = Path(value)
+        if args.methods_sdk:
+            paths["methods_wasm"] = args.methods_sdk.with_name("n4m.wasm")
     if family == "cpu_transforms":
         paths.update({preset: args.build_root / preset / "cpp/src/libn4m.so"
                       for preset in ("dev-release", *CPU_BUILDS)})
@@ -628,7 +629,7 @@ def runtime_digests(args, family: str) -> dict:
         paths.update({str(path.relative_to(args.methods_octave)): path
                       for path in args.methods_octave.rglob("*") if path.suffix in {".m", ".mex"}})
     if family == OCTAVE_SPECTRA:
-        # The profile and the files its environment names; the runner itself checks them against the pins.
+        # Typed replay uses the profile's SDK, not the SDK provided to the documentation stager.
         paths["octave_spectral_manifest"] = Path(args.octave_spectral_manifest)
         paths.update({f"profile_{key}": REPO / value
                       for key, value in _octave_profile(args)["environment"].items()})

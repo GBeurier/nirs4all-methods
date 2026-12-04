@@ -882,6 +882,18 @@ def octave_manifest(world):
     return view, view.parent / "manifest.json", environment
 
 
+def test_octave_runtime_uses_the_profile_when_core_is_supplied_for_staging(octave_world):
+    parser = campaign.parser()
+    options = ["--matrix", "m", "--evidence", "e", "--out", "o", *octave_options(octave_world)]
+    run = parser.parse_args(["run", *options])
+    staging_core = octave_world / "staging-core.js"
+    staging_core.write_text("export {};\n")
+    stage = parser.parse_args(["stage", *options, "--core-sdk", str(staging_core)])
+    replay_digests = campaign.runtime_digests(run, campaign.OCTAVE_SPECTRA)
+    assert campaign.runtime_digests(stage, campaign.OCTAVE_SPECTRA) == replay_digests
+    assert replay_digests["profile_core_sdk"] != campaign.runtime_digests(stage, "stage")["core_sdk"]
+
+
 def test_octave_manifest_is_the_profile_over_the_view_of_its_shard(octave_world):
     view, path, environment = octave_manifest(octave_world)
     manifest, profile = (json.loads(item.read_text()) for item in (path, octave_world / "profile.json"))
