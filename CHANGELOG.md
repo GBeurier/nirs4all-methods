@@ -29,6 +29,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   training rows. `stepsInfo()` adds the native `column_aligned` trait and the
   manifest `axis_input` requirement. The existing fields and methods are
   unchanged.
+- npm `RolePipeline.exportState(stateIndex, { allowTrainingRows })` does the
+  same in JavaScript. A host can read one transformer's fitted state without
+  copying the training rows of another state.
 
 - Python `component_analysis.mixed_effects` and npm `mixedEffects` add a
   JSON-safe `nonfinite_diagnostics` map. It distinguishes an undefined (`"NaN"`)

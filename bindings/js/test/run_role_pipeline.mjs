@@ -161,6 +161,13 @@ for (const steps of [["models.regularized.ridge"], ["preprocessing.scatter.snv",
     assert.deepEqual(pipeline.stepsInfo().map((s) => s.containsTrainingRows), [false, true]);
     assert.throws(() => pipeline.exportStates(), /state retains training rows/);
     assert.equal(pipeline.exportStates({ allowTrainingRows: true }).length, 2);
+    // One state alone: the SNV state exports without the opt-in, its bytes as in exportStates.
+    const [snvState, plsState] = pipeline.exportStates({ allowTrainingRows: true });
+    assert.deepEqual(pipeline.exportState(0), snvState);
+    assert.throws(() => pipeline.exportState(1), /state retains training rows/);
+    assert.deepEqual(pipeline.exportState(1, { allowTrainingRows: true }), plsState);
+    assert.throws(() => pipeline.exportState(2), /no fitted state has index 2/);
+    assert.throws(() => pipeline.exportState(0.5), /no fitted state has index 0.5/);
     pipeline.dispose();
     assert.throws(() => n4m.RolePipeline.fromSteps(["models.regularized.ridge"])
         .fit(xTrain, fx.y_train, { groups: fx.y_train.map((_, i) => i) }),

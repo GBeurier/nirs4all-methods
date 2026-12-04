@@ -413,10 +413,26 @@ export class RolePipeline {
      * refused unless allowTrainingRows is set.
      */
     exportStates(options: { allowTrainingRows?: boolean } = {}): RolePipelineState[] {
+        return this.stepsInfo().filter((s) => s.stateIndex >= 0).map((step) => this.exportStep(step, options));
+    }
+
+    /**
+     * The N4ME state of the stateful step `stateIndex` (see
+     * RolePipelineStepInfo.stateIndex) alone, as exportStates() writes it;
+     * the other states are not serialized. A state that embeds training rows
+     * is refused unless allowTrainingRows is set.
+     */
+    exportState(stateIndex: number, options: { allowTrainingRows?: boolean } = {}): RolePipelineState {
+        const step = this.stepsInfo().find((s) => s.stateIndex === stateIndex && Number.isInteger(stateIndex));
+        if (step === undefined) throw new RangeError(`no fitted state has index ${stateIndex}`);
+        return this.exportStep(step, options);
+    }
+
+    private exportStep(step: RolePipelineStepInfo, options: { allowTrainingRows?: boolean }): RolePipelineState {
         const m = getModule();
         const handle = this.handle();
         const flags = options.allowTrainingRows ? EXPORT_ALLOW_TRAINING_ROWS : 0;
-        return withContext((ctx) => this.stepsInfo().filter((s) => s.stateIndex >= 0).map((step) => {
+        return withContext((ctx) => {
             const sizePtr = m._malloc(4);
             try {
                 checkStatus(m.ccall("n4m_role_pipeline_export_state_size", "number",
@@ -439,7 +455,7 @@ export class RolePipeline {
             } finally {
                 m._free(sizePtr);
             }
-        }));
+        });
     }
 
     /** Releases the native pipeline. */
