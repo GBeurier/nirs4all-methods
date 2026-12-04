@@ -118,6 +118,8 @@ def _portable_prediction(method: str, case: dict, scope: dict) -> str | None:
 
 
 def _matched_receipt(method: str, case: dict, scope: dict) -> str | None:
+    if case.get("kind") != "prediction":
+        return "the R pls runner needs an archived regression prediction"
     if not case.get("matchedReceipt"):
         return "case has no matched receipt for the runner's peer and recipe discovery"
     return None

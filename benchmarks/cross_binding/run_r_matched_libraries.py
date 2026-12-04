@@ -99,6 +99,8 @@ def plan_case(args, method: str, folder: Path) -> dict:
     runs = {run["id"]: run for run in case["runs"]}
     (primary,) = (row for row in case["comparisons"] if row["comparison_kind"] in PRIMARY_KINDS)
     native_id, reference_id = primary["left"], primary["right"]
+    if any(identifier not in runs for identifier in (native_id, reference_id)):
+        raise ValueError("the matched receipt needs both an SDK baseline and a canonical reference archive")
     paths = [folder.parent / runs[identifier]["archive"] for identifier in (native_id, reference_id)]
     native, reference = read_archives(paths, args.core_sdk, args.node)
     for record, identifier, role in ((native, native_id, {"binding", "methods"}), (reference, reference_id, {"reference"})):
