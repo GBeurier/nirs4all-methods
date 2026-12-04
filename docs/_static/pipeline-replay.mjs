@@ -217,6 +217,7 @@ async function startSpectra(entry) {
     links.replaceChildren();
     if (plot) plot.unmount();
     plot = undefined;
+    plotHost.replaceChildren();
     feedback.textContent = "Verifying archived spectra…";
     try {
       const current = entry.cases[scenarioSelect.selectedIndex];
@@ -229,6 +230,7 @@ async function startSpectra(entry) {
         && binding.run.role === "binding", "The archive does not belong to this method and dataset.");
       const [bindingOutput] = binding.result.outputs;
       const outputKind = current.outputKind ?? "spectra";
+      const scalar = bindingOutput.axis.length === 1;
       const featureLabel = {
         component_scores: "component scores",
         wavelet_coefficients: "wavelet coefficients",
@@ -236,8 +238,8 @@ async function startSpectra(entry) {
         filter_bank_features: "filter-bank features",
         positional_features: "positional features",
         block_reconstruction: "reconstructed block channels",
-        calibration_fitted_values: "fitted responses",
-        heldout_response_values: "predicted responses",
+        calibration_fitted_values: scalar ? "fitted response" : "fitted responses",
+        heldout_response_values: scalar ? "predicted response" : "predicted responses",
         oof_base_predictions: "base-model OOF predictions",
       }[outputKind];
       const partition = current.inputPartition ?? "evaluate";
@@ -319,6 +321,25 @@ async function startSpectra(entry) {
         const title = mixture ? `Mixed row ${ids[row]} · target ${left.y[row].toPrecision(5)}` :
           generated ? `Generated row ${ids[row]} from ${originLabel(row)}` :
             `${rowScope} ${featureLabel ?? "spectra"}`;
+        if (scalar) {
+          const table = document.createElement("table");
+          table.createCaption().textContent = `${title} · ${ids[row]}`;
+          const headings = table.createTHead().insertRow();
+          const values = table.createTBody().insertRow();
+          for (const [label, value] of [
+            ["Independent reference", right.values[row][0]],
+            ["n4m · Python SDK", left.values[row][0]],
+            ["Absolute difference", Math.abs(left.values[row][0] - right.values[row][0])],
+          ]) {
+            const heading = document.createElement("th");
+            heading.scope = "col";
+            heading.textContent = label;
+            headings.append(heading);
+            values.insertCell().textContent = value.toPrecision(8);
+          }
+          plotHost.replaceChildren(table);
+          return;
+        }
         const props = { title, axis: left.axis, axisUnit: left.axis_unit,
           yLabel: "Transformed value", locale: "en", series: [
             { id: "reference", label: "Independent reference", color: "#6454a1", values: right.values[row] },
