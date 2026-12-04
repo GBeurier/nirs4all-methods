@@ -59,7 +59,9 @@ def verify_linkage(entry: dict, expected: dict):
     require(paths == expected, f"Reported runtime linkage differs: {paths}")
 
 
-def verify_provenance(root: Path, methods_revision: str, dag_revision: str) -> dict:
+def verify_provenance(
+    root: Path, native_library: Path, methods_revision: str, dag_revision: str
+) -> dict:
     receipt = read_json(root / "runtime-provenance.json")
     for revision in (
         methods_revision,
@@ -83,7 +85,12 @@ def verify_provenance(root: Path, methods_revision: str, dag_revision: str) -> d
         "Native and WASM Methods identities differ",
     )
     library = verify_artifact(root, native)
-    n4m = ctypes.CDLL(str(library))
+    selected_library = native_library.resolve(strict=True)
+    require(
+        selected_library == library or sha256(selected_library) == native["sha256"],
+        "Selected Methods shared library differs from the measured artifact",
+    )
+    n4m = ctypes.CDLL(str(selected_library))
     for symbol, expected in (
         ("n4m_get_git_revision", methods_revision),
         ("n4m_get_version_string", native["version"]),
@@ -472,13 +479,14 @@ def verify_rust(root: Path, provenance: dict) -> tuple[dict, dict]:
 def qualify(
     root: Path,
     rust_root: Path,
+    native_library: Path,
     core_sdk: Path,
     node: str,
     methods_revision: str,
     dag_revision: str,
 ) -> dict:
     """Verify all 42 named workflow cells, preserving raw evidence and numerical deltas."""
-    provenance = verify_provenance(root, methods_revision, dag_revision)
+    provenance = verify_provenance(root, native_library, methods_revision, dag_revision)
     paths = {
         **ABI_ROUTES,
         "python": "fixture.json",
@@ -606,6 +614,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--artifacts", required=True, type=Path)
     parser.add_argument("--rust-artifacts", required=True, type=Path)
+    parser.add_argument("--native-library", required=True, type=Path)
     parser.add_argument("--core-sdk", required=True, type=Path)
     parser.add_argument("--node", default="node")
     parser.add_argument("--methods-revision", required=True)
@@ -615,6 +624,7 @@ def main() -> None:
     evidence = qualify(
         args.artifacts,
         args.rust_artifacts,
+        args.native_library,
         args.core_sdk,
         args.node,
         args.methods_revision,
