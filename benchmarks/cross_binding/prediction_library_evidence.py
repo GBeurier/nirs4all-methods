@@ -44,8 +44,8 @@ PLS_ALTERNATIVES = {
     "python-third-party-ikpls": (
         "ikpls_reference.ColumnwisePLS",
         "ikpls",
-        "1.2.2.post1",
-        "ikpls.numpy_ikpls.PLS (algorithm 1)",
+        "6.1.2",
+        "ikpls.numpy.PLS (algorithm 1)",
         None,
     ),
     "python-third-party-mixomics": (
@@ -57,7 +57,11 @@ PLS_ALTERNATIVES = {
     ),
 }
 IKPLS_SYMBOL = PLS_ALTERNATIVES["python-third-party-ikpls"][0]
-IKPLS_NUMPY = "1.26.4"
+IKPLS_NUMPY = "2.4.6"
+# Superseded IKPLS profile, accepted only to audit archives that record it.
+ARCHIVED_IKPLS_PROFILES = {
+    ("1.2.2.post1", "1.26.4"): "ikpls.numpy_ikpls.PLS (algorithm 1)",
+}
 
 
 def library_profiles(method: str) -> dict:
@@ -176,7 +180,10 @@ def library_row(
         raise ValueError(f"{method}: unpaired third-party prediction archive")
     runtime = archive["run"]["runtime"]
     if symbol == IKPLS_SYMBOL:
-        if runtime.get("ikpls") != version or runtime.get("numpy") != IKPLS_NUMPY:
+        pins = (runtime.get("ikpls"), runtime.get("numpy"))
+        if pins in ARCHIVED_IKPLS_PROFILES:
+            version, call = pins[0], ARCHIVED_IKPLS_PROFILES[pins]
+        elif pins != (version, IKPLS_NUMPY):
             raise ValueError(
                 f"{method}: expected ikpls {version} with NumPy {IKPLS_NUMPY}"
             )

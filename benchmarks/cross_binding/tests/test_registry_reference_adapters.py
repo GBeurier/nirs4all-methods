@@ -25,6 +25,15 @@ def test_ikpls_matches_unscaled_pls_on_held_out_rows(shape):
     np.testing.assert_allclose(ikpls.predict(prediction), skl.predict(prediction), rtol=1e-12, atol=1e-12)
 
 
+
+def test_ikpls_refuses_components_past_the_numerical_rank():
+    pytest.importorskip("ikpls.numpy")
+    rng = np.random.default_rng(74)
+    spectrum = (rng.standard_normal((32, 1)) @ rng.standard_normal((1, 80))).astype(np.float32)
+    y = spectrum @ rng.standard_normal((80, 1))
+    with pytest.warns(UserWarning), pytest.raises(ValueError, match="kept 1 numerically stable"):
+        PlsIkplsReference(3).fit(spectrum.astype(np.float64), y)
+
 def test_r_spls_preserves_zero_based_class_labels_on_holdout():
     from benchmarks.parity_timing.registry import _R_HAS
 

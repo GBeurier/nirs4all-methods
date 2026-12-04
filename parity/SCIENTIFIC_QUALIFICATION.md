@@ -354,6 +354,20 @@ joined by held-out sample ID. The SDK receipt records the reference and binding
 versions, numerical runtime and tested scenario. The archives contain the
 dataset, recipe, execution receipt and prediction results.
 
+`--third-party` adds independent libraries to the same SDK recipes for two
+single-response PLS, two PCR and two multiblock scenarios. It runs in the
+Python SDK environment and requires IKPLS 6.1.2 with NumPy 2.4.6, plus R 4.3.3
+with pls 2.8.5, mixOmics 6.26.0 and multiblock 0.8.10. The IKPLS operand fits
+`ikpls.numpy.PLS` algorithm 1 with centering and without scaling, once per
+response. It refuses a fit when IKPLS keeps fewer numerically stable
+components than requested. Beyond the numerical rank, IKPLS 6.1.2 repeats the
+last stable coefficients, whereas IKPLS 1.2.2.post1 and scikit-learn keep
+fitting rounding noise. On a float32 rank-one 32 × 80 design with three
+components, IKPLS 6.1.2 stops after one component. Its relative RMSE against
+scikit-learn is `2.36e-3`, and IKPLS 1.2.2.post1 gives `7.14e-4`. Staging still
+reads archives that record IKPLS 1.2.2.post1 with NumPy 1.26.4 and reports that
+profile. A fresh run or replay requires the current pins.
+
 Run the same pipeline structure for preprocessing with `--profile scaling`,
 `--profile spectral` or `--profile scatter-signal`. Both alternatives receive the same input values and
 the observer records the complete held-out spectrum, sample IDs and axis.

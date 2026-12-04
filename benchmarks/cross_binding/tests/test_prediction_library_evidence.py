@@ -77,3 +77,46 @@ def test_ikpls_columnwise_multiresponse_does_not_claim_joint_pls2_parity():
     assert status == "pass"
     assert delta["value"] == 0
     assert "tolerance" in delta
+
+
+def test_ikpls_rows_report_the_recorded_profile_only():
+    method = "models.pls.pls_regression"
+    canonical = {
+        "recipe": {
+            "language": "Python",
+            "pipeline": [
+                {
+                    "id": "learner",
+                    "operator": "sklearn.cross_decomposition.PLSRegression",
+                    "params": {"n_components": 2, "scale": False},
+                }
+            ],
+        },
+        "datasetSha256": "same",
+        "result": {
+            "outputs": [
+                {"name": "prediction", "sample_ids": ["one"], "values": [[1.0]]}
+            ]
+        },
+    }
+    library = deepcopy(canonical)
+    library["recipe"]["pipeline"][-1].update(
+        library_implementation(method, canonical["recipe"], IKPLS_SYMBOL)
+    )
+    library["run"] = {"mode": "in-n4a", "role": "third_party", "runtime": {}}
+    expected = {
+        ("6.1.2", "2.4.6"): "ikpls.numpy.PLS (algorithm 1)",
+        ("1.2.2.post1", "1.26.4"): "ikpls.numpy_ikpls.PLS (algorithm 1)",
+    }
+    for (ikpls, numpy), call in expected.items():
+        library["run"]["runtime"] = {"ikpls": ikpls, "numpy": numpy}
+        row = library_row(method, library, canonical, IKPLS_SYMBOL)
+        assert (row["version"], row["symbol"], row["referenceCheck"]) == (
+            ikpls,
+            call,
+            "pass",
+        )
+    for pins in (("6.1.2", "1.26.4"), ("1.2.2.post1", "2.4.6")):
+        library["run"]["runtime"] = dict(zip(("ikpls", "numpy"), pins, strict=True))
+        with pytest.raises(ValueError, match="expected ikpls 6.1.2 with NumPy 2.4.6"):
+            library_row(method, library, canonical, IKPLS_SYMBOL)

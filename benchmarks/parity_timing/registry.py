@@ -340,22 +340,44 @@ class PcrSklearnReference(ReferenceAdapter):
         return np.asarray(self._model.predict(X), dtype=np.float64)
 
 
+# IKPLS renamed its NumPy module after 1.2.2.post1. Each pinned environment
+# selects the module that ships the same algorithm 1 class: the registry lock
+# keeps 1.2.2.post1, the Python SDK third-party profile uses 6.1.2.
+IKPLS_NUMPY_MODULES = {"1.2.2.post1": "ikpls.numpy_ikpls", "6.1.2": "ikpls.numpy"}
+
+
 class PlsIkplsReference(ReferenceAdapter):
     library_name = "ikpls"
     library_version = _py_dist_version("ikpls")
     language = "python"
-    notes = "ikpls.numpy_ikpls.PLS algorithm 1 with centering and without feature or response scaling."
+    notes = (
+        f"{IKPLS_NUMPY_MODULES.get(library_version, 'ikpls')}.PLS algorithm 1 "
+        "with centering and without feature or response scaling."
+    )
 
     def __init__(self, n_components: int) -> None:
         self._k = n_components
 
     def fit(self, X, Y, **kwargs):
-        from ikpls.numpy_ikpls import PLS
+        import importlib
+
+        if self.library_version not in IKPLS_NUMPY_MODULES:
+            raise RuntimeError(
+                f"ikpls {self.library_version} is not a pinned reference version"
+            )
+        PLS = importlib.import_module(IKPLS_NUMPY_MODULES[self.library_version]).PLS
         self._models = []
         Y2 = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
         for j in range(Y2.shape[1]):
-            m = PLS(algorithm=1, scale_X=False, scale_Y=False)
+            m = PLS(algorithm=1, center_X=True, center_Y=True, scale_X=False, scale_Y=False)
             m.fit(X, Y2[:, j:j + 1], A=self._k)
+            # IKPLS 6 stops at the numerical rank and repeats the last stable
+            # coefficients, so it would no longer be an A-component fit.
+            stable = getattr(m, "max_stable_components", None)
+            if stable is not None and stable < self._k:
+                raise ValueError(
+                    f"ikpls kept {stable} numerically stable components of {self._k}"
+                )
             self._models.append(m)
 
     def predict(self, X):
