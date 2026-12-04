@@ -1345,54 +1345,66 @@ impl RolePipeline {
         ctx: &Context,
         allow_training_rows: bool,
     ) -> Result<Vec<Vec<u8>>, Error> {
-        let flags = if allow_training_rows {
-            EXPORT_ALLOW_TRAINING_ROWS
-        } else {
-            0
-        };
         let mut n = 0;
         check(
             unsafe { n4m_role_pipeline_n_states(self.ptr(), &mut n) },
             None,
         )?;
         (0..n)
-            .map(|state| {
-                let mut size = 0;
-                check(
-                    unsafe {
-                        n4m_role_pipeline_export_state_size(
-                            ctx.ptr(),
-                            self.ptr(),
-                            state,
-                            flags,
-                            &mut size,
-                        )
-                    },
-                    Some(ctx.ptr()),
-                )?;
-                let mut out = vec![0u8; size];
-                let mut written = 0;
-                check(
-                    unsafe {
-                        n4m_role_pipeline_export_state_to_buffer(
-                            ctx.ptr(),
-                            self.ptr(),
-                            state,
-                            flags,
-                            out.as_mut_ptr().cast(),
-                            out.len(),
-                            &mut written,
-                        )
-                    },
-                    Some(ctx.ptr()),
-                )?;
-                if written > out.len() {
-                    return Err(corrupt("native N4ME wrote beyond its allocation"));
-                }
-                out.truncate(written);
-                Ok(out)
-            })
+            .map(|state| self.export_state_raw(ctx, state, allow_training_rows))
             .collect()
+    }
+    /// N4ME state of the stateful step `state` (see
+    /// [`RoleStepInfo::state_index`]) alone, as [`Self::export_states`]
+    /// writes it; the other states are not serialized.
+    pub fn export_state(
+        &self,
+        ctx: &Context,
+        state: usize,
+        allow_training_rows: bool,
+    ) -> Result<Vec<u8>, Error> {
+        let state = i32::try_from(state).map_err(|_| invalid("state index out of range"))?;
+        self.export_state_raw(ctx, state, allow_training_rows)
+    }
+    fn export_state_raw(
+        &self,
+        ctx: &Context,
+        state: i32,
+        allow_training_rows: bool,
+    ) -> Result<Vec<u8>, Error> {
+        let flags = if allow_training_rows {
+            EXPORT_ALLOW_TRAINING_ROWS
+        } else {
+            0
+        };
+        let mut size = 0;
+        check(
+            unsafe {
+                n4m_role_pipeline_export_state_size(ctx.ptr(), self.ptr(), state, flags, &mut size)
+            },
+            Some(ctx.ptr()),
+        )?;
+        let mut out = vec![0u8; size];
+        let mut written = 0;
+        check(
+            unsafe {
+                n4m_role_pipeline_export_state_to_buffer(
+                    ctx.ptr(),
+                    self.ptr(),
+                    state,
+                    flags,
+                    out.as_mut_ptr().cast(),
+                    out.len(),
+                    &mut written,
+                )
+            },
+            Some(ctx.ptr()),
+        )?;
+        if written > out.len() {
+            return Err(corrupt("native N4ME wrote beyond its allocation"));
+        }
+        out.truncate(written);
+        Ok(out)
     }
 }
 impl Drop for RolePipeline {

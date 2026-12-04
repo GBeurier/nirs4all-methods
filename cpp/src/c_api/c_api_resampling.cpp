@@ -580,4 +580,11 @@ n4m_status_t kernel_load(n4m_pp_resampler_handle_t* h, n4m_state_reader_t* r,
     return n4m_pp_resampler_state_load(h->state, r, n_features);
 }
 
+n4m_status_t kernel_axes(const n4m_pp_resampler_handle_t* h, const double** output_axis,
+                         std::int64_t* n_output, const double** fit_axis,
+                         const std::int64_t** fit_columns, std::int64_t* n_fit) {
+    return n4m_pp_resampler_state_axes(h->state, output_axis, n_output, fit_axis, fit_columns,
+                                       n_fit);
+}
+
 }  // namespace n4m::estimator

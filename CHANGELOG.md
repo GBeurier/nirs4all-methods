@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+- The fit results of `resampler`, `axis_unit_conversion` and
+  `splice_correction` publish their spectral coordinates: `fit_axis` and
+  `fit_axis_columns` (the fit-axis values the state keeps and their input
+  columns), `axis` for each output column of the resampler and the
+  conversion, and the conversion's `axis_unit` / `fit_axis_unit` labels.
+  They are rebuilt after an N4ME import. ABI and N4ME bytes are unchanged.
+- Rust `n4m::roles::RolePipeline::export_state` exports one fitted state by
+  index, with the same training-row opt-in as `export_states`.
+
 - Python `component_analysis.mixed_effects` and npm `mixedEffects` add a
   JSON-safe `nonfinite_diagnostics` map. It distinguishes an undefined (`"NaN"`)
   diagnostic from an unbounded one (`"Infinity"`, for example the condition
@@ -17,6 +26,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   decimal string. Safe-integer `number` inputs and their echoes are unchanged.
 
 ### Changed
+
+- The manifest now reports `column_aligned` for `splice_correction` and the
+  `xcorr_align`, `icoshift_align`, `dtw_align` and `cow_align` alignments:
+  output column j keeps input (reference) position j in every supported mode.
+  Outputs and fitted states are unchanged. The discretizers stay unaligned:
+  their outputs are bin codes, not spectral values.
 
 - fANOVA (`n4m_fanova_fit_v1`) now returns the same bits for a given seed on
   every build. Previously, a native library and the WebAssembly module could

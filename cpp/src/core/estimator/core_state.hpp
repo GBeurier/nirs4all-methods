@@ -38,4 +38,9 @@ N4M_CORE_STATE_IO(n4m_pp_resampler_handle_t)
 std::int64_t kernel_output_cols(const n4m_pp_derivate_handle_t* h, std::int64_t input_cols);
 std::int64_t kernel_output_cols(const n4m_pp_fck_static_handle_t* h, std::int64_t input_cols);
 
+// Fitted coordinates of the resampler (n4m_pp_resampler_state_axes).
+n4m_status_t kernel_axes(const n4m_pp_resampler_handle_t* h, const double** output_axis,
+                         std::int64_t* n_output, const double** fit_axis,
+                         const std::int64_t** fit_columns, std::int64_t* n_fit);
+
 }  // namespace n4m::estimator

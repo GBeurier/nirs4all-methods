@@ -2038,6 +2038,183 @@ void test_splice_correction(n4m_context_t* ctx) {
     fit_with(ctx, id, params.get(), X, 1, 9, &axis, N4M_ERR_INVALID_ARGUMENT);
 }
 
+// Spectral coordinate contract of the transformers that take the `axis` fit
+// input: the fit result names the output coordinate of each column ("axis",
+// with "axis_unit" when the unit changes) and the fit coordinates the state
+// keeps ("fit_axis", "fit_axis_columns", with "fit_axis_unit" when the method
+// requires one), and an N4ME import publishes the same entries.
+std::vector<double> result_row(const n4m_method_result_t* r, const char* name) {
+    const double* data = nullptr;
+    int64_t rows = 0, cols = 0;
+    CHECK(n4m_method_result_get_double_matrix(r, name, &data, &rows, &cols) == N4M_OK);
+    CHECK(rows == 1);
+    return {data, data + cols};
+}
+
+std::vector<int64_t> result_index(const n4m_method_result_t* r, const char* name) {
+    const int64_t* data = nullptr;
+    int64_t n = 0;
+    CHECK(n4m_method_result_get_int64_vector(r, name, &data, &n) == N4M_OK);
+    return {data, data + n};
+}
+
+bool has_string(const n4m_method_result_t* r, const char* name) {
+    int64_t n = 0;
+    return n4m_method_result_get_string_vector_size(r, name, &n) == N4M_OK;
+}
+
+std::string result_label(const n4m_method_result_t* r, const char* name) {
+    int64_t n = 0;
+    CHECK(n4m_method_result_get_string_vector_size(r, name, &n) == N4M_OK);
+    CHECK(n == 1);
+    const char* data = nullptr;
+    int64_t bytes = 0;
+    CHECK(n4m_method_result_get_string_vector_entry(r, name, 0, &data, &bytes) == N4M_OK);
+    return {data, static_cast<std::size_t>(bytes)};
+}
+
+const n4m_method_result_t* fitted_result(const n4m_estimator_t* est) {
+    const n4m_method_result_t* r = nullptr;
+    CHECK(n4m_estimator_fit_result(est, &r) == N4M_OK);
+    CHECK(r != nullptr);
+    return r;
+}
+
+EstimatorPtr reimported(n4m_context_t* ctx, const n4m_estimator_t* est) {
+    const auto bytes = export_bytes(ctx, est);
+    n4m_estimator_t* back = nullptr;
+    CHECK(n4m_estimator_import_from_buffer(ctx, bytes.data(), bytes.size(), &back) == N4M_OK);
+    return EstimatorPtr(back, n4m_estimator_destroy);
+}
+
+// The coordinate entries of `a` and `b` are identical.
+void same_coordinates(const n4m_method_result_t* a, const n4m_method_result_t* b,
+                      bool output_axis) {
+    CHECK(result_row(a, "fit_axis") == result_row(b, "fit_axis"));
+    CHECK(result_index(a, "fit_axis_columns") == result_index(b, "fit_axis_columns"));
+    if (output_axis) CHECK(result_row(a, "axis") == result_row(b, "axis"));
+}
+
+bool column_aligned(const char* id) {
+    int32_t index = -1;
+    CHECK(n4m_method_find(id, &index) == N4M_OK);
+    n4m_method_info_v1_t info{};
+    info.struct_size = sizeof(info);
+    CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
+    return (info.capabilities & N4M_CAP_COLUMN_ALIGNED) != 0;
+}
+
+void test_spectral_coordinates(n4m_context_t* ctx) {
+    current_ = "spectral_coordinates/resampler";
+    {
+        const char* id = "preprocessing.resampling.resampler";
+        std::vector<double> axis{4000.0, 4400.0, 5450.0, 6200.0};
+        std::vector<double> X{3.0, 1.0, 6.0, 8.0};
+        const double grid[] = {4050.0, 5000.0, 5900.0};
+        auto params = method_params(ctx, id);
+        CHECK(n4m_params_set_double_array(params.get(), "target_wavelengths", grid, 3) == N4M_OK);
+        auto est = fit_with(ctx, id, params.get(), X, 1, 4, &axis);
+        const n4m_method_result_t* r = fitted_result(est.get());
+        CHECK((result_row(r, "axis") == std::vector<double>{4050.0, 5000.0, 5900.0}));
+        CHECK(result_row(r, "fit_axis") == axis);
+        CHECK((result_index(r, "fit_axis_columns") == std::vector<int64_t>{0, 1, 2, 3}));
+        // The resampler keeps the unit of its fit axis: no unit label.
+        CHECK(!has_string(r, "axis_unit") && !has_string(r, "fit_axis_unit"));
+        auto back = reimported(ctx, est.get());
+        same_coordinates(r, fitted_result(back.get()), true);
+        // Crop: the state keeps the source bands inside [4300, 6000] only.
+        auto crop = method_params(ctx, id);
+        const double inside[] = {4500.0, 5000.0};
+        CHECK(n4m_params_set_double_array(crop.get(), "target_wavelengths", inside, 2) == N4M_OK);
+        CHECK(n4m_params_set_bool(crop.get(), "use_crop", 1) == N4M_OK);
+        CHECK(n4m_params_set_double(crop.get(), "crop_min", 4300.0) == N4M_OK);
+        CHECK(n4m_params_set_double(crop.get(), "crop_max", 6000.0) == N4M_OK);
+        auto cropped = fit_with(ctx, id, crop.get(), X, 1, 4, &axis);
+        r = fitted_result(cropped.get());
+        CHECK((result_row(r, "axis") == std::vector<double>{4500.0, 5000.0}));
+        CHECK((result_row(r, "fit_axis") == std::vector<double>{4400.0, 5450.0}));
+        CHECK((result_index(r, "fit_axis_columns") == std::vector<int64_t>{1, 2}));
+        auto cropped_back = reimported(ctx, cropped.get());
+        same_coordinates(r, fitted_result(cropped_back.get()), true);
+        // Identity grid: the output axis is the post-crop source axis.
+        auto pass = method_params(ctx, id);
+        CHECK(n4m_params_set_bool(pass.get(), "use_crop", 1) == N4M_OK);
+        CHECK(n4m_params_set_double(pass.get(), "crop_min", 4300.0) == N4M_OK);
+        CHECK(n4m_params_set_double(pass.get(), "crop_max", 6000.0) == N4M_OK);
+        auto identity = fit_with(ctx, id, pass.get(), X, 1, 4, &axis);
+        r = fitted_result(identity.get());
+        CHECK((result_row(r, "axis") == std::vector<double>{4400.0, 5450.0}));
+        std::vector<double> kept(2, -1.0);
+        auto V = view(X.data(), 1, 4);
+        auto O = view(kept.data(), 1, 2);
+        CHECK(n4m_estimator_transform(ctx, identity.get(), &V, &O) == N4M_OK);
+        CHECK((kept == std::vector<double>{1.0, 6.0}));
+    }
+
+    current_ = "spectral_coordinates/axis_unit_conversion";
+    {
+        const char* id = "preprocessing.resampling.axis_unit_conversion";
+        auto params = method_params(ctx, id);  // nm -> cm-1
+        std::vector<double> axis{1000.0, 1250.0, 2500.0};
+        std::vector<double> X{1.0, 2.0, 3.0};
+        auto est = fit_with(ctx, id, params.get(), X, 1, 3, &axis);
+        const n4m_method_result_t* r = fitted_result(est.get());
+        CHECK((result_row(r, "axis") == std::vector<double>{4000.0, 8000.0, 10000.0}));
+        CHECK(result_label(r, "axis_unit") == "cm-1");
+        CHECK(result_row(r, "fit_axis") == axis);
+        CHECK((result_index(r, "fit_axis_columns") == std::vector<int64_t>{0, 1, 2}));
+        CHECK(result_label(r, "fit_axis_unit") == "nm");
+        auto back = reimported(ctx, est.get());
+        const n4m_method_result_t* replay = fitted_result(back.get());
+        same_coordinates(r, replay, true);
+        CHECK(result_label(replay, "axis_unit") == "cm-1");
+        CHECK(result_label(replay, "fit_axis_unit") == "nm");
+        CHECK((result_index(replay, "source_columns") == std::vector<int64_t>{2, 1, 0}));
+        CHECK(!column_aligned(id));
+    }
+
+    current_ = "spectral_coordinates/splice_correction";
+    {
+        const char* id = "preprocessing.signal_conversion.splice_correction";
+        std::vector<double> axis{1, 2, 3, 4, 5, 6, 7, 8, 9};
+        std::vector<double> X{1, 1, 1, 2, 2, 2, 8, 8, 8};
+        const double splices[] = {4.0, 7.0};
+        auto params = method_params(ctx, id);
+        CHECK(n4m_params_set_double_array(params.get(), "splices", splices, 2) == N4M_OK);
+        auto est = fit_with(ctx, id, params.get(), X, 1, 9, &axis);
+        const n4m_method_result_t* r = fitted_result(est.get());
+        CHECK(result_row(r, "fit_axis") == axis);
+        CHECK((result_index(r, "fit_axis_columns") ==
+               std::vector<int64_t>{0, 1, 2, 3, 4, 5, 6, 7, 8}));
+        // Column-aligned: no separate output axis.
+        const double* none = nullptr;
+        int64_t rows = 0, cols = 0;
+        CHECK(n4m_method_result_get_double_matrix(r, "axis", &none, &rows, &cols) != N4M_OK);
+        auto back = reimported(ctx, est.get());
+        same_coordinates(r, fitted_result(back.get()), false);
+    }
+
+    // Which transformers of the spectral axis family keep each axis position.
+    current_ = "spectral_coordinates/column_aligned";
+    for (const char* id : {"preprocessing.signal_conversion.splice_correction",
+                           "preprocessing.alignment.xcorr_align",
+                           "preprocessing.alignment.icoshift_align",
+                           "preprocessing.alignment.dtw_align",
+                           "preprocessing.alignment.cow_align"}) {
+        CHECK(column_aligned(id));
+    }
+    // New coordinates (resampling, unit conversion), fewer columns (crop) or
+    // bin codes instead of spectral values (discretizers).
+    for (const char* id : {"preprocessing.resampling.resampler",
+                           "preprocessing.resampling.resample_transformer",
+                           "preprocessing.resampling.axis_unit_conversion",
+                           "preprocessing.resampling.crop",
+                           "preprocessing.resampling.kbins_discretizer",
+                           "preprocessing.resampling.range_discretizer"}) {
+        CHECK(!column_aligned(id));
+    }
+}
+
 void test_simple_scale_zero_range(n4m_context_t* ctx) {
     current_ = "simple_scale/zero_calibration_range";
     const double tiny = std::ldexp(1.0, -54);
@@ -2165,6 +2342,7 @@ int main() {
         test_row_l2_normalize(ctx);
         test_spectral_conversions(ctx);
         test_splice_correction(ctx);
+        test_spectral_coordinates(ctx);
     });
     run([&] {
         test_snv_parameter_domain(ctx);

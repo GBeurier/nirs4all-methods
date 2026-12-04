@@ -74,7 +74,10 @@ typedef enum n4m_method_kind_t {
  *     logarithms, iterative baselines and thresholding are not affine.
  *   N4M_CAP_COLUMN_ALIGNED: output column j is the spectral position of
  *     input column j (same width): smoothing, derivatives, SNV, MSC,
- *     baselines, centring; not projections, crops, resampling, selections.
+ *     baselines, centring, splice correction (every mode) and the
+ *     xcorr/icoshift/DTW/COW alignments (output column j is the reference
+ *     position j); not projections, crops, resampling, unit conversion,
+ *     selections or discretizers (bin codes are not spectral values).
  *     n4m_role_pipeline_step_info_v1 further requires equal fitted widths. */
 #define N4M_CAP_AFFINE_TRANSFORM      (UINT64_C(1) << 10)
 #define N4M_CAP_COLUMN_ALIGNED        (UINT64_C(1) << 11)
@@ -273,7 +276,16 @@ N4M_API n4m_status_t n4m_estimator_apply_mask(n4m_context_t* ctx, const n4m_esti
                                               int64_t n);
 /* Borrowed fit diagnostics; valid until the next fit, import or destroy of
  * this estimator. N4M_ERR_UNSUPPORTED when the method keeps none (for
- * example after import). */
+ * example after import).
+ * Spectral coordinates: the transformers that take the `axis` fit input
+ * (resampler, axis_unit_conversion, splice_correction) publish, after fit
+ * and after an N4ME import, "fit_axis" (1 x k double matrix: the axis values
+ * the fitted state keeps) and "fit_axis_columns" (k int64: the input column
+ * of each). A transformer whose output columns get new coordinates also
+ * publishes "axis" (1 x n_out double matrix: the coordinate of each output
+ * column), in the unit of its fit axis unless it publishes "axis_unit" (one
+ * string). "fit_axis_unit" (one string) names the unit the method requires
+ * of its fit axis, when it declares one. */
 N4M_API n4m_status_t n4m_estimator_fit_result(const n4m_estimator_t* est,
                                               const n4m_method_result_t** out_borrowed);
 

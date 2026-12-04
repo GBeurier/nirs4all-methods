@@ -358,7 +358,14 @@ fn training_rows_need_an_opt_in() {
     assert_eq!(rows, vec![false, true]);
     let error = pipeline.export_states(&ctx, false).unwrap_err();
     assert!(error.message.contains("state retains training rows"));
-    assert_eq!(pipeline.export_states(&ctx, true).unwrap().len(), 2);
+    let states = pipeline.export_states(&ctx, true).unwrap();
+    assert_eq!(states.len(), 2);
+    // One state alone: the same bytes, the same training-row opt-in.
+    assert_eq!(pipeline.export_state(&ctx, 0, false).unwrap(), states[0]);
+    let error = pipeline.export_state(&ctx, 1, false).unwrap_err();
+    assert!(error.message.contains("state retains training rows"));
+    assert_eq!(pipeline.export_state(&ctx, 1, true).unwrap(), states[1]);
+    assert!(pipeline.export_state(&ctx, 2, true).is_err());
 }
 
 #[test]

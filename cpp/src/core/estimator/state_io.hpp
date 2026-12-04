@@ -15,6 +15,7 @@
 
 #include "core/estimator/spec.hpp"
 #include "core/estimator/state_io.h"
+#include "core/method_result.hpp"
 
 struct n4m_state_writer_s {
     std::vector<unsigned char> bytes;
@@ -72,10 +73,17 @@ struct FittedKernel {
     std::function<n4m_status_t(H*, n4m_state_reader_t*, std::int64_t n_features)> load;
 };
 
+// Fit result read from a fitted kernel (nullptr: none). The adapter rebuilds
+// it after every fit and every state load, so an imported state publishes the
+// same entries as the fit that wrote it.
+template <typename H>
+using FittedResult = std::function<n4m_method_result_t*(const H*)>;
+
 template <typename H>
 class FittedTransformAdapter final : public Adapter {
   public:
-    explicit FittedTransformAdapter(FittedKernel<H> kernel) : kernel_(std::move(kernel)) {}
+    explicit FittedTransformAdapter(FittedKernel<H> kernel, FittedResult<H> result = {})
+        : kernel_(std::move(kernel)), result_fn_(std::move(result)) {}
 
     std::uint64_t capabilities() const noexcept override {
         return N4M_CAP_TRANSFORM | N4M_CAP_SERIALIZABLE;
@@ -83,6 +91,7 @@ class FittedTransformAdapter final : public Adapter {
     std::int64_t n_features_in() const noexcept override { return n_features_; }
     std::int64_t n_outputs() const noexcept override { return 0; }
     std::int64_t transform_cols() const noexcept override { return out_cols_; }
+    const n4m_method_result_t* fit_result() const noexcept override { return result_.get(); }
 
     n4m_status_t fit(n4m_context_t* ctx, const Params& params, const FitInputs& in) override {
         reset();
@@ -166,10 +175,12 @@ class FittedTransformAdapter final : public Adapter {
         }
         n_features_ = width;
         out_cols_ = cols;
+        if (result_fn_) result_.reset(result_fn_(handle_.get()));
         return N4M_OK;
     }
 
     void reset() noexcept {
+        result_.reset();
         handle_.reset();
         n_features_ = 0;
         out_cols_ = 0;
@@ -179,15 +190,20 @@ class FittedTransformAdapter final : public Adapter {
         void (*destroy)(H*);
         void operator()(H* h) const noexcept { destroy(h); }
     };
+    struct DestroyResult {
+        void operator()(n4m_method_result_t* r) const noexcept { delete r; }
+    };
     FittedKernel<H> kernel_;
+    FittedResult<H> result_fn_;
+    std::unique_ptr<n4m_method_result_t, DestroyResult> result_;
     std::unique_ptr<H, Destroy> handle_{nullptr, Destroy{kernel_.destroy}};
     std::int64_t n_features_ = 0;
     std::int64_t out_cols_ = 0;
 };
 
 template <typename H>
-std::unique_ptr<Adapter> fitted(FittedKernel<H> kernel) {
-    return std::make_unique<FittedTransformAdapter<H>>(std::move(kernel));
+std::unique_ptr<Adapter> fitted(FittedKernel<H> kernel, FittedResult<H> result = {}) {
+    return std::make_unique<FittedTransformAdapter<H>>(std::move(kernel), std::move(result));
 }
 
 }  // namespace n4m::estimator

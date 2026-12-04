@@ -525,6 +525,20 @@ n4m_status_t n4m_pp_resampler_state_apply(
     return N4M_OK;
 }
 
+n4m_status_t n4m_pp_resampler_state_axes(const n4m_pp_resampler_state_t* state,
+                                         const double** output_axis, int64_t* n_output,
+                                         const double** fit_axis,
+                                         const int64_t** fit_columns, int64_t* n_fit) {
+    if (state == NULL || !state->fitted) return N4M_ERR_NOT_FITTED;
+    const int identity = state->n_target == -1;
+    *output_axis = identity ? state->source_wl : state->target_wl;
+    *n_output = identity ? state->n_source : state->n_target;
+    *fit_axis = state->source_wl;
+    *fit_columns = state->use_crop ? state->crop_idx : NULL;
+    *n_fit = state->n_source;
+    return N4M_OK;
+}
+
 n4m_status_t n4m_pp_resampler_state_save(const n4m_pp_resampler_state_t* state,
                                          n4m_state_writer_t* w) {
     if (!state->fitted) return N4M_ERR_NOT_FITTED;

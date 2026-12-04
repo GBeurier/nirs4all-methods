@@ -45,7 +45,10 @@ std::unique_ptr<Adapter> align(AlignCreate<H> create, const char* interval_param
                                void (*destroy)(H*),
                                n4m_status_t (*save)(const H*, n4m_state_writer_t*),
                                n4m_status_t (*load)(H*, n4m_state_reader_t*, int64_t)) {
-    return fitted<H>(
+    // Column-aligned in every mode (global or interval shift, DTW, COW): the
+    // output has the input width and output column j holds the sample aligned
+    // onto reference position j, which is the position of input column j.
+    return with_traits(fitted<H>(
         {[=](H** h, const Params& p) {
              const std::vector<double> reference = p.get_doubles("reference");
              const std::int64_t size = interval_param ? p.get_int(interval_param) : 0;
@@ -54,7 +57,7 @@ std::unique_ptr<Adapter> align(AlignCreate<H> create, const char* interval_param
                            to_i32(size), to_i32(shift));
          },
          [fit](n4m_context_t*, H* h, const FitInputs& in) { return fit_x(fit, h, in); },
-         transform, destroy, {}, save, load});
+         transform, destroy, {}, save, load}), kAligned);
 }
 
 // Piecewise / localized MSC: window, optional reference, eps.

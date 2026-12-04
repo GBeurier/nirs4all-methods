@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "core/common/column_stats.hpp"
+#include "core/estimator/axis_result.hpp"
 #include "core/estimator/core_state.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
@@ -333,8 +334,22 @@ std::unique_ptr<Adapter> make_tr_range_discretizer(const MethodSpec&) {
 
 // The target grid is `target_wavelengths`, or tgt_min + tgt_step * i for
 // i < tgt_n; neither selects the identity grid (the post-crop source axis).
+// The fit result publishes that grid as `axis`, in the unit of the fit axis,
+// and the source axis the state keeps as `fit_axis` / `fit_axis_columns`.
 std::unique_ptr<Adapter> make_tr_resampler(const MethodSpec&) {
-    return with_traits(fitted(with_core_state<n4m_pp_resampler_handle_t>(
+    using H = n4m_pp_resampler_handle_t;
+    FittedResult<H> coordinates = [](const H* h) -> n4m_method_result_t* {
+        const double *output = nullptr, *source = nullptr;
+        const std::int64_t* columns = nullptr;
+        std::int64_t n_output = 0, n_source = 0;
+        if (kernel_axes(h, &output, &n_output, &source, &columns, &n_source) != N4M_OK)
+            return nullptr;
+        auto* result = new n4m_method_result_s();
+        set_output_axis(*result, output, n_output);
+        set_fit_axis(*result, source, columns, n_source);
+        return result;
+    };
+    return with_traits(fitted<H>(with_core_state<H>(
         {[](n4m_pp_resampler_handle_t** h, const Params& p) {
              std::vector<double> target = p.get_doubles("target_wavelengths");
              const std::int64_t tgt_n = p.get_int("tgt_n");
@@ -361,7 +376,7 @@ std::unique_ptr<Adapter> make_tr_resampler(const MethodSpec&) {
              *out = n4m_transform_resampler_output_cols(h);
              return N4M_OK;
          },
-         {}, {}})), kAffine);
+         {}, {}}), std::move(coordinates)), kAffine);
 }
 
 // ---- scaling and derivative -----------------------------------------------

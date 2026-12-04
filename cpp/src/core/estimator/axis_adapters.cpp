@@ -3,13 +3,18 @@
 // Transformers whose fitted state is the source axis: AxisUnitConversion
 // (nm, um <-> cm-1) and SpliceCorrection (detector jumps). The plan is rebuilt
 // from the stored axis and the replayed parameters, so N4ME carries the axis
-// only. AxisUnitConversion publishes the converted ascending axis as the fit
-// result entry "axis" (with "source_columns"), also after an N4ME import.
+// only. Both publish the source axis as the fit-result entries "fit_axis" and
+// "fit_axis_columns" (axis_result.hpp). AxisUnitConversion also publishes the
+// converted ascending axis "axis" with "source_columns" and the unit labels
+// "axis_unit" / "fit_axis_unit" of its target_unit / source_unit choices.
+// The fit result is rebuilt after an N4ME import.
 
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "core/estimator/axis_result.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/method_result.hpp"
@@ -61,7 +66,7 @@ public:
         n4m_status_t st = build(ctx, params, std::vector<double>(in.axis, in.axis + in.n_axis));
         if (st != N4M_OK)
             return st;
-        result_.reset(Policy::result(plan_));
+        result_.reset(make_result(params));
         return N4M_OK;
     }
 
@@ -109,7 +114,7 @@ public:
         }
         // The converted axis gives meaning to the output columns: rebuild it.
         if (build(ctx, params, std::move(source)) != N4M_OK) return N4M_ERR_CORRUPT_BUFFER;
-        result_.reset(Policy::result(plan_));
+        result_.reset(make_result(params));
         return N4M_OK;
     }
 
@@ -119,6 +124,13 @@ public:
     }
 
 private:
+    n4m_method_result_t* make_result(const Params& params) const {
+        auto* result = new n4m_method_result_s();
+        set_fit_axis(*result, source_.data(), nullptr, n_features_in());
+        Policy::publish(plan_, params, *result);
+        return result;
+    }
+
     n4m_status_t build(n4m_context_t* ctx, const Params& params, std::vector<double> source) {
         source_.clear();
         typename Policy::Plan plan;
@@ -153,12 +165,16 @@ struct AxisUnitPolicy {
     apply(const Plan& plan, const n4m_matrix_view_t& X, n4m_matrix_view_t& out) {
         return n4m::core::apply_axis_unit_conversion(plan, X, out);
     }
-    static n4m_method_result_t* result(const Plan& plan) {
-        auto* result = new n4m_method_result_s();
-        result->set_double_matrix(
-            "axis", plan.axis, 1, static_cast<std::int64_t>(plan.axis.size()));
-        result->set_int64_vector("source_columns", plan.order);
-        return result;
+    static void publish(const Plan& plan, const Params& p, n4m_method_result_s& result) {
+        set_output_axis(result, plan.axis.data(), static_cast<std::int64_t>(plan.axis.size()));
+        result.set_int64_vector("source_columns", plan.order);
+        result.set_string_vector(kResultAxisUnit, {choice(p, "target_unit")});
+        result.set_string_vector(kResultFitAxisUnit, {choice(p, "source_unit")});
+    }
+    // The manifest label of the resolved enum choice.
+    static std::string choice(const Params& p, const char* name) {
+        const ParamSpec& spec = p.spec().params[param_index(p.spec(), name)];
+        return spec.choices[p.get_int(name)];
     }
 };
 
@@ -183,9 +199,8 @@ struct SplicePolicy {
     apply(const Plan& plan, const n4m_matrix_view_t& X, n4m_matrix_view_t& out) {
         return n4m::core::apply_splice_correction(plan, X, out);
     }
-    static n4m_method_result_t* result(const Plan&) {
-        return nullptr;
-    }
+    // Column-aligned: the output keeps the fit axis, published by the adapter.
+    static void publish(const Plan&, const Params&, n4m_method_result_s&) {}
 };
 
 }  // namespace
@@ -195,7 +210,8 @@ std::unique_ptr<Adapter> make_tr_axis_unit_conversion(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_splice_correction(const MethodSpec&) {
-    return std::make_unique<AxisPlanAdapter<SplicePolicy>>(0);
+    // Every mode rescales or shifts band j in place: column j stays band j.
+    return std::make_unique<AxisPlanAdapter<SplicePolicy>>(kAligned);
 }
 
 }  // namespace n4m::estimator

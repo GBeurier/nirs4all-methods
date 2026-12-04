@@ -1,5 +1,27 @@
 # ABI — Changes Log
 
+## 2026-12-04 — Spectral coordinates in fit results (metadata, unreleased)
+
+No symbol, signature, structure, enum or N4ME byte changes; the ABI version
+is unchanged. The version number is left to the release.
+
+- `n4m_estimator_fit_result` of `preprocessing.resampling.resampler`,
+  `preprocessing.resampling.axis_unit_conversion` and
+  `preprocessing.signal_conversion.splice_correction` publishes the spectral
+  coordinate entries documented in `n4m/estimator.h`: `fit_axis` and
+  `fit_axis_columns` for all three, `axis` for the resampler (target grid, or
+  the post-crop source axis for the identity grid) and the conversion,
+  `axis_unit` / `fit_axis_unit` for the conversion. The resampler had no fit
+  result; the conversion keeps its existing `axis` and `source_columns`
+  entries. The entries are rebuilt from the state after an N4ME import, so a
+  restored transformer states the coordinates it was fitted on.
+- `N4M_CAP_COLUMN_ALIGNED` is now reported (by `n4m_method_info_v1`,
+  `n4m_estimator_info` and the manifest `column_aligned` capability) for
+  `preprocessing.signal_conversion.splice_correction` and
+  `preprocessing.alignment.{xcorr,icoshift,dtw,cow}_align`. Their outputs and
+  fitted states are unchanged; the trait describes column semantics that
+  already held in every supported mode.
+
 ## 2026-12-04 — fANOVA seeded results specified on every build (behavior fix, unreleased)
 
 No symbol, signature, structure or enum changes. This is a patch-level behavior

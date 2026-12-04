@@ -94,6 +94,16 @@ n4m_status_t n4m_pp_resampler_state_save(const n4m_pp_resampler_state_t* state,
 n4m_status_t n4m_pp_resampler_state_load(n4m_pp_resampler_state_t* state,
                                          n4m_state_reader_t* r, int64_t n_features);
 
+/* Fitted coordinates, borrowed from the state: the output axis (the target
+ * grid, or the post-crop source axis in identity mode) and the source axis
+ * the state keeps, with the raw input column of each value (`*fit_columns`
+ * is NULL without crop: value i is column i). N4M_ERR_NOT_FITTED before fit
+ * or load. */
+n4m_status_t n4m_pp_resampler_state_axes(const n4m_pp_resampler_state_t* state,
+                                         const double** output_axis, int64_t* n_output,
+                                         const double** fit_axis,
+                                         const int64_t** fit_columns, int64_t* n_fit);
+
 #ifdef __cplusplus
 }
 #endif
