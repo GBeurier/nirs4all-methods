@@ -724,6 +724,7 @@ def classification_pair(directory, method, case, sdk, node):
 
 
 DIAGNOSTIC_METHOD_NAMES = {
+    "aom_pop.aom_chain_scores": "AOM explicit-chain batch scores",
     "models.heads.pls_cox": "PLS-Cox",
     "diagnostics.explain.model_agnostic": "Model-agnostic explanations",
     "diagnostics.hdbscan": "HDBSCAN",
@@ -802,6 +803,13 @@ def diagnostic_pair(directory, method, case, sdk, node):
                  "Each field uses its declared comparison and tolerance."
         ),
     }
+    if method == "aom_pop.aom_chain_scores":
+        scenario["evidenceBasis"] = "analytical-witness"
+        scenario["basisNote"] = (
+            "Independent centered Ridge fits on each supplied calibration fold control the two "
+            "explicit chains and both candidate strengths. Candidate identities and empty fitted "
+            "outputs are checked exactly in both SDK alternatives."
+        )
     item = {
         "id": identifier, "label": identifier, "kind": "diagnostics", "language": "Python",
         "comparison": {"metric": metric, "value": difference, "status": check},
