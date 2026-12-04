@@ -34,11 +34,17 @@ PROJECTION = "standalone-originals-projection-v1.json"
 
 
 def load(root: Path, ref: dict) -> np.ndarray:
+    digest = ref["sha256"]
+    if len(digest) != 64 or ref["path"] != f"arrays/{digest}.npy":
+        raise ValueError(f"Invalid standalone array descriptor: {ref['path']}")
     path = root / ref["path"]
     payload = path.read_bytes()
     if hashlib.sha256(payload).hexdigest() != ref["sha256"]:
         raise ValueError(f"Array digest mismatch: {ref['path']}")
-    return np.load(path, allow_pickle=False)
+    array = np.load(path, allow_pickle=False)
+    if list(array.shape) != ref["shape"] or array.dtype.str != ref["dtype"]:
+        raise ValueError(f"Array metadata mismatch: {ref['path']}")
+    return array
 
 
 def _close(native: np.ndarray, other: np.ndarray) -> bool:
@@ -65,7 +71,8 @@ def _flatten(ref) -> list:
 def verify_cell(root: Path, cell: dict) -> list[str]:
     errors = []
     native = cell["operands"]["native_c_abi"]
-    right_name = cell["comparisons"][0]["right"]
+    (comparison,) = cell["comparisons"]
+    right_name = comparison["right"]
     right = cell["operands"][right_name]
     for ref in [r for value in cell["inputs"].values() for r in _flatten(value)]:
         load(root, ref)
@@ -79,6 +86,8 @@ def verify_cell(root: Path, cell: dict) -> list[str]:
     if native["runner_status"] != "ok":
         return [f"{cell['case_id']}: native run did not succeed"]
     matched = 0
+    bitwise = True
+    max_abs = 0.0
     for key, ref in right["output"].items():
         # Fixture procedures name result entries bare; the mask role is apply_mask.
         outputs = native["output"]
@@ -89,17 +98,31 @@ def verify_cell(root: Path, cell: dict) -> list[str]:
             continue
         if isinstance(ref, dict) and "value" in ref and "path" not in ref:
             same = native_ref.get("value") == ref["value"]
+            bitwise &= same
         else:
             left_arrays = [load(root, r) for r in _flatten(native_ref)]
             right_arrays = [load(root, r) for r in _flatten(ref)]
-            same = len(left_arrays) == len(right_arrays) and all(
-                _close(a.reshape(b.shape) if a.size == b.size else a, b)
-                for a, b in zip(left_arrays, right_arrays))
+            same = bool(left_arrays) and len(left_arrays) == len(right_arrays)
+            for a, b in zip(left_arrays, right_arrays):
+                if a.size == b.size:
+                    a = a.reshape(b.shape)
+                same &= _close(a, b)
+                if a.shape != b.shape:
+                    bitwise = False
+                elif a.dtype.kind == "f" or b.dtype.kind == "f":
+                    a, b = a.astype(float), b.astype(float)
+                    bitwise &= a.tobytes() == b.tobytes()
+                    finite = np.isfinite(a) & np.isfinite(b)
+                    max_abs = max(max_abs, float(np.max(np.abs(a[finite] - b[finite]), initial=0.0)))
+                else:
+                    bitwise &= np.array_equal(a, b)
         matched += 1
         if not same:
             errors.append(f"{cell['case_id']}: {key} differs from {right_name}")
     if not matched:
         errors.append(f"{cell['case_id']}: no comparable output")
+    if comparison.get("max_abs", max_abs) != max_abs or comparison.get("bitwise_identical", bitwise) != bitwise:
+        errors.append(f"{cell['case_id']}: recorded comparison differs from the outputs")
     return errors
 
 

@@ -1564,7 +1564,7 @@ raw JSON observations, runtime and linkage hashes, Core archives and the
 verified `named-portable-aom-v1.json`. A failed run leaves its transcripts
 in the requested directory. Use a fresh directory for a new attempt.
 
-## Standalone C++ outputs for original methods
+## Standalone C++ outputs and shared binding fixtures
 
 `run_standalone_originals.py` runs catalog IDs through
 `n4m_standalone_role_runner` (`standalone_role_runner.cpp`). The runner is a
@@ -1603,7 +1603,7 @@ c++ -std=c++17 -O2 -I cpp/include -I "$B/generated" -isystem cpp/backends/rfr/in
 python -m benchmarks.cross_binding.run_standalone_originals \
   --handoff standalone-originals.json --library "$B/cpp/src/libn4m.so.2.25.0" \
   --runner "$OUT/bin/n4m_standalone_role_runner" --revision "$(git -C "$B/../.." rev-parse HEAD)" \
-  --out "$OUT"
+  --all-roles --out "$OUT"
 python -m benchmarks.cross_binding.project_standalone_originals "$OUT" \
   --revision "$REVISION" --library-sha256 "$LIBRARY_SHA256"
 ```
@@ -1613,3 +1613,13 @@ In-tree builds can use the opt-in `n4m_standalone_role_runner` target
 recomputes every comparison from the archive and checks the single candidate
 identity. Then it writes `standalone-originals-projection-v1.json` with one
 row per catalog ID.
+
+Use the method map from `catalog-execution-v1.json` as the handoff, restricted
+to the tracked original methods you need to exercise through their owning
+tests. Use `--all-roles` to also execute the same fixture as the generic
+binding campaign. Put the verified receipt and its arrays under
+`standalone-native/` in the native evidence directory. The catalog pairs a
+binding result with C++ when the fixture and case identities match and the
+standalone result exactly reproduces the portable fixture for the required
+operations. The native versus independent-reference comparison retains its
+own outcome and tolerance.

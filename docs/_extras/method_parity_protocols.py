@@ -65,6 +65,11 @@ PROTOCOLS = {
         "Compare the same fitted reconstruction or held-out prediction under the recorded reference parameters.",
         "qualify_model_observations.py",
     ),
+    "standalone-originals": (
+        "Standalone C++ outputs and binding fixtures",
+        "Execute the same operation through the public C ABI and compare the recorded typed outputs.",
+        "run_standalone_originals.py",
+    ),
 }
 
 
@@ -219,7 +224,7 @@ def protocol_sections(receipts, *, link_source=True):
             if archived_reference(cell):
                 continue
             method = cell.get("catalog_id")
-            if name in {"family", "live-spectral-v1", "registry-heldout", "registry-selector", "registry-splitter", "registry-model-observation"}:
+            if name in {"family", "live-spectral-v1", "registry-heldout", "registry-selector", "registry-splitter", "registry-model-observation", "standalone-originals"}:
                 method = cell["method"]
             if method is None and name in {"registry", "synthetic-registry"}:
                 method = "registry." + cell["method"]

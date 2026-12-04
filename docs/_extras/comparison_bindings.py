@@ -26,9 +26,18 @@ OPERATIONS = {
     "intermediate_fit_transform": "Fit and transform",
     "training_filter_ridge_prediction": "Filter training rows",
 }
+STANDALONE_FIXTURE_OPERATIONS = {
+    "fit": ("refit",),
+    "replay": ("import",),
+    "fit_and_replay": ("refit", "import"),
+    "run": ("procedure",),
+    "terminal_fit": ("refit",),
+    "intermediate_fit_transform": ("refit",),
+    "training_filter_ridge_prediction": ("refit",),
+}
 
 
-def add_binding_evidence(view, receipt):
+def add_binding_evidence(view, receipt, standalone=None):
     """Display numerical values only for endpoints that record the operands."""
     if receipt["schema_version"] != 1:
         raise ValueError("Unsupported generic binding evidence")
@@ -41,6 +50,8 @@ def add_binding_evidence(view, receipt):
         if not observations:
             continue
         baseline = next(cell for cell in observations if cell["route"] == "python")
+        standalone_runs = (standalone or {}).get((method["id"], baseline["reference_case_sha256"]), {})
+        direct = all(operation in standalone_runs for operation in STANDALONE_FIXTURE_OPERATIONS[baseline["operation"]])
         variants = []
         for cell in observations:
             if cell["route"] == "python":
@@ -64,14 +75,30 @@ def add_binding_evidence(view, receipt):
                                       "tolerance": worst["tolerance"], "acceptance": "maximum"}
                 notes.append(f"{sum(value['samples'] for value in operands)} numeric values compared")
             row["note"] = " · ".join(filter(None, notes))
+            if direct and (cell["reference_case_sha256"] != baseline["reference_case_sha256"] or not all(
+                    operation in standalone_runs for operation in STANDALONE_FIXTURE_OPERATIONS[cell["operation"]])):
+                # This row still describes its executed binding check. Keep its portable fixture
+                # result separate from the direct C++ comparison until all its roles are paired.
+                row["nativeCheck"] = "unavailable"
+                row.pop("nativeDelta", None)
             variants.append(row)
+        python = {"name": "n4m", "language": "Python",
+                  "version": versions["python"].get("package_version") or receipt["native"]["version"],
+                  "status": baseline["status"], "primaryBinding": True, "bindingRoute": "python"}
+        native = python
+        basis = "Each host processes the same fixture as the portable Methods build, through the actual binding."
+        if direct:
+            run = next(iter(standalone_runs.values()))
+            native = {"name": "n4m", "language": "C++", "version": run["version"],
+                      "status": "measured", "executionRoute": "native_c_abi", "symbol": " + ".join(run["symbols"])}
+            variants.insert(0, {**python, "status": "measured", "implementationType": "binding", "nativeCheck": "pass",
+                                "nativeDelta": {"value": 0, "metric": "Maximum absolute difference"}})
+            basis = ("The standalone C++ runner reproduced the Python fixture outputs bit for bit. "
+                     "The other bindings were evaluated against those same fixture outputs.")
         method["scenarios"].append({
             "id": SCENARIO, "label": "Binding conformance · shared fixture", "libraries": [],
             "status": "pass" if all(row["status"] == "pass" for row in variants) else "fail",
-            "native": {"name": "Methods portable via Python", "language": "Python",
-                       "version": versions["python"].get("package_version") or receipt["native"]["version"],
-                       "status": baseline["status"], "primaryBinding": True, "bindingRoute": "python"},
-            "basisNote": "Each host processes the same fixture as the portable Methods build, through the actual binding.",
+            "native": native, "basisNote": basis,
             "variants": variants,
         })
         view["scenarioCount"] += 1
@@ -146,7 +173,7 @@ def add_named_workflow_scenarios(method, cases):
             "basisNote": f"The same {stages}-stage recipe and {case['heldout_rows']} held-out rows ran in each host. "
                          "The original C++ workflow was checked against independent fold-local calculations.",
             "native": {"name": "n4m", "language": "C++", "version": case["version"],
-                       "status": "measured", "symbol": method["id"], "referenceCheck": "pass",
+                       "status": "measured", "symbol": method["id"], "executionRoute": "native_c_abi",
                        "note": f"C++ workflow through DAG {case['dag_revision'][:12]} and Methods · Independent prediction control max difference "
                                f"{controls['heldout_prediction_max_abs']:.3g}"},
             "variants": variants,
@@ -184,7 +211,7 @@ def add_portable_stack_scenarios(method, cases):
             "basisNote": "Each host fitted the same DAG-ML stack through its public n4m roles. "
                          "Bindings are compared to the standalone C++ role worker.",
             "native": {"name": "n4m", "language": "C++", "status": "measured",
-                       "symbol": method["id"], "referenceCheck": "pass",
+                       "symbol": method["id"], "executionRoute": "native_c_abi",
                        "note": f"{control['label']} · maximum absolute difference {control['max_abs_delta']:.3g}"},
             "variants": variants,
         })

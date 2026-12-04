@@ -46,6 +46,13 @@ from comparison_registry import (
     add_registry_variants,
     add_role_cpu_builds,
 )
+from comparison_standalone import (
+    ARTIFACT as STANDALONE,
+    add_standalone_evidence,
+    exact_role_fixtures,
+    load_standalone,
+    standalone_protocols,
+)
 from method_parity_protocols import protocol_sections, sdk_protocol_section
 
 from benchmarks.cross_binding.qualify_role_cpu_builds import ARTIFACT as ROLE_CPU
@@ -151,7 +158,8 @@ def presentation(docs, raw, key, companions=None):
                 add_thread_scaling(data, receipt)
                 label = "Pinned CPU timing protocol"
             elif source == ROLES:
-                add_binding_evidence(data, receipt)
+                standalone = companions.get(STANDALONE)
+                add_binding_evidence(data, receipt, exact_role_fixtures(standalone[0], receipt) if standalone else None)
                 continue
             elif source == DEDICATED:
                 add_dedicated_evidence(data, receipt)
@@ -160,6 +168,9 @@ def presentation(docs, raw, key, companions=None):
                 coverage = companions["coverage-v1.json"][0]
                 add_direct_evidence(data, source, receipt, verified_cases(source, receipt, path, coverage))
                 label = SCOPED_PROFILES[source]
+            elif source == STANDALONE:
+                add_standalone_evidence(data, receipt)
+                label = "Standalone C++ and exact shared binding fixtures"
             else:
                 label = "Catalog qualification report"
             if source in {"family-evidence-v1.json", "registry-evidence-v1.json", "synthetic-registry-evidence-v1.json", VARIANT_RECEIPT, MB_PLS_RECEIPT}:
@@ -408,6 +419,9 @@ def load_qualification(path, families=None, registry=None):
                 companions.pop("catalog-execution-v1.json")
             else:
                 raise ValueError("Catalog report does not match the evidence bytes: " + ", ".join(stale))
+    standalone = path.parent / "standalone-native"
+    if (standalone / STANDALONE).is_file() and ROLES in companions and "catalog-execution-v1.json" in companions:
+        companions[STANDALONE] = load_standalone(standalone, evidence["release_sha"], companions[ROLES][0])
     return evidence, companions
 
 
@@ -436,7 +450,7 @@ def configure_comparison(app, docs):
             raise ValueError("Prediction evidence does not qualify the selected source SHA")
         recorded = {"predict-evidence-v1.json": evidence}
         for name, (receipt, path) in companions.items():
-            recorded[name] = receipt
+            recorded[name] = standalone_protocols(receipt) if name == STANDALONE else receipt
             if name in SCOPED_PROFILES:
                 cells = verified_cases(name, receipt, path, companions["coverage-v1.json"][0])
                 recorded[name] = {**receipt, "cells": cells}

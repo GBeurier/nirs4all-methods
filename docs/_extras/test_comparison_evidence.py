@@ -429,6 +429,26 @@ def test_validation_matrix_keeps_native_and_sdk_provenance_separate():
     assert cells["native_c_abi"]["state"] == "pending"
 
 
+def test_shared_binding_case_requires_exact_fixture_and_operation():
+    from comparison_bindings import add_binding_evidence
+
+    method = {"id": "test.pls", "scenarios": []}
+    receipt = {"schema_version": 1, "native": {"version": "1.6.0"},
+               "routes": {route: {} for route in ("python", "r", "octave")},
+               "cells": [{"method_id": method["id"], "route": route, "operation": op, "status": status,
+                          "reference_case_sha256": digest} for route, op, status, digest in (
+                              ("python", "fit", "baseline", "fixture-a"),
+                              ("r", "fit", "pass", "fixture-a"),
+                              ("r", "replay", "pass", "fixture-a"),
+                              ("octave", "terminal_fit", "pass", "fixture-b"))]}
+    run = {"version": "1.6.0", "symbols": ["n4m_estimator_fit"]}
+    add_binding_evidence({"methods": [method], "scenarioCount": 0}, receipt,
+                         {(method["id"], "fixture-a"): {"refit": run}})
+    (case,) = method["scenarios"]
+    assert case["native"]["executionRoute"] == "native_c_abi"
+    assert [row["nativeCheck"] for row in case["variants"]] == ["pass", "pass", "unavailable", "unavailable"]
+
+
 def test_inventory_links_the_failing_sdk_scenario_without_changing_the_native_verdict():
     from comparison_inventory import validation_inventory
 
