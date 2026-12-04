@@ -314,7 +314,7 @@ the same saved dataset by evaluation sample ID. Spectral runs show an overlay
 for a selected sample, the maximum difference across the whole evaluation
 partition, and both archived results.
 
-### Matched PLS across C++, Python and Core WASM
+### Matched regression cohort across C++, Python, Core WASM and Rust
 
 Use the staged SDK index from the Python regression campaign for the input
 dataset and recipes. The following command runs the standalone C++ and Python
@@ -333,10 +333,22 @@ python -m benchmarks.cross_binding.run_matched_pls_routes \
   --build blas-on build/blas-on/bench/cpp/n4m_qualify_predict build/blas-on/cpp/src/libn4m.so
 ```
 
-Select another PLS test with `--scenario` and supply `--build` for `omp-on`
+Select another test with `--scenario` and supply `--build` for `omp-on`
 or `blas-omp` when those profiles are available. Each build uses the thread
 setting of its qualification profile. The run records numerical conformance
 separately from observed accelerator dispatch.
+
+The same runner covers PLS, PCR, Ridge and locally weighted PLS. Their
+scenarios come from the Python SDK campaign, including the extended LW-PLS
+designs. The runner requires both archived recipes to equal the matched
+binding and reference recipes of that campaign. Ridge uses `alpha = 0.75`
+against scikit-learn `Ridge(solver="svd")`. LW-PLS uses the recorded
+neighbourhood against a query-local weighted scikit-learn `PLSRegression`.
+Only PLS and PCR have a standalone C++ prediction endpoint, so the other
+methods skip that comparison. Each output directory has a `routes.json` that
+lists the comparisons by kind and any excluded routes with the reason. The
+dispatch witness may observe no BLAS or OpenMP call for a variant. In that
+case the variant only shows that the compiled profile gives the same result.
 
 The runner verifies the exact estimator inputs at full calibration fit and
 held-out prediction. For this profile, numeric targets use the binary32

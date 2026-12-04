@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Verify the executed Rust PLS pipeline and seal its own result with Core."""
+"""Verify the executed Rust regression pipeline and seal its own result with Core."""
 
 import argparse
 import hashlib
@@ -12,7 +12,12 @@ from benchmarks.cross_binding.pipeline_qualification import collect, read_archiv
 from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, encode_array
 from benchmarks.cross_binding.run_sdk_prediction_variants import compare
 
-METHODS = {"models.pls.pls_regression", "models.pls.pcr"}
+METHODS = {
+    "models.pls.pls_regression",
+    "models.pls.pcr",
+    "models.regularized.ridge",
+    "models.local.lw_pls",
+}
 
 
 def sha(data):

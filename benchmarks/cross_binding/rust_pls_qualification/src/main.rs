@@ -104,9 +104,13 @@ fn main() -> Result<(), String> {
     let source_run: Value =
         serde_json::from_slice(member("run.json")?).map_err(|e| e.to_string())?;
     let method = source_run["method"].as_str().ok_or("missing method id")?;
-    let operator = match method {
-        "models.pls.pls_regression" => "n4m.roles.PLSRegression",
-        "models.pls.pcr" => "n4m.roles.PCR",
+    // Locally weighted PLS predicts from its retained calibration rows, so
+    // its in-memory state replay must explicitly permit them.
+    let (operator, state_retains_training_rows) = match method {
+        "models.pls.pls_regression" => ("n4m.roles.PLSRegression", false),
+        "models.pls.pcr" => ("n4m.roles.PCR", false),
+        "models.regularized.ridge" => ("n4m.roles.Ridge", false),
+        "models.local.lw_pls" => ("n4m.roles.LWPLS", true),
         _ => return Err("unsupported regression profile".into()),
     };
     let build = source_run["runtime"]["build_profile"]
@@ -183,7 +187,7 @@ fn main() -> Result<(), String> {
         },
     )?;
     let predicted = predict(&fitted, &x_eval, eval_ids.len(), targets, &names)?;
-    let fitted_state = fitted.to_json(false)?;
+    let fitted_state = fitted.to_json(state_retains_training_rows)?;
     let restored = N4mRolePipeline::from_json(&fitted_state)?;
     if predict(&restored, &x_eval, eval_ids.len(), targets, &names)? != predicted {
         return Err("Core restored state changed the ordered prediction".into());
@@ -206,6 +210,7 @@ fn main() -> Result<(), String> {
             "methods_crate_version":"0.4.2",
             "methods_runtime_abi": n4m::runtime_abi_version().map_err(|e| e.to_string())?,
             "library_revision":revision, "native_library_sha256":library_sha, "build_profile":build,
+            "fitted_state_training_rows_exported_in_memory": state_retains_training_rows,
             "native_version":read_native_string(&library,b"n4m_get_version_string")?,
             "build_info":read_native_string(&library,b"n4m_get_build_info")?,
             "input_archive_sha256":sha(&archive), "dataset_sha256":sha(dataset_raw),
