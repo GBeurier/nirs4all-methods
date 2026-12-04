@@ -51,6 +51,8 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding import matched_witness_replays as replays
+
 REPO = Path(__file__).resolve().parents[2]
 DRIVERS = Path(__file__).with_name("qualification_drivers")
 ARTIFACT = "matched-diagnostic-hosts-v1.json"
@@ -155,7 +157,8 @@ def compare(left: np.ndarray, right: np.ndarray, rtol: float, atol: float) -> di
     a, b = left.astype(float), right.astype(float)
     nan_match = bool(np.array_equal(np.isnan(a), np.isnan(b)))
     finite = ~(np.isnan(a) | np.isnan(b))
-    delta = np.abs(a[finite] - b[finite])
+    # Equal values (including equal infinities) differ by zero, not by inf - inf.
+    delta = np.where(a[finite] == b[finite], 0.0, np.abs(a[finite] - b[finite]))
     max_abs = float(delta.max()) if delta.size else 0.0
     scale = np.abs(b[finite])
     rel = delta / np.where(scale > 0, scale, 1.0)
@@ -164,7 +167,7 @@ def compare(left: np.ndarray, right: np.ndarray, rtol: float, atol: float) -> di
         "bitwise_identical": bool(nan_match and np.array_equal(a.view("<u8")[finite], b.view("<u8")[finite])),
         "max_abs": max_abs, "max_rel": float(rel.max()) if rel.size else 0.0,
         "values": int(a.size), "rtol": rtol, "atol": atol,
-        "pass": bool(nan_match and np.all(delta <= atol + rtol * scale)),
+        "pass": bool(nan_match and np.all((delta == 0) | (delta <= atol + rtol * scale))),
     }
 
 
@@ -431,20 +434,39 @@ def build_octave(out: Path, args, env: dict, commands: list) -> Path:
     commands.append(run_logged(out, "build-octave-mex", [
         "octave-cli", "--no-gui", "--quiet", "--norc", "--eval",
         ("build_mex({'n4m_diagnostic_statistics_mex', 'n4m_ranking_mex', 'n4m_relative_gain_mex', "
-         "'n4m_composite_filter_mex', 'n4m_spectral_mex'});")], env, cwd=package))
+         "'n4m_composite_filter_mex', 'n4m_spectral_mex', 'n4m_model_agnostic_shap_mex'});")],
+        env, cwd=package))
     if commands[-1]["exit"]:
         raise SystemExit("Octave MEX build failed; see logs/build-octave-mex.stderr.log")
     return package
 
 
-def stage_wasm(out: Path, args) -> Path:
+def stage_wasm(out: Path, args, preset: str, name: str = "js-dist") -> Path:
     """Stage the compiled JS API with the WASM of the requested preset, as ``npm run stage:wasm`` does."""
-    dist = out / "js-dist"
+    dist = out / name
     shutil.copytree(args.methods_source / "bindings/js/dist", dist,
                     ignore=shutil.ignore_patterns("n4m.js", "n4m.wasm"))
-    for name in ("n4m.js", "n4m.wasm"):
-        shutil.copyfile(args.methods_source / "build" / args.wasm_preset / "bindings/js" / name, dist / name)
+    for file in ("n4m.js", "n4m.wasm"):
+        shutil.copyfile(args.methods_source / "build" / preset / "bindings/js" / file, dist / file)
     return dist
+
+
+BACKEND_SYMBOLS = ("n4m_fanova_backend_available_v1", "n4m_mixed_effects_backend_available_v1")
+
+
+def build_identity(library: Path, env: dict) -> dict:
+    """Identity and optional backends of a candidate build, read in a separate process."""
+    probe = (
+        "import ctypes, json, sys\n"
+        "h = ctypes.CDLL(sys.argv[1])\n"
+        "h.n4m_get_git_revision.restype = h.n4m_get_version_string.restype = ctypes.c_char_p\n"
+        "print(json.dumps({'git_revision': h.n4m_get_git_revision().decode(),\n"
+        "  'version': h.n4m_get_version_string().decode(),\n"
+        "  'backends': {s: getattr(h, s)() for s in sys.argv[2:]}}))\n")
+    result = subprocess.run([sys.executable, "-c", probe, str(library), *BACKEND_SYMBOLS],
+                            env={**env, "LD_LIBRARY_PATH": f"{library.parent}:{env['LD_LIBRARY_PATH']}"},
+                            capture_output=True, text=True, check=True)
+    return {"path": str(library), "sha256": sha256(library), **json.loads(result.stdout)}
 
 
 def build_rust(out: Path, args, env: dict, commands: list) -> dict[str, Path]:
@@ -514,8 +536,26 @@ def run(args) -> int:
     commands: list[dict] = []
     octave_package = build_octave(out, args, env, commands)
     rust = build_rust(out, args, env, commands)
-    js_dist = stage_wasm(out, args)
+    js_dist = stage_wasm(out, args, args.wasm_preset)
     env["OCTAVE_PATH"] = str(octave_package)
+    # Builds for the dedicated native witnesses: the portable candidate and, for the optional
+    # fANOVA / mixed-effects backends, the analysis-all build of the same revision.
+    analysis = args.analysis_library.resolve()
+    builds = {
+        "portable": {**build_identity(library, env), "generated": env["N4M_GENERATED_DIR"],
+                     "wasm_preset": args.wasm_preset, "wasm_dist": js_dist},
+        "analysis": {**build_identity(analysis, env), "generated": str(analysis.parents[2] / "generated"),
+                     "wasm_preset": args.analysis_wasm_preset,
+                     "wasm_dist": stage_wasm(out, args, args.analysis_wasm_preset, "js-dist-analysis")},
+    }
+    if builds["portable"]["sha256"] != identity["sha256"]:
+        raise SystemExit("Portable build identity differs from the candidate")
+    if builds["analysis"]["git_revision"] != identity["git_revision"] or (
+            args.analysis_library_sha256 and builds["analysis"]["sha256"] != args.analysis_library_sha256):
+        raise SystemExit(f"{analysis} is not the expected analysis-all build of the candidate revision")
+    for build in builds.values():
+        build["wasm_sha256"] = sha256(build["wasm_dist"] / "n4m.wasm")
+    witness_rust = replays.build_rust_witnesses(out, args.methods_source, args.cargo, env, commands, run_logged)
 
     header, archived = archive_index(args.archive)
     scenarios = live_scenarios() + supplementary_cases()
@@ -633,6 +673,14 @@ def run(args) -> int:
             cell["outcome"] = outcome(cell, native, expected_refusal)
             cells.append(cell)
 
+    replay = replays.run_witnesses(out, args, env, commands, run_logged, store, compare, sha256, builds,
+                                   octave_package, witness_rust)
+    scenario_rows += replay["scenarios"]
+    cells += replay["cells"]
+    for cell in replay["cells"]:
+        row = next(r for r in replay["scenarios"] if r["id"] == cell["scenario_id"])
+        cell["outcome"] = outcome(cell, row["native"], row["expected_refusal"])
+
     tools = {
         "python": sys.version.split()[0], "platform": platform.platform(),
         "r": subprocess.run(["Rscript", "--version"], env=env, capture_output=True, text=True, check=False).stderr.strip(),
@@ -651,7 +699,9 @@ def run(args) -> int:
                               Path(__file__), DRIVERS / "matched_diagnostics.R", DRIVERS / "matched_diagnostics.m",
                               DRIVERS / "matched_diagnostics.mjs", DRIVERS / "matched_diagnostics_rust/main.rs",
                               REPO / "benchmarks/cross_binding/diagnostic_live_cases.py",
-                              REPO / "benchmarks/cross_binding/spectral_live_evidence.py")}},
+                              REPO / "benchmarks/cross_binding/spectral_live_evidence.py",
+                              REPO / "benchmarks/cross_binding/matched_witness_replays.py",
+                              DRIVERS / "replay_witness.py", DRIVERS / "replay_witness.mjs")}},
         "standalone_cpp": {
             "probe": {"path": str(args.probe), "sha256": sha256(args.probe),
                       "source": "benchmarks/cross_binding/spectral_estimator_probe.cpp"},
@@ -673,6 +723,18 @@ def run(args) -> int:
         "tools": tools,
         "python_binding": {"module": __import__("n4m").__file__},
         "commands": commands,
+        "builds": {name: {k: (str(v) if isinstance(v, Path) else v) for k, v in build.items()}
+                   for name, build in builds.items()},
+        "witness": {"sources": replay["sources"], "identities": replay["identities"],
+                    "identity_errors": replays.identity_errors(replay, builds),
+                    "python_driver": {"path": str(replays.DRIVERS / "replay_witness.py"),
+                                      "sha256": sha256(replays.DRIVERS / "replay_witness.py")},
+                    "npm_driver": {"path": str(replays.DRIVERS / "replay_witness.mjs"),
+                                   "sha256": sha256(replays.DRIVERS / "replay_witness.mjs")},
+                    "rust_tests": {route: {"path": str(path), "sha256": sha256(path)}
+                                   for route, path in witness_rust.items()},
+                    "api_limits": {" | ".join(str(k) for k in key): {"positions": value[0], "reason": value[1]}
+                                   for key, value in replays.API_LIMITS.items()}},
         "scenarios": scenario_rows,
         "cells": cells,
     }
@@ -684,14 +746,19 @@ def run(args) -> int:
 
 
 def outcome(cell: dict, native: dict, expected_refusal: bool) -> str:
+    """Classify a cell. Only measured agreement is a pass; refusals and API limits never are."""
     if expected_refusal:
-        return "refusal_matched" if cell["status"] == "refused" and native["status"] == "refused" else "fail"
+        refused = cell["status"] == "refused" and native["status"] == "refused"
+        return "refusal_matched" if refused and cell.get("exact_row_match", True) else "fail"
     if cell["status"] == "refused":
         return "route_refused"
     if cell["status"] != "ok" or native["status"] != "ok":
         return "fail"
-    checks = [cell["vs_native"]["pass"]] + ([cell["vs_reference"]["pass"]] if "vs_reference" in cell else [])
-    return "pass" if all(checks) else "fail"
+    checks = [cell["vs_native"]["pass"], cell.get("exact_row_match", True)]
+    checks += [cell["vs_reference"]["pass"]] if "vs_reference" in cell else []
+    if all(checks):
+        return "pass"
+    return "api_limit" if cell.get("api_limit") else "fail"
 
 
 def identity_checks(receipt: dict, library: Path) -> dict:
@@ -732,8 +799,9 @@ def summarize(receipt: dict) -> dict:
         if not ok:
             errors.append(f"{route}: host did not load the candidate runtime")
     for command in receipt["commands"]:
-        if command["exit"]:
+        if command["exit"] and not command.get("api_limit"):
             errors.append(f"{command['name']}: exit {command['exit']}")
+    errors += receipt.get("witness", {}).get("identity_errors", [])
     for row in receipt["scenarios"]:
         if "live_spectral_archive" in row and not all(row["live_spectral_archive"].values()):
             errors.append(f"{row['id']}: differs from the frozen live-spectral scenario")
@@ -749,9 +817,13 @@ def summarize(receipt: dict) -> dict:
         if cell["outcome"] == "fail":
             errors.append(f"{cell['scenario_id']} {cell['route']}: {cell['status']}")
         entry = by_method.setdefault(cell["method"], {}).setdefault(cell["route"], {
-            "pass": 0, "refusal_matched": 0, "route_refused": 0, "fail": 0, "max_abs_vs_native": 0.0,
+            "pass": 0, "refusal_matched": 0, "route_refused": 0, "api_limit": 0, "fail": 0,
+            "max_abs_vs_native": 0.0,
             "max_abs_vs_reference": None, "all_bitwise_identical_to_native": True})
         entry[cell["outcome"]] += 1
+        if "build" in cell:
+            by_build = entry.setdefault("by_build", {}).setdefault(cell["build"], {})
+            by_build[cell["outcome"]] = by_build.get(cell["outcome"], 0) + 1
         if "vs_native" in cell:
             entry["max_abs_vs_native"] = max(entry["max_abs_vs_native"], cell["vs_native"].get("max_abs", np.inf))
             entry["all_bitwise_identical_to_native"] &= cell["vs_native"].get("bitwise_identical", False)
@@ -759,7 +831,8 @@ def summarize(receipt: dict) -> dict:
             entry["max_abs_vs_reference"] = max(entry["max_abs_vs_reference"] or 0.0, cell["vs_reference"].get("max_abs", np.inf))
     for routes in by_method.values():
         for entry in routes.values():
-            entry["status"] = ("fail" if entry["fail"] else "pass" if entry["pass"] else "route_limit")
+            entry["status"] = ("fail" if entry["fail"] else "api_limit" if entry["api_limit"]
+                               else "pass" if entry["pass"] else "route_limit")
     return {"scenarios": len(receipt["scenarios"]), "cells": len(receipt["cells"]),
             "methods": by_method, "errors": errors}
 
@@ -829,6 +902,11 @@ def main() -> int:
     parser.add_argument("--reference-r", type=Path, help="conda prefix providing R and octave-cli")
     parser.add_argument("--wasm-preset", default="emscripten",
                         help="CMake preset whose WASM is staged for npm (the package default is emscripten)")
+    parser.add_argument("--analysis-library", type=Path,
+                        help="analysis-all libn4m of the candidate revision (optional fANOVA / mixed backends)")
+    parser.add_argument("--analysis-library-sha256")
+    parser.add_argument("--analysis-wasm-preset", default="emscripten-analysis")
+    parser.add_argument("--python", default=sys.executable, help="interpreter for the Python witness route")
     parser.add_argument("--node", default="node")
     parser.add_argument("--cargo", default="cargo")
     args = parser.parse_args()

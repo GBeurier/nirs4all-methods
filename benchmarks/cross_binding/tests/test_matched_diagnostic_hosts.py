@@ -33,3 +33,10 @@ def test_route_refusal_never_counts_as_agreement():
     # An input every route must refuse passes only when C++ and the host both refuse.
     assert matched.outcome({"status": "refused"}, {"status": "refused"}, True) == "refusal_matched"
     assert matched.outcome({"status": "ok"}, {"status": "refused"}, True) == "fail"
+
+
+def test_compare_equal_infinities_differ_by_zero():
+    inf = np.array([[np.inf, -np.inf, 1.0]])
+    result = matched.compare(inf, inf.copy(), 0.0, 0.0)
+    assert result["pass"] and result["bitwise_identical"] and result["max_abs"] == 0.0
+    assert not matched.compare(np.array([[np.inf]]), np.array([[1e308]]), 0.0, 0.0)["pass"]
