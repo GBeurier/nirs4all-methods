@@ -43,8 +43,9 @@ PORTABLE_RUN = "python-dev-release"
 OCTAVE_RUN = "octave-dag-sdk-prediction"
 ARCHIVED_FIT_KEYS = {"x", "x_dtype", "y", "sample_ids"}
 # The owner's Python driver raises AssertionError from require(); Octave error frames
-# arrive as RuntimeError. Anything else is a defect of this runner or the route.
-OWNER_REFUSALS = (AssertionError, RuntimeError)
+# arrive as RuntimeError, wrapped by DAG-ML as DagMlRuntimeError when raised inside a
+# phase callback. Anything else is a defect of this runner or the route.
+OWNER_REFUSALS = (AssertionError, RuntimeError, dag_native.DagMlRuntimeError)
 
 
 def sha(data):
@@ -129,7 +130,10 @@ def execute(args, adapter, plan):
         try:
             values, runtime, dsl, artifact = run_dag_octave(args, adapter, dataset, steps, {}, label, Path(temp))
         except OWNER_REFUSALS as error:
-            return None, refusal(method, plan["case"]["id"], "octave-controller", f"{type(error).__name__}: {error}")
+            # The owner's own message is the last line of a wrapped callback traceback.
+            message = str(error).strip().splitlines()[-1]
+            return None, refusal(method, plan["case"]["id"], "octave-controller",
+                                 f"{type(error).__name__}: {message}")
     raw = {key: sha(values_.tobytes()) for key, values_ in arrays.items()}
     attested = runtime.get("attested_input_sha256")
     if (runtime.get("input_transport") != "binary64 little-endian" or attested is None
