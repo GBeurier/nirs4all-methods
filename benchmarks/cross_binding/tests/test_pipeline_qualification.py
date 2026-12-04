@@ -27,7 +27,9 @@ def test_staged_prediction_verdict_is_replayed_from_core_results(tmp_path, monke
     def read_prediction(path, *_args):
         native = path.name == "native.n4a"
         return {
-            "run": {"method": "model", "scenario": "case", "role": "binding" if native else "reference"},
+            "run": {"method": "model", "scenario": "case", "role": "binding" if native else "reference",
+                    "runtime": {"methods_version": "1.6.0", "scikit_learn": "1.9.1"}},
+            "recipe": {"language": "Python", "pipeline": [{"operator": "n4m.roles.Ridge" if native else "sklearn.linear_model.Ridge"}]},
             "datasetSha256": "same dataset",
             "dataset": {"evaluate": {"sample_ids": ["sample"], "y": [3.0]}},
             "result": {"outputs": [{"name": "prediction", "sample_ids": ["sample"],
@@ -38,12 +40,26 @@ def test_staged_prediction_verdict_is_replayed_from_core_results(tmp_path, monke
     case = {"id": "case", "native": "model/case/native.n4a", "reference": "model/case/reference.n4a",
             "tolerance": 0.1, "comparison": {"metric": "max_abs", "tolerance": 0.1,
                                               "value": 1.0, "max_absolute_difference": 1.0, "status": "fail"}}
-    scenario = {"native": {"referenceCheck": "fail", "referenceDelta": {"value": 1.0, "tolerance": 0.1}},
-                "reference": {}}
+    scenario = {"native": {"referenceCheck": "fail", "referenceDelta": {"value": 1.0, "tolerance": 0.1, "metric": "Wrong"}},
+                "reference": {"name": "Wrong"}}
     verify_prediction_pair(tmp_path, "model", case, scenario, tmp_path, "node")
+    assert scenario["reference"]["name"] == "scikit-learn"
+    assert scenario["reference"]["version"] == "1.9.1"
+    assert scenario["native"]["referenceDelta"]["metric"] == "Maximum absolute error"
     scenario["native"]["referenceCheck"] = "pass"
     with pytest.raises(ValueError, match="verdict or measurements do not match"):
         verify_prediction_pair(tmp_path, "model", case, scenario, tmp_path, "node")
+
+
+def test_diagnostic_fields_reject_lossy_discrete_values():
+    from benchmarks.cross_binding.pipeline_qualification import diagnostic_fields
+
+    output = {"kind": "diagnostic_fields", "fields": {"labels": {"dtype": "int64", "shape": [1], "values": [1.1]}}}
+    with pytest.raises(ValueError, match="exact JSON integers"):
+        diagnostic_fields(output)
+    output["fields"]["labels"]["values"] = [2**63]
+    with pytest.raises(ValueError, match="exact JSON integers"):
+        diagnostic_fields(output)
 
 
 def test_alternative_changes_only_the_tested_node():

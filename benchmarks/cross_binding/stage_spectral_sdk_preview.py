@@ -397,6 +397,48 @@ def retention_pair(directory, method, case, sdk, node):
     return scenario, item
 
 
+R_PREDICTIONS = {
+    "CPPLS": ("pls", "cppls"), "SparseSIMPLS": ("spls", "spls"), "OPLS": ("ropls", "opls"),
+    "BaggingPLS": ("pls", "simpls.fit"), "RandomSubspacePLS": ("pls", "simpls.fit"),
+    "BoostingPLS": ("pls", "simpls.fit"), "StandardizedMBPLS": ("multiblock", "mbpls"),
+    "MIRPLS": ("pls", "simpls.fit"), "PLSGLM": ("plsRglm", "plsRglm"),
+    "FusedSparsePLS": ("pls", "simpls.fit"), "GroupSparsePLS": ("pls", "simpls.fit"),
+    "RobustPLS": ("chemometrics", "prm"), "MeanFilledSIMPLS": ("pls", "plsr"),
+}
+
+
+def prediction_operand(record, role):
+    """Use the verified recipe and runtime to identify a measured prediction operand."""
+    recipe = record["recipe"]
+    symbol = recipe["pipeline"][-1]["operator"]
+    runtime = record["run"]["runtime"]
+    prefix, _, operator = symbol.rpartition(".")
+    language = recipe["language"]
+    if role == "native" or runtime.get("evidence_basis") == "standalone-owner-conformance":
+        name = "n4m (Python SDK)" if role == "native" else "Standalone Methods control"
+        version = runtime["methods_version"]
+    elif prefix == "r_reference":
+        name, operator = R_PREDICTIONS[operator]
+        version, language = runtime["r_latent_reference"][name], "R"
+    elif prefix == "kernlab_pls_reference":
+        name, operator, language = "kernlab and pls", "kernelMatrix + plsr", "R"
+        versions = runtime["r_kernel_reference"]
+        version = f"kernlab {versions['kernlab']} / pls {versions['pls']}"
+    elif prefix == "octave_reference" and operator == "ECR":
+        name, operator, language = "libPLS", "ecr", "Octave"
+        version = f"1.95 / Octave {runtime['octave']}"
+    elif prefix == "diplslib":
+        name, version = "diPLSlib", runtime["diplslib"]
+    elif prefix in {"numpy", "numpy_reference"}:
+        name, version = "NumPy", runtime["numpy"]
+    elif prefix.startswith("sklearn"):
+        name, version = "scikit-learn", runtime["scikit_learn"]
+    else:
+        raise ValueError(f"Unidentified prediction reference {symbol!r}")
+    return {"name": name, "symbol": operator, "version": version, "language": language,
+            "status": "measured", "note": f"Recorded recipe operator {symbol}"}
+
+
 def verify_prediction_pair(source, method, case, scenario, sdk, node):
     label = f"{method}/{case['id']}"
     paths = [Path(case[role]) for role in ("native", "reference")]
@@ -426,9 +468,11 @@ def verify_prediction_pair(source, method, case, scenario, sdk, node):
     comparison = case["comparison"]
     tolerance = case["tolerance"]
     if comparison["metric"] == "rmse_rel":
+        metric = "Relative RMSE"
         replay = reference_parity(left, right, tolerance)
         value, passed = replay.rmse_rel, replay.ok
     elif comparison["metric"] == "max_abs":
+        metric = "Maximum absolute error"
         value, passed = maximum, maximum <= tolerance
     else:
         raise ValueError(f"{label}: unsupported prediction comparison metric")
@@ -437,10 +481,15 @@ def verify_prediction_pair(source, method, case, scenario, sdk, node):
     if (not math.isclose(value, comparison["value"], rel_tol=1e-12, abs_tol=0)
             or not math.isclose(value, delta["value"], rel_tol=1e-12, abs_tol=0)
             or maximum != comparison["max_absolute_difference"]
-            or comparison["status"] != status or scenario["native"]["referenceCheck"] != status
+            or comparison["status"] != status or scenario.get("status", status) != status
+            or scenario["native"]["referenceCheck"] != status
             or not math.isfinite(tolerance) or tolerance < 0
             or tolerance != comparison["tolerance"] or tolerance != delta["tolerance"]):
         raise ValueError(f"{label}: prediction verdict or measurements do not match the archives")
+    scenario["status"] = status
+    delta["metric"] = metric
+    for role, record in (("native", native), ("reference", reference)):
+        scenario[role].update(prediction_operand(record, role))
     return paths[0].parent, archive_scenario
 
 

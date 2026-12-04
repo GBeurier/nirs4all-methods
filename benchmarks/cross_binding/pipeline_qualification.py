@@ -113,6 +113,18 @@ def diagnostic_fields(output: dict) -> dict:
                 or len(values) != math.prod(shape)
                 or any(value is None for value in values) and dtype.kind != "f"):
             raise ValueError(f"{name}: invalid diagnostic tensor")
+        if dtype.kind == "b" and any(type(value) is not bool for value in values):
+            raise ValueError(f"{name}: expected exact JSON booleans")
+        if dtype.kind in "iu":
+            allowed = np.iinfo(dtype)
+            if any(type(value) is not int or not allowed.min <= value <= allowed.max for value in values):
+                raise ValueError(f"{name}: expected exact JSON integers in the declared dtype range")
+        if dtype.kind == "f" and any(
+            value is not None and type(value) not in {int, float}
+            and not (output["operation"] == "diagnostics.hdbscan" and value in ("inf", "-inf"))
+            for value in values
+        ):
+            raise ValueError(f"{name}: expected JSON floating point values or nulls")
         array = np.asarray(values, dtype=dtype).reshape(shape)
         if np.isinf(array).any() and output["operation"] != "diagnostics.hdbscan":
             raise ValueError(f"{name}: infinite diagnostic value")
