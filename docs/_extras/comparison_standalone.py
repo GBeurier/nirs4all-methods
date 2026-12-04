@@ -117,8 +117,10 @@ def add_matched_diagnostics(view, receipt):
                 packages = external.get("packages", {})
                 library = next((name for name in packages if external["symbol"].lower().startswith(name.lower())),
                                next(iter(packages), external["language"]))
+                namespace = {"scikit-learn": "sklearn", "scipy": "scipy"}.get(library)
+                external_api = namespace and external["symbol"].startswith(f"{namespace}.")
                 reference = {"name": library, "language": external["language"], "version": packages.get(library),
-                             "status": "measured", "symbol": external["symbol"]}
+                             "status": "measured" if external_api else "Executed witness", "symbol": external["symbol"]}
                 native.update(referenceCheck="pass" if check["pass"] else "fail", referenceDelta=_diagnostic_delta(check))
         variants = []
         for cell in cells[case["id"]]:
