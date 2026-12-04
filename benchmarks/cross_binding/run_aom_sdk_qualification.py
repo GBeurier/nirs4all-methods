@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Measure AOM and POP calibration through the public Python SDK."""
+"""Measure original AOM, POP and multibranch calibration through the Python SDK."""
 
 from __future__ import annotations
 
@@ -130,6 +130,7 @@ CASES = {
     "ridge_superblock": (roles.AOMRidgeSuperblock, {**BANK, **ALPHAS}),
     "robust_hpo": (roles.AOMRobustHPO, {"cv": 3, "heads": "ridge_pls"}),
 }
+MULTIBRANCH = "models.neural.multibranch_regressor"
 STANDALONE = "standalone-owner-conformance"
 ANALYTICAL = "analytical-witness"
 
@@ -231,10 +232,16 @@ ANALYTICAL_CASES = {
 
 
 def model_factory(step: dict):
-    factory, _ = CASES[step["method"].removeprefix("aom_pop.")]
+    factory = (
+        roles.MultibranchRegressor
+        if step["method"] == MULTIBRANCH
+        else CASES[step["method"].removeprefix("aom_pop.")][0]
+    )
     if step["operator"] != operator_name(factory):
         raise ValueError(f"Unexpected operator for {step['method']}")
-    return factory(**step["params"])
+    return factory(
+        **{key: value for key, value in step["params"].items() if key != "blocks"}
+    )
 
 
 def operator_name(factory: type) -> str:
@@ -272,7 +279,10 @@ def predict_direct(data: dict, recipe: dict) -> dict:
     x, y = (np.asarray(fit[key], dtype=np.float64) for key in ("x", "y"))
     query = np.asarray(evaluate["x"], dtype=np.float64)
     step = recipe["pipeline"][-1]
-    estimator = model_factory(step).fit(x, y.ravel())
+    fit_inputs = (
+        {"blocks": step["params"]["blocks"]} if "blocks" in step["params"] else {}
+    )
+    estimator = model_factory(step).fit(x, y.ravel(), **fit_inputs)
     values = np.asarray(estimator.predict(query)).reshape(len(query), -1)
     return prediction(values, evaluate)
 
@@ -458,6 +468,67 @@ def collect_campaign(out: Path, core: Path, node: str, requested: list[str]) -> 
     write_json(out / "index.json", preview)
 
 
+def collect_multibranch(out: Path, core: Path, node: str) -> None:
+    native, sdk = runtime_versions(Path(library_path()).resolve())
+    native["qualification_source_sha256"] = hashlib.sha256(
+        Path(__file__).read_bytes()
+    ).hexdigest()
+    params = {
+        "filters": 3,
+        "kernel_size": 2,
+        "pool_size": 2,
+        "embedding_dim": 4,
+        "epochs": 30,
+        "batch_size": 8,
+        "learning_rate": 0.01,
+        "seed": 719,
+    }
+    profiles = (
+        ("tall-dense-conv1d", 41, [4, 8], [0, 1], [4, 1, 1, 8, 1, 1], 0),
+        ("wide-dense-conv2d", 22, [8, 24], [0, 2], [8, 1, 1, 4, 6, 1], 5),
+        (
+            "square-dense-conv1d-conv2d",
+            26,
+            [4, 6, 16],
+            [0, 1, 2],
+            [4, 1, 1, 6, 1, 1, 4, 4, 1],
+            5,
+        ),
+    )
+    cases = []
+    for name, rows, blocks, kinds, shapes, hidden in profiles:
+        settings = {
+            **params,
+            "blocks": blocks,
+            "branch_kinds": kinds,
+            "branch_shapes": shapes,
+            "head_hidden": hidden,
+        }
+        cases.append(
+            execute_case(
+                MULTIBRANCH,
+                f"{name}-v1",
+                stimulus(rows, sum(blocks)),
+                roles.MultibranchRegressor,
+                settings,
+                STANDALONE,
+                None,
+                native,
+                sdk,
+            )
+        )
+    out.mkdir(parents=True, exist_ok=False)
+    collect(
+        {"method_id": MULTIBRANCH, "cases": cases},
+        "learner",
+        out / MULTIBRANCH,
+        core,
+        node,
+    )
+    write_json(out / "index.json", {MULTIBRANCH: preview_entry(MULTIBRANCH, cases)})
+    print(f"{MULTIBRANCH}: {[case['comparisons'][0]['status'] for case in cases]}")
+
+
 def preview_entry(method: str, cases: list[dict]) -> dict:
     entry = {"name": method, "scenarios": [], "cases": []}
     for case in cases:
@@ -608,6 +679,11 @@ def main() -> None:
     operation.add_argument("--out", type=Path)
     operation.add_argument("--replay", type=Path, action="append")
     parser.add_argument("--method", choices=CASES, action="append")
+    parser.add_argument(
+        "--multibranch",
+        action="store_true",
+        help="Run the three original multibranch profiles",
+    )
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
     args = parser.parse_args()
@@ -618,6 +694,10 @@ def main() -> None:
                 indent=2,
             )
         )
+    elif args.multibranch:
+        if args.method:
+            parser.error("--multibranch selects its own method")
+        collect_multibranch(args.out, args.core_sdk, args.node)
     else:
         collect_campaign(args.out, args.core_sdk, args.node, args.method)
 

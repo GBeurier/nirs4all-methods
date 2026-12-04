@@ -31,6 +31,7 @@ from nirs4all.data import SpectroDataset
 from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.decomposition import PCA
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.model_selection import KFold
 from sklearn.pipeline import make_pipeline
@@ -63,12 +64,14 @@ from benchmarks.parity_timing.registry import (
     MbPlsMultiblockRReference,
     NPlsNumPyReference,
     O2PlsNumPyReference,
+    PlsRReference,
     RidgePlsSklearnReference,
     RosaNumPyReference,
     SparseSimplsRReference,
     WeightedPlsSklearnReference,
     _BoostingPlsRReference,
     _CpplsRReference,
+    _DiPlsLibReference,
     _EcrLibPlsReference,
     _FusedPlsRReference,
     _GroupShrinkPlsRReference,
@@ -296,6 +299,25 @@ ADDITIONAL_MODELS.update(
     }
 )
 
+ADDITIONAL_MODELS.update(
+    {
+        "di_pls": {
+            "id": "models.transfer.di_pls",
+            "binding": "DIPLS",
+            "reference": "diplslib.DIPLS",
+            "reference_label": "diPLSlib.models.DIPLS (Target rescaling)",
+            "settings": ({"di_lambda": 0.3}, {"di_lambda": 0.3}),
+        },
+        "missing_nipals": {
+            "id": "models.specialized.missing_aware_nipals",
+            "binding": "MissingAwareNIPALS",
+            "reference": "r_reference.MeanFilledSIMPLS",
+            "reference_label": "scikit-learn SimpleImputer + pls::plsr",
+            "settings": ({}, {}, {}),
+        },
+    }
+)
+
 R_LATENT_PACKAGES = {
     "r_reference.CPPLS": "pls",
     "r_reference.SparseSIMPLS": "spls",
@@ -309,6 +331,7 @@ R_LATENT_PACKAGES = {
     "r_reference.FusedSparsePLS": "pls",
     "r_reference.GroupSparsePLS": "pls",
     "r_reference.RobustPLS": "chemometrics",
+    "r_reference.MeanFilledSIMPLS": "pls",
 }
 
 MATCHED_MODELS = (
@@ -355,7 +378,7 @@ SDK_SCENARIOS = (
             ),
         )
         for method in MATCHED_MODELS
-        if method not in {"pls_glm", "robust_pls"}
+        if method not in {"pls_glm", "robust_pls", "di_pls", "missing_nipals"}
         for shape, rows, features, distribution, seed in (
             ("tall", 72, 12, "normal", 7001),
             ("wide", 48, 64, "student_t", 7007),
@@ -389,6 +412,34 @@ SDK_SCENARIOS = (
         )
         for case in model_observation_cases()
         if case.method == "models.regularized.robust_pls"
+    ),
+    *(
+        Scenario(
+            case.scenario.replace("/", "-"),
+            "di_pls",
+            *case.train.shape,
+            1,
+            2,
+            "unpaired_target_domain",
+            case.seed,
+            profiles=("additional-models",),
+        )
+        for case in transfer_and_specialized_cases()
+        if case.method == "models.transfer.di_pls"
+    ),
+    *(
+        Scenario(
+            f"missing-nipals-seed{case.seed}-v1",
+            "missing_nipals",
+            *case.inputs["X"].shape,
+            1,
+            case.parameters["n_components"],
+            "missing_features",
+            case.seed,
+            profiles=("additional-models",),
+        )
+        for case in model_observation_cases()
+        if case.method == "models.specialized.missing_aware_nipals"
     ),
 )
 
@@ -435,6 +486,10 @@ def prediction_recipes(
                 index // (features // 4) for index in range(features)
             ]
             binding["params"] = dict(params)
+        if method == "di_pls":
+            template["target_domain"] = "calibration_sidecar"
+        if method == "missing_nipals":
+            template["na_policy"] = "ignore"
         if method == "weighted_pls":
             template["fit_influence"] = WEIGHT_POLICY
             binding["params"].update(scale_x=False, scale_y=False)
@@ -514,7 +569,7 @@ class LatentReference(RegressorMixin, BaseEstimator):
         self.symbol = symbol
         self.parameters = parameters
 
-    def fit(self, X, y, *, sample_weight=None):
+    def fit(self, X, y, *, sample_weight=None, X_target=None):
         if self.symbol == "sklearn_reference.FinalWindowPLS":
             size = self.parameters["window_size"]
             if size > len(X):
@@ -543,6 +598,8 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 "octave_reference.ECR": _EcrLibPlsReference,
                 "r_reference.PLSGLM": _PlsRglmReference,
                 "r_reference.RobustPLS": _RobustPlsChemometricsReference,
+                "r_reference.MeanFilledSIMPLS": PlsRReference,
+                "diplslib.DIPLS": _DiPlsLibReference,
                 "sklearn_reference.WeightedPLS": WeightedPlsSklearnReference,
                 "r_reference.FusedSparsePLS": _FusedPlsRReference,
                 "r_reference.GroupSparsePLS": _GroupShrinkPlsRReference,
@@ -566,11 +623,18 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 fit_inputs["sample_weights"] = sample_weight
             if self.symbol == "r_reference.GroupSparsePLS":
                 fit_inputs["group_assignment"] = parameters.pop("feature_groups")
+            if self.symbol == "r_reference.MeanFilledSIMPLS":
+                self.imputer_ = SimpleImputer(strategy="mean").fit(X)
+                X = self.imputer_.transform(X)
+            if self.symbol == "diplslib.DIPLS":
+                fit_inputs["X_target"] = X_target
             self.estimator_ = factory(**parameters)
             self.estimator_.fit(X, y, **fit_inputs)
         return self
 
     def predict(self, X):
+        if self.symbol == "r_reference.MeanFilledSIMPLS":
+            X = self.imputer_.transform(X)
         return self.estimator_.predict(X)
 
 
@@ -583,6 +647,7 @@ def sdk_model(step: dict):
             "kernlab_pls_reference.",
             "r_reference.",
             "octave_reference.",
+            "diplslib.",
         )
     ):
         return LatentReference(operator, parameters)
@@ -622,6 +687,8 @@ def sdk_model(step: dict):
         "n4m.roles.GroupSparsePLS": roles.GroupSparsePLS,
         "n4m.roles.WeightedPLS": roles.WeightedPLS,
         "n4m.roles.RobustPLS": roles.RobustPLS,
+        "n4m.roles.DIPLS": roles.DIPLS,
+        "n4m.roles.MissingAwareNIPALS": roles.MissingAwareNIPALS,
     }[operator]
     return model(
         **{
@@ -683,7 +750,9 @@ def sdk_predictions(
         data.add_metadata(np.column_stack(list(metadata.values())), list(metadata))
         sample_ids.extend(block["sample_ids"])
         stored = data.x({"partition": partition})
-        if stored.dtype != values.dtype or not np.array_equal(stored, values):
+        if stored.dtype != values.dtype or not np.array_equal(
+            stored, values, equal_nan=True
+        ):
             raise ValueError(f"{case}: SDK changed the {role} input values or dtype")
 
     data.set_task_type("regression")
@@ -697,7 +766,17 @@ def sdk_predictions(
         for key in ("blocks", "feature_groups")
         if learner["operator"].startswith("n4m.roles.") and key in learner["params"]
     }
+    if recipe.get("target_domain"):
+        domain = inputs["target_domain"]
+        ids = domain["sample_ids"]
+        if len(set(ids)) != len(domain["x"]) or set(ids) & set(sample_ids):
+            raise ValueError(
+                f"{case}: target-domain calibration rows have invalid identities"
+            )
+        fit_inputs["X_target"] = domain["x"]
     model_config = {"model": Float64Regressor(model_factory(learner), fit_inputs)}
+    if recipe.get("na_policy"):
+        model_config["na_policy"] = recipe["na_policy"]
     if recipe.get("fit_influence"):
         model_config["fit_influence"] = recipe["fit_influence"]
     with (
@@ -810,6 +889,42 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
             "y_train": case.target,
             "y_eval": response,
         }
+    elif scenario.method == "di_pls":
+        case = next(
+            case
+            for case in transfer_and_specialized_cases()
+            if case.method == METHOD_IDS[scenario.method] and case.seed == scenario.seed
+        )
+        rng = np.random.default_rng(scenario.seed + 11)
+        response = (
+            np.sin(case.evaluate[:, 0])
+            + 0.7 * case.evaluate[:, 1]
+            + 0.4 * rng.standard_normal(len(case.evaluate))
+        )[:, None]
+        arrays = {
+            "x_train": case.train,
+            "x_eval": case.evaluate,
+            "y_train": case.target,
+            "y_eval": response,
+        }
+    elif scenario.method == "missing_nipals":
+        case = next(
+            case
+            for case in model_observation_cases()
+            if case.method == METHOD_IDS[scenario.method] and case.seed == scenario.seed
+        )
+        x, query = (case.inputs[key] for key in ("X", "X_eval"))
+        rng = np.random.default_rng(scenario.seed)
+        latent = rng.normal(size=(len(x) + len(query), 3))
+        response = (
+            latent[:, 0] + 0.3 * latent[:, 1] + 0.3 * rng.normal(size=len(latent))
+        )[:, None]
+        arrays = {
+            "x_train": x,
+            "x_eval": query,
+            "y_train": response[: len(x)],
+            "y_eval": response[len(x) :],
+        }
     elif scenario.method == "robust_pls":
         case = next(
             case
@@ -837,7 +952,10 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
         arrays["y_train"] = arrays["y_train"][rows] * pair_signs
     inputs = {
         role: {
-            "x": arrays[f"x_{suffix}"].astype(np.float32).tolist(),
+            "x": [
+                [None if np.isnan(v) else float(v) for v in row]
+                for row in arrays[f"x_{suffix}"].astype(np.float32)
+            ],
             "x_dtype": "float32",
             "y": arrays[f"y_{suffix}"].tolist(),
             "sample_ids": [
@@ -847,6 +965,14 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
         }
         for role, suffix in (("fit", "train"), ("evaluate", "eval"))
     }
+    if scenario.method == "di_pls":
+        inputs["target_domain"] = {
+            "sample_ids": [
+                f"{scenario.id}-calibration-target-{i + 1}"
+                for i in range(len(case.target_domain))
+            ],
+            "x": case.target_domain.astype(np.float32).tolist(),
+        }
     if scenario.method == "weighted_pls":
         inputs["fit"]["physical_sample_ids"] = [
             f"{scenario.id}-sample-{i}" for i in rows
@@ -970,6 +1096,8 @@ def reference_identity(symbol: str, runtime: dict) -> tuple[str, str]:
     if symbol == "kernlab_pls_reference.KernelPLS":
         pins = runtime["r_kernel_reference"]
         return "R", f"kernlab {pins['kernlab']} + pls {pins['pls']}"
+    if symbol == "diplslib.DIPLS":
+        return "Python", runtime["diplslib"]
     if symbol == "octave_reference.ECR":
         return "Octave", f"libPLS 1.95 / Octave {runtime['octave']}"
     if symbol.startswith("numpy_reference."):
@@ -1183,6 +1311,11 @@ def main() -> int:
             env=environment,
             text=True,
         ).strip()
+    if args.additional_models or any(
+        item.startswith("unpaired_target_domain_holdout")
+        for item in (args.scenario or [])
+    ):
+        runtime["diplslib"] = version("diPLSlib")
     r_methods = {
         case.method
         for case in SDK_SCENARIOS
