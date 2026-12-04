@@ -20,6 +20,11 @@ classdef RolePipeline < handle
     % exportStates returns one uint8 N4ME vector per stateful step. Training
     % rows are excluded by default; opt in explicitly with exportStates(true).
     % importStates validates bytes against this object's native recipe.
+    % stepsInfo reports, per step, the native role, widths, column_aligned
+    % (output column j is input column j) and the manifest requirement of the
+    % `axis` fit input. stepFitResult(step) returns the named fit-result
+    % entries that the fitted or imported state of the zero-based native
+    % transformer or selector step publishes.
     properties (Access = private)
         NativeHandle = uint64(0)
     end
@@ -64,6 +69,17 @@ classdef RolePipeline < handle
         function value = stepsInfo(obj)
             % state_index is zero based; sample filters have index -1.
             value = n4m.n4m_role_pipeline_mex('steps_info', obj.handle());
+        end
+
+        function value = stepFitResult(obj, step)
+            % STEPFITRESULT Native fit result of one fitted or imported step.
+            % step is the zero-based native step index (stepsInfo element
+            % step + 1). Native code reads the entries from the step's own
+            % N4ME state, identically after fit and after importStates. The
+            % struct has no fields when the method publishes no fit result.
+            % The terminal learner and states retaining training rows are
+            % refused; no state is exported with training rows.
+            value = n4m.n4m_role_pipeline_mex('step_fit_result', obj.handle(), step);
         end
 
         function value = isFitted(obj)

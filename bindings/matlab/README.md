@@ -194,8 +194,34 @@ clears them before fit/import. Stored and supplied names must have the same
 order and spelling; names containing `:` or `.` are passed as cell strings.
 Inputs without supplied names are positional. Width mismatches are always
 refused. `stepsInfo()` returns native `method_id`, `role`, zero-based
-`state_index`, `contains_training_rows`, `n_features_in` and `n_features_out`.
-Sample filters have state index -1 and contribute no exported state.
+`state_index`, `contains_training_rows`, `n_features_in`, `n_features_out`,
+`column_aligned` and `axis_input`. `column_aligned` is true for a transformer
+or selector whose method declares that output column j is input column j (with
+equal fitted widths once fitted) and for a sample filter; it is false for the
+terminal step. `axis_input` is the native manifest requirement of the `axis`
+fit input of the step's method: `'none'`, `'optional'` or `'required'`. Sample
+filters have state index -1 and contribute no exported state.
+
+`stepFitResult(step)` returns the named fit-result entries of the zero-based
+native step `step`, decoded as by `n4m.procedure`: double matrices, int32 and
+int64 column vectors, scalars and cell columns of strings. Native code reads
+them from the step's own N4ME state, so a fitted and an imported pipeline
+report the same entries; the state bytes never reach the host. The state is
+exported without training rows. A method that publishes no fit result returns
+a struct without fields. A sample filter, the terminal regressor or classifier
+and a state that retains training rows are refused. For example, the transformers that take the `axis` fit input
+publish their spectral coordinates (`fit_axis`, `fit_axis_columns` and, when
+the output columns get new coordinates, `axis`; see `n4m_estimator_fit_result`
+in `n4m/estimator.h`):
+
+```matlab
+steps = {struct('method_id', 'preprocessing.resampling.resampler', ...
+                'params', struct('target_wavelengths', [4050 5000 5900])), ...
+         struct('method_id', 'models.regularized.ridge')};
+model = n4m.RolePipeline(steps);
+model.fit([2 4 1 5; 1 6 2 -2], [1; 2], struct('axis', [4000 4400 5450 6200]));
+coordinates = model.stepFitResult(0);  % axis = [4050 5000 5900]
+```
 
 `exportStates()` refuses states retaining training rows. Such an export
 requires the explicit call `exportStates(true)`; imported states retain that

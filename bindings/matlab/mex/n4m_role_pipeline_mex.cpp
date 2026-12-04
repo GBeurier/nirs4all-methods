@@ -365,6 +365,102 @@ const char* role_name(uint32_t role) {
     default: throw std::runtime_error("unknown native pipeline role");
     }
 }
+struct ResultDeleter {
+    void operator()(n4m_method_result_t* value) const {
+        n4m_method_result_destroy(value);
+    }
+};
+struct EstimatorDeleter {
+    void operator()(n4m_estimator_t* value) const {
+        n4m_estimator_destroy(value);
+    }
+};
+
+mxArray* result_strings(const n4m_method_result_t* result, const char* name, n4m_context_t* ctx) {
+    int64_t count = 0;
+    check(n4m_method_result_get_string_vector_size(result, name, &count), ctx, name);
+    MxOwner output(mxCreateCellMatrix(static_cast<mwSize>(count), 1));
+    for (int64_t i = 0; i < count; ++i) {
+        const char* data = nullptr;
+        int64_t bytes = 0;
+        check(n4m_method_result_get_string_vector_entry(result, name, i, &data, &bytes), ctx, name);
+        mxArray* text = nullptr;
+        if (bytes == 0) {
+            text = mxCreateString("");
+        } else {
+            MxOwner input(mxCreateNumericMatrix(1, static_cast<mwSize>(bytes), mxUINT8_CLASS, mxREAL));
+            MxOwner encoding(mxCreateString("UTF-8"));
+            std::memcpy(mxGetData(input.get()), data, static_cast<std::size_t>(bytes));
+            mxArray* args[] = {input.get(), encoding.get()};
+            MxOwner error(mexCallMATLABWithTrap(1, &text, 2, args, "native2unicode"));
+            if (error) {
+                MxOwner failed_text(text);
+                throw std::runtime_error(std::string("Invalid UTF-8 in native result '") + name + "'");
+            }
+        }
+        mxSetCell(output.get(), static_cast<mwIndex>(i), text);
+    }
+    return output.release();
+}
+
+mxArray*
+result_entry(const n4m_method_result_t* result, const char* name, int32_t kind, n4m_context_t* ctx) {
+    if (kind == N4M_RESULT_SCALAR) {
+        double value = 0;
+        check(n4m_method_result_get_scalar(result, name, &value), ctx, "result_scalar");
+        return mxCreateDoubleScalar(value);
+    }
+    if (kind == N4M_RESULT_DOUBLE_MATRIX) {
+        const double* value = nullptr;
+        int64_t rows = 0, cols = 0;
+        check(n4m_method_result_get_double_matrix(result, name, &value, &rows, &cols),
+              ctx,
+              "result_matrix");
+        mxArray* output =
+            mxCreateDoubleMatrix(static_cast<mwSize>(rows), static_cast<mwSize>(cols), mxREAL);
+        for (int64_t i = 0; i < rows; ++i)
+            for (int64_t j = 0; j < cols; ++j)
+                mxGetPr(output)[static_cast<size_t>(j * rows + i)] = value[i * cols + j];
+        return output;
+    }
+    if (kind == N4M_RESULT_INT_VECTOR) {
+        const int32_t* value = nullptr;
+        int32_t n = 0;
+        check(n4m_method_result_get_int_vector(result, name, &value, &n), ctx, "result_int_vector");
+        mxArray* output = mxCreateNumericMatrix(static_cast<mwSize>(n), 1, mxINT32_CLASS, mxREAL);
+        if (n)
+            std::memcpy(mxGetData(output), value, static_cast<size_t>(n) * sizeof(int32_t));
+        return output;
+    }
+    if (kind == N4M_RESULT_INT64_VECTOR) {
+        const int64_t* value = nullptr;
+        int64_t n = 0;
+        check(n4m_method_result_get_int64_vector(result, name, &value, &n),
+              ctx,
+              "result_int64_vector");
+        mxArray* output = mxCreateNumericMatrix(static_cast<mwSize>(n), 1, mxINT64_CLASS, mxREAL);
+        if (n)
+            std::memcpy(mxGetData(output), value, static_cast<size_t>(n) * sizeof(int64_t));
+        return output;
+    }
+    if (kind == N4M_RESULT_STRING_VECTOR) return result_strings(result, name, ctx);
+    throw std::runtime_error("unknown native result entry type");
+}
+// One scalar struct field per named native result entry.
+mxArray* result_struct(const n4m_method_result_t* result, n4m_context_t* ctx) {
+    MxOwner output(mxCreateStructMatrix(1, 1, 0, nullptr));
+    int32_t count = 0;
+    check(n4m_method_result_entry_count(result, &count), ctx, "result_count");
+    for (int32_t i = 0; i < count; ++i) {
+        const char* name = nullptr;
+        int32_t kind = 0;
+        check(n4m_method_result_entry(result, i, &name, &kind), ctx, "result_entry");
+        require(mxAddField(output.get(), name) >= 0,
+                "native result name is not a valid struct field");
+        mxSetField(output.get(), 0, name, result_entry(result, name, kind, ctx));
+    }
+    return output.release();
+}
 n4m_role_pipeline_step_info_v1_t step_info(Entry& entry, int32_t index) {
     n4m_role_pipeline_step_info_v1_t info{};
     info.struct_size = sizeof(info);
@@ -372,14 +468,29 @@ n4m_role_pipeline_step_info_v1_t step_info(Entry& entry, int32_t index) {
           entry.context, "step_info");
     return info;
 }
+// The native manifest requirement of the `axis` fit input of a method.
+const char* axis_input(Entry& entry, const char* method_id) {
+    int32_t index = -1;
+    check(n4m_method_find(method_id, &index), entry.context, "method_find");
+    n4m_method_info_v1_t info{};
+    info.struct_size = sizeof(info);
+    check(n4m_method_info_v1(index, &info), entry.context, "method_info");
+    switch (info.inputs[N4M_FIT_INPUT_AXIS]) {
+    case N4M_INPUT_NONE: return "none";
+    case N4M_INPUT_OPTIONAL: return "optional";
+    case N4M_INPUT_REQUIRED: return "required";
+    default: throw std::runtime_error("unknown native axis input requirement");
+    }
+}
 mxArray* steps_info(Entry& entry) {
     int32_t count = 0;
     check(n4m_role_pipeline_n_steps(entry.pipeline.get(), &count), entry.context, "n_steps");
     const char* fields[] = {"method_id", "role", "state_index", "contains_training_rows",
-                            "n_features_in", "n_features_out"};
-    MxOwner out(mxCreateStructMatrix(1, count, 6, fields));
+                            "n_features_in", "n_features_out", "column_aligned", "axis_input"};
+    MxOwner out(mxCreateStructMatrix(1, count, 8, fields));
     for (int32_t i = 0; i < count; ++i) {
         const auto info = step_info(entry, i);
+        mxSetField(out.get(), i, "axis_input", mxCreateString(axis_input(entry, info.method_id)));
         mxSetField(out.get(), i, "method_id", mxCreateString(info.method_id));
         mxSetField(out.get(), i, "role", mxCreateString(role_name(info.role)));
         mxSetField(out.get(), i, "state_index", scalar_i64(info.state_index));
@@ -387,8 +498,44 @@ mxArray* steps_info(Entry& entry) {
                    mxCreateLogicalScalar(info.contains_training_rows != 0));
         mxSetField(out.get(), i, "n_features_in", scalar_i64(info.n_features_in));
         mxSetField(out.get(), i, "n_features_out", scalar_i64(info.n_features_out));
+        mxSetField(out.get(), i, "column_aligned", mxCreateLogicalScalar(info.column_aligned != 0));
     }
     return out.release();
+}
+// The fit result of one fitted or imported transformer or selector, read from
+// its own N4ME state: the state is exported into native memory, without
+// training rows, and imported as a standalone estimator; the bytes never reach
+// the host. The terminal learner and states that retain training rows are
+// refused. A method without a fit result yields a struct without fields.
+mxArray* step_fit_result(Entry& entry, const mxArray* step) {
+    int32_t count = 0;
+    check(n4m_role_pipeline_n_steps(entry.pipeline.get(), &count), entry.context, "n_steps");
+    const int64_t index = integer(step);
+    require(index >= 0 && index < count, "step must be a zero-based native step index");
+    const auto info = step_info(entry, static_cast<int32_t>(index));
+    require(info.state_index >= 0, "a sample filter keeps no fitted state");
+    require(info.role != N4M_ROLE_REGRESSOR && info.role != N4M_ROLE_CLASSIFIER,
+            "the terminal learner state is not exported for a step fit result");
+    require(info.contains_training_rows == 0,
+            "the step state retains training rows; its fit result is not exported");
+    const uint32_t flags = 0;
+    size_t size = 0, written = 0;
+    check(n4m_role_pipeline_export_state_size(entry.context, entry.pipeline.get(), info.state_index,
+          flags, &size), entry.context, "export_state_size");
+    std::vector<unsigned char> bytes(size);
+    check(n4m_role_pipeline_export_state_to_buffer(entry.context, entry.pipeline.get(),
+          info.state_index, flags, bytes.data(), size, &written), entry.context,
+          "export_state_to_buffer");
+    require(written == size, "native export wrote an inconsistent state size");
+    n4m_estimator_t* imported = nullptr;
+    check(n4m_estimator_import_from_buffer(entry.context, bytes.data(), size, &imported),
+          entry.context, "estimator_import");
+    std::unique_ptr<n4m_estimator_t, EstimatorDeleter> estimator(imported);
+    const n4m_method_result_t* result = nullptr;
+    const auto status = n4m_estimator_fit_result(estimator.get(), &result);
+    if (status == N4M_ERR_UNSUPPORTED) return mxCreateStructMatrix(1, 1, 0, nullptr);
+    check(status, entry.context, "estimator_fit_result");
+    return result_struct(result, entry.context);
 }
 mxArray* feature_names(Entry& entry) {
     int64_t count = 0;
@@ -529,6 +676,9 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     } else if (command == "steps_info") {
         require(nrhs == 2 && nlhs == 1, "steps_info(handle) requires one output");
         plhs[0] = steps_info(entry);
+    } else if (command == "step_fit_result") {
+        require(nrhs == 3 && nlhs == 1, "step_fit_result(handle, step) requires one output");
+        plhs[0] = step_fit_result(entry, prhs[2]);
     } else if (command == "feature_names") {
         require(nrhs == 2 && nlhs == 1, "feature_names(handle) requires one output");
         plhs[0] = feature_names(entry);

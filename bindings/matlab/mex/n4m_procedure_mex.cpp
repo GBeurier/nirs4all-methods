@@ -5,87 +5,6 @@
 #include "n4m_role_pipeline_mex.cpp"
 
 namespace {
-struct ResultDeleter {
-    void operator()(n4m_method_result_t* value) const {
-        n4m_method_result_destroy(value);
-    }
-};
-struct EstimatorDeleter {
-    void operator()(n4m_estimator_t* value) const {
-        n4m_estimator_destroy(value);
-    }
-};
-
-mxArray* result_strings(const n4m_method_result_t* result, const char* name, n4m_context_t* ctx) {
-    int64_t count = 0;
-    check(n4m_method_result_get_string_vector_size(result, name, &count), ctx, name);
-    MxOwner output(mxCreateCellMatrix(static_cast<mwSize>(count), 1));
-    for (int64_t i = 0; i < count; ++i) {
-        const char* data = nullptr;
-        int64_t bytes = 0;
-        check(n4m_method_result_get_string_vector_entry(result, name, i, &data, &bytes), ctx, name);
-        mxArray* text = nullptr;
-        if (bytes == 0) {
-            text = mxCreateString("");
-        } else {
-            MxOwner input(mxCreateNumericMatrix(1, static_cast<mwSize>(bytes), mxUINT8_CLASS, mxREAL));
-            MxOwner encoding(mxCreateString("UTF-8"));
-            std::memcpy(mxGetData(input.get()), data, static_cast<std::size_t>(bytes));
-            mxArray* args[] = {input.get(), encoding.get()};
-            MxOwner error(mexCallMATLABWithTrap(1, &text, 2, args, "native2unicode"));
-            if (error) {
-                MxOwner failed_text(text);
-                throw std::runtime_error(std::string("Invalid UTF-8 in native result '") + name + "'");
-            }
-        }
-        mxSetCell(output.get(), static_cast<mwIndex>(i), text);
-    }
-    return output.release();
-}
-
-mxArray*
-result_entry(const n4m_method_result_t* result, const char* name, int32_t kind, n4m_context_t* ctx) {
-    if (kind == N4M_RESULT_SCALAR) {
-        double value = 0;
-        check(n4m_method_result_get_scalar(result, name, &value), ctx, "result_scalar");
-        return mxCreateDoubleScalar(value);
-    }
-    if (kind == N4M_RESULT_DOUBLE_MATRIX) {
-        const double* value = nullptr;
-        int64_t rows = 0, cols = 0;
-        check(n4m_method_result_get_double_matrix(result, name, &value, &rows, &cols),
-              ctx,
-              "result_matrix");
-        mxArray* output =
-            mxCreateDoubleMatrix(static_cast<mwSize>(rows), static_cast<mwSize>(cols), mxREAL);
-        for (int64_t i = 0; i < rows; ++i)
-            for (int64_t j = 0; j < cols; ++j)
-                mxGetPr(output)[static_cast<size_t>(j * rows + i)] = value[i * cols + j];
-        return output;
-    }
-    if (kind == N4M_RESULT_INT_VECTOR) {
-        const int32_t* value = nullptr;
-        int32_t n = 0;
-        check(n4m_method_result_get_int_vector(result, name, &value, &n), ctx, "result_int_vector");
-        mxArray* output = mxCreateNumericMatrix(static_cast<mwSize>(n), 1, mxINT32_CLASS, mxREAL);
-        if (n)
-            std::memcpy(mxGetData(output), value, static_cast<size_t>(n) * sizeof(int32_t));
-        return output;
-    }
-    if (kind == N4M_RESULT_INT64_VECTOR) {
-        const int64_t* value = nullptr;
-        int64_t n = 0;
-        check(n4m_method_result_get_int64_vector(result, name, &value, &n),
-              ctx,
-              "result_int64_vector");
-        mxArray* output = mxCreateNumericMatrix(static_cast<mwSize>(n), 1, mxINT64_CLASS, mxREAL);
-        if (n)
-            std::memcpy(mxGetData(output), value, static_cast<size_t>(n) * sizeof(int64_t));
-        return output;
-    }
-    if (kind == N4M_RESULT_STRING_VECTOR) return result_strings(result, name, ctx);
-    throw std::runtime_error("unknown native result entry type");
-}
 mxArray* fold_indices(const int64_t* indices, int64_t size) {
     auto* out = mxCreateNumericMatrix(static_cast<mwSize>(size), 1, mxINT64_CLASS, mxREAL);
     if (size) std::memcpy(mxGetData(out), indices, static_cast<size_t>(size) * sizeof(int64_t));
@@ -186,18 +105,7 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
             plhs[0] = output.release();
             return;
         }
-        MxOwner output(mxCreateStructMatrix(1, 1, 0, nullptr));
-        int32_t count = 0;
-        check(n4m_method_result_entry_count(raw, &count), entry.context, "result_count");
-        for (int32_t i = 0; i < count; ++i) {
-            const char* name = nullptr;
-            int32_t kind = 0;
-            check(n4m_method_result_entry(raw, i, &name, &kind), entry.context, "result_entry");
-            require(mxAddField(output.get(), name) >= 0,
-                    "native result name is not a valid struct field");
-            mxSetField(output.get(), 0, name, result_entry(raw, name, kind, entry.context));
-        }
-        plhs[0] = output.release();
+        plhs[0] = result_struct(raw, entry.context);
         if (predict) plhs[1] = predictions.release();
     } catch (const std::exception& error) {
         mexErrMsgIdAndTxt("n4m:procedure", "%s", error.what());

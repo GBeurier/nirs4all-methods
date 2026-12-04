@@ -199,6 +199,8 @@ expect_refusal(@() n4m.RolePipeline(steps, {['name' char(0)]}), 'NUL');
 expect_refusal(@() n4m.RolePipeline(steps, {}, struct('unknown_option', 1)), 'unknown');
 expect_refusal(@() n4m.RolePipeline(steps, {}, struct('num_threads', 0)), 'positive');
 
+spectral_coordinates();
+
 % The internal entry point never interprets a user-supplied pointer as a model.
 expect_refusal(@() mex_result('is_fitted', double(1)), 'uint64');
 expect_refusal(@() mex_result('is_fitted', intmax('uint64')), 'unknown');
@@ -263,6 +265,71 @@ end
 function value = mex_result(command, varargin)
 % Preserve one-output arity when an anonymous negative test discards output.
 value = n4m.n4m_role_pipeline_mex(command, varargin{:});
+end
+
+function spectral_coordinates()
+% Methods-owned fit results and column alignment of fitted and imported steps.
+X = [2 4 1 5; 1 6 2 -2; 3 1 6 8];
+y = [1; 2; 4];
+ridge = step('models.regularized.ridge', struct('alpha', 0.125));
+grid = [4000 4400 5450 6200];
+resampled = {step('preprocessing.resampling.resampler', ...
+    struct('target_wavelengths', [4050 5000 5900])), ridge};
+model = n4m.RolePipeline(resampled);
+expect_refusal(@() model.stepFitResult(0), 'not fitted');
+model.fit(X, y, struct('axis', grid));
+info = model.stepsInfo();
+assert(~info(1).column_aligned && ~info(2).column_aligned);
+assert(strcmp(info(1).axis_input, 'required') && strcmp(info(2).axis_input, 'none'));
+fitted = model.stepFitResult(0);
+assert(isequal(fitted.axis, [4050 5000 5900]) && isequal(fitted.fit_axis, grid));
+assert(isequal(fitted.fit_axis_columns, int64([0; 1; 2; 3])));
+assert(~isfield(fitted, 'axis_unit') && ~isfield(fitted, 'fit_axis_unit'));
+replay = n4m.RolePipeline(resampled);
+replay.importStates(model.exportStates());
+assert(isequal(replay.stepFitResult(0), fitted));
+% The terminal learner state is never exported to read a fit result.
+expect_refusal(@() model.stepFitResult(1), 'terminal learner');
+expect_refusal(@() replay.stepFitResult(1), 'terminal learner');
+expect_refusal(@() model.stepFitResult(2), 'zero-based');
+expect_refusal(@() model.stepFitResult(-1), 'zero-based');
+expect_refusal(@() model.stepFitResult(0.5), 'integer');
+replay.close();
+model.close();
+
+% The unit conversion names both units; the converted axis is 1e7 / nm in cm-1.
+wavelengths = [1000 1250 2000 2500];
+converted = {step('preprocessing.resampling.axis_unit_conversion', ...
+    struct('source_unit', 'nm', 'target_unit', 'cm-1')), ridge};
+model = n4m.RolePipeline(converted);
+model.fit(X, y, struct('axis', wavelengths));
+fitted = model.stepFitResult(0);
+assert(isequal(fitted.axis_unit, {'cm-1'}) && isequal(fitted.fit_axis_unit, {'nm'}));
+assert_close(sort(fitted.axis), sort(1e7 ./ wavelengths));
+model.close();
+
+% A splice correction keeps its input columns; a discretizer outputs bin codes.
+spliced = {step('preprocessing.signal_conversion.splice_correction', struct('splices', 3)), ridge};
+model = n4m.RolePipeline(spliced);
+model.fit(X, y, struct('axis', [1 2 3 4]));
+info = model.stepsInfo();
+fitted = model.stepFitResult(0);
+assert(info(1).column_aligned && strcmp(info(1).axis_input, 'required'));
+assert(isequal(fitted.fit_axis, [1 2 3 4]) && ~isfield(fitted, 'axis'));
+model.close();
+binned = {step('preprocessing.resampling.kbins_discretizer', struct('n_bins', 2)), ridge};
+model = n4m.RolePipeline(binned);
+model.fit(X, y);
+info = model.stepsInfo();
+assert(~info(1).column_aligned && strcmp(info(1).axis_input, 'none'));
+assert(~isfield(model.stepFitResult(0), 'axis'));
+model.close();
+filtered = n4m.RolePipeline({step('filters.y_outlier', struct()), ridge});
+filtered.fit([X; X + 1; X - 1], [y; y + 1; y - 1]);
+info = filtered.stepsInfo();
+assert(info(1).column_aligned);
+expect_refusal(@() filtered.stepFitResult(0), 'sample filter');
+filtered.close();
 end
 
 function test_fixture(fixturePath)

@@ -22,6 +22,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   They are rebuilt after an N4ME import. ABI and N4ME bytes are unchanged.
 - Rust `n4m::roles::RolePipeline::export_state` exports one fitted state by
   index, with the same training-row opt-in as `export_states`.
+- MATLAB/Octave `n4m.RolePipeline.stepFitResult(step)` returns the named fit
+  result of a fitted or imported transformer or selector step, read natively
+  from its own N4ME state, for example these spectral coordinates. It refuses
+  the terminal learner and states that retain training rows, and never exports
+  training rows. `stepsInfo()` adds the native `column_aligned` trait and the
+  manifest `axis_input` requirement. The existing fields and methods are
+  unchanged.
 
 - Python `component_analysis.mixed_effects` and npm `mixedEffects` add a
   JSON-safe `nonfinite_diagnostics` map. It distinguishes an undefined (`"NaN"`)
