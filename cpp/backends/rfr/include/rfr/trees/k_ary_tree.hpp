@@ -130,7 +130,7 @@ class k_ary_random_tree : public rfr::trees::tree_base<num_t, response_t, index_
 				){
 
 					// generate a subset of the features to try
-					std::shuffle(feature_indices.begin(), feature_indices.end(), rng);
+					rng.shuffle(feature_indices.begin(), feature_indices.end());
 					std::vector<index_t> feature_subset(feature_indices.begin(), std::next(feature_indices.begin(), tree_opts.max_features));
 
 					//split the node

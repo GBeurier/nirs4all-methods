@@ -1,5 +1,18 @@
 # ABI — Changes Log
 
+## 2026-12-04 — fANOVA seeded results specified on every build (behavior fix, unreleased)
+
+No symbol, signature, structure or enum changes. This is a patch-level behavior
+fix under the [stability policy](stability_policy.md). The version number is left
+to the release. `n4m_fanova_fit_v1` now draws through specified algorithms over
+`std::mt19937_64`. These algorithms cover bootstrap rows, feature shuffles, split
+points and unobserved categories. Ties keep a stable order. The adapter uses
+binary64 only. Native and WebAssembly builds therefore return identical bits for
+a seed. Seeded results differ from ABI 2.22–2.25.0 builds, which documented
+repeatability only within one compiled artifact.
+Continuous domains wider than DBL_MAX are fitted on every build; earlier binary64
+`long double` builds refused them. See [fANOVA](../FANOVA.md).
+
 ## 2026-12-02 — ABI 2.25.0: UTF-8 method result vectors
 
 Methods 1.6.0 adds `N4M_RESULT_STRING_VECTOR` and two C symbols,

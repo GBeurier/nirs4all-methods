@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 #include "core/component_analysis/fanova.hpp"
+#include "core/component_analysis/fanova_random.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstring>
 #include <limits>
 #include <numeric>
-#include <random>
 #include <stdexcept>
+#include <vector>
 
 #if N4M_WITH_RFR
 #include "rfr/data_containers/default_data_container.hpp"
@@ -19,7 +20,8 @@ namespace n4m::fanova {
 #if N4M_WITH_RFR
 namespace {
 constexpr double nan = std::numeric_limits<double>::quiet_NaN();
-using Rng = std::mt19937_64;
+// Every forest draw goes through the specified generator (fanova_random.hpp).
+using Rng = SpecifiedRandom;
 using Split = rfr::splits::binary_split_one_feature_rss_loss<double, double, unsigned, Rng>;
 using Forest = rfr::forests::fANOVA_forest<Split, double, double, unsigned, Rng>;
 using Data = rfr::data_containers::default_container<double, double, unsigned>;
@@ -31,20 +33,38 @@ double at(const n4m_matrix_view_t& v, int64_t i, int64_t j) {
     return value;
 }
 
-// Weighted, centered population moments. Long double avoids cancellation when
-// a marginal mean is almost constant compared with its absolute level.
+// Weighted population moments by the corrected two-pass algorithm (Chan, Golub
+// and LeVeque, 1983): mean = sum(w x) / W, then with d = x - mean,
+// m2 = sum(w d d) - sum(w d)^2 / W, clamped at 0. Deviations from the computed
+// mean avoid cancellation when a marginal mean is almost constant compared
+// with its absolute level. All arithmetic is binary64, summed in push order and
+// never contracted, so every IEEE-754 build returns the same bits. long double
+// is not used: it is x87 extended on x86-64 Linux, binary128 on wasm32 and
+// binary64 on MSVC and Apple arm64.
 struct Moments {
-    long double weight = 0, mean = 0, m2 = 0;
+    std::vector<double> values, weights;
+    double weight = 0, mean = 0, m2 = 0;
     void push(double value, double w) {
-        const long double value_ld = static_cast<long double>(value);
-        const long double w_ld = static_cast<long double>(w);
-        const long double next = weight + w_ld;
-        const long double delta = value_ld - mean;
-        mean += delta * w_ld / next;
-        m2 += w_ld * delta * (value_ld - mean);
-        weight = next;
+        values.push_back(value);
+        weights.push_back(w);
     }
-    double variance() const { return static_cast<double>(m2 / weight); }
+    void finish() {
+        double sum = 0;
+        weight = 0;
+        for (size_t i = 0; i < values.size(); ++i) {
+            weight += weights[i];
+            sum += weights[i] * values[i];
+        }
+        mean = sum / weight;
+        double first = 0, second = 0;
+        for (size_t i = 0; i < values.size(); ++i) {
+            const double d = values[i] - mean;
+            first += weights[i] * d;
+            second += weights[i] * d * d;
+        }
+        m2 = std::max(0.0, second - first * first / weight);
+    }
+    double variance() const { return m2 / weight; }
 };
 struct Cell { double value, weight; };
 
@@ -80,7 +100,8 @@ void aggregate(const std::vector<double>& values, double* output) {
     Moments stat;
     for (double x : values)
         stat.push(x, 1);
-    output[0] = static_cast<double>(stat.mean);
+    stat.finish();
+    output[0] = stat.mean;
     output[1] = values.size() > 1
         ? std::sqrt(stat.variance() * static_cast<double>(values.size())
             / static_cast<double>(values.size() - 1)) : nan;
@@ -103,47 +124,42 @@ n4m_status_t fit(const n4m_matrix_view_t& X, const n4m_matrix_view_t& y,
     result.summary = {sizeof(n4m_fanova_summary_v1_t), N4M_FANOVA_CONSTANT_RESPONSE, 0,
                       X.rows, X.cols, 0, 0, 0, nan, nan, nan, nan, nan};
     auto& summary = result.summary;
-    long double ymin = static_cast<long double>(at(y, 0, 0)), ymax = ymin;
+    double ymin = at(y, 0, 0), ymax = ymin;
     for (int64_t i = 1; i < y.rows; ++i) {
-        ymin = std::min(ymin, static_cast<long double>(at(y, i, 0)));
-        ymax = std::max(ymax, static_cast<long double>(at(y, i, 0)));
+        ymin = std::min(ymin, at(y, i, 0));
+        ymax = std::max(ymax, at(y, i, 0));
     }
     if (ymin == ymax)
         return N4M_OK;
-    const long double center = ymin / 2 + ymax / 2;
-    const long double scale = ymax / 2 - ymin / 2;
+    // Halved operands cannot overflow. A range of a few subnormal units can
+    // round to scale 0 and is refused.
+    const double center = ymin / 2 + ymax / 2;
+    const double scale = ymax / 2 - ymin / 2;
     if (!std::isfinite(scale) || scale <= 0) {
         summary.fit_state = N4M_FANOVA_NUMERICAL_REFUSAL;
         return N4M_OK;
     }
-    for (size_t j = 0; j < p; ++j) {
-        if (types[j] == 0) {
-            const long double width = static_cast<long double>(at(bounds, static_cast<int64_t>(j), 1))
-                - static_cast<long double>(at(bounds, static_cast<int64_t>(j), 0));
-            if (!std::isfinite(width) || width <= 0) {
-                summary.fit_state = N4M_FANOVA_NUMERICAL_REFUSAL;
-                return N4M_OK;
-            }
-        }
-    }
     // Affine changes of coordinates preserve the declared uniform product measure.
     // Unit continuous domains and centered/scaled y protect upstream split and
     // subspace arithmetic from overflowing on valid finite user data.
+    // The C API admits only finite lo < hi and lo <= x <= hi, so hi - lo > 0 and
+    // 0 <= x - lo <= hi - lo. A width beyond DBL_MAX uses exactly halved operands.
     auto features = [&](const n4m_matrix_view_t& v, int64_t i) {
         std::vector<double> row(p);
         for (size_t j = 0; j < p; ++j) {
-            if (types[j])
-                row[j] = at(v, i, static_cast<int64_t>(j));
-            else {
-                const long double lo = static_cast<long double>(at(bounds, static_cast<int64_t>(j), 0));
-                const long double hi = static_cast<long double>(at(bounds, static_cast<int64_t>(j), 1));
-                row[j] = static_cast<double>((static_cast<long double>(at(v, i, static_cast<int64_t>(j))) - lo)
-                                             / (hi - lo));
+            const double x = at(v, i, static_cast<int64_t>(j));
+            if (types[j]) {
+                row[j] = x;
+            } else {
+                const double lo = at(bounds, static_cast<int64_t>(j), 0);
+                const double hi = at(bounds, static_cast<int64_t>(j), 1);
+                const double width = hi - lo;
+                row[j] = std::isfinite(width) ? (x - lo) / width : (x / 2 - lo / 2) / (hi / 2 - lo / 2);
             }
         }
         return row;
     };
-    auto response = [&](double v) { return static_cast<double>((static_cast<long double>(v) - center) / scale); };
+    auto response = [&](double v) { return (v - center) / scale; };
     Data data(static_cast<unsigned>(p));
     for (size_t j = 0; j < p; ++j) {
         if (types[j])
@@ -174,7 +190,7 @@ n4m_status_t fit(const n4m_matrix_view_t& X, const n4m_matrix_view_t& y,
     const auto variances = forest.get_trees_total_variances();
     const auto splits = forest.all_split_values();
     summary.trees = static_cast<int64_t>(variances.size());
-    long double total_variance = 0;
+    double total_variance = 0;
     bool valid = true;
     std::vector<std::vector<double>> mains(p), pairs(p * p);
     std::vector<double> remainders;
@@ -184,7 +200,7 @@ n4m_status_t fit(const n4m_matrix_view_t& X, const n4m_matrix_view_t& y,
             valid = false;
             break;
         }
-        total_variance += static_cast<long double>(variance);
+        total_variance += variance;
         if (variance == 0)
             continue;
         ++summary.informative_trees;
@@ -216,6 +232,7 @@ n4m_status_t fit(const n4m_matrix_view_t& X, const n4m_matrix_view_t& y,
                     moment.push(mean, cell.weight);
                 }
                 query[j] = nan;
+                moment.finish();
                 main_variance[j] = moment.variance();
             }
             const double f = fraction(main_variance[j], variance, valid);
@@ -239,6 +256,7 @@ n4m_status_t fit(const n4m_matrix_view_t& X, const n4m_matrix_view_t& y,
                             }
                         }
                         query[j] = query[k] = nan;
+                        moment.finish();
                         pair_variance = moment.variance() - main_variance[j] - main_variance[k];
                     }
                     const double f = fraction(pair_variance, variance, valid);
@@ -251,8 +269,8 @@ n4m_status_t fit(const n4m_matrix_view_t& X, const n4m_matrix_view_t& y,
             valid = false;
         remainders.push_back(std::clamp(1 - accounted, 0.0, 1.0));
     }
-    summary.mean_tree_variance = static_cast<double>(
-        total_variance / static_cast<long double>(variances.size()) * scale * scale);
+    summary.mean_tree_variance =
+        total_variance / static_cast<double>(variances.size()) * scale * scale;
     if (!std::isfinite(summary.mean_tree_variance)
         || (total_variance > 0 && summary.mean_tree_variance == 0)) {
         summary.mean_tree_variance = nan;
@@ -268,18 +286,19 @@ n4m_status_t fit(const n4m_matrix_view_t& X, const n4m_matrix_view_t& y,
     }
     auto rmse = [&](const n4m_matrix_view_t& vx, const n4m_matrix_view_t& vy,
                     double* r2) {
-        long double squared_error = 0;
+        double squared_error = 0;
         Moments truth;
         for (int64_t i = 0; i < vx.rows; ++i) {
             const double actual = response(at(vy, i, 0));
             const double predicted = forest.predict(features(vx, i));
-            const long double residual = static_cast<long double>(actual) - static_cast<long double>(predicted);
+            const double residual = actual - predicted;
             squared_error += residual * residual;
             truth.push(actual, 1);
         }
+        truth.finish();
         if (r2 && truth.m2 > 0)
-            *r2 = static_cast<double>(1 - squared_error / truth.m2);
-        return static_cast<double>(std::sqrt(squared_error / static_cast<long double>(vx.rows)) * scale);
+            *r2 = 1 - squared_error / truth.m2;
+        return std::sqrt(squared_error / static_cast<double>(vx.rows)) * scale;
     };
     summary.train_rmse = rmse(X, y, nullptr);
     if (X_validation)

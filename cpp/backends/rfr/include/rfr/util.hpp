@@ -192,7 +192,7 @@ class running_statistics{
 		// the total mean is also pretty easy to figure out
 		num_t avg_total = avg * (n1/nt) + other.avg * (n2/nt);
 		// the total sdm looks a bit tricky, but is straight forward to derive
-		num_t sdm_total = sdm + other.sdm + n1*std::pow(avg-avg_total,2) + n2*std::pow(other.avg-avg_total,2);
+		num_t sdm_total = sdm + other.sdm + n1*((avg-avg_total)*(avg-avg_total)) + n2*((other.avg-avg_total)*(other.avg-avg_total));
 
 		return(	running_statistics(	N_total, avg_total, sdm_total));
 	}
@@ -207,7 +207,7 @@ class running_statistics{
 		// the total mean is also pretty easy to figure out
 		num_t avg_total = avg * (n1/nt) + other.avg * (n2/nt);
 		// the total sdm looks a bit tricky, but is straight forward to derive
-		num_t sdm_total = sdm + other.sdm + n1*std::pow(avg-avg_total,2) + n2*std::pow(other.avg-avg_total,2);
+		num_t sdm_total = sdm + other.sdm + n1*((avg-avg_total)*(avg-avg_total)) + n2*((other.avg-avg_total)*(other.avg-avg_total));
 
 		N = N_total;
 		avg = avg_total;
@@ -230,7 +230,7 @@ class running_statistics{
 		// the total mean is also pretty easy to figure out
 		num_t avg1 = avg * (nt/n1) - other.avg * (n2/n1);
 		// the sdm looks a bit tricky, but is straight forward to derive
-		num_t sdm1 = sdm - other.sdm - n2*std::pow(other.avg - avg, 2) - n1*std::pow(avg1-avg,2);
+		num_t sdm1 = sdm - other.sdm - n2*((other.avg - avg)*(other.avg - avg)) - n1*((avg1-avg)*(avg1-avg));
 		
 		if (N1 == 1) sdm1 = 0;
 		
@@ -265,7 +265,7 @@ class running_statistics{
 		// the total mean is also pretty easy to figure out
 		num_t avg1 = avg * (nt/n1) - other.avg * (n2/n1);
 		// the sdm looks a bit tricky, but is straight forward to derive
-		num_t sdm1 = sdm - other.sdm - n2*std::pow(other.avg - avg, 2) - n1*std::pow(avg1-avg,2);
+		num_t sdm1 = sdm - other.sdm - n2*((other.avg - avg)*(other.avg - avg)) - n1*((avg1-avg)*(avg1-avg));
 
 		N = N1;
 		avg = avg1;
@@ -374,7 +374,7 @@ class weighted_running_statistics{
 		num_t avg_total = avg * (sw1/swt) + other.avg * (sw2/swt);
 		// the total squared deviations from the mean look a bit messy, but are straight forwardly derived
 		num_t sdm_total = sdm + other.sdm +
-							sw1*std::pow(avg-avg_total,2) + sw2*std::pow(other.avg-avg_total,2);
+							sw1*((avg-avg_total)*(avg-avg_total)) + sw2*((other.avg-avg_total)*(other.avg-avg_total));
 
 		return(	weighted_running_statistics( avg_total, sdm_total, total_weight_stat));
 	}
@@ -388,7 +388,7 @@ class weighted_running_statistics{
 		num_t avg_total = this->avg * (sw1/swt) + other.avg * (sw2/swt);
 		// the total squared deviations from the mean look a bit messy, but are straight forwardly derived
 		num_t sdm_total = this->sdm + other.sdm +
-							sw1*std::pow(this->avg-avg_total,2) + sw2*std::pow(other.avg-avg_total,2);
+							sw1*((this->avg-avg_total)*(this->avg-avg_total)) + sw2*((other.avg-avg_total)*(other.avg-avg_total));
 
 		this->avg = avg_total;
 		this->sdm = sdm_total;
@@ -412,7 +412,7 @@ class weighted_running_statistics{
 
 		// the total squared deviations from the mean look a bit messy, but are straight forwardly derived
 		num_t sdm_total = sdm - other.sdm -
-							swt*std::pow(avg-avg_total,2) - sw2*std::pow(other.avg-avg,2);
+							swt*((avg-avg_total)*(avg-avg_total)) - sw2*((other.avg-avg)*(other.avg-avg));
 
 		return	(weighted_running_statistics(avg_total, sdm_total, weight_stat_total));
 	}
@@ -429,7 +429,7 @@ class weighted_running_statistics{
 
 		// the total squared deviations from the mean look a bit messy, but are straight forwardly derived
 		num_t sdm_total = sdm - other.sdm -
-							swt*std::pow(avg-avg_total,2) - sw2*std::pow(other.avg-avg,2);
+							swt*((avg-avg_total)*(avg-avg_total)) - sw2*((other.avg-avg)*(other.avg-avg));
 
 		avg = avg_total;
 		sdm = sdm_total;

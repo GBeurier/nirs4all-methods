@@ -73,10 +73,38 @@ to another forest implementation would also require equivalent bootstrap
 sampling, splits and random-number streams, even if both use the same rfr
 library.
 
-Seed repeatability is defined within the same compiled artifact. C++ standard
-library random-distribution implementations may differ between toolchains;
-native/WASM qualification uses mathematical decomposition oracles and numerical
-tolerances, rather than promising identical continuous-tree thresholds.
+A seed defines one forest and one result on every build. Native libraries
+and WebAssembly modules return the same binary64 bits. The C++ standard
+specifies the `std::mt19937_64` engine, but not its distributions or
+`std::shuffle`. n4m therefore specifies every draw in
+`cpp/src/core/component_analysis/fanova_random.hpp`:
+
+- Bootstrap rows and Fisher–Yates feature shuffles use integers in [0, n).
+  Words below 2^64 mod n are rejected, then x mod n is used.
+- Split points use the top 53 bits times 2^-53.
+- Unobserved categories are assigned left when that uniform value is below 1/2.
+
+Ties sort and partition stably, from ascending row index and category code.
+The adapter computes in binary64 without FMA contraction or `long double`.
+Moments use the corrected two-pass algorithm, and squares are products. See
+`cpp/backends/rfr/README.md`, patches 4–6. An independent Python oracle
+(`benchmarks/cross_binding/qualification_drivers/fanova_draw_oracle.py`)
+fixes the draw sequence. A seeded witness in `n4m_fanova_tests` fixes the
+fitted bits on every build.
+
+Numerical compatibility: Methods 1.5.2 and the 1.6.0 candidate drew through the
+toolchain's standard library. For the same seed, native libstdc++, libc++ and
+MSVC builds could grow different forests. Their results remain valid forest
+fits, but are not reproduced by later releases. Every seeded fit with a
+non-constant response returns a different forest from those releases. Fit
+states and the decomposition remain unchanged. Constant-response refusals are
+unchanged. Effect fractions change by the usual seed-to-seed variation of the
+forest; the qualification cases moved by up to 0.19. Two edge cases changed:
+
+- Continuous domains wider than DBL_MAX are now fitted on every build.
+  Previously, only x87 `long double` builds fitted them.
+- A response range of a few subnormal units is refused when the range scale is
+  computed. Before, x87 builds refused it later, when its variance underflowed.
 
 The seed is a `uint64`. Python takes any exact integer. npm takes a safe-integer
 `number` or a `bigint`, which keeps seeds above 2^53 exact; the result `options`

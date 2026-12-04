@@ -16,6 +16,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   A `uint64` fANOVA seed above 2^53 is now exact; `options` echoes it as a
   decimal string. Safe-integer `number` inputs and their echoes are unchanged.
 
+### Changed
+
+- fANOVA (`n4m_fanova_fit_v1`) now returns the same bits for a given seed on
+  every build. Previously, a native library and the WebAssembly module could
+  grow different forests from the same seed. Bootstrap rows, feature shuffles,
+  split points and unobserved-category assignments use specified
+  algorithms over `std::mt19937_64`, rather than the standard library's
+  distributions and `std::shuffle`. Ties keep a stable order, and the adapter
+  uses binary64 without `long double` or libm `pow`.
+  **Numerical compatibility:** seeded results differ from Methods 1.5.2 and
+  1.6.0 on every build. Those releases promised repeatability only within one
+  compiled artifact. Fit states and the decomposition are unchanged.
+  Continuous domains wider than DBL_MAX are now fitted on every build.
+  Previously, only x87 `long double` builds fitted them.
+  The C ABI is unchanged. See `docs/FANOVA.md` and `cpp/backends/rfr/README.md`.
+
 ## [1.6.0] - 2026-12-04
 
 ABI 2.25.0 adds generic UTF-8 string result vectors. AOM calibration, AOM/POP-PLS

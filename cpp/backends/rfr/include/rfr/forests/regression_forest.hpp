@@ -115,12 +115,11 @@ namespace rfr {
                 std::vector<num_t> bssf(data.num_data_points(), 0); // BootStrap Sample Frequencies
                 // prepare the data(sub)set
                 if (options.do_bootstrapping) {
-                  std::uniform_int_distribution<index_t> dist(0, data.num_data_points() - 1);
                   for (auto i = 0u; i < options.num_data_points_per_tree; ++i) {
-                    bssf[dist(rng)] += 1;
+                    bssf[rng.uniform_index(data.num_data_points())] += 1;
                   }
                 } else {
-                  std::shuffle(data_indices.begin(), data_indices.end(), rng);
+                  rng.shuffle(data_indices.begin(), data_indices.end());
                   for (auto i = 0u; i < options.num_data_points_per_tree; ++i)
                     bssf[data_indices[i]] += 1;
                 }
@@ -151,7 +150,7 @@ namespace rfr {
                   // compute squared error of prediction
 
                   if (prediction_stat.number_of_points() > 0u) {
-                    oob_error_stat.push(std::pow(prediction_stat.mean() - data.response(i), (num_t) 2));
+                    oob_error_stat.push((prediction_stat.mean() - data.response(i))*(prediction_stat.mean() - data.response(i)));
                   }
                 }
                 oob_error = std::sqrt(oob_error_stat.mean());

@@ -127,7 +127,7 @@ class binary_split_one_feature_rss_loss: public rfr::splits::k_ary_split_base<2,
 			info_split_its[0] = infos_begin;
 			info_split_its[2] = infos_end;
 
-			info_split_its[1] = std::partition (infos_begin, infos_end,
+			info_split_its[1] = std::stable_partition (infos_begin, infos_end,
 				[this,&data] (rfr::splits::data_info_t<num_t, response_t, index_t> &arg){
 					return !(this->operator()(data.feature(this->feature_index, arg.index)));
 				});
@@ -179,7 +179,7 @@ class binary_split_one_feature_rss_loss: public rfr::splits::k_ary_split_base<2,
 					rng_t &rng){
 
 		// first, sort the info vector by the feature
-		std::sort(infos_begin, infos_end,
+		std::stable_sort(infos_begin, infos_end,
 			[] (const rfr::splits::data_info_t<num_t, response_t, index_t> &a, const rfr::splits::data_info_t<num_t, response_t, index_t> &b) {return (a.feature < b.feature) ;});
 
 		// first some temporary variables
@@ -226,9 +226,8 @@ class binary_split_one_feature_rss_loss: public rfr::splits::k_ary_split_base<2,
 
 			// store the best split
 			if (loss < best_loss){
-				std::uniform_real_distribution<num_t> dist(0.0,1.0);
 				best_loss = loss;
-				split_value = psv + dist(rng)*((*it).feature - psv);
+				split_value = psv + static_cast<num_t>(rng.uniform_unit())*((*it).feature - psv);
 			}
 		}
 		return(best_loss);
@@ -275,7 +274,7 @@ class binary_split_one_feature_rss_loss: public rfr::splits::k_ary_split_base<2,
 		std::vector<index_t> cat_ranking(num_categories);
 		std::iota(cat_ranking.begin(), cat_ranking.end(), 0);
 
-		auto empty_cat_ranking_it = std::partition(cat_ranking.begin(), cat_ranking.end(),
+		auto empty_cat_ranking_it = std::stable_partition(cat_ranking.begin(), cat_ranking.end(),
 						[cat_stats](index_t &index){return(cat_stats[index].sum_of_weights() > 0);});
 
 
@@ -286,7 +285,7 @@ class binary_split_one_feature_rss_loss: public rfr::splits::k_ary_split_base<2,
 		if (active_categories == 1) return(best_loss);
 
 		// sort the categories by their individual mean. only consider the ones with actual specimen here
-		std::sort(	cat_ranking.begin(), empty_cat_ranking_it,
+		std::stable_sort(	cat_ranking.begin(), empty_cat_ranking_it,
 					[cat_stats](const index_t a, const index_t &b){return ( cat_stats[a].mean() < cat_stats[b].mean() );});		// C++11 lambda function, how exciting :)
 
 
@@ -327,10 +326,8 @@ class binary_split_one_feature_rss_loss: public rfr::splits::k_ary_split_base<2,
 
 		// add unobserved values randomly to the split_set
 		if (empty_cat_ranking_it != cat_ranking.end()){
-			std::bernoulli_distribution dist;
-
 			for (auto it1 = empty_cat_ranking_it; it1 != cat_ranking.end(); it1++){
-				if (dist(rng))
+				if (rng.fair_coin())
 					split_set.set(*it1);
 			}
 		}
