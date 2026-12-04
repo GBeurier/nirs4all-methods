@@ -721,7 +721,7 @@ function showRunOverview(entry) {
   const overview = document.querySelector("#pipeline-run-overview");
   const ui = window.Nirs4allUIBrowser;
   if (!overview || !ui.mountPipelineRunOverview || !entry?.scenarios?.length) return;
-  const runs = ui.projectPipelineRuns(entry.cases, entry.scenarios, entry.category === "nonreplayable_reference");
+  const runs = ui.projectPipelineRuns(entry.cases, entry.scenarios, entry.category);
   if (!runs.length) return;
   const cases = new Map(entry.cases.map(item => [item.id, item]));
   let selected, details, status, runtime, request = 0;
