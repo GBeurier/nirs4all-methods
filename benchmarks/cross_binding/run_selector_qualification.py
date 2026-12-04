@@ -53,7 +53,7 @@ def alternative_versions(package: str, language: str, adapter) -> dict:
     if language == "R":
         return {
             "R": registry.R_PACKAGE_VERSIONS["base"],
-            package: registry.R_PACKAGE_VERSIONS[package],
+            package: registry.R_PACKAGE_VERSIONS[package.lower()],
         }
     octave, env = registry._resolve_octave()
     if octave is None:
@@ -505,7 +505,7 @@ def main() -> int:
     if args.out is None or args.method is None:
         parser.error("--method and --out are required for new experiments")
     if args.third_party and args.method not in ALTERNATIVES:
-        parser.error("--third-party is available for CARS, IRIV and Random Frog")
+        parser.error(f"--third-party supports: {', '.join(sorted(ALTERNATIVES))}")
     results = experiment(
         args.method, Path(os.environ["N4M_LIB_PATH"]), args.third_party
     )
