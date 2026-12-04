@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Verify and project C++ spectral runs from an executed SDK pipeline."""
+"""Verify and project portable C++ runs from executed SDK pipelines."""
 
 from itertools import islice
 
-from benchmarks.cross_binding.matched_route_evidence import edge
+from benchmarks.cross_binding.matched_route_evidence import edge, recompute
 from benchmarks.cross_binding.pipeline_qualification import (
     graph_shape,
     is_cpp_pipeline_method,
@@ -12,11 +12,19 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 
 
+def _prediction(case):
+    return (case.get("kind") in {None, "prediction"}
+            and case.get("comparison", {}).get("metric") in {"rmse_rel", "max_abs"})
+
+
+
 def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     run, recipe = cpp["run"], cpp["recipe"]
     runtime = run["runtime"]
     source = primary["run"]["runtime"]
     recognized = is_cpp_pipeline_reference if as_reference else is_cpp_pipeline_method
+    prediction = not as_reference and _prediction(case)
+    node, position = ("learner", 1) if prediction else ("transform", 0)
     if (
         not recognized(recipe, run) or run["method"] != method or primary["run"]["method"] != method
         or run["scenario"] != (primary["run"]["scenario"] if as_reference else case["id"])
@@ -25,13 +33,18 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
         or primary["sha256"] != runtime["source_archive_sha256"]
         or runtime["source_archive_sha256"] != receipt["sourceArchiveSha256"]
         or cpp["datasetSha256"] != primary["datasetSha256"] or runtime["dataset_sha256"] != primary["datasetSha256"]
-        or graph_shape(primary["recipe"], "transform") != graph_shape(recipe, "transform")
-        or primary["recipe"]["pipeline"][0]["params"] != recipe["pipeline"][0]["params"]
+        or graph_shape(primary["recipe"], node) != graph_shape(recipe, node)
+        or primary["recipe"]["pipeline"][position]["params"] != recipe["pipeline"][position]["params"]
     ):
         raise ValueError(f"{method}/{case['id']}: C++ run has different source, inputs or pipeline")
     if not as_reference and any(runtime.get(key) != source.get(key)
                                for key in ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy")):
         raise ValueError(f"{method}/{case['id']}: C++ run used a different SDK environment")
+    if prediction and (
+        not source.get("effective_input_sha256")
+        or runtime.get("effective_input_sha256") != source["effective_input_sha256"]
+    ):
+        raise ValueError(f"{method}/{case['id']}: C++ prediction used different effective inputs")
     return {"name": "n4m", "language": "C++", "executionHost": recipe["language"], "symbol": method,
             "version": runtime["library_version"], "status": "measured", "executionRoute": "native_c_abi"}
 
@@ -61,12 +74,16 @@ def _project(method, case, scenario, primary, reference, revision):
 
 def external_comparisons(case, primary, cpp, reference):
     """Measure portable C++ against both its binding and the scientific reference."""
+    prediction = _prediction(case)
+    node = "learner" if prediction else "transform"
     if (
         reference["run"]["role"] != "reference" or reference["run"]["mode"] != "in-n4a"
         or reference["run"]["method"] != primary["run"]["method"]
         or reference["run"]["scenario"] != primary["run"]["scenario"]
         or reference["datasetSha256"] != primary["datasetSha256"]
-        or graph_shape(primary["recipe"], "transform") != graph_shape(reference["recipe"], "transform")
+        or graph_shape(primary["recipe"], node) != graph_shape(reference["recipe"], node)
+        or (prediction and primary["run"]["runtime"].get("effective_input_sha256")
+            != reference["run"]["runtime"].get("effective_input_sha256"))
     ):
         raise ValueError(f"{case['id']}: external archive has a different operation, method or input")
     results = {"cpp": cpp["result"], "reference": reference["result"], "binding": primary["result"]}
@@ -75,6 +92,15 @@ def external_comparisons(case, primary, cpp, reference):
         (compared,) = results[operand]["outputs"]
         if any(output.get(key) != compared.get(key) for key in ("name", "partition")):
             raise ValueError(f"{case['id']}: C++ and {operand} expose different output roles")
+    if prediction:
+        metric = case["comparison"]["metric"]
+        tolerance = case["comparison"]["tolerance"]
+        return {
+            "referenceComparison": recompute({"left": "cpp", "right": "reference", "metric": metric,
+                                               "tolerance": tolerance}, results),
+            "bindingComparison": recompute({"left": "cpp", "right": "binding", "metric": "max_abs",
+                                             "tolerance": 0.0}, results),
+        }
     rule = {"atol": case["tolerance"], "rtol": case.get("relativeTolerance", 0.0)}
     return {
         "referenceComparison": edge(results, "cpp", "reference", "cpp_pipeline_vs_reference", rule),
@@ -91,12 +117,20 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
     if any(receipt[key] != value for key, value in measured.items()):
         raise ValueError(f"{method}/{case['id']}: C++ comparisons differ from their archives")
     external, conformance = measured["referenceComparison"], measured["bindingComparison"]
-    delta = {"metric": case["comparison"]["metric"], "value": external["max_abs_error"]}
-    if external["rtol"]:
-        row["note"] = (f"Elementwise agreement uses |Δ| ≤ {external['atol']} + "
-                       f"{external['rtol']} × |reference|.")
+    metric = case["comparison"]["metric"]
+    if _prediction(case):
+        delta = {"metric": metric, "value": external["value"], "tolerance": external["tolerance"]}
+        score = cpp["result"]["metrics"].get("heldout_rmse")
+        if score is not None:
+            row["score"] = {"metric": "Held-out RMSE", "value": score}
+        row["note"] = "The native probe fits on the calibration supplied by the SDK and predicts its requested rows."
     else:
-        delta["tolerance"] = external["atol"]
+        delta = {"metric": metric, "value": external["max_abs_error"]}
+        if external["rtol"]:
+            row["note"] = (f"Elementwise agreement uses |Δ| ≤ {external['atol']} + "
+                           f"{external['rtol']} × |reference|.")
+        else:
+            delta["tolerance"] = external["atol"]
     row.update(referenceCheck=external["status"], referenceDelta=delta)
     if (external["status"] == "fail" and conformance["status"] == "pass"
             and case["comparison"]["status"] == "fail" and case.get("reviewedLimit")

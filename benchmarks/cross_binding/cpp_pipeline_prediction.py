@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Use the standalone C ABI prediction probe at the estimator node of an SDK recipe."""
+
+import copy
+import hashlib
+from pathlib import Path
+
+import numpy as np
+from sklearn.base import BaseEstimator, RegressorMixin
+
+from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_METHOD_BASIS,
+    CPP_PREDICTION_OPERATOR,
+)
+from benchmarks.cross_binding.run_prediction_qualification import (
+    archived_refit_sample_weight,
+    sdk_predictions,
+)
+from benchmarks.cross_binding.run_transform_qualification import sdk_run_runtime
+from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
+
+
+class CppProbeRegressor(RegressorMixin, BaseEstimator):
+    """Send each prediction and its SDK-selected calibration to the C++ probe."""
+
+    def __init__(self, method, parameters, probe, library, revision, version, threads):
+        self.method = method
+        self.parameters = parameters
+        self.probe = probe
+        self.library = library
+        self.revision = revision
+        self.version = version
+        self.threads = threads
+
+    def fit(self, X, y, *, sample_weight=None, feature_groups=None, blocks=None, X_target=None):
+        self.x_fit_ = np.array(X, copy=True)
+        self.y_fit_ = np.array(y, copy=True)
+        self.sample_weight_ = sample_weight
+        self.feature_groups_ = feature_groups
+        self.blocks_ = blocks
+        self.x_target_ = None if X_target is None else np.asarray(X_target)
+        return self
+
+    def predict(self, X):
+        values, _ = probe_transform(
+            Path(self.probe), Path(self.library), self.revision, self.version,
+            self.method, self.parameters, self.x_fit_, X, self.y_fit_, None, False,
+            target_domain=self.x_target_, sample_weights=self.sample_weight_,
+            feature_groups=self.feature_groups_, block_sizes=self.blocks_,
+            threads=self.threads, role="predict",
+        )
+        return values.ravel() if self.y_fit_.ndim == 1 and values.shape[1] == 1 else values
+
+
+def _sdk_predictions(method, scenario, inputs, recipe, build):
+    metadata = build["metadata"]
+
+    def model_factory(node):
+        parameters = {key: value for key, value in node["params"].items() if key not in {"blocks", "feature_groups"}}
+        return CppProbeRegressor(
+            method, parameters, str(build["probe"]), str(build["library_path"]), metadata["library_revision"],
+            metadata["library_version"], metadata["effective_threads"],
+        )
+
+    return sdk_predictions(scenario, inputs, recipe, model_factory=model_factory, record_refit_inputs=True)
+
+
+def run_prediction(method, archive, inputs, build, sdk_runtime):
+    """Replay the recorded SDK graph with C++ as its learner and attest the actual refit inputs."""
+    recipe = copy.deepcopy(archive["recipe"])
+    runtime = archive["run"]["runtime"]
+    scenario = archive["run"]["scenario"]
+    metadata = build["metadata"]
+    result = _sdk_predictions(method, scenario, inputs, recipe, build)
+    inputs_observed = result["effective_input_sha256"]
+    if inputs_observed != runtime.get("effective_input_sha256"):
+        raise ValueError(f"{method}/{scenario}: C++ prediction used different effective inputs")
+    weights = {}
+    if recipe.get("fit_influence"):
+        expected_weights, proof = archived_refit_sample_weight(archive, inputs)
+        if expected_weights != result.get("effective_refit_sample_weight"):
+            raise ValueError(f"{method}/{scenario}: C++ received different calibration weights")
+        weights["sample_weight_sha256"] = proof["sample_weight_sha256"]
+
+    learner = recipe["pipeline"][-1]
+    learner.update(operator=CPP_PREDICTION_OPERATOR, method=method, library_version=metadata["library_version"])
+    return {
+        "id": "cpp-sdk-method", "mode": "in-n4a", "role": "methods",
+        "recipe": recipe, "outputs": result["outputs"], "metrics": result["metrics"],
+        "runtime": {**sdk_run_runtime(sdk_runtime, result["engine_receipt"], result["elapsed_ms"]),
+                    **metadata, "evidence_basis": CPP_METHOD_BASIS, "implementation_language": "C++",
+                    "symbol": "n4m_estimator_fit + n4m_estimator_predict",
+                    "build_profile": "dev-release", "native_library_sha256": metadata["library_sha256"],
+                    "source_archive_sha256": archive["sha256"], "dataset_sha256": archive["datasetSha256"],
+                    "effective_input_sha256": inputs_observed, **weights},
+    }
+
+
+def replay_prediction(scenario, inputs, recipe, archived, current, library):
+    """Recreate a sealed C++ prediction using its recorded SDK and native probe."""
+    from benchmarks.cross_binding.qualify_spectral_variants import identify_build
+
+    method = recipe["pipeline"][-1]["method"]
+    fields = ("sdk", "sdk_version", "sdk_git_commit", "sdk_source_dirty", "python", "numpy")
+    if any(current.get(key) != archived.get(key) for key in fields):
+        raise ValueError(f"{scenario}: replay requires the recorded SDK environment")
+    build = identify_build(library.parents[3], "native_c_abi", "dev-release", archived["library_revision"])
+    if any(build["metadata"][key] != archived[key] for key in ("native_probe_sha256", "library_version")):
+        raise ValueError(f"{scenario}: replay requires the recorded C++ probe")
+    value = _sdk_predictions(method, scenario, inputs, recipe, build)
+    if value["effective_input_sha256"] != archived["effective_input_sha256"]:
+        raise ValueError(f"{scenario}: replay changed the effective C++ refit inputs")
+    if (expected := archived.get("sample_weight_sha256")) is not None:
+        supplied = np.asarray(value.get("effective_refit_sample_weight"), dtype="<f8")
+        if hashlib.sha256(supplied.tobytes()).hexdigest() != expected:
+            raise ValueError(f"{scenario}: replay changed the effective C++ refit weights")
+    return value

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Run portable C++ as the tested node of matched spectral SDK pipelines."""
+"""Run portable C++ as the tested node of matched spectral or prediction SDK pipelines."""
 
 import argparse
 import copy
@@ -17,6 +17,7 @@ import numpy as np
 from n4m import roles
 from sklearn.base import BaseEstimator, TransformerMixin
 
+from benchmarks.cross_binding.cpp_pipeline_prediction import run_prediction
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     external_comparisons,
 )
@@ -137,22 +138,32 @@ def _run(method, archive, inputs, build, sdk_runtime, *, as_reference=True):
 
 
 def _eligible(case, archive, revision):
+    source = archive["run"]["runtime"]
+    same_build = source.get("library_revision") == revision
+    executed = archive["run"]["mode"] == "in-n4a" and archive["run"]["role"] in {"binding", "methods"}
+    if not same_build or not executed or case.get("exploratory") or len(archive["result"]["outputs"]) != 1:
+        return False
     pipeline = archive["recipe"].get("pipeline", [])
+    if case.get("kind") in {None, "prediction"}:
+        return (len(pipeline) == 2 and pipeline[-1].get("id") == "learner"
+                and pipeline[-1].get("operator", "").startswith("n4m.roles.")
+                and not pipeline[-1].get("qualification_route")
+                and archive["recipe"].get("compute_dtype") == "float64"
+                and bool(source.get("effective_input_sha256")))
     return (len(pipeline) == 2 and pipeline[0].get("id") == "transform"
             and pipeline[0].get("operator", "").startswith("n4m.roles.")
             and "controller" not in pipeline[0]
             and pipeline[1].get("operator") == "qualification_capture_spectra"
-            and archive["recipe"].get("compute_dtype") == "float64"
-            and archive["run"]["runtime"].get("library_revision") == revision
-            and archive["run"]["mode"] == "in-n4a"
-            and archive["run"]["role"] in {"binding", "methods"}
-            and not case.get("exploratory")
-            and len(archive["result"]["outputs"]) == 1)
+            and archive["recipe"].get("compute_dtype") == "float64")
 
 
 def _measure_case(method, case, primary, reference, inputs, build, sdk_runtime):
     as_reference = reference is None
-    cpp = _run(method, primary, inputs, build, sdk_runtime, as_reference=as_reference)
+    runtime = primary["run"]["runtime"]
+    if runtime.get("native_library_sha256") != build["metadata"]["library_sha256"]:
+        raise ValueError(f"{method}/{case['id']}: SDK and C++ runs use different library builds")
+    cpp = (run_prediction(method, primary, inputs, build, sdk_runtime) if case.get("kind") in {None, "prediction"}
+           else _run(method, primary, inputs, build, sdk_runtime, as_reference=as_reference))
     receipt = {"sourceArchiveSha256": primary["sha256"]}
     if as_reference:
         comparison = edge({"binding": primary["result"], "reference": cpp},
@@ -165,6 +176,23 @@ def _measure_case(method, case, primary, reference, inputs, build, sdk_runtime):
             and measured["bindingComparison"]["status"] == "pass"):
         verdict = "reviewed_limit"
     return cpp, {**receipt, **measured, "referenceArchiveSha256": reference["sha256"]}, verdict
+
+
+
+def _select(case, scenario, as_reference, kind):
+    if case["language"] != "Python" or case.get("partition") or case.get("cppReference") or case.get("cppNative"):
+        return False
+    if kind == "prediction":
+        comparison = case["comparison"]
+        return (not as_reference and case.get("kind") in {None, "prediction"}
+                and scenario.get("canonicalReferenceOperand") == "reference"
+                and comparison["metric"] in {"rmse_rel", "max_abs"} and "tolerance" in comparison)
+    if case.get("kind") != "spectra":
+        return False
+    if as_reference:
+        return not scenario.get("libraries")
+    return (scenario.get("canonicalReferenceOperand") == "reference" and "tolerance" in case
+            and case["comparison"]["metric"] in {"Max absolute spectral difference", "Max absolute feature difference"})
 
 
 
@@ -194,17 +222,8 @@ def campaign(args):
             as_reference = metadata["canonicalReference"]["kind"] == "native"
             measurements, published = [], []
             by_id = {scenario["id"]: scenario for scenario in metadata.get("pipelineScenarios", [])}
-            candidates = [
-                case for case in entry["cases"]
-                if case.get("kind") == "spectra" and case["language"] == "Python"
-                and not (case.get("partition") or case.get("cppReference") or case.get("cppNative"))
-                and (as_reference and not by_id.get(case["id"], {}).get("libraries") or (
-                    not as_reference and by_id.get(case["id"], {}).get("canonicalReferenceOperand") == "reference"
-                    and "tolerance" in case and case["comparison"]["metric"] in {
-                        "Max absolute spectral difference", "Max absolute feature difference"
-                    }
-                ))
-            ]
+            candidates = [case for case in entry["cases"]
+                          if _select(case, by_id.get(case["id"], {}), as_reference, args.kind)]
             paths = [source / case["native"] for case in candidates]
             if not as_reference:
                 paths.extend(source / case["reference"] for case in candidates)
@@ -230,7 +249,8 @@ def campaign(args):
             if not measurements:
                 continue
             package = work / method
-            collect({"method_id": method, "cases": measurements}, "transform", package, args.core_sdk, args.node)
+            tested_node = "learner" if args.kind == "prediction" else "transform"
+            collect({"method_id": method, "cases": measurements}, tested_node, package, args.core_sdk, args.node)
             fresh_paths = [package / identifier / f"{route}.n4a" for _, identifier, route, _ in published]
             fresh = read_archives(fresh_paths, args.core_sdk, args.node)
             for (case, identifier, _, receipt), path, record in zip(published, fresh_paths, fresh, strict=True):
@@ -260,6 +280,7 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument("--method", action="append")
+    parser.add_argument("--kind", choices=("spectra", "prediction"), default="spectra")
     args = parser.parse_args()
     args.out = args.out.resolve()
     if args.out.exists() or args.out.is_relative_to(args.preview.resolve()):

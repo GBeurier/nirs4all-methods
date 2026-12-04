@@ -495,6 +495,18 @@ in binary32. The runner checks the actual values passed to C++ against that
 representation. Its report counts the cases outside that profile by method. Pipelines with named axes, target domains or
 other controller-specific inputs require their paired execution profile.
 
+For matched Python regression, add `--kind prediction`. The SDK runs the
+recorded folds and final refit, and the estimator adapter forwards each
+prediction with the corresponding calibration to the C++ probe. It verifies
+the effective features, targets and held-out rows against the paired pipeline
+and retains the observed calibration-weight fingerprint when the recipe uses
+fit influence. The selected reference package and version stay the same.
+Probe calls include fitting and process overhead, so the comparison table
+uses this route for numerical qualification. Replay a sealed C++ prediction with
+`python -m benchmarks.cross_binding.run_sdk_prediction_variants --replay ...`
+using the same SDK environment, probe and native library. The replay verifies
+the recorded inputs, fit weights and predictions.
+
 ### Matched regression through the R SDK
 
 Use the portable Python SDK archives from the matched regression cohort.

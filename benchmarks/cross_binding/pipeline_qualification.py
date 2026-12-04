@@ -18,18 +18,19 @@ OWNER = "nirs4all-methods"
 MODES = {"in-n4a", "out-n4a"}
 NODE_STRUCTURE = ("id", "kind", "inputs")
 CPP_REFERENCE_OPERATOR = "n4m_cpp.standalone_fit_transform"
+CPP_PREDICTION_OPERATOR = "n4m_cpp.standalone_fit_predict"
 CPP_REFERENCE_BASIS = "native-cpp-pipeline-reference"
 
 
 CPP_METHOD_BASIS = "native-cpp-pipeline-method"
 
 
-def _is_cpp_spectral_pipeline(recipe, run, role, basis):
+def _is_cpp_pipeline_run(recipe, run, role, basis, index, node_id, operator):
     pipeline = recipe.get("pipeline", [])
     runtime = run.get("runtime", {})
     return (
-        len(pipeline) == 2 and pipeline[0].get("id") == "transform"
-        and pipeline[0].get("operator") == CPP_REFERENCE_OPERATOR and pipeline[0].get("method") == run.get("method")
+        len(pipeline) == 2 and pipeline[index].get("id") == node_id
+        and pipeline[index].get("operator") == operator and pipeline[index].get("method") == run.get("method")
         and run.get("mode") == "in-n4a" and run.get("role") == role
         and runtime.get("evidence_basis") == basis and runtime.get("implementation_language") == "C++"
         and runtime.get("build_profile") == "dev-release" and bool(runtime.get("native_probe_sha256"))
@@ -37,11 +38,14 @@ def _is_cpp_spectral_pipeline(recipe, run, role, basis):
 
 
 def is_cpp_pipeline_reference(recipe, run):
-    return _is_cpp_spectral_pipeline(recipe, run, "reference", CPP_REFERENCE_BASIS)
+    return _is_cpp_pipeline_run(recipe, run, "reference", CPP_REFERENCE_BASIS, 0, "transform", CPP_REFERENCE_OPERATOR)
 
 
 def is_cpp_pipeline_method(recipe, run):
-    return _is_cpp_spectral_pipeline(recipe, run, "methods", CPP_METHOD_BASIS)
+    return (
+        _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 0, "transform", CPP_REFERENCE_OPERATOR)
+        or _is_cpp_pipeline_run(recipe, run, "methods", CPP_METHOD_BASIS, 1, "learner", CPP_PREDICTION_OPERATOR)
+    )
 
 
 def write_json(path: Path, value: Any) -> None:

@@ -21,7 +21,9 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_PREDICTION_OPERATOR,
     collect,
+    is_cpp_pipeline_method,
     path_key,
     read_archive,
     write_json,
@@ -103,7 +105,12 @@ def worker(job: Path) -> None:
         runtime["octave"] = octave_runtime()
     elif symbol == "diplslib.DIPLS":
         runtime["diplslib"] = version("diPLSlib")
-    if "qualification_route" in learner:
+    if symbol == CPP_PREDICTION_OPERATOR:
+        from benchmarks.cross_binding.cpp_pipeline_prediction import replay_prediction
+
+        value = replay_prediction(plan["case"], plan["inputs"], plan["recipe"], plan["cpp_replay"],
+                                  runtime, Path(library_path()).resolve())
+    elif "qualification_route" in learner:
         from benchmarks.cross_binding.run_aom_sdk_qualification import run_recipe
 
         value = run_recipe(plan["case"], plan["inputs"], plan["recipe"])
@@ -502,6 +509,7 @@ def replay(archives: list[Path], args, builds: dict[str, Path]) -> int:
                     "case": run["scenario"],
                     "inputs": record["dataset"],
                     "recipe": record["recipe"],
+                    **({"cpp_replay": runtime} if is_cpp_pipeline_method(record["recipe"], run) else {}),
                 },
             )
             device = runtime.get("cuda_device", {}).get("uuid", args.device)

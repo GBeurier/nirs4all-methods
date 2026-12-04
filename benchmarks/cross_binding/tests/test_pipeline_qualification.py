@@ -388,6 +388,50 @@ def test_cpp_pipeline_method_uses_the_unique_case_id():
 
 
 
+def test_cpp_prediction_pipeline_requires_attested_refit_inputs():
+    from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+        _verify_cpp,
+        external_comparisons,
+    )
+
+    method = "models.pls.pls_regression"
+    case = {"id": "test", "kind": "prediction", "comparison": {"metric": "rmse_rel", "tolerance": 1e-8}}
+    folds = {"id": "folds", "operator": "sklearn.model_selection.KFold", "params": {"n_splits": 2}}
+    learner = {"id": "learner", "params": {"n_components": 1}}
+    runtime = {"library_revision": "a", "native_library_sha256": "b",
+               "effective_input_sha256": {"x_train": "x", "y_train": "y", "x_eval": "test"}}
+    run = {"method": method, "scenario": "test", "mode": "in-n4a", "runtime": runtime}
+    result = {"outputs": [{"name": "prediction", "sample_ids": ["one", "two"], "values": [[1.0], [2.0]]}]}
+    binding = {
+        "recipe": {"language": "Python", "pipeline": [folds, {**learner, "operator": "n4m.roles.PLSRegression"}]},
+        "run": {**run, "role": "binding"}, "result": result, "sha256": "source", "datasetSha256": "dataset",
+    }
+    reference = {
+        **binding, "run": {**run, "role": "reference"},
+        "recipe": {"language": "Python", "pipeline": [folds, {
+            **learner, "operator": "sklearn.cross_decomposition.PLSRegression"}]},
+    }
+    cpp = {
+        **binding,
+        "recipe": {"language": "Python", "pipeline": [folds, {
+            **learner, "operator": "n4m_cpp.standalone_fit_predict", "method": method}]},
+        "run": {**run, "role": "methods", "runtime": {
+            **runtime, "evidence_basis": "native-cpp-pipeline-method", "implementation_language": "C++",
+            "build_profile": "dev-release", "native_probe_sha256": "probe", "library_version": "1.6.0",
+            "source_archive_sha256": "source", "dataset_sha256": "dataset",
+        }},
+    }
+    receipt = {"sourceArchiveSha256": "source"}
+
+    assert _verify_cpp(method, case, binding, cpp, "a", receipt, False)["executionRoute"] == "native_c_abi"
+    comparisons = external_comparisons(case, binding, cpp, reference)
+    assert comparisons["referenceComparison"]["value"] == comparisons["bindingComparison"]["value"] == 0
+    cpp["run"]["runtime"]["effective_input_sha256"] = {"x_train": "another"}
+    with pytest.raises(ValueError, match="different effective inputs"):
+        _verify_cpp(method, case, binding, cpp, "a", receipt, False)
+
+
+
 def test_standalone_cpp_pipeline_reference_requires_a_cpp_operator():
     method = "preprocessing.alignment.cow_align"
     recipe = {"language": "Python", "pipeline": [

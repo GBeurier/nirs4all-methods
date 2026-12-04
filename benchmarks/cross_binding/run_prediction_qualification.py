@@ -37,6 +37,7 @@ from sklearn.model_selection import KFold
 from sklearn.pipeline import make_pipeline
 
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_PREDICTION_OPERATOR,
     collect,
     read_archive,
     recipe_alternatives,
@@ -921,7 +922,8 @@ def sdk_predictions(
     fit_inputs = {
         key: learner["params"][key]
         for key in ("blocks", "feature_groups")
-        if learner["operator"].startswith("n4m.roles.") and key in learner["params"]
+        if (learner["operator"].startswith("n4m.roles.") or learner["operator"] == CPP_PREDICTION_OPERATOR)
+        and key in learner["params"]
     }
     if recipe.get("target_domain"):
         domain = inputs["target_domain"]
