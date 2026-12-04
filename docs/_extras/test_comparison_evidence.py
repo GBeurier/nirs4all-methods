@@ -171,6 +171,45 @@ def test_reference_identity_uses_package_version_not_its_display_format(language
     assert cli["reference"]["version"] == raw_version
     assert sdk["reference"]["version"] == sdk_version
 
+
+def test_matched_prediction_cli_requires_the_same_estimator_inputs(tmp_path):
+    import json
+
+    from comparison_matched_direct import project_matched_direct
+
+    method = "models.regularized.ridge"
+    inputs = {"x_train": "training", "y_train": "target", "x_eval": "held-out"}
+    reference = {"operator": "sklearn.linear_model.Ridge", "params": {"alpha": 0.75}}
+    recipe = {"language": "Python", "pipeline": [reference]}
+    runtime = {"scikit_learn": "1.9.1", "effective_input_sha256": inputs}
+    cli = {"id": "cli-cpp-dev-release", "role": "direct", "mode": "out-n4a",
+           "recipe": {"language": "C++", "pipeline": [{"operator": "n4m_estimator_predict", "method": method,
+                                                        "params": {"alpha": 0.75}}]},
+           "runtime": {"library": "Portable libn4m", "library_revision": "candidate", "library_version": "1.6.0",
+                       "build_profile": "dev-release", "effective_input_sha256": inputs},
+           "outputs": [{"name": "prediction", "sample_ids": ["test:1"], "values": [[2.125]]}]}
+    live = {"id": "live", "role": "reference", "mode": "out-n4a", "recipe": recipe, "runtime": runtime,
+            "outputs": [{"name": "prediction", "sample_ids": ["test:1"], "values": [[2.0]]}]}
+    sdk = {"id": "sdk", "archive": "case/reference.n4a", "runtime": runtime}
+    direct = {"comparison_kind": "direct_vs_live_reference", "metric": "max_abs", "left": cli["id"],
+              "right": live["id"], "value": 0.125, "tolerance": 0.2, "status": "pass"}
+    pair = {"comparison_kind": "sdk_reference_vs_live_reference", "left": sdk["id"], "right": live["id"]}
+    receipt = {"case": {"id": "case", "runs": [cli, live, sdk], "comparisons": [direct, pair]}}
+    case = {"id": "case", "label": "Held-out prediction", "matchedReceipt": "receipt.json",
+            "reference": f"{method}/case/reference.n4a", "directControls": {"comparisons": [direct]}}
+    scenario = {"reference": {"name": "scikit-learn", "language": "Python", "version": "1.9.1", "symbol": "Ridge"}}
+    path = tmp_path / case["matchedReceipt"]
+    path.write_text(json.dumps(receipt), encoding="utf-8")
+
+    projected = project_matched_direct(tmp_path, method, case, scenario, recipe, runtime, "candidate")
+    assert projected["reference"]["symbol"] == "Ridge"
+    assert projected["native"]["referenceDelta"]["value"] == 0.125
+
+    cli["runtime"]["effective_input_sha256"] = {**inputs, "x_eval": "different rows"}
+    path.write_text(json.dumps(receipt), encoding="utf-8")
+    with pytest.raises(ValueError, match="x_eval differs between routes"):
+        project_matched_direct(tmp_path, method, case, scenario, recipe, runtime, "candidate")
+
 def test_pipeline_variant_checks_compare_outputs_to_the_reference(tmp_path, monkeypatch):
     from benchmarks.cross_binding import pipeline_reference_checks
 

@@ -435,6 +435,28 @@ in its own archive. The [Rust Core probe](../benchmarks/cross_binding/rust_pls_q
 runs the same final fit and prediction through the dynamic binding. The shared
 comparison scope covers these operations and their ordered held-out outputs.
 
+#### Standalone C++ and Python reference on the archived prediction inputs
+
+The CLI campaign opens the matched pipeline archives through Core. It reruns
+the recorded scikit-learn estimator directly and uses the public C ABI for the
+portable and accelerated Methods builds. The exact calibration and held-out
+estimator inputs must match the fingerprints of the sealed runs. The direct
+reference must also reproduce its sealed SDK predictions. The output preview
+keeps the original archives and adds the standalone outputs and comparisons to
+the matched receipts.
+
+```sh
+python -m benchmarks.cross_binding.run_matched_prediction_cli \
+  --preview "$MATCHED_PREVIEW" --out "$MATCHED_PREVIEW_WITH_CLI" \
+  --build-root build --revision "$N4M_REVISION" --core-sdk "$NIRS4ALL_SDK_MODULE" \
+  --method models.specialized.gpr_pls --method models.pls.pls_fit_simple
+```
+
+Use the same Python environment as the recorded reference, including its
+NumPy and scikit-learn versions. This campaign covers the dense unweighted
+prediction profile. Weighted fits, declared blocks, feature groups, missing
+data and target-domain inputs use their own qualification protocols.
+
 ### Matched regression through the R SDK
 
 Use the portable Python SDK archives from the matched regression cohort.
