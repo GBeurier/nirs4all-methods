@@ -5,6 +5,7 @@ import json
 import subprocess
 import zipfile
 from collections import defaultdict
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -15,13 +16,16 @@ from benchmarks.cross_binding.pipeline_qualification import (
     write_json,
 )
 from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, encode_array
-from benchmarks.cross_binding.run_matched_transform_hosts import sha
 from benchmarks.cross_binding.run_r_prediction_qualification import r_environment
 from benchmarks.cross_binding.run_sdk_prediction_variants import compare
 
 DRIVER = Path(__file__).with_name("qualification_drivers") / "role_transform.R"
 PORTABLE_RUN = "python-dev-release"
 R_RUN = "r-sdk-prediction"
+
+
+def sha(data):
+    return sha256(data).hexdigest()
 
 
 def plan_case(args, method, case, work):
