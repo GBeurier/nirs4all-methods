@@ -446,17 +446,22 @@ def run_dag_octave(args, adapter, dataset, steps, rank, label, work, node=NODE):
     if binary64_transport:
         (fit_record,) = [row for row in fit_events if row["operation"] == "fit"]
         (predict_record,) = [row for row in predict_events if row["operation"] == "PREDICT"]
+        replay_ids = predict_record["sample_ids"]
+        if sorted(replay_ids) != sorted(ids):
+            raise ValueError("The Octave controller received different held-out sample IDs")
+        evaluation_rows = dict(zip(ids, evaluate["x"], strict=True))
         expected = {
             "x_train": binary64_digest([value for row in fit["x"] for value in row]),
             "y_train": binary64_digest(fit["y"]),
-            "x_eval": binary64_digest([value for row in evaluate["x"] for value in row]),
+            "x_eval": binary64_digest([value for sample in replay_ids for value in evaluation_rows[sample]]),
         }
         observed = {"x_train": fit_record["x_sha256"], "y_train": fit_record["y_sha256"],
                     "x_eval": predict_record["x_sha256"]}
-        if predict_record["sample_ids"] != ids or observed != expected:
-            raise ValueError("The Octave controller did not receive the exact archived binary64 inputs")
+        if mismatch := [key for key, digest in expected.items() if observed[key] != digest]:
+            raise ValueError(f"Octave controller inputs differ from the archived binary64 values: {', '.join(mismatch)}")
         runtime["input_transport"] = "binary64 little-endian"
-        runtime["effective_input_raw_f64le_sha256"] = observed
+        runtime["attested_input_sha256"] = observed
+        runtime["effective_replay_sample_ids"] = replay_ids
     return values, runtime, dsl, exported[0]
 
 
