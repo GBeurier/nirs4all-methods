@@ -14,6 +14,7 @@ from benchmarks.cross_binding.run_matched_transform_hosts import (
     WASM,
     comparisons,
     host_run,
+    run_host,
     stage,
 )
 from benchmarks.cross_binding.run_matched_transform_routes import WASM_TERMINAL, digest
@@ -102,6 +103,34 @@ def test_hosts_pass_exactly_and_detect_one_ulp():
         (SOURCE, "r-sdk-role-pipeline"),
         ("r-sdk-role-pipeline", LIVE),
     }
+    by_kind = {check["comparison_kind"]: check for check in checks}
+    portable = by_kind["portable_python_sdk_vs_r"]
+    assert (portable["left_role"], portable["right_role"]) == (
+        "portable_python_sdk",
+        "r_sdk_role_pipeline",
+    )
+    assert portable["left_archive_sha256"] == "a"
+    assert "right_archive_sha256" not in portable
+    wasm = by_kind["octave_vs_core_wasm_sdk"]
+    assert (wasm["left_role"], wasm["right_role"]) == (
+        "octave_standalone_role_pipeline",
+        "core_wasm_sdk",
+    )
+    assert wasm["right_archive_sha256"] == wasm["recipe_archive_sha256"] == "c"
+    assert by_kind["r_vs_standalone"]["right_role"] == "standalone_c_abi"
+    assert by_kind["r_vs_live_reference"]["right_role"] == "live_third_party_reference"
+    assert "recipe_archive_sha256" not in by_kind["r_vs_standalone"]
+    r, octave = runs["r"]["runtime"], runs["octave"]["runtime"]
+    assert r["input_archive_sha256"] == r["source_archive_sha256"] == "a"
+    assert r["recipe_archive_sha256"] == "c"
+    assert (r["engine"], r["semantic_role"]) == (
+        "nirs4all-r-sdk",
+        "r_sdk_role_pipeline",
+    )
+    assert (octave["engine"], octave["semantic_role"]) == (
+        "standalone",
+        "octave_standalone_role_pipeline",
+    )
     shifted = exact.copy()
     shifted[0, 0] = np.nextafter(shifted[0, 0], np.inf)
     runs["octave"] = host_run("octave", item, result(shifted), {}, Args)
@@ -148,3 +177,39 @@ def test_octave_stage_writes_exact_binary64_inputs(tmp_path):
     assert staged[0, 0] == long_decimal
     assert np.array_equal(staged[1], FIT[1])
     assert json.loads(recipe.read_text())["language"] == "Octave"
+
+
+def test_archived_runtime_keeps_basenames_and_hashes(tmp_path, monkeypatch):
+    library = tmp_path / "libn4m.so.2.25.0"
+    payload = {
+        "runtime": {
+            "loaded_libn4m": str(library),
+            "mex": str(tmp_path / "+n4m" / "n4m_role_pipeline_mex.mex"),
+            "mex_sha256": "m",
+            "native_sha256": "l",
+        },
+        "results": [{"id": "case"}],
+    }
+
+    class Done:
+        returncode = 0
+        stderr = ""
+
+    def fake_run(command, **kwargs):
+        (tmp_path / "octave-output.json").write_text(json.dumps(payload))
+        return Done()
+
+    monkeypatch.setattr(
+        "benchmarks.cross_binding.run_matched_transform_hosts.subprocess.run", fake_run
+    )
+    args = Args()
+    args.native_library, args.octave = library, "octave"
+    args.methods_octave = tmp_path
+    result = run_host("octave", tmp_path, [("case", tmp_path, tmp_path)], args)
+    assert result["runtime"]["loaded_libn4m"] == "libn4m.so.2.25.0"
+    assert result["runtime"]["mex"] == "n4m_role_pipeline_mex.mex"
+    assert result["runtime"]["mex_sha256"] == "m"
+    assert result["verified_paths"]["loaded_libn4m"] == str(library)
+    payload["runtime"]["loaded_libn4m"] = str(tmp_path / "other" / "libn4m.so.2.25.0")
+    with pytest.raises(ValueError, match="exactly the requested libn4m"):
+        run_host("octave", tmp_path, [("case", tmp_path, tmp_path)], args)

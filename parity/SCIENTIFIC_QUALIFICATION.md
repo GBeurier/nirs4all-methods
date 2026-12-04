@@ -503,7 +503,14 @@ the other host exactly, and match the live function within
 `rtol=1e-10, atol=1e-11`. Rounded to binary32, they must equal the portable
 Python SDK spectra. Both terminal predictions must have the same digest. Core
 seals each host run in a results-only archive with no fitted state, and a
-fresh host process must reproduce it exactly. `probe_octave_dag_transform`
+fresh host process must reproduce it exactly. Each run records
+`input_archive_sha256` (the portable Python SDK archive), the Core WASM
+`recipe_archive_sha256`, an `engine` (`nirs4all-r-sdk`, or `standalone` for
+the Octave binding, which is not SDK execution) and a `semantic_role`. Each
+comparison names the semantic role of both operands and the hash of any
+archived operand. Archives keep the basenames of the mapped `libn4m` and MEX
+with their SHA-256, and the local summary keeps the verified paths.
+`probe_octave_dag_transform`
 records why the DAG-ML Octave Methods controller cannot provide this route:
 it builds regressor-terminated role pipelines and returns only predictions.
 

@@ -56,10 +56,32 @@ DIRECT = f"cpp-{PORTABLE}"
 LIVE = "python-reference-direct"
 SCOPE = "calibration fit and ordered held-out spectra"
 DRIVERS = Path(__file__).with_name("qualification_drivers")
+# ``engine`` and ``semantic_role`` tell consumers what executed: only the R
+# route is an SDK pipeline; the Octave MEX route is a standalone binding route
+# whose results archive must not count as SDK execution coverage.
 HOSTS = {
-    "r": {"id": "r-sdk-role-pipeline", "language": "R"},
-    "octave": {"id": "octave-mex-role-pipeline", "language": "Octave"},
+    "r": {
+        "id": "r-sdk-role-pipeline",
+        "language": "R",
+        "engine": "nirs4all-r-sdk",
+        "semantic_role": "r_sdk_role_pipeline",
+    },
+    "octave": {
+        "id": "octave-mex-role-pipeline",
+        "language": "Octave",
+        "engine": "standalone",
+        "semantic_role": "octave_standalone_role_pipeline",
+    },
 }
+# Semantic roles of the archived and direct operands of each case.
+OPERAND_ROLES = {
+    SOURCE: "portable_python_sdk",
+    WASM: "core_wasm_sdk",
+    DIRECT: "standalone_c_abi",
+    LIVE: "live_third_party_reference",
+}
+# Host runtime paths that are verified locally but archived by basename only.
+LOCAL_PATHS = ("loaded_libn4m", "mex")
 OMISSIONS = [
     {
         "route": "R SDK transform verb",
@@ -222,6 +244,14 @@ def run_host(host: str, work: Path, items: list[tuple[str, Path, Path]], args) -
         or result["runtime"]["native_sha256"] != args.library_sha
     ):
         raise ValueError(f"{host}: the host did not load exactly the requested libn4m")
+    # Archives are staged publicly: keep each verified path's basename next to
+    # its exact SHA-256 and leave the machine-specific path to the local summary.
+    runtime = result["runtime"]
+    result["verified_paths"] = {
+        key: runtime[key] for key in LOCAL_PATHS if key in runtime
+    }
+    for key, path in result["verified_paths"].items():
+        runtime[key] = Path(path).name
     return result
 
 
@@ -296,6 +326,10 @@ def host_run(host: str, case: dict, result: dict, runtime: dict, args) -> dict:
             "library_revision": args.revision,
             "native_library_sha256": args.library_sha,
             "build_profile": PORTABLE,
+            "engine": HOSTS[host]["engine"],
+            "semantic_role": HOSTS[host]["semantic_role"],
+            # The portable Python SDK archive that supplied the dataset bytes.
+            "input_archive_sha256": case["source"]["sha256"],
             "source_archive_sha256": case["source"]["sha256"],
             "recipe_archive_sha256": case["wasm"]["sha256"],
             "source_dataset_sha256": case["source"]["datasetSha256"],
@@ -309,8 +343,25 @@ def host_run(host: str, case: dict, result: dict, runtime: dict, args) -> dict:
     }
 
 
+def annotate(check: dict, case: dict, roles: dict) -> dict:
+    """Label both operands' semantic roles and the archives that hold them."""
+    archives = {SOURCE: case["source"]["sha256"], WASM: case["wasm"]["sha256"]}
+    for side in ("left", "right"):
+        check[f"{side}_role"] = roles[check[side]]
+        if check[side] in archives:
+            check[f"{side}_archive_sha256"] = archives[check[side]]
+    if WASM in (check["left"], check["right"]):
+        # The Core WASM archive is also the source of the host role recipe.
+        check["recipe_archive_sha256"] = archives[WASM]
+    return check
+
+
 def comparisons(case: dict, runs: dict) -> list[dict]:
     """Compare each host run (keyed by host) with the archived and direct operands."""
+    roles = {
+        **OPERAND_ROLES,
+        **{run["id"]: HOSTS[host]["semantic_role"] for host, run in runs.items()},
+    }
     operands = {
         **{run["id"]: run for run in runs.values()},
         DIRECT: case["direct"],
@@ -352,7 +403,7 @@ def comparisons(case: dict, runs: dict) -> list[dict]:
         if not check["terminal_prediction_digest_equal"]:
             check["status"] = "fail"
         checks.append(check)
-    return checks
+    return [annotate(check, case, roles) for check in checks]
 
 
 # --------------------------------------------------------------------------- replay
@@ -414,7 +465,8 @@ def replay(
 # --------------------------------------------------------------------------- campaign
 
 
-def environment(args, hosts: list[str], runtimes: dict) -> dict:
+def environment(args, hosts: list[str], runtimes: dict, verified: dict) -> dict:
+    """Local diagnostics, including the host paths verified in /proc/self/maps."""
     files = {
         "collector": Path(__file__),
         "r_driver": DRIVERS / "role_transform.R",
@@ -428,6 +480,7 @@ def environment(args, hosts: list[str], runtimes: dict) -> dict:
         "numpy": np.__version__,
         "sha256": {name: sha(path.read_bytes()) for name, path in files.items()},
         "host_runtimes": runtimes,
+        "host_verified_paths": verified,
     }
     if "r" in hosts:
         env["r"] = {
@@ -472,7 +525,7 @@ def campaign(args) -> int:
     if not cases:
         raise ValueError("No cohort cases selected")
 
-    results, runtimes = {}, {}
+    results, runtimes, verified = {}, {}, {}
     for host in hosts:
         items = []
         for case in cases:
@@ -491,6 +544,7 @@ def campaign(args) -> int:
             )
         result = run_host(host, work / "capture", items, args)
         runtimes[host] = result["runtime"]
+        verified[host] = result["verified_paths"]
         results[host] = iter(result["results"])
 
     by_method: dict[str, list[dict]] = {}
@@ -539,7 +593,7 @@ def campaign(args) -> int:
         "revision": args.revision,
         "source_evidence": str(args.evidence),
         "source_summary_sha256": sha((args.evidence / "summary.json").read_bytes()),
-        "environment": environment(args, hosts, runtimes),
+        "environment": environment(args, hosts, runtimes, verified),
         "counts": {
             "methods": len(by_method),
             "cases": len(cases),
