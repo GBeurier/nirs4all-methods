@@ -192,6 +192,10 @@ replay are outside the measured interval.
 
 ## Splitter fold assignments in the Python SDK
 
+To compare the same cohorts across the Python SDK, the R SDK (native split,
+DAG-ML CV and portable pipeline) and the Core Python portable pipeline, use
+`run_splitter_cohort`. See [matched splitter fold membership](../../parity/SCIENTIFIC_QUALIFICATION.md#matched-splitter-fold-membership-across-sdk-hosts).
+
 Run `benchmarks.cross_binding.run_splitter_qualification` with the same Python
 SDK and Core arguments as the archive pilots. Select one of
 `kennard_stone`, `kmeans`, `kbins_stratified`, `spxy`, `spxy_fold`, or

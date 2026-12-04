@@ -97,7 +97,11 @@ class IndependentSplitter:
         X = X.astype(np.float64)
         y = y.astype(np.float64).reshape(len(X), -1)
         if self.method == "kennard_stone":
-            yield kennard_stone(X, params["n_train"])
+            # Methods holds out ceil(test_size * n) rows when n_train is not given.
+            count = params.get("n_train") or len(X) - int(
+                np.ceil(len(X) * params["test_size"])
+            )
+            yield kennard_stone(X, count)
         elif self.method == "spxy":
             yield scipy_spxy(X, y, params["test_size"])
         elif self.method == "kmeans":
@@ -456,6 +460,32 @@ REFERENCES = {
 }
 
 
+def case_inputs(case: Case) -> dict:
+    """Materialize one fixture as the fit cohort plus a retained sentinel row."""
+    x = case.x.astype(np.float32)
+    y = case.y if case.y is not None else np.arange(len(x), dtype=float).reshape(-1, 1)
+    y = y.astype(np.float32)
+    inputs = {
+        "fit": {
+            "x": x.tolist(),
+            "y": y.tolist(),
+            "sample_ids": [f"specimen-{31 * i + 17}" for i in range(len(x))],
+        },
+        # A declared test partition keeps SDK's single holdout assignment in CV form.
+        # Its sentinel never participates in the split or appears in the fold output.
+        "evaluate": {
+            "x": [x[0].tolist()],
+            "y": [y[0].tolist()],
+            "sample_ids": ["retained-sentinel"],
+        },
+    }
+    if isinstance(case, GroupedCase):
+        groups = case.groups.tolist()
+        inputs["fit"]["groups"] = groups
+        inputs["evaluate"]["groups"] = [max(groups) + 1]
+    return inputs
+
+
 def experiment(method: str, library: Path, *, default_quantile: bool = False) -> dict:
     native_runtime, sdk_runtime = runtime_versions(library)
     native_runtime["qualification_source_sha256"] = hashlib.sha256(
@@ -481,31 +511,7 @@ def experiment(method: str, library: Path, *, default_quantile: bool = False) ->
         scenario = case.label.replace("/", "-")
         if default_quantile:
             scenario += "-sklearn-default"
-        x = case.x.astype(np.float32)
-        y = (
-            case.y
-            if case.y is not None
-            else np.arange(len(x), dtype=float).reshape(-1, 1)
-        )
-        y = y.astype(np.float32)
-        inputs = {
-            "fit": {
-                "x": x.tolist(),
-                "y": y.tolist(),
-                "sample_ids": [f"specimen-{31 * i + 17}" for i in range(len(x))],
-            },
-            # A declared test partition keeps SDK's single holdout assignment in CV form.
-            # Its sentinel never participates in the split or appears in the fold output.
-            "evaluate": {
-                "x": [x[0].tolist()],
-                "y": [y[0].tolist()],
-                "sample_ids": ["retained-sentinel"],
-            },
-        }
-        if isinstance(case, GroupedCase):
-            groups = case.groups.tolist()
-            inputs["fit"]["groups"] = groups
-            inputs["evaluate"]["groups"] = [max(groups) + 1]
+        inputs = case_inputs(case)
         runs = []
         for role, operator, runtime in (
             (

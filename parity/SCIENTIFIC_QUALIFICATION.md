@@ -417,6 +417,57 @@ the live function within `rtol=1e-10, atol=1e-11`. Rounded to binary32, they
 must equal the portable Python SDK spectra. Published Core crates cannot use
 the linked Methods binding, so that Core route is unsupported.
 
+### Matched splitter fold membership across SDK hosts
+
+This cohort reuses the deterministic fixtures of all nine Methods splitters.
+Each case materializes one fit cohort with sample IDs, targets and, for the
+grouped splitters, group labels. Kennard-Stone uses a `test_size` that keeps
+the fixture's training count under the Methods `ceil(test_size * n)` rule,
+because the portable pipelines accept only `test_size`. Two-target SPXY
+fixtures also have a first-target variant. Every route receives the same
+inputs, parameters and seeds:
+
+- `python-sdk-methods`: the owner run. The Python SDK runs the `n4m.roles`
+  splitter step.
+- `python-sdk-reference`: the same SDK pipeline with the independent splitter
+  of `run_splitter_qualification`. The archive records `reference_kind`.
+  The KBins reference (scikit-learn `KBinsDiscretizer` and
+  `StratifiedShuffleSplit`) and the Kennard-Stone reference
+  (`prospectr::kenStone`) are third-party packages. K-means runs scikit-learn
+  Lloyd iterations from shared starting centroids. SPlit runs `twinning::twin`
+  from a shared starting row. The other five methods use repo-authored
+  controls.
+- `r-sdk-native-split`: the nirs4all R SDK runs the same splitter through
+  `nirs4all_native_split` and the n4m R binding.
+- `r-sdk-dag-cv`, for the three fold splitters: the R SDK call
+  `nirs4all_dag_cv_refit_predict(splitter = ...)` computes the folds with
+  Methods. DAG-ML then runs CV, out-of-fold prediction and refit on that
+  fold set. The runner reads membership from the DAG fold contract and checks
+  that the out-of-fold predictions cover the cohort. DAG-ML does not execute
+  the splitter.
+- `r-sdk-portable` and `python-core-portable`, for Kennard-Stone: the portable
+  `KennardStoneSplitter -> SNV -> PLS` pipeline in the R SDK and in
+  nirs4all-core Python. Both split with Methods.
+
+The R SDK takes one target vector, so two-target fixtures run only in Python.
+Each run must report one partition of the cohort per fold. Fold splitters must
+validate each sample once, and grouped splitters must keep each group on one
+side of every fold. Methods routes must match the owner membership and order.
+References and the DAG fold contract, which stores sorted IDs, are compared on
+membership. Core seals every run. `--replay` reruns an archived route in a new
+process and requires the recorded order.
+
+```sh
+python -m benchmarks.cross_binding.run_splitter_cohort --out /tmp/splitter-cohort \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --rscript Rscript --r-libs "$R_SDK_LIBS" \
+  --r-sdk-revision "$R_SDK_REVISION" --native-library "$N4M_LIB_PATH" \
+  --dag-cli "$DAG_ML_CLI"
+```
+
+`R_SDK_LIBS` must provide the nirs4all R SDK, the n4m R binding linked to the
+same library, and `dagml`. The Python process also needs `prospectr` and
+`twinning` for the references.
+
 ### SDK release matrix
 
 A passing SDK scenario per method does not qualify the release. Each
