@@ -26,8 +26,8 @@ BINDING_VALIDATION_ROUTES = (
     ("r", "R", "R binding"),
     ("js_wasm", "WASM", "JavaScript and WebAssembly binding"),
     ("octave", "Oct", "GNU Octave binding"),
-    ("rust_linked", "Rust", "Statically linked Rust binding"),
-    ("rust_dynamic", "Dyn", "Dynamically linked Rust binding"),
+    ("rust_linked", "Rust", "Rust binding linked at build time"),
+    ("rust_dynamic", "Dyn", "Rust binding with runtime loading"),
 )
 VALIDATION_ROUTES = (
     ("reference", "Ref", "Independent reference"),
