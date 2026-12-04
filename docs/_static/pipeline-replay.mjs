@@ -623,6 +623,9 @@ async function startResultTable(entry, kind) {
     feedback.textContent = `Verifying archived ${resultLabel}…`;
     try {
       const current = entry.cases[scenarios.input.selectedIndex];
+      // A matched selection cohort runs the Methods recipe through the R SDK, with no Python SDK profile.
+      const matched = selections && Boolean(current.matchedReceipt);
+      const primaryLabel = matched ? "n4m R SDK" : "n4m Python SDK";
       const paths = [current.native, current.reference];
       const [binding, reference] = await Promise.all(paths.map(async path =>
         evidence.readEvidence(core.openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
@@ -633,8 +636,11 @@ async function startResultTable(entry, kind) {
         classification: ["python-sdk-classification-v1"],
         folds: ["sdk-fold-membership-v1"],
       }[kind];
-      evidence.requireEvidence(binding.run.method === method && binding.run.scenario === current.id
-        && binding.run.role === "binding" && profile.includes(binding.recipe.profile)
+      evidence.requireEvidence(binding.run.method === method
+        && binding.run.scenario === (current.archiveScenario ?? current.id)
+        && (matched
+          ? binding.run.role === "methods" && binding.recipe.language === "R" && binding.recipe.profile === undefined
+          : binding.run.role === "binding" && profile.includes(binding.recipe.profile))
         && reference.recipe.profile === binding.recipe.profile, "The archive does not belong to this scenario.");
       const compare = {
         selection: evidence.selectionComparison, retention: evidence.retentionComparison,
@@ -642,10 +648,14 @@ async function startResultTable(entry, kind) {
       }[kind];
       const outcome = compare(binding, reference);
       evidence.requireEvidence(outcome.membershipDifferences === current.comparison.value
-        && (kind !== "folds" || outcome.orderDifferences === current.orderDifferences), "Measured differences disagree with the catalog.");
+        && (kind !== "folds" || outcome.orderDifferences === current.orderDifferences)
+        && (!matched || (outcome.byName && outcome.orderEqual === current.selectionOrderEqual
+          && outcome.predictionDifference === current.predictionDifference)),
+      "Measured differences disagree with the catalog.");
       if (selections) {
         rows = outcome.observations;
-        head.cells[0].textContent = `Spectral coordinate (${outcome.unit})`;
+        head.cells[0].textContent = outcome.byName ? "Feature" : `Spectral coordinate (${outcome.unit})`;
+        head.cells[1].textContent = `${primaryLabel} value`;
         observations.input.replaceChildren(...outcome.ids.map((id, i) => new Option(id, i)));
       } else if (classification) {
         rows = outcome.observations;
@@ -663,7 +673,7 @@ async function startResultTable(entry, kind) {
       }
       observations.input.disabled = false;
       renderObservation();
-      const archiveLabel = ["n4m Python SDK archive", "Independent reference archive"];
+      const archiveLabel = [`${primaryLabel} archive`, "Independent reference archive"];
       const archiveLinks = [
         ...paths.map((path, i) => ({ path, label: archiveLabel[i] })),
         ...(current.libraryArchives ?? []),
@@ -674,7 +684,9 @@ async function startResultTable(entry, kind) {
         link.href = new URL(path, root).href;
         return link;
       }));
-      if (selections) {
+      if (matched) {
+        feedback.textContent = `${rows.length} held-out samples, ${outcome.membershipDifferences} different selected columns, ${outcome.orderEqual ? "the same" : "a different"} selection order and a maximum held-out prediction difference of ${outcome.predictionDifference.toExponential(2)}.`;
+      } else if (selections) {
         feedback.textContent = `${rows.length} held-out samples and ${outcome.membershipDifferences} different selected columns. Re-run these recipes through the Python SDK.`;
       } else if (classification) {
         const numeric = outcome.field ? ` Maximum absolute ${outcome.field.replaceAll("_", " ")} difference ${outcome.numericDelta.toExponential(2)}.` : "";

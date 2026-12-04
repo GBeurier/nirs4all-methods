@@ -95,6 +95,15 @@ comparison and every recorded fit-scope audit from the archives.
   predictions of its learner are not compared.
 - The R SDK augmentation row is compared at the Python SDK binary32 storage.
   The DAG-ML fold-scope receipt of the same case stays a separate control.
+- Feature-selection cohorts use `--matched-selection`. The R SDK Methods recipe
+  is the primary run and the independent R policy is the reference. The
+  stager checks the archived feature names, ordered columns, masks and policy
+  source digests, then recomputes the projection and every pairwise
+  comparison. Octave and Core WASM rows are compared with the R SDK run. A
+  third-party definition of the same operation, such as the `pls` kernel
+  loading-weight VIP, is shown as an external warning and is not counted as a
+  failure. The replay viewer reads feature names, selection order and
+  held-out predictions from the archives.
 
 A matched case replaces a preview case with the same identifier only when both
 use the same dataset. Otherwise it is staged as `<id>-matched-routes`.

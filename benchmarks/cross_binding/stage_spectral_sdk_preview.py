@@ -32,8 +32,14 @@ from benchmarks.cross_binding.matched_route_evidence import (
     edge,
     verify_matched_case,
 )
+from benchmarks.cross_binding.matched_selection_evidence import (
+    project_selection_case,
+    verify_selection_case,
+)
 from benchmarks.cross_binding.matched_typed_evidence import (
-    TYPED_CASES,
+    TYPED_CASES as FOLD_AND_GENERATED_CASES,
+)
+from benchmarks.cross_binding.matched_typed_evidence import (
     is_generated_control,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
@@ -1200,6 +1206,7 @@ def stage_replay_timings(stage, catalog, source, sdk, node, executor):
 
 MATCHED_RECEIPT = "matched-receipt.json"
 MATCHED_SCHEMA = "nirs4all-methods.matched-route-case.v1"
+TYPED_CASES = {**FOLD_AND_GENERATED_CASES, "selection": (verify_selection_case, project_selection_case)}
 MATCHED_PROTOCOLS = {"prediction": "matched-sdk-prediction-routes-v1", "spectra": "matched-sdk-spectra-routes-v1"}
 DELTA_METRICS = {"rmse_rel": "Relative RMSE", "max_abs": "Maximum absolute error",
                  "elementwise_allclose": "Max absolute spectral difference"}
@@ -1695,6 +1702,8 @@ def main():
                         help="Matched splitter cohort root (fold membership across SDK hosts)")
     parser.add_argument("--matched-generated", action="append", type=Path, default=[],
                         help="Matched training-only augmentation cohort root, with its fold-scope controls")
+    parser.add_argument("--matched-selection", action="append", type=Path, default=[],
+                        help="Matched feature-selection cohort root (R SDK, Octave, WASM and R policies)")
     parser.add_argument("--matched-report", type=Path, help="Write the matched projection counts here")
     args = parser.parse_args()
     if args.out.exists():
@@ -1711,6 +1720,7 @@ def main():
         catalog = json.loads(index.read_bytes())
         typed = [("folds", root) for root in args.matched_folds]
         typed += [("generated", root) for root in args.matched_generated]
+        typed += [("selection", root) for root in args.matched_selection]
         sources, hosts, replays = matched_sources(args.matched_recorded, args.matched_timed, args.matched_hosts, typed)
         verified = list(executor.map(
             lambda source: verify_matched_source(source, hosts, replays, args.core_sdk, args.node), sources))

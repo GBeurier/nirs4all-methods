@@ -481,7 +481,8 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
         if found is None:
             continue
         cell = _cell(archive, row.get("referenceCheck"), False, dataset, version=found[1]["versions"])
-        if archive and archive["role"] not in {"reference", "third_party"}:
+        # A documented third-party discrepancy is an external definition; its check stays informational.
+        if archive and archive["role"] not in {"reference", "third_party", "third-party-discrepancy"}:
             cell["status"] = "not_an_external_role"
         if parties.get(found[0], {}).get("status") != "covered":
             parties[found[0]] = cell

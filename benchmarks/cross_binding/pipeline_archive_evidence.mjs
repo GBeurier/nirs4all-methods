@@ -167,31 +167,58 @@ export function foldComparison(binding, reference) {
 
 export function selectionComparison(binding, reference) {
   verifyReference(binding, reference);
-  const { axis, axis_unit: unit, sample_ids: ids, x } = binding.dataset.evaluate;
-  requireEvidence(axis.length > 0 && axis.every(Number.isFinite)
+  const { fit } = binding.dataset;
+  const { axis, axis_unit: unit, feature_names: names, sample_ids: ids, x } = binding.dataset.evaluate;
+  // Spectral selections address columns by axis coordinate. Matched cohorts store feature names
+  // on both partitions instead, with the ordered mask and held-out predictions of each route.
+  const byName = axis === undefined;
+  const coordinates = byName ? names : axis;
+  requireEvidence(Array.isArray(coordinates) && coordinates.length > 0
+    && (byName
+      ? names.every(name => typeof name === "string") && new Set(names).size === names.length
+        && fit.feature_names.length === names.length && fit.feature_names.every((name, i) => name === names[i])
+      : axis.every(Number.isFinite))
     && ids.length > 0 && new Set(ids).size === ids.length && x.length === ids.length,
   "Invalid archived selection inputs.");
   const output = record => {
-    const [result] = record.result.outputs;
-    const columns = result.selected_columns;
-    requireEvidence(record.result.outputs.length === 1 && result.name === "selected-spectra"
+    const outputs = record.result.outputs;
+    const result = outputs.find(item => item.name === "selected-spectra");
+    const prediction = byName ? outputs.find(item => item.name === "prediction") : undefined;
+    const columns = result?.selected_columns ?? [];
+    const order = result?.selection_order ?? [];
+    requireEvidence(result && outputs.length === (byName ? 2 : 1)
       && result.sample_ids.length === ids.length && result.sample_ids.every((id, i) => id === ids[i])
-      && columns.length > 0 && columns.length === result.selected_axis.length
-      && columns.every((col, i) => Number.isSafeInteger(col) && col >= 0 && col < axis.length
-        && (i === 0 || col > columns[i - 1]) && axis[col] === result.selected_axis[i])
-      && result.selected_axis_unit === unit && result.values.length === ids.length
+      && columns.length > 0 && columns.every((col, i) => Number.isSafeInteger(col) && col >= 0
+        && col < coordinates.length && (i === 0 || col > columns[i - 1]))
+      && (byName
+        ? columns.every((col, i) => result.selected_feature_names[i] === names[col])
+          && result.selected_feature_names.length === columns.length
+          && result.selection_mask.length === names.length
+          && result.selection_mask.every((flag, col) => flag === (columns.includes(col) ? 1 : 0))
+          && order.length === columns.length && [...order].sort((a, b) => a - b).every((col, i) => col === columns[i])
+          && prediction.sample_ids.length === ids.length && prediction.sample_ids.every((id, i) => id === ids[i])
+          && prediction.values.length === ids.length && prediction.values.every(Number.isFinite)
+        : columns.length === result.selected_axis.length && result.selected_axis_unit === unit
+          && columns.every((col, i) => axis[col] === result.selected_axis[i]))
+      && result.values.length === ids.length
       && result.values.every((row, i) => row.length === columns.length
         && row.every((value, j) => Number.isFinite(value) && value === x[i][columns[j]])),
     "Invalid archived held-out selection output.");
-    return { result, positions: new Map(columns.map((col, i) => [col, i])) };
+    return { result, prediction, order, positions: new Map(columns.map((col, i) => [col, i])) };
   };
   const native = output(binding);
   const independent = output(reference);
-  const membershipDifferences = axis.filter((_, col) =>
+  const membershipDifferences = coordinates.filter((_, col) =>
     native.positions.has(col) !== independent.positions.has(col)).length;
   return {
-    ids, unit, membershipDifferences,
-    observations: ids.map((_, sample) => axis.map((coordinate, col) => ({
+    ids, unit: byName ? undefined : unit, byName, membershipDifferences,
+    ...(byName && {
+      orderEqual: native.order.length === independent.order.length
+        && native.order.every((col, i) => col === independent.order[i]),
+      predictionDifference: Math.max(...native.prediction.values.map((value, i) =>
+        Math.abs(value - independent.prediction.values[i]))),
+    }),
+    observations: ids.map((_, sample) => coordinates.map((coordinate, col) => ({
       coordinate,
       native: native.result.values[sample][native.positions.get(col)],
       reference: independent.result.values[sample][independent.positions.get(col)],
