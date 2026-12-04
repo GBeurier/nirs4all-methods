@@ -80,7 +80,9 @@ jobs:
           N4M_HDBSCAN_REFERENCE_DIR: ${{ runner.temp }}/n4m-hdbscan-reference
         run: |
           python -m benchmarks.cross_binding.family_evidence \
-            --preset ci-linux-gcc12-release --out /tmp/ci-predict-evidence
+            --preset ci-linux-gcc12-release --out /tmp/ci-predict-evidence \
+            --python-junit "$RUNNER_TEMP/n4m-pytest.xml"
+          python catalog/scripts/check_profile_execution.py --suite pytest --junit "$RUNNER_TEMP/n4m-pytest.xml"
 
       - name: Upload qualification evidence
         if: always()

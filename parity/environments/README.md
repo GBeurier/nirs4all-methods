@@ -80,6 +80,8 @@ Use Python 3.14 and `spectral-live-python.lock` for the separate spectral
 reference process. The measured environment also used R 4.3.3 with
 `mdatools` 0.15.0 and GNU Octave 10.3.0. Put `Rscript` and `octave-cli`
 on `PATH`. Conda installations may need `OCTAVE_HOME` and their library path.
+The live registry also loads [Octave Statistics 1.7.7](https://github.com/gnu-octave/statistics/releases/tag/release-1.7.7)
+for the stock libPLS IRIV rank-sum test.
 
 ```sh
 uv venv --python 3.14 .venv-spectral

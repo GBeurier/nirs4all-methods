@@ -93,6 +93,21 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             gcc-12 g++-12 gfortran ninja-build cmake libuv1-dev libcurl4-openssl-dev \
             libopenblas-pthread-dev liblapacke-dev libssl-dev libxml2-dev libglpk-dev
+
+      - name: Install the locked Octave statistics reference dependency
+        env:
+          CC: /usr/bin/gcc-12
+          CXX: /usr/bin/g++-12
+        run: |
+          export N4M_OCTAVE_STATISTICS_ARCHIVE="$RUNNER_TEMP/statistics-1.7.7.tar.gz"
+          curl --fail --location --retry 3 --max-time 120 \
+            https://github.com/gnu-octave/statistics/releases/download/release-1.7.7/statistics-1.7.7.tar.gz \
+            --output "$N4M_OCTAVE_STATISTICS_ARCHIVE"
+          printf '%s  %s\n' cef3c090aee13eaad50b4b9beb2f003e8756cbf018d2be7233326de9696cdf7e \
+            "$N4M_OCTAVE_STATISTICS_ARCHIVE" | sha256sum --check
+          octave-cli --no-gui --quiet --norc --eval \
+            "pkg('install', '-local', getenv('N4M_OCTAVE_STATISTICS_ARCHIVE')); pkg('load', 'statistics'); installed = pkg('list', 'statistics'); assert(strcmp(installed{1}.version, '1.7.7')); assert(exist('ranksum', 'file') == 2);"
+
       - name: Build native endpoints and tests
         run: |
           cmake --preset ci-linux-gcc12-release -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$GITHUB_SHA"

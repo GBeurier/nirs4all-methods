@@ -320,7 +320,7 @@ def _witness_cases(xml: Path) -> dict[str, list[dict]]:
     return cases
 
 
-def declared_python_results() -> list[dict]:
+def declared_python_results(junit_path: Path | None = None) -> list[dict]:
     """Run the exact owner-declared Python scientific witness functions."""
     import sys
     import tempfile
@@ -344,7 +344,7 @@ def declared_python_results() -> list[dict]:
         return [{"status": "suite_error", "reason": "no declared Python scientific witnesses"}]
     nodes = sorted({profile["test"].replace(":", "::", 1) for _, profile, _ in declarations})
     with tempfile.TemporaryDirectory() as work:
-        xml = Path(work) / "declared.xml"
+        xml = junit_path if junit_path is not None else Path(work) / "declared.xml"
         result = subprocess.run(
             [sys.executable, "-m", "pytest", "-q", "-o", "junit_family=xunit1",
              f"--rootdir={REPO}", f"--junitxml={xml}", *nodes],
@@ -394,6 +394,7 @@ def main() -> int:
     parser.add_argument("--crosswalk", type=Path)
     parser.add_argument("--live-spectral-python", type=Path,
                         help="Interpreter from the separate live spectral reference environment")
+    parser.add_argument("--python-junit", type=Path, help="Keep the declared Python witness test report")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     if args.crosswalk is None:
@@ -410,7 +411,7 @@ def main() -> int:
     else:
         crosswalk = json.loads(args.crosswalk.read_bytes())
     rows = [*spectral_results(args.out), *adjustment_results(args.out), *native_results(args.preset, crosswalk),
-            *selector_results(), *declared_python_results()]
+            *selector_results(), *declared_python_results(args.python_junit)]
     if args.live_spectral_python is not None:
         spectral = args.out / "live-spectral-v1.json"
         previous = spectral.stat().st_mtime_ns if spectral.is_file() else None

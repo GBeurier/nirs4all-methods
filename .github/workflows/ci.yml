@@ -151,8 +151,7 @@ jobs:
           N4M_NATIVE_FIT_WITNESS_LIBRARY="$PWD/build/ci-linux-gcc12-release/cpp/tests/libn4m_fit_witness.so" \
           PYTHONPATH=bindings/python/src \
           OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 \
-            python3 -m pytest bindings/python/tests -q --junitxml="$RUNNER_TEMP/n4m-pytest.xml"
-          python3 catalog/scripts/check_profile_execution.py --suite pytest --junit "$RUNNER_TEMP/n4m-pytest.xml"
+            python3 -m pytest bindings/python/tests -q
 
       - name: Installed wheel smoke
         run: make test-python-install
