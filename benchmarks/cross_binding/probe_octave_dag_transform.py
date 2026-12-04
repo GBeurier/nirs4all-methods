@@ -65,7 +65,7 @@ def refit(args, adapter, fit, evaluate, steps, work, label):
     parameters to the native recipe, which holds the complete step parameters.
     """
     operator = {"type": "N4mRolePipeline", "steps": steps}
-    dsl, envelope, predict_envelope = phase_inputs(fit, evaluate, operator, 1, label)
+    dsl, envelope, predict_envelope = phase_inputs(fit, evaluate, operator, {"n_components": 1}, label)
     dsl["steps"][0]["params"] = {}
     targets = {
         "sample_ids": fit["sample_ids"],

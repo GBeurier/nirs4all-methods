@@ -349,7 +349,7 @@ def run_octave(args, adapter, dataset, method, params, label, work):
     # DAG-ML identifiers are limited to 128 bytes; derive a short stable label.
     dag_label = "sel-" + hashlib.sha256(label.encode()).hexdigest()[:12]
     predictions, runtime, dsl, payload = run_dag_octave(
-        args, adapter, dataset, steps, COMPONENTS, dag_label, work, node=DAG_NODE
+        args, adapter, dataset, steps, {"n_components": COMPONENTS}, dag_label, work, node=DAG_NODE
     )
     saved = json.loads(payload.decode("utf-8"))
     # DAG-ML names each fitted column by its input binding and source feature.

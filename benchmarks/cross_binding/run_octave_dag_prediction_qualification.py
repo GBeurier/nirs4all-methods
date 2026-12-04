@@ -135,8 +135,12 @@ def relation_set(sample_ids, *, labeled):
     }
 
 
-def phase_inputs(fit, evaluate, operator, rank, label, node=NODE):
-    """Bind the host's dense materialized table to one DAG model and an external cohort."""
+def phase_inputs(fit, evaluate, operator, node_params, label, node=NODE):
+    """Bind the host's dense materialized table to one DAG model and an external cohort.
+
+    ``node_params`` are the DAG-planned parameters; the owner adapter applies them to
+    the last RolePipeline step.
+    """
     table = "tabular_numeric"
     plan = {
         "id": f"octave-{label}-materialized",
@@ -230,7 +234,7 @@ def phase_inputs(fit, evaluate, operator, rank, label, node=NODE):
                 "kind": "model",
                 "id": node,
                 "operator": operator,
-                "params": {"n_components": rank},
+                "params": node_params,
             }
         ],
     }
@@ -333,7 +337,7 @@ def binary64_digest(values):
     return hashlib.sha256(struct.pack(f"<{len(values)}d", *values)).hexdigest()
 
 
-def run_dag_octave(args, adapter, dataset, steps, rank, label, work, node=NODE):
+def run_dag_octave(args, adapter, dataset, steps, node_params, label, work, node=NODE):
     """Fit one RolePipeline by DAG REFIT, then replay it in a fresh target-free worker.
 
     Returns the held-out predictions in evaluation order, the route runtime, the
@@ -342,7 +346,7 @@ def run_dag_octave(args, adapter, dataset, steps, rank, label, work, node=NODE):
     fit, evaluate = (dataset[part] for part in ("fit", "evaluate"))
     operator = {"type": "N4mRolePipeline", "steps": steps}
     dsl, training_envelope, predict_envelope = phase_inputs(
-        fit, evaluate, operator, rank, label, node
+        fit, evaluate, operator, node_params, label, node
     )
     targets = {
         "sample_ids": fit["sample_ids"],
@@ -512,7 +516,7 @@ def qualify_case(args, adapter, env, runtime_sha, reference_path, binding_path):
             adapter,
             reference["dataset"],
             steps,
-            r_model_params["n_components"],
+            {"n_components": r_model_params["n_components"]},
             learner,
             Path(temp),
         )
