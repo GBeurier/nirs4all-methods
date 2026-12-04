@@ -1249,6 +1249,12 @@ def _binding_route(run, record):
                      f"{runtime['methods_crate_version']} · harness sha256 {runtime['rust_executable_sha256'][:12]}"
                      + (" · fitted-state replay exact" if runtime.get("fitted_state_replay_exact") else "")),
         }
+    if language == "R" and runtime.get("engine") == "nirs4all-r-sdk":
+        return "r", {
+            "name": "R SDK", "symbol": runtime["execution_api"], "version": runtime["native_version"],
+            "note": (f"nirs4all {runtime['sdk_version']} · R {runtime['language_version']} · "
+                     f"Methods library sha256 {runtime['native_library_sha256'][:12]}"),
+        }
     raise ValueError(f"{run['id']}: no binding route for {language} pipelines")
 
 
@@ -1381,19 +1387,22 @@ def matched_pair(verified, method, identifier, hardware=None):
     host_checks = []
     for host in verified["hosts"]:
         for comparison in host["comparisons"]:
+            run_id = comparison["host_run"]
+            archive = host["records"][run_id]
             host_checks.append({key: comparison[key] for key in (
                 "left", "right", "metric", "value", "tolerance", "max_absolute_difference", "status",
-                "max_abs_error", "left_archive_sha256", "right_archive_sha256", "primary_run") if key in comparison})
-            if comparison["primary_run"] != native_id:
+                "max_abs_error", "left_archive_sha256", "right_archive_sha256", "primary_run",
+                "comparison_kind") if key in comparison})
+            if comparison["primary_run"] != native_id or archive["run"]["runtime"].get("engine") == "standalone":
                 continue
-            run_id = comparison["host_run"]
-            route, identity = _binding_route(host["runs"][run_id], host["records"][run_id])
+            route, identity = _binding_route(host["runs"][run_id], archive)
             if comparison.get("right_rounded_to_binary32"):
                 identity["note"] += " · The binding output is compared at portable SDK binary32 precision."
             add(run_id, {**identity, "language": host["records"][run_id]["recipe"]["language"],
                          "implementationType": "binding", "bindingRoute": route, "status": "measured",
                          "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)})
-    others = [check for check in host_checks if check["primary_run"] != native_id]
+    others = [check for check in host_checks if check["primary_run"] != native_id
+              and check["comparison_kind"] == "host_vs_same_build_pipeline"]
     for row in variants:
         if row["implementationType"] == "binding" and row["bindingRoute"].startswith("rust_") and others:
             exact = sum(check["status"] == "pass" for check in others)

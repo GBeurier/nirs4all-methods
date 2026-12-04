@@ -40,6 +40,8 @@ CONTROL_KINDS = {
     "binding_vs_standalone", "sdk_binding_vs_standalone", "standalone_variant_vs_portable",
     "direct_vs_live_reference", "sdk_reference_vs_live_reference", "alternate_sdk_vs_live_reference",
     "binding_vs_reference", "host_vs_same_build_pipeline",
+    "r_vs_standalone", "r_vs_live_reference", "octave_vs_standalone", "octave_vs_live_reference",
+    "r_vs_octave",
 }
 # Fresh-process reruns compared with their own archive; the rerun outputs are not archived.
 RECORDED_ONLY_KINDS = {"rerun_vs_archive"}
@@ -230,8 +232,10 @@ def verify_host_receipt(directory: Path, method: str, case: dict, primary: dict,
             _check(label, comparison, recompute(comparison, outputs))
             continue
         host_run, primary_run = comparison[host_side], comparison[primary_side]
+        source = runs.get(host_run, {}).get("runtime", {})
+        source_key = "recipe_archive_sha256" if "recipe_archive_sha256" in comparison else "input_archive_sha256"
         if (by_sha.get(digest) != primary_run or host_run not in records
-                or runs[host_run]["runtime"].get("input_archive_sha256") != digest):
+                or source.get(source_key) != digest):
             raise ValueError(f"{label}: host comparison does not name a verified primary archive")
         _check(f"{label}/{host_run}", comparison, recompute(comparison, outputs))
         comparisons.append({**comparison, "comparison_kind": kind, "host_run": host_run,
