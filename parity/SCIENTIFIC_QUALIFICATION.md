@@ -731,6 +731,51 @@ regression. Each archive contains the pipeline, input data and ordered results. 
 records numerical failures and controller refusals by scenario and stage.
 The `--matched-hosts` argument takes the `receipt/` directory.
 
+### Full-host batches over a staged SDK prediction cohort
+
+`run_prediction_full_hosts` plans and batches every host over a staged SDK
+prediction preview in one pass instead of one method at a time. The host
+replays need the matched cohort, not the staged archives: the R, Octave, Rust
+and Core WASM runners require a `python-dev-release` archive that records its
+effective estimator inputs, which `run_matched_pls_routes` produces from the
+same dataset and recipes.
+
+```sh
+python -m benchmarks.cross_binding.run_prediction_full_hosts plan \
+  --preview "$SDK_PREDICTION_PREVIEW" --out "$evidence/plan.json" \
+  --core-sdk "$CORE_ENTRY" --node "$NODE" --revision "$METHODS_REVISION" \
+  --library-sha256 "$METHODS_SO_SHA256"
+python -m benchmarks.cross_binding.run_prediction_full_hosts matched \
+  --plan "$evidence/plan.json" --preview "$SDK_PREDICTION_PREVIEW" \
+  --out "$evidence/matched" --core-sdk "$CORE_ENTRY" --methods-sdk "$METHODS_JS" \
+  --node "$NODE" --revision "$METHODS_REVISION" --probe "$N4M_QUALIFY_PREDICT" \
+  --library "$METHODS_SO" --jobs 6
+```
+
+`plan` reads every archive through Core and assigns each scenario to a group
+of compatible parameters: the required fit inputs, sample weights, missing
+values, response count and calibration rows kept by the predictor. For each
+scenario it records the cause when a route is not admitted: no paired matched
+recipe, another Methods build, the Core role pipelines (`X` and `y` only) and
+the standalone C++ endpoint (`pls` and `pcr` only). `matched` runs the matched
+route once per admitted scenario with a worker pool. It writes one log and exit
+code per scenario and resumes the ones that finished. `--profile NAME` also
+tries the SDK scenarios of another profile through the same runner, which keeps
+its own check that the archived recipes equal the matched learner and
+reference settings. Stage the matched roots over the preview that holds the C++
+pipeline receipts, run each host once on the staged preview, and attach the
+host roots with `--matched-hosts`. The Core WASM route of a matched case is
+already part of its receipt, so the archived WASM replay is a separate check and
+is not attached again.
+
+Run the Octave replay one method per process with the `octave` subcommand,
+which takes the other `run_octave_matched_predictions` arguments after `--`. A
+worker that fails to boot raises out of that runner before it writes any
+receipt, so a single stall discards the whole batch. The subcommand runs one
+shard per method, runs a shard again once when its log shows the boot timeout,
+and resumes the shards that finished. Pass the shard directory to
+`--matched-hosts`.
+
 ### Matched classifiers across Python SDK builds, Core WASM and Rust
 
 This cohort reuses the eight archived Python SDK classification cases: PLS-LDA,
