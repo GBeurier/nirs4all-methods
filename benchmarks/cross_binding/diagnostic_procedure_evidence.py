@@ -116,17 +116,30 @@ def stage_procedure_hosts(source, stage, catalog, sdk, node):
         for receipt in record["cases"]:
             identifier = path_key(receipt["id"])
             case, scenario = cases[identifier], scenarios[identifier]
-            if "diagnosticProcedureHostReceipt" in case:
-                raise ValueError(f"{method}/{identifier}: procedure-chart hosts are already attached")
+            receipt_path = f"{method}/{identifier}/{RECEIPT}"
+            previous_path = case.get("diagnosticProcedureHostReceipt")
+            if previous_path and previous_path != receipt_path:
+                raise ValueError(f"{method}/{identifier}: invalid procedure-chart receipt path")
             rows, links = procedure_hosts(path.parent, stage, method, case, receipt, sdk, node)
             taken = {row.get("bindingRoute") for row in scenario["variants"] if row.get("implementationType") == "binding"}
             if taken & {row["bindingRoute"] for row in rows}:
                 raise ValueError(f"{method}/{identifier}: a binding route already has a matched run")
+            if previous_path:
+                previous = json.loads((stage / previous_path).read_bytes())
+                old_ids = {run["id"] for run in previous["runs"]}
+                if previous["id"] != identifier or old_ids.intersection(run["id"] for run in receipt["runs"]):
+                    raise ValueError(f"{method}/{identifier}: conflicting procedure-chart receipts")
             for run in receipt["runs"]:
                 shutil.copyfile(path.parent / run["archive"], stage / method / run["archive"])
-            write_json(stage / method / identifier / RECEIPT, receipt)
+            if previous_path:
+                receipt = {
+                    **previous,
+                    "runs": [*previous["runs"], *receipt["runs"]],
+                    "comparisons": [*previous["comparisons"], *receipt["comparisons"]],
+                }
+            write_json(stage / receipt_path, receipt)
             scenario["variants"] = [*scenario["variants"], *rows]
             case["variantArchives"] = [*case.get("variantArchives", []), *links]
-            case["diagnosticProcedureHostReceipt"] = f"{method}/{identifier}/{RECEIPT}"
+            case["diagnosticProcedureHostReceipt"] = receipt_path
             attached += len(rows)
     return attached

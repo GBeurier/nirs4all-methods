@@ -214,8 +214,41 @@ def test_staging_appends_rows_behind_existing_routes_and_writes_the_receipt(tmp_
     assert [v["bindingRoute"] for v in scenario["variants"]] == ["r", "octave"]
     assert case["diagnosticProcedureHostReceipt"] == "m/s/dag-procedure-diagnostic-receipt.json"
     assert (stage / "m" / "s" / "octave-dag-binding.n4a").read_bytes() == b"sealed"
-    with pytest.raises(ValueError, match="already attached"):
+    with pytest.raises(ValueError, match="already has a matched run"):
         evidence.stage_procedure_hosts(source, stage, catalog, None, "node")
+
+
+def test_staging_keeps_the_existing_receipt_when_another_host_is_added(tmp_path, monkeypatch):
+    source, stage, catalog = stage_fixture(tmp_path, [])
+    index = source / "m" / "comparison-index.json"
+    record = json.loads(index.read_bytes())
+    case = record["cases"][0]
+    case["comparisons"] = [{"status": "pass", "left": "octave-dag-binding"}]
+    index.write_text(json.dumps(record))
+
+    def verified_rows(directory, stage, method, case, receipt, sdk, node):
+        [run] = receipt["runs"]
+        route = ROUTES[run["id"]]
+        return ([{"name": route.implementation, "implementationType": "binding", "bindingRoute": route.binding}],
+                [{"label": route.implementation, "path": f"{method}/{run['archive']}"}])
+
+    monkeypatch.setattr(evidence, "procedure_hosts", verified_rows)
+    assert evidence.stage_procedure_hosts(source, stage, catalog, None, "node") == 1
+    previous = json.loads(index.read_bytes())["cases"][0]
+    [next_route] = [route for route in ROUTES.values() if route.binding == "js_wasm"]
+    archive_path = f"s/{next_route.run_id}.n4a"
+    case["runs"] = [{"id": next_route.run_id, "archive": archive_path}]
+    case["comparisons"] = [{"status": "pass", "left": next_route.run_id}]
+    (source / "m" / archive_path).write_bytes(b"second archive")
+    index.write_text(json.dumps(record))
+
+    assert evidence.stage_procedure_hosts(source, stage, catalog, None, "node") == 1
+    staged_case = catalog["m"]["cases"][0]
+    merged = json.loads((stage / staged_case["diagnosticProcedureHostReceipt"]).read_bytes())
+    assert merged == {"id": "s", "runs": previous["runs"] + case["runs"],
+                      "comparisons": previous["comparisons"] + case["comparisons"]}
+    assert (stage / "m" / previous["runs"][0]["archive"]).read_bytes() == b"sealed"
+    assert (stage / "m" / archive_path).read_bytes() == b"second archive"
 
 
 def test_staging_never_replaces_a_route_another_run_already_covers(tmp_path, monkeypatch):
