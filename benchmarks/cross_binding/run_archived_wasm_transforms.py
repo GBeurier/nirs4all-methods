@@ -51,6 +51,7 @@ from benchmarks.cross_binding.run_matched_transform_routes import (
 )
 from benchmarks.cross_binding.spectral_replay_evidence import (
     NAMED_AXIS_PROFILE,
+    PAIRED_PROFILE,
     named_axis_inputs,
 )
 
@@ -62,7 +63,6 @@ ROLES = "bindings/python/src/n4m/roles/_generated.py"
 SOURCE = "python-binding"
 HOST = "core-wasm-sdk"
 PROFILE = "archived-python-sdk-spectra-v1"
-PAIRED_PROFILE = "archived-python-sdk-paired-spectra-v1"
 OBSERVER = "qualification_capture_spectra"
 SCOPE = "calibration fit and ordered held-out spectra"
 GAPS = {

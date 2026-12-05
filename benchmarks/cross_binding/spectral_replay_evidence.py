@@ -12,6 +12,9 @@ WASM_TERMINAL = {
 # Methods that declare the `axis` fit input, replayed on archived spectra with their declared axis and
 # unit. The host states the output axis and unit from its fitted Methods state.
 NAMED_AXIS_PROFILE = "archived-python-sdk-named-axis-spectra-v1"
+# Methods that declare the paired `target_domain` fit input: the archived target-domain spectra of the
+# calibration rows (joined by source sample ID) are fitted beside them as `X_target`.
+PAIRED_PROFILE = "archived-python-sdk-paired-spectra-v1"
 # The Python SDK publishes its output axis rounded to 12 significant digits beside the exact `raw_fitted_axis`.
 PUBLISHED_AXIS_DIGITS = 12
 AXIS_STEP_BASES = {"column_aligned", "owner_fit_result"}
@@ -79,11 +82,12 @@ def verify_octave_typed_transform(method: str, native: dict, archived: dict, run
     baseline, runtime, recipe = native["run"]["runtime"], archived["run"]["runtime"], archived["recipe"]
     first = native["recipe"]["pipeline"][0]
     paired = first.get("controller") == "qualification_paired_calibration"
+    profile = recipe.get("inputProfile")
     terminal = {"methodId": WASM_TERMINAL["class"].removeprefix("n4m:"), "params": WASM_TERMINAL["params"]}
     capture, replay = runtime.get("capture", {}), runtime.get("replay", {})
     typed, attested = runtime.get("typed_output", {}), runtime.get("attested_input_sha256", {})
     (stored,), (sealed,) = native["result"]["outputs"], archived["result"]["outputs"]
-    if recipe.get("inputProfile") == NAMED_AXIS_PROFILE:
+    if profile == NAMED_AXIS_PROFILE:
         inputs = named_axis_inputs(native["dataset"], stored)
     else:
         inputs = archived_inputs(native["dataset"], paired)
@@ -96,7 +100,8 @@ def verify_octave_typed_transform(method: str, native: dict, archived: dict, run
     effective_ids = runtime.get("effective_replay_sample_ids", [])
     node = recipe["pipeline"][0] if recipe["pipeline"] else {}
     checks = {
-        "an unpaired single-transform source": not paired,
+        "a single-transform source of the declared input profile": (
+            profile == PAIRED_PROFILE if paired else profile != PAIRED_PROFILE),
         "the exact binary32 comparison": (
             comparison["comparison_kind"] == "pipeline_binding_vs_portable"
             and comparison["primary_run"] == comparison["left"]
@@ -132,6 +137,7 @@ def verify_octave_typed_transform(method: str, native: dict, archived: dict, run
             and runtime.get("effective_input_raw_f64le_sha256") == {key: digest(value) for key, value in inputs.items()}
             and attested.get("x_train") == digest(inputs["x_train"])
             and attested.get("y_train") == digest(inputs["y_train"])
+            and (not paired or attested.get("X_target") == digest(inputs["x_target"]))
             and sorted(effective_ids) == sorted(ids)
             and attested.get("x_eval") == digest(np.asarray([rows[sample] for sample in effective_ids]))
             and runtime.get("calibration_target") == target),

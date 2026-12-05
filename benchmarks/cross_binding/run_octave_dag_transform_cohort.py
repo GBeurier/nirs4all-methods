@@ -81,6 +81,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.run_archived_wasm_transforms import (
     GAPS,
     NAMED_AXIS_GAPS,
+    PAIRED_PROFILE,
     SDK_WRAPPERS,
     plan,
     role_methods,
@@ -358,7 +359,8 @@ class Route:
         targets = {"sample_ids": fit["sample_ids"], "values": fit["y"]}
         named = case.get("named_axis")
         adapter = self.adapter_for(named and named["fit"])
-        capture = prepared_worker(adapter, self.args, self.work, f"{label}-capture", fit, operator, targets, NODE)
+        capture = prepared_worker(adapter, self.args, self.work, f"{label}-capture", fit, operator, targets, NODE,
+                                  fit_inputs=case.get("fit_inputs"))
         exported = []
 
         with self.driver.OctaveWorker(capture) as worker:
@@ -439,6 +441,9 @@ def attested_inputs(route: Route, case: dict, refit: dict, replay: dict) -> dict
     }
     observed = {"x_train": fit_record["x_sha256"], "y_train": fit_record["y_sha256"],
                 "x_eval": predict_record["x_sha256"]}
+    if "x_target" in inputs:
+        # The paired target-domain rows the owner controller fitted with, named X_target by its contract.
+        expected["X_target"], observed["X_target"] = digest(inputs["x_target"]), fit_record.get("X_target_sha256")
     if expected != observed:
         raise ValueError("The Octave controller inputs differ from the archived binary64 values")
     return {"attested_input_sha256": observed, "effective_replay_sample_ids": predict_record["sample_ids"],
@@ -560,7 +565,7 @@ def measure(route: Route, case: dict, source: dict, manifest_entry: dict) -> dic
     named = None
     if case.get("named_axis") is None:
         output = held_out_spectra(replay["applied"], case["evaluate"], data)
-        basis = axis_basis(method, case["steps"][0]["params"], manifest_entry, False)
+        basis = axis_basis(method, case["steps"][0]["params"], manifest_entry, "x_target" in case["inputs"])
     else:
         named = named_axis_evidence(route, case, refit, replay)
         output = named_axis_spectra(replay["applied"], case["evaluate"])
@@ -628,7 +633,8 @@ def measure(route: Route, case: dict, source: dict, manifest_entry: dict) -> dic
         "id": ROUTE, "role": "binding", "mode": "in-n4a", "runtime": runtime,
         "recipe": {
             "language": "Octave",
-            **({"inputProfile": NAMED_AXIS_PROFILE} if named is not None else {}),
+            **({"inputProfile": NAMED_AXIS_PROFILE} if named is not None else
+               {"inputProfile": PAIRED_PROFILE} if case["input_profile"] == PAIRED_PROFILE else {}),
             "pipeline": [{
                 "id": "transform", "kind": "model", "inputs": [], "operator": "n4m.RolePipeline",
                 "steps": case["steps"],
@@ -744,7 +750,8 @@ def case_state(entry: dict, source: dict, detail: dict, port: str) -> dict:
     label = "tx-" + sha(f"{method}/{entry['case']}".encode())[:12]
     state = {"method": method, "id": entry["case"], "port": port, "inputs": inputs, "steps": steps,
              "operator": {"type": "N4mRolePipeline", "steps": steps}, "fit": fit, "evaluate": evaluate,
-             "label": label, "named_axis": None}
+             "label": label, "named_axis": None, "input_profile": profile,
+             "fit_inputs": {"X_target": inputs["x_target"].tolist()} if "x_target" in inputs else None}
     if profile == NAMED_AXIS_PROFILE:
         # The archived axis and declared unit: the fit input of REFIT, then the held-out axis of
         # the target-free replay. The negative control declares the same values in another unit.

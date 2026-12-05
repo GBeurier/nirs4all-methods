@@ -20,7 +20,10 @@ pytest.importorskip("dag_ml")
 
 from benchmarks.cross_binding import run_octave_dag_transform_cohort as cohort
 from benchmarks.cross_binding.run_matched_transform_routes import WASM_TERMINAL, digest
-from benchmarks.cross_binding.spectral_replay_evidence import published_axis
+from benchmarks.cross_binding.spectral_replay_evidence import (
+    PAIRED_PROFILE,
+    published_axis,
+)
 
 MANIFEST = Path(cohort.__file__).with_name("octave_dag_transform_cohort.example.json")
 METHOD = "preprocessing.scatter.snv"
@@ -47,9 +50,19 @@ def native_record():
     }
 
 
+def paired_native_record():
+    """The archived Python SDK source of a paired scope: the target-domain rows of the calibration rows."""
+    native = native_record()
+    native["recipe"]["pipeline"][0]["controller"] = "qualification_paired_calibration"
+    native["dataset"]["target_domain"] = {"source_sample_ids": ["c", "a", "b"],
+                                          "x": [[4.5, 4.0], [1.5, 2.5], [3.5, 5.5]]}
+    return native
+
+
 def octave_record(native):
     """A receipt that satisfies every check of the verifier, built from the same digests the runner records."""
-    inputs = cohort.archived_inputs(native["dataset"], False)
+    paired = native["recipe"]["pipeline"][0].get("controller") == "qualification_paired_calibration"
+    inputs = cohort.archived_inputs(native["dataset"], paired)
     effective = ["e2", "e1"]  # the order in which DAG handed the held-out rows to the controller
     rows = dict(zip(EVALUATE["sample_ids"], inputs["x_eval"], strict=True))
     worker = {"methods_version": "1.6.0+abi.2.25.0", "mex_sha256": "mex", "octave": "10.3.0",
@@ -67,7 +80,8 @@ def octave_record(native):
         "effective_input_raw_f64le_sha256": {key: digest(value) for key, value in inputs.items()},
         "attested_input_sha256": {
             "x_train": digest(inputs["x_train"]), "y_train": digest(inputs["y_train"]),
-            "x_eval": digest(np.asarray([rows[sample] for sample in effective]))},
+            "x_eval": digest(np.asarray([rows[sample] for sample in effective])),
+            **({"X_target": digest(inputs["x_target"])} if paired else {})},
         "effective_replay_sample_ids": effective, "calibration_target": "row_ordinal",
         "typed_output": {"port": "x_transformed", "representation": cohort.TABLE,
                          "refit": {"phase": "REFIT"},
@@ -79,7 +93,7 @@ def octave_record(native):
     terminal = {"methodId": WASM_TERMINAL["class"].removeprefix("n4m:"), "params": WASM_TERMINAL["params"]}
     archived = {
         "run": {"runtime": runtime},
-        "recipe": {"language": "Octave", "pipeline": [{
+        "recipe": {"language": "Octave", **({"inputProfile": PAIRED_PROFILE} if paired else {}), "pipeline": [{
             "id": "transform", "kind": "model", "inputs": [], "operator": "n4m.RolePipeline",
             "steps": [{"methodId": METHOD, "params": PARAMS}, terminal],
             "data_output": {"port": "x_transformed", "representation": cohort.TABLE}}]},
@@ -216,13 +230,78 @@ def test_verifier_names_the_failed_check(name, mutate):
         cohort.verify_octave_typed_transform(METHOD, native, *broken)
 
 
-def test_verifier_refuses_a_paired_source():
-    native = native_record()
-    native["recipe"]["pipeline"][0]["controller"] = "qualification_paired_calibration"
-    native["dataset"]["target_domain"] = {"source_sample_ids": FIT["sample_ids"], "x": FIT["x"]}
-    archived, run, comparison = octave_record(native_record())
-    with pytest.raises(ValueError, match="an unpaired single-transform source"):
+def test_verifier_accepts_a_paired_receipt_that_fitted_the_archived_target_domain_rows():
+    native = paired_native_record()
+    archived, run, comparison = octave_record(native)
+    assert archived["recipe"]["inputProfile"] == PAIRED_PROFILE
+    assert set(archived["run"]["runtime"]["effective_input_raw_f64le_sha256"]) == {
+        "x_train", "y_train", "x_eval", "x_target"}
+    cohort.verify_octave_typed_transform(METHOD, native, archived, run, comparison)
+
+
+@pytest.mark.parametrize("name,mutate", [
+    ("a single-transform source of the declared input profile", lambda a, r, c: a["recipe"].pop("inputProfile")),
+    ("a single-transform source of the declared input profile", lambda a, r, c: a["recipe"].update(inputProfile="x")),
+    ("the archived binary64 inputs", lambda a, r, c: a["run"]["runtime"]["attested_input_sha256"].pop("X_target")),
+    ("the archived binary64 inputs", lambda a, r, c: a["run"]["runtime"]["attested_input_sha256"].update(X_target="0")),
+    ("the archived binary64 inputs",
+     lambda a, r, c: a["run"]["runtime"]["effective_input_raw_f64le_sha256"].pop("x_target")),
+])
+def test_verifier_refuses_a_paired_receipt_that_does_not_state_the_target_domain_fit_input(name, mutate):
+    native = paired_native_record()
+    archived, run, comparison = octave_record(native)
+    mutate(archived, run, comparison)
+    with pytest.raises(ValueError, match=name):
         cohort.verify_octave_typed_transform(METHOD, native, archived, run, comparison)
+
+
+def test_verifier_refuses_an_unpaired_source_that_claims_the_paired_profile():
+    native = native_record()
+    archived, run, comparison = octave_record(native)
+    archived["recipe"]["inputProfile"] = PAIRED_PROFILE
+    with pytest.raises(ValueError, match="a single-transform source of the declared input profile"):
+        cohort.verify_octave_typed_transform(METHOD, native, archived, run, comparison)
+
+
+def test_a_paired_case_hands_the_owner_controller_the_target_domain_rows_in_calibration_order():
+    data = paired_native_record()["dataset"]
+    source = {"dataset": data}
+    entry = {"method": METHOD, "case": "paired"}
+    detail = {"recipe": {"inputProfile": PAIRED_PROFILE, "pipeline": [{"class": f"n4m:{METHOD}", "params": PARAMS}]}}
+    state = cohort.case_state(entry, source, detail, "x_transformed")
+    # source_sample_ids [c, a, b] are joined to the calibration order [a, b, c]
+    assert state["fit_inputs"] == {"X_target": [[1.5, 2.5], [3.5, 5.5], [4.5, 4.0]]}
+    assert state["input_profile"] == PAIRED_PROFILE
+    unpaired = cohort.case_state(entry, {"dataset": native_record()["dataset"]},
+                                 {"recipe": {"pipeline": [{"class": f"n4m:{METHOD}", "params": PARAMS}]}}, "x_transformed")
+    assert unpaired["fit_inputs"] is None and "x_target" not in unpaired["inputs"]
+
+
+def test_the_attested_fit_events_must_carry_the_digest_of_the_target_domain_rows():
+    from types import SimpleNamespace
+    native = paired_native_record()
+    state = cohort.case_state({"method": METHOD, "case": "paired"}, {"dataset": native["dataset"]},
+                              {"recipe": {"inputProfile": PAIRED_PROFILE,
+                                          "pipeline": [{"class": f"n4m:{METHOD}", "params": PARAMS}]}}, "x_transformed")
+    inputs, ids = state["inputs"], state["evaluate"]["sample_ids"]
+    rows = dict(zip(ids, inputs["x_eval"], strict=True))
+
+    def driver_for(target_digest):
+        fit = {"operation": "fit", "sample_ids": state["fit"]["sample_ids"], "x_sha256": digest(inputs["x_train"]),
+               "y_sha256": digest(inputs["y_train"]), "X_target_sha256": target_digest}
+        predict = {"operation": "PREDICT", "sample_ids": ids,
+                   "x_sha256": digest(np.asarray([rows[sample] for sample in ids]))}
+        lifecycle = [{"operation": "fit"}, {"operation": "REFIT"}, {"operation": "export"}, {"operation": "data_output"}]
+        replay = [{"operation": operation} for operation in cohort.REPLAY_LIFECYCLE for _ in range(cohort.REPLAY_LIFECYCLE[operation])]
+        events = {"capture": [fit, *lifecycle[1:]], "prepared": [predict, *[row for row in replay if row["operation"] != "PREDICT"]]}
+        return SimpleNamespace(audit=lambda worker: events[worker])
+
+    refit, replay = {"capture": "capture"}, {"prepared": "prepared"}
+    good = cohort.attested_inputs(SimpleNamespace(driver=driver_for(digest(inputs["x_target"]))), state, refit, replay)
+    assert good["attested_input_sha256"]["X_target"] == digest(inputs["x_target"])
+    for wrong in ("0", None):
+        with pytest.raises(ValueError, match="differ from the archived binary64 values"):
+            cohort.attested_inputs(SimpleNamespace(driver=driver_for(wrong)), state, refit, replay)
 
 
 @pytest.mark.skipif(not os.environ.get("N4M_OCTAVE_COHORT_MANIFEST"),
