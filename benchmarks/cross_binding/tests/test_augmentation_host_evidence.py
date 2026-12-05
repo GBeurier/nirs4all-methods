@@ -736,7 +736,7 @@ def rust_record(mode="linked", proven=True):
         "generated_targets_are_origin_targets": True, "terminal_fit_equals_plain_fit_on_calibration_then_generated": True,
         "max_abs_prediction_vs_no_augmentation": 0.65, "prediction_rows_are_heldout_rows": True,
         "augment_input": {"shape": [3, 4], "raw_f64le_sha256": _f64_digest(X)},
-        "generated_raw_f64le_sha256": _f64_digest(GENERATED), "heldout_raw_f64le_sha256": _f64_digest(HELD_PREDICTIONS)}
+        "generated_raw_f64le_sha256": _f64_digest(GENERATED), "heldout_raw_f64le_sha256": _f64_digest(X[:2])}  # the held-out rows
     loaded = LIBRARY_PATH if mode == "linked" else SNAPSHOT_PATH
     runtime = {
         "methods_runtime_linkage": mode, "requested_library": LIBRARY_PATH, "requested_library_sha256": LIBRARY,
@@ -869,7 +869,8 @@ RUST_REFUSED = {
     "no held-out predictions": mutate("archived", lambda r: r["result"]["outputs"].pop(1)),
     "held-out predictions of other rows": rust_output(1, "sample_ids", ["held-1", "fit-1"]),
     "held-out predictions not finite": rust_output(1, "values", [float("nan"), 2.5]),
-    "held-out digest differs": rust_observation("heldout_raw_f64le_sha256", "0" * 64),
+    "held-out rows digest differs": rust_observation("heldout_raw_f64le_sha256", "0" * 64),
+    "held-out digest is that of the predictions": rust_observation("heldout_raw_f64le_sha256", _f64_digest(HELD_PREDICTIONS)),
     "augmentation did not change the prediction": rust_observation("max_abs_prediction_vs_no_augmentation", 0.0),
     "other method observed": rust_observation("method_id", "augmentation.noise.hetero_noise"),
     **{f"observation {key} false": rust_observation(key, False) for key in (

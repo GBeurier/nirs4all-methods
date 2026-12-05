@@ -303,8 +303,8 @@ def _rust_observations(c: Context) -> dict:
     values = np.asarray(heldout.get("values", ()), dtype=float)
     c.need(heldout.get("name") == "predictions" and heldout.get("partition") == "held_out"
            and heldout.get("sample_ids") == held["sample_ids"] and heldout.get("dtype") == "float64"
-           and values.shape == (len(held["sample_ids"]),) and np.isfinite(values).all()
-           and observed.get("heldout_raw_f64le_sha256") == _f64_digest(values), "held-out predictions")
+           and values.shape == (len(held["sample_ids"]),) and np.isfinite(values).all(), "held-out predictions")
+    c.need(observed.get("heldout_raw_f64le_sha256") == _f64_digest(held["x"]), "held-out rows")  # the SDK digests the rows it predicted
     return {"heldout_rows": len(held["sample_ids"])}
 
 
