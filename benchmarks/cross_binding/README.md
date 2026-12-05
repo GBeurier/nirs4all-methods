@@ -190,6 +190,29 @@ which runtime files were requested. It also checks that the host refuses a
 registry that does not describe the saved run, an unsafe runtime id and a runtime
 that is not packaged.
 
+## Host archives sealed by another SDK in the browser
+
+A host receipt (`spectral-hosts.json`) names the wire of each run sealed by an owner
+other than Methods, for example the R SDK's sample-augmentation results (owner
+`nirs4all-r`). The documentation host opens such an archive under that declared wire
+through Core and compares it by origin row with the primary archive; see
+[R SDK sample augmentation on the Python SDK scopes](../../parity/SCIENTIFIC_QUALIFICATION.md#r-sdk-sample-augmentation-on-the-python-sdk-scopes).
+`check_host_archives_browser.mjs` opens every case of a staged preview in a fresh
+Chromium context: a case with such an archive must show it as a verified operand and in
+the run overview, and a case without one must show no operand table. It then forces
+each refusal (wrong or unknown wire, changed bytes, a false recorded difference or primary
+digest, an unlisted archive, one archive under two wires) and, with `--forged DIR`, serves
+the resealed forgeries named by `DIR/forged.json`, asserting that each is refused as that
+operand's own row while the primary pair and the valid peers stay.
+
+```sh
+node check_host_archives_browser.mjs --preview DIR --ui ui.iife.js \
+  --playwright playwright/index.mjs --chrome /path/to/chrome [--forged DIR] [--receipt out.json]
+```
+
+Run `check_wasm_replay_runtimes_browser.mjs` on the same preview to confirm that the
+supported WASM recipes still replay exactly.
+
 ## Archived R and Core WASM SDK timings
 
 `python -m benchmarks.cross_binding.collect_sdk_replay_timings` reads a

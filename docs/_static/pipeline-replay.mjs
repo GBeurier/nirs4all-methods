@@ -82,6 +82,98 @@ function recordedComparatorLabel(entry, run) {
   return "Recorded comparator";
 }
 
+// A host receipt (spectral-hosts.json beside a case) states, for every host archive, the wire its owner sealed it
+// under (the Methods wire when none is named) and the comparison made against the primary archive. A host archive is
+// opened only under the wire its receipt declares: never by trying wires until one opens, because readability is not
+// eligibility. The R SDK archives are results only; the page verifies and compares them and never runs R.
+const hostReceipts = new Map();
+
+// The runs a case's host receipt declares, by archive path (relative to the qualification root) and by run id.
+function hostRecord(item) {
+  const path = item.spectralHostReceipt;
+  const none = { byPath: new Map(), byId: new Map(), comparisons: [] };
+  if (!path) return Promise.resolve(none);
+  if (!hostReceipts.has(path)) {
+    hostReceipts.set(path, fetchFile(path).then(response => response.json()).catch(error => {
+      hostReceipts.delete(path);
+      throw new Error(`The host receipt ${path} cannot be read. ${error.message}`);
+    }));
+  }
+  return hostReceipts.get(path).then(receipt => {
+    const record = (Array.isArray(receipt) ? receipt : []).map(entry => entry?.[1])
+      .find(value => value?.id === (item.archiveScenario ?? item.id));
+    if (!record) return none;
+    const runs = (record.runs ?? []).map(run => {
+      const archive = new URL(run.archive, new URL(path, root));
+      if (!archive.href.startsWith(root.href)) throw new Error("Invalid qualification asset path.");
+      return { run, path: archive.href.slice(root.href.length) };
+    });
+    return { byPath: Map.groupBy(runs, item => item.path), byId: new Map(runs.map(item => [item.run.id, item])),
+      comparisons: record.comparisons ?? [] };
+  });
+}
+
+// Open one archive of a case under the wire its host receipt declares for it. An archive the receipt declares twice
+// under different wires is refused: there is no single wire to read it under.
+async function readCaseArchive(evidence, openN4aContainer, item, path) {
+  let wire = evidence.METHODS_WIRE;
+  if (path !== item.native && path !== item.reference) {
+    const declared = new Set(((await hostRecord(item)).byPath.get(path) ?? []).map(({ run }) => run.wire ?? evidence.METHODS_WIRE));
+    if (declared.size > 1) throw new Error(`The host receipt declares ${path} under more than one wire.`);
+    wire = [...declared][0] ?? wire;
+  }
+  return evidence.readEvidence(openN4aContainer, await (await fetchFile(path)).arrayBuffer(), wire);
+}
+
+// Generated calibration rows of an SDK that names its own rows: the lineage rule compares them to the primary archive's
+// by origin row, never by the SDK-local generated ID. Only the documented storage normalization is applied: binary32
+// rounding, and only when the receipt states it.
+const LINEAGE_COMPARISON = "sdk_generated_rows_vs_portable";
+
+function lineageOperand(evidence, primary, operand, run, comparison) {
+  const need = evidence.requireEvidence;
+  need(operand.run.method === primary.run.method && operand.run.scenario === primary.run.scenario
+    && operand.run.role === run.role && operand.run.mode === run.mode,
+  "The archive is another method, scenario or role than its host receipt states.");
+  need(operand.datasetSha256 === primary.datasetSha256, "The archive does not contain the exact same input data.");
+  need(comparison.left_archive_sha256 === primary.sha256,
+    "The host receipt compares the archive with a different primary archive.");
+  need(comparison.metric === "elementwise_allclose" && Number.isFinite(comparison.atol) && Number.isFinite(comparison.rtol)
+    && typeof comparison.right_rounded_to_binary32 === "boolean", "The host receipt states an unsupported comparison rule.");
+  const { fit, evaluate } = primary.dataset;
+  const rows = fit.sample_ids.length;
+  const [left] = primary.result.outputs;
+  const [right] = operand.result.outputs;
+  const own = new Set([...fit.sample_ids, ...evaluate.sample_ids]);
+  need(operand.result.outputs.length === 1 && right.name === "spectra" && right.partition === "generated_calibration"
+    && right.axis_unit === fit.axis_unit && right.axis.length === fit.axis.length
+    && right.axis.every((value, i) => value === fit.axis[i])
+    && right.origin_ids.length === rows && right.origin_ids.every((id, i) => id === fit.sample_ids[i])
+    && right.origin_sample_indices.length === rows && right.origin_sample_indices.every((index, i) => index === i)
+    && right.y.length === rows && right.y.every((value, i) => value === fit.y[i])
+    && right.sample_ids.length === rows && new Set(right.sample_ids).size === rows
+    && right.sample_ids.every(id => !own.has(id))
+    && right.values.length === rows && right.values.every(row => row.length === fit.axis.length && row.every(Number.isFinite)),
+  "The generated rows do not keep the calibration origins, inherited targets, axis and unit, or reuse dataset IDs.");
+  const byOrigin = new Map(right.origin_ids.map((id, i) => [id, i]));
+  const store = comparison.right_rounded_to_binary32 ? Math.fround : value => value;
+  let maxAbsoluteDifference = 0;
+  let passed = true;
+  left.values.forEach((row, i) => {
+    const matched = right.values[byOrigin.get(left.origin_ids[i])];
+    need(matched !== undefined, "A primary generated row has no row of the same origin in this archive.");
+    row.forEach((value, j) => {
+      const other = store(matched[j]);
+      maxAbsoluteDifference = Math.max(maxAbsoluteDifference, Math.abs(value - other));
+      passed &&= Math.abs(value - other) <= comparison.atol + comparison.rtol * Math.abs(other);
+    });
+  });
+  need(maxAbsoluteDifference === comparison.max_abs_error && (comparison.status === "pass") === passed,
+    "The measured difference disagrees with the host receipt.");
+  return { maxAbsoluteDifference, passed, rows, normalized: comparison.right_rounded_to_binary32,
+    rowFor: origin => right.sample_ids[byOrigin.get(origin)] };
+}
+
 function diagnostics(label, executionLabel, partition, predictions, references, comparisons) {
   const actual = observedValues(partition);
   const observations = partition.sample_ids.map((id, index) => ({
@@ -253,7 +345,21 @@ async function startSpectra(entry) {
   const plotHost = document.createElement("div");
   const links = document.createElement("div");
   links.className = "spectral-replay-controls";
-  target.append(controls, plotHost, links);
+  // Host archives sealed by another SDK (the R SDK's results) are verified and compared one by one beside the primary
+  // pair, so one refused operand never hides the others.
+  const operands = document.createElement("table");
+  operands.className = "docutils align-default";
+  operands.hidden = true;
+  operands.createCaption().textContent = "Host archive operands";
+  const operandHead = operands.createTHead().insertRow();
+  for (const title of ["Operand", "Verdict", "Max |Δ|", "Row of the selected sample", "Lineage and diagnostic"]) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = title;
+    operandHead.append(cell);
+  }
+  const operandBody = operands.createTBody();
+  target.append(controls, plotHost, links, operands);
   function select(labelText) {
     const group = document.createElement("div");
     group.className = "spectral-replay-field";
@@ -281,13 +387,79 @@ async function startSpectra(entry) {
   scenarioSelect.replaceChildren(...entry.cases.map(item => new Option(item.label, item.id)));
   if (entry.cases.some(item => item.id === initialScenario)) scenarioSelect.value = initialScenario;
   const evidence = await import(new URL("pipeline_archive_evidence.mjs", root));
-  let plot, loadRequest = 0;
+  let plot, loadRequest = 0, operandRows = [];
+
+  const operandLine = (...cells) => {
+    const line = document.createElement("tr");
+    for (const text of cells) line.insertCell().textContent = text;
+    return line;
+  };
+
+  // Verify each host operand the receipt compares by lineage; a refusal is that operand's own row. When there are any,
+  // the table also lists the primary and reference archives of the pair above, so every verified operand is in one place.
+  async function showHostOperands(current, binding, routeLabel, request, pair) {
+    const finish = rows => {
+      if (request !== loadRequest) return;
+      operands.hidden = rows.length === 0;
+      operandBody.replaceChildren(...rows.map(item => item.line));
+      operandRows = rows;
+      selectOperandRow();
+    };
+    let host;
+    try {
+      host = await hostRecord(current);
+    } catch (error) {
+      finish([{ line: operandLine("Host receipt", "Refused", "", "", error.message) }]);
+      return;
+    }
+    const lineage = host.comparisons.filter(item => item.comparison_kind === LINEAGE_COMPARISON);
+    if (!lineage.length) return;
+    operandHead.cells[2].textContent = `Max |Δ| vs ${routeLabel} route`;
+    const { openN4aContainer } = await loadCore(current.wasmRuntime);
+    const rows = pair.map(({ label, verdict, difference, ids, detail }) => ({ rowAt: index => ids[index],
+      line: operandLine(label, verdict, difference === undefined ? "—" : difference.toExponential(1), "", detail) }));
+    for (const comparison of lineage) {
+      const declared = host.byId.get(comparison.right);
+      const label = (current.variantArchives ?? []).find(item => item.path === declared?.path)?.label ?? comparison.right;
+      try {
+        evidence.requireEvidence(declared !== undefined, "The host receipt compares an archive it does not declare.");
+        evidence.requireEvidence(current.variantArchives?.some(item => item.path === declared.path),
+          "The host receipt names an archive this case does not list.");
+        const operand = await readCaseArchive(evidence, openN4aContainer, current, declared.path);
+        const checked = lineageOperand(evidence, binding, operand, declared.run, comparison);
+        const rule = `|Δ| ≤ ${comparison.atol.toExponential(1)} + ${comparison.rtol.toExponential(1)}·|value|`;
+        const storage = checked.normalized ? "; stored float64 rounded to binary32" : "";
+        const origins = binding.result.outputs[0].origin_ids;
+        rows.push({ rowAt: index => checked.rowFor(origins[index]), line: operandLine(label,
+          checked.passed ? "Verified" : "Verified, outside the rule", checked.maxAbsoluteDifference.toExponential(1), "",
+          `${operand.recipe.language} SDK ${operand.run.runtime?.sdk_version ?? ""} result, ${checked.rows} generated rows matched `
+          + `to the ${routeLabel} route by origin row, inherited target, axis and unit (SDK-local row IDs${storage}); rule ${rule}. `
+          + "The archived result is not replayed in the browser.") });
+      } catch (error) {
+        const file = declared?.path.split("/").at(-1);
+        rows.push({ line: operandLine(label, "Refused", "", "",
+          `${file ? `${file} · ` : ""}${declared?.run.wire ?? evidence.METHODS_WIRE} wire: ${error.message}`) });
+      }
+    }
+    finish(rows);
+  }
+
+  // The row of each verified operand for the selected sample (an SDK's own row ID, found through the origin row).
+  function selectOperandRow() {
+    const index = sampleSelect.selectedIndex;
+    for (const item of operandRows) {
+      if (item.rowAt && index >= 0) item.line.cells[3].textContent = item.rowAt(index);
+    }
+  }
 
   async function load() {
     const request = ++loadRequest;
     sampleSelect.disabled = true;
     replay.hidden = true;
     replay.onclick = null;
+    operands.hidden = true;
+    operandBody.replaceChildren();
+    operandRows = [];
     links.replaceChildren();
     if (plot) plot.unmount();
     plot = undefined;
@@ -386,6 +558,7 @@ async function startSpectra(entry) {
       sampleSelect.disabled = false;
       sampleSelect.onchange = () => {
         const row = sampleSelect.selectedIndex;
+        selectOperandRow();
         const title = mixture ? `Mixed row ${ids[row]} · target ${left.y[row].toPrecision(5)}` :
           generated ? `Generated row ${ids[row]} from ${originLabel(row)}` :
             `${rowScope} ${featureLabel ?? "spectra"}`;
@@ -417,6 +590,16 @@ async function startSpectra(entry) {
         else plot = window.Nirs4allUIBrowser.mountSpectraExplorer(plotHost, props);
       };
       sampleSelect.onchange();
+      const pair = [
+        { label: archiveLabel[0], verdict: "Verified", ids, detail: "Primary archive: generated rows, origins, targets, axis and unit checked against the calibration rows." },
+        { label: archiveLabel[1], verdict: within ? "Verified" : "Verified, outside tolerance", difference, ids,
+          detail: `Compared with the primary archive row by row; ${relative ? `|Δ| ≤ ${current.tolerance.toExponential(1)} + ${relative.toExponential(1)}·|reference|` : `tolerance ${current.tolerance.toExponential(1)}`}.` },
+      ];
+      showHostOperands(current, binding, routeLabel, request, pair).catch(error => {
+        if (request !== loadRequest) return;
+        operands.hidden = false;
+        operandBody.replaceChildren(operandLine("Host archives", "Refused", "", "", error.message));
+      });
       const cohort = generated ? "generated calibration spectra" : "held-out spectra";
       const shape = featureLabel ? `${ids.length} ${rowScope.toLowerCase()} samples · ${left.axis.length} ${featureLabel}` :
         `${ids.length} ${cohort} · ${left.axis.length} bands`;
@@ -803,8 +986,9 @@ function showRunOverview(entry) {
         loadCore(cases.get(run.scenario)?.wasmRuntime),
         import(new URL("pipeline_archive_evidence.mjs", root)),
       ]);
-      const baselinePath = cases.get(run.scenario).native;
-      const read = async path => evidence.readEvidence(openN4aContainer, await (await fetchFile(path)).arrayBuffer());
+      const item = cases.get(run.scenario);
+      const baselinePath = item.native;
+      const read = path => readCaseArchive(evidence, openN4aContainer, item, path);
       const current = await read(run.archive);
       const baseline = baselinePath === run.archive ? current : await read(baselinePath);
       evidence.requireEvidence(current.run.method === method && baseline.run.method === method

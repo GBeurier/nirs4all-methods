@@ -1744,9 +1744,23 @@ DAG-ML augmentation, which does not append rows. The Python scopes cover
 The site build's `add_reference_checks` reads Methods pipeline records only. It leaves
 an archive that the case's host receipt declares under another wire unread, so the R SDK
 row keeps its route check and gains no `referenceCheck` there; the collector already
-compared those rows with the reference by origin. The in-browser replay
-(`docs/_static/pipeline-replay.mjs`) opens variant archives with the default wire and does
-not read the R wire.
+compared those rows with the reference by origin.
+
+The documentation host (`docs/_static/pipeline-replay.mjs`) opens a variant archive only
+under the wire its host receipt declares for it (the Methods wire when it names none),
+through Core's identity and digest verification, and never by trying wires until one
+opens. For a case whose receipt compares an archive by `sdk_generated_rows_vs_portable`
+it lists the primary and reference archives and each such operand in one "Host archive
+operands" table. It recomputes the difference from the sealed rows, matched by origin row
+with the receipt's binary32 normalization, and requires it to equal the receipt's recorded
+value and rule. A mismatched owner, schema version, member path, scenario, dataset, origin
+lineage or digest, a receipt that names an unknown wire or two wires for one archive, and
+an archive the case does not list are refused as that operand's own row, with the wire and
+file named; the primary pair and the other operands stay. The run overview reads the same
+archive under the same declared wire. The R archive is a result, not a recipe to execute:
+the page never runs R, and readability grants no replay. `check_host_archives_browser.mjs`
+loads such a staged preview in Chromium, forces each refusal and, with `--forged`, serves
+resealed forgeries of the archive.
 
 ```sh
 python -m benchmarks.cross_binding.collect_r_augmentation_hosts \
