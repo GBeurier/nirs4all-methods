@@ -519,7 +519,8 @@ def test_cpp_pipeline_reference_respects_the_verified_wasm_output_precision(tmp_
             "run": {"method": "test", "role": role, "runtime": {
                 "engine": "core-wasm-sdk", "source_archive_sha256": source,
             }},
-            "recipe": {"inputProfile": "archived-python-sdk-spectra-v1"},
+                "recipe": {"inputProfile": "archived-python-sdk-spectra-v1",
+                           "pipeline": [{"class": "StandardNormalVariate", "params": {}}]},
             "datasetSha256": "matched",
             "result": {"outputs": [{"name": "spectra", "sample_ids": ["one"], "axis": [400],
                                     "axis_unit": "nm", "dtype": "float32" if role == "reference" else None,
@@ -800,6 +801,32 @@ def test_third_party_near_zero_agreement_uses_absolute_rmse():
         "tolerance": 1e-9, "acceptance": "maximum",
     }
     assert _aligned_output_tolerance(policy, {"metric": "RMSE", "value": 1.5e-9}) is None
+
+
+def test_family_projection_preserves_the_raw_mdatools_comparison_as_external():
+    from comparison_families import _replay
+
+    scenario = _replay({
+        "status": "pass", "canonical_reference": "spectral_reference",
+        "scenario": {"id": "kubelka-munk/clipped", "inputs": {"X": {"shape": [3, 5]}}},
+        "operands": {
+            "spectral_reference": {"symbol": "mdatools::prep.ref2km", "status": "measured"},
+            "python_roles": {"language": "Python", "library_version": "1.6.0"},
+            "mdatools_raw_default": {"symbol": "mdatools::prep.ref2km (raw default, no epsilon clip)",
+                                     "language": "R", "versions": {"mdatools": "0.15.0"}},
+        },
+        "comparisons": [
+            {"left": "python_roles", "right": "native_c_abi", "status": "pass", "rtol": 0, "atol": 0,
+             "max_absolute_delta": 0},
+            {"left": "mdatools_raw_default", "right": "spectral_reference", "status": "divergence",
+             "rtol": 1e-10, "atol": 1e-11, "max_absolute_delta": 8.0},
+        ],
+    })
+    [binding] = scenario["variants"]
+    [raw] = scenario["libraries"]
+    assert binding["bindingRoute"] == "python" and binding["nativeCheck"] == "pass"
+    assert raw["name"] == "mdatools (raw)" and raw["referenceDelta"]["value"] == 8.0
+    assert raw["externalWarning"] and raw["canonicalEligible"] is False
 
 
 def test_direct_projection_keeps_the_native_delta_and_live_third_party_failure(tmp_path):
@@ -2731,7 +2758,13 @@ def _direct_folds_root(tmp_path, *, live=(1, -1, 2, 3, -2, 4), cpp=(1, -1, 2, 3,
     import json
     from zipfile import ZipFile
 
-    from comparison_matched_direct import DIRECT, FOLDS_SCHEMA, REFERENCE, _array_sha256, _fold_edge
+    from comparison_matched_direct import (
+        DIRECT,
+        FOLDS_SCHEMA,
+        REFERENCE,
+        _array_sha256,
+        _fold_edge,
+    )
 
     ids = [f"s{i}" for i in range(6)]
     dataset = {"fit": {"x": [[float(i + j) for j in range(3)] for i in range(6)], "y": [[float(i)] for i in range(6)],

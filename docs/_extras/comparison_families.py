@@ -9,6 +9,8 @@ from benchmarks.parity_timing.reference_identity import (
 )
 from catalog.scripts.validation_status import archived_reference
 
+SPECTRAL_LIBRARIES = {"pybaselines": "pybaselines", "prospectr": "prospectr", "mdatools_raw_default": "mdatools"}
+
 
 def scientific_reference(cell):
     """Distinguish a scientific reference from regression-fixture provenance."""
@@ -82,7 +84,7 @@ def _replay(cell):
     for comparison in cell["comparisons"]:
         product = comparison.get("output", "adjusted probabilities")
         operation = operands.get(comparison["left"], {})
-        third_party = comparison["left"] == "pybaselines"
+        third_party = SPECTRAL_LIBRARIES.get(comparison["left"])
         direct_native = comparison["left"] == "native_c_abi"
         basis = "native" if comparison["right"] == "native_c_abi" else "reference"
         row = {
@@ -98,11 +100,15 @@ def _replay(cell):
             row.update(milliseconds=measured["value"], statistic=measured["statistic"],
                        samples=measured["sample_count"], timingScope=measured["scope"])
         if third_party:
-            row.update(name="pybaselines", implementationName="pybaselines", symbol=operation["symbol"],
-                       version=operation.get("versions", {}).get("pybaselines"))
-            if comparison["status"] == "divergence":
-                row["referenceCheck"] = "informational"
-                row["externalWarning"] = True
+            row.update(name=third_party, implementationName=third_party, symbol=operation["symbol"],
+                       version=operation.get("versions", {}).get(third_party))
+            if comparison["left"] == "mdatools_raw_default":
+                row.update(name="mdatools (raw)", canonicalEligible=False)
+                if comparison["status"] == "divergence":
+                    row.update(referenceCheck="informational", externalWarning=True)
+                    row["note"] = "The raw call omits the canonical input floor. " + row["note"]
+            elif third_party == "pybaselines" and comparison["status"] == "divergence":
+                row.update(referenceCheck="informational", externalWarning=True)
                 row["note"] = "Third-party output differs from the authors’ reference. " + row["note"]
             scenario["libraries"].append(row)
         elif direct_native:
