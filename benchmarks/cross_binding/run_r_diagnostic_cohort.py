@@ -693,6 +693,8 @@ def experiment(args: argparse.Namespace) -> int:
     args.out.mkdir(parents=True, exist_ok=False)
     items, exclusions = [], []
     for suite, method, case_id, archives in evidence_cases(args.python_evidence):
+        if args.method and method not in args.method:
+            continue
         item = load_case(suite, method, case_id, archives, args.core_sdk, args.node)
         entry, label = item["node"]["entry"], item["node"]["label"]
         reason = excluded(entry, label)
@@ -704,8 +706,6 @@ def experiment(args: argparse.Namespace) -> int:
             raise ValueError(f"{method}/{case_id}: unclassified operation {entry!r}")
         if item["python"]["binding"]["runtime"]["methods_library_sha256"] != expected_sha:
             raise ValueError(f"{method}/{case_id}: Python evidence used another library")
-        if args.method and method not in args.method:
-            continue
         items.append(item)
     routes = plan_routes(items)
     result = run_r(settings, {"kind": "routes", "routes": routes})
