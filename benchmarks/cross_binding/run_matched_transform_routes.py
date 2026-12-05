@@ -25,6 +25,7 @@ import numpy as np
 from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.matched_route_evidence import edge
 from benchmarks.cross_binding.pipeline_qualification import (
+    SDK_MIXTURE_CAPTURE,
     collect,
     path_key,
     read_archive,
@@ -345,6 +346,12 @@ def worker(job: Path) -> None:
                 from benchmarks.cross_binding.run_filter_qualification import sdk_filter
 
                 output, route, elapsed = sdk_filter(scenario, inputs, recipe)
+            elif capture == SDK_MIXTURE_CAPTURE:
+                from benchmarks.cross_binding.sdk_mixture_route import (
+                    sdk_mixture as sdk_supervised_mixture,
+                )
+
+                output, route, elapsed, _ = sdk_supervised_mixture(scenario, inputs, recipe)
             else:
                 output, route, elapsed = sdk_transform(scenario, inputs, recipe)
             observed = Float64Transformer.input_digests

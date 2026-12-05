@@ -10,7 +10,12 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from benchmarks.cross_binding.matched_route_evidence import edge
-from benchmarks.cross_binding.pipeline_qualification import collect, read_archives, write_json
+from benchmarks.cross_binding.pipeline_qualification import (
+    SDK_MIXTURE_CAPTURE,
+    collect,
+    read_archives,
+    write_json,
+)
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.run_matched_transform_routes import BUILD_TOLERANCE, PORTABLE, PRESETS, run_worker
 
@@ -24,6 +29,7 @@ def supports_capture(recipe):
     return (len(steps) == 2 and steps[-1].get("operator") == "qualification_capture_spectra"
             or len(steps) == 3 and steps[-1].get("operator") in {
                 "qualification_capture_augmented_calibration", "qualification_capture_mixed_calibration",
+                SDK_MIXTURE_CAPTURE,
             })
 
 

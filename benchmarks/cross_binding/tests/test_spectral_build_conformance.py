@@ -364,3 +364,26 @@ def test_the_plan_selects_the_requested_kinds_and_checks_each_kind_against_its_o
     served[preview / "b.keep/s/python-binding.n4a"]["recipe"]["pipeline"][-1]["operator"] = "qualification_capture_spectra"
     with pytest.raises(ValueError, match="unsupported Python retention capture recipe"):
         transforms.plan(args, "9" * 64, spectral.KINDS)
+
+
+def sdk_recipe(*observers):
+    """A legacy SDK recipe: the sample-augmentation control, the augmenter, then the capture observers."""
+    steps = [{"id": "sample-control", "operator": "sample_augmentation"}, {"id": "augmenter", "operator": "n4m.roles.Mixup"}]
+    return {"language": "Python", "engine": "legacy", "pipeline": [*steps, *({"id": "observer", "operator": o} for o in observers)]}
+
+
+@pytest.mark.parametrize(
+    "observer",
+    ["qualification_capture_augmented_calibration", "qualification_capture_mixed_calibration", "qualification_capture_sdk_mixture"],
+)
+def test_every_sdk_augmentation_observer_is_a_replayable_capture(observer):
+    from benchmarks.cross_binding.replay_transform_builds import supports_capture
+
+    assert supports_capture(sdk_recipe(observer))
+
+
+@pytest.mark.parametrize("recipe", [sdk_recipe("qualification_capture_unknown"), sdk_recipe(), sdk_recipe("qualification_capture_sdk_mixture", "extra")])
+def test_an_unknown_observer_or_a_longer_recipe_is_not_replayable(recipe):
+    from benchmarks.cross_binding.replay_transform_builds import supports_capture
+
+    assert not supports_capture(recipe)
