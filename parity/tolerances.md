@@ -1,9 +1,10 @@
+(parity-tolerances)=
 # Parity tolerances
 
 These tolerances document the comparison fields and thresholds used by the
 committed regression fixtures and build-conformance checks. Each fixture records
 its inputs, expected values and comparison policy. For current CLI and SDK results,
-see the [qualification methodology](methodology.md) and the [validation matrix](../matrix.html).
+see the [qualification methodology](methodology.md) and the <a href="../matrix.html">validation matrix</a>.
 
 The 📐 marker identifies the producer of a fixture’s expected values. For
 build comparisons, the portable n4m C++ build is the baseline. The frozen AOM

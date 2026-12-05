@@ -69,7 +69,7 @@ Six fixtures, `synthetic_aom_strict_operators_v1`,
 `synthetic_aom_global_simpls_fck_whittaker_cv_v1` and
 `synthetic_aom_pop_simpls_covariance_cv_v1`, were produced once by the
 historical nirs4all `bench/AOM_v0` oracle, which is not vendored. They stay
-frozen as provenance, [tolerances](tolerances.md) keeps their `bench-AOM_v0-*`
+frozen as provenance, {ref}`tolerances <parity-tolerances>` keeps their `bench-AOM_v0-*`
 rows, and a clean clone needs no oracle. To regenerate them, point
 `PLS4ALL_AOM_BENCH_DIR` at a directory that contains `aompls/selection.py`, or
 place the checkout at `<parent of the repository>/nirs4all/bench/AOM_v0`.
@@ -122,7 +122,7 @@ A release-quality run needs:
   limit recorded, for every shipped method;
 - missing external references classified as `paper_only` or `not_available`,
   not hidden as infrastructure errors;
-- [tolerances](tolerances.md) strong enough that a wide selector mask
+- {ref}`tolerances <parity-tolerances>` strong enough that a wide selector mask
   threshold reads as qualitative evidence, not exact agreement.
 
 Release candidates are assembled with the
