@@ -105,4 +105,3 @@ def binding_runs(
         if measurement_source == "ci":
             metadata["timing"] = None
     return results
-

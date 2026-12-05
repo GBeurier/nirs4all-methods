@@ -232,4 +232,3 @@ def standalone_mixture(scenario: str, inputs: dict, method: str, params: dict, r
     result = runner_lineage(runner, method, params, x, y)
     return lineage_output(scenario, inputs, result["X"], result["Y"], result["partner_indices"],
                           result["primary_weights"], "Recorded calibration axis")
-
