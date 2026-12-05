@@ -8,8 +8,10 @@ abi_symbols:
   - "n4m_stats_energy_distance"
 tu:
   - "cpp/src/c_api/c_api_preflight.cpp"
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
 headers:
   - "cpp/include/n4m/metrics.h"
+  - "cpp/include/n4m/estimator.h"
 carry_along_tu:
   - "cpp/src/core/common/rng_pcg64.c"
   - "cpp/src/core/common/context.cpp"
@@ -45,6 +47,23 @@ publications: []
 notes: "Energy distance (Szekely-Rizzo) between groups of rows (Euclidean, V-statistic mean distances, symmetric, with conservative rounding estimates) and the K-sample energy statistic sum n_a n_b/(n_a+n_b) E_ab of R energy::eqdist.etest, with a seeded Monte Carlo label permutation test (PCG64, numpy.random.default_rng parity; declared tie rule T_perm >= T - sqrt(eps)|T|, numerically undecidable draws counted separately with a conservative p-value). Supported domain: finite values, nonzero |x| in [2^-256, 2^256], spread <= 2^32 (refused otherwise). Reference gate: parity/generators/domain_shift_v1.py -> parity/fixtures/domain_shift_v1.json (scipy cdist, exact rational energies and permutation statistics), cpp/tests/test_domain_shift.cpp."
 c_surface:
   - "n4m_stats_energy_distance"
+estimator:
+  kind: "procedure"
+  adapter: "energy_distance"
+  roles: "[generic]"
+  inputs:
+    groups: "required"
+  params:
+    - name: "n_permutations"
+      type: "int"
+      default: 999
+      min: 0
+      max: 1000000
+    - name: "seed"
+      type: "int"
+      default: 0
+      optional: true
+      min: 0
 fq_name: "n4m.stats.energy_distance"
 leaf: "energy_distance"
 legacy_ids:

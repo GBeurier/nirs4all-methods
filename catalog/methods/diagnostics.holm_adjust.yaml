@@ -8,8 +8,10 @@ abi_symbols:
   - "n4m_preflight_holm_adjust"
 tu:
   - "cpp/src/c_api/c_api_preflight.cpp"
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
 headers:
   - "cpp/include/n4m/metrics.h"
+  - "cpp/include/n4m/estimator.h"
 carry_along_tu:
   - "cpp/src/core/common/context.cpp"
   - "cpp/src/core/common/status.cpp"
@@ -47,6 +49,10 @@ publications: []
 notes: "Holm step-down adjusted p-values for one hypothesis family, matching R p.adjust(method = \"holm\") with a stable ascending order."
 c_surface:
   - "n4m_preflight_holm_adjust"
+estimator:
+  kind: "procedure"
+  adapter: "holm_adjust"
+  roles: "[generic]"
 fq_name: "n4m.metrics.multiple_testing.holm_adjust"
 leaf: "holm_adjust"
 legacy_ids:

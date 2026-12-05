@@ -8,8 +8,10 @@ abi_symbols:
   - "n4m_stats_factor_association_exact"
 tu:
   - "cpp/src/c_api/c_api_preflight.cpp"
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
 headers:
   - "cpp/include/n4m/metrics.h"
+  - "cpp/include/n4m/estimator.h"
 carry_along_tu:
   - "cpp/src/core/common/context.cpp"
   - "cpp/src/core/common/status.cpp"
@@ -47,6 +49,22 @@ publications: []
 notes: "Exact permutation distribution of the factor-target association statistic (eta^2 or Cramer's V^2) by enumerating the distinct arrangements of the smaller side: exact p-value, minimal attainable exact p-value and maximum statistic."
 c_surface:
   - "n4m_stats_factor_association_exact"
+estimator:
+  kind: "procedure"
+  adapter: "factor_association_exact"
+  roles: "[generic]"
+  inputs:
+    labels: "required"
+    y: "required"
+  params:
+    - name: "categorical"
+      type: "bool"
+      default: false
+    - name: "max_arrangements"
+      type: "int"
+      default: 1000000
+      min: 1
+      max: 10000000
 fq_name: "n4m.metrics.statistics.factor_association_exact"
 leaf: "factor_association_exact"
 legacy_ids:

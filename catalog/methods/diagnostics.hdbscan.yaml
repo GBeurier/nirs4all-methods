@@ -9,8 +9,10 @@ abi_symbols:
 tu:
   - "cpp/src/c_api/c_api_preflight.cpp"
   - "cpp/src/core/clustering/_vendored/hdbscan.cpp"
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
 headers:
   - "cpp/include/n4m/metrics.h"
+  - "cpp/include/n4m/estimator.h"
 carry_along_tu:
   - "cpp/src/core/common/context.cpp"
   - "cpp/src/core/common/status.cpp"
@@ -54,6 +56,27 @@ publications: []
 notes: "Euclidean HDBSCAN* ported from scikit-learn 1.9.1 sklearn.cluster.HDBSCAN, with GLOSH outlier scores and cluster persistence from scikit-learn-contrib/hdbscan 0.8.44 (BSD-3-Clause, cpp/src/core/clustering/_vendored). Reference gate: parity/generators/hdbscan_v1.py -> parity/fixtures/hdbscan_v1.json, cpp/tests/test_hdbscan.cpp; reuse assessment in docs/dev/hdbscan.md."
 c_surface:
   - "n4m_cluster_hdbscan"
+estimator:
+  kind: "procedure"
+  adapter: "hdbscan"
+  roles: "[generic]"
+  params:
+    - name: "min_cluster_size"
+      type: "int"
+      default: 5
+      min: 2
+    - name: "min_samples"
+      type: "int"
+      default: 5
+      optional: true
+      min: 1
+    - name: "selection_method"
+      type: "enum"
+      default: "eom"
+      choices: "[eom, leaf]"
+    - name: "allow_single_cluster"
+      type: "bool"
+      default: false
 fq_name: "n4m.cluster.hdbscan"
 leaf: "hdbscan"
 legacy_ids:

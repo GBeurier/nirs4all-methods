@@ -8,8 +8,10 @@ abi_symbols:
   - "n4m_preflight_adjusted_rand_index"
 tu:
   - "cpp/src/c_api/c_api_preflight.cpp"
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
 headers:
   - "cpp/include/n4m/metrics.h"
+  - "cpp/include/n4m/estimator.h"
 carry_along_tu:
   - "cpp/src/core/common/context.cpp"
   - "cpp/src/core/common/status.cpp"
@@ -39,6 +41,13 @@ publications: []
 notes: "Hubert-Arabie adjusted Rand index between two int64 label vectors, computed like scikit-learn adjusted_rand_score from pair-confusion counts; NaN (not 1.0) for n < 2 or identical trivial partitions."
 c_surface:
   - "n4m_preflight_adjusted_rand_index"
+estimator:
+  kind: "procedure"
+  adapter: "adjusted_rand_index"
+  roles: "[generic]"
+  inputs:
+    labels: "required"
+    groups: "required"
 fq_name: "n4m.metrics.clustering.adjusted_rand_index"
 leaf: "adjusted_rand_index"
 legacy_ids:

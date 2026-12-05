@@ -8,8 +8,10 @@ abi_symbols:
   - "n4m_stats_regression_scores"
 tu:
   - "cpp/src/c_api/c_api_preflight.cpp"
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
 headers:
   - "cpp/include/n4m/metrics.h"
+  - "cpp/include/n4m/estimator.h"
 carry_along_tu:
   - "cpp/src/core/common/context.cpp"
   - "cpp/src/core/common/status.cpp"
@@ -39,6 +41,12 @@ publications: []
 notes: "RMSE, MAE and R2 from explicit residuals and deviations around a double-double mean, summed in double-double. Declared numerical domain (nonzero |x| in [2^-256, 2^256], spread <= 2^32), refused outside; R2 NaN when y is constant. Exact dyadic, sweep, offset and boundary checks in cpp/tests/test_group_means.cpp."
 c_surface:
   - "n4m_stats_regression_scores"
+estimator:
+  kind: "procedure"
+  adapter: "regression_scores"
+  roles: "[generic]"
+  inputs:
+    y: "required"
 fq_name: "n4m.stats.regression_scores"
 leaf: "regression_scores"
 legacy_ids:

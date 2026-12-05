@@ -9,8 +9,10 @@ abi_symbols:
 tu:
   - "cpp/src/c_api/c_api_preflight.cpp"
   - "cpp/src/core/optimization/_vendored/rectangular_lsap.cpp"
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
 headers:
   - "cpp/include/n4m/metrics.h"
+  - "cpp/include/n4m/estimator.h"
 carry_along_tu:
   - "cpp/src/core/common/context.cpp"
   - "cpp/src/core/common/status.cpp"
@@ -42,6 +44,14 @@ publications: []
 notes: "Rectangular linear sum assignment ported from SciPy 1.18.1 scipy.optimize.linear_sum_assignment (Crouse shortest augmenting path, BSD-3-Clause, cpp/src/core/optimization/_vendored), with SciPy tie order and exact 192-bit fixed-point duals, so the result is an exact optimum; rule-13 numerical domain. Reference gate: parity/generators/cluster_matching_null_v1.py -> parity/fixtures/cluster_matching_null_v1.json, cpp/tests/test_cluster_matching_null.cpp."
 c_surface:
   - "n4m_linear_sum_assignment"
+estimator:
+  kind: "procedure"
+  adapter: "linear_sum_assignment"
+  roles: "[generic]"
+  params:
+    - name: "maximize"
+      type: "bool"
+      default: false
 fq_name: "n4m.optimize.linear_sum_assignment"
 leaf: "linear_sum_assignment"
 legacy_ids:

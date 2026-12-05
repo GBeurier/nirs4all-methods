@@ -634,6 +634,18 @@ const std::set<std::string> kNanometreAugmenters = {
     "augmentation.scattering.particle_size", "augmentation.edge_artifacts.detector_rolloff",
     "augmentation.edge_artifacts.edge_artifacts"};
 
+// Statistics, clustering and assignment roles whose operands are p-values,
+// label vectors, coordinates or cost matrices rather than the standard
+// spectra: n4m_statistics_procedure_tests qualifies them with inputs of their
+// own shapes, so this sweep only counts them.
+const std::set<std::string> kStatisticsRoles = {
+    "diagnostics.adjusted_rand_index", "diagnostics.bh_adjust",
+    "diagnostics.cluster_jaccard_matrix", "diagnostics.correlation_test",
+    "diagnostics.energy_distance", "diagnostics.factor_association_exact",
+    "diagnostics.group_means", "diagnostics.hdbscan", "diagnostics.holm_adjust",
+    "diagnostics.linear_sum_assignment", "diagnostics.pca_monitor", "diagnostics.permanova",
+    "diagnostics.permdisp", "diagnostics.regression_scores", "diagnostics.variance_components"};
+
 void check_nanometre_axis(n4m_context_t* ctx, int32_t index, const n4m_params_t* params,
                           const n4m_fit_inputs_v1_t& in) {
     std::vector<double> decreasing(in.axis, in.axis + in.n_axis);
@@ -1107,7 +1119,8 @@ n4m_status_t run(n4m_context_t* ctx, int32_t index, const n4m_params_t* params,
 }
 
 struct Counts {
-    int splitters = 0, augmenters = 0, generic = 0, target_mixing = 0, nanometre = 0;
+    int splitters = 0, augmenters = 0, generic = 0, target_mixing = 0, nanometre = 0,
+        statistics = 0;
 };
 
 void conformance(n4m_context_t* ctx, const Inputs& inputs, int32_t index, int32_t estimator_index,
@@ -1117,6 +1130,10 @@ void conformance(n4m_context_t* ctx, const Inputs& inputs, int32_t index, int32_
     CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
     current_ = info.method_id;
     if (info.kind != N4M_METHOD_PROCEDURE) return;
+    if (kStatisticsRoles.count(current_) != 0) {
+        ++counts.statistics;
+        return;
+    }
 
     const uint32_t role = info.roles;
     CHECK(role == N4M_ROLE_SPLITTER || role == N4M_ROLE_AUGMENTER || role == N4M_ROLE_GENERIC);
@@ -1575,9 +1592,13 @@ int main() {
         std::fprintf(stderr, "FAIL target-mixing or nanometre augmenters missing from the manifest\n");
         ++failures;
     }
+    if (counts.statistics != static_cast<int>(kStatisticsRoles.size())) {
+        std::fprintf(stderr, "FAIL statistics roles missing from the manifest\n");
+        ++failures;
+    }
     std::printf("n4m_procedure_tests: %d splitters, %d augmenters (%d target-mixing, %d in nm), "
-                "%d generic, %d failures\n",
+                "%d generic, %d statistics (own suite), %d failures\n",
                 counts.splitters, counts.augmenters, counts.target_mixing, counts.nanometre,
-                counts.generic, failures);
+                counts.generic, counts.statistics, failures);
     return failures == 0 ? 0 : 1;
 }

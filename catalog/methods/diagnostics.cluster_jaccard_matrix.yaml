@@ -8,8 +8,10 @@ abi_symbols:
   - "n4m_cluster_jaccard_matrix"
 tu:
   - "cpp/src/c_api/c_api_preflight.cpp"
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
 headers:
   - "cpp/include/n4m/metrics.h"
+  - "cpp/include/n4m/estimator.h"
 carry_along_tu:
   - "cpp/src/core/common/context.cpp"
   - "cpp/src/core/common/status.cpp"
@@ -40,6 +42,20 @@ publications: []
 notes: "Cluster overlap between two partitions of the same elements: intersection counts, cluster sizes and Jaccard indices |A_i \u2229 B_j| / |A_i \u222a B_j|, with negative labels unassigned. Reference gate: parity/generators/cluster_matching_null_v1.py (scikit-learn 1.9.1 contingency_matrix) -> parity/fixtures/cluster_matching_null_v1.json, cpp/tests/test_cluster_matching_null.cpp."
 c_surface:
   - "n4m_cluster_jaccard_matrix"
+estimator:
+  kind: "procedure"
+  adapter: "cluster_jaccard_matrix"
+  roles: "[generic]"
+  inputs:
+    labels: "required"
+    groups: "required"
+  params:
+    - name: "n_clusters_a"
+      type: "int"
+      min: 0
+    - name: "n_clusters_b"
+      type: "int"
+      min: 0
 fq_name: "n4m.cluster.jaccard_matrix"
 leaf: "jaccard_matrix"
 legacy_ids:

@@ -10,6 +10,7 @@
 
 namespace n4m::estimator {
 
+n4m_status_t run_adjusted_rand_index(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_affine_bagging_pls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_affine_boosting_pls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_affine_continuum_regression(const MethodSpec& spec);
@@ -66,10 +67,15 @@ n4m_status_t run_aug_truncated_peak(n4m_context_t* ctx, const Params& params, co
 n4m_status_t run_aug_wavelength_shift(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_aug_wavelength_stretch(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_bh_adjust(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_cls_pls_lda(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_pls_logistic(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_pls_qda(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_sparse_pls_da(const MethodSpec& spec);
+n4m_status_t run_cluster_jaccard_matrix(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_correlation_test(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_energy_distance(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_factor_association_exact(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_filter_composite(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_filter_high_leverage(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_filter_spectral_quality(const MethodSpec& spec);
@@ -77,10 +83,14 @@ std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_filter_y_outlier(const MethodSpec& spec);
 n4m_status_t run_finite_column_quantiles(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_gpr_pls(const MethodSpec& spec);
+n4m_status_t run_group_means(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_hdbscan(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_holm_adjust(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_hotelling_t2(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_kernel_pls(const MethodSpec& spec);
 n4m_status_t run_linear_ridge_grid(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_linear_stack_compress(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_linear_sum_assignment(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_local_density(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_lw_pls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_missing_aware_nipals(const MethodSpec& spec);
@@ -88,8 +98,11 @@ n4m_status_t run_moments(n4m_context_t* ctx, const Params& params, const FitInpu
 std::unique_ptr<Adapter> make_multibranch_regressor(const MethodSpec& spec);
 n4m_status_t run_one_se_rule(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_opls(const MethodSpec& spec);
+n4m_status_t run_pca_monitor(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_pca_reference_qc(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_pcr(const MethodSpec& spec);
+n4m_status_t run_permanova(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_permdisp(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_pls_cox(const MethodSpec& spec);
 n4m_status_t run_pls_diagnostics(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_pls_fit_simple(const MethodSpec& spec);
@@ -101,6 +114,7 @@ n4m_status_t run_q_residuals(n4m_context_t* ctx, const Params& params, const Fit
 n4m_status_t run_ragged_summary(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_recursive_pls(const MethodSpec& spec);
 n4m_status_t run_regression_metrics(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_regression_scores(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_select_bipls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_bve(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_cars(const MethodSpec& spec);
@@ -210,5 +224,6 @@ std::unique_ptr<Adapter> make_tr_wavelet_svd(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_tr_weighted_snv(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_tr_xcorr_align(const MethodSpec& spec);
 n4m_status_t run_transfer_metrics(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_variance_components(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 
 }  // namespace n4m::estimator
