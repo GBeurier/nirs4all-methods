@@ -988,8 +988,8 @@ forward and `r:stats` for the inverse) and the CLI mode runs it as a standalone 
 `Rscript` next to the native probe (`spectral_live_evidence`). Both call the same
 `mdatools::prep.ref2km` and the same `stats::uniroot`-over-`prep.ref2km` inverse, on
 R 4.3.3, mdatools 0.15.0 and stats 4.3.3, and both record the callable digests. The
-NumPy equation stays what it was, the scope's analytical control (row `python:numpy`),
-and is not the canonical reference of either mode.
+NumPy equation stays what it was, the scope's analytical control (row `python:numpy`):
+since the adoption described below it is the control of the reference, not its operand.
 
 The scope options are `{is_percent, epsilon}`. The n4m role clips the reflectance to
 `[epsilon, 1 - epsilon]` (`1e-10` for fraction, `0.15` for percent scopes) before
@@ -1038,15 +1038,46 @@ tolerance is relaxed. The variant is staged next to the adapted run, it is not a
 
 On the current scopes twelve measured third-party rows exist, `r:mdatools` for the
 forward and `r:stats` for the inverse (the inverse's library row named `stats`), all
-covered, with no documented difference left. The matrix still reports for both methods
-the n4a canonical-reference gap (`no executed comparison with the canonical
-reference`): the scope reference of the n4a mode is the existing Python SDK run whose
-operand is the NumPy control, an additive archive cannot replace it, the aggregator
-refuses an in-place reference swap and no attestation of an R SDK call exists yet. The
-callable is the same in both modes; closing that cell is an owner decision, not
-something this qualification relabels. `cpp_native` stays missing for the two
-clip-active percent forward scopes (it is not required there and no C++ proof is
-fabricated). A clean SNV scope for the stock
+covered, with no documented difference left.
+
+**Adoption of the stock run as the scope reference (derived stage).** The maintainer
+authorized adopting the stock comparator as the reference of both methods, the same
+exact callable in both modes. The sealed R SDK run is an additive archive and an
+in-place swap is refused, so a *new derived stage* does it
+(`benchmarks/cross_binding/adopt_stock_reference.py`, `adopt` then `verify`):
+
+* per scope, a NEW archive `r-mdatools-reference.n4a` (role `reference`) whose
+  `dataset.json`, `recipe.json` and `result.json` are the sealed `r-mdatools-sdk.n4a`
+  members byte for byte; its run record differs only by the role and a `derived_from`
+  record naming the source archive and its digest. No sealed archive is edited, and the
+  source archive and the NumPy `python-reference.n4a` stay in the case unchanged;
+* `reference-adoption.json` binds, by digest, the previous reference (archive, identity
+  proof `1109a109...`/`702d244b...` of the NumPy witness, row, comparison and the
+  superseded C++ receipt) to the new one; `verify` re-checks every digest and the
+  promotion itself;
+* the Methods operand is compared with the stock rows rounded to the binary32 storage of
+  the operand, at the scope's unchanged tolerance (`atol 5e-7`): 0.0 on all twelve
+  scopes, the unrounded differences stay beside it; the NumPy control is compared with
+  the same rows (0.0) and the raw stock default stays a separate external behaviour
+  variant against it with its previous signed errors;
+* the portable C++ pipeline campaign (`run_cpp_pipeline_reference --kind spectra`) was
+  run again over that stage on the existing raw fit/evaluate export of the binding
+  archive: twelve cases pass against the stock reference (0.0 after binary32 rounding of
+  the stock rows, 0.0 against the binding). The ten cases that had a C++ run reproduce
+  its outputs bit for bit; the two clip-active percent forward scopes have one for the
+  first time, with the raw input and the epsilon option.
+
+Matrix, both methods, the same composition before (B4 unchanged) and after: before, six
+`third_party` gaps and the n4a `canonical_reference` gap each, `cpp_native` missing on
+two forward scopes; after, `complete: true` with no gap, `reference` and `cpp_native`
+covered on twelve of twelve and the twelve `r:mdatools` / `r:stats` cells covered. The
+aggregator (`aggregate_staged_previews.py merge --adopt`) still refuses this stage for
+three reasons that belong to it: the case field `referenceAdoption` differs, the
+`referenceIdentity` of the superseded NumPy witness is not preserved, and a spectral
+case declares its tolerance in `tolerance`, which its adoption check does not read. The
+stage is therefore a verified scoped source, not yet merged. Until those three points
+are decided, the n4a canonical-reference cell closes only in this scoped stage.
+A clean SNV scope for the stock
 `prospectr::standardNormalVariate` is not added: it needs a new Python SDK scope
 (centre and scale at `ddof=1` without a constant row) in both execution modes and
 many new unfilled matrix obligations, and every current SNV scope carries a constant

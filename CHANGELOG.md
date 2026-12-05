@@ -58,9 +58,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   most 1.4e-14. The raw stock default on those two scopes stays a separate, failing
   external-behaviour variant with its previous signed errors (0.7196 and 0.01280) and
   the warning that `mdatools::prep.ref2km` has no clamp. The NumPy equation remains the
-  scope's analytical control, not the canonical reference of either mode, and the matrix
-  still reports the n4a canonical-reference gap. The tolerances and numerical kernels are
-  unchanged.
+  scope's analytical control. A derived stage (`adopt_stock_reference`) adopts the sealed
+  R SDK run as the scope reference by minting new `reference`-role archives whose
+  members are the source's byte for byte, with an old-to-new proof bound by digest:
+  the matrix then reports both methods complete (the n4a canonical-reference gap and
+  the two missing `cpp_native` cells close, the portable C++ runs agree with the stock
+  rows after binary32 rounding). The tolerances and numerical kernels are unchanged.
 - JS `NativeProcedure.runTyped(X, y?, inputs?)` returns every output of a
   procedure in native order as `{ name, kind, value }`, read through the same
   generic result C API and readers as `run()`: a double matrix is a row-major
