@@ -119,6 +119,12 @@ def _cpu_spectral(method: str, case: dict, scope: dict) -> str | None:
     return _spectral_python(method, case, scope)
 
 
+def _host_spectral(method: str, case: dict, scope: dict) -> str | None:
+    if case.get("partition"):
+        return "generated calibration rows require a dedicated augmentation replay"
+    return _cpu_spectral(method, case, scope)
+
+
 
 def _portable_prediction(method: str, case: dict, scope: dict) -> str | None:
     if case.get("kind") != "prediction":
@@ -143,7 +149,7 @@ def _rust_spectral(method: str, case: dict, scope: dict) -> str | None:
     """
     if case.get("kind") == "spectra" and case.get("matchedReceipt"):
         return "matched cohort receipts are measured by the matched spectra families, not by this family"
-    return _cpu_spectral(method, case, scope)
+    return _host_spectral(method, case, scope)
 
 
 def _octave_spectral(method: str, case: dict, scope: dict) -> str | None:
@@ -153,7 +159,7 @@ def _octave_spectral(method: str, case: dict, scope: dict) -> str | None:
     """
     if case.get("kind") == "spectra" and case.get("matchedReceipt"):
         return "the typed Octave collector reads archived python-binding spectra, not matched cohort receipts"
-    return _cpu_spectral(method, case, scope)
+    return _host_spectral(method, case, scope)
 
 
 def _rust_matched_spectral(method: str, case: dict, scope: dict) -> str | None:
@@ -341,7 +347,7 @@ def case_profile(case: dict) -> str:
 
 
 FAMILIES = {family.name: family for family in (
-    Family("wasm_transforms", (("binding", "js_wasm"),), ("core_sdk", "methods_sdk"), _cpu_spectral, _wasm,
+    Family("wasm_transforms", (("binding", "js_wasm"),), ("core_sdk", "methods_sdk"), _host_spectral, _wasm,
            "--spectral-host-replays", "Core WASM N4mRolePipeline over archived Python SDK spectra"),
     Family("cpu_transforms", tuple(("compute", build) for build in CPU_BUILDS), ("core_sdk", "build_root"),
            _cpu_spectral, _cpu, "--spectral-host-replays",
@@ -350,7 +356,7 @@ FAMILIES = {family.name: family for family in (
            ("core_sdk", "native_library", "r_sdk_source", "r_sdk_revision"), _portable_prediction,
            _r_predictions, "--matched-hosts", "nirs4all R SDK role refit of archived portable regressions"),
     Family("r_spectra", (("binding", "r"),),
-           ("core_sdk", "methods_sdk", "native_library", "r_sdk_source", "r_sdk_revision"), _cpu_spectral,
+           ("core_sdk", "methods_sdk", "native_library", "r_sdk_source", "r_sdk_revision"), _host_spectral,
            _r_spectra, "--spectral-host-replays",
            "nirs4all R SDK role pipeline over archived Python SDK spectra", "spectra"),
     Family("octave_predictions", (("binding", "octave"),),
