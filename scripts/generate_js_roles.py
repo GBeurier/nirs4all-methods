@@ -32,7 +32,7 @@ ROLE_METHODS = {
 PROCEDURE_METHODS = {
     "splitter": (
         "Splitter",
-        "split(X: Matrix, y?: Float64Array | ArrayLike<number>, groups?: number[]): Fold[]",
+        "split(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, groups?: number[]): Fold[]",
         "return this.splitFolds(X, y, groups);",
     ),
     "augmenter": (

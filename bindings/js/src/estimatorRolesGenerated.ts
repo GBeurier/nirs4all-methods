@@ -7141,7 +7141,7 @@ export class BinnedStratifiedGroupKFold extends NativeProcedure implements Split
         this.params = { ...params };
     }
 
-    split(X: Matrix, y?: Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
+    split(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
         return this.splitFolds(X, y, groups);
     }
 }
@@ -7174,7 +7174,7 @@ export class KBinsStratified extends NativeProcedure implements Splitter {
         this.params = { ...params };
     }
 
-    split(X: Matrix, y?: Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
+    split(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
         return this.splitFolds(X, y, groups);
     }
 }
@@ -7201,7 +7201,7 @@ export class KennardStone extends NativeProcedure implements Splitter {
         this.params = { ...params };
     }
 
-    split(X: Matrix, y?: Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
+    split(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
         return this.splitFolds(X, y, groups);
     }
 }
@@ -7231,7 +7231,7 @@ export class KMeans extends NativeProcedure implements Splitter {
         this.params = { ...params };
     }
 
-    split(X: Matrix, y?: Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
+    split(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
         return this.splitFolds(X, y, groups);
     }
 }
@@ -7258,7 +7258,7 @@ export class SPlitSplitter extends NativeProcedure implements Splitter {
         this.params = { ...params };
     }
 
-    split(X: Matrix, y?: Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
+    split(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
         return this.splitFolds(X, y, groups);
     }
 }
@@ -7282,7 +7282,7 @@ export class SPXY extends NativeProcedure implements Splitter {
         this.params = { ...params };
     }
 
-    split(X: Matrix, y?: Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
+    split(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
         return this.splitFolds(X, y, groups);
     }
 }
@@ -7309,7 +7309,7 @@ export class SPXYFold extends NativeProcedure implements Splitter {
         this.params = { ...params };
     }
 
-    split(X: Matrix, y?: Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
+    split(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
         return this.splitFolds(X, y, groups);
     }
 }
@@ -7339,7 +7339,7 @@ export class SPXYGroupFold extends NativeProcedure implements Splitter {
         this.params = { ...params };
     }
 
-    split(X: Matrix, y?: Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
+    split(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
         return this.splitFolds(X, y, groups);
     }
 }
@@ -7366,7 +7366,7 @@ export class SystematicCircular extends NativeProcedure implements Splitter {
         this.params = { ...params };
     }
 
-    split(X: Matrix, y?: Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
+    split(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
         return this.splitFolds(X, y, groups);
     }
 }

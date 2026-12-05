@@ -782,7 +782,7 @@ export interface ModelImportanceOptions {
 
 /** Splitter role: Data[n, p] (+ Target, groups) -> folds of 0-based row indices. */
 export interface Splitter {
-    split(X: Matrix, y?: Float64Array | ArrayLike<number>, groups?: number[]): Fold[];
+    split(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, groups?: number[]): Fold[];
 }
 
 /** Augmenter role: Data[n, p] -> augmented Data[n, p], train only. */
@@ -846,7 +846,7 @@ export abstract class NativeProcedure extends NativeMethod {
         }
     }
 
-    protected splitFolds(X: Matrix, y?: Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
+    protected splitFolds(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, groups?: number[]): Fold[] {
         return this.runRaw(X, y, groups ? { groups } : {}, (result) => {
             const m = getModule();
             const scratch = m._malloc(32);
