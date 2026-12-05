@@ -100,7 +100,8 @@ Matrix read_matrix() {
     return {rows, cols, read_vector<double>(matrix_size(rows, cols))};
 }
 
-void read_param(n4m_params_t* params, int32_t method, int32_t count) {
+void read_param(n4m_params_t* params, int32_t method, int32_t count,
+                std::string& declared_axis_unit) {
     const auto name = read<std::string>();
     n4m_param_info_v1_t info{};
     for (int32_t index = 0; index < count; ++index) {
@@ -125,9 +126,14 @@ void read_param(n4m_params_t* params, int32_t method, int32_t count) {
         case N4M_METHOD_PARAM_BOOL:
             status = n4m_params_set_bool(params, name.c_str(), read<int32_t>());
             break;
-        case N4M_METHOD_PARAM_ENUM:
-            status = n4m_params_set_enum(params, name.c_str(), read<std::string>().c_str());
+        case N4M_METHOD_PARAM_ENUM: {
+            const auto label = read<std::string>();
+            if (name == "axis_unit" && label != "unspecified") {
+                declared_axis_unit = label;
+            }
+            status = n4m_params_set_enum(params, name.c_str(), label.c_str());
             break;
+        }
         case N4M_METHOD_PARAM_INT_ARRAY: {
             const auto values = read_vector<int64_t>(read<std::size_t>());
             status = n4m_params_set_int_array(params, name.c_str(), values.data(),
@@ -144,6 +150,25 @@ void read_param(n4m_params_t* params, int32_t method, int32_t count) {
             throw Unsupported("Unsupported estimator parameter type for " + name);
     }
     check(status, "set parameter " + name);
+}
+
+// A declared axis_unit must come back as the fit result's unit label. The probe never
+// reports a unit the recipe did not state, so nothing is checked when none was declared.
+void verify_axis_unit(const n4m_estimator_t* estimator, const std::string& declared_axis_unit) {
+    if (declared_axis_unit.empty()) {
+        return;
+    }
+    const n4m_method_result_t* result = nullptr;
+    check(n4m_estimator_fit_result(estimator, &result), "n4m_estimator_fit_result");
+    const char* label = nullptr;
+    int64_t bytes = 0;
+    check(n4m_method_result_get_string_vector_entry(result, "fit_axis_unit", 0, &label, &bytes),
+          "n4m_method_result_get_string_vector_entry(fit_axis_unit)");
+    const std::string published(label, static_cast<std::size_t>(bytes));
+    if (published != declared_axis_unit) {
+        throw std::runtime_error("Fit axis unit " + published + " differs from declared axis_unit " +
+                                 declared_axis_unit);
+    }
 }
 
 void print_identity() {
@@ -1356,8 +1381,9 @@ void run(const char* method_id, int threads, const std::string& role) {
           context.get());
     const std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)> params(raw_params,
                                                                             n4m_params_destroy);
+    std::string declared_axis_unit;
     for (std::size_t index = 0; index < parameter_count; ++index) {
-        read_param(params.get(), method_index, method.n_params);
+        read_param(params.get(), method_index, method.n_params, declared_axis_unit);
     }
     const auto labels = role == "transform"
                             ? std::vector<int64_t>{}
@@ -1477,6 +1503,7 @@ void run(const char* method_id, int threads, const std::string& role) {
         raw_estimator, n4m_estimator_destroy);
     check(n4m_estimator_fit(context.get(), estimator.get(), &fit), "n4m_estimator_fit",
           context.get());
+    verify_axis_unit(estimator.get(), declared_axis_unit);
     if (role == "predict_labels") {
         std::vector<int64_t> output(matrix_size(evaluation.rows, 1));
         check(n4m_estimator_predict_labels(context.get(), estimator.get(), &eval_view,

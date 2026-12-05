@@ -135,6 +135,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     exhaustive_cow,
     exhaustive_dtw,
     octave_beads,
+    verify_declared_unit,
 )
 from benchmarks.cross_binding.spectral_live_evidence import (
     spectra as live_spectra,
@@ -152,15 +153,39 @@ POSITIONAL_OUTPUT_UNITS = {
 }
 
 
+def declared_unit(axis_unit, supplied: str) -> dict:
+    """The recipe's declared unit as role keywords, which must be the unit the SDK
+    supplies; absent stays unspecified and nothing is inferred."""
+    if axis_unit not in (None, supplied):
+        raise ValueError(
+            f"The recipe declares axis_unit {axis_unit!r} but the SDK supplies {supplied} wavelengths"
+        )
+    return {} if axis_unit is None else {"axis_unit": axis_unit}
+
+
 class MethodsSdkResampler(Resampler):
-    """Adapt the SDK controller's wavelength argument to the Methods role."""
+    """Adapt the SDK controller's wavelength argument to the Methods role.
+
+    The SDK controller supplies cm-1 wavelengths; ``axis_unit`` forwards the
+    unit the recipe declares for them and is never inferred from the dataset.
+    """
+
+    def __init__(
+        self, target_wavelengths=None, method="linear", bounds_error=False, axis_unit=None
+    ):
+        super().__init__(
+            target_wavelengths=target_wavelengths, method=method, bounds_error=bounds_error
+        )
+        self.axis_unit = axis_unit
 
     def fit(self, X, y=None, wavelengths=None):
         self.native_ = MethodsResampler(
             target_wavelengths=self.target_wavelengths,
             method=self.method,
             bounds_error=self.bounds_error,
+            **declared_unit(self.axis_unit, UNIT),
         ).fit(X, axis=wavelengths)
+        verify_declared_unit(self.native_, self.axis_unit)
         self.interpolator_params_ = {
             "target_wavelengths": np.array(
                 self.native_.get_params()["target_wavelengths"]
@@ -187,17 +212,20 @@ class MethodsSdkSplice(SpectraTransformerMixin):
     """Lower the SDK's wavelength fit input to the Methods axis keyword.
 
     The recipe carries the complete native invocation; this operator forwards
-    it unchanged and supplies no default for any option.
+    it unchanged and supplies no default for any option. The SDK supplies nm
+    wavelengths; ``axis_unit`` forwards the unit the recipe declares for them
+    (records archived before it existed leave it unspecified, never guessed).
     """
 
     _requires_wavelengths = True
 
-    def __init__(self, splices, reference_segment, method, window, taper):
+    def __init__(self, splices, reference_segment, method, window, taper, axis_unit=None):
         self.splices = splices
         self.reference_segment = reference_segment
         self.method = method
         self.window = window
         self.taper = taper
+        self.axis_unit = axis_unit
 
     def fit(self, X, y=None, wavelengths=None):
         self.native_ = SpliceCorrection(
@@ -206,7 +234,9 @@ class MethodsSdkSplice(SpectraTransformerMixin):
             method=self.method,
             window=self.window,
             taper=self.taper,
+            **declared_unit(self.axis_unit, "nm"),
         ).fit(np.asarray(X, dtype=np.float64), axis=wavelengths)
+        verify_declared_unit(self.native_, self.axis_unit)
         return self
 
     def _transform_impl(self, X, wavelengths):
@@ -1110,6 +1140,9 @@ def measure(
     }
     ids = inputs["evaluate"]["sample_ids"]
     params = {"target_wavelengths": target, "method": "linear", "bounds_error": True}
+    # The Methods runs record the calibration unit of the source axis (the
+    # fixture and the SDK controller both supply cm-1); SciPy has no such option.
+    declared = {**params, "axis_unit": UNIT}
     independent = make_interp_spline(source, np.asarray(test), k=1, axis=1)
     reference = spectra(
         ids,
@@ -1117,7 +1150,10 @@ def measure(
         independent(target, extrapolate=False),
         "SciPy evaluation coordinates",
     )
-    method = MethodsResampler(**params).fit(train, axis=source)
+    method = MethodsResampler(**declared).fit(train, axis=source)
+    verify_declared_unit(method, UNIT)
+    if not np.array_equal(method.fit_result_["axis"].ravel(), target):
+        raise ValueError(f"{scenario}: the published output axis differs from the control grid")
     binding = spectra(
         ids,
         method.get_params()["target_wavelengths"],
@@ -1130,7 +1166,7 @@ def measure(
         native_runtime["library_revision"],
         n4m.version(),
         METHOD,
-        params,
+        declared,
         np.asarray(train),
         np.asarray(test),
         None,
@@ -1170,7 +1206,7 @@ def measure(
                 "native",
                 "C++",
                 SYMBOL,
-                params,
+                declared,
                 {
                     **native_runtime,
                     "endpoint_sha256": hashlib.sha256(probe.read_bytes()).hexdigest(),
@@ -1183,7 +1219,7 @@ def measure(
                 "binding",
                 "Python",
                 "n4m.roles.Resampler",
-                params,
+                declared,
                 {
                     **native_runtime,
                     "python": platform.python_version(),
@@ -1208,15 +1244,16 @@ def measure(
         {
             "id": name,
             "role": role,
-            "implementation": {"operator": operator, "params": params},
+            "implementation": {"operator": operator, "params": operator_params},
         }
-        for name, role, operator in (
+        for name, role, operator, operator_params in (
             (
                 "python-reference",
                 "reference",
                 "nirs4all.operators.transforms.Resampler",
+                params,
             ),
-            ("python-binding", "binding", "MethodsSdkResampler"),
+            ("python-binding", "binding", "MethodsSdkResampler", declared),
         )
     ]
     for planned in recipe_alternatives(template, "transform", alternatives):
@@ -2553,7 +2590,14 @@ def collect_splice_slope(output: Path, core_sdk: Path, node: str) -> None:
 
     # specdal's jump_correct is additive and has no window or taper; the Methods
     # recipe states the full invocation instead of relying on native defaults.
-    splice_options = {"method": "additive", "window": 0.0, "taper": False}
+    # The axis it fits is the nm fixture (also the dataset header unit below).
+    unit = "nm"
+    splice_options = {
+        "method": "additive",
+        "window": 0.0,
+        "taper": False,
+        "axis_unit": unit,
+    }
     profiles = [
         TransformProfile(
             "preprocessing.transfer.slope_bias",
@@ -2588,7 +2632,7 @@ def collect_splice_slope(output: Path, core_sdk: Path, node: str) -> None:
                     variant=f"reference-detector-{reference}",
                     prepare_input=detectors,
                     feature_count=width,
-                    input_unit="nm",
+                    input_unit=unit,
                 )
             )
     collect_same_width(profiles, output, core_sdk, node)

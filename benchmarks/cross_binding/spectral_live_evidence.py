@@ -431,9 +431,10 @@ def resampling_cases(x, rng):
 
         def interpolate(mode=mode):
             if mode == "cubic":
-                return CubicSpline(nm, x, axis=1)(target)
-            return interp1d(nm, x, axis=1, kind=mode)(target)
+                return CubicSpline(nm, x, axis=1)(target), target
+            return interp1d(nm, x, axis=1, kind=mode)(target), target
 
+        # The fit axis is generated in nm; the recipe declares it, nothing infers it.
         yield Case(
             prefix + "resampler",
             mode,
@@ -441,7 +442,7 @@ def resampling_cases(x, rng):
             "scipy.interpolate." + ("CubicSpline" if mode == "cubic" else "interp1d"),
             ("scipy",),
             interpolate,
-            {"target_wavelengths": target.tolist(), "method": mode},
+            {"target_wavelengths": target.tolist(), "method": mode, "axis_unit": "nm"},
             axis=nm,
         )
 
@@ -795,6 +796,7 @@ def conversion_cases(x, rng):
                 "splices": splices.tolist(),
                 "method": "additive",
                 "reference_segment": reference,
+                "axis_unit": "nm",  # the 850-nm-based detector axis above
             },
             axis=axis,
         )
@@ -803,6 +805,26 @@ def conversion_cases(x, rng):
 def _inverse_km(f, percent):
     result, versions = r_km(f, "inverse")
     return result * (100 if percent else 1), versions
+
+
+# Methods whose fit result publishes the output axis the receipt compares as well.
+AXIS_RESULTS = (
+    "preprocessing.resampling.axis_unit_conversion",
+    "preprocessing.resampling.resampler",
+)
+
+
+def verify_declared_unit(fitted, axis_unit) -> None:
+    """A fit result publishes exactly the unit its recipe declares, never an inferred one."""
+    result = fitted.fit_result_ or {}
+    published = {key: result[key] for key in ("fit_axis_unit", "axis_unit") if key in result}
+    expected = {} if axis_unit is None else {"fit_axis_unit": [axis_unit]}
+    if axis_unit is not None and "axis" in result:
+        expected["axis_unit"] = [axis_unit]  # the resampler grid is in the fit unit
+    if published != expected:
+        raise ValueError(
+            f"Declared axis_unit {axis_unit!r} but the fit result published {published}"
+        )
 
 
 def measure(out, name, case, native_metadata, probe, library):
@@ -915,12 +937,14 @@ def measure(out, name, case, native_metadata, probe, library):
             result = model.augment(case.x, case.target, **fit_inputs)
             return np.column_stack(result) if case.target is not None else result
         model.fit(case.x, case.target, **fit_inputs)
+        if "axis_unit" in parameters:
+            verify_declared_unit(model, parameters["axis_unit"])
         if case.method in native_probe.MASK_METHODS:
             return model.get_mask(evaluation, case.evaluation_target)[:, None]
         output = model.transform(evaluation)
         if case.method.endswith(("_pca", "_svd")):
             output = canonical_scores(output)
-        if case.method.endswith("axis_unit_conversion"):
+        if case.method in AXIS_RESULTS:
             return output, np.asarray(model.fit_result_["axis"]).ravel()
         return output
 
@@ -936,7 +960,7 @@ def measure(out, name, case, native_metadata, probe, library):
             evaluation,
             case.target,
             case.axis,
-            case.method.endswith("axis_unit_conversion"),
+            case.method in AXIS_RESULTS,
             case.evaluation_target,
             target_domain=case.target_domain,
         )

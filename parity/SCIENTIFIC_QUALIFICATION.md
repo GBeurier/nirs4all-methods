@@ -1454,7 +1454,10 @@ library's revision and digest, and the inputs and outputs in `arrays/`.
 The probe measures fit and transform inside the native process. The receipt
 compares that output with the external reference and separately compares the
 Python binding with the direct C ABI output. Axis conversion records both
-comparisons for the returned axis as well. The EPO profile passes its train and
+comparisons for the returned axis as well, and so does the resampler. The
+resampler and splice-correction recipes declare the calibration unit of their
+fit axis as `axis_unit`. The Python binding and the C ABI probe use that value
+and must publish it back unchanged; a recipe without it stays unspecified. The EPO profile passes its train and
 evaluation parameters to the dedicated public EPO C ABI. R and Octave timings include process launch
 and data transfer unless the reference records time inside its own process.
 
