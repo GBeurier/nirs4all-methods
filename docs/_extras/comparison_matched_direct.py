@@ -1,12 +1,15 @@
 """Publish direct C++ runs recorded alongside matched SDK experiments."""
 
+import hashlib
 import json
+from zipfile import ZipFile
 
 from benchmarks.cross_binding.matched_route_evidence import (
     _check,
     _require_effective_inputs,
     recompute,
 )
+from benchmarks.cross_binding.pipeline_qualification import classification_check
 
 DIRECT = "direct_vs_live_reference"
 REFERENCE = "sdk_reference_vs_live_reference"
@@ -43,8 +46,106 @@ def _cpp(run, revision, method, hardware):
     return row, node["params"]
 
 
+CLASS_LABELS = "Different predicted class labels"
+CLASS_KEYS = ("left", "right", "fields", "tolerance", "max_absolute_difference", "status")
+
+
+def _classification_direct(root, method, case, scenario, revision):
+    """Recompute the standalone C++ classifier edges recorded beside a matched classification case.
+
+    The receipt is the comparison index of ``run_matched_classification_cpp``. Its live reference must equal the
+    sealed SDK reference exactly; C++ is then compared with it on the labels and the declared field only.
+    """
+    controls = case.get("directControls") or {}
+    relative = controls.get("receipt")
+    if not relative:
+        return None
+    path = (root / relative).resolve()
+    reference_path = (root / case["reference"]).resolve()
+    if not path.is_relative_to(root) or not reference_path.is_relative_to(root):
+        raise ValueError(f"{method}/{case['id']}: direct classifier receipt leaves the SDK evidence directory")
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != controls.get("sha256"):
+        raise ValueError(f"{method}/{case['id']}: direct classifier receipt digest differs")
+    (source,) = json.loads(data)["cases"]
+    with ZipFile(reference_path) as archive:
+        dataset = hashlib.sha256(archive.read("dataset.json")).hexdigest()
+        sealed = json.loads(archive.read("result.json"))
+    runs = {run["id"]: run for run in source["runs"]}
+    edges = {(row["comparison_kind"], row["left"]): row for row in source["comparisons"]}
+    direct = edges[(DIRECT, "cli-cpp-dev-release")]
+    pairing = edges[(REFERENCE, "python-reference-direct")]
+    cpp, live = runs[direct["left"]], runs[direct["right"]]
+    declared = max((field["atol"] for field in case["classOutputs"] if "atol" in field), default=0.0)
+    label = f"{method}/{case['id']}"
+
+    def checked(row, left, right, tolerance):
+        observed = classification_check(left, right, tolerance, row["left"], row["right"])
+        if any(row[key] != observed[key] for key in CLASS_KEYS) or row["dataset_sha256"] != dataset:
+            raise ValueError(f"{label}: recorded {row['left']} vs {row['right']} differs from its outputs")
+        return observed
+
+    def native_row(run):
+        runtime = run["runtime"]
+        node, = run["recipe"]["pipeline"]
+        if (run.get("role") != "direct" or run.get("mode") != "out-n4a" or run["recipe"]["language"] != "C++"
+                or node.get("method") != method or runtime.get("library_revision") != revision
+                or runtime["dataset_sha256"] != dataset
+                or runtime["effective_input_raw_f64le_sha256"] != cpp["runtime"]["effective_input_raw_f64le_sha256"]):
+            raise ValueError(f"{label}/{run['id']}: expected a standalone C++ classifier on the matched inputs")
+        return {"name": "n4m", "language": "C++", "symbol": node["operator"], "status": "measured",
+                "version": runtime["library_version"]}, node["params"]
+
+    if (live["role"] != "reference" or live["mode"] != "out-n4a" or direct["tolerance"] != declared
+            or cpp["runtime"]["build_profile"] != "dev-release"
+            or live["runtime"]["effective_input_raw_f64le_sha256"] != cpp["runtime"]["effective_input_raw_f64le_sha256"]):
+        raise ValueError(f"{label}: direct reference, baseline build or tolerance differs")
+    checked(pairing, live, sealed, 0.0)
+    if pairing["status"] != "pass":
+        raise ValueError(f"{label}: the direct reference differs from the sealed SDK reference")
+    native, parameters = native_row(cpp)
+    observed = checked(direct, cpp, live, declared)
+
+    def delta(check):
+        return {"metric": CLASS_LABELS, "value": check["fields"][0]["different_labels"], "tolerance": 0}
+
+    native.update(executionRoute="native_c_abi", referenceCheck=observed["status"], referenceDelta=delta(observed),
+                  note=f"Declared field max |Δ| {observed['max_absolute_difference']:.3g} "
+                       f"(tolerance {observed['tolerance']:g})")
+    variants = []
+    for (kind, _), edge in sorted(edges.items()):
+        if kind != VARIANT:
+            continue
+        run = runs[edge["left"]]
+        variant, variant_params = native_row(run)
+        if variant_params != parameters or edge["right"] != cpp["id"]:
+            raise ValueError(f"{label}/{run['id']}: standalone variant uses other parameters or baseline")
+        build = checked(edge, run, cpp, edge["tolerance"])
+        compared = classification_check(run, live, declared, run["id"], live["id"])
+        variant.update(name=f"n4m ({run['runtime']['build_profile']})", implementationType="build",
+                       referenceCheck=compared["status"], referenceDelta=delta(compared),
+                       nativeCheck=build["status"],
+                       nativeDelta={"metric": "Maximum per-class output difference vs portable",
+                                    "value": build["max_absolute_difference"], "tolerance": build["tolerance"]})
+        variants.append(variant)
+    identity = {key: scenario["reference"][key] for key in ("name", "language", "version")}
+    node, = live["recipe"]["pipeline"]
+    return {
+        "id": f"cli/{case['id']}", "label": case["label"], "status": observed["status"],
+        "comparisonProtocol": "Direct C++ and reference on matched pipeline inputs",
+        "reference": {**identity, "symbol": node["operator"], "status": "measured",
+                      "note": "Direct call on the matched calibration and held-out rows"},
+        "native": native, "libraries": [], "variants": variants,
+        "basisNote": ("Both implementations ran directly on the same binary64 calibration rows, integer class codes "
+                      "and held-out rows as the matched SDK pipeline; labels are compared exactly and the declared "
+                      "per-class field at the campaign tolerance."),
+    }
+
+
 def project_matched_direct(root, method, case, scenario, recipe, runtime, revision):
     """Recompute the portable and variant CLI edges from their own recorded arrays."""
+    if case.get("kind") == "classification":
+        return _classification_direct(root, method, case, scenario, revision)
     relative = case.get("matchedReceipt")
     controls = case.get("directControls", {}).get("comparisons", ())
     if not relative or not any(row.get("comparison_kind") == DIRECT for row in controls):

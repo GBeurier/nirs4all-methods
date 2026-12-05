@@ -190,10 +190,14 @@ def mat(values) -> dict:
 
 
 def run_role_request(runner: dict, request: dict) -> dict:
-    """Run a single request and verify the loaded library and response identity."""
+    """Run a single request and verify the loaded library and response identity.
+
+    ``runner["env"]``, when present, is the complete child environment, for example a
+    ``LD_LIBRARY_PATH`` that selects another build of the same ABI.
+    """
     data = subprocess.check_output(
         [runner["executable"]], input=json.dumps(request, allow_nan=False) + "\n",
-        text=True, timeout=60,
+        text=True, timeout=60, env=runner.get("env"),
     )
     identity, result = map(json.loads, data.splitlines())
     runtime = identity["identity"]

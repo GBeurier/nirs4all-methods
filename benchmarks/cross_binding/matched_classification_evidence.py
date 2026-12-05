@@ -42,6 +42,24 @@ LABEL_METRIC = "Different predicted class labels"
 FIELD_NAMES = {"prediction_labels": "labels", "decision_scores": "decision scores",
                "prediction_probabilities": "probabilities"}
 RECORD_KEYS = ("left", "right", "fields", "tolerance", "max_absolute_difference", "status")
+# Classifier references written in the harness to mirror the Methods algorithm (registry
+# ``SparsePlsDaPythonReference``: Chun-Keles sparse SIMPLS on dummy-coded labels, then argmax). Such a port is a
+# same-lineage control. It is not an independent implementation and not R ``spls``, so it cannot be canonical.
+PORT_CONTROLS = {"models.sparse.sparse_pls_da": "NumPy Chun–Keles sparse SIMPLS and class argmax"}
+PORT_NOTE = ("Same-lineage NumPy port of the Methods algorithm, used as a control. It is not R spls and cannot be "
+             "the canonical reference.")
+
+
+def expose_port_control(row: dict, method: str, recipe: dict) -> dict:
+    """Mark a reference row whose sealed recipe runs a same-lineage port of the method as non-canonical."""
+    step = (recipe.get("pipeline") or [{}])[-1]
+    if PORT_CONTROLS.get(method) is None or step.get("operator") != PORT_CONTROLS[method] \
+            or step.get("operand") != "reference":
+        return row
+    row["canonicalEligible"] = False
+    if PORT_NOTE not in (row.get("note") or ""):
+        row["note"] = " · ".join(filter(None, (row.get("note"), PORT_NOTE)))
+    return row
 
 
 def _require(condition: bool, message: str) -> None:

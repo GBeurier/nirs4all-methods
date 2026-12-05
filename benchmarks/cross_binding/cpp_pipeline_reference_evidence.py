@@ -7,10 +7,12 @@ import numpy as np
 
 from benchmarks.cross_binding.matched_route_evidence import edge, recompute
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_CLASSIFICATION_OPERATOR,
     CPP_DOMAIN_CONTROLLERS,
     CPP_FOLDS_OPERATOR,
     CPP_RETENTION_OPERATOR,
     MIXED_CALIBRATION,
+    classification_check,
     compare_diagnostic_outputs,
     compare_fold_outputs,
     compare_retention,
@@ -26,6 +28,23 @@ from benchmarks.cross_binding.reference_identity_proof import verify_receipt
 from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_build_outputs
 
 PYTHON_SDK_IDENTITY = ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy")
+CLASS_LABELS = "Different predicted class labels"
+
+
+def _classification(case):
+    return case.get("kind") == "classification"
+
+
+def _declared_tolerance(case):
+    """The campaign tolerance of the declared per-class field; labels are always exact."""
+    return max((field["atol"] for field in case["classOutputs"] if "atol" in field), default=0.0)
+
+
+def _raw_inputs(dataset):
+    from benchmarks.cross_binding.run_matched_classification_routes import raw_sha256
+
+    return {"x_train": raw_sha256(dataset["fit"]["x"]), "y_train": raw_sha256(dataset["fit"]["y"]),
+            "x_eval": raw_sha256(dataset["evaluate"]["x"])}
 
 
 def _prediction(case):
@@ -86,10 +105,11 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
     folds = case.get("kind") == "folds"
     retention = not as_reference and case.get("kind") == "retention"
     diagnostics = case.get("kind") == "diagnostics"
+    classification = _classification(case)
     r_selection = selection and recipe["language"] == "R"
-    node = ("model" if r_selection else "test" if selection or folds or retention
+    node = ("model" if r_selection else "test" if selection or folds or retention or classification
             else "learner" if prediction else "diagnostic" if diagnostics else spectral_node(recipe))
-    position = 1 if node in {"model", "learner", "augmenter"} else 0
+    position = 1 if node in {"model", "learner", "augmenter"} or classification else 0
     r_host = recipe["language"] == "R"
     library = "native_sha256" if r_host else "methods_library_sha256" if diagnostics else "native_library_sha256"
     parameters = "steps" if r_selection else "parameters" if diagnostics else "params"
@@ -119,6 +139,11 @@ def _verify_cpp(method, case, primary, cpp, revision, receipt, as_reference):
         if (split["operator"] != CPP_FOLDS_OPERATOR or split["adapter"] != original["adapter"]
                 or split["method"] != f"splitters.{original['method']}"):
             raise ValueError(f"{method}/{case['id']}: C++ splitter used a different method or adapter")
+    if classification and (recipe["pipeline"][position]["operator"] != CPP_CLASSIFICATION_OPERATOR
+                           or any(recipe["pipeline"][position][key] != primary["recipe"]["pipeline"][position][key]
+                                  for key in ("method", "operand", "observation"))
+                           or runtime.get("effective_input_raw_f64le_sha256") != _raw_inputs(primary["dataset"])):
+        raise ValueError(f"{method}/{case['id']}: expected the C++ classifier on the archived SDK graph and inputs")
     if retention and (recipe["pipeline"][position]["operator"] != CPP_RETENTION_OPERATOR
                       or primary["recipe"]["pipeline"][position]["method"] != method):
         raise ValueError(f"{method}/{case['id']}: expected a native C++ exclusion pipeline")
@@ -152,6 +177,10 @@ def native_comparison(case, binding, cpp):
     """Compare the archived binding to a C++ reference executed on the same recipe."""
     outputs = binding["outputs"], cpp["outputs"]
     kind = case.get("kind")
+    if kind == "classification":
+        # Every binding field, labels included, must be reproduced exactly.
+        check = classification_check(cpp, binding, 0.0, "cpp", "binding")
+        return check, CLASS_LABELS, check["fields"][0]["different_labels"]
     if _prediction(case):
         check = recompute({"left": "binding", "right": "cpp", "metric": "max_abs", "tolerance": 0.0},
                           {"binding": binding, "cpp": cpp})
@@ -184,6 +213,8 @@ def _project(method, case, scenario, primary, reference, revision, related=None)
     delta = {"metric": metric, "value": value, "tolerance": 0.0}
     case["comparison"] = {"metric": "max_abs" if _prediction(case) else metric,
                           "value": value, "status": comparison["status"]}
+    if _classification(case):
+        case["classOutputs"] = comparison["fields"]
     scenario["reference"] = scenario_reference
     scenario["status"] = native["referenceCheck"] = comparison["status"]
     native["referenceDelta"] = delta
@@ -213,7 +244,7 @@ def external_comparisons(case, primary, cpp, reference):
     retention = case.get("kind") == "retention"
     diagnostics = case.get("kind") == "diagnostics"
     r_selection = selection and primary["recipe"]["language"] == "R"
-    node = ("model" if r_selection else "test" if selection or folds or retention
+    node = ("model" if r_selection else "test" if selection or folds or retention or _classification(case)
             else "learner" if prediction else "diagnostic" if diagnostics else spectral_node(primary["recipe"]))
     if (
         reference["run"]["role"] != "reference" or reference["run"]["mode"] != "in-n4a"
@@ -228,6 +259,12 @@ def external_comparisons(case, primary, cpp, reference):
     ):
         raise ValueError(f"{case['id']}: external archive has a different operation, method or input")
     results = {"cpp": cpp["result"], "reference": reference["result"], "binding": primary["result"]}
+    if _classification(case):
+        return {
+            "referenceComparison": classification_check(cpp["result"], reference["result"],
+                                                        _declared_tolerance(case), "cpp", "reference"),
+            "bindingComparison": classification_check(cpp["result"], primary["result"], 0.0, "cpp", "binding"),
+        }
     if diagnostics:
         original, comparator = primary["recipe"]["pipeline"][0], reference["recipe"]["pipeline"][0]
         if any(original[key] != comparator[key] for key in ("entry", "label", "parameters")):
@@ -328,7 +365,11 @@ def _project_external(method, case, scenario, primary, cpp, reference, revision)
         raise ValueError(f"{method}/{case['id']}: C++ comparisons differ from their archives")
     external, conformance = measured["referenceComparison"], measured["bindingComparison"]
     metric = case["comparison"]["metric"]
-    if case.get("kind") == "diagnostics":
+    if _classification(case):
+        delta = {"metric": CLASS_LABELS, "value": external["fields"][0]["different_labels"], "tolerance": 0}
+        row["note"] = ("The native role runner fits each SDK fold and the full calibration. Declared field "
+                       f"max |Δ| {external['max_absolute_difference']:.3g} (tolerance {external['tolerance']:g}).")
+    elif case.get("kind") == "diagnostics":
         delta = {"metric": "Max absolute diagnostic difference", "value": external["max_abs_error"]}
         row["note"] = "Field-specific tolerances apply. The diagnostic archive records the typed outputs."
         if conformance["status"] == "pass":

@@ -32,6 +32,7 @@ from benchmarks.cross_binding.qualify_registry_predictions import (
     classification_cases,
     transfer_and_specialized_cases,
 )
+from benchmarks.cross_binding.run_standalone_originals import mat, run_role_request
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 from benchmarks.parity_timing.registry import (
     R_PACKAGE_VERSIONS,
@@ -62,6 +63,70 @@ REFERENCES = {
 }
 
 
+class CppRoleClassifier:
+    """Fit and query a manifest classifier through the standalone C ABI role runner.
+
+    The runner holds no state between requests, so every query is one native
+    ``n4m_estimator_create`` + ``n4m_estimator_fit`` on the stored binary64 rows
+    and integer class codes, followed by the requested roles on that fitted
+    state. Each response must report the class order fixed at fit time and one
+    row per queried sample; per-class fields need one column per class.
+    """
+
+    def __init__(self, method: str, params: dict, runner: dict, roles: tuple[str, ...]):
+        self.method = method
+        self.params = params
+        self.runner = runner
+        self.roles = ("classes", "predict_labels", *roles)
+
+    def _request(self, roles, X=None) -> dict:
+        request = {
+            "id": self.method, "op": "fit", "method_id": self.method, "params": self.params,
+            "inputs": {"X": mat(self.x_), "labels": self.labels_.tolist()}, "roles": list(roles),
+        }
+        if X is not None:
+            request["eval"] = {"X": mat(X)}
+        outputs = run_role_request(self.runner, request)
+        classes = np.asarray(outputs["classes"], dtype=np.int64)
+        if hasattr(self, "classes_") and not np.array_equal(classes, self.classes_):
+            raise ValueError(f"{self.method}: native class order changed between fits")
+        return {**outputs, "classes": classes}
+
+    def fit(self, X: np.ndarray, labels: np.ndarray):
+        self.x_ = np.asarray(X, dtype=np.float64)
+        self.labels_ = np.asarray(labels, dtype=np.int64)
+        self.queries_ = {}
+        self.classes_ = self._request(("classes",))["classes"]
+        return self
+
+    def _query(self, X: np.ndarray) -> dict:
+        x = np.ascontiguousarray(X, dtype=np.float64)
+        key = hashlib.sha256(x.tobytes() + repr(x.shape).encode()).hexdigest()
+        if key not in self.queries_:
+            outputs = self._request(self.roles, x)
+            rows, width = len(x), len(self.classes_)
+            labels = np.asarray(outputs["predict_labels"], dtype=np.int64)
+            if labels.shape != (rows,) or not np.isin(labels, self.classes_).all():
+                raise ValueError(f"{self.method}: native labels do not match the queried rows and classes")
+            values = {"predict_labels": labels}
+            for role in self.roles[2:]:
+                matrix = outputs[role]
+                if (matrix["rows"], matrix["cols"]) != (rows, width):
+                    raise ValueError(f"{self.method}: native {role} is not one row per sample and class")
+                values[role] = np.asarray(matrix["data"], dtype=np.float64).reshape(rows, width)
+            self.queries_[key] = values
+        return self.queries_[key]
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        return self._query(X)["predict_labels"]
+
+    def decision_function(self, X: np.ndarray) -> np.ndarray:
+        return self._query(X)["decision_function"]
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        return self._query(X)["predict_proba"]
+
+
 class QualifiedClassifier(ClassifierMixin, BaseEstimator):
     """Use a matched owner or reference classifier without changing its observation field."""
 
@@ -74,6 +139,9 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
     captured_fields: dict | None = None
     # Binary64 matrices the binding received in the full refit.
     effective_inputs: dict | None = None
+    # Standalone C ABI role runner standing in for the binding, and the per-class roles it returns.
+    native_runner: dict | None = None
+    native_roles: tuple[str, ...] = ()
 
     def __init__(self, method: str, params: dict, operand: str, observation: str):
         self.method = method
@@ -99,7 +167,11 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
                 "y_train": labels.astype(np.float64),
             }
         if self.operand == "binding":
-            self.estimator_ = CLASSIFIERS[self.method](**self.params).fit(x, labels)
+            runner = type(self).native_runner
+            self.estimator_ = (
+                CLASSIFIERS[self.method](**self.params) if runner is None
+                else CppRoleClassifier(self.method, self.params, runner, type(self).native_roles)
+            ).fit(x, labels)
             if not np.array_equal(self.estimator_.classes_, self.classes_):
                 raise ValueError(
                     f"{self.method}: native class order differs from the declared code order"
@@ -141,7 +213,8 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
 
 
 def sdk_classify(
-    scenario: str, inputs: dict, recipe: dict, fields: tuple[str, ...] | None = None
+    scenario: str, inputs: dict, recipe: dict, fields: tuple[str, ...] | None = None,
+    *, native_runner: dict | None = None,
 ) -> tuple[list[dict], dict, float]:
     """Get full-refit SDK class predictions, indexed by original sample ID.
 
@@ -149,6 +222,8 @@ def sdk_classify(
     in ``CLASS_FIELDS`` order. By default it is the recipe's declared
     observation. A field other than the declared one is read from the binding
     estimator during the same full-refit inference as the SDK labels.
+    ``native_runner`` replaces the binding estimator by the standalone C ABI
+    role runner at every fit and query of the same SDK graph.
     """
     data = SpectroDataset(scenario)
     sample_ids = []
@@ -189,6 +264,10 @@ def sdk_classify(
     QualifiedClassifier.capture_fields = extra
     QualifiedClassifier.captured_fields = {}
     QualifiedClassifier.effective_inputs = None
+    QualifiedClassifier.native_runner = native_runner
+    QualifiedClassifier.native_roles = tuple(FIELD_TO_ROLE[field] for field in fields)
+    if native_runner is not None and step["operand"] != "binding":
+        raise ValueError(f"{scenario}: the C++ role runner replaces only the binding operand")
     with (
         TemporaryDirectory() as work,
         warnings.catch_warnings(record=True) as caught,

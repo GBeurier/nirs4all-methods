@@ -31,6 +31,7 @@ from benchmarks.cross_binding.cpp_pipeline_spectral import (
     uses_specialized_spectral_adapter,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
+    CPP_CLASSIFICATION_OPERATOR,
     CPP_DOMAIN_CONTROLLERS,
     CPP_FOLDS_OPERATOR,
     CPP_METHOD_BASIS,
@@ -281,6 +282,56 @@ def _replay_discrete(kind, record, build):
         raise ValueError(f"{run['method']}/{run['scenario']}: the C++ {kind} archive failed exact replay")
 
 
+def _classification_run(scenario, dataset, recipe, fields, build):
+    from benchmarks.cross_binding.run_classification_qualification import (
+        QualifiedClassifier,
+        sdk_classify,
+    )
+    from benchmarks.cross_binding.run_matched_classification_routes import raw_sha256
+
+    outputs, engine, _ = sdk_classify(scenario, dataset, recipe, fields, native_runner=build["role_runner"])
+    observed = {key: raw_sha256(value) for key, value in QualifiedClassifier.effective_inputs.items()}
+    expected = {"x_train": raw_sha256(dataset["fit"]["x"]), "y_train": raw_sha256(dataset["fit"]["y"]),
+                "x_eval": raw_sha256(dataset["evaluate"]["x"])}
+    if observed != expected:
+        raise ValueError(f"{scenario}: the SDK full refit gave C++ other inputs than the archived matrices")
+    return outputs, engine, observed
+
+
+def _classification_case(method, case, primary, reference, build, sdk_runtime):
+    """The archived SDK classification graph with the standalone C ABI role runner as its classifier."""
+    source = primary["run"]["runtime"]
+    metadata = build["metadata"]
+    scenario = primary["run"]["scenario"]
+    if source.get("native_library_sha256") != metadata["library_sha256"]:
+        raise ValueError(f"{method}/{case['id']}: SDK and C++ runs use different library builds")
+    if any(source.get(field) != sdk_runtime.get(field) for field in PYTHON_SDK_IDENTITY):
+        raise ValueError(f"{method}/{case['id']}: C++ run requires the archived Python SDK environment")
+    fields = tuple(output["name"] for output in primary["result"]["outputs"][1:])
+    outputs, engine, inputs = _classification_run(scenario, primary["dataset"], primary["recipe"], fields, build)
+    if source.get("effective_input_raw_f64le_sha256", inputs) != inputs or engine != source["engine_receipt"]:
+        raise ValueError(f"{method}/{case['id']}: C++ received other inputs or ran another SDK engine")
+    recipe = copy.deepcopy(primary["recipe"])
+    recipe["pipeline"][-1].update(method=method, operator=CPP_CLASSIFICATION_OPERATOR)
+    cpp = {"id": "cpp-sdk-method", "role": "methods", "mode": "in-n4a", "recipe": recipe, "outputs": outputs,
+           "runtime": {**sdk_runtime, **metadata, "engine": recipe["engine"], "engine_receipt": engine,
+                       "evidence_basis": CPP_METHOD_BASIS, "implementation_language": "C++",
+                       "build_profile": "dev-release", "native_library_sha256": metadata["library_sha256"],
+                       "native_probe_sha256": build["role_runner_sha256"],
+                       "symbol": "n4m_estimator_fit + n4m_estimator_classes + n4m_estimator_predict_labels",
+                       "effective_input_raw_f64le_sha256": inputs}}
+    return _matched_measurement(method, case, primary, reference, cpp)
+
+
+def _replay_classification(record, build):
+    run = record["run"]
+    fields = tuple(output["name"] for output in record["result"]["outputs"][1:])
+    outputs, engine, inputs = _classification_run(run["scenario"], record["dataset"], record["recipe"], fields, build)
+    if (outputs != record["result"]["outputs"] or engine != run["runtime"]["engine_receipt"]
+            or inputs != run["runtime"]["effective_input_raw_f64le_sha256"]):
+        raise ValueError(f"{run['method']}/{run['scenario']}: the C++ classification archive failed exact replay")
+
+
 def _replay_selection(args, record, build, route):
     run = record["run"]
     if record["recipe"]["language"] != "R":
@@ -311,6 +362,9 @@ def _select(case, scenario, as_reference, kind):
     if kind == "selection":
         return (not as_reference and case.get("kind") == kind and case["language"] in {"Python", "R"}
                 and scenario.get("canonicalReferenceOperand") == "reference")
+    if kind == "classification":
+        return (case.get("kind") == kind and case["language"] == "Python" and not case.get("exploratory")
+                and (as_reference or scenario.get("canonicalReferenceOperand") == "reference"))
     if case["language"] != "Python" and not (kind == "prediction" and case["language"] == "R"):
         return False
     if kind in {"folds", "retention", "diagnostics"}:
@@ -411,6 +465,8 @@ def campaign(args):
                         cpp, receipt, verdict = _selection_case(args, method, case, archive, reference, build, sdk_runtime)
                     elif args.kind in {"folds", "retention"}:
                         cpp, receipt, verdict = _discrete_case(args.kind, method, case, archive, reference, build, sdk_runtime)
+                    elif args.kind == "classification":
+                        cpp, receipt, verdict = _classification_case(method, case, archive, reference, build, sdk_runtime)
                     elif args.kind == "diagnostics":
                         cpp = cpp_pipeline_diagnostics.measure(method, case, archive, args.build_root, args.revision)
                         cpp, receipt, verdict = _matched_measurement(method, case, archive, reference, cpp)
@@ -431,7 +487,7 @@ def campaign(args):
                 continue
             package = work / method
             tested_node = (spectral_node(measurements[0]["runs"][0]["recipe"]) if args.kind == "spectra"
-                           else {"prediction": "learner", "selection": "model",
+                           else {"prediction": "learner", "selection": "model", "classification": "test",
                                  "folds": "test", "retention": "test", "diagnostics": "diagnostic"}[args.kind])
             collect({"method_id": method, "cases": measurements}, tested_node, package, args.core_sdk, args.node,
                     language_nodes={"python": "test"} if args.kind == "selection" else None)
@@ -445,6 +501,8 @@ def campaign(args):
                     _replay_selection(args, record, build, route)
                 elif args.kind in {"folds", "retention"}:
                     _replay_discrete(args.kind, record, build)
+                elif args.kind == "classification":
+                    _replay_classification(record, build)
                 elif args.kind == "diagnostics":
                     cpp_pipeline_diagnostics.verify_replay(record, args.build_root, args.revision)
                 elif args.kind == "prediction" and record["recipe"]["language"] == "R":
@@ -491,7 +549,8 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument("--method", action="append")
-    parser.add_argument("--kind", choices=("spectra", "prediction", "selection", "folds", "retention", "diagnostics"), default="spectra")
+    parser.add_argument("--kind", choices=("spectra", "prediction", "selection", "folds", "retention", "diagnostics",
+                                           "classification"), default="spectra")
     parser.add_argument("--diagnostic-build", choices=("dev-release", "analysis-all"), default="dev-release")
     parser.add_argument("--cpp-role-runner", type=Path)
     parser.add_argument("--r-sdk-source", type=Path)
@@ -509,8 +568,8 @@ def main():
         args.reference_identity = args.reference_identity.resolve(strict=True)
     if args.r_sdk_source:
         args.r_sdk_source = args.r_sdk_source.resolve(strict=True)
-    if args.kind == "folds" and not args.cpp_role_runner:
-        parser.error("--kind folds requires --cpp-role-runner")
+    if args.kind in {"folds", "classification"} and not args.cpp_role_runner:
+        parser.error(f"--kind {args.kind} requires --cpp-role-runner")
     if args.cpp_role_runner:
         args.cpp_role_runner = args.cpp_role_runner.resolve(strict=True)
     return campaign(args)
