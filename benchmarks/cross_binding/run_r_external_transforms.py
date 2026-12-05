@@ -134,7 +134,8 @@ def owner(args: argparse.Namespace) -> None:
             if join["identical"]:
                 summary["equal_scopes"].append(scope["id"])
             else:
-                summary["differs_from_scopes"][scope["id"]] = join["blocks"]["fit"]
+                summary["differs_from_scopes"][scope["id"]] = {
+                    "blocks": join["blocks"], "equal_rows": join["equal_rows"], "rows": join["rows"]}
         cases.append(summary)
     report = {"wire": ev.WIRE, "lane": str(lane), "archives": len(archives), "pins": ev.PINS.__dict__, "cases": cases,
               "joined_scopes": sorted({s for case in cases for s in case["equal_scopes"]})}

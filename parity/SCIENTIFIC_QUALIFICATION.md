@@ -802,8 +802,9 @@ python -m benchmarks.cross_binding.run_r_external_transforms stage \
 Core under its wire, checks the pinned SDK commit, library and package versions,
 the call counts, the digest of every archived output against the direct-process
 record, and the n4m comparison. It then reports which Methods scope datasets each
-owner dataset equals (none does: the rows differ even where the identifiers, axis
-and shape agree). The one owner case outside the rule is MSC with a +500 offset:
+owner dataset equals (none does, and the report counts the rows they share: the
+SNV scopes are the owner's datasets with two rows of each block replaced, a constant
+row and an outlier, and the MSC scopes share no row). The one owner case outside the rule is MSC with a +500 offset:
 the reference mean is 500 with a spread of 0.19 (condition number about 1.4e6), so
 stock `msc` differs from the centred two-pass solve by 6.1e-8 and n4m by 2.3e-13.
 It is recorded as a difference and cannot be turned into a match.

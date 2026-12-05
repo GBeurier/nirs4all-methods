@@ -131,6 +131,8 @@ class TestClaims:
         moved["fit"]["x"][0][0] += 1e-3
         join = ev.dataset_join(data, moved)
         assert not join["identical"] and join["blocks"]["fit"]["values"] is False and join["blocks"]["fit"]["sample_ids"]
+        # One engineered row differs: the others are told apart from unrelated data by the row count.
+        assert join["equal_rows"] == {"fit": 5, "evaluate": 3} and join["rows"] == {"fit": 6, "evaluate": 3}
         resized = dataset(rows_fit=7)
         assert ev.dataset_join(data, resized)["blocks"]["fit"]["shape"] is False
 

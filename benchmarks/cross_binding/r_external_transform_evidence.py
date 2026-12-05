@@ -116,17 +116,27 @@ def scope_refusal(profile: str, params: dict, dataset: dict) -> dict | None:
 
 
 def dataset_join(owner: dict, scope: dict) -> dict:
-    """Compare two dataset records value by value: identifiers, axis, unit, shape and the binary32 rows."""
+    """Compare two dataset records value by value: identifiers, axis, unit, shape and the binary32 rows.
+
+    ``equal_rows`` counts the rows, by position, whose binary32 values are identical, so a near miss (two engineered
+    rows of a scenario) is told from unrelated data.
+    """
     blocks = {}
     for block in ("fit", "evaluate"):
         left, right = owner[block], scope[block]
         values = [np.asarray(part["x"], dtype=np.float32) for part in (left, right)]
+        same_shape = values[0].shape == values[1].shape
         blocks[block] = {
             "sample_ids": left["sample_ids"] == right["sample_ids"], "axis": left["axis"] == right["axis"],
-            "axis_unit": left.get("axis_unit") == right.get("axis_unit"), "shape": list(values[0].shape) == list(values[1].shape),
-            "values": values[0].shape == values[1].shape and bool(np.array_equal(values[0], values[1])),
+            "axis_unit": left.get("axis_unit") == right.get("axis_unit"), "shape": same_shape,
+            "values": same_shape and bool(np.array_equal(values[0], values[1])),
         }
-    return {"blocks": blocks, "identical": all(all(item.values()) for item in blocks.values())}
+    equal_rows = {block: int(np.sum(np.all(np.asarray(owner[block]["x"], dtype=np.float32)
+                                           == np.asarray(scope[block]["x"], dtype=np.float32), axis=1)))
+                  if blocks[block]["shape"] else 0 for block in blocks}
+    return {"blocks": blocks, "equal_rows": equal_rows,
+            "rows": {block: len(owner[block]["sample_ids"]) for block in blocks},
+            "identical": all(all(item.values()) for item in blocks.values())}
 
 
 def _require(condition, message: str) -> None:
