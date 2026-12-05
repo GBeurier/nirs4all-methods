@@ -377,6 +377,8 @@ def output_coordinates(run: dict) -> dict:
 
 
 MIXED_CALIBRATION = "generated_calibration_mixture"
+# Observer of the SDK sample_augmentation supervised-mixture recipe (sdk_mixture_route).
+SDK_MIXTURE_CAPTURE = "qualification_capture_sdk_mixture"
 MIXTURE_VALUE_TOLERANCE = 5e-7
 # Methods whose owner draws every row's second parent from one full permutation of the
 # batch (global Mixup: Fisher-Yates in cpp/src/core/augmentation/mixup/mixup.c). A

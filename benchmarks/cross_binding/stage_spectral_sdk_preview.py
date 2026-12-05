@@ -25,6 +25,9 @@ from benchmarks.cross_binding.build_conformance import (
     require_same_scope,
     rows_agree,
 )
+from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+    staged_cpp_reference,
+)
 from benchmarks.cross_binding.diagnostic_host_evidence import (
     RECEIPT as DIAGNOSTIC_HOST_RECEIPT,
 )
@@ -107,6 +110,7 @@ from benchmarks.cross_binding.validation_limits import SDK_LIMITS
 from benchmarks.cross_binding.wrapped_reference import expose_wrapped_reference
 from benchmarks.parity_timing._comparator import align_outputs, reference_parity, rmse
 
+CPP_SDK_REFERENCE = "cpp-sdk-reference"
 REFERENCE_PACKAGES = {
     "OnPLS": ("OnPLS", "OnPLS"),
     "multiblock": ("R multiblock", "multiblock"),
@@ -198,6 +202,10 @@ def pair_archives(directory, case):
     wasm = any(run["id"] == "javascript-binding" for run in case["runs"])
     if wasm:
         archives["binding"] = directory / identifier / "javascript-binding.n4a"
+    # Without an exact stock external, a supervised mixture is paired with n4m C++ executed in the
+    # same SDK recipe, its canonical native reference, sealed next to the binding run.
+    if any(run["id"] == CPP_SDK_REFERENCE and run["mode"] == "in-n4a" for run in case["runs"]):
+        archives["reference"] = directory / identifier / f"{CPP_SDK_REFERENCE}.n4a"
     return identifier, archives, wasm
 
 
@@ -242,6 +250,11 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
             step = evidence["recipe"]["pipeline"][0]
             operator = symbol = step["class"] if wasm and role == "binding" else step["operator"]
         runtime = evidence["run"]["runtime"]
+        if role == "reference" and archive.name == f"{CPP_SDK_REFERENCE}.n4a":
+            if output.get("partition") != MIXED_CALIBRATION:
+                raise ValueError(f"{method}/{identifier}: only supervised mixtures stage a C++ SDK reference")
+            records[role] = (evidence, output)  # its operand is verified against the binding run below
+            continue
         if wasm and role == "binding":
             if evidence["recipe"]["language"] != "JavaScript" or runtime.get("entrypoint") != "N4mRolePipeline.fit":
                 raise ValueError(f"{method}/{identifier}: invalid WASM binding route")
@@ -286,6 +299,10 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
         records[role] = (evidence, output)
     left_record, left = records["binding"]
     right_record, right = records["reference"]
+    cpp_reference = None
+    if "reference" not in operands:
+        operands["reference"], cpp_reference = staged_cpp_reference(
+            method, {"id": identifier, "kind": "spectra"}, left_record, right_record)
     if (left_record["datasetSha256"] != right_record["datasetSha256"] or
             any(left.get(key) != right.get(key) for key in (
                 "name", "axis", "axis_unit", "sample_ids", "shape", "partition",
@@ -296,9 +313,10 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
     if len(comparisons) == 1:
         (comparison,) = comparisons
     else:
+        right_id = CPP_SDK_REFERENCE if cpp_reference else "python-reference"
         (comparison,) = (
             item for item in comparisons
-            if (item.get("left"), item.get("right")) == ("python-binding", "python-reference")
+            if (item.get("left"), item.get("right")) == ("python-binding", right_id)
         )
     if left.get("partition") == MIXED_CALIBRATION:
         mixed_max = {
@@ -376,6 +394,8 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
         item["inputPartition"] = left["input_partition"]
     if library_archives:
         item["libraryArchives"] = library_archives
+    if cpp_reference:
+        item["cppReference"] = {**cpp_reference, "archive": item["reference"]}
     return scenario, item
 
 

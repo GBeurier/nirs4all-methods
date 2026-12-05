@@ -197,6 +197,14 @@ def native_comparison(case, binding, cpp):
     return check, "Max absolute spectral difference", check["max_abs_error"]
 
 
+def staged_cpp_reference(method, case, primary, cpp):
+    """The operand and receipt of a C++ SDK reference sealed beside its binding run and staged with it."""
+    receipt = {"sourceArchiveSha256": primary["sha256"]}
+    operand = _verify_cpp(method, case, primary, cpp, primary["run"]["runtime"]["library_revision"], receipt, True)
+    comparison, _, _ = native_comparison(case, primary["result"], cpp["result"])
+    return operand, {**receipt, "comparison": comparison}
+
+
 def _project(method, case, scenario, primary, reference, revision, related=None):
     scenario_reference = _verify_cpp(method, case, primary, reference, revision, case["cppReference"], True)
     comparison, metric, value = native_comparison(case, primary["result"], reference["result"])
@@ -204,8 +212,10 @@ def _project(method, case, scenario, primary, reference, revision, related=None)
         raise ValueError(f"{method}/{case['id']}: C++ reference comparison differs from its archives")
     native = scenario["native"]
     previous_reference = case["reference"]
-    case["scientificControl"] = {"archive": previous_reference, "comparison": case["comparison"],
-                                 "measurement": scenario["reference"]}
+    # A case staged with its C++ reference has no earlier SDK reference to keep as a scientific control.
+    if previous_reference != case["cppReference"]["archive"]:
+        case["scientificControl"] = {"archive": previous_reference, "comparison": case["comparison"],
+                                     "measurement": scenario["reference"]}
     case["reference"] = case["cppReference"]["archive"]
     case.pop("standaloneControl", None)
     case["tolerance"] = 0.0

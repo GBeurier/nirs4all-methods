@@ -18,6 +18,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_MULTIBLOCK_OPERATOR,
     CPP_REFERENCE_BASIS,
     CPP_REFERENCE_OPERATOR,
+    SDK_MIXTURE_CAPTURE,
 )
 from benchmarks.cross_binding.run_transform_qualification import (
     UNIT as RESAMPLER_UNIT,
@@ -177,6 +178,21 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
             output, route, elapsed = sdk_mixture(archive["run"]["scenario"], inputs, recipe,
                                                  native_runner=build["role_runner"])
             metadata = {**metadata, "native_probe_sha256": build["role_runner_sha256"]}
+        elif recipe["pipeline"][2]["operator"] == SDK_MIXTURE_CAPTURE:
+            # The SDK's own supervised mixture controller runs unchanged; its one role call is
+            # executed by the standalone C ABI role runner and its arguments are recorded.
+            from benchmarks.cross_binding.sdk_mixture_route import (
+                sdk_mixture as sdk_step_mixture,
+            )
+
+            if "role_runner" not in build:
+                raise ValueError(f"{method}: mixture qualification requires --cpp-role-runner")
+            output, route, elapsed, calls = sdk_step_mixture(archive["run"]["scenario"], inputs, recipe,
+                                                             native_runner=build["role_runner"])
+            metadata = {**metadata, "native_probe_sha256": build["role_runner_sha256"],
+                        "symbol": "n4m_procedure_run (return_lineage)"}
+            return _spectral_observation(archive, recipe, output, route, elapsed, metadata, sdk_runtime,
+                                         calls, as_reference=as_reference)
         else:
             from benchmarks.cross_binding.run_augmentation_qualification import (
                 sdk_augmentation,
