@@ -985,6 +985,59 @@ def test_direct_binding_cells_use_the_binding_measured_against_cpp_on_the_exact_
     assert cells()["python"]["state"] == "fail"
 
 
+def test_direct_binding_choice_is_made_per_row_so_one_comparison_cannot_hide_a_failure_on_another_dataset():
+    from itertools import permutations
+
+    from comparison_inventory import validation_inventory
+
+    reference = {"name": "BEADS toolbox", "language": "Octave", "version": "2014-10-29"}
+    delta = {"value": 0.0, "metric": "max. absolute error"}
+
+    def scenario(identifier, cpp_check="pass", **row):
+        binding = {"name": "python", "language": "Python", "implementationType": "binding", "bindingRoute": "python", **row}
+        return {"id": f"live-spectral/test/{identifier}", "canonicalReferenceOperand": "reference", "reference": reference,
+                "native": {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi", "referenceCheck": cpp_check},
+                "variants": [binding], "libraries": []}
+
+    def python(*scenarios):
+        method = {"name": "BEADS", "id": "test.beads", "family": "Baselines",
+                  "canonicalReference": {"kind": "external", "measurement": reference},
+                  "validation": {"category": "reproducible_reference", "status": "partial", "reason": "Reviewed."},
+                  "scenarios": list(scenarios)}
+        return validation_inventory({"methods": [method]})[1]["rows"][0]["cells"]["python"]
+
+    on_reference = {"referenceCheck": "pass"}                          # compared with the canonical reference itself
+    against_cpp = {"nativeCheck": "pass", "nativeDelta": delta}        # measured against the matched C++ run
+    failing_cpp = {**against_cpp, "nativeCheck": "fail"}
+
+    # A canonical comparison on one dataset and a failure against matched C++ on another: the failure stays,
+    # whichever scenario comes first.
+    for order in permutations([scenario("gaussian", **on_reference), scenario("uniform", **failing_cpp)]):
+        cell = python(*order)
+        assert cell["state"] == "fail" and "canonical reference or n4m C++" in cell["detail"]
+    # The opposite mix: a failure against the canonical reference is not rescued by a matched C++ agreement elsewhere.
+    for order in permutations([scenario("gaussian", referenceCheck="fail"), scenario("uniform", **against_cpp)]):
+        assert python(*order)["state"] == "fail"
+    # Both kinds measured and passing: one cell, both comparisons named, the C++ difference from the reference noted.
+    cell = python(scenario("gaussian", **on_reference), scenario("uniform", cpp_check="fail", **against_cpp),
+                  scenario("laplace", **against_cpp))
+    assert cell["state"] == "pass" and cell["detail"].startswith("Binding versus the canonical reference or n4m C++")
+    assert "differs from the canonical reference in 1 of 2 matched scenarios" in cell["detail"]
+    # Only canonical comparisons, or only matched ones, keep their own wording.
+    assert python(scenario("gaussian", **on_reference))["detail"].startswith("Binding versus the canonical reference ·")
+    assert python(scenario("gaussian", **against_cpp))["detail"].startswith("Binding versus n4m C++ on the exact matched")
+
+    # The order of preference inside one row: the canonical comparison decides, the C++ measurement is only the fallback.
+    assert python(scenario("gaussian", referenceCheck="fail", **against_cpp))["state"] == "fail"
+    assert python(scenario("gaussian", **on_reference, **failing_cpp))["state"] == "pass"
+    assert python(scenario("gaussian", **on_reference, **failing_cpp))["detail"].startswith("Binding versus the canonical reference ·")
+    # Without a measured delta, or outside a scenario that compared C++ with the reference, the fallback is not evidence.
+    assert python(scenario("gaussian", **on_reference), scenario("uniform", nativeCheck="fail"))["state"] == "pass"
+    unmatched = scenario("uniform", **failing_cpp)
+    del unmatched["canonicalReferenceOperand"]
+    assert python(scenario("gaussian", **on_reference), unmatched)["state"] == "pass"
+
+
 def test_both_modes_publish_the_source_digest_that_the_runs_recorded_and_never_infer_one():
     from comparison_families import add_family_evidence
     from comparison_reference import attach_canonical_reference
