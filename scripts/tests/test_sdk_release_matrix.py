@@ -19,6 +19,7 @@ from benchmarks.cross_binding.method_operations import (
 )
 from scripts.sdk_release_matrix import (
     PRIVATE_PORTS,
+    _cell_state,
     build_matrix,
     gap_message,
     package_id,
@@ -955,6 +956,7 @@ def test_a_proven_interval_generator_scope_does_not_owe_the_supervised_selection
         cell = generator["third_parties"][party]
         # The raw cell is kept (no archive, nothing credited); only the obligation is lifted.
         assert (cell["status"], cell["archive"], cell["verdict"]) == ("missing_not_applicable", None, None)
+        assert _cell_state(cell["status"]) == "not_required"
         assert cell["applicability"]["reason"] == "not_applicable"
         assert (cell["applicability"]["operation"], cell["applicability"]["comparator"]) == ("interval_generator", callable_)
         assert cell["applicability"]["supported_operations"] == ["interval_select"]

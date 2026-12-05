@@ -776,6 +776,9 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
     return scope
 
 
+NOT_OBLIGED = ("_not_required", "_applicability_unproven", "_not_declared", "_unidentified", "_not_applicable")
+
+
 def _scope_gaps(scope: dict) -> list[dict]:
     gaps = []
 
@@ -792,16 +795,15 @@ def _scope_gaps(scope: dict) -> list[dict]:
         if cell["status"] in {"missing", "missing_direct_baseline_comparison"}:
             add("binding", route, cell)
     for build, cell in scope["compute"].items():
-        if not cell["status"].endswith(("_not_required", "_applicability_unproven")) and cell["status"] != "covered":
+        if not cell["status"].endswith(NOT_OBLIGED) and cell["status"] != "covered":
             add("compute", build, cell)
     for key, cell in scope["third_parties"].items():
-        if (not cell["status"].endswith(("_not_declared", "_unidentified", "_not_applicable"))
+        if (not cell["status"].endswith(NOT_OBLIGED)
                 and cell["status"] not in {"covered", "documented_external_difference"}):
             add("third_party", key, cell)
     return gaps
 
 
-NOT_OBLIGED = ("_not_required", "_applicability_unproven", "_not_declared", "_unidentified")
 ABSENT = {"missing", "missing_direct_baseline_comparison"}
 # Gap kinds a method carries once, whatever its scopes: they are never scope obligations.
 METHOD_LEVEL_GAPS = {"method", "canonical_reference", "canonical_divergence"}
