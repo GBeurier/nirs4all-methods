@@ -61,7 +61,8 @@ def verify_octave_typed_transform(method: str, native: dict, archived: dict, run
 
     ``native`` is the Core record of the portable Python SDK archive and
     ``archived`` the Core record of the sealed Octave archive. A refusal
-    identifies each check that differs from the verified source.
+    identifies each check that differs from the verified source. A named-axis
+    run's inputs include its archived axis; ``verify_octave_named_axis`` checks the rest.
     """
     baseline, runtime, recipe = native["run"]["runtime"], archived["run"]["runtime"], archived["recipe"]
     first = native["recipe"]["pipeline"][0]
@@ -69,8 +70,11 @@ def verify_octave_typed_transform(method: str, native: dict, archived: dict, run
     terminal = {"methodId": WASM_TERMINAL["class"].removeprefix("n4m:"), "params": WASM_TERMINAL["params"]}
     capture, replay = runtime.get("capture", {}), runtime.get("replay", {})
     typed, attested = runtime.get("typed_output", {}), runtime.get("attested_input_sha256", {})
-    inputs = archived_inputs(native["dataset"], paired)
     (stored,), (sealed,) = native["result"]["outputs"], archived["result"]["outputs"]
+    if recipe.get("inputProfile") == NAMED_AXIS_PROFILE:
+        inputs = named_axis_inputs(native["dataset"], stored)
+    else:
+        inputs = archived_inputs(native["dataset"], paired)
     ids = native["dataset"]["evaluate"]["sample_ids"]
     rows = dict(zip(ids, inputs["x_eval"], strict=True))
     sealed_rows = dict(zip(sealed["sample_ids"], sealed["values"], strict=True))
@@ -201,3 +205,43 @@ def verify_named_axis_run(method: str, native: dict, archived: dict, comparison:
     }
     if failed := [name for name, passed in checks.items() if not passed]:
         raise ValueError(f"{method}: the named-axis host run differs from its verified source: {failed}")
+
+
+def verify_octave_named_axis(method: str, native: dict, archived: dict, comparison: dict) -> None:
+    """Check the named-axis evidence of a sealed Octave archive against its Core-verified source.
+
+    Complements ``verify_octave_typed_transform``. The Octave workers must have received the archived
+    axis and declared unit, the output axis must be the one Methods states, bit for bit equal to the
+    source's exact axis on the recorded basis, and a separate cold replay that declared the same axis
+    in another unit must have been refused by the owner.
+    """
+    runtime, recipe = archived["run"]["runtime"], archived["recipe"]
+    named, attested = runtime.get("named_axis", {}), runtime.get("attested_input_sha256", {})
+    (stored,), (sealed,) = native["result"]["outputs"], archived["result"]["outputs"]
+    data = native["dataset"]
+    axis = digest(named_axis_inputs(data, stored)["axis"])
+    raw = stored.get("raw_fitted_axis")
+    exact = np.asarray(stored["axis"] if raw is None else raw, dtype="<f8").tobytes()
+    steps, controls = runtime.get("axis_steps"), named.get("negative_controls", [])
+    checks = {
+        "the named-axis recipe": recipe.get("inputProfile") == NAMED_AXIS_PROFILE,
+        "the archived axis and declared unit sent to Octave": (
+            runtime.get("effective_input_raw_f64le_sha256", {}).get("axis") == axis == attested.get("axis")
+            and named.get("replay_axis_raw_f64le_sha256") == digest(np.asarray(data["evaluate"]["axis"]))
+            and named.get("fit_axis_unit") == named.get("replay_axis_unit") == data["fit"]["axis_unit"]),
+        "the owner-stated output axis and unit, bit for bit": (
+            "axis" in sealed and "raw_fitted_axis" not in sealed
+            and np.asarray(sealed["axis"], dtype="<f8").tobytes() == exact
+            and named.get("output_axis_raw_f64le_sha256") == digest(np.asarray(sealed["axis"]))
+            == named.get("refit_output_axis_raw_f64le_sha256")
+            and named.get("output_axis_unit") == sealed["axis_unit"] == stored["axis_unit"]),
+        "the recorded axis basis": comparison.get("axis_basis") == ("archived_axis" if raw is None else "raw_fitted_axis"),
+        "owner-verified axis steps": bool(steps) and all(
+            step.get("basis") in AXIS_STEP_BASES and step.get("fit_axis_verified") is True for step in steps),
+        "the distinct cold wrong-unit refusal": (
+            len(controls) == 1 and controls[0].get("replay") == "cold" and controls[0].get("status") == "refused"
+            and controls[0].get("declared_axis_unit") not in {None, "", named.get("fit_axis_unit")}
+            and bool(controls[0].get("message"))),
+    }
+    if failed := [name for name, passed in checks.items() if not passed]:
+        raise ValueError(f"{method}: the Octave named-axis receipt differs from its verified source: {failed}")

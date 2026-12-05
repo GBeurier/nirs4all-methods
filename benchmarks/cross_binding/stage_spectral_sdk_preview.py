@@ -1475,13 +1475,24 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                     _archived_rust_spectra(method, item, native, archived, run, comparison)
                 else:
                     from benchmarks.cross_binding.spectral_replay_evidence import (
+                        NAMED_AXIS_PROFILE,
+                        verify_octave_named_axis,
                         verify_octave_typed_transform,
                     )
 
+                    named = archived["recipe"].get("inputProfile") == NAMED_AXIS_PROFILE
+                    if named != ("axis_basis" in comparison) or named != ("named_axis" in runtime):
+                        raise ValueError(f"{method}/{item['id']}: incompatible Octave spectral replay")
                     verify_octave_typed_transform(method, native, archived, run, comparison)
+                    if named:
+                        verify_octave_named_axis(method, native, archived, comparison)
                 identity, details = _binding_route(run, archived)
                 row = {**details, "language": language, "implementationType": "binding", "bindingRoute": identity,
                        "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
+                if language == "Octave" and named:
+                    row["note"] += (" · Output axis and unit stated by the fitted Methods state through the DAG typed "
+                                    f"output, equal to the archived {comparison['axis_basis'].replace('_', ' ')}; a cold "
+                                    "replay declaring the other unit was refused.")
             else:
                 from benchmarks.cross_binding.spectral_replay_evidence import (
                     NAMED_AXIS_PROFILE,

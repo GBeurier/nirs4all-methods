@@ -35,9 +35,10 @@ Named axis (opt-in, ``"fit_input_profiles": ["axis"]``): a single-step recipe wh
 input is the spectral ``axis`` (resampler, axis-unit conversion, splice) runs with the archived axis and
 its declared unit as that fit input, through an owner driver that takes ``feature_axis``. REFIT passes the
 fit axis; the cold replay declares the held-out axis without fitting; the typed output carries the axis and
-unit Methods states. The archive publishes that axis as the SDK publishes headers (12 significant digits)
-and keeps the unrounded binary64 as ``raw_fitted_axis`` when rounding changes it; it must equal the
-archived axis bit for bit. A second cold replay declaring the other unit must be refused by the owner.
+unit Methods states. Admission, inputs and the axis comparison are the shared named-axis profile
+(``plan(axis_profile=True)``, ``named_axis_inputs``, ``edge(named_axis=True)``): the archive holds the owner
+axis itself, equal bit for bit to the source's exact ``raw_fitted_axis`` (else its axis). A second cold
+replay declaring the other unit must be refused by the owner (``verify_octave_named_axis``).
 Without the opt-in every case keeps the same-axis profile above.
 
 Required environment: the interpreter needs ``dag_ml`` from the pinned wheel
@@ -79,7 +80,8 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.run_archived_wasm_transforms import (
     GAPS,
-    OBSERVER,
+    NAMED_AXIS_GAPS,
+    SDK_WRAPPERS,
     plan,
     role_methods,
     source_cases,
@@ -103,6 +105,14 @@ from benchmarks.cross_binding.rust_pls_qualification.collect_rust_transforms imp
     axis_basis,
 )
 from benchmarks.cross_binding.spectral_replay_evidence import (
+    NAMED_AXIS_PROFILE,
+    archived_inputs,
+    digest,
+    named_axis_inputs,
+    verify_octave_named_axis,
+    verify_octave_typed_transform,
+)
+from benchmarks.cross_binding.spectral_replay_evidence import (
     OCTAVE_DAG_ENTRYPOINTS as ENTRYPOINTS,
 )
 from benchmarks.cross_binding.spectral_replay_evidence import (
@@ -123,12 +133,6 @@ from benchmarks.cross_binding.spectral_replay_evidence import (
 from benchmarks.cross_binding.spectral_replay_evidence import (
     OCTAVE_TRANSFORM_API as TRANSFORM_API,
 )
-from benchmarks.cross_binding.spectral_replay_evidence import (
-    WASM_TERMINAL,
-    archived_inputs,
-    digest,
-    verify_octave_typed_transform,
-)
 
 PROFILE = "archived-python-sdk-transforms-dag-octave-typed-v1"
 MANIFEST_SCHEMA = 1
@@ -148,25 +152,14 @@ PIN_KEYS = {
 # is a defect of this runner or of the route and is reported as a failure.
 OWNER_REFUSALS = (AssertionError, RuntimeError, dag_native.DagMlRuntimeError)
 GAP_CLASSES = dict(GAPS)
+# Reasons of every gap the planner can return; the named-axis ones only with the opt-in below.
+GAP_REASONS = {**GAPS, **NAMED_AXIS_GAPS}
 OBSERVED = "observed"
 # Optional manifest opt-in. Without it every case keeps the same-axis profile; with
 # ``"fit_input_profiles": ["axis"]`` a recipe whose only required fit input is the named
 # spectral axis runs with the archived axis and its declared unit as that fit input.
 FIT_INPUT_PROFILES = {"axis"}
-NAMED_AXIS_PROFILE = "archived-python-sdk-named-axis-spectra-v1"
-# The qualification SDK adapters (run_transform_qualification.MethodsSdk*) forward the archived
-# parameters unchanged to one Methods role and pass the SDK wavelengths as its ``axis`` fit input.
-SDK_AXIS_ADAPTERS = {
-    "MethodsSdkResampler": "preprocessing.resampling.resampler",
-    "MethodsSdkSplice": "preprocessing.signal_conversion.splice_correction",
-}
-# The splice options every archived MethodsSdkSplice recipe must state (run_transform_qualification.SPLICE_OPTIONS);
-# an archive that leaves one implicit ran a native default it does not attest.
-SPLICE_OPTIONS = ("splices", "reference_segment", "method", "window", "taper")
-# The SDK publishes spectral headers as f"{value:.12g}" (run_domain_transform_qualification);
-# a host axis is published the same way and its unrounded binary64 kept as raw_fitted_axis.
-PUBLISHED_AXIS_RULE = "float(format(value, '.12g'))"
-NAMED_AXIS_PROVENANCE = "Methods-stated output axis of the Octave typed transform (DAG typed data output, binary64)"
+NAMED_AXIS_PROVENANCE = "Methods fitted state (Octave DAG typed data output)"
 
 
 def sha(data: bytes) -> str:
@@ -194,7 +187,7 @@ def load_manifest(path: Path) -> dict:
     port = manifest["typed_port"]
     if set(port) != {"name", "representation"} or port["representation"] != TABLE:
         raise ValueError(f"{path}: the typed port must be a {TABLE} data port with a name")
-    seen, expected = set(), {"measured", *GAP_CLASSES, "refused", OBSERVED}
+    seen, expected = set(), {"measured", *GAP_REASONS, "refused", OBSERVED}
     for case in manifest["cases"]:
         key = (case["method"], case["case"])
         if set(case) - {"method", "case", "expect"} or key in seen or case.get("expect", "measured") not in expected:
@@ -499,24 +492,17 @@ def held_out_spectra(applied: dict, evaluate: dict, data: dict) -> dict:
 
 
 def named_axis_spectra(applied: dict, evaluate: dict) -> dict:
-    """The typed held-out matrix in archive order, on the axis and unit that Methods states for it.
-
-    The axis is published as the SDK publishes spectral headers; when that rounding changes it,
-    the unrounded binary64 coordinates are kept as ``raw_fitted_axis``.
-    """
+    """The typed held-out matrix in archive order, on the axis and unit that Methods states for it."""
     rows = dict(zip(applied["sample_ids"], applied["values"], strict=True))
     ids = evaluate["sample_ids"]
     if set(rows) != set(ids) or len(rows) != len(ids):
         raise ValueError("The typed output does not hold exactly the held-out sample IDs")
-    raw = applied.get("axis")
-    if raw is None or applied["shape"] != [len(ids), len(raw)]:
+    axis = applied.get("axis")
+    if axis is None or applied["shape"] != [len(ids), len(axis)]:
         raise ValueError("The typed output does not state one Methods coordinate per transformed column")
-    output = {"name": "spectra", "sample_ids": ids, "axis": published_axis(raw), "axis_unit": applied["axis_unit"],
-              "axis_provenance": NAMED_AXIS_PROVENANCE, "shape": [len(ids), len(raw)],
-              "values": [rows[sample] for sample in ids]}
-    if output["axis"] != raw:
-        output["raw_fitted_axis"] = raw
-    return output
+    return {"name": "spectra", "sample_ids": ids, "axis": axis, "axis_unit": applied["axis_unit"],
+            "axis_provenance": NAMED_AXIS_PROVENANCE, "shape": [len(ids), len(axis)],
+            "values": [rows[sample] for sample in ids]}
 
 
 def named_axis_evidence(route: Route, case: dict, refit: dict, replay: dict) -> dict:
@@ -549,17 +535,14 @@ def named_axis_evidence(route: Route, case: dict, refit: dict, replay: dict) -> 
     if other not in refusal or named["fit"]["unit"] not in refusal:
         raise ValueError(f"The other-unit replay was refused for another reason: {refusal}")
     return {
-        "profile": NAMED_AXIS_PROFILE,
-        "fit_input": "axis",
         "fit_axis_unit": named["fit"]["unit"],
-        "fit_axis_raw_f64le_sha256": fit_record["axis_sha256"],
+        "fit_axis_attested_sha256": fit_record["axis_sha256"],
         "replay_axis_unit": named["replay"]["unit"],
         "replay_axis_raw_f64le_sha256": digest(bits(named["replay"]["values"])),
         "output_axis_unit": applied["axis_unit"],
         "output_axis_raw_f64le_sha256": applied["axis_sha256"],
         "refit_output_axis_raw_f64le_sha256": fitted["axis_sha256"],
         "axis_steps": applied["axis_steps"],
-        "published_axis_rule": PUBLISHED_AXIS_RULE,
         "negative_controls": [{"replay": "cold", "declared_axis_unit": other, "status": "refused",
                                "message": refusal}],
     }
@@ -581,7 +564,7 @@ def measure(route: Route, case: dict, source: dict, manifest_entry: dict) -> dic
     else:
         named = named_axis_evidence(route, case, refit, replay)
         output = named_axis_spectra(replay["applied"], case["evaluate"])
-        basis = "owner_stated_named_axis"
+        basis = None
     inputs = case["inputs"]
     args, owner = route.args, route.provenance
     shapes = {key: list(value.shape) for key, value in inputs.items()}
@@ -613,11 +596,12 @@ def measure(route: Route, case: dict, source: dict, manifest_entry: dict) -> dic
         "replay_targets_supplied": False,
         "replay_calibration_rows_supplied": False,
         "input_transport": "binary64 little-endian",
-        "attested_input_sha256": attested["attested_input_sha256"],
+        "attested_input_sha256": {**attested["attested_input_sha256"],
+                                  **({"axis": named["fit_axis_attested_sha256"]} if named else {})},
         "effective_input_raw_f64le_sha256": {key: digest(value) for key, value in inputs.items()},
         "effective_input_shapes": shapes,
         "calibration_target": "archived_binary32" if "y" in data["fit"] else "row_ordinal",
-        "spectra_axis_basis": basis,
+        **({"spectra_axis_basis": basis} if basis else {}),
         "typed_output": {
             "port": case["port"], "representation": TABLE, "node_id": NODE,
             "output_id": refit["typed"]["output"]["output_id"],
@@ -636,11 +620,15 @@ def measure(route: Route, case: dict, source: dict, manifest_entry: dict) -> dic
         "dag_octave_driver_sha256": owner["dag_octave_driver_sha256"],
     }
     if named is not None:
+        # The owner's per-step axis statement, beside the Octave-only evidence of the declared axis.
+        runtime["axis_steps"] = named.pop("axis_steps")
+        named.pop("fit_axis_attested_sha256")
         runtime["named_axis"] = named
     run = {
         "id": ROUTE, "role": "binding", "mode": "in-n4a", "runtime": runtime,
         "recipe": {
             "language": "Octave",
+            **({"inputProfile": NAMED_AXIS_PROFILE} if named is not None else {}),
             "pipeline": [{
                 "id": "transform", "kind": "model", "inputs": [], "operator": "n4m.RolePipeline",
                 "steps": case["steps"],
@@ -653,7 +641,8 @@ def measure(route: Route, case: dict, source: dict, manifest_entry: dict) -> dic
     }
     operands = {ARCHIVED_SOURCE: {"outputs": source["result"]["outputs"]}, ROUTE: run}
     # The Python SDK stores its spectra in binary32; the Octave spectra are rounded to it.
-    check = edge(operands, ARCHIVED_SOURCE, ROUTE, "pipeline_binding_vs_portable", EXACT, binary32_right=True)
+    check = edge(operands, ARCHIVED_SOURCE, ROUTE, "pipeline_binding_vs_portable", EXACT, binary32_right=True,
+                 named_axis=named is not None)
     (stored,) = source["result"]["outputs"]
     check.update(
         left_archive_sha256=source["sha256"],
@@ -661,58 +650,7 @@ def measure(route: Route, case: dict, source: dict, manifest_entry: dict) -> dic
         right_role="dag_octave_typed_transform",
         max_abs_error_unrounded=float(np.max(np.abs(np.subtract(output["values"], stored["values"])))),
     )
-    if named is not None:
-        # The published axes agree by edge(); the unrounded Methods axis must equal the archived one bit for bit.
-        check["raw_axis_bits_equal"] = raw_axis_bits(output) == raw_axis_bits(stored)
-        if not check["raw_axis_bits_equal"]:
-            check["status"] = "fail"
     return {"id": case["id"], "inputs": data, "runs": [run], "comparisons": [check]}
-
-
-def raw_axis_bits(output: dict) -> bytes:
-    """The unrounded binary64 axis of a spectra output: raw_fitted_axis when published rounded, else axis."""
-    return np.asarray(output.get("raw_fitted_axis", output["axis"]), dtype="<f8").tobytes()
-
-
-def verify_octave_named_axis(method: str, native: dict, archived: dict, comparison: dict) -> None:
-    """Check the named-axis evidence of a sealed Octave archive against its Core-verified source.
-
-    Complements ``verify_octave_typed_transform``, which does not look at axes: the published axis
-    must be the SDK publication of the unrounded Methods axis, that axis must equal the source
-    archive's bit for bit, its digest the owner's, the declared fit and held-out axes the archived
-    ones, and the cold other-unit replay must have been refused by the owner.
-    """
-    runtime = archived["run"]["runtime"]
-    named = runtime.get("named_axis", {})
-    (stored,), (sealed,) = native["result"]["outputs"], archived["result"]["outputs"]
-    data = native["dataset"]
-    raw = sealed.get("raw_fitted_axis", sealed["axis"])
-    controls = named.get("negative_controls", [])
-    checks = {
-        "the named-axis profile": (named.get("profile") == NAMED_AXIS_PROFILE and named.get("fit_input") == "axis"
-                                   and runtime.get("spectra_axis_basis") == "owner_stated_named_axis"),
-        "the declared fit and held-out axes": (
-            named.get("fit_axis_unit") == data["fit"]["axis_unit"] == data["evaluate"]["axis_unit"]
-            == named.get("replay_axis_unit")
-            and named.get("fit_axis_raw_f64le_sha256") == digest(np.asarray(data["fit"]["axis"]))
-            and named.get("replay_axis_raw_f64le_sha256") == digest(np.asarray(data["evaluate"]["axis"]))),
-        "the published axis": (
-            sealed["axis"] == published_axis(raw) and ("raw_fitted_axis" in sealed) == (sealed["axis"] != raw)
-            and sealed.get("axis_provenance") == NAMED_AXIS_PROVENANCE
-            and named.get("published_axis_rule") == PUBLISHED_AXIS_RULE),
-        "the owner axis": (
-            named.get("output_axis_raw_f64le_sha256") == digest(np.asarray(raw))
-            == named.get("refit_output_axis_raw_f64le_sha256")
-            and named.get("output_axis_unit") == sealed["axis_unit"] == stored["axis_unit"]
-            and isinstance(named.get("axis_steps"), list) and len(named["axis_steps"]) >= 1),
-        "the archived raw axis": raw_axis_bits(sealed) == raw_axis_bits(stored) and comparison.get("raw_axis_bits_equal") is True,
-        "the cold other-unit refusal": (
-            len(controls) == 1 and controls[0].get("status") == "refused" and controls[0].get("replay") == "cold"
-            and controls[0].get("declared_axis_unit") not in {None, named.get("fit_axis_unit")}
-            and bool(controls[0].get("message"))),
-    }
-    if failed := [name for name, passed in checks.items() if not passed]:
-        raise ValueError(f"{method}: the Octave named-axis receipt differs from its verified source: {failed}")
 
 
 def observe(route: Route, case: dict) -> dict:
@@ -757,7 +695,7 @@ def group_outcomes(outcomes: list[dict]) -> dict:
             {"reason": reason, "cases": cases} for reason, cases in sorted(groups["refused"].items())],
         "failed": groups["failed"],
         "not_run": [
-            {"gap": gap, "reason": GAP_CLASSES[gap], "cases": cases}
+            {"gap": gap, "reason": GAP_REASONS[gap], "cases": cases}
             for gap, cases in sorted(groups["not_run"].items())],
     }
 
@@ -787,62 +725,27 @@ def classify(args, manifest: dict, roles: dict, only: set | None) -> list[tuple]
                 or recorded["library_revision"] != args.revision
             ):
                 raise ValueError(f"{method}/{entry['case']}: not the portable Python SDK operand of the pinned library")
-            gap, detail = plan(method, source, args.methods, roles)
-            if "axis" in manifest.get("fit_input_profiles", []):
-                gap, detail = named_axis_plan(method, source, args.methods[method], roles, gap, detail)
+            gap, detail = plan(method, source, args.methods, roles, "axis" in manifest.get("fit_input_profiles", []))
             selected.append((entry, source, gap, detail))
     order = {(e["method"], e["case"]): i for i, e in enumerate(manifest["cases"])}
     return sorted(selected, key=lambda row: order[row[0]["method"], row[0]["case"]])
 
 
-def published_axis(axis: list[float]) -> list[float]:
-    """The axis as the SDK publishes spectral headers; the unrounded values are kept separately."""
-    return [float(format(value, ".12g")) for value in axis]
-
-
-def named_axis_plan(method: str, source: dict, entry: dict, roles: dict, gap: str | None,
-                    detail: dict) -> tuple[str | None, dict]:
-    """Admit a recipe whose only required fit input is the archived named axis; else keep the plan.
-
-    Only one Methods step on the fit and held-out partitions qualifies, either a generated role
-    class or an SDK adapter that forwards its parameters unchanged, with one axis and one declared
-    unit for both partitions. Nothing is inferred: a splice recipe must state every native option.
-    """
-    if gap != "unsupported_fit_input_profile" or detail.get("inputs") != ["axis"]:
-        return gap, detail
-    data = source["dataset"]
-    steps = [step for step in source["recipe"]["pipeline"] if step.get("operator") != OBSERVER]
-    if len(steps) != 1 or set(data) != {"fit", "evaluate"}:
-        return gap, detail
-    (step,) = steps
-    operator, params = step.get("operator"), step.get("params") or {}
-    if method not in {roles.get(operator), SDK_AXIS_ADAPTERS.get(operator)}:
-        return gap, detail
-    if unknown := set(params) - {param["name"] for param in entry["params"]}:
-        raise ValueError(f"{method}: parameters {sorted(unknown)} are not in the manifest")
-    if operator == "MethodsSdkSplice" and [name for name in SPLICE_OPTIONS if name not in params]:
-        return gap, detail
-    fit, evaluate = data["fit"], data["evaluate"]
-    unit = fit.get("axis_unit")
-    if not (isinstance(unit, str) and unit.strip() and fit.get("axis") and fit["axis"] == evaluate.get("axis")
-            and unit == evaluate.get("axis_unit") and len(fit["axis"]) == len(fit["x"][0])):
-        return gap, detail
-    return None, {"recipe": {"inputProfile": NAMED_AXIS_PROFILE,
-                             "pipeline": [{"class": f"n4m:{method}", "params": params}, WASM_TERMINAL]}}
-
-
 def case_state(entry: dict, source: dict, detail: dict, port: str) -> dict:
     """The DAG tables, role recipe and archived inputs of one planned case."""
     method, data = entry["method"], source["dataset"]
-    paired = detail["recipe"].get("inputProfile", "").endswith("paired-spectra-v1")
-    inputs = archived_inputs(data, paired)
+    profile = detail["recipe"].get("inputProfile", "")
+    if profile == NAMED_AXIS_PROFILE:
+        inputs = named_axis_inputs(data, source["result"]["outputs"][0])
+    else:
+        inputs = archived_inputs(data, profile.endswith("paired-spectra-v1"))
     steps = role_steps(detail["recipe"])
     fit, evaluate = partitions(data, inputs)
     label = "tx-" + sha(f"{method}/{entry['case']}".encode())[:12]
     state = {"method": method, "id": entry["case"], "port": port, "inputs": inputs, "steps": steps,
              "operator": {"type": "N4mRolePipeline", "steps": steps}, "fit": fit, "evaluate": evaluate,
              "label": label, "named_axis": None}
-    if detail["recipe"].get("inputProfile") == NAMED_AXIS_PROFILE:
+    if profile == NAMED_AXIS_PROFILE:
         # The archived axis and declared unit: the fit input of REFIT, then the held-out axis of
         # the target-free replay. The negative control declares the same values in another unit.
         axis, unit = data["fit"]["axis"], data["fit"]["axis_unit"]
@@ -890,6 +793,8 @@ def campaign(manifest_path: Path, out: Path, only: set | None) -> int:
     args = check_environment(manifest)
     driver, provenance = load_owner_driver(args, manifest["pins"], "axis" in manifest.get("fit_input_profiles", []))
     roles = role_methods(args.revision)
+    if "axis" in manifest.get("fit_input_profiles", []):
+        roles = {**roles, **SDK_WRAPPERS}
     expected = {(entry["method"], entry["case"]): entry.get("expect", "measured") for entry in manifest["cases"]}
     out.mkdir(parents=True)
     measured: dict[str, list] = defaultdict(list)
@@ -901,7 +806,7 @@ def campaign(manifest_path: Path, out: Path, only: set | None) -> int:
             row = {"method": method, "case": name, "source_archive_sha256": source["sha256"], "status": gap}
             print(f"{method}/{name}: planned as {gap or 'measured'}", flush=True)
             if gap is not None:
-                row["message"] = f"{gap}: {GAP_CLASSES[gap]}"
+                row["message"] = f"{gap}: {GAP_REASONS[gap]}"
                 if detail.get("recipe"):
                     row["observed"] = observe(route, case_state(entry, source, detail, route.port))
                     if row["observed"]["status"] == "failed":
@@ -955,9 +860,8 @@ def campaign(manifest_path: Path, out: Path, only: set | None) -> int:
         },
         "comparison_rule": "Held-out spectra from the DAG typed output of a cold-replayed Octave worker, rounded to "
         "binary32, equal the archived binary32 Python SDK spectra exactly on the same ordered sample IDs, axis "
-        "and unit. A named-axis case labels them with the axis and unit Methods states, published as the SDK "
-        "publishes headers, whose unrounded binary64 equals the archived axis bit for bit; its cold replay in "
-        "another unit must be refused by the owner.",
+        "and unit. A named-axis case labels them with the axis and unit Methods states, equal bit for bit to the "
+        "archived raw fitted axis (else axis); its cold replay in another unit must be refused by the owner.",
         "fit_input_profiles": manifest.get("fit_input_profiles", []),
         "counts": {
             "cases": len(outcomes),

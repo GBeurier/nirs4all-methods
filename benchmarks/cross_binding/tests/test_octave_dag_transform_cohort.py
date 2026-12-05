@@ -20,6 +20,7 @@ pytest.importorskip("dag_ml")
 
 from benchmarks.cross_binding import run_octave_dag_transform_cohort as cohort
 from benchmarks.cross_binding.run_matched_transform_routes import WASM_TERMINAL, digest
+from benchmarks.cross_binding.spectral_replay_evidence import published_axis
 
 MANIFEST = Path(cohort.__file__).with_name("octave_dag_transform_cohort.example.json")
 METHOD = "preprocessing.scatter.snv"
@@ -239,27 +240,42 @@ def test_real_cohort_case(tmp_path):
     assert archive["case"] == case.split("/")[1]
 
 
-# Named-axis profile: a recipe whose only required fit input is the archived spectral axis.
+# Named-axis profile (shared: plan(axis_profile=True), named_axis_inputs, edge(named_axis=True)); the Octave
+# route adds the owner's own axis evidence and a distinct cold wrong-unit refusal.
 AXIS_METHOD = "preprocessing.resampling.axis_unit_conversion"
-AXIS_ENTRY = {"inputs": {"y": "optional", "axis": "required"},
-              "params": [{"name": name} for name in ("source_unit", "target_unit", "spectral_density")]}
 AXIS_PARAMS = {"source_unit": "cm-1", "target_unit": "nm", "spectral_density": False}
-CM = {"axis": [8000.0, 7000.0], "axis_unit": "cm-1"}
+CM = {"axis": [8000.0, 7000.0], "axis_unit": "cm-1", "x_dtype": "float32"}
 RAW_NM = [1e7 / 8000.0, 1e7 / 7000.0]  # 1250.0, 1428.5714285714287
 
 
-def axis_source(operator="n4m.roles.AxisUnitConversion", params=AXIS_PARAMS, evaluate=None):
-    fit = {"sample_ids": ["a", "b"], "x": [[1.0, 2.0], [3.0, 4.0]], **CM}
-    return {"recipe": {"language": "Python", "pipeline": [
-                {"operator": operator, "params": params, "id": "domain-transform"},
-                {"id": "observer", "operator": "qualification_capture_spectra"}]},
-            "dataset": {"fit": fit, "evaluate": evaluate or {"sample_ids": ["e1", "e2"],
-                                                             "x": [[5.0, 6.0], [7.0, 8.0]], **CM}}}
-
-
-def axis_plan(source, gap="unsupported_fit_input_profile", inputs=("axis",), entry=AXIS_ENTRY):
-    roles = {"n4m.roles.AxisUnitConversion": AXIS_METHOD}
-    return cohort.named_axis_plan(AXIS_METHOD, source, entry, roles, gap, {"recipe": {}, "inputs": list(inputs)})
+def named_records():
+    """A source with a rounded published axis and its exact raw one, and a complete named Octave receipt."""
+    native = native_record()
+    native["run"]["method"] = AXIS_METHOD
+    native["recipe"]["pipeline"][0] = {"operator": "n4m.roles.AxisUnitConversion", "params": AXIS_PARAMS,
+                                       "id": "domain-transform"}
+    native["dataset"] = {"fit": {**FIT, **CM}, "evaluate": {**EVALUATE, **CM}}
+    native["result"] = {"outputs": [{**STORED, "axis": published_axis(RAW_NM), "raw_fitted_axis": RAW_NM,
+                                     "axis_unit": "nm"}]}
+    archived, run, comparison = octave_record(native)
+    inputs = cohort.named_axis_inputs(native["dataset"], native["result"]["outputs"][0])
+    axis = digest(inputs["axis"])
+    runtime = archived["run"]["runtime"]
+    runtime["effective_input_raw_f64le_sha256"] = {key: digest(value) for key, value in inputs.items()}
+    runtime["attested_input_sha256"]["axis"] = axis
+    runtime["axis_steps"] = [{"step": 0, "method_id": AXIS_METHOD, "basis": "owner_fit_result", "fit_axis_verified": True}]
+    runtime["named_axis"] = {
+        "fit_axis_unit": "cm-1", "replay_axis_unit": "cm-1", "replay_axis_raw_f64le_sha256": axis,
+        "output_axis_unit": "nm", "output_axis_raw_f64le_sha256": digest(np.asarray(RAW_NM)),
+        "refit_output_axis_raw_f64le_sha256": digest(np.asarray(RAW_NM)),
+        "negative_controls": [{"replay": "cold", "declared_axis_unit": "nm", "status": "refused",
+                               "message": "RuntimeError: step 0: Methods requires the fit axis in cm-1, not nm"}]}
+    archived["recipe"]["inputProfile"] = cohort.NAMED_AXIS_PROFILE
+    archived["recipe"]["pipeline"][0]["steps"][0] = {"methodId": AXIS_METHOD, "params": AXIS_PARAMS}
+    archived["result"]["outputs"][0].update(axis=list(RAW_NM), axis_unit="nm",
+                                            axis_provenance=cohort.NAMED_AXIS_PROVENANCE)
+    comparison.update(axis_basis="raw_fitted_axis", status="pass", max_abs_error=0.0)
+    return native, archived, run, comparison
 
 
 def test_manifest_fit_input_profiles_are_an_explicit_opt_in(tmp_path):
@@ -273,101 +289,79 @@ def test_manifest_fit_input_profiles_are_an_explicit_opt_in(tmp_path):
             cohort.load_manifest(path)
 
 
-def test_named_axis_plan_admits_one_axis_only_step_with_a_declared_unit():
-    gap, detail = axis_plan(axis_source())
-    assert gap is None and detail["recipe"]["inputProfile"] == cohort.NAMED_AXIS_PROFILE
-    assert detail["recipe"]["pipeline"] == [{"class": f"n4m:{AXIS_METHOD}", "params": AXIS_PARAMS}, WASM_TERMINAL]
-    assert cohort.role_steps(detail["recipe"])[0] == {"methodId": AXIS_METHOD, "params": AXIS_PARAMS}
-
-
-def test_named_axis_plan_maps_the_forwarding_sdk_adapters_and_infers_no_splice_option():
-    method = cohort.SDK_AXIS_ADAPTERS["MethodsSdkSplice"]
-    params = {"splices": [1.5], "reference_segment": 0, "method": "additive", "window": 1, "taper": 0,
-              "axis_unit": "cm-1"}
-    entry = {"params": [{"name": name} for name in params]}
-    source = axis_source("MethodsSdkSplice", params)
-    gap, detail = cohort.named_axis_plan(method, source, entry, {}, "unsupported_fit_input_profile",
-                                         {"recipe": {}, "inputs": ["axis"]})
-    assert gap is None and detail["recipe"]["pipeline"][0] == {"class": f"n4m:{method}", "params": params}
-    implicit = axis_source("MethodsSdkSplice", {key: value for key, value in params.items() if key != "taper"})
-    assert cohort.named_axis_plan(method, implicit, entry, {}, "unsupported_fit_input_profile",
-                                  {"recipe": {}, "inputs": ["axis"]})[0] == "unsupported_fit_input_profile"
-
-
-@pytest.mark.parametrize(("source", "gap", "inputs"), [
-    (axis_source(), "owner_not_column_aligned", ("axis",)),
-    (axis_source(), "unsupported_fit_input_profile", ("axis", "groups")),
-    (axis_source(), "unsupported_fit_input_profile", ("target_domain",)),
-    (axis_source("n4m.roles.Other"), "unsupported_fit_input_profile", ("axis",)),
-    (axis_source(evaluate={"sample_ids": ["e1"], "x": [[5.0, 6.0]], "axis": [8000.0, 7001.0], "axis_unit": "cm-1"}),
-     "unsupported_fit_input_profile", ("axis",)),
-    (axis_source(evaluate={"sample_ids": ["e1"], "x": [[5.0, 6.0]], "axis": CM["axis"], "axis_unit": "nm"}),
-     "unsupported_fit_input_profile", ("axis",)),
-])
-def test_named_axis_plan_keeps_every_other_plan_unchanged(source, gap, inputs):
-    detail = {"recipe": {}, "inputs": list(inputs)}
-    roles = {"n4m.roles.AxisUnitConversion": AXIS_METHOD}
-    assert cohort.named_axis_plan(AXIS_METHOD, source, AXIS_ENTRY, roles, gap, detail) == (gap, detail)
-
-
-def test_named_axis_plan_refuses_parameters_outside_the_manifest():
-    with pytest.raises(ValueError, match="not in the manifest"):
-        axis_plan(axis_source(params={**AXIS_PARAMS, "guess": 1}))
-
-
-def test_named_axis_spectra_publish_the_owner_axis_and_keep_its_raw_binary64():
+def test_named_axis_spectra_keep_the_owner_axis_unrounded_in_archive_order():
     applied = {"sample_ids": ["e2", "e1"], "shape": [2, 2], "values": [[9.0, 8.0], [7.0, 6.0]],
                "axis": RAW_NM, "axis_unit": "nm"}
     output = cohort.named_axis_spectra(applied, {"sample_ids": ["e1", "e2"]})
-    assert output["values"] == [[7.0, 6.0], [9.0, 8.0]] and output["axis_unit"] == "nm"
-    assert output["axis"] == [1250.0, 1428.57142857] and output["raw_fitted_axis"] == RAW_NM
-    exact = cohort.named_axis_spectra({**applied, "axis": [1250.0, 1400.0]}, {"sample_ids": ["e1", "e2"]})
-    assert exact["axis"] == [1250.0, 1400.0] and "raw_fitted_axis" not in exact
+    assert output["values"] == [[7.0, 6.0], [9.0, 8.0]] and output["axis"] == RAW_NM and output["axis_unit"] == "nm"
+    assert "raw_fitted_axis" not in output and output["axis_provenance"] == cohort.NAMED_AXIS_PROVENANCE
     with pytest.raises(ValueError, match="one Methods coordinate"):
         cohort.named_axis_spectra({key: value for key, value in applied.items() if key != "axis"},
                                   {"sample_ids": ["e1", "e2"]})
 
 
-def named_axis_records():
-    native = axis_source()
-    stored = {"name": "spectra", "sample_ids": ["e1", "e2"], "axis": [1250.0, 1428.57142857], "axis_unit": "nm",
-              "raw_fitted_axis": RAW_NM, "dtype": "float32", "shape": [2, 2], "values": [[1.0, 2.0], [3.0, 4.0]]}
-    native["result"] = {"outputs": [stored]}
-    sealed = {**stored, "axis_provenance": cohort.NAMED_AXIS_PROVENANCE}
-    raw = digest(np.asarray(RAW_NM))
-    runtime = {"spectra_axis_basis": "owner_stated_named_axis", "named_axis": {
-        "profile": cohort.NAMED_AXIS_PROFILE, "fit_input": "axis", "fit_axis_unit": "cm-1", "replay_axis_unit": "cm-1",
-        "fit_axis_raw_f64le_sha256": digest(np.asarray(CM["axis"])),
-        "replay_axis_raw_f64le_sha256": digest(np.asarray(CM["axis"])),
-        "output_axis_unit": "nm", "output_axis_raw_f64le_sha256": raw, "refit_output_axis_raw_f64le_sha256": raw,
-        "axis_steps": [{"step": 0, "basis": "owner_fit_result", "fit_axis_verified": True}],
-        "published_axis_rule": cohort.PUBLISHED_AXIS_RULE,
-        "negative_controls": [{"replay": "cold", "declared_axis_unit": "nm", "status": "refused",
-                               "message": "Methods requires the fit axis in cm-1, not nm"}]}}
-    return native, {"run": {"runtime": runtime}, "result": {"outputs": [sealed]}}, {"raw_axis_bits_equal": True}
-
-
-def test_named_axis_verifier_accepts_a_complete_receipt():
-    cohort.verify_octave_named_axis(AXIS_METHOD, *named_axis_records())
+def test_named_octave_receipt_passes_both_octave_verifiers():
+    native, archived, run, comparison = named_records()
+    cohort.verify_octave_typed_transform(AXIS_METHOD, native, archived, run, comparison)
+    cohort.verify_octave_named_axis(AXIS_METHOD, native, archived, comparison)
 
 
 @pytest.mark.parametrize(("name", "mutate"), [
-    ("the named-axis profile", lambda n, a, c: a["run"]["runtime"].update(spectra_axis_basis="manifest_column_aligned")),
-    ("the declared fit and held-out axes",
-     lambda n, a, c: a["run"]["runtime"]["named_axis"].update(fit_axis_raw_f64le_sha256="0")),
-    ("the declared fit and held-out axes", lambda n, a, c: a["run"]["runtime"]["named_axis"].update(fit_axis_unit="nm")),
-    ("the published axis", lambda n, a, c: a["result"]["outputs"][0].update(axis=RAW_NM)),
-    ("the published axis", lambda n, a, c: a["result"]["outputs"][0].pop("axis_provenance")),
-    ("the owner axis", lambda n, a, c: a["run"]["runtime"]["named_axis"].update(output_axis_raw_f64le_sha256="0")),
-    ("the owner axis", lambda n, a, c: a["run"]["runtime"]["named_axis"].update(axis_steps=[])),
-    ("the archived raw axis", lambda n, a, c: n["result"]["outputs"][0].update(raw_fitted_axis=[1250.0, 1428.5714285714284])),
-    ("the archived raw axis", lambda n, a, c: c.update(raw_axis_bits_equal=False)),
-    ("the cold other-unit refusal", lambda n, a, c: a["run"]["runtime"]["named_axis"].update(negative_controls=[])),
-    ("the cold other-unit refusal",
-     lambda n, a, c: a["run"]["runtime"]["named_axis"]["negative_controls"][0].update(declared_axis_unit="cm-1")),
+    ("the named-axis recipe", lambda a, c: a["recipe"].pop("inputProfile")),
+    ("the archived axis and declared unit sent to Octave",
+     lambda a, c: a["run"]["runtime"]["attested_input_sha256"].update(axis="0" * 64)),
+    ("the archived axis and declared unit sent to Octave",
+     lambda a, c: a["run"]["runtime"]["named_axis"].update(replay_axis_unit="nm")),
+    ("the owner-stated output axis and unit, bit for bit",
+     lambda a, c: a["result"]["outputs"][0].update(axis=[1250.0, float(np.nextafter(RAW_NM[1], np.inf))])),
+    ("the owner-stated output axis and unit, bit for bit",
+     lambda a, c: a["result"]["outputs"][0].update(raw_fitted_axis=RAW_NM)),
+    ("the recorded axis basis", lambda a, c: c.update(axis_basis="archived_axis")),
+    ("owner-verified axis steps", lambda a, c: a["run"]["runtime"]["axis_steps"][0].update(fit_axis_verified=False)),
+    ("the distinct cold wrong-unit refusal", lambda a, c: a["run"]["runtime"]["named_axis"].update(negative_controls=[])),
+    ("the distinct cold wrong-unit refusal",
+     lambda a, c: a["run"]["runtime"]["named_axis"]["negative_controls"][0].update(declared_axis_unit="cm-1")),
+    ("the distinct cold wrong-unit refusal",
+     lambda a, c: a["run"]["runtime"]["named_axis"]["negative_controls"][0].update(status="completed")),
 ])
 def test_named_axis_verifier_names_the_failed_check(name, mutate):
-    records = copy.deepcopy(named_axis_records())
-    mutate(*records)
+    native, archived, _, comparison = named_records()
+    mutate(archived, comparison)
     with pytest.raises(ValueError, match=name):
-        cohort.verify_octave_named_axis(AXIS_METHOD, *records)
+        cohort.verify_octave_named_axis(AXIS_METHOD, native, archived, comparison)
+
+
+def stage_rows(monkeypatch, native, archived, run, comparison):
+    """Run the stager's spectral host verification of one Octave receipt, Core reads replaced by the records."""
+    from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
+
+    host = {**run, "archive": "case/octave-dag-typed-transform-dev-release.n4a"}
+    verified = {"runs": {cohort.ROUTE: host}, "records": {cohort.ROUTE: archived},
+                "comparisons": [{**comparison, "host_run": cohort.ROUTE, "primary_run": "python-binding"}]}
+    monkeypatch.setattr(stager, "_read_primary", lambda *args: native)
+    monkeypatch.setattr(stager, "verify_host_receipt", lambda *args: verified)
+    item = {"id": "case", "native": f"{AXIS_METHOD}/case/python-binding.n4a"}
+    return stager.spectral_host_rows(Path("stage"), AXIS_METHOD, item, [(f"{AXIS_METHOD}/case", {})], "sdk", "node")
+
+
+def test_stager_attaches_a_complete_named_octave_receipt(monkeypatch):
+    native, archived, run, comparison = named_records()
+    (row,), (link,) = stage_rows(monkeypatch, native, archived, run, comparison)
+    assert link["path"] == f"{AXIS_METHOD}/case/case/octave-dag-typed-transform-dev-release.n4a"
+    assert (row["language"], row["bindingRoute"], row["nativeCheck"]) == ("Octave", "octave", "pass")
+    assert "raw fitted axis" in row["note"] and "other unit was refused" in row["note"]
+
+
+@pytest.mark.parametrize(("message", "mutate"), [
+    ("incompatible Octave spectral replay", lambda a, c: c.pop("axis_basis")),
+    ("incompatible Octave spectral replay", lambda a, c: a["recipe"].pop("inputProfile")),
+    ("incompatible Octave spectral replay", lambda a, c: a["run"]["runtime"].pop("named_axis")),
+    ("the distinct cold wrong-unit refusal", lambda a, c: a["run"]["runtime"]["named_axis"].pop("negative_controls")),
+    ("the owner-stated output axis and unit, bit for bit",
+     lambda a, c: a["result"]["outputs"][0].update(axis=[1250.0, 1428.57142857])),
+])
+def test_stager_refuses_a_named_octave_receipt_without_its_octave_evidence(monkeypatch, message, mutate):
+    native, archived, run, comparison = named_records()
+    mutate(archived, comparison)
+    with pytest.raises(ValueError, match=message):
+        stage_rows(monkeypatch, native, archived, run, comparison)
