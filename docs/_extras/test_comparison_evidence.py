@@ -2554,3 +2554,41 @@ def test_standalone_originals_must_verify_against_the_library_and_a_clean_driver
     (tmp_path / comparison_standalone.ARTIFACT).write_text(json.dumps({"driver": {"source_dirty": True}}))
     with pytest.raises(ValueError, match="Invalid standalone"):
         comparison_standalone.load_standalone(tmp_path, "a" * 40, "1" * 64)
+
+
+def _standalone_cell(method, cohort, operation="refit", *, status="pass", refusal=False, right="python_binding"):
+    provenance = ({"test": "tests/test_x.py::test_witness", "test_outcome": "passed"} if cohort != "role_fixture"
+                  else {"fixture": "role-fixture.json"})
+    return {"method": method, "cohort": cohort, "operation": operation, "case_id": f"{cohort}/{method}/{operation}",
+            "provenance": provenance, "expected_refusal": refusal, "status": status,
+            "operands": {"native_c_abi": {"version": "1.6.0", "symbols": ["n4m_estimator_fit"]}},
+            "comparisons": [{"right": right, "max_abs": 0.0}]}
+
+
+def _standalone_view(*cells):
+    from comparison_standalone import add_standalone_evidence
+
+    view = {"methods": [{"id": "m.a", "scenarios": []}, {"id": "m.b", "scenarios": []}], "scenarioCount": 0}
+    add_standalone_evidence(view, {"cells": list(cells)})
+    return view, {method["id"]: method["scenarios"] for method in view["methods"]}
+
+
+def test_role_fixture_refit_is_a_direct_cpp_scenario_only_for_a_method_without_an_owning_test():
+    view, scenarios = _standalone_view(
+        _standalone_cell("m.a", "role_fixture"), _standalone_cell("m.a", "role_fixture", "import"),
+        _standalone_cell("m.b", "role_fixture"), _standalone_cell("m.b", "owning_test_capture", "predict"))
+    assert [(row["id"], row["native"]["executionRoute"], row["native"]["language"]) for row in scenarios["m.a"]] == [
+        ("role_fixture/m.a/refit", "native_c_abi", "C++")]
+    assert scenarios["m.a"][0]["comparisonProtocol"] == "Standalone C++ role fixture refit"
+    # The owning-test witness replaces the generic fixture, so the method does not gain a second direct scenario.
+    assert [row["comparisonProtocol"] for row in scenarios["m.b"]] == ["Standalone C++ scientific witness"]
+    assert view["scenarioCount"] == 2
+
+
+@pytest.mark.parametrize("cell", [
+    _standalone_cell("m.a", "role_fixture", status="fail"),
+    _standalone_cell("m.a", "role_fixture", refusal=True),
+    _standalone_cell("m.a", "role_fixture", "import"),
+])
+def test_role_fixture_cells_that_did_not_pass_or_did_not_refit_stay_out_of_the_catalog(cell):
+    assert _standalone_view(cell)[1]["m.a"] == []

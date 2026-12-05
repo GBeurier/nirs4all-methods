@@ -36,16 +36,30 @@ def exact_role_fixtures(data, bindings):
     return cases
 
 
+def _admitted(cell, witnessed):
+    """A passing C++ run is a direct scenario when an owning test recorded it, or when it is the fresh refit of the
+    generic role fixture of a method that no owning test exercises. Binding-state imports and refusals never are."""
+    if cell["expected_refusal"]:
+        return False
+    if cell["cohort"] != "role_fixture":
+        return True
+    return cell["operation"] == "refit" and cell["status"] == "pass" and cell["method"] not in witnessed
+
+
 def add_standalone_evidence(view, receipt):
     methods = {method["id"]: method for method in view["methods"]}
+    witnessed = {cell["method"] for cell in receipt["cells"]
+                 if cell["cohort"] != "role_fixture" and not cell["expected_refusal"]}
     for cell in receipt["cells"]:
-        if cell["cohort"] == "role_fixture" or cell["expected_refusal"]:
+        if not _admitted(cell, witnessed):
             continue
         operands = cell["operands"]
         run = operands["native_c_abi"]
         (comparison,) = cell["comparisons"]
         scope = cell["provenance"]
-        title = scope.get("invariant") or scope["test"].split("::")[-1].removeprefix("test_").replace("_", " ")
+        fixture = cell["cohort"] == "role_fixture"
+        title = ("Role fixture refit" if fixture
+                 else scope.get("invariant") or scope["test"].split("::")[-1].removeprefix("test_").replace("_", " "))
         result = {"name": "n4m", "language": "C++", "version": run["version"], "status": "measured",
                   "executionRoute": "native_c_abi", "symbol": " + ".join(run["symbols"])}
         delta = {"value": comparison["max_abs"], "metric": "Maximum absolute difference"}
@@ -59,8 +73,11 @@ def add_standalone_evidence(view, receipt):
         methods[cell["method"]]["scenarios"].append({
             "id": cell["case_id"], "label": title, "status": "pass", "reference": None,
             "native": result, "variants": bindings, "libraries": [],
-            "comparisonProtocol": "Standalone C++ scientific witness",
-            "basisNote": "Same-input C ABI execution with a recorded numerical or exact typed-output check.",
+            "comparisonProtocol": "Standalone C++ role fixture refit" if fixture else "Standalone C++ scientific witness",
+            "basisNote": ("The C++ role runner refits the method through the public C ABI with the parameters and inputs of "
+                          "the generic binding fixture; the fixture data are not the SDK scope data."
+                          if fixture else
+                          "Same-input C ABI execution with a recorded numerical or exact typed-output check."),
         })
         view["scenarioCount"] += 1
 
