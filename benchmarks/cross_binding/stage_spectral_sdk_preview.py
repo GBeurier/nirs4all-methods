@@ -1745,8 +1745,57 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
     return rows, links
 
 
+RUST_LINKAGES = {"linked", "dynamic"}
+
+
+def _archived_prediction_host_check(language, method, native, record, run, parameters, named, fingerprints, raw):
+    """Check the language-specific identity of a host final fit of one archived Python regression."""
+    recipe, runtime = record["recipe"], record["run"]["runtime"]
+    baseline = prediction_runtime_identity(native["run"]["runtime"])
+    # The WASM module is its own build of the revision and records no libn4m digest.
+    same_build = ((runtime.get("library_revision") or runtime.get("methods_revision")) == baseline.get("library_revision")
+                  and (language == "JavaScript"
+                       or runtime.get("native_library_sha256") == baseline.get("native_library_sha256")))
+    if language == "R":
+        return (recipe["language"] == "R" and runtime.get("engine") == "nirs4all-r-sdk" and same_build
+                and bool(runtime.get("fitted_state_replay_exact"))
+                and recipe["pipeline"] == [{"id": "learner", "class": f"n4m:{method}", "params": parameters}]
+                and recipe.get("fit_inputs", {}) == named
+                and runtime.get("fit_input_raw_f64le_sha256", {}) == fingerprints)
+    if named:
+        # Only the R SDK route is attached with named fit inputs: the Core WASM and DAG Octave controllers pass
+        # only X and y to the Methods role, and the Rust cohort of the archived AOM roles carries none.
+        return False
+    if language == "JavaScript":
+        return (recipe["language"] == "JavaScript" and runtime.get("engine") == "core-wasm-sdk" and same_build
+                and runtime.get("methods_revision") == baseline.get("library_revision")
+                and recipe["pipeline"] == [{"class": f"n4m:{method}", "params": parameters}])
+    if language == "Rust":
+        linkage = runtime.get("methods_binding_linkage")
+        attestation, mapping = runtime.get("runtime_attestation", {}), runtime.get("loaded_libn4m", {})
+        source_path, mapped = attestation.get("source_library_path"), attestation.get("library_path")
+        return (recipe["language"] == "Rust" and linkage in RUST_LINKAGES and same_build
+                and bool(runtime.get("fitted_state_replay_exact"))
+                and run["id"] == f"rust-core-{linkage}-{runtime.get('build_profile')}"
+                and runtime.get("core_feature") == f"methods-{linkage}"
+                and attestation.get("linkage") == linkage
+                and attestation.get("library_sha256") == baseline.get("native_library_sha256")
+                and mapping.get("before_first_call") == ([source_path] if linkage == "linked" else [])
+                and mapping.get("after_run") == [mapped] and (mapped == source_path) == (linkage == "linked")
+                and [(step["operator"], step["params"]) for step in recipe["pipeline"]] == [(f"n4m:{method}", parameters)]
+                and not recipe.get("fit_inputs") and not runtime.get("fit_input_raw_f64le_sha256"))
+    if language == "Octave":
+        attested = runtime.get("attested_input_sha256") or {}
+        steps = recipe["pipeline"][0].get("steps")
+        return (recipe["language"] == "Octave" and runtime.get("engine") == "dag-ml-octave-role-pipeline" and same_build
+                and steps == [{"methodId": method, "params": parameters}]
+                and runtime.get("input_transport") == "binary64 little-endian"
+                and all(attested.get(key) == raw[key] for key in ("x_train", "y_train")))
+    return False
+
+
 def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=None):
-    """Verify later R SDK final fits on the exact archived Python operand."""
+    """Verify later host final fits (R SDK, Core WASM, Core Rust, DAG Octave) on the exact archived Python operand."""
     from benchmarks.cross_binding.qualify_predict import encode_array
 
     native = _read_primary(stage / item["native"], sdk, node, opened)
@@ -1768,6 +1817,7 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=
         named["X_target"] = "target_domain"
         fingerprints["X_target"] = sha256(np.asarray(domain["x"], dtype="<f8").tobytes()).hexdigest()
     rows, links = [], []
+    languages = {"R": "R", "JavaScript": "JavaScript", "Rust": "Rust", "Octave": "Octave"}
     for folder, case in hosts:
         directory = Path(folder)
         if directory.is_absolute() or ".." in directory.parts:
@@ -1777,25 +1827,24 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=
             run = verified["runs"][comparison["host_run"]]
             record = verified["records"][run["id"]]
             recipe, runtime = record["recipe"], record["run"]["runtime"]
+            language = languages.get(recipe["language"])
             refit = runtime.get("python_refit_replay")
             if (comparison["comparison_kind"] != "host_vs_same_build_pipeline" or run["role"] != "binding"
-                    or recipe["language"] != "R" or runtime.get("engine") != "nirs4all-r-sdk"
-                    or runtime.get("native_library_sha256") != baseline.get("native_library_sha256")
-                    or runtime.get("library_revision") != baseline.get("library_revision")
+                    or language is None
                     or runtime.get("effective_input_sha256") != effective
-                    or runtime.get("effective_input_raw_f64le_sha256") != raw
-                    or not runtime.get("fitted_state_replay_exact")
-                    or recipe["pipeline"] != [{"id": "learner", "class": f"n4m:{method}", "params": parameters}]
-                    or recipe.get("fit_inputs", {}) != named
-                    or runtime.get("fit_input_raw_f64le_sha256", {}) != fingerprints):
-                raise ValueError(f"{method}/{item['id']}: incompatible archived R prediction")
+                    or (language != "Octave" and runtime.get("effective_input_raw_f64le_sha256") != raw)
+                    or runtime.get("input_archive_sha256") != native["sha256"]
+                    or runtime.get("dataset_sha256") != native["datasetSha256"]
+                    or not _archived_prediction_host_check(language, method, native, record, run, parameters, named,
+                                                           fingerprints, raw)):
+                raise ValueError(f"{method}/{item['id']}: incompatible archived {recipe['language']} prediction")
             if baseline.get("effective_input_sha256") != effective and refit != {
                 "source_archive_sha256": native["sha256"], "sdk_git_commit": baseline["sdk_git_commit"],
                 "dataset_sha256": native["datasetSha256"], "effective_input_sha256": effective,
             }:
-                raise ValueError(f"{method}/{item['id']}: R prediction lacks an exact Python refit receipt")
+                raise ValueError(f"{method}/{item['id']}: {recipe['language']} prediction lacks an exact Python refit receipt")
             identity, details = _binding_route(run, record)
-            rows.append({**details, "language": "R", "implementationType": "binding", "bindingRoute": identity,
+            rows.append({**details, "language": language, "implementationType": "binding", "bindingRoute": identity,
                          "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)})
             links.append({"label": f"{details['name']} archive", "path": (directory / run["archive"]).as_posix()})
     return rows, links
