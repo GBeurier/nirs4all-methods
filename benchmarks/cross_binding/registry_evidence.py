@@ -11,13 +11,25 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
-from benchmarks.cross_binding import cox_separation
 
+from benchmarks.cross_binding import cox_separation
 from benchmarks.cross_binding.execution_host import execution_host
-from benchmarks.cross_binding.orchestrator import DATA_DIR, _selection_jaccard, load_existing_records
+from benchmarks.cross_binding.method_operations import OPERATIONS
+from benchmarks.cross_binding.orchestrator import (
+    DATA_DIR,
+    _selection_jaccard,
+    load_existing_records,
+)
 from benchmarks.cross_binding.qualify_predict import CATALOG_IDS, REPO, store_array
-from benchmarks.cross_binding.scripts.bench_registry_common import adapted_params, benchmark_inputs
-from benchmarks.parity_timing._comparator import reference_parity, rms, selection_jaccard
+from benchmarks.cross_binding.scripts.bench_registry_common import (
+    adapted_params,
+    benchmark_inputs,
+)
+from benchmarks.parity_timing._comparator import (
+    reference_parity,
+    rms,
+    selection_jaccard,
+)
 from benchmarks.parity_timing.registry import (
     MethodSpec,
     get_method,
@@ -288,8 +300,15 @@ def attribute_catalog_ids(rows: dict, crosswalk: Path) -> None:
         registry_ids = evidence.get("registry_ids") or [evidence.get("registry_id")]
         for registry_id in filter(None, registry_ids):
             catalog_ids.setdefault(registry_id, []).append(method_id)
+    operation_roles = {
+        operation["step"]["registry_id"]: operation["role_method"]
+        for operations in OPERATIONS.values() for operation in operations.values()
+        if "registry_id" in operation["step"]
+    }
     for registry_id, cell in rows.items():
-        cell["catalog_ids"] = sorted(catalog_ids.get(registry_id, ()))
+        candidates = sorted(catalog_ids.get(registry_id, ()))
+        role = operation_roles.get(registry_id)
+        cell["catalog_ids"] = [role] if role in candidates else candidates
         cell["catalog_id"] = CATALOG_IDS.get(registry_id) or (
             cell["catalog_ids"][0] if len(cell["catalog_ids"]) == 1 else None
         )

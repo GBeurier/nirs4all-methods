@@ -14,7 +14,10 @@ from benchmarks.cross_binding import verify_release_evidence as gate
 from benchmarks.cross_binding.qualify_mb_pls_r import valid_timing_summary
 from benchmarks.cross_binding.qualify_predict import REFERENCE_VERSIONS, store_array
 from benchmarks.cross_binding.qualify_predict import timing as prediction_timing
-from benchmarks.cross_binding.registry_evidence import reference_diagnostics
+from benchmarks.cross_binding.registry_evidence import (
+    attribute_catalog_ids,
+    reference_diagnostics,
+)
 from benchmarks.cross_binding.registry_release_evidence import (
     NATIVE,
     check_cell,
@@ -44,7 +47,6 @@ BINARY = "b" * 64
 DONOR = "ref_python_scikit_learn"
 CATALOG = "models.pls.pls_regression"
 SEED = 1_234_567_890
-
 PRIMARY = {
     "id": DONOR.removeprefix("ref_"), "role": "python", "language": "python",
     "library": "scikit-learn", "version": REFERENCE_VERSIONS["scikit-learn"],
@@ -52,6 +54,21 @@ PRIMARY = {
 }
 PY_RUNTIME = {"language": "Python 3.11.14", "numpy": REFERENCE_VERSIONS["numpy"]}
 
+
+def test_interval_selector_registry_results_use_the_selector_role(tmp_path):
+    crosswalk = tmp_path / "crosswalk.json"
+    declaration = {"evidence": {"registry_ids": ["interval_select"]}}
+    methods = {"selection.interval": declaration, "selection.interval_select": declaration}
+    crosswalk.write_text(json.dumps({"methods": methods}))
+    rows = {"interval_select": {}}
+    attribute_catalog_ids(rows, crosswalk)
+    assert rows["interval_select"] == {
+        "catalog_id": "selection.interval_select", "catalog_ids": ["selection.interval_select"],
+    }
+
+    crosswalk.write_text(json.dumps({"methods": {"selection.interval": declaration}}))
+    attribute_catalog_ids(rows, crosswalk)
+    assert rows["interval_select"]["catalog_id"] == "selection.interval"
 
 def test_mb_pls_timing_summary_must_match_raw_samples():
     scope = "fit and held-out prediction"

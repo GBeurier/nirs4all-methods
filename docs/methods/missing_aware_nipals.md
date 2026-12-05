@@ -6,7 +6,7 @@ _Group_: **Missing data** · _Registry tolerance_: `1e-08`
 
 Missing-aware NIPALS PLS (§13)
 
-> **Registry note** — Centered, unscaled R `pls::plsr` on complete inputs. The held-out model-observation profile exercises missing data and compares two imputation policies.
+> **Registry note** — Centered, unscaled SIMPLS on complete inputs. The separate held-out profile qualifies mean imputation and records the external softImpute discrepancy.
 
 ### Parameters
 

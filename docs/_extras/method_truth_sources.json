@@ -1375,6 +1375,17 @@
         "role": "r",
         "tolerance": 0.0,
         "version": "2.8.5"
+      },
+      "ref.r_plsvarsel": {
+        "comparison": "diagnostic",
+        "id": "r_plsvarsel",
+        "language": "R",
+        "library": "plsVarSel",
+        "notes": "R `plsVarSel::RC` (absolute regression coefficient of the first response) on the matched `pls::simpls.fit` of the canonical coefficient ranking; top k and tie-break are shared harness code.",
+        "quality": "strict",
+        "role": "plsvarsel",
+        "tolerance": 0.0,
+        "version": "0.10.0"
       }
     },
     "variable_select_sr": {
@@ -1540,6 +1551,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "803785d97323362dbb159346998074a015854975338e7a5c25792487f7f7dab1"
+    "sha256": "3ba5561dd73fca413ad837972f4ebfa945b12a1aba70671f9914fc208dc9f689"
   }
 }

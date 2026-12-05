@@ -61,6 +61,8 @@ Current implementation: [cpp/src/core/variable_selection.cpp](https://github.com
 
 - 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit; rank each feature by its largest absolute coefficient across the target columns.
 
+- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::RC` (absolute regression coefficient of the first response) on the matched `pls::simpls.fit` of the canonical coefficient ranking; top k and tie-break are shared harness code.
+
 :::
 
 ### Benchmarks

@@ -8878,8 +8878,8 @@ METHODS: list[MethodSpec] = [
         python_reference=None,
         r_reference=lambda **kw: PlsRReference(n_components=kw["n_components"]),
         rmse_rel_tol=1e-8,
-        notes=("Centered, unscaled R `pls::plsr` on complete inputs. The held-out "
-               "model-observation profile exercises missing data and compares two imputation policies."),
+        notes=("Centered, unscaled SIMPLS on complete inputs. The separate held-out profile qualifies mean imputation "
+               "and records the external softImpute discrepancy."),
     ),
     MethodSpec(
         name="sparse_pls_da",
@@ -9730,6 +9730,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         }
         if method.name == "interval_select":
             out[cid]["comparison"] = "diagnostic" if ref["role"] == "mdatools" else "exact_mask"
+        elif method.name == "missing_aware_nipals" and ref["role"] == "r":
+            out[cid]["notes"] = method.notes
         elif method.name == "mb_pls" and ref["role"] != "python":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "mb_pls_standardized_simpls" and ref["role"] != "r":
