@@ -22,6 +22,7 @@ from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
+from benchmarks.cross_binding import sdk_recipes
 from benchmarks.cross_binding.build_conformance import FIELD as CONFORMANCE
 from benchmarks.cross_binding.build_conformance import (
     build_row,
@@ -143,6 +144,15 @@ POLICY = {
                   "none is credited, an archive that exists keeps its raw status, and no gap is raised. A scope whose "
                   "operation is not proven, a comparator the declaration does not name and an operation the "
                   "comparator supports stay required. The declaration is published as `operation_boundaries`.",
+    "sdk_recipes": "A method declared in `benchmarks/cross_binding/sdk_recipes.py` is an SDK recipe when the composition "
+                   "publishes that declaration and the catalog still declares no C ABI operation for it. It owes no "
+                   "canonical C++ reference, because it names no single native operation. It owes instead, for each "
+                   "declared scope, a qualifying SDK archive whose recorded recipe step, outputs and partitions are the "
+                   "declared role, and its own control on the same dataset. Every other route the matrix lists for the "
+                   "method stays required and missing until an archive measures it. Routes that existing profiles state "
+                   "are published as declarations and credit nothing. Running the owner fits directly in C++ is "
+                   "constituent evidence and credits no scope. Any other method, an unpublished or altered declaration "
+                   "and a catalog that gained an ABI symbol keep the native canonical obligation.",
     "native_scopes": "Native scenario identifiers equal to SDK scope identifiers are reported as "
                      "a diagnostic only. Equal names do not prove an equivalent design, and "
                      "differently named designs can be equivalent.",
@@ -810,7 +820,7 @@ def _scope_gaps(scope: dict) -> list[dict]:
 
 ABSENT = {"missing", "missing_direct_baseline_comparison"}
 # Gap kinds a method carries once, whatever its scopes: they are never scope obligations.
-METHOD_LEVEL_GAPS = {"method", "canonical_reference", "canonical_divergence"}
+METHOD_LEVEL_GAPS = {"method", "canonical_reference", "canonical_divergence", "sdk_recipe"}
 
 
 def _cell_state(status: str) -> str:
@@ -904,6 +914,59 @@ def _analysis_scopes(method: str, scopes: list[dict], cases: dict, scenarios: di
 def _packaged_wasm(root: Path) -> str | None:
     path = root / "runtime" / "methods" / "n4m.wasm"
     return _sha256(path.read_bytes()) if path.is_file() else None
+
+
+def _sdk_recipe(method_id: str, method: dict, canonical: dict | None, indexed: dict | None, category: str | None,
+                scopes: list[dict], archives: Archives, errors: list[str]) -> tuple[dict | None, list[dict]]:
+    """The SDK recipe record of a method and its gaps, or ``(None, [])`` for a method that is not an active recipe.
+
+    A recipe is active only when the composition publishes the declaration that Methods holds, the SDK index agrees, no
+    canonical reference is also named and the catalog still declares no C ABI operation. An unpublished declaration is
+    ignored, so an older composition keeps the native canonical obligation. A published one that fails any check is an
+    error and owes the canonical reference again. Each declared scope then needs its own proof; nothing else is waived.
+    """
+    published = method.get("sdkRecipe")
+    if published is None:
+        return None, []
+    declaration = sdk_recipes.declared(method_id)
+    problem = None
+    if declaration is None:
+        problem = "the composition publishes an SDK recipe that Methods does not declare for this method"
+    elif published != sdk_recipes.public(method_id):
+        problem = "the composition's SDK recipe differs from the Methods declaration"
+    elif indexed is not None and indexed.get("sdkRecipe") != published:
+        problem = "the SDK index and the composition disagree on the SDK recipe"
+    elif canonical:
+        problem = "the composition names a canonical reference as well as an SDK recipe"
+    else:
+        problem = sdk_recipes.refusal(method_id, category)
+    if problem:
+        errors.append(f"{method_id}: SDK recipe refused: {problem}")
+        refused = [] if canonical else [
+            {"kind": "canonical_reference", "scope": None, "route": mode,
+             "status": f"SDK recipe refused ({problem}); the canonical C++ reference is owed"} for mode in ("CLI", "n4a")]
+        return {"status": "refused", "reason": problem}, refused
+    by_id = {scope["id"]: scope for scope in scopes}
+    proofs = {}
+    for name in declaration["scopes"]:
+        scope = by_id.get(name)
+        primary = archives.sealed(scope["primary"]["path"], method_id) if scope and scope["primary"] else None
+        control = archives.sealed(scope["reference"]["archive"], method_id) if scope and scope["reference"]["archive"] else None
+        proofs[name] = sdk_recipes.prove_scope(method_id, name, scope, primary, control)
+    gaps = [{"kind": "sdk_recipe", "scope": name, "route": proof["role"], "status": proof["reason"]}
+            for name, proof in proofs.items() if proof["status"] != "proven"]
+    return {
+        "status": "proven" if not gaps else "unproven",
+        "label": declaration["label"],
+        "supersedes": "the canonical C++ reference of both execution modes: the method names no single native operation",
+        "catalog": sdk_recipes.catalog_surface(method_id),
+        "fixture": declaration["fixture"],
+        "scopes": proofs,
+        "undeclared_scopes": sorted(set(by_id) - set(declaration["scopes"])),
+        "profiles": sdk_recipes.public(method_id)["profiles"],
+        "profile_note": declaration["profile_note"],
+        "constituent_checks": sdk_recipes.public(method_id)["constituentChecks"],
+    }, gaps
 
 
 def gap_message(matrix: dict) -> str:
@@ -1006,6 +1069,17 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
                             continue
                         gaps.append({"kind": "canonical_divergence", "scope": case["id"], "route": mode,
                                      "status": f"{row['name']} exceeds the canonical tolerance without a reviewed limit"})
+        recipe, recipe_gaps = _sdk_recipe(method_id, method, canonical, index.get(method_id),
+                                          obligation["validation_category"], scopes, archives, errors)
+        gaps.extend(recipe_gaps)
+        if (obligation["validation_category"] == "original" and not canonical and recipe is None
+                and method_id in composition_methods):
+            # An original method names its canonical reference. An empty field is never a waiver: only an active recipe is.
+            gaps.extend({"kind": "canonical_reference", "scope": None, "route": mode,
+                         "status": "no canonical reference and no active SDK recipe"} for mode in ("CLI", "n4a"))
+        if recipe:
+            for proof in recipe.get("scopes", {}).values():
+                cells["sdk_recipe"][proof["status"]] += 1
         if not obligation["in_catalog"]:
             errors.append(f"{method_id}: the native composition lists a method outside the catalog report")
         gap_counts.update(gap["kind"] for gap in gaps)
@@ -1019,6 +1093,7 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
             "exploratory_scopes": exploratory,
             "gaps": gaps,
             "complete": not gaps,
+            **({"sdk_recipe": recipe} if recipe else {}),
             **({"scope_identity": analysis["identity"]} if analysis["identity"] else {}),
         }
     for method_id in sorted(set(index) - set(obligations)):
@@ -1070,6 +1145,10 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
                                                  for row in methods.values()),
         "private_ports": dict(sorted(Counter(port for row in methods.values()
                                              for port in row["obligations"]["private_ports"]).items())),
+        "sdk_recipes": {
+            method: {"status": row["sdk_recipe"]["status"],
+                     **dict(sorted(Counter(proof["status"] for proof in row["sdk_recipe"].get("scopes", {}).values()).items()))}
+            for method, row in methods.items() if "sdk_recipe" in row},
         "method_operations": {
             method: dict(sorted(Counter((scope["method_operation"]["name"] or "unproven")
                                         for scope in row["scopes"]).items()))

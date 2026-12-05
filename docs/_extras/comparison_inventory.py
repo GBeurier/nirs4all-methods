@@ -49,6 +49,10 @@ SDK_VALIDATION_ROUTES = (
 )
 
 
+SDK_RECIPE_NO_REFERENCE = "SDK recipe · no single native operation; each scope is checked against its own control"
+SDK_RECIPE_NO_NATIVE = "SDK recipe · no single C ABI operation; the owner fits are recorded as constituent checks"
+
+
 def _led(state, detail):
     return {"state": state, "detail": detail}
 
@@ -157,6 +161,8 @@ def _reference_led(method, native):
     canonical = method.get("canonicalReference")
     if canonical and canonical["kind"] == "native":
         return _led("na", "n4m C++ is the scientific reference")
+    if method.get("sdkRecipe"):
+        return _led("na", SDK_RECIPE_NO_REFERENCE)
     if category == "original":
         return _led("na", "Original or theory-based method · no independent implementation")
     if category == "nonreplayable_reference":
@@ -259,6 +265,9 @@ def _matrix_cells(method, report):
         cells["native_c_abi"] = _led("pending", "Standalone C++ output not recorded for these scenarios")
     pipeline = method.get("pipelineScenarios", ())
     cells["sdk_native_c_abi"] = _sdk_cpp_led(pipeline, canonical)
+    if method.get("sdkRecipe"):
+        # A recipe owes no C++ operand. The cells say so and credit nothing.
+        cells["native_c_abi"] = cells["sdk_native_c_abi"] = _led("na", SDK_RECIPE_NO_NATIVE)
     for scenarios, prefix, scope in ((native, "", "Native"), (pipeline, "sdk_", "SDK")):
         tiers, variants, failures = [], [], []
         for case in scenarios:

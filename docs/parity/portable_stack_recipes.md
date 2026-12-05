@@ -48,3 +48,39 @@ native fit. This fixed profile uses the native sweep's existing fold
 execution. Broader Python portfolio configurations, including inner
 selection among multiple PLS component counts, require their own fit
 profiles.
+
+## SDK recipe qualification
+
+`models.ensembles.moment_stack` is an SDK recipe. The catalog declares no ABI symbol and `c_surface: none` for it, and
+the estimator manifest does not hold it. Each scope composes owner Ridge fits and PLS sweep runs fold by fold, and the
+out-of-fold columns, the held-out projections and the meta solve run on the host. No single native operation exists for
+a portable C++ reference to execute, so the method owes no canonical C++ reference. It stays an original method, and its
+public ID and documentation are unchanged.
+
+The release matrix replaces that one obligation with a proof for each declared scope. A scope is proven only by its own
+sealed SDK archive on the baseline build, whose recorded recipe step, output names and partitions are the declared role,
+and by its control on the same dataset.
+
+| Scope | Role | Recorded step | Output and partition | Control |
+| --- | --- | --- | --- | --- |
+| `fixed-moment-stack-oof-v1` | Fold-local out-of-fold base columns | `n4m.ensemble.MomentStack`, `base_oof` | `oof_base_predictions`, `fit` | Independent NumPy reconstruction |
+| `fixed-moment-stack-heldout-v1` | Held-out stacked predictions | `n4m.ensemble.MomentStack`, `heldout_predict` | `heldout_response_values`, `evaluate` | Independent NumPy reconstruction |
+| `default-single-response-sdk-v1` | Default six-head stack, one response | `NativeMomentStackRegressor` | `oof_prediction`, `fit`; `heldout_prediction`, `evaluate` | Standalone Methods estimator |
+| `default-joint-response-sdk-v1` | Default six-head stack, two responses | `NativeMomentStackRegressor` | `oof_prediction`, `fit`; `heldout_prediction`, `evaluate` | Standalone Methods estimator |
+
+The two fixed-role scopes run on the
+[fixed-role fixture](../../parity/fixtures/moment_stack_fixed_roles_v1.json), which the archives identify by its SHA-256
+digest. The standalone Methods estimator is a conformance control, not an independent reference.
+
+The rest of the matrix is unchanged. Every route that no archive measures (the R, JS/WASM, Octave and Rust routes and
+the accelerated CPU builds) stays a missing cell, and the absence of an archive never marks a route unsupported. The
+profiles above name the routes each scope can use: the six public host routes of the fixed profile, and the portable
+stack hosts of the `single` and `joint` profiles. They credit no cell.
+
+Running the 20 owner fits of the two fixed-role scopes directly in C++ is recorded as constituent evidence. Each scope
+makes 4 out-of-fold and 1 final Ridge fit, and the same number of PLS sweep runs. Their published entries equal the SDK
+entries bit for bit. The out-of-fold columns, the meta-model and the stacked held-out prediction remain host
+computations, so these checks are not a C++ run of MomentStack and credit none of its scopes.
+
+The declaration lives in `benchmarks/cross_binding/sdk_recipes.py` and names this method only. If the catalog later
+gains an ABI symbol for it, the declaration no longer applies and the method owes its native canonical reference again.

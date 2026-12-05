@@ -18,7 +18,10 @@ from benchmarks.cross_binding.hosted_reference import expose_hosted_reference
 from benchmarks.cross_binding.latent_reference_scope import expose_latent_reference
 from benchmarks.cross_binding.matched_classification_evidence import expose_port_control
 from benchmarks.cross_binding.pipeline_reference_checks import add_reference_checks
-from benchmarks.cross_binding.qualify_mb_pls_r import EQUAL_BLOCK_EXTERNAL_NOTE, EQUAL_BLOCK_METHOD
+from benchmarks.cross_binding.qualify_mb_pls_r import (
+    EQUAL_BLOCK_EXTERNAL_NOTE,
+    EQUAL_BLOCK_METHOD,
+)
 from benchmarks.cross_binding.retime_matched_predictions import (
     RECEIPT,
     verify_projected_timings,
@@ -149,6 +152,8 @@ def stage_pipeline_preview(root, entries, repository, out, methods):
             entry["category"] = metadata["validation"]["category"]
         if metadata.get("canonicalReference"):
             entry["canonicalReference"] = metadata["canonicalReference"]
+        if metadata.get("sdkRecipe"):
+            entry["sdkRecipe"] = metadata["sdkRecipe"]
     index.write_text(json.dumps(entries, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
     for name in ("sdk_pipeline_prediction.mjs", "pipeline_archive_evidence.mjs", "named_fit_inputs.mjs"):
         shutil.copyfile(repository / "benchmarks/cross_binding" / name, destination / name)

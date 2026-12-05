@@ -2197,3 +2197,118 @@ def test_only_the_latent_exclusion_removes_an_adapted_row_from_canonical_eligibi
     # A measured divergence is a different fact and is still published by the warning.
     assert not _named_implementation({**hosted, "externalWarning": True})
     assert _named_implementation({**hosted, "canonicalEligible": True})
+
+
+# --- SDK recipes: one explicitly declared method publishes a recipe in place of a native canonical reference -------------
+
+
+def _recipe_method(method_id="models.ensembles.moment_stack", category="original"):
+    native = {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi", "symbol": method_id}
+    cli = {"id": "direct", "reference": native, "native": native, "libraries": [], "variants": [{**native, "implementationType": "build"}]}
+    sdk = {"id": "sdk", "reference": {"name": "Control", "language": "Python"}, "native": {"name": "n4m", "language": "Python"},
+           "libraries": [], "variants": []}
+    return {"id": method_id, "name": "moment stack", "family": "models", "validation": {
+        "category": category, "status": "pending", "reason": "Binding conformance is incomplete.", "variants": []},
+        "scenarios": [cli], "pipelineScenarios": [sdk]}
+
+
+def test_the_declared_recipe_publishes_its_description_and_no_canonical_reference():
+    from comparison_reference import attach_canonical_reference
+
+    from benchmarks.cross_binding import sdk_recipes
+
+    method = _recipe_method()
+    attach_canonical_reference(method)
+
+    assert method["sdkRecipe"] == sdk_recipes.public("models.ensembles.moment_stack")
+    assert "canonicalReference" not in method and method["validation"]["category"] == "original"
+    assert all("canonicalReferenceOperand" not in row for row in (*method["scenarios"], *method["pipelineScenarios"]))
+    # Nothing synthesizes a native row: the direct scenario keeps exactly the rows it arrived with.
+    assert len(method["scenarios"][0]["variants"]) == 1
+
+
+def test_a_stale_native_canonical_reference_is_removed_when_the_recipe_applies():
+    from comparison_reference import attach_canonical_reference
+
+    method = _recipe_method()
+    method["canonicalReference"] = {"kind": "native", "measurement": {"name": "n4m", "language": "C++"}}
+    method["scenarios"][0]["canonicalReferenceOperand"] = "native"
+    attach_canonical_reference(method)
+    assert "canonicalReference" not in method and "canonicalReferenceOperand" not in method["scenarios"][0]
+
+
+def test_every_other_original_method_keeps_its_native_canonical_reference():
+    from comparison_reference import attach_canonical_reference
+
+    for method_id in ("models.regularized.ridge", "models.multiblock.on_pls", "aom_pop.linear_ridge_stack"):
+        method = _recipe_method(method_id)
+        attach_canonical_reference(method)
+        assert method["canonicalReference"]["kind"] == "native" and "sdkRecipe" not in method, method_id
+        assert method["canonicalReference"]["measurement"]["symbol"] == method_id
+        assert method["scenarios"][0]["canonicalReferenceOperand"] in {"native", "reference"}
+
+
+def test_a_recipe_that_the_catalog_contradicts_falls_back_to_the_native_reference(monkeypatch):
+    from comparison_reference import attach_canonical_reference
+
+    from benchmarks.cross_binding import sdk_recipes
+
+    monkeypatch.setattr(sdk_recipes, "catalog_surface", lambda method, root=sdk_recipes.REPO: {
+        "method_id": method, "abi_symbols": ["n4m_moment_stack_fit"], "c_surface": ["n4m_moment_stack_fit"], "category": "original"})
+    method = _recipe_method()
+    method["sdkRecipe"] = {"label": "SDK recipe"}
+    with pytest.warns(UserWarning, match="SDK recipe declaration does not apply"):
+        attach_canonical_reference(method)
+    assert method["canonicalReference"]["kind"] == "native" and "sdkRecipe" not in method
+
+
+@pytest.mark.parametrize("category", [None, "reproducible_reference", "nonreplayable_reference"])
+def test_the_recipe_needs_the_declared_category(category):
+    from comparison_reference import attach_canonical_reference
+
+    method = _recipe_method(category=category)
+    with pytest.warns(UserWarning, match="validation category"):
+        attach_canonical_reference(method)
+    assert "sdkRecipe" not in method
+
+
+def test_the_documentation_matrix_shows_a_recipe_as_not_applicable_and_credits_no_cpp_cell():
+    from comparison_inventory import (
+        SDK_RECIPE_NO_NATIVE,
+        SDK_RECIPE_NO_REFERENCE,
+        validation_inventory,
+    )
+    from comparison_reference import attach_canonical_reference
+
+    method = _recipe_method()
+    attach_canonical_reference(method)
+    (original,) = [group for group in validation_inventory({"methods": [method]}) if group["rows"]]
+    row = original["rows"][0]
+    assert original["name"] == "Original or theory-based method" and row["category"] == "Original or theory-based method"
+    assert row["cells"]["reference"] == {"state": "na", "detail": SDK_RECIPE_NO_REFERENCE}
+    for cell in ("native_c_abi", "sdk_native_c_abi"):
+        assert row["cells"][cell] == {"state": "na", "detail": SDK_RECIPE_NO_NATIVE}
+    # A native original method still reports its own C++ cells.
+    other = _recipe_method("models.regularized.ridge")
+    attach_canonical_reference(other)
+    cells = validation_inventory({"methods": [other]})[0]["rows"][0]["cells"]
+    assert cells["native_c_abi"]["detail"] != SDK_RECIPE_NO_NATIVE and cells["sdk_native_c_abi"]["detail"] != SDK_RECIPE_NO_NATIVE
+
+
+def test_the_staged_sdk_index_carries_the_published_recipe(tmp_path):
+    import json
+
+    from comparison_pipeline import stage_pipeline_preview
+
+    from benchmarks.cross_binding import sdk_recipes
+
+    method = "models.ensembles.moment_stack"
+    root = tmp_path / "preview"
+    root.mkdir()
+    entries = {method: {"cases": [], "scenarios": []}, "other": {"cases": [], "scenarios": []}}
+    stage_pipeline_preview(root, entries, Path(__file__).resolve().parents[2], tmp_path / "site",
+                           {method: {"sdkRecipe": sdk_recipes.public(method), "validation": {"category": "original"}},
+                            "other": {"validation": {"category": "original"}}})
+    staged = json.loads((tmp_path / "site" / "pipeline-preview" / "index.json").read_text())
+    assert staged[method]["sdkRecipe"] == sdk_recipes.public(method) and "canonicalReference" not in staged[method]
+    assert "sdkRecipe" not in staged["other"]

@@ -4521,7 +4521,7 @@
   "schema": 1,
   "source_digests": {
     "docs/_extras/methods_bibliography.py": "3c21c5f1a08b6d66c3eb3f0dd944fc7d90bdb6401a46d678cc360d5fae10fbc8",
-    "docs/_extras/scientific_aom.py": "a2d0dc7bf40477ca5744534e4f4b8b7555c409c1d0504310bc130ce0e1f617f2",
+    "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "c89034fa5f96c86dfdcce01b69e7f0a70981f76be3a612d73a7717483545f144",
     "docs/_extras/scientific_legacy.py": "7d39ee7c2999e04f0574db80acbba1b29937f6c66a3684decf3a6297b1fc65c2",
     "docs/_extras/scientific_remaining.py": "44fc00d88c898477774f13baf7283d391ac851efb2ca6763cb997303f9d13d03"

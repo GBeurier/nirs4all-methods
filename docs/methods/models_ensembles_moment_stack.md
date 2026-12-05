@@ -38,11 +38,11 @@ Combining a fixed, auditable set of linear/moment-compatible spectral predictors
 
 ### Limits and validation
 
-The stack requires a valid OOF plan and can overfit when many highly correlated candidates are included. It is a product composition rather than a claim of a new statistical estimator; assess it in an outer validation loop. See the [portable fixed Ridge and PLS recipe](../parity/portable_stack_recipes.md#fixed-ridge-and-pls-recipe) for the qualified fixed profile and its host routes.
+The stack requires a valid OOF plan and can overfit when many highly correlated candidates are included. It is a product composition rather than a claim of a new statistical estimator; assess it in an outer validation loop. See the [portable fixed Ridge and PLS recipe](../parity/portable_stack_recipes.md#fixed-ridge-and-pls-recipe) for the qualified fixed profile and its host routes. MomentStack runs as an SDK recipe, not as one native operation, so it has no canonical C++ reference. Each of its scopes is qualified on its own against a control: the [SDK recipe qualification](../parity/portable_stack_recipes.md#sdk-recipe-qualification) lists them.
 
 ### Implementation
 
-`n4m.ensemble.moment_stack` and `MomentStack`; no standalone C ABI symbol.
+`n4m.ensemble.moment_stack` and `MomentStack`: an SDK recipe over owner Ridge and PLS sweep calls; no standalone C ABI symbol.
 
 ### Sources and provenance
 

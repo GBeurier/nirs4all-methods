@@ -1,8 +1,10 @@
 """Publish one scientific reference per method for both execution modes."""
 
 import re
+import warnings
 from collections import Counter
 
+from benchmarks.cross_binding import sdk_recipes
 from benchmarks.parity_timing.reference_identity import is_owner_reference
 
 _ANALYTICAL = re.compile(
@@ -109,6 +111,30 @@ def _same_reference(left, right, known_symbols, *, exact_version=True):
     return one[:3] == two[:3] and not (one[3] and two[3]) and len(known_symbols.get(one[:3], ())) == 1
 
 
+def _attach_sdk_recipe(method, scenarios, category):
+    """Publish a declared SDK recipe in place of a canonical reference. True when the declaration applies.
+
+    Only a Method id that ``benchmarks/cross_binding/sdk_recipes.py`` declares, in its declared category and while the
+    catalog still holds no C ABI operation for it, is a recipe. It has no canonical reference and no operand marks, and the
+    original category stays what the validation says. Any other method, and a declaration the catalog contradicts, take the
+    usual path below, so the native canonical reference is owed again.
+    """
+    if sdk_recipes.declared(method["id"]) is None:
+        return False
+    if reason := sdk_recipes.refusal(method["id"], category):
+        warnings.warn(f"{method['id']}: the SDK recipe declaration does not apply ({reason})", stacklevel=3)
+        return False
+    method.pop("canonicalReference", None)
+    method["sdkRecipe"] = sdk_recipes.public(method["id"])
+    for scenario in scenarios:
+        scenario.pop("canonicalReferenceOperand", None)
+        for candidate in (scenario.get("reference"), *scenario.get("libraries", ())):
+            if candidate is not None:
+                candidate.pop("canonicalImplementation", None)
+                candidate.pop("referenceOtherVersion", None)
+    return True
+
+
 def attach_canonical_reference(method):
     """Describe the canonical identity and mark its actual operands in every run."""
     direct = method["scenarios"]
@@ -125,6 +151,9 @@ def attach_canonical_reference(method):
                 if leaf not in symbols or len(qualified) > len(symbols[leaf]):
                     symbols[leaf] = qualified
     category = (method.get("validation") or {}).get("category")
+    if _attach_sdk_recipe(method, scenarios, category):
+        return
+    method.pop("sdkRecipe", None)
     reference = _external_reference(direct, pipelines) if category != "original" else None
     if reference:
         language, package, version, leaf = _identity(reference)
