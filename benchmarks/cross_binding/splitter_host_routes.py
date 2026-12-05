@@ -43,6 +43,9 @@ MODE = "out-n4a"
 DRIVERS = Path(__file__).with_name("qualification_drivers")
 SCHEMA = "n4m.splitter-host-request.v1"
 FAMILIES = ("js-wasm", "octave", "rust-linked", "rust-dynamic")
+# host family -> driver file (JS/WASM, R) or Octave function in qualification_drivers; the Rust families run
+# the executable named by the settings. Another direct cohort passes its own drivers to ``run_family``.
+SPLITTER_DRIVERS = {"js-wasm": "splitter_hosts.mjs", "octave": "splitter_hosts"}
 # route id -> host family, recipe language, comparison label and operator
 ROUTES = {
     "js-wasm-split-native": (
@@ -180,7 +183,7 @@ def write_inputs(
     }
 
 
-def host_argv(family: str, settings: dict, request: Path, out: Path):
+def host_argv(family: str, settings: dict, request: Path, out: Path, drivers: dict = SPLITTER_DRIVERS):
     """Command and environment of one host process; the inherited loader overrides are removed."""
     env = {
         key: value
@@ -191,7 +194,7 @@ def host_argv(family: str, settings: dict, request: Path, out: Path):
     if family == "js-wasm":
         return [
             settings["node"],
-            str(DRIVERS / "splitter_hosts.mjs"),
+            str(DRIVERS / drivers["js-wasm"]),
             str(settings["wasm_package"]),
             str(request),
             str(out),
@@ -205,11 +208,22 @@ def host_argv(family: str, settings: dict, request: Path, out: Path):
             "LD_LIBRARY_PATH": f"{library.parent}:{home}/lib",
         }
         code = (
-            f"addpath('{DRIVERS}'); splitter_hosts('{settings['octave_package']}', "
+            f"addpath('{DRIVERS}'); {drivers['octave']}('{settings['octave_package']}', "
             f"'{request}', '{out}');"
         )
         argv = [f"{home}/bin/octave-cli", "--no-gui", "--quiet", "--norc"]
         return [*argv, "--eval", code], env
+    if family == "r":
+        # The installed R binding resolves libn4m through its build RPATH; preloading the candidate
+        # makes the loader satisfy that dependency with exactly these bytes (see r_environment).
+        home = str(settings["octave_home"])
+        env |= {
+            "LD_PRELOAD": str(library),
+            "LD_LIBRARY_PATH": f"{library.parent}:{home}/lib",
+            "R_LIBS": str(settings["r_library"]),
+            "PATH": f"{home}/bin:{env['PATH']}",
+        }
+        return [f"{home}/bin/Rscript", "--vanilla", str(DRIVERS / drivers["r"]), str(request), str(out)], env
     env |= {"N4M_LIBRARY_PATH": str(library), "N4M_LIB_PATH": str(library)}
     return [str(settings[family.replace("-", "_")]), str(request), str(out)], env
 
@@ -234,11 +248,12 @@ def identity_errors(family: str, runtime: dict, settings: dict) -> list[str]:
     return errors
 
 
-def run_family(family: str, settings: dict, work: Path, cases: list[dict]) -> dict:
+def run_family(family: str, settings: dict, work: Path, cases: list[dict], *, schema: str = SCHEMA,
+               drivers: dict = SPLITTER_DRIVERS, extra: dict | None = None) -> dict:
     """One fresh host process over the request cases: its runtime, result rows and process receipt."""
     request, out = work / "request.json", work / f"result-{family}.json"
-    write_json(request, {"schema": SCHEMA, "cases": cases})
-    argv, env = host_argv(family, settings, request, out)
+    write_json(request, {"schema": schema, "cases": cases, **(extra or {})})
+    argv, env = host_argv(family, settings, request, out, drivers)
     started = perf_counter()
     done = subprocess.run(
         argv,
