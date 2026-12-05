@@ -247,8 +247,12 @@ def _rebase_prediction_library(method, case, row, record, cpp):
         raise ValueError(f"{method}/{case['id']}: the third-party archive is not a run of the C++ scope's dataset")
     learner = record["recipe"]["pipeline"][-1]
     (left,), (right,) = record["result"]["outputs"], cpp["result"]["outputs"]
-    delta, status = compare_library(method, left, right, learner["operator"],
-                                    block_widths(record["recipe"], record["dataset"]))
+    if "operator" in learner:
+        delta, status = compare_library(method, left, right, learner["operator"],
+                                        block_widths(record["recipe"], record["dataset"]))
+    else:
+        # An R SDK library archive names its package call and its row already carries the warning of its profile.
+        delta, status = compare_library(method, left, right, warned=bool(row.get("externalWarning")))
     if status == "informational" and not row.get("externalWarning"):
         raise ValueError(f"{method}/{case['id']}: the profile warns but the row does not")
     row.update(referenceCheck=status, referenceDelta=delta)

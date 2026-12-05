@@ -25,6 +25,13 @@ def library(method, features, values, dataset="same"):
     }
 
 
+def r_library(method, values):
+    """An R SDK library archive names its package call, not an operator."""
+    record = library(method, 12, values)
+    record["recipe"]["pipeline"][-1] = {"id": "learner", "call": "multiblock::mbpls", "params": {"ncomp": 2}}
+    return record
+
+
 def cpp(values, dataset="same"):
     return {"datasetSha256": dataset, "result": {"outputs": [output(values)]}}
 
@@ -67,3 +74,14 @@ def test_the_archive_must_be_a_run_of_the_same_dataset_and_method():
                                    cpp([[1.0], [4.0]]))
     with pytest.raises(ValueError, match="not a run of the C\\+\\+ scope's dataset"):
         _rebase_prediction_library(STANDARDIZED, CASE, row(False), library(EQUAL, 12, [[1.0], [4.0]]), cpp([[1.0], [4.0]]))
+
+
+def test_an_r_library_archive_is_measured_against_cpp_with_the_warning_its_row_carries():
+    changed = row(True)
+    _rebase_prediction_library(EQUAL, CASE, changed, r_library(EQUAL, [[2.0], [4.0]]), cpp([[1.0], [4.0]]))
+    assert changed["referenceCheck"] == "informational"
+    assert changed["referenceDelta"]["value"] == pytest.approx((1 / 2) ** 0.5 / (17 / 2) ** 0.5)
+    assert "tolerance" not in changed["referenceDelta"]
+    exact = row(False)
+    _rebase_prediction_library(STANDARDIZED, CASE, exact, r_library(STANDARDIZED, [[1.0], [4.0]]), cpp([[1.0], [4.0]]))
+    assert exact["referenceCheck"] == "pass" and exact["referenceDelta"]["value"] == 0

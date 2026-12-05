@@ -209,8 +209,9 @@ def library_implementation(
 
 
 def compare_library(
-    method: str, left: dict, right: dict, symbol: str | None = None, widths=None
+    method: str, left: dict, right: dict, symbol: str | None = None, widths=None, warned: bool | None = None
 ) -> tuple[dict, str]:
+    """Compare a library prediction with its reference: ``warned`` overrides the profile warning of the row."""
     if (
         left["name"] != "prediction"
         or {key: value for key, value in left.items() if key != "values"}
@@ -227,7 +228,7 @@ def compare_library(
         if near_zero
         else ("Relative RMSE", parity.rmse_rel, REFERENCE_TOLERANCE)
     )
-    warning = library_warning(library_profile(method, symbol), right, widths)
+    warning = (library_warning(library_profile(method, symbol), right, widths) if warned is None else warned)
     delta = {"metric": metric, "value": value}
     if not warning:
         delta["tolerance"] = tolerance
