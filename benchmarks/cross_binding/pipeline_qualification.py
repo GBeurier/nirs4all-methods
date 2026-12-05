@@ -135,7 +135,8 @@ def read_archive(archive: Path, core_sdk: Path, node: str) -> dict:
 METHODS_WIRE = "nirs4all-methods.pipeline-qualification"
 R_AUGMENTATION_WIRE = "nirs4all-r.sample-augmentation-qualification"
 WASM_AUGMENTATION_WIRE = "nirs4all.wasm-sample-augmentation-qualification"
-QUALIFICATION_WIRES = frozenset({METHODS_WIRE, R_AUGMENTATION_WIRE, WASM_AUGMENTATION_WIRE})
+DAG_CLASSIFICATION_WIRE = "dag-ml.host-classification-qualification"
+QUALIFICATION_WIRES = frozenset({METHODS_WIRE, R_AUGMENTATION_WIRE, WASM_AUGMENTATION_WIRE, DAG_CLASSIFICATION_WIRE})
 
 
 def read_archives(archives: list[Path], core_sdk: Path, node: str, *, packaged_yaml: Path | None = None,

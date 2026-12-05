@@ -157,7 +157,7 @@ def _sha256(data: bytes) -> str:
 
 
 def _language(value: str | None) -> str:
-    return (value or "").strip().lower().replace("js/wasm", "javascript")
+    return (value or "").strip().lower().replace("js/wasm", "javascript").replace("gnu octave", "octave")
 
 
 def _capability_build(value) -> str | None:
@@ -462,14 +462,16 @@ class Archives:
             return "independent_scientific_reference"
         if runtime.get("engine") == "standalone":
             return "standalone_engine"
-        if runtime.get("sdk") or runtime.get("execution_api") or runtime.get("dag_version"):
+        # A DAG-ML host run records the DAG-ML CLI that executed its FIT_CV, REFIT and PREDICT graph.
+        if runtime.get("sdk") or runtime.get("execution_api") or runtime.get("dag_version") or runtime.get("dag_cli_version"):
             return "sdk_pipeline"
         return "unrecorded_engine"
 
     @staticmethod
     def _engine(runtime: dict) -> dict:
         keys = ("sdk", "sdk_version", "engine", "entrypoint", "execution_api", "core_version",
-                "core_revision", "dag_version", "dag_git_commit", "sdk_git_commit", "sdk_revision")
+                "core_revision", "dag_version", "dag_git_commit", "dag_cli_version", "dag_source_commit",
+                "sdk_git_commit", "sdk_revision")
         return {key: runtime[key] for key in keys if runtime.get(key) is not None}
 
     def _build(self, value: str, runtime: dict) -> dict:

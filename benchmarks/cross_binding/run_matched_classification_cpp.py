@@ -287,6 +287,8 @@ def attach(preview: Path, measured: Path, out: Path) -> int:
                             for row in source["comparisons"] if row["left"].startswith("cli-cpp-")],
         }
         attached += 1
+    # The copy hard-links the preview's files: rewrite the index as a new file, never through the link.
+    (work / "index.json").unlink()
     write_json(work / "index.json", index)
     work.rename(out)
     print(json.dumps({"attached": attached, "preview": str(out)}))

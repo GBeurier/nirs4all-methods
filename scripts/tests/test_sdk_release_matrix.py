@@ -371,6 +371,34 @@ def test_reported_binding_host_must_agree_with_the_archive(evidence):
     assert not matrix["release_ready"]
 
 
+DAG_HOST = {"dag_cli_version": "dag-ml-cli 0.7.1", "dag_source_commit": "c" * 40}
+
+
+def test_a_dag_ml_host_run_covers_its_route_under_its_own_language_name(evidence):
+    sdk = evidence[0]
+    write_archive(sdk / "m/tall/octave.n4a", "binding", dict(DAG_HOST), language="GNU Octave")
+    matrix = matrix_for(evidence)
+    (scope,) = matrix["methods"][METHOD]["scopes"]
+    assert matrix["errors"] == []
+    assert scope["bindings"]["octave"]["status"] == "covered_by_matched_check"
+    assert scope["bindings"]["octave"]["matched_binding_check"]["status"] == "covered"
+
+
+def test_a_run_that_records_no_engine_or_another_host_never_covers_a_binding_route(evidence):
+    sdk = evidence[0]
+    # No SDK, execution API or DAG-ML command is recorded: the archive is not an SDK pipeline run.
+    write_archive(sdk / "m/tall/octave.n4a", "binding", {"native_library_sha256": PORTABLE_SHA}, language="GNU Octave")
+    # A DAG-ML host run under another host's language is refused, whatever it records.
+    write_archive(sdk / "m/tall/r.n4a", "binding", dict(DAG_HOST), language="GNU Octave")
+    matrix = matrix_for(evidence)
+    (scope,) = matrix["methods"][METHOD]["scopes"]
+    assert scope["bindings"]["octave"]["status"] == "missing"
+    assert scope["bindings"]["octave"]["matched_binding_check"]["status"] == "unrecorded_engine"
+    assert scope["bindings"]["r"]["status"] == "missing"
+    assert any("disagrees with binding r" in message for message in matrix["errors"])
+    assert not matrix["release_ready"]
+
+
 def test_build_identity_comes_from_native_receipts(evidence):
     sdk = evidence[0]
     write_archive(sdk / "m/tall/python-blas-on.n4a", "variant",

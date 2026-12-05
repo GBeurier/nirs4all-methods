@@ -132,7 +132,8 @@ def classified(labels=("cedar", "fir"), scores=None, ids=("a", "b")):
 
 def classifier_scope(identifier, **result_kwargs):
     return scope(identifier, native=sealed("binding", sha=identifier + "n", result=classified(**result_kwargs)),
-                 reference=sealed("reference", sha=identifier + "r", result=classified(**result_kwargs)), tolerance=0.0)
+                 reference=sealed("reference", sha=identifier + "r", result=classified(**result_kwargs)), tolerance=0.0,
+                 operation="classification")
 
 
 def test_class_labels_are_compared_exactly_and_never_read_as_numbers():
@@ -151,7 +152,8 @@ def test_class_labels_with_another_class_order_are_not_the_same_predictions():
     reordered = classified()
     reordered["outputs"][0]["classes"] = ["fir", "cedar", "spruce"]
     check = verdict(classifier_scope("a"), scope("b", native=sealed("binding", result=reordered),
-                                                 reference=sealed("reference", result=reordered), tolerance=0.0))
+                                                 reference=sealed("reference", result=reordered), tolerance=0.0,
+                                                 operation="classification"))
     assert check["status"] == DISTINCT and "the primary outputs are not the same predictions" in check["differs"][0]
 
 
@@ -176,6 +178,84 @@ def test_archives_that_each_hold_an_output_the_other_lacks_are_not_the_same_pred
                     classifier_scope("b", scores={"prediction_probabilities": 0.0}))
     assert check["status"] == DISTINCT
     assert "each archive holds outputs the other does not" in check["differs"][0]
+
+
+def _distinct_outputs(left, right, reason):
+    check = verdict(left, right)
+    assert check["status"] == DISTINCT, check
+    assert any(reason in item for item in check["differs"]), check["differs"]
+
+
+def test_another_operation_never_pairs_outputs_by_name_so_an_extra_output_is_another_result():
+    extra = result()
+    extra["outputs"].append({"name": "decision_scores", "sample_ids": ["a", "b"], "values": [[0.5], [0.25]]})
+    _distinct_outputs(scope("a"), scope("b", native=sealed("binding", result=extra)), "different number of outputs")
+    # An output named like an optional class field is optional for a classifier scope only, never for this operation.
+    named = classified(scores={"decision_scores": 0.0})
+    _distinct_outputs(
+        scope("a", native=sealed("binding", result=classified()), reference=sealed("reference", result=classified()),
+              tolerance=0.0),
+        scope("b", native=sealed("binding", result=named), reference=sealed("reference", result=named), tolerance=0.0),
+        "different number of outputs")
+
+
+def test_another_operation_keeps_outputs_of_one_name_apart_by_position():
+    def twice(first, second):
+        return {"outputs": [{"name": "fold", "sample_ids": ["a", "b"], "values": first},
+                            {"name": "fold", "sample_ids": ["a", "b"], "values": second}]}
+
+    left, right = twice([[1.0], [2.0]], [[3.0], [4.0]]), twice([[9.0], [2.0]], [[3.0], [4.0]])
+    _distinct_outputs(scope("a", native=sealed("binding", result=left)),
+                      scope("b", native=sealed("binding", result=right)), "primary outputs differ beyond")
+    same = verdict(scope("a", native=sealed("binding", result=left)), scope("b", native=sealed("binding", result=left)))
+    assert same["status"] == SAME and same["basis"]["outputs"]["primary"]["outputs"] == 2
+
+
+def test_a_classifier_archive_never_records_one_output_name_twice():
+    doubled = classified(scores={"decision_scores": 0.0})
+    doubled["outputs"].append(copy.deepcopy(doubled["outputs"][1]))
+    doubled["outputs"][2]["values"][0][0] = 0.75
+    other = classified(scores={"decision_scores": 0.0})
+    _distinct_outputs(scope("a", native=sealed("binding", result=doubled), reference=sealed("reference", result=other),
+                            tolerance=0.0, operation="classification"),
+                      classifier_scope("b", scores={"decision_scores": 0.0}), "the first archive records decision_scores twice")
+
+
+@pytest.mark.parametrize("name, mutate, reason", [
+    ("an output that is no classifier field",
+     lambda result: result["outputs"].append({"name": "prediction", "sample_ids": ["a", "b"], "values": [1.0, 2.0]}),
+     "prediction, which is not a classifier output"),
+    ("no predicted labels", lambda result: result["outputs"].pop(0), "records no predicted class labels"),
+    ("a field of other samples", lambda result: result["outputs"][1].update(sample_ids=["a", "c"]),
+     "not for the labels' samples and class order"),
+    ("a field of another class order", lambda result: result["outputs"][1].update(classes=["fir", "cedar", "spruce"]),
+     "not for the labels' samples and class order"),
+])
+def test_a_classifier_field_beyond_the_labels_and_the_optional_class_fields_is_refused(name, mutate, reason):
+    changed = classified(scores={"decision_scores": 0.0})
+    mutate(changed)
+    _distinct_outputs(scope("a", native=sealed("binding", result=changed), reference=sealed("reference", result=changed),
+                            tolerance=0.0, operation="classification"),
+                      classifier_scope("b", scores={"decision_scores": 0.0}), reason)
+
+
+def test_sixteen_raw_classifier_scopes_fold_into_eight_experiments_without_crediting_a_one_sided_field():
+    # Per experiment: the earlier recording holds the declared field, the matched recording every exposed field.
+    scopes = {}
+    for experiment in range(8):
+        data = DATASET[:-1] + str(experiment)
+        scores = {"decision_scores": 0.0, "prediction_probabilities": 0.0}
+        for suffix, fields in (("", {"decision_scores": 0.0}), ("-matched-routes", scores)):
+            identifier = f"e{experiment}{suffix}"
+            scopes[identifier] = scope(
+                identifier, operation="classification", tolerance=0.0,
+                native=sealed("binding", sha=identifier + "n", datasetSha256=data, result=classified(scores=fields)),
+                reference=sealed("reference", sha=identifier + "r", datasetSha256=data, result=classified(scores=fields)))
+    found = partition(scopes)
+    assert found["groups"] == sorted([f"e{experiment}", f"e{experiment}-matched-routes"] for experiment in range(8))
+    assert found["refused"] == [] and found["ambiguous"] == [] and len(found["proofs"]) == 8
+    assert all(proof["basis"]["outputs"]["primary"]["one_sided"] == ["prediction_probabilities"]
+               for proof in found["proofs"])
 
 
 def test_a_field_recorded_by_one_archive_only_is_not_evidence_and_not_a_conflict():

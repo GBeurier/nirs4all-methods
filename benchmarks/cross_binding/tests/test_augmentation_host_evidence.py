@@ -22,6 +22,7 @@ from benchmarks.cross_binding.augmentation_host_evidence import (
 )
 from benchmarks.cross_binding.matched_route_evidence import GENERATED_ROWS_KIND, edge
 from benchmarks.cross_binding.pipeline_qualification import (
+    DAG_CLASSIFICATION_WIRE,
     METHODS_WIRE,
     R_AUGMENTATION_WIRE,
     WASM_AUGMENTATION_WIRE,
@@ -381,6 +382,7 @@ def read_with(wire, *, artifacts_from, **options):
 class TestWireReader:
     methods = (METHODS_WIRE, "nirs4all-methods")
     r = (R_AUGMENTATION_WIRE, "nirs4all-r")
+    dag = (DAG_CLASSIFICATION_WIRE, "dag-ml")
 
     def test_the_default_wire_is_the_methods_wire(self):
         assert read_with(None, artifacts_from=self.methods) == {"wire": METHODS_WIRE,
@@ -392,6 +394,14 @@ class TestWireReader:
 
     def test_a_methods_archive_is_refused_as_an_r_archive(self):
         assert "Unsupported archived record" in read_with(R_AUGMENTATION_WIRE, artifacts_from=self.methods)["error"]
+
+    def test_the_dag_host_wire_is_read_only_when_named_and_only_under_its_own_owner(self):
+        assert read_with(DAG_CLASSIFICATION_WIRE, artifacts_from=self.dag)["wire"] == DAG_CLASSIFICATION_WIRE
+        for wire, source in ((None, self.dag), (R_AUGMENTATION_WIRE, self.dag), (DAG_CLASSIFICATION_WIRE, self.r),
+                             (DAG_CLASSIFICATION_WIRE, self.methods)):
+            assert "Unsupported archived record" in read_with(wire, artifacts_from=source)["error"]
+        assert "identity differs" in read_with(DAG_CLASSIFICATION_WIRE, artifacts_from=self.dag,
+                                               identity_owner="nirs4all-r")["error"]
 
     def test_an_unknown_wire_is_refused(self):
         assert "Unknown archive wire" in read_with("nirs4all-x.other", artifacts_from=self.r)["error"]

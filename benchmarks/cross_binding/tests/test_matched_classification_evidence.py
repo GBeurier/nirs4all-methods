@@ -19,6 +19,7 @@ from benchmarks.cross_binding.matched_classification_evidence import (
     verify_classification_case,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
+    DAG_CLASSIFICATION_WIRE,
     classification_check,
     compare_classification,
 )
@@ -52,22 +53,80 @@ def outputs(scores_shift=0.0, labels=("cedar", "fir", "cedar"), fields=("decisio
             for name in ("prediction_labels", *fields)]
 
 
+def dag_outputs(portable_out):
+    """The DAG-ML host result of the portable fields: class ids beside the labels, one named column per class."""
+    result = []
+    for output in deepcopy(portable_out):
+        if output["name"] == "prediction_labels":
+            output.update(class_ids=[CLASSES.index(value) for value in output["values"]], target_names=["class"],
+                          dag_port="oof")
+        else:
+            output.update(columns=[f"class:{name}" for name in CLASSES],
+                          dag_port={"decision_scores": "decision_scores",
+                                    "prediction_probabilities": "probabilities"}[output["name"]])
+        result.append(output)
+    return result
+
+
+def dag_recipe(host):
+    return {"language": {"r": "R", "octave": "GNU Octave"}[host], "host": host, "compute_dtype": "float64",
+            "controller": f"controller:methods.{host}.regression 1.0.0 (host controller)", "method": METHOD,
+            "params": STEP["params"], "task": "classification", "target_name": "class", "class_order": CLASSES,
+            "operator": {"type": "N4mRolePipeline", "steps": [{"methodId": METHOD, "params": STEP["params"]}]},
+            "prediction_ports": ["oof", "decision_scores", "probabilities"],
+            "field_ports": {"prediction_labels": "oof", "decision_scores": "decision_scores",
+                            "prediction_probabilities": "probabilities"},
+            "source_case": {"cpp_reference_archive_sha256": "c" * 64, "dataset_sha256": DATASET},
+            "dag_cv": {"folds": 3, "entrypoint": "x -> dag-ml-cli run-process-dsl-cv-refit-replay"},
+            "refit_holdout": {"persistent_raw_bridge": True, "replay_targets": None}}
+
+
+def dag_runtime(host):
+    common = {"dag_ml_extension_sha256": "1" * 64, "dag_source_commit": "d" * 40, "dag_source_dirty": False,
+              "dag_cli_sha256": "2" * 64, "dag_cli_version": "dag-ml-cli 0.7.1", "native_library_sha256": LIBRARIES["dev-release"],
+              "methods_revision": REVISION, "lane_driver_sha256": "3" * 64}
+    if host == "r":
+        return {**common, "r_sdk_commit": "e" * 40, "r_sdk_dirty": False, "r_sdk_controller_sha256": "4" * 64,
+                "r_packages": ["R version 4.3.3 (2024-02-29) ", "nirs4all 0.8.0 /lib/nirs4all", "n4m 1.6.0 /lib/n4m",
+                               "dagml 0.7.1 /lib/dagml", "jsonlite 2.0.0 /lib/jsonlite"]}
+    return {**common, "octave_version": "GNU Octave, version 10.3.0", "role_pipeline_mex_sha256": "5" * 64,
+            "dag_octave_adapter_sha256": "6" * 64, "dag_octave_helper_sha256": "7" * 64,
+            "dag_octave_binding": {name: "8" * 64 for name in ("cvRefitPredict.m", "initialFullRefit.m",
+                                                               "predictInitialFullRefit.m")}}
+
+
+def dag_observations():
+    return {"class_order": CLASSES, "refit_fit_class_ids": [0, 1], "cold_hydrate_class_ids": [0, 1],
+            "refit_inputs_equal_cpp_effective_inputs": {"x_train": True, "y_train_class_ids": True},
+            "refit_rows_are_calibration_rows_in_order": True, "cold_predict_rows_are_heldout_rows_by_id": True,
+            "cold_predict_never_fits": True,
+            "dag_cv": {"fit_cv_result_count": 3, "refit_result_count": 1, "oof_ids_cover_calibration": True}}
+
+
 class Cohort:
     """Synthetic archives with real files, so archive fingerprints are recomputed from bytes."""
 
     def __init__(self, root: Path, monkeypatch):
         self.root, self.stored = root, {}
-        monkeypatch.setattr(matched_route_evidence, "read_archives",
-                            lambda paths, sdk, node: [deepcopy(self.stored[path.stem]) for path in paths])
+        self.wires = []
+        monkeypatch.setattr(matched_route_evidence, "read_archives", self.read)
 
-    def seal(self, folder, case_id, run_id, role, recipe, runtime, result):
+    def read(self, paths, sdk, node, wires=None):
+        self.wires.append(wires)
+        return [deepcopy(self.stored[path.stem]) for path in paths]
+
+    def seal(self, folder, case_id, run_id, role, recipe, runtime, result, *, run=None, wire=None, observations=None):
         path = self.root / folder / case_id / f"{run_id}.n4a"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(run_id.encode())
-        self.stored[run_id] = {"dataset": DATA, "datasetSha256": DATASET, "recipe": recipe, "result": {"outputs": result},
+        self.stored[run_id] = {"dataset": DATA, "datasetSha256": DATASET, "recipe": recipe,
+                               "result": {"outputs": result, **({"observations": observations} if observations else {})},
                                "run": {"method": METHOD, "scenario": case_id, "mode": "in-n4a", "role": role,
-                                       "runtime": runtime}}
-        return {"id": run_id, "mode": "in-n4a", "role": role, "runtime": runtime, "archive": f"{case_id}/{run_id}.n4a"}
+                                       "runtime": runtime, **(run or {})},
+                               "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                               **({"wire": wire} if wire else {})}
+        return {"id": run_id, "mode": "in-n4a", "role": role, "runtime": runtime, "archive": f"{case_id}/{run_id}.n4a",
+                **({"wire": wire} if wire else {})}
 
     def sha(self, folder, case_id, run_id):
         return hashlib.sha256((self.root / folder / case_id / f"{run_id}.n4a").read_bytes()).hexdigest()
@@ -141,7 +200,29 @@ def cohort(tmp_path, monkeypatch):
     controls = [(tmp_path / "reference", reference), (tmp_path / "preview", source),
                 *((tmp_path / f"rust-{build}", host) for build, host in zip(builds, rust, strict=True))]
     return {"directory": tmp_path / "routes", "case": case, "controls": controls, "replays": [replay],
-            "stored": archives.stored}
+            "stored": archives.stored, "archives": archives, "portable_out": portable_out, "root": tmp_path}
+
+
+@pytest.fixture
+def dag_cohort(cohort):
+    """The cohort with a sealed R SDK and a GNU Octave DAG-ML classification result of the portable fields."""
+    archives, portable_out, root = cohort["archives"], cohort["portable_out"], cohort["root"]
+    portable_sha = archives.sha("routes", CASE, "python-dev-release")
+    for host in ("r", "octave"):
+        run_id = f"{host}-dag-binding"
+        result = dag_outputs(portable_out)
+        sealed = archives.seal(f"dag-{host}", SCENARIO, run_id, "binding", dag_recipe(host), dag_runtime(host), result,
+                               run={"host": host}, wire=DAG_CLASSIFICATION_WIRE, observations=dag_observations())
+        row = classification_check({"outputs": result}, {"outputs": portable_out}, BINDING_TOLERANCE, run_id,
+                                   "python-dev-release")
+        replay_record = {"archive_sha256": archives.stored[run_id]["sha256"], "host": host, "method": METHOD,
+                         "outputs_identical": True, "observations_identical": True, "dag_cv_scores_identical": True,
+                         "pass": True}
+        cohort["controls"].append((root / f"dag-{host}", {
+            "id": SCENARIO, "runs": [sealed], "replay": replay_record, "comparisons": [{
+                **{key: row[key] for key in ("left", "right", "fields", "tolerance", "status")},
+                "right_archive_sha256": portable_sha, "dataset_sha256": DATASET}]}))
+    return cohort
 
 
 def verify(cohort):
@@ -232,3 +313,93 @@ def test_browser_selects_the_reference_field_by_name_only_for_a_separate_referen
     assert observed["noScenario"].startswith("error: Expected a reference archive")
     assert observed["wrongScenario"].startswith("error: Expected a reference archive")
     assert observed["sameScenarioExtraField"].startswith("error:")
+
+
+def dag(cohort, host):
+    (control,) = (control for _, control in cohort["controls"]
+                  if control["runs"][0]["id"] == f"{host}-dag-binding")
+    return control
+
+
+def test_projects_the_r_and_octave_dag_classification_hosts_beside_the_other_routes(dag_cohort):
+    cohort = dag_cohort
+    verified = verify(cohort)
+    assert [host["host"] for host in verified["dag_hosts"]] == ["octave", "r"]
+    scenario, item = project_classification_case(verified, METHOD, CASE)
+    rows = {row["bindingRoute"]: row for row in scenario["variants"] if row.get("bindingRoute") in {"r", "octave"}}
+    assert [(row["language"], row["name"], row["nativeCheck"], row["version"]) for row in rows.values()] == [
+        ("Octave", "Octave MEX via DAG-ML", "pass", "1.6.0"), ("R", "R SDK · DAG-ML", "pass", "1.6.0")]
+    assert "0 different labels" in rows["r"]["note"] and "Archive V2" in rows["r"]["note"]
+    assert "recorded by the lane" in rows["octave"]["note"] and "R 4.3.3" in rows["r"]["note"]
+    assert [link["path"].rsplit("/", 1)[1] for link in item["variantArchives"]][-2:] == [
+        "octave-dag-binding.n4a", "r-dag-binding.n4a"]
+    assert [check["left"] for check in item["hostChecks"]][-2:] == ["octave-dag-binding", "r-dag-binding"]
+    assert cohort["archives"].wires[-1] == [DAG_CLASSIFICATION_WIRE]
+
+
+@pytest.mark.parametrize("name, mutate, message", [
+    ("a changed score", lambda c: c["stored"]["r-dag-binding"]["result"]["outputs"][1]["values"][0].__setitem__(0, 1.5),
+     "recorded comparison differs"),
+    ("another class order", lambda c: c["stored"]["r-dag-binding"]["recipe"].__setitem__("class_order", ["fir", "cedar"]),
+     "class order"),
+    ("another dataset", lambda c: c["stored"]["octave-dag-binding"].__setitem__("datasetSha256", "e" * 64),
+     "dataset differs from the portable archive"),
+    ("another Methods library", lambda c: c["stored"]["r-dag-binding"]["run"]["runtime"].__setitem__(
+        "native_library_sha256", "9" * 64), "Methods library differs"),
+    ("a dirty DAG-ML commit", lambda c: dag(c, "r")["runs"][0]["runtime"].__setitem__("dag_source_dirty", True),
+     "DAG-ML commit is not recorded clean"),
+    ("an unrecorded R package version", lambda c: c["stored"]["r-dag-binding"]["run"]["runtime"].__setitem__(
+        "r_packages", ["R version 4.3.3 (2024-02-29) ", "nirs4all 0.8.0 /lib"]), "unrecorded host package version"),
+    ("a field the portable archive lacks", lambda c: c["stored"]["octave-dag-binding"]["result"]["outputs"].pop(),
+     "fields differ from the portable archive"),
+    ("another held-out order", lambda c: c["stored"]["r-dag-binding"]["result"]["outputs"][0].__setitem__(
+        "sample_ids", ["e2", "e1", "e3"]), "identities or DAG port"),
+    ("an unknown host run", lambda c: c["stored"]["r-dag-binding"]["run"].__setitem__("host", "matlab"),
+     "run identity"),
+    ("a role that is no binding", lambda c: c["stored"]["r-dag-binding"]["run"].__setitem__("role", "reference"),
+     "archive differs from the receipt run"),
+    ("no cold replay", lambda c: dag(c, "octave").pop("replay"), "recorded cold replay"),
+    ("a cold replay of another archive", lambda c: dag(c, "r")["replay"].__setitem__("archive_sha256", "0" * 64),
+     "recorded cold replay"),
+    ("an inexact cold replay", lambda c: dag(c, "octave")["replay"].__setitem__("outputs_identical", False),
+     "recorded cold replay"),
+])
+def test_a_dag_classification_host_that_is_not_the_scope_it_names_is_refused(dag_cohort, name, mutate, message):
+    cohort = dag_cohort
+    mutate(cohort)
+    with pytest.raises(ValueError, match=message):
+        verify(cohort)
+
+
+def test_the_dag_wire_is_declared_by_the_receipt_and_never_inferred(dag_cohort):
+    cohort = dag_cohort
+    del dag(cohort, "r")["runs"][0]["wire"]
+    with pytest.raises(ValueError, match="archive differs from the receipt run"):
+        verify(cohort)
+
+
+def test_only_dag_host_runs_may_declare_a_foreign_wire(dag_cohort):
+    cohort = dag_cohort
+    runs = cohort["case"]["runs"]
+    runs[0]["wire"] = DAG_CLASSIFICATION_WIRE
+    cohort["stored"][runs[0]["id"]]["wire"] = DAG_CLASSIFICATION_WIRE
+    with pytest.raises(ValueError, match="declare another archive wire"):
+        verify(cohort)
+
+
+def test_a_rust_run_cannot_borrow_the_dag_wire(dag_cohort):
+    cohort = dag_cohort
+    _, host = next(control for control in cohort["controls"] if control[1]["runs"][0]["id"].startswith("rust-core"))
+    run_id = host["runs"][0]["id"]
+    host["runs"][0]["wire"] = DAG_CLASSIFICATION_WIRE
+    cohort["stored"][run_id]["wire"] = DAG_CLASSIFICATION_WIRE
+    with pytest.raises(ValueError, match="declare another archive wire"):
+        verify(cohort)
+
+
+def test_two_results_of_one_dag_host_are_refused(dag_cohort):
+    cohort = dag_cohort
+    folder, control = next(control for control in cohort["controls"] if control[1]["runs"][0]["id"] == "r-dag-binding")
+    cohort["controls"].append((folder, deepcopy(control)))
+    with pytest.raises(ValueError, match="one DAG-ML host classification result per host"):
+        verify(cohort)

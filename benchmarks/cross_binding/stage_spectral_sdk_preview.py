@@ -2296,6 +2296,13 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
     # C++ receipts, checked limits and local timing receipts are verified by
     # their own producers. Compare the matched receipt's scientific fields.
     supplemental = {"cppNative", "cppReference", "referenceIdentity", "reviewedLimit", "selectionBuilds", "partitionBuilds"}
+    direct = case.get("directControls") or {}
+    if "directControls" not in indexed and direct.get("receipt"):
+        # The standalone C++ receipt that run_matched_classification_cpp attaches afterwards is verified by that
+        # producer; here it is only kept: the file it names must still be the one whose digest was recorded.
+        if sha256((stage / direct["receipt"]).read_bytes()).hexdigest() != direct.get("sha256"):
+            raise ValueError(f"{method}/{case['id']}: the attached direct C++ receipt changed")
+        supplemental = supplemental | {"directControls"}
     case_fields = {key: value for key, value in case.items() if key not in supplemental}
 
     def scientific_fields(row):

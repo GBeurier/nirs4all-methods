@@ -21,10 +21,13 @@ reference. Two scopes are the same analysis only when their own archives prove a
 - the same external callable and version: the same reference recipe, the same displayed
   reference identity and no conflicting version pin;
 - the same roles and modes, and outputs of both archives that agree under the scope's
-  own tolerance. Outputs are paired by name: class labels must be equal, numeric outputs
-  agree under the tolerance. An output only one archive records (a binding field the other
-  recording did not capture) is listed in the basis and never credited; archives that each
-  hold an output the other lacks are not the same predictions.
+  own tolerance. Outputs are paired by position and must be equal in number, except for a
+  classifier scope. A classifier archive records its predicted class labels, then the per-class
+  fields its recording captured (decision scores, probabilities): the labels are required in
+  both and compared exactly, a field both record is compared by name under the tolerance, and
+  a per-class field only one recording captured is listed in the basis and never credited.
+  Any other output, a name recorded twice in one archive or a field each archive holds without
+  the other makes the scopes distinct.
 
 An identifier, a suffix or a shared dataset digest alone never qualifies. A field
 recorded by one archive only is not evidence, so the pair stays ``unproven``; a field
@@ -63,6 +66,10 @@ REFERENCE_IDENTITY = (
 VERSION_PINS = (
     "python", "numpy", "scipy", "scikit_learn", "r_latent_reference", "r_kernel_reference", "octave", "diplslib",
 )
+# A classifier result is its predicted class labels and, per recording, the per-class fields the binding exposes.
+CLASSIFICATION = "classification"
+CLASS_LABELS = "prediction_labels"
+OPTIONAL_CLASS_FIELDS = ("decision_scores", "prediction_probabilities")
 INPUT_FINGERPRINTS = ("effective_input_sha256", "effective_input_raw_f64le_sha256")
 LIBRARY_DIGESTS = ("native_library_sha256", "methods_library_sha256", "native_sha256")
 LIBRARY_REVISIONS = ("library_revision", "methods_revision")
@@ -143,27 +150,61 @@ def _compare_output(first: Mapping, second: Mapping, tolerance: float) -> tuple[
     return check["max_absolute_difference"], check["status"] == "pass"
 
 
-def _compare_results(left: Mapping, right: Mapping, tolerance: float) -> dict:
-    """Compare two archived results output by name.
+def _classifier_fields(outputs: list, owner: str) -> dict[str, Mapping]:
+    """The outputs of one classifier archive by name: the labels, then per-class fields of the same predictions."""
+    fields: dict[str, Mapping] = {}
+    for output in outputs:
+        name = output["name"]
+        if name in fields:
+            raise ValueError(f"the {owner} archive records {name} twice")
+        if name != CLASS_LABELS and name not in OPTIONAL_CLASS_FIELDS:
+            raise ValueError(f"the {owner} archive records {name}, which is not a classifier output")
+        fields[name] = output
+    labels = fields.get(CLASS_LABELS)
+    if labels is None:
+        raise ValueError(f"the {owner} archive records no predicted class labels")
+    for name in OPTIONAL_CLASS_FIELDS:
+        if name in fields and any(fields[name].get(key) != labels.get(key) for key in ("sample_ids", "classes")):
+            raise ValueError(f"the {owner} archive's {name} is not for the labels' samples and class order")
+    return fields
 
-    Class labels are compared exactly, numeric outputs with the build conformance comparison. An output only one
-    archive records (a binding field the other recording did not capture) is listed in ``one_sided`` and never
-    credited. Archives whose output names do not nest in one another are not the same predictions.
+
+def _compare_classifier_results(a: list, b: list, tolerance: float) -> dict:
+    """Compare two classifier results by field name.
+
+    The class labels are required in both and compared exactly; a per-class field both archives record is compared
+    under the tolerance. A per-class field only one archive records (a binding field the other recording did not
+    capture) is listed in ``one_sided`` and never credited. Archives that each hold a field the other lacks are not
+    the same predictions.
     """
-    a, b = left.get("outputs"), right.get("outputs")
-    if not isinstance(a, list) or not a or not isinstance(b, list) or not b:
-        raise ValueError("an archive holds no outputs")
-    first, second = {output["name"]: output for output in a}, {output["name"]: output for output in b}
+    first, second = _classifier_fields(a, "first"), _classifier_fields(b, "second")
     if (set(first) - set(second)) and (set(second) - set(first)):
         raise ValueError("each archive holds outputs the other does not")
-    shared = [name for name in first if name in second]
     worst, passed = 0.0, True
-    for name in shared:
+    for name in (name for name in first if name in second):
         difference, agrees = _compare_output(first[name], second[name], tolerance)
         worst, passed = max(worst, difference), passed and agrees
     one_sided = sorted(set(first) ^ set(second))
-    return {"status": "pass" if passed else "fail", "outputs": len(shared), "max_abs": worst, "bit_identical": a == b,
-            **({"one_sided": one_sided} if one_sided else {})}
+    return {"status": "pass" if passed else "fail", "outputs": len(set(first) & set(second)), "max_abs": worst,
+            "bit_identical": a == b, **({"one_sided": one_sided} if one_sided else {})}
+
+
+def _compare_results(left: Mapping, right: Mapping, tolerance: float, classifier: bool = False) -> dict:
+    """Compare two archived results with the build conformance comparison.
+
+    Outputs are paired by position and must be equal in number: an extra output is another result, never an
+    optional one. Only a classifier result has outputs a recording may leave out.
+    """
+    a, b = left.get("outputs"), right.get("outputs")
+    if classifier and isinstance(a, list) and isinstance(b, list) and a and b:
+        return _compare_classifier_results(a, b, tolerance)
+    if not isinstance(a, list) or not a or not isinstance(b, list) or len(a) != len(b):
+        raise ValueError("the archives hold a different number of outputs")
+    worst, passed = 0.0, True
+    for first, second in zip(a, b, strict=True):
+        check = compare({"outputs": [first]}, {"outputs": [second]}, tolerance, "left", "right")
+        worst, passed = max(worst, check["max_absolute_difference"]), passed and check["status"] == "pass"
+    return {"status": "pass" if passed else "fail", "outputs": len(a), "max_abs": worst, "bit_identical": a == b}
 
 
 def _verdict(left: Side, right: Side, distinct: list[str], unproven: list[str], basis: dict | None = None) -> dict:
@@ -257,9 +298,10 @@ def _compare_sealed(left: Side, right: Side, distinct: list[str], unproven: list
     tolerance = left.tolerance if isinstance(left.tolerance, (int, float)) and math.isfinite(left.tolerance) \
         and left.tolerance >= 0 else 0.0
     outputs = {}
+    classifier = left.operation == right.operation == CLASSIFICATION
     for label, a, b in (("primary", left.native, right.native), ("reference", left.reference, right.reference)):
         try:
-            outputs[label] = _compare_results(a["result"], b["result"], tolerance)
+            outputs[label] = _compare_results(a["result"], b["result"], tolerance, classifier)
         except READ_ERRORS as error:
             distinct.append(f"the {label} outputs are not the same predictions: {error}")
         else:
