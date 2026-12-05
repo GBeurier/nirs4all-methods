@@ -2471,6 +2471,11 @@ def refresh_matched_hosts(preview, stage, catalog, hosts, sdk, node, executor):
         write_json(temporary, {**old, "hosts": refreshed_hosts})
         temporary.replace(target / MATCHED_RECEIPT)
         (existing,) = (row for row in catalog[method]["scenarios"] if row["id"] == identifier)
+        build_archives = {claim["archive"] for claim in item.get(CONFORMANCE, [])}
+        for row, link in zip(existing["variants"], item.get("variantArchives", []), strict=True):
+            if link["path"] in build_archives:
+                scenario["variants"].append(row)
+                projection.setdefault("variantArchives", []).append(link)
         existing["variants"] = scenario["variants"]
         existing["libraries"] = scenario["libraries"]  # a refreshed host may be a third-party library run (any method)
         for key in ("variantArchives", "libraryArchives", "hostChecks", "wasmReplay", wasm_replay_runtimes.FIELD):

@@ -144,9 +144,12 @@ def test_refresh_host_keeps_the_native_receipt_and_timing(tmp_path, monkeypatch)
     receipt.write_text(json.dumps(old))
     shutil.copytree(preview, staging, copy_function=os.link)
     primary = {"native": f"{METHOD}/{CASE}/{baseline.name}", "reference": "reference", "comparison": {"value": 0.0}}
+    cuda_link = {"path": f"{METHOD}/{CASE}/python-cuda-on.n4a"}
+    cuda_variant = {"name": "CUDA", "implementationType": "build"}
     item = {**primary, "id": CASE, "matchedReceipt": f"{METHOD}/{CASE}/{receipt.name}",
-            "cppNative": {"archive": f"{METHOD}/{CASE}/{control.name}"}}
-    scenario = {"id": CASE, "native": {"milliseconds": 0.27}, "variants": []}
+            "cppNative": {"archive": f"{METHOD}/{CASE}/{control.name}"},
+            "buildConformance": [{"archive": cuda_link["path"]}], "variantArchives": [cuda_link]}
+    scenario = {"id": CASE, "native": {"milliseconds": 0.27}, "variants": [cuda_variant]}
     methods = {METHOD: {"cases": [item], "scenarios": [scenario]}}
     companion = {"id": CASE, "runs": [run],
                  "comparisons": [{"right_archive_sha256": hashlib.sha256(baseline.read_bytes()).hexdigest()}]}
@@ -163,7 +166,8 @@ def test_refresh_host_keeps_the_native_receipt_and_timing(tmp_path, monkeypatch)
         ) == 1
     assert json.loads(receipt.read_bytes()) == old
     assert scenario["native"]["milliseconds"] == 0.27
-    assert scenario["variants"] == [{"name": "Rust"}]
+    assert scenario["variants"] == [{"name": "Rust"}, cuda_variant]
+    assert item["variantArchives"] == [new_link, cuda_link]
     # A refreshed host that is a third-party library run also fills the library rows and their archive links.
     assert scenario["libraries"] == [library]
     assert item["libraryArchives"] == [new_link]
