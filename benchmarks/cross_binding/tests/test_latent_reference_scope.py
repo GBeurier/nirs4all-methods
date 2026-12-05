@@ -15,16 +15,12 @@ from benchmarks.cross_binding.kernel_pls_controls import (
 from benchmarks.cross_binding.latent_reference_scope import (
     CANDIDATES,
     SCOPES,
-    LatentReferenceError,
+    adapter_node,
     expose_latent_reference,
     qualified_candidates,
-    refusal,
 )
 from benchmarks.cross_binding.selector_library_evidence import ADAPTED_PRIMITIVE
 
-ENGINE = {"code": "nirs4all.explicit_legacy_engine", "engine": "legacy", "operation": "run", "schema_version": 1}
-VERSIONS = {"r_latent_reference": {"r": "4.3.3", "pls": "2.8.5"},
-            "r_kernel_reference": {"r": "4.3.3", "kernlab": "0.9.33", "pls": "2.8.5"}}
 METHODS = ("models.multiblock.mir_pls", "models.sparse.fused_sparse_pls", "models.pls.kernel")
 
 
@@ -33,12 +29,6 @@ def recipe(method):
         {"id": "folds", "operator": "sklearn.model_selection.KFold", "params": {"n_splits": 2}},
         {"id": "learner", "operator": SCOPES[method].adapter, "params": {"n_components": 1}},
     ]}
-
-
-def runtime(method, **overrides):
-    return {"sdk": "nirs4all", "sdk_version": "1.4.15", "engine": "legacy", "entrypoint": "nirs4all.run",
-            "sdk_source_dirty": False, "engine_receipt": ENGINE,
-            SCOPES[method].runtime_key: dict(VERSIONS[SCOPES[method].runtime_key]), **overrides}
 
 
 def row():
@@ -62,8 +52,8 @@ def test_no_implementation_considered_replaces_the_canonical_cpp_reference():
 
 
 @pytest.mark.parametrize("method", METHODS)
-def test_a_proven_reference_row_is_marked_as_an_adapted_primitive_with_a_warning(method):
-    marked = expose_latent_reference(row(), method, recipe(method), runtime(method))
+def test_a_reference_row_naming_the_adapter_is_marked_as_an_adapted_primitive_with_a_warning(method):
+    marked = expose_latent_reference(row(), method, recipe(method))
     assert marked["implementationScope"] == ADAPTED_PRIMITIVE
     assert marked["adaptedPolicy"] == SCOPES[method].adapter
     assert marked["externalWarning"] is True
@@ -71,38 +61,34 @@ def test_a_proven_reference_row_is_marked_as_an_adapted_primitive_with_a_warning
     assert "canonical reference is the portable n4m C++ implementation" in marked["note"]
     # The measurement itself is untouched.
     assert (marked["name"], marked["symbol"], marked["version"]) == ("pls", "simpls.fit", "2.8.5")
-    assert expose_latent_reference(copy.deepcopy(marked), method, recipe(method), runtime(method)) == marked
+    assert expose_latent_reference(copy.deepcopy(marked), method, recipe(method)) == marked
 
 
 def test_rows_that_are_not_an_audited_r_program_are_left_alone():
     standalone = {"language": "Python", "pipeline": [{"id": "learner", "operator": "n4m_cpp.standalone_fit_predict"}]}
     for method in METHODS:
         control = {"name": "n4m", "language": "C++", "symbol": method}
-        assert expose_latent_reference(dict(control), method, standalone, {}) == control
+        assert expose_latent_reference(dict(control), method, standalone) == control
     # A method without a declared program, and another method's adapter, mark nothing.
-    assert expose_latent_reference(row(), "models.pls.pcr", recipe(METHODS[0]), runtime(METHODS[0])) == row()
-    assert expose_latent_reference(row(), METHODS[1], recipe(METHODS[0]), runtime(METHODS[1])) == row()
+    assert expose_latent_reference(row(), "models.pls.pcr", recipe(METHODS[0])) == row()
+    assert expose_latent_reference(row(), METHODS[1], recipe(METHODS[0])) == row()
 
 
 @pytest.mark.parametrize("method", METHODS)
-@pytest.mark.parametrize("change", [
-    {"sdk_source_dirty": True},
-    {"engine": "other"},
-    {"entrypoint": "nirs4all.predict"},
-    {"engine_receipt": {}},
-])
-def test_a_row_naming_the_adapter_without_the_proof_is_refused(method, change):
-    with pytest.raises(LatentReferenceError, match="claims"):
-        expose_latent_reference(row(), method, recipe(method), runtime(method, **change))
+def test_the_mark_needs_only_the_recipe_so_archives_of_every_vintage_are_marked(method):
+    # Older archives carry no engine, entrypoint or dirty-tree receipt. The mark is a caveat, not an identity claim.
+    assert adapter_node(method, recipe(method)) is not None
+    assert expose_latent_reference(row(), method, recipe(method))["externalWarning"] is True
 
 
 @pytest.mark.parametrize("method", METHODS)
-def test_the_receipt_must_record_r_and_every_package_the_program_calls(method):
-    key = SCOPES[method].runtime_key
-    for versions in ({}, {"r": "4.3.3"}, None, {**VERSIONS[key], "pls": ""}, {**VERSIONS[key], "r": 4.3}):
-        assert refusal(method, recipe(method), {**runtime(method), key: versions}) is not None
-    extra = {**VERSIONS[key], "spls": "2.3-2"}
-    assert refusal(method, recipe(method), {**runtime(method), key: extra}) is None
+def test_a_recipe_that_is_not_the_python_hosted_adapter_is_not_marked(method):
+    other_host = {**recipe(method), "language": "R"}
+    two_learners = {**recipe(method), "pipeline": recipe(method)["pipeline"] + [recipe(method)["pipeline"][-1]]}
+    renamed = {**recipe(method), "pipeline": [{"id": "learner", "operator": "sklearn.cross_decomposition.PLSRegression"}]}
+    for unmarked in (other_host, two_learners, renamed, {}):
+        assert adapter_node(method, unmarked) is None
+        assert expose_latent_reference(row(), method, unmarked) == row()
 
 
 def test_the_adapters_are_the_qualification_drivers_reference_operators():
@@ -110,14 +96,11 @@ def test_the_adapters_are_the_qualification_drivers_reference_operators():
     from benchmarks.cross_binding.run_prediction_qualification import (
         KERNEL_CONTINUUM_MODELS,
         MATCHED_MODELS,
-        R_LATENT_PACKAGES,
     )
 
     declared = {spec["id"]: spec for spec in MATCHED_MODELS.values()}
     for method, scope in SCOPES.items():
         assert declared[method]["reference"] == scope.adapter
-        if scope.runtime_key == "r_latent_reference":
-            assert R_LATENT_PACKAGES[scope.adapter] in scope.packages
     assert KERNEL_CONTINUUM_MODELS["kernel_pls"]["reference"] == SCOPES["models.pls.kernel"].adapter
 
 

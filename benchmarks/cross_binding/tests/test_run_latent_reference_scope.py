@@ -15,19 +15,19 @@ from benchmarks.cross_binding.run_latent_reference_scope import (
     summarize,
     twin_cases,
 )
-from benchmarks.cross_binding.tests.test_latent_reference_scope import recipe, runtime
+from benchmarks.cross_binding.tests.test_latent_reference_scope import recipe
 
 MIR, KERNEL = "models.multiblock.mir_pls", "models.pls.kernel"
 
 
-def archive(path, method, x, y, evaluate, params, operator=None, versions=True):
+def archive(path, method, x, y, evaluate, params, operator=None):
     body = recipe(method)
     body["pipeline"][-1].update(params=params, **({"operator": operator} if operator else {}))
     with ZipFile(path, "w") as zipped:
         zipped.writestr("dataset.json", json.dumps({
             "fit": {"x": x.tolist(), "y": y.ravel().tolist()}, "evaluate": {"x": evaluate.tolist()}}))
         zipped.writestr("recipe.json", json.dumps(body))
-        zipped.writestr("run.json", json.dumps({"runtime": runtime(method) if versions else {}}))
+        zipped.writestr("run.json", json.dumps({"runtime": {"sdk": "nirs4all.run"}}))
 
 
 def data(rows=30, features=8):
@@ -54,17 +54,13 @@ def test_delta_is_the_scope_metric_and_refuses_other_shapes():
         delta(reference, reference.T)
 
 
-def test_only_the_twin_whose_archive_proves_the_declared_program_is_measured(tmp_path):
+def test_only_the_twin_whose_recipe_names_the_declared_program_is_measured(tmp_path):
     preview(tmp_path, MIR, {"n_components": 1})
     (identifier, path, scope), = twin_cases(tmp_path, MIR)
     assert identifier == "scenario-matched-routes" and scope.adapter == "r_reference.MIRPLS"
     loaded = load_case(path)
     assert loaded["params"] == {"n_components": 1} and loaded["x_fit"].shape == (30, 8)
     assert len(loaded["dataset_sha256"]) == len(loaded["archive_sha256"]) == 64
-    unproven = tmp_path / "other"
-    unproven.mkdir()
-    preview(unproven, MIR, {"n_components": 1}, versions=False)
-    assert list(twin_cases(unproven, MIR)) == []
     wrong = tmp_path / "wrong"
     wrong.mkdir()
     preview(wrong, MIR, {"n_components": 1}, operator="n4m_cpp.standalone_fit_predict")

@@ -34,8 +34,8 @@ from benchmarks.cross_binding.kernel_pls_controls import kernel_pls_predictions
 from benchmarks.cross_binding.latent_reference_scope import (
     CANDIDATES,
     SCOPES,
+    adapter_node,
     qualified_candidates,
-    refusal,
 )
 from benchmarks.cross_binding.qualify_predict import REFERENCE_TOLERANCE
 
@@ -63,7 +63,7 @@ def delta(left, right):
 
 
 def twin_cases(preview, method):
-    """The matched twin cases of a method whose sealed reference is the declared R program."""
+    """The matched twin cases of a method whose sealed reference recipe names the declared R program."""
     scope = SCOPES[method]
     index = json.loads((preview / "index.json").read_bytes())
     for case in index[method]["cases"]:
@@ -71,8 +71,8 @@ def twin_cases(preview, method):
             continue
         path = preview / case["reference"]
         with ZipFile(path) as archive:
-            recipe, run = (json.loads(archive.read(name)) for name in ("recipe.json", "run.json"))
-        if refusal(method, recipe, run["runtime"]) is None:
+            recipe = json.loads(archive.read("recipe.json"))
+        if adapter_node(method, recipe) is not None:
             yield case["id"], path, scope
 
 

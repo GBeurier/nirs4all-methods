@@ -2091,15 +2091,11 @@ def test_latent_r_reference_is_an_adapted_primitive_and_the_canonical_reference_
     from comparison_reference import attach_canonical_reference
 
     from benchmarks.cross_binding.latent_reference_scope import SCOPES
-    from benchmarks.cross_binding.tests.test_latent_reference_scope import (
-        recipe,
-        runtime,
-    )
+    from benchmarks.cross_binding.tests.test_latent_reference_scope import recipe
 
     for method, category in (("models.multiblock.mir_pls", "original"), ("models.sparse.fused_sparse_pls", "original"),
                              ("models.pls.kernel", "reproducible_reference")):
         scope = SCOPES[method]
-        archive_runtime = runtime(method)
         base_row = {"name": "n4m", "language": "C++", "symbol": method, "version": "1.6.0", "status": "measured",
                     "executionRoute": "native_c_abi"}
         # The matched twin's reference is the R program; a symbol without a plus would otherwise read as a named R callable.
@@ -2114,7 +2110,7 @@ def test_latent_r_reference_is_an_adapted_primitive_and_the_canonical_reference_
             body = recipe(method)
             body["pipeline"][-1]["operator"] = operator
             with ZipFile(tmp_path / path, "w") as archive:
-                archive.writestr("run.json", json.dumps({"runtime": archive_runtime if case == "twin" else {"sdk": "nirs4all"}}))
+                archive.writestr("run.json", json.dumps({"runtime": {"sdk": "nirs4all"}}))
                 archive.writestr("recipe.json", json.dumps(body))
             cases.append({"id": case, "kind": "prediction", "language": "Python", "reference": path})
         _annotate_pipeline_references(tmp_path, {method: {"cases": cases, "scenarios": [base, twin]}})

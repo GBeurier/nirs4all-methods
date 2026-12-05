@@ -57,7 +57,7 @@ def _annotate_pipeline_references(root, entries, revision=None):
             # The R package behind a Python-hosted selector reference is published only when this archive proves it.
             expose_hosted_reference(reference, recipe, runtime)
             # The R program behind MIR-PLS, fused sparse PLS and kernel PLS is an adapted primitive, never the canonical reference.
-            expose_latent_reference(reference, method, recipe, runtime)
+            expose_latent_reference(reference, method, recipe)
             if case.get("kind") == "selection" and language == "R":
                 policy = next((step for node in recipe["pipeline"] for step in node.get("steps", ())
                                if step.get("call") == reference.get("symbol") and step.get("r_source")), None)

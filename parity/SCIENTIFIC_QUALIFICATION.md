@@ -751,14 +751,16 @@ both estimators and its tests assert the difference without R.
 The catalogue therefore keeps the portable C++ implementation as the one
 reference of all three operations, in the CLI and in the n4a mode. The staged R
 row is published as `implementationScope: "adapted-primitive"` with an external
-warning and the statement of what the primitive is, only when the archive
-proves the declared adapter, the legacy engine entered through `nirs4all.run`
-from a clean SDK checkout, and the R and package versions
-(`benchmarks/cross_binding/latent_reference_scope.py`; a row that names the
-adapter without that proof is refused). A third-party implementation replaces
-the C++ reference only when it is a whole implementation of the same estimator
-with the same settings and a controlled random stream, and both modes qualify
-it. These operations draw no random numbers. `CANDIDATES` records every
+warning and the statement of what the primitive is, whenever its sealed recipe
+names the declared adapter of the operation
+(`benchmarks/cross_binding/latent_reference_scope.py`). The mark is a caveat, not
+an identity claim: it names no version that the archive does not carry, so it
+needs no execution proof and applies to archives of every vintage (all 968
+archived reference archives of the three adapters are marked, 676 of them
+predate the engine and entrypoint receipts). A third-party implementation
+replaces the C++ reference only when it is a whole implementation of the same
+estimator with the same settings and a controlled random stream, and both modes
+qualify it. These operations draw no random numbers. `CANDIDATES` records every
 implementation considered, and a test fails when one qualifies. No tolerance,
 output or recipe changes.
 
@@ -768,10 +770,10 @@ python -m benchmarks.cross_binding.run_latent_reference_scope \
   --revision "$N4M_REVISION" --out "$evidence/latent-reference-scope.json"
 ```
 
-The runner reopens each twin's sealed reference archive, refits the standalone
-C++ operation through the native probe of the recorded build and runs the R
-program, the plain primitive and `bigPLSR` fresh on the archived bytes. These R
-runs are standalone witnesses, not sealed SDK archives. `bigPLSR` 0.7.2 needs
+The runner reopens each twin's sealed reference archive (the cases whose recipe
+names the declared adapter), refits the standalone C++ operation through the
+native probe of the recorded build and runs the R program, the plain primitive
+and `bigPLSR` fresh on the archived bytes. These R runs are standalone witnesses, not sealed SDK archives. `bigPLSR` 0.7.2 needs
 the `%||%` operator that only R 4.4 defines, so the runner defines it with the
 base R definition, and its `predict` rejects the sigmoid kernel, which the
 runner does not send to it. An agreement of an alternative on one scenario is an
