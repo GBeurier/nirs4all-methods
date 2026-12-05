@@ -17,7 +17,7 @@ from benchmarks.cross_binding.method_operations import (
     excused,
     proven_operation,
 )
-from benchmarks.cross_binding.sdk_cpu_build_evidence import typed_row
+from benchmarks.cross_binding.sdk_cpu_build_evidence import SWEEP_COUNTERS, typed_row
 from scripts.sdk_release_matrix import (
     PRIVATE_PORTS,
     _cell_state,
@@ -44,11 +44,11 @@ DATASET = json.dumps({"fit": [1, 2], "evaluate": [3]}).encode()
 
 
 def write_archive(path, role, runtime, dataset=DATASET, language="Python", pipeline=(), result=b"{}",
-                  method=METHOD, mode="in-n4a", recipe_extra=None, wire=None):
+                  method=METHOD, mode="in-n4a", recipe_extra=None, wire=None, scenario="tall"):
     members = {
         "dataset.json": dataset,
         "recipe.json": json.dumps({"language": language, **(recipe_extra or {}), "pipeline": pipeline}).encode(),
-        "run.json": json.dumps({"method": method, "scenario": "tall", "mode": mode,
+        "run.json": json.dumps({"method": method, "scenario": scenario, "mode": mode,
                                 "role": role, "runtime": runtime}).encode(),
         "result.json": result,
     }
@@ -980,6 +980,146 @@ def test_a_cuda_receipt_cannot_relabel_another_builds_library(evidence):
     matrix = matrix_for(evidence)
     assert any(f"libn4m {BLAS_SHA} is recorded as blas-on and cuda-on" in error for error in matrix["errors"])
     assert not matrix["release_ready"]
+
+
+# --- the portable operand of a scope whose primary archive ran on CUDA --------------------------------------------
+
+PORTABLE_STAMP = "n4m-build-capabilities-v1;blas=0;openmp=0;cuda=0"
+DEVICE_FITS, HOST_FITS = "n_pls_moment_cuda_device_cv_fits", "n_pls_moment_host_cv_fits"
+
+
+def sweep_result(rmse=(1.5, 1.25), **counters):
+    fields = {"candidate_rmse": {"dtype": "float64", "shape": [2], "values": list(rmse)},
+              **{name: {"dtype": "int64", "shape": [], "values": [counters.get(name, 0)]}
+                 for name in sorted(SWEEP_COUNTERS)}}
+    return json.dumps({"outputs": [{
+        "name": "diagnostic", "kind": "diagnostic_fields", "operation": "utilities.sweep", "fields": fields,
+        "comparison_tolerance": {"rtol": 0.0, "atol": 1e-8}}]}).encode()
+
+
+def portable_operand(evidence, record=True, damage=None, primary_build="cuda"):
+    """Make the primary archive a sweep run and record the portable replay of it as the scope's baseline.
+
+    ``damage`` rewrites the sealed portable archive after its record was computed (a runtime field, ``role``,
+    ``scenario`` or its ``result``) and re-seals the record's digest, so that only the replay can tell.
+    ``primary_build="portable"`` runs the primary on the portable library instead of the CUDA one.
+    """
+    sdk, cuda = evidence[0], primary_build == "cuda"
+    primary, path = sdk / "m/tall/python-binding.n4a", sdk / "m/tall/python-dev-release.n4a"
+    cuda_receipt(evidence[1], operation="diagnostics")
+    write_archive(primary, "binding", {
+        **TYPED_HOST, "native_library_sha256": CUDA_SHA if cuda else PORTABLE_SHA,
+        "methods_build_info": CUDA_STAMP if cuda else PORTABLE_STAMP, "engine_receipt": ROUTE,
+    }, result=sweep_result(**{DEVICE_FITS if cuda else HOST_FITS: 4}))
+
+    def seal(role="variant", result=None, scenario="tall", **changes):
+        runtime = {**TYPED_HOST, "native_library_sha256": PORTABLE_SHA if cuda else "c" * 64,
+                   "build_profile": "dev-release", "methods_build_info": PORTABLE_STAMP, "route": ROUTE,
+                   "source_archive_sha256": sealed(primary), **changes}
+        write_archive(path, role, result=result or sweep_result(**{HOST_FITS: 4}), runtime=runtime, scenario=scenario)
+
+    seal()
+    claim = typed_row("dev-release", "m/tall/python-dev-release.n4a", read_record(path), read_record(primary),
+                      {"id": "tall", "kind": "diagnostics"})
+    if damage:
+        seal(**damage)
+        claim = {**claim, "archiveSha256": sealed(path)}
+
+    def attach(case, scenario_row):
+        case["kind"] = "diagnostics"
+        if record:
+            case[FIELD] = [claim]
+
+    edit_index(sdk, attach)
+    return claim, path, primary
+
+
+def baseline_scope(evidence):
+    matrix = matrix_for(evidence)
+    return matrix, matrix["methods"][METHOD]["scopes"][0]
+
+
+def test_a_portable_operand_fills_the_baseline_a_cuda_primary_lacks(evidence):
+    portable_operand(evidence, record=False)
+    matrix, scope = baseline_scope(evidence)
+    assert scope["primary"]["build"]["computed"] == "cuda-on"
+    assert scope["portable"]["status"] == "build_cuda-on" and matrix["summary"]["gaps"].get("portable") == 1
+    claim, path, primary = portable_operand(evidence)
+    digest = sealed(primary)
+    assert claim["comparison"]["status"] == "pass" and claim["sourceArchiveSha256"] == digest
+    matrix, scope = baseline_scope(evidence)
+    assert matrix["errors"] == [] and scope["portable"] == {
+        "archive": "m/tall/python-dev-release.n4a", "verdict": "pass", "axis": "matched build check",
+        "status": "covered", "label": "dev-release build conformance", "baseline": "dev-release",
+        "primary_status": "build_cuda-on"}
+    # Only the portable gap closes. The matched bindings were compared with the CUDA primary, not with the baseline,
+    # so they keep owing a direct baseline comparison, as for any primary that ran on another build.
+    assert matrix["summary"]["gaps"] == {"binding": 5}
+    assert {cell["status"] for cell in scope["bindings"].values()} >= {"missing_direct_baseline_comparison"}
+    # The primary stays the CUDA archive, byte for byte, and the baseline is not a compute build.
+    assert scope["primary"]["path"] == "m/tall/python-binding.n4a" and sealed(primary) == digest
+    assert "dev-release" not in scope["compute"] and matrix["summary"]["cells"]["compute:blas-on"] == {"covered": 1}
+    assert read_record(path)["run"]["role"] == "variant" and read_record(primary)["run"]["role"] == "binding"
+
+
+@pytest.mark.parametrize("damage, expected", [
+    pytest.param({"scenario": "other"}, "cannot be replayed", id="scenario"),
+    pytest.param({"role": "binding"}, "cannot be replayed", id="role"),
+    pytest.param({"sdk_version": "1.4.16"}, "cannot be replayed", id="sdk"),
+    pytest.param({"route": {**ROUTE, "engine": "dag"}}, "cannot be replayed", id="route"),
+    pytest.param({"python": "3.12.0"}, "cannot be replayed", id="interpreter"),
+    pytest.param({"library_revision": "f" * 40}, "cannot be replayed", id="owner-revision"),
+    pytest.param({"source_archive_sha256": "7" * 64}, "cannot be replayed", id="source-digest"),
+    pytest.param({"build_profile": "cuda-on"}, "cannot be replayed", id="build"),
+    pytest.param({"methods_build_info": CUDA_STAMP}, "does not replay", id="capability-stamp"),
+    pytest.param({"result": sweep_result(**{DEVICE_FITS: 4})}, "does not replay", id="counters-claim-a-device"),
+    pytest.param({"result": sweep_result(**{HOST_FITS: 3})}, "does not replay", id="counters-lose-a-fit"),
+    pytest.param({"result": sweep_result(rmse=(1.5, 1.2500001), **{HOST_FITS: 4})}, "does not replay", id="scientific-output"),
+])
+def test_a_tampered_portable_operand_is_not_the_baseline(evidence, damage, expected):
+    portable_operand(evidence, damage=damage)
+    matrix, scope = baseline_scope(evidence)
+    assert scope["portable"]["status"] == "build_cuda-on" and matrix["summary"]["gaps"].get("portable") == 1
+    assert any("build conformance record rejected" in error and expected in error for error in matrix["errors"]), \
+        matrix["errors"]
+    assert not matrix["release_ready"]
+
+
+def test_portable_counters_that_the_cuda_run_does_not_imply_are_a_visible_failure(evidence):
+    claim, _, _ = portable_operand(evidence, damage=None)
+    assert claim["comparison"]["status"] == "pass"
+    sdk = evidence[0]
+    # An honest record of a portable archive whose counters claim a device dispatch is a recorded failure.
+    path = sdk / "m/tall/python-dev-release.n4a"
+    run = read_record(path)["run"]
+    write_archive(path, "variant", run["runtime"], result=sweep_result(**{DEVICE_FITS: 4}))
+    failed = typed_row("dev-release", "m/tall/python-dev-release.n4a", read_record(path),
+                       read_record(sdk / "m/tall/python-binding.n4a"), {"id": "tall", "kind": "diagnostics"})
+    assert failed["comparison"]["status"] == "fail" and failed["comparison"]["backend_counters"]["passed"] is False
+    edit_index(sdk, lambda case, scenario: case.update({FIELD: [failed]}))
+    matrix, scope = baseline_scope(evidence)
+    assert scope["portable"]["status"] == "build_cuda-on" and matrix["errors"] == []
+    # The failed check stays on the baseline cell, and the scope owes its portable run.
+    assert scope["portable"]["matched_build_check"]["status"] == "comparison_not_accepted"
+    assert scope["portable"]["matched_build_check"]["verdict"] == "fail"
+    assert matrix["summary"]["gaps"].get("portable") == 1 and not matrix["release_ready"]
+
+
+def test_the_baseline_may_not_be_recorded_for_a_primary_that_is_not_accelerated(evidence):
+    portable_operand(evidence, primary_build="portable")
+    matrix, scope = baseline_scope(evidence)
+    assert scope["primary"]["build"]["computed"] == "dev-release" and scope["portable"]["status"] == "covered"
+    assert any("not an accelerated build" in error for error in matrix["errors"]) and not matrix["release_ready"]
+
+
+def test_only_a_typed_record_may_name_the_baseline(evidence):
+    portable_operand(evidence, record=False)
+    numeric = conformance_row("dev-release", "m/tall/python-dev-release.n4a", "1" * 64, "2" * 64, {
+        "metric": "rmse_rel", "value": 0.0, "tolerance": 1e-8, "max_absolute_difference": 0.0, "status": "pass"})
+    edit_index(evidence[0], lambda case, scenario: case.update({FIELD: [numeric]}))
+    matrix, scope = baseline_scope(evidence)
+    assert scope["portable"]["status"] == "build_cuda-on"
+    assert any("invalid or duplicate build conformance record" in error for error in matrix["errors"])
 
 
 # --- analysis scopes: one analysis recorded by several cases of the SDK index ---------------------------------

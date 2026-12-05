@@ -799,6 +799,54 @@ backend call of that build (`backend_dispatch`) or when its comparison failed;
 replays that recorded no dispatch witness show no row, and no row carries a
 timing.
 
+#### Portable operand of a CUDA primary (`sweep-backend-counters-v1`)
+
+A scope whose primary archive ran on CUDA has no portable baseline: the five
+`utilities.sweep` CUDA scopes record the device dispatcher counters of their
+GPU run, and the matrix reports their portable cell as `build_cuda-on`. The
+primary archive stays the scope's primary, byte for byte, with its GPU dispatch
+provenance. The simplest contract that supplies the baseline is one paired
+portable operand, the same archived recipe and inputs replayed with the archived
+SDK on the portable library:
+
+```sh
+python -m benchmarks.cross_binding.replay_sdk_portable_operands \
+  --preview "$PREVIEW" --out "$PREVIEW_WITH_PORTABLE_OPERANDS" --method utilities.sweep \
+  --build-root build --revision "$N4M_REVISION" --core-sdk "$NIRS4ALL_SDK_MODULE"
+```
+
+Each replay is sealed as a results-only `variant` archive
+(`<case>/cpu-builds/python-diagnostics-dev-release.n4a`) on the primary's
+dataset digest and recorded as a `diagnosticBuilds` receipt. `apply_sdk_cpu_builds`
+turns it into a typed `buildConformance` record of build `dev-release`, the
+method's baseline, and the matrix credits the baseline cell as a *matched build
+check* only when the primary archive is identified as an accelerated build, the
+record names that primary by SHA-256 and its comparison replays from both
+archives. Only a typed record may name the baseline build.
+
+The comparison is the diagnostic comparison of `sdk_cpu_build_evidence`. Every
+field keeps its strict check (`atol = rtol = 1e-12`, integers exactly, the
+`comparison_tolerance` of the original protocol equal on both archives); the
+original protocol tolerance (`atol 1e-8`) is never widened. Only when exactly one
+of the two builds reports CUDA in its recorded capabilities do the five
+dispatcher counters of `utilities.sweep` stop being compared against each
+other, because they say where each fit ran. They become witnesses
+(`comparison.backend_counters`, profile `sweep-backend-counters-v1`):
+
+- the build without a device must record the counters that the other implies:
+  the total of host and device PLS fits is conserved, no device fit or device
+  batch exists, and the ridge counter is unchanged;
+- `candidate`, `primary` and `expected_without_device` hold the observed and the
+  implied values, and `passed` is part of the status, so a portable run that
+  claims a device dispatch, loses a fit or batches on the host is a recorded
+  failure, never a pass;
+- the CUDA expected-counter check of the primary against the independent
+  reference stays in `diagnosticFields` unchanged.
+
+Any other operation or pair of builds, including builds without a device on
+both sides or with unrecorded capabilities, keeps comparing every field. A
+change of the rule changes the profile name.
+
 Use the same command with `--kind folds` or `--kind retention` to replay
 splitters or calibration filters on all three builds. For splitters, build
 agreement requires identical membership and within-fold order. Comparison
@@ -2276,8 +2324,12 @@ the audit requires an archive-backed SDK pipeline for every route below:
   owner revision. The record makes no dispatch claim. A fold, selection,
   retention or diagnostic scope records the typed comparison of its outputs
   (`kind` names the check) instead of a relative RMSE, and the same replay
-  applies. A failed or unreplayable record is not coverage, and a build with no
-  archive stays missing;
+  applies. A typed record may also name the baseline build when the scope's
+  primary archive ran on an accelerated build (the portable operand of a CUDA
+  primary, `sweep-backend-counters-v1`); it fills the portable cell as a matched
+  build check, and a failed baseline check stays on that cell as
+  `matched_build_check`. A failed or unreplayable record is not coverage, and a
+  build with no archive stays missing;
 - each third-party package among the native comparators, keyed by the R
   package of `pkg::fn`, the Python import root or a single package name.
 

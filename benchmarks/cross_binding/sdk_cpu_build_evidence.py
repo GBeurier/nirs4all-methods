@@ -5,6 +5,12 @@ A CPU build replays a sealed SDK archive on another build of the same Methods li
 that the builds agree on the same recipe and input. It does not witness that an accelerator ran, so it is
 recorded as build conformance (`build_conformance.py`) and shown as a variant row only when the run also
 recorded a backend call of that build, or when the builds disagree.
+
+A scope whose primary SDK archive ran on an accelerated build (CUDA) has no portable baseline. Its *portable
+operand* is the same recipe and input replayed on the portable build and recorded as one more conformance record
+(`PORTABLE`). Two builds with and without a device legitimately differ in the dispatcher counters of a sweep, which
+state where each fit ran. Those counters are then witnesses (`sweep-backend-counters-v1`), not compared values:
+every other field keeps its strict comparison.
 """
 
 from itertools import islice
@@ -22,6 +28,8 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.run_sdk_prediction_variants import BUILDS as DISPATCH
 
 BUILDS = {"blas-on": "BLAS", "omp-on": "OpenMP", "blas-omp": "BLAS + OpenMP"}
+PORTABLE = "dev-release"
+LABELS = {**BUILDS, PORTABLE: "Portable"}
 HOST = ("python", "numpy", "sdk", "sdk_revision", "sdk_git_commit", "sdk_version", "sdk_source_dirty",
         "language_version", "platform", "sdk_source_sha256", "entrypoint", "n4m", "pls", "mdatools")
 RECEIPT_KEYS = {"diagnostics": "diagnosticBuilds", "folds": "partitionBuilds", "retention": "partitionBuilds",
@@ -29,21 +37,76 @@ RECEIPT_KEYS = {"diagnostics": "diagnosticBuilds", "folds": "partitionBuilds", "
 TESTED_NODES = {"diagnostics": "diagnostic", "folds": "test", "retention": "test", "selection": "test"}
 ATOL = RTOL = 1e-12
 PREDICTION_ATOL = 1e-8
+SWEEP = "utilities.sweep"
+COUNTER_PROFILE = "sweep-backend-counters-v1"
+# The counters of `utilities.sweep` say which backend ran each cross-validation fit.
+SWEEP_COUNTERS = frozenset({
+    "n_ridge_dual_materialized_cv_fits", "n_pls_moment_host_cv_fits", "n_pls_moment_cuda_device_cv_fits",
+    "n_pls_moment_cuda_many_batched_batches", "n_pls_moment_cuda_many_batched_jobs",
+})
+HOST_FITS, DEVICE_FITS = "n_pls_moment_host_cv_fits", "n_pls_moment_cuda_device_cv_fits"
+DEVICE_ONLY = ("n_pls_moment_cuda_many_batched_batches", "n_pls_moment_cuda_many_batched_jobs")
 
 
-def compare_diagnostic_builds(candidate, portable):
-    """Compare named fields in the same diagnostic protocol and sample order."""
+def cuda_capable(runtime):
+    """Whether the run's libn4m reports CUDA in the build capabilities it recorded; None when it recorded none."""
+    for key in ("methods_build_info", "build_info", "build_capabilities"):
+        info = runtime.get(key)
+        if isinstance(info, dict) and info.get("schema_version") == 1:
+            return info.get("cuda") is True
+        if isinstance(info, str) and "n4m-build-capabilities-v1" in info:
+            fields = dict(part.split("=", 1) for part in info.strip().split(";")[1:] if "=" in part)
+            return fields.get("cuda") == "1"
+    return None
+
+
+def host_counters(device):
+    """The counters the same sweep records on a build without CUDA, from those of the build with it.
+
+    Every fit that ran on the device runs on the host, so the total of host and device fits is conserved. No
+    device fit or device batch exists, and every other counter keeps its value.
+    """
+    host = {**device, HOST_FITS: device[HOST_FITS] + device[DEVICE_FITS], DEVICE_FITS: 0}
+    host.update(dict.fromkeys(DEVICE_ONLY, 0))
+    return host
+
+
+def counter_witness(actual, expected, device_side):
+    """Verify the counters of two builds, only one of which has a device, and return the witness record."""
+    observed = {side: {name: int(array[name]) for name in sorted(SWEEP_COUNTERS)}
+                for side, array in (("candidate", actual), ("primary", expected))}
+    host_side = "primary" if device_side == "candidate" else "candidate"
+    required = host_counters(observed[device_side])
+    return {"profile": COUNTER_PROFILE, "device_side": device_side, **observed,
+            "expected_without_device": required, "passed": observed[host_side] == required}
+
+
+def compare_diagnostic_builds(candidate, portable, devices=None):
+    """Compare named fields in the same diagnostic protocol and sample order.
+
+    ``devices`` says whether the candidate and the primary build have a CUDA device. Only when exactly one has it
+    do the dispatcher counters of a sweep stop being compared and become witnesses of their own build: the build
+    without a device must record the counters that the other one implies (`host_counters`). Every other field,
+    and every field of any other operation or pair of builds, is compared as before.
+    """
     for key in ("name", "kind", "operation", "field_sample_ids", "comparison_tolerance"):
         if candidate.get(key) != portable.get(key):
             raise ValueError(f"Different diagnostic {key}")
     actual, expected = diagnostic_fields(candidate), diagnostic_fields(portable)
     if actual.keys() != expected.keys():
         raise ValueError("Different diagnostic output fields")
+    split = candidate.get("operation") == SWEEP and devices is not None and None not in devices and devices[0] != devices[1]
+    if split and not SWEEP_COUNTERS <= actual.keys():
+        raise ValueError("A sweep without its dispatcher counters has no backend witness")
     fields = {}
     for name in sorted(actual):
         a, b = actual[name], expected[name]
         if a.shape != b.shape or a.dtype != b.dtype:
             raise ValueError(f"{name}: different shape or dtype")
+        if split and name in SWEEP_COUNTERS:
+            if a.shape != () or a.dtype.kind != "i":
+                raise ValueError(f"{name}: a dispatcher counter is a single integer")
+            continue
         if a.dtype.kind == "f":
             mask = np.isfinite(a) & np.isfinite(b)
             maximum = float(np.abs(a[mask] - b[mask]).max(initial=0))
@@ -52,11 +115,15 @@ def compare_diagnostic_builds(candidate, portable):
             maximum = max((abs(int(x) - int(y)) for x, y in zip(a.flat, b.flat, strict=True)), default=0)
             passed = maximum == 0
         fields[name] = {"max_abs_error": maximum, "passed": passed}
-    return {
+    result = {
         "status": "pass" if all(row["passed"] for row in fields.values()) else "fail",
-        "max_abs_error": max(row["max_abs_error"] for row in fields.values()),
+        "max_abs_error": max((row["max_abs_error"] for row in fields.values()), default=0),
         "fields": fields,
     }
+    if split:
+        witness = counter_witness(actual, expected, "candidate" if devices[0] else "primary")
+        result.update(backend_counters=witness, status="pass" if result["status"] == "pass" and witness["passed"] else "fail")
+    return result
 
 
 def compare_selector_outputs(actual, expected, *, prediction_atol=PREDICTION_ATOL):
@@ -89,7 +156,7 @@ def compare_selector_outputs(actual, expected, *, prediction_atol=PREDICTION_ATO
     return {**comparison, "passed": passed, "status": "pass" if passed else "fail"}
 
 
-def compare_build_outputs(kind, actual, expected):
+def compare_build_outputs(kind, actual, expected, devices=None):
     if kind == "folds":
         comparison = compare_fold_outputs(actual, expected)
         passed = comparison["passed"] and comparison["order_differences"] == 0
@@ -103,7 +170,7 @@ def compare_build_outputs(kind, actual, expected):
         return compare_selector_outputs(actual, expected)
     else:
         (candidate,), (reference,) = actual, expected
-        return compare_diagnostic_builds(candidate, reference)
+        return compare_diagnostic_builds(candidate, reference, devices)
     return {**comparison, "status": "pass" if passed else "fail"}
 
 
@@ -134,10 +201,12 @@ def measurement(kind, comparison):
                      f"(tolerance {comparison['prediction_atol']:g}).")
         return {"metric": "Selected column disagreements", "value": comparison["membership_differences"],
                 "tolerance": 0}, note
-    return (
-        {"metric": "Max absolute diagnostic difference", "value": comparison["max_abs_error"]},
-        f"Floating-point fields use atol={ATOL:g} and rtol={RTOL:g}. Integer fields agree exactly.",
-    )
+    note = f"Floating-point fields use atol={ATOL:g} and rtol={RTOL:g}. Integer fields agree exactly."
+    if "backend_counters" in comparison:
+        note += (f" The dispatcher counters differ by design between the builds and are verified as witnesses "
+                 f"({comparison['backend_counters']['profile']}): "
+                 f"{'verified' if comparison['backend_counters']['passed'] else 'not verified'}.")
+    return {"metric": "Max absolute diagnostic difference", "value": comparison["max_abs_error"]}, note
 
 
 def typed_row(build, archive, candidate, portable, case, revision=None):
@@ -147,8 +216,9 @@ def typed_row(build, archive, candidate, portable, case, revision=None):
     The build archive must be a replay of the portable one: the same method, recipe, dataset, SDK, host and
     execution route, a run of role ``variant`` on the case's scenario and the requested build, and its own library
     digest, bound to the portable archive by ``source_archive_sha256``. Outside an R host it must also load the
-    portable run's Methods revision, and ``revision`` additionally pins it to a release. Raises ``ValueError``
-    otherwise, or when the typed outputs cannot be compared.
+    portable run's Methods revision, and ``revision`` additionally pins it to a release. The build may be the
+    portable one itself (`PORTABLE`) when the scope's primary archive ran on another library; ``portable`` is then
+    that primary archive. Raises ``ValueError`` otherwise, or when the typed outputs cannot be compared.
     """
     kind = case.get("kind")
     if kind not in TYPED_KINDS:
@@ -157,46 +227,57 @@ def typed_row(build, archive, candidate, portable, case, revision=None):
     runtime, source = run["runtime"], base["runtime"]
     library_revision, digest = library_identity(runtime)
     if (
-        build not in BUILDS or runtime.get("build_profile") != build
+        build not in LABELS or runtime.get("build_profile") != build
         or run["method"] != base["method"]
         or (run["role"], run["mode"], run["scenario"]) != ("variant", "in-n4a", case["id"])
         or runtime.get("source_archive_sha256") != portable["sha256"]
         or candidate["datasetSha256"] != portable["datasetSha256"]
         or candidate["recipe"] != portable["recipe"]
         or not library_revision or not digest
+        or (build == PORTABLE and digest == library_identity(source)[1])
         or (revision is not None and library_revision != revision)
         or (portable["recipe"]["language"].casefold() != "r" and library_revision != library_identity(source)[0])
         or execution_route(runtime) != execution_route(source)
         or any(runtime.get(key) != source.get(key) for key in HOST)
     ):
         raise ValueError("CPU build archive differs in its recipe, input, source, role or host")
-    comparison = {"kind": kind,
-                  **compare_build_outputs(kind, candidate["result"]["outputs"], portable["result"]["outputs"])}
+    devices = (cuda_capable(runtime), cuda_capable(source)) if kind == "diagnostics" else None
+    comparison = {"kind": kind, **compare_build_outputs(
+        kind, candidate["result"]["outputs"], portable["result"]["outputs"], devices)}
     return conformance_row(build, archive, candidate["sha256"], portable["sha256"], comparison, tuple(comparison))
 
 
 def witnessed(build, runtime):
-    """The backend calls the run recorded for this build, if any."""
+    """The backend calls the run recorded for this build, if any. The portable build has no accelerator to witness."""
+    if build == PORTABLE:
+        return []
     return [call for call in runtime.get("backend_dispatch") or () if call["kind"] in DISPATCH[build][2]]
 
 
 def build_display(build, host, runtime, kind, comparison, calls):
     """The variant row of a build whose dispatch was witnessed or whose comparison failed."""
-    label = BUILDS[build]
+    label = LABELS[build]
     if calls and build == "blas-omp" and len({call["kind"] == "openmp-team" for call in calls}) < 2:
         label += f" build · {'OpenMP' if calls[0]['kind'] == 'openmp-team' else 'BLAS'} observed"
     else:
         label += " build"
     symbols = ", ".join(sorted({call["symbol"] for call in calls}))
     delta, note = measurement(kind, comparison)
+    if build == PORTABLE:
+        name = f"{label} · differs from the primary run"
+        closing = " The portable build disagrees with the accelerated primary run."
+        opening = "Same SDK recipe and input as the accelerated primary run. "
+    else:
+        name = f"{label} · {symbols}" if calls else f"{label} · dispatch unconfirmed"
+        closing = (" Runtime dispatch observed from libn4m during the SDK recipe." if calls
+                   else " No target dispatch was witnessed; the build differs from portable.")
+        opening = "Same SDK recipe and input as the portable run. "
     return {
-        "name": f"{label} · {symbols}" if calls else f"{label} · dispatch unconfirmed",
+        "name": name,
         "language": "R" if host == "r" else "Python", "implementationType": "build",
         "version": runtime.get("methods_version", runtime.get("n4m")),
         "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": delta,
-        "note": ("Same SDK recipe and input as the portable run. " + note + (
-            " Runtime dispatch observed from libn4m during the SDK recipe." if calls
-            else " No target dispatch was witnessed; the build differs from portable.")),
+        "note": opening + note + closing,
     }
 
 
@@ -249,6 +330,6 @@ def apply_sdk_cpu_builds(root, entries, revision):
                     scenario["variants"].append(
                         build_display(build, host, runtime, case["kind"], claim["comparison"], calls))
                     case.setdefault("variantArchives", []).append({
-                        "path": receipt["archive"], "label": BUILDS[build] + " SDK archive",
+                        "path": receipt["archive"], "label": LABELS[build] + " SDK archive",
                     })
             case[FIELD] = claims

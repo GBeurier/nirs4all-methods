@@ -578,7 +578,7 @@ def _cell(archive: dict | None, verdict: str | None, reviewed: bool, dataset: st
 
 
 def _build_conformance(method: str, case: dict, primary: dict | None, dataset: str | None,
-                       archives: Archives) -> tuple[dict, list]:
+                       archives: Archives, baseline: str) -> tuple[dict, list]:
     """Cells for a case's build conformance records, each replayed from digest-verified archives.
 
     A record covers its build only when both archives read intact, match the
@@ -587,6 +587,11 @@ def _build_conformance(method: str, case: dict, primary: dict | None, dataset: s
     equals the record: predictions for a prediction scope, the typed comparison
     for a fold, selection, retention or diagnostic scope. Dispatch is not
     consulted: a build can conform without it.
+
+    A typed record may also name the method's baseline build, the portable
+    operand of a scope whose primary archive ran on an accelerated build. The
+    primary archive is then identified as that accelerated build, and the cell
+    it fills stands for the scope's baseline.
     """
     claims, cells, unmapped = case.get(CONFORMANCE), {}, []
     if claims is None:
@@ -596,7 +601,8 @@ def _build_conformance(method: str, case: dict, primary: dict | None, dataset: s
         archives.errors.append(f"{where}: build conformance records are not a list")
         return cells, unmapped
     for claim in claims:
-        if not well_formed(claim) or claim["build"] not in ACCELERATED or claim["build"] in cells:
+        if (not well_formed(claim) or claim["build"] in cells
+                or not (claim["build"] in ACCELERATED or (claim["build"] == baseline and typed(claim)))):
             archives.errors.append(f"{where}: invalid or duplicate build conformance record")
             continue
         build, archive = claim["build"], archives.read(claim["archive"], method)
@@ -605,6 +611,8 @@ def _build_conformance(method: str, case: dict, primary: dict | None, dataset: s
             computed = archive["build"]["computed"]
             if primary is None or primary["sha256"] != claim["sourceArchiveSha256"]:
                 problems.append("it does not name the scope's primary archive")
+            if build == baseline and (primary is None or primary["build"]["computed"] not in ACCELERATED):
+                problems.append("the baseline build is recorded for a primary archive that is not an accelerated build")
             if archive["sha256"] != claim["archiveSha256"]:
                 problems.append("the build archive differs from its recorded digest")
             if computed is not None and computed != build:
@@ -746,7 +754,7 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
             scope["unmapped"].append({"archive": link["path"], "label": row.get("name"),
                                       "reason": "variant without a verified binding route or identified build",
                                       "build": archive["build"] if archive else None})
-    conformance, unmapped = _build_conformance(method, case, primary, dataset, archives)
+    conformance, unmapped = _build_conformance(method, case, primary, dataset, archives, baseline)
     scope["unmapped"].extend(unmapped)
     for build, cell in conformance.items():
         shown = compute.get(build)
@@ -758,6 +766,9 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
     if scope["portable"]["status"] != "covered" and compute.get(baseline, {}).get("status") == "covered":
         scope["portable"] = {**compute[baseline], "axis": "matched build check", "baseline": baseline,
                              "primary_status": scope["portable"]["status"]}
+    elif scope["portable"]["status"] != "covered" and baseline in compute:
+        # A baseline run that exists and is not credited stays visible beside the baseline it fails to cover.
+        scope["portable"] = {**scope["portable"], "matched_build_check": compute[baseline]}
     compute.pop(baseline, None)
     for cell in bindings.values():
         primary_check = cell["primary_sdk_run"] or {}
