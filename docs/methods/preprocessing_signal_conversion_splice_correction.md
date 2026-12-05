@@ -8,7 +8,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **Python (verified public re-export):** `from n4m.roles import SpliceCorrection`
 
-**Signature:** [`SpliceCorrection(*, splices = None, reference_segment = 1, method = 'multiplicative', window = 0, taper = False, axis_unit = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4700)
+**Signature:** [`SpliceCorrection(*, splices = None, reference_segment = 1, method = 'multiplicative', window = 0, taper = False, axis_unit = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4995)
 
 **R (source-verified):** [`n4m_splice_correction(splices = NULL, reference_segment = 1L, method = "multiplicative", window = 0.0, taper = FALSE, axis_unit = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 

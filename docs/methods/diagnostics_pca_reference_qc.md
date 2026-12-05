@@ -8,7 +8,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.pca_re
 
 **Python (verified public re-export):** `from n4m.roles import PCAReferenceQc`
 
-**Signature:** [`PCAReferenceQc(*, valid_mask = (), n_components = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2122)
+**Signature:** [`PCAReferenceQc(*, valid_mask = (), n_components = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2334)
 
 **R (source-verified):** [`n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 

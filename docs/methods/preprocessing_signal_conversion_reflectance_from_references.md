@@ -8,7 +8,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **Python (verified public re-export):** `from n4m.roles import ReflectanceFromReferences`
 
-**Signature:** [`ReflectanceFromReferences(*, white_reference = None, dark_reference = (), as_percent = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4678)
+**Signature:** [`ReflectanceFromReferences(*, white_reference = None, dark_reference = (), as_percent = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4973)
 
 **R (source-verified):** [`n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 

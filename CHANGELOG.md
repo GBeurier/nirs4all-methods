@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+- Generic procedure roles for fifteen statistical diagnostics that had only
+  dedicated C entry points: BH and Holm adjustment, regression scores,
+  correlation test, exact factor association, adjusted Rand index, cluster
+  Jaccard matrix, linear sum assignment, HDBSCAN, PCA monitoring, PERMANOVA
+  (unrestricted, stratified and Freedman-Lane), PERMDISP, energy distance,
+  group means and one-way REML variance components. They run through
+  `n4m_procedure_run` and the generated Python, R, JavaScript, Rust and Octave
+  role bindings with the kernels, outputs and refusals of the dedicated
+  functions; the ABI (2.28.0) and every existing output are unchanged. The
+  JavaScript fit inputs gain the typed `labels` of procedures.
 - Qualification: stock R `prospectr::msc` is measured as a third-party comparator
   through the public R SDK on the exact datasets of the MSC scopes, sealed as
   Methods `third_party` archives of an `r_native_sdk` graph beside the unchanged

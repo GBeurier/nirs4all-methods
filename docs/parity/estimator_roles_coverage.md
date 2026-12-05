@@ -8,13 +8,13 @@ A method is covered when it is reachable through the generic role surface
 *Python, R, JS/WASM* means the shared fixture replays its N4ME state in all
 three bindings and each binding's own fit reproduces the Python fit.
 
-**230 of 258 catalog entries covered.**
+**245 of 258 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
 | aom_pop | 20 | 23 |
 | augmentation | 39 | 39 |
-| diagnostics | 5 | 24 |
+| diagnostics | 20 | 24 |
 | filters | 7 | 7 |
 | models | 40 | 41 |
 | preprocessing | 70 | 70 |
@@ -86,36 +86,36 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `augmentation.wavelength.local_warp` | procedure | augmenter | manifest only |
 | `augmentation.wavelength.wavelength_shift` | procedure | augmenter | manifest only |
 | `augmentation.wavelength.wavelength_stretch` | procedure | augmenter | manifest only |
-| `diagnostics.adjusted_rand_index` | not yet | - | - |
+| `diagnostics.adjusted_rand_index` | procedure | generic | manifest only |
 | `diagnostics.approximate_press` | procedure | generic | manifest only |
-| `diagnostics.bh_adjust` | not yet | - | - |
-| `diagnostics.cluster_jaccard_matrix` | not yet | - | - |
-| `diagnostics.correlation_test` | not yet | - | - |
-| `diagnostics.energy_distance` | not yet | - | - |
+| `diagnostics.bh_adjust` | procedure | generic | manifest only |
+| `diagnostics.cluster_jaccard_matrix` | procedure | generic | manifest only |
+| `diagnostics.correlation_test` | procedure | generic | manifest only |
+| `diagnostics.energy_distance` | procedure | generic | manifest only |
 | `diagnostics.explain.linear_shap` | not yet | - | - |
 | `diagnostics.explain.model_agnostic` | not yet | - | - |
 | `diagnostics.explain.tree_shap` | not yet | - | - |
-| `diagnostics.factor_association_exact` | not yet | - | - |
-| `diagnostics.group_means` | not yet | - | - |
-| `diagnostics.hdbscan` | not yet | - | - |
-| `diagnostics.holm_adjust` | not yet | - | - |
-| `diagnostics.linear_sum_assignment` | not yet | - | - |
+| `diagnostics.factor_association_exact` | procedure | generic | manifest only |
+| `diagnostics.group_means` | procedure | generic | manifest only |
+| `diagnostics.hdbscan` | procedure | generic | manifest only |
+| `diagnostics.holm_adjust` | procedure | generic | manifest only |
+| `diagnostics.linear_sum_assignment` | procedure | generic | manifest only |
 | `diagnostics.local_density` | procedure | generic | manifest only |
 | `diagnostics.model_selection` | procedure | generic | manifest only |
-| `diagnostics.pca_monitor` | not yet | - | - |
+| `diagnostics.pca_monitor` | procedure | generic | manifest only |
 | `diagnostics.pca_reference_qc` | procedure | generic | manifest only |
-| `diagnostics.permanova` | not yet | - | - |
-| `diagnostics.permdisp` | not yet | - | - |
+| `diagnostics.permanova` | procedure | generic | manifest only |
+| `diagnostics.permdisp` | procedure | generic | manifest only |
 | `diagnostics.pls_diagnostics` | procedure | generic | manifest only |
 | `diagnostics.pls_monitoring` | procedure | generic | manifest only |
 | `diagnostics.preflight_qualification` | not yet | - | - |
 | `diagnostics.regression_metrics` | procedure | generic | manifest only |
-| `diagnostics.regression_scores` | not yet | - | - |
+| `diagnostics.regression_scores` | procedure | generic | manifest only |
 | `diagnostics.spectral_events_qc` | procedure | generic | manifest only |
 | `diagnostics.spectral_noise_proxy` | procedure | generic | manifest only |
 | `diagnostics.spectral_population_events_qc` | procedure | generic | manifest only |
 | `diagnostics.spectral_reference_qc` | procedure | generic | manifest only |
-| `diagnostics.variance_components` | not yet | - | - |
+| `diagnostics.variance_components` | procedure | generic | manifest only |
 | `filters.composite` | estimator | sample_filter | manifest only |
 | `filters.correlation` | estimator | selector | Python, R, JS/WASM |
 | `filters.high_leverage` | estimator | sample_filter | Python, R, JS/WASM |

@@ -516,13 +516,19 @@
     "id": "diagnostics.correlation_test",
     "family": "diagnostics",
     "page": "diagnostics_correlation_test",
-    "name": "correlation test"
+    "name": "correlation test",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "diagnostics.energy_distance",
     "family": "diagnostics",
     "page": "diagnostics_energy_distance",
-    "name": "energy distance"
+    "name": "energy distance",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "diagnostics.explain.linear_shap",
@@ -600,13 +606,19 @@
     "id": "diagnostics.permanova",
     "family": "diagnostics",
     "page": "diagnostics_permanova",
-    "name": "permanova"
+    "name": "permanova",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "diagnostics.permdisp",
     "family": "diagnostics",
     "page": "diagnostics_permdisp",
-    "name": "permdisp"
+    "name": "permdisp",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "diagnostics.pls_diagnostics",

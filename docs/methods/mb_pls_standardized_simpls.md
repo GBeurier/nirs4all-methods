@@ -53,7 +53,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp
 from n4m.roles import MBPLSStandardizedSIMPLS
 ```
 
-Source signature: `MBPLSStandardizedSIMPLS(*, n_components = 2)` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2809)).
+Source signature: `MBPLSStandardizedSIMPLS(*, n_components = 2)` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3104)).
 
 **R (source-verified):** [`n4m_mb_pls_standardized_simpls(n_components = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 

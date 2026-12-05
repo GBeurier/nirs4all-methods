@@ -1,5 +1,40 @@
 # ABI — Changes Log
 
+## 2026-12-05 — ABI 2.28.0 unchanged: generic procedure roles for the statistical diagnostics (unreleased)
+
+ABI 2.28.0 keeps its symbols, structs, enum values and wire formats. The
+catalog gains fifteen `procedure` roles with the `generic` role, so
+`n4m_method_count` rises by 15 and the manifest JSON and library hash change;
+consumers read roles from the manifest, never from the ABI number. No exported
+symbol, header declaration or ABI snapshot changes.
+
+- Roles: `diagnostics.bh_adjust`, `holm_adjust`, `regression_scores`,
+  `correlation_test`, `factor_association_exact`, `adjusted_rand_index`,
+  `cluster_jaccard_matrix`, `linear_sum_assignment`, `hdbscan`, `pca_monitor`,
+  `permanova`, `permdisp`, `energy_distance`, `group_means` and
+  `variance_components`. Each runs through `n4m_procedure_run` and calls the
+  existing C entry point (`n4m_stats_*`, `n4m_preflight_*`, `n4m_cluster_*`,
+  `n4m_linear_sum_assignment`) of the same name unchanged; the runners live in
+  `core/estimator/statistics_procedures.cpp` and compute nothing themselves.
+- Operands are typed fit inputs: `X` is the table the kernel reads (p-values,
+  coordinates, a cost matrix, the predictions) and fixes the unit count when a
+  kernel reads none; `y` is the paired vector; `labels` and `groups` are the
+  first and second categorical operands (term and strata or condition,
+  partition A and B); `target_domain` holds the monitored rows of
+  `pca_monitor`. Codes stay arbitrary int64 values; results indexed by group
+  publish the ascending `group_ids` they follow.
+- Results publish every output of the kernel under a name and keep its
+  meaning, including the exponents of the sums of squares and distances
+  (`ss_exponent`, `distance_exponent`) and the significand and exponent of
+  `regression_scores` R². Kernel refusals (numerical domain, limits, invalid
+  codes) are returned with their own status and message.
+- A binding that knew only `y`-as-labels classifiers gains the typed `labels`
+  input of procedures in JavaScript (`FitInputs.labels`); Python, R, Rust and
+  Octave already pass it.
+- The conformance sweep of `n4m_procedure_tests` only counts these roles;
+  `n4m_statistics_procedure_tests` qualifies each with inputs of its own shape,
+  bitwise against the direct C entry point, with the refusals above.
+
 ## 2026-12-05 — ABI 2.28.0: external row parameter of EPO and the spectral encoding role (unreleased)
 
 ABI 2.28.0 is an additive minor. It adds one symbol, one fit input, one
