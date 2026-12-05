@@ -134,8 +134,9 @@ def pins_of(environment: dict, revision: str) -> dict:
 
 
 def manifest_of(preview: Path, index_sha256: str, revision: str, environment: dict, pins: dict,
-                method: str, cases: list[str], positional: bool = False) -> dict:
+                method: str, cases: list[str], positional: bool = False, *, named_axis: bool = False) -> dict:
     return {**({"output_profiles": ["positional"]} if positional else {}),
+        **({"fit_input_profiles": ["axis"]} if named_axis else {}),
         "schema_version": MANIFEST_SCHEMA, "profile": PROFILE,
         "source": {"preview": str(preview), "index_sha256": index_sha256, "methods_revision": revision},
         "environment": environment, "pins": pins,
@@ -163,7 +164,7 @@ def build_plan(args) -> tuple[dict, dict[str, dict]]:
             raise ValueError(f"pin {name} is {pins.get(name)!r}, not the expected {value!r}")
     selected, withheld = select_cases(preview, args.revision, args.method, args.positional_outputs)
     manifests = {method: manifest_of(preview, sha256_bytes(index_bytes), args.revision, environment, pins, method, cases,
-                                     args.positional_outputs)
+                                     args.positional_outputs, named_axis=args.named_axis)
                  for method, cases in selected.items()}
     body = {
         "revision": args.revision,
@@ -172,6 +173,7 @@ def build_plan(args) -> tuple[dict, dict[str, dict]]:
                     "selected_cases": sum(map(len, selected.values()))},
         "environment": environment, "pins": pins,
         **({"output_profiles": ["positional"]} if args.positional_outputs else {}),
+        **({"fit_input_profiles": ["axis"]} if args.named_axis else {}),
         "withheld": withheld,
         "shards": [{"id": f"octave_spectra/{method}", "method": method, "cases": cases}
                    for method, cases in sorted(selected.items())],
@@ -350,6 +352,8 @@ def parser() -> argparse.ArgumentParser:
     cli.add_argument("--expect", action="append", metavar="PIN=SHA", help="plan: refuse unless the computed pin equals it")
     cli.add_argument("--positional-outputs", action="store_true",
                      help="plan: also admit archived positional outputs (component scores, coefficients, features)")
+    cli.add_argument("--named-axis", action="store_true",
+                     help="plan: pass the archived fit axis and compare the axis reported by Methods")
     cli.add_argument("--shard", action="append", help="run: restrict to a method or shard id")
     cli.add_argument("--jobs", type=int, default=2, help="run: shards executed concurrently")
     cli.add_argument("--timeout", type=int, default=7200, help="run: seconds allowed per shard")

@@ -1801,6 +1801,10 @@ lists the measured, refused, unsupported and failed cases with their reasons,
 and the `--spectral-host-replays` arguments for `stage_spectral_sdk_preview`
 for each verified shard.
 
+Pass `--named-axis` to the planner for methods that read a declared spectral
+axis. The shard carries the archived axis and unit through the same typed
+fit and replay as the standalone cohort runner.
+
 ```sh
 export N4M_LIB_PATH="$METHODS_SO" OCTAVE_HOME="$OCTAVE_PREFIX"
 export PYTHONPATH="$PWD:$PWD/bindings/python/src:$DAG_ML_PYTHON"  # DAG_ML_PYTHON: the extracted pinned wheel
