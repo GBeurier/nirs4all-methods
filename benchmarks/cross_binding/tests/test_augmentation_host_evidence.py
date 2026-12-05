@@ -1,4 +1,4 @@
-"""Host SDK sample-augmentation runs (R SDK, Core WASM, Core Rust): the structural contract, the origin-lineage comparison and the wire reader."""
+"""Host SDK sample-augmentation runs (R SDK, Core WASM, Core Rust, Octave DAG-ML): the structural contract, the origin-lineage comparison and the wire reader."""
 
 import json
 import shutil
@@ -12,6 +12,15 @@ import pytest
 from benchmarks.cross_binding import matched_route_evidence as route
 from benchmarks.cross_binding.augmentation_host_evidence import (
     HOSTS,
+    OCTAVE_BUILD_HASHES,
+    OCTAVE_DAG_CALLS,
+    OCTAVE_DAG_CV,
+    OCTAVE_DAG_OBSERVATIONS,
+    OCTAVE_FOLD_OBSERVATIONS,
+    OCTAVE_HOST,
+    OCTAVE_LEARNER,
+    OCTAVE_OBSERVATIONS,
+    OCTAVE_REFIT_HOLDOUT,
     RUST_ENTRYPOINT,
     RUST_SDK,
     RUST_TERMINAL,
@@ -27,6 +36,7 @@ from benchmarks.cross_binding.matched_route_evidence import GENERATED_ROWS_KIND,
 from benchmarks.cross_binding.pipeline_qualification import (
     DAG_CLASSIFICATION_WIRE,
     METHODS_WIRE,
+    OCTAVE_AUGMENTATION_WIRE,
     R_AUGMENTATION_WIRE,
     RUST_AUGMENTATION_WIRE,
     WASM_AUGMENTATION_WIRE,
@@ -576,7 +586,7 @@ WASM_REFUSED = {
     "other dataset digest": mutate("archived", lambda r: r.__setitem__("datasetSha256", "0" * 64)),
     "other dataset": mutate("archived", lambda r: r["dataset"]["fit"].__setitem__("y", [1.0, 2.0, 4.0])),
     "not the Core SDK": wasm_runtime_edit("sdk", "nirs4all"),
-    "unpublished Core version": wasm_runtime_edit("sdk_version", "0.7.0-dev"),
+    "Core version that is not a version number": wasm_runtime_edit("sdk_version", "0.7.0-dev"),
     "unrecorded Core commit": wasm_runtime_edit("sdk_git_commit", "be3d389"),
     "Core source is a working tree": wasm_runtime_edit("sdk_source", "working tree"),
     "native is not the published one": wasm_runtime_edit("core_native_source", "built locally"),
@@ -785,14 +795,14 @@ def test_a_proven_rust_run_is_verified_and_displayed_as_a_core_rust_host_route(m
     assert "elapsed" not in row["note"] and row["version"] == METHODS_VERSION
 
 
-def test_a_rust_run_that_records_no_published_version_and_no_executable_is_refused_after_every_other_check():
+def test_a_rust_run_that_records_no_sdk_version_and_no_executable_is_refused_after_every_other_check():
     for mode in ("linked", "dynamic"):
-        for missing, reason in (("sdk_version", "no published Core version"), ("harness_executable_sha256", "executable")):
+        for missing, reason in (("sdk_version", "no Core SDK version"), ("harness_executable_sha256", "executable")):
             archived = rust_record(mode)
             del archived["run"]["runtime"][missing]
             with pytest.raises(ValueError, match=reason):
                 rust_verify(archived=archived, mode=mode)
-    with pytest.raises(ValueError, match="no published Core version"):
+    with pytest.raises(ValueError, match="no Core SDK version"):
         rust_verify(archived=rust_record(proven=False))
     # the build proof is the last check: a run that also differs elsewhere is refused for that, not for the missing proof
     archived = rust_record(proven=False)
@@ -837,7 +847,7 @@ RUST_REFUSED = {
     "Core commit not an exact commit": rust_runtime("core_git_commit", "f090709"),
     "Core source dirty": rust_runtime("core_source_dirty", "1"),
     "host source unidentified": rust_runtime("harness_source_sha256", None),
-    "published version is not a version": rust_runtime("sdk_version", "0.7.1-dev"),
+    "recorded version is not a version number": rust_runtime("sdk_version", "0.7.1-dev"),
     "executable hash unidentified": rust_runtime("harness_executable_sha256", "short"),
     "runtime names the other linkage": rust_runtime("methods_runtime_linkage", "dynamic"),
     "recipe names the other linkage": mutate("archived", lambda r: r["recipe"].__setitem__("methods_runtime_linkage", "dynamic")),
@@ -905,3 +915,370 @@ def test_each_linkage_profile_refuses_the_other_modes_run_and_a_dynamic_run_that
 def test_the_two_rust_modes_are_distinct_hosts_on_one_wire():
     assert HOSTS["rust_linked"].wire == HOSTS["rust_dynamic"].wire == RUST_AUGMENTATION_WIRE
     assert {HOSTS["rust_linked"].run_id, HOSTS["rust_dynamic"].run_id} == {"core-rust-linked", "core-rust-dynamic"}
+
+
+# ---- GNU Octave through the DAG-ML Octave controller: the fourth host of the same contract ----
+
+OCTAVE_COMMIT = "a" * 40
+OCTAVE_HASH = {key: str(index % 10) * 64 for index, key in enumerate(OCTAVE_BUILD_HASHES) if key != "native_library_sha256"}
+
+
+def octave_record(axis=False):
+    """An Octave DAG-ML run as its lane seals it (no ``sdk`` key, no Methods git revision, two routes in one run)."""
+    output = {"name": "spectra", "partition": "generated_calibration",
+              "sample_ids": [f"{origin}::augmentation:1" for origin in FIT_IDS], "origin_ids": FIT_IDS,
+              "origin_sample_indices": [0, 1, 2], "y": Y, "axis": AXIS, "axis_unit": "cm-1", "dtype": "float64",
+              "shape": [3, 4], "values": GENERATED}
+    predictions = {"name": "y_pred", "partition": "evaluate", "learner": OCTAVE_LEARNER["methodId"],
+                   "sample_ids": HELD_IDS, "values": HELD_PREDICTIONS}
+    folds = [{"fold_id": f"fold:{i}", "n_train": 2, "n_validation": 1, "seeds": [SEED],
+              **{key: True for key in OCTAVE_FOLD_OBSERVATIONS}} for i in range(3)]
+    observations = {
+        **{key: True for key in OCTAVE_OBSERVATIONS}, "dag_calls": deepcopy(OCTAVE_DAG_CALLS), "seeds": [SEED],
+        "augment_input": {"shape": [3, 4], "raw_f64le_sha256": _f64_digest(X), "equals_calibration_rows": True},
+        "augment_axis_sha256": None, "augment_axis_unit": None,
+        "generated_raw_f64le_sha256": _f64_digest(GENERATED), "max_abs_refit_minus_no_augmentation": 0.7,
+        "dag_cv": {"fit_cv_result_count": 3, "refit_result_count": 1, "folds": folds,
+                   **{key: True for key in OCTAVE_DAG_OBSERVATIONS},
+                   "augmentations_per_phase": ["FIT_CV:fold:0", "FIT_CV:fold:1", "FIT_CV:fold:2", "REFIT:None"],
+                   "refit_order_equals_dataset_order": False}}
+    runtime = {
+        "python": "3.11.14", "dag_ml_version": "0.7.1", "dag_source_commit": OCTAVE_COMMIT, "dag_source_dirty": False,
+        **OCTAVE_HASH, "native_library": LIBRARY_PATH, "native_library_sha256": LIBRARY,
+        "octave_executable": "/opt/conda/envs/octave/bin/octave-cli-10.3.0",
+        "capture": {"worker_pid": 11, "methods_version": METHODS_VERSION, "octave": "10.3.0",
+                    "native_library": LIBRARY_PATH, "role_pipeline_mex_sha256": OCTAVE_HASH["role_pipeline_mex_sha256"],
+                    "procedure_mex_mapped": True},
+        "replay": {"worker_pid": 12, "methods_version": METHODS_VERSION, "octave": "10.3.0",
+                   "native_library": LIBRARY_PATH, "role_pipeline_mex_sha256": OCTAVE_HASH["role_pipeline_mex_sha256"],
+                   "procedure_mex_mapped": False},
+        "dag_cv": {"octave_driver": "dagml.cvRefitPredict", "stdout": "octave dagml.cvRefitPredict: 3 FIT_CV, 1 REFIT, 1 replay blocks"},
+        "seed": SEED}
+    step = {"methodId": METHOD, "params": deepcopy(PARAMS), "variation_scope": "batch", "count": 1, "selection": "all",
+            "axis": axis}
+    return {
+        "wire": OCTAVE_AUGMENTATION_WIRE, "datasetSha256": "d" * 64, "sha256": "o" * 64, "dataset": dataset(),
+        "run": {"method": METHOD, "scenario": SCENARIO, "mode": "in-n4a", "role": "binding", "runtime": runtime},
+        "recipe": {"language": "Octave", "compute_dtype": "float64", "host": OCTAVE_HOST,
+                   "source_case": {"python_recipe_sha256": RECIPE_DIGEST},
+                   "operator": {"type": "N4mRolePipeline", "steps": [deepcopy(OCTAVE_LEARNER)], "sample_augmentations": [step]},
+                   "contrast_operator": {"type": "N4mRolePipeline", "steps": [deepcopy(OCTAVE_LEARNER)]},
+                   "refit_holdout": deepcopy(OCTAVE_REFIT_HOLDOUT), "dag_cv": deepcopy(OCTAVE_DAG_CV)},
+        "result": {"outputs": [output, predictions], "observations": observations},
+    }
+
+
+def octave_comparison(native=None, archived=None):
+    native, archived = native or python_record(), archived or octave_record()
+    outputs = {ROUTE: {"outputs": native["result"]["outputs"]},
+               "octave-dag-binding": {"outputs": route.comparable_outputs(archived)}}
+    return edge(outputs, ROUTE, "octave-dag-binding", GENERATED_ROWS_KIND, {"atol": 0.0, "rtol": 0.0}, binary32_right=True)
+
+
+def octave_verify(native=None, archived=None, compared=None):
+    native, archived = native or python_record(), archived or octave_record()
+    return verify_augmentation_host_run(HOSTS["octave"], METHOD, native, archived,
+                                        compared or octave_comparison(native, archived), ROUTE)
+
+
+def test_a_matching_octave_run_is_verified_and_displayed_as_an_octave_host_route():
+    facts = octave_verify()
+    assert facts == {"seed": SEED, "axis": None, "rows": 3, "heldout_rows": 2, "folds": 3,
+                     "refit_order_equals_dataset_order": False}
+    identity, row = augmentation_host_row(octave_record(), facts, octave_comparison(),
+                                          {"metric": "m", "value": 0.0, "tolerance": 0.0})
+    assert identity == row["bindingRoute"] == "octave" and row["language"] == "Octave"
+    assert row["implementationType"] == "binding" and row["nativeCheck"] == "pass" and row["version"] == METHODS_VERSION
+    assert "not native DAG-ML parity" in row["note"] and "not compared numerically" in row["note"]
+    assert "different from the dataset order" in row["note"] and "elapsed" not in row["note"]
+    assert "aaaaaaaa" in row["note"] and "10.3.0" in row["note"] and "0.7.1" in row["note"]
+
+
+def test_an_octave_run_whose_cv_refit_rows_follow_the_dataset_order_must_say_they_equal_route_a():
+    archived = octave_record()
+    dag = archived["result"]["observations"]["dag_cv"]
+    dag["refit_order_equals_dataset_order"] = True
+    with pytest.raises(ValueError, match="REFIT row order"):
+        octave_verify(archived=archived)
+    dag["refit_generated_equals_refit_holdout"] = True
+    facts = octave_verify(archived=archived)
+    assert facts["refit_order_equals_dataset_order"] is True
+    assert "equal to the dataset order" in augmentation_host_row(
+        archived, facts, octave_comparison(), {"metric": "m", "value": 0.0, "tolerance": 0.0})[1]["note"]
+
+
+def test_an_octave_run_that_forwards_the_axis_records_the_dataset_axis_and_needs_a_nanometre_dataset():
+    native, archived = python_record(), octave_record(axis=True)
+    for record in (native, archived):
+        for part in ("fit", "evaluate"):
+            record["dataset"][part]["axis_unit"] = "nm"
+        record["result"]["outputs"][0]["axis_unit"] = "nm"
+    observations = archived["result"]["observations"]
+    observations["augment_axis_sha256"], observations["augment_axis_unit"] = _f64_digest(AXIS), "nm"
+    assert octave_verify(native, archived)["axis"] == "dataset.fit.axis"
+    observations["augment_axis_sha256"] = _f64_digest(AXIS[::-1])
+    with pytest.raises(ValueError, match="did not receive the dataset axis"):
+        octave_verify(native, archived)
+
+
+def octave_runtime(key, value):
+    return mutate("archived", lambda r: r["run"]["runtime"].__setitem__(key, value))
+
+
+def octave_capture(key, value, part="capture"):
+    return mutate("archived", lambda r: r["run"]["runtime"][part].__setitem__(key, value))
+
+
+def octave_recipe(key, value):
+    return mutate("archived", lambda r: r["recipe"].__setitem__(key, value))
+
+
+def octave_step(key, value):
+    return mutate("archived", lambda r: r["recipe"]["operator"]["sample_augmentations"][0].__setitem__(key, value))
+
+
+def octave_observation(key, value):
+    return mutate("archived", lambda r: r["result"]["observations"].__setitem__(key, value))
+
+
+def octave_dag(key, value):
+    return mutate("archived", lambda r: r["result"]["observations"]["dag_cv"].__setitem__(key, value))
+
+
+def octave_fold(key, value, index=1):
+    return mutate("archived", lambda r: r["result"]["observations"]["dag_cv"]["folds"][index].__setitem__(key, value))
+
+
+def octave_output(index, key, value):
+    return mutate("archived", lambda r: r["result"]["outputs"][index].__setitem__(key, value))
+
+
+def octave_input(key, value):
+    return mutate("archived", lambda r: r["result"]["observations"]["augment_input"].__setitem__(key, value))
+
+
+def octave_drop_seed(native, archived):
+    del archived["recipe"]["operator"]["sample_augmentations"][0]["params"]["seed"]
+
+
+def octave_derived_state(native, archived):
+    archived["recipe"]["operator"]["sample_augmentations"][0]["params"]["random_state"] = 3
+
+
+def octave_forward_in_cm1(native, archived):
+    archived["recipe"]["operator"]["sample_augmentations"][0]["axis"] = True  # the dataset axis is in cm-1
+    archived["result"]["observations"]["augment_axis_sha256"] = _f64_digest(AXIS)
+    archived["result"]["observations"]["augment_axis_unit"] = "cm-1"
+
+
+OCTAVE_REFUSED = {
+    "other wire": mutate("archived", lambda r: r.__setitem__("wire", WASM_AUGMENTATION_WIRE)),
+    "Methods wire": mutate("archived", lambda r: r.__setitem__("wire", METHODS_WIRE)),
+    "primary sealed by another owner": mutate("native", lambda r: r.__setitem__("wire", OCTAVE_AUGMENTATION_WIRE)),
+    "other scenario": mutate("archived", lambda r: r["run"].__setitem__("scenario", "another")),
+    "other method": mutate("archived", lambda r: r["run"].__setitem__("method", "augmentation.noise.hetero_noise")),
+    "other role": mutate("archived", lambda r: r["run"].__setitem__("role", "reference")),
+    "other mode": mutate("archived", lambda r: r["run"].__setitem__("mode", "standalone")),
+    "other dataset digest": mutate("archived", lambda r: r.__setitem__("datasetSha256", "0" * 64)),
+    "other dataset": mutate("archived", lambda r: r["dataset"]["fit"].__setitem__("y", [1.0, 2.0, 4.0])),
+    "another host's recipe": octave_recipe("host", "R SDK"),
+    "another language": octave_recipe("language", "R"),
+    "an SDK key": octave_runtime("sdk", "nirs4all"),
+    "another operator type": mutate("archived", lambda r: r["recipe"]["operator"].__setitem__("type", "Pipeline")),
+    "Core commit not an exact commit": octave_runtime("dag_source_commit", "3556fb5b"),
+    "source dirty": octave_runtime("dag_source_dirty", True),
+    "dirty flag is not a boolean": octave_runtime("dag_source_dirty", "0"),
+    "other Methods library": octave_runtime("native_library_sha256", "b" * 64),
+    "unidentified Methods library": octave_runtime("native_library_sha256", "short"),
+    "workers ran another library path": octave_capture("native_library", "/other/libn4m.so"),
+    "replay ran another library path": octave_capture("native_library", "/other/libn4m.so", "replay"),
+    "other Methods version": octave_capture("methods_version", "1.5.2+abi.2.25.0"),
+    "replay of other Methods version": octave_capture("methods_version", "1.5.2+abi.2.25.0", "replay"),
+    "capture ran another role MEX": octave_capture("role_pipeline_mex_sha256", "b" * 64),
+    "replay ran another role MEX": octave_capture("role_pipeline_mex_sha256", "b" * 64, "replay"),
+    "capture did not map the procedure MEX": octave_capture("procedure_mex_mapped", False),
+    "replay mapped the procedure MEX": octave_capture("procedure_mex_mapped", True, "replay"),
+    "replay in the capture worker": octave_capture("worker_pid", 11, "replay"),
+    "workers on other Octave versions": octave_capture("octave", "9.2.0", "replay"),
+    "other DAG driver": mutate("archived", lambda r: r["run"]["runtime"]["dag_cv"].__setitem__("octave_driver", "other")),
+    "other method declared": octave_step("methodId", "augmentation.noise.hetero_noise"),
+    "other parameters": octave_step("params", {"sigma": 0.2, "seed": SEED}),
+    "no explicit seed": octave_drop_seed,
+    "SDK-derived random state": octave_derived_state,
+    "seed differs from the runtime": octave_runtime("seed", SEED + 1),
+    "seed differs from the observations": octave_observation("seeds", [SEED + 1]),
+    "sample scope": octave_step("variation_scope", "sample"),
+    "more than one generated row": octave_step("count", 2),
+    "selection": octave_step("selection", "random"),
+    "unlinked recipe": octave_recipe("source_case", {"python_recipe_sha256": "0" * 64}),
+    "other terminal learner": mutate("archived", lambda r: r["recipe"]["operator"].__setitem__(
+        "steps", [{"methodId": "models.pls.pls_regression", "params": {"n_components": 3}}])),
+    "contrast that augments": octave_recipe("contrast_operator", {"type": "N4mRolePipeline", "steps": [OCTAVE_LEARNER],
+                                                                  "sample_augmentations": []}),
+    "other held-out route": octave_recipe("refit_holdout", {**OCTAVE_REFIT_HOLDOUT, "replay_targets": "y"}),
+    "other fold rule": octave_recipe("dag_cv", {**OCTAVE_DAG_CV, "fold_rule": "random"}),
+    "other fold count": octave_recipe("dag_cv", {**OCTAVE_DAG_CV, "folds": 5}),
+    "undeclared axis flag": octave_step("axis", "yes"),
+    "axis forwarded in the wrong unit": octave_forward_in_cm1,
+    "axis recorded though none was forwarded": octave_observation("augment_axis_sha256", _f64_digest(AXIS)),
+    "held-out row as origin": octave_output(0, "origin_ids", ["held-1", "fit-2", "fit-3"]),
+    "origins reordered": octave_output(0, "origin_ids", ["fit-2", "fit-1", "fit-3"]),
+    "origin indices": octave_output(0, "origin_sample_indices", [0, 2, 1]),
+    "targets not inherited": octave_output(0, "y", [1.0, 2.0, 9.0]),
+    "other axis": octave_output(0, "axis", [1.0, 2.0, 3.0, 4.0]),
+    "other unit": octave_output(0, "axis_unit", "nm"),
+    "generated IDs are the origin IDs": octave_output(0, "sample_ids", FIT_IDS),
+    "generated IDs reuse a held-out ID": octave_output(0, "sample_ids", ["held-1::augmentation:1", "held-2", "fit-3::augmentation:1"]),
+    "repeated generated IDs": octave_output(0, "sample_ids", ["a", "a", "b"]),
+    "other partition": octave_output(0, "partition", "evaluate"),
+    "other shape": octave_output(0, "shape", [3, 5]),
+    "binary32 output": octave_output(0, "dtype", "float32"),
+    "no held-out predictions": mutate("archived", lambda r: r["result"]["outputs"].pop(1)),
+    "held-out predictions of other rows": octave_output(1, "sample_ids", ["held-1", "fit-1"]),
+    "held-out predictions of another output": octave_output(1, "name", "prediction"),
+    "held-out predictions of another learner": octave_output(1, "learner", "models.regularized.ridge"),
+    "held-out predictions of another partition": octave_output(1, "partition", "generated_calibration"),
+    "held-out predictions not finite": octave_output(1, "values", [float("nan"), 2.5]),
+    "augmenter input is not the calibration rows": octave_input("raw_f64le_sha256", "0" * 64),
+    "augmenter input shape": octave_input("shape", [2, 4]),
+    "augmenter input not flagged as the calibration rows": octave_input("equals_calibration_rows", False),
+    "augmenter input without the host's flag": mutate("archived", lambda r: r["result"]["observations"]["augment_input"].pop(
+        "equals_calibration_rows")),
+    "augmenter input with an undeclared key": octave_input("note", "x"),
+    "observed rows are not the sealed rows": octave_observation("generated_raw_f64le_sha256", "0" * 64),
+    "other DAG calls": octave_observation("dag_calls", {"capture": ["REFIT"], "replay": ["PREDICT"]}),
+    "augmentation did not change the REFIT predictions": octave_observation("max_abs_refit_minus_no_augmentation", 0.0),
+    **{f"observation {key} false": octave_observation(key, False) for key in OCTAVE_OBSERVATIONS},
+    **{f"DAG observation {key} false": octave_dag(key, False) for key in OCTAVE_DAG_OBSERVATIONS},
+    "no CV REFIT": octave_dag("refit_result_count", 0),
+    "two CV fits": octave_dag("fit_cv_result_count", 2),
+    "two folds": mutate("archived", lambda r: r["result"]["observations"]["dag_cv"].__setitem__(
+        "folds", r["result"]["observations"]["dag_cv"]["folds"][:2])),
+    "other augmentations per phase": octave_dag("augmentations_per_phase", ["FIT_CV:fold:0", "REFIT:None"]),
+    "fold named differently": octave_fold("fold_id", "fold:7"),
+    "fold of other training size": octave_fold("n_train", 3),
+    "fold of other validation size": octave_fold("n_validation", 2),
+    "fold seeded differently": octave_fold("seeds", [SEED + 1]),
+    **{f"fold observation {key} false": octave_fold(key, False) for key in OCTAVE_FOLD_OBSERVATIONS},
+    "REFIT order not a boolean": octave_dag("refit_order_equals_dataset_order", "no"),
+    "REFIT order claimed equal without proof": octave_dag("refit_order_equals_dataset_order", True),
+}
+OCTAVE_BUILD_REFUSED = {
+    "no DAG-ML version": octave_runtime("dag_ml_version", None),
+    "DAG-ML version is not a version number": octave_runtime("dag_ml_version", "0.7.1-dev"),
+    "other Octave executable": octave_runtime("octave_executable", "/opt/conda/envs/octave/bin/octave-cli-9.2.0"),
+    "no Octave executable": octave_runtime("octave_executable", None),
+    **{f"{key} unidentified": octave_runtime(key, "short") for key in OCTAVE_BUILD_HASHES
+       if key not in ("native_library_sha256", "role_pipeline_mex_sha256")},
+    # the library and the role MEX are held to the Python archive and to both workers by the runtime check; all must agree
+    "role_pipeline_mex_sha256 unidentified": mutate("archived", lambda r: [
+        holder.__setitem__("role_pipeline_mex_sha256", "short")
+        for holder in (r["run"]["runtime"], r["run"]["runtime"]["capture"], r["run"]["runtime"]["replay"])]),
+    **{f"{key} missing": mutate("archived", lambda r, key=key: r["run"]["runtime"].pop(key)) for key in OCTAVE_BUILD_HASHES
+       if key not in ("native_library_sha256", "role_pipeline_mex_sha256")},
+}
+
+
+@pytest.mark.parametrize("label", sorted(OCTAVE_REFUSED))
+def test_an_octave_run_that_differs_in_provenance_is_refused(label):
+    native, archived = python_record(), octave_record()
+    OCTAVE_REFUSED[label](native, archived)
+    try:
+        compared = octave_comparison(native, archived)
+    except (ValueError, KeyError):
+        return  # the shared comparison already refuses these rows
+    with pytest.raises(ValueError, match="incompatible Octave DAG-ML host augmentation run"):
+        octave_verify(native, archived, compared)
+
+
+@pytest.mark.parametrize("label", sorted(OCTAVE_BUILD_REFUSED))
+def test_an_octave_run_whose_build_is_not_proven_is_refused_after_every_other_check(label):
+    native, archived = python_record(), octave_record()
+    OCTAVE_BUILD_REFUSED[label](native, archived)
+    with pytest.raises(ValueError, match="incompatible Octave DAG-ML host augmentation run"):
+        octave_verify(native, archived)
+    # the build proof is the last check: a run that also differs elsewhere is refused for that, not for the missing proof
+    archived["run"]["runtime"]["seed"] = SEED + 1
+    with pytest.raises(ValueError, match="seed differs"):
+        octave_verify(native, archived)
+
+
+@pytest.mark.parametrize("change", [
+    {"comparison_kind": "pipeline_binding_vs_portable"}, {"left": "other"}, {"right": "r-sdk-binding"}, {"atol": 1e-6},
+    {"rtol": 1e-6}, {"right_rounded_to_binary32": False}, {"metric": "rmse_rel"},
+])
+def test_the_octave_comparison_must_be_the_exact_binary32_lineage_comparison_of_its_own_run(change):
+    with pytest.raises(ValueError, match="incompatible Octave DAG-ML host augmentation run"):
+        octave_verify(compared={**octave_comparison(), **change})
+
+
+def test_the_octave_comparison_reads_only_the_generated_rows_never_the_held_out_predictions():
+    archived = octave_record()
+    assert [output["name"] for output in route.comparable_outputs(archived)] == ["spectra"]
+    assert octave_comparison()["status"] == "pass"
+
+
+def test_octave_rounds_to_binary32_and_a_sub_ulp_binary64_difference_is_not_a_failure():
+    archived = octave_record()
+    rows = np.asarray(GENERATED, dtype=np.float64)
+    rows[1, 2] = np.nextafter(rows[1, 2], np.inf)
+    archived["result"]["outputs"][0]["values"] = rows.tolist()
+    assert octave_comparison(python_record(), archived)["max_abs_error"] == 0.0
+    rows[1, 2] += 1e-6  # a real difference at binary32 resolution
+    archived["result"]["outputs"][0]["values"] = rows.tolist()
+    assert octave_comparison(python_record(), archived)["status"] == "fail"
+
+
+def test_a_host_profile_cannot_verify_another_hosts_archive_including_octave():
+    pairs = ((HOSTS["octave"], r_record(), comparison(), "Octave DAG-ML host"),
+             (HOSTS["octave"], wasm_record(), wasm_comparison(), "Octave DAG-ML host"),
+             (HOSTS["r"], octave_record(), octave_comparison(), "R SDK"),
+             (HOSTS["js_wasm"], octave_record(), octave_comparison(), "Core WASM SDK"),
+             (HOSTS["rust_linked"], octave_record(), octave_comparison(), r"Core Rust SDK \(linked\)"))
+    for host, archived, compared, label in pairs:
+        with pytest.raises(ValueError, match=f"incompatible {label} augmentation run"):
+            verify_augmentation_host_run(host, METHOD, python_record(), archived, compared, ROUTE)
+
+
+def test_the_octave_host_is_one_host_on_its_own_wire_and_names_its_library_by_sha256_alone():
+    host = HOSTS["octave"]
+    assert host.wire == OCTAVE_AUGMENTATION_WIRE and host.run_id == "octave-dag-binding" and host.route == "octave"
+    assert host.library(octave_record()["run"]["runtime"]) == (None, LIBRARY)
+    assert "native_library_sha256" not in host.expected_keys and "dag_cli_sha256" in host.expected_keys
+    assert {"dag_ml_version", "octave_executable", "procedure_mex_sha256", "role_pipeline_mex_sha256"} <= set(host.expected_keys)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is required")
+class TestOctaveWireReader:
+    octave = (OCTAVE_AUGMENTATION_WIRE, "dag-ml")
+
+    def test_the_octave_wire_is_read_only_when_named(self):
+        assert read_with(OCTAVE_AUGMENTATION_WIRE, artifacts_from=self.octave)["wire"] == OCTAVE_AUGMENTATION_WIRE
+        for other in (None, R_AUGMENTATION_WIRE, WASM_AUGMENTATION_WIRE, RUST_AUGMENTATION_WIRE):
+            assert "Unsupported archived record" in read_with(other, artifacts_from=self.octave)["error"]
+
+    def test_an_archive_of_another_wire_is_refused_as_an_octave_archive(self):
+        for artifacts in ((METHODS_WIRE, "nirs4all-methods"), (R_AUGMENTATION_WIRE, "nirs4all-r"),
+                          (WASM_AUGMENTATION_WIRE, "nirs4all")):
+            assert "Unsupported archived record" in read_with(OCTAVE_AUGMENTATION_WIRE, artifacts_from=artifacts)["error"]
+
+    def test_an_octave_archive_sealed_under_the_wrong_owner_is_refused(self):
+        assert "Unsupported archived record" in read_with(
+            OCTAVE_AUGMENTATION_WIRE, artifacts_from=(OCTAVE_AUGMENTATION_WIRE, "nirs4all-methods"))["error"]
+
+    @pytest.mark.parametrize("options", [{"identity_owner": "nirs4all-methods"}, {"schema": "other.schema"}])
+    def test_the_record_identity_must_name_its_own_owner_and_schema(self, options):
+        assert "identity differs" in read_with(OCTAVE_AUGMENTATION_WIRE, artifacts_from=self.octave, **options)["error"]
+
+    def test_a_changed_member_is_refused(self):
+        assert "fingerprint differs" in read_with(OCTAVE_AUGMENTATION_WIRE, artifacts_from=self.octave,
+                                                  fingerprint_ok=False)["error"]
+
+
+def test_an_octave_run_sealed_under_its_own_wire_is_never_a_browser_replay_archive(tmp_path):
+    from benchmarks.cross_binding.stage_spectral_sdk_preview import _wasm_replay_links
+
+    own = tmp_path / "s/octave-sdk/octave-dag-binding.n4a"
+    rows = [{"bindingRoute": "octave"}, {"bindingRoute": "js_wasm"}]
+    links = [{"path": "s/octave-sdk/octave-dag-binding.n4a"}, {"path": "s/js/core-wasm.n4a"}]
+    assert _wasm_replay_links(tmp_path, rows, links, {own.resolve(): OCTAVE_AUGMENTATION_WIRE}) == ["s/js/core-wasm.n4a"]

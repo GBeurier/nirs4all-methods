@@ -137,8 +137,10 @@ R_AUGMENTATION_WIRE = "nirs4all-r.sample-augmentation-qualification"
 WASM_AUGMENTATION_WIRE = "nirs4all.wasm-sample-augmentation-qualification"
 DAG_CLASSIFICATION_WIRE = "dag-ml.host-classification-qualification"
 RUST_AUGMENTATION_WIRE = "nirs4all-core.rust-sample-augmentation-qualification"
+OCTAVE_AUGMENTATION_WIRE = "dag-ml.octave-sample-augmentation-qualification"
 QUALIFICATION_WIRES = frozenset({
-    METHODS_WIRE, R_AUGMENTATION_WIRE, WASM_AUGMENTATION_WIRE, DAG_CLASSIFICATION_WIRE, RUST_AUGMENTATION_WIRE,
+    METHODS_WIRE, R_AUGMENTATION_WIRE, WASM_AUGMENTATION_WIRE, DAG_CLASSIFICATION_WIRE,
+    RUST_AUGMENTATION_WIRE, OCTAVE_AUGMENTATION_WIRE,
 })
 
 

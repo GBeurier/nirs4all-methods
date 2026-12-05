@@ -1751,7 +1751,8 @@ content types `nirs4all-r.sample-augmentation-qualification.*`) and the Core JS/
 `sample_augmentation` role step (owner `nirs4all`,
 `nirs4all.wasm-sample-augmentation-qualification.*`), and the Core Rust SDK's
 `N4mRolePipeline::fit_spectra` step (owner `nirs4all-core`,
-`nirs4all-core.rust-sample-augmentation-qualification.*`). `collect_augmentation_hosts --host
+`nirs4all-core.rust-sample-augmentation-qualification.*`) and the DAG-ML Octave controller
+(owner `dag-ml`, `dag-ml.octave-sample-augmentation-qualification.*`). `collect_augmentation_hosts --host
 <route>` pairs each sealed run with the Python SDK binding archive of the same method
 and scenario in a staged preview, opens both through Core under their own wire, and
 writes one host receipt per scope. `stage_spectral_sdk_preview --spectral-host-replays`
@@ -1772,7 +1773,7 @@ none of the dataset's IDs, each with its origin row, inherited target and the da
 axis; and the SDK's own observations, bound to the sealed rows by digest. The collector
 holds each run to the same contract before it writes a receipt, and also requires the
 exact SDK commit, Methods library and Methods revision it was told to expect. A host
-whose build is not named in full is refused: the Core WASM host needs the published Core
+whose build is not named in full is refused: the Core WASM host needs the Core SDK
 version, the Core native and Methods WebAssembly and JavaScript hashes, and the Methods
 version, each given as `--expect KEY=VALUE`.
 
@@ -1784,10 +1785,35 @@ archive's, and the mapping the mode implies (the requested file mapped before th
 call when linked; nothing mapped until one private snapshot when dynamic). Both modes are
 held to the same Python SDK archive and so to the same canonical reference rows. The
 build proof comes last, so a refusal that names nothing else says everything else held: a
-Core Rust run must also record the published Core version and the sha256 of the
+Core Rust run must also record the Core SDK version it was built as and the sha256 of the
 executable that ran, and a run that does not is refused by the stager and the collector
-whatever else it proves. Every reason is listed per scope, and `--expect` must name
-`sdk_version`, `harness_source_sha256` and `harness_executable_sha256`.
+whatever else it proves. The version is a recorded version number, not a claim about a
+registry: an exact local build, never published anywhere, is identified by that version,
+its exact clean commit and its executable digest, and is qualified locally on that proof.
+Every reason is listed per scope, and `--expect` must name `sdk_version`,
+`harness_source_sha256` and `harness_executable_sha256`.
+
+The Octave host (`octave`, run id `octave-dag-binding`) is the DAG-ML Octave Methods
+controller running an `N4mRolePipeline` whose `sample_augmentations` declaration carries
+the Python case's method, parameters, explicit seed and control step; it records no `sdk`
+key and no Methods git revision, only the sha256 of the exact libn4m file, which the
+Python archive records beside that revision. A run holds two routes. Route A (REFIT, then
+a held-out replay in a fresh target-free worker) runs on the calibration rows in dataset
+order and is the numerical comparison: the same-input rows, matched to the Python SDK by
+lineage and rounded to binary32 with no tolerance. Route B (`dagml.cvRefitPredict`, an
+explicit three-fold `FoldSet`, the recipe's fold rule "dataset row index mod 3") proves
+fold isolation: each fold's augmenter received that fold's training rows only, the learner
+fitted on them then the generated rows, validation rows were never augmented, and the
+out-of-fold predictions cover the calibration rows once. dag-ml-cli hands the CV REFIT the
+rows in sorted ID order, so Route B's rows are never compared with Route A's: the profile
+only records whether the order equals the dataset order, and a run claiming it does must
+also record that its generated rows equal Route A's. The build proof comes last: the
+DAG-ML version and the sha256 of the libn4m, the DAG-ML extension, the procedure and role
+MEX files, dag-ml-cli, the Core CLI and the controller sources, with `--expect` naming each
+of them and the Octave executable; the interpreter itself is identified by its recorded
+version and path, as the lane records no digest of it. The generated rows live in the
+Octave controller, which DAG-ML does not register as samples: this is not native DAG-ML
+parity.
 
 The comparison is `sdk_generated_rows_vs_portable`. The generated IDs differ by design
 (`sample:<index>` against `<origin>::augmentation:<n>`), so rows are matched by origin
@@ -1807,8 +1833,9 @@ fold-local R SDK refit) is recorded in its archive and is not compared with a na
 DAG-ML augmentation, which does not append rows. The Core WASM run records that its
 held-out prediction equals the owner fit on the SDK training view and differs from the
 unaugmented one. The Python scopes cover `variation_scope batch` only. Mixup and
-LocalMixup are not covered. The Core JS step is unreleased. The row names the Core package version and the
-source commit used for the run.
+LocalMixup use the [joint spectra and targets profile](#joint-spectra-and-targets-in-mixup-recipes).
+Each Core JS row records the native package version and the exact source commit
+used for the run.
 
 The site build's `add_reference_checks` reads Methods pipeline records only. It leaves
 an archive that the case's host receipt declares under another wire unread, so a host

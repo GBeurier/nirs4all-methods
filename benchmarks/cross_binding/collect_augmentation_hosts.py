@@ -154,8 +154,11 @@ def _collect_scope(preview, out, sdk, node, index, case, method, scenario, sourc
     if runtime.get(host.commit_key) != sdk_commit or not host.source_clean(runtime):
         problems.append(f"{host.label} commit differs from the expected exact clean commit")
     host_revision, host_library = host.library(runtime)
+    # A host names its Methods build by revision, by the sha256 of its libn4m, or by both. It must name one, and whatever it
+    # names must be the expected one.
     if (primary_runtime.get("native_library_sha256") != library_sha256 or primary_runtime.get("library_revision") != revision
-            or host_revision != revision or (host_library is not None and host_library != library_sha256)):
+            or (host_revision is None and host_library is None)
+            or host_revision not in (None, revision) or host_library not in (None, library_sha256)):
         problems.append("Methods build or revision differs from the expected candidate")
     problems += [f"{host.label} runtime {key} differs from the expected value" for key, value in expect.items()
                  if runtime.get(key) != value]

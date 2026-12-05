@@ -2,7 +2,8 @@
 """Verify sealed host-SDK sample-augmentation runs against the Python SDK archive of the same scope.
 
 Each host SDK seals its own sample-augmentation qualification archives under its owner's wire (the R SDK
-under ``nirs4all-r``, Core JS/WASM under ``nirs4all``, Core Rust under ``nirs4all-core``). Core opens them like any container, and
+under ``nirs4all-r``, Core JS/WASM under ``nirs4all``, Core Rust under ``nirs4all-core``, the Octave DAG-ML
+controller under ``dag-ml``). Core opens them like any container, and
 ``read_archives`` reads them under their wire only when the receipt names it. This module then holds the
 structural contract of such a run before the shared host comparison (``sdk_generated_rows_vs_portable``)
 is displayed. The contract is one; a host profile supplies only what the owners seal differently (wire,
@@ -17,11 +18,15 @@ runtime identity, recipe shape, the observations the SDK records, the displayed 
   rows are matched to the Python SDK's by origin, never by generated ID;
 * the host SDK's own observations (untouched base and held-out rows, its terminal fit, the fold scope when
   it ran one) hold and bind to the sealed outputs by digest;
-* a host whose build must be proven beyond its source commit (a published version and a hash of the
-  executable that ran) is refused unless the run records both: a capability that is not proven is not staged.
+* a host whose build must be proven beyond its source commit (the SDK version it records and a hash of each
+  executable that ran) is refused unless the run records them: a capability that is not proven is not staged.
+  The version is a recorded version number, not a claim about a registry: an exact local build is identified
+  by its version, its exact clean commit and its executable digests, and need not be published anywhere.
 
 It computes nothing new: the rows are the host's and the comparison is the shared elementwise one. This is a
-host SDK route, not native DAG-ML parity: the generated rows live inside the SDK.
+host SDK route, not native DAG-ML parity: the generated rows live inside the SDK. A host that also proves
+fold isolation through its own DAG-ML cross-validation route (R, Octave) states what that route showed; the
+numerical comparison is always the same-input one.
 """
 
 from __future__ import annotations
@@ -36,6 +41,7 @@ import numpy as np
 
 from benchmarks.cross_binding.pipeline_qualification import (
     METHODS_WIRE,
+    OCTAVE_AUGMENTATION_WIRE,
     R_AUGMENTATION_WIRE,
     RUST_AUGMENTATION_WIRE,
     WASM_AUGMENTATION_WIRE,
@@ -78,6 +84,35 @@ RUST_OBSERVATIONS = ("generated_ids_unique_and_new", "origins_are_calibration_ro
                      "generated_targets_are_origin_targets", "terminal_fit_equals_plain_fit_on_calibration_then_generated",
                      "prediction_rows_are_heldout_rows")
 
+# GNU Octave through the DAG-ML Octave Methods controller. Route A (REFIT, then a cold held-out replay) runs on the
+# calibration rows in dataset order: it is the numerical comparison. Route B (``dagml.cvRefitPredict``, explicit
+# three-fold FoldSet) proves fold isolation. dag-ml-cli hands its REFIT the rows in sorted ID order, so its rows are
+# never compared with route A's.
+OCTAVE_HOST = "DAG-ML Octave Methods controller (controller:methods.octave.regression 1.0.0)"
+OCTAVE_LEARNER = {"methodId": "models.pls.pls_regression", "params": {"n_components": 2}}
+OCTAVE_AUGMENTER_KEYS = {"methodId", "params", "variation_scope", "count", "selection", "axis"}
+OCTAVE_REFIT_HOLDOUT = {
+    "entrypoints": ["dag_ml.execute_phase_in_process(REFIT)", "dag_ml.replay_initial_full_refit_in_process(PREDICT)"],
+    "replay_row_order": "held-out rows reversed", "replay_targets": None}
+OCTAVE_DAG_CV = {
+    "entrypoint": "Octave dagml.cvRefitPredict -> dag-ml-cli run-process-dsl-cv-refit-replay",
+    "folds": 3, "fold_rule": "dataset row index mod 3", "root_seed": 11}
+OCTAVE_DAG_CALLS = {"capture": ["REFIT", "export", "REFIT", "export"], "replay": ["hydrate", "PREDICT", "release"]}
+OCTAVE_BUILD_HASHES = ("dag_ml_extension_sha256", "dag_octave_adapter_sha256", "dag_octave_driver_sha256",
+                       "dag_octave_binding_cv_sha256", "lane_driver_sha256", "lane_octave_cv_sha256",
+                       "native_library_sha256", "procedure_mex_sha256", "role_pipeline_mex_sha256", "dag_cli_sha256",
+                       "core_cli_sha256")
+OCTAVE_OBSERVATIONS = ("augment_origins_are_calibration_rows", "generated_ids_are_origin_lineage",
+                       "declaration_recorded_equals_recipe", "package_plan_operator_equals_recipe",
+                       "learner_row_ids_are_base_then_generated", "learner_rows_are_base_then_generated",
+                       "learner_targets_are_base_then_origin_targets", "contrast_learner_rows_are_base_only",
+                       "predict_rows_are_heldout_rows", "predict_never_augments", "replay_released_hydrated_state",
+                       "refit_predictions_cover_calibration_only")
+OCTAVE_DAG_OBSERVATIONS = ("oof_ids_cover_calibration", "refit_augment_origins_are_calibration_rows",
+                           "replay_rows_are_calibration_rows_only", "replay_never_augments")
+OCTAVE_FOLD_OBSERVATIONS = ("disjoint", "augment_origins_are_fold_train_rows", "augment_input_is_fold_train_rows",
+                            "learner_rows_are_fold_train_then_generated", "validation_rows_unaugmented")
+
 
 def _f64_digest(values) -> str:
     return sha256(np.asarray(values, dtype="<f8").tobytes()).hexdigest()
@@ -107,11 +142,11 @@ class Host:
     route: str  # the displayed row's bindingRoute
     label: str
     wire: str
-    language: str  # of the archived recipe
-    sdk: str
+    identity: Callable[[Context], bool]  # whether the archived runtime and recipe name this host's SDK
     run_id: str  # the sealed run and its archive stem
     commit_key: str  # runtime key of the SDK's exact source commit
-    library: Callable[[dict], tuple[str | None, str | None]]  # (Methods revision, libn4m sha256) a run records; None = not recorded
+    # (Methods revision, libn4m sha256) a run records; None = not recorded. A run must record at least one of them.
+    library: Callable[[dict], tuple[str | None, str | None]]
     expected_keys: tuple[str, ...]  # runtime keys a collector must be told the exact value of
     source_clean: Callable[[dict], bool]
     runtime: Callable[[Context], None]
@@ -119,7 +154,13 @@ class Host:
     observations: Callable[[Context], dict]
     outputs: int  # sealed outputs besides the generated rows
     row: Callable[[dict, dict, dict, dict], dict]
-    build_proof: Callable[[Context], None] = lambda c: None  # checked last: the published version and executable the run records
+    build_proof: Callable[[Context], None] = lambda c: None  # checked last: the SDK version and executable digests the run records
+    augment_input_flags: tuple[str, ...] = ()  # boolean facts the host records beside the digest of the augmenter input
+
+
+def _named_sdk(sdk: str, language: str) -> Callable[[Context], bool]:
+    """The runtime and the recipe both name ``sdk``, and the recipe is in ``language``."""
+    return lambda c: c.runtime.get("sdk") == sdk and c.recipe.get("sdk") == sdk and c.recipe.get("language") == language
 
 
 def _r_runtime(c: Context) -> None:
@@ -182,11 +223,11 @@ def _r_row(archived: dict, facts: dict, comparison: dict, delta: dict) -> dict:
 def _wasm_runtime(c: Context) -> None:
     runtime = c.runtime
     c.need(isinstance(runtime.get("sdk_version"), str) and bool(SEMVER.fullmatch(runtime["sdk_version"])),
-           "no published Core version")
+           "no Core SDK version is recorded")
     c.need(bool(HEX40.fullmatch(str(runtime.get("sdk_git_commit")))) and runtime.get("sdk_source") == WASM_SOURCE,
            "the Core source is not recorded as an exact commit archive")
     c.need(runtime.get("core_native_source") == WASM_NATIVE_SOURCE.format(version=runtime["sdk_version"]),
-           "the Core native is not the published one")
+           "the Core native is not recorded as the published package's")
     c.need(runtime.get("library_revision") == c.base.get("library_revision")
            and runtime.get("methods_version") == c.base.get("methods_version"), "Methods build differs")
     c.need(all(bool(HEX64.fullmatch(str(runtime.get(key)))) for key in (
@@ -309,10 +350,14 @@ def _rust_observations(c: Context) -> dict:
 
 
 def _rust_build_proof(c: Context) -> None:
-    """What a Rust run must still prove beyond its commit: a published Core version and the executable that ran."""
+    """What a Rust run must still prove beyond its commit: the Core SDK version it was built as and the executable that ran.
+
+    The version is a recorded version number; the build need not be published on a registry. An exact local build is
+    identified by that version, its clean commit (checked with the runtime) and the sha256 of its executable.
+    """
     runtime = c.runtime
     c.need(isinstance(runtime.get("sdk_version"), str) and bool(SEMVER.fullmatch(runtime["sdk_version"])),
-           "no published Core version is recorded")
+           "no Core SDK version is recorded")
     c.need(bool(HEX64.fullmatch(str(runtime.get("harness_executable_sha256")))),
            "the executable that ran is not identified by a sha256")
 
@@ -339,22 +384,149 @@ def _rust_row(mode: str) -> Callable[[dict, dict, dict, dict], dict]:
     return row
 
 
+def _octave_identity(c: Context) -> bool:
+    """The Octave host records no ``sdk`` key: it is the DAG-ML Octave Methods controller running an N4mRolePipeline."""
+    operator = c.recipe.get("operator")
+    return (c.recipe.get("language") == "Octave" and c.recipe.get("host") == OCTAVE_HOST
+            and isinstance(operator, dict) and operator.get("type") == "N4mRolePipeline"
+            and "sdk" not in c.runtime and "sdk" not in c.recipe)
+
+
+def _octave_runtime(c: Context) -> None:
+    runtime, need = c.runtime, c.need
+    need(bool(HEX40.fullmatch(str(runtime.get("dag_source_commit")))) and runtime.get("dag_source_dirty") is False,
+         "the DAG-ML Octave source is not recorded as a clean exact commit")
+    # The Octave run records the exact libn4m file by sha256, not the Methods git revision: the Python archive records both
+    # for the same sha256, so the file's identity fixes the revision. A run that records neither is refused by the collector.
+    need(bool(HEX64.fullmatch(str(runtime.get("native_library_sha256"))))
+         and runtime.get("native_library_sha256") == c.base.get("native_library_sha256"), "Methods build differs")
+    capture, replay = runtime.get("capture"), runtime.get("replay")
+    need(isinstance(capture, dict) and isinstance(replay, dict), "worker attestations")
+    need(capture.get("methods_version") == replay.get("methods_version") == c.base.get("methods_version")
+         and capture.get("native_library") == replay.get("native_library") == runtime.get("native_library")
+         and capture.get("role_pipeline_mex_sha256") == replay.get("role_pipeline_mex_sha256")
+         == runtime.get("role_pipeline_mex_sha256"), "Methods build or MEX differs between the workers and the run")
+    need(capture.get("procedure_mex_mapped") is True and replay.get("procedure_mex_mapped") is False
+         and type(capture.get("worker_pid")) is int and type(replay.get("worker_pid")) is int
+         and capture["worker_pid"] != replay["worker_pid"],
+         "the held-out replay did not run in a fresh worker that never augments")
+    need(isinstance(capture.get("octave"), str) and capture.get("octave") == replay.get("octave"), "Octave version")
+    driver = runtime.get("dag_cv")
+    need(isinstance(driver, dict) and driver.get("octave_driver") == "dagml.cvRefitPredict", "DAG-ML CV driver")
+
+
+def _octave_build_proof(c: Context) -> None:
+    """The DAG-ML version and the digest of every library, extension, MEX, CLI and source file the run records."""
+    runtime = c.runtime
+    c.need(isinstance(runtime.get("dag_ml_version"), str) and bool(SEMVER.fullmatch(runtime["dag_ml_version"])),
+           "no DAG-ML version is recorded")
+    missing = [key for key in OCTAVE_BUILD_HASHES if not HEX64.fullmatch(str(runtime.get(key)))]
+    c.need(not missing, f"not identified by a sha256: {', '.join(missing)}")
+    executable = str(runtime.get("octave_executable"))
+    c.need(executable.endswith(f"/octave-cli-{runtime['capture']['octave']}"),
+           "the Octave executable is not the recorded Octave version")
+
+
+def _octave_step(c: Context) -> dict:
+    recipe, need = c.recipe, c.need
+    operator = recipe.get("operator")
+    need(isinstance(operator, dict) and set(operator) == {"type", "steps", "sample_augmentations"}
+         and operator["steps"] == [OCTAVE_LEARNER], "recipe operator")
+    need(recipe.get("contrast_operator") == {"type": "N4mRolePipeline", "steps": [OCTAVE_LEARNER]}, "contrast operator")
+    need(recipe.get("refit_holdout") == OCTAVE_REFIT_HOLDOUT and recipe.get("dag_cv") == OCTAVE_DAG_CV, "route declarations")
+    steps = operator["sample_augmentations"]
+    need(isinstance(steps, list) and len(steps) == 1 and set(steps[0]) == OCTAVE_AUGMENTER_KEYS
+         and steps[0]["methodId"] == c.method and type(steps[0]["axis"]) is bool, "augmenter step")
+    step = steps[0]
+    return {"params": step["params"], "variation_scope": step["variation_scope"], "count": step["count"],
+            "selection": step["selection"], "axis_forwarded": step["axis"]}
+
+
+def _octave_observations(c: Context) -> dict:
+    observed, held, fit, need = c.observed, c.held, c.fit, c.need
+    need(all(observed.get(key) is True for key in OCTAVE_OBSERVATIONS), "Octave DAG observations")
+    need(observed.get("dag_calls") == OCTAVE_DAG_CALLS, "DAG calls")
+    need(isinstance(observed.get("max_abs_refit_minus_no_augmentation"), float)
+         and observed["max_abs_refit_minus_no_augmentation"] > 0, "the augmentation did not change the REFIT predictions")
+    forwarded = c.recipe["operator"]["sample_augmentations"][0]["axis"]  # step() has proved the shape
+    need((observed.get("augment_axis_sha256"), observed.get("augment_axis_unit"))
+         == ((_f64_digest(fit["axis"]), fit["axis_unit"]) if forwarded else (None, None)),
+         "the augmenter did not receive the dataset axis" if forwarded else "an axis reached an augmenter that takes none")
+    # Route B: explicit three-fold FoldSet. Each fold's augmenter saw that fold's training rows only, its validation
+    # rows were never augmented, and the out-of-fold predictions cover the calibration rows once.
+    dag = observed.get("dag_cv")
+    need(isinstance(dag, dict) and isinstance(dag.get("folds"), list), "DAG fold scope")
+    folds, k, rows = dag["folds"], OCTAVE_DAG_CV["folds"], len(fit["sample_ids"])
+    need(len(folds) == k == dag.get("fit_cv_result_count") and dag.get("refit_result_count") == 1
+         and all(dag.get(key) is True for key in OCTAVE_DAG_OBSERVATIONS)
+         and dag.get("augmentations_per_phase") == [f"FIT_CV:fold:{i}" for i in range(k)] + ["REFIT:None"],
+         "DAG fold scope")
+    for index, fold in enumerate(folds):  # the recipe's fold rule: dataset row index mod k validates fold index
+        validation = len(range(index, rows, k))
+        need(fold.get("fold_id") == f"fold:{index}" and fold.get("n_validation") == validation
+             and fold.get("n_train") == rows - validation and fold.get("seeds") == [c.runtime["seed"]]
+             and all(fold.get(key) is True for key in OCTAVE_FOLD_OBSERVATIONS), f"DAG fold {index}")
+    # dag-ml-cli hands its REFIT the rows in sorted ID order: that route is not compared numerically with route A, and a run
+    # that claims the orders agree must also say its generated rows equal route A's.
+    order = dag.get("refit_order_equals_dataset_order")
+    need(type(order) is bool and (not order or dag.get("refit_generated_equals_refit_holdout") is True), "REFIT row order")
+    others = [output for output in c.result["outputs"] if output.get("partition") != GENERATED_PARTITION]
+    need(len(others) == 1, "held-out predictions")
+    (heldout,) = others
+    values = np.asarray(heldout.get("values", ()), dtype=float)
+    need(heldout.get("name") == "y_pred" and heldout.get("partition") == "evaluate"
+         and heldout.get("learner") == OCTAVE_LEARNER["methodId"] and heldout.get("sample_ids") == held["sample_ids"]
+         and values.shape == (len(held["sample_ids"]),) and np.isfinite(values).all(), "held-out predictions")
+    return {"folds": k, "heldout_rows": len(held["sample_ids"]), "refit_order_equals_dataset_order": order}
+
+
+def _octave_row(archived: dict, facts: dict, comparison: dict, delta: dict) -> dict:
+    runtime = archived["run"]["runtime"]
+    capture = runtime["capture"]
+    order = "equal to" if facts["refit_order_equals_dataset_order"] else "different from"
+    return {
+        "name": "Octave MEX via DAG-ML", "symbol": "N4mRolePipeline sample_augmentations (dagml.cvRefitPredict)",
+        "version": capture["methods_version"],
+        "note": (f"GNU Octave {capture['octave']} · DAG-ML {runtime['dag_ml_version']} Octave controller, source "
+                 f"{runtime['dag_source_commit'][:8]}, dag-ml-cli sha256 {runtime['dag_cli_sha256'][:12]} · Methods library "
+                 f"sha256 {runtime['native_library_sha256'][:12]}, procedure MEX {runtime['procedure_mex_sha256'][:12]}, "
+                 f"role MEX {runtime['role_pipeline_mex_sha256'][:12]} · explicit seed {facts['seed']}, batch scope, one "
+                 "generated row per calibration row. Rows are matched to the Python SDK by origin row, inherited target, "
+                 "axis and unit: generated IDs are SDK-local and differ by design, and the stored binary64 rows equal the "
+                 "binary32 ones at their storage precision. Octave host route, not native DAG-ML parity: the generated rows "
+                 "live inside the Octave controller, which DAG-ML does not register as samples. The numerical comparison is "
+                 "the REFIT route on the calibration rows in dataset order, the same input as the Python SDK. The "
+                 f"{facts['folds']}-fold DAG-ML route (dagml.cvRefitPredict, explicit FoldSet) shows that each fold's "
+                 "augmenter saw its training rows only, that validation rows were never augmented and that the out-of-fold "
+                 "predictions cover the calibration rows once; it is not compared numerically, because dag-ml-cli hands its "
+                 f"REFIT the rows in an order {order} the dataset order. A fresh target-free worker predicted "
+                 f"the {facts['heldout_rows']} held-out rows from the REFIT state without augmenting them."),
+        "language": "Octave", "implementationType": "binding", "bindingRoute": "octave", "status": "measured",
+        "nativeCheck": comparison["status"], "nativeDelta": delta,
+    }
+
+
 HOSTS = {host.route: host for host in (
-    Host("r", "R SDK", R_AUGMENTATION_WIRE, "R", R_SDK, "r-sdk-binding", "sdk_git_commit",
+    Host("r", "R SDK", R_AUGMENTATION_WIRE, _named_sdk(R_SDK, "R"), "r-sdk-binding", "sdk_git_commit",
          lambda runtime: (runtime.get("library_revision"), runtime.get("native_library_sha256")), (),
          lambda runtime: runtime.get("sdk_source_dirty") == "0", _r_runtime, _r_step, _r_observations, 0, _r_row),
-    Host("js_wasm", "Core WASM SDK", WASM_AUGMENTATION_WIRE, "JavaScript", WASM_SDK, "wasm-sdk-binding",
+    Host("js_wasm", "Core WASM SDK", WASM_AUGMENTATION_WIRE, _named_sdk(WASM_SDK, "JavaScript"), "wasm-sdk-binding",
          "sdk_git_commit", lambda runtime: (runtime.get("library_revision"), None),
          ("sdk_version", "core_native_wasm_sha256", "methods_wasm_sha256", "methods_js_sha256", "methods_version"),
          lambda runtime: runtime.get("sdk_source") == WASM_SOURCE, _wasm_runtime, _wasm_step, _wasm_observations, 1,
          _wasm_row),
-    *(Host(f"rust_{mode}", f"Core Rust SDK ({mode})", RUST_AUGMENTATION_WIRE, "Rust", RUST_SDK, f"core-rust-{mode}",
-           "core_git_commit",
+    *(Host(f"rust_{mode}", f"Core Rust SDK ({mode})", RUST_AUGMENTATION_WIRE, _named_sdk(RUST_SDK, "Rust"),
+           f"core-rust-{mode}", "core_git_commit",
            lambda runtime: ((runtime.get("attestation") or {}).get("git_revision"),
                             (runtime.get("attestation") or {}).get("library_sha256")),
            ("sdk_version", "harness_source_sha256", "harness_executable_sha256"),
            lambda runtime: runtime.get("core_source_dirty") == "0", _rust_runtime(mode), _rust_step, _rust_observations, 1,
            _rust_row(mode), _rust_build_proof) for mode in ("linked", "dynamic")),
+    Host("octave", "Octave DAG-ML host", OCTAVE_AUGMENTATION_WIRE, _octave_identity, "octave-dag-binding",
+         "dag_source_commit", lambda runtime: (None, runtime.get("native_library_sha256")),
+         ("dag_ml_version", "octave_executable", *(key for key in OCTAVE_BUILD_HASHES if key != "native_library_sha256")),
+         lambda runtime: runtime.get("dag_source_dirty") is False, _octave_runtime, _octave_step, _octave_observations, 1,
+         _octave_row, _octave_build_proof, ("equals_calibration_rows",)),
 )}
 HOSTS_BY_RUN = {(host.wire, host.run_id): host for host in HOSTS.values()}
 WIRES = frozenset(host.wire for host in HOSTS.values())
@@ -382,8 +554,7 @@ def verify_augmentation_host_run(host: Host, method: str, native: dict, archived
          "dataset differs from the Python archive")
 
     # Which SDK and which build ran it.
-    need(runtime.get("sdk") == host.sdk and recipe.get("sdk") == host.sdk and recipe.get("language") == host.language,
-         f"not the {host.label}")
+    need(host.identity(c), f"not the {host.label}")
     host.runtime(c)
     need(recipe.get("compute_dtype") == "float64", "compute dtype")
 
@@ -431,7 +602,10 @@ def verify_augmentation_host_run(host: Host, method: str, native: dict, archived
 
     # The SDK's observations, bound to the sealed rows by digest.
     observed = c.observed
-    need(observed.get("augment_input") == {"shape": [rows, features], "raw_f64le_sha256": _f64_digest(fit["x"])},
+    received = observed.get("augment_input")
+    need(isinstance(received, dict) and set(received) == {"shape", "raw_f64le_sha256", *host.augment_input_flags}
+         and received["shape"] == [rows, features] and received["raw_f64le_sha256"] == _f64_digest(fit["x"])
+         and all(received[flag] is True for flag in host.augment_input_flags),
          "the augmenter did not receive the calibration rows")
     need(observed.get("generated_raw_f64le_sha256") == _f64_digest(output["values"]),
          "observed generated rows differ from the sealed rows")
