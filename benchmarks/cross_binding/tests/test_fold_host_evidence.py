@@ -1,6 +1,7 @@
 """Audit of the Core Rust and GNU Octave DAG-ML SDK fold runs against the staged owner run, on synthetic records."""
 
 import copy
+import json
 import re
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from benchmarks.cross_binding.fold_host_evidence import (
 from benchmarks.cross_binding.pipeline_qualification import (
     CORE_FOLD_WIRE,
     DAG_FOLD_WIRE,
+    METHODS_WIRE,
     QUALIFICATION_WIRES,
 )
 
@@ -342,3 +344,53 @@ def test_a_cross_host_archive_is_refused_by_its_identity_not_only_by_its_wire_an
 
 def test_validation_ids_follow_the_signed_rank_order():
     assert validation_ids({"sample_ids": IDS, "values": ranks(["s1", "s2"], ["s6", "s3", "s4", "s5"])}) == ["s6", "s3", "s4", "s5"]
+
+
+class TestReferenceChecksOpenTheFoldArchivesUnderTheirOwnersWire:
+    """The reference-check step reads each fold archive under the wire the case's matched receipt declares for it."""
+
+    METHOD, CASE = "splitters.spxy_g_fold", "c"
+    RUNS = (("python-sdk-reference", None), ("r-sdk-dag-cv", None), ("rust-core-linked-fold-sdk", CORE_FOLD_WIRE),
+            ("octave-dag-fold-sdk", DAG_FOLD_WIRE))
+
+    @classmethod
+    def stage(cls, tmp_path, kind="folds"):
+        base = tmp_path / cls.METHOD
+        (base / cls.CASE).mkdir(parents=True)
+        runs = [{"id": name, "archive": f"{cls.CASE}/{name}.n4a", **({"wire": wire} if wire else {})}
+                for name, wire in cls.RUNS]
+        receipt = f"{cls.METHOD}/{cls.CASE}/matched-receipt.json"
+        (tmp_path / receipt).write_text(json.dumps({"case": {"id": cls.CASE, "runs": runs}}))
+        links = [{"path": f"{cls.METHOD}/{run['archive']}"} for run in runs[1:]]
+        case = {"id": cls.CASE, "kind": kind, "partitionBuilds": [{}], "reference": f"{cls.METHOD}/{runs[0]['archive']}",
+                "matchedReceipt": receipt, "variantArchives": links}
+        rows = [{"nativeCheck": "pass", "note": "n"} for _ in links]
+        scenario = {"id": cls.CASE, "reference": {}, "canonicalReferenceOperand": "reference", "variants": rows}
+        return {cls.METHOD: {"cases": [case], "scenarios": [scenario]}}, rows
+
+    def read(self, tmp_path, monkeypatch, entries):
+        from benchmarks.cross_binding import pipeline_reference_checks as checks
+
+        output = {"name": "fold-0", "input_partition": "fit", "sample_ids": ["a", "b", "c"], "values": [1, -1, 2]}
+        seen = []
+
+        def read_archives(paths, *_, wires=None, **__):
+            seen.append(wires)
+            return [{"run": {"method": self.METHOD, "role": "reference" if not index else "binding"},
+                     "datasetSha256": "x", "result": {"outputs": [dict(output)]}} for index in range(len(paths))]
+
+        monkeypatch.setattr(checks, "read_archives", read_archives)
+        (tmp_path / "runtime/core/src").mkdir(parents=True)
+        checks.add_reference_checks(tmp_path.resolve(), entries)
+        return seen
+
+    def test_each_owner_archive_is_read_under_its_declared_wire_and_gets_its_reference_row(self, tmp_path, monkeypatch):
+        entries, rows = self.stage(tmp_path)
+        seen = self.read(tmp_path, monkeypatch, entries)
+        assert seen == [[METHODS_WIRE, METHODS_WIRE, CORE_FOLD_WIRE, DAG_FOLD_WIRE]]
+        assert [row["referenceCheck"] for row in rows] == ["pass"] * 3
+
+    def test_a_case_that_is_not_a_fold_case_is_read_as_before(self, tmp_path, monkeypatch):
+        entries, _ = self.stage(tmp_path, kind="retention")
+        seen = self.read(tmp_path, monkeypatch, entries)
+        assert seen == [[METHODS_WIRE] * 4]

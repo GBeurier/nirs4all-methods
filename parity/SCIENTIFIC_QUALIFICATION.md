@@ -2109,10 +2109,16 @@ comparisons, and re-projects the case with the official `verify_fold_case`
 and `project_fold_case`. `strict_difference` then proves against the preview
 the cases came from that only the three archives, three receipt runs and
 comparisons, three variants and three archive links were added.
-`negatives` mutates real attached archives and requires the official
-per-case gate to refuse each one: a wrong linkage, another host's archive,
-another case's archive, a changed order, group leakage, a forged audit, a
-missing fold, a missing held-out record and a wrong source or wire.
+`negatives` mutates real attached archives (four cases, 50 faults each across the
+three routes) and requires the official per-case gate to refuse each one for
+the reason it names: a wrong linkage, another host's archive, another case's
+archive, a changed order (once with the recorded comparison kept and once with
+the honest comparison), group leakage with the audit unchanged and forged to
+pass, a missing fold, an unranked sample, a missing held-out record, another
+dataset, another library and a wrong source or wire. The receipt of a
+mutated archive carries the archive's own runtime, so only the named fault is
+left for the audit to find. Core reports a refused read on stderr only; the
+run captures it.
 
 ```sh
 python -m benchmarks.cross_binding.run_sdk_fold_hosts attach --out "$OUT" \

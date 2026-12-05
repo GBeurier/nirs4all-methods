@@ -170,6 +170,21 @@ def _other_wire_archives(root: Path, case: dict) -> set[str]:
             if run.get("archive") and run.get("wire", METHODS_WIRE) != METHODS_WIRE}
 
 
+def _declared_wires(root: Path, case: dict) -> dict[str, str]:
+    """The wire each variant archive of a fold case is sealed under, when it is not the Methods wire.
+
+    The Core Rust and GNU Octave SDK fold archives keep their owners' own wire. The case's matched receipt declares
+    it per run, and the Core reader opens the archive only under that wire; every other archive is read as before.
+    """
+    receipt = case.get("matchedReceipt")
+    if case.get("kind") != "folds" or not receipt or not (root / receipt).is_file():
+        return {}
+    base = Path(receipt).parent.parent
+    stored = json.loads((root / receipt).read_bytes())
+    return {(base / run["archive"]).as_posix(): run["wire"] for run in stored.get("case", {}).get("runs", [])
+            if run.get("archive") and run.get("wire", METHODS_WIRE) != METHODS_WIRE}
+
+
 def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
     """Derive exact reference edges for mutually verified operands on the same input.
 
@@ -205,7 +220,9 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
     def evaluate(batch):
         paths = {path: resolve(path) for _, case, _, _, operands in batch
                  for path in (case["reference"], *(path for _, path in operands))}
-        archives = read_archives(list(paths.values()), sdk, node, packaged_yaml=yaml)
+        declared = {path: wire for _, case, _, _, _ in batch for path, wire in _declared_wires(root, case).items()}
+        wires = [declared.get(path, METHODS_WIRE) for path in paths]
+        archives = read_archives(list(paths.values()), sdk, node, packaged_yaml=yaml, wires=wires)
         records = dict(zip(paths, archives, strict=True))
         for method, case, scenario, rule, operands in batch:
             reference = records[case["reference"]]
