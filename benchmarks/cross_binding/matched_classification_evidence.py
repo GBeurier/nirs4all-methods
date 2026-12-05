@@ -11,9 +11,10 @@ pipeline. Its controls are sealed separately and attached by role:
 - one Rust Core result per build, each compared with that build's SDK archive;
 - one R SDK and one GNU Octave DAG-ML classification result, sealed under the DAG-ML host wire and compared with
   the portable SDK pipeline field by field (``dag_classification_evidence``);
-- the third-party comparators (scikit-learn compositions, stock R ``spls::splsda``), each run through the same Python SDK
-  graph in its own language, sealed as ``third_party`` archives and compared with the portable pipeline and the live
-  reference at the declared tolerance (``classification_library_evidence``).
+- the third-party comparators (scikit-learn compositions, stock R ``spls::splsda`` and the independent equivalence chains
+  of stock R and scikit-learn packages), each run through the same Python SDK graph, sealed as ``third_party`` archives
+  and compared with the portable pipeline, the live reference and (equivalence chains) the n4m C++ pipeline run at the
+  declared tolerance (``classification_library_evidence``).
 
 Verification reopens every archive through Core, checks the dataset, class
 order, held-out identities, binary64 estimator inputs and build identity, and
@@ -30,11 +31,15 @@ from pathlib import Path
 import numpy as np
 
 from benchmarks.cross_binding.classification_library_evidence import (
+    confirm_differences,
     third_party_row,
     verify_third_party_run,
 )
 from benchmarks.cross_binding.classification_third_party import (
     PROFILES as THIRD_PARTY_PROFILES,
+)
+from benchmarks.cross_binding.classification_third_party import (
+    PROFILES_BY_RUN as THIRD_PARTY_BY_RUN,
 )
 from benchmarks.cross_binding.dag_classification_evidence import (
     RUN_IDS as DAG_RUN_IDS,
@@ -48,10 +53,12 @@ from benchmarks.cross_binding.pipeline_qualification import (
     METHODS_WIRE,
     classification_check,
     graph_shape,
+    read_archive,
 )
 from benchmarks.cross_binding.run_sdk_prediction_variants import BUILDS
 
 PROFILE = "python-sdk-classification-v1"
+CPP_ID = "n4m-cpp-pipeline"
 WASM_PROFILE = "matched-float32-class-codes-v1"
 PROTOCOL = "matched-sdk-classification-routes-v1"
 PORTABLE = "dev-release"
@@ -106,6 +113,17 @@ def _recomputed(row: dict, left: dict, right: dict, tolerance: float, label: str
     return check
 
 
+def cpp_is_exact(portable: dict, cpp: dict | None) -> bool:
+    """Whether the C++ pipeline run of the scope, when one is attached, reproduces the portable pipeline exactly.
+
+    A scope whose canonical output is not shown to be the C++ one cannot confirm that a third-party difference is the
+    third party's own.
+    """
+    if cpp is None:
+        return True
+    return classification_check(cpp["result"], portable["result"], 0.0, CPP_ID, "portable")["status"] == "pass"
+
+
 def _controls(label: str, case_id: str, scenario: str, controls) -> tuple:
     """Sort attached control receipts into the reference, the sealed source, the Rust, DAG-ML and third-party runs."""
     reference, source, rust, dag, third = None, None, [], [], []
@@ -121,7 +139,7 @@ def _controls(label: str, case_id: str, scenario: str, controls) -> tuple:
             rust.append((folder, control))
         elif run["id"] in DAG_RUN_IDS and control["id"] == scenario:
             dag.append((folder, control))
-        elif run["role"] == "third_party" and control["id"] == f"{scenario}-third-party":
+        elif run["role"] == "third_party" and control["id"].startswith(f"{scenario}-third-party"):
             third.append((folder, control))
         else:
             raise ValueError(f"{label}: unknown control receipt {control['id']}/{run['id']}")
@@ -287,16 +305,28 @@ def verify_classification_case(directory, method: str, case: dict, sdk, node, co
     dag_hosts.sort(key=lambda host: host["host"])
     reference_sha = _sha(reference_folder / reference_case["runs"][0]["archive"])
     third_party = []
+    cpp, cpp_sha = None, None
     for folder, control in third:
         control_runs, control_records = read_runs(folder, method, control, sdk, node)
         _methods_wire_only(f"{label}/third_party", control_runs)
         ((run_id, record),) = control_records.items()
+        if cpp is None and THIRD_PARTY_BY_RUN[(method, run_id)].equivalent:
+            # The n4m C++ pipeline run sealed beside the routes is the canonical reference of the scope: the same
+            # reference serves the CLI C++ control and every SDK archive.
+            cpp_path = (directory / runs[portable_id]["archive"]).parent / "native-cpp" / "cpp-sdk-reference.n4a"
+            _require(cpp_path.is_file(), f"{label}: the n4m C++ pipeline run of the scope is missing beside the routes")
+            cpp, cpp_sha = read_archive(cpp_path, sdk, node), _sha(cpp_path)
         facts = verify_third_party_run(label, method, control, control_runs[run_id], record, portable, reference,
-                                       expected_tolerance, portable_sha, reference_sha)
+                                       expected_tolerance, portable_sha, reference_sha, cpp, cpp_sha)
         third_party.append({**facts, "runs": control_runs, "record": record})
+    order = {profile.run_id: position for position, profile in enumerate(THIRD_PARTY_PROFILES.get(method, ()))}
+    third_party.sort(key=lambda row: order[row["run"]])
     _require(len({row["run"] for row in third_party}) == len(third_party)
-             and all(row["profile"] is THIRD_PARTY_PROFILES[method] for row in third_party),
+             and all(row["profile"].method == method for row in third_party),
              f"{label}: one third-party result per declared comparator")
+    primary_status = next(row["status"] for row in case["comparisons"]
+                          if row["comparison_kind"] == "pipeline_vs_reference")
+    confirm_differences(third_party, primary_status == "pass" and cpp_is_exact(portable, cpp))
     wasm_sha = _sha(directory / runs[wasm_id]["archive"])
     _require(len(replays) == 1, f"{label}: one Core WASM replay is required")
     (replay,) = replays
@@ -436,12 +466,10 @@ def project_classification_case(verified: dict, method: str, identifier: str, ha
     libraries, library_links = [], []
     for third in verified["third_party"]:
         delta = _delta(third["pipeline"], " vs the portable pipeline")
+        # A documented external difference keeps its numeric row and the tolerance it was measured against.
         row = third_party_row(third["record"], third, delta)
-        if row["externalWarning"]:
-            # A documented external difference makes no tolerance claim.
-            delta.pop("tolerance", None)
         libraries.append(row)
-        library_links.append({"label": f"{libraries[-1]['name']} SDK archive",
+        library_links.append({"label": third["profile"].archive_label,
                               "path": f"{folder}/{third['run']}.n4a", "sha256": third["record"]["sha256"]})
     fit, evaluate = portable["dataset"]["fit"], portable["dataset"]["evaluate"]
     label = (f"{case['id']} · {len(fit['sample_ids'])} fit + {len(evaluate['sample_ids'])} held-out × "

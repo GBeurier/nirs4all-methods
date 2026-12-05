@@ -227,14 +227,15 @@ def _rebase_third_party(method, case, row, record, cpp, tolerance):
         row.update(referenceCheck="pass", externalWarning=False)
     else:
         row["referenceCheck"] = "informational" if row.get("externalWarning") else "fail"
-    if not row.get("externalWarning"):
-        # A documented external difference makes no tolerance claim.
-        delta["tolerance"] = tolerance
+    # A documented external difference keeps its numeric row and the tolerance the field was measured against.
+    delta["tolerance"] = tolerance
     row["referenceDelta"] = delta
     row["note"] = f"{row['note']} · Compared with the n4m C++ pipeline run: {describe_classification(check)}"
 
 
 def _project(method, case, scenario, primary, reference, revision, related=None, libraries=()):
+    # The declared field tolerance is read before the staged class outputs are replaced by the C++ comparison.
+    third_party_tolerance = _declared_tolerance(case) if _classification(case) and libraries else None
     scenario_reference = _verify_cpp(method, case, primary, reference, revision, case["cppReference"], True)
     comparison, metric, value = native_comparison(case, primary["result"], reference["result"])
     if comparison != case["cppReference"]["comparison"]:
@@ -242,8 +243,6 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
     native = scenario["native"]
     previous_reference = case["reference"]
     previous_scenario = case.pop("referenceScenario", None)
-    third_party_tolerance = _declared_tolerance(case) if _classification(case) else None
-    # A case staged with its C++ reference has no earlier SDK reference to keep as a scientific control.
     if previous_reference != case["cppReference"]["archive"]:
         control = {"archive": previous_reference, "comparison": case["comparison"], "measurement": scenario["reference"]}
         if previous_scenario is not None:

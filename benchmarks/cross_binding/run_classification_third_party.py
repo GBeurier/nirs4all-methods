@@ -4,10 +4,14 @@
 For every matched classification case of a staged preview (``<case>-matched-routes``) this runs the declared package of
 ``classification_third_party`` in its own language through the same Python SDK graph as the portable binding and the
 live reference: the dataset, class order, stratified folds, refit rows and declared observation field are those of the
-sealed portable archive, read byte for byte. The run is sealed as one ``third_party`` n4a (the case ``<scenario>-third-party``,
-run ``python-third-party-<package>``), and two comparisons are recorded with the shared per-field check: the portable
-Methods pipeline and the live reference, each at the case's declared tolerance. Nothing is tuned after a measurement,
-and a result outside the tolerance is recorded as measured.
+sealed portable archive, read byte for byte. The run is sealed as one ``third_party`` n4a (the case
+``<scenario>-third-party`` for a declared composition, ``<scenario>-third-party-<slug>`` for an independent equivalence
+chain, run ``python-third-party-<slug>``), and the comparisons are recorded with the shared per-field check, each at the
+case's declared tolerance: the portable Methods pipeline, the live reference and, for an equivalence chain, the n4m C++
+pipeline run sealed beside the routes (the canonical reference that the CLI C++ control shares). An equivalence chain is
+also executed directly, outside the SDK graph, and its outputs must equal the SDK outputs byte for byte; the digest of
+that direct run is recorded. Nothing is tuned after a measurement, and a result outside the tolerance is recorded as
+measured.
 
 ``--replay`` re-runs sealed archives from their own recipe and dataset and reports whether the outputs are reproduced.
 """
@@ -26,8 +30,13 @@ import numpy as np
 
 from benchmarks.cross_binding.classification_third_party import (
     PROFILES,
-    SPARSE,
+    PROFILES_BY_RUN,
+    Profile,
     Recorder,
+    direct_blocks,
+    identity_of,
+    observation_of,
+    outputs_sha256,
     python_identity,
     third_party_recipe,
 )
@@ -41,6 +50,7 @@ from benchmarks.cross_binding.run_classification_qualification import sdk_classi
 
 PORTABLE_RUN = "python-dev-release"
 REFERENCE_RUN = "python-reference"
+CPP_RUN = "n4m-cpp-pipeline"
 SCOPE = "full calibration refit and ordered held-out classification"
 
 
@@ -64,9 +74,8 @@ def _git(*arguments) -> str:
                           capture_output=True, text=True, check=True).stdout.strip()
 
 
-def run_case(method: str, identifier: str, scenario: str, directory: Path, core_sdk: Path, node: str) -> dict:
+def run_case(profile: Profile, identifier: str, scenario: str, directory: Path, core_sdk: Path, node: str) -> dict:
     """Run, compare and describe the third-party run of one staged matched case."""
-    profile = PROFILES[method]
     receipt = json.loads((directory / identifier / "matched-receipt.json").read_bytes())
     if PORTABLE_RUN not in {run["id"] for run in receipt["case"]["runs"]}:
         raise ValueError(f"{identifier}: the matched receipt has no {PORTABLE_RUN} run")
@@ -91,15 +100,9 @@ def run_case(method: str, identifier: str, scenario: str, directory: Path, core_
     if names != expected:
         raise ValueError(f"{identifier}: the third-party run returned {names}, expected {expected}")
     adapter = recorder.final()
-    if profile.method == SPARSE:
-        identity = {key: adapter.receipt[key] for key in ("R", "spls", "MASS")}
-        observation = {key: adapter.receipt[key] for key in ("call", "active_variables", "lda_labels",
-                                                             "spls_argmax_labels")}
-    else:
-        identity = python_identity()
-        identity.pop("Python")
-        observation = {"call": profile.call}
-    identity = {key: value for key, value in identity.items()}
+    adapter_receipt = adapter.receipt if adapter is not None else None
+    identity = identity_of(profile, adapter_receipt)
+    observation = observation_of(profile, adapter_receipt)
     runtime = {
         "python": python_identity()["Python"], "numpy": python_identity()["numpy"],
         "sdk": "nirs4all", "sdk_version": _sdk_attr("__version__"), "engine": recipe["engine"],
@@ -123,8 +126,23 @@ def run_case(method: str, identifier: str, scenario: str, directory: Path, core_
          "comparison_kind": "third_party_vs_reference", "dataset_sha256": portable["dataset_sha256"],
          "comparison_scope": SCOPE, "reference_archive_sha256": reference["sha256"]},
     ]
+    if profile.equivalent:
+        cpp_path = directory / identifier / "native-cpp" / "cpp-sdk-reference.n4a"
+        cpp = _members(cpp_path)
+        read_archive(cpp_path, core_sdk, node)
+        if cpp["dataset_sha256"] != portable["dataset_sha256"]:
+            raise ValueError(f"{identifier}: the C++ pipeline run holds another dataset")
+        checks.append({
+            **classification_check(cpp["result"], {"outputs": blocks}, tolerance, CPP_RUN, profile.run_id),
+            "comparison_kind": "third_party_vs_cpp_reference", "dataset_sha256": portable["dataset_sha256"],
+            "comparison_scope": SCOPE, "cpp_reference_archive_sha256": cpp["sha256"]})
+        # A direct run of the same chain on the archived rows, outside the SDK graph, must give the same bytes.
+        direct = direct_blocks(profile, inputs, step["params"], declared)
+        if direct != blocks:
+            raise ValueError(f"{identifier}: the direct {profile.run_id} run differs from its SDK run")
+        runtime["direct_outputs_sha256"] = outputs_sha256(direct)
     return {
-        "id": f"{scenario}-third-party", "inputs": inputs, "comparisons": checks,
+        "id": profile.case_id(scenario), "inputs": inputs, "comparisons": checks,
         "runs": [{"id": profile.run_id, "mode": "in-n4a", "role": "third_party", "recipe": recipe,
                   "outputs": blocks, "runtime": runtime}],
         "_ids": ids,
@@ -169,7 +187,7 @@ def replay(archives: list[Path], core_sdk: Path, node: str, factories: dict) -> 
     for path in archives:
         archived = read_archive(path, core_sdk, node)
         recipe, method = archived["recipe"], archived["run"]["method"]
-        profile = PROFILES[method]
+        (profile,) = (item for item in PROFILES[method] if item.call == recipe["pipeline"][1]["operator"])
         inputs = archived["dataset"]
         recorder = Recorder(profile, np.array(inputs["fit"]["x"]), np.array(inputs["evaluate"]["x"]))
         fresh, _, _ = sdk_classify(archived["run"]["scenario"].removesuffix("-third-party"), inputs, recipe,
@@ -185,6 +203,8 @@ def main() -> int:
     parser.add_argument("--preview", type=Path, help="staged preview that holds the matched classification cases")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--method", choices=sorted(PROFILES), action="append")
+    parser.add_argument("--profile", choices=sorted({run_id for _, run_id in PROFILES_BY_RUN}), action="append",
+                        help="run id of a profile to run; by default every independent equivalence chain")
     parser.add_argument("--replay", type=Path, action="append")
     args = parser.parse_args()
     if args.replay:
@@ -199,15 +219,20 @@ def main() -> int:
     args.out.mkdir(parents=True)
     summary = []
     for method in methods:
-        cases = [run_case(method, identifier, scenario, args.preview / method, args.core_sdk, args.node)
-                 for found, identifier, scenario in staged_cases(args.preview, [method]) if found == method]
-        for case in cases:
-            case.pop("_ids")
-        collect({"method_id": method, "cases": cases}, "test", args.out / method, args.core_sdk, args.node)
-        for case in cases:
-            summary.append({"method": method, "case": case["id"], "run": case["runs"][0]["id"],
-                            "comparisons": [{key: row[key] for key in ("comparison_kind", "status", "fields")}
-                                            for row in case["comparisons"]]})
+        profiles = [profile for profile in PROFILES[method]
+                    if (profile.run_id in args.profile if args.profile else profile.equivalent)]
+        for profile in profiles:
+            cases = [run_case(profile, identifier, scenario, args.preview / method, args.core_sdk, args.node)
+                     for found, identifier, scenario in staged_cases(args.preview, [method]) if found == method]
+            for case in cases:
+                case.pop("_ids")
+            (args.out / method).mkdir(parents=True, exist_ok=True)
+            collect({"method_id": method, "cases": cases}, "test", args.out / method / profile.slug, args.core_sdk,
+                    args.node)
+            for case in cases:
+                summary.append({"method": method, "case": case["id"], "run": case["runs"][0]["id"],
+                                "comparisons": [{key: row[key] for key in ("comparison_kind", "status", "fields")}
+                                                for row in case["comparisons"]]})
     write_json(args.out / "summary.json", summary)
     print(json.dumps(summary, indent=1))
     return 0

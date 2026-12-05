@@ -9,16 +9,25 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from benchmarks.cross_binding import matched_route_evidence
+from benchmarks.cross_binding import (
+    matched_classification_evidence,
+    matched_route_evidence,
+)
 from benchmarks.cross_binding.classification_third_party import (
     PROFILES as THIRD_PARTY_PROFILES,
 )
-from benchmarks.cross_binding.classification_third_party import third_party_recipe
+from benchmarks.cross_binding.classification_third_party import (
+    SIMPLS_CALL_TEXT,
+    declared_profile,
+    outputs_sha256,
+    third_party_recipe,
+)
 from benchmarks.cross_binding.matched_classification_evidence import (
     BINDING_TOLERANCE,
     PROFILE,
     SCOPE,
     WASM_PROFILE,
+    cpp_is_exact,
     project_classification_case,
     verify_classification_case,
 )
@@ -229,20 +238,31 @@ def dag_cohort(cohort):
     return cohort
 
 
-@pytest.fixture
-def third_cohort(cohort):
-    """The cohort with a sealed scikit-learn composition run of the same case, compared with both archives."""
+VERSIONS = {"R": "4.3.3", "pls": "2.8-5", "scikit-learn": "1.4.2", "numpy": "1.26.4", "scipy": "1.11.4"}
+
+
+def shifted(shift):
+    result = outputs(fields=("prediction_probabilities",))
+    result[1]["values"] = [[row[0] + shift, row[1] - shift] for row in result[1]["values"]]
+    return result
+
+
+def add_third(cohort, profile, *, shift=0.0, cpp_sha=None, cpp_out=None):
+    """Seal one third-party run of the case, compared with the portable pipeline, the reference and (chains) the C++ run."""
     archives, root = cohort["archives"], cohort["root"]
-    profile = THIRD_PARTY_PROFILES[METHOD]
     portable_sha = archives.sha("routes", CASE, "python-dev-release")
     reference_sha = archives.sha("reference", f"{SCENARIO}-reference", "python-reference")
-    result = outputs(fields=("prediction_probabilities",))
+    result = shifted(shift)
+    observation = {"call": profile.call}
+    if profile.equivalent:
+        observation["simpls_call"] = SIMPLS_CALL_TEXT.format(k=STEP["params"]["n_components"])
     runtime = {"sdk": "nirs4all", "entrypoint": "nirs4all.run", "engine": "legacy", "engine_receipt": {"engine": "legacy"},
                "sdk_version": "1.4.15", "python": "3.11.14", "sdk_git_commit": "1" * 40, "sdk_source_dirty": False,
                "qualification_git_commit": "2" * 40, "qualification_source_dirty": False, "dataset_sha256": DATASET,
-               "reference_versions": {"scikit-learn": "1.4.2", "numpy": "1.26.4", "scipy": "1.11.4"},
-               "third_party_observation": {"call": profile.call}}
-    control_id = f"{SCENARIO}-third-party"
+               "reference_versions": {key: VERSIONS[key] for key in profile.identity},
+               "third_party_observation": observation,
+               **({"direct_outputs_sha256": outputs_sha256(result)} if profile.equivalent else {})}
+    control_id = profile.case_id(SCENARIO)
     sealed = archives.seal("third", control_id, profile.run_id, "third_party", third_party_recipe(RECIPE, profile),
                            runtime, result)
     reference_out = cohort["stored"]["python-reference"]["result"]["outputs"]
@@ -254,7 +274,39 @@ def third_cohort(cohort):
                                 profile.run_id), "comparison_kind": "third_party_vs_reference",
          "dataset_sha256": DATASET, "comparison_scope": SCOPE, "reference_archive_sha256": reference_sha},
     ]
+    if profile.equivalent:
+        rows.append({**classification_check({"outputs": cpp_out}, {"outputs": result}, 1e-6, "n4m-cpp-pipeline",
+                                            profile.run_id), "comparison_kind": "third_party_vs_cpp_reference",
+                     "dataset_sha256": DATASET, "comparison_scope": SCOPE, "cpp_reference_archive_sha256": cpp_sha})
     cohort["controls"].append((root / "third", {"id": control_id, "runs": [sealed], "comparisons": rows}))
+
+
+def seal_cpp(cohort, monkeypatch, shift=0.0):
+    """The n4m C++ pipeline run sealed beside the routes, read back through Core like every other archive."""
+    archives = cohort["archives"]
+    out = outputs()  # the C++ pipeline run holds every binding field, labels included
+    out[2]["values"] = [[row[0] + shift, row[1] - shift] for row in out[2]["values"]]
+    archives.seal("routes", f"{CASE}/native-cpp", "cpp-sdk-reference", "reference", RECIPE, dict(PYTHON), out)
+    monkeypatch.setattr(matched_classification_evidence, "read_archive",
+                        lambda path, sdk, node: deepcopy(archives.stored[path.stem]))
+    return archives.sha("routes", f"{CASE}/native-cpp", "cpp-sdk-reference"), out
+
+
+@pytest.fixture
+def third_cohort(cohort):
+    """The cohort with a sealed scikit-learn composition run of the same case, compared with both archives."""
+    add_third(cohort, declared_profile(METHOD))
+    return cohort
+
+
+@pytest.fixture
+def chain_cohort(cohort, monkeypatch):
+    """The cohort with a declared composition that differs, the independent R pls -> scikit-learn chain and the C++ run."""
+    cpp_sha, cpp_out = seal_cpp(cohort, monkeypatch)
+    declared, chain = THIRD_PARTY_PROFILES[METHOD]
+    add_third(cohort, declared, shift=0.1)
+    add_third(cohort, chain, cpp_sha=cpp_sha, cpp_out=cpp_out)
+    cohort["cpp"] = (cpp_sha, cpp_out)
     return cohort
 
 
@@ -449,7 +501,7 @@ def test_projects_the_third_party_run_as_a_library_row_with_its_archive(third_co
     (row,) = scenario["libraries"]
     assert (row["name"], row["version"], row["language"], row["status"], row["referenceCheck"]) == (
         "scikit-learn", "1.4.2", "Python", "measured", "pass")
-    assert row["externalWarning"] is False and THIRD_PARTY_PROFILES[METHOD].call in row["symbol"]
+    assert row["externalWarning"] is False and declared_profile(METHOD).call in row["symbol"]
     assert row["referenceDelta"]["metric"].endswith(" vs the portable pipeline")
     assert row["referenceDelta"]["value"] == 0.0 and row["referenceDelta"]["tolerance"] == 1e-6
     (link,) = item["libraryArchives"]
@@ -492,3 +544,83 @@ def test_two_results_of_one_third_party_comparator_are_refused(third_cohort):
     third_cohort["controls"].append((folder, deepcopy(control)))
     with pytest.raises(ValueError, match="one third-party result per declared comparator"):
         verify(third_cohort)
+
+
+def library_rows(cohort):
+    scenario, item = project_classification_case(verify(cohort), METHOD, CASE)
+    return scenario["libraries"], item["libraryArchives"]
+
+
+def test_a_confirmed_difference_is_a_warning_that_keeps_its_numeric_row_beside_the_independent_chain(chain_cohort):
+    verified = verify(chain_cohort)
+    assert [row["profile"].slug for row in verified["third_party"]] == ["scikit-learn", "r-pls-scikit-learn"]
+    declared, chain = library_rows(chain_cohort)[0]
+    assert (declared["referenceCheck"], declared["externalWarning"]) == ("informational", True)
+    assert declared["referenceDelta"]["tolerance"] == 1e-6 and declared["referenceDelta"]["value"] == pytest.approx(0.1)
+    assert "Documented external difference" in declared["note"] and "NIPALS" in declared["note"]
+    assert (chain["referenceCheck"], chain["externalWarning"]) == ("pass", False)
+    assert chain["name"] == "scikit-learn" and chain["language"] == "Python"
+    assert "Hybrid R to Python chain" in chain["note"] and "pls 2.8-5" in chain["note"]
+    links = library_rows(chain_cohort)[1]
+    assert [link["path"].rsplit("/", 1)[1] for link in links] == [
+        "python-third-party-scikit-learn.n4a", "python-third-party-r-pls-scikit-learn.n4a"]
+    assert all(len(link["sha256"]) == 64 for link in links)
+
+
+def test_the_library_rows_follow_the_profile_order_whatever_the_order_of_the_receipts(chain_cohort):
+    chain_cohort["controls"].reverse()
+    rows, links = library_rows(chain_cohort)
+    assert [link["label"] for link in links] == ["scikit-learn SDK archive", "R pls to scikit-learn SDK archive"]
+    assert len({link["label"] for link in links}) == len(rows) == 2
+    assert links[0]["path"].rsplit("/", 1)[1] == "python-third-party-scikit-learn.n4a"
+
+
+def test_a_failing_independent_chain_confirms_nothing(cohort, monkeypatch):
+    cpp_sha, cpp_out = seal_cpp(cohort, monkeypatch)
+    declared, chain = THIRD_PARTY_PROFILES[METHOD]
+    add_third(cohort, declared, shift=0.1)
+    add_third(cohort, chain, shift=0.1, cpp_sha=cpp_sha, cpp_out=cpp_out)
+    rows, _ = library_rows(cohort)
+    assert [(row["referenceCheck"], row["externalWarning"]) for row in rows] == [("fail", False), ("fail", False)]
+
+
+def test_a_cpp_run_that_is_not_the_canonical_output_confirms_nothing(cohort, monkeypatch):
+    cpp_sha, cpp_out = seal_cpp(cohort, monkeypatch, shift=1e-9)
+    declared, chain = THIRD_PARTY_PROFILES[METHOD]
+    add_third(cohort, declared, shift=0.1)
+    add_third(cohort, chain, cpp_sha=cpp_sha, cpp_out=cpp_out)
+    verified = verify(cohort)
+    assert all(row["confirmed"] is False for row in verified["third_party"])
+    assert verified["third_party"][1]["status"] == "pass"
+    rows, _ = library_rows(cohort)
+    assert (rows[0]["referenceCheck"], rows[0]["externalWarning"]) == ("fail", False)
+
+
+def test_the_cpp_run_is_exact_only_when_it_reproduces_the_portable_pipeline(cohort):
+    portable = cohort["stored"]["python-dev-release"]
+    assert cpp_is_exact(portable, None)
+    same = {"result": {"outputs": deepcopy(portable["result"]["outputs"])}}
+    assert cpp_is_exact(portable, same)
+    same["result"]["outputs"][1]["values"][0][0] += 1e-12
+    assert not cpp_is_exact(portable, same)
+
+
+def test_an_equivalence_chain_without_the_cpp_run_beside_the_routes_is_refused(cohort):
+    _, chain = THIRD_PARTY_PROFILES[METHOD]
+    add_third(cohort, chain, cpp_sha="9" * 64, cpp_out=outputs(fields=("prediction_probabilities",)))
+    with pytest.raises(ValueError, match="C\\+\\+ pipeline run of the scope is missing"):
+        verify(cohort)
+
+
+def test_a_chain_compared_with_another_cpp_archive_is_refused(chain_cohort):
+    control = next(control for _, control in chain_cohort["controls"] if control["runs"][0]["id"].endswith("r-pls-scikit-learn"))
+    control["comparisons"][2]["cpp_reference_archive_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="recorded third_party_vs_cpp_reference differs"):
+        verify(chain_cohort)
+
+
+def test_two_runs_of_one_chain_and_a_chain_of_another_method_are_refused(chain_cohort):
+    folder, control = next(item for item in chain_cohort["controls"] if item[1]["runs"][0]["id"].endswith("r-pls-scikit-learn"))
+    chain_cohort["controls"].append((folder, deepcopy(control)))
+    with pytest.raises(ValueError, match="one third-party result per declared comparator"):
+        verify(chain_cohort)
