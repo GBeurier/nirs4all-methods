@@ -384,7 +384,7 @@ def methods_third_party(data, tmp_path):
                                 "axis": data["evaluate"]["axis"], "axis_unit": "cm-1", "dtype": "float32",
                                 "shape": list(reference_rows.shape), "values": reference_rows.tolist()}]},
     }
-    third = {"wire": pq.METHODS_WIRE, "datasetSha256": "5" * 64, "recipe": run["recipe"], "result": {
+    third = {"wire": pq.METHODS_WIRE, "datasetSha256": "5" * 64, "dataset": data, "recipe": run["recipe"], "result": {
         "outputs": run["outputs"]}, "run": {"method": "preprocessing.scatter.msc", "scenario": "scope",
                                             "role": "third_party", "runtime": run["runtime"]}}
     return third, reference, run
@@ -490,13 +490,13 @@ def _stock_r_ready():
     rscript = shutil.which("Rscript")
     if rscript is None:
         return False
-    code = ('cat(all(vapply(c("prospectr", "jsonlite", "digest"), requireNamespace, TRUE, quietly = TRUE)) && '
-            'as.character(packageVersion("prospectr")) == "0.2.8")')
+    code = ('cat(all(vapply(c("prospectr", "mdatools", "jsonlite", "digest"), requireNamespace, TRUE, quietly = TRUE)) && '
+            'as.character(packageVersion("prospectr")) == "0.2.8" && as.character(packageVersion("mdatools")) == "0.15.0")')
     done = subprocess.run([rscript, "--vanilla", "-e", code], capture_output=True, text=True, timeout=60, check=False)
     return done.stdout.strip() == "TRUE"
 
 
-needs_stock_r = pytest.mark.skipif(not _stock_r_ready(), reason="needs Rscript with prospectr 0.2.8, jsonlite and digest")
+needs_stock_r = pytest.mark.skipif(not _stock_r_ready(), reason="needs Rscript with prospectr 0.2.8, mdatools 0.15.0, jsonlite and digest")
 
 
 def run_driver(tmp_path, mode, profile, data=None):
@@ -517,7 +517,8 @@ class TestStockCallableDriver:
     def test_the_signature_is_what_the_refusals_rest_on(self, tmp_path):
         for profile, spec in ev.PROFILES.items():
             record = run_driver(tmp_path, "signature", profile)
-            assert record["formals"] == spec["formals"] and record["prospectr"] == "0.2.8" and not record["nirs4all_loaded"]
+            assert record["formals"] == spec["formals"] and not record["nirs4all_loaded"]
+            assert record["package_version"] == ev.pins_for(profile).package_version
 
     def test_msc_direct_rows_are_the_regression_on_the_calibration_mean(self, tmp_path):
         data = dataset()
@@ -537,3 +538,468 @@ class TestStockCallableDriver:
         expected = np.asarray(data["fit"]["x"][1])
         np.testing.assert_allclose(rows[1], (expected - expected.mean()) / expected.std(ddof=1), rtol=0, atol=1e-14)
         assert ev.scope_refusal(SNV, {"with_mean": True, "with_std": True, "ddof": 1}, data)["kind"] == "domain"
+
+
+# --- Kubelka-Munk: mdatools::prep.ref2km and stats::uniroot over it -------------------------------------------------
+
+KM, KM_INVERSE = "mdatools.prep.ref2km", "mdatools.prep.ref2km.uniroot_inverse"
+KM_METHODS = {KM: "preprocessing.signal_conversion.kubelka_munk",
+              KM_INVERSE: "preprocessing.signal_conversion.from_kubelka_munk"}
+KM_PACKAGE = {"package": "mdatools", "version": "0.15.0", "path": "/lib/mdatools", "repository": "CRAN",
+              "files": {"DESCRIPTION": "a" * 64}}
+KM_CALLABLES = {"prep.ref2km": "1" * 64, "uniroot": "2" * 64}
+FORWARD_OPTIONS = {"is_percent": False, "epsilon": 1e-10}
+PERCENT_OPTIONS = {"is_percent": True, "epsilon": 0.15}
+
+
+def km_dataset(scale=1.0, inverse=False, low=None, low_in_heldout=True):
+    """Reflectance rows in (0, scale) (or Kubelka-Munk values for the inverse); ``low`` plants a value below the clamp
+    in the first calibration row and, unless ``low_in_heldout`` is false, in the first held-out row."""
+    rng = np.random.default_rng(5)
+
+    def block(prefix, n):
+        x = rng.uniform(0.25, 0.75, (n, 5)) * scale if not inverse else rng.uniform(0.05, 3.0, (n, 5))
+        if low is not None and not inverse and (prefix == "fit" or low_in_heldout):
+            x[0, 0] = low * scale
+        return {"sample_ids": [f"{prefix}-{i}" for i in range(n)], "x": x.astype(np.float32).astype(float).tolist(),
+                "x_dtype": "float32", "axis": [4000.0 + 100.0 * i for i in range(5)], "axis_unit": "cm-1",
+                "y": list(range(n))}
+
+    return {"fit": block("fit", 6), "evaluate": block("eval", 3)}
+
+
+def km_stock(profile, rows, options):
+    """What the stock functions return, in numbers: the whole-matrix forward and the converged inverse root."""
+    x = np.asarray(rows, dtype=float)
+    scale = 100.0 if options["is_percent"] else 1.0
+    if profile == KM:
+        return (1 - x / scale) ** 2 / (2 * x / scale)
+    return scale / (1 + x + np.sqrt(x * (x + 2)))
+
+
+def km_n4m(profile, rows, options):
+    """The n4m role: the forward clamps the reflectance to [epsilon, 1 - epsilon], the inverse is the closed form."""
+    if profile != KM:
+        return km_stock(profile, rows, options) + 1e-15
+    scale, epsilon = (100.0 if options["is_percent"] else 1.0), options["epsilon"]
+    r = np.clip(np.asarray(rows, dtype=float) / scale, epsilon, 1 - epsilon)
+    return (1 - r) ** 2 / (2 * r)
+
+
+def km_measurement(profile, options, data):
+    unit, forward = ev.km_unit(options), profile == KM
+    width, parts = len(data["fit"]["axis"]), {"calibration": data["fit"], "heldout": data["evaluate"]}
+    stock = {part: km_stock(profile, block["x"], options) for part, block in parts.items()}
+    elements = {part: np.asarray(block["x"]).size for part, block in parts.items()}
+    sdk_calls = {part: {"prep.ref2km": 1, "uniroot": 0} if forward else
+                 {"prep.ref2km": 5 * n, "uniroot": n} for part, n in elements.items()}
+    runtime = {"R": "4.3.3", "stats": "4.3.3", "sdk_version": "0.8.0", "sdk_rdb_sha256": "c" * 64, "sdk_rdx_sha256": "d" * 64,
+               "external_package": dict(KM_PACKAGE), "n4m_r_version": "1.6.0", "n4m_r_so_sha256": "e" * 64,
+               "library_revision": ev.KM_PINS.methods_revision, "native_library_sha256": ev.KM_PINS.library_sha256}
+    recipe = {"name": profile, "pipeline": [{"class": f"r.{profile}", "params": {"reflectance_unit": unit}},
+                                            {"model": {"class": "n4m.PLS", "params": {"n_components": 2}}}]}
+    state = {"profile": profile, "package": "mdatools", "callable": "prep.ref2km", "operation": "transform",
+             "fit_scope": "none", "package_version": "0.15.0", "n_features": width, "params": {"reflectance_unit": unit}}
+    if not forward:
+        state |= {"solver": "stats::uniroot", "package_versions": {"mdatools": "0.15.0", "stats": "4.3.3"}}
+    direct = {"mode": "direct", "profile": profile, "params": options, "nirs4all_loaded": False, "dataset_sha256": FILE_SHA,
+              "callable_sha256": dict(KM_CALLABLES), "runtime": {"R": "4.3.3", "stats": "4.3.3", "mdatools": dict(KM_PACKAGE)}}
+    script = {part: {**encode(stock[part]), "calls": {"prep.ref2km": elements[part], "uniroot": 0}} if forward else
+              {**encode(stock[part]), "calls": sdk_calls[part]} for part in parts}
+    direct |= {part: {**encode(stock[part]), "calls": sdk_calls[part]} for part in parts} | {"methods_script": script}
+    return {
+        "dataset_file_sha256": FILE_SHA, "params": options, "direct": direct,
+        "sdk": {"mode": "sdk", "profile": profile, "params": options, "dataset_sha256": FILE_SHA,
+                "recipe_text": json.dumps(recipe), "rebuilt_profile": profile, "rebuilt_params": {"reflectance_unit": unit},
+                "callable_sha256": dict(KM_CALLABLES), "fit_calls": sdk_calls["calibration"], "predict_calls": sdk_calls["heldout"],
+                "fit_refusal": None, "predict_refusal": None, "calibration": encode(stock["calibration"]),
+                "heldout": encode(stock["heldout"]), "preprocess_equals_predict_input": True,
+                "calibration_labels_preserved": True, "heldout_labels_preserved": True, "fitted_state": state,
+                "n4m": {"step": ev.km_n4m_step(profile, options),
+                        "calibration": encode(km_n4m(profile, data["fit"]["x"], options)),
+                        "heldout": encode(km_n4m(profile, data["evaluate"]["x"], options))},
+                "runtime": runtime},
+    }
+
+
+KM_CASES = [
+    pytest.param(KM, FORWARD_OPTIONS, {}, id="forward-fraction"),
+    pytest.param(KM, PERCENT_OPTIONS, {"scale": 100.0}, id="forward-percent-clamp-inactive"),
+    pytest.param(KM_INVERSE, {"is_percent": False}, {"inverse": True}, id="inverse-fraction"),
+    pytest.param(KM_INVERSE, {"is_percent": True}, {"inverse": True}, id="inverse-percent"),
+]
+
+
+class TestKubelkaMunkClaims:
+    def test_the_options_are_the_profiles_and_nothing_else(self):
+        data = km_dataset()
+        for profile, options in ((KM, FORWARD_OPTIONS), (KM_INVERSE, {"is_percent": True})):
+            assert ev.scope_refusal(profile, options, data) is None
+        for options in ({"is_percent": False}, {**FORWARD_OPTIONS, "clip": 1}, {"is_percent": 1, "epsilon": 1e-10},
+                        {"is_percent": False, "epsilon": 0.6}, {"is_percent": False, "epsilon": True}):
+            assert ev.scope_refusal(KM, options, data)["kind"] == "option"
+        assert ev.scope_refusal(KM_INVERSE, FORWARD_OPTIONS, data)["kind"] == "option"
+
+    def test_rows_outside_the_stock_domain_are_refused_not_clamped(self):
+        for bad in (0.0, -0.1, 1.5, float("nan")):
+            data = km_dataset()
+            data["evaluate"]["x"][1][2] = bad
+            refusal = ev.scope_refusal(KM, FORWARD_OPTIONS, data)
+            assert refusal["kind"] == "domain" and "evaluate" in refusal["reason"]
+        negative = km_dataset(inverse=True)
+        negative["fit"]["x"][0][0] = -0.01
+        assert ev.scope_refusal(KM_INVERSE, {"is_percent": False}, negative)["kind"] == "domain"
+        # Fraction rows read as percent are in the stock domain (0, 100]; the declared epsilon then clamps all of them.
+        assert ev.scope_refusal(KM, PERCENT_OPTIONS, km_dataset()) is None
+        assert ev.scope_difference(KM, PERCENT_OPTIONS, km_dataset())["clamp"]["clamped"] == 45
+
+    def test_the_epsilon_clamp_is_a_difference_only_where_it_changes_a_value(self):
+        assert ev.scope_difference(KM, FORWARD_OPTIONS, km_dataset()) is None
+        assert ev.scope_difference(KM_INVERSE, {"is_percent": False}, km_dataset(inverse=True)) is None
+        planted = km_dataset(scale=100.0, low=0.05)  # 5 percent < epsilon 0.15
+        found = ev.scope_difference(KM, PERCENT_OPTIONS, planted)
+        assert found["kind"] == "epsilon_clamp" and found["clamp"]["clamped"] == 2
+        assert "0.15" in found["reason"] and "has no clamp" in found["reason"]
+        assert ev.scope_difference(KM, {**PERCENT_OPTIONS, "epsilon": 0.01}, planted) is None
+        # The comparison is on held-out rows: a clamp that only touches calibration rows changes nothing compared.
+        calibration_only = km_dataset(scale=100.0, low=0.05, low_in_heldout=False)
+        assert ev.km_clamp(PERCENT_OPTIONS, calibration_only)["clamped"] == 1
+        assert ev.scope_difference(KM, PERCENT_OPTIONS, calibration_only) is None
+
+    def test_a_held_out_row_that_is_a_calibration_row_is_not_held_out(self):
+        data = km_dataset()
+        assert ev.heldout_disjoint(data)["disjoint"]
+        data["evaluate"]["x"][0] = list(data["fit"]["x"][2])
+        assert ev.heldout_disjoint(data) == {"shared_ids": [], "shared_rows": 1, "disjoint": False}
+        data["evaluate"]["sample_ids"][1] = "fit-3"
+        assert ev.heldout_disjoint(data)["shared_ids"] == ["fit-3"]
+
+
+class TestKubelkaMunkMeasurement:
+    @pytest.mark.parametrize(("profile", "options", "shape"), KM_CASES)
+    def test_a_genuine_rerun_is_verified(self, profile, options, shape):
+        data = km_dataset(**shape)
+        summary = ev.verify_measurement(km_measurement(profile, options, data), data, profile)
+        assert summary["profile"] == profile and summary["n4m_max_abs_heldout"] < 1e-12
+        assert summary["clamped_calibration"] == summary["clamped_heldout"] == 0
+
+    def test_the_clamp_accounts_for_exactly_the_elements_where_n4m_leaves_the_rule(self):
+        data = km_dataset(scale=100.0, low=0.05)
+        summary = ev.verify_measurement(km_measurement(KM, PERCENT_OPTIONS, data), data, KM)
+        assert (summary["clamped_calibration"], summary["n4m_outside_rule_calibration"]) == (1, 1)
+        assert (summary["clamped_heldout"], summary["n4m_outside_rule_heldout"]) == (1, 1)
+
+    @pytest.mark.parametrize(("path", "value", "message"), [
+        (("direct", "nirs4all_loaded"), True, "loaded the SDK"),
+        (("sdk", "runtime", "external_package", "version"), "0.14.0", "differ between the two processes"),
+        (("sdk", "runtime", "stats"), "4.4.0", "differ between the two processes"),
+        (("sdk", "runtime", "library_revision"), "0" * 40, "pinned one"),
+        (("sdk", "callable_sha256", "prep.ref2km"), "3" * 64, "function bodies differ"),
+        (("sdk", "rebuilt_params"), {"reflectance_unit": "percent"}, "declared unit"),
+        (("sdk", "predict_refusal"), "refused", "recorded a refusal"),
+        (("sdk", "fit_calls"), {"prep.ref2km": 2, "uniroot": 0}, "traced calls"),
+        (("direct", "calibration", "calls"), {"prep.ref2km": 2, "uniroot": 0}, "traced calls"),
+        (("direct", "methods_script", "heldout", "calls"), {"prep.ref2km": 1, "uniroot": 0}, "per-value script"),
+        (("sdk", "n4m", "step"), "n4m::n4m_kubelka_munk(is_percent = TRUE, epsilon = 0.1)", "did not run"),
+        (("sdk", "fitted_state", "params"), {"reflectance_unit": "percent"}, "fitted state"),
+        (("params",), {"is_percent": False, "epsilon": 1e-9}, "options"),
+    ])
+    def test_a_forged_forward_rerun_is_refused(self, path, value, message):
+        data = km_dataset()
+        with pytest.raises(ValueError, match=message):
+            ev.verify_measurement(forged(km_measurement(KM, FORWARD_OPTIONS, data), *path, value=value), data, KM)
+
+    def test_sdk_rows_that_are_not_the_direct_rows_are_refused_bit_for_bit(self):
+        data = km_dataset()
+        rows = km_stock(KM, data["evaluate"]["x"], FORWARD_OPTIONS)
+        rows[0, 0] = np.nextafter(rows[0, 0], np.inf)
+        with pytest.raises(ValueError, match="not the stock callable's rows"):
+            ev.verify_measurement(forged(km_measurement(KM, FORWARD_OPTIONS, data), "sdk", "heldout", value=encode(rows)),
+                                  data, KM)
+
+    def test_n4m_leaving_the_rule_away_from_the_clamp_is_not_a_difference_to_document(self):
+        data = km_dataset(scale=100.0, low=0.05)
+        measurement = km_measurement(KM, PERCENT_OPTIONS, data)
+        moved = km_n4m(KM, data["evaluate"]["x"], PERCENT_OPTIONS)
+        moved[1, 1] *= 1.001
+        measurement["sdk"]["n4m"]["heldout"] = encode(moved)
+        with pytest.raises(ValueError, match="elsewhere than at the epsilon clamp"):
+            ev.verify_measurement(measurement, data, KM)
+
+    def test_n4m_agreeing_with_the_stock_rows_at_a_clamped_element_contradicts_the_clamp(self):
+        data = km_dataset(scale=100.0, low=0.05)
+        measurement = km_measurement(KM, PERCENT_OPTIONS, data)
+        measurement["sdk"]["n4m"]["calibration"] = encode(km_stock(KM, data["fit"]["x"], PERCENT_OPTIONS) + 1e-15)
+        with pytest.raises(ValueError, match="elsewhere than at the epsilon clamp"):
+            ev.verify_measurement(measurement, data, KM)
+
+    def test_the_inverse_must_solve_once_per_value(self):
+        data = km_dataset(inverse=True)
+        options = {"is_percent": False}
+        measurement = km_measurement(KM_INVERSE, options, data)
+        for part, key in (("calibration", "fit_calls"), ("heldout", "predict_calls")):
+            short = forged(measurement, "sdk", key, value={"prep.ref2km": 5, "uniroot": 1})
+            short["direct"][part]["calls"] = {"prep.ref2km": 5, "uniroot": 1}
+            with pytest.raises(ValueError, match="once per value"):
+                ev.verify_measurement(short, data, KM_INVERSE)
+
+    def test_overlapping_held_out_rows_are_refused(self):
+        data = km_dataset()
+        data["evaluate"]["x"][0] = list(data["fit"]["x"][0])
+        with pytest.raises(ValueError, match="not disjoint"):
+            ev.verify_measurement(km_measurement(KM, FORWARD_OPTIONS, data), data, KM)
+
+
+def km_owner_record(profile=KM, options=FORWARD_OPTIONS, shape=None, scenario="scope"):
+    data = km_dataset(**(shape or {}))
+    measurement = km_measurement(profile, options, data)
+    forward, unit = profile == KM, ev.km_unit(options)
+    outputs = [{"name": "transformed_spectra", "partition": part, "dtype": "float64", "shape": list(rows.shape),
+                "raw_f64le_sha256": ev.f64_digest(rows), "values": rows.tolist()}
+               for part, rows in ((p, ev.decode_matrix(measurement["direct"][p])) for p in ("calibration", "heldout"))]
+    clamp = ev.km_clamp(options, data) if forward else None
+
+    def comparison(block):
+        n = clamp["blocks"][block]["below"] + clamp["blocks"][block]["above"] if forward else 0
+        return {"identical": False, "max_abs": 1e-16, "max_rel": 1e-16, "within_tolerance": n == 0, "outside_tolerance": n}
+
+    n4m = {"step": ev.km_n4m_step(profile, options), "atol": ev.N4M_ATOL, "rtol": ev.N4M_RTOL,
+           "calibration": comparison("fit"), "heldout": comparison("evaluate"),
+           "clamp": {part: {"epsilon": options.get("epsilon"), **{k: clamp["blocks"][block][k] for k in ("below", "above", "elements")}}
+                     for part, block in (("calibration", "fit"), ("heldout", "evaluate"))} if forward else None}
+    observed = measurement["sdk"]
+    return {
+        "wire": ev.WIRE, "sha256": "9" * 64, "datasetSha256": "8" * 64, "dataset": {**data, "source": {"case": scenario}},
+        "run": {"method": "kubelka_munk" if forward else "from_kubelka_munk", "profile": profile, "scenario": scenario,
+                "mode": "in-n4a", "role": ev.OWNER_ROLE,
+                "direct_runtime": {"R": "4.3.3", "stats": "4.3.3", "mdatools": KM_PACKAGE},
+                "runtime": {"R": "4.3.3", "stats": "4.3.3", "sdk": "nirs4all-r", "sdk_git_commit": ev.KM_PINS.sdk_commit,
+                            "sdk_source_dirty": "0", "external_package": KM_PACKAGE,
+                            "library_revision": ev.KM_PINS.methods_revision, "native_library_sha256": ev.KM_PINS.library_sha256}},
+        "recipe": {"sdk": "nirs4all-r", "entrypoint": ev.ENTRYPOINT, "methods_params": options,
+                   "r_native_recipe": observed["recipe_text"]},
+        "result": {"outputs": outputs, "observations": {
+            "stock_callable": ev.PROFILES[profile]["symbol"], "profile": profile, "params": {"reflectance_unit": unit},
+            "fit_calls": observed["fit_calls"], "predict_calls": observed["predict_calls"],
+            "direct_reference_calls": {"calibration": measurement["direct"]["methods_script"]["calibration"]["calls"],
+                                       "heldout": measurement["direct"]["methods_script"]["heldout"]["calls"]},
+            "direct_process_loaded_nirs4all": False, "calibration_equals_methods_reference": True,
+            "heldout_equals_methods_reference": True, "calibration_equals_documented_call": True if forward else None,
+            "heldout_equals_documented_call": True if forward else None, "preprocess_equals_predict_input": True,
+            "row_ids_and_axis_preserved": True, "fitted_state": observed["fitted_state"], "predict_refusal": None,
+            "n4m_cpp": n4m}},
+    }
+
+
+class TestKubelkaMunkOwnerRecords:
+    @pytest.mark.parametrize(("profile", "options", "shape"), KM_CASES)
+    def test_a_genuine_record_is_summarised(self, profile, options, shape):
+        summary = ev.verify_owner_record(km_owner_record(profile, options, shape))
+        assert summary["profile"] == profile and summary["documented_difference"] is False
+        assert summary["heldout_disjoint"]["disjoint"] and summary["epsilon_clamped_elements"] in {0, None}
+
+    def test_the_clamp_difference_is_documented_by_its_element_count(self):
+        shape = {"scale": 100.0, "low": 0.05}
+        summary = ev.verify_owner_record(km_owner_record(KM, PERCENT_OPTIONS, shape))
+        assert summary["documented_difference"] is True and summary["epsilon_clamped_elements"] == 2
+
+    @pytest.mark.parametrize(("path", "value", "message"), [
+        (("run", "runtime", "sdk_git_commit"), ev.PINS.sdk_commit, "pinned clean commit"),
+        (("run", "runtime", "external_package", "version"), "0.14.0", "differ between"),
+        (("run", "direct_runtime", "stats"), "4.4.0", "differ between"),
+        (("run", "method"), "from_kubelka_munk", "another method"),
+        (("run", "profile"), "mdatools.prep.ref2km.nothing", "known profile"),
+        (("recipe", "methods_params"), {"is_percent": False}, "Methods options"),
+        (("result", "observations", "params"), {"reflectance_unit": "percent"}, "direct process"),
+        (("result", "observations", "fit_calls"), {"prep.ref2km": 3, "uniroot": 0}, "traced calls"),
+        (("result", "observations", "calibration_equals_methods_reference"), False, "exactly"),
+        (("result", "observations", "n4m_cpp", "step"), "n4m::n4m_kubelka_munk(is_percent = TRUE)", "predeclared rule"),
+        (("result", "observations", "n4m_cpp", "calibration", "outside_tolerance"), 2, "exactly the epsilon clamp"),
+        (("result", "observations", "n4m_cpp", "heldout", "within_tolerance"), False, "exactly the epsilon clamp"),
+    ])
+    def test_a_forged_record_is_refused(self, path, value, message):
+        with pytest.raises(ValueError, match=message):
+            ev.verify_owner_record(forged(km_owner_record(), *path, value=value))
+
+    def test_a_clamp_that_is_not_the_datasets_is_refused(self):
+        record = km_owner_record(KM, PERCENT_OPTIONS, {"scale": 100.0, "low": 0.05})
+        record["result"]["observations"]["n4m_cpp"]["clamp"]["calibration"]["below"] = 0
+        with pytest.raises(ValueError, match="clamp"):
+            ev.verify_owner_record(record)
+
+    def test_overlapping_held_out_rows_in_the_owner_dataset_are_refused(self):
+        record = km_owner_record()
+        record["dataset"]["evaluate"]["x"][0] = list(record["dataset"]["fit"]["x"][0])
+        with pytest.raises(ValueError, match="not disjoint"):
+            ev.verify_owner_record(record)
+
+    def test_the_inverse_record_names_both_stock_packages(self):
+        record = km_owner_record(KM_INVERSE, {"is_percent": False}, {"inverse": True})
+        record["result"]["observations"]["fitted_state"]["package_versions"] = {"mdatools": "0.15.0"}
+        with pytest.raises(ValueError, match="both stock packages"):
+            ev.verify_owner_record(record)
+
+
+def km_third_party(profile, options, data, tmp_path, planted=False):
+    """A Methods-wire record of a Kubelka-Munk R SDK run beside the scope's NumPy reference, as Core returns them."""
+    measurement = km_measurement(profile, options, data)
+    run = ev.third_party_run(measurement, data, profile, owner_proof={"wire": ev.WIRE}, sdk_tarball_sha256="7" * 64)
+    reference_rows = km_n4m(profile, data["evaluate"]["x"], options).astype(np.float32).astype(np.float64)
+    reference = {
+        "wire": pq.METHODS_WIRE, "datasetSha256": "5" * 64,
+        "recipe": {"language": "Python", "engine": "legacy", "compute_dtype": "float64", "pipeline": [
+            {"operator": "Kubelka–Munk equation (NumPy)", "params": options, "id": "transform"},
+            {"id": "observer", "operator": "qualification_capture_spectra"}]},
+        "result": {"outputs": [{"name": "spectra", "sample_ids": data["evaluate"]["sample_ids"],
+                                "axis": data["evaluate"]["axis"], "axis_unit": "cm-1", "dtype": "float32",
+                                "shape": list(reference_rows.shape), "values": reference_rows.tolist()}]},
+    }
+    third = {"wire": pq.METHODS_WIRE, "datasetSha256": "5" * 64, "dataset": data, "recipe": run["recipe"],
+             "result": {"outputs": run["outputs"]},
+             "run": {"method": KM_METHODS[profile], "scenario": "scope", "role": "third_party", "runtime": run["runtime"]}}
+    return third, reference, run
+
+
+class TestKubelkaMunkMethodsRun:
+    @pytest.mark.parametrize(("profile", "options", "shape"), KM_CASES)
+    def test_the_run_is_an_r_native_graph_carrying_the_declared_options(self, tmp_path, profile, options, shape):
+        third, reference, run = km_third_party(profile, options, km_dataset(**shape), tmp_path)
+        ev.verify_third_party_archive(third, reference)
+        assert run["id"] == "r-mdatools-sdk" and run["recipe"]["methods_params"] == options
+        assert run["recipe"]["pipeline"][0]["params"] == {"reflectance_unit": ev.km_unit(options)}
+
+    @pytest.mark.parametrize(("path", "value", "message"), [
+        (("recipe", "methods_params"), {"is_percent": False, "epsilon": 1e-9}, "declared options"),
+        (("recipe", "pipeline", 0, "params"), {"reflectance_unit": "percent"}, "declared unit"),
+        (("run", "runtime", "traced_calls"), {"fit": {"prep.ref2km": 2, "uniroot": 0}, "predict": {"prep.ref2km": 1, "uniroot": 0}},
+         "runtime record"),
+        (("run", "runtime", "sdk_git_commit"), ev.PINS.sdk_commit, "runtime record"),
+        (("run", "runtime", "mdatools"), "0.14.0", "runtime record"),
+        (("run", "runtime", "stats"), "4.4.0", "declared options"),
+    ])
+    def test_a_forged_record_is_refused(self, tmp_path, path, value, message):
+        third, reference, _ = km_third_party(KM, FORWARD_OPTIONS, km_dataset(), tmp_path)
+        with pytest.raises(ValueError, match=message):
+            ev.verify_third_party_archive(forged(third, *path, value=value), reference)
+
+    def test_the_inverse_traces_one_solve_per_value(self, tmp_path):
+        data = km_dataset(inverse=True)
+        third, reference, run = km_third_party(KM_INVERSE, {"is_percent": False}, data, tmp_path)
+        assert run["runtime"]["traced_calls"]["predict"]["uniroot"] == 15
+        short = forged(third, "run", "runtime", "traced_calls", "predict", "uniroot", value=14)
+        with pytest.raises(ValueError, match="runtime record"):
+            ev.verify_third_party_archive(short, reference)
+
+    def test_the_comparison_keeps_the_scope_tolerance_and_records_signed_differences(self):
+        stock = km_stock(KM, [[0.3, 0.5]], FORWARD_OPTIONS)
+        reference = {"values": (stock + np.array([[2e-7, -3e-7]])).tolist()}
+        comparison = ev.scope_comparison(KM, stock, reference, atol=5e-7, label="NumPy")
+        assert comparison["status"] == "pass" and comparison["atol"] == 5e-7 and comparison["rtol"] == 0.0
+        assert comparison["signed_error"]["min"] < 0 < comparison["signed_error"]["max"]
+        assert comparison["signed_error"]["elements_beyond_atol"] == 0 and "external_note" not in comparison
+        wide = ev.scope_comparison(KM, stock, {"values": (stock + 1e-6).tolist()}, atol=5e-7, label="NumPy", note="why")
+        assert wide["status"] == "fail" and wide["atol"] == 5e-7 and wide["external_note"] == "why"
+        assert wide["signed_error"]["elements_beyond_atol"] == 2
+        with pytest.raises(ValueError, match="inside the scope tolerance"):
+            ev.scope_comparison(KM, stock, reference, atol=5e-7, label="NumPy", note="not a difference")
+
+
+def km_staged(tmp_path, profile, options, data, overrides=None, note=None):
+    third, reference, run = km_third_party(profile, options, data, tmp_path)
+    comparison = ev.scope_comparison(profile, run["outputs"][0]["values"], reference["result"]["outputs"][0], atol=5e-7,
+                                     label="Kubelka–Munk equation (NumPy)", note=note)
+    comparison |= {"left": "r-mdatools-sdk", "right": "python-reference", **(overrides or {})}
+    method = KM_METHODS[profile]
+    case = {"id": "scope", "runs": [{"id": "r-mdatools-sdk", "mode": "in-n4a", "role": "third_party",
+                                      "archive": "scope/r-mdatools-sdk.n4a"}], "comparisons": [comparison]}
+    key = (tmp_path / method / "scope" / "r-mdatools-sdk.n4a").resolve()
+    return spectral_libraries(tmp_path / method, method, "scope", case, reference, None, "node", {key: third})
+
+
+class TestKubelkaMunkLibraryRows:
+    def test_the_forward_row_names_mdatools_and_its_version(self, tmp_path):
+        (row,), (link,) = km_staged(tmp_path, KM, FORWARD_OPTIONS, km_dataset())
+        assert (row["name"], row["symbol"], row["version"], row["language"]) == (
+            "mdatools", "mdatools::prep.ref2km", "0.15.0", "R")
+        assert row["referenceCheck"] == "pass" and row["externalWarning"] is False
+        assert link["label"] == "mdatools R SDK archive"
+
+    def test_the_inverse_row_is_identified_by_its_solver_package_and_r_version(self, tmp_path):
+        (row,), _ = km_staged(tmp_path, KM_INVERSE, {"is_percent": False}, km_dataset(inverse=True))
+        assert (row["name"], row["symbol"], row["version"]) == (
+            "stats", "stats::uniroot over mdatools::prep.ref2km", "4.3.3")
+
+    def test_a_declared_clamp_is_published_as_a_documented_external_path(self, tmp_path):
+        data = km_dataset(scale=100.0, low=0.05)
+        note = ev.scope_difference(KM, PERCENT_OPTIONS, data)["reason"]
+        (row,), _ = km_staged(tmp_path, KM, PERCENT_OPTIONS, data, note=note)
+        assert row["referenceCheck"] == "informational" and row["externalWarning"] is True and row["note"] == note
+        assert row["referenceDelta"]["value"] > row["referenceDelta"]["tolerance"] == 5e-7
+
+    def test_a_difference_without_its_documentation_stays_a_failure(self, tmp_path):
+        (row,), _ = km_staged(tmp_path, KM, PERCENT_OPTIONS, km_dataset(scale=100.0, low=0.05))
+        assert row["referenceCheck"] == "fail" and row["externalWarning"] is False
+
+    def test_another_documentation_than_the_scopes_own_is_refused(self, tmp_path):
+        with pytest.raises(ValueError, match="not the declared setting"):
+            km_staged(tmp_path, KM, PERCENT_OPTIONS, km_dataset(scale=100.0, low=0.05), note="the callable is slower")
+
+    def test_a_clamp_note_on_a_scope_whose_clamp_changes_nothing_is_refused(self, tmp_path):
+        data = km_dataset(scale=100.0, low=0.05)
+        note = ev.scope_difference(KM, PERCENT_OPTIONS, data)["reason"]
+        quiet = km_dataset(scale=100.0)
+        with pytest.raises(ValueError, match="inside the scope tolerance|not the declared setting"):
+            km_staged(tmp_path, KM, PERCENT_OPTIONS, quiet, note=note)
+
+    def test_the_declared_rounding_and_verdict_checks_apply_to_the_new_profiles(self, tmp_path):
+        with pytest.raises(ValueError, match="binary32 storage"):
+            km_staged(tmp_path, KM, FORWARD_OPTIONS, km_dataset(), {"left_rounded_to_binary32": False})
+        with pytest.raises(ValueError, match="verdict disagrees"):
+            km_staged(tmp_path, KM, FORWARD_OPTIONS, km_dataset(), {"status": "fail"})
+
+
+@needs_stock_r
+class TestKubelkaMunkDriver:
+    def test_the_direct_forward_is_the_whole_matrix_call_and_the_script_agrees(self, tmp_path):
+        data = km_dataset(scale=100.0)
+        out = tmp_path / "direct.json"
+        (tmp_path / "dataset.json").write_text(json.dumps(data), encoding="utf-8")
+        subprocess.run([shutil.which("Rscript"), "--vanilla", str(rdriver), "direct", str(tmp_path / "dataset.json"), KM,
+                        str(out), json.dumps(PERCENT_OPTIONS)], check=True, timeout=120, capture_output=True)
+        record = json.loads(out.read_text(encoding="utf-8"))
+        rows = ev.decode_matrix(record["heldout"])
+        np.testing.assert_allclose(rows, km_stock(KM, data["evaluate"]["x"], PERCENT_OPTIONS), rtol=1e-14, atol=0)
+        script = ev.decode_matrix(record["methods_script"]["heldout"])
+        assert np.array_equal(rows, script) and record["nirs4all_loaded"] is False
+        assert record["heldout"]["calls"] == {"prep.ref2km": 1, "uniroot": 0}
+        assert record["methods_script"]["heldout"]["calls"] == {"prep.ref2km": 15, "uniroot": 0}
+
+    def test_the_direct_inverse_solves_once_per_value(self, tmp_path):
+        data = km_dataset(inverse=True)
+        out = tmp_path / "direct.json"
+        (tmp_path / "dataset.json").write_text(json.dumps(data), encoding="utf-8")
+        subprocess.run([shutil.which("Rscript"), "--vanilla", str(rdriver), "direct", str(tmp_path / "dataset.json"),
+                        KM_INVERSE, str(out), json.dumps({"is_percent": False})], check=True, timeout=120, capture_output=True)
+        record = json.loads(out.read_text(encoding="utf-8"))
+        np.testing.assert_allclose(ev.decode_matrix(record["heldout"]), km_stock(KM_INVERSE, data["evaluate"]["x"], {"is_percent": False}),
+                                   rtol=0, atol=1e-12)
+        assert record["heldout"]["calls"]["uniroot"] == 15 and record["heldout"]["calls"]["prep.ref2km"] >= 30
+        assert record["callable_sha256"].keys() == {"prep.ref2km", "uniroot"}
+
+
+def test_the_driver_runs_the_methods_reference_script_not_another_formula():
+    """The stock inverse and the per-value forward are the identity proof's script, so both use one declared setting."""
+    from benchmarks.cross_binding.reference_identity_worker import R_KM_SCRIPT
+
+    driver = rdriver.read_text(encoding="utf-8").replace("km_one", "km").replace("km_inverse_one", "inverse")
+    for expression in ("as.numeric(mdatools::prep.ref2km(matrix(x, 1, 1)))", "if (f == 0) return(1)",
+                       "c(.Machine$double.xmin ^ 0.5, 1)", "tol = 1e-16)$root"):
+        assert expression in R_KM_SCRIPT and expression in driver
+
+
+def test_the_profiles_name_one_route_and_one_pin_set_per_family():
+    assert {ev.PROFILES[name]["route"] for name in (SNV, MSC)} == {ev.ROUTE}
+    assert {ev.PROFILES[name]["route"] for name in (KM, KM_INVERSE)} == {"r-mdatools-sdk"}
+    assert ev.pins_for(MSC) is ev.PINS and ev.pins_for(KM) is ev.pins_for(KM_INVERSE) is ev.KM_PINS
+    assert ev.KM_PINS.sdk_commit.startswith("7926d8e") and ev.PINS.sdk_commit.startswith("1075574")
+    assert set(ev.BY_METHOD) == {spec["method"] for spec in ev.PROFILES.values()}

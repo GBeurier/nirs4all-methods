@@ -2,9 +2,11 @@
 
 ``owner``    verify the owner's sealed archives (wire ``nirs4all-r.external-transform-qualification``) against the
              lane checksums and their own direct-process records, and report which Methods scope datasets they equal.
-``measure``  for each scope of SNV and MSC in a preview, run the stock callable in a fresh process and the same
-             callable through the R SDK entry point on the scope's exact ``dataset.json``. A scope the callable can
-             stand for is sealed as a Methods ``third_party`` archive; one it cannot gets a refusal receipt.
+``measure``  for each scope of a family in a preview (``--family scatter``: SNV and MSC; ``--family kubelka``: the
+             Kubelka-Munk forward and inverse), run the stock callable in a fresh process and the same callable through
+             the R SDK entry point on the scope's exact ``dataset.json``. A scope the callable can stand for is sealed as
+             a Methods ``third_party`` archive (a declared setting the callable has no form for, such as the epsilon
+             clamp, is sealed as a documented difference); one it cannot stand for gets a refusal receipt.
 ``stage``    splice the sealed archives into a copy of the preview through the production stager's own verification.
 
 Nothing here edits an archive, widens a tolerance or touches a numerical kernel. R, the SDK library and the native
@@ -30,7 +32,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 
 DRIVER = Path(__file__).with_name("qualification_drivers") / "r_external_transform.R"
-SCOPE_METHODS = ("preprocessing.scatter.snv", "preprocessing.scatter.msc")
+FAMILIES = {
+    "scatter": ("preprocessing.scatter.snv", "preprocessing.scatter.msc"),
+    "kubelka": ("preprocessing.signal_conversion.kubelka_munk", "preprocessing.signal_conversion.from_kubelka_munk"),
+}
 THREAD_LIMITS = {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
 
 
@@ -80,10 +85,10 @@ def checksums(lane: Path) -> dict[str, str]:
     return table
 
 
-def scopes_of(preview: Path, node: str) -> list[dict]:
-    """The SNV and MSC scopes of a preview, each with the exact bytes of its dataset member and its reference run."""
+def scopes_of(preview: Path, node: str, methods: tuple[str, ...]) -> list[dict]:
+    """The scopes of some methods of a preview, each with the exact bytes of its dataset member and its reference run."""
     jobs = []
-    for method in SCOPE_METHODS:
+    for method in methods:
         receipt = json.loads((preview / method / "comparison-index.json").read_bytes())
         for case in receipt["cases"]:
             (comparison,) = (row for row in case["comparisons"] if "left" not in row)
@@ -101,13 +106,38 @@ def scopes_of(preview: Path, node: str) -> list[dict]:
         # parsed from the exact member bytes, or its digest would differ from the scope's.
         scopes.append({"method": method, "id": scope, "atol": atol, "dataset": json.loads(raw),
                        "dataset_bytes": raw, "dataset_sha256": record["datasetSha256"], "params": step["params"],
-                       "reference": record["result"]["outputs"][0], "reference_operator": step["operator"]})
+                       "reference": record["result"]["outputs"][0], "reference_operator": step["operator"],
+                       "reference_archive_sha256": sha256_file(archive)})
     return scopes
 
 
+def family_pins(family: str) -> ev.Pins:
+    return ev.KM_PINS if family == "kubelka" else ev.PINS
+
+
+def owner_direct_digests(archive: Path, outputs: dict, family: str) -> None:
+    """The owner's direct-process record must hold the rows its archive holds, digest for digest."""
+    direct = json.loads((archive.parent / "direct.json").read_bytes())
+    for part in outputs:
+        digest = outputs[part]["raw_f64le_sha256"]
+        if family == "scatter":
+            recorded = [direct[part]["raw_f64le_sha256"]]
+        else:  # the Methods reference script (both methods) and the documented whole-matrix call (forward)
+            recorded = [direct["methods_reference"][part]["raw_f64le_sha256"]]
+            if direct.get("documented"):
+                recorded.append(direct["documented"][part]["raw_f64le_sha256"])
+        if any(item != digest for item in recorded):
+            raise ValueError(f"{archive}: the {part} rows differ from the direct-process record")
+
+
 def owner(args: argparse.Namespace) -> None:
-    """Verify every owner archive and report its relation to the Methods scope datasets."""
+    """Verify every owner archive and report its relation to the Methods scope datasets.
+
+    An owner archive joins a scope only when its blocks are bit-identical to the scope's (sample ids, axis, unit and
+    binary32 rows) and, where it names its source, the source is that scope's dataset member and reference archive.
+    """
     lane, preview = args.lane.resolve(strict=True), args.preview.resolve(strict=True)
+    methods = FAMILIES[args.family]
     archives = sorted((lane / "runs").glob("*/*/r-sdk.n4a"))
     sums = checksums(lane)
     for archive in archives:
@@ -115,106 +145,124 @@ def owner(args: argparse.Namespace) -> None:
         if sums.get(name) != sha256_file(archive):
             raise ValueError(f"{name}: the archive differs from the lane checksum")
     records = read_records(archives, preview, args.node, [ev.WIRE] * len(archives))
-    scopes = scopes_of(preview, args.node)
+    scopes = scopes_of(preview, args.node, methods)
     cases = []
     for archive, record in zip(archives, records, strict=True):
-        summary = ev.verify_owner_record(record)
-        direct = json.loads((archive.parent / "direct.json").read_bytes())
+        summary = ev.verify_owner_record(record, family_pins(args.family))
         outputs = {item["partition"]: item for item in record["result"]["outputs"]}
-        for part in outputs:
-            if direct[part]["raw_f64le_sha256"] != outputs[part]["raw_f64le_sha256"]:
-                raise ValueError(f"{archive}: the {part} rows differ from the direct-process record")
+        owner_direct_digests(archive, outputs, args.family)
         method = ev.PROFILES[summary["method"]]["method"]
+        summary["archive"] = archive.relative_to(lane).as_posix()
         summary["equal_scopes"] = []
         summary["differs_from_scopes"] = {}
         for scope in scopes:
             if scope["method"] != method:
                 continue
             join = ev.dataset_join(record["dataset"], scope["dataset"])
-            if join["identical"]:
+            source = summary.get("source") or {}
+            linked = (source.get("dataset_member_sha256") in {None, scope["dataset_sha256"]}
+                      and source.get("python_reference_archive_sha256") in {None, scope["reference_archive_sha256"]})
+            if join["identical"] and linked:
                 summary["equal_scopes"].append(scope["id"])
             else:
                 summary["differs_from_scopes"][scope["id"]] = {
                     "blocks": join["blocks"], "equal_rows": join["equal_rows"], "rows": join["rows"]}
         cases.append(summary)
-    report = {"wire": ev.WIRE, "lane": str(lane), "archives": len(archives), "pins": ev.PINS.__dict__, "cases": cases,
+    report = {"wire": ev.WIRE, "lane": str(lane), "family": args.family, "archives": len(archives),
+              "pins": family_pins(args.family).__dict__, "cases": cases,
               "joined_scopes": sorted({s for case in cases for s in case["equal_scopes"]})}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     write_json(args.out, report)
     print(json.dumps({"archives": len(archives), "joined_scopes": report["joined_scopes"]}))
 
 
-def r_run(args: argparse.Namespace, mode: str, libraries: str, *words: str) -> dict:
+def r_run(args: argparse.Namespace, mode: str, libraries: str, *words: str, params: dict | None = None) -> dict:
     """One fresh R process of the driver; its JSON output is returned, and a failure is an error."""
     out = args.scratch / f"{mode}-{len(list(args.scratch.glob('*.json')))}.json"
     env = {key: value for key, value in os.environ.items()
            if key not in {"LD_PRELOAD", "LD_LIBRARY_PATH", "R_LIBS", "R_LIBS_USER", "R_LIBS_SITE"}}
     env.update(R_LIBS=libraries, TMPDIR=str(args.scratch), N4M_LIB_PATH=str(args.native_library),
                N4M_QUALIFICATION_R_NATIVE_LIBRARY=str(args.native_library), PYTHONHASHSEED="0", **THREAD_LIMITS)
-    subprocess.run([str(args.rscript), "--vanilla", str(DRIVER), mode, *words, str(out)],
+    extra = [json.dumps(params)] if params is not None else []
+    subprocess.run([str(args.rscript), "--vanilla", str(DRIVER), mode, *words, str(out), *extra],
                    check=True, env=env, cwd=args.scratch, stdout=subprocess.DEVNULL)
     return json.loads(out.read_bytes())
 
 
 def r_measurement(args: argparse.Namespace, profile: str, scope: dict) -> dict:
-    dataset_file = args.scratch / f"{scope['id']}.dataset.json"
+    # One file per method and scope: two methods can carry the same scope id with different rows.
+    dataset_file = args.scratch / f"{scope['method']}.{scope['id']}.dataset.json"
     if not dataset_file.exists():
         dataset_file.write_bytes(scope["dataset_bytes"])
     if sha256_file(dataset_file) != scope["dataset_sha256"]:
         raise ValueError(f"{scope['id']}: the dataset file differs from the sealed member")
-    return {"dataset_file_sha256": scope["dataset_sha256"],
-            "direct": r_run(args, "direct", args.direct_libraries, str(dataset_file), profile),
-            "sdk": r_run(args, "sdk", args.sdk_libraries, str(dataset_file), profile)}
+    params = scope["params"] if ev.PROFILES[profile]["family"] == ev.KM_FAMILY else None
+    return {"dataset_file_sha256": scope["dataset_sha256"], "params": params,
+            "direct": r_run(args, "direct", args.direct_libraries, str(dataset_file), profile, params=params),
+            "sdk": r_run(args, "sdk", args.sdk_libraries, str(dataset_file), profile, params=params)}
 
 
 def measure(args: argparse.Namespace) -> None:
     lane, preview = args.lane.resolve(strict=True), args.preview.resolve(strict=True)
+    methods, pins = FAMILIES[args.family], family_pins(args.family)
     if args.out.exists():
         raise FileExistsError(args.out)
-    if sha256_file(args.native_library) != ev.PINS.library_sha256:
+    if sha256_file(args.native_library) != pins.library_sha256:
         raise ValueError("The native library is not the pinned Methods library")
     tarball = sha256_file(lane / "build" / "nirs4all_0.8.0.tar.gz")
     if tarball != checksums(lane)["build/nirs4all_0.8.0.tar.gz"]:
         raise ValueError("The R SDK tarball differs from the lane checksum")
+    commit_file = lane / "logs" / "sdk-commit.txt"
+    if commit_file.exists() and commit_file.read_text(encoding="utf-8").strip() != pins.sdk_commit:
+        raise ValueError("The lane's SDK commit is not the pinned one")
     owner_report = json.loads(args.owner_report.read_bytes())
     owner_proof = {"wire": ev.WIRE, "lane": lane.name, "archives_verified": owner_report["archives"],
-                   "report_sha256": sha256_file(args.owner_report), "sdk_commit": ev.PINS.sdk_commit,
-                   "note": "the owner ran its own scenarios; this run repeats the entry point on the scope's rows"}
+                   "report_sha256": sha256_file(args.owner_report), "sdk_commit": pins.sdk_commit,
+                   "note": "the owner ran its own cases; this run repeats the entry point on the scope's exact dataset"}
     args.scratch.mkdir(parents=True, exist_ok=True)
-    scopes = scopes_of(preview, args.node)
-    signatures = {profile: r_run(args, "signature", args.direct_libraries, profile) for profile in ev.PROFILES}
-    receipts, sealed_cases, measurements = [], [], {}
+    scopes = [scope for scope in scopes_of(preview, args.node, methods) if not args.only or scope["id"] in args.only]
+    profiles = [name for name, spec in ev.PROFILES.items() if spec["method"] in methods]
+    signatures = {profile: r_run(args, "signature", args.direct_libraries, profile) for profile in profiles}
+    receipts, measurements, sealed_cases = [], {}, {method: [] for method in methods}
     for scope in scopes:
         profile = ev.BY_METHOD[scope["method"]]
         refusal = ev.scope_refusal(profile, scope["params"], scope["dataset"])
         if refusal is None:
+            difference = ev.scope_difference(profile, scope["params"], scope["dataset"])
             measurement = r_measurement(args, profile, scope)
-            run = ev.third_party_run(measurement, scope["dataset"], profile, owner_proof=owner_proof,
-                                     sdk_tarball_sha256=tarball)
-            comparison = ev.scope_comparison(profile, run["outputs"][0]["values"], scope["reference"],
-                                             atol=scope["atol"], label=scope["reference_operator"])
-            comparison |= {"left": ev.ROUTE, "right": "python-reference"}
-            sealed_cases.append({"id": scope["id"], "inputs": scope["dataset"], "runs": [run],
-                                 "comparisons": [comparison]})
+            owners = [case for case in owner_report["cases"] if scope["id"] in case["equal_scopes"] and case["profile"] == profile] \
+                if args.family == "kubelka" else []
+            proof = owner_proof | ({"archive": owners[0]["archive"], "archive_sha256": owners[0]["archive_sha256"],
+                                    "dataset_blocks_identical": True} if owners else {})
+            run = ev.third_party_run(measurement, scope["dataset"], profile, owner_proof=proof, sdk_tarball_sha256=tarball)
+            comparison = ev.scope_comparison(profile, run["outputs"][0]["values"], scope["reference"], atol=scope["atol"],
+                                             label=scope["reference_operator"], note=difference and difference["reason"])
+            comparison |= {"left": ev.PROFILES[profile]["route"], "right": "python-reference"}
+            sealed_cases[scope["method"]].append({"id": scope["id"], "inputs": scope["dataset"], "runs": [run],
+                                                  "comparisons": [comparison]})
             measurements[scope["id"]] = {"verified": ev.verify_measurement(measurement, scope["dataset"], profile),
-                                         "comparison": comparison}
+                                         "comparison": comparison, "difference": difference,
+                                         "owner_archive": proof.get("archive")}
             continue
         live = r_measurement(args, profile, scope) if refusal["kind"] == "domain" else None
         receipts.append(ev.refusal_receipt(profile, scope["id"], scope["params"], refusal, live, signatures[profile]))
     scratch_out = args.scratch / "sealed"
-    if sealed_cases:
-        collect({"method_id": ev.PROFILES["prospectr.msc"]["method"], "cases": sealed_cases}, "transform",
-                scratch_out, runtime_paths(preview)[0], args.node)
+    scratch_out.mkdir(parents=True, exist_ok=True)
+    for method, cases in sealed_cases.items():
+        if cases:
+            collect({"method_id": method, "cases": cases}, "transform", scratch_out / method, runtime_paths(preview)[0], args.node)
     args.out.mkdir(parents=True)
-    if sealed_cases:
+    if scratch_out.exists():
         shutil.copytree(scratch_out, args.out / "sealed")
-    blockers = ev.snv_adoption_blockers([
-        {"id": s["id"], "params": s["params"], "dataset": s["dataset"], "measured": False}
-        for s in scopes if s["method"] == "preprocessing.scatter.snv"])
-    write_json(args.out / "measurements.json", {
-        "pins": ev.PINS.__dict__, "owner_proof": owner_proof, "signatures": signatures, "measured": measurements,
-        "refusals": receipts, "snv_adoption_blockers": blockers})
-    print(json.dumps({"sealed_cases": len(sealed_cases), "refusals": len(receipts), "blockers": [b["code"] for b in blockers]}))
+    report = {"pins": pins.__dict__, "family": args.family, "owner_proof": owner_proof, "signatures": signatures,
+              "measured": measurements, "refusals": receipts}
+    if args.family == "scatter":
+        report["snv_adoption_blockers"] = ev.snv_adoption_blockers([
+            {"id": s["id"], "params": s["params"], "dataset": s["dataset"], "measured": False}
+            for s in scopes if s["method"] == "preprocessing.scatter.snv"])
+    write_json(args.out / "measurements.json", report)
+    print(json.dumps({"sealed_cases": sum(map(len, sealed_cases.values())), "refusals": len(receipts),
+                      "differences": sum(1 for item in measurements.values() if item["difference"])}))
 
 
 def stage(args: argparse.Namespace) -> None:
@@ -222,46 +270,51 @@ def stage(args: argparse.Namespace) -> None:
     from benchmarks.cross_binding.stage_spectral_sdk_preview import spectral_pair
 
     preview, sealed = args.preview.resolve(strict=True), args.sealed.resolve(strict=True)
+    methods = FAMILIES[args.family]
     if args.out.exists():
         raise FileExistsError(args.out)
     core = runtime_paths(preview)[0]
     args.out.mkdir(parents=True)
     shutil.copytree(preview / "runtime", args.out / "runtime")
     catalog = json.loads((preview / "index.json").read_bytes())
-    staged = {method: catalog[method] for method in SCOPE_METHODS}
-    for method in SCOPE_METHODS:
+    staged = {method: catalog[method] for method in methods}
+    for method in methods:
         shutil.copytree(preview / method, args.out / method)
-    receipt = json.loads((sealed / "comparison-index.json").read_bytes())
-    method = receipt["method_id"]
-    entry = staged[method]
-    index_path = args.out / method / "comparison-index.json"
-    recorded = json.loads(index_path.read_bytes())
     attached = []
-    if args.attach:
-        for case in receipt["cases"]:
-            target = next(item for item in recorded["cases"] if item["id"] == case["id"])
-            if any(run["id"] == ev.ROUTE for run in target["runs"]):
-                raise ValueError(f"{method}/{case['id']}: the third-party run is already attached")
-            for suffix in (".n4a", ".receipt.json"):
-                shutil.copy2(sealed / case["id"] / f"{ev.ROUTE}{suffix}", args.out / method / case["id"] / f"{ev.ROUTE}{suffix}")
-            # With a second comparison, the pair's own row must name its operands, as the stager requires.
-            (pair,) = target["comparisons"]
-            pair.setdefault("left", "python-binding")
-            pair.setdefault("right", "python-reference")
-            target["runs"] += case["runs"]
-            target["comparisons"] += case["comparisons"]
-            attached.append(case["id"])
-        write_json(index_path, recorded)
-    for case in recorded["cases"]:
-        scenario = next(item for item in entry["scenarios"] if item["id"] == case["id"])
-        item = next(item for item in entry["cases"] if item["id"] == case["id"])
-        verified, verified_case = spectral_pair(args.out / method, method, case, core, args.node)
-        if (verified_case["comparison"] != item["comparison"]
-                or verified["native"]["referenceDelta"] != scenario["native"]["referenceDelta"]):
-            raise ValueError(f"{method}/{case['id']}: the staged comparison differs from its archives")
-        scenario["libraries"] = verified["libraries"]
-        if verified_case.get("libraryArchives"):
-            item["libraryArchives"] = verified_case["libraryArchives"]
+    for method in methods:
+        index_path = args.out / method / "comparison-index.json"
+        recorded = json.loads(index_path.read_bytes())
+        entry = staged[method]
+        route = ev.PROFILES[ev.BY_METHOD[method]]["route"]
+        if args.attach and (sealed / method / "comparison-index.json").exists():
+            receipt = json.loads((sealed / method / "comparison-index.json").read_bytes())
+            if receipt["method_id"] != method:
+                raise ValueError(f"{method}: the sealed receipt names another method")
+            for case in receipt["cases"]:
+                target = next(item for item in recorded["cases"] if item["id"] == case["id"])
+                if any(run["id"] == route for run in target["runs"]):
+                    raise ValueError(f"{method}/{case['id']}: the third-party run is already attached")
+                for suffix in (".n4a", ".receipt.json"):
+                    shutil.copy2(sealed / method / case["id"] / f"{route}{suffix}",
+                                 args.out / method / case["id"] / f"{route}{suffix}")
+                # With a second comparison, the pair's own row must name its operands, as the stager requires.
+                (pair,) = target["comparisons"]
+                pair.setdefault("left", "python-binding")
+                pair.setdefault("right", "python-reference")
+                target["runs"] += case["runs"]
+                target["comparisons"] += case["comparisons"]
+                attached.append(f"{method}/{case['id']}")
+            write_json(index_path, recorded)
+        for case in recorded["cases"]:
+            scenario = next(item for item in entry["scenarios"] if item["id"] == case["id"])
+            item = next(item for item in entry["cases"] if item["id"] == case["id"])
+            verified, verified_case = spectral_pair(args.out / method, method, case, core, args.node)
+            if (verified_case["comparison"] != item["comparison"]
+                    or verified["native"]["referenceDelta"] != scenario["native"]["referenceDelta"]):
+                raise ValueError(f"{method}/{case['id']}: the staged comparison differs from its archives")
+            scenario["libraries"] = verified["libraries"]
+            if verified_case.get("libraryArchives"):
+                item["libraryArchives"] = verified_case["libraryArchives"]
     write_json(args.out / "index.json", staged)
     print(json.dumps({"attached": attached}))
 
@@ -275,6 +328,7 @@ def main() -> None:
         sub.set_defaults(handler=handler)
         sub.add_argument("--preview", type=Path, required=True)
         sub.add_argument("--out", type=Path, required=True)
+        sub.add_argument("--family", choices=sorted(FAMILIES), required=True, help="the methods to run")
         if name != "stage":
             sub.add_argument("--lane", type=Path, required=True, help="the owner's evidence directory")
         if name == "measure":
@@ -284,8 +338,9 @@ def main() -> None:
             sub.add_argument("--sdk-libraries", required=True, help="R_LIBS of the SDK process, SDK library first")
             sub.add_argument("--native-library", type=Path, required=True)
             sub.add_argument("--scratch", type=Path, required=True)
+            sub.add_argument("--only", action="append", default=[], help="measure only these scope ids (smoke runs)")
         if name == "stage":
-            sub.add_argument("--sealed", type=Path, required=True)
+            sub.add_argument("--sealed", type=Path, required=True, help="the measure step's sealed/ directory")
             sub.add_argument("--attach", action="store_true", help="attach the sealed runs; without it, copy only")
     args = parser.parse_args()
     with packaged_yaml(args.preview):

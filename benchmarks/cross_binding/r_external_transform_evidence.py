@@ -29,6 +29,8 @@ from benchmarks.cross_binding.spectral_live_evidence import (
 
 WIRE = R_EXTERNAL_TRANSFORM_WIRE
 ROUTE = "r-prospectr-sdk"
+KM_ROUTE = "r-mdatools-sdk"
+KM_FAMILY = "kubelka_munk"
 ENTRYPOINT = "nirs4all_r_pipeline_from_recipe; nirs4all_fit + nirs4all_predict + nirs4all_preprocess"
 OWNER_ROLE = "sdk-external-reference"
 GRAPH_KIND = "r_native_sdk"
@@ -43,12 +45,26 @@ PROFILES = {
     "prospectr.standardNormalVariate": {
         "method": "preprocessing.scatter.snv", "package": "prospectr", "callable": "standardNormalVariate",
         "symbol": "prospectr::standardNormalVariate", "formals": ["X"], "n4m": "nirs4all_snv(ddof = 1L)",
-        "fitted_reference": False,
+        "fitted_reference": False, "family": "prospectr", "library": "prospectr", "route": ROUTE,
     },
     "prospectr.msc": {
         "method": "preprocessing.scatter.msc", "package": "prospectr", "callable": "msc",
         "symbol": "prospectr::msc", "formals": ["X", "ref_spectrum"], "n4m": "nirs4all_msc()",
-        "fitted_reference": True,
+        "fitted_reference": True, "family": "prospectr", "library": "prospectr", "route": ROUTE,
+    },
+    # The Kubelka-Munk profiles take the Methods scope options. The forward has no form for ``epsilon``: it is a clamp
+    # of the n4m role and of the NumPy reference, so a scope where it changes a value is a different external path.
+    "mdatools.prep.ref2km": {
+        "method": "preprocessing.signal_conversion.kubelka_munk", "package": "mdatools", "callable": "prep.ref2km",
+        "symbol": "mdatools::prep.ref2km", "formals": ["data"], "n4m": "n4m::n4m_kubelka_munk",
+        "fitted_reference": False, "family": KM_FAMILY, "library": "mdatools", "route": KM_ROUTE,
+        "options": ("is_percent", "epsilon"),
+    },
+    "mdatools.prep.ref2km.uniroot_inverse": {
+        "method": "preprocessing.signal_conversion.from_kubelka_munk", "package": "mdatools", "callable": "prep.ref2km",
+        "symbol": "stats::uniroot over mdatools::prep.ref2km", "formals": ["data"], "n4m": "n4m::n4m_from_kubelka_munk",
+        "fitted_reference": False, "family": KM_FAMILY, "library": "stats", "route": KM_ROUTE,
+        "options": ("is_percent",),
     },
 }
 BY_METHOD = {profile["method"]: name for name, profile in PROFILES.items()}
@@ -66,6 +82,13 @@ class Pins:
 
 
 PINS = Pins()
+# The Kubelka-Munk profiles shipped with the R SDK commit 7926d8e; ``stats`` is versioned with R.
+KM_PINS = Pins(sdk_commit="7926d8e8997f858db4fbbc4fae8e29d3a43dc5d0", package_version="0.15.0")
+
+
+def pins_for(profile: str) -> Pins:
+    """The pinned runtime of a profile: its SDK commit and package version."""
+    return KM_PINS if PROFILES[profile]["family"] == KM_FAMILY else PINS
 
 
 def f64_digest(values) -> str:
@@ -93,15 +116,109 @@ def snv_option_refusal(params: dict) -> str | None:
     return prospectr_snv_refusal(params, np.zeros((0, 1)))
 
 
+def km_unit(params: dict) -> str:
+    """The reflectance unit the R profile declares for the Methods option ``is_percent``."""
+    return "percent" if params["is_percent"] else "fraction"
+
+
+def km_option_refusal(profile: str, params: dict) -> str | None:
+    """Why the declared options are not the ones the Kubelka-Munk profile runs, or None."""
+    spec = PROFILES[profile]
+    if not isinstance(params, dict) or set(params) != set(spec["options"]):
+        return f"{spec['symbol']} runs the options {list(spec['options'])}; the scope declares {sorted(params or {})}"
+    if not isinstance(params["is_percent"], bool):
+        return "is_percent is not a boolean"
+    epsilon = params.get("epsilon", 0.0)
+    if isinstance(epsilon, bool) or not isinstance(epsilon, int | float) or not 0 <= epsilon < 0.5:
+        return "epsilon is not a number in [0, 0.5)"
+    return None
+
+
+def km_domain_refusal(profile: str, params: dict, dataset: dict) -> str | None:
+    """The reason the R SDK refuses the rows before calling the callable, or None: the domain is never clamped."""
+    forward = profile == "mdatools.prep.ref2km"
+    scale = 100.0 if params["is_percent"] else 1.0
+    for block in ("fit", "evaluate"):
+        x = np.asarray(dataset[block]["x"], dtype=float)
+        bad = ~np.isfinite(x) | (x <= 0) | (x > scale) | (x / scale <= 0) if forward else ~np.isfinite(x) | (x < 0)
+        if bad.any():
+            where = f"reflectance in (0, {scale:g}]" if forward else "finite non-negative Kubelka-Munk values"
+            return f"{block} holds {int(bad.sum())} values outside the domain of {PROFILES[profile]['symbol']} ({where})"
+    return None
+
+
+def km_clamp(params: dict, dataset: dict) -> dict:
+    """Where the declared epsilon changes a reflectance: the n4m role and the NumPy reference clamp it to
+    ``[epsilon, 1 - epsilon]``; ``mdatools::prep.ref2km`` has no such clamp."""
+    scale, epsilon = (100.0 if params["is_percent"] else 1.0), float(params["epsilon"])
+    blocks = {}
+    for block in ("fit", "evaluate"):
+        reflectance = np.asarray(dataset[block]["x"], dtype=float) / scale
+        blocks[block] = {"below": int(np.sum(reflectance < epsilon)), "above": int(np.sum(reflectance > 1 - epsilon)),
+                         "elements": int(reflectance.size)}
+    return {"epsilon": epsilon, "blocks": blocks, "clamped": sum(b["below"] + b["above"] for b in blocks.values())}
+
+
+def km_clamp_mask(params: dict, rows) -> np.ndarray:
+    """The elements of a reflectance-unit matrix that the declared epsilon clamps."""
+    reflectance = np.asarray(rows, dtype=float) / (100.0 if params["is_percent"] else 1.0)
+    return (reflectance < float(params["epsilon"])) | (reflectance > 1 - float(params["epsilon"]))
+
+
+def km_n4m_step(profile: str, params: dict) -> str:
+    """The n4m role call a driver records, written as the driver writes it."""
+    flag = "TRUE" if params["is_percent"] else "FALSE"
+    if profile == "mdatools.prep.ref2km":
+        return f"n4m::n4m_kubelka_munk(is_percent = {flag}, epsilon = {float(params['epsilon']):.17g})"
+    return f"n4m::n4m_from_kubelka_munk(is_percent = {flag})"
+
+
+def scope_difference(profile: str, params: dict, dataset: dict) -> dict | None:
+    """A declared setting the stock callable has no form for, that changes this scope's compared (held-out) rows; else None.
+
+    The stock path still runs and is sealed, but as a deliberately different external path: its comparison is a
+    documented difference with the declared setting named, never a match and never a refusal. A clamp that only
+    touches calibration rows leaves the compared rows equal, so it is no difference of the comparison.
+    """
+    if profile != "mdatools.prep.ref2km" or km_option_refusal(profile, params):
+        return None
+    clamp = km_clamp(params, dataset)
+    if not clamp["blocks"]["evaluate"]["below"] + clamp["blocks"]["evaluate"]["above"]:
+        return None
+    epsilon = clamp["epsilon"]
+    where = ", ".join(f"{name} {block['below'] + block['above']}" for name, block in clamp["blocks"].items())
+    total = sum(block["elements"] for block in clamp["blocks"].values())
+    return {"kind": "epsilon_clamp", "clamp": clamp, "reason": (
+        f"the declared epsilon {epsilon:g} clamps the reflectance to [{epsilon:g}, {1 - epsilon:g}] on "
+        f"{clamp['clamped']} of {total} elements ({where}); mdatools::prep.ref2km has no clamp, so its rows differ "
+        "from the reference there by definition")}
+
+
+def heldout_disjoint(dataset: dict) -> dict:
+    """Whether the held-out rows are other rows than the calibration rows: no shared sample id, no shared binary32 row."""
+    fit, evaluate = dataset["fit"], dataset["evaluate"]
+    shared_ids = sorted(set(fit["sample_ids"]) & set(evaluate["sample_ids"]))
+    calibration = {row.tobytes() for row in np.asarray(fit["x"], dtype=np.float32)}
+    shared_rows = sum(row.tobytes() in calibration for row in np.asarray(evaluate["x"], dtype=np.float32))
+    return {"shared_ids": shared_ids, "shared_rows": int(shared_rows), "disjoint": not shared_ids and not shared_rows}
+
+
 def scope_refusal(profile: str, params: dict, dataset: dict) -> dict | None:
     """``{"kind", "reason"}`` when the stock callable cannot stand for this scope, else None.
 
     ``kind`` is ``option`` when the callable has no form for the options (a property of its signature, with no row
-    needed) and ``domain`` when an exactly constant row makes it undefined (0 / 0, or a zero slope). The decision is a
-    function of the scope's own options and rows, so a scope cannot be claimed by changing a label.
+    needed) and ``domain`` when the rows make it undefined or refused (an exactly constant row, 0 / 0 or a zero slope;
+    reflectance outside the Kubelka-Munk domain). The decision is a function of the scope's own options and rows, so
+    a scope cannot be claimed by changing a label.
     """
     if profile not in PROFILES:
         raise ValueError(f"Unknown external profile {profile!r}")
+    if PROFILES[profile]["family"] == KM_FAMILY:
+        if reason := km_option_refusal(profile, params):
+            return {"kind": "option", "reason": reason}
+        if reason := km_domain_refusal(profile, params, dataset):
+            return {"kind": "domain", "reason": reason}
+        return None
     if profile == "prospectr.standardNormalVariate" and (reason := snv_option_refusal(params)):
         return {"kind": "option", "reason": reason}
     if profile == "prospectr.msc" and params:
@@ -149,7 +266,106 @@ def _output(result: dict, partition: str) -> dict:
     return found
 
 
-def verify_owner_record(record: dict, pins: Pins = PINS) -> dict:
+def _verify_km_owner_record(record: dict, profile: str, pins: Pins) -> dict:
+    """The owner record of a Kubelka-Munk profile: the stock callables, traced, the SDK equal to the direct process.
+
+    The forward is one whole-matrix call per matrix (and per-value calls in the Methods reference script); the inverse
+    is one ``stats::uniroot`` solve per value in both. The declared epsilon clamp must account for exactly the n4m
+    elements that leave the predeclared rule; nothing else may.
+    """
+    spec = PROFILES[profile]
+    run, result, recipe = record["run"], record["result"], record["recipe"]
+    _require(spec["method"] == f"preprocessing.signal_conversion.{run['method']}", "The record names another method")
+    runtime, direct = run["runtime"], run["direct_runtime"]
+    package, observed, params = runtime["external_package"], result["observations"], recipe["methods_params"]
+    _require(runtime["sdk"] == "nirs4all-r" and runtime["sdk_git_commit"] == pins.sdk_commit
+             and str(runtime["sdk_source_dirty"]) in {"0", "False", "false"}, "The R SDK is not the pinned clean commit")
+    _require(runtime["library_revision"] == pins.methods_revision
+             and runtime["native_library_sha256"] == pins.library_sha256, "The Methods library is not the pinned one")
+    _require(package["package"] == "mdatools" and package["version"] == pins.package_version
+             and direct["mdatools"] == package and direct["R"] == runtime["R"] == pins.r_version
+             and direct["stats"] == runtime["stats"] == pins.r_version,
+             "The package, its version, R or stats differ between the direct process and the SDK process")
+    _require(km_option_refusal(profile, params) is None and recipe["sdk"] == "nirs4all-r"
+             and recipe["entrypoint"].startswith("nirs4all_r_pipeline_from_recipe"),
+             "The recipe does not name the public R SDK entry point with the Methods options")
+    unit = km_unit(params)
+    step, model = json.loads(recipe["r_native_recipe"])["pipeline"]
+    _require(step == {"class": f"r.{profile}", "params": {"reflectance_unit": unit}} and "model" in model,
+             "The R-native recipe is not the profile with the declared unit")
+    _require(observed["stock_callable"] == spec["symbol"] and observed["profile"] == profile
+             and observed["params"] == {"reflectance_unit": unit} and observed["direct_process_loaded_nirs4all"] is False
+             and observed["row_ids_and_axis_preserved"] is True and observed["preprocess_equals_predict_input"] in {True, None},
+             "The direct process or the row identities are not as required")
+    state = observed["fitted_state"]
+    _require(state["profile"] == profile and state["package"] == "mdatools" and state["callable"] == "prep.ref2km"
+             and state["package_version"] == pins.package_version and state["params"] == {"reflectance_unit": unit},
+             "The fitted state is not the profile's")
+    forward = profile == "mdatools.prep.ref2km"
+    if not forward:
+        _require(state["solver"] == "stats::uniroot"
+                 and state["package_versions"] == {"mdatools": pins.package_version, "stats": pins.r_version},
+                 "The composite inverse does not record both stock packages")
+    refused = observed["predict_refusal"]
+    outputs = {output["partition"]: output for output in result["outputs"]}
+    _require(set(outputs) == ({"calibration", "heldout"} if refused is None else {"calibration"}),
+             "The archived partitions do not match the predict outcome")
+    for output in outputs.values():
+        values = np.asarray(output["values"], dtype=float)
+        _require(output["dtype"] == "float64" and list(values.shape) == output["shape"]
+                 and f64_digest(values) == output["raw_f64le_sha256"] and np.all(np.isfinite(values)),
+                 "An archived output differs from its digest or is not finite")
+    elements = {part: int(np.prod(output["shape"])) for part, output in outputs.items()}
+    reference = observed["direct_reference_calls"]
+    one = {"prep.ref2km": 1, "uniroot": 0}
+    none = {"prep.ref2km": 0, "uniroot": 0}
+    if forward:
+        _require(observed["fit_calls"] == one and observed["predict_calls"] == (one if refused is None else none)
+                 and reference["calibration"] == {"prep.ref2km": elements["calibration"], "uniroot": 0},
+                 "The traced calls are not one whole-matrix call per matrix, or the Methods script's per-value calls")
+    else:
+        _require(observed["fit_calls"] == reference["calibration"] and observed["fit_calls"]["uniroot"] == elements["calibration"]
+                 and observed["predict_calls"] == (reference["heldout"] if refused is None else none)
+                 and (refused is not None or observed["predict_calls"]["uniroot"] == elements["heldout"]),
+                 "The traced calls are not one stock solve per value, equal to the Methods script")
+    _require(observed["calibration_equals_methods_reference"] is True
+             and (refused is not None or observed["heldout_equals_methods_reference"] is True)
+             and (not forward or (observed["calibration_equals_documented_call"] is True
+                                  and (refused is not None or observed["heldout_equals_documented_call"] is True))),
+             "The SDK rows do not equal the stock callable's rows exactly")
+    n4m = observed["n4m_cpp"]
+    _require(n4m["atol"] == N4M_ATOL and n4m["rtol"] == N4M_RTOL and n4m["step"] == km_n4m_step(profile, params),
+             "The n4m comparison is not the predeclared rule or role")
+    own = km_clamp(params, record["dataset"]) if forward else None
+    for part, block in (("calibration", "fit"), ("heldout", "evaluate")):
+        comparison = n4m.get(part)
+        if not comparison:
+            continue
+        clamped = own["blocks"][block]["below"] + own["blocks"][block]["above"] if forward else 0
+        _require(isinstance(comparison["within_tolerance"], bool) and math.isfinite(comparison["max_abs"]),
+                 f"The n4m {part} comparison is malformed")
+        _require(comparison["outside_tolerance"] == clamped and comparison["within_tolerance"] == (clamped == 0),
+                 f"The n4m {part} differences are not exactly the epsilon clamp of the declared options")
+        if forward:
+            recorded = n4m["clamp"][part]
+            _require((recorded["below"], recorded["above"], recorded["elements"]) == (
+                own["blocks"][block]["below"], own["blocks"][block]["above"], own["blocks"][block]["elements"]),
+                f"The recorded {part} clamp is not the one the dataset gives")
+    disjoint = heldout_disjoint(record["dataset"])
+    _require(disjoint["disjoint"], "The held-out rows are not disjoint from the calibration rows")
+    return {
+        "archive_sha256": record["sha256"], "method": profile, "profile": profile, "scenario": run["scenario"],
+        "dataset_sha256": record["datasetSha256"], "source": record["dataset"]["source"],
+        "shape": {part: output["shape"] for part, output in outputs.items()},
+        "fit_calls": observed["fit_calls"], "predict_calls": observed["predict_calls"], "predict_refusal": refused,
+        "n4m_max_abs": {part: n4m[part]["max_abs"] for part in outputs if n4m.get(part)},
+        "n4m_within_rule": {part: n4m[part]["within_tolerance"] for part in outputs if n4m.get(part)},
+        "epsilon_clamped_elements": own["clamped"] if own else None, "heldout_disjoint": disjoint,
+        "documented_difference": bool(own and own["clamped"]),
+    }
+
+
+def verify_owner_record(record: dict, pins: Pins | None = None) -> dict:
     """Check one owner archive (read under ``WIRE``) and summarise what it proves.
 
     The record must show the stock callable and the SDK agreeing exactly, the SDK routed through its public entry
@@ -158,10 +374,13 @@ def verify_owner_record(record: dict, pins: Pins = PINS) -> dict:
     """
     _require(record.get("wire") == WIRE, "The record is not an external-transform qualification record")
     run, result, recipe = record["run"], record["result"], record["recipe"]
-    profile = run["method"]
+    profile = run.get("profile", run["method"])
     _require(profile in PROFILES and run["mode"] == "in-n4a" and run["role"] == OWNER_ROLE,
              "The record is not an SDK external-reference run of a known profile")
     spec = PROFILES[profile]
+    pins = pins or pins_for(profile)
+    if spec["family"] == KM_FAMILY:
+        return _verify_km_owner_record(record, profile, pins)
     runtime, direct = run["runtime"], run["direct_runtime"]
     package = runtime["external_package"]
     _require(runtime["sdk"] == "nirs4all-r" and runtime["sdk_git_commit"] == pins.sdk_commit
@@ -235,7 +454,84 @@ def _matrix(measurement: dict, source: str, part: str) -> np.ndarray:
     return decode_matrix(measurement[source][part])
 
 
-def verify_measurement(measurement: dict, dataset: dict, profile: str, pins: Pins = PINS) -> dict:
+def _verify_km_measurement(measurement: dict, dataset: dict, profile: str, pins: Pins) -> dict:
+    """One rerun of a Kubelka-Munk profile on a scope's exact dataset: direct process against the SDK entry point.
+
+    The stock functions are the same function bodies in both processes, called the traced number of times, and the
+    SDK rows equal the direct rows bit for bit. The n4m role agrees under the predeclared rule everywhere the declared
+    epsilon does not clamp, and only there.
+    """
+    direct, sdk, params = measurement["direct"], measurement["sdk"], measurement["params"]
+    forward = profile == "mdatools.prep.ref2km"
+    _require(direct["mode"] == "direct" and sdk["mode"] == "sdk" and direct["profile"] == sdk["profile"] == profile
+             and direct["params"] == sdk["params"] == params and km_option_refusal(profile, params) is None,
+             "The measurement does not hold one direct and one SDK run of the profile with the scope's options")
+    _require(direct["nirs4all_loaded"] is False, "The stock callable ran in a process that loaded the SDK")
+    _require(direct["dataset_sha256"] == sdk["dataset_sha256"] == measurement["dataset_file_sha256"],
+             "The direct and SDK runs did not read the same dataset file")
+    package = sdk["runtime"]["external_package"]
+    _require(package == direct["runtime"]["mdatools"] and package["package"] == "mdatools"
+             and package["version"] == pins.package_version
+             and sdk["runtime"]["R"] == direct["runtime"]["R"] == sdk["runtime"]["stats"] == direct["runtime"]["stats"]
+             == pins.r_version, "The package, its version, R or stats differ between the two processes")
+    _require(sdk["runtime"]["library_revision"] == pins.methods_revision
+             and sdk["runtime"]["native_library_sha256"] == pins.library_sha256, "The Methods library is not the pinned one")
+    _require(direct["callable_sha256"] == sdk["callable_sha256"] and set(sdk["callable_sha256"]) == {"prep.ref2km", "uniroot"},
+             "The stock function bodies differ between the direct process and the SDK process")
+    unit = km_unit(params)
+    step, model = json.loads(sdk["recipe_text"])["pipeline"]
+    _require(sdk["rebuilt_profile"] == profile and sdk["rebuilt_params"] == {"reflectance_unit": unit}
+             and step == {"class": f"r.{profile}", "params": {"reflectance_unit": unit}} and "model" in model,
+             "The SDK did not run the profile through its exported R-native recipe with the declared unit")
+    _require(not refusal_reasons(measurement), "The measurement recorded a refusal")
+    _require(sdk["preprocess_equals_predict_input"] is True and sdk["calibration_labels_preserved"] is True
+             and sdk["heldout_labels_preserved"] is True, "The preprocess equality or row labels are not as required")
+    state = sdk["fitted_state"]
+    _require(state["profile"] == profile and state["package"] == "mdatools" and state["callable"] == "prep.ref2km"
+             and state["package_version"] == pins.package_version and state["params"] == {"reflectance_unit": unit}
+             and state["n_features"] == len(dataset["fit"]["axis"])
+             and (forward or (state["solver"] == "stats::uniroot" and state["package_versions"]
+                              == {"mdatools": pins.package_version, "stats": pins.r_version})),
+             "The fitted state is not the profile's")
+    disjoint = heldout_disjoint(dataset)
+    _require(disjoint["disjoint"], "The held-out rows are not disjoint from the calibration rows")
+    summary = {"profile": profile, "dataset_sha256": measurement["dataset_file_sha256"],
+               "fit_calls": sdk["fit_calls"], "predict_calls": sdk["predict_calls"], "heldout_disjoint": disjoint}
+    own = km_clamp(params, dataset) if forward else None
+    for part, block, partition in (("calibration", "fit", "fit_calls"), ("heldout", "evaluate", "predict_calls")):
+        left, right = _matrix(measurement, "direct", part), _matrix(measurement, "sdk", part)
+        rows = dataset[block]
+        elements = len(rows["sample_ids"]) * len(rows["axis"])
+        _require(np.array_equal(left, right) and np.all(np.isfinite(left)), f"The SDK {part} rows are not the stock callable's rows")
+        _require(left.shape == (len(rows["sample_ids"]), len(rows["axis"])), f"The {part} shape differs from the dataset")
+        if forward:
+            script = decode_matrix(direct["methods_script"][part])
+            _require(np.array_equal(script, left) and direct["methods_script"][part]["calls"] == {"prep.ref2km": elements, "uniroot": 0},
+                     f"The documented whole-matrix call and the Methods per-value script differ on the {part} rows")
+            expected = {"prep.ref2km": 1, "uniroot": 0}
+        else:
+            expected = direct[part]["calls"]
+            _require(expected["uniroot"] == elements and expected["prep.ref2km"] >= 2 * elements,
+                     f"The stock solver did not run once per value on the {part} rows")
+        _require(direct[part]["calls"] == sdk[partition] == expected,
+                 f"The traced calls on the {part} rows are not the stock callables' calls")
+        n4m = sdk["n4m"]
+        _require(n4m["step"] == km_n4m_step(profile, params) and "refusal" not in n4m[part],
+                 f"The n4m role did not run on the {part} rows")
+        other = decode_matrix(n4m[part])
+        inside = np.abs(left - other) <= N4M_ATOL + N4M_RTOL * np.abs(other)
+        mask = km_clamp_mask(params, rows["x"]) if forward else np.zeros(left.shape, dtype=bool)
+        _require(np.array_equal(~inside, mask),
+                 f"The n4m role leaves the predeclared rule on the {part} rows elsewhere than at the epsilon clamp")
+        summary[f"n4m_max_abs_{part}"] = float(np.max(np.abs(left - other)))
+        summary[f"clamped_{part}"] = int(mask.sum())
+        summary[f"n4m_outside_rule_{part}"] = int((~inside).sum())
+    if own:
+        _require(summary["clamped_calibration"] + summary["clamped_heldout"] == own["clamped"], "The clamp count is not the dataset's")
+    return summary
+
+
+def verify_measurement(measurement: dict, dataset: dict, profile: str, pins: Pins | None = None) -> dict:
     """Check one rerun of the R SDK entry point on a scope's exact dataset; return what it proves.
 
     The SDK rows must equal the stock callable's rows bit for bit, each routed once through the callable, with row
@@ -243,6 +539,10 @@ def verify_measurement(measurement: dict, dataset: dict, profile: str, pins: Pin
     predeclared rule. Anything else raises: a measurement that disagrees is not a comparison.
     """
     spec = PROFILES[profile]
+    pins = pins or pins_for(profile)
+    if spec["family"] == KM_FAMILY:
+        return _verify_km_measurement(measurement, dataset, profile, pins)
+    _require(heldout_disjoint(dataset)["disjoint"], "The held-out rows are not disjoint from the calibration rows")
     direct, sdk = measurement["direct"], measurement["sdk"]
     _require(direct["mode"] == "direct" and sdk["mode"] == "sdk" and direct["profile"] == sdk["profile"] == profile,
              "The measurement does not hold one direct and one SDK run of the profile")
@@ -314,23 +614,45 @@ def refusal_receipt(profile: str, scope: str, params: dict, refusal: dict, measu
     return receipt
 
 
+def _step_params(profile: str, methods_params: dict) -> dict:
+    """The parameters of the profile's recipe step: none for prospectr, the declared unit for Kubelka-Munk."""
+    return {"reflectance_unit": km_unit(methods_params)} if PROFILES[profile]["family"] == KM_FAMILY else {}
+
+
+def _expected_calls(profile: str, dataset: dict, traced: dict) -> bool:
+    """Whether the traced stock calls are the profile's: one call per fit and predict, one whole-matrix call for the
+    Kubelka-Munk forward, one ``stats::uniroot`` solve per value for its inverse."""
+    if PROFILES[profile]["family"] != KM_FAMILY:
+        return traced == {"fit": 1, "predict": 1}
+    if profile == "mdatools.prep.ref2km":
+        return traced == {"fit": {"prep.ref2km": 1, "uniroot": 0}, "predict": {"prep.ref2km": 1, "uniroot": 0}}
+    solves = {key: len(dataset[block]["sample_ids"]) * len(dataset[block]["axis"])
+              for key, block in (("fit", "fit"), ("predict", "evaluate"))}
+    return all(set(traced[key]) == {"prep.ref2km", "uniroot"} and traced[key]["uniroot"] == solves[key]
+               and traced[key]["prep.ref2km"] >= 2 * solves[key] for key in solves)
+
+
 def third_party_run(measurement: dict, dataset: dict, profile: str, *, owner_proof: dict, sdk_tarball_sha256: str,
-                    pins: Pins = PINS) -> dict:
+                    pins: Pins | None = None) -> dict:
     """The Methods ``third_party`` run of one scope: its R-native recipe, runtime record and held-out rows.
 
     The outputs are the SDK's held-out rows exactly as it returned them (binary64). Nothing is rounded here; the
     comparison with the binary32 reference rounds them and says so.
     """
     spec = PROFILES[profile]
+    pins = pins or pins_for(profile)
     verify_measurement(measurement, dataset, profile, pins)
     sdk = measurement["sdk"]
     runtime = sdk["runtime"]
     rows = decode_matrix(sdk["heldout"])
     evaluate = dataset["evaluate"]
+    km = spec["family"] == KM_FAMILY
+    methods_params = measurement["params"] if km else None
     return {
-        "id": ROUTE, "mode": "in-n4a", "role": "third_party",
+        "id": spec["route"], "mode": "in-n4a", "role": "third_party",
         "runtime": {
-            "R": runtime["R"], "prospectr": runtime["external_package"]["version"],
+            "R": runtime["R"], spec["package"]: runtime["external_package"]["version"],
+            **({"stats": runtime["stats"], "callable_sha256": sdk["callable_sha256"]} if km else {}),
             "sdk": "nirs4all-r", "sdk_version": runtime["sdk_version"], "engine": "nirs4all-r-sdk",
             "entrypoint": ENTRYPOINT, "graph_kind": GRAPH_KIND, "sdk_git_commit": pins.sdk_commit,
             "sdk_source_dirty": False, "sdk_tarball_sha256": sdk_tarball_sha256,
@@ -345,8 +667,9 @@ def third_party_run(measurement: dict, dataset: dict, profile: str, *, owner_pro
         "recipe": {
             "language": "R", "engine": "nirs4all-r-sdk", "compute_dtype": "float64", "graph_kind": GRAPH_KIND,
             "r_native_recipe": sdk["recipe_text"],
+            **({"methods_params": methods_params} if km else {}),
             "pipeline": [
-                {"operator": spec["symbol"], "params": {}, "id": "transform"},
+                {"operator": spec["symbol"], "params": _step_params(profile, methods_params), "id": "transform"},
                 {"id": "observer", "operator": "qualification_capture_transformed_rows"},
             ],
         },
@@ -356,42 +679,55 @@ def third_party_run(measurement: dict, dataset: dict, profile: str, *, owner_pro
             "dtype": "float64", "shape": list(rows.shape), "raw_f64le_sha256": f64_digest(rows),
             "values": rows.tolist(),
         }],
-        "metrics": {"stock_callable_equals_sdk": True, "n4m_role": spec["n4m"]},
+        "metrics": {"stock_callable_equals_sdk": True,
+                    "n4m_role": sdk["n4m"]["step"] if km else spec["n4m"]},
     }
 
 
-def scope_comparison(profile: str, run_rows, reference: dict, *, atol: float, label: str) -> dict:
+def scope_comparison(profile: str, run_rows, reference: dict, *, atol: float, label: str,
+                     note: str | None = None) -> dict:
     """Compare the held-out rows of the R SDK with the scope's binary32 reference rows.
 
     The reference is stored in binary32, so the binary64 rows are rounded to binary32 first, which is the storage
-    precision of the compared operand. The unrounded difference is kept next to it. ``atol`` is the scope's own
-    tolerance and is never widened.
+    precision of the compared operand. The unrounded difference is kept next to it, and the signed differences
+    (rounded rows minus reference) with the number of elements beyond the tolerance. ``atol`` is the scope's own
+    tolerance and is never widened. A difference carries its documentation (``note``) or none: ``library_row``
+    publishes it as a documented external path only if the note is the scope's own declared-setting difference.
     """
     left = np.asarray(run_rows, dtype=np.float64)
     right = np.asarray(reference["values"], dtype=np.float64)
     _require(left.shape == right.shape and np.all(np.isfinite(left)) and np.all(np.isfinite(right)),
              "The compared rows differ in shape or are not finite")
-    rounded = float(np.max(np.abs(left.astype(np.float32).astype(np.float64) - right)))
-    exact = float(np.max(np.abs(left - right)))
     _require(math.isfinite(atol) and atol >= 0, "The scope tolerance is invalid")
+    signed = left.astype(np.float32).astype(np.float64) - right
+    rounded = float(np.max(np.abs(signed)))
+    passed = rounded <= atol
+    _require(not (passed and note), "A documentation was given for a comparison inside the scope tolerance")
+    worst = np.unravel_index(int(np.argmax(np.abs(signed))), signed.shape)
     return {
         "comparison": f"{PROFILES[profile]['symbol']} (R SDK) vs {label}", "atol": atol, "rtol": 0.0,
-        "max_abs_error": rounded, "status": "pass" if rounded <= atol else "fail",
+        "max_abs_error": rounded, "status": "pass" if passed else "fail",
         "axis_equal": True, "sample_ids_equal": True, "shape_equal": True,
-        "left_rounded_to_binary32": True, "max_abs_error_binary64": exact,
+        "left_rounded_to_binary32": True, "max_abs_error_binary64": float(np.max(np.abs(left - right))),
+        "signed_error": {"min": float(signed.min()), "max": float(signed.max()), "elements": int(signed.size),
+                         "elements_beyond_atol": int(np.sum(np.abs(signed) > atol)),
+                         "worst": {"row": int(worst[0]), "column": int(worst[1]), "signed": float(signed[worst])}},
+        **({"external_note": note} if note else {}),
     }
 
 
-def verify_third_party_archive(observed: dict, reference: dict, pins: Pins = PINS) -> None:
+def verify_third_party_archive(observed: dict, reference: dict, pins: Pins | None = None) -> None:
     """Check a Core-verified Methods ``third_party`` record of an R SDK run against the scope's reference record.
 
     The graph is the R-native SDK graph, never the Python one: same node identities and structure, another
-    language, engine and graph kind. The profile's symbol, the package version and the owner link are recorded.
+    language, engine and graph kind. The profile's symbol, the package version, the declared options and the owner
+    link are recorded.
     """
     run, recipe, runtime = observed["run"], observed["recipe"], observed["run"]["runtime"]
     _require(observed["wire"] == "nirs4all-methods.pipeline-qualification" and run["role"] == "third_party"
              and run["method"] in BY_METHOD, "The record is not a Methods third-party run of an external-transform method")
-    spec = PROFILES[BY_METHOD[run["method"]]]
+    profile = BY_METHOD[run["method"]]
+    spec, pins = PROFILES[profile], pins or pins_for(profile)
     _require(recipe["language"] == "R" and recipe["engine"] == "nirs4all-r-sdk" and recipe["graph_kind"] == GRAPH_KIND
              and runtime["graph_kind"] == GRAPH_KIND and runtime["entrypoint"] == ENTRYPOINT
              and runtime["sdk"] == "nirs4all-r" and runtime["engine"] == "nirs4all-r-sdk",
@@ -401,22 +737,41 @@ def verify_third_party_archive(observed: dict, reference: dict, pins: Pins = PIN
     expected = [{key: node[key] for key in structure if key in node} for node in reference["recipe"]["pipeline"]]
     _require(shape == expected, "The R graph does not have the structure of the scope's graph")
     (step,) = (node for node in recipe["pipeline"] if node["id"] == "transform")
-    _require(step["operator"] == spec["symbol"] and step.get("params") == {}, "The transform is not the profile's callable")
+    (own,) = (node for node in reference["recipe"]["pipeline"] if node["id"] == "transform")
+    km = spec["family"] == KM_FAMILY
+    if km:
+        _require(recipe.get("methods_params") == own["params"] and km_option_refusal(profile, own["params"]) is None
+                 and runtime["stats"] == pins.r_version,
+                 "The run does not carry the scope's declared options")
+    _require(step["operator"] == spec["symbol"] and step.get("params") == _step_params(profile, own["params"] if km else None),
+             "The transform is not the profile's callable with the declared unit")
     _require(runtime["sdk_git_commit"] == pins.sdk_commit and runtime["sdk_source_dirty"] is False
              and runtime["library_revision"] == pins.methods_revision
              and runtime["native_library_sha256"] == pins.library_sha256 and runtime["R"] == pins.r_version
-             and runtime["prospectr"] == runtime["external_package"]["version"] == pins.package_version
+             and runtime[spec["package"]] == runtime["external_package"]["version"] == pins.package_version
              and runtime["external_package"]["package"] == spec["package"]
-             and runtime["traced_calls"] == {"fit": 1, "predict": 1} and runtime["owner_proof"]["wire"] == WIRE,
+             and runtime["owner_proof"]["wire"] == WIRE and _expected_calls(profile, observed["dataset"], runtime["traced_calls"]),
              "The runtime record is not the pinned one")
+    _require(heldout_disjoint(observed["dataset"])["disjoint"], "The held-out rows are not disjoint from the calibration rows")
 
 
 def library_row(observed: dict, difference: float, tolerance: float, passed: bool, note: str | None) -> dict:
-    """The comparison row published for an R SDK third-party run."""
+    """The comparison row published for an R SDK third-party run.
+
+    A difference is published as an informational external path only when it is the scope's own declared-setting
+    difference, recomputed here from the archived dataset and options; any other failure stays a failure.
+    """
     runtime = observed["run"]["runtime"]
     symbol = next(node["operator"] for node in observed["recipe"]["pipeline"] if node["id"] == "transform")
+    profile = BY_METHOD[observed["run"]["method"]]
+    spec = PROFILES[profile]
+    if note:
+        found = scope_difference(profile, observed["recipe"].get("methods_params", {}), observed["dataset"])
+        _require(not passed and found is not None and note == found["reason"],
+                 "The documented difference is not the declared setting of this scope")
+    name = spec["library"]
     return {
-        "name": runtime["external_package"]["package"], "symbol": symbol, "version": runtime["prospectr"],
+        "name": name, "symbol": symbol, "version": runtime["stats"] if name == "stats" else runtime[spec["package"]],
         "language": "R", "status": "measured",
         "referenceDelta": {"metric": "Max absolute spectral difference", "value": difference, "tolerance": tolerance},
         "referenceCheck": "pass" if passed else "informational" if note else "fail", "externalWarning": bool(note),
