@@ -643,6 +643,29 @@ archive then attests the canonical versions and `proven_cases(..., attested_only
 admits it. The `elapsed_ms` of such a run includes the counting wrapper and is not a
 timing result.
 
+A recorder label that names a NumPy equation for a package never calls that
+package, so its archive records zero calls and the proof refuses it. The four
+astropy claims (`astropy.units` dimensionless to percent, percent to
+dimensionless, dimensionless to dex, dex to dimensionless) and the
+`sklearn.preprocessing.MinMaxScaler` claim of `reflectance_from_references`
+therefore have SDK reference nodes that are the callable itself:
+`run_transform_qualification.CLAIMED_REFERENCES` registers one `FunctionTransformer`
+function per claim, and each runs the call of the proof worker's claim
+(`reference_identity_worker.CLAIMS[...]["call"]`) with the node's recorded options. The
+proof's standalone witness and the SDK run execute the same code, so the harness
+holds no second implementation of their science and the node's label is the
+one its claim attests. Both claims read the evaluation block only (a unit
+conversion and the explicit white/dark pair have no state fitted on the calibration
+rows), so the stateless SDK step is the same call. The canonical identity of the
+projected reference stays the composition's measurement, not the node label.
+
+The astropy dex conversion has no lower bound; the recorded `epsilon` of
+`to_absorbance` is an option of the Methods operator only. Where that floor binds
+(the percent variants on inputs below it) the reference and Methods differ, and
+the comparison is recorded as a failure with its size (`TransformProfile.record_failure`)
+instead of being asserted away or relaxed: the floor is a measured limitation until
+its semantics are settled.
+
 The same proof and attestation cover the reference of a generated calibration
 batch, whose node is the augmenter instead of a transform. The sealed recipe
 must declare the callable it stands for (`reference_symbol`), carry the batch

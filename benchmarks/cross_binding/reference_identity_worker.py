@@ -267,20 +267,23 @@ CLAIMS = {
         "scikit-learn {scikit-learn}; numpy {numpy}", ("sklearn.preprocessing.KBinsDiscretizer",),
         ("scikit-learn", "numpy"),
         ("sklearn.preprocessing.KBinsDiscretizer.fit", "sklearn.preprocessing.KBinsDiscretizer.transform"), _kbins),
+    # The sealed SDK reference of each astropy claim and of the MinMaxScaler claim is a node that runs the claim's own call
+    # (run_transform_qualification.claimed_reference): the node's label names the callable it is, not an equation for it.
     "astropy.units dimensionless to percent": _py(
-        "{astropy}", ("numpy.multiply",), ("astropy",), ("astropy.units.Quantity.to_value",),
+        "{astropy}", ("astropy.units dimensionless to percent",), ("astropy",), ("astropy.units.Quantity.to_value",),
         _astropy_scale("dimensionless_unscaled", "percent", 100)),
     "astropy.units percent to dimensionless": _py(
-        "{astropy}", ("numpy.multiply",), ("astropy",), ("astropy.units.Quantity.to_value",),
+        "{astropy}", ("astropy.units percent to dimensionless",), ("astropy",), ("astropy.units.Quantity.to_value",),
         _astropy_scale("percent", "dimensionless_unscaled", 0.01)),
     "astropy.units dimensionless to dex": _py(
-        "{astropy}", ("numpy.log10",), ("astropy",), ("astropy.units.function.core.FunctionQuantity.to_value",),
-        _astropy_to_dex),
+        "{astropy}", ("astropy.units dimensionless to dex",), ("astropy",),
+        ("astropy.units.function.core.FunctionQuantity.to_value",), _astropy_to_dex),
     "astropy.units dex to dimensionless": _py(
-        "{astropy}", ("numpy.power",), ("astropy",), ("astropy.units.function.core.FunctionQuantity.to_value",),
-        _astropy_from_dex),
+        "{astropy}", ("astropy.units dex to dimensionless",), ("astropy",),
+        ("astropy.units.function.core.FunctionQuantity.to_value",), _astropy_from_dex),
     "sklearn.preprocessing.MinMaxScaler": _py(
-        "scikit-learn {scikit-learn}", ("White/dark reflectance equation (NumPy)",), ("scikit-learn",),
+        "scikit-learn {scikit-learn}", ("sklearn.preprocessing.MinMaxScaler (white and dark reference rows)",),
+        ("scikit-learn",),
         ("sklearn.preprocessing.MinMaxScaler.fit", "sklearn.preprocessing.MinMaxScaler.transform"), _min_max_scaler),
     "numpy.gradient": _py("{numpy}", ("numpy.gradient",), ("numpy",), ("numpy.gradient",), _numpy_gradient),
     "scipy.signal.savgol_filter": _py("{scipy}", ("scipy.signal.savgol_filter",), ("scipy", "numpy"),

@@ -122,6 +122,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     recipe_alternatives,
 )
 from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
+from benchmarks.cross_binding.reference_identity_proof import worker_module
 from benchmarks.cross_binding.sdk_execution_attestation import (
     attestation_for,
     attesting,
@@ -403,20 +404,6 @@ def robust_normal_variate(X, *, with_center, with_scale, k, axis):
     return output / np.where(scale == 0, 1, k * scale)
 
 
-def change_ratio_units(X, *, multiplier, axis):
-    return X * multiplier
-
-
-def transmittance_to_absorbance(X, *, is_percent, epsilon, axis):
-    """Base-ten absorbance of positive transmittance, with the indicated lower bound."""
-    fraction = X / 100 if is_percent else X
-    return -np.log10(np.maximum(fraction, epsilon))
-
-
-def absorbance_to_transmittance(X, *, is_percent, axis):
-    return 10.0 ** (-X) * (100 if is_percent else 1)
-
-
 def reflectance_to_km(X, *, is_percent, epsilon, axis):
     fraction = X / 100 if is_percent else X
     reflectance = np.clip(fraction, epsilon, 1 - epsilon)
@@ -587,13 +574,6 @@ class VSNReference(TransformerMixin, BaseEstimator):
 
     def transform(self, X):
         return weighted_snv_reference(X, weights=self.weights_, eps=self.eps, axis=1)
-
-
-def reference_reflectance(X, *, white_reference, dark_reference, as_percent, axis):
-    dark = np.asarray(dark_reference) if len(dark_reference) else 0
-    return ((X - dark) / (np.asarray(white_reference) - dark)) * (
-        100 if as_percent else 1
-    )
 
 
 def local_snv_reference(X, *, window, pad_mode, constant_value, axis):
@@ -834,6 +814,48 @@ def beads_toolbox_reference(X, *, axis):
     return values
 
 
+def _claimed(symbol: str, X, options: dict):
+    """Run the identity-proof claim ``symbol`` on the block this SDK step transforms."""
+    # Both claims read the evaluation block only: neither an astropy unit conversion nor the explicit white/dark pair of
+    # the MinMaxScaler has a state fitted on the calibration rows, so the stateless SDK step is the same call.
+    return worker_module().CLAIMS[symbol]["call"](None, X, options)
+
+
+def astropy_dimensionless_to_percent(X, *, axis, **options):
+    return _claimed("astropy.units dimensionless to percent", X, options)
+
+
+def astropy_percent_to_dimensionless(X, *, axis, **options):
+    return _claimed("astropy.units percent to dimensionless", X, options)
+
+
+def astropy_dimensionless_to_dex(X, *, axis, **options):
+    return _claimed("astropy.units dimensionless to dex", X, options)
+
+
+def astropy_dex_to_dimensionless(X, *, axis, **options):
+    return _claimed("astropy.units dex to dimensionless", X, options)
+
+
+def min_max_scaler_white_dark(X, *, axis, **options):
+    return _claimed("sklearn.preprocessing.MinMaxScaler", X, options)
+
+
+# SDK reference nodes that are the third-party callable the identity proof names, not an equation for it. The claim
+# table of the proof worker owns the call (units, calibration pair, option checks): the proof's standalone witness and the
+# SDK run execute the same code, and the label of a node is the one its claim attests.
+CLAIMED_REFERENCES = {
+    label: function
+    for label, function in (
+        ("astropy.units dimensionless to percent", astropy_dimensionless_to_percent),
+        ("astropy.units percent to dimensionless", astropy_percent_to_dimensionless),
+        ("astropy.units dimensionless to dex", astropy_dimensionless_to_dex),
+        ("astropy.units dex to dimensionless", astropy_dex_to_dimensionless),
+        ("sklearn.preprocessing.MinMaxScaler (white and dark reference rows)", min_max_scaler_white_dark),
+    )
+}
+
+
 REFERENCE_FUNCTIONS = {
     "numpy.pad (hard/soft operator gate)": gate_reference,
     "numpy.concatenate (ordered interval slices)": intervals_reference,
@@ -849,7 +871,6 @@ REFERENCE_FUNCTIONS = {
     "numpy.digitize": digitize_reference,
     "scipy.signal.correlate": align_reference,
     "numpy.average (weighted SNV)": weighted_snv_reference,
-    "White/dark reflectance equation (NumPy)": reference_reflectance,
     "pywt.wavedec+pywt.threshold+pywt.waverec": wavelet_denoise_reference,
     "numpy.pad+numpy.lib.stride_tricks.sliding_window_view": local_snv_reference,
     "numpy.split+numpy.mean+numpy.std": piecewise_snv_reference,
@@ -861,9 +882,7 @@ REFERENCE_FUNCTIONS = {
     "numpy.gradient": gradient,
     "numpy.mean+numpy.std": standard_normal_variate,
     "scipy.stats.median_abs_deviation+numpy.median": robust_normal_variate,
-    "numpy.multiply": change_ratio_units,
-    "numpy.log10": transmittance_to_absorbance,
-    "numpy.power": absorbance_to_transmittance,
+    **CLAIMED_REFERENCES,
     "Kubelka–Munk equation (NumPy)": reflectance_to_km,
     "Inverse Kubelka–Munk equation (NumPy)": km_to_reflectance,
     "scipy.ndimage.uniform_filter1d+scipy.ndimage.convolve1d": norris_williams,
@@ -1426,6 +1445,7 @@ class TransformProfile:
     supervised: bool = False
     output_kind: str | None = None
     input_unit: str = UNIT
+    record_failure: bool = False
 
     def alternatives(self) -> list[dict]:
         return recipe_alternatives(
@@ -1601,7 +1621,7 @@ def collect_same_width(
                 reference,
                 f"SDK-hosted Methods vs {profile.reference}",
                 5e-7,
-                record_failure=record_failure,
+                record_failure=record_failure or profile.record_failure,
             )
             if comparison_note is not None:
                 comparison["basis_note"] = comparison_note
@@ -1802,6 +1822,7 @@ def collect_scatter_signal(output: Path, core_sdk: Path, node: str) -> None:
     """Compare fitted scaling, scatter correction and scoped signal conversions."""
     numpy_version = {"numpy": version("numpy")}
     scipy_version = {**numpy_version, "scipy": version("scipy")}
+    astropy_version = {**numpy_version, "astropy": version("astropy")}
     scatter_domain = "finite spectra with a constant row and an isolated outlier"
     profiles = [
         TransformProfile(
@@ -1855,21 +1876,21 @@ def collect_scatter_signal(output: Path, core_sdk: Path, node: str) -> None:
         [
             TransformProfile(
                 f"{prefix}.fraction_to_percent",
-                "numpy.multiply",
+                "astropy.units dimensionless to percent",
                 {"multiplier": 100},
                 "n4m.roles.FractionToPercent",
                 {},
-                numpy_version,
+                astropy_version,
                 input_domain="finite dimensionless fraction strictly between 0 and 1",
                 prepare_input=fraction_signal,
             ),
             TransformProfile(
                 f"{prefix}.percent_to_fraction",
-                "numpy.multiply",
+                "astropy.units percent to dimensionless",
                 {"multiplier": 0.01},
                 "n4m.roles.PercentToFraction",
                 {},
-                numpy_version,
+                astropy_version,
                 input_domain="finite percentage strictly between 0 and 100",
                 prepare_input=percent_signal,
             ),
@@ -1885,22 +1906,25 @@ def collect_scatter_signal(output: Path, core_sdk: Path, node: str) -> None:
             [
                 TransformProfile(
                     f"{prefix}.to_absorbance",
-                    "numpy.log10",
+                    "astropy.units dimensionless to dex",
                     {**params, "epsilon": bound},
                     "n4m.roles.ToAbsorbance",
                     {**params, "epsilon": bound, "clip_negative": True},
-                    numpy_version,
+                    astropy_version,
                     variant,
                     f"positive transmittance {unit}",
                     prepare,
+                    # astropy's Dex conversion has no lower bound: where the recorded floor binds the two disagree,
+                    # and that measured limitation is recorded with its size, not asserted away.
+                    record_failure=True,
                 ),
                 TransformProfile(
                     f"{prefix}.from_absorbance",
-                    "numpy.power",
+                    "astropy.units dex to dimensionless",
                     params,
                     "n4m.roles.FromAbsorbance",
                     params,
-                    numpy_version,
+                    astropy_version,
                     variant,
                     "finite nonnegative base-ten absorbance in (0, 2.5)",
                     lambda X: 2.5 * fraction_signal(X),
@@ -2288,11 +2312,11 @@ def collect_calibration_transforms(output: Path, core_sdk: Path, node: str) -> N
         profiles.append(
             TransformProfile(
                 "preprocessing.signal_conversion.reflectance_from_references",
-                "White/dark reflectance equation (NumPy)",
+                "sklearn.preprocessing.MinMaxScaler (white and dark reference rows)",
                 params,
                 "n4m.roles.ReflectanceFromReferences",
                 params,
-                numpy_version,
+                {**numpy_version, "scikit_learn": version("scikit-learn")},
                 input_domain="detector_intensity",
                 prepare_input=fraction_signal,
                 feature_count=width,

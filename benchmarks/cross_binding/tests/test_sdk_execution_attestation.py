@@ -174,7 +174,9 @@ def test_the_declarations_are_the_python_claims_of_the_identity_proof_and_nothin
     assert declared["scipy.signal.savgol_filter"] == ("scipy.signal.savgol_filter",)
     assert declared["numpy.gradient"] == ("numpy.gradient",) and declared["numpy.diff"] == ("numpy.diff",)
     assert declared["sklearn.preprocessing.Normalizer"] == ("sklearn.preprocessing.normalize",)
-    assert declared["numpy.multiply"] == ("astropy.units.Quantity.to_value",)
+    assert declared["astropy.units dimensionless to percent"] == ("astropy.units.Quantity.to_value",)
+    assert declared["astropy.units dex to dimensionless"] == ("astropy.units.function.core.FunctionQuantity.to_value",)
+    assert declared[MINMAX] == ("sklearn.preprocessing.MinMaxScaler.fit", "sklearn.preprocessing.MinMaxScaler.transform")
     labels = {label for claim in CLAIMS.values() if claim["language"] == "Python" for label in claim["labels"]}
     assert set(declared) == labels
     assert not {"Kubelka\u2013Munk equation (NumPy)", "Inverse Kubelka\u2013Munk equation (NumPy)"} & set(declared)   # R claims
@@ -222,12 +224,81 @@ def test_real_sdk_runs_attest_class_and_function_callables_of_the_claim_table():
     assert gradient["callables"]["numpy.gradient"] == 2                                  # the second derivative calls it twice
 
 
-def test_a_numpy_equation_standing_for_a_package_records_zero_calls_of_it():
-    """The harness function labelled numpy.multiply is a NumPy product: astropy is declared and never called."""
+MINMAX = "sklearn.preprocessing.MinMaxScaler (white and dark reference rows)"
+FRACTIONS = np.linspace(0.05, 0.95, 12)
+
+
+def _fractions(rng, n, tag):
+    block = _inputs(rng, n, tag)
+    block["x"] = (0.05 + 0.9 * rng.random(size=(n, 12))).astype(np.float32).tolist()
+    return block
+
+
+def _claim_run(recorder, label, params, rng):
+    """A real nirs4all.run of a claimed reference node: its attestation and the claim's own call on the same block."""
+    inputs = {"fit": _fractions(rng, 20, "fit"), "evaluate": _fractions(rng, 5, "evaluate")}
+    recipe = {"language": "Python", "engine": "legacy", "compute_dtype": "float64", "pipeline": [
+        {"id": "transform", "operator": label, "params": params}, {"id": "observer", "operator": recorder.CAPTURE}]}
+    with attesting(canonical_declarations()):
+        output, route, elapsed = recorder.sdk_transform("attestation", inputs, recipe)
+        runtime = recorder.sdk_run_runtime({"python": "x"}, route, elapsed)
+    return output, runtime[ATTESTATION], np.asarray(inputs["evaluate"]["x"], dtype=np.float32).astype(np.float64)
+
+
+CLAIMED_NODES = {
+    "astropy.units dimensionless to percent": ("astropy.units dimensionless to percent", {"multiplier": 100}),
+    "astropy.units percent to dimensionless": ("astropy.units percent to dimensionless", {"multiplier": 0.01}),
+    "astropy.units dimensionless to dex": ("astropy.units dimensionless to dex", {"is_percent": False, "epsilon": 1e-10}),
+    "astropy.units dex to dimensionless": ("astropy.units dex to dimensionless", {"is_percent": True}),
+    MINMAX: ("sklearn.preprocessing.MinMaxScaler", {"white_reference": FRACTIONS.tolist(), "as_percent": False,
+                                                     "dark_reference": (0.5 * FRACTIONS[::-1] / 10).tolist()}),
+}
+
+
+@pytest.mark.parametrize("label", sorted(CLAIMED_NODES))
+def test_a_claimed_reference_node_runs_the_claims_own_callable_inside_the_sdk_run(label):
+    """The node is the third-party callable: the SDK run calls it, and its value is the claim's call on the same block."""
     pytest.importorskip("nirs4all")
     pytest.importorskip("astropy")
     from benchmarks.cross_binding import run_transform_qualification as recorder
+    from benchmarks.cross_binding.reference_identity_worker import CLAIMS
 
-    attested = _real_run(recorder, "numpy.multiply", {"multiplier": 100}, np.random.default_rng(5))
-    assert attested["callables"] == {}
-    assert attested["packages"]["astropy"]["record_verified"]
+    symbol, params = CLAIMED_NODES[label]
+    claim = CLAIMS[symbol]
+    assert claim["labels"] == (label,) and label in recorder.REFERENCE_FUNCTIONS
+    output, attestation, block = _claim_run(recorder, label, params, np.random.default_rng(20261209))
+    assert set(attestation["callables"]) == set(claim["trace"]) and all(count >= 1 for count in attestation["callables"].values())
+    for dist in claim["dists"]:
+        assert attestation["packages"][dist]["record_verified"] and attestation["packages"][dist]["version"] == metadata.version(dist)
+    assert attestation["warnings"] == {}
+    expected = claim["call"](None, block, params)
+    # The callable computes in binary64 on the stored binary32 block; the SDK dataset stores the result as binary32.
+    assert expected.dtype == np.float64 and output["dtype"] == "float32"
+    assert np.array_equal(np.asarray(output["values"]), expected.astype(np.float32))       # not a bit different from the claim
+
+
+def test_the_harness_keeps_no_equation_of_its_own_for_the_claimed_callables():
+    """The five nodes delegate to the claim table: the harness holds no second implementation of their science."""
+    from benchmarks.cross_binding import run_transform_qualification as recorder
+    from benchmarks.cross_binding.reference_identity_worker import CLAIMS
+
+    labels = {"astropy.units dimensionless to percent", "astropy.units percent to dimensionless",
+              "astropy.units dimensionless to dex", "astropy.units dex to dimensionless", MINMAX}
+    assert labels == set(recorder.CLAIMED_REFERENCES) <= set(recorder.REFERENCE_FUNCTIONS)
+    assert labels == {label for symbol, claim in CLAIMS.items() if claim["language"] == "Python"
+                      and claim["trace"][0].split(".")[0] in {"astropy"} | {"sklearn"} for label in claim["labels"]
+                      if label in labels}
+    assert not {"numpy.multiply", "numpy.log10", "numpy.power", "White/dark reflectance equation (NumPy)"} & set(
+        recorder.REFERENCE_FUNCTIONS)
+
+
+def test_the_astropy_absorbance_has_no_lower_bound_so_the_recorded_floor_stays_a_measured_limitation():
+    """The recorded epsilon is not an option of astropy's Dex conversion: where the Methods floor binds the two differ."""
+    pytest.importorskip("astropy")
+    from benchmarks.cross_binding.reference_identity_worker import CLAIMS
+
+    call = CLAIMS["astropy.units dimensionless to dex"]["call"]
+    values = np.array([[0.01, 0.5]])
+    floored = call(None, values, {"is_percent": False, "epsilon": 0.15})
+    assert np.array_equal(floored, call(None, values, {"is_percent": False, "epsilon": 1e-10}))
+    assert floored[0, 0] == pytest.approx(2.0) and floored[0, 0] > -np.log10(0.15)
