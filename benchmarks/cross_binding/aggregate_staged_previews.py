@@ -46,12 +46,13 @@ RECEIPT = "comparison-index.json"
 IDENTITY_MEMBERS = ("dataset.json", "recipe.json", "result.json")
 # Case fields that a richer later staging of the same case may add to (a list may only grow, a scalar may only appear).
 ADDITIVE_CASE_KEYS = frozenset({"variantArchives", "cppNative", "cppReference", "wasmReplay", "spectralHostReceipt",
-                                "buildConformance", "hostChecks", "libraryArchives", "referenceIdentity"})
+                                "buildConformance", "hostChecks", "libraryArchives", "referenceIdentity", "directControls"})
 # Case fields that must never differ between two stagings of one case, adjudicated or not.
 SCIENTIFIC_CASE_KEYS = frozenset({"id", "label", "kind", "language", "comparison", "tolerance", "exploratory", "outputKind",
                                   "native", "reference", "archiveScenario", "orderDifferences", "matchedReceipt",
-                                  "reviewedLimit", "directControls"})
+                                  "reviewedLimit"})
 # What a retirement may re-derive: rows computed from the re-recorded archives (the claim itself is compared separately).
+# ``directControls`` is additive for an extension (a later staging may add direct C++ controls to a case) and re-derivable here.
 RETIRABLE_ROWS = frozenset({"comparison", "directControls"})
 COMPARISON_CLAIM = ("left", "right", "metric", "tolerance", "status")
 # Scenario fields that are read off the re-recorded archives (the reference's version and score, the measured delta, the notes that

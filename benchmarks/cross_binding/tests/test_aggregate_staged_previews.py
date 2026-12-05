@@ -435,3 +435,16 @@ def test_stager_verify_reports_every_case_the_stager_refuses_and_names_its_sourc
     assert {(row["case"], row["source"]) for row in report["failures"]} == {("c2", "base"), ("c3", "diag")}
     assert report["failures_by_source"] == {"base": 1, "diag": 1} and report["verified_by_source"] == {"base": 1}
     assert all("differ from their archives" in row["error"] for row in report["failures"])
+
+
+def test_a_later_staging_may_add_direct_controls_but_not_change_the_ones_it_replaces(tmp_path):
+    first = stage(tmp_path / "a")
+    controls = {"receipt": f"{METHOD}/c1/direct-receipt.json", "sha256": "1" * 64, "comparisons": []}
+    second = stage(tmp_path / "b", runtime_dir=False, directControls=controls, extra={"direct-receipt.json": "{}"})
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)])
+    (overlap,) = report["overlaps"]
+    assert overlap["decision"] == "extension" and overlap["files_added"] == ["direct-receipt.json"]
+    changed = stage(tmp_path / "c", runtime_dir=False, directControls={**controls, "sha256": "2" * 64}, extra={"direct-receipt.json": "{}"})
+    (tmp_path / "out").rename(tmp_path / "out-first")
+    with pytest.raises(aggregate.ConflictError, match="directControls is not preserved"):
+        run_merge(tmp_path, [("b", second), ("c", changed)])
