@@ -11,7 +11,13 @@ checked by their own stager run, byte for byte, and refuses to guess:
 * A **retirement** (``--retire METHOD/CASE=SOURCE``) is the one explicit way to replace an earlier measurement by a re-recording of
   the same scenario: same dataset and recipe for both archives, the primary result unchanged, the reference result within the
   case tolerance (the difference is computed and recorded), the same comparison claim; the rows bound to archive digests may change.
-  ``--decisions FILE`` carries every supersession and retirement with its written reason into the merge report.
+  ``--decisions FILE`` carries every supersession, retirement and adoption with its written reason into the merge report.
+* An **adoption** (``--adopt METHOD/CASE=SOURCE``) is the one explicit way to replace the *reference* of a case by an independently
+  verified one (a declared stock-package chain, the authors' package): same dataset for both archives, the primary result unchanged,
+  the earlier reference result reproduced by the new one within the tolerance the case declares (computed, recorded), every host,
+  variant, library and identity row kept, the earlier files all present. The rows measured against the reference (comparison,
+  C++ pipeline, direct controls) are re-derived by the later staging; they may change but not disappear.
+* A matched receipt that only **grows** (the earlier host groups present and equal, new groups added) is an extension.
 * Cases with different ids stay separate scopes, even when they describe the same scenario.
 * The packaged ``runtime/`` and the registered ``runtimes/<id>/`` come from one named source (more can be added with
   ``--wasm-runtime ID=DIR``). Which packaged runtime a WASM archive replays on is never copied from a source: ``wasmRuntime`` is
@@ -24,7 +30,7 @@ that records a revision or library digest must match the candidate, and forbidde
 ``stager-verify`` additionally runs the stager's own Core-based verifiers once over the aggregate.
 
     merge  --source NAME=DIR ... --runtime-from NAME --out DIR --report FILE [--supersede METHOD/CASE=SOURCE ...]
-           [--retire METHOD/CASE=SOURCE ...] [--decisions FILE] [--wasm-runtime ID=DIR ...] [--link]
+           [--retire METHOD/CASE=SOURCE ...] [--adopt METHOD/CASE=SOURCE ...] [--decisions FILE] [--wasm-runtime ID=DIR ...] [--link]
     verify --preview DIR --revision SHA [--library-sha NAME=SHA ...] [--forbid TEXT ...]
     stager-verify --preview DIR --core-sdk index.js --node NODE [--lineage FILE] [--workers N]
 """
@@ -69,6 +75,16 @@ SHAPE_PARAMS = ("n_samples", "n_features")
 TIMING_MARKERS = ("elapsed", "timing")
 # Files a later staging may legitimately rewrite when it adds host rows (they list archives, they are not evidence themselves).
 REWRITABLE_FILES = frozenset({"spectral-hosts.json", "prediction-hosts.json"})
+# Files that may grow when a later staging adds host groups to them: the matched receipt (see ``receipt_growth``).
+GROWING_FILES = frozenset({"matched-receipt.json"})
+# What an adoption may re-state: the reference and the comparison made with it; the rows computed from the archives of the case.
+ADOPTED_ROWS = frozenset({"reference", "comparison"})
+RESTATED_CASE_KEYS = frozenset({"classOutputs", "diagnosticFields", "archiveSha256", "referenceScenario", "scientificControl"})
+# Rows measured against the reference: re-measured by the later staging, they may change but must not disappear.
+REMEASURED_CASE_KEYS = frozenset({"cppReference", "cppNative", "directControls"})
+# Rows bound to the digest of the primary archive or to the reference identity: kept, only growing.
+HOST_BOUND_CASE_KEYS = ADDITIVE_CASE_KEYS - REMEASURED_CASE_KEYS - {"libraryArchives"}
+ADOPTION_NATIVE_FIELDS = frozenset({"referenceCheck", "referenceDelta", "note"})
 # The identity an archive records depends on its host: Python SDK prediction runs record methods_revision /
 # methods_library_sha256 (see pipeline_qualification.prediction_runtime_identity), native C++ pipeline runs also library_sha256.
 REVISION_FIELDS = ("library_revision", "methods_revision")
@@ -220,6 +236,22 @@ def refreshed_library_archives(earlier: Choice, later: Choice) -> tuple[list[dic
     return refreshed, problems
 
 
+def receipt_growth(before: Path, after: Path) -> list[str] | None:
+    """The ids of the host groups ``after`` adds to the matched receipt ``before``; ``None`` when it is anything but a growth.
+
+    Every earlier group must be present and equal (groups are keyed by ``id``, their order is not evidence) and every other field
+    of the receipt equal."""
+    old, new = json.loads(before.read_bytes()), json.loads(after.read_bytes())
+    if not isinstance(old.get("hosts"), list) or not isinstance(new.get("hosts"), list):
+        return None
+    if {key: value for key, value in old.items() if key != "hosts"} != {key: value for key, value in new.items() if key != "hosts"}:
+        return None
+    later = {group.get("id"): group for group in new["hosts"]}
+    if len(later) != len(new["hosts"]) or any(later.get(group.get("id")) != group for group in old["hosts"]):
+        return None
+    return sorted(set(later) - {group.get("id") for group in old["hosts"]})
+
+
 def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:
     """Decide between two stagings of one (method, case). Returns the decision record, or raises ConflictError."""
     label = f"{earlier.method}/{earlier.case['id']}"
@@ -252,7 +284,9 @@ def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:
     before, after = tree(earlier.directory), tree(later.directory)
     changed = sorted(name for name in before if name in after and before[name] != after[name])
     missing = sorted(name for name in before if name not in after)
-    binding_changed = sorted(name for name in changed if Path(name).name not in REWRITABLE_FILES)
+    grown = {name: added for name in changed if Path(name).name in GROWING_FILES
+             and (added := receipt_growth(earlier.directory / name, later.directory / name)) is not None}
+    binding_changed = sorted(name for name in changed if Path(name).name not in REWRITABLE_FILES and name not in grown)
     scenario_changed = sorted(key for key in set(earlier.scenario) | set(later.scenario)
                               if key != "variants" and earlier.scenario.get(key) != later.scenario.get(key))
     scenario_grown = [key for key in scenario_changed if key in ADDITIVE_SCENARIO_KEYS
@@ -265,6 +299,8 @@ def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:
               "files_added": sorted(name for name in after if name not in before), "scenario_fields_changed": scenario_changed,
               "identical": before == after and comparable(earlier.case) == comparable(later.case)
                            and earlier.scenario == later.scenario}
+    if grown:
+        record["matched_receipt_added_hosts"] = grown
     if record["identical"]:
         return {**record, "decision": "identical", "kept": later.source.name}
     if extension:
@@ -289,19 +325,21 @@ def _flatten(value, path=""):
         yield path, value
 
 
-def result_difference(earlier: Choice, later: Choice, role: str) -> dict:
+def result_difference(earlier: Choice, later: Choice, role: str, *, superset: bool = False) -> dict:
     """Largest absolute difference between the outputs of two result.json files of one role, relative to the earlier output's scale.
 
-    The sample identities and the shapes must agree exactly; anything not numeric must be equal."""
+    The sample identities and the shapes must agree exactly; anything not numeric must be equal. With ``superset`` the later result
+    may expose more outputs than the earlier one (each earlier output is compared with the later output of its name)."""
     results = []
     for choice in (earlier, later):
         with zipfile.ZipFile(choice.source.root / choice.case[role]) as container:
             results.append(json.loads(container.read("result.json")))
     names = [[output.get("name") for output in result.get("outputs", ())] for result in results]
-    if names[0] != names[1] or not names[0]:
+    if not names[0] or (names[0] != names[1] and not (superset and set(names[0]) <= set(names[1]))):
         raise ConflictError(f"{earlier.method}/{earlier.case['id']}: the {role} result outputs differ ({names})")
+    later_outputs = {output.get("name"): output for output in results[1]["outputs"]}
     largest, scale, compared = 0.0, 0.0, 0
-    for before, after in zip(results[0]["outputs"], results[1]["outputs"]):
+    for before, after in ((output, later_outputs[output.get("name")]) for output in results[0]["outputs"]):
         if before.get("sample_ids") != after.get("sample_ids"):
             raise ConflictError(f"{earlier.method}/{earlier.case['id']}: the {role} sample identities of {before.get('name')} differ")
         old, new = list(_flatten(before.get("values"))), list(_flatten(after.get("values")))
@@ -402,6 +440,112 @@ def retirement(earlier: Choice, later: Choice, reason: str | None) -> dict:
             "files_added": sorted(name for name in after if name not in before)}
 
 
+def declared_tolerance(case: dict) -> float | None:
+    """The largest non-zero tolerance a case declares for the fields it compares (``atol`` / ``rtol`` of its field rows)."""
+    values = [row[key] for name in ("classOutputs", "diagnosticFields") for row in case.get(name, ())
+              for key in ("atol", "rtol") if isinstance(row.get(key), (int, float)) and not isinstance(row.get(key), bool)]
+    values = [value for value in values if value > 0]
+    return max(values) if values else None
+
+
+def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
+    """Replace the reference of an earlier staging by an independently verified one, or raise ConflictError.
+
+    The primary archive must be the same measurement of the same data (equal dataset, recipe and result; a re-recording may differ in
+    ``run.json`` only, which is recorded) and the reference archives must hold the same dataset. The earlier reference result must be
+    reproduced by the new reference within the tolerance the case declares for its fields (computed here, recorded; the later result
+    may expose more outputs). Every file of the earlier case stays; the host, variant, library and identity rows stay, only growing;
+    rows measured against the reference (comparison, C++ pipeline, direct controls) are re-derived and must not disappear. The
+    scenario may change its ``reference`` row, grow its ``libraries``, variants and basis note, and re-state the reference check of
+    its ``native`` row; nothing else moves. A primary archive that was re-recorded cannot carry host rows bound to its digest."""
+    label = f"{earlier.method}/{earlier.case['id']}"
+    if not reason:
+        raise ConflictError(f"{label}: an adoption needs a written reason")
+    problems: list[str] = []
+    for key in sorted(SCIENTIFIC_CASE_KEYS - ADOPTED_ROWS):
+        if earlier.case.get(key) != later.case.get(key):
+            problems.append(f"case field {key} differs")
+    free = SCIENTIFIC_CASE_KEYS | ADDITIVE_CASE_KEYS | DERIVED_CASE_KEYS | RESTATED_CASE_KEYS
+    for key in sorted(set(earlier.case) | set(later.case)):
+        if key not in free and earlier.case.get(key) != later.case.get(key):
+            problems.append(f"case field {key} differs")
+    for key in sorted(HOST_BOUND_CASE_KEYS & set(earlier.case)):
+        if not _grows(earlier.case[key], later.case.get(key)):
+            problems.append(f"case field {key} is not preserved")
+    if "libraryArchives" in earlier.case and not _grows(earlier.case["libraryArchives"], later.case.get("libraryArchives")):
+        problems.append("case field libraryArchives is not preserved")
+    for key in sorted(REMEASURED_CASE_KEYS & set(earlier.case)):
+        if not later.case.get(key):
+            problems.append(f"case field {key} is lost")
+    if earlier.scenario.get("comparisonProtocol") != later.scenario.get("comparisonProtocol"):
+        problems.append("comparison protocol differs")
+    scenario_changes: dict = {}
+    for key in sorted(set(earlier.scenario) | set(later.scenario)):
+        before, after = earlier.scenario.get(key), later.scenario.get(key)
+        if before == after:
+            continue
+        if key == "reference":
+            scenario_changes[key] = [before, after]
+        elif key in ("libraries", "variants"):
+            if not _grows(before or [], after or []):
+                problems.append(f"scenario {key} are not preserved")
+        elif key == "basisNote":
+            if not (isinstance(before, str) and isinstance(after, str) and after.startswith(before)):
+                problems.append("scenario basisNote does not extend the earlier one")
+        elif key == "native" and isinstance(before, dict) and isinstance(after, dict):
+            moved = {name for name in set(before) | set(after) if before.get(name) != after.get(name)}
+            if moved - ADOPTION_NATIVE_FIELDS:
+                problems.append(f"scenario native.{sorted(moved - ADOPTION_NATIVE_FIELDS)} differs")
+        else:
+            problems.append(f"scenario field {key} differs")
+    native = (identity(earlier.source.root, earlier.case["native"]), identity(later.source.root, later.case["native"]))
+    if native[0] != native[1]:
+        problems.append("the native dataset, recipe or result differs")
+    reference = (identity(earlier.source.root, earlier.case["reference"]), identity(later.source.root, later.case["reference"]))
+    if reference[0]["dataset.json"] != reference[1]["dataset.json"]:
+        problems.append("the reference archives hold different datasets")
+    before, after = tree(earlier.directory), tree(later.directory)
+    missing = sorted(name for name in before if name not in after)
+    if missing:
+        problems.append(f"files of the earlier case are missing: {missing[:5]}")
+    prefix = f"{earlier.method}/{earlier.case['id']}/"
+    bound = {path.removeprefix(prefix) for key in HOST_BOUND_CASE_KEYS | {"libraryArchives"} for path in
+             referenced_paths(earlier.case.get(key), earlier.method) if path.startswith(prefix)}
+    changed = sorted(name for name in before if name in after and before[name] != after[name])
+    grown = {name: added for name in changed if Path(name).name in GROWING_FILES
+             and (added := receipt_growth(earlier.directory / name, later.directory / name)) is not None}
+    stale = sorted(name for name in changed if name in bound and name not in grown)
+    if stale:
+        problems.append(f"files bound to host or library rows changed: {stale[:5]}")
+    other = sorted(name for name in changed if Path(name).name in GROWING_FILES and name not in grown)
+    if other:
+        problems.append(f"matched receipt is not a growth of the earlier one: {other}")
+    recorded = digest(earlier.source.root / earlier.case["native"]) != digest(later.source.root / later.case["native"])
+    if recorded and (bound or any(earlier.case.get(key) for key in HOST_BOUND_CASE_KEYS)):
+        problems.append("the native archive was re-recorded under rows bound to its digest")
+    tolerance = declared_tolerance(later.case)
+    if tolerance is None:
+        problems.append("the later case declares no field tolerance to check the reference result against")
+    if problems:
+        raise ConflictError(f"{label}: not an adoption of an independent reference: {', '.join(problems)}")
+    difference = result_difference(earlier, later, "reference", superset=True)
+    if not difference["relative_to_scale"] <= tolerance:
+        raise ConflictError(f"{label}: the adopted reference moves the earlier reference result by "
+                            f"{difference['relative_to_scale']:.3e} of its scale, outside the declared tolerance {tolerance}")
+    record = {"method": earlier.method, "case": earlier.case["id"], "earlier": earlier.source.name, "later": later.source.name,
+              "decision": "adopted", "kept": later.source.name, "reason": reason,
+              "identity_sha256": {"native": native[1], "reference_earlier": reference[0], "reference_later": reference[1]},
+              "archive_sha256": {role: [digest(earlier.source.root / earlier.case[role]), digest(later.source.root / later.case[role])]
+                                 for role in ("native", "reference")},
+              "native_environment_changes": _environment_changes(earlier, later, "native") if recorded else {},
+              "earlier_reference_result": {**difference, "declared_tolerance": tolerance},
+              "scenario_changes": scenario_changes, "comparison": [earlier.case.get("comparison"), later.case.get("comparison")],
+              "files_changed": changed, "files_added": sorted(name for name in after if name not in before)}
+    if grown:
+        record["matched_receipt_added_hosts"] = grown
+    return record
+
+
 def proof_file(choice: Choice) -> tuple[str, str] | None:
     """The method-level proof file a case pins with ``referenceIdentity`` (path and sha256), checked against its bytes.
 
@@ -464,12 +608,15 @@ def _publish(partial: Path, out: Path, *, attempts: int = 8, pause: float = 5.0)
 def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[str, str],
           sums: dict[str, dict[str, str]], retire: dict[str, str] | None = None,
           reasons: dict[str, str] | None = None, wasm_runtimes: dict[str, Path] | None = None,
-          link: bool = False) -> tuple[dict, dict]:
+          link: bool = False, adopt: dict[str, str] | None = None) -> tuple[dict, dict]:
     if out.exists():
         raise FileExistsError(out)
-    retire, reasons = retire or {}, reasons or {}
+    retire, adopt, reasons = retire or {}, adopt or {}, reasons or {}
     if set(retire) & set(supersede):
         raise ConflictError(f"decided both as retirement and supersession: {sorted(set(retire) & set(supersede))}")
+    if set(adopt) & (set(retire) | set(supersede)):
+        raise ConflictError(f"decided twice, as adoption and as retirement or supersession: "
+                            f"{sorted(set(adopt) & (set(retire) | set(supersede)))}")
     chosen: dict[tuple[str, str], Choice] = {}
     names: dict[str, str] = {}
     decisions = []
@@ -485,6 +632,8 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
             name = f"{method}/{case['id']}"
             if retire.get(name) == new.source.name:
                 decision = retirement(chosen[key], new, reasons.get(name))
+            elif adopt.get(name) == new.source.name:
+                decision = adoption(chosen[key], new, reasons.get(name))
             else:
                 decision = adjudicate(chosen[key], new, supersede.get(name))
                 if name in reasons:
@@ -498,6 +647,9 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
     unused = set(retire) - {f"{d['method']}/{d['case']}" for d in decisions if d["decision"] == "retired"}
     if unused:
         raise ConflictError(f"--retire names pairs that were not retired: {sorted(unused)}")
+    unused = set(adopt) - {f"{d['method']}/{d['case']}" for d in decisions if d["decision"] == "adopted"}
+    if unused:
+        raise ConflictError(f"--adopt names pairs that were not adopted: {sorted(unused)}")
     with_receipt = {method for (method, _), choice in chosen.items() if choice.receipt}
     for (method, identifier), choice in chosen.items():
         # A case is read either from its comparison receipt or, when it carries one, from its matched receipt.
@@ -575,7 +727,7 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
         "aggregate": {"methods": len(index), "cases": sum(len(e["cases"]) for e in index.values()),
                       "cases_by_source": dict(sorted(totals.items())), "index_sha256": digest(out / "index.json")},
         "decisions": {kind: sum(1 for d in decisions if d["decision"] == kind)
-                      for kind in ("identical", "extension", "adjudicated", "retired")},
+                      for kind in ("identical", "extension", "adjudicated", "retired", "adopted")},
         "overlaps": decisions,
         "lineage_files": len(lineage_files),
         "wasm_cases_by_runtime": routed,
@@ -807,7 +959,8 @@ def main(argv=None) -> int:
     merging.add_argument("--runtime-from", required=True)
     merging.add_argument("--supersede", action="append", default=[], help="METHOD/CASE=SOURCE")
     merging.add_argument("--retire", action="append", default=[], help="METHOD/CASE=SOURCE (re-recording of the same scenario)")
-    merging.add_argument("--decisions", type=Path, help="JSON list of {kind: supersede|retire, method, case, source, reason}")
+    merging.add_argument("--adopt", action="append", default=[], help="METHOD/CASE=SOURCE (an independently verified reference replaces the earlier one)")
+    merging.add_argument("--decisions", type=Path, help="JSON list of {kind: supersede|retire|adopt, method, case, source, reason}")
     merging.add_argument("--sums", action="append", default=[], help="NAME=FILE:PREFIX recorded sha256sum lines of a source preview")
     merging.add_argument("--wasm-runtime", action="append", default=[], help="ID=DIR measured runtime (core/ and methods/) to package")
     merging.add_argument("--link", action="store_true", help="hardlink the files of the sources instead of copying them")
@@ -835,17 +988,18 @@ def main(argv=None) -> int:
         if args.runtime_from not in paths:
             raise SystemExit("--runtime-from must name a --source")
         sums = {name: read_sums(spec) for name, spec in _pairs(args.sums, "--sums").items()}
-        supersede, retire, reasons = _pairs(args.supersede, "--supersede"), _pairs(args.retire, "--retire"), {}
+        supersede, retire, adopt = _pairs(args.supersede, "--supersede"), _pairs(args.retire, "--retire"), _pairs(args.adopt, "--adopt")
+        reasons = {}
         for item in json.loads(args.decisions.read_bytes()) if args.decisions else []:
             name, kind = f"{item['method']}/{item['case']}", item["kind"]
-            if kind not in ("supersede", "retire") or not item.get("source") or not item.get("reason"):
-                raise SystemExit(f"decision {name}: kind supersede|retire, a source and a written reason are required")
-            target = supersede if kind == "supersede" else retire
-            if name in supersede or name in retire:
+            if kind not in ("supersede", "retire", "adopt") or not item.get("source") or not item.get("reason"):
+                raise SystemExit(f"decision {name}: kind supersede|retire|adopt, a source and a written reason are required")
+            target = {"supersede": supersede, "retire": retire, "adopt": adopt}[kind]
+            if name in supersede or name in retire or name in adopt:
                 raise SystemExit(f"decision {name} given twice")
             target[name], reasons[name] = item["source"], item["reason"]
         runtimes = {name: Path(path) for name, path in _pairs(args.wasm_runtime, "--wasm-runtime").items()}
-        report, lineage = merge(sources, args.runtime_from, args.out, supersede, sums, retire, reasons, runtimes, args.link)
+        report, lineage = merge(sources, args.runtime_from, args.out, supersede, sums, retire, reasons, runtimes, args.link, adopt)
         args.report.write_text(dump(report), encoding="utf-8")
         args.lineage.write_text(dump(lineage), encoding="utf-8")
         print(json.dumps({k: report[k] for k in ("aggregate", "decisions")}, indent=1))

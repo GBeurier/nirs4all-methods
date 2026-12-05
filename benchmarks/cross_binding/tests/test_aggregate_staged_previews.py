@@ -37,10 +37,9 @@ def archive(path: Path, *, dataset="d1", recipe="r1", result="x1", run=None):
     members = {"dataset.json": dataset, "recipe.json": recipe, "result.json": result, "run.json": json.dumps(run)}
     manifest = {"members": [{"path": name, "byte_length": len(text.encode()), "sha256": sha256(text.encode()).hexdigest()}
                             for name, text in members.items()]}
-    with zipfile.ZipFile(path, "w") as container:
-        container.writestr("manifest.json", json.dumps(manifest))
-        for name, text in members.items():
-            container.writestr(name, text)
+    with zipfile.ZipFile(path, "w") as container:  # a fixed entry time: two builds of one archive must be byte-identical
+        for name, text in {"manifest.json": json.dumps(manifest), **members}.items():
+            container.writestr(zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0)), text)
 
 
 def stage(root: Path, method=METHOD, case="c1", *, value=0.0, extra=None, binding=None, reference=None, runtime_dir=True, variants=0,
@@ -74,7 +73,7 @@ def run_merge(tmp_path, sources, **kwargs):
     loaded = [aggregate.Source(name, root) for name, root in sources]
     return aggregate.merge(loaded, kwargs.pop("runtime_from", sources[0][0]), tmp_path / "out", kwargs.pop("supersede", {}),
                            kwargs.pop("sums", {}), kwargs.pop("retire", None), kwargs.pop("reasons", None),
-                           kwargs.pop("wasm_runtimes", None), kwargs.pop("link", False))
+                           kwargs.pop("wasm_runtimes", None), kwargs.pop("link", False), kwargs.pop("adopt", None))
 
 
 def test_disjoint_sources_are_unioned_byte_for_byte(tmp_path):
@@ -82,7 +81,7 @@ def test_disjoint_sources_are_unioned_byte_for_byte(tmp_path):
     second = stage(tmp_path / "b", method="other.method", case="c2")
     report, lineage = run_merge(tmp_path, [("a", first), ("b", second)])
     assert report["aggregate"]["cases"] == 2 and report["aggregate"]["cases_by_source"] == {"a": 1, "b": 1}
-    assert report["overlaps"] == [] and report["decisions"] == {"identical": 0, "extension": 0, "adjudicated": 0, "retired": 0}
+    assert report["overlaps"] == [] and report["decisions"] == {"identical": 0, "extension": 0, "adjudicated": 0, "retired": 0, "adopted": 0}
     out = tmp_path / "out"
     assert (out / METHOD / "c1" / "python-binding.n4a").read_bytes() == (first / METHOD / "c1" / "python-binding.n4a").read_bytes()
     assert (out / "runtime" / "core" / "marker.txt").read_text() == "a"
@@ -596,3 +595,127 @@ def test_a_later_staging_that_drops_or_changes_a_library_row_is_not_an_extension
     second = with_libraries(stage(tmp_path / "b"), *later)
     with pytest.raises(aggregate.ConflictError, match="competing provenance"):
         run_merge(tmp_path, [("a", first), ("b", second)])
+
+
+def matched(groups, **other):
+    return json.dumps({"schema": "s", "type": "matched", "case": "c1", "hosts": groups, "replays": [], "hardware": {}, **other})
+
+
+def with_matched_receipt(root: Path, groups, **other):
+    return stage(root, runtime_dir=root.name == "a", extra={"matched-receipt.json": matched(groups, **other)},
+                 matchedReceipt=f"{METHOD}/c1/matched-receipt.json")
+
+
+def test_a_matched_receipt_that_only_grows_is_an_extension(tmp_path):
+    first = with_matched_receipt(tmp_path / "a", [{"id": "h1", "runs": [1]}, {"id": "h2", "runs": [2]}])
+    second = with_matched_receipt(tmp_path / "b", [{"id": "h3", "runs": [3]}, {"id": "h2", "runs": [2]}, {"id": "h1", "runs": [1]}])
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)])
+    (overlap,) = report["overlaps"]
+    assert overlap["decision"] == "extension" and overlap["matched_receipt_added_hosts"] == {"matched-receipt.json": ["h3"]}
+
+
+@pytest.mark.parametrize("later,other", [
+    ([{"id": "h1", "runs": [9]}, {"id": "h2", "runs": [2]}], {}),            # an earlier group changed
+    ([{"id": "h1", "runs": [1]}], {}),                                         # an earlier group dropped
+    ([{"id": "h1", "runs": [1]}, {"id": "h2", "runs": [2]}, {"id": "h2", "runs": [2]}], {}),   # a duplicated id
+    ([{"id": "h1", "runs": [1]}, {"id": "h2", "runs": [2]}, {"id": "h3", "runs": [3]}], {"hardware": {"cpu": "x"}}),  # another field moved
+])
+def test_a_matched_receipt_that_changes_an_earlier_group_is_not_an_extension(tmp_path, later, other):
+    first = with_matched_receipt(tmp_path / "a", [{"id": "h1", "runs": [1]}, {"id": "h2", "runs": [2]}])
+    second = with_matched_receipt(tmp_path / "b", later, **other)
+    with pytest.raises(aggregate.ConflictError, match="competing provenance"):
+        run_merge(tmp_path, [("a", first), ("b", second)])
+
+
+FIELDS = [{"field": "prediction", "atol": 1e-8, "rtol": 1e-8, "passed": True}]
+
+
+def adopting(tmp_path, *, later_reference=None, later_binding=None, later_fields=None, later_scenario=None, variants=0,
+             later_variants=None, first_binding=None):
+    """An earlier staging with its reference, and a later one whose reference is another, independent measurement of the same data."""
+    first = stage(tmp_path / "a", binding={"result": result(1.0, 2.0), **(first_binding or {})}, variants=variants,
+                  reference={"result": result(1.0, 2.0), "recipe": "scipy"}, classOutputs=FIELDS,
+                  scenario_fields={"native": {"name": "n", "referenceCheck": "pass", "referenceDelta": 0}, "reference": {"name": "SciPy"}})
+    second = stage(tmp_path / "b", binding={"result": result(1.0, 2.0), **(later_binding or first_binding or {})},
+                   variants=variants if later_variants is None else later_variants, runtime_dir=False,
+                   reference={"result": result(1.0, 2.0 + 1e-12), "recipe": "chain", **(later_reference or {})},
+                   classOutputs=FIELDS, **(later_fields or {}),
+                   scenario_fields={"native": {"name": "n", "referenceCheck": "pass", "referenceDelta": 1e-12},
+                                    "reference": {"name": "R chain", "composition": {"scope": "two scopes"}},
+                                    "libraries": [{"name": "SciPy"}], **(later_scenario or {})})
+    return first, second
+
+
+def adopt(tmp_path, first, second, reason="independent chain"):
+    return run_merge(tmp_path, [("a", first), ("b", second)], adopt={f"{METHOD}/c1": "b"}, reasons={f"{METHOD}/c1": reason})
+
+
+def test_an_independent_reference_is_adopted_only_by_an_explicit_checked_decision(tmp_path):
+    first, second = adopting(tmp_path)
+    with pytest.raises(aggregate.ConflictError, match="disagree on dataset, recipe or result digests"):
+        run_merge(tmp_path, [("a", first), ("b", second)])
+    with pytest.raises(aggregate.ConflictError, match="written reason"):
+        run_merge(tmp_path, [("a", first), ("b", second)], adopt={f"{METHOD}/c1": "b"})
+    with pytest.raises(aggregate.ConflictError, match="were not adopted"):
+        run_merge(tmp_path, [("a", first)], adopt={f"{METHOD}/c1": "b"}, reasons={f"{METHOD}/c1": "r"})
+    with pytest.raises(aggregate.ConflictError, match="decided twice"):
+        run_merge(tmp_path, [("a", first), ("b", second)], adopt={f"{METHOD}/c1": "b"}, retire={f"{METHOD}/c1": "b"},
+                  reasons={f"{METHOD}/c1": "r"})
+    report, lineage = adopt(tmp_path, first, second)
+    (overlap,) = report["overlaps"]
+    assert overlap["decision"] == "adopted" and overlap["kept"] == "b" and report["decisions"]["adopted"] == 1
+    assert overlap["earlier_reference_result"]["max_abs_difference"] == pytest.approx(1e-12) and \
+        overlap["earlier_reference_result"]["declared_tolerance"] == 1e-8
+    assert overlap["scenario_changes"]["reference"] == [{"name": "SciPy"}, {"name": "R chain", "composition": {"scope": "two scopes"}}]
+    assert overlap["archive_sha256"]["native"][0] == overlap["archive_sha256"]["native"][1]
+    assert overlap["archive_sha256"]["reference"][0] != overlap["archive_sha256"]["reference"][1]
+    kept = json.loads((tmp_path / "out" / "index.json").read_text())[METHOD]["scenarios"][0]
+    assert kept["reference"]["name"] == "R chain" and kept["libraries"] == [{"name": "SciPy"}]
+    assert aggregate.verify(tmp_path / "out", REVISION, {"portable": LIBRARY}, [], lineage)["ok"]
+
+
+@pytest.mark.parametrize("variation,message", [
+    ({"later_reference": {"result": result(1.0, 2.5)}}, "outside the declared tolerance"),
+    ({"later_reference": {"dataset": "another"}}, "different datasets"),
+    ({"later_binding": {"result": result(1.0, 2.0 + 1e-9)}}, "native dataset, recipe or result differs"),
+    ({"later_fields": {"tolerance": 0.5}}, "case field tolerance differs"),
+    ({"later_scenario": {"status": "fail"}}, "scenario field status differs"),
+    ({"later_scenario": {"comparisonProtocol": "p-v2"}}, "comparison protocol differs"),
+    ({"later_scenario": {"libraries": None}}, ""),
+    ({"variants": 2, "later_variants": 0}, "scenario variants are not preserved|variantArchives is not preserved"),
+])
+def test_an_adoption_that_is_not_the_same_data_within_tolerance_is_refused(tmp_path, variation, message):
+    first, second = adopting(tmp_path, **variation)
+    if variation.get("later_scenario") == {"libraries": None}:
+        report, _ = adopt(tmp_path, first, second)  # dropping a library the earlier staging never had is not a loss
+        assert report["decisions"]["adopted"] == 1
+        return
+    with pytest.raises(aggregate.ConflictError, match=message):
+        adopt(tmp_path, first, second)
+
+
+def test_an_adoption_keeps_host_rows_and_refuses_a_primary_archive_they_no_longer_match(tmp_path):
+    first, second = adopting(tmp_path, variants=1)
+    report, _ = adopt(tmp_path, first, second)  # same primary archive, hosts kept: adopted
+    assert report["decisions"]["adopted"] == 1
+    rerecorded_binding = {"run": {"runtime": {"library_revision": REVISION, "python": "3.14"}}}
+    first, second = adopting(tmp_path / "again", variants=1, later_binding={"result": result(1.0, 2.0), **rerecorded_binding})
+    with pytest.raises(aggregate.ConflictError, match="re-recorded under rows bound to its digest"):
+        adopt(tmp_path / "again", first, second)
+    first, second = adopting(tmp_path / "free", later_binding={"result": result(1.0, 2.0), **rerecorded_binding})
+    report, _ = adopt(tmp_path / "free", first, second)  # no row is bound to the primary archive: its re-recording is recorded
+    assert report["overlaps"][0]["native_environment_changes"]["python"][1] == "3.14"
+
+
+def test_an_adoption_may_not_lose_the_measurements_made_against_the_reference(tmp_path):
+    first, second = adopting(tmp_path, first_binding=None)
+    # a C++ operand measured against the earlier reference must be measured again, not dropped
+    index = json.loads((first / "index.json").read_text())
+    index[METHOD]["cases"][0]["cppReference"] = {"archive": "x"}
+    (first / "index.json").write_text(aggregate.dump(index))
+    with pytest.raises(aggregate.ConflictError, match="cppReference is lost"):
+        adopt(tmp_path, first, second)
+    later = json.loads((second / "index.json").read_text())
+    later[METHOD]["cases"][0]["cppReference"] = {"archive": "y"}
+    (second / "index.json").write_text(aggregate.dump(later))
+    assert adopt(tmp_path, first, second)[0]["decisions"]["adopted"] == 1
