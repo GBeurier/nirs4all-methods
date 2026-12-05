@@ -127,6 +127,19 @@ def test_rounding_needs_every_proven_operand_and_a_c_plus_plus_discrepancy_stays
     assert "binary32" not in checked["note"]
 
 
+@pytest.mark.parametrize("profile, compared_at_storage_precision", [
+    ("archived-python-sdk-spectra-v1", True), ("archived-python-sdk-paired-spectra-v1", True),
+    ("archived-python-sdk-named-axis-spectra-v1", False), (None, False)])
+def test_only_the_archived_spectra_wasm_profiles_are_compared_at_the_stored_precision(
+        monkeypatch, tmp_path, profile, compared_at_storage_precision):
+    """The paired profile fits the same binary32 inputs plus the target-domain rows; no other profile is admitted here."""
+    record_ = HOSTS["JavaScript"](EXACT)
+    record_["recipe"] = {"language": "JavaScript", **({"inputProfile": profile} if profile else {})}
+    (row,) = run(monkeypatch, tmp_path, [(record_, {})])
+    assert (row["referenceCheck"], row["referenceDelta"]["value"]) == (
+        ("pass", 0.0) if compared_at_storage_precision else ("fail", RAW))
+
+
 def test_a_host_replaying_another_source_archive_is_compared_as_stored(monkeypatch, tmp_path):
     record_ = HOSTS["R"](EXACT)
     record_["run"]["runtime"]["source_archive_sha256"] = "d" * 64

@@ -45,6 +45,11 @@ def _rule(case):
     return None
 
 
+# The Core WASM profiles that refit an archived Python SDK run on its own binary32 inputs and compare the held-out spectra
+# rounded to that storage: the same-axis profile and its paired variant (the target-domain rows are an extra fit input).
+WASM_ARCHIVED_SPECTRA_PROFILES = frozenset({"archived-python-sdk-spectra-v1", "archived-python-sdk-paired-spectra-v1"})
+
+
 def _qualified_cpp_receipt(case):
     """The case's verified C++ pipeline receipt, only when that run agrees exactly as stored.
 
@@ -91,7 +96,7 @@ def _at_archived_output_precision(case, path, candidate, row, reference_output):
                 and runtime.get("input_archive_sha256") == cpp["sourceArchiveSha256"])
     return (reference_output.get("dtype") == "float32" and path == case.get("wasmReplay")
             and runtime.get("engine") == "core-wasm-sdk"
-            and candidate["recipe"].get("inputProfile") == "archived-python-sdk-spectra-v1")
+            and candidate["recipe"].get("inputProfile") in WASM_ARCHIVED_SPECTRA_PROFILES)
 
 
 def _named_axis_operand(case, candidate, reference, output, expected):
