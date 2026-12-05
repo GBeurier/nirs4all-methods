@@ -21,24 +21,16 @@ from benchmarks.cross_binding.diagnostic_procedure_routes import (
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     path_key,
-    read_archive,
+    read_archives,
     write_json,
 )
 from benchmarks.cross_binding.run_r_diagnostic_cohort import comparison
 
 
-def archived_operand(root, name, sdk, node):
-    archive = read_archive(root / name, sdk, node)
+def host_archive(method, identifier, run, anchored, archive):
+    """Check that the sealed archive is the DAG-ML chart run of this scope and dataset."""
+    route = ROUTES[run["id"]]
     (output,) = archive["result"]["outputs"]
-    return archive, output
-
-
-def host_archive(directory, method, identifier, run, anchored, sdk, node):
-    """Read one sealed host archive and refuse it unless it is the DAG-ML chart run of this scope and dataset."""
-    route = ROUTES.get(run["id"])
-    if route is None or run["archive"] != f"{identifier}/{run['id']}.n4a":
-        raise ValueError(f"{method}/{identifier}: invalid procedure-chart route {run['id']}")
-    archive, output = archived_operand(directory, run["archive"], sdk, node)
     observed, recipe, runtime = archive["run"], archive["recipe"], archive["run"]["runtime"]
     if (
         (observed["method"], observed["scenario"], observed["role"]) != (method, identifier, "binding")
@@ -51,7 +43,7 @@ def host_archive(directory, method, identifier, run, anchored, sdk, node):
         or archive["datasetSha256"] != anchored["datasetSha256"]
     ):
         raise ValueError(f"{method}/{identifier}: {route.binding} archive disagrees with the matched diagnostic case")
-    return archive, output
+    return output
 
 
 def measurement(archive, edges):
@@ -74,25 +66,36 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
     identifier = path_key(case["id"])
     if case["kind"] != "diagnostics" or receipt["id"] != identifier:
         raise ValueError(f"{method}/{identifier}: expected a matched diagnostic case")
-    baseline, left = archived_operand(root, case["native"], sdk, node)
-    reference, right = archived_operand(root, case["reference"], sdk, node)
+    run_paths = {}
+    for run in receipt["runs"]:
+        run_id = run["id"]
+        if run_id in run_paths:
+            raise ValueError(f"{method}/{identifier}: duplicate procedure-chart route {run_id}")
+        if run_id not in ROUTES or run["archive"] != f"{identifier}/{run_id}.n4a":
+            raise ValueError(f"{method}/{identifier}: invalid procedure-chart route {run_id}")
+        run_paths[run_id] = directory / run["archive"]
+    baseline, reference, *archives = read_archives(
+        [root / case["native"], root / case["reference"], *run_paths.values()], sdk, node,
+    )
+    (left,) = baseline["result"]["outputs"]
+    (right,) = reference["result"]["outputs"]
     expected = {
         "binding_archive_sha256": baseline["sha256"], "reference_archive_sha256": reference["sha256"],
         "methods_revision": baseline["run"]["runtime"]["methods_revision"],
         "methods_library_sha256": baseline["run"]["runtime"]["methods_library_sha256"],
         "python_sdk_version": baseline["run"]["runtime"]["sdk_version"],
     }
-    seen, rows, links, comparisons = {}, [], [], []
-    for run in receipt["runs"]:
-        if run["id"] in seen:
-            raise ValueError(f"{method}/{identifier}: duplicate procedure-chart route {run['id']}")
-        archive, output = seen[run["id"]] = host_archive(directory, method, identifier, run, baseline, sdk, node)
+    rows, links, comparisons = [], [], []
+    for run, archive in zip(receipt["runs"], archives, strict=True):
+        output = host_archive(method, identifier, run, baseline, archive)
         route = ROUTES[run["id"]]
         runtime = archive["run"]["runtime"]
         if runtime["route_id"] != run["id"] or runtime["matched_python_sdk"] != expected:
             raise ValueError(f"{method}/{identifier}: {route.binding} uses a different Python receipt")
         if runtime["methods_revision"] != expected["methods_revision"]:
             raise ValueError(f"{method}/{identifier}: {route.binding} ran another Methods revision")
+        if route.binding in {"octave", "r"} and runtime.get("native_library_sha256") != expected["methods_library_sha256"]:
+            raise ValueError(f"{method}/{identifier}: {route.binding} ran another Methods library")
         compared = comparison(output, left, f"{route.kind}_vs_python_sdk_binding", run["id"], "python-sdk-binding")
         against = comparison(output, right, f"{route.kind}_vs_python_sdk_reference", run["id"], "python-sdk-reference")
         comparisons += [dict(edge, right_archive_sha256=baseline["sha256"]) for edge in compared]

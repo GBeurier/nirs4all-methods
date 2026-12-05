@@ -156,8 +156,9 @@ def sealed(route_id="octave-dag-binding", **changes):
     archive = {"run": {"method": "m", "scenario": "s", "role": "binding", "runtime": runtime},
                "recipe": {"language": route.language, "profile": PROFILE, "engine": ENGINE,
                           "pipeline": [{"implementation": route.implementation, "operator": "n4m:m"}]},
+               "result": {"outputs": [{"fields": {"score": {}}}]},
                "datasetSha256": "d" * 64, **changes}
-    return archive, {"fields": {"score": {}}}
+    return archive
 
 
 def run_record(archive, route_id="octave-dag-binding"):
@@ -165,10 +166,9 @@ def run_record(archive, route_id="octave-dag-binding"):
             "runtime": archive["run"]["runtime"]}
 
 
-def test_host_archive_accepts_the_matching_chart_run(monkeypatch):
-    archive, output = sealed()
-    monkeypatch.setattr(evidence, "archived_operand", lambda *args: (archive, output))
-    assert evidence.host_archive(Path("."), "m", "s", run_record(archive), {"datasetSha256": "d" * 64}, None, "node")
+def test_host_archive_accepts_the_matching_chart_run():
+    archive = sealed()
+    assert evidence.host_archive("m", "s", run_record(archive), {"datasetSha256": "d" * 64}, archive)
 
 
 @pytest.mark.parametrize("changes", [
@@ -178,15 +178,33 @@ def test_host_archive_accepts_the_matching_chart_run(monkeypatch):
     {"runtime": {"field_projection": {"other": {}}}},
     {"runtime": {"execution_api": "other"}},
 ])
-def test_host_archive_refuses_a_run_that_disagrees_with_the_case(monkeypatch, changes):
-    archive, output = sealed(**changes)
-    monkeypatch.setattr(evidence, "archived_operand", lambda *args: (archive, output))
+def test_host_archive_refuses_a_run_that_disagrees_with_the_case(changes):
+    archive = sealed(**changes)
     with pytest.raises(ValueError, match="disagrees"):
-        evidence.host_archive(Path("."), "m", "s", run_record(archive), {"datasetSha256": "d" * 64}, None, "node")
+        evidence.host_archive("m", "s", run_record(archive), {"datasetSha256": "d" * 64}, archive)
+
+
+def test_procedure_hosts_refuses_unmatched_native_binary(monkeypatch):
+    baseline = sealed(sha256="primary", runtime={"methods_revision": "revision", "methods_library_sha256": "rustic",
+                                                "sdk_version": "version"})
+    reference = sealed(sha256="reference")
+    archive = sealed(runtime={"methods_revision": "revision", "native_library_sha256": "other", "matched_python_sdk": {
+        "binding_archive_sha256": "primary", "reference_archive_sha256": "reference", "methods_revision": "revision",
+        "methods_library_sha256": "rustic", "python_sdk_version": "version",
+    }})
+
+    def read_batch(paths, sdk, node):
+        assert paths == [Path("native"), Path("reference"), Path("s/octave-dag-binding.n4a")]
+        return [baseline, reference, archive]
+
+    monkeypatch.setattr(evidence, "read_archives", read_batch)
+    case = {"kind": "diagnostics", "id": "s", "native": "native", "reference": "reference"}
+    with pytest.raises(ValueError, match="ran another Methods library"):
+        evidence.procedure_hosts(Path("."), Path("."), "m", case, {"id": "s", "runs": [run_record(archive)]}, None, "node")
 
 
 def test_measurement_counts_fields_outside_their_tolerance():
-    archive, _ = sealed()
+    archive = sealed()
     row = evidence.measurement(archive, [{"status": "pass"}, {"status": "fail"}])
     assert (row["nativeCheck"], row["nativeDelta"]["value"], row["language"]) == ("fail", 1, "Octave")
     assert evidence.measurement(archive, [{"status": "pass"}])["nativeCheck"] == "pass"
