@@ -26,7 +26,11 @@ from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data.dataset import SpectroDataset
 from threadpoolctl import threadpool_limits
 
-from benchmarks.cross_binding import live_preflight_cases, sdk_diagnostic_profiles
+from benchmarks.cross_binding import (
+    live_preflight_cases,
+    sdk_diagnostic_profiles,
+    stock_fanova,
+)
 from benchmarks.cross_binding import sdk_diagnostic_supplements as supplements
 from benchmarks.cross_binding.diagnostics_live_evidence import (
     INTEGER_FIELDS,
@@ -34,7 +38,7 @@ from benchmarks.cross_binding.diagnostics_live_evidence import (
     cases,
     declaration,
     encode,
-    fanova_cases,
+    fanova_control_cases,
     mixed_cases,
     native_run,
     read_native,
@@ -52,6 +56,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.qualify_binding_roles import capture
 from benchmarks.cross_binding.qualify_predict import digest
+from benchmarks.cross_binding.sdk_execution_attestation import (
+    attestation_for,
+    attesting,
+    observe_sdk_run,
+)
 
 NODE = "qualification_diagnostic"
 BINDING = "Methods Python binding"
@@ -61,7 +70,8 @@ REF_GENERATORS = {
     **{generator.__name__: generator for generator in live_preflight_cases.CASES},
     "pca_resolved": live_preflight_cases.pca,
     "tree_shap": tree_cases,
-    "fanova": fanova_cases,
+    # Pairs the controller's inputs with the archived design; the reference itself is the stock fANOVA (``independent``).
+    "fanova": fanova_control_cases,
     "mixed": mixed_cases,
 }
 ROLES = {
@@ -323,7 +333,8 @@ def independent(entry: str, label: str, data: dict, params: dict) -> dict:
             raise ValueError(f"{entry}/{label}: independent scenario inputs differ")
         for key, array in data.items():
             np.testing.assert_array_equal(array, source[key], err_msg=key)
-        return result
+        # The stock package runs here, inside the SDK controller; the generator's NumPy integration is only a control.
+        return stock_fanova.reference(data, params) if entry == "fanova" else result
     raise ValueError(f"Unknown independent diagnostic scenario {entry}/{label}")
 
 
@@ -485,6 +496,9 @@ class DiagnosticController(OperatorController):
                 output = binding(entry, arrays, params)
             elif implementation == declaration(entry)[3]:
                 output = independent(entry, label, arrays, params)
+                if entry == "fanova":
+                    extra["controls"] = stock_fanova.controls(arrays, params, output)
+                    stock_fanova.check_controls(extra["controls"])
             else:
                 raise ValueError(
                     f"Unsupported diagnostic implementation {implementation}"
@@ -540,6 +554,10 @@ class DiagnosticController(OperatorController):
         return context, None
 
 
+def is_stock_reference(node: dict) -> bool:
+    return node["entry"] == "fanova" and node["implementation"] == stock_fanova.LABEL
+
+
 def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[dict, dict, float]:
     [node] = recipe["pipeline"]
     if (
@@ -591,7 +609,14 @@ def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[
     if native is not None:
         config["native"] = native
     DiagnosticController.captured = None
+    # The recorder counts the stock fANOVA calls while the SDK runs, for the reference role only.
+    stock = is_stock_reference(node)
+    if stock:
+        stock_fanova.load()      # the recorder resolves the declared callables before the SDK imports them
+    declared = {NODE: stock_fanova.CALLABLES} if stock else {}
     with (
+        attesting(declared),
+        observe_sdk_run(recipe) as observed,
         TemporaryDirectory() as work,
         warnings.catch_warnings(record=True) as caught,
         redirect_stdout(sys.stderr),
@@ -620,6 +645,7 @@ def sdk_run(inputs: dict, recipe: dict, *, native: dict | None = None) -> tuple[
         or DiagnosticController.captured is None
     ):
         raise ValueError(f"{entry}: the SDK did not run the diagnostic extension")
+    observed.attach(engine[0])
     return DiagnosticController.captured, engine[0], elapsed
 
 
@@ -698,7 +724,7 @@ def suite_cases(suite: str, selected: set[str]):
                 )
     else:
         for label, entry, arrays, params, _ in cases(
-            selected, with_mixed_reference=False
+            selected, with_mixed_reference=False, with_fanova_reference=False
         ):
             # The public Python pca function selects the resolved ABI entry.
             if entry != "pca":
@@ -744,6 +770,12 @@ def collect_all(
                         "route": engine,
                         "elapsed_ms": elapsed,
                         "reference_versions": reference_versions,
+                        **attestation_for(engine),
+                        **(
+                            {"reference_identity": stock_fanova.identity()}
+                            if entry == "fanova" and route["role"] == "reference"
+                            else {}
+                        ),
                         **(
                             {"reference_language": "R"}
                             if entry == supplements.COX

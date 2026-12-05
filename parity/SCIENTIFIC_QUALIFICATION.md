@@ -751,6 +751,25 @@ refuses another runner. The HDBSCAN comparison keeps its structural checks of
 the partition and the condensed tree, and the Cox linear risk keeps its
 relative RMS tolerance.
 
+The fANOVA reference is the authors' package, `fanova.fANOVA` on a `pyrfr`
+forest (automl/fanova commit 46eb0053, pyrfr 0.9.0, ConfigSpace 0.7.1). The
+package is non-commercial, so it is not vendored. Build it into a private
+target from `parity/environments/fanova-references.lock` (the lock header gives
+the recipe, which needs SWIG 3.0.12 because SWIG 4.2 gives the pyrfr modules no
+shared types), set `N4M_FANOVA_REFERENCE_DIR` to that directory, and run the
+same recorded designs through `nirs4all.run` (`run_diagnostic_qualification
+--suite initial --entry fanova`, `--replay` to verify the sealed archives) and
+the CLI receipt (`diagnostics_live_evidence --entry fanova --analysis PROBE`).
+Both execute the same function, versions and declared callables
+(`stock_fanova.CALLABLES`). The SDK recorder attests that each ran, and the
+archives hold only the numeric fields, controls and identities, no fitted model.
+The training streams are not shared (`pyrfr` uses `minstd_rand0`, n4m
+`std::mt19937_64`), and the receipt records that difference together with the
+design guarantee that makes the exact tree integral unique. It also keeps the
+stock package without bootstrap and the NumPy finite factorial integration as
+controls, which are not external full-method claims. A fANOVA-only receipt names
+its entries, so the release gate, which needs every scenario, still refuses it.
+
 Replay the portable diagnostic cohort on the BLAS, OpenMP and combined CPU
 builds with the same SDK and Python interpreter as the source archives:
 

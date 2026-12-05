@@ -33,8 +33,8 @@ from benchmarks.cross_binding.reference_identity_proof import (
 
 _DECLARED = {}
 _LAST = None
-# The recipe nodes whose operator labels the callable under attestation: a transform, or the augmenter of a batch.
-NODES = ("transform", "augmenter")
+# The recipe nodes whose operator labels the callable under attestation: a transform, the augmenter of a batch, or a diagnostic.
+NODES = ("transform", "augmenter", "diagnostic")
 
 
 @contextmanager
@@ -159,7 +159,7 @@ class _Observation:
 
 @contextmanager
 def observe_sdk_run(recipe, tables=()):
-    """Trace the declared callables of this recipe's transform or augmenter operator while the SDK run executes inside."""
+    """Trace the declared callables of this recipe's transform, augmenter or diagnostic operator while the SDK run executes inside."""
     observation = _Observation()
     node = next((step for step in recipe.get("pipeline", ()) if step.get("id") in NODES), None)
     declared = _DECLARED.get(node.get("operator")) if node else None

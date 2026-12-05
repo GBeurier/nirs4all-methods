@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 from threadpoolctl import threadpool_limits
 
-from benchmarks.cross_binding import live_preflight_cases
+from benchmarks.cross_binding import live_preflight_cases, stock_fanova
 from benchmarks.cross_binding.qualify_binding_roles import (
     artifact,
     capture,
@@ -130,8 +130,8 @@ ANALYSIS = {
     "fanova": (
         FANOVA,
         "fit_integrate",
-        "uniform_factorial_integration_v1",
-        "NumPy integration of Hutter, Hoos and Leyton-Brown's fANOVA",
+        "stock_fanova_forest_v1",
+        stock_fanova.LABEL,
         ("n4m_fanova_options_init_v1", "n4m_fanova_fit_v1"),
         ("False-31", "False-227", "True-31", "True-227"),
     ),
@@ -159,6 +159,8 @@ SOURCE_FILES = (
     DRIVER,
     "benchmarks/cross_binding/diagnostics_live_evidence.py",
     "benchmarks/cross_binding/live_preflight_cases.py",
+    "benchmarks/cross_binding/stock_fanova.py",
+    "parity/environments/fanova-references.lock",
     "parity/environments/shap-references.lock",
     "parity/generate_mixed_effects_reference.py",
 )
@@ -180,6 +182,8 @@ def declaration(entry: str) -> tuple:
 
 
 def versions(entry: str) -> dict[str, str]:
+    if entry == "fanova":
+        return {"numpy": PINS["numpy"], **stock_fanova.PINS}
     keys = (
         ("numpy", "shap", "scikit-learn")
         if entry == "tree_shap"
@@ -251,7 +255,8 @@ def tree_cases():
         )
 
 
-def fanova_cases():
+def fanova_control_cases():
+    """The archived factorial designs with the NumPy finite factorial integration of their planted surface (a control)."""
     sizes = (2, 3, 2)
     grid = np.array(list(product(*(range(n) for n in sizes))), dtype=float)
     a, b, c = grid.T
@@ -293,6 +298,12 @@ def fanova_cases():
         )
 
 
+def fanova_cases(*, with_reference: bool = True):
+    """The same designs with the stock fANOVA's own result as the reference; the NumPy integration stays a control."""
+    for label, entry, inputs, params, _theory in fanova_control_cases():
+        yield label, entry, inputs, params, stock_fanova.reference(inputs, params) if with_reference else None
+
+
 def mixed_cases(*, with_reference: bool = True):
     from parity.generate_mixed_effects_reference import (
         design,
@@ -314,13 +325,13 @@ def mixed_cases(*, with_reference: bool = True):
         )
 
 
-def cases(entries: set[str] | None = None, *, with_mixed_reference: bool = True):
+def cases(entries: set[str] | None = None, *, with_mixed_reference: bool = True, with_fanova_reference: bool = True):
     for generator in live_preflight_cases.CASES:
         yield from (case for case in generator() if not entries or case[1] in entries)
     if not entries or "tree_shap" in entries:
         yield from tree_cases()
     if not entries or "fanova" in entries:
-        yield from fanova_cases()
+        yield from fanova_cases(with_reference=with_fanova_reference)
     if not entries or "mixed" in entries:
         yield from mixed_cases(with_reference=with_mixed_reference)
 
@@ -502,8 +513,21 @@ def check_score_consistency(entry: str, native: dict, inputs: dict) -> None:
         )
 
 
+def fanova_execution(inputs: dict, params: dict, result: dict) -> dict:
+    """What the stock fANOVA did for one fANOVA cell: its recorded calls, its controls and its identity."""
+    fields, attestation = stock_fanova.attested(inputs, params)
+    if fields.keys() != result.keys() or any(
+        not np.array_equal(np.asarray(fields[key]), np.asarray(result[key])) for key in result
+    ):
+        raise ValueError("The stock fANOVA result is not reproducible in process")
+    stock_fanova.check_attestation(attestation)
+    controls = stock_fanova.controls(inputs, params, result)
+    stock_fanova.check_controls(controls)
+    return {"attestation": attestation, "controls": controls, "identity": stock_fanova.identity()}
+
+
 def measure(
-    out: Path, revision: str, binaries: dict[str, Path]
+    out: Path, revision: str, binaries: dict[str, Path], entries: set[str] | None = None
 ) -> tuple[dict, list[dict]]:
     env = {
         **os.environ,
@@ -523,7 +547,7 @@ def measure(
             "version": identity[1].removeprefix("VERSION "),
         }
     cells = []
-    for label, entry, inputs, params, expected in cases():
+    for label, entry, inputs, params, expected in cases(entries):
         method, operation, declared_profile, _, _, _ = declaration(entry)
         preset = profile(entry)
         binary = binaries[preset]
@@ -573,16 +597,47 @@ def measure(
                 "status": "pass"
                 if all(edge["status"] == "pass" for edge in edges)
                 else "divergence",
+                **(
+                    {"reference_execution": fanova_execution(inputs, params, expected)}
+                    if entry == "fanova"
+                    else {}
+                ),
             }
         )
         print(f"{cells[-1]['status']} {scenario}", flush=True)
     return builds, cells
 
 
+def check_fanova_execution(scenario: str, execution: dict) -> None:
+    """The stock fANOVA ran the declared callables at the pinned versions, with one profile, and its controls hold."""
+    identity = execution["identity"]
+    stock_fanova.check_attestation(execution["attestation"])
+    stock_fanova.check_controls(execution["controls"])
+    if (
+        identity["label"] != stock_fanova.LABEL
+        or {name: row["version"] for name, row in identity["packages"].items()} != stock_fanova.PINS
+        or identity["profile"] != stock_fanova.PROFILE
+        or identity["callables"] != list(stock_fanova.CALLABLES)
+        or identity["rng"]["same_training_stream"] is not False
+        or identity["rng"]["stock_engine_in_pyrfr_binary"] is not True
+        or not identity["code"]["fanova/fanova.py"]["record_verified"]
+    ):
+        raise ValueError(f"{scenario}: the stock fANOVA identity differs from the declared reference")
+
+
 def verify(
-    directory: Path, revision: str, portable_sha: str | None, _probe_sha: str | None
+    directory: Path,
+    revision: str,
+    portable_sha: str | None,
+    _probe_sha: str | None,
+    *,
+    entries: set[str] | None = None,
 ) -> tuple[dict, list[str]]:
-    """Check clean-build provenance, full scenario coverage and recorded comparisons."""
+    """Check clean-build provenance, scenario coverage and recorded comparisons.
+
+    A receipt measured for chosen ``entries`` is accepted only when the caller names the same entries; the release gate does not,
+    so it still requires every scenario.
+    """
     try:
         raw = (directory / ARTIFACT).read_bytes()
         receipt = json.loads(raw)
@@ -593,9 +648,9 @@ def verify(
             or receipt["source_dirty"] is not False
             or receipt["source_sha256"] != source_hashes()
             or receipt["reference_versions"] != PINS
-            or set(builds) != {"dev-release", "analysis-all"}
-            or not portable_sha
-            or builds["dev-release"]["library"]["sha256"] != portable_sha
+            or receipt.get("entries") != (sorted(entries) if entries else None)
+            or set(builds) != {profile(entry) for entry in (entries or (*PREFLIGHT, *ANALYSIS))}
+            or ("dev-release" in builds and (not portable_sha or builds["dev-release"]["library"]["sha256"] != portable_sha))
         ):
             raise ValueError(
                 "Diagnostics source, pinned references or portable binary differs"
@@ -605,7 +660,7 @@ def verify(
                 verify_artifact(directory, build[field])
         wanted = {
             scenario_id(entry, label)
-            for entry in (*PREFLIGHT, *ANALYSIS)
+            for entry in (entries or (*PREFLIGHT, *ANALYSIS))
             for label in declaration(entry)[-1]
         }
         observed = Counter(cell["scenario"]["id"] for cell in receipt["cells"])
@@ -662,6 +717,10 @@ def verify(
                 )
             check_score_consistency(entry, native, inputs)
             edges = compare(entry, native, expected)
+            if entry == "fanova":
+                check_fanova_execution(scenario["id"], cell["reference_execution"])
+            elif "reference_execution" in cell:
+                raise ValueError(f"{scenario['id']}: unexpected reference execution record")
             if (
                 cell["status"] != "pass"
                 or cell["comparisons"] != edges
@@ -689,13 +748,23 @@ def verify(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--portable", type=Path, required=True)
+    parser.add_argument("--portable", type=Path)
     parser.add_argument("--analysis", type=Path, required=True)
+    parser.add_argument(
+        "--entry",
+        action="append",
+        default=[],
+        help="measure only these operations (default: all, which also needs --portable)",
+    )
     args = parser.parse_args()
-    binaries = {
-        "dev-release": args.portable.resolve(),
-        "analysis-all": args.analysis.resolve(),
-    }
+    entries = set(args.entry) or None
+    if entries and not entries <= {*PREFLIGHT, *ANALYSIS}:
+        parser.error(f"Unknown operations: {sorted(entries - {*PREFLIGHT, *ANALYSIS})}")
+    binaries = {"analysis-all": args.analysis.resolve()}
+    if any(profile(entry) == "dev-release" for entry in (entries or (*PREFLIGHT, *ANALYSIS))):
+        if args.portable is None:
+            parser.error("--portable is required for the selected operations")
+        binaries["dev-release"] = args.portable.resolve()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     if (out / ARTIFACT).exists():
@@ -706,13 +775,14 @@ def main() -> int:
     revision = capture(["git", "rev-parse", "HEAD"])
     dirty = bool(capture(["git", "status", "--porcelain"]))
     with threadpool_limits(limits=1):
-        builds, cells = measure(out, revision, binaries)
+        builds, cells = measure(out, revision, binaries, entries)
     report = {
         "schema_version": 1,
         "release_sha": revision,
         "source_dirty": dirty,
         "source_sha256": source_hashes(),
         "reference_versions": installed,
+        "entries": sorted(entries) if entries else None,
         "native_builds": builds,
         "cells": cells,
     }

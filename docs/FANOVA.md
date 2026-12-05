@@ -64,14 +64,38 @@ categorical uniform-domain variance, constant response refusal, held-out metrics
 strided views, seed reproducibility, repeated fits, invalid input atomicity and
 query-budget refusal.
 
-The qualification profile compares the fitted forest on complete categorical
-factorials to the published variance decomposition evaluated by uniform finite
-sums in NumPy. Replication and held-out grid predictions check that the fitted
-trees retain the planted response before comparing their variance components.
-This isolates the integration from differences in forest training. Comparison
-to another forest implementation would also require equivalent bootstrap
-sampling, splits and random-number streams, even if both use the same rfr
-library.
+The independent reference is the authors' Python package
+([automl/fanova](https://github.com/automl/fanova), `fanova.fANOVA` on a `pyrfr`
+fANOVA forest), run unmodified at pinned versions from an optional target
+directory (`N4M_FANOVA_REFERENCE_DIR`, built from
+`parity/environments/fanova-references.lock`; the package is non-commercial and
+is never vendored). It trains its own forest and applies its own
+`quantify_importance`, so it tests training as well as integration. Both sides
+receive the same complete 2×3×2 categorical factorial with 128 replicates per
+cell, 16 trees, every row and feature per tree, minimum leaf size 1 and maximum
+depth 8, and are compared to 2e-12 with an exact informative-tree count. The
+catalog profile is `stock_fanova_forest_v1`.
+
+The two training random streams are different. `pyrfr` fixes
+`std::default_random_engine` (libstdc++ `minstd_rand0`, a 32-bit seed) when it is
+compiled and exposes no other engine, whereas n4m draws from `std::mt19937_64` as
+specified below. Neither side can take the other's draws through its public
+interface, and the stock package is not patched, so the qualification does not
+claim an identical forest per seed. The comparison holds by design. A complete
+noiseless categorical factorial with many replicates per cell places every cell
+in every bootstrap sample (a tree misses one with probability below 1e-56), so
+every complete tree reproduces the same response surface whatever its splits and
+the exact tree integral of that surface is unique. The harness checks this
+guarantee for each case, and the receipt records it with the stream difference.
+A design without that guarantee, or with a response gap near the stock package's
+fixed `epsilon_purity` of 1e-8, is refused rather than compared.
+
+Two controls ride along in each receipt and are never counted as the external
+claim. The stock package without bootstrap is the deterministic common profile.
+The NumPy finite factorial integration of the planted surface
+(`uniform_factorial_integration_v1`, an analytic witness) trains no forest.
+Replication and held-out grid predictions check that the fitted trees retain the
+planted response before their variance components are compared.
 
 A seed defines one forest and one result on every build. Native libraries
 and WebAssembly modules return the same binary64 bits. The C++ standard

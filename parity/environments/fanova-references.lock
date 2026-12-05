@@ -1,0 +1,18 @@
+# Stock automl/fanova reference for model_selection.fanova. It is not vendored: fanova is licensed for non-commercial use only.
+# Install it into an empty target directory beside, never into, the registry environment, then export
+# N4M_FANOVA_REFERENCE_DIR=<target>. NumPy, SciPy, pandas and pyparsing come from the base lock of the qualification run.
+#
+# pyrfr has no wheel for CPython 3.11, so it is built from its sdist. Use SWIG 3.0.12, the version the fanova README documents:
+# SWIG 4.2.x builds modules that share no types, and fanova then fails with "'SwigPyObject' object has no attribute 'mean'".
+#
+#   uv venv build-venv --python <CPython 3.11> && uv pip install --python build-venv/bin/python 'setuptools<70' wheel swig==3.0.12
+#   PATH=$PWD/build-venv/bin:/usr/bin:/bin CC=/usr/bin/gcc CXX=/usr/bin/g++ UV_NO_CACHE=1 \
+#     uv pip install --python build-venv/bin/python --no-build-isolation --no-deps --require-hashes \
+#       --target <target> -r parity/environments/fanova-references.lock
+#
+# The fanova pin is the authors' repository at 46eb0053 (2025-02-11, __version__ 2.0.20.dev). It differs from the PyPI release 2.0.19
+# by one line, np.full(..., dtype=np.float) -> dtype=float, because NumPy 1.24 removed np.float.
+pyrfr==0.9.0 --hash=sha256:bc6e758317cf79579fe6b7ce5f01dd42f77c991bf707e33646e8c6a9112c186b
+ConfigSpace==0.7.1 --hash=sha256:41940de621cfb41aa16a329520b2d01db6587f8cafc77ad7cf81fef3d9f673e5
+more-itertools==10.8.0 --hash=sha256:52d4362373dcf7c52546bc4af9a86ee7c4579df9a8dc268be0a2f949d376cc9b
+fanova @ https://github.com/automl/fanova/archive/46eb005320a0f67fc6b34ed74a91f702c2358c3f.tar.gz --hash=sha256:cf9bf7b1e01ad5dfe76624c273b98fd693fd537668ad188899144672a53c1acb

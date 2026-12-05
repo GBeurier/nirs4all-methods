@@ -2,6 +2,7 @@
 """Scientific profiles for the enabled optional analysis backends."""
 
 import json
+import os
 from itertools import combinations, product
 from pathlib import Path
 
@@ -123,7 +124,7 @@ def test_fanova_uniform_factorial_integration(seed, higher_order, record_propert
         record_property,
         f"Complete 2×3×2 factorial (three-way interaction={higher_order})",
         train,
-        "Independent NumPy integration of Hutter, Hoos and Leyton-Brown's fANOVA (2014)",
+        "NumPy finite factorial integration of the planted surface (theoretical control, no forest)",
         f"NumPy {np.__version__}",
         metrics,
         seed=seed,
@@ -132,6 +133,96 @@ def test_fanova_uniform_factorial_integration(seed, higher_order, record_propert
     for _, actual, expected in comparisons:
         assert actual == pytest.approx(expected, abs=2e-12, rel=0)
     assert diagnostics["validation_rmse"] < 2e-12
+
+
+@pytest.mark.skipif(
+    not lib.n4m_fanova_backend_available_v1(), reason="requires the fANOVA backend"
+)
+@pytest.mark.skipif(
+    not os.environ.get("N4M_FANOVA_REFERENCE_DIR"),
+    reason="requires the stock automl/fanova target built from parity/environments/fanova-references.lock",
+)
+@pytest.mark.parametrize("seed", [31, 227])
+@pytest.mark.parametrize("higher_order", [False, True])
+def test_fanova_stock_reference(seed, higher_order, record_property):
+    """The authors' fanova.fANOVA, unmodified, on the same complete factorial and forest hyperparameters."""
+    from benchmarks.cross_binding import stock_fanova
+
+    cardinalities = (2, 3, 2)
+    grid = np.array(list(product(*(range(n) for n in cardinalities))), dtype=float)
+    a, b, c = grid.T
+    a, b, c = 2 * a - 1, b - 1, 2 * c - 1
+    response = 2 * a + b - 0.75 * c + 1.25 * a * b - 0.5 * b * c
+    if higher_order:
+        response += 0.65 * a * b * c
+    repetitions = 128
+    train = np.tile(grid, (repetitions, 1))
+    data = {
+        "X": train,
+        "Y": np.tile(response, repetitions),
+        "validation_X": grid,
+        "validation_Y": response,
+        "types": np.array(cardinalities, dtype=np.uint32),
+    }
+    stock = stock_fanova.reference(data, {"seed": seed})
+    result = ca.fanova(
+        train,
+        data["Y"],
+        cardinalities,
+        [[0, 1], [0, 2], [0, 1]],
+        n_trees=stock_fanova.N_TREES,
+        min_samples_leaf=stock_fanova.MIN_SAMPLES_LEAF,
+        max_depth=stock_fanova.MAX_DEPTH,
+        seed=seed,
+        X_valid=grid,
+        y_valid=response,
+    )
+    assert result["state"] == "ready", result
+    diagnostics = result["diagnostics"]
+    comparisons = [
+        (
+            "first-order variance fractions",
+            [component["fraction"] for component in result["feature_importance"]],
+            [stock["main_fractions"][component["index"]] for component in result["feature_importance"]],
+        ),
+        (
+            "pairwise variance fractions",
+            [component["fraction"] for component in result["interactions"]],
+            [
+                stock["pair_fractions"][list(combinations(range(3), 2)).index(tuple(component["indices"]))]
+                for component in result["interactions"]
+            ],
+        ),
+        ("remaining variance fraction", diagnostics["remaining_fraction"], stock["remaining_fraction"]),
+        ("mean total variance", diagnostics["total_variance_mean"], stock["total_variance"]),
+    ]
+    metrics = [
+        exact_mismatch(
+            "unequal informative-tree count", diagnostics["informative_trees"], stock["informative_trees"]
+        )
+    ]
+    for name, actual, expected in comparisons:
+        metrics.extend(absolute_error(f"maximum absolute error in {name}", actual, expected, 2e-12))
+    metrics.extend(
+        absolute_error("validation RMSE", diagnostics["validation_rmse"], stock["validation_rmse"], 2e-12)
+    )
+    identity = stock_fanova.identity()
+    record_reference(
+        record_property,
+        f"Complete 2×3×2 factorial (three-way interaction={higher_order}), different training random streams",
+        train,
+        "automl/fanova stock fanova.fANOVA on a pyrfr fanova_forest",
+        ", ".join(f"{name} {row['version']}" for name, row in identity["packages"].items()),
+        metrics,
+        seed=seed,
+    )
+    assert stock["informative_trees"] == diagnostics["informative_trees"] == 16
+    for _, actual, expected in comparisons:
+        assert actual == pytest.approx(expected, abs=2e-12, rel=0)
+    assert diagnostics["validation_rmse"] < 2e-12
+    assert stock["validation_rmse"] < 2e-12
+    # The two forests are different draws of the same complete surface: the streams are not shared and the record says so.
+    assert identity["rng"]["same_training_stream"] is False
 
 
 @pytest.mark.skipif(

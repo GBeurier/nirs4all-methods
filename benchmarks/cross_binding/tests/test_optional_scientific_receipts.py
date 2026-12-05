@@ -31,7 +31,13 @@ def test_qualification_logs_use_portable_filenames(tmp_path):
 @pytest.mark.parametrize(
     ("method", "cases"),
     [
-        ("model_selection.fanova", [["False-31", "False-227", "True-31", "True-227"]]),
+        (
+            "model_selection.fanova",
+            [
+                ["False-31", "False-227", "True-31", "True-227"],
+                ["False-31", "False-227", "True-31", "True-227"],
+            ],
+        ),
         (
             "model_selection.mixed_effects",
             [

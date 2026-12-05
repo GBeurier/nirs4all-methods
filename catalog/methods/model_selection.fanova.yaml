@@ -22,12 +22,20 @@ parity:
   profiles:
     - id: "uniform_factorial_integration_v1"
       operation: "fit_integrate"
-      kind: "independent_reference"
-      reference: "Independent NumPy integration of the conditional expectations and variance components in Hutter, Hoos and Leyton-Brown (2014), https://proceedings.mlr.press/v32/hutter14.html. Complete categorical designs give a known tree prediction surface."
+      kind: "analytic_witness"
+      reference: "Theoretical control: NumPy integration of the conditional expectations and variance components of the planted response surface (Hutter, Hoos and Leyton-Brown, 2014, https://proceedings.mlr.press/v32/hutter14.html). It trains no forest and is not a third-party implementation."
       scenario: "Complete 2x3x2 categorical grids at two random seeds, with mixed main and pair effects and with or without a three-way term."
       output: "All first- and second-order fractions, remainder, total variance and held-out predictions as measured by validation RMSE."
       metric: "Absolute tolerance 2e-12 and exact informative-tree count."
       test: "bindings/python/tests/test_catalog_optional_analysis.py:test_fanova_uniform_factorial_integration"
+    - id: "stock_fanova_forest_v1"
+      operation: "fit_integrate"
+      kind: "independent_reference"
+      reference: "automl/fanova stock Python package (fanova.fANOVA on a pyrfr fanova_forest, GitHub commit 46eb0053, pyrfr 0.9.0, ConfigSpace 0.7.1), the authors' implementation of Hutter, Hoos and Leyton-Brown (2014), https://proceedings.mlr.press/v32/hutter14.html. It trains its own forest and applies its own quantify_importance."
+      scenario: "Complete 2x3x2 categorical grids with 128 replicates per cell at two seeds, with mixed main and pair effects and with or without a three-way term. Both sides use 16 trees, all rows, all features, minimum leaf size 1 and maximum depth 8."
+      output: "All first- and second-order fractions, remainder, mean total variance and held-out predictions as measured by validation RMSE."
+      metric: "Absolute tolerance 2e-12 and exact informative-tree count. The training random streams differ (pyrfr fixes std::default_random_engine, Methods uses std::mt19937_64) and no API aligns them; the comparison holds because a complete noiseless factorial with every cell in every bootstrap sample gives every complete tree the same response surface."
+      test: "bindings/python/tests/test_catalog_optional_analysis.py:test_fanova_stock_reference"
 bench:
   bench_id: "model_selection.fanova"
   registry_entry: null
@@ -48,7 +56,7 @@ bindings:
     function: "fanova"
     legacy_aliases: []
 publications: []
-notes: "Exact per-tree marginal integration under explicit independent uniform product domains. Native forest surrogate; first-order and pairwise variance fractions averaged after per-tree normalization; tree dispersion is not CI. Optional static backend, no Python fanova code."
+notes: "Exact per-tree marginal integration under explicit independent uniform product domains. Native forest surrogate; first-order and pairwise variance fractions averaged after per-tree normalization; tree dispersion is not CI. Optional static backend; no code from the Python fanova package is used, which is measured only as an external reference."
 c_surface:
   - "n4m_fanova_options_init_v1"
   - "n4m_fanova_backend_available_v1"
