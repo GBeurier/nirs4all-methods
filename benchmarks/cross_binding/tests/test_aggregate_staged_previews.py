@@ -614,10 +614,20 @@ def test_a_matched_receipt_that_only_grows_is_an_extension(tmp_path):
     assert overlap["decision"] == "extension" and overlap["matched_receipt_added_hosts"] == {"matched-receipt.json": ["h3"]}
 
 
+def test_a_matched_receipt_whose_groups_share_ids_grows_by_whole_groups(tmp_path):
+    # one scenario id labels several groups: they are matched as whole groups, in any order, never by id
+    first = with_matched_receipt(tmp_path / "a", [{"id": "h", "runs": [1]}, {"id": "h", "runs": [2]}, {"id": "r", "runs": [3]}])
+    second = with_matched_receipt(tmp_path / "b", [{"id": "t", "runs": [4]}, {"id": "r", "runs": [3]}, {"id": "h", "runs": [2]},
+                                                   {"id": "h", "runs": [1]}, {"id": "h", "runs": [5]}])
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)])
+    (overlap,) = report["overlaps"]
+    assert overlap["decision"] == "extension" and overlap["matched_receipt_added_hosts"] == {"matched-receipt.json": ["h", "t"]}
+
+
 @pytest.mark.parametrize("later,other", [
     ([{"id": "h1", "runs": [9]}, {"id": "h2", "runs": [2]}], {}),            # an earlier group changed
     ([{"id": "h1", "runs": [1]}], {}),                                         # an earlier group dropped
-    ([{"id": "h1", "runs": [1]}, {"id": "h2", "runs": [2]}, {"id": "h2", "runs": [2]}], {}),   # a duplicated id
+    ([{"id": "h1", "runs": [1]}, {"id": "h2", "runs": [2, 3]}], {}),          # an earlier group edited in place
     ([{"id": "h1", "runs": [1]}, {"id": "h2", "runs": [2]}, {"id": "h3", "runs": [3]}], {"hardware": {"cpu": "x"}}),  # another field moved
 ])
 def test_a_matched_receipt_that_changes_an_earlier_group_is_not_an_extension(tmp_path, later, other):
@@ -713,9 +723,26 @@ def test_an_adoption_may_not_lose_the_measurements_made_against_the_reference(tm
     index = json.loads((first / "index.json").read_text())
     index[METHOD]["cases"][0]["cppReference"] = {"archive": "x"}
     (first / "index.json").write_text(aggregate.dump(index))
-    with pytest.raises(aggregate.ConflictError, match="cppReference is lost"):
+    with pytest.raises(aggregate.ConflictError, match="C\\+\\+ operand .* is lost"):
         adopt(tmp_path, first, second)
     later = json.loads((second / "index.json").read_text())
     later[METHOD]["cases"][0]["cppReference"] = {"archive": "y"}
+    (second / "index.json").write_text(aggregate.dump(later))
+    assert adopt(tmp_path, first, second)[0]["decisions"]["adopted"] == 1
+
+
+def test_an_adoption_may_name_the_cpp_operand_cppnative_once_the_new_reference_is_canonical(tmp_path):
+    first, second = adopting(tmp_path)
+    index = json.loads((first / "index.json").read_text())
+    index[METHOD]["cases"][0]["cppReference"] = {"archive": "x"}
+    index[METHOD]["cases"][0]["directControls"] = [{"archive": "d"}]
+    (first / "index.json").write_text(aggregate.dump(index))
+    later = json.loads((second / "index.json").read_text())
+    later[METHOD]["cases"][0]["cppNative"] = {"archive": "y"}
+    (second / "index.json").write_text(aggregate.dump(later))
+    # the C++ operand moved to its new name, the direct controls (a different row) were dropped: still a loss
+    with pytest.raises(aggregate.ConflictError, match="directControls is lost"):
+        adopt(tmp_path, first, second)
+    later[METHOD]["cases"][0]["directControls"] = [{"archive": "e"}]
     (second / "index.json").write_text(aggregate.dump(later))
     assert adopt(tmp_path, first, second)[0]["decisions"]["adopted"] == 1

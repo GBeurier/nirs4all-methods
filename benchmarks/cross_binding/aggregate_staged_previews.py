@@ -82,6 +82,9 @@ ADOPTED_ROWS = frozenset({"reference", "comparison"})
 RESTATED_CASE_KEYS = frozenset({"classOutputs", "diagnosticFields", "archiveSha256", "referenceScenario", "scientificControl"})
 # Rows measured against the reference: re-measured by the later staging, they may change but must not disappear.
 REMEASURED_CASE_KEYS = frozenset({"cppReference", "cppNative", "directControls"})
+# The C++ pipeline row is ``cppReference`` while the C++ SDK is the canonical reference and ``cppNative`` once an independent
+# reference is canonical (``adopt_reference_chain``): one operand under two names, either keeps it.
+C_PLUS_PLUS_OPERANDS = frozenset({"cppReference", "cppNative"})
 # Rows bound to the digest of the primary archive or to the reference identity: kept, only growing.
 HOST_BOUND_CASE_KEYS = ADDITIVE_CASE_KEYS - REMEASURED_CASE_KEYS - {"libraryArchives"}
 ADOPTION_NATIVE_FIELDS = frozenset({"referenceCheck", "referenceDelta", "note"})
@@ -239,17 +242,22 @@ def refreshed_library_archives(earlier: Choice, later: Choice) -> tuple[list[dic
 def receipt_growth(before: Path, after: Path) -> list[str] | None:
     """The ids of the host groups ``after`` adds to the matched receipt ``before``; ``None`` when it is anything but a growth.
 
-    Every earlier group must be present and equal (groups are keyed by ``id``, their order is not evidence) and every other field
-    of the receipt equal."""
+    Every earlier group must be present and equal and every other field of the receipt equal. Group ids are not unique (one
+    scenario id labels several groups), and the order of the groups is not evidence, so the groups are matched as a multiset of
+    whole groups: each earlier group consumes one equal later group, and the later groups left over are the growth."""
     old, new = json.loads(before.read_bytes()), json.loads(after.read_bytes())
     if not isinstance(old.get("hosts"), list) or not isinstance(new.get("hosts"), list):
         return None
     if {key: value for key, value in old.items() if key != "hosts"} != {key: value for key, value in new.items() if key != "hosts"}:
         return None
-    later = {group.get("id"): group for group in new["hosts"]}
-    if len(later) != len(new["hosts"]) or any(later.get(group.get("id")) != group for group in old["hosts"]):
-        return None
-    return sorted(set(later) - {group.get("id") for group in old["hosts"]})
+    left = [(json.dumps(group, sort_keys=True, ensure_ascii=False), group) for group in new["hosts"]]
+    for group in old["hosts"]:
+        key = json.dumps(group, sort_keys=True, ensure_ascii=False)
+        match = next((position for position, (candidate, _) in enumerate(left) if candidate == key), None)
+        if match is None:
+            return None
+        del left[match]
+    return sorted(str(group.get("id")) if isinstance(group, dict) else str(group) for _, group in left)
 
 
 def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:
@@ -474,9 +482,11 @@ def adoption(earlier: Choice, later: Choice, reason: str | None) -> dict:
             problems.append(f"case field {key} is not preserved")
     if "libraryArchives" in earlier.case and not _grows(earlier.case["libraryArchives"], later.case.get("libraryArchives")):
         problems.append("case field libraryArchives is not preserved")
-    for key in sorted(REMEASURED_CASE_KEYS & set(earlier.case)):
+    for key in sorted(REMEASURED_CASE_KEYS & set(earlier.case) - C_PLUS_PLUS_OPERANDS):
         if not later.case.get(key):
             problems.append(f"case field {key} is lost")
+    if any(earlier.case.get(key) for key in C_PLUS_PLUS_OPERANDS) and not any(later.case.get(key) for key in C_PLUS_PLUS_OPERANDS):
+        problems.append("the C++ operand (cppReference or cppNative) is lost")
     if earlier.scenario.get("comparisonProtocol") != later.scenario.get("comparisonProtocol"):
         problems.append("comparison protocol differs")
     scenario_changes: dict = {}
