@@ -1492,6 +1492,48 @@ Python SDK archives and reference. It requires the R SDK revision with
 multiresponse SPXY support and the same Methods library as the Python SDK
 archive. The native split mode does not require the DAG CLI.
 
+#### Core JS/WASM SDK routes on the staged fold cases
+
+`run_wasm_fold_routes` adds the Core JS/WASM SDK to the staged `splitters.*`
+cases. Core runs the Methods WASM splitter inside its own pipeline on the
+owner's sealed inputs, one fresh process per execution profile:
+
+- `core-wasm-dag-cv`, when the owner has two folds or more: `runBrowserPipeline`
+  signs the Methods folds in DAG-ML, runs CV, out-of-fold selection and refit,
+  and replays the exported package without a fit.
+- `core-wasm-dag-holdout`, for one fold: DAG-ML cannot cross-validate one fold,
+  so `runBrowserHoldout` scores one fixed candidate on the held-out rows with
+  the single resampled holdout bank, refits on the training rows only and
+  replays the package on the held-out rows without a fit. Two-target splits use
+  DAG-ML's per-target report profile.
+
+Both routes use the same explicit DAG seed, `StandardScale` then `Ridge`, and
+the owner's splitter parameters and seeds. The sealed outputs are the folds
+the execution signed, not the owner's. `fold_comparison` compares them with
+the owner in order, `leakage_audit` audits them, and `attach_fold_run` seals
+them in a results-only archive and recomputes every staged comparison from the
+archives. The run records the module identities it loaded and its held-out
+statistics, and a case DAG-ML or Core refuses is reported with the owner's
+words and attaches nothing. The adapter that computes the fold set alone is
+not an SDK pipeline and is not sealed.
+
+```sh
+python -m benchmarks.cross_binding.run_wasm_fold_routes attach --out "$OUT" \
+  --preview "$MATCHED_PREVIEW" --core-sdk "$NIRS4ALL_SDK_MODULE" --node "$NODE" \
+  --wasm-core "$CORE/src/index.js" --methods-dist "$METHODS_JS_DIST" --io "$IO_JS" \
+  --dag "$DAG_ML_WASM_JS" --estimator-adapter "$DAG_ESTIMATOR_CONTROLLER" \
+  --pipeline-steps-adapter "$DAG_N4M_CONTROLLER" --core-revision "$CORE_REVISION" \
+  --methods-revision "$METHODS_REVISION" --expect coreWasmSha256="$CORE_WASM_SHA256"
+```
+
+`replay` reruns every attached route in a fresh process from its sealed
+archive alone. It requires the same folds in order, the same held-out
+statistics and the same module bytes. `control` moves one fold-defining
+parameter in the Core request only, and no route may reproduce the owner's
+folds. The two-target holdout needs a DAG-ML build that declares the per-target
+report profile. A runtime without it refuses before any fit. The pinned DAG-ML
+0.5.0 peer of Core refuses those cases.
+
 ### Matched training-only augmentation across SDK hosts
 
 The R SDK accepts the 22 augmentations that `n4m_augmentation_run`

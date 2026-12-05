@@ -27,6 +27,8 @@ IDS = ["s1", "s2", "s3", "s4"]
 PYTHON = {"sdk": "nirs4all", "sdk_version": "1.4.15", "engine": "legacy", "python": "3.11.15",
           "methods_version": "1.6.0", "native_library_sha256": "a" * 64, "numpy": "2.4.6"}
 R = {"sdk_version": "0.9.0", "R": "4.5.1", "n4m_r_version": "1.6.0", "native_sha256": "b" * 64}
+R_WASM = {"sdk": "nirs4all-core-wasm", "sdk_version": "0.7.0", "node": "v22.21.1", "dag_ml_version": "0.7.1",
+          "methods_version": "1.6.0+abi.2.26.0", "methodsWasmSha256": "c" * 64}
 
 
 def test_weight_attestation_detects_a_changed_weight_order():
@@ -239,3 +241,42 @@ def test_a_host_receipt_naming_another_recording_of_the_case_is_not_attached(tmp
 
     assert source["hosts"] == [(tmp_path / "a", current)]
     assert source["other_recording_hosts"] == [f"{tmp_path / 'b'}#c"]
+
+
+def test_core_wasm_routes_project_as_ordered_js_wasm_bindings(tmp_path, archives):
+    case = fold_case(archives)
+    wasm = {**R_WASM, "observations": {"split_kind": "precomputed", "fold_set_id": "folds:n4m:splitters.kennard_stone"}}
+    case["runs"].append(sealed(archives, FOLD_METHOD, FOLD_CASE, "core-wasm-dag-holdout", "binding", "JavaScript",
+                               [{"operator": "nirs4all.runBrowserHoldout", "workflow": "browser_holdout_refit_replay"}],
+                               {**wasm, "leakage_audit": {"passed": True}}, OWNER_FOLD, {"fit": {"sample_ids": IDS}},
+                               profile=FOLD_PROFILE, comparison_scope="matched"))
+    run = {"id": "core-wasm-dag-holdout", "role": "binding"}
+    row = fold_comparison(run, {"outputs": OWNER_FOLD}, {"outputs": OWNER_FOLD, "runtime": wasm})
+    assert row["order_required"] and row["name"] == "Owner Methods vs Core JS/WASM SDK DAG-ML holdout" and row["passed"]
+    case["comparisons"].append(row)
+
+    scenario, item = project_fold_case(verify_fold_case(tmp_path, FOLD_METHOD, case, "sdk", "node"), FOLD_METHOD, FOLD_CASE)
+    (variant,) = (variant for variant in scenario["variants"] if variant["bindingRoute"] == "js_wasm")
+    assert (variant["language"], variant["name"], variant["nativeCheck"]) == ("JavaScript", "Core JS/WASM SDK DAG-ML holdout", "pass")
+    assert variant["nativeDelta"] == {"metric": "Different fold ranks vs Python SDK", "value": 0, "tolerance": 0}
+    assert "Methods WASM sha256 cccccccccccc" in variant["note"] and "folds:n4m:splitters.kennard_stone (precomputed)" in variant["note"]
+    # The ordered Core route precedes the membership-only DAG-ML fold contract of the R SDK.
+    assert [link["path"].rsplit("/", 1)[1] for link in item["variantArchives"]] == [
+        "r-sdk-native-split.n4a", "core-wasm-dag-holdout.n4a", "r-sdk-dag-cv.n4a"]
+
+    # A Core route that reorders the validated rows is a recorded failure, not a membership-only pass.
+    reordered = [{**OWNER_FOLD[0], "values": [2, -2, 1, -1]}]
+    row = fold_comparison(run, {"outputs": OWNER_FOLD}, {"outputs": reordered, "runtime": wasm})
+    assert row["membership_differences"] == 0 and row["order_differences"] == 4 and not row["passed"]
+
+
+def test_core_wasm_route_cannot_claim_the_membership_only_dag_workflow(tmp_path, archives):
+    case = fold_case(archives)
+    wasm = {**R_WASM, "leakage_audit": {"passed": True}}
+    case["runs"].append(sealed(archives, FOLD_METHOD, FOLD_CASE, "core-wasm-dag-cv", "binding", "JavaScript",
+                               [{"operator": "nirs4all.runBrowserPipeline", "workflow": "dag_cv_refit_predict"}], wasm,
+                               OWNER_FOLD, {"fit": {"sample_ids": IDS}}, profile=FOLD_PROFILE, comparison_scope="matched"))
+    case["comparisons"].append(fold_comparison({"id": "core-wasm-dag-cv", "role": "binding"}, {"outputs": OWNER_FOLD},
+                                               {"outputs": OWNER_FOLD, "runtime": wasm}))
+    with pytest.raises(ValueError, match="membership-only DAG route"):
+        verify_fold_case(tmp_path, FOLD_METHOD, case, "sdk", "node")

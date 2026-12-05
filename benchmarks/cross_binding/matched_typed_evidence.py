@@ -66,6 +66,9 @@ def fold_comparison(route: dict, owner: dict, other: dict) -> dict:
         "octave-procedure": "Owner Methods vs Methods Octave n4m.procedure",
         "rust-linked-procedure": "Owner Methods vs Methods Rust crate, linked runtime",
         "rust-dynamic-procedure": "Owner Methods vs Methods Rust crate, dynamic runtime",
+        # Core JS/WASM SDK pipelines (execution mode in-n4a): Methods folds signed by DAG-ML.
+        "core-wasm-dag-cv": "Owner Methods vs Core JS/WASM SDK DAG-ML CV fold set",
+        "core-wasm-dag-holdout": "Owner Methods vs Core JS/WASM SDK DAG-ML holdout",
     }.get(route["id"])
     if route["role"] == "reference":
         runtime = other["runtime"]
@@ -215,6 +218,11 @@ def _r_note(runtime: dict) -> str:
             f"Methods library sha256 {runtime['native_sha256'][:12]}")
 
 
+def _js_note(runtime: dict) -> str:
+    return (f"{runtime['sdk']} {runtime['sdk_version']} · Node {runtime['node']} · DAG-ML {runtime['dag_ml_version']} · "
+            f"Methods WASM sha256 {runtime['methodsWasmSha256'][:12]}")
+
+
 def _owner_operand(record: dict, symbol: str, dataset: str) -> dict:
     runtime = record["run"]["runtime"]
     return {"name": "n4m (Python SDK)", "symbol": symbol, "version": runtime["methods_version"],
@@ -249,7 +257,23 @@ FOLD_HOSTS = {
         "Core Python portable pipeline",
         "nirs4all-core run_portable_pipeline runs the split, SNV and PLS steps. Only the split is compared.",
     ),
+    ("javascript", "browser_cv_refit_replay"): (
+        "Core JS/WASM SDK DAG-ML CV fold set",
+        ("runBrowserPipeline computes the folds with the Methods WASM splitter and DAG-ML signs them as a precomputed "
+         "fold set, then runs CV, out-of-fold selection and refit; the exported package is reloaded and replayed "
+         "without a fit. The signed train and validation IDs are compared in order. Its learner statistics are recorded, "
+         "not compared."),
+    ),
+    ("javascript", "browser_holdout_refit_replay"): (
+        "Core JS/WASM SDK DAG-ML holdout",
+        ("runBrowserHoldout computes the single split with the Methods WASM splitter. DAG-ML scores one fixed candidate "
+         "on the held-out rows, refits on the training rows only and the package is replayed on the held-out rows "
+         "without a fit. The signed train and validation IDs are compared in order. Its held-out statistics are "
+         "recorded, not compared."),
+    ),
 }
+# Display language and release-matrix binding route of each host language.
+FOLD_BINDINGS = {"r": ("R", "r"), "python": ("Python", "python"), "javascript": ("JavaScript", "js_wasm")}
 FOLD_REFERENCE_PACKAGES = {"prospectr": "prospectr", "twinning": "twinning", "scikit-learn": "scikit-learn",
                            "scipy": "SciPy", "numpy": "NumPy"}
 
@@ -326,16 +350,17 @@ def project_fold_case(verified: dict, method: str, identifier: str, hardware=Non
                  if ordered else
                  {"metric": "Different fold memberships vs Python SDK", "value": row["membership_differences"],
                   "tolerance": 0})
-        host = _r_note(run_runtime) if language == "r" else (
-            f"{_python_note(run_runtime)} · Methods library sha256 {run_runtime['native_library_sha256'][:12]}")
+        display, binding_route = FOLD_BINDINGS[language]
+        host = {"r": _r_note, "javascript": _js_note}.get(language, lambda runtime: (
+            f"{_python_note(runtime)} · Methods library sha256 {runtime['native_library_sha256'][:12]}"))(run_runtime)
         observed = run_runtime.get("observations", {})
         if isinstance(observed, dict) and observed.get("split_kind"):
             scope += f" Recorded DAG fold set {observed['fold_set_id']} ({observed['split_kind']})."
         variants.append({
             "name": name, "symbol": step["operator"],
             "version": run_runtime.get("n4m_r_version", run_runtime.get("methods_version")),
-            "language": "R" if language == "r" else "Python", "implementationType": "binding",
-            "bindingRoute": language, "status": "measured", "nativeCheck": "pass" if row["passed"] else "fail",
+            "language": display, "implementationType": "binding",
+            "bindingRoute": binding_route, "status": "measured", "nativeCheck": "pass" if row["passed"] else "fail",
             "nativeDelta": delta, "note": f"{host} · {scope}",
         })
         links.append((row["route"], variants[-1]))

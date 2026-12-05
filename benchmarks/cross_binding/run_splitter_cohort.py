@@ -583,6 +583,41 @@ def measure_multiresponse(record, method, settings):
     return observed, row
 
 
+def attach_fold_run(stage: Path, identifier: str, case: dict, scenario: dict, run: dict, check: dict,
+                    inputs: dict, work: Path, sdk: Path, node: str) -> None:
+    """Seal one more SDK route of a staged fold case and project the case again from its archives.
+
+    ``run`` is a sealed-run record (``id``, ``mode``, ``role``, ``recipe``, ``outputs``, ``runtime``) on the
+    case's own inputs and ``check`` its recorded comparison with the owner. The staged owner, reference and
+    earlier routes stay byte for byte; the receipt, the scenario's variants and the case's archive links are
+    the only things that change, and ``verify_fold_case`` recomputes every comparison from the archives first.
+    """
+    case_id = path_key(case["id"])
+    sealed = work / "sealed-run"
+    collect({"method_id": identifier, "cases": [{"id": case_id, "inputs": inputs, "runs": [run]}]},
+            "test", sealed, sdk, node)
+    filename = f"{run['id']}.n4a"
+    receipt_path = stage / case["matchedReceipt"]
+    receipt = json.loads(receipt_path.read_bytes())
+    original = receipt["case"]
+    if original["id"] != case_id or receipt["type"] != "folds":
+        raise ValueError(f"{identifier}/{case_id}: expected the matched fold receipt")
+    if any(row["id"] == run["id"] for row in original["runs"]):
+        raise ValueError(f"{identifier}/{case_id}: route {run['id']} is already attached")
+    shutil.copyfile(sealed / case_id / filename, receipt_path.parent / filename)
+    original["runs"].append({"id": run["id"], "mode": run["mode"], "role": run["role"],
+                             "runtime": run["runtime"], "archive": f"{case_id}/{filename}"})
+    original["comparisons"].append(check)
+    verified = verify_fold_case(stage / identifier, identifier, original, sdk, node)
+    projected_scenario, projected = project_fold_case(verified, identifier, case_id)
+    scenario["variants"] = projected_scenario["variants"]
+    case["variantArchives"] = projected["variantArchives"]
+    temporary = receipt_path.with_suffix(".tmp")
+    write_json(temporary, receipt)
+    temporary.replace(receipt_path)
+    shutil.rmtree(sealed)
+
+
 def extend_multiresponse(args):
     """Attach the new R routes while retaining the sealed Python operands and CPU receipts."""
     root = args.preview.resolve()
@@ -612,30 +647,8 @@ def extend_multiresponse(args):
                 if len(record["dataset"]["fit"]["y"][0]) < 2:
                     continue
                 run, check = measure_multiresponse(record, method, settings)
-                case_id = path_key(case["id"])
-                sealed = work / "r-case"
-                collect({"method_id": identifier, "cases": [
-                    {"id": case_id, "inputs": record["dataset"], "runs": [run]}
-                ]}, "test", sealed, args.core_sdk, args.node)
-                filename = f"{run['id']}.n4a"
-                generated = sealed / case_id / filename
-                receipt_path = stage / case["matchedReceipt"]
-                receipt = json.loads(receipt_path.read_bytes())
-                original = receipt["case"]
-                if original["id"] != case_id or receipt["type"] != "folds":
-                    raise ValueError(f"{identifier}/{case_id}: expected the matched fold receipt")
-                shutil.copyfile(generated, receipt_path.parent / filename)
-                original["runs"].append({"id": run["id"], "mode": run["mode"], "role": run["role"],
-                                         "runtime": run["runtime"], "archive": f"{case_id}/{filename}"})
-                original["comparisons"].append(check)
-                verified = verify_fold_case(stage / identifier, identifier, original, args.core_sdk, args.node)
-                scenario, projected = project_fold_case(verified, identifier, case_id)
-                scenarios[case_id]["variants"] = scenario["variants"]
-                case["variantArchives"] = projected["variantArchives"]
-                temporary = receipt_path.with_suffix(".tmp")
-                write_json(temporary, receipt)
-                temporary.replace(receipt_path)
-                shutil.rmtree(sealed)
+                attach_fold_run(stage, identifier, case, scenarios[case["id"]], run, check,
+                                record["dataset"], work, args.core_sdk, args.node)
                 count += 1
                 failures += not check["passed"]
         write_json(stage / "index.tmp", index)
