@@ -62,6 +62,42 @@ def test_extra_profiles_extend_the_matched_table():
     assert all("third-party" in extended[name].profiles for name in set(extended) - set(base))
 
 
+def test_replay_cases_get_a_derived_scenario_with_their_own_id():
+    base = next(iter(driver.PREDICTION_SCENARIOS.values()))
+    replay = f"{base.id}-builds-e1168a37-device-0"
+    table = driver.scenario_table(replays=[replay, "unknown-v1-builds-e1168a37-device-0", f"{base.id}-builds-e1168a37"])
+    derived = table[replay]
+    assert derived.id == replay and derived.profiles == ("cpu-replay",)
+    assert derived.method == base.method and derived.seed == base.seed and derived.features == base.features
+    assert set(table) == set(driver.PREDICTION_SCENARIOS) | {replay}, "no scenario for an unknown base or a replay without a device"
+
+
+def test_plan_reads_only_the_named_cases(tmp_path):
+    (tmp_path / "index.json").write_text(json.dumps({"m.a": {"cases": [{"id": "x"}, {"id": "y"}]}, "m.b": {"cases": [{"id": "z"}]}}))
+    assert [case["id"] for _, case in driver.staged_scenarios(tmp_path)] == ["x", "y", "z"]
+    assert [(method, case["id"]) for method, case in driver.staged_scenarios(tmp_path, {"y", "z"})] == [("m.a", "y"), ("m.b", "z")]
+
+
+def test_matched_replay_rows_run_through_run_one_with_the_replay_flag(tmp_path, monkeypatch):
+    (tmp_path / "plan.json").write_text(json.dumps({"scenarios": [
+        {"scenario": "s-builds-e1168a37-device-0", "group": "g", "matched_cohort": True, "replay": True, "causes": {}},
+        {"scenario": "t", "group": "g", "matched_cohort": True, "causes": {}}]}))
+    seen = []
+
+    def fake_run(command, **kwargs):
+        seen.append(command)
+        return Namespace(returncode=0)
+
+    monkeypatch.setattr(driver.subprocess, "run", fake_run)
+    args = Namespace(plan=tmp_path / "plan.json", out=tmp_path / "out", preview=tmp_path, core_sdk=tmp_path,
+                     methods_sdk=tmp_path, node="node", revision="r" * 40, probe=tmp_path, library=tmp_path,
+                     jobs=1, group=None, scenario=None, profile=None)
+    driver.matched(args)
+    replay, ordinary = seen
+    assert "--replay=s-builds-e1168a37-device-0" in replay
+    assert not any(part.startswith("--replay") for part in ordinary)
+
+
 def test_matched_runs_through_run_one_with_profiles(tmp_path, monkeypatch):
     (tmp_path / "plan.json").write_text(json.dumps({"scenarios": [
         {"scenario": "ok", "group": "g", "matched_cohort": True, "causes": {}}]}))

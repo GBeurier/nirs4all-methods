@@ -7,15 +7,19 @@ dynamic) and the C++ pipeline reference need a matched cohort: a ``python-dev-re
 archive that records its effective estimator inputs, produced by ``run_matched_pls_routes``
 from the same dataset and recipes. This driver
 
-* ``plan`` reads every archive through Core, assigns each scenario to a group of
-  compatible parameters and records, per scenario, which routes the owner manifest and the
-  recipe admit and the cause when one is not admitted;
+* ``plan`` reads every archive through Core (or only the ``--case`` ones), assigns each scenario
+  to a group of compatible parameters and records, per scenario, which routes the owner manifest
+  and the recipe admit and the cause when one is not admitted;
 * ``matched`` runs ``run_matched_pls_routes`` for every matched-cohort scenario of the
   selected groups with a worker pool, resumable, with one log and exit code per scenario;
 * ``octave`` runs the Octave replay one method per process, resumable, retrying a worker stall;
 * ``run-one`` runs that runner for one scenario with extra SDK profiles admitted (``--profile``);
 * ``summary`` counts admitted and refused scenarios per route and cause from the plan and
   the run directories.
+
+A CPU-build replay case (``<scenario>-builds-<revision>-device-<n>``) holds the SDK archives of
+its scenario recorded again in another runtime. Its own archives, not the scenario's, are the matched
+operands of its host replays, so the scenario table gets a derived scenario with the replay's id.
 
 It changes no archive and calls only the existing runners.
 """
@@ -24,14 +28,20 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
-from benchmarks.cross_binding.pipeline_qualification import read_archives, write_json
+from benchmarks.cross_binding.pipeline_qualification import (
+    prediction_runtime_identity,
+    read_archives,
+    write_json,
+)
 from benchmarks.cross_binding.run_matched_pls_routes import (
     METHODS,
     PREDICTION_SCENARIOS,
@@ -43,20 +53,26 @@ from benchmarks.cross_binding.run_prediction_qualification import METHOD_IDS
 
 PLAN_SCHEMA = "n4m-prediction-full-host-plan-v1"
 OWNER_REFUSAL = "owner role pipeline cannot take the recipe"
+REPLAY_CASE = re.compile(r"^(?P<scenario>.+)-builds-[0-9a-f]{8}-device-\d+$")
 
 
-def staged_scenarios(preview: Path) -> list[tuple[str, dict]]:
-    """Return (method, case) for every case of the staged SDK index, in index order."""
+def staged_scenarios(preview: Path, cases=None) -> list[tuple[str, dict]]:
+    """Return (method, case) for every case of the staged SDK index, or only the named ones, in index order."""
     index = json.loads((preview / "index.json").read_bytes())
-    return [(method, case) for method, entry in index.items() for case in entry["cases"]]
+    return [(method, case) for method, entry in index.items() for case in entry["cases"]
+            if not cases or case["id"] in cases]
 
 
-def scenario_table(profiles=None) -> dict:
+def scenario_table(profiles=None, replays=()) -> dict:
     """Return the matched prediction scenarios, plus the SDK scenarios of the named extra profiles.
 
     ``run_matched_pls_routes`` admits only its prediction profiles. An extra profile is
     tried through the same runner: it keeps its own check that the archived recipes equal
     the matched learner and reference settings, so a scenario it cannot reproduce fails there.
+
+    ``replays`` are case IDs; each CPU-build replay of a matched scenario adds that scenario
+    under the replay's own ID, so the runner reads the replay's archives and its matched case
+    is named after the replay.
     """
     table = dict(PREDICTION_SCENARIOS)
     wanted = set(profiles or ())
@@ -65,6 +81,10 @@ def scenario_table(profiles=None) -> dict:
             scenario.id: scenario for scenario in SDK_SCENARIOS
             if scenario.method in METHODS and not scenario.refusal and wanted & set(scenario.profiles)
         })
+    for case_id in replays:
+        found = REPLAY_CASE.match(case_id)
+        if found and found["scenario"] in table:
+            table[case_id] = replace(table[found["scenario"]], id=case_id, profiles=("cpu-replay",))
     return table
 
 
@@ -87,8 +107,8 @@ def plan(args) -> int:
     from n4m import roles
 
     manifest = {entry["method_id"]: entry for entry in roles.manifest()["methods"]}
-    scenarios = staged_scenarios(args.preview)
-    table = scenario_table(args.profile)
+    scenarios = staged_scenarios(args.preview, set(args.case or ()))
+    table = scenario_table(args.profile, [case["id"] for _, case in scenarios])
     rows = []
     for method, case in scenarios:
         archive = args.preview / case["native"]
@@ -106,8 +126,8 @@ def plan(args) -> int:
                 "recipes only for the release, extended, kernel-continuum, r-latent and "
                 "additional-models profiles" + (f" and the extra profiles {sorted(args.profile)}" if args.profile else "")
             )
-        runtime = run["runtime"]
-        if runtime.get("methods_revision") != args.revision or runtime.get("methods_library_sha256") != args.library_sha256:
+        runtime = prediction_runtime_identity(run["runtime"])
+        if runtime.get("library_revision") != args.revision or runtime.get("native_library_sha256") != args.library_sha256:
             causes["source_build"] = "the staged archive was produced by another Methods build"
         if entry is None:
             causes["manifest"] = "the loaded Methods library does not declare the method"
@@ -129,6 +149,7 @@ def plan(args) -> int:
             "dataset_sha256": source["datasetSha256"],
             "group": group_key(method, recipe, entry, targets) if entry else "no-manifest",
             "matched_cohort": matched,
+            "replay": bool(matched and REPLAY_CASE.match(case["id"])),
             "standalone_endpoint": direct,
             "core_role_hosts": "core_role_hosts" not in causes,
             "causes": causes,
@@ -166,7 +187,8 @@ def run_scenario(args, row: dict) -> dict:
         subprocess.run(["rm", "-rf", str(out)], check=True)
     command = [
         sys.executable, "-m", "benchmarks.cross_binding.run_prediction_full_hosts", "run-one",
-        *(f"--profile={profile}" for profile in getattr(args, "profile", None) or ()), "--",
+        *(f"--profile={profile}" for profile in getattr(args, "profile", None) or ()),
+        *([f"--replay={row['scenario']}"] if row.get("replay") else []), "--",
         "--preview", str(args.preview), "--out", str(out), "--core-sdk", str(args.core_sdk),
         "--methods-sdk", str(args.methods_sdk), "--node", args.node, "--revision", args.revision,
         "--scenario", row["scenario"],
@@ -241,7 +263,7 @@ def run_one(args) -> int:
     """Run ``run_matched_pls_routes`` for one scenario with the extra profiles admitted."""
     from benchmarks.cross_binding import run_matched_pls_routes as routes
 
-    routes.PREDICTION_SCENARIOS.update(scenario_table(args.profile))
+    routes.PREDICTION_SCENARIOS.update(scenario_table(args.profile, args.replay))
     sys.argv = ["run_matched_pls_routes", *(a for a in args.routes_args if a != "--")]
     return routes.main()
 
@@ -271,6 +293,7 @@ def main() -> int:
     plan_parser.add_argument("--revision", required=True)
     plan_parser.add_argument("--library-sha256", required=True)
     plan_parser.add_argument("--profile", action="append", help="Also try the SDK scenarios of this extra profile")
+    plan_parser.add_argument("--case", action="append", help="Plan only this case ID (repeatable)")
     run_parser = commands.add_parser("matched")
     run_parser.add_argument("--plan", type=Path, required=True)
     run_parser.add_argument("--preview", type=Path, required=True)
@@ -293,6 +316,7 @@ def main() -> int:
                                help="After --: the other run_octave_matched_predictions arguments")
     one_parser = commands.add_parser("run-one")
     one_parser.add_argument("--profile", action="append")
+    one_parser.add_argument("--replay", action="append", default=[], help="CPU-build replay case ID to derive from its scenario")
     one_parser.add_argument("routes_args", nargs=argparse.REMAINDER)
     summary_parser = commands.add_parser("summary")
     summary_parser.add_argument("--plan", type=Path, required=True)

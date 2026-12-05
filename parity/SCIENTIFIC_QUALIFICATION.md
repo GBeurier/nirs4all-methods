@@ -1273,6 +1273,21 @@ host roots with `--matched-hosts`. The Core WASM route of a matched case is
 already part of its receipt, so the archived WASM replay is a separate check and
 is not attached again.
 
+`plan --case ID` (repeatable) reads only the named cases, which keeps a plan over
+a large aggregate preview to the scopes that are actually missing. A CPU-build replay
+case, `<scenario>-builds-<revision>-device-<n>`, holds the SDK archives of a matched
+scenario recorded again, possibly in another runtime (for example scikit-learn 1.9.1
+beside the pinned 1.4.2 originals), so the matrix keeps it as its own analysis scope.
+Its host cells are covered only by hosts that replay *its* archives. The planner
+therefore derives, from the scenario table, a scenario that carries the replay's
+own ID: `matched` runs `run_matched_pls_routes` on the replay's archives, which
+refuses another reference version than the one archived, and names the matched case
+`<replay>-matched-routes`. The matched run's portable archive names the replay's
+primary archive in `input_archive_sha256`, so the scope-identity rule folds the
+new case into the replay's scope. The identity of the source runtime is read
+through `prediction_runtime_identity`, because replay archives record
+`library_revision` and `native_library_sha256` directly.
+
 Run the Octave replay one method per process with the `octave` subcommand,
 which takes the other `run_octave_matched_predictions` arguments after `--`. A
 worker that fails to boot raises out of that runner before it writes any
