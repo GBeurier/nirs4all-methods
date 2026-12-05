@@ -99,4 +99,12 @@ SDK_LIMITS = {
         5e-7, 0.094,
         "Roundoff changes the reference stopping iteration on a spectrum with two zero residuals. See the AirPLS precision study.",
     ),
+    ("preprocessing.signal_conversion.to_absorbance", "pls-normal-tall-v1-percent"): (
+        "1832237f177638bbbf75a060c69b4c79e8bda7a3301d2887eb403602d00a9f01",
+        "astropy.units dimensionless to dex", {"astropy": "8.0.3", "numpy": "2.5.5", "python": "3.14.3"},
+        {"is_percent": True, "epsilon": 0.15, "clip_negative": True},
+        {"is_percent": True, "epsilon": 0.15}, 5e-7, 0.086338,
+        "The Methods transmittance floor affects four cells below 15%. Astropy Dex has no floor. "
+        "Applying the same floor before the Astropy conversion reproduces every Methods value at the stored precision.",
+    ),
 }

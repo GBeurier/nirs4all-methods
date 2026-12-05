@@ -22,6 +22,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "astropy_dex_transmittance_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Astropy 8.0.3 dimensionless transmittance to dex, with the sign reversed for absorbance."
+      scenario: "Tall, wide and square synthetic matrices, in transmittance fractions and percentages. The percentage case uses a 15% floor to exercise near-zero handling."
+      output: "Held-out absorbance for every sample and channel. Five cases agree at stored precision. Four cells differ in the tall percentage case, all below 15%. The maximum absolute difference is 0.0863378 absorbance units. Applying the same floor to the transmittance before calling Astropy reproduces the full Methods output at stored precision."
+      metric: "Maximum absolute absorbance difference, with tolerance 5e-7."
+      test: "benchmarks/cross_binding/tests/test_sdk_execution_attestation.py:test_the_astropy_absorbance_has_no_lower_bound_so_the_recorded_floor_stays_a_measured_limitation"
 bench:
   bench_id: "preprocessing.signal_conversion.to_absorbance"
   registry_entry: null
