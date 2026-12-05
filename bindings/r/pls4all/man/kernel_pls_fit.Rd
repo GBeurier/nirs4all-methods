@@ -39,7 +39,7 @@ This is not the algorithm of Rosipal and Trejo (2001), which is related
 scientific context. That algorithm scores with \code{t = Kc u} and deflates
 the Gram matrix on both sides, so it gives ordinary linear PLS on the
 predictors for a linear kernel; this function does not. The two estimators
-agree only when \code{Kc} is a projector, for example a saturated RBF Gram
+can agree when \code{Kc} is a projector, for example a saturated RBF Gram
 matrix. See \code{parity/SCIENTIFIC_QUALIFICATION.md} in the source
 repository (MIR-PLS, fused sparse PLS and kernel PLS references).
 }

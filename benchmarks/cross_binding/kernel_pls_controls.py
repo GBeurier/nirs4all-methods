@@ -10,7 +10,7 @@ Two different estimators carry the name "kernel PLS" for a scalar response and a
   ``pls::plsr(Y ~ Kc)`` and the Methods ``kernel_pls`` estimator compute. It is a different estimator: for one component
   its score is ``Kc^2 y`` where Rosipal and Trejo's is ``Kc y``.
 
-The two agree only when ``Kc`` is (numerically) a multiple of a projector, for example a saturated RBF Gram matrix.
+The two can agree when ``Kc`` is (numerically) a multiple of a projector, for example a saturated RBF Gram matrix.
 These controls are qualification evidence about the specification. They never serve as a reference implementation.
 """
 

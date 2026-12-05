@@ -117,7 +117,7 @@ n_pls_fit <- function(X_flat, Y, n_components, mode_j, mode_k) {
 #' scientific context. That algorithm scores with \code{t = Kc u} and deflates
 #' the Gram matrix on both sides, so it gives ordinary linear PLS on the
 #' predictors for a linear kernel; this function does not. The two estimators
-#' agree only when \code{Kc} is a projector, for example a saturated RBF Gram
+#' can agree when \code{Kc} is a projector, for example a saturated RBF Gram
 #' matrix. See \code{parity/SCIENTIFIC_QUALIFICATION.md} in the source
 #' repository (MIR-PLS, fused sparse PLS and kernel PLS references).
 #' @param n_components Integer. Number of latent components.

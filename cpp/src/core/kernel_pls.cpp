@@ -112,11 +112,11 @@ double squared_norm(const std::vector<double>& v) {
 // (verified to ~1e-15 in R), so this single SIMPLS-on-K_c path matches both
 // `plsr` algorithms.
 //
-// This is NOT the kernel PLS of Rosipal & Trejo (2001), which scores with
+// Rosipal & Trejo's (2001) kernel PLS instead scores with
 // t = K_c u and deflates the Gram matrix on both sides,
-// K <- (I - t t') K (I - t t'). The two estimators agree only when K_c is a
-// projector (for example a saturated RBF Gram matrix) and otherwise predict
-// differently, with a linear kernel too. See parity/SCIENTIFIC_QUALIFICATION.md,
+// K <- (I - t t') K (I - t t'). The two estimators can agree when K_c is a
+// projector, as in the saturated RBF limit. The benchmark controls show
+// different predictions with a linear kernel too. See parity/SCIENTIFIC_QUALIFICATION.md,
 // "MIR-PLS, fused sparse PLS and kernel PLS references".
 //
 // Returns regression coefficients B (n x q row-major). In-sample predictions

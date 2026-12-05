@@ -624,9 +624,9 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                  'scientific context. That algorithm scores with $t = K_c u$ and '
                                  'deflates the Gram matrix on both sides, $K \\leftarrow (I - t t^T) '
                                  'K (I - t t^T)$, which is ordinary linear PLS on the predictors for a '
-                                 'linear kernel. The two estimators coincide only when $K_c$ is a '
-                                 'projector, as for a saturated RBF Gram matrix; otherwise they '
-                                 'predict differently, including with the linear kernel.'},
+                                 'linear kernel. The estimators can agree when $K_c$ is a projector, as in the saturated '
+                                 'RBF limit. The benchmark controls show different predictions with '
+                                 'a linear kernel too.'},
  'lw_pls': {'paper': 'Centner, V. & Massart, D. L. (1998). *Optimization in locally weighted '
                      'regression*. Analytical Chemistry 70(19), 4206--4211. DOI '
                      '[10.1021/ac980208r](https://doi.org/10.1021/ac980208r).'},

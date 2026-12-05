@@ -95,7 +95,7 @@ CANDIDATES = {
                   "Two primitives; the Gram centring and the saturation rule are harness code."),
         Candidate("bigPLSR", "0.7.2", "bigPLSR::pls_fit(algorithm = \"rkhs\")", "R", WHOLE_METHOD, False,
                   "A whole implementation of Rosipal and Trejo (2001). Methods computes ordinary PLS on the centred "
-                  "Gram design, a different estimator that agrees only for a saturated Gram matrix."),
+                  "Gram design, a different estimator that agrees on the saturated Gram case."),
     ),
 }
 

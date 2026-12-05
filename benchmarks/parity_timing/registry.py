@@ -5544,7 +5544,7 @@ class _KernelPlsKernlabReference(RAdapter):
     The Methods estimator is ordinary PLS (NIPALS / SIMPLS) with the
     centred kernel matrix K = Φ(X)Φ(X)^T as the design. It is not the
     kernel PLS of Rosipal & Trejo (2001), which scores with t = K u and
-    deflates K on both sides; the two agree only when K is a projector.
+    deflates K on both sides. The two can agree when K is a projector.
     kernlab provides the kernel matrix; pls provides the latent
     decomposition. Together they form a reference program for that
     estimator that doesn't depend on a dedicated kernel-PLS port.
