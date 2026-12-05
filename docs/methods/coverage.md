@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **258**
+- Catalog entries: **259**
 - Curated scientific records: **264**
-- Resolved documentation pages: **258**
+- Resolved documentation pages: **259**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
@@ -229,6 +229,7 @@ This generated report records the documentation source used for each catalog ent
 | `selection.emcuve` | [emcuve_select](emcuve_select.md) | curated |
 | `selection.ga` | [ga_select](ga_select.md) | curated |
 | `selection.interval` | [interval_generator](interval_generator.md) | curated |
+| `selection.interval_select` | [interval_select](interval_select.md) | curated |
 | `selection.ipw` | [ipw_select](ipw_select.md) | curated |
 | `selection.irf` | [irf_select](irf_select.md) | curated |
 | `selection.iriv` | [iriv_select](iriv_select.md) | curated |

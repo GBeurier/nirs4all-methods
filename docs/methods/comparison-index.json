@@ -1470,6 +1470,12 @@
     "name": "Fixed and overlapping interval expansion"
   },
   {
+    "id": "selection.interval_select",
+    "family": "selection",
+    "page": "interval_select",
+    "name": "iPLS \u2014 Interval PLS (moving-window)"
+  },
+  {
     "id": "selection.ipw",
     "family": "selection",
     "page": "ipw_select",

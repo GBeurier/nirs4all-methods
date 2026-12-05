@@ -211,6 +211,7 @@
   "selection.emcuve" = c("selector"),
   "selection.ga" = c("selector"),
   "selection.interval" = c("transformer"),
+  "selection.interval_select" = c("selector"),
   "selection.ipw" = c("selector"),
   "selection.irf" = c("selector"),
   "selection.iriv" = c("selector"),
@@ -459,6 +460,7 @@
   "selection.emcuve" = "n4m_emcuve",
   "selection.ga" = "n4m_ga",
   "selection.interval" = "n4m_interval",
+  "selection.interval_select" = "n4m_interval_select",
   "selection.ipw" = "n4m_ipw",
   "selection.irf" = "n4m_irf",
   "selection.iriv" = "n4m_iriv",
@@ -1744,6 +1746,12 @@ n4m_ga <- function(n_components = 2L, n_generations = 30L, population_size = 40L
 #' @export
 n4m_interval <- function(interval_size = 32L, step = 0L) {
   .n4m_estimator("selection.interval", c("transformer"), list(interval_size = interval_size, step = step))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_interval_select <- function(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L) {
+  .n4m_estimator("selection.interval_select", c("selector"), list(n_components = n_components, interval_width = interval_width, interval_step = interval_step, cv = cv))
 }
 
 #' @rdname n4m_estimator_role_constructors

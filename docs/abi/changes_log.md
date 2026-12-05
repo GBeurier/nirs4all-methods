@@ -1,5 +1,34 @@
 # ABI — Changes Log
 
+## 2026-12-05 — ABI 2.28.0 unchanged: selector role of the fixed-window iPLS scan (unreleased)
+
+ABI 2.28.0 keeps its symbols, structs, enum values and wire formats. The
+catalog gains one role-only `selector` card, `selection.interval_select`, so
+`n4m_method_count` rises by 1 and the manifest JSON and library hash change;
+consumers read roles from the manifest, never from the ABI number. No exported
+symbol, header declaration or ABI snapshot changes.
+
+- The card declares no symbol (`abi_symbols: []`, `c_surface: "none"`). The
+  existing `n4m_feature_selection_interval_select` stays with
+  `selection.interval`, whose six generator symbols, `interval_size`/`step`
+  parameters and transformer role are unchanged, so its published ABI partition
+  and the release-matrix operations of that Method id keep their meaning.
+- The role runs `n4m_feature_selection_interval_select` through the generic
+  `SelectorAdapter` with `n_components`, `interval_width`, `interval_step` and
+  `cv`. With no `fold_ids` it uses the legacy `Selector` plan (`cv` contiguous
+  folds of `n / cv` rows, the last absorbing the remainder) and returns the
+  legacy kernel result bit for bit; a caller's `fold_ids` replace that plan and
+  `cv` is then not read, as for every other selector role. An imported state
+  that contradicts its parameters (window width, start not a multiple of the
+  step) is refused.
+- Operation map: `interval_generator` -> `selection.interval` (transformer),
+  `interval_select` -> `selection.interval_select` (selector, input `y`
+  required, `fold_ids` optional). The legacy `Selector(interval_select)` wrapper
+  keeps its method vocabulary (`interval_width`, `step`).
+- N4ME fixtures are not refreshed: the role is "manifest only" in
+  `docs/parity/estimator_roles_coverage.md` until the frozen fixtures are
+  regenerated at the next ABI.
+
 ## 2026-12-05 — ABI 2.28.0 unchanged: generic procedure roles for the statistical diagnostics (unreleased)
 
 ABI 2.28.0 keeps its symbols, structs, enum values and wire formats. The

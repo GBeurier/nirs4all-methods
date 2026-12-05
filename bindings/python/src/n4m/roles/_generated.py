@@ -5575,6 +5575,31 @@ class IntervalGenerator(NativeTransformer):
         self.step = step
 
 
+class IntervalSelect(NativeSelector):
+    """Native ``selection.interval_select`` (selector)."""
+
+    _method_id = "selection.interval_select"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_components": "int",
+        "interval_width": "int",
+        "interval_step": "int",
+        "cv": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        n_components=2,
+        interval_width=10,
+        interval_step=1,
+        cv=3,
+    ) -> None:
+        self.n_components = n_components
+        self.interval_width = interval_width
+        self.interval_step = interval_step
+        self.cv = cv
+
+
 class IPW(NativeSelector):
     """Native ``selection.ipw`` (selector)."""
 
@@ -6668,6 +6693,7 @@ __all__ = [
     "InstrumentBroaden",
     "IntegerKBinsDiscretizer",
     "IntervalGenerator",
+    "IntervalSelect",
     "KBinsStratified",
     "KMeans",
     "KennardStone",

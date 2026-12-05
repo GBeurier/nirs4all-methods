@@ -121,6 +121,7 @@ std::unique_ptr<Adapter> make_select_cars(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_correlation(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_emcuve(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_ga(const MethodSpec& spec);
+std::unique_ptr<Adapter> make_select_interval(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_ipw(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_irf(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_iriv(const MethodSpec& spec);

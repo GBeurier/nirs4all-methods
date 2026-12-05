@@ -1,0 +1,65 @@
+catalog_version: 1
+method_id: "selection.interval_select"
+family: "selection.wrapper"
+category: "selection"
+subcategory: "wrapper"
+since_abi: "2.28.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/interval_selection.cpp"
+  - "cpp/src/core/estimator/selector_adapters.cpp"
+headers:
+  - "cpp/include/n4m/feature_selection.h"
+parity:
+  fixtures: []
+  divergence_id: null
+  references: []
+  tolerances: []
+  profiles:
+    - id: "live_exhaustive_oracle_v1"
+      operation: "select"
+      kind: "independent_reference"
+      reference: "Independent exhaustive NumPy and scikit-learn PLSRegression window scan with calibration-fold centering."
+      scenario: "Seeded binary64 designs scan every fixed-width window with a step of one and two. One uses the default contiguous three-fold plan, one an explicit array-split plan with unequal folds and one two components over wide windows."
+      output: "Selected window start, selected column indices and the pooled held-out RMSE of every window."
+      metric: "Exact indices and window start; each pooled RMSE has atol=1e-8 and rtol=1e-8."
+      test: "bindings/python/tests/test_selection_interval_select_role.py:test_interval_select_role_matches_exhaustive_sklearn_window_scan"
+bench:
+  bench_id: "selection.interval_select"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications: []
+notes: "Selector role of n4m_feature_selection_interval_select, the supervised fixed-window scan whose C entry point and kernel remain declared by selection.interval together with the interval_generator transform. This id adds no symbol: the role adapter builds the validation plan (fold_ids when given, otherwise cv contiguous folds of n // cv rows with the last absorbing the remainder, as the legacy Selector does with min(3, n // 2) folds) and calls that entry point unchanged. Generator parameters (interval_size, step) and selector parameters (interval_width, interval_step) keep distinct names."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "select_interval"
+  roles: "[selector]"
+  state: "selection"
+  inputs:
+    y: "required"
+    fold_ids: "optional"
+  params:
+    - name: "n_components"
+      type: "int"
+      default: 2
+      min: 1
+    - name: "interval_width"
+      type: "int"
+      default: 10
+      min: 1
+    - name: "interval_step"
+      type: "int"
+      default: 1
+      min: 1
+    - name: "cv"
+      type: "int"
+      default: 3
+      min: 2
+fq_name: "n4m.feature_selection.wrapper.interval_select"
+leaf: "interval_select"
+legacy_ids:
+  - "selection.interval_select"
+namespace: "feature_selection.wrapper"

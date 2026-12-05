@@ -1393,6 +1393,7 @@ void test_bounded_parameters(n4m_context_t* ctx, Inputs& in) {
         {"selection.vip_spa", "top_k", 4, 1},
         {"selection.cars", "min_features", 4, 12},
         {"selection.uve", "min_features", 4, 12},
+        {"selection.interval_select", "interval_width", 4, 5},
         {"preprocessing.alignment.xcorr_align", "reference", 1.0, 2.0},
         {"models.transfer.pds", "window_half_width", 5, 1},
     };

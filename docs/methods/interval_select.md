@@ -12,8 +12,6 @@ Interval/iPLS forward selection
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `interval_size` | `int` | `32` | current public binding signature |
-| `step` | `int \| None` | `None` | current public binding signature |
 | `n_components` | `int` | `4` | registry benchmark cell value |
 | `interval_width` | `int` | `5` | registry benchmark cell value |
 | `interval_step` | `int` | `2` | registry benchmark cell value |
@@ -51,15 +49,9 @@ Current implementation: [cpp/src/core/interval_selection.cpp](https://github.com
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_interval_generator_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L42) · [`n4m_feature_selection_interval_generator_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L44) · [`n4m_feature_selection_interval_generator_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L46) · [`n4m_feature_selection_interval_generator_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L53) · [`n4m_feature_selection_interval_generator_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L51) · [`n4m_feature_selection_interval_generator_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L48) · [`n4m_feature_selection_interval_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L83). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_interval_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L83). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (verified public re-export):**
-
-```python
-from n4m.feature_selection.interval import IntervalGenerator
-```
-
-Source signature: `IntervalGenerator(interval_size: int = 32, step: int | None = None)` ([`n4m/_impl/advanced.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L522)).
+**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
 **R (source-verified):** [`interval_select(X, Y, n_components, interval_width = 10L, step = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 

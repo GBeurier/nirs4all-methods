@@ -316,6 +316,7 @@ def test_cross_language_fixture_states_replay():
         "preprocessing.signal_conversion.splice_correction",
         "filters.composite",
         "preprocessing.feature_selection.spectral_encoding",
+        "selection.interval_select",
     }
     assert legacy_methods.isdisjoint(new_methods)
     # Preserve every old fixture packet; StandardScale has its actual native
@@ -335,6 +336,10 @@ def test_cross_language_fixture_states_replay():
     # test_role_pipeline.cpp::test_spectral_encoder_role and the Python
     # test_spectral_encoding_role_equals_the_standalone_encoder prove it equals the
     # standalone LVSE / GCU encoders, N4ME replay included.
+    # The interval selector role (ABI 2.28) postdates the fixture; the native
+    # cpp/tests/test_interval_select_role.cpp and the Python
+    # test_selection_interval_select_role.py prove it equals the legacy
+    # Selector's kernel call, N4ME replay included.
     assert legacy_methods | new_methods == {
         m for m, c in _REGISTRY.items() if issubclass(c, roles.NativeEstimator)
     }
@@ -421,8 +426,20 @@ def test_selector_roundtrip(cls, data):
 
 def reference_selector(cls, est):
     """The n4m reference class with the same effective parameters."""
-    from n4m.feature_selection import filter, ranking, wrapper
+    from n4m.feature_selection import Selector, filter, ranking, wrapper
 
+    if cls is roles.IntervalSelect:
+        # The legacy surface of the fixed-window scan is the closed dispatcher,
+        # whose parameter is `step` and whose plan is min(3, n // 2) folds.
+        params = est.get_params()
+        return Selector(
+            "interval_select",
+            n_components=params["n_components"],
+            method_params={
+                "interval_width": params["interval_width"],
+                "step": params["interval_step"],
+            },
+        )
     ref_cls = next(
         getattr(m, cls.__name__)
         for m in (wrapper, ranking, filter)

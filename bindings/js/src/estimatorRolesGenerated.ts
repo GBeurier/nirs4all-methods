@@ -6809,6 +6809,43 @@ export class IntervalGenerator extends NativeEstimator implements Transformer {
 }
 NativeMethod.register("selection.interval", IntervalGenerator);
 
+/** Parameters of IntervalSelect; unset values take the native defaults. */
+export interface IntervalSelectParams {
+    /** Default 2. */
+    n_components?: number;
+    /** Default 10. */
+    interval_width?: number;
+    /** Default 1. */
+    interval_step?: number;
+    /** Default 3. */
+    cv?: number;
+}
+
+/** Native `selection.interval_select` (selector). */
+export class IntervalSelect extends NativeEstimator implements Selector {
+    readonly methodId = "selection.interval_select";
+    readonly paramTypes = {
+        n_components: "int",
+        interval_width: "int",
+        interval_step: "int",
+        cv: "int",
+    } as const;
+
+    constructor(params: IntervalSelectParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+
+    selectedIndices(): number[] {
+        return this.selectedIndexArray();
+    }
+}
+NativeMethod.register("selection.interval_select", IntervalSelect);
+
 /** Parameters of IPW; unset values take the native defaults. */
 export interface IPWParams {
     /** Required. */

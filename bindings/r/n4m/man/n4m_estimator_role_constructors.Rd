@@ -209,6 +209,7 @@
 \alias{n4m_emcuve}
 \alias{n4m_ga}
 \alias{n4m_interval}
+\alias{n4m_interval_select}
 \alias{n4m_ipw}
 \alias{n4m_irf}
 \alias{n4m_iriv}
@@ -456,6 +457,7 @@ n4m_cars(n_components = 2L, n_iterations = 50L, min_features = 0L, cv = 3L)
 n4m_emcuve(n_components = 2L, noise_features = 50L, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, cv = 3L)
 n4m_ga(n_components = 2L, n_generations = 30L, population_size = 40L, min_features = 0L, max_features = 0L, mutation_rate = 0.05, cv = 3L, seed = NULL)
 n4m_interval(interval_size = 32L, step = 0L)
+n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L)
 n4m_ipw(top_k = NULL, n_components = 2L, n_iterations = 20L, damping = 0.5, weight_floor = 1e-06, cv = 3L)
 n4m_irf(top_k = NULL, n_components = 2L, n_iterations = 100L, window_size = 5L, initial_intervals = 5L, cv = 3L, seed = NULL)
 n4m_iriv(n_components = 2L, max_rounds = 5L, cv = 5L, seed = NULL)
@@ -624,6 +626,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{initial_intervals}{Native parameter (int); defaults come from the n4m manifest.}
 \item{initial_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{interval_size}{Native parameter (int); defaults come from the n4m manifest.}
+\item{interval_step}{Native parameter (int); defaults come from the n4m manifest.}
 \item{interval_width}{Native parameter (int); defaults come from the n4m manifest.}
 \item{is_percent}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{k}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1108,6 +1111,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_emcuve}: \code{selection.emcuve} (selector)
 \item \code{n4m_ga}: \code{selection.ga} (selector)
 \item \code{n4m_interval}: \code{selection.interval} (transformer)
+\item \code{n4m_interval_select}: \code{selection.interval_select} (selector)
 \item \code{n4m_ipw}: \code{selection.ipw} (selector)
 \item \code{n4m_irf}: \code{selection.irf} (selector)
 \item \code{n4m_iriv}: \code{selection.iriv} (selector)

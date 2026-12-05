@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+- Selector role `selection.interval_select` for the fixed-window supervised
+  iPLS scan: the existing `n4m_feature_selection_interval_select` is reachable
+  as a generic selector (`n_components`, `interval_width`, `interval_step`,
+  `cv`; `y` required, `fold_ids` optional) in the generated Python, R,
+  JavaScript, Rust and Octave role bindings, with the legacy kernel result bit
+  for bit on the legacy fold plan and the caller's folds when given. The window
+  generator `selection.interval`, its symbols and the legacy `Selector` are
+  unchanged; the ABI (2.28.0) has no new symbol. The cross-binding operation
+  table names the role of each operation of `selection.interval`.
 - Generic procedure roles for fifteen statistical diagnostics that had only
   dedicated C entry points: BH and Holm adjustment, regression scores,
   correlation test, exact factor association, adjusted Rand index, cluster

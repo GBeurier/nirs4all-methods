@@ -427,6 +427,18 @@ SelectionRule sipls_blocks() {
             }};
 }
 
+// iPLS keeps one window of interval_width consecutive columns that starts on a
+// multiple of interval_step.
+SelectionRule interval_window() {
+    return {"interval_width, interval_step",
+            [](const Params& p, std::int64_t n_features, const Selected& s) {
+                const std::int64_t w = p.get_int("interval_width");
+                const auto [lo, hi] = std::minmax_element(s.begin(), s.end());
+                return count(s) == w && *hi - *lo == w - 1 && *hi < n_features &&
+                       *lo % p.get_int("interval_step") == 0;
+            }};
+}
+
 // IRF keeps the union of top_k distinct windows of window_size columns:
 // window_size + top_k - 1 <= k <= min(top_k window_size, p).
 SelectionRule irf_windows() {
@@ -670,6 +682,18 @@ std::unique_ptr<Adapter> make_select_sipls(const MethodSpec&) {
                                                   i32(p.get_int("combination_size")), out);
     },
                      sipls_blocks());
+}
+
+// Fixed-width iPLS window scan: the kernel of the legacy Selector, on the same
+// internal plan.
+std::unique_ptr<Adapter> make_select_interval(const MethodSpec&) {
+    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
+                        auto out) {
+        return n4m_feature_selection_interval_select(ctx, cfg, in.X, in.Y, plan,
+                                                     i32(p.get_int("interval_width")),
+                                                     i32(p.get_int("interval_step")), out);
+    },
+                     interval_window());
 }
 
 std::unique_ptr<Adapter> make_select_emcuve(const MethodSpec&) {
