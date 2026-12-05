@@ -311,6 +311,23 @@ def retirement(earlier: Choice, later: Choice, reason: str | None) -> dict:
             "files_added": sorted(name for name in after if name not in before)}
 
 
+def proof_file(choice: Choice) -> tuple[str, str] | None:
+    """The method-level proof file a case pins with ``referenceIdentity`` (path and sha256), checked against its bytes.
+
+    The file sits directly under the method directory, is shared by the cases of that method, and is carried byte for byte."""
+    pinned = choice.case.get("referenceIdentity")
+    if not pinned:
+        return None
+    path, expected = pinned.get("proof"), pinned.get("sha256")
+    label = f"{choice.method}/{choice.case['id']}"
+    if not isinstance(path, str) or not path.startswith(choice.method + "/") or "/" in path[len(choice.method) + 1:] or ".." in path:
+        raise ConflictError(f"{label}: the reference identity proof {path!r} is not a file directly under the method directory")
+    file = choice.source.root / path
+    if not file.is_file() or digest(file) != expected:
+        raise ConflictError(f"{label}: the reference identity proof {path} is missing or does not match its recorded sha256")
+    return path, expected
+
+
 def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[str, str],
           sums: dict[str, dict[str, str]], retire: dict[str, str] | None = None,
           reasons: dict[str, str] | None = None) -> tuple[dict, dict]:
@@ -363,6 +380,7 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
     partial.mkdir(parents=True)
     index: dict[str, dict] = {}
     lineage: dict[str, dict] = {}
+    proofs: dict[str, tuple[str, str]] = {}
     for (method, identifier), choice in chosen.items():
         entry = index.setdefault(method, {"name": names[method], "scenarios": [], "cases": []})
         entry["scenarios"].append(choice.scenario)
@@ -371,6 +389,14 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
         shutil.copytree(choice.directory, target, copy_function=shutil.copyfile)
         for relative, value in tree(target).items():
             lineage[f"{method}/{identifier}/{relative}"] = {"sha256": value, "source": choice.source.name}
+        proof = proof_file(choice)
+        if proof:
+            previous = proofs.setdefault(proof[0], (choice.source.name, proof[1]))
+            if previous != (choice.source.name, proof[1]):
+                raise ConflictError(f"{proof[0]}: cases of one proof file come from {previous[0]} and {choice.source.name}")
+            if not (partial / proof[0]).exists():
+                shutil.copyfile(choice.source.root / proof[0], partial / proof[0])
+                lineage[proof[0]] = {"sha256": proof[1], "source": choice.source.name}
     for method, entry in index.items():
         receipts = [chosen[(method, case["id"])].receipt for case in entry["cases"]]
         if any(receipts):
@@ -440,6 +466,9 @@ def verify(preview: Path, revision: str, library_shas: dict[str, str], measured:
             for relative in referenced_paths(case, method):
                 if not (preview / relative).is_file():
                     problems.append(f"{method}/{case['id']}: missing {relative}")
+            pinned = case.get("referenceIdentity")
+            if pinned and (preview / str(pinned.get("proof"))).is_file() and digest(preview / pinned["proof"]) != pinned.get("sha256"):
+                problems.append(f"{method}/{case['id']}: the reference identity proof does not match its recorded sha256")
             if case.get("language") == "JavaScript":
                 wasm_paths.add(case["native"])
             if "wasmReplay" in case:

@@ -252,12 +252,12 @@ def test_a_retirement_must_name_a_real_difference_and_cannot_also_be_a_supersess
         run_merge(tmp_path, [("a", first), ("b", second)], retire={f"{METHOD}/c1": "b"}, supersede={f"{METHOD}/c1": "b"})
 
 
-def test_a_proof_receipt_added_later_extends_the_case(tmp_path):
+def test_a_proof_pinned_by_a_later_staging_extends_the_case(tmp_path):
     first = stage(tmp_path / "a")
-    second = stage(tmp_path / "b", extra={"proof.json": "{}"}, referenceIdentity={"receipt": "proof.json"}, runtime_dir=False)
+    second = with_proof(stage(tmp_path / "b", runtime_dir=False), "c1")
     report, _ = run_merge(tmp_path, [("a", first), ("b", second)])
     (overlap,) = report["overlaps"]
-    assert overlap["decision"] == "extension" and overlap["files_added"] == ["proof.json"]
+    assert overlap["decision"] == "extension" and overlap["files_added"] == [] and overlap["files_changed"] == []
 
 
 def test_the_decisions_file_carries_every_reason_into_the_report(tmp_path):
@@ -281,3 +281,46 @@ def test_the_decisions_file_carries_every_reason_into_the_report(tmp_path):
     with pytest.raises(SystemExit, match="written reason"):
         aggregate.main(["merge", "--runtime-from", "a", "--decisions", str(bad), "--out", str(tmp_path / "o2"),
                         "--report", str(tmp_path / "r2.json"), "--lineage", str(tmp_path / "l2.json"), "--source", f"a={first}"])
+
+
+def with_proof(root: Path, case: str, text: str = '{"proof": 1}', *, pinned: str | None = None):
+    """Pin a method-level proof file from a case, as the spectral reference-identity stager does."""
+    (root / METHOD / "reference-identity.json").write_text(text)
+    index = json.loads((root / "index.json").read_text())
+    for row in index[METHOD]["cases"]:
+        if row["id"] == case:
+            row["referenceIdentity"] = {"proof": f"{METHOD}/reference-identity.json", "sha256": pinned or sha256(text.encode()).hexdigest()}
+    (root / "index.json").write_text(aggregate.dump(index))
+    return root
+
+
+def test_the_method_level_proof_a_case_pins_is_carried_byte_for_byte(tmp_path):
+    first = stage(tmp_path / "a", case="c1")
+    second = with_proof(stage(tmp_path / "b", case="c1", runtime_dir=False), "c1")
+    report, lineage = run_merge(tmp_path, [("a", first), ("b", second)])
+    out = tmp_path / "out"
+    assert (out / METHOD / "reference-identity.json").read_bytes() == (second / METHOD / "reference-identity.json").read_bytes()
+    assert lineage[f"{METHOD}/reference-identity.json"]["source"] == "b"
+    assert report["overlaps"][0]["decision"] == "extension"
+    checked = aggregate.verify(out, REVISION, {"portable": LIBRARY}, {}, [], lineage)
+    assert checked["ok"], checked["problems"]
+    (out / METHOD / "reference-identity.json").write_text("{}")
+    assert any("does not match its recorded sha256" in item for item in aggregate.verify(out, REVISION, {}, {}, [], None)["problems"])
+
+
+@pytest.mark.parametrize("damage, message", [("hash", "does not match its recorded sha256"), ("path", "not a file directly under")])
+def test_a_proof_that_does_not_match_its_pin_is_refused(tmp_path, damage, message):
+    root = with_proof(stage(tmp_path / "a", case="c1"), "c1", pinned="0" * 64 if damage == "hash" else None)
+    if damage == "path":
+        index = json.loads((root / "index.json").read_text())
+        index[METHOD]["cases"][0]["referenceIdentity"]["proof"] = f"{METHOD}/c1/../reference-identity.json"
+        (root / "index.json").write_text(aggregate.dump(index))
+    with pytest.raises(aggregate.ConflictError, match=message):
+        run_merge(tmp_path, [("a", root)])
+
+
+def test_one_proof_file_cannot_serve_cases_from_two_sources(tmp_path):
+    first = with_proof(stage(tmp_path / "a", case="c1"), "c1", '{"proof": "first"}')
+    second = with_proof(stage(tmp_path / "b", case="c2", runtime_dir=False), "c2", '{"proof": "second"}')
+    with pytest.raises(aggregate.ConflictError, match="cases of one proof file come from a and b"):
+        run_merge(tmp_path, [("a", first), ("b", second)])
