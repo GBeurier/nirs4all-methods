@@ -458,6 +458,25 @@ Use `--kind diagnostics --cpp-role-runner PATH` for HDBSCAN and the PLS-Cox
 head. The probe has no fixture for them, and without the runner the campaign
 skips them. Run it under the interpreter that sealed the diagnostic archives.
 
+`python -m benchmarks.cross_binding.run_archived_selection_hosts --preview RAW
+--host r|wasm|rust-dynamic|rust-linked|octave ...` runs every archived
+selector scope of the raw preview that the generic selector role can express
+(the archived method, parameters and calibration rows, then a fixed ridge as
+the terminal learner) through the R SDK, the Core WASM SDK, the Core Rust SDK
+(linked and dynamic) and DAG-ML through the Octave MEX. The archived fold
+vector is passed as the `fold_ids` fit input where the selector declares it.
+Each scope is sealed as a results-only `.n4a` with the exact ordered selected
+columns, the labelled axis and the binary32 projection of the held-out rows,
+and every archive is replayed in a fresh process before it counts. The host's
+selected indices come from its own SDK, except in Octave, whose MEX and DAG
+adapter return predictions only: its selected columns are read from the
+exported selector state with the Methods Python binding, and the receipt says
+so. A scope the host cannot receive (Octave has no `fold_ids` fit input; the
+`selection.interval` window generator has no generic selector role) is
+reported as unmatched, never run with another plan. Attach the sealed roots
+with `stage_spectral_sdk_preview --selection-host-replays ROOT`, giving all
+hosts of a case in one call.
+
 `python -m benchmarks.cross_binding.replay_cpp_pipeline_archives --kind
 spectra|diagnostics --preview STAGED --build-root BUILD --revision REV
 --core-sdk CORE [--method ID] [--cpp-role-runner PATH]` repeats the exact

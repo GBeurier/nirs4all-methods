@@ -50,6 +50,9 @@ const CLASS_FIELDS: [(&str, u64); 2] = [
     ("prediction_probabilities", roles::CAP_PREDICT_PROBA),
 ];
 
+// Python SDK selector operands: one owner selector step, then the selection observer.
+const SELECTION_OBSERVER: &str = "qualification_capture_selection";
+
 // Python SDK spectra operands: one owner role step, then the spectra observer.
 const SPECTRA_OBSERVER: &str = "qualification_capture_spectra";
 const SPECTRA_RECIPE_KEYS: &[&str] = &["compute_dtype", "engine", "language", "pipeline"];
@@ -686,6 +689,22 @@ fn main() -> Result<(), String> {
             dataset_raw,
         });
     }
+    if source_recipe["pipeline"]
+        .as_array()
+        .is_some_and(|steps| steps.len() == 2 && steps[1]["operator"] == SELECTION_OBSERVER)
+    {
+        let mut measured = selection_run(method, &dataset, &source_recipe, &source_run, role)?;
+        measured.runtime_extra.extend(build_source);
+        return report(Receipt {
+            measured,
+            build,
+            role,
+            revision,
+            library: &library,
+            archive: &archive,
+            dataset_raw,
+        });
+    }
     let source_steps = source_recipe["pipeline"]
         .as_array()
         .ok_or("missing source pipeline")?;
@@ -1111,6 +1130,172 @@ fn report(receipt: Receipt) -> Result<(), String> {
     }
     println!("{raw}");
     Ok(())
+}
+
+/// Fit the owner selector of a Python SDK selection operand, then a terminal ridge, on the archived
+/// calibration rows. The selected columns come from the N4ME state of the fitted selector step in native
+/// order; the held-out spectra are the fitted pipeline's transform and the predictions its terminal learner's.
+/// A selector that declares the `fold_ids` fit input receives the archived calibration fold vector.
+fn selection_run(
+    method: &str,
+    dataset: &Value,
+    source_recipe: &Value,
+    source_run: &Value,
+    role: &str,
+) -> Result<Measured, String> {
+    let steps = source_recipe["pipeline"]
+        .as_array()
+        .ok_or("missing source pipeline")?;
+    if steps.len() != 2
+        || steps[0]["method"] != method
+        || steps[0]["operand"] != "binding"
+        || source_run["role"] != role
+        || source_run["mode"] != "in-n4a"
+    {
+        return Err("unsupported source selection profile".into());
+    }
+    let entry = manifest_entry(method)?;
+    if !listed(&entry, "roles", "selector") {
+        return Err(format!("{method} is not a Methods selector role"));
+    }
+    let params = steps[0]["params"].clone();
+    let fit = &dataset["fit"];
+    let eval = &dataset["evaluate"];
+    let fit_ids: Vec<String> =
+        serde_json::from_value(fit["sample_ids"].clone()).map_err(|e| e.to_string())?;
+    let eval_ids: Vec<String> =
+        serde_json::from_value(eval["sample_ids"].clone()).map_err(|e| e.to_string())?;
+    let unique: HashSet<_> = fit_ids.iter().chain(eval_ids.iter()).collect();
+    if unique.len() != fit_ids.len() + eval_ids.len() {
+        return Err("fit and evaluation sample identities must be distinct".into());
+    }
+    let (x_fit, width) = matrix(&fit["x"], fit_ids.len())?;
+    let (x_eval, eval_width) = matrix(&eval["x"], eval_ids.len())?;
+    let (y_fit, targets) = matrix(&fit["y"], fit_ids.len())?;
+    if width != eval_width
+        || targets != 1
+        || x_fit
+            .iter()
+            .chain(&x_eval)
+            .any(|&v| f64::from(v as f32) != v)
+    {
+        return Err("only binary32-stored spectra and one target are supported".into());
+    }
+    let declared = entry["inputs"]["fold_ids"]
+        .as_str()
+        .is_some_and(|need| need != "none");
+    let folds: Option<Vec<i64>> = match fit.get("fold_ids") {
+        Some(value) if declared => {
+            Some(serde_json::from_value(value.clone()).map_err(|e| e.to_string())?)
+        }
+        _ => None,
+    };
+    if folds.as_ref().is_some_and(|ids| ids.len() != fit_ids.len()) {
+        return Err("expected one fold ID per calibration row".into());
+    }
+    let terminal = json!({"alpha":0.125,"center_x":true,"center_y":true,"scale_x":false});
+    let owner_steps = vec![
+        json!({"class":format!("n4m:{method}"),"params":params}),
+        json!({"class":format!("n4m:{TRANSFORM_TERMINAL}"),"params":terminal}),
+    ];
+    let recipe_steps = vec![
+        json!({"id":"tested","operator":format!("n4m:{method}"),"params":params}),
+        json!({"id":"terminal","operator":format!("n4m:{TRANSFORM_TERMINAL}"),"params":terminal}),
+    ];
+    let owner_recipe = json!({ "pipeline": owner_steps });
+    let feature_ids: Vec<_> = (0..width).map(|i| format!("column-{i}")).collect();
+    let names: Vec<_> = feature_ids.iter().map(String::as_str).collect();
+    let mut inputs = FitInputs::new(matrix_ref(&x_fit, fit_ids.len(), width)?).y(matrix_ref(
+        &y_fit,
+        fit_ids.len(),
+        1,
+    )?);
+    if let Some(ids) = &folds {
+        inputs = inputs.fold_ids(ids);
+    }
+    let fitted = N4mRolePipeline::fit_recipe_with_inputs(&owner_recipe, &inputs, Some(&names))?;
+    let rows = eval_ids.len();
+    let ctx = Context::new().map_err(|e| e.to_string())?;
+    let observe = |pipeline: &N4mRolePipeline| -> Result<(Vec<i64>, Vec<u8>, Vec<f64>, Vec<f64>), String> {
+        let info = pipeline.pipeline().steps().map_err(|e| e.to_string())?;
+        if info.len() != 2
+            || info[0].method_id != method
+            || info[0].role != roles::ROLE_SELECTOR
+            || info[1].role != roles::ROLE_REGRESSOR
+        {
+            return Err("expected one fitted selector followed by one regressor".into());
+        }
+        let states = pipeline
+            .pipeline()
+            .export_states(&ctx, false)
+            .map_err(|e| e.to_string())?;
+        let state = states
+            .first()
+            .ok_or("the fitted pipeline exports no selector state")?
+            .clone();
+        let selector = roles::Estimator::from_n4me(&ctx, &state).map_err(|e| e.to_string())?;
+        let order = selector.selected_indices().map_err(|e| e.to_string())?;
+        let x = matrix_ref(&x_eval, rows, width)?;
+        let out = pipeline
+            .pipeline()
+            .transform(&ctx, x, Some(&names))
+            .map_err(|e| e.to_string())?;
+        if out.rows != rows || out.cols != order.len() || !out.data.iter().all(|v| v.is_finite()) {
+            return Err("the selector must project the held-out rows onto its selected columns".into());
+        }
+        let predicted = predict(pipeline, &x_eval, rows, 1, &names)?;
+        Ok((order, state, out.data, predicted))
+    };
+    let observed = observe(&fitted)?;
+    let fitted_state = fitted.to_json(false)?;
+    let restored = N4mRolePipeline::from_json(&fitted_state)?;
+    let exact = observe(&restored)? == observed;
+    if !exact {
+        return Err("Core restored state changed the selection, spectra or predictions".into());
+    }
+    let (order, state, spectra, predicted) = observed;
+    let mut effective = json!({
+        "x_train": raw_matrix(&x_fit), "y_train": raw_matrix(&y_fit), "x_eval": raw_matrix(&x_eval),
+    });
+    let mut shapes = json!({
+        "x_train":[fit_ids.len(),width],"y_train":[fit_ids.len(),1],"x_eval":[rows,width],
+    });
+    let mut named = serde_json::Map::new();
+    if let Some(ids) = &folds {
+        let as_f64: Vec<f64> = ids.iter().map(|&id| id as f64).collect();
+        effective["fold_ids"] = json!(raw_matrix(&as_f64));
+        shapes["fold_ids"] = json!([ids.len()]);
+        named.insert("fold_ids".into(), json!("archived_calibration_fold_vector"));
+    }
+    let values: Vec<_> = spectra
+        .chunks_exact(order.len())
+        .map(<[f64]>::to_vec)
+        .collect();
+    let mut runtime_extra = serde_json::Map::new();
+    runtime_extra.insert(
+        "selection_reader".into(),
+        json!("n4m::roles::Estimator::from_n4me on the exported N4ME selector state (Rust binding, same Methods library)"),
+    );
+    Ok(Measured {
+        recipe_steps,
+        fit_inputs: named,
+        fit_input_fingerprints: Default::default(),
+        integer_fit_input_fingerprints: Default::default(),
+        weight_replay: None,
+        outputs: vec![json!({
+            "name":"selection-observation","sample_ids":eval_ids,"selection_order":order,
+            "selector_state_sha256":sha(&state),"shape":[rows,order.len()],"values":values,
+            "prediction":predicted,
+        })],
+        effective,
+        shapes,
+        fitted_envelope_sha256: sha(fitted_state.as_bytes()),
+        retains_rows: false,
+        execution_api: "nirs4all::N4mRolePipeline::fit_recipe_with_inputs(fold_ids)/pipeline().transform/export_states+Estimator::selected_indices",
+        scope: "calibration fit, selected columns and ordered held-out spectra and predictions",
+        runtime_extra,
+        input_profile: None,
+    })
 }
 
 /// Fit the owner classifier of a Python SDK classification operand on its

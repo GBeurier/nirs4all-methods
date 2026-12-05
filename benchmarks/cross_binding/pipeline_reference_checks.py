@@ -226,7 +226,10 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                                 actual_outputs, expected_outputs, prediction_atol=rule["prediction_atol"]
                             )
                         else:
-                            (actual,), (expected,) = actual_outputs, expected_outputs
+                            # A host that also predicts states its held-out predictions beside the selection; the
+                            # reference stores only the selection, so only that output is compared here.
+                            (actual,) = (item for item in actual_outputs if item["name"] == "selected-spectra")
+                            (expected,) = expected_outputs
                             check = compare_selection(actual, expected)
                             check["order_equal"] = actual["selected_columns"] == expected["selected_columns"]
                     else:

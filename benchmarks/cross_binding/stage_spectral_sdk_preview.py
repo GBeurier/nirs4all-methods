@@ -13,6 +13,7 @@ from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
 from types import MappingProxyType
+from zipfile import ZipFile
 
 import numpy as np
 
@@ -1137,12 +1138,13 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         for method, entry in catalog.items():
             indexed = {scenario["id"]: scenario for scenario in entry["scenarios"]}
             receipts = {}
-            if any((needs_receipt(case) or "spectralHostReceipt" in case) and "matchedReceipt" not in case
+            if any((needs_receipt(case) or "spectralHostReceipt" in case or "selectionHostReceipt" in case)
+                   and "matchedReceipt" not in case
                    for case in entry["cases"]):
                 receipt = json.loads((stage / method / "comparison-index.json").read_bytes())
                 receipts = {case["id"]: case for case in receipt["cases"]}
             for case in entry["cases"]:
-                if ("matchedReceipt" in case or "spectralHostReceipt" in case
+                if ("matchedReceipt" in case or "spectralHostReceipt" in case or "selectionHostReceipt" in case
                         or case.get("kind") in {None, "prediction"} or needs_receipt(case)):
                     yield method, case, indexed[case["id"]], receipts.get(case["id"])
 
@@ -1159,6 +1161,17 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
                 link not in case["variantArchives"] for link in links
             ):
                 raise ValueError(f"{method}/{case['id']}: archived prediction host rows differ from their archives")
+        if relative := case.get("selectionHostReceipt"):
+            expected = (Path(case["native"]).parent / "selection-hosts.json").as_posix()
+            if relative != expected:
+                raise ValueError(f"{method}/{case['id']}: invalid selection host receipt path")
+            hosts = json.loads((stage / relative).read_bytes())
+            opened = open_archives(spectral_archives(stage, method, case, None, hosts), sdk, node)
+            rows, links = selection_host_rows(stage, method, case, hosts, sdk, node, opened)
+            if any(row not in scenario["variants"] for row in rows) or any(
+                link not in case["variantArchives"] for link in links
+            ):
+                raise ValueError(f"{method}/{case['id']}: selection host rows differ from their archives")
         if relative := case.get("spectralHostReceipt"):
             expected = (Path(case["native"]).parent / "spectral-hosts.json").as_posix()
             if relative != expected:
@@ -1903,14 +1916,57 @@ def archived_prediction_host_rows(stage, method, item, hosts, sdk, node, opened=
     return rows, links
 
 
+def selection_host_rows(stage, method, item, hosts, sdk, node, opened=None):
+    """Verify sealed selector host runs against the exact portable Python SDK selection archive.
+
+    Each host fitted the archived dataset's Methods selector and reports the columns of its own fitted selector state;
+    the receipt's exact selection comparison is recomputed from the sealed outputs, and every effective input is
+    re-derived from the archived dataset member.
+    """
+    from benchmarks.cross_binding.selection_host_evidence import verify_selection_run
+
+    native = _read_primary(stage / item["native"], sdk, node, opened)
+    with ZipFile(stage / item["native"]) as package:
+        dataset_raw = package.read("dataset.json")
+    route = native["run"].get("id", Path(item["native"]).stem)
+    primary = {"dataset_sha256": native["datasetSha256"], "records": {route: native},
+               "outputs": {route: native["result"]}}
+    rows, links, identities = [], [], set()
+    for folder, case in hosts:
+        directory = host_directory(method, item, folder)
+        verified = verify_host_receipt(stage / directory, method, case, primary, sdk, node, opened)
+        for comparison in verified["comparisons"]:
+            run = verified["runs"][comparison["host_run"]]
+            archived = verified["records"][run["id"]]
+            if comparison["left"] != route:
+                raise ValueError(f"{method}/{item['id']}: a selection host comparison must name the portable archive")
+            verify_selection_run(method, native, dataset_raw, archived, comparison)
+            identity, details = _binding_route(run, archived)
+            if identity in identities:
+                raise ValueError(f"{method}/{item['id']}: duplicate selection host {identity}")
+            identities.add(identity)
+            delta = {"metric": "Different selected columns", "value": comparison["membership_differences"], "tolerance": 0}
+            row = {**details, "language": archived["recipe"]["language"], "implementationType": "binding",
+                   "bindingRoute": identity, "status": "measured", "nativeCheck": comparison["status"],
+                   "nativeDelta": delta}
+            row["note"] += (" · Selected columns, coordinates and held-out projection equal the archived Python SDK "
+                            "selection; fit inputs re-derived from the archived dataset"
+                            + (" (fold_ids passed)" if archived["run"]["runtime"].get("fold_ids_passed") else "") + ".")
+            rows.append(row)
+            links.append({"label": f"{row['name']} archive", "path": (directory / run["archive"]).as_posix()})
+    return rows, links
+
+
 def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
     """Attach independently sealed host replays to their indexed archive."""
     _, hosts, _ = matched_sources([], [], roots)
     remaining = set(hosts)
     count = 0
-    verify = spectral_host_rows if output == "spectra" else archived_prediction_host_rows
-    field = "spectralHostReceipt" if output == "spectra" else "predictionHostReceipt"
-    receipt_filename = "spectral-hosts.json" if output == "spectra" else "prediction-hosts.json"
+    verify, field, receipt_filename = {
+        "spectra": (spectral_host_rows, "spectralHostReceipt", "spectral-hosts.json"),
+        "prediction": (archived_prediction_host_rows, "predictionHostReceipt", "prediction-hosts.json"),
+        "selection": (selection_host_rows, "selectionHostReceipt", "selection-hosts.json"),
+    }[output]
     for method, entry in catalog.items():
         scenarios = {row["id"]: row for row in entry["scenarios"]}
         for item in entry["cases"]:
@@ -1929,8 +1985,8 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
             receipt_path = (folder / receipt_filename).as_posix()
             if previous and previous != receipt_path:
                 raise ValueError(f"{method}/{item['id']}: invalid host receipt path")
-            if previous and output == "prediction":
-                raise ValueError(f"{method}/{item['id']}: an archived prediction host receipt already exists")
+            if previous and output in {"prediction", "selection"}:
+                raise ValueError(f"{method}/{item['id']}: an archived {output} host receipt already exists")
             receipts = json.loads((stage / previous).read_bytes()) if previous else []
             for source, host in attached:
                 host = deepcopy(host)
@@ -1954,7 +2010,7 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
             temporary = (stage / receipt_path).with_suffix(".json.tmp")
             write_json(temporary, receipts)
             temporary.replace(stage / receipt_path)
-            if output == "prediction":
+            if output in {"prediction", "selection"}:
                 scenario["variants"].extend(rows)
                 item.setdefault("variantArchives", []).extend(links)
             else:
@@ -2493,6 +2549,8 @@ def main():
                         help="Attach sealed CPU or WASM replays of archived Python preprocessing recipes")
     parser.add_argument("--prediction-host-replays", action="append", type=Path, default=[],
                         help="Attach sealed R SDK replays of archived Python regressions")
+    parser.add_argument("--selection-host-replays", action="append", type=Path, default=[],
+                        help="Attach sealed R, Core WASM, Core Rust and Octave replays of archived Python selector scopes")
     parser.add_argument("--refresh-hosts", action="store_true", help="Attach matched hosts to cases already in --preview")
     parser.add_argument("--matched-folds", action="append", type=Path, default=[],
                         help="Matched splitter cohort root (fold membership across SDK hosts)")
@@ -2550,6 +2608,9 @@ def main():
         if args.prediction_host_replays:
             report["prediction_host_replays"] = stage_spectral_hosts(stage, catalog, args.prediction_host_replays,
                                                                      args.core_sdk, args.node, output="prediction")
+        if args.selection_host_replays:
+            report["selection_host_replays"] = stage_spectral_hosts(stage, catalog, args.selection_host_replays,
+                                                                    args.core_sdk, args.node, output="selection")
         verify_preview_results(stage, catalog, args.core_sdk, args.node, executor)
         for source in args.predictions:
             stage_predictions(source, stage, catalog, args.core_sdk, args.node)

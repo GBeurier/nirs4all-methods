@@ -144,6 +144,36 @@ def edge(runs: dict, left: str, right: str, kind: str, tolerance: dict, *, binar
     }
 
 
+def selection_edge(runs: dict, left: str, right: str, kind: str) -> dict:
+    """Compare one host's held-out feature selection with the archived SDK selection, exactly.
+
+    Both operands hold one ``selected-spectra`` output (a host run also holds its predictions). The held-out identities, the selected columns, their
+    physical coordinates and unit and every projected value must agree. The archived values are binary32; the
+    host's binary64 values are rounded to that storage before the exact comparison and the unrounded distance
+    is recorded beside it. Any differing column is listed, never summarised away.
+    """
+    (a,), (b,) = ([output for output in runs[side]["outputs"] if output.get("name") == "selected-spectra"]
+                  for side in (left, right))
+    if a["sample_ids"] != b["sample_ids"]:
+        raise ValueError(f"{left} vs {right}: different held-out identities")
+    changed = sorted(set(a["selected_columns"]) ^ set(b["selected_columns"]))
+    axis_equal = (a["selected_columns"] == b["selected_columns"] and a["selected_axis"] == b["selected_axis"]
+                  and a["selected_axis_unit"] == b["selected_axis_unit"])
+    actual = np.asarray(a["values"], dtype=np.float64)
+    expected = np.asarray(b["values"], dtype=np.float64)
+    shape_equal = actual.shape == expected.shape
+    rounded = actual.astype(np.float32).astype(np.float64) if shape_equal else actual
+    projection_equal = bool(shape_equal and np.array_equal(rounded, expected.astype(np.float32).astype(np.float64)))
+    return {
+        "left": left, "right": right, "comparison_kind": kind, "metric": "selection_exact",
+        "different_columns": changed, "membership_differences": len(changed), "axis_equal": axis_equal,
+        "projection_equal": projection_equal, "right_rounded_to_binary32": True,
+        "max_abs_error": float(np.abs(actual - expected).max()) if shape_equal and actual.size else None,
+        "status": "pass" if not changed and axis_equal and projection_equal else "fail",
+        "comparison_scope": "selected columns, their coordinates and ordered held-out projection",
+    }
+
+
 def max_abs(runs: dict, left: str, right: str, tolerance: float) -> dict:
     """Compare predictions by sample ID with an absolute bound."""
     (a,), (b,) = runs[left]["outputs"], runs[right]["outputs"]
@@ -172,6 +202,8 @@ def recompute(comparison: dict, runs: dict) -> dict:
         tolerance = {key: comparison[key] for key in ("rtol", "atol")}
         return edge(runs, left, right, comparison["comparison_kind"], tolerance,
                     binary32_right=comparison["right_rounded_to_binary32"], named_axis="axis_basis" in comparison)
+    if metric == "selection_exact":
+        return selection_edge(runs, left, right, comparison["comparison_kind"])
     if metric == "rmse_rel":
         actual = _single_target_columns(runs[left], runs[right])
         expected = _single_target_columns(runs[right], runs[left])
