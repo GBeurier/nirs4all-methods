@@ -1,6 +1,18 @@
 function test_role_pipeline(fixturePath)
 % Real MEX/native lifecycle, layout, typed inputs and N4ME refusal checks.
 % No mock MEX, numerical host estimator, or skipped native checks.
+if nargin < 1
+    fixturePath = getenv('N4M_ROLE_PIPELINE_FIXTURE');
+end
+if isempty(fixturePath)
+    repoRoot = fileparts(fileparts(fileparts(fileparts(mfilename('fullpath')))));
+    fixturePath = fullfile(repoRoot, 'parity', 'fixtures', 'role_pipeline_negative.json');
+end
+[~, ~, extension] = fileparts(fixturePath);
+if ~strcmp(extension, '.m') && exist('OCTAVE_VERSION', 'builtin')
+    error('n4m:test_fixture', ['Octave jsondecode drops embedded NULs in feature names. ' ...
+        'Use export_role_pipeline_fixture.py and pass the generated .m fixture.']);
+end
 X = [1 0 2; 0 1 -1; -1 0 1; 0 -1 1; 1 1 1; -1 -1 -2];
 Y = [2 1; 3 -1; -2 -1; -3 1; 5 0; -5 0];
 featureNames = {'source:nir/first.column', 'source:nir/second', 'source:nir/third'};
@@ -242,13 +254,6 @@ expect_refusal(@() model.predict(X), 'closed');
 destructed = n4m.RolePipeline(steps);
 delete(destructed);
 external_parameter_and_encoder();
-if nargin < 1
-    fixturePath = getenv('N4M_ROLE_PIPELINE_FIXTURE');
-end
-if isempty(fixturePath)
-    repoRoot = fileparts(fileparts(fileparts(fileparts(mfilename('fullpath')))));
-    fixturePath = fullfile(repoRoot, 'parity', 'fixtures', 'role_pipeline_negative.json');
-end
 test_fixture(fixturePath);
 fprintf('MATLAB/Octave native RolePipeline lifecycle, operations and N4ME OK\n');
 end

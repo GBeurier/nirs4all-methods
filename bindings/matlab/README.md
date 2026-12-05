@@ -263,30 +263,29 @@ available and does not gate the current Octave qualification.
 
 The RolePipeline gate checks matrix/target layout, typed parameters, native
 auxiliary inputs, feature identity, classifier IDs, failed replacement,
-training-row export policy, handle lifetime and N4ME refusals. It also consumes
-the canonical `parity/fixtures/role_pipeline_negative.json` witness for
-Python-produced regression/classification states, predictions, transforms,
-decisions and negative cases. The fixture ABI must exactly equal the loaded
-runtime ABI. Select a release fixture explicitly when using a released
-runtime; payloads from a newer checkout must not be substituted.
+training-row export policy, handle lifetime and N4ME refusals. The shared
+fixture generator records Python-produced regression and classification states,
+predictions, transforms, decisions and negative cases. Generate a fixture with
+the same native ABI as the loaded MEX. The tracked fixture remains the witness
+for older compatible N4ME states in the other binding suites.
 
 ```bash
+fixture_dir=$(mktemp -d)
+N4M_LIB_PATH=/path/to/libn4m.so PYTHONPATH=bindings/python/src \
+  python3 scripts/generate_role_pipeline_fixture.py --output-dir "$fixture_dir"
 python3 bindings/matlab/test/export_role_pipeline_fixture.py \
-  /path/to/matching/role_pipeline_negative.json /tmp/n4m_role_fixture.m
-N4M_ROLE_PIPELINE_FIXTURE=/tmp/n4m_role_fixture.m \
+  "$fixture_dir/role_pipeline_negative.json" "$fixture_dir/role_pipeline_fixture.m"
+N4M_ROLE_PIPELINE_FIXTURE="$fixture_dir/role_pipeline_fixture.m" \
 octave --no-gui --no-history --eval \
   "addpath('bindings/matlab'); addpath('bindings/matlab/test'); test_role_pipeline"
 ```
 
-The renderer changes only test-data representation, retaining exact integers,
-booleans, cell ordering and N4ME bytes. On a runtime with `jsondecode`,
-`test_role_pipeline('/path/to/matching/role_pipeline_negative.json')` reads the
-JSON directly. The generated `.m` path remains a trusted test-data representation
-and is never accepted by product import. It does not qualify runtimes below
-the current JSON-capable CI baseline.
-RolePipeline qualification requires real compiled MEX execution. Its runtime
-qualification is pending until that gate is run; existing optimizer parity
-results do not qualify this new surface.
+The renderer preserves integers, booleans, cell order, N4ME bytes and embedded
+NULs in negative test inputs. GNU Octave's `jsondecode` drops those NULs, so pass
+the rendered fixture in Octave. MATLAB with `jsondecode` also accepts the
+matching JSON fixture. The generated `.m` file is trusted test input only.
+The RolePipeline suite calls the compiled MEX and checks its fitted-state
+operations and refusals against the fixture.
 
 ## Limitations
 

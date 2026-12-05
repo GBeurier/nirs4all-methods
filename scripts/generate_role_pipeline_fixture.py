@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the shared role-pipeline fixture (native ``n4m_role_pipeline_*``, ABI 2.14).
+"""Write the shared role-pipeline fixture using the loaded native ABI.
 
 Two positive pipelines fitted by the Python binding (a regression recipe with
 a sample filter and a supervised transformer, and a classification recipe
@@ -15,18 +15,18 @@ built. JSON cannot hold NaN or infinity: ``inject`` puts one at position
 ``at`` (0-based) of the labels or of ``class_names``.
 
     N4M_LIB_PATH=... PYTHONPATH=bindings/python/src \\
-        python scripts/generate_role_pipeline_fixture.py
+        python scripts/generate_role_pipeline_fixture.py --output-dir /tmp/n4m-role-tests
 """
 
 from __future__ import annotations
 
+import argparse
 import base64
 import json
 from pathlib import Path
 
-import numpy as np
-
 import n4m
+import numpy as np
 from n4m.roles import RolePipeline
 
 REPO = Path(__file__).resolve().parents[1]
@@ -100,7 +100,7 @@ def positive(steps: list, X, y, names, x_test) -> tuple[dict, RolePipeline]:
     return case, pipeline
 
 
-def main() -> None:
+def main(output: Path, r_output: Path) -> None:
     data = dataset()
     names = data["feature_names"]
     regression, reg = positive(
@@ -218,10 +218,10 @@ def main() -> None:
         "label_cases": label_cases(data["labels_train"]),
         "name_cases": name_cases(names),
     }
-    OUTPUT.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
-    R_OUTPUT.write_text(render_r(doc), encoding="utf-8")
+    output.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
+    r_output.write_text(render_r(doc), encoding="utf-8")
     print(
-        f"wrote {OUTPUT.relative_to(REPO)} and {R_OUTPUT.relative_to(REPO)} "
+        f"wrote {output} and {r_output} "
         f"({len(cases)} cases, {len(doc['label_cases'])} label cases, "
         f"{len(doc['name_cases'])} name cases)"
     )
@@ -496,4 +496,15 @@ def render_r(doc: dict) -> str:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, help="write a fresh runtime-specific fixture")
+    args = parser.parse_args()
+    if args.output_dir is None:
+        fixture_abi = json.loads(OUTPUT.read_text(encoding="utf-8"))["abi"]
+        runtime_abi = ".".join(map(str, n4m.abi_version()))
+        if fixture_abi != runtime_abi:
+            parser.error(f"the compatibility witness uses ABI {fixture_abi}; use --output-dir")
+        main(OUTPUT, R_OUTPUT)
+    else:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        main(args.output_dir / OUTPUT.name, args.output_dir / R_OUTPUT.name)
