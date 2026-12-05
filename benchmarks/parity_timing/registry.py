@@ -5541,11 +5541,13 @@ class _KernelPlsKernlabReference(RAdapter):
     """Kernel PLS via `kernlab::kernelMatrix` + `pls::plsr` on the
     centered kernel matrix.
 
-    The kernel-PLS algorithm of Rosipal & Trejo (2001) reduces to
-    running standard NIPALS / SIMPLS on the centered kernel matrix
-    K = Φ(X)Φ(X)^T. kernlab provides the kernel matrix; pls provides
-    the latent decomposition. Together they form an external reference
-    that doesn't depend on a dedicated kernel-PLS port.
+    The Methods estimator is ordinary PLS (NIPALS / SIMPLS) with the
+    centred kernel matrix K = Φ(X)Φ(X)^T as the design. It is not the
+    kernel PLS of Rosipal & Trejo (2001), which scores with t = K u and
+    deflates K on both sides; the two agree only when K is a projector.
+    kernlab provides the kernel matrix; pls provides the latent
+    decomposition. Together they form a reference program for that
+    estimator that doesn't depend on a dedicated kernel-PLS port.
     """
 
     library_name = "kernlab+pls"

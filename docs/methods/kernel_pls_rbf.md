@@ -26,7 +26,9 @@ Rosipal, R. & Trejo, L. J. (2001). *Kernel partial least squares regression in r
 
 ### Mathematical principle
 
-Kernel PLS extracts response-oriented components from a centred training Gram matrix. For new rows the implementation evaluates their kernel against every stored training row, centres that cross-kernel with the saved training row and grand means, and applies the learned dual coefficients. RBF, polynomial, and sigmoid kernels are available through the kernel configuration.
+Kernel PLS here is ordinary partial least squares fitted on the centred Gram matrix. With training rows $x_1, \dots, x_n$, $K_{ij} = k(x_i, x_j)$ and $J$ the all-ones matrix, the centred matrix $K_c = (I - J/n) K (I - J/n)$ is the $n \times n$ design matrix of a SIMPLS regression of the centred response: the cross-covariance is $K_c^T Y_c$, each score is $t = K_c r$, and the dual coefficients $\alpha$ are the regression coefficients on that design. For new rows the implementation evaluates their kernel against every stored training row, centres that cross-kernel with the saved training row and grand means, and applies the learned dual coefficients. RBF, polynomial, and sigmoid kernels are available through the kernel configuration.
+
+This is the estimator that R `kernlab::kernelMatrix` followed by `pls::plsr` on the centred Gram matrix computes. It is not the algorithm of Rosipal & Trejo (2001), cited above as related scientific context. That algorithm scores with $t = K_c u$ and deflates the Gram matrix on both sides, $K \leftarrow (I - t t^T) K (I - t t^T)$, which is ordinary linear PLS on the predictors for a linear kernel. The two estimators coincide only when $K_c$ is a projector, as for a saturated RBF Gram matrix; otherwise they predict differently, including with the linear kernel.
 
 ### Appropriate uses
 
@@ -36,9 +38,11 @@ Nonlinear calibration when similarity in a chosen kernel space is scientifically
 
 Prediction needs all training rows, costs O(n_train*n_new), and training stores an O(n_train^2) Gram matrix; kernel parameters require nested validation.
 
+The estimator is PLS on the Gram design, not the algorithm of Rosipal & Trejo (2001), so a result obtained with the latter (for example `bigPLSR::pls_fit(algorithm = "rkhs")` 0.7.2) is not a reference for this method. Scoped observation, kept apart from the SDK comparison table: on the four archived kernel scopes (72 × 12 and 48 × 64 calibration rows; RBF with 1 component, polynomial with 2 components) the predictions of the portable C++ operation and of `bigPLSR` differ by a relative RMSE of 0.136, 0.230, 2.2e-7 and 0.402. The 2.2e-7 case is a saturated RBF Gram matrix, where the two estimators coincide. A NumPy transcription of the Rosipal & Trejo algorithm reproduces `bigPLSR` to 3e-15, and one of ordinary PLS on the centred Gram design reproduces the C++ operation to 1.2e-15. These are standalone witnesses on fixed archived inputs, not SDK archives, and an agreement or a difference on those scenarios is not an algorithm-level claim. The scope, versions and controls are in [parity/SCIENTIFIC_QUALIFICATION.md](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md) (*MIR-PLS, fused sparse PLS and kernel PLS references*) and `benchmarks/cross_binding/kernel_pls_controls.py`.
+
 ### Implementation
 
-Out-of-sample prediction is implemented and requires the stored training predictors. Its memory is $O(n_{train}^2)$ for the Gram matrix and prediction kernel work is $O(n_{train}n_{new})$.
+The fit is the SIMPLS recursion of `pls::plsr(method = "simpls")` applied to the centred Gram matrix as the design (`cpp/src/core/kernel_pls.cpp`). Out-of-sample prediction is implemented and requires the stored training predictors. Its memory is $O(n_{train}^2)$ for the Gram matrix and prediction kernel work is $O(n_{train}n_{new})$.
 
 ### Sources and provenance
 

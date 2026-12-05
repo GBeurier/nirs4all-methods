@@ -107,7 +107,19 @@ n_pls_fit <- function(X_flat, Y, n_components, mode_j, mode_k) {
                                   mode_k = as.integer(mode_k)))
 }
 
-#' Non-linear kernel PLS (Rosipal & Trejo 2001).
+#' Non-linear kernel PLS on the centred Gram design.
+#'
+#' Fits ordinary PLS (SIMPLS) with the centred kernel (Gram) matrix as the
+#' design matrix: the score is \code{t = Kc r} and the response is regressed on
+#' \code{Kc}.
+#'
+#' This is not the algorithm of Rosipal and Trejo (2001), which is related
+#' scientific context. That algorithm scores with \code{t = Kc u} and deflates
+#' the Gram matrix on both sides, so it gives ordinary linear PLS on the
+#' predictors for a linear kernel; this function does not. The two estimators
+#' agree only when \code{Kc} is a projector, for example a saturated RBF Gram
+#' matrix. See \code{parity/SCIENTIFIC_QUALIFICATION.md} in the source
+#' repository (MIR-PLS, fused sparse PLS and kernel PLS references).
 #' @param n_components Integer. Number of latent components.
 #' @param kernel_type Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
 #' @param gamma Numeric. CPPLS / kernel band parameter.

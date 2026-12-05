@@ -103,12 +103,21 @@ double squared_norm(const std::vector<double>& v) {
 // SIMPLS regression on the centered Gram matrix `K_c` (n x n, symmetric,
 // row & column means already zero) against centered target `Y_c` (n x q).
 //
-// Matches `pls::plsr(Y ~ K_c, ncomp=a, method="simpls", scale=FALSE)` from
-// the R `pls` package — the canonical Kernel PLS reference of Rosipal & Trejo
-// (2001) expressed via the SIMPLS deflation order. The R `plsr` default
-// (`kernelpls` = Dayal & MacGregor 1997) is numerically equivalent to SIMPLS
-// on the same input (verified to ~1e-15 in R), so this single SIMPLS-on-K_c
-// path matches both reference algorithms.
+// `K_c` itself is the design matrix: the cross-covariance is K_c^T Y_c and
+// each score is t = K_c r, as in ordinary PLS on a predictor matrix of n
+// columns. This matches `pls::plsr(Y ~ K_c, ncomp=a, method="simpls",
+// scale=FALSE)` from the R `pls` package. The R `plsr` default (`kernelpls` =
+// Dayal & MacGregor 1997, where "kernel" names the X'X cross-product trick,
+// not a kernel method) is numerically equivalent to SIMPLS on the same input
+// (verified to ~1e-15 in R), so this single SIMPLS-on-K_c path matches both
+// `plsr` algorithms.
+//
+// This is NOT the kernel PLS of Rosipal & Trejo (2001), which scores with
+// t = K_c u and deflates the Gram matrix on both sides,
+// K <- (I - t t') K (I - t t'). The two estimators agree only when K_c is a
+// projector (for example a saturated RBF Gram matrix) and otherwise predict
+// differently, with a linear kernel too. See parity/SCIENTIFIC_QUALIFICATION.md,
+// "MIR-PLS, fused sparse PLS and kernel PLS references".
 //
 // Returns regression coefficients B (n x q row-major). In-sample predictions
 // follow `Yhat = K_c @ B + y_mean`; out-of-sample predictions use the

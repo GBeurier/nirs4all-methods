@@ -1,5 +1,8 @@
 classdef KernelPlsRegression < n4m.MethodResultRegression
-% n4m.KernelPlsRegression  Non-linear kernel PLS (Rosipal & Trejo 2001).
+% n4m.KernelPlsRegression  Non-linear kernel PLS on the centred Gram design.
+%
+% Ordinary PLS (SIMPLS) with the centred kernel (Gram) matrix as the design
+% matrix, not the Rosipal & Trejo (2001) algorithm (see n4m.kernel_pls).
 %
 % **In-sample only**: the C ABI exports `alpha` and `y_mean` but NOT the
 % kernel-centering state needed to compute K(X_new, X_train) at predict
