@@ -1366,9 +1366,11 @@ def verify_sdk_numerical_limits(stage, catalog, sdk, node):
         digest, operator, versions, params, ref_params, atol, bound, note = limit
         binding, reference = (read_archive(stage / case[key], sdk, node) for key in ("native", "reference"))
         b_node, r_node = (row["recipe"]["pipeline"][0] for row in (binding, reference))
+        runtime = reference["run"]["runtime"]
+        version_match = any(all(runtime.get(key) == value for key, value in pinned.items()) for pinned in versions)
         if (binding["datasetSha256"] != digest or reference["datasetSha256"] != digest
                 or b_node["params"] != params or r_node["operator"] != operator or r_node["params"] != ref_params
-                or any(reference["run"]["runtime"].get(key) != value for key, value in versions.items())):
+                or not version_match):
             continue
         receipt = json.loads((stage / method / "comparison-index.json").read_bytes())
         recorded = next(item for item in receipt["cases"] if item["id"] == identifier)

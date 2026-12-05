@@ -19,7 +19,9 @@ The observed pybaselines solve treats both as negative and runs another update.
 
 The independent control agrees at 50 and 80 decimal digits. The SDK table
 retains the measured divergence against pybaselines. The control applies to the
-worst archived spectrum under these parameters. On the same held-out dataset,
+worst archived spectrum under these parameters. The candidate with Methods ABI
+2.28, Python 3.14.3, NumPy 2.5.5 and SciPy 1.18.1 reproduces the same observed
+delta and the same high-precision result. On the same held-out dataset,
 the BLAS, OpenMP and BLAS + OpenMP pipeline outputs each differ from pybaselines by
 `9.34e-2` at a tolerance of `5e-7`. The Core WASM SDK shows the same divergence
 to three significant figures. These routes agree with the portable n4m pipeline

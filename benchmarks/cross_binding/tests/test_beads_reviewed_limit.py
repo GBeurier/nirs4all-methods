@@ -190,7 +190,7 @@ def sdk_stage(tmp_path, stager, monkeypatch, *, value=FRESH_SDK_DELTA, tolerance
     archives = {
         "n/binding.n4a": {"datasetSha256": digest, "recipe": {"pipeline": [{"params": dict(params or SDK_PARAMS)}]},
                           "run": {"runtime": {}}},
-        "n/reference.n4a": {"datasetSha256": digest, "run": {"runtime": dict(versions or SDK_VERSIONS)},
+        "n/reference.n4a": {"datasetSha256": digest, "run": {"runtime": dict(versions or SDK_VERSIONS[0])},
                             "recipe": {"pipeline": [{"operator": operator,
                                                      "params": dict(reference_params or SDK_REFERENCE_PARAMS)}]}},
     }

@@ -87,13 +87,16 @@ def library_numerical_limit(row: dict, operand: str) -> tuple[str, str] | None:
 SDK_LIMITS = {
     (BEADS_ID, "authors-toolbox-uniform"): (
         "f6b33c10108aae632fa3b93a1d8f494096642ec8efecf7af282055aefe4cec90",
-        "BEADS toolbox.beads", {"octave": "10.3.0", "beads_toolbox": "2014-10-29"},
+        "BEADS toolbox.beads", ({"octave": "10.3.0", "beads_toolbox": "2014-10-29"},),
         {"lam_0": 0.15, "lam_1": 0.5, "lam_2": 0.5, "max_iter": 29, "tol": 0},
         {}, 1e-6, 0.001, BEADS_LIMIT_NOTE,
     ),
     ("preprocessing.baselines.airpls", "pls-normal-tall-v1"): (
         "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
-        "pybaselines.Baseline.airpls", {"pybaselines": "1.2.1", "scipy": "1.17.1"},
+        "pybaselines.Baseline.airpls", (
+            {"pybaselines": "1.2.1", "scipy": "1.17.1"},
+            {"pybaselines": "1.2.1", "scipy": "1.18.1", "numpy": "2.5.5", "python": "3.14.3"},
+        ),
         {"lam": 4000, "max_iter": 50, "tol": 0.001},
         {"lam": 4000, "max_iter": 50, "tol": 0.001, "diff_order": 2, "normalize_weights": False},
         5e-7, 0.094,
@@ -101,7 +104,7 @@ SDK_LIMITS = {
     ),
     ("preprocessing.signal_conversion.to_absorbance", "pls-normal-tall-v1-percent"): (
         "1832237f177638bbbf75a060c69b4c79e8bda7a3301d2887eb403602d00a9f01",
-        "astropy.units dimensionless to dex", {"astropy": "8.0.3", "numpy": "2.5.5", "python": "3.14.3"},
+        "astropy.units dimensionless to dex", ({"astropy": "8.0.3", "numpy": "2.5.5", "python": "3.14.3"},),
         {"is_percent": True, "epsilon": 0.15, "clip_negative": True},
         {"is_percent": True, "epsilon": 0.15}, 5e-7, 0.086338,
         "The Methods transmittance floor affects four cells below 15%. Astropy Dex has no floor. "
