@@ -1478,6 +1478,31 @@ conformance, analytical witnesses, standalone engines and independent
 scientific references are controls, not paired SDK references. Exploratory or
 informational cases neither cover nor create obligations.
 
+Scopes of one method are one analysis scope, and share one set of route
+obligations, only when their sealed archives prove it. A suffix such as
+`-matched-routes`, an identifier or a shared dataset never qualifies. The
+primary and reference archives of each scope are reopened, and the scopes must
+agree on the dataset bytes
+and held-out identity, the operation, the owner recipe, parameters and
+algorithm and the Methods library, the external reference callable, version
+and language, the declared verdict, reviewed limit and tolerance, and on
+outputs that agree under that tolerance. A field that both runs record and that
+differs makes the pair distinct. A field that either run does not record, or an
+archive that cannot be read, leaves the pair unproven. A field that only one run
+records is listed and never credited. Only a set of scopes in which every pair
+is proven folds. A chain whose ends differ is ambiguous and stays unfolded.
+`benchmarks/cross_binding/scope_identity.py` decides, reusing the
+build-conformance comparison. Folding changes counting and nothing else. Every
+scope, archive and measured run stays in the matrix, native and n4a runs remain
+separate modes, and a scope's own `canonical_reference` obligations are
+unchanged. A route of a folded group is one gap if no member covers it. A
+member's failed or rejected cell keeps the gap open whatever its siblings cover.
+The gap is attributed to the member that carries the matched receipt, so that
+`run_sdk_gap_campaign` still plans the runner that extends it. The method
+record lists each folded group with its proofs, and each refused or ambiguous
+pair with its reasons. The summary records gap counts both per measured scope and
+per proven analysis scope.
+
 Absent evidence is missing. A route is unsupported only with a versioned
 owner refusal or a trustworthy capability proof, and the current evidence
 contains neither. Native scenario identifiers that equal SDK scope identifiers

@@ -1,0 +1,183 @@
+"""Two SDK scopes are one analysis only when their sealed archives prove it."""
+
+from __future__ import annotations
+
+import copy
+
+import pytest
+
+from benchmarks.cross_binding.scope_identity import (
+    DISTINCT,
+    SAME,
+    UNPROVEN,
+    Side,
+    compare_scopes,
+    partition,
+)
+
+DATASET = "1" * 64
+LIBRARY = "2" * 64
+REFERENCE = {"name": "scikit-learn", "language": "Python", "symbol": "PLSRegression", "version": "1.4.2",
+             "score": {"metric": "Held-out RMSE", "value": 0.5}, "note": "recorded by one run"}
+OWNER = {"language": "Python", "engine": "legacy",
+         "pipeline": [{"operator": "n4m.roles.PLS", "params": {"n_components": 2}}]}
+EXTERNAL = {"language": "Python",
+            "pipeline": [{"operator": "sklearn.cross_decomposition.PLSRegression", "params": {"n_components": 2}}]}
+
+
+def result(values=(1.0, 2.0), ids=("a", "b")):
+    return {"outputs": [{"name": "prediction", "sample_ids": list(ids), "values": [[value] for value in values]}]}
+
+
+def sealed(role, **fields):
+    """A sealed archive record; ``fields`` replace record members, ``runtime`` extends the runtime."""
+    owner = role == "binding"
+    runtime = {"sdk": "nirs4all", "native_library_sha256": LIBRARY, "library_revision": "r" * 40} if owner else {
+        "numpy": "2.0.0", "scikit_learn": "1.4.2"}
+    runtime.update(fields.pop("runtime", {}))
+    record = {"run": {"method": "m", "role": role, "mode": "in-n4a", "runtime": runtime},
+              "recipe": copy.deepcopy(OWNER if owner else EXTERNAL), "result": result(),
+              "datasetSha256": DATASET, "sha256": fields.pop("sha", role[0] * 64)}
+    record.update(fields)
+    return record
+
+
+def scope(identifier="a", native=None, reference=None, **fields):
+    fields = {"method": "m", "operation": "prediction", "qualifying": True, "verdict": "pass", "reviewed_limit": None,
+              "tolerance": 1e-8, "displayed_reference": copy.deepcopy(REFERENCE), **fields}
+    return Side(id=identifier, native=native if native is not None else sealed("binding", sha=identifier + "n"),
+                reference=reference if reference is not None else sealed("reference", sha=identifier + "r"), **fields)
+
+
+def verdict(left, right):
+    return compare_scopes(left, right)
+
+
+def test_the_same_recording_of_one_analysis_is_the_same_scope_and_the_proof_is_recorded():
+    check = verdict(scope("a"), scope("b", displayed_reference={**REFERENCE, "score": None, "note": "another note"}))
+    assert check["status"] == SAME and "differs" not in check
+    basis = check["basis"]
+    assert basis["dataset_sha256"] == DATASET and basis["owner_recipe"]["learner"] == "n4m.roles.PLS"
+    assert basis["reference"]["version"] == "1.4.2" and basis["methods_library_sha256"] == LIBRARY
+    assert basis["outputs"]["primary"] == {"status": "pass", "outputs": 1, "max_abs": 0.0, "bit_identical": True}
+    assert basis["primary_archives"] == ["an", "bn"] and basis["reference_archives"] == ["ar", "br"]
+
+
+def test_outputs_inside_the_scope_tolerance_are_the_same_analysis_but_never_read_as_bit_identical():
+    check = verdict(scope("a"), scope("b", native=sealed("binding", result=result((1.0 + 1e-10, 2.0)))))
+    assert check["status"] == SAME
+    assert check["basis"]["outputs"]["primary"]["bit_identical"] is False
+    assert 0 < check["basis"]["outputs"]["primary"]["max_abs"] < 1e-9
+
+
+@pytest.mark.parametrize("name, right", [
+    ("dataset bytes", {"native": sealed("binding", datasetSha256="3" * 64), "reference": sealed(
+        "reference", datasetSha256="3" * 64)}),
+    ("owner parameters", {"native": sealed("binding", recipe={**OWNER, "pipeline": [{
+        "operator": "n4m.roles.PLS", "params": {"n_components": 3}}]})}),
+    ("owner algorithm", {"native": sealed("binding", recipe={**OWNER, "pipeline": [{
+        "operator": "n4m.roles.PCR", "params": {"n_components": 2}}]})}),
+    ("reference callable", {"reference": sealed("reference", recipe={**EXTERNAL, "pipeline": [{
+        "operator": "sklearn.linear_model.Ridge", "params": {}}]})}),
+    ("reference parameters", {"reference": sealed("reference", recipe={**EXTERNAL, "pipeline": [{
+        "operator": "sklearn.cross_decomposition.PLSRegression", "params": {"n_components": 3}}]})}),
+    ("displayed reference version", {"displayed_reference": {**REFERENCE, "version": "1.5.0"}}),
+    ("displayed reference language", {"displayed_reference": {**REFERENCE, "language": "R"}}),
+    ("conflicting reference pin", {"reference": sealed("reference", runtime={"scikit_learn": "1.9.1"})}),
+    ("held-out identity", {"native": sealed("binding", result=result(ids=("a", "c"))),
+                               "reference": sealed("reference", result=result(ids=("a", "c")))}),
+    ("primary outputs", {"native": sealed("binding", result=result((1.0, 2.5)))}),
+    ("reference outputs", {"reference": sealed("reference", result=result((1.0, 2.5)))}),
+    ("operation", {"operation": "folds"}),
+    ("verdict", {"verdict": "fail"}),
+    ("reviewed limit", {"reviewed_limit": "a reviewed limit"}),
+    ("tolerance", {"tolerance": 1e-6}),
+    ("exploratory scope", {"qualifying": False}),
+    ("methods library", {"native": sealed("binding", runtime={"native_library_sha256": "4" * 64})}),
+    ("methods revision", {"native": sealed("binding", runtime={"library_revision": "9" * 40})}),
+    ("effective inputs", {"native": sealed("binding", runtime={"effective_input_sha256": {"X": "5" * 64}})}),
+    ("role", {"native": sealed("methods")}),
+])
+def test_a_recorded_difference_in_any_provenance_field_makes_the_scopes_distinct(name, right):
+    left = scope("a", native=sealed("binding", runtime={"effective_input_sha256": {"X": "6" * 64}})
+                 if name == "effective inputs" else None)
+    check = verdict(left, scope("b", **right))
+    assert check["status"] == DISTINCT, (name, check)
+    assert check["differs"], name
+
+
+def test_a_suffix_or_a_shared_dataset_alone_never_qualifies():
+    # Same dataset digest and the conventional suffix, but another owner recipe and another reference.
+    twin = scope("a-matched-routes", native=sealed("binding", recipe={**OWNER, "pipeline": [{
+        "operator": "n4m.roles.PLS", "params": {"n_components": 5}}]}),
+        reference=sealed("reference", recipe={**EXTERNAL, "pipeline": [{
+            "operator": "r_reference.PLS", "params": {}}]}))
+    found = partition({"a": scope("a"), twin.id: twin})
+    assert found["groups"] == [] and len(found["refused"]) == 1 and found["refused"][0]["status"] == DISTINCT
+    # The suffix with another dataset is not even a candidate.
+    other = scope("a-matched-routes", native=sealed("binding", datasetSha256="3" * 64))
+    assert partition({"a": scope("a"), other.id: other}) == {"groups": [], "proofs": [], "refused": [],
+                                                              "ambiguous": []}
+
+
+def test_a_field_recorded_by_one_archive_only_is_not_evidence_and_not_a_conflict():
+    one_sided = sealed("reference", runtime={"scipy": "1.17.1", "r_latent_reference": {"r": "4.3.3", "pls": "2.8.5"}})
+    other = sealed("reference", runtime={"r_latent_reference": {"r": "4.3.3", "pls": "2.8.5", "ropls": "1.34.0"}})
+    check = verdict(scope("a", reference=one_sided), scope("b", reference=other))
+    assert check["status"] == SAME
+    assert check["basis"]["recorded_by_one_archive_only"] == ["r_latent_reference.ropls", "scipy"]
+
+
+@pytest.mark.parametrize("which", ["native", "reference"])
+def test_an_unreadable_archive_leaves_the_pair_unproven(which):
+    broken = Side(**{**scope("b").__dict__, which: None})
+    check = verdict(scope("a"), broken)
+    assert check["status"] == UNPROVEN and "could not be read" in check["unproven"][0]
+    assert partition({"a": scope("a"), "b": broken})["groups"] == []
+
+
+def test_a_methods_library_that_an_archive_does_not_record_is_not_credited():
+    silent = sealed("binding")
+    del silent["run"]["runtime"]["native_library_sha256"]
+    check = verdict(scope("a"), scope("b", native=silent))
+    assert check["status"] == UNPROVEN and "does not record its Methods library" in check["unproven"][0]
+
+
+def test_an_archive_that_contradicts_its_declared_dataset_is_unproven():
+    check = verdict(scope("a"), scope("b", native=sealed("binding", runtime={"dataset_sha256": "3" * 64})))
+    assert check["status"] == UNPROVEN and "declares dataset" in check["unproven"][0]
+
+
+def test_every_reason_is_listed_and_a_difference_outranks_an_unproven_field():
+    silent = sealed("binding", recipe={**OWNER, "engine": "other"})
+    del silent["run"]["runtime"]["native_library_sha256"]
+    check = verdict(scope("a"), scope("b", native=silent, verdict="fail"))
+    assert check["status"] == DISTINCT
+    assert len(check["differs"]) == 2 and len(check["unproven"]) == 1
+
+
+def test_three_scopes_fold_when_every_pair_is_the_same_analysis():
+    sides = {name: scope(name) for name in ("a", "b", "c")}
+    found = partition(sides)
+    assert found["groups"] == [["a", "b", "c"]] and found["refused"] == [] and found["ambiguous"] == []
+    assert sorted((proof["left"], proof["right"]) for proof in found["proofs"]) == [("a", "b"), ("a", "c"), ("b", "c")]
+
+
+def test_a_chain_that_is_not_transitive_is_ambiguous_and_nothing_is_folded():
+    # Neighbours agree under the scope tolerance; the two ends do not.
+    def sloped(name, offset):
+        return scope(name, native=sealed("binding", result=result((1.0 + offset, 2.0 + offset))))
+
+    sides = {"a": sloped("a", 0.0), "b": sloped("b", 1e-8), "c": sloped("c", 2e-8)}
+    assert verdict(sides["a"], sides["b"])["status"] == SAME and verdict(sides["b"], sides["c"])["status"] == SAME
+    assert verdict(sides["a"], sides["c"])["status"] == DISTINCT
+    found = partition(sides)
+    assert found["groups"] == [] and found["proofs"] == []
+    assert [pair["status"] for pair in found["ambiguous"][0]["pairs"]] == [SAME, DISTINCT, SAME]
+
+
+def test_a_second_pair_beside_a_refused_scope_still_folds():
+    sides = {"a": scope("a"), "b": scope("b"), "c": scope("c", verdict="fail")}
+    found = partition(sides)
+    assert found["groups"] == [["a", "b"]]
+    assert sorted((pair["left"], pair["right"]) for pair in found["refused"]) == [("a", "c"), ("b", "c")]

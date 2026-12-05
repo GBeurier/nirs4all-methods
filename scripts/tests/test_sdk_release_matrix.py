@@ -639,3 +639,174 @@ def test_a_cuda_receipt_cannot_relabel_another_builds_library(evidence):
     matrix = matrix_for(evidence)
     assert any(f"libn4m {BLAS_SHA} is recorded as blas-on and cuda-on" in error for error in matrix["errors"])
     assert not matrix["release_ready"]
+
+
+# --- analysis scopes: one analysis recorded by several cases of the SDK index ---------------------------------
+
+OWNER = [{"operator": "n4m.roles.PLS", "params": {"n_components": 2}}]
+EXTERNAL = [{"operator": "sklearn.cross_decomposition.PLSRegression", "params": {"n_components": 2}}]
+TWIN = "tall-matched-routes"
+
+
+def write_scope(sdk, folder, values=(1.0, 2.0), owner=OWNER, external=EXTERNAL, dataset=DATASET):
+    """A primary archive and its reference that predict ``values`` with the given owner and reference recipes."""
+    result = predictions(values)[1]
+    write_archive(sdk / folder / "python-binding.n4a", "binding",
+                  {**SDK, "native_library_sha256": PORTABLE_SHA, "build_profile": "dev-release"},
+                  dataset=dataset, pipeline=owner, result=result)
+    write_archive(sdk / folder / "python-reference.n4a", "reference", dict(SDK),
+                  dataset=dataset, pipeline=external, result=result)
+
+
+def add_twin(evidence, identifier=TWIN, receipt=False, version="1.4.2", **write):
+    """Record the analysis of the base scope a second time as another case, with no route evidence of its own."""
+    sdk = evidence[0]
+    write_scope(sdk, "m/tall")
+    write_scope(sdk, f"m/{identifier}", **write)
+    index = json.loads((sdk / "index.json").read_bytes())
+    entry = index[METHOD]
+    entry["cases"][0]["tolerance"] = 1e-8
+    case = {"id": identifier, "kind": "prediction", "language": "Python", "tolerance": 1e-8,
+            "native": f"m/{identifier}/python-binding.n4a", "reference": f"m/{identifier}/python-reference.n4a",
+            "comparison": {"status": "pass"}}
+    if receipt:
+        case["matchedReceipt"] = f"m/{identifier}/matched-receipt.json"
+    scenario = {"id": identifier, "comparisonProtocol": "matched-sdk-prediction-routes-v1", "status": "pass",
+                "native": {"referenceCheck": "pass"}, "libraries": [], "variants": [],
+                "reference": {**entry["scenarios"][0]["reference"], "version": version}}
+    entry["cases"].append(case)
+    entry["scenarios"].append(scenario)
+    (sdk / "index.json").write_text(json.dumps(index))
+    return case, scenario
+
+
+def method_row(evidence):
+    matrix = matrix_for(evidence)
+    return matrix, matrix["methods"][METHOD]
+
+
+def test_a_method_without_a_shared_dataset_carries_no_identity_record(evidence):
+    matrix, row = method_row(evidence)
+    assert "scope_identity" not in row and "analysis_scope" not in row["scopes"][0]
+    assert matrix["summary"]["analysis_scopes"] == matrix["summary"]["qualifying_scopes"] == 1
+    assert matrix["summary"]["scope_identity"] == {"folded_groups": 0, "folded_scopes": 0, "refused_pairs": {},
+                                                   "ambiguous_groups": 0}
+    assert matrix["summary"]["gaps_per_measured_scope"] == matrix["summary"]["gaps"] == {}
+
+
+def test_a_recording_of_one_analysis_shares_its_obligations_and_both_runs_are_kept(evidence):
+    add_twin(evidence)
+    matrix, row = method_row(evidence)
+    members = ["tall", TWIN]
+    # The twin owes every host binding, the BLAS build and the R package on its own; the base covers them.
+    assert matrix["summary"]["gaps_per_measured_scope"] == {"binding": 5, "compute": 1, "third_party": 1}
+    assert matrix["summary"]["gaps"] == {} and row["gaps"] == []
+    assert matrix["errors"] == [] and matrix["release_ready"], gap_message(matrix)
+    assert [scope["id"] for scope in row["scopes"]] == members
+    assert all(scope["analysis_scope"] == {"id": "tall", "members": members} for scope in row["scopes"])
+    assert {scope["primary"]["path"] for scope in row["scopes"]} == {
+        "m/tall/python-binding.n4a", f"m/{TWIN}/python-binding.n4a"}
+    assert matrix["summary"]["qualifying_scopes"] == 2 and matrix["summary"]["analysis_scopes"] == 1
+    assert matrix["summary"]["scope_identity"] == {"folded_groups": 1, "folded_scopes": 2, "refused_pairs": {},
+                                                   "ambiguous_groups": 0}
+    (folded,) = row["scope_identity"]["folded"]
+    assert folded["id"] == "tall" and folded["members"] == members
+    (proof,) = folded["proofs"]
+    assert proof["owner_recipe"]["learner"] == "n4m.roles.PLS" and proof["outputs"]["primary"]["bit_identical"]
+    assert proof["reference"]["name"] == "scikit-learn" and proof["dataset_sha256"] == row["scopes"][0]["dataset_sha256"]
+
+
+@pytest.mark.parametrize("name, write, scenario", [
+    ("owner parameter", {"owner": [{"operator": "n4m.roles.PLS", "params": {"n_components": 3}}]}, {}),
+    ("owner algorithm", {"owner": [{"operator": "n4m.roles.PCR", "params": {"n_components": 2}}]}, {}),
+    ("external callable", {"external": [{"operator": "sklearn.linear_model.Ridge", "params": {}}]}, {}),
+    ("external version", {}, {"version": "1.5.0"}),
+    ("held-out predictions", {"values": (1.0, 2.5)}, {}),
+])
+def test_a_suffix_and_a_shared_dataset_do_not_make_a_different_analysis_the_same_scope(evidence, name, write, scenario):
+    add_twin(evidence, **write, **scenario)
+    matrix, row = method_row(evidence)
+    assert matrix["summary"]["gaps"] == matrix["summary"]["gaps_per_measured_scope"] == {
+        "binding": 5, "compute": 1, "third_party": 1}, name
+    assert all("analysis_scope" not in scope for scope in row["scopes"])
+    assert matrix["summary"]["analysis_scopes"] == 2
+    (refused,) = row["scope_identity"]["refused"]
+    assert refused["status"] == "distinct" and refused["differs"], name
+    assert "folded" not in row["scope_identity"]
+    assert matrix["summary"]["scope_identity"]["refused_pairs"] == {"distinct": 1}
+    assert not matrix["release_ready"]
+
+
+def test_another_dataset_is_never_a_candidate_whatever_the_identifier(evidence):
+    add_twin(evidence, dataset=json.dumps({"fit": [9, 9], "evaluate": [3]}).encode())
+    matrix, row = method_row(evidence)
+    assert "scope_identity" not in row
+    assert matrix["summary"]["gaps"] == {"binding": 5, "compute": 1, "third_party": 1}
+    assert matrix["summary"]["analysis_scopes"] == 2
+
+
+def test_an_unreadable_archive_leaves_the_pair_unproven_and_unfolded(evidence):
+    add_twin(evidence)
+    (evidence[0] / f"m/{TWIN}/python-reference.n4a").unlink()
+    matrix, row = method_row(evidence)
+    (refused,) = row["scope_identity"]["refused"]
+    assert refused["status"] == "unproven" and "could not be read" in refused["unproven"][0]
+    assert matrix["summary"]["scope_identity"]["refused_pairs"] == {"unproven": 1}
+    assert all("analysis_scope" not in scope for scope in row["scopes"])
+    assert any("python-reference.n4a" in error for error in matrix["errors"]) and not matrix["release_ready"]
+
+
+def test_a_siblings_failed_cell_keeps_the_gap_open_whatever_the_base_covers(evidence):
+    sdk = evidence[0]
+    add_twin(evidence)
+    write_archive(sdk / f"m/{TWIN}/python-blas-on.n4a", "variant",
+                  {**SDK, "native_library_sha256": BLAS_SHA, "build_profile": "blas-on"}, pipeline=OWNER)
+
+    def reject(blas):
+        index = json.loads((sdk / "index.json").read_bytes())
+        case, scenario = index[METHOD]["cases"][1], index[METHOD]["scenarios"][1]
+        case["variantArchives"] = [{"label": "BLAS", "path": f"m/{TWIN}/python-blas-on.n4a"}]
+        scenario["variants"] = [{"name": "BLAS", "implementationType": "build", "language": "Python",
+                                 "nativeCheck": blas}]
+        (sdk / "index.json").write_text(json.dumps(index))
+
+    reject("pass")
+    matrix, row = method_row(evidence)
+    assert matrix["release_ready"], gap_message(matrix)
+    assert matrix["summary"]["gaps_per_measured_scope"] == {"binding": 5, "third_party": 1}
+    reject("fail")
+    matrix, row = method_row(evidence)
+    assert matrix["summary"]["gaps_per_measured_scope"] == {"binding": 5, "compute": 1, "third_party": 1}
+    assert row["gaps"] == [{"kind": "compute", "scope": TWIN, "route": "blas-on", "status": "comparison_not_accepted",
+                            "members": ["tall", TWIN]}]
+    assert row["scopes"][0]["compute"]["blas-on"]["status"] == "covered"
+    assert not matrix["release_ready"]
+
+
+@pytest.mark.parametrize("receipt, carrier", [(True, TWIN), (False, "tall")])
+def test_a_route_that_no_member_covers_is_one_gap_on_the_case_the_host_runners_extend(evidence, receipt, carrier):
+    add_twin(evidence, receipt=receipt)
+    edit = json.loads((evidence[0] / "index.json").read_bytes())
+    case, scenario = edit[METHOD]["cases"][0], edit[METHOD]["scenarios"][0]
+    case["variantArchives"] = [link for link in case["variantArchives"] if link["label"] != "r"]
+    scenario["variants"] = [row for row in scenario["variants"] if row["name"] != "r"]
+    (evidence[0] / "index.json").write_text(json.dumps(edit))
+    matrix, row = method_row(evidence)
+    assert row["gaps"] == [{"kind": "binding", "scope": carrier, "route": "r", "status": "missing",
+                            "members": ["tall", TWIN]}]
+    assert matrix["summary"]["gaps"] == {"binding": 1}
+    assert matrix["summary"]["gaps_per_measured_scope"] == {"binding": 6, "compute": 1, "third_party": 1}
+
+
+def test_a_chain_of_recordings_that_is_not_transitive_is_ambiguous_and_nothing_is_folded(evidence):
+    add_twin(evidence, values=(1.0 + 1e-8, 2.0 + 1e-8))
+    add_twin(evidence, identifier="tall-third", values=(1.0 + 2e-8, 2.0 + 2e-8))
+    matrix, row = method_row(evidence)
+    (ambiguous,) = row["scope_identity"]["ambiguous"]
+    assert ambiguous["members"] == ["tall", TWIN, "tall-third"]
+    assert [pair["status"] for pair in ambiguous["pairs"]] == ["same", "distinct", "same"]
+    assert all("analysis_scope" not in scope for scope in row["scopes"])
+    assert matrix["summary"]["scope_identity"]["ambiguous_groups"] == 1
+    assert matrix["summary"]["analysis_scopes"] == 3
+    assert matrix["summary"]["gaps"] == matrix["summary"]["gaps_per_measured_scope"] == {
+        "binding": 10, "compute": 2, "third_party": 2}

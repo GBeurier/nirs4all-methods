@@ -32,6 +32,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     is_cpp_pipeline_method,
     is_cpp_pipeline_reference,
 )
+from benchmarks.cross_binding.scope_identity import Side, partition
 
 SCHEMA = "nirs4all-methods.sdk-release-matrix.v1"
 MATRIX_RECEIPT = "sdk-release-matrix-v1.json"
@@ -72,6 +73,14 @@ ARCHIVE_PATH = re.compile(r"[a-zA-Z0-9_./-]+")
 POLICY = {
     "scopes": "Each qualifying case in the SDK index is a declared SDK scope. Every catalog "
               "method needs at least one, and every declared scope must cover all required routes.",
+    "analysis_scopes": "Scopes of one method whose sealed archives prove one analysis share one set of "
+                       "route obligations: the same exact dataset bytes and held-out identity, owner "
+                       "recipe and Methods library, external reference callable, version and role, and "
+                       "outputs that agree under the scope's tolerance. A suffix, an identifier or a "
+                       "shared dataset alone never qualifies, and an unproven or ambiguous pair stays "
+                       "separate. Every measured scope and archive is kept. A route that no member "
+                       "covers is one gap; a member's failed or rejected cell keeps the gap open "
+                       "whatever its siblings cover.",
     "coverage": "A route is covered for a scope only by an archive whose run.json records "
                 "mode in-n4a and an SDK engine, whose manifest-verified dataset.json digest "
                 "equals the primary archive's, and whose declared comparison passed or carries "
@@ -334,6 +343,15 @@ class Archives:
                     raise ValueError(f"{value}: member {name}.json differs from its manifest digest")
                 found[name] = json.loads(data)
         return found
+
+    def sealed(self, value: str | None, method: str) -> dict | None:
+        """Read an archive when needed and return its re-verified run, recipe and result, or None."""
+        if not value or self.read(value, method) is None:
+            return None
+        try:
+            return self.evidence(value)
+        except (BadZipFile, KeyError, OSError, ValueError):
+            return None
 
     def read(self, value: str, method: str) -> dict | None:
         if value in self.records:
@@ -729,6 +747,100 @@ def _scope_gaps(scope: dict) -> list[dict]:
     return gaps
 
 
+NOT_OBLIGED = ("_not_required", "_applicability_unproven", "_not_declared", "_unidentified")
+ABSENT = {"missing", "missing_direct_baseline_comparison"}
+# Gap kinds a method carries once, whatever its scopes: they are never scope obligations.
+METHOD_LEVEL_GAPS = {"method", "canonical_reference", "canonical_divergence"}
+
+
+def _cell_state(status: str) -> str:
+    """Classify a cell as covered, absent (no usable evidence yet), not obliged or failed (rejected evidence)."""
+    if status.endswith(NOT_OBLIGED):
+        return "not_required"
+    if status in ABSENT:
+        return "absent"
+    if status.startswith("covered") or status == "documented_external_difference":
+        return "covered"
+    return "failed"
+
+
+def _cell_of(scope: dict, kind: str, route: str) -> dict | None:
+    """The cell of a scope that a gap row names, or None where the scope has no such obligation."""
+    if kind == "portable":
+        return scope["portable"]
+    if kind == "reference":
+        return scope["reference"] if scope["reference"]["required"] else None
+    if kind == "cpp_native":
+        return scope["cpp_native"] if scope["cpp_native"]["required"] else None
+    return {"binding": scope["bindings"], "compute": scope["compute"],
+            "third_party": scope["third_parties"]}[kind].get(route)
+
+
+def _group_gaps(members: list[dict], carriers: set[str]) -> list[dict]:
+    """Gap rows of one analysis scope: a route that no member covers is one gap.
+
+    A route one member covers stays open when another member holds a failed or rejected cell
+    for it, so a sibling's coverage never hides an actual failure. The row names the first
+    member that lacks the route and carries a matched receipt (the case the host runners
+    extend), else the first member that lacks it, and lists every member of the analysis scope.
+    """
+    if len(members) == 1:
+        return _scope_gaps(members[0])
+    rows: dict[tuple, list[dict]] = {}
+    for scope in members:
+        for gap in _scope_gaps(scope):
+            rows.setdefault((gap["kind"], gap["route"]), []).append(gap)
+    gaps = []
+    for (kind, route), found in rows.items():
+        states = {_cell_state(cell["status"]) for scope in members if (cell := _cell_of(scope, kind, route))}
+        if "covered" in states and "failed" not in states:
+            continue
+        holders = [gap["scope"] for gap in found]
+        shown = next((gap for gap in found if _cell_state(gap["status"]) == "failed"), found[0])
+        gaps.append({**shown, "scope": next((name for name in holders if name in carriers), holders[0]),
+                     "members": [scope["id"] for scope in members]})
+    return gaps
+
+
+def _analysis_scopes(method: str, scopes: list[dict], cases: dict, scenarios: dict, archives: Archives) -> dict:
+    """Partition a method's scopes by the provenance of their sealed archives.
+
+    Returns the ordered ``groups`` of scope records (one-member groups are unfolded scopes)
+    and the ``identity`` record of the method: folded groups with their proofs, refused
+    candidate pairs and ambiguous components. Scopes that share no dataset digest with
+    another scope are never read.
+    """
+    datasets = Counter(scope["dataset_sha256"] for scope in scopes)
+    sides = {}
+    for scope in scopes:
+        if scope["dataset_sha256"] and datasets[scope["dataset_sha256"]] > 1:
+            case = cases[scope["id"]]
+            sides[scope["id"]] = Side(
+                id=scope["id"], method=method, operation=scope["operation"], qualifying=scope["qualifying"],
+                verdict=scope["verdict"], reviewed_limit=scope["reviewed_limit"], tolerance=case.get("tolerance"),
+                displayed_reference=scenarios[scope["id"]].get("reference") or {},
+                native=archives.sealed(scope["primary"]["path"] if scope["primary"] else None, method),
+                reference=archives.sealed(scope["reference"]["archive"], method))
+    found = partition(sides)
+    folded = {name: members for members in found["groups"] for name in members}
+    groups, seen = [], set()
+    for scope in scopes:
+        members = folded.get(scope["id"], [scope["id"]])
+        if scope["id"] not in seen:
+            groups.append([item for item in scopes if item["id"] in members])
+            seen.update(members)
+    identity = {}
+    if found["groups"]:
+        identity["folded"] = [{"id": members[0], "members": members, "proofs": [
+            {"left": proof["left"], "right": proof["right"], **proof["basis"]}
+            for proof in found["proofs"] if proof["left"] in members]} for members in found["groups"]]
+    if found["refused"]:
+        identity["refused"] = found["refused"]
+    if found["ambiguous"]:
+        identity["ambiguous"] = found["ambiguous"]
+    return {"groups": groups, "identity": identity, "folded": found["groups"]}
+
+
 def _packaged_wasm(root: Path) -> str | None:
     path = root / "runtime" / "methods" / "n4m.wasm"
     return _sha256(path.read_bytes()) if path.is_file() else None
@@ -758,6 +870,7 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
     methods = {}
     cells: dict[str, Counter] = defaultdict(Counter)
     gap_counts: Counter = Counter()
+    measured_gap_counts: Counter = Counter()
     for method_id, obligation in obligations.items():
         entry = index.get(method_id, {"cases": [], "scenarios": []})
         scenarios = {scenario["id"]: scenario for scenario in entry["scenarios"]}
@@ -771,7 +884,7 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
                 exploratory.append(scope)
                 continue
             scopes.append(scope)
-            gaps.extend(_scope_gaps(scope))
+            measured_gap_counts.update(gap["kind"] for gap in _scope_gaps(scope))
             cells["portable"][scope["portable"]["status"]] += 1
             cells["reference" if obligation["reference_required"] else "reference (not required)"][
                 scope["reference"]["status"]] += 1
@@ -786,6 +899,15 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
                 cells[f"compute:{build}"][cell["status"]] += 1
             for cell in scope["third_parties"].values():
                 cells["third_party"][cell["status"]] += 1
+        analysis = _analysis_scopes(method_id, scopes, {case["id"]: case for case in entry["cases"]},
+                                    scenarios, archives)
+        carriers = {case["id"] for case in entry["cases"] if case.get("matchedReceipt")}
+        for group in analysis["groups"]:
+            gaps.extend(_group_gaps(group, carriers))
+        for members in analysis["folded"]:
+            for scope in scopes:
+                if scope["id"] in members:
+                    scope["analysis_scope"] = {"id": members[0], "members": members}
         linked = sorted({scenario for scope in scopes for scenario in scope["scenario_ids"]}
                         & set(obligation["native_scopes"]))
         unlinked = sorted(set(obligation["native_scopes"]) - set(linked))
@@ -827,6 +949,7 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
         if not obligation["in_catalog"]:
             errors.append(f"{method_id}: the native composition lists a method outside the catalog report")
         gap_counts.update(gap["kind"] for gap in gaps)
+        measured_gap_counts.update(gap["kind"] for gap in gaps if gap["kind"] in METHOD_LEVEL_GAPS)
         methods[method_id] = {
             "obligations": obligation,
             "canonical_reference": canonical,
@@ -836,6 +959,7 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
             "exploratory_scopes": exploratory,
             "gaps": gaps,
             "complete": not gaps,
+            **({"scope_identity": analysis["identity"]} if analysis["identity"] else {}),
         }
     for method_id in sorted(set(index) - set(obligations)):
         errors.append(f"{method_id}: SDK evidence lists a method outside the catalog report")
@@ -855,6 +979,18 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
         "methods_with_qualifying_sdk_scope": sum(bool(row["scopes"]) for row in methods.values()),
         "complete_methods": sum(row["complete"] for row in methods.values()),
         "qualifying_scopes": sum(len(row["scopes"]) for row in methods.values()),
+        "analysis_scopes": sum(len(row["scopes"]) for row in methods.values()) - sum(
+            len(group["members"]) - 1 for row in methods.values() for group in row.get("scope_identity", {}).get(
+                "folded", ())),
+        "scope_identity": {
+            "folded_groups": sum(len(row.get("scope_identity", {}).get("folded", ())) for row in methods.values()),
+            "folded_scopes": sum(len(group["members"]) for row in methods.values()
+                                 for group in row.get("scope_identity", {}).get("folded", ())),
+            "refused_pairs": dict(sorted(Counter(pair["status"] for row in methods.values()
+                                                 for pair in row.get("scope_identity", {}).get("refused", ())).items())),
+            "ambiguous_groups": sum(len(row.get("scope_identity", {}).get("ambiguous", ()))
+                                    for row in methods.values()),
+        },
         "exploratory_scopes": sum(len(row["exploratory_scopes"]) for row in methods.values()),
         "primary_hosts": dict(Counter(scope["host"] for row in methods.values() for scope in row["scopes"])),
         "native_scopes": sum(len(row["obligations"]["native_scopes"]) for row in methods.values()),
@@ -867,6 +1003,7 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
         "archives_by_execution": dict(sorted(executions.items())),
         "cells": {route: dict(sorted(counts.items())) for route, counts in sorted(cells.items())},
         "gaps": dict(sorted(gap_counts.items())),
+        "gaps_per_measured_scope": dict(sorted(measured_gap_counts.items())),
         "unmapped_sdk_archives": sum(len(scope["unmapped"]) for row in methods.values()
                                      for scope in row["scopes"] + row["exploratory_scopes"]),
         "unidentified_native_third_parties": sum(len(row["obligations"]["unidentified_third_parties"])
