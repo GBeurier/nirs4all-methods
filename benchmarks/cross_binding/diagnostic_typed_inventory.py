@@ -139,6 +139,31 @@ def owner_admission() -> dict:
     }
 
 
+def cohort_entries(admission: dict, families: tuple[str, ...], registries: dict[str, dict]) -> dict[str, list[str]]:
+    """The entries of each Python SDK diagnostic suite that the native role manifest declares generic procedures.
+
+    ``registries`` maps a suite to its profile registry, keyed ``(entry, label)``; ``families`` are the id prefixes asked
+    for. The Python SDK collector takes these as ``--entry`` flags, so no method list is written by hand.
+    """
+    procedures = {method for method, entry in admission["methods"].items() if entry["kind"] == "procedure"}
+    return {suite: sorted({entry for entry, _ in profiles if entry in procedures and entry.startswith(families)})
+            for suite, profiles in registries.items()}
+
+
+def list_cohort_entries(args: argparse.Namespace) -> int:
+    from benchmarks.cross_binding import (
+        sdk_diagnostic_profiles,
+        sdk_diagnostic_supplements,
+    )
+
+    admission = json.loads(args.admission.read_bytes())
+    if admission["schema"] != ADMISSION_SCHEMA:
+        raise SystemExit("the admission file is not an owner admission record")
+    registries = {"extended": sdk_diagnostic_profiles.profiles(), "supplemental": sdk_diagnostic_supplements.profiles()}
+    print(json.dumps(cohort_entries(admission, tuple(args.family), registries), sort_keys=True))
+    return 0
+
+
 def git_revision(root: Path) -> str | None:
     try:
         return subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True,
@@ -338,6 +363,10 @@ def main(argv: list[str] | None = None) -> int:
     admission = commands.add_parser("owner-admission", help="write the owner's admitted-procedure record")
     admission.add_argument("--out", type=Path, required=True)
     admission.set_defaults(run=write_admission)
+    cohort = commands.add_parser("cohort-entries", help="list the Python SDK suite entries that are role-manifest procedures")
+    cohort.add_argument("--admission", type=Path, required=True)
+    cohort.add_argument("--family", action="append", required=True, help="method id prefix, e.g. aom_pop.")
+    cohort.set_defaults(run=list_cohort_entries)
     planner = commands.add_parser("plan", help="join the matrix, the raw preview and the host capabilities")
     planner.add_argument("--matrix", type=Path, required=True)
     planner.add_argument("--preview", type=Path, required=True)

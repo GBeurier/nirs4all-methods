@@ -213,6 +213,16 @@ def test_the_original_aom_procedures_are_planned_and_one_that_needs_operands_is_
     assert inventory.summarize(result["rows"])["eligible_scopes_by_method"] == {"aom_pop.linear_ridge_grid": 1}
 
 
+def test_the_cohort_entries_are_the_manifest_procedures_of_each_suite_in_the_families_asked_for():
+    registries = {"extended": {("diagnostics.local_density", "a"): 1, ("aom_pop.aom_pls", "a"): 1},
+                  "supplemental": {("aom_pop.linear_ridge_grid", "a"): 1, ("aom_pop.linear_ridge_grid", "b"): 1,
+                                   ("aom_pop.aom_chain_scores", "a"): 1, ("diagnostics.hdbscan", "a"): 1}}
+    assert inventory.cohort_entries(AOM_ADMISSION, ("aom_pop.",), registries) == {
+        "extended": [], "supplemental": ["aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid"]}
+    assert inventory.cohort_entries(AOM_ADMISSION, ("aom_pop.", "diagnostics."), registries)["extended"] == [
+        "diagnostics.local_density"]
+
+
 def test_a_probe_reports_each_match_so_the_claim_can_be_rechecked(tmp_path):
     (tmp_path / "bindings/rust").mkdir(parents=True)
     (tmp_path / "bindings/rust/lib.rs").write_text("fn a() {}\nfn run_terminal_procedure() {}\n")
