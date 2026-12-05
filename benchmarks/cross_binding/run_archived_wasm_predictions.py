@@ -108,12 +108,53 @@ def source_cases(args) -> list[tuple[str, dict, Path]]:
     return cases
 
 
-def plan(
-    method: str, source: dict, data: dict, manifest: dict, roles: dict, revision: str
-) -> tuple[str | None, dict]:
-    """Return a gap name, or None, with the estimator inputs of one archived regression."""
+def group_by_method(selected: list) -> dict[str, list]:
+    """Group the selected (method, case, archive) rows by method."""
+    grouped: dict[str, list] = {}
+    for method, case, archive in selected:
+        grouped.setdefault(method, []).append((case, archive))
+    return grouped
+
+
+def read_cases(items: list, args) -> list[tuple[dict, Path, dict, dict]]:
+    """Open the source and live-reference archives of (case, archive) pairs with Core."""
+    records = read_archives(
+        [archive for _, archive in items]
+        + [args.preview / case["reference"] for case, _ in items],
+        args.core_sdk,
+        args.node,
+    )
+    sources, references = records[: len(items)], records[len(items) :]
+    return [
+        (case, archive, source, reference)
+        for (case, archive), source, reference in zip(
+            items, sources, references, strict=True
+        )
+    ]
+
+
+def source_dataset(method: str, archive: Path, source: dict, reference: dict) -> bytes:
+    """Return the dataset member of a source archive after checking that its reference ran the same data."""
+    with zipfile.ZipFile(archive) as package:
+        raw = package.read("dataset.json")
+    # Node's JSON round trip turns integral binary64 targets into integers; the WASM SDK
+    # and the sealed archive use the Core-verified bytes.
+    ref = reference["run"]
+    if (
+        sha(raw) != source["datasetSha256"]
+        or reference["datasetSha256"] != source["datasetSha256"]
+        or (ref["method"], ref["scenario"], ref["role"])
+        != (method, source["run"]["scenario"], "reference")
+    ):
+        raise ValueError(
+            "The dataset bytes or the reference differ from the source archive"
+        )
+    return raw
+
+
+def archived_final_fit(method: str, source: dict, roles: dict) -> dict:
+    """Return the learner step of an archived legacy Python SDK final fit of one Methods role."""
     run, recipe = source["run"], source["recipe"]
-    runtime = prediction_runtime_identity(run["runtime"])
     steps = recipe["pipeline"]
     if (
         run["method"],
@@ -139,18 +180,14 @@ def plan(
         raise ValueError(
             "Expected the archived final fit of one Methods role after fold selection"
         )
-    if runtime.get("library_revision") != revision:
-        return "other_revision", {"library_revision": runtime.get("library_revision")}
-    if reason := core_role_limitation(method, recipe, manifest):
-        return "core_role_limitation", {"reason": reason}
-    learner = steps[1]
-    unknown = set(learner.get("params") or {}) - {
-        param["name"] for param in manifest[method]["params"]
-    }
-    if unknown:
-        raise ValueError(f"Parameters {sorted(unknown)} are not in the manifest")
+    return steps[1]
+
+
+def estimator_inputs(data: dict, runtime: dict) -> tuple[dict, dict]:
+    """Return the binary64 arrays of an archived fit and their fingerprints, which the archive must have recorded."""
     fit, evaluate = data["fit"], data["evaluate"]
     arrays = {
+        # JSON null becomes NaN; the archived recipe decides whether it may occur.
         "x_train": np.asarray(fit["x"], dtype="<f8"),
         # The Python SDK holds numeric targets in binary32.
         "y_train": np.asarray(fit["y"], dtype="<f4").astype("<f8"),
@@ -161,6 +198,25 @@ def plan(
         "effective_input_sha256"
     ):
         raise ValueError("The archive did not record the same estimator inputs")
+    return arrays, effective
+
+
+def plan(
+    method: str, source: dict, data: dict, manifest: dict, roles: dict, revision: str
+) -> tuple[str | None, dict]:
+    """Return a gap name, or None, with the estimator inputs of one archived regression."""
+    runtime = prediction_runtime_identity(source["run"]["runtime"])
+    learner = archived_final_fit(method, source, roles)
+    if runtime.get("library_revision") != revision:
+        return "other_revision", {"library_revision": runtime.get("library_revision")}
+    if reason := core_role_limitation(method, source["recipe"], manifest):
+        return "core_role_limitation", {"reason": reason}
+    unknown = set(learner.get("params") or {}) - {
+        param["name"] for param in manifest[method]["params"]
+    }
+    if unknown:
+        raise ValueError(f"Parameters {sorted(unknown)} are not in the manifest")
+    arrays, effective = estimator_inputs(data, runtime)
     return None, {"learner": learner, "arrays": arrays, "effective": effective}
 
 
@@ -256,20 +312,7 @@ def controls(
 
 def measure(method, case, archive, source, reference, manifest, roles, work, args):
     """Run one archived case; return a gap row, or the host case and its recomputed controls."""
-    with zipfile.ZipFile(archive) as package:
-        raw = package.read("dataset.json")
-    # Node's JSON round trip turns integral binary64 targets into integers; the WASM SDK
-    # and the sealed archive use the Core-verified bytes.
-    ref = reference["run"]
-    if (
-        sha(raw) != source["datasetSha256"]
-        or reference["datasetSha256"] != source["datasetSha256"]
-        or (ref["method"], ref["scenario"], ref["role"])
-        != (method, source["run"]["scenario"], "reference")
-    ):
-        raise ValueError(
-            "The dataset bytes or the reference differ from the source archive"
-        )
+    raw = source_dataset(method, archive, source, reference)
     data = json.loads(raw)
     gap, detail = plan(method, source, data, manifest, roles, args.revision)
     if gap is not None:
@@ -296,28 +339,40 @@ def measure(method, case, archive, source, reference, manifest, roles, work, arg
     return hosted, controls(run, case, matched, source, reference, args)
 
 
-def seal(method: str, measured: list, args) -> tuple[list, int]:
-    """Seal the WASM runs of one method, verify their host receipts and replay them exactly."""
+def seal_hosted(method: str, hosted: list, args) -> tuple[Path, dict]:
+    """Seal the WASM host cases of one method as results-only Core archives; return their directory and index."""
     directory = args.output / "evidence" / method
     collect(
-        {"method_id": method, "cases": [hosted for hosted, _ in measured]},
+        {"method_id": method, "cases": hosted},
         "learner",
         directory,
         args.core_sdk,
         args.node,
         language_nodes={"JavaScript": "0"},
     )
-    index = json.loads((directory / "comparison-index.json").read_bytes())
+    return directory, json.loads((directory / "comparison-index.json").read_bytes())
+
+
+def attach_host(
+    directory: Path, method: str, indexed: dict, source: dict, args
+) -> dict:
+    """Verify one sealed WASM run as an attachable host receipt of its source archive."""
+    primary = {
+        "dataset_sha256": source["datasetSha256"],
+        "records": {SOURCE: source},
+        "outputs": {SOURCE: {"outputs": source["result"]["outputs"]}},
+    }
+    return verify_host_receipt(
+        directory, method, indexed, primary, args.core_sdk, args.node
+    )
+
+
+def seal(method: str, measured: list, args) -> tuple[list, int]:
+    """Seal the WASM runs of one method, verify their host receipts and replay them exactly."""
+    directory, index = seal_hosted(method, [hosted for hosted, _ in measured], args)
     replays, attached = [], 0
     for (hosted, source), indexed in zip(measured, index["cases"], strict=True):
-        primary = {
-            "dataset_sha256": source["datasetSha256"],
-            "records": {SOURCE: source},
-            "outputs": {SOURCE: {"outputs": source["result"]["outputs"]}},
-        }
-        verified = verify_host_receipt(
-            directory, method, indexed, primary, args.core_sdk, args.node
-        )
+        verified = attach_host(directory, method, indexed, source, args)
         attached += len(verified["comparisons"])
         row = replay(
             directory / indexed["runs"][0]["archive"], args, operation="predict"
@@ -328,13 +383,15 @@ def seal(method: str, measured: list, args) -> tuple[list, int]:
     return replays, attached
 
 
+def execution_error(method: str, case: str, error: Exception) -> dict:
+    """Return the summary row of a case or seal that raised."""
+    return {"method": method, "case": case, "error": f"{type(error).__name__}: {error}"}
+
+
 def campaign(args) -> int:
     roles = role_methods(args.revision)
     manifest = methods_manifest(args)
     selected = source_cases(args)
-    by_method: dict[str, list] = {}
-    for method, case, archive in selected:
-        by_method.setdefault(method, []).append((case, archive))
     gaps, errors, checks, controls_rows, replays, measured, attached = (
         [],
         [],
@@ -348,18 +405,9 @@ def campaign(args) -> int:
         prefix="archived-wasm-predictions-", dir=args.output.parent
     ) as temp:
         (args.output / "evidence").mkdir()
-        for method, items in by_method.items():
-            records = read_archives(
-                [archive for _, archive in items]
-                + [args.preview / case["reference"] for case, _ in items],
-                args.core_sdk,
-                args.node,
-            )
-            sources, references = records[: len(items)], records[len(items) :]
+        for method, items in group_by_method(selected).items():
             sealed = []
-            for (case, archive), source, reference in zip(
-                items, sources, references, strict=True
-            ):
+            for case, archive, source, reference in read_cases(items, args):
                 try:
                     result, rows = measure(
                         method,
@@ -373,13 +421,7 @@ def campaign(args) -> int:
                         args,
                     )
                 except (KeyError, ValueError) as error:
-                    errors.append(
-                        {
-                            "method": method,
-                            "case": case["id"],
-                            "error": f"{type(error).__name__}: {error}",
-                        }
-                    )
+                    errors.append(execution_error(method, case["id"], error))
                     continue
                 if "status" in result:
                     gaps.append(result)
@@ -399,18 +441,36 @@ def campaign(args) -> int:
     )
 
 
+def summary_head(args, profile: str, collector: Path, **environment_extra) -> dict:
+    """Return the identity of a run: profile, candidate build, host, source preview and pinned runtime."""
+    return {
+        "schema_version": 1,
+        "profile": profile,
+        "revision": args.revision,
+        "host": execution_host(),
+        "source_preview": str(args.preview),
+        "source_index_sha256": sha((args.preview / "index.json").read_bytes()),
+        "environment": {**environment(args, collector), **environment_extra},
+    }
+
+
+def publish(summary: dict, args) -> None:
+    """Write the summary of a run and print its counts."""
+    write_json(args.output / "summary.json", summary)
+    print(
+        json.dumps(
+            {"counts": summary["counts"], "max_abs_error": summary["max_abs_error"]},
+            indent=2,
+        )
+    )
+
+
 def summarize(
     args, selected, measured, gaps, errors, checks, controls_rows, replays, attached
 ) -> int:
     failures = [row for row in checks + controls_rows if row["status"] != "pass"]
     summary = {
-        "schema_version": 1,
-        "profile": PROFILE,
-        "revision": args.revision,
-        "host": execution_host(),
-        "source_preview": str(args.preview),
-        "source_index_sha256": sha((args.preview / "index.json").read_bytes()),
-        "environment": environment(args, Path(__file__)),
+        **summary_head(args, PROFILE, Path(__file__)),
         "comparison_rule": f"Sealed: the WASM predictions equal the archived Python SDK dev-release "
         f"predictions within rmse_rel {BINDING_TOLERANCE:g} on the same ordered held-out sample IDs. "
         "Recomputed from archived outputs and not sealed: the live reference, within the tolerance "
@@ -442,13 +502,7 @@ def summarize(
         "comparisons": controls_rows,
         "replays": replays,
     }
-    write_json(args.output / "summary.json", summary)
-    print(
-        json.dumps(
-            {"counts": summary["counts"], "max_abs_error": summary["max_abs_error"]},
-            indent=2,
-        )
-    )
+    publish(summary, args)
     return (
         1
         if errors or failures or any(row["status"] != "pass" for row in replays)

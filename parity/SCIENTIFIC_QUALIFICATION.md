@@ -1206,11 +1206,15 @@ Use `--method` or `--case METHOD/SCENARIO` to restrict the cohort.
 `run_archived_wasm_named_predictions` takes only the `core_role_limitation`
 cases of the route above and never runs one that the route carries. It fits
 them through the public `N4mRolePipeline.fit` route with `dataset.fitInputs`.
-The default route and its summary are unchanged. Seven families need it:
+The default route and its summary are unchanged, and the two share their
+reading, sealing, host-receipt and comparison code. The named route runs on its
+own pinned Core (`--core-revision`), which forwards `dataset.fitInputs`, so it is
+a second command and not a mode of the default one. Seven families need it:
 `mb_pls`, `mb_pls_standardized_simpls`, `rosa` (block sizes),
 `group_sparse_pls` (column groups), `weighted_pls` (row weights), `di_pls`
 (target-domain rows) and `missing_aware_nipals` (missing spectra).
 
+`benchmarks/cross_binding/named_fit_input_policy.py` owns the operand policy.
 Every operand comes from the archive and none is inferred:
 
 - `blocks` and `feature_groups` move from the archived learner params to the
@@ -1240,12 +1244,6 @@ dataset, recipe, run and result members, and that a fresh Core process rebuilds
 the operands from the recipe and dataset alone and reproduces the predictions
 exactly. Stage the output with `--matched-hosts` and `--refresh-hosts`, on a
 preview whose WASM runtime is the Core that sealed it.
-
-`--import-from RUN` does not execute. It rederives every operand from the
-preview, verifies the receipts and the fresh replay with the pinned Core and
-Methods modules, and copies the sealed archive bytes of an earlier clean run
-into the new evidence root. It refuses a run of another profile, candidate
-build, Core revision or driver.
 
 ```sh
 python -m benchmarks.cross_binding.run_archived_wasm_named_predictions \

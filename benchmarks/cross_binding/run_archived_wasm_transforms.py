@@ -301,12 +301,12 @@ def host_case(source: dict, run: dict, case_id: str, args) -> dict:
     return {"id": case_id, "inputs": data, "runs": [run], "comparisons": [check]}
 
 
-def replay(archive: Path, args, operation: str = "transform") -> dict:
-    """Refit a sealed WASM archive in a fresh Core process and compare it exactly."""
+def run_replay(script: Path, archive: Path, args, *extra: str) -> dict:
+    """Run a Core replay script on a sealed WASM archive in a fresh process; return its exact (tolerance 0) receipt."""
     response = subprocess.run(
         [
             args.node,
-            str(REPLAY),
+            str(script),
             "--core-sdk",
             str(args.core_sdk),
             "--methods-sdk",
@@ -315,8 +315,7 @@ def replay(archive: Path, args, operation: str = "transform") -> dict:
             str(archive),
             "--tolerance",
             "0",
-            "--operation",
-            operation,
+            *extra,
         ],
         capture_output=True,
         text=True,
@@ -325,7 +324,11 @@ def replay(archive: Path, args, operation: str = "transform") -> dict:
     )
     if response.returncode not in (0, 1):
         raise RuntimeError(f"{archive}: WASM replay failed: {response.stderr[-2000:]}")
-    replayed = json.loads(response.stdout)
+    return json.loads(response.stdout)
+
+
+def replay_row(archive: Path, args, replayed: dict) -> dict:
+    """Return the summary row of one replay receipt."""
     (check,) = replayed["comparisons"]
     return {
         "archive": str(archive.relative_to(args.output)),
@@ -335,6 +338,13 @@ def replay(archive: Path, args, operation: str = "transform") -> dict:
         "max_abs_error": check["maxAbsoluteDifference"],
         "status": "pass" if check["passed"] else "fail",
     }
+
+
+def replay(archive: Path, args, operation: str = "transform") -> dict:
+    """Refit a sealed WASM archive in a fresh Core process and compare it exactly."""
+    return replay_row(
+        archive, args, run_replay(REPLAY, archive, args, "--operation", operation)
+    )
 
 
 def campaign(args) -> int:

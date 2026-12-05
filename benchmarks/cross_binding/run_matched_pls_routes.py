@@ -143,28 +143,17 @@ def matched_recipes(scenario) -> dict[str, dict]:
     return {alternative["role"]: alternative["recipe"] for alternative in alternatives}
 
 
-def run_wasm(args, method, dataset_path, learner, effective_arrays):
+def run_core_driver(
+    args, driver: Path, recipe: dict, dataset_path: Path, method: str, scenario: str,
+    timeout: int | None = None,
+) -> dict:
+    """Execute one JavaScript recipe through a Core WASM driver script and return its single run."""
     plan = args.out / "wasm-job.json"
-    write_json(
-        plan,
-        [
-            {
-                "id": "wasm-core-sdk",
-                "role": "binding",
-                "recipe": {
-                    "language": "JavaScript",
-                    "inputProfile": "matched-float32-storage-v1",
-                    "pipeline": [
-                        {"class": f"n4m:{method}", "params": learner["params"]}
-                    ],
-                },
-            }
-        ],
-    )
+    write_json(plan, [{"id": "wasm-core-sdk", "role": "binding", "recipe": recipe}])
     response = subprocess.run(
         [
             args.node,
-            str(Path(__file__).with_name("run_pipeline_qualification.mjs")),
+            str(driver),
             "--core-sdk",
             str(args.core_sdk),
             "--methods-sdk",
@@ -176,25 +165,48 @@ def run_wasm(args, method, dataset_path, learner, effective_arrays):
             "--method",
             method,
             "--scenario",
-            f"{args.scenario}-matched-routes",
+            scenario,
         ],
         check=False,
         capture_output=True,
         text=True,
+        timeout=timeout,
     )
     if response.returncode:
         raise ValueError(f"Core WASM qualification failed: {response.stderr.strip()}")
     result = json.loads(response.stdout)
     (case,) = result["cases"]
     (run,) = case["runs"]
-    runtime = run["runtime"]
-    expected = {
+    return run
+
+
+def raw_binary64_sha256(arrays: dict) -> dict[str, str]:
+    """Fingerprint estimator arrays the way the JavaScript drivers do: raw little-endian binary64."""
+    return {
         key: hashlib.sha256(values.astype("<f8", copy=False).tobytes()).hexdigest()
-        for key, values in effective_arrays.items()
+        for key, values in arrays.items()
     }
+
+
+def run_wasm(args, method, dataset_path, learner, effective_arrays):
+    recipe = {
+        "language": "JavaScript",
+        "inputProfile": "matched-float32-storage-v1",
+        "pipeline": [{"class": f"n4m:{method}", "params": learner["params"]}],
+    }
+    run = run_core_driver(
+        args,
+        Path(__file__).with_name("run_pipeline_qualification.mjs"),
+        recipe,
+        dataset_path,
+        method,
+        f"{args.scenario}-matched-routes",
+    )
+    runtime = run["runtime"]
     if (
         runtime["methods_revision"] != args.revision
-        or runtime["effective_input_raw_f64le_sha256"] != expected
+        or runtime["effective_input_raw_f64le_sha256"]
+        != raw_binary64_sha256(effective_arrays)
     ):
         raise ValueError(
             "Core WASM did not execute the matched build and materialized estimator inputs"

@@ -1,5 +1,10 @@
 """Check how archived Python SDK transform cases map to the Core WASM SDK route."""
 
+import json
+import subprocess
+from argparse import Namespace
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -9,9 +14,12 @@ from benchmarks.cross_binding.run_archived_wasm_transforms import (
     HOST,
     PAIRED_PROFILE,
     PROFILE,
+    REPLAY,
     SOURCE,
     host_case,
     plan,
+    replay,
+    run_replay,
 )
 from benchmarks.cross_binding.run_matched_transform_routes import WASM_TERMINAL, digest
 
@@ -232,3 +240,71 @@ def test_host_case_rounds_wasm_spectra_and_names_the_source_archive(targets, y):
         host_case(
             record, wasm_run([[0.1, 2.0]], digest(np.zeros((2, 1)) + 7)), "case", Args
         )
+
+
+def replayed(tmp_path, monkeypatch, status=0):
+    """Capture the command of a Core replay and answer with a passing receipt."""
+    commands = []
+    receipt = {
+        "sourceArchiveSha256": "a" * 64,
+        "datasetSha256": "b" * 64,
+        "runtime": {"methods_revision": "r"},
+        "comparisons": [{"maxAbsoluteDifference": 0.0, "passed": True}],
+    }
+
+    def run(command, **options):
+        commands.append((command, options))
+        return subprocess.CompletedProcess(
+            command, status, json.dumps(receipt), "boom"
+        )
+
+    monkeypatch.setattr(subprocess, "run", run)
+    args = Namespace(
+        node="node",
+        core_sdk=Path("core.js"),
+        methods_sdk=Path("methods.js"),
+        output=tmp_path,
+    )
+    return commands, args
+
+
+def test_the_existing_replay_command_and_row_are_unchanged(tmp_path, monkeypatch):
+    commands, args = replayed(tmp_path, monkeypatch)
+    row = replay(tmp_path / "x" / "core-wasm-sdk.n4a", args, operation="predict")
+    ((command, options),) = commands
+    assert command == [
+        "node",
+        str(REPLAY),
+        "--core-sdk",
+        "core.js",
+        "--methods-sdk",
+        "methods.js",
+        "--archive",
+        str(tmp_path / "x" / "core-wasm-sdk.n4a"),
+        "--tolerance",
+        "0",
+        "--operation",
+        "predict",
+    ]
+    assert options["timeout"] == 600
+    assert row == {
+        "archive": "x/core-wasm-sdk.n4a",
+        "archive_sha256": "a" * 64,
+        "dataset_sha256": "b" * 64,
+        "methods_revision": "r",
+        "max_abs_error": 0.0,
+        "status": "pass",
+    }
+
+
+def test_another_replay_script_runs_with_the_same_exact_arguments(
+    tmp_path, monkeypatch
+):
+    commands, args = replayed(tmp_path, monkeypatch)
+    run_replay(Path("other.mjs"), tmp_path / "a.n4a", args)
+    ((command, _),) = commands
+    assert command[:2] == ["node", "other.mjs"] and command[-2:] == ["--tolerance", "0"]
+    # Exit 1 is a failed comparison that the receipt reports; anything else is an error.
+    commands, args = replayed(tmp_path, monkeypatch, status=2)
+    with pytest.raises(RuntimeError, match="WASM replay failed"):
+        run_replay(REPLAY, tmp_path / "a.n4a", args)

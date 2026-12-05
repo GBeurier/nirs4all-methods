@@ -1,13 +1,12 @@
 /** Execute one archived named-fit-input regression through Core N4mRolePipeline.fit (stdout: JSON). */
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { namedInputPredictions } from "./named_fit_inputs.mjs";
+import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
 
 const { values } = parseArgs({
   options: {
-    harness: { type: "string" },
     "core-sdk": { type: "string" },
     "methods-sdk": { type: "string" },
     plan: { type: "string" },
@@ -16,10 +15,9 @@ const { values } = parseArgs({
     scenario: { type: "string" },
   },
 });
-const required = ["harness", "core-sdk", "methods-sdk", "plan", "dataset", "method", "scenario"];
+const required = ["core-sdk", "methods-sdk", "plan", "dataset", "method", "scenario"];
 if (required.some(key => !values[key]?.trim())) throw new Error(`Provide --${required.join(", --")}.`);
 
-const { nodePipelineSDK } = await import(pathToFileURL(join(resolve(values.harness), "node_pipeline_sdk.mjs")));
 const { core, methods, runtime } = await nodePipelineSDK(resolve(values["core-sdk"]), resolve(values["methods-sdk"]));
 const recipes = JSON.parse(await readFile(values.plan, "utf8"));
 const inputs = JSON.parse(await readFile(values.dataset, "utf8"));

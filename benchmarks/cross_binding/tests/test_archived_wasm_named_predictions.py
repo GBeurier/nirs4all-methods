@@ -12,15 +12,9 @@ pytest.importorskip("nirs4all")
 
 from benchmarks.cross_binding import run_archived_wasm_named_predictions as named
 from benchmarks.cross_binding import run_prediction_qualification
+from benchmarks.cross_binding.named_fit_input_policy import WEIGHT_POLICY, named_plan
 from benchmarks.cross_binding.qualify_predict import digest, encode_array
-from benchmarks.cross_binding.run_archived_wasm_named_predictions import (
-    ATTESTED,
-    WEIGHT_POLICY,
-    named_plan,
-    plan_case,
-    sealed_cases,
-    stage_imported,
-)
+from benchmarks.cross_binding.run_archived_wasm_named_predictions import plan_case
 
 METHOD = "models.multiblock.mb_pls"
 OPERATOR = "n4m.roles.MBPLS"
@@ -189,7 +183,6 @@ def test_sample_weights_are_the_attested_refit_weights_never_derived_from_sample
     assert gap is None and calls == ["a" * 64]
     assert detail["recipe"]["fit_inputs"] == {"sample_weight": [0.5, 0.25, 0.25]}
     assert detail["attestation"]["sample_weight_sha256"] == "w" * 64
-    assert set(ATTESTED) >= {"archive_sha256", "sample_weight_sha256"}
     other = {**WEIGHT_POLICY, "mode": "inverse_variance"}
     gap, detail = plan(
         source(data, fit_influence=other), data, manifest(sample_weight="optional")
@@ -272,7 +265,10 @@ def test_missing_values_are_nan_only_under_the_archived_ignore_policy():
             },
             "final fit",
         ),
-        ({**source(), "recipe": {**source()["recipe"], "language": "R"}}, "final fit"),
+        (
+            {**source(), "recipe": {**source()["recipe"], "language": "R"}},
+            "binding run",
+        ),
         (
             {**source(), "recipe": {**source()["recipe"], "unaudited": True}},
             "final fit",
@@ -310,7 +306,6 @@ def test_only_cases_that_the_existing_route_refuses_are_planned(tmp_path, monkey
     # With blocks required, the Core role pipelines cannot carry the case and the named route can.
     _, status, detail = plan_case(
         METHOD,
-        {},
         archive,
         archived,
         reference,
@@ -322,128 +317,9 @@ def test_only_cases_that_the_existing_route_refuses_are_planned(tmp_path, monkey
     # Without a required fit input the existing route keeps the case and nothing is mapped.
     archive, archived, reference = stage(tmp_path, dataset())
     _, status, detail = plan_case(
-        METHOD, {}, archive, archived, reference, manifest(), roles, args
+        METHOD, archive, archived, reference, manifest(), roles, args
     )
     assert (status, detail) == ("existing_route", {})
     reference["run"]["role"] = "binding"
     with pytest.raises(ValueError, match="differ from the source archive"):
-        plan_case(METHOD, {}, archive, archived, reference, manifest(), roles, args)
-
-
-def sealed_run(tmp_path, **overrides):
-    """Write an earlier run root of the named profile with one sealed case."""
-    root = tmp_path / "earlier"
-    folder = root / "evidence" / METHOD / "case-matched-routes-core-wasm"
-    folder.mkdir(parents=True)
-    (folder / "core-wasm-sdk.n4a").write_bytes(b"archive")
-    (folder / "core-wasm-sdk.receipt.json").write_bytes(b"{}")
-    indexed = {"id": "case-matched-routes-core-wasm", "runs": [], "comparisons": []}
-    (root / "evidence" / METHOD / "comparison-index.json").write_text(
-        json.dumps({"method_id": METHOD, "cases": [indexed]})
-    )
-    runtime = {
-        "core_sdk_module_sha256": "c" * 64,
-        "core_revision": "987d3e8",
-        "methods_wasm_module_sha256": "d" * 64,
-        "methods_wasm_sha256": "e" * 64,
-        "named_driver_sha256": named.sha(named.DRIVER.read_bytes()),
-        "named_replay_sha256": named.sha(named.REPLAY.read_bytes()),
-        "named_operations_sha256": named.sha(named.OPERATIONS.read_bytes()),
-    }
-    summary = {
-        "profile": named.PROFILE,
-        "revision": REVISION,
-        "failures": [],
-        "execution_errors": [],
-        "environment": {**runtime, **overrides.pop("environment", {})},
-        "replays": [
-            {
-                "method": METHOD,
-                "case": "case-matched-routes",
-                "route": named.ROUTE,
-                "status": "pass",
-            }
-        ],
-        "named_input_verifications": [
-            {
-                "method": METHOD,
-                "case": "case-matched-routes",
-                "checks": {"replay": True},
-            }
-        ],
-        **overrides,
-    }
-    (root / "summary.json").write_text(json.dumps(summary))
-    return root
-
-
-def pinned(tmp_path):
-    core, methods = tmp_path / "core.js", tmp_path / "index.js"
-    core.write_bytes(b"core")
-    methods.write_bytes(b"methods")
-    methods.with_name("n4m.wasm").write_bytes(b"wasm")
-    return Namespace(
-        revision=REVISION, core_sdk=core, core_revision="987d3e8", methods_sdk=methods
-    )
-
-
-def test_earlier_runs_are_imported_only_on_the_same_pinned_runtime(tmp_path):
-    args = pinned(tmp_path)
-    environment = {
-        "core_sdk_module_sha256": named.sha(args.core_sdk.read_bytes()),
-        "methods_wasm_module_sha256": named.sha(args.methods_sdk.read_bytes()),
-        "methods_wasm_sha256": named.sha(
-            args.methods_sdk.with_name("n4m.wasm").read_bytes()
-        ),
-    }
-    root = sealed_run(tmp_path, environment=environment)
-    ((key, item),) = sealed_cases([root], args).items()
-    assert key == (METHOD, "case-matched-routes")
-    assert item["indexed"]["id"] == "case-matched-routes-core-wasm"
-    for number, broken in enumerate(
-        (
-            {"environment": {**environment, "core_revision": "other"}},
-            {"environment": {**environment, "named_driver_sha256": "0" * 64}},
-            {"failures": [{"status": "fail"}]},
-            {"revision": "o" * 40},
-            {"profile": "something-else"},
-            {
-                "named_input_verifications": [
-                    {
-                        "method": METHOD,
-                        "case": "case-matched-routes",
-                        "checks": {"replay": False},
-                    }
-                ]
-            },
-        )
-    ):
-        other = tmp_path / f"other{number}"
-        other.mkdir()
-        root = sealed_run(
-            other, **copy.deepcopy({"environment": environment, **broken})
-        )
-        with pytest.raises(ValueError, match="clean run|single passing"):
-            sealed_cases([root], args)
-
-
-def test_imported_archives_keep_their_bytes_and_are_the_only_indexed_cases(tmp_path):
-    args = pinned(tmp_path)
-    environment = {
-        "core_sdk_module_sha256": named.sha(args.core_sdk.read_bytes()),
-        "methods_wasm_module_sha256": named.sha(args.methods_sdk.read_bytes()),
-        "methods_wasm_sha256": named.sha(
-            args.methods_sdk.with_name("n4m.wasm").read_bytes()
-        ),
-    }
-    root = sealed_run(tmp_path, environment=environment)
-    ((_, item),) = sealed_cases([root], args).items()
-    target = tmp_path / "out" / METHOD
-    provenance = stage_imported(target, [item])
-    assert (
-        target / "case-matched-routes-core-wasm" / "core-wasm-sdk.n4a"
-    ).read_bytes() == b"archive"
-    index = json.loads((target / "comparison-index.json").read_bytes())
-    assert [case["id"] for case in index["cases"]] == ["case-matched-routes-core-wasm"]
-    assert provenance[0]["files"]["core-wasm-sdk.n4a"] == named.sha(b"archive")
-    assert provenance[0]["source_summary_sha256"] == item["summary_sha256"]
+        plan_case(METHOD, archive, archived, reference, manifest(), roles, args)

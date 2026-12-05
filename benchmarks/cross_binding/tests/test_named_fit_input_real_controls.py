@@ -24,12 +24,9 @@ import pytest
 
 pytest.importorskip("nirs4all")
 
+from benchmarks.cross_binding.named_fit_input_policy import NAMED_PROFILE, named_plan
 from benchmarks.cross_binding.pipeline_qualification import read_archives
-from benchmarks.cross_binding.run_archived_wasm_named_predictions import (
-    NAMED_PROFILE,
-    OPERATIONS,
-    named_plan,
-)
+from benchmarks.cross_binding.run_archived_wasm_named_predictions import OPERATIONS
 from benchmarks.cross_binding.run_archived_wasm_transforms import (
     methods_manifest,
     role_methods,

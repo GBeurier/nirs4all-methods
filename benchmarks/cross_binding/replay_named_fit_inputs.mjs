@@ -3,14 +3,14 @@
  * members only, and compare the held-out predictions (output: the harness replay receipt shape).
  */
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { namedInputPredictions } from "./named_fit_inputs.mjs";
+import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
+import { compare, readEvidence } from "./pipeline_archive_evidence.mjs";
 
 const { values } = parseArgs({
   options: {
-    harness: { type: "string" },
     "core-sdk": { type: "string" },
     "methods-sdk": { type: "string" },
     archive: { type: "string" },
@@ -18,13 +18,10 @@ const { values } = parseArgs({
   },
 });
 const tolerance = Number(values.tolerance);
-if (!values.harness || !values["core-sdk"] || !values["methods-sdk"] || !values.archive
+if (!values["core-sdk"] || !values["methods-sdk"] || !values.archive
     || !values.tolerance?.trim() || !Number.isFinite(tolerance) || tolerance < 0) {
-  throw new Error("Provide --harness, --core-sdk, --methods-sdk, --archive and a finite nonnegative --tolerance.");
+  throw new Error("Provide --core-sdk, --methods-sdk, --archive and a finite nonnegative --tolerance.");
 }
-const harness = resolve(values.harness);
-const { nodePipelineSDK } = await import(pathToFileURL(join(harness, "node_pipeline_sdk.mjs")));
-const { compare, readEvidence } = await import(pathToFileURL(join(harness, "pipeline_archive_evidence.mjs")));
 const { core, methods, runtime } = await nodePipelineSDK(resolve(values["core-sdk"]), resolve(values["methods-sdk"]));
 const archived = await readEvidence(core.openN4aContainer, await readFile(values.archive));
 const { values: predictions, planned } = await namedInputPredictions(core.N4mRolePipeline, methods, archived.recipe, archived.dataset);
