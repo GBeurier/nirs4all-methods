@@ -8,6 +8,10 @@ checked by their own stager run, byte for byte, and refuses to guess:
   earlier one unchanged, adds rows or archives, and keeps every scientific field) or as an explicitly **adjudicated** replacement
   (``--supersede METHOD/CASE=SOURCE``). Both require the same dataset, recipe and result digests, read from the archive manifests,
   for the primary and the reference archive. Anything else raises: nothing is overwritten by name.
+* A **retirement** (``--retire METHOD/CASE=SOURCE``) is the one explicit way to replace an earlier measurement by a re-recording of
+  the same scenario: same dataset and recipe for both archives, the primary result unchanged, the reference result within the
+  case tolerance (the difference is computed and recorded), the same comparison claim; the rows bound to archive digests may change.
+  ``--decisions FILE`` carries every supersession and retirement with its written reason into the merge report.
 * Cases with different ids stay separate scopes, even when they describe the same scenario.
 * The packaged ``runtime/`` comes from one named source; ``verify`` accepts the measured runtimes of every WASM replay archive
   that matches *one of* several packaged runtimes (the stager checks a single one).
@@ -17,6 +21,7 @@ that records a revision or library digest must match the candidate, and forbidde
 ``stager-verify`` additionally runs the stager's own Core-based verifiers once over the aggregate.
 
     merge  --source NAME=DIR ... --runtime-from NAME --out DIR --report FILE [--supersede METHOD/CASE=SOURCE ...]
+           [--retire METHOD/CASE=SOURCE ...] [--decisions FILE]
     verify --preview DIR --revision SHA [--library-sha NAME=SHA ...] [--measured-runtime NAME=DIR ...] [--forbid TEXT ...]
     stager-verify --preview DIR --core-sdk index.js --node NODE
 """
@@ -35,11 +40,16 @@ RECEIPT = "comparison-index.json"
 IDENTITY_MEMBERS = ("dataset.json", "recipe.json", "result.json")
 # Case fields that a richer later staging of the same case may add to (a list may only grow, a scalar may only appear).
 ADDITIVE_CASE_KEYS = frozenset({"variantArchives", "cppNative", "cppReference", "wasmReplay", "spectralHostReceipt",
-                                "buildConformance", "hostChecks", "libraryArchives"})
+                                "buildConformance", "hostChecks", "libraryArchives", "referenceIdentity"})
 # Case fields that must never differ between two stagings of one case, adjudicated or not.
 SCIENTIFIC_CASE_KEYS = frozenset({"id", "label", "kind", "language", "comparison", "tolerance", "exploratory", "outputKind",
                                   "native", "reference", "archiveScenario", "orderDifferences", "matchedReceipt",
                                   "reviewedLimit", "directControls"})
+# What a retirement may re-derive: rows computed from the re-recorded archives (the claim itself is compared separately).
+RETIRABLE_ROWS = frozenset({"comparison", "directControls"})
+COMPARISON_CLAIM = ("left", "right", "metric", "tolerance", "status")
+# Run-environment fields that record a measurement of time, never a version: left out of the recorded environment changes.
+TIMING_MARKERS = ("elapsed", "timing")
 # Files a later staging may legitimately rewrite when it adds host rows (they list archives, they are not evidence themselves).
 REWRITABLE_FILES = frozenset({"spectral-hosts.json", "prediction-hosts.json"})
 # The identity an archive records depends on its host: Python SDK prediction runs record methods_revision /
@@ -177,10 +187,124 @@ def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:
     return {**record, "decision": "adjudicated", "kept": winner, "differences": {"binding_files": binding_changed}}
 
 
+def _flatten(value, path=""):
+    if isinstance(value, list):
+        for position, item in enumerate(value):
+            yield from _flatten(item, f"{path}[{position}]")
+    else:
+        yield path, value
+
+
+def result_difference(earlier: Choice, later: Choice, role: str) -> dict:
+    """Largest absolute difference between the outputs of two result.json files of one role, relative to the earlier output's scale.
+
+    The sample identities and the shapes must agree exactly; anything not numeric must be equal."""
+    results = []
+    for choice in (earlier, later):
+        with zipfile.ZipFile(choice.source.root / choice.case[role]) as container:
+            results.append(json.loads(container.read("result.json")))
+    names = [[output.get("name") for output in result.get("outputs", ())] for result in results]
+    if names[0] != names[1] or not names[0]:
+        raise ConflictError(f"{earlier.method}/{earlier.case['id']}: the {role} result outputs differ ({names})")
+    largest, scale, compared = 0.0, 0.0, 0
+    for before, after in zip(results[0]["outputs"], results[1]["outputs"]):
+        if before.get("sample_ids") != after.get("sample_ids"):
+            raise ConflictError(f"{earlier.method}/{earlier.case['id']}: the {role} sample identities of {before.get('name')} differ")
+        old, new = list(_flatten(before.get("values"))), list(_flatten(after.get("values")))
+        if [path for path, _ in old] != [path for path, _ in new]:
+            raise ConflictError(f"{earlier.method}/{earlier.case['id']}: the {role} output shape of {before.get('name')} differs")
+        for (_, x), (_, y) in zip(old, new):
+            if isinstance(x, (int, float)) and isinstance(y, (int, float)) and not isinstance(x, bool) and not isinstance(y, bool):
+                largest, scale, compared = max(largest, abs(x - y)), max(scale, abs(x)), compared + 1
+            elif x != y:
+                raise ConflictError(f"{earlier.method}/{earlier.case['id']}: a non-numeric {role} output value differs")
+    return {"outputs": len(names[0]), "values_compared": compared, "max_abs_difference": largest,
+            "earlier_scale": scale, "relative_to_scale": largest / scale if scale else (0.0 if largest == 0 else float("inf"))}
+
+
+def _environment_changes(earlier: Choice, later: Choice, role: str) -> dict:
+    """Versions and revisions that differ between the run.json files of one role (timing fields are not versions)."""
+    runs = []
+    for choice in (earlier, later):
+        with zipfile.ZipFile(choice.source.root / choice.case[role]) as container:
+            runs.append(json.loads(container.read("run.json")).get("runtime", {}))
+    return {key: [runs[0].get(key), runs[1].get(key)] for key in sorted(set(runs[0]) | set(runs[1]))
+            if runs[0].get(key) != runs[1].get(key) and not any(marker in key for marker in TIMING_MARKERS)}
+
+
+def retirement(earlier: Choice, later: Choice, reason: str | None) -> dict:
+    """Replace an earlier measurement of a scenario by its re-recording, or raise ConflictError.
+
+    The scenario must be the same measurement of the same data: equal dataset and recipe digests for the primary and the reference
+    archive, an unchanged primary result, the same comparison claim (the measured value may move), every scientific field equal. The
+    reference result may differ only within the case tolerance (computed here, recorded). The rows that are computed from the archives
+    (``comparison`` value, ``directControls``, host rows bound to archive digests, C++ pipeline rows) are re-derived by the later
+    staging; they may change but must not disappear."""
+    label = f"{earlier.method}/{earlier.case['id']}"
+    if not reason:
+        raise ConflictError(f"{label}: a retirement needs a written reason")
+    problems: list[str] = []
+    for key in sorted(SCIENTIFIC_CASE_KEYS - RETIRABLE_ROWS):
+        if earlier.case.get(key) != later.case.get(key):
+            problems.append(f"case field {key} differs")
+    claims = [{name: choice.case.get("comparison", {}).get(name) for name in COMPARISON_CLAIM} for choice in (earlier, later)]
+    if claims[0] != claims[1]:
+        problems.append(f"the comparison claim differs ({claims[0]} vs {claims[1]})")
+    for key in sorted(set(earlier.case) | set(later.case)):
+        if key not in SCIENTIFIC_CASE_KEYS | ADDITIVE_CASE_KEYS and earlier.case.get(key) != later.case.get(key):
+            problems.append(f"case field {key} differs")
+    for key in sorted(ADDITIVE_CASE_KEYS & set(earlier.case)):
+        before, after = earlier.case[key], later.case.get(key)
+        if after is None or (isinstance(before, (list, dict)) and len(after) < len(before)):
+            problems.append(f"case field {key} is lost")
+    if earlier.scenario.get("comparisonProtocol") != later.scenario.get("comparisonProtocol"):
+        problems.append("comparison protocol differs")
+    for key in sorted(set(earlier.scenario) | set(later.scenario)):
+        if key != "variants" and earlier.scenario.get(key) != later.scenario.get(key):
+            problems.append(f"scenario field {key} differs")
+    if len(later.scenario.get("variants", [])) < len(earlier.scenario.get("variants", [])):
+        problems.append("scenario variants are lost")
+    identities = {}
+    for role in ("native", "reference"):
+        identities[role] = (identity(earlier.source.root, earlier.case[role]), identity(later.source.root, later.case[role]))
+        for member in ("dataset.json", "recipe.json"):
+            if identities[role][0][member] != identities[role][1][member]:
+                problems.append(f"the {role} {member} differs")
+    if identities["native"][0]["result.json"] != identities["native"][1]["result.json"]:
+        problems.append("the native result.json differs")
+    if problems:
+        raise ConflictError(f"{label}: not a retirement of the same measurement: {', '.join(problems)}")
+    tolerance = (later.case.get("comparison") or {}).get("tolerance")
+    reference = {"result_identical": identities["reference"][0]["result.json"] == identities["reference"][1]["result.json"]}
+    if not reference["result_identical"]:
+        reference.update(result_difference(earlier, later, "reference"))
+        if not isinstance(tolerance, (int, float)) or not reference["relative_to_scale"] <= tolerance:
+            raise ConflictError(f"{label}: the reference result moved by {reference['relative_to_scale']:.3e} of its scale, "
+                                f"outside the case tolerance {tolerance}")
+    before, after = tree(earlier.directory), tree(later.directory)
+    if before == after and earlier.case == later.case and earlier.scenario == later.scenario:
+        raise ConflictError(f"{label}: nothing to retire, the two stagings are identical")
+    return {"method": earlier.method, "case": earlier.case["id"], "earlier": earlier.source.name, "later": later.source.name,
+            "decision": "retired", "kept": later.source.name, "reason": reason,
+            "identity_sha256": {role: identities[role][1] for role in identities},
+            "archive_sha256": {role: [digest(earlier.source.root / earlier.case[role]), digest(later.source.root / later.case[role])]
+                               for role in ("native", "reference")},
+            "environment_changes": {role: _environment_changes(earlier, later, role) for role in ("native", "reference")},
+            "reference_result": reference,
+            "comparison": [earlier.case.get("comparison"), later.case.get("comparison")],
+            "files_changed": sorted(name for name in before if name in after and before[name] != after[name]),
+            "files_missing_in_later": sorted(name for name in before if name not in after),
+            "files_added": sorted(name for name in after if name not in before)}
+
+
 def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[str, str],
-          sums: dict[str, dict[str, str]]) -> tuple[dict, dict]:
+          sums: dict[str, dict[str, str]], retire: dict[str, str] | None = None,
+          reasons: dict[str, str] | None = None) -> tuple[dict, dict]:
     if out.exists():
         raise FileExistsError(out)
+    retire, reasons = retire or {}, reasons or {}
+    if set(retire) & set(supersede):
+        raise ConflictError(f"decided both as retirement and supersession: {sorted(set(retire) & set(supersede))}")
     chosen: dict[tuple[str, str], Choice] = {}
     names: dict[str, str] = {}
     decisions = []
@@ -193,13 +317,22 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
             if key not in chosen:
                 chosen[key] = new
                 continue
-            decision = adjudicate(chosen[key], new, supersede.get(f"{method}/{case['id']}"))
+            name = f"{method}/{case['id']}"
+            if retire.get(name) == new.source.name:
+                decision = retirement(chosen[key], new, reasons.get(name))
+            else:
+                decision = adjudicate(chosen[key], new, supersede.get(name))
+                if name in reasons:
+                    decision["reason"] = reasons[name]
             decisions.append(decision)
             if decision["kept"] == new.source.name:
                 chosen[key] = new
     unused = set(supersede) - {f"{d['method']}/{d['case']}" for d in decisions if d["decision"] == "adjudicated"}
     if unused:
         raise ConflictError(f"--supersede names pairs that were not adjudicated: {sorted(unused)}")
+    unused = set(retire) - {f"{d['method']}/{d['case']}" for d in decisions if d["decision"] == "retired"}
+    if unused:
+        raise ConflictError(f"--retire names pairs that were not retired: {sorted(unused)}")
     by_name = {source.name: source for source in sources}
     mismatched = {}
     for source_name, listing in sums.items():
@@ -246,7 +379,8 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
         "runtime_from": runtime_from,
         "aggregate": {"methods": len(index), "cases": sum(len(e["cases"]) for e in index.values()),
                       "cases_by_source": dict(sorted(totals.items())), "index_sha256": digest(out / "index.json")},
-        "decisions": {kind: sum(1 for d in decisions if d["decision"] == kind) for kind in ("identical", "extension", "adjudicated")},
+        "decisions": {kind: sum(1 for d in decisions if d["decision"] == kind)
+                      for kind in ("identical", "extension", "adjudicated", "retired")},
         "overlaps": decisions,
         "lineage_files": len(lineage_files),
     }, lineage_files
@@ -400,6 +534,8 @@ def main(argv=None) -> int:
     merging.add_argument("--source", action="append", default=[], help="NAME=DIR, in increasing priority")
     merging.add_argument("--runtime-from", required=True)
     merging.add_argument("--supersede", action="append", default=[], help="METHOD/CASE=SOURCE")
+    merging.add_argument("--retire", action="append", default=[], help="METHOD/CASE=SOURCE (re-recording of the same scenario)")
+    merging.add_argument("--decisions", type=Path, help="JSON list of {kind: supersede|retire, method, case, source, reason}")
     merging.add_argument("--sums", action="append", default=[], help="NAME=FILE:PREFIX recorded sha256sum lines of a source preview")
     merging.add_argument("--out", type=Path, required=True)
     merging.add_argument("--report", type=Path, required=True)
@@ -424,7 +560,16 @@ def main(argv=None) -> int:
         if args.runtime_from not in paths:
             raise SystemExit("--runtime-from must name a --source")
         sums = {name: read_sums(spec) for name, spec in _pairs(args.sums, "--sums").items()}
-        report, lineage = merge(sources, args.runtime_from, args.out, _pairs(args.supersede, "--supersede"), sums)
+        supersede, retire, reasons = _pairs(args.supersede, "--supersede"), _pairs(args.retire, "--retire"), {}
+        for item in json.loads(args.decisions.read_bytes()) if args.decisions else []:
+            name, kind = f"{item['method']}/{item['case']}", item["kind"]
+            if kind not in ("supersede", "retire") or not item.get("source") or not item.get("reason"):
+                raise SystemExit(f"decision {name}: kind supersede|retire, a source and a written reason are required")
+            target = supersede if kind == "supersede" else retire
+            if name in supersede or name in retire:
+                raise SystemExit(f"decision {name} given twice")
+            target[name], reasons[name] = item["source"], item["reason"]
+        report, lineage = merge(sources, args.runtime_from, args.out, supersede, sums, retire, reasons)
         args.report.write_text(dump(report), encoding="utf-8")
         args.lineage.write_text(dump(lineage), encoding="utf-8")
         print(json.dumps({k: report[k] for k in ("aggregate", "decisions")}, indent=1))

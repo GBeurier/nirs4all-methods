@@ -28,10 +28,11 @@ def archive(path: Path, *, dataset="d1", recipe="r1", result="x1", run=None):
             container.writestr(name, text)
 
 
-def stage(root: Path, method=METHOD, case="c1", *, value=0.0, extra=None, binding=None, runtime_dir=True, variants=0, **fields):
+def stage(root: Path, method=METHOD, case="c1", *, value=0.0, extra=None, binding=None, reference=None, runtime_dir=True, variants=0,
+          **fields):
     directory = root / method / case
     archive(directory / "python-binding.n4a", **(binding or {}))
-    archive(directory / "python-reference.n4a", run={"role": "reference"})
+    archive(directory / "python-reference.n4a", **{"run": {"role": "reference"}, **(reference or {})})
     case_row = {"id": case, "label": case, "kind": "spectra", "language": "Python", "native": f"{method}/{case}/python-binding.n4a",
                 "reference": f"{method}/{case}/python-reference.n4a", "tolerance": 0.0,
                 "comparison": {"metric": "m", "value": value, "status": "pass"}, **fields}
@@ -56,7 +57,7 @@ def stage(root: Path, method=METHOD, case="c1", *, value=0.0, extra=None, bindin
 def run_merge(tmp_path, sources, **kwargs):
     loaded = [aggregate.Source(name, root) for name, root in sources]
     return aggregate.merge(loaded, kwargs.pop("runtime_from", sources[0][0]), tmp_path / "out", kwargs.pop("supersede", {}),
-                           kwargs.pop("sums", {}))
+                           kwargs.pop("sums", {}), kwargs.pop("retire", None), kwargs.pop("reasons", None))
 
 
 def test_disjoint_sources_are_unioned_byte_for_byte(tmp_path):
@@ -64,7 +65,7 @@ def test_disjoint_sources_are_unioned_byte_for_byte(tmp_path):
     second = stage(tmp_path / "b", method="other.method", case="c2")
     report, lineage = run_merge(tmp_path, [("a", first), ("b", second)])
     assert report["aggregate"]["cases"] == 2 and report["aggregate"]["cases_by_source"] == {"a": 1, "b": 1}
-    assert report["overlaps"] == [] and report["decisions"] == {"identical": 0, "extension": 0, "adjudicated": 0}
+    assert report["overlaps"] == [] and report["decisions"] == {"identical": 0, "extension": 0, "adjudicated": 0, "retired": 0}
     out = tmp_path / "out"
     assert (out / METHOD / "c1" / "python-binding.n4a").read_bytes() == (first / METHOD / "c1" / "python-binding.n4a").read_bytes()
     assert (out / "runtime" / "core" / "marker.txt").read_text() == "a"
@@ -178,3 +179,97 @@ def test_verify_accepts_wasm_archives_of_either_packaged_runtime(tmp_path):
     assert report["wasm_archives_by_measured_runtime"] == {"one": 1, "two": 1}
     stage(root, case="c3", language="JavaScript", binding={"run": {"runtime": {"library_revision": REVISION, **WASM_RUNTIME}}})
     assert any("none of the packaged measured runtimes" in item for item in aggregate.verify(root, REVISION, {}, runtimes, [], None)["problems"])
+
+
+def result(*values, ids=("s1", "s2")):
+    return json.dumps({"outputs": [{"name": "prediction", "sample_ids": list(ids), "values": [[value] for value in values]}],
+                       "metrics": {"rmse": 1.0}})
+
+
+def rerecorded(tmp_path, *, later_reference=None, later_binding=None, later_fields=None, tolerance=1e-8):
+    """The same scenario twice: the later one re-recorded in another interpreter (versions and elapsed time move)."""
+    claim = {"metric": "rmse_rel", "status": "pass", "left": "binding", "right": "reference", "tolerance": tolerance}
+    environment = {"runtime": {"library_revision": REVISION, "python": "3.11.15", "scikit_learn": "1.9.1", "elapsed_ms": 1.0}}
+    first = stage(tmp_path / "a", binding={"result": result(1.0, 2.0), "run": environment},
+                  reference={"result": result(1.0, 2.0), "run": {"role": "reference", **environment}},
+                  comparison={**claim, "value": 1.0e-14})
+    later = {"runtime": {"library_revision": REVISION, "python": "3.11.14", "scikit_learn": "1.4.2", "elapsed_ms": 9.0}}
+    second = stage(tmp_path / "b", binding={"result": result(1.0, 2.0), "run": later, **(later_binding or {})},
+                   reference={"result": result(1.0, 2.0 + 1e-15), "run": {"role": "reference", **later}, **(later_reference or {})},
+                   **{"comparison": {**claim, "value": 1.1e-14}, **(later_fields or {})})
+    return first, second
+
+
+def test_a_rerecorded_scenario_is_replaced_only_by_an_explicit_documented_retirement(tmp_path):
+    first, second = rerecorded(tmp_path)
+    with pytest.raises(aggregate.ConflictError):
+        run_merge(tmp_path, [("a", first), ("b", second)], supersede={f"{METHOD}/c1": "b"})
+    with pytest.raises(aggregate.ConflictError, match="written reason"):
+        run_merge(tmp_path, [("a", first), ("b", second)], retire={f"{METHOD}/c1": "b"})
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)], retire={f"{METHOD}/c1": "b"},
+                          reasons={f"{METHOD}/c1": "pinned reference runtime"})
+    (overlap,) = report["overlaps"]
+    assert report["decisions"]["retired"] == 1 and overlap["decision"] == "retired" and overlap["kept"] == "b"
+    assert overlap["reason"] == "pinned reference runtime" and overlap["reference_result"]["max_abs_difference"] == pytest.approx(1e-15, rel=0.1)
+    assert overlap["environment_changes"]["native"] == {"python": ["3.11.15", "3.11.14"], "scikit_learn": ["1.9.1", "1.4.2"]}
+    assert overlap["comparison"][0]["value"] == 1.0e-14 and overlap["comparison"][1]["value"] == 1.1e-14
+    assert report["aggregate"]["cases_by_source"] == {"b": 1}
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"later_binding": {"dataset": "d2"}}, "native dataset.json differs"),
+    ({"later_binding": {"recipe": "r2"}}, "native recipe.json differs"),
+    ({"later_binding": {"result": result(1.0, 3.0)}}, "native result.json differs"),
+    ({"later_reference": {"dataset": "d2"}}, "reference dataset.json differs"),
+    ({"later_reference": {"result": result(1.0, 2.1)}}, "outside the case tolerance"),
+    ({"later_reference": {"result": result(1.0, 2.0, ids=("s1", "s9"))}}, "sample identities"),
+    ({"later_fields": {"comparison": {"metric": "rmse_rel", "status": "fail", "left": "binding", "right": "reference",
+                                      "tolerance": 1e-8, "value": 1.0}}}, "comparison claim differs"),
+    ({"later_fields": {"outputKind": "other"}}, "case field outputKind differs"),
+])
+def test_a_retirement_refuses_anything_but_the_same_measurement(tmp_path, change, message):
+    first, second = rerecorded(tmp_path, **change)
+    with pytest.raises(aggregate.ConflictError, match=message):
+        run_merge(tmp_path, [("a", first), ("b", second)], retire={f"{METHOD}/c1": "b"}, reasons={f"{METHOD}/c1": "why"})
+
+
+def test_a_retirement_must_name_a_real_difference_and_cannot_also_be_a_supersession(tmp_path):
+    first, second = stage(tmp_path / "a"), stage(tmp_path / "b")
+    with pytest.raises(aggregate.ConflictError, match="nothing to retire"):
+        run_merge(tmp_path, [("a", first), ("b", second)], retire={f"{METHOD}/c1": "b"}, reasons={f"{METHOD}/c1": "why"})
+    separate = stage(tmp_path / "c", case="other")
+    with pytest.raises(aggregate.ConflictError, match="not retired"):
+        run_merge(tmp_path, [("a", first), ("c", separate)], retire={f"{METHOD}/other": "c"}, reasons={f"{METHOD}/other": "why"})
+    with pytest.raises(aggregate.ConflictError, match="both as retirement and supersession"):
+        run_merge(tmp_path, [("a", first), ("b", second)], retire={f"{METHOD}/c1": "b"}, supersede={f"{METHOD}/c1": "b"})
+
+
+def test_a_proof_receipt_added_later_extends_the_case(tmp_path):
+    first = stage(tmp_path / "a")
+    second = stage(tmp_path / "b", extra={"proof.json": "{}"}, referenceIdentity={"receipt": "proof.json"}, runtime_dir=False)
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)])
+    (overlap,) = report["overlaps"]
+    assert overlap["decision"] == "extension" and overlap["files_added"] == ["proof.json"]
+
+
+def test_the_decisions_file_carries_every_reason_into_the_report(tmp_path):
+    first, second = rerecorded(tmp_path)
+    third = stage(tmp_path / "c", method="m.other", case="c9", binding={"run": {"runtime": {"python": "3.11"}}})
+    fourth = stage(tmp_path / "d", method="m.other", case="c9", binding={"run": {"runtime": {"python": "3.14"}}}, runtime_dir=False)
+    decisions = tmp_path / "decisions.json"
+    decisions.write_text(json.dumps([
+        {"kind": "retire", "method": METHOD, "case": "c1", "source": "b", "reason": "pinned reference runtime"},
+        {"kind": "supersede", "method": "m.other", "case": "c9", "source": "d", "reason": "interpreter bump"}]))
+    argv = ["merge", "--runtime-from", "a", "--decisions", str(decisions), "--out", str(tmp_path / "out"),
+            "--report", str(tmp_path / "report.json"), "--lineage", str(tmp_path / "lineage.json")]
+    for name, root in (("a", first), ("b", second), ("c", third), ("d", fourth)):
+        argv += ["--source", f"{name}={root}"]
+    assert aggregate.main(argv) == 0
+    overlaps = {item["method"]: item for item in json.loads((tmp_path / "report.json").read_text())["overlaps"]}
+    assert overlaps[METHOD]["decision"] == "retired" and overlaps[METHOD]["reason"] == "pinned reference runtime"
+    assert overlaps["m.other"]["decision"] == "adjudicated" and overlaps["m.other"]["reason"] == "interpreter bump"
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps([{"kind": "retire", "method": METHOD, "case": "c1", "source": "b"}]))
+    with pytest.raises(SystemExit, match="written reason"):
+        aggregate.main(["merge", "--runtime-from", "a", "--decisions", str(bad), "--out", str(tmp_path / "o2"),
+                        "--report", str(tmp_path / "r2.json"), "--lineage", str(tmp_path / "l2.json"), "--source", f"a={first}"])
