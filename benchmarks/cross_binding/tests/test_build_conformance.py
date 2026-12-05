@@ -110,6 +110,20 @@ def test_shared_comparison_requires_the_exact_output_identity_and_array_shape(ch
         variants.compare(built["result"], portable["result"], 1e-8, "blas-on", "dev-release")
 
 
+def test_each_named_output_must_meet_the_build_tolerance():
+    portable = record("dev-release")
+    built = record("blas-on")
+    portable["result"]["outputs"].append({"name": "heldout", "sample_ids": ["one", "two"], "values": [1.0, 1.0]})
+    built["result"]["outputs"].append({"name": "heldout", "sample_ids": ["one", "two"], "values": [1.0001, 1.0001]})
+    check = variants.compare(built["result"], portable["result"], 1e-8, "blas-on", "dev-release")
+    assert check["status"] == "fail"
+    assert check["value"] == pytest.approx(1e-4)
+    assert check["max_absolute_difference"] == pytest.approx(1e-4)
+    built["result"]["outputs"].reverse()
+    with pytest.raises(ValueError, match="output identities"):
+        variants.compare(built["result"], portable["result"], 1e-8, "blas-on", "dev-release")
+
+
 def test_shared_comparison_is_exact_on_matching_columns_and_reports_the_elementwise_difference():
     portable, built = record("dev-release", digit="9"), record("blas-on", value=2.5, digit="4")
     for item in (portable, built):

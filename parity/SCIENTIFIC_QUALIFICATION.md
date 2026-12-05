@@ -766,6 +766,10 @@ builds to the original cases. The portable refit must reproduce the archived
 outputs and metrics exactly. Each build receipt records the primary archive
 digest, and the CUDA receipt also records the adapter and witnessed dispatch.
 The recorded reference and the scenario ID stay the same for every build.
+The same runner accepts multiblock observation and stack qualification recipes.
+For a recipe with multiple outputs, every named output must meet tolerance.
+The table reports the largest relative RMSE, with each output retained in the
+archive.
 
 For typed diagnostics, add `--kind diagnostics`. Build
 `n4m_diagnostics_live_native` in the same preset as the archived SDK binding.

@@ -1169,6 +1169,9 @@ def stage_predictions(source, stage, catalog, sdk, node):
 
 
 def verify_preview_results(stage, catalog, sdk, node, executor):
+    def has_observation_builds(case):
+        return case.get("kind") in {"spectra", "stack"} and case.get(CONFORMANCE) and "matchedReceipt" not in case
+
     def needs_receipt(case):
         kind = case.get("kind")
         if kind in {None, "prediction"}:
@@ -1187,12 +1190,17 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
                 receipts = {case["id"]: case for case in receipt["cases"]}
             for case in entry["cases"]:
                 if ("matchedReceipt" in case or "spectralHostReceipt" in case or "selectionHostReceipt" in case
-                        or case.get("kind") in {None, "prediction"} or needs_receipt(case)):
+                        or case.get("kind") in {None, "prediction"} or needs_receipt(case)
+                        or has_observation_builds(case)):
                     yield method, case, indexed[case["id"]], receipts.get(case["id"])
 
     def verify(claim):
         method, case, scenario, receipt = claim
         opened = None  # one Core process opens everything this claim reads, then the checks below run on its records
+        if has_observation_builds(case):
+            path = Path(case["native"])
+            primary = open_archives([stage / path], sdk, node)[(stage / path).resolve()]
+            verify_prediction_variants(stage, path.parent, primary, case, scenario, sdk, node)
         if relative := case.get("predictionHostReceipt"):
             expected = (Path(case["native"]).parent / "prediction-hosts.json").as_posix()
             if relative != expected:
@@ -1222,7 +1230,10 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             wires = host_wires(stage, method, case, hosts)
             opened = open_archives(spectral_archives(stage, method, case, receipt, hosts), sdk, node, wires)
             rows, links = spectral_host_rows(stage, method, case, hosts, sdk, node, opened)
-            if scenario["variants"] != rows or case["variantArchives"] != links:
+            staged = zip(scenario["variants"], case["variantArchives"], strict=True)
+            if has_observation_builds(case):
+                staged = (item for item in staged if item[0].get("implementationType") != "build")
+            if list(staged) != list(zip(rows, links, strict=True)):
                 raise ValueError(f"{method}/{case['id']}: spectral host rows differ from their archives")
             (wasm,) = _wasm_replay_links(stage, rows, links, wires) or [None]
             if wasm != case.get("wasmReplay"):
@@ -1233,6 +1244,8 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         if case.get("kind") in {None, "prediction"}:
             verify_prediction_pair(stage, method, case, scenario, sdk, node)
             return
+        if receipt is None and has_observation_builds(case) and not needs_receipt(case):
+            return  # the scale/output comparison ran when this observation was staged
         if receipt is None:
             raise ValueError(f"{method}/{case['id']}: missing original comparison receipt")
         if case["kind"] == "classification":
@@ -1244,9 +1257,13 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             return
         if case.get("kind") == "stack":
             verified_scenario, verified_case = stack_pair(stage / method, method, receipt, sdk, node)
+            compared = scenario
+            if has_observation_builds(case):
+                compared = {**scenario, "variants": [row for row in scenario["variants"]
+                                                     if row.get("implementationType") != "build"]}
             scenario_matches = all(
-                ({key: value for key, value in scenario[field].items() if key not in TIMING_FIELDS}
-                 if field in {"native", "reference"} else scenario[field]) == expected
+                ({key: value for key, value in compared[field].items() if key not in TIMING_FIELDS}
+                 if field in {"native", "reference"} else compared[field]) == expected
                 for field, expected in verified_scenario.items()
             )
             if not scenario_matches or any(case[key] != value for key, value in verified_case.items()):

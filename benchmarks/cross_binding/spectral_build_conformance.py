@@ -180,11 +180,14 @@ def read_sealed(root: Path, core: Path, node: str, accelerated=ACCELERATED) -> d
     for receipt in sorted(root.glob("*/comparison-index.json")):
         index = json.loads(receipt.read_bytes())
         for case in index["cases"]:
+            key = index["method_id"], case["id"]
+            if key in sealed:
+                raise ValueError(f"{key[0]}/{key[1]}: duplicate build archive cohort")
             paths = {run["id"]: receipt.parent / run["archive"] for run in case["runs"]}
             if set(paths) != {f"python-{build}" for build in (PORTABLE, *accelerated)}:
                 raise ValueError(f"{index['method_id']}/{case['id']}: unexpected sealed builds {sorted(paths)}")
             records = dict(zip(paths, read_archives(list(paths.values()), core, node), strict=True))
-            sealed[index["method_id"], case["id"]] = {"root": root, "paths": paths, "records": records}
+            sealed[key] = {"root": root, "paths": paths, "records": records}
     return sealed
 
 

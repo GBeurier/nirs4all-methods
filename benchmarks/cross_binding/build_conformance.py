@@ -71,7 +71,7 @@ def matched_values(output: dict, expected: dict) -> tuple[np.ndarray, np.ndarray
     difference of the two can never broadcast.
     """
     if output.get("sample_ids") != expected.get("sample_ids"):
-        raise ValueError("Builds returned different prediction identities")
+        raise ValueError("Builds returned different sample identities")
     if {key: value for key, value in output.items() if key != "values"} != {
         key: value for key, value in expected.items() if key != "values"
     }:
@@ -87,17 +87,20 @@ def matched_values(output: dict, expected: dict) -> tuple[np.ndarray, np.ndarray
 
 
 def compare(left: dict, right: dict, tolerance: float, left_id: str, right_id: str) -> dict:
-    (output,), (expected,) = left["outputs"], right["outputs"]
-    actual, reference = matched_values(output, expected)
-    parity = reference_parity(actual, reference, tolerance)
+    """Report the worst relative RMSE across the aligned, named outputs."""
+    outputs = [matched_values(output, expected)
+               for output, expected in zip(left["outputs"], right["outputs"], strict=True)]
+    if not outputs:
+        raise ValueError("Builds returned no outputs to compare")
+    checks = [reference_parity(actual, reference, tolerance) for actual, reference in outputs]
     return {
         "left": left_id,
         "right": right_id,
         "metric": "rmse_rel",
-        "value": parity.rmse_rel,
+        "value": max(check.rmse_rel for check in checks),
         "tolerance": tolerance,
-        "max_absolute_difference": float(np.max(np.abs(actual - reference))),
-        "status": "pass" if parity.ok else "fail",
+        "max_absolute_difference": max(float(np.max(np.abs(actual - reference))) for actual, reference in outputs),
+        "status": "pass" if all(check.ok for check in checks) else "fail",
     }
 
 

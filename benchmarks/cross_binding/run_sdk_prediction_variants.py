@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Re-run matched SDK prediction recipes on the same-revision native builds."""
+"""Replay matched SDK predictions and observations on same-revision native builds."""
 
 from __future__ import annotations
 
@@ -83,6 +83,17 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def observation_profile(recipe: dict) -> str | None:
+    """Recognize recipes produced by the multiblock and stack qualification runners."""
+    nodes = recipe["pipeline"]
+    if len(nodes) == 1 and nodes[0].get("id") == "observer" and "operation" in nodes[0]:
+        return "spectra"
+    if (recipe.get("engine") == "dag-ml" and len(nodes) == 2
+            and nodes[-1].get("qualification_route") == "dag-ml"):
+        return "stack"
+    return None
+
+
 def worker(job: Path) -> None:
     from n4m import build_capabilities
     from n4m._ffi import library_path
@@ -106,6 +117,22 @@ def worker(job: Path) -> None:
     runtime = {**native, **sdk, "scikit_learn": version("scikit-learn")}
     learner = plan["recipe"]["pipeline"][-1]
     symbol = learner["operator"]
+    profile = observation_profile(plan["recipe"])
+    if profile == "spectra":
+        from benchmarks.cross_binding.run_multiblock_observation_sdk import sdk_observe
+
+        output, route, _, _ = sdk_observe(plan["case"], plan["inputs"], plan["recipe"])
+        print(json.dumps({"outputs": [output], "metrics": {}, "runtime": {**runtime, "route": route}}, allow_nan=False))
+        return
+    if profile == "stack":
+        from benchmarks.cross_binding.run_stack_sdk_qualification import (
+            METHODS,
+            measure,
+        )
+
+        result = measure(plan["inputs"], plan["recipe"], METHODS[learner["method"]])
+        print(json.dumps({**result, "runtime": {**runtime, "engine": "dag-ml"}}, allow_nan=False))
+        return
     if symbol in R_LATENT_PACKAGES:
         runtime["r_latent_reference"] = r_latent_runtime({R_LATENT_PACKAGES[symbol]})
     elif symbol == "kernlab_pls_reference.KernelPLS":

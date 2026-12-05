@@ -53,6 +53,7 @@ from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.run_matched_transform_routes import PORTABLE, PRESETS
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     describe_cuda_device,
+    observation_profile,
     run_build,
 )
 from benchmarks.cross_binding.spectral_build_conformance import (
@@ -89,9 +90,11 @@ def plan(args, scopes: list[tuple[str, dict]], baseline_sha: str) -> list[dict]:
     for (method, case), record in zip(scopes, records, strict=True):
         run, recipe = record["run"], record["recipe"]
         identity = replay_identity(run["runtime"])
+        kind = case.get("kind")
+        supported = (observation_profile(recipe) == kind if kind in {"spectra", "stack"}
+                     else kind in (None, "prediction") and recipe.get("engine") == "legacy")
         if (run["method"] != method or run["mode"] != "in-n4a" or run["role"] != RUN_ROLE
-                or str(recipe.get("language")).casefold() != "python" or recipe.get("engine") != "legacy"
-                or case.get("kind") not in (None, "prediction")
+                or str(recipe.get("language")).casefold() != "python" or not supported
                 or identity.get("native_library_sha256") != baseline_sha
                 or identity.get("library_revision") != args.revision):
             raise ValueError(f"{method}/{case['id']}: not an archived Python SDK prediction run of the portable Methods build")
@@ -173,7 +176,7 @@ def replay(args) -> int:
     args.out.mkdir(parents=True, exist_ok=False)
     logs = args.out / "logs"
     logs.mkdir()
-    by_method, nodes, failures, observed = defaultdict(list), defaultdict(set), [], []
+    cohorts, nodes, failures, observed = defaultdict(list), defaultdict(set), [], []
     groups = defaultdict(list)
     for member in members:
         groups[member["sdk"]].append(member)
@@ -198,17 +201,16 @@ def replay(args) -> int:
                                   "comparison": check} for row, check in zip(done["observed"], done["comparisons"], strict=True)
                                  if row["status"] != "pass"]
                     print(f"{method}/{scenario}: {[row['status'] for row in done['observed']]}", flush=True)
-                    by_method[method].append({"id": member["source"]["run"]["scenario"], "inputs": member["inputs"],
-                                              "runs": done["runs"], "comparisons": done["comparisons"]})
-                    nodes[method].add(member["source"]["recipe"]["pipeline"][-1]["id"])
+                    node = member["source"]["recipe"]["pipeline"][-1]["id"]
+                    nodes[method].add(node)
+                    cohorts[method, node].append({"id": member["source"]["run"]["scenario"], "inputs": member["inputs"],
+                                                  "runs": done["runs"], "comparisons": done["comparisons"]})
         finally:
             os.environ["PYTHONPATH"] = base
-    for method, cases in by_method.items():
-        if len(nodes[method]) != 1:
-            raise ValueError(f"{method}: different tested nodes within the method's archive cohort: {sorted(nodes[method])}")
-        (node,) = nodes[method]
-        collect({"method_id": method, "cases": cases}, node, args.out / method, args.core_sdk, args.node)
-    summary = {"selected_cases": len(members), "sealed_cases": sum(len(cases) for cases in by_method.values()),
+    for (method, node), cases in cohorts.items():
+        directory = method if len(nodes[method]) == 1 else f"{method}-{path_key(node)}"
+        collect({"method_id": method, "cases": cases}, node, args.out / directory, args.core_sdk, args.node)
+    summary = {"selected_cases": len(members), "sealed_cases": sum(len(cases) for cases in cohorts.values()),
                "builds": observed, "failures": failures,
                "auditor_sha256": {build: sha(args.auditor / f"{build}.so") for build in builds if build != PORTABLE}}
     write_json(args.out / "summary.json", summary)
