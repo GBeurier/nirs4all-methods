@@ -13,6 +13,14 @@ The additive case field ``buildConformance`` is defined here once. Each record
 names the build archive and the portable archive by SHA-256 and carries the
 comparison. Any consumer, with or without Core, recomputes the record from the
 two sealed archives with `build_row` and accepts it only when `rows_agree`.
+
+Two profiles say what the portable archive is. A prediction case seals its
+portable run beside the builds, so every pinned runtime field is shared. An
+*archive replay* (``archive-replay-v1``) replays an archive sealed earlier, which
+cannot carry fields it never recorded. The build archive then names the replayed
+archive by its SHA-256 (``input_archive_sha256``), the owner and SDK identity of
+both archives must agree, and the tolerance is the profile constant, not a value
+either archive declares.
 """
 
 from __future__ import annotations
@@ -30,6 +38,14 @@ PORTABLE = "dev-release"
 PINNED_RUNTIME = (
     "library_revision", "qualification_source_sha256", "input_archive_sha256",
     "methods_version", "abi_version", "sdk_version", "variant_tolerance",
+)
+PROFILE = "conformance_profile"
+REPLAY = "archive-replay-v1"
+REPLAY_TOLERANCE = 1e-10
+# Identity an earlier SDK archive records and a replay must keep: owner build, SDK and interpreter.
+REPLAY_PINNED_RUNTIME = (
+    "library_revision", "methods_version", "abi_version", "sdk", "sdk_version", "sdk_git_commit",
+    "engine", "entrypoint", "python", "numpy",
 )
 COMPARISON_KEYS = ("metric", "value", "tolerance", "max_absolute_difference", "status")
 ROW_KEYS = {"build", "archive", "archiveSha256", "sourceArchiveSha256", "comparison"}
@@ -79,21 +95,32 @@ def compare(left: dict, right: dict, tolerance: float, left_id: str, right_id: s
 def require_same_scope(build: str, candidate: dict, portable: dict) -> None:
     """Accept a build archive only for the exact scope of its portable archive.
 
-    Both records hold ``run``, ``recipe`` and ``datasetSha256``. The method,
-    scenario and role, the recipe, the input digest and every pinned runtime
-    field (owner revision, qualification source, input archive, versions and
-    tolerance) must agree, and the run must record the requested build.
+    Both records hold ``run``, ``recipe`` and ``datasetSha256`` (the portable one
+    also its archive ``sha256``). The method, scenario and role, the recipe, the
+    input digest and every pinned runtime field must agree, and the run must
+    record the requested build. A prediction archive pins the owner revision,
+    qualification source, input archive, versions and tolerance. An archive
+    replay pins the owner and SDK identity, and names the portable archive.
     """
     run, base = candidate["run"], portable["run"]
     runtime, base_runtime = run["runtime"], base["runtime"]
+    profile = runtime.get(PROFILE)
+    if profile is None:
+        pinned, bound = PINNED_RUNTIME, True
+    elif profile == REPLAY:
+        pinned = REPLAY_PINNED_RUNTIME
+        bound = (
+            runtime.get("input_archive_sha256") == portable.get("sha256")
+            and runtime.get("variant_tolerance") == REPLAY_TOLERANCE
+        )
+    else:
+        raise ValueError(f"unknown build conformance profile {profile!r}")
     if (
-        any(run.get(key) != base.get(key) for key in ("method", "role", "scenario"))
+        not bound
+        or any(run.get(key) != base.get(key) for key in ("method", "role", "scenario"))
         or candidate["recipe"] != portable["recipe"]
         or candidate["datasetSha256"] != portable["datasetSha256"]
-        or any(
-            key not in runtime or key not in base_runtime or runtime[key] != base_runtime[key]
-            for key in PINNED_RUNTIME
-        )
+        or any(key not in runtime or key not in base_runtime or runtime[key] != base_runtime[key] for key in pinned)
         or runtime.get("build_profile") != build
     ):
         raise ValueError("build archive differs in its input, recipe or runtime")
@@ -117,7 +144,8 @@ def build_row(build: str, archive: str, candidate: dict, portable: dict) -> dict
     not the portable archive's scope or the predictions cannot be compared.
     """
     require_same_scope(build, candidate, portable)
-    tolerance = portable["run"]["runtime"]["variant_tolerance"]
+    replay = candidate["run"]["runtime"].get(PROFILE) == REPLAY
+    tolerance = REPLAY_TOLERANCE if replay else portable["run"]["runtime"]["variant_tolerance"]
     if not isinstance(tolerance, (int, float)) or not math.isfinite(tolerance) or tolerance < 0:
         raise ValueError("invalid variant tolerance")
     check = compare(candidate["result"], portable["result"], tolerance, build, PORTABLE)

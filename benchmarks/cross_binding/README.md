@@ -1571,6 +1571,36 @@ independent reference. The derived native recipe explicitly changes the
 solver parameter and uses that solver for every build. The scenario ID
 contains `svd-solver`.
 
+### Build conformance of archived spectral recipes
+
+A spectral scope already has a sealed Python SDK primary (`python-binding.n4a`)
+that records no prediction pins, so it cannot be refitted as a pair. The
+`archive-replay-v1` profile of `build_conformance` replays that archive instead.
+A build archive names the primary by `input_archive_sha256`, keeps the owner and
+SDK identity (owner revision, SDK commit, interpreter and NumPy), and its
+tolerance is the profile constant (`1e-10`), not a value either archive
+declares. Every typed output field (sample order, axis, raw fitted axis, unit,
+dtype and shape) must equal the primary's exactly before values are compared.
+
+```bash
+python -m benchmarks.cross_binding.spectral_build_conformance replay \
+  --preview PREVIEW --build-root BUILDS --auditor DIR --core-sdk ENTRY \
+  --revision SHA --out REPLAY [--method ID ...]
+python -m benchmarks.cross_binding.spectral_build_conformance attach \
+  --preview PREVIEW --replay REPLAY [--replay REPLAY2 ...] --core-sdk ENTRY --out OUT
+```
+
+`replay` runs one SDK process per scope and build with the interpreter that
+produced the archive (run it once per interpreter, selecting scopes with
+`--method`). The portable replay must reproduce the archived output exactly. Each
+accelerated build is run again under the backend auditor; the traced and the
+unmodified run must return identical spectra. Every run is sealed in a `.n4a`
+archive. `attach` has Core read every sealed archive, recomputes each record
+from the archived primary, copies `PREVIEW` byte for byte and adds the build
+archives, one `buildConformance` record per accelerated build, and a variant row
+only for a build whose dispatch was observed or whose comparison failed. `PREVIEW`
+is never written, and nothing is produced if any scope is missing or unfaithful.
+
 ## Named portable AOM campaigns
 
 The collector runs six named profiles through the DAG C ABI (a C++
