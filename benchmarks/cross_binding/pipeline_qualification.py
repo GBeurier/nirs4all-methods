@@ -122,15 +122,28 @@ def read_archive(archive: Path, core_sdk: Path, node: str) -> dict:
     return record
 
 
-def read_archives(archives: list[Path], core_sdk: Path, node: str, *, packaged_yaml: Path | None = None) -> list[dict]:
-    """Verify the archives of one qualification case in a single Core process."""
+METHODS_WIRE = "nirs4all-methods.pipeline-qualification"
+R_AUGMENTATION_WIRE = "nirs4all-r.sample-augmentation-qualification"
+
+
+def read_archives(archives: list[Path], core_sdk: Path, node: str, *, packaged_yaml: Path | None = None,
+                  wires: list[str] | None = None) -> list[dict]:
+    """Verify the archives of one qualification case in a single Core process.
+
+    ``wires`` names, per archive, the content-type family its owner sealed it under. Every archive
+    is Methods-sealed unless its wire is given, and an archive sealed under another wire is refused.
+    """
     if not archives:
         return []
+    wires = list(wires) if wires is not None else [METHODS_WIRE] * len(archives)
+    if len(wires) != len(archives) or not {METHODS_WIRE, R_AUGMENTATION_WIRE} >= set(wires):
+        raise ValueError("Every archive needs one known qualification wire")
     reader = r"""
         import { readFile } from "node:fs/promises";
         import { register } from "node:module";
         import { pathToFileURL } from "node:url";
-        const [readerPath, sdkPath, yamlPath, ...archivePaths] = process.argv.slice(1);
+        const [readerPath, sdkPath, yamlPath, wiresJson, ...archivePaths] = process.argv.slice(1);
+        const wires = JSON.parse(wiresJson);
         if (yamlPath) {
             const yaml = JSON.stringify(pathToFileURL(yamlPath).href);
             const loader = `export function resolve(name, context, next) {
@@ -140,9 +153,10 @@ def read_archives(archives: list[Path], core_sdk: Path, node: str, *, packaged_y
         }
         const { readEvidence } = await import(pathToFileURL(readerPath));
         const { openN4aContainer } = await import(pathToFileURL(sdkPath));
-        for (const archivePath of archivePaths) {
+        for (const [index, archivePath] of archivePaths.entries()) {
             try {
-                console.log(JSON.stringify(await readEvidence(openN4aContainer, await readFile(archivePath))));
+                console.log(JSON.stringify(
+                    await readEvidence(openN4aContainer, await readFile(archivePath), wires[index])));
             } catch (error) {
                 throw new Error(`${archivePath}: ${error.message}`, { cause: error });
             }
@@ -151,7 +165,7 @@ def read_archives(archives: list[Path], core_sdk: Path, node: str, *, packaged_y
     output = subprocess.check_output([
         node, "--input-type=module", "-e", reader,
         str(Path(__file__).with_name("pipeline_archive_evidence.mjs").resolve()),
-        str(core_sdk.resolve()), str(packaged_yaml.resolve()) if packaged_yaml else "",
+        str(core_sdk.resolve()), str(packaged_yaml.resolve()) if packaged_yaml else "", json.dumps(wires),
         *(str(archive.resolve()) for archive in archives),
     ], text=True)
     return [json.loads(line) for line in output.rstrip("\n").split("\n")]

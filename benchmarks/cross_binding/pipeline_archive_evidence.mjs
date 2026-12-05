@@ -1,5 +1,10 @@
 /** Read a Methods qualification receipt through Core and compare it by sample ID. */
-const owner = "nirs4all-methods";
+// A qualification wire is the content-type family an owner seals its records under. Methods seals
+// every pipeline run; the R SDK seals its own sample-augmentation runs. A reader names the wire it
+// expects (the Methods one by default) and refuses an archive sealed under another.
+export const METHODS_WIRE = "nirs4all-methods.pipeline-qualification";
+export const R_AUGMENTATION_WIRE = "nirs4all-r.sample-augmentation-qualification";
+const WIRE_OWNERS = { [METHODS_WIRE]: "nirs4all-methods", [R_AUGMENTATION_WIRE]: "nirs4all-r" };
 
 export function requireEvidence(condition, message) {
   if (!condition) throw new Error(message);
@@ -10,29 +15,38 @@ async function sha256(bytes) {
     byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function readEvidence(openN4aContainer, bytes) {
+export async function readEvidence(openN4aContainer, bytes, wire = METHODS_WIRE) {
+  const owner = WIRE_OWNERS[wire];
+  requireEvidence(owner !== undefined, `Unknown archive wire ${wire}.`);
   const container = await openN4aContainer(bytes);
   try {
     const { manifest } = container.view().readability;
     const records = {};
+    const members = {};
     let datasetSha256;
     const expected = new Set(["dataset", "recipe", "run", "result"]);
     requireEvidence(manifest.artifacts.length === expected.size, "Unexpected archive member inventory.");
     for (const artifact of manifest.artifacts) {
       requireEvidence(expected.delete(artifact.kind) && artifact.owner === owner
-        && artifact.content_type.id === `${owner}.pipeline-qualification.${artifact.kind}`
+        && artifact.content_type.id === `${wire}.${artifact.kind}`
         && artifact.content_type.version === 1 && artifact.storage.kind === "embedded",
       `Unsupported archived record ${artifact.id}.`);
+      // A foreign wire also names its owner and schema in the record identity; the Methods wire keeps its own rules.
+      requireEvidence(wire === METHODS_WIRE || (artifact.identity.owner === owner
+        && artifact.identity.schema === artifact.content_type.id && artifact.identity.schema_version === 1
+        && artifact.storage.member_paths.length === 1 && artifact.storage.member_paths[0] === artifact.storage.root_member),
+      `Record identity differs from the ${wire} wire for ${artifact.id}.`);
       const member = await container.readMember(artifact.storage.root_member);
       const memberSha256 = await sha256(member);
       requireEvidence(artifact.identity.fingerprint_profile === "sha256.raw.v1"
         && artifact.identity.fingerprint === memberSha256,
       `Content fingerprint differs for ${artifact.id}.`);
       records[artifact.kind] = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(member));
+      members[artifact.kind] = memberSha256;
       if (artifact.kind === "dataset") datasetSha256 = memberSha256;
     }
     requireEvidence(records.run.mode === "in-n4a", "Expected an SDK pipeline execution receipt.");
-    return { ...records, datasetSha256, sha256: await sha256(bytes) };
+    return { ...records, datasetSha256, memberSha256: members, wire, sha256: await sha256(bytes) };
   } finally {
     container.close();
   }

@@ -1627,6 +1627,58 @@ python -m benchmarks.cross_binding.run_augmentation_cohort \
   --native-library "$N4M_LIB_PATH" --dag-cli "$DAG_ML_CLI"
 ```
 
+### R SDK sample augmentation on the Python SDK scopes
+
+The R SDK's `nirs4all_sample_augmentation` appends one generated row per
+calibration row, as the Python SDK's `sample_augmentation` controller does, and
+seals each run itself (owner `nirs4all-r`, content types
+`nirs4all-r.sample-augmentation-qualification.*`). `collect_r_augmentation_hosts`
+pairs each sealed run with the Python SDK binding archive of the same method and
+scenario in a staged preview, opens both through Core under their own wire,
+and writes one host receipt per scope. `stage_spectral_sdk_preview
+--spectral-host-replays` then verifies and attaches it as an `R SDK` binding row.
+Nothing is sealed again or computed again.
+
+The receipt names the R wire on its run (`"wire"`), and a reader refuses an archive
+sealed under any other wire. `r_augmentation_evidence` then requires, for each run:
+the Python recipe's method, parameters, explicit integer seed and control step
+(`count 1`, `selection all`, `variation_scope batch`, no derived `random_state`),
+linked to that recipe by the digest of its archived member; the exact dataset, Methods
+revision and library of the Python archive and a clean R SDK commit; one generated row
+per calibration row in calibration order under SDK-local IDs that are none of the
+dataset's IDs, each with its origin row, inherited target and the dataset axis; and the
+R SDK's own observations, bound to the sealed rows by digest.
+
+The comparison is `sdk_generated_rows_vs_portable`. The generated IDs differ by design
+(`sample:<index>` against `<origin>::augmentation:<n>`), so rows are matched by origin
+row, origin index, inherited target, axis and unit, never by ID. Values are the R
+float64 rows rounded to the Python SDK's binary32 storage, with no tolerance. The
+collector also requires the same rows to equal the independent reference within the
+scope's tolerance and the C++ pipeline reference exactly when the scope has one.
+
+This is an R SDK host route, not native DAG-ML parity. The generated rows live inside
+the R SDK. Its DAG-ML cross-validation check (out-of-fold predictions equal a
+fold-local R SDK refit) is recorded in the archive and is not compared with a native
+DAG-ML augmentation, which does not append rows. The Python scopes cover
+`variation_scope batch` only. Mixup and LocalMixup are not covered.
+
+The site build's `add_reference_checks` reads Methods pipeline records only. It leaves
+an archive that the case's host receipt declares under another wire unread, so the R SDK
+row keeps its route check and gains no `referenceCheck` there; the collector already
+compared those rows with the reference by origin. The in-browser replay
+(`docs/_static/pipeline-replay.mjs`) opens variant archives with the default wire and does
+not read the R wire.
+
+```sh
+python -m benchmarks.cross_binding.collect_r_augmentation_hosts \
+  --preview "$PYTHON_SCOPES_PREVIEW" --r-runs "$R_RUN_DIR" ... --out /tmp/r-hosts \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --sdk-commit "$R_SDK_COMMIT" \
+  --library-sha256 "$N4M_LIB_SHA256" --revision "$METHODS_REVISION" --report /tmp/r-hosts.json
+python -m benchmarks.cross_binding.stage_spectral_sdk_preview \
+  --preview "$PYTHON_SCOPES_PREVIEW" --out /tmp/preview-with-r \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --spectral-host-replays /tmp/r-hosts
+```
+
 ### Joint spectra and targets in Mixup recipes
 
 Set `return_lineage` on a Mixup or LocalMixup role to record the parents from

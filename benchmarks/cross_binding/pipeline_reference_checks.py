@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Compare matched SDK variant and binding outputs with the actual reference run."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import numpy as np
 
 from benchmarks.cross_binding.matched_route_evidence import recompute
 from benchmarks.cross_binding.pipeline_qualification import (
-    compare_diagnostic_outputs, compare_fold_outputs, compare_retention, compare_selection, read_archives,
+    METHODS_WIRE, compare_diagnostic_outputs, compare_fold_outputs, compare_retention, compare_selection, read_archives,
 )
 from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_selector_outputs, measurement
 from benchmarks.cross_binding.spectral_replay_evidence import (
@@ -123,6 +124,22 @@ def _prediction_variant_rule(case, rule, row):
     return rule, None
 
 
+def _other_wire_archives(root: Path, case: dict) -> set[str]:
+    """The case's variant archives its host receipt declares under another owner's wire.
+
+    Such an archive is not a Methods pipeline record, so this step does not read it: the collector that wrote the
+    receipt already verified its rows against the reference through its own wire reader. Without a receipt file no
+    archive is exempt, and one sealed under another wire is refused by the Methods reader.
+    """
+    receipt = case.get("spectralHostReceipt")
+    if not receipt or not (root / receipt).is_file():
+        return set()
+    base = Path(receipt).parent
+    entries = json.loads((root / receipt).read_bytes())
+    return {(base / run["archive"]).as_posix() for _, item in entries for run in item.get("runs", [])
+            if run.get("archive") and run.get("wire", METHODS_WIRE) != METHODS_WIRE}
+
+
 def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
     """Derive exact reference edges for mutually verified operands on the same input.
 
@@ -142,8 +159,10 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
             archives = case.get("variantArchives")
             if not archives or not (rule := _rule(case)):
                 continue
+            other_wire = _other_wire_archives(root, case)
             operands = [(row, link["path"]) for row, link in zip(scenario["variants"], archives, strict=True)
-                        if row.get("nativeCheck") in {"pass", "fail"} and not row.get("referenceCheck")]
+                        if row.get("nativeCheck") in {"pass", "fail"} and not row.get("referenceCheck")
+                        and link["path"] not in other_wire]
             if operands:
                 jobs.append((method, case, scenario, rule, operands))
 

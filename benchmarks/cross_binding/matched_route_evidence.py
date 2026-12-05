@@ -24,7 +24,11 @@ from pathlib import Path, PurePosixPath
 
 import numpy as np
 
-from benchmarks.cross_binding.pipeline_qualification import path_key, read_archives
+from benchmarks.cross_binding.pipeline_qualification import (
+    METHODS_WIRE,
+    path_key,
+    read_archives,
+)
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     compare as compare_predictions,
 )
@@ -37,7 +41,13 @@ FINGERPRINTS = ("effective_input_sha256", "effective_input_raw_f64le_sha256")
 # What each recorded comparison kind establishes. A new runner must name its
 # kinds here before its receipts can be projected.
 PRIMARY_KINDS = {"pipeline_vs_reference", "sdk_binding_vs_sdk_reference"}
-PORTABLE_KINDS = {"pipeline_variant_vs_portable", "sdk_variant_vs_portable", "pipeline_binding_vs_portable"}
+# Generated rows of two SDKs: each SDK names the rows it generates, so the rows are matched by lineage.
+GENERATED_ROWS_KIND = "sdk_generated_rows_vs_portable"
+PORTABLE_KINDS = {"pipeline_variant_vs_portable", "sdk_variant_vs_portable", "pipeline_binding_vs_portable",
+                  GENERATED_ROWS_KIND}
+# Hosts that cannot record the digest of the archive they came from name the recipe member they replayed.
+RECIPE_MEMBER_LINK_KINDS = {GENERATED_ROWS_KIND}
+GENERATED_LINEAGE = ("partition", "origin_ids", "origin_sample_indices", "y", "axis", "axis_unit")
 DIRECT_BASELINE_KINDS = {"alternate_sdk_vs_standalone"}
 CONTROL_KINDS = {
     "binding_vs_standalone", "sdk_binding_vs_standalone", "standalone_variant_vs_portable",
@@ -75,7 +85,20 @@ def edge(runs: dict, left: str, right: str, kind: str, tolerance: dict, *, binar
                     "parent_ids", "parent_weights", "y"):
             if a.get(key) != b.get(key):
                 raise ValueError(f"{left} vs {right}: different {key}")
-    for key in ("sample_ids", "axis_unit") if named_axis else ("sample_ids", "axis", "axis_unit"):
+    keys = ("axis_unit",) if named_axis else ("axis", "axis_unit")
+    if kind == GENERATED_ROWS_KIND:
+        # The generated row IDs belong to each SDK and differ by design. The rows are the same rows
+        # when they come from the same origins in the same order, with the same targets and axis.
+        keys = ()
+        for key in GENERATED_LINEAGE:
+            if key not in a or key not in b or a[key] != b[key]:
+                raise ValueError(f"{left} vs {right}: different {key}")
+        for side, output in ((left, a), (right, b)):
+            if not (len(output["sample_ids"]) == len(set(output["sample_ids"])) == len(output["origin_ids"])):
+                raise ValueError(f"{side}: generated rows need one distinct identity per origin row")
+    else:
+        keys = ("sample_ids", *keys)
+    for key in keys:
         if a[key] != b[key]:
             raise ValueError(f"{left} vs {right}: different {key}")
     if named_axis:
@@ -104,7 +127,7 @@ def edge(runs: dict, left: str, right: str, kind: str, tolerance: dict, *, binar
         "status": "pass" if np.all(error <= bound) else "fail",
         "comparison_scope": (
             "generated calibration spectra and source-row lineage"
-            if kind == "sdk_build_replay_vs_portable" and a.get("partition")
+            if kind in {"sdk_build_replay_vs_portable", GENERATED_ROWS_KIND} and a.get("partition")
             else "calibration fit and ordered held-out spectra"
         ),
         **({"axis_basis": axis_basis} if named_axis else {}),
@@ -209,14 +232,20 @@ def read_runs(directory: Path, method: str, case: dict, sdk: Path, node: str,
     opened = opened or {}
     runs, sealed = sealed_runs(directory, method, case)
     records = {}
+    # A run that its owner sealed under its own wire declares it; every other run is Methods-sealed.
+    wires = {identifier: runs[identifier].get("wire", METHODS_WIRE) for identifier in sealed}
     unread = [identifier for identifier, path in sealed.items() if path.resolve() not in opened]
-    fresh = dict(zip(unread, read_archives([sealed[identifier] for identifier in unread], sdk, node), strict=True))
+    declared = ({"wires": [wires[identifier] for identifier in unread]}
+                if any(wires[identifier] != METHODS_WIRE for identifier in unread) else {})
+    fresh = dict(zip(unread, read_archives([sealed[identifier] for identifier in unread], sdk, node, **declared),
+                     strict=True))
     for identifier, path in sealed.items():
         record = fresh[identifier] if identifier in fresh else opened[path.resolve()]
         run = runs[identifier]
         observed = record["run"]
         if ((observed["method"], observed["scenario"], observed["mode"], observed["role"])
-                != (method, case["id"], "in-n4a", run["role"]) or observed["runtime"] != run["runtime"]):
+                != (method, case["id"], "in-n4a", run["role"]) or observed["runtime"] != run["runtime"]
+                or record.get("wire", METHODS_WIRE) != wires[identifier]):
             raise ValueError(f"{method}/{case['id']}/{identifier}: archive differs from the receipt run")
         records[identifier] = record
     return runs, records
@@ -302,8 +331,14 @@ def verify_host_receipt(directory: Path, method: str, case: dict, primary: dict,
         host_run, primary_run = comparison[host_side], comparison[primary_side]
         source = runs.get(host_run, {}).get("runtime", {})
         source_key = "recipe_archive_sha256" if "recipe_archive_sha256" in comparison else "input_archive_sha256"
-        if (by_sha.get(digest) != primary_run or host_run not in records
-                or source.get(source_key) != digest):
+        if by_sha.get(digest) != primary_run or host_run not in records:
+            raise ValueError(f"{label}: host comparison does not name a verified primary archive")
+        if kind in RECIPE_MEMBER_LINK_KINDS:
+            linked = records[host_run]["recipe"].get("source_case", {}).get(
+                "python_recipe_sha256") == primary["records"][primary_run]["memberSha256"]["recipe"]
+        else:
+            linked = source.get(source_key) == digest
+        if not linked:
             raise ValueError(f"{label}: host comparison does not name a verified primary archive")
         if kind in LIBRARY_KINDS and (records[host_run]["run"]["role"] != "third_party"
                                       or primary["records"][primary_run]["run"]["role"] != "reference"):

@@ -44,6 +44,7 @@ from benchmarks.cross_binding.hosted_reference import refusal as hosted_refusal
 from benchmarks.cross_binding.matched_route_evidence import (
     CONTROL_KINDS,
     DIRECT_BASELINE_KINDS,
+    GENERATED_ROWS_KIND,
     LIBRARY_KINDS,
     PORTABLE_KINDS,
     PRIMARY_KINDS,
@@ -64,6 +65,7 @@ from benchmarks.cross_binding.matched_typed_evidence import (
     is_generated_control,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
+    METHODS_WIRE,
     MIXED_CALIBRATION,
     compare_classification,
     compare_diagnostic_outputs,
@@ -78,6 +80,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
     read_archives,
     validate_mixed_calibration,
     write_json,
+)
+from benchmarks.cross_binding.r_augmentation_evidence import (
+    r_augmentation_row,
+    verify_r_augmentation_run,
 )
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     BUILDS,
@@ -1046,7 +1052,8 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             if relative != expected:
                 raise ValueError(f"{method}/{case['id']}: invalid spectral host receipt path")
             hosts = json.loads((stage / relative).read_bytes())
-            opened = open_archives(spectral_archives(stage, method, case, receipt, hosts), sdk, node)
+            opened = open_archives(spectral_archives(stage, method, case, receipt, hosts), sdk, node,
+                                   host_wires(stage, method, case, hosts))
             rows, links = spectral_host_rows(stage, method, case, hosts, sdk, node, opened)
             if scenario["variants"] != rows or case["variantArchives"] != links:
                 raise ValueError(f"{method}/{case['id']}: spectral host rows differ from their archives")
@@ -1471,19 +1478,33 @@ def _archived_rust_spectra(method, item, native, archived, run, comparison):
 ARCHIVE_CHUNK = 16  # archives per Core process: a staged case fits in one, a longer list stays bounded
 
 
-def open_archives(archives, sdk, node):
+def open_archives(archives, sdk, node, wires=None):
     """Core-verify archives, at most ``ARCHIVE_CHUNK`` per process, and key the records by resolved path.
 
     The mapping is immutable and scoped to one batch of the caller, never shared between passes: a later
     pass reopens its own files. A path listed twice is read once. Core still verifies every archive and
-    names the one that fails.
+    names the one that fails. An archive is Methods-sealed unless ``wires`` (resolved path to wire) says
+    its owner sealed it under another wire; the reader then refuses it under any other.
     """
     paths = list(dict.fromkeys(Path(archive).resolve() for archive in archives))
+    wires = wires or {}
     opened = {}
     for start in range(0, len(paths), ARCHIVE_CHUNK):
         chunk = paths[start:start + ARCHIVE_CHUNK]
-        opened.update(zip(chunk, read_archives(chunk, sdk, node), strict=True))
+        declared = {"wires": [wires.get(path, METHODS_WIRE) for path in chunk]} if wires else {}
+        opened.update(zip(chunk, read_archives(chunk, sdk, node, **declared), strict=True))
     return MappingProxyType(opened)
+
+
+def host_wires(stage, method, item, hosts):
+    """The wire each host run of a claim declares for its sealed archive, by resolved path."""
+    wires = {}
+    for folder, host in hosts:
+        directory = stage / host_directory(method, item, folder)
+        for identifier, path in sealed_runs(directory, method, host)[1].items():
+            if wire := next(run for run in host["runs"] if run["id"] == identifier).get("wire"):
+                wires[path.resolve()] = wire
+    return wires
 
 
 def host_directory(method, item, folder):
@@ -1544,6 +1565,12 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                     raise ValueError(f"{method}/{item['id']}: incompatible spectral CPU build replay")
                 require_build(runtime, build)
                 identity, row = build, _build_row(archived, comparison, "Python")
+            elif comparison["comparison_kind"] == GENERATED_ROWS_KIND:
+                # Generated rows of the R SDK's own sample-augmentation run, sealed under its own wire.
+                if run["role"] != "binding" or comparison["left"] != route:
+                    raise ValueError(f"{method}/{item['id']}: incompatible R SDK augmentation run")
+                facts = verify_r_augmentation_run(method, native, archived, comparison, route)
+                identity, row = r_augmentation_row(archived, facts, comparison, _delta(comparison))
             elif archived["recipe"]["language"] == "R":
                 from benchmarks.cross_binding.spectral_replay_evidence import (
                     NAMED_AXIS_PROFILE,
@@ -1737,7 +1764,8 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
                     archives.append(target)
                 receipts.append([folder.as_posix(), host])
             # One Core process verifies the item's portable and newly attached archives for the verifier.
-            opened = open_archives(archives, sdk, node)
+            opened = open_archives(archives, sdk, node, host_wires(stage, method, item, receipts)
+                                   if output == "spectra" else None)
             rows, links = verify(stage, method, item, receipts, sdk, node, opened)
             temporary = (stage / receipt_path).with_suffix(".json.tmp")
             write_json(temporary, receipts)
