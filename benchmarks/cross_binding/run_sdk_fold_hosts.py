@@ -382,7 +382,7 @@ def mutations(host: FoldHost, parts: dict, twin: Path | None, other_case: Path) 
         Negative("another Methods library digest", "differs from the owner's",
                  as_bytes(run=edit(run, ("runtime", "native_library_sha256"), "0" * 64))),
         Negative("the receipt names another source archive", "another source archive", receipt={"sourceArchiveSha256": "0" * 64}),
-        Negative("the receipt declares the Methods wire", "wire", receipt={"wire": METHODS_WIRE}),
+        Negative("the receipt declares the Methods wire", "Unsupported archived record", receipt={"wire": METHODS_WIRE}),
         Negative(f"another case's {host.route} archive under this case's receipt (receipt follows the archive)",
                  "archive differs from the receipt run", archive=other_case),
     ]
