@@ -750,10 +750,20 @@ both estimators and its tests assert the difference without R.
 
 The catalogue therefore keeps the portable C++ implementation as the one
 reference of all three operations, in the CLI and in the n4a mode. The staged R
-row is published as `implementationScope: "adapted-primitive"` with an external
-warning and the statement of what the primitive is, whenever its sealed recipe
-names the declared adapter of the operation
-(`benchmarks/cross_binding/latent_reference_scope.py`). The mark is a caveat, not
+row, in both modes, is published as `implementationScope: "adapted-primitive"`
+with its `adaptedPolicy`, the statement of what the primitive is and
+`canonicalEligible: false`, whenever its sealed recipe names the declared
+adapter of the operation (`benchmarks/cross_binding/latent_reference_scope.py`).
+`canonicalEligible: false` is read by the canonical resolution
+(`docs/_extras/comparison_reference.py`) and by nothing else: the row can never
+become the displayed reference, whatever its measurement says. It is not an
+external warning. A warning publishes a measured divergence from the canonical
+reference, and these rows measure none, so a twin whose R program agrees with the
+C++ operation to `1e-15` stays a passing measured row with its observed delta
+and is not coloured. Whether an implementation may be canonical and what a
+comparison measured are separate facts and neither decides the other. The hosted
+selector references and alternatives keep their own rules below; the exclusion is
+declared only by this module. The mark is a caveat, not
 an identity claim: it names no version that the archive does not carry, so it
 needs no execution proof and applies to archives of every vintage (all 968
 archived reference archives of the three adapters are marked, 676 of them
@@ -780,6 +790,12 @@ runner does not send to it. An agreement of an alternative on one scenario is an
 observation of that scenario, never an algorithm-level claim. If the owner
 changes `kernel_pls` to the Rosipal and Trejo estimator, `bigPLSR` becomes its
 whole independent reference and the control above is its oracle.
+
+The difference between Methods and `bigPLSR` is a measured divergence of a
+genuinely different estimator, so it is recorded as its own scoped observation
+on the kernel PLS method page (`docs/methods/kernel_pls_rbf.md`, *Limits and
+validation*) and not as a row of the SDK table: the standalone result is not an
+SDK archive, and the R program row above stays the passing measured comparison.
 
 ### Selector references and third-party alternatives in the Python SDK
 

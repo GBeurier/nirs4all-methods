@@ -64,7 +64,10 @@ def _named_implementation(row):
         return False
     symbol = row.get("symbol") or ""
     name = row.get("implementationName") or row["name"]
+    # An external warning publishes a measured divergence; ``canonicalEligible: false`` says only that the row is not a
+    # whole implementation and cannot replace the canonical reference. Neither implies the other.
     return (not row.get("implementationType") and not row.get("analyticalControl") and not row.get("externalWarning")
+            and row.get("canonicalEligible") is not False
             and not _ANALYTICAL.search(symbol)
             and not _ANALYTICAL.search(name)
             and not is_owner_reference(name, symbol)

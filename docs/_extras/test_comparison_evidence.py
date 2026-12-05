@@ -2083,45 +2083,114 @@ def test_the_protocol_names_the_binding_that_is_not_bit_identical_and_its_verdic
     assert "4 ulp" in html and "live-spectral/test.method/a/c" in html
 
 
-def test_latent_r_reference_is_an_adapted_primitive_and_the_canonical_reference_stays_cpp(tmp_path):
+def _latent_twin(tmp_path, method):
+    """A matched twin scope as the staged index states it, with the direct C++ receipt behind its CLI row."""
     import json
     from zipfile import ZipFile
+
+    from benchmarks.cross_binding.latent_reference_scope import SCOPES
+    from benchmarks.cross_binding.tests.test_latent_reference_scope import recipe, row
+
+    inputs = {"x_train": "training", "y_train": "target", "x_eval": "held-out"}
+    runtime = {"sdk": "nirs4all", "effective_input_sha256": inputs}
+    (tmp_path / method / "twin").mkdir(parents=True)
+    with ZipFile(tmp_path / method / "twin" / "reference.n4a", "w") as archive:
+        archive.writestr("run.json", json.dumps({"runtime": runtime}))
+        archive.writestr("recipe.json", json.dumps(recipe(method)))
+    # The standalone C++ operation and the R program differ by one unit in the last place of a held-out value.
+    delta = 2.0 ** -50
+    cpp = {"id": "cli-cpp-dev-release", "role": "direct", "mode": "out-n4a",
+           "recipe": {"language": "C++", "pipeline": [{"operator": "n4m_estimator_predict", "method": method,
+                                                        "params": {"n_components": 1}}]},
+           "runtime": {"library": "Portable libn4m", "library_revision": "candidate", "library_version": "1.6.0",
+                       "build_profile": "dev-release", "effective_input_sha256": inputs},
+           "outputs": [{"name": "prediction", "sample_ids": ["test:1"], "values": [[2.0 + delta]]}]}
+    live = {"id": "live", "role": "reference", "mode": "out-n4a", "runtime": runtime,
+            "recipe": {"language": "Python", "pipeline": [{"operator": SCOPES[method].adapter, "params": {"n_components": 1}}]},
+            "outputs": [{"name": "prediction", "sample_ids": ["test:1"], "values": [[2.0]]}]}
+    sdk = {"id": "sdk", "archive": "twin/reference.n4a", "runtime": runtime}
+    direct = {"comparison_kind": "direct_vs_live_reference", "metric": "max_abs", "left": cpp["id"],
+              "right": live["id"], "value": delta, "tolerance": 1e-8, "status": "pass"}
+    pair = {"comparison_kind": "sdk_reference_vs_live_reference", "left": sdk["id"], "right": live["id"]}
+    (tmp_path / "receipt.json").write_text(json.dumps({"case": {"id": "twin", "runs": [cpp, live, sdk],
+                                                                 "comparisons": [direct, pair]}}), encoding="utf-8")
+    case = {"id": "twin", "kind": "prediction", "language": "Python", "label": "Held-out prediction",
+            "reference": f"{method}/twin/reference.n4a", "matchedReceipt": "receipt.json",
+            "directControls": {"comparisons": [direct]}}
+    observed = {"metric": "Relative RMSE", "value": 1.4e-15, "tolerance": 1e-8}
+    scenario = {"id": "twin", "reference": row(), "variants": [], "libraries": [],
+                "native": {"name": "n4m (Python SDK)", "language": "Python", "version": "1.6.0", "status": "measured",
+                           "referenceCheck": "pass", "referenceDelta": dict(observed)}}
+    return case, scenario, observed, delta
+
+
+@pytest.mark.parametrize("category", ["original", "reproducible_reference"])
+@pytest.mark.parametrize("method", ["models.multiblock.mir_pls", "models.sparse.fused_sparse_pls", "models.pls.kernel"])
+def test_a_matching_latent_r_program_is_a_passing_adapted_comparison_beside_the_canonical_cpp_in_both_modes(
+        tmp_path, method, category):
+    import copy
 
     from comparison_pipeline import _annotate_pipeline_references
     from comparison_reference import attach_canonical_reference
 
     from benchmarks.cross_binding.latent_reference_scope import SCOPES
-    from benchmarks.cross_binding.tests.test_latent_reference_scope import recipe
 
-    for method, category in (("models.multiblock.mir_pls", "original"), ("models.sparse.fused_sparse_pls", "original"),
-                             ("models.pls.kernel", "reproducible_reference")):
-        scope = SCOPES[method]
-        base_row = {"name": "n4m", "language": "C++", "symbol": method, "version": "1.6.0", "status": "measured",
-                    "executionRoute": "native_c_abi"}
-        # The matched twin's reference is the R program; a symbol without a plus would otherwise read as a named R callable.
-        twin_row = {"name": "pls", "language": "R", "symbol": "plsr", "version": "2.8.5", "status": "measured"}
-        native = {"name": "n4m (Python SDK)", "language": "Python", "version": "1.6.0", "status": "measured",
-                  "referenceCheck": "pass"}
-        base = {"id": "base", "reference": base_row, "native": dict(native), "variants": []}
-        twin = {"id": "twin", "reference": twin_row, "native": dict(native), "variants": []}
-        cases = []
-        for case, operator in (("base", "n4m_cpp.standalone_fit_predict"), ("twin", scope.adapter)):
-            path = f"{method}-{case}.n4a"
-            body = recipe(method)
-            body["pipeline"][-1]["operator"] = operator
-            with ZipFile(tmp_path / path, "w") as archive:
-                archive.writestr("run.json", json.dumps({"runtime": {"sdk": "nirs4all"}}))
-                archive.writestr("recipe.json", json.dumps(body))
-            cases.append({"id": case, "kind": "prediction", "language": "Python", "reference": path})
-        _annotate_pipeline_references(tmp_path, {method: {"cases": cases, "scenarios": [base, twin]}})
+    case, twin, observed, delta = _latent_twin(tmp_path, method)
+    cpp_check = {"name": "n4m (Python SDK)", "language": "Python", "status": "measured", "referenceCheck": "pass"}
+    # n4a mode: the canonical comparison runs the C++ operation as the pipeline reference.
+    base = {"id": "base", "libraries": [], "variants": [], "native": dict(cpp_check),
+            "reference": {"name": "n4m", "language": "C++", "symbol": method, "version": "1.6.0", "status": "measured",
+                          "executionRoute": "native_c_abi"}}
+    # CLI mode: the canonical comparison is the standalone C++ run against an analytical control.
+    cli_base = {"id": "cli/base", "libraries": [], "variants": [],
+                "native": {"name": "n4m", "language": "C++", "version": "1.6.0", "executionRoute": "native_c_abi",
+                           "referenceCheck": "pass"},
+                "reference": {"name": "NumPy", "language": "Python", "version": "2.4.6", "symbol": "EqualBlockMBPLS",
+                              "analyticalControl": True}}
 
-        assert twin_row["externalWarning"] is True and twin_row["implementationScope"] == "adapted-primitive"
-        assert twin_row["adaptedPolicy"] == scope.adapter
-        assert not {"externalWarning", "implementationScope"} & base_row.keys()
-        described = {"id": method, "scenarios": [], "pipelineScenarios": [base, twin], "validation": {"category": category}}
-        attach_canonical_reference(described)
-        # Neither the warned R row nor its policy is ever published as the canonical reference.
-        canonical = described["canonicalReference"]
-        assert canonical["kind"] == "native" and (canonical["measurement"]["name"], canonical["measurement"]["language"]) == ("n4m", "C++")
-        assert "canonicalImplementation" not in twin_row
-        assert twin.get("canonicalReferenceOperand") != "reference"
+    # The CLI row is projected from the receipt of the direct C++ call, then marked like the SDK row.
+    (cli_twin,) = _annotate_pipeline_references(tmp_path, {method: {"cases": [case], "scenarios": [twin]}},
+                                                "candidate")[method]
+    described = {"id": method, "scenarios": [cli_base, cli_twin], "pipelineScenarios": [base, twin],
+                 "validation": {"category": category}}
+    # A copy keeps the marks to prove below that they, and nothing else, keep the C++ implementation canonical.
+    without_the_flag = copy.deepcopy(described)
+    attach_canonical_reference(described)
+
+    canonical = described["canonicalReference"]
+    assert canonical["kind"] == "native" and (canonical["measurement"]["name"], canonical["measurement"]["language"]) == ("n4m", "C++")
+    assert base["canonicalReferenceOperand"] == "reference" and cli_base["canonicalReferenceOperand"] == "native"
+
+    for mode, scenario, measured in (("n4a", twin, observed), ("CLI", cli_twin, {**observed, "value": delta})):
+        reference = scenario["reference"]
+        # The adapted R program says what it is and cannot be canonical, but it is not a divergence: no warning.
+        assert reference["implementationScope"] == "adapted-primitive", mode
+        assert reference["adaptedPolicy"] == SCOPES[method].adapter, mode
+        assert reference["canonicalEligible"] is False and "canonicalImplementation" not in reference, mode
+        assert "externalWarning" not in reference, mode
+        assert "canonical reference is the portable n4m C++ implementation" in reference["note"], mode
+        # The comparison stays a passing measured row with its observed delta.
+        assert scenario["native"]["referenceCheck"] == "pass" and scenario["native"]["referenceDelta"]["value"] == measured["value"], mode
+        assert scenario.get("canonicalReferenceOperand") != "reference", mode
+    assert cli_twin["native"]["referenceDelta"] == {"metric": "Maximum absolute error", "value": delta, "tolerance": 1e-8}
+    assert twin["native"]["referenceDelta"] == observed
+
+    if category == "reproducible_reference":
+        # Without the exclusion the same measured row would be a named external implementation and displace the C++ one.
+        for scenario in (*without_the_flag["scenarios"], *without_the_flag["pipelineScenarios"]):
+            scenario["reference"].pop("canonicalEligible", None)
+        attach_canonical_reference(without_the_flag)
+        assert without_the_flag["canonicalReference"]["kind"] == "external"
+
+
+def test_only_the_latent_exclusion_removes_an_adapted_row_from_canonical_eligibility():
+    from comparison_reference import _named_implementation
+
+    # The hosted selector's canonical R row is an adapted primitive too; it stays an eligible named implementation.
+    hosted = {"name": "pls", "language": "R", "version": "2.8.5", "symbol": "_BackwardPlsReference",
+              "implementationScope": "adapted-primitive", "adaptedPolicy": "_BackwardPlsReference"}
+    assert _named_implementation(hosted)
+    assert not _named_implementation({**hosted, "canonicalEligible": False})
+    # A measured divergence is a different fact and is still published by the warning.
+    assert not _named_implementation({**hosted, "externalWarning": True})
+    assert _named_implementation({**hosted, "canonicalEligible": True})

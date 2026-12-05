@@ -52,16 +52,26 @@ def test_no_implementation_considered_replaces_the_canonical_cpp_reference():
 
 
 @pytest.mark.parametrize("method", METHODS)
-def test_a_reference_row_naming_the_adapter_is_marked_as_an_adapted_primitive_with_a_warning(method):
-    marked = expose_latent_reference(row(), method, recipe(method))
+def test_a_reference_row_naming_the_adapter_is_an_adapted_primitive_that_cannot_be_canonical_and_is_not_warned(method):
+    measured = {**row(), "referenceCheck": "pass", "referenceDelta": {"metric": "Relative RMSE", "value": 1.4e-15}}
+    marked = expose_latent_reference(dict(measured), method, recipe(method))
     assert marked["implementationScope"] == ADAPTED_PRIMITIVE
     assert marked["adaptedPolicy"] == SCOPES[method].adapter
-    assert marked["externalWarning"] is True
+    assert marked["canonicalEligible"] is False
+    # A warning publishes a measured divergence. These rows measure none, so the passing comparison is not coloured.
+    assert "externalWarning" not in marked
     assert "not a raw R implementation" in marked["note"] or "not the Rosipal" in marked["note"]
     assert "canonical reference is the portable n4m C++ implementation" in marked["note"]
-    # The measurement itself is untouched.
-    assert (marked["name"], marked["symbol"], marked["version"]) == ("pls", "simpls.fit", "2.8.5")
+    assert "cannot replace it" in marked["note"]
+    # The measurement itself is untouched: identity, check and observed delta.
+    assert {key: marked[key] for key in measured if key != "note"} == {key: measured[key] for key in measured if key != "note"}
     assert expose_latent_reference(copy.deepcopy(marked), method, recipe(method)) == marked
+
+
+def test_the_kernel_row_names_the_estimator_it_is_not_and_leaves_the_measured_difference_to_the_method_page():
+    note = expose_latent_reference(row(), "models.pls.kernel", recipe("models.pls.kernel"))["note"]
+    assert "centred Gram matrix as the design" in note and "not the Rosipal and Trejo (2001) algorithm" in note
+    assert "differently" not in note and "%" not in note
 
 
 def test_rows_that_are_not_an_audited_r_program_are_left_alone():
@@ -78,7 +88,7 @@ def test_rows_that_are_not_an_audited_r_program_are_left_alone():
 def test_the_mark_needs_only_the_recipe_so_archives_of_every_vintage_are_marked(method):
     # Older archives carry no engine, entrypoint or dirty-tree receipt. The mark is a caveat, not an identity claim.
     assert adapter_node(method, recipe(method)) is not None
-    assert expose_latent_reference(row(), method, recipe(method))["externalWarning"] is True
+    assert expose_latent_reference(row(), method, recipe(method))["canonicalEligible"] is False
 
 
 @pytest.mark.parametrize("method", METHODS)

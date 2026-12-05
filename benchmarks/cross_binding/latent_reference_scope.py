@@ -24,9 +24,17 @@ What each R program is, read from its source and measured on the archived inputs
 So each of the three R rows is an *adapted primitive*, never a raw R implementation of the operation. The canonical
 reference of all three stays the portable n4m C++ implementation in both execution modes. A third-party implementation
 replaces it only when it is a whole implementation of the same estimator with the same settings and a controlled random
-stream and both modes qualify it. ``CANDIDATES`` records every implementation considered and why none qualifies. The row of
-an adapted primitive keeps its measurement and gains an external warning; a numeric tolerance, an output or a recipe is
-never changed here.
+stream and both modes qualify it. ``CANDIDATES`` records every implementation considered and why none qualifies.
+
+The row of an adapted primitive keeps its measurement. It states what it is (``implementationScope``, ``adaptedPolicy`` and the
+note) and says that it cannot replace the canonical reference (``canonicalEligible: false``, read by
+``docs/_extras/comparison_reference.py``). It carries no ``externalWarning``: that flag publishes a measured divergence from
+the canonical reference, and these rows measure none (the standalone C++ operation agrees with each R program to 3e-15), so
+a passing comparison stays a passing, uncoloured row with its observed delta. Whether an implementation may be the canonical
+reference (a whole implementation of the same estimator) and what a comparison measured are two different facts, and neither
+decides the other. A genuinely different estimator, as ``bigPLSR`` is for kernel PLS, is documented as a separate scoped
+observation on the method page; no standalone result is promoted to a row of the SDK table. A numeric tolerance, an output or
+a recipe is never changed here.
 
 A row is marked when its sealed recipe names the declared adapter of the method, nothing else. The mark is a caveat, not
 an identity claim: it names no version and no package that the archive does not already carry, so it needs no execution
@@ -110,8 +118,8 @@ SCOPES = {
         "kernlab_pls_reference.KernelPLS: the centring of the training and cross Gram matrices and the single-component "
         "rule for an identity Gram matrix are R code of the harness. The policy fits ordinary PLS with the centred Gram "
         "matrix as the design, the estimator Methods computes. It is not the Rosipal and Trejo (2001) algorithm, which "
-        "the independent R implementation bigPLSR::pls_fit(algorithm = \"rkhs\") computes and which predicts "
-        "differently when the Gram matrix is not saturated."),
+        "the independent R implementation bigPLSR::pls_fit(algorithm = \"rkhs\") computes; the kernel PLS method page "
+        "records that difference as a separate observation."),
 }
 
 
@@ -135,12 +143,16 @@ def adapter_node(method, recipe):
 
 
 def expose_latent_reference(row, method, recipe):
-    """Mark the R program behind a latent reference row as an adapted primitive with an external warning."""
+    """Mark the R program behind a latent reference row as an adapted primitive that cannot be the canonical reference.
+
+    The row stays a measured comparison: its check, delta and version are untouched and it gets no external warning.
+    """
     if adapter_node(method, recipe) is None:
         return row
     scope = SCOPES[method]
-    row.update(implementationScope=ADAPTED_PRIMITIVE, adaptedPolicy=scope.adapter, externalWarning=True)
-    statement = f"{scope.statement} The canonical reference is {CANONICAL} in both execution modes."
+    row.update(implementationScope=ADAPTED_PRIMITIVE, adaptedPolicy=scope.adapter, canonicalEligible=False)
+    statement = (f"{scope.statement} The canonical reference is {CANONICAL} in both execution modes; this row is a measured "
+                 f"comparison with an adapted program and cannot replace it.")
     if statement not in (row.get("note") or ""):
         row["note"] = ". ".join(filter(None, (row.get("note"), statement)))
     return row

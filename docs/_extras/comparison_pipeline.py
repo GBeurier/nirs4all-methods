@@ -82,6 +82,8 @@ def _annotate_pipeline_references(root, entries, revision=None):
             if revision and not reference.get("standaloneControl"):
                 cli = project_matched_direct(root, method, case, scenario, recipe, runtime, revision)
                 if cli:
+                    # The direct call runs the same R program as the SDK archive, so its row carries the same scope.
+                    expose_latent_reference(cli["reference"], method, recipe)
                     direct.setdefault(method, []).append(cli)
     return direct
 
