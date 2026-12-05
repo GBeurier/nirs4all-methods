@@ -120,6 +120,64 @@ def test_a_suffix_or_a_shared_dataset_alone_never_qualifies():
                                                               "ambiguous": []}
 
 
+def classified(labels=("cedar", "fir"), scores=None, ids=("a", "b")):
+    """A classifier result: predicted class labels, then optional per-class score fields by name."""
+    classes = ["cedar", "fir", "spruce"]
+    outputs = [{"name": "prediction_labels", "sample_ids": list(ids), "classes": classes, "values": list(labels)}]
+    for name, offset in (scores or {}).items():
+        outputs.append({"name": name, "sample_ids": list(ids), "classes": classes,
+                        "values": [[0.5 + offset, 0.25, 0.25], [0.25, 0.5 + offset, 0.25]]})
+    return {"outputs": outputs}
+
+
+def classifier_scope(identifier, **result_kwargs):
+    return scope(identifier, native=sealed("binding", sha=identifier + "n", result=classified(**result_kwargs)),
+                 reference=sealed("reference", sha=identifier + "r", result=classified(**result_kwargs)), tolerance=0.0)
+
+
+def test_class_labels_are_compared_exactly_and_never_read_as_numbers():
+    scores = {"decision_scores": 0.0}
+    check = verdict(classifier_scope("a", scores=scores), classifier_scope("b", scores=scores))
+    assert check["status"] == SAME
+    assert check["basis"]["outputs"]["primary"] == {"status": "pass", "outputs": 2, "max_abs": 0.0,
+                                                    "bit_identical": True}
+    other = verdict(classifier_scope("a", scores=scores), classifier_scope("b", labels=("cedar", "spruce"),
+                                                                           scores=scores))
+    assert other["status"] == DISTINCT
+    assert any("primary outputs differ beyond 0" in reason for reason in other["differs"])
+
+
+def test_class_labels_with_another_class_order_are_not_the_same_predictions():
+    reordered = classified()
+    reordered["outputs"][0]["classes"] = ["fir", "cedar", "spruce"]
+    check = verdict(classifier_scope("a"), scope("b", native=sealed("binding", result=reordered),
+                                                 reference=sealed("reference", result=reordered), tolerance=0.0))
+    assert check["status"] == DISTINCT and "the primary outputs are not the same predictions" in check["differs"][0]
+
+
+def test_a_score_field_only_one_recording_captured_is_listed_and_never_credited():
+    check = verdict(classifier_scope("a", scores={"decision_scores": 0.0}),
+                    classifier_scope("b", scores={"decision_scores": 0.0, "prediction_probabilities": 0.0}))
+    assert check["status"] == SAME
+    assert check["basis"]["outputs"]["primary"]["outputs"] == 2
+    assert check["basis"]["outputs"]["primary"]["one_sided"] == ["prediction_probabilities"]
+    assert check["basis"]["recorded_by_one_archive_only"] == [
+        "primary output prediction_probabilities", "reference output prediction_probabilities"]
+
+
+def test_a_shared_score_field_that_differs_keeps_the_scopes_distinct_beside_a_one_sided_field():
+    check = verdict(classifier_scope("a", scores={"decision_scores": 0.0}),
+                    classifier_scope("b", scores={"decision_scores": 0.125, "prediction_probabilities": 0.0}))
+    assert check["status"] == DISTINCT and "the primary outputs differ beyond 0" in check["differs"]
+
+
+def test_archives_that_each_hold_an_output_the_other_lacks_are_not_the_same_predictions():
+    check = verdict(classifier_scope("a", scores={"decision_scores": 0.0}),
+                    classifier_scope("b", scores={"prediction_probabilities": 0.0}))
+    assert check["status"] == DISTINCT
+    assert "each archive holds outputs the other does not" in check["differs"][0]
+
+
 def test_a_field_recorded_by_one_archive_only_is_not_evidence_and_not_a_conflict():
     one_sided = sealed("reference", runtime={"scipy": "1.17.1", "r_latent_reference": {"r": "4.3.3", "pls": "2.8.5"}})
     other = sealed("reference", runtime={"r_latent_reference": {"r": "4.3.3", "pls": "2.8.5", "ropls": "1.34.0"}})

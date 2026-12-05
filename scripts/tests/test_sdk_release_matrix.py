@@ -859,13 +859,15 @@ def test_a_private_port_is_an_analytical_control_not_an_owed_third_party(evidenc
     scenario["libraries"] += [
         {"name": "iriv_numpy_port", "language": "Python", "version": "1.0.0", "status": "measured"},
         {"name": "scars_numpy_port", "language": "Python", "version": "1.0.0", "status": "measured"},
+        {"name": "chun_keles_splsda", "language": "Python", "version": "1.0", "status": "measured"},
     ]
     matrix = matrix_for((sdk, native, composition, catalog))
     obligations = matrix["methods"][METHOD]["obligations"]
     # Not an obligation and not a scope cell ...
     assert set(obligations["third_parties"]) == {"python:scikit-learn", "r:pls"}
     assert set(matrix["methods"][METHOD]["scopes"][0]["third_parties"]) == {"python:scikit-learn", "r:pls"}
-    assert "numpy_port" not in json.dumps(matrix["methods"][METHOD]["scopes"]) and matrix["release_ready"], gap_message(matrix)
+    scopes = json.dumps(matrix["methods"][METHOD]["scopes"])
+    assert "numpy_port" not in scopes and "chun_keles" not in scopes and matrix["release_ready"], gap_message(matrix)
     # ... but the control and its provenance stay in the matrix.
     assert obligations["private_ports"] == {
         port: {"description": PRIVATE_PORTS[port], "native_scopes": 1} for port in sorted(PRIVATE_PORTS)}
@@ -889,16 +891,20 @@ def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_
                 if spec.name in {"iriv_select", "scars_select"} else None
             if adapter is not None and f"python:{adapter.library_name}" in PRIVATE_PORTS:
                 found[f"python:{adapter.library_name}"] = adapter
+    # The sparse PLS-DA reference class of the registry (n_components, sparsity_lambda, n_classes).
+    sparse = registry.SparsePlsDaPythonReference(2, 0.25, 3)
+    found[f"python:{sparse.library_name}"] = sparse
     assert set(found) == set(PRIVATE_PORTS)
     for port, adapter in found.items():
         name = port.partition(":")[2]
         assert type(adapter).__module__ == registry.__name__, port
-        algorithm = getattr(registry, f"_{name.removesuffix('_numpy_port')}_indices_numpy")
+        algorithm = (registry.SparseSimplsPythonReference if adapter is sparse
+                     else getattr(registry, f"_{name.removesuffix('_numpy_port')}_indices_numpy"))
         assert algorithm.__module__ == registry.__name__, port
         assert importlib.util.find_spec(name) is None, port
         with pytest.raises(importlib.metadata.PackageNotFoundError):
             importlib.metadata.version(name)
-        assert (adapter.library_version, adapter.language) == ("1.0.0", "python")
+        assert (adapter.library_version, adapter.language) == ("1.0" if adapter is sparse else "1.0.0", "python")
 
 
 # --- one Method id, two C ABI operations: selection.interval ---------------------------------------------------------------

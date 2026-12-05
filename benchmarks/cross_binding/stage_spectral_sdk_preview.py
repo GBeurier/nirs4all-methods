@@ -2172,8 +2172,9 @@ def classification_sources(root, stage):
 
     ``root`` holds ``full/<case>/`` from run_matched_classification_routes and ``host-sweep/``
     with the Rust results and WASM replays. Each case's controls are its live reference, the
-    staged preview's sealed SDK binding that the fresh portable run reproduces, and one Rust
-    result per build. Controls are attached by role and verified with the case.
+    staged preview's sealed SDK binding that the fresh portable run reproduces, one dynamic Rust
+    result per build and the portable-build linked Rust result when ``host-sweep/rust-linked/``
+    holds it. Controls are attached by role and verified with the case.
     """
     sources, hosts, replays = [], defaultdict(list), defaultdict(list)
     for folder in sorted(path for path in (root / "full").iterdir() if path.is_dir()):
@@ -2188,7 +2189,9 @@ def classification_sources(root, stage):
         (original,) = (row for row in staged["cases"] if row["id"] == case["id"].removesuffix("-matched-routes"))
         hosts[key].append((stage / method, method, {
             **original, "runs": [run for run in original["runs"] if run["id"] == "python-binding"]}))
-        for build in sorted((root / "host-sweep" / "rust" / folder.name).iterdir()):
+        linked = root / "host-sweep" / "rust-linked" / folder.name
+        for build in (*sorted((root / "host-sweep" / "rust" / folder.name).iterdir()),
+                      *([linked] if linked.is_dir() else [])):
             if (build / "exit").read_text().strip() != "0":
                 raise ValueError(f"{build}: the Rust host run did not exit cleanly")
             sealed = json.loads((build / "sealed" / "comparison-index.json").read_bytes())

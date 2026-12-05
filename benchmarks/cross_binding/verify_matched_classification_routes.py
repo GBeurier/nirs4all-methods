@@ -20,6 +20,7 @@ from benchmarks.cross_binding.pipeline_qualification import read_archive
 from benchmarks.cross_binding.run_sdk_prediction_variants import sha
 
 BUILDS = ("dev-release", "blas-on", "omp-on", "blas-omp")
+PORTABLE = BUILDS[0]
 
 
 def verify(sweep: Path, hosts: Path, libraries: Path, revision: str, core: Path, node: str) -> dict:
@@ -112,6 +113,22 @@ def verify(sweep: Path, hosts: Path, libraries: Path, revision: str, core: Path,
             (sealed,) = (rust / "sealed").glob("*/*.n4a")
             check_archive(sealed, routes["binding_fields"], build)
             counts["rust"] += 1
+        # The linked image is fixed when the host is built, so its result is the portable build's.
+        linked = hosts / "rust-linked" / name
+        if linked.is_dir():
+            expect((linked / "exit").read_text().strip() == "0", f"{name}: Rust linked exit")
+            result = json.loads((linked / "check.json").read_bytes())
+            expect(result["status"] == "pass", f"{name}: Rust linked comparison")
+            for field in result["fields"]:
+                key = f"rust_linked_vs_python_build/{field['field']}"
+                worst[key] = max(
+                    worst[key],
+                    field.get("maximum_absolute_difference", field.get("different_labels")),
+                )
+            (sealed,) = (linked / "sealed").glob("*/*.n4a")
+            runtime = check_archive(sealed, routes["binding_fields"], PORTABLE)["run"]["runtime"]
+            expect(runtime["methods_binding_linkage"] == "linked", f"{sealed}: linkage")
+            counts["rust_linked"] += 1
         replay = json.loads((hosts / "wasm-replay" / name / "replay.json").read_bytes())
         expect(
             [c["passed"] and c["maxAbsoluteDifference"] == 0 and c["differentLabels"] == 0

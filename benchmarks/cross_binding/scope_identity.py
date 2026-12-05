@@ -21,7 +21,10 @@ reference. Two scopes are the same analysis only when their own archives prove a
 - the same external callable and version: the same reference recipe, the same displayed
   reference identity and no conflicting version pin;
 - the same roles and modes, and outputs of both archives that agree under the scope's
-  own tolerance.
+  own tolerance. Outputs are paired by name: class labels must be equal, numeric outputs
+  agree under the tolerance. An output only one archive records (a binding field the other
+  recording did not capture) is listed in the basis and never credited; archives that each
+  hold an output the other lacks are not the same predictions.
 
 An identifier, a suffix or a shared dataset digest alone never qualifies. A field
 recorded by one archive only is not evidence, so the pair stays ``unproven``; a field
@@ -128,16 +131,39 @@ def _learner(recipe: Mapping) -> str | None:
     return node.get("operator") or node.get("call") or node.get("class")
 
 
+def _compare_output(first: Mapping, second: Mapping, tolerance: float) -> tuple[float, bool]:
+    """Compare one named output: class labels exactly, numeric values with the build conformance comparison."""
+    values = first.get("values")
+    if isinstance(values, list) and values and isinstance(values[0], str):
+        if {key: item for key, item in first.items() if key != "values"} != {
+                key: item for key, item in second.items() if key != "values"}:
+            raise ValueError("Builds returned different output identities")
+        return 0.0, all(a == b for a, b in zip(values, second["values"], strict=True))
+    check = compare({"outputs": [first]}, {"outputs": [second]}, tolerance, "left", "right")
+    return check["max_absolute_difference"], check["status"] == "pass"
+
+
 def _compare_results(left: Mapping, right: Mapping, tolerance: float) -> dict:
-    """Compare two archived results output by output with the build conformance comparison."""
+    """Compare two archived results output by name.
+
+    Class labels are compared exactly, numeric outputs with the build conformance comparison. An output only one
+    archive records (a binding field the other recording did not capture) is listed in ``one_sided`` and never
+    credited. Archives whose output names do not nest in one another are not the same predictions.
+    """
     a, b = left.get("outputs"), right.get("outputs")
-    if not isinstance(a, list) or not a or not isinstance(b, list) or len(a) != len(b):
-        raise ValueError("the archives hold a different number of outputs")
+    if not isinstance(a, list) or not a or not isinstance(b, list) or not b:
+        raise ValueError("an archive holds no outputs")
+    first, second = {output["name"]: output for output in a}, {output["name"]: output for output in b}
+    if (set(first) - set(second)) and (set(second) - set(first)):
+        raise ValueError("each archive holds outputs the other does not")
+    shared = [name for name in first if name in second]
     worst, passed = 0.0, True
-    for first, second in zip(a, b, strict=True):
-        check = compare({"outputs": [first]}, {"outputs": [second]}, tolerance, "left", "right")
-        worst, passed = max(worst, check["max_absolute_difference"]), passed and check["status"] == "pass"
-    return {"status": "pass" if passed else "fail", "outputs": len(a), "max_abs": worst, "bit_identical": a == b}
+    for name in shared:
+        difference, agrees = _compare_output(first[name], second[name], tolerance)
+        worst, passed = max(worst, difference), passed and agrees
+    one_sided = sorted(set(first) ^ set(second))
+    return {"status": "pass" if passed else "fail", "outputs": len(shared), "max_abs": worst, "bit_identical": a == b,
+            **({"one_sided": one_sided} if one_sided else {})}
 
 
 def _verdict(left: Side, right: Side, distinct: list[str], unproven: list[str], basis: dict | None = None) -> dict:
@@ -250,7 +276,9 @@ def _compare_sealed(left: Side, right: Side, distinct: list[str], unproven: list
         "outputs": outputs, "tolerance": tolerance,
         "lineage": {"second_names_first_primary": right_runtime.get("input_archive_sha256") == left.native["sha256"],
                     "first_names_second_primary": left_runtime.get("input_archive_sha256") == right.native["sha256"]},
-        "recorded_by_one_archive_only": sorted({*pins_one_sided, *inputs_one_sided}),
+        "recorded_by_one_archive_only": sorted({
+            *pins_one_sided, *inputs_one_sided,
+            *(f"{label} output {name}" for label, found in outputs.items() for name in found.get("one_sided", ()))}),
         "primary_archives": [left.native["sha256"], right.native["sha256"]],
         "reference_archives": [left.reference["sha256"], right.reference["sha256"]],
     }
