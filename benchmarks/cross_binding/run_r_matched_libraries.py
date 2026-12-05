@@ -2,13 +2,14 @@
 """Run declared R third-party learners on archived matched regression cases.
 
 Each matched case pairs the portable Python SDK pipeline with a canonical
-reference archive. When that reference has an exact R ``pls`` counterpart, the
-external learner runs inside the public nirs4all R SDK pipeline (a
-``nirs4all_controller`` learner fitted by ``nirs4all_fit``) on the reference
-archive's calibration rows and predicts its ordered held-out rows. The run is
-sealed by Core as a host receipt naming the reference archive by SHA-256 and is
-compared with the canonical reference. A direct call to the same package
-outside the SDK and a fresh-process replay of the sealed recipe are controls.
+reference archive. When that reference has an exact counterpart in the selected stock R
+package (``pls`` or ``mixOmics``, ``--library``), the external learner runs inside the
+public nirs4all R SDK pipeline (a ``nirs4all_controller`` learner fitted by
+``nirs4all_fit``) on the reference archive's calibration rows and predicts its
+ordered held-out rows. The run is sealed by Core as a host receipt naming the
+reference archive by SHA-256 and is compared with the canonical reference. A
+direct call to the same package outside the SDK and a fresh-process replay of
+the sealed recipe are controls.
 
 Inapplicable references are reported as rejected specifications, never refit
 with other settings.
@@ -23,6 +24,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -50,13 +52,25 @@ from benchmarks.cross_binding.run_r_prediction_qualification import (
 
 DRIVER = Path(__file__).with_name("run_pipeline_qualification.R")
 RECEIPT = "matched-receipt.json"
-RUN_ID = "r-sdk-pls-library"
-SUFFIX = "-r-pls-library"
-DIRECT_ID = "r-pls-live-call"
 (LIBRARY_KIND,) = LIBRARY_KINDS
 CONTROL_KIND = "alternate_sdk_vs_live_reference"
-PLS = ("pls", "2.8.5")
 R_VERSION = "4.3.3"
+
+
+class Library(NamedTuple):
+    """One stock R package run as the third-party learner of an archived reference."""
+
+    package: str
+    version: str
+    run_id: str
+    suffix: str
+    direct_id: str
+
+
+PLS = Library("pls", "2.8.5", "r-sdk-pls-library", "-r-pls-library", "r-pls-live-call")
+MIXOMICS = Library("mixOmics", "6.26.0", "r-sdk-mixomics-library", "-r-mixomics-library", "r-mixomics-live-call")
+LIBRARIES = {library.package: library for library in (PLS, MIXOMICS)}
+RUN_ID = PLS.run_id
 SCOPE = "final calibration refit and held-out predictions"
 EXECUTION_API = ("nirs4all::nirs4all_pipeline(nirs4all::nirs4all_controller) / "
                  "nirs4all::nirs4all_fit / nirs4all::nirs4all_predict")
@@ -66,13 +80,21 @@ def sha(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
-def r_learner(method: str, recipe: dict, responses: int) -> tuple[str, dict]:
-    """Return the exact R ``pls`` call for a canonical reference recipe, or refuse it."""
+def r_learner(method: str, recipe: dict, responses: int, library: Library = PLS) -> tuple[str, dict]:
+    """Return the exact R call of ``library`` for a canonical reference recipe, or refuse it."""
     pipeline = recipe["pipeline"]
     if (recipe.get("language") != "Python" or recipe.get("engine") != "legacy" or len(pipeline) != 2
             or pipeline[0].get("operator") != "sklearn.model_selection.KFold" or pipeline[-1].get("id") != "learner"):
         raise ValueError("expected a fold-selected Python SDK final refit of one reference learner")
     operator, params = pipeline[-1]["operator"], pipeline[-1]["params"]
+    if library is MIXOMICS:
+        # mixOmics regression mode deflates Y by regression on the X scores, as scikit-learn's PLSRegression does.
+        if (method != "models.pls.pls_regression" or operator != "sklearn.cross_decomposition.PLSRegression"
+                or set(params) != {"n_components", "scale"} or not isinstance(params["scale"], bool)):
+            raise ValueError(f"no exact mixOmics::pls counterpart for {method} {operator} {params}")
+        if responses != 1:
+            raise ValueError("the R SDK fits one response per pipeline; PLS2 scores depend on all responses")
+        return "mixOmics::pls", {"ncomp": params["n_components"], "scale": params["scale"], "mode": "regression"}
     if method in {"models.pls.pls_regression", "models.pls.pls_fit_simple"}:
         if operator != "sklearn.cross_decomposition.PLSRegression" or set(params) != {"n_components", "scale"}:
             raise ValueError(f"no exact pls::plsr counterpart for {operator} {params}")
@@ -118,8 +140,11 @@ def plan_case(args, method: str, folder: Path) -> dict:
                 or observed["role"] not in role or observed["runtime"] != runs[identifier]["runtime"]):
             raise ValueError(f"{identifier}: archive differs from the matched receipt")
     learner = reference["recipe"]["pipeline"][-1]
-    if reference["recipe"].get("language") == "R" and learner.get("library") == PLS[0]:
+    if reference["recipe"].get("language") == "R" and learner.get("library") == args.library.package:
         raise ValueError(f"the canonical reference already runs {learner['call']} in the R SDK")
+    for record in (native, reference):
+        if record["run"]["runtime"].get("native_library_sha256") != args.native_sha:
+            raise ValueError(f"{record['run']['role']}: archive was not measured with the pinned Methods library")
     with zipfile.ZipFile(paths[1]) as bundle:
         raw = bundle.read("dataset.json")
     if sha(raw) != reference["datasetSha256"] or native["datasetSha256"] != reference["datasetSha256"]:
@@ -140,13 +165,13 @@ def plan_case(args, method: str, folder: Path) -> dict:
     for record in (native, reference):
         if record["run"]["runtime"].get("effective_input_sha256") != effective:
             raise ValueError(f"{record['run']['role']}: recorded estimator inputs differ from the archived rows")
-    call, params = r_learner(method, reference["recipe"], targets.shape[1])
+    call, params = r_learner(method, reference["recipe"], targets.shape[1], args.library)
     recipe = {"language": "R", "preprocessing": "legacy", "pipeline": [
         {"id": "input", "kind": "input", "inputs": []},
         {"id": "learner", "kind": "model", "inputs": ["input"], "call": call,
-         "library": PLS[0], "library_version": PLS[1], "params": params},
+         "library": args.library.package, "library_version": args.library.version, "params": params},
     ]}
-    return {"method": method, "case": case["id"], "folder": folder, "data": data,
+    return {"method": method, "case": case["id"], "folder": folder, "data": data, "library": args.library,
             "r_inputs": {**data, "fit": {**fit, "y": targets.tolist()}},
             "reference": reference, "reference_id": reference_id,
             "reference_sha256": sha(paths[1].read_bytes()), "arrays": arrays,
@@ -154,15 +179,15 @@ def plan_case(args, method: str, folder: Path) -> dict:
 
 
 def measured_case(args, env, plan: dict) -> dict:
-    method, label = plan["method"], f"{plan['case']}{SUFFIX}"
-    alternative = [{"id": RUN_ID, "role": "third_party", "recipe": plan["recipe"]}]
+    library, method, label = plan["library"], plan["method"], f"{plan['case']}{plan['library'].suffix}"
+    alternative = [{"id": library.run_id, "role": "third_party", "recipe": plan["recipe"]}]
     runs = run_r(args.rscript, env, plan["r_inputs"], alternative, method, label, with_direct=True)
     (sdk,), (direct,) = ([run for run in runs if run["mode"] == mode] for mode in ("in-n4a", "out-n4a"))
     raw = {key: sha(np.ascontiguousarray(values).tobytes()) for key, values in plan["arrays"].items()}
     responses = plan["arrays"]["y_train"].shape[1]
     for run in (sdk, direct):
         runtime = run["runtime"]
-        expected = {"library": PLS[0], "library_version": PLS[1], "language_version": R_VERSION,
+        expected = {"library": library.package, "library_version": library.version, "language_version": R_VERSION,
                     "native_sha256": args.native_sha, "sdk_source_sha256": args.sdk_hash,
                     "sdk_revision": args.r_sdk_revision, "input_raw_f64le_sha256": raw,
                     "response_pipelines": responses}
@@ -178,15 +203,15 @@ def measured_case(args, env, plan: dict) -> dict:
         "effective_input_shapes": {key: list(values.shape) for key, values in plan["arrays"].items()},
         "driver_sha256": args.driver_sha, "scope": SCOPE,
     }
-    direct = {**direct, "id": DIRECT_ID, "runtime": {**direct["runtime"], "dataset_sha256": plan["reference"]["datasetSha256"]}}
-    outputs = {RUN_ID: {"outputs": sdk["outputs"]}, DIRECT_ID: {"outputs": direct["outputs"]},
+    direct = {**direct, "id": library.direct_id, "runtime": {**direct["runtime"], "dataset_sha256": plan["reference"]["datasetSha256"]}}
+    outputs = {library.run_id: {"outputs": sdk["outputs"]}, library.direct_id: {"outputs": direct["outputs"]},
                plan["reference_id"]: {"outputs": plan["reference"]["result"]["outputs"]}}
-    library = recompute({"left": RUN_ID, "right": plan["reference_id"], "metric": "rmse_rel",
-                         "tolerance": REFERENCE_TOLERANCE}, outputs)
-    control = recompute({"left": RUN_ID, "right": DIRECT_ID, "metric": "rmse_rel",
+    compared = recompute({"left": library.run_id, "right": plan["reference_id"], "metric": "rmse_rel",
+                          "tolerance": REFERENCE_TOLERANCE}, outputs)
+    control = recompute({"left": library.run_id, "right": library.direct_id, "metric": "rmse_rel",
                          "tolerance": BINDING_TOLERANCE}, outputs)
     comparisons = [
-        {**library, "comparison_kind": LIBRARY_KIND, "right_archive_sha256": plan["reference_sha256"],
+        {**compared, "comparison_kind": LIBRARY_KIND, "right_archive_sha256": plan["reference_sha256"],
          "dataset_sha256": plan["reference"]["datasetSha256"], "comparison_scope": SCOPE},
         {**control, "comparison_kind": CONTROL_KIND, "comparison_scope": SCOPE},
     ]
@@ -201,7 +226,7 @@ def replay(args, env, plan: dict, case: dict, record: dict) -> dict:
             or record["dataset"] != plan["data"] or record["result"]["outputs"] != sdk["outputs"]
             or record["datasetSha256"] != plan["reference"]["datasetSha256"]):
         raise ValueError(f"{case['id']}: sealed archive differs from the measured run")
-    (fresh,) = run_r(args.rscript, env, plan["r_inputs"], [{"id": RUN_ID, "role": "third_party",
+    (fresh,) = run_r(args.rscript, env, plan["r_inputs"], [{"id": plan["library"].run_id, "role": "third_party",
                                                             "recipe": record["recipe"]}], plan["method"], case["id"])
     stable = {key: value for key, value in sdk["runtime"].items() if key in fresh["runtime"]}
     exact = fresh["outputs"] == record["result"]["outputs"] and fresh["runtime"] == stable
@@ -218,9 +243,9 @@ def cold_replay(args) -> int:
     args.native_library = args.native_library.resolve(strict=True)
     source = args.r_sdk_source.resolve(strict=True)
     env = r_environment(args.native_library, source, args.r_sdk_revision)
-    archives = sorted(args.archives.glob(f"*/*/{RUN_ID}.n4a"))
+    archives = sorted(args.archives.glob(f"*/*/{args.library.run_id}.n4a"))
     if not archives:
-        raise ValueError(f"{args.archives}: no sealed {RUN_ID} archive")
+        raise ValueError(f"{args.archives}: no sealed {args.library.run_id} archive")
     records = read_archives(archives, args.core_sdk, args.node)
     rows = []
     for path, record in zip(archives, records, strict=True):
@@ -232,7 +257,7 @@ def cold_replay(args) -> int:
             raise ValueError(f"{path}: dataset.json differs from the Core-verified digest")
         data = json.loads(raw)
         fit = {**data["fit"], "y": np.asarray(data["fit"]["y"], dtype="<f4").astype("<f8").tolist()}
-        (fresh,) = run_r(args.rscript, env, {**data, "fit": fit}, [{"id": RUN_ID,
+        (fresh,) = run_r(args.rscript, env, {**data, "fit": fit}, [{"id": args.library.run_id,
                                                                     "role": "third_party", "recipe": record["recipe"]}],
                          run["method"], run["scenario"])
         stable = {key: value for key, value in run["runtime"].items() if key in fresh["runtime"]}
@@ -254,7 +279,7 @@ def stage_case(args, method: str, results: Path, host: dict, published: tuple[di
     stored = json.loads((args.preview / item["matchedReceipt"]).read_bytes())
     directory = args.preview / method
     hosts = [(directory, other) for other in stored["hosts"]]
-    if any(run["id"] == RUN_ID for other in stored["hosts"] for run in other["runs"]):
+    if any(run["id"] == args.library.run_id for other in stored["hosts"] for run in other["runs"]):
         raise ValueError(f"{method}/{item['id']}: the staged case already holds an R library host")
     verified = verify_matched_case(directory, method, stored["case"], args.core_sdk, args.node,
                                    (*hosts, (results, host)), tuple(stored["replays"]))
@@ -297,7 +322,7 @@ def stage(args) -> int:
         entry = catalog[method]
         published = {item["id"]: (scenario, item) for scenario, item in zip(entry["scenarios"], entry["cases"], strict=True)}
         for host in index["cases"]:
-            case_id = host["id"].removesuffix(SUFFIX)
+            case_id = host["id"].removesuffix(args.library.suffix)
             (key,) = (key for key, (_, item) in published.items() if item.get("archiveScenario", key) == case_id)
             jobs.append((method, receipt.parent, host, published[key]))
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -338,7 +363,11 @@ def main() -> int:
     replaying.add_argument("--r-sdk-revision", required=True)
     replaying.add_argument("--rscript", required=True)
     replaying.add_argument("--node", required=True)
+    for command in (staging, measuring, replaying):
+        command.add_argument("--library", choices=sorted(LIBRARIES), default=PLS.package,
+                             help="Stock R package run as the third-party learner")
     args = parser.parse_args()
+    args.library = LIBRARIES[args.library]
     return {"stage": stage, "replay": cold_replay}.get(args.command, measure)(args)
 
 
@@ -366,7 +395,7 @@ def measure(args) -> int:
                 continue
             cases = list(pool.map(lambda plan: measured_case(args, env, plan), plans))
             collect({"method_id": method, "cases": cases}, "learner", args.out / method, args.core_sdk, args.node)
-            records = read_archives([args.out / method / case["id"] / f"{RUN_ID}.n4a" for case in cases],
+            records = read_archives([args.out / method / case["id"] / f"{args.library.run_id}.n4a" for case in cases],
                                     args.core_sdk, args.node)
             replays += list(pool.map(lambda job: replay(args, env, *job), zip(plans, cases, records, strict=True)))
             for case in cases:

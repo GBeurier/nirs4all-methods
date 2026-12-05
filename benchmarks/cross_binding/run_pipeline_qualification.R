@@ -132,6 +132,26 @@ reference_operations <- function(params) {
   )
 }
 
+# Stock mixOmics::pls (regression mode) as a second third-party learner of the PLS regression profile.
+mixomics_call <- "mixOmics::pls"
+mixomics_operations <- function(params) {
+  if (!setequal(names(params), c("ncomp", "scale", "mode")) || !identical(params$mode, "regression") ||
+      !is.numeric(params$ncomp) || !is.logical(params$scale)) {
+    stop("Expected explicit mixOmics::pls regression parameters.", call. = FALSE)
+  }
+  # mixOmics matches evaluation variables to calibration variables by name: use the column position.
+  named <- function(x) {
+    colnames(x) <- paste0("V", seq_len(ncol(x)))
+    x
+  }
+  list(
+    fit = function(x, y) mixOmics::pls(named(x), matrix(y, ncol = 1L), ncomp = params$ncomp,
+                                       scale = params$scale, mode = params$mode),
+    predict = function(state, x) as.numeric(predict(state, newdata = named(x))$predict[, 1L, params$ncomp]),
+    name = "mixOmics:pls"
+  )
+}
+
 cpp_mbpls_operations <- function(params, sizes) {
   runner <- Sys.getenv("N4M_QUALIFICATION_CPP_ROLE_RUNNER")
   if (!nzchar(runner) || file.access(runner, 1L) != 0L || !nzchar(native_path)) {
@@ -267,7 +287,8 @@ measure <- function(alternative) {
   }
   native_call <- if (multiblock) profile$native else "nirs4all_pls"
   native <- cpp || identical(model$call, native_call)
-  library <- if (native) "n4m" else if (identical(model$call, profile$call)) {
+  mixomics <- identical(model$call, mixomics_call) && identical(args[[3L]], "models.pls.pls_regression")
+  library <- if (native) "n4m" else if (mixomics) "mixOmics" else if (identical(model$call, profile$call)) {
     if (multiblock) "multiblock" else "pls"
   }
   if (is.null(library) || !identical(library, model$library) ||
@@ -298,7 +319,7 @@ measure <- function(alternative) {
     }
     learner <- do.call(nirs4all::nirs4all_pls, model$params)
   } else {
-    operations <- reference_operations(model$params)
+    operations <- if (mixomics) mixomics_operations(model$params) else reference_operations(model$params)
     # The SDK must hand the learner the calibration rows only, then the held-out rows.
     learner <- nirs4all::nirs4all_controller(
       function(x, y) {
