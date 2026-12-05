@@ -11,17 +11,24 @@ import pytest
 from benchmarks.cross_binding.hosted_reference import (
     HostedReferenceError,
     alternative_identity,
+    alternative_row,
     expose_hosted_reference,
     reference_identity,
     refusal,
 )
 from benchmarks.cross_binding.selector_library_evidence import (
+    ADAPTED_PRIMITIVE,
     ALTERNATIVES,
     CANONICAL_CALLABLES,
     CELL_ALTERNATIVES,
     EXPECTED_VERSIONS,
+    PYTHON_DEPENDENCIES,
+    PYTHON_SOURCES,
+    WHOLE_METHOD,
     alternatives,
     declared_methods,
+    scope_of,
+    third_party_params,
 )
 
 PROFILE = "python-sdk-supervised-selection-v1"
@@ -63,10 +70,26 @@ def test_the_receipt_names_r_pls_and_keeps_the_adapter_as_the_policy():
     assert (identity["name"], identity["language"], identity["version"]) == ("pls", "R", "2.8-5")
     # The harness class is the selection policy; the external callable is the pls primitive its script calls.
     assert (identity["symbol"], identity["displaySymbol"]) == ("_SpaPathPlsReference", "pls::simpls.fit")
-    assert identity["note"] == "nirs4all 1.4.15 · R 4.3.3 via Python 3.11.15"
+    assert identity["note"].startswith("nirs4all 1.4.15 · R 4.3.3 via Python 3.11.15. ")
     published = expose_hosted_reference(row(), REFERENCE, REFERENCE_RUNTIME)
     assert (published["name"], published["language"], published["displaySymbol"]) == ("pls", "R", "pls::simpls.fit")
     assert expose_hosted_reference(dict(published), REFERENCE, REFERENCE_RUNTIME) == published
+
+
+def test_the_canonical_row_is_an_adapted_fit_primitive_of_the_whole_method_policy_not_a_raw_selector():
+    identity = reference_identity(REFERENCE, REFERENCE_RUNTIME)
+    assert (identity["implementationScope"], identity["adaptedPolicy"]) == (ADAPTED_PRIMITIVE, "_SpaPathPlsReference")
+    statement = identity["statement"]
+    assert "pls::simpls.fit is the fit primitive inside the Methods qualification selection policy _SpaPathPlsReference" in statement
+    assert "whole selection.spa procedure as adapted" in statement and "not a raw R implementation of the selector" in statement
+    published = expose_hosted_reference(row(), REFERENCE, REFERENCE_RUNTIME)
+    assert (published["implementationScope"], published["adaptedPolicy"]) == (ADAPTED_PRIMITIVE, "_SpaPathPlsReference")
+    # The statement reaches the only text the comparison table shows, once, and the row never claims an external warning
+    # or an analytical control: the adapted identity is the canonical reference, not a downgraded one.
+    assert published["note"].count(statement) == 1
+    assert not {"externalWarning", "analyticalControl", "referenceCheck", "nativeCheck"} & published.keys()
+    # Every audited adapter names the same kind of identity, so no canonical row can read as a raw package selector.
+    assert all(name.startswith("_") and name.endswith("Reference") for name in CANONICAL_CALLABLES)
 
 
 def test_the_version_is_the_receipt_not_the_static_adapter_attribute():
@@ -175,6 +198,21 @@ def test_the_audited_reference_table_is_the_registry_inventory():
         assert not re.search(r"\b(?:library|require|requireNamespace|loadNamespace)\(", script), adapter
 
 
+def helper_source(adapter):
+    """The source of the module-level functions an in-process adapter delegates to (``_compute_indices`` or ``fit``)."""
+    import inspect
+
+    source = ""
+    for entry in ("_compute_indices", "fit"):
+        function = getattr(type(adapter), entry, None)
+        for name in getattr(getattr(function, "__code__", None), "co_names", ()):
+            target = function.__globals__.get(name)
+            if callable(target) and hasattr(target, "__code__") and name.startswith("_") and name.endswith(
+                    ("_auswahl", "_via_auswahl", "_pyswarms", "_pyswarms_indices")):
+                source += inspect.getsource(target)
+    return source
+
+
 def test_every_declared_alternative_is_an_adapter_that_calls_its_callable():
     registry = pytest.importorskip("benchmarks.parity_timing.registry")
     qualify = pytest.importorskip("benchmarks.cross_binding.qualify_registry_selectors")
@@ -193,7 +231,7 @@ def test_every_declared_alternative_is_an_adapter_that_calls_its_callable():
             assert adapter.library_name == package and adapter.language.casefold() in {language.casefold(), "matlab"}
             # The adapter names the stock function in its R or Octave body, its class source or its bound expression.
             body = adapter._r_call(40, 16) if hasattr(adapter, "_r_call") else ""
-            evidence = inspect.getsource(type(adapter)) + body + str(vars(adapter))
+            evidence = inspect.getsource(type(adapter)) + body + str(vars(adapter)) + helper_source(adapter)
             assert symbol.partition("::")[2].casefold() in evidence.casefold(), (case.registry_method, alternative, symbol)
             checked += 1
     assert checked >= 38
@@ -227,3 +265,125 @@ def test_real_selector_archives_prove_their_hosted_identities():
         else:
             assert alternative_identity(run["method"], real_recipe, altered) is None
     assert proven["reference"] >= 56 and proven["third_party"] >= 14
+
+
+# --- observed agreement is not algorithm equivalence -------------------------------------------------------------------
+
+def test_every_alternative_row_keeps_the_declared_message_and_reports_no_qualified_equivalence():
+    identity = alternative_identity("selection.spa", ALTERNATIVE, ALTERNATIVE_RUNTIME)
+    assert (identity["implementationScope"], identity["algorithmEquivalence"]) == (WHOLE_METHOD, "not qualified")
+    differing = alternative_row(identity, 3)
+    assert differing["note"] == identity["note"] and identity["difference"] in differing["note"]
+    assert differing["referenceDelta"] == {"metric": "Different selected columns", "value": 3}
+    assert (differing["externalWarning"], differing["referenceCheck"]) == (True, "informational")
+
+
+def test_zero_differing_columns_is_an_observation_of_one_scenario_kept_apart_from_the_algorithm_claim():
+    identity = alternative_identity("selection.spa", ALTERNATIVE, ALTERNATIVE_RUNTIME)
+    agreeing = alternative_row(identity, 0)
+    # The exact observation survives as a measured zero, never a pass, a fail or an empty delta ...
+    assert agreeing["referenceDelta"] == {"metric": "Different selected columns", "value": 0}
+    assert agreeing["referenceCheck"] == "informational" and "fail" not in json.dumps(agreeing).casefold().replace("failure", "")
+    # ... and is worded as an observation, then followed by the unchanged declared difference.
+    assert "Observed on this scenario: the same selected columns as the canonical procedure (0 differ)" in agreeing["note"]
+    assert "does not qualify the algorithm as equivalent" in agreeing["note"]
+    assert agreeing["note"].endswith(identity["difference"])
+    # The algorithm claim and the warning are the same as for a differing row: a lucky scenario changes neither.
+    assert agreeing["algorithmEquivalence"] == "not qualified" and agreeing["externalWarning"] is True
+
+
+def test_no_declared_alternative_is_qualified_as_the_canonical_selector():
+    """The canonical is replaced only by a whole selector with the same algorithm, settings and controlled random stream
+    that both the CLI and the n4a mode qualify. Every declared alternative states a difference, so none is."""
+    scopes = set()
+    for method in declared_methods():
+        for registry_id, declared in ([(None, ALTERNATIVES[method])] if method in ALTERNATIVES else
+                                      CELL_ALTERNATIVES[method].items()):
+            for alternative, (_, _, _, difference) in declared.items():
+                assert difference.startswith("Stock ") or "Octave-bridged" in difference or "Monte Carlo" in difference
+                assert "canonical" in difference
+                scopes.add(scope_of(method, alternative, registry_id))
+    assert scopes == {WHOLE_METHOD, ADAPTED_PRIMITIVE}
+    # pyswarms supplies only the optimizer; the fitness is harness code (its row says so, see the pyswarms test below).
+    assert scope_of("selection.pso", "pyswarms") == ADAPTED_PRIMITIVE
+    with pytest.raises(KeyError):
+        scope_of("selection.pso", "auswahl")
+
+
+# --- Python-hosted alternatives (auswahl, pyswarms) --------------------------------------------------------------------
+
+AUSWAHL = PYTHON_SOURCES["auswahl"]
+AUSWAHL_PROOF = {"origin": AUSWAHL["origin"], "revision": AUSWAHL["revision"], "checkout_clean": True,
+                 "source_sha256": "a" * 64, "dependencies": dict(PYTHON_DEPENDENCIES)}
+PYSWARMS_PROOF = {"record_verified": True, "files_verified": 80, "dependencies": dict(PYTHON_DEPENDENCIES)}
+
+
+def python_alternative(method, registry_id, operator, alternative, package, proof, **overrides):
+    versions = EXPECTED_VERSIONS[alternative]
+    receipt = {"alternative": alternative, "python": versions["Python"], "numpy": "1.26.4",
+               "reference_provenance": {package: proof}, **overrides}
+    return recipe(operator, "third_party", method, registry_id, alternative=alternative), runtime(versions, **receipt)
+
+
+def test_an_auswahl_alternative_publishes_its_pinned_source_and_the_python_host():
+    bad, good = python_alternative("selection.vissa", "vissa_select", "auswahl::VISSA", "auswahl", "auswahl", AUSWAHL_PROOF)
+    identity = alternative_identity("selection.vissa", bad, good)
+    assert (identity["name"], identity["language"], identity["version"], identity["symbol"]) == (
+        "auswahl", "Python", "0.9.0", "auswahl::VISSA")
+    assert "Python 3.11.14 · source ff7ad99e (withdrawn upstream; local git checkout, no installable release)" in identity["note"]
+    assert identity["implementationScope"] == WHOLE_METHOD
+
+
+@pytest.mark.parametrize("name,proof,reason", [
+    ("another revision", {**AUSWAHL_PROOF, "revision": "0" * 40}, "does not prove the clean"),
+    ("dirty checkout", {**AUSWAHL_PROOF, "checkout_clean": False}, "does not prove the clean"),
+    ("another origin", {**AUSWAHL_PROOF, "origin": "https://example.invalid/auswahl.git"}, "does not prove the clean"),
+    ("another sklearn", {**AUSWAHL_PROOF, "dependencies": {**PYTHON_DEPENDENCIES, "scikit-learn": "1.9.1"}}, "differ from the qualified"),
+    ("no dependencies", {key: value for key, value in AUSWAHL_PROOF.items() if key != "dependencies"}, "differ from the qualified"),
+    ("no proof", None, "no source provenance"),
+])
+def test_an_auswahl_alternative_is_refused_without_its_source_proof(name, proof, reason):
+    bad_recipe, bad_runtime = python_alternative("selection.vissa", "vissa_select", "auswahl::VISSA", "auswahl", "auswahl", proof)
+    assert reason in refusal(bad_recipe, bad_runtime, "third_party", "selection.vissa"), name
+    assert alternative_identity("selection.vissa", bad_recipe, bad_runtime) is None
+
+
+def test_a_python_alternative_must_have_run_in_the_interpreter_the_receipt_names():
+    bad_recipe, bad_runtime = python_alternative(
+        "selection.vissa", "vissa_select", "auswahl::VISSA", "auswahl", "auswahl", AUSWAHL_PROOF, python="3.11.15")
+    assert "is not the interpreter that ran the SDK" in refusal(bad_recipe, bad_runtime, "third_party", "selection.vissa")
+
+
+def test_pyswarms_is_an_adapted_primitive_whose_row_says_the_fitness_is_harness_code():
+    good_recipe, good_runtime = python_alternative(
+        "selection.pso", "pso_select", "pyswarms::BinaryPSO", "pyswarms", "pyswarms", PYSWARMS_PROOF)
+    identity = alternative_identity("selection.pso", good_recipe, good_runtime)
+    assert (identity["implementationScope"], identity["version"], identity["language"]) == (ADAPTED_PRIMITIVE, "1.3.0", "Python")
+    assert "the fitness and the selection policy are harness code, so this row is not a raw pyswarms implementation" in identity["note"]
+    for proof in ({**PYSWARMS_PROOF, "record_verified": False}, {**PYSWARMS_PROOF, "dependencies": {"numpy": "2.4.6"}}):
+        bad_recipe, bad_runtime = python_alternative(
+            "selection.pso", "pso_select", "pyswarms::BinaryPSO", "pyswarms", "pyswarms", proof)
+        assert alternative_identity("selection.pso", bad_recipe, bad_runtime) is None
+
+
+# --- a new run records its real shape and names the registry defaults it asserts ---------------------------------------
+
+def test_a_new_third_party_run_carries_the_real_shape_and_names_its_ambient_registry_defaults():
+    registry = pytest.importorskip("benchmarks.parity_timing.registry")
+    qualify = pytest.importorskip("benchmarks.cross_binding.qualify_registry_selectors")
+    seen = {}
+    for case in qualify.cases():
+        spec = registry.get_method(case.registry_method)
+        shape = case.inputs["X"].shape
+        params, ambient = third_party_params(spec, case, shape)
+        assert (params["n_samples"], params["n_features"]) == shape
+        # The case's own parameters win over the registry cell, and the registry cell is never silently merged.
+        assert all(params[key] == value for key, value in case.reference_parameters.items())
+        assert set(ambient) == set(spec.cell_params) - set(case.reference_parameters) - {"n_samples", "n_features"}
+        assert all(params[key] == value for key, value in ambient.items())
+        seen[case.registry_method] = ambient
+    # Only vip_spa leaves a registry default the case does not set: the auswahl VIP_SPA ``seed`` (7), which its
+    # adapter accepts but never uses (measured: no change from 7 to 0 or 123 on both scopes).
+    assert {name: ambient for name, ambient in seen.items() if name in {
+        "vip_spa_select", "vissa_select", "irf_select", "random_frog_select", "pso_select"}} == {
+        "vip_spa_select": {"seed": 7}, "vissa_select": {}, "irf_select": {}, "random_frog_select": {}, "pso_select": {}}

@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
+import importlib
 import json
 import os
+import platform
 import subprocess
 import sys
 import warnings
 import zipfile
 from contextlib import redirect_stdout
+from importlib import metadata as importlib_metadata
 from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -36,8 +40,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.qualify_registry_selectors import Case, cases
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 from benchmarks.cross_binding.selector_library_evidence import (
+    PYTHON_DEPENDENCIES,
+    PYTHON_SOURCES,
     alternatives,
     declared_methods,
+    third_party_params,
 )
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.parity_timing import registry
@@ -60,6 +67,12 @@ def alternative_versions(package: str, language: str, adapter) -> dict:
             "R": registry.R_PACKAGE_VERSIONS["base"],
             package: registry.R_PACKAGE_VERSIONS[package.lower()],
         }
+    if language == "Python":
+        # The library runs in this interpreter: its own ``__version__`` is the receipt, not the adapter's static pin.
+        released = importlib.import_module(package).__version__
+        if released != adapter.library_version:
+            raise RuntimeError(f"{package} {released} is installed but the registry adapter expects {adapter.library_version}")
+        return {"Python": platform.python_version(), package: released}
     octave, env = registry._resolve_octave()
     if octave is None:
         raise RuntimeError("Octave is required for the selected libPLS procedure")
@@ -67,6 +80,47 @@ def alternative_versions(package: str, language: str, adapter) -> dict:
         [octave, "--quiet", "--eval", "disp(version());"], env=env, text=True
     ).strip()
     return {language: release, package: adapter.library_version}
+
+
+def source_proof(package: str) -> dict:
+    """Prove where an in-process Python alternative came from, or raise: nothing is inferred from a version string.
+
+    A library with a pinned git revision (auswahl, withdrawn upstream) must be a clean checkout of that revision. An
+    installed distribution must have every installed file match its RECORD hash. Both record the library versions
+    that decide cross-validation and PLS results.
+    """
+    pin = PYTHON_SOURCES[package]
+    module = importlib.import_module(package)
+    root = Path(module.__file__).resolve().parent
+    proof = {"dependencies": {name: version(name) for name in PYTHON_DEPENDENCIES}}
+    if "revision" in pin:
+        git = ["git", "-C", str(root)]
+        status = subprocess.check_output([*git, "status", "--porcelain", "--", str(root)], text=True)
+        files = subprocess.check_output([*git, "ls-files", "--", str(root)], text=True).split()
+        digest = hashlib.sha256()
+        for path in sorted(root.rglob("*.py")):
+            digest.update(path.relative_to(root).as_posix().encode("utf-8") + b"\x00")
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+        proof |= {
+            "origin": subprocess.check_output([*git, "config", "--get", "remote.origin.url"], text=True).strip(),
+            "revision": subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip(),
+            "checkout_clean": not status.strip() and bool(files),
+            # The same digest the registry adapter records as ``library_source_sha256``.
+            "source_sha256": digest.hexdigest(),
+        }
+    else:
+        distribution = importlib_metadata.distribution(package)
+        checked = 0
+        for entry in distribution.files or ():
+            if entry.hash is None or entry.suffix == ".pyc":
+                continue
+            data = Path(distribution.locate_file(entry)).read_bytes()
+            actual = base64.urlsafe_b64encode(hashlib.new(entry.hash.mode, data).digest()).rstrip(b"=").decode()
+            if actual != entry.hash.value:
+                raise RuntimeError(f"{package}: {entry} does not match the distribution RECORD")
+            checked += 1
+        proof |= {"record_verified": checked > 0, "files_verified": checked}
+    return proof
 
 
 SELECTORS = {
@@ -463,14 +517,16 @@ def experiment(
                 None,
             ),
         ]
+        spec = registry.get_method(case.registry_method)
         if third_party:
-            spec = registry.get_method(case.registry_method)
             # A registry cell without a stock counterpart (``variable_select_coef``) declares none and runs two operands.
             declared = alternatives(method, case.registry_method)
             for alternative, (package, operator, language, _) in declared.items():
-                params = {**spec.cell_params, **case.reference_parameters}
+                # The earlier archives were recorded with the registry cell merged under the case parameters. Their
+                # recipe must stay as sealed to be replayed; a run that does not exist yet gets the true shape below.
+                legacy = {**spec.cell_params, **case.reference_parameters}
                 operands.append(
-                    ("third_party", operator, params, (package, language), alternative)
+                    ("third_party", operator, legacy, (package, language), alternative)
                 )
         for role, operator, params, runtime, alternative in operands:
             recipe = {
@@ -505,9 +561,12 @@ def experiment(
                 raise ValueError(f"{identifier}: the base run has no {role} archive")
             if role == "third_party":
                 package, language = runtime
-                adapter = dict(registry.get_method(case.registry_method).extra_references)[
-                    alternative
-                ](**params)
+                params, ambient = third_party_params(spec, case, x.shape)
+                step = recipe["pipeline"][0]
+                step["params"] = params
+                if ambient:
+                    step["ambient_parameters"] = ambient
+                adapter = dict(spec.extra_references)[alternative](**params)
                 if adapter is None:
                     raise RuntimeError(
                         f"{method}: reference {alternative} is unavailable"
@@ -516,6 +575,7 @@ def experiment(
                     **sdk_runtime,
                     "alternative": alternative,
                     "reference_versions": alternative_versions(package, language, adapter),
+                    **({"reference_provenance": {package: source_proof(package)}} if language == "Python" else {}),
                 }
             output, receipt, elapsed_ms = sdk_select(identifier, inputs, recipe)
             runs.append(

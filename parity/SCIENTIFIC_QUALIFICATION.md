@@ -654,6 +654,56 @@ held-out sample IDs and reproduce the predictions within a maximum absolute
 difference of `1e-8`. Comparisons with independent references follow the
 published rule for each recipe.
 
+### Selector references and third-party alternatives in the Python SDK
+
+`run_selector_qualification` runs every selector operand inside the Python SDK (legacy engine, entered through
+`nirs4all.run`): the Methods binding, the canonical reference and the declared third-party alternatives. The
+canonical reference and the R or Octave alternatives are Python adapter classes that write a script and run it in
+a separate process, so a sealed recipe says `language: python`. The published identity comes from the archive's
+receipt (`reference_versions`) and is refused when the archive does not prove it (`hosted_reference.py`).
+
+**Canonical identity is adapted.** The R `pls` row names the fit primitive (`pls::simpls.fit`,
+`pls::kernelpls.fit` or `pls::oscorespls.fit`) inside a Methods qualification selection policy. The policy is the
+adapter class (`symbol`, `adaptedPolicy`); the selection algorithm around the primitive is harness R code. The row
+carries `implementationScope: "adapted-primitive"` and its note states that it is not a raw R implementation of the
+selector: it names the whole method as adapted. It is the declared canonical reference, so it carries neither
+`externalWarning` nor a downgraded check.
+
+**A whole independent selector replaces it only when it qualifies.** It must be a stock selector of an independent
+package with the same algorithm, the same settings and a controlled random stream, and both the CLI and the n4a mode
+must qualify it. An alternative whose algorithm differs stays a third-party row: `referenceCheck: informational`,
+`externalWarning: true`, the declared difference as its message and `algorithmEquivalence: "not qualified"`. No
+declared alternative qualifies today, because each declares a difference (different draw stream, validation folds
+or selection rule). `implementationScope` is `whole-method` for a stock selector and `adapted-primitive` when only a
+primitive is the package's own (pyswarms supplies the optimizer; the fitness is harness code).
+
+**Observed agreement is not algorithm equivalence.** `referenceDelta` is the exact number of selected columns that
+differ from the canonical on that scenario. When it is zero, the note says so as an observation of this scenario
+and repeats the declared difference; the algorithm claim and the warning do not change. Nothing is scored as a
+numeric failure because an adapter exists.
+
+**Python alternatives and their provenance.** `auswahl` (VISSA, RandomFrog, IntervalRandomFrog, VIP_SPA) and
+`pyswarms` (BinaryPSO) run in the SDK's own interpreter. The receipt must carry `reference_provenance`. auswahl was
+withdrawn from PyPI and GitHub: its only identity is a clean git checkout of `LSX-UniWue/auswahl` at the revision the
+all-donors audit pinned (`selector_library_evidence.PYTHON_SOURCES`), used through `PYTHONPATH` and never installed.
+pyswarms is an installed distribution whose files must match its `RECORD`. Both record the numpy, scipy and
+scikit-learn versions they were qualified with (`PYTHON_DEPENDENCIES`); a different version is refused.
+
+**Run parameters.** Archives written before this protocol carry the registry cell's `n_samples` and `n_features`
+(for example 200 and 40) in third-party recipes. No adapter reads them and the sealed bytes are replayed
+unchanged. A run that does not exist yet records the real fit-matrix shape, and every registry-cell default the case
+does not set is named under `ambient_parameters` of the selector node. Settings fixed inside an adapter are not
+recipe parameters: the auswahl adapters use three cross-validation folds and unscaled PLS, and read the thread budget
+from `BENCH_SKLEARN_N_JOBS`.
+
+```sh
+python -m benchmarks.cross_binding.run_selector_qualification --core-sdk "$CORE_ENTRY" --node "$NODE" \
+  --method selection.vissa --third-party --extend "$EARLIER_RUN_ROOT" --out "$out/selection.vissa"
+```
+
+`--extend` replays the archives of the earlier run verbatim, checks that they re-seal byte for byte, and executes
+only the declared alternatives that run lacks. Start the module with `-m`.
+
 ### Matched regression through the R SDK
 
 Use the portable Python SDK archives from the matched regression cohort.

@@ -40,11 +40,12 @@ BINDING_RUNTIME = runtime({}, methods_version="1.6.0+abi.2.26.0")
 del BINDING_RUNTIME["reference_versions"]
 
 
-def stage(monkeypatch, tmp_path, reference_runtime=REFERENCE_RUNTIME, alternative_runtime=ALTERNATIVE_RUNTIME):
+def stage(monkeypatch, tmp_path, reference_runtime=REFERENCE_RUNTIME, alternative_runtime=ALTERNATIVE_RUNTIME,
+          alternative_columns=(0, 3)):
     records = {
         "python-binding.n4a": record("binding", BINDING_RECIPE, BINDING_RUNTIME, [0, 2]),
         "python-reference.n4a": record("reference", REFERENCE, reference_runtime, [0, 2]),
-        "python-third-party-plsvarsel.n4a": record("third_party", ALTERNATIVE, alternative_runtime, [0, 3]),
+        "python-third-party-plsvarsel.n4a": record("third_party", ALTERNATIVE, alternative_runtime, list(alternative_columns)),
     }
     monkeypatch.setattr(stager, "read_archive", lambda path, sdk, node: records[path.name])
     case = {
@@ -52,7 +53,8 @@ def stage(monkeypatch, tmp_path, reference_runtime=REFERENCE_RUNTIME, alternativ
         "runs": [{"id": "python-third-party-plsvarsel", "role": "third_party", "mode": "in-n4a",
                   "archive": f"{SCENARIO}/python-third-party-plsvarsel.n4a", "runtime": alternative_runtime}],
         "comparisons": [{"different_columns": [], "membership_differences": 0, "passed": True},
-                        {"route": "python-third-party-plsvarsel", "status": "informational", "different_columns": [2, 3]}],
+                        {"route": "python-third-party-plsvarsel", "status": "informational",
+                         "different_columns": sorted(set(alternative_columns) ^ {0, 2})}],
     }
     return stager.selection_pair(tmp_path, METHOD, case, None, "node")
 
@@ -63,7 +65,9 @@ def test_the_staged_reference_is_the_r_package_the_receipt_proves(monkeypatch, t
     assert (reference["name"], reference["language"], reference["version"]) == ("pls", "R", "2.8-5")
     # The harness class is the selection policy; the external callable is the pls primitive it calls.
     assert (reference["symbol"], reference["displaySymbol"]) == ("_SpaPathPlsReference", "pls::simpls.fit")
-    assert reference["note"] == "nirs4all 1.4.15 · R 4.3.3 via Python 3.11.15"
+    assert reference["note"].startswith("nirs4all 1.4.15 · R 4.3.3 via Python 3.11.15. pls::simpls.fit is the fit primitive")
+    assert (reference["implementationScope"], reference["adaptedPolicy"]) == ("adapted-primitive", "_SpaPathPlsReference")
+    assert "statement" not in reference and "not a raw R implementation of the selector" in reference["note"]
     # The binding is the Python SDK's own owner call and keeps its Python identity.
     assert (scenario["native"]["language"], scenario["native"]["name"]) == ("Python", "n4m (Python SDK)")
     assert scenario["status"] == "pass" and case["comparison"]["value"] == 0
@@ -78,6 +82,20 @@ def test_the_staged_alternative_keeps_its_callable_language_version_warning_and_
     assert library["referenceDelta"] == {"metric": "Different selected columns", "value": 2}
     assert "canonical R pls procedure" in library["note"]
     assert case["libraryArchives"][0]["label"] == "plsVarSel SDK archive"
+
+
+def test_a_scenario_with_the_same_columns_stays_a_measured_zero_and_an_unqualified_algorithm(monkeypatch, tmp_path):
+    scenario, _ = stage(monkeypatch, tmp_path, alternative_columns=(0, 2))
+    (library,) = scenario["libraries"]
+    assert library["referenceDelta"] == {"metric": "Different selected columns", "value": 0}
+    assert (library["referenceCheck"], library["externalWarning"]) == ("informational", True)
+    assert (library["implementationScope"], library["algorithmEquivalence"]) == ("whole-method", "not qualified")
+    assert "Observed on this scenario: the same selected columns as the canonical procedure (0 differ)" in library["note"]
+    assert "Stock SPA uses Monte Carlo subsampling" in library["note"]
+    # The same alternative on a scenario where columns differ keeps exactly the declared message and no observation.
+    differing, _ = stage(monkeypatch, tmp_path)
+    assert "Observed on this scenario" not in differing["libraries"][0]["note"]
+    assert differing["libraries"][0]["algorithmEquivalence"] == "not qualified"
 
 
 @pytest.mark.parametrize("versions,reason", [

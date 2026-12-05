@@ -5,7 +5,15 @@ An alternative is a stock procedure of an installed package that is *not* the ca
 Each entry is ``(package, external callable, host language, the declared difference)``. The language and the package
 version a staged row publishes come from the archive's execution receipt (``reference_versions``), never from this table:
 the table only says which identity the receipt must agree with (``hosted_reference.alternative_identity``).
+
+An alternative is never promoted to the canonical reference by this table. It may replace the adapted R ``pls`` policy
+only when it is a whole selector with the same algorithm, the same settings and a controlled random stream, and both
+the CLI and the n4a mode qualify it. Every entry below declares a difference, so none qualifies; a row therefore keeps
+its external warning with the declared message and reports ``algorithmEquivalence: "not qualified"``.
 """
+
+WHOLE_METHOD = "whole-method"
+ADAPTED_PRIMITIVE = "adapted-primitive"
 
 ALTERNATIVES = {
     "selection.cars": {
@@ -37,6 +45,12 @@ ALTERNATIVES = {
             "Octave",
             "Stock libPLS Random Frog uses Gaussian proposals and its component-selection policy. The canonical R pls procedure uses a bounded proposal size, fixed components and a different random stream.",
         ),
+        "auswahl": (
+            "auswahl",
+            "auswahl::RandomFrog",
+            "Python",
+            "Stock auswahl RandomFrog draws its initial subset, proposal sizes and acceptance from a NumPy RandomState seeded with the case seed, scores candidates with three internal cross-validation folds and returns the features of highest selection frequency. The canonical R pls procedure uses a bounded proposal size, fixed components and a SplitMix64 stream.",
+        ),
     },
     "selection.irf": {
         "libpls": (
@@ -44,6 +58,12 @@ ALTERNATIVES = {
             "libPLS::irf",
             "Octave",
             "Stock libPLS irf takes the same window width, iteration count and initial interval count, with its own cross-validation and an MT19937 stream seeded from the case seed. The canonical R pls procedure scores the proposal chain on common SplitMix64 draws with a validation-loss acceptance policy.",
+        ),
+        "auswahl": (
+            "auswahl",
+            "auswahl::IntervalRandomFrog",
+            "Python",
+            "Stock auswahl IntervalRandomFrog takes the same window width, iteration count, initial interval count and interval budget, ranks intervals by selection frequency, and draws its proposals from a NumPy RandomState seeded with the case seed, scored by three internal cross-validation folds. The canonical R pls procedure scores the proposal chain on common SplitMix64 draws with a validation-loss acceptance policy.",
         ),
     },
     "selection.spa": {
@@ -168,6 +188,31 @@ ALTERNATIVES = {
     },
 }
 
+ALTERNATIVES["selection.vip_spa"] = {
+    "auswahl": (
+        "auswahl",
+        "auswahl::VIP_SPA",
+        "Python",
+        "Stock auswahl VIP_SPA masks the columns whose VIP score is not above a hard-coded 0.3 and runs its own successive-projections search over the rest, choosing the projection start by three-fold cross-validation. The canonical R pls procedure starts at the largest VIP score inside the mask.",
+    ),
+}
+ALTERNATIVES["selection.vissa"] = {
+    "auswahl": (
+        "auswahl",
+        "auswahl::VISSA",
+        "Python",
+        "Stock auswahl VISSA fixes the number of returned columns, weights binary submodel sampling by selection frequency of the best submodel fraction and stops when its cross-validation score stalls, with NumPy RandomState draws. The canonical R pls procedure keeps columns above a probability floor and threshold on SplitMix64 draws.",
+    ),
+}
+ALTERNATIVES["selection.pso"] = {
+    "pyswarms": (
+        "pyswarms",
+        "pyswarms::BinaryPSO",
+        "Python",
+        "Stock pyswarms BinaryPSO is only the particle optimizer: its ring neighbourhood and velocity update draw from NumPy's global generator seeded with the case seed, and the fitness is harness code (contiguous three-fold PLS RMSE). The canonical R pls procedure runs its own swarm update on common SplitMix64 draws, so draw sequences and swarm topology differ.",
+    ),
+}
+
 # ``selection.variable_select`` has three registry cells with different stock callables, so its alternatives are
 # declared per registry cell (``variable_select_coef`` has no stock counterpart).
 CELL_ALTERNATIVES = {
@@ -209,7 +254,38 @@ EXPECTED_VERSIONS = {
     "enpls": {"R": "4.3.3", "enpls": "6.1.1"},
     "plsvarsel": {"R": "4.3.3", "plsVarSel": "0.10.0"},
     "mdatools": {"R": "4.3.3", "mdatools": "0.15.0"},
+    # A Python library runs in the SDK's own interpreter, so the receipt's host key is that interpreter.
+    "auswahl": {"Python": "3.11.14", "auswahl": "0.9.0"},
+    "pyswarms": {"Python": "3.11.14", "pyswarms": "1.3.0"},
 }
+
+# Source identity of the Python alternatives, checked against the receipt's ``reference_provenance``.
+# auswahl was withdrawn upstream (PyPI and GitHub): its only identity is the git checkout the all-donors audit pinned.
+# pyswarms is an index distribution whose installed files must match its RECORD.
+PYTHON_SOURCES = {
+    "auswahl": {
+        "origin": "https://github.com/LSX-UniWue/auswahl.git",
+        "revision": "ff7ad99e882603c5c1d7cb8a0e5d9e75bcd2cbe8",
+        "note": "withdrawn upstream; local git checkout, no installable release",
+    },
+    "pyswarms": {"origin": "installed distribution", "note": "installed files verified against the distribution RECORD"},
+}
+# Library versions the Python alternatives were qualified against (numpy, scipy and scikit-learn change CV and PLS).
+PYTHON_DEPENDENCIES = {"numpy": "1.26.4", "scikit-learn": "1.4.2", "scipy": "1.11.4"}
+
+# An alternative is a whole stock selector unless it is listed here: the adapter of a whole selector only sets the stock
+# function's parameters (a test checks that it calls the declared callable), while an adapted primitive is one stock
+# component (the pyswarms optimizer) whose fitness and selection policy are harness code.
+ALTERNATIVE_SCOPES = {
+    "selection.pso": {"pyswarms": ADAPTED_PRIMITIVE},
+}
+
+
+def scope_of(method: str, alternative: str, registry_id: str | None = None) -> str:
+    """``whole-method`` for a stock selector, ``adapted-primitive`` when harness code supplies the selection policy."""
+    if alternative not in alternatives(method, registry_id):
+        raise KeyError(f"{alternative!r} is not a declared alternative of {method}")
+    return ALTERNATIVE_SCOPES.get(method, {}).get(alternative, WHOLE_METHOD)
 
 # The external callable behind each canonical selector reference adapter of the registry. Every adapter is a Python
 # class that writes an R script and runs it with ``Rscript``; the only non-base callable that script calls is the
@@ -243,3 +319,20 @@ CANONICAL_CALLABLES = {
     "_VissaPathPlsReference": "pls::simpls.fit",
     "_WvcScoresPlsReference": "pls::oscorespls.fit",
 }
+
+
+def third_party_params(spec, case, shape: tuple[int, int]) -> tuple[dict, dict]:
+    """Parameters of a *new* third-party run, and the ambient registry defaults among them.
+
+    The case's own reference parameters win. ``n_samples`` and ``n_features`` are the real fit-matrix shape (earlier
+    archives carry the registry cell's 200 x 40, which no adapter reads and which stays in their sealed bytes). A
+    registry-cell default the case does not set is returned as ambient so the recipe names it: the registry, not the
+    case, asserts it.
+    """
+    ambient = {
+        key: value
+        for key, value in spec.cell_params.items()
+        if key not in case.reference_parameters and key not in {"n_samples", "n_features"}
+    }
+    params = {**ambient, **case.reference_parameters, "n_samples": shape[0], "n_features": shape[1]}
+    return params, ambient

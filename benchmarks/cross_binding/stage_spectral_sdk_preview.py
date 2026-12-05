@@ -35,6 +35,7 @@ from benchmarks.cross_binding.diagnostic_host_evidence import (
 from benchmarks.cross_binding.hosted_reference import (
     PROFILE,
     alternative_identity,
+    alternative_row,
     reference_identity,
 )
 from benchmarks.cross_binding.hosted_reference import refusal as hosted_refusal
@@ -481,12 +482,7 @@ def selection_libraries(directory, method, case, reference, sdk, node):
             raise ValueError(f"{context}: unmatched alternate selector archive")
         output = selection_output(record, context)
         difference = compare_selection(output, reference["result"]["outputs"][0])
-        rows.append({
-            "name": identity["name"], "symbol": identity["symbol"], "version": identity["version"],
-            "language": identity["language"], "status": "measured", "referenceCheck": "informational",
-            "externalWarning": True, "note": identity["note"],
-            "referenceDelta": {"metric": "Different selected columns", "value": difference["membership_differences"]},
-        })
+        rows.append(alternative_row(identity, difference["membership_differences"]))
         links.append({
             "path": f"{method}/{identifier}/{filename}", "label": f"{identity['name']} SDK archive",
             "sha256": record["sha256"],
@@ -524,7 +520,7 @@ def selection_pair(directory, method, case, sdk, node):
             identity = reference_identity(recipe, runtime)
             if identity is None:
                 raise ValueError(f"{method}/{identifier}: {hosted_refusal(recipe, runtime)}")
-            operands[field] = {**identity, "status": "measured"}
+            operands[field] = {**{key: value for key, value in identity.items() if key != "statement"}, "status": "measured"}
         else:
             # An in-process Python library: the receipt names the package and its installed version.
             versions = runtime["reference_versions"]
