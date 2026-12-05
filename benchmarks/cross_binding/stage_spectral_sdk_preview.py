@@ -79,6 +79,7 @@ from benchmarks.cross_binding.stack_sdk_evidence import (
 )
 from benchmarks.cross_binding.stack_sdk_evidence import stack_pair
 from benchmarks.cross_binding.validation_limits import SDK_LIMITS
+from benchmarks.cross_binding.wrapped_reference import expose_wrapped_reference
 from benchmarks.parity_timing._comparator import align_outputs, reference_parity, rmse
 
 REFERENCE_PACKAGES = {
@@ -231,6 +232,9 @@ def spectral_pair(directory, method, case, sdk, node):
             "note": "Independent scientific reference" if wasm else
             f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
         }
+        if role == "reference" and not generated:
+            # Name the SciPy callable behind the audited SDK wrapper only when this archive proves it.
+            expose_wrapped_reference(operands[role], evidence["recipe"], runtime)
         records[role] = (evidence, output)
     left_record, left = records["binding"]
     right_record, right = records["reference"]

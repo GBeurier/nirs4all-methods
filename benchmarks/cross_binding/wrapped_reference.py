@@ -1,0 +1,94 @@
+"""Name the external callable behind an audited SDK wrapper, and only when the archive proves it.
+
+The nirs4all ``Resampler`` is a scikit-learn transformer whose ``transform`` calls
+``scipy.interpolate.interp1d``. The scientific reference of a resampler is that SciPy callable, at the SciPy
+version the run recorded, not the SDK class that hosts it. The identity is published for a reference archive
+only when everything below holds, and an index row that claims it without the proof is refused:
+
+* the recipe's transform node is the audited wrapper, configured with a grid (without ``target_wavelengths``
+  the wrapper is a pass-through that never calls SciPy) and only options whose effect the audit covers;
+* the run is the legacy engine entered through ``nirs4all.run`` on the explicit legacy route, from a clean
+  checkout of an audited SDK commit;
+* the archive records a SciPy version, and the row already verified from the same archive agrees with it.
+
+The SDK wrapper stays in the row's note. It is never reported as the external reference.
+"""
+
+import re
+
+WRAPPER = "nirs4all.operators.transforms.Resampler"
+CALLABLE = "scipy.interpolate.interp1d"
+# Audited by reading the module at each commit: ``Resampler.transform`` builds
+# ``scipy.interpolate.interp1d(original_wavelengths_, X, axis=-1, kind=method, bounds_error=..., ...)``.
+AUDITED_COMMITS = {
+    WRAPPER: {
+        "3af160054dbd337ba397271e214d58ecd51e9c83":
+            "nirs4all/operators/transforms/resampler.py sha256 e9c3c4c8217cbfa77f5ad6be41a10c702bc7d71a2a8afd27e2881fe53bcb5b98",
+    },
+}
+# The wrapper forwards ``method`` as ``kind``; these are the values its signature accepts.
+KINDS = {"linear", "nearest", "cubic", "quadratic", "slinear", "zero"}
+OPTIONS = {"target_wavelengths", "method", "bounds_error", "axis_unit"}
+ROUTE = {"engine": "legacy", "entrypoint": "nirs4all.run", "sdk": "nirs4all"}
+ROUTE_CODE = "nirs4all.explicit_legacy_engine"
+
+
+class WrappedReferenceError(ValueError):
+    """An index row names the wrapped SciPy callable although the archive does not prove it."""
+
+
+def _transform(recipe):
+    nodes = [node for node in recipe.get("pipeline", ()) if node.get("id") == "transform"]
+    return nodes[0] if len(nodes) == 1 else None
+
+
+def refusal(recipe, runtime):
+    """Return why the wrapped identity is not proven, or None when it is."""
+    node = _transform(recipe)
+    if recipe.get("language") != "Python" or node is None or node.get("operator") != WRAPPER:
+        return f"the recipe's transform node is not {WRAPPER}"
+    params = node.get("params") or {}
+    grid = params.get("target_wavelengths")
+    if not isinstance(grid, list) or not grid:
+        return "the recipe declares no target grid, so the wrapper is a pass-through that never calls SciPy"
+    if params.get("method") not in KINDS or set(params) - OPTIONS or type(params.get("bounds_error")) is not bool:
+        return "the recipe options are not the audited method/target_wavelengths/bounds_error set"
+    if any(runtime.get(key) != value for key, value in ROUTE.items()) or (runtime.get("route") or {}).get("code") != ROUTE_CODE:
+        return "the run is not the legacy engine entered through nirs4all.run on the explicit legacy route"
+    if runtime.get("sdk_source_dirty") is not False:
+        return "the SDK checkout is not recorded as clean"
+    if runtime.get("sdk_git_commit") not in AUDITED_COMMITS[WRAPPER]:
+        return f"SDK commit {runtime.get('sdk_git_commit')!r} was not audited"
+    version = runtime.get("scipy")
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
+        return "the archive records no SciPy version"
+    return None
+
+
+def wrapped_reference(recipe, runtime):
+    """The SciPy identity behind the audited wrapper for this archive, or None."""
+    if refusal(recipe, runtime) is not None:
+        return None
+    return {
+        "name": "SciPy", "language": "Python", "symbol": CALLABLE, "version": runtime["scipy"],
+        "note": f"Called through {WRAPPER} · nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
+    }
+
+
+def expose_wrapped_reference(row, recipe, runtime):
+    """Publish the SciPy callable in a verified reference row. Refuse a row that claims it unproven."""
+    if row.get("symbol") not in {WRAPPER, CALLABLE}:
+        return row
+    identity = wrapped_reference(recipe, runtime)
+    if identity is None:
+        if row["symbol"] == CALLABLE:
+            raise WrappedReferenceError(f"reference row names {CALLABLE} but {refusal(recipe, runtime)}")
+        return row
+    # The row was verified from this archive: it must already agree on package, language and version.
+    if (row.get("name"), row.get("language"), row.get("version")) != (
+            identity["name"], identity["language"], identity["version"]):
+        raise WrappedReferenceError(
+            f"reference row {(row.get('name'), row.get('language'), row.get('version'))} disagrees with the "
+            f"archive's SciPy {identity['version']}")
+    row.update(symbol=identity["symbol"], note=identity["note"])
+    return row

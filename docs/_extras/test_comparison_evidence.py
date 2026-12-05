@@ -1112,3 +1112,86 @@ def test_spectral_cpu_compares_measured_outputs_to_the_matching_portable_run(tmp
     cell["scenario"] = {**scenario, "parameters": {"x": 1}}
     with pytest.raises(ValueError, match="no matching direct portable"):
         add_spectral_cpu_evidence(view, {"cells": [cell]}, path, {"cells": [direct]})
+
+
+def _wrapped_scipy_methods(tmp_path, direct_version, engine="legacy"):
+    """A resampler whose direct runs call SciPy and whose SDK reference archive records the wrapper."""
+    import json
+    from zipfile import ZipFile
+
+    from comparison_pipeline import _annotate_pipeline_references
+
+    from benchmarks.cross_binding.tests.test_wrapped_reference import (
+        RECIPE,
+        RUNTIME,
+        row,
+    )
+
+    root = tmp_path / "pipeline-preview"
+    (root / "case").mkdir(parents=True)
+    with ZipFile(root / "case" / "python-reference.n4a", "w") as archive:
+        archive.writestr("recipe.json", json.dumps(RECIPE))
+        archive.writestr("run.json", json.dumps({"runtime": {**RUNTIME, "engine": engine}}))
+    native = {"language": "C++", "executionRoute": "native_c_abi", "referenceCheck": "pass"}
+
+    def direct(callable_, version=direct_version):
+        reference = {"name": "SciPy", "language": "Python", "version": version, "symbol": f"scipy.interpolate.{callable_}"}
+        return {"native": dict(native), "reference": reference, "variants": [], "libraries": []}
+
+    cases = {"m": {"cases": [{"id": "c", "reference": "case/python-reference.n4a"}],
+                   "scenarios": [{"id": "c", "reference": row(), "variants": [], "libraries": [],
+                                  "native": dict(native)}]}}
+    _annotate_pipeline_references(root.resolve(), cases)
+    method = {"id": "m", "scenarios": [direct("interp1d"), direct("interp1d"), direct("CubicSpline")],
+              "pipelineScenarios": cases["m"]["scenarios"]}
+    return method
+
+
+def test_sdk_resampler_reference_is_the_proven_scipy_callable_at_the_pinned_version_in_both_modes(tmp_path):
+    from comparison_reference import attach_canonical_reference
+
+    from benchmarks.cross_binding.wrapped_reference import CALLABLE, WRAPPER
+
+    method = _wrapped_scipy_methods(tmp_path, "1.17.1")
+    *interp, cubic = method["scenarios"]
+    (pipeline,) = method["pipelineScenarios"]
+    assert pipeline["reference"]["symbol"] == CALLABLE and WRAPPER in pipeline["reference"]["note"]
+
+    attach_canonical_reference(method)
+
+    measurement = method["canonicalReference"]["measurement"]
+    assert (measurement["name"], measurement["language"], measurement["symbol"], measurement["version"]) == (
+        "SciPy", "Python", CALLABLE, "1.17.1")
+    assert "nirs4all" not in measurement["name"].casefold() + measurement["symbol"]
+    assert all(scenario["canonicalReferenceOperand"] == "reference" for scenario in (*interp, pipeline))
+    assert pipeline["reference"]["canonicalImplementation"] and not pipeline["reference"].get("referenceOtherVersion")
+    # The alternative SciPy callable keeps its own identity and is not promoted to the canonical one.
+    assert "canonicalReferenceOperand" not in cubic and not cubic["reference"].get("canonicalImplementation")
+    assert cubic["reference"]["symbol"] == "scipy.interpolate.CubicSpline"
+
+
+def test_sdk_resampler_reference_at_another_scipy_version_is_not_counted_as_canonical(tmp_path):
+    from comparison_reference import attach_canonical_reference
+
+    method = _wrapped_scipy_methods(tmp_path, "1.18.1")
+    (pipeline,) = method["pipelineScenarios"]
+
+    attach_canonical_reference(method)
+
+    assert method["canonicalReference"]["measurement"]["version"] == "1.18.1"
+    assert pipeline["reference"]["version"] == "1.17.1" and pipeline["reference"]["referenceOtherVersion"]
+    assert "canonicalReferenceOperand" not in pipeline and not pipeline["reference"].get("canonicalImplementation")
+
+
+def test_unproven_sdk_wrapper_keeps_its_sdk_identity_and_is_not_canonical(tmp_path):
+    from comparison_reference import attach_canonical_reference
+
+    from benchmarks.cross_binding.wrapped_reference import WRAPPER
+
+    method = _wrapped_scipy_methods(tmp_path, "1.17.1", engine="dag")
+    (pipeline,) = method["pipelineScenarios"]
+
+    attach_canonical_reference(method)
+
+    assert pipeline["reference"]["symbol"] == WRAPPER and "canonicalReferenceOperand" not in pipeline
+    assert not pipeline["reference"].get("canonicalImplementation")

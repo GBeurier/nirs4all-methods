@@ -21,6 +21,7 @@ from benchmarks.cross_binding.retime_matched_predictions import (
     verify_projected_timings,
 )
 from benchmarks.cross_binding.sdk_cpu_build_evidence import apply_sdk_cpu_builds
+from benchmarks.cross_binding.wrapped_reference import expose_wrapped_reference
 
 
 def _annotate_pipeline_references(root, entries, revision=None):
@@ -44,6 +45,8 @@ def _annotate_pipeline_references(root, entries, revision=None):
                     and recipe["pipeline"][-1].get("params", {}).get("blockScale") == "none"):
                 reference["externalWarning"] = True
                 reference["note"] = " · ".join(filter(None, (reference.get("note"), EQUAL_BLOCK_EXTERNAL_NOTE)))
+            # The SciPy callable behind an audited SDK wrapper is published only when this archive proves it.
+            expose_wrapped_reference(reference, recipe, runtime)
             versions = runtime.get("reference_versions", {})
             if (recipe.get("profile") == "python-sdk-supervised-selection-v1"
                     and versions.get("R") and versions.get("pls")):
