@@ -8,7 +8,7 @@ _Namespace_: **`n4m.transform.resampling`** · _Fully-qualified_: `n4m.transform
 
 **Python (verified public re-export):** `from n4m.roles import AxisUnitConversion`
 
-**Signature:** [`AxisUnitConversion(*, source_unit = 'nm', target_unit = 'cm-1', spectral_density = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3976)
+**Signature:** [`AxisUnitConversion(*, source_unit = 'nm', target_unit = 'cm-1', spectral_density = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4084)
 
 **R (source-verified):** [`n4m_axis_unit_conversion(source_unit = "nm", target_unit = "cm-1", spectral_density = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 

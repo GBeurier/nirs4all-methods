@@ -59,7 +59,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/spectral_enc
 
 ## Catalog note
 
-Shared lifecycle for LVSE (kind 0) and GCU (kind 1). Python exposes LVSE and GCU; R exposes lvse_fit and gcu_fit; WASM exposes SpectralEncoder. Exact SVD, no implicit subsampling. See docs/methods/spectral_encoding.md.
+Shared lifecycle for LVSE (kind 0) and GCU (kind 1). Python exposes LVSE and GCU; R exposes lvse_fit and gcu_fit; WASM exposes SpectralEncoder. The transformer role (ABI 2.28) fits the same encoder: kind lvse or gcu, max_iter and tol are the GCU iterations and tolerance, and overlap must stay below 1. Exact SVD, no implicit subsampling. See docs/methods/spectral_encoding.md.
 
 
 _See also_: [methods index](index.md).
