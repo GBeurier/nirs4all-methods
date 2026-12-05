@@ -8,6 +8,14 @@ function test_statistics_roles()
 p = [0.01; 0.04; 0.03; 0.2; 0; 1; 0.5; 0.04];
 r = n4m.procedure('diagnostics.bh_adjust', p);
 same(r.adjusted, n4m.bh_adjust(p));
+singleton = n4m.procedure('diagnostics.bh_adjust', 0.125, struct(), [], [], struct(), 'typed');
+assert(strcmp(singleton.name, 'adjusted') && strcmp(singleton.kind, 'double_matrix'));
+assert(isequal(singleton.value, 0.125));
+partition = int64([1; 1; 2; 2]);
+agreement = n4m.procedure('diagnostics.adjusted_rand_index', zeros(4, 1), struct(), [], [], ...
+    struct('labels', partition, 'groups', partition), 'typed');
+assert(strcmp(agreement.name, 'ari') && strcmp(agreement.kind, 'scalar') && agreement.value == 1);
+refuses(@() n4m.procedure('diagnostics.bh_adjust', p, struct(), [], [], struct(), 'other'), 'output format');
 r = n4m.procedure('diagnostics.holm_adjust', p);
 same(r.adjusted, n4m.holm_adjust(p));
 for bad = [1.5, -0.1, NaN, 1e-310]

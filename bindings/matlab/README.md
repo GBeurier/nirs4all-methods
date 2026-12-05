@@ -202,6 +202,13 @@ terminal step. `axis_input` is the native manifest requirement of the `axis`
 fit input of the step's method: `'none'`, `'optional'` or `'required'`. Sample
 filters have state index -1 and contribute no exported state.
 
+`n4m.procedure(methodId, X, params, reference, Y, aux, 'typed')` returns a
+struct array with `name`, `kind` and `value` in native result order. Use this
+form for lossless interchange. The native kind distinguishes a scalar from
+a 1-by-1 double matrix. Splitters return one `folds` entry containing their
+zero-based train and test indices. Omitting `'typed'` returns the named
+fields used for interactive analysis.
+
 `stepFitResult(step)` returns the named fit-result entries of the zero-based
 native step `step`, decoded as by `n4m.procedure`: double matrices, int32 and
 int64 column vectors, scalars and cell columns of strings. Native code reads

@@ -27,6 +27,39 @@ mxArray* fold_result(const n4m_method_result_t* result, n4m_context_t* ctx) {
     }
     return output.release();
 }
+
+const char* entry_kind(int32_t kind) {
+    switch (kind) {
+    case N4M_RESULT_SCALAR: return "scalar";
+    case N4M_RESULT_DOUBLE_MATRIX: return "double_matrix";
+    case N4M_RESULT_INT_VECTOR: return "int_vector";
+    case N4M_RESULT_INT64_VECTOR: return "int64_vector";
+    case N4M_RESULT_STRING_VECTOR: return "string_vector";
+    default: throw std::runtime_error("unknown native result entry type");
+    }
+}
+
+mxArray* typed_result(const n4m_method_result_t* result, n4m_context_t* ctx, bool splitter) {
+    int32_t count = 1;
+    if (!splitter) check(n4m_method_result_entry_count(result, &count), ctx, "result_count");
+    const char* fields[] = {"name", "kind", "value"};
+    MxOwner output(mxCreateStructMatrix(count, 1, 3, fields));
+    if (splitter) {
+        mxSetFieldByNumber(output.get(), 0, 0, mxCreateString("folds"));
+        mxSetFieldByNumber(output.get(), 0, 1, mxCreateString("folds"));
+        mxSetFieldByNumber(output.get(), 0, 2, fold_result(result, ctx));
+        return output.release();
+    }
+    for (int32_t i = 0; i < count; ++i) {
+        const char* name = nullptr;
+        int32_t kind = 0;
+        check(n4m_method_result_entry(result, i, &name, &kind), ctx, "result_entry");
+        mxSetFieldByNumber(output.get(), i, 0, mxCreateString(name));
+        mxSetFieldByNumber(output.get(), i, 1, mxCreateString(entry_kind(kind)));
+        mxSetFieldByNumber(output.get(), i, 2, result_entry(result, name, kind, ctx));
+    }
+    return output.release();
+}
 }  // namespace
 
 void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
@@ -35,8 +68,11 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
         const bool fit = (nrhs == 5 && mxIsLogicalScalarTrue(prhs[4])) ||
                          (nrhs >= 6 && mxIsChar(prhs[4]) && text(prhs[4]) == "fit_diagnostics");
         const bool predict = fit && nrhs == 7;
-        require((nrhs < 7 || fit) && nlhs == (predict ? 2 : 1),
-                "expected a diagnostics result and, with a query matrix, predictions");
+        const bool typed = !fit && nrhs == 7;
+        if (typed) {
+            require(mxIsChar(prhs[6]) && text(prhs[6]) == "typed", "output format must be 'typed'");
+        }
+        require(nlhs == (predict ? 2 : 1), "expected a result and, with a query matrix, predictions");
         check(n4m_check_abi_compatibility(N4M_ABI_VERSION_MAJOR, N4M_ABI_VERSION_MINOR),
               nullptr, "procedure ABI");
         const auto method = text(prhs[0]);
@@ -98,7 +134,12 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
             result.reset(owned);
             raw = owned;
         }
-        if (!fit && info.roles == N4M_ROLE_SPLITTER) {
+        const bool splitter = !fit && info.roles == N4M_ROLE_SPLITTER;
+        if (typed) {
+            plhs[0] = typed_result(raw, entry.context, splitter);
+            return;
+        }
+        if (splitter) {
             const char* fields[] = {"folds"};
             MxOwner output(mxCreateStructMatrix(1, 1, 1, fields));
             mxSetFieldByNumber(output.get(), 0, 0, fold_result(raw, entry.context));
