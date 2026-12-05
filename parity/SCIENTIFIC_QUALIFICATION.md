@@ -718,6 +718,67 @@ held-out sample IDs and reproduce the predictions within a maximum absolute
 difference of `1e-8`. Comparisons with independent references follow the
 published rule for each recipe.
 
+### MIR-PLS, fused sparse PLS and kernel PLS references
+
+These three operations are the only matched twin scopes that differ from their
+base scope in the reference (see the analysis-scope paragraph of the SDK
+release matrix). The base scope's reference is the portable n4m C++
+implementation. The twin's reference is an R program written in the harness
+(`benchmarks/parity_timing/registry.py`). Its sealed recipe names the adapter
+class and its staged row names the R function it calls. Neither is the identity
+of the operation, so no twin row is an independent implementation:
+
+| Operation | R program | What it is | Whole independent implementation |
+|---|---|---|---|
+| MIR-PLS | `r_reference.MIRPLS` | `pls::simpls.fit` of X on Y, then a ridge `1e-6` pseudoinverse written in the harness | none installed |
+| Fused sparse PLS | `r_reference.FusedSparsePLS` | `pls::simpls.fit`, then a one-group soft threshold and four smoothing passes written in the harness | none; `penalized` fits a fused-lasso objective, a different estimator |
+| Kernel PLS | `kernlab_pls_reference.KernelPLS` | `kernlab::kernelMatrix` and `pls::plsr` on a Gram matrix centred in the harness | `bigPLSR::pls_fit(algorithm = "rkhs")` 0.7.2 computes Rosipal and Trejo (2001), a different estimator |
+
+Measured on the 12 twin scopes with the recorded portable build (R 4.3.3, `pls`
+2.8.5, `kernlab` 0.9.33): the standalone C++ operation agrees with the R program
+within `3e-15` relative RMSE on every scope. `pls::simpls.fit` alone, the
+callable the row names, predicts 5 to 27 % differently for MIR-PLS and 17 to
+57 % differently for fused sparse PLS, so the primitive does not account for the
+operation. Methods and the `kernlab` + `pls` program fit ordinary PLS with the
+centred Gram matrix as the design (`t = Kc w`). Rosipal and Trejo deflate `Kc`
+on both sides (`t = Kc u`), which gives ordinary linear PLS for a linear kernel.
+`bigPLSR` equals a NumPy transcription of that algorithm to `1e-15` and
+predicts 14 to 40 % differently from Methods on every scope whose Gram matrix
+is not saturated. Only a saturated RBF Gram matrix makes the two estimators
+agree (`2e-7`). `benchmarks/cross_binding/kernel_pls_controls.py` reproduces
+both estimators and its tests assert the difference without R.
+
+The catalogue therefore keeps the portable C++ implementation as the one
+reference of all three operations, in the CLI and in the n4a mode. The staged R
+row is published as `implementationScope: "adapted-primitive"` with an external
+warning and the statement of what the primitive is, only when the archive
+proves the declared adapter, the legacy engine entered through `nirs4all.run`
+from a clean SDK checkout, and the R and package versions
+(`benchmarks/cross_binding/latent_reference_scope.py`; a row that names the
+adapter without that proof is refused). A third-party implementation replaces
+the C++ reference only when it is a whole implementation of the same estimator
+with the same settings and a controlled random stream, and both modes qualify
+it. These operations draw no random numbers. `CANDIDATES` records every
+implementation considered, and a test fails when one qualifies. No tolerance,
+output or recipe changes.
+
+```sh
+python -m benchmarks.cross_binding.run_latent_reference_scope \
+  --preview "$PIPELINE_PREVIEW" --build-root "$BUILD_ROOT" \
+  --revision "$N4M_REVISION" --out "$evidence/latent-reference-scope.json"
+```
+
+The runner reopens each twin's sealed reference archive, refits the standalone
+C++ operation through the native probe of the recorded build and runs the R
+program, the plain primitive and `bigPLSR` fresh on the archived bytes. These R
+runs are standalone witnesses, not sealed SDK archives. `bigPLSR` 0.7.2 needs
+the `%||%` operator that only R 4.4 defines, so the runner defines it with the
+base R definition, and its `predict` rejects the sigmoid kernel, which the
+runner does not send to it. An agreement of an alternative on one scenario is an
+observation of that scenario, never an algorithm-level claim. If the owner
+changes `kernel_pls` to the Rosipal and Trejo estimator, `bigPLSR` becomes its
+whole independent reference and the control above is its oracle.
+
 ### Selector references and third-party alternatives in the Python SDK
 
 `run_selector_qualification` runs every selector operand inside the Python SDK (legacy engine, entered through
