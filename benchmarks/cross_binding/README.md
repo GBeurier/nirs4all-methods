@@ -458,6 +458,15 @@ Use `--kind diagnostics --cpp-role-runner PATH` for HDBSCAN and the PLS-Cox
 head. The probe has no fixture for them, and without the runner the campaign
 skips them. Run it under the interpreter that sealed the diagnostic archives.
 
+`python -m benchmarks.cross_binding.replay_cpp_pipeline_archives --kind
+spectra|diagnostics --preview STAGED --build-root BUILD --revision REV
+--core-sdk CORE [--method ID] [--cpp-role-runner PATH]` repeats the exact
+replay in a fresh process from the sealed `native-cpp` archives of a staged
+preview. The SDK reruns each recorded recipe on its recorded dataset through
+the same native route. The command fails unless the outputs, and for spectra
+the recipe and the recorded estimator calls, match the sealed run, and unless
+the sealed run names its own matched archive and dataset.
+
 ## Calibration sample exclusion in the Python SDK
 
 Run `benchmarks.cross_binding.run_filter_qualification` with the same
