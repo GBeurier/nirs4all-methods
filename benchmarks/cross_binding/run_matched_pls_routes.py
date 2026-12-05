@@ -33,8 +33,10 @@ from benchmarks.cross_binding.qualify_predict import BINDING_TOLERANCE, native_r
 from benchmarks.cross_binding.run_prediction_qualification import (
     MATCHED_MODELS,
     METHOD_IDS,
+    PLS_SOLVER_WITNESSES,
     R_LATENT_PACKAGES,
     SDK_SCENARIOS,
+    apply_witness_parameters,
     materialize_prediction_dataset,
     prediction_fit_arrays,
     prediction_fit_fingerprints,
@@ -54,6 +56,16 @@ from benchmarks.cross_binding.run_sdk_prediction_variants import (
 COHORT = ("pls", "pcr", "ridge", "simple_pls", *MATCHED_MODELS)
 DIRECT_METHODS = {"pls", "pcr"}
 METHODS = {method: METHOD_IDS[method] for method in COHORT}
+
+
+def standalone_route(scenario) -> bool:
+    """Tell whether ``n4m_qualify_predict`` serves a scenario.
+
+    The endpoint fixes the SIMPLS solver of ``pls``, so an explicit-solver witness of
+    the same method has no standalone route.
+    """
+    return scenario.method in DIRECT_METHODS and scenario.id not in PLS_SOLVER_WITNESSES
+
 PREDICTION_PROFILES = {
     "pr",
     "release",
@@ -124,15 +136,11 @@ def reference_versions(symbol: str, runtime: dict) -> dict:
 
 def matched_recipes(scenario) -> dict[str, dict]:
     """Return the binding and reference recipes that the SDK campaign archived."""
-    return {
-        alternative["role"]: alternative["recipe"]
-        for alternative in prediction_recipes(
-            scenario.method,
-            scenario.components,
-            scenario.features,
-            scenario.distribution,
-        )
-    }
+    alternatives = prediction_recipes(
+        scenario.method, scenario.components, scenario.features, scenario.distribution
+    )
+    apply_witness_parameters(scenario.id, alternatives)
+    return {alternative["role"]: alternative["recipe"] for alternative in alternatives}
 
 
 def run_wasm(args, method, dataset_path, learner, effective_arrays):
@@ -220,7 +228,7 @@ def compare_routes(args: argparse.Namespace) -> bool:
     learner = recipe["pipeline"][-1]
     if learner["operator"] != f"n4m.roles.{roles.method_class(method).__name__}":
         raise ValueError("The archived binding operator is not the owner role class")
-    direct_route = scenario.method in DIRECT_METHODS
+    direct_route = standalone_route(scenario)
     core_limitation = core_role_limitation(method, recipe)
     args.out.mkdir(parents=True)
     dataset_path = args.out / "dataset.json"

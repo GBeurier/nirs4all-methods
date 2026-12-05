@@ -532,6 +532,28 @@ SDK_SCENARIOS += tuple(
 )
 
 
+def apply_witness_parameters(scenario_id: str, alternatives: list[dict]) -> None:
+    """Apply the parameters of a witness scenario to its reference and binding recipes in place.
+
+    A witness keeps the structure of its base scenario and changes declared learner
+    parameters: the PLS solver (binding only, the sklearn reference has no such choice),
+    the kernel settings (both routes) or a zero ridge penalty. The campaign and the
+    matched routes build their recipes through this function so they cannot differ.
+    """
+    reference, binding = alternatives
+    if scenario_id in ZERO_RIDGE_WITNESSES:
+        reference["recipe"]["pipeline"][-1].update(
+            operator="sklearn.linear_model.LinearRegression",
+            params={"fit_intercept": True},
+        )
+        binding["recipe"]["pipeline"][-1]["params"]["alpha"] = 0.0
+    if scenario_id in PLS_SOLVER_WITNESSES:
+        binding["recipe"]["pipeline"][-1]["params"]["solver"] = PLS_SOLVER_WITNESSES[scenario_id][1]
+    if scenario_id in KERNEL_WITNESSES:
+        for route in alternatives:
+            route["recipe"]["pipeline"][-1]["params"].update(KERNEL_WITNESSES[scenario_id][1])
+
+
 def prediction_recipes(
     method: str, components: int, features: int, distribution: str | None = None
 ) -> list[dict]:
@@ -1194,22 +1216,8 @@ def evaluate_scenario(scenario: Scenario, runtime: dict) -> dict:
     recipes = prediction_recipes(
         scenario.method, scenario.components, scenario.features, scenario.distribution
     )
+    apply_witness_parameters(scenario.id, recipes)
     reference, binding = recipes
-    if scenario.id in ZERO_RIDGE_WITNESSES:
-        reference["recipe"]["pipeline"][-1].update(
-            operator="sklearn.linear_model.LinearRegression",
-            params={"fit_intercept": True},
-        )
-        binding["recipe"]["pipeline"][-1]["params"]["alpha"] = 0.0
-    if scenario.id in PLS_SOLVER_WITNESSES:
-        binding["recipe"]["pipeline"][-1]["params"]["solver"] = PLS_SOLVER_WITNESSES[
-            scenario.id
-        ][1]
-    if scenario.id in KERNEL_WITNESSES:
-        for route in recipes:
-            route["recipe"]["pipeline"][-1]["params"].update(
-                KERNEL_WITNESSES[scenario.id][1]
-            )
     method = METHOD_IDS[scenario.method]
     if scenario.id in THIRD_PARTY_WITNESSES:
         recipes.extend(

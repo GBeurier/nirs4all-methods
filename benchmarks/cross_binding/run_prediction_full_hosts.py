@@ -33,11 +33,11 @@ from pathlib import Path
 
 from benchmarks.cross_binding.pipeline_qualification import read_archives, write_json
 from benchmarks.cross_binding.run_matched_pls_routes import (
-    DIRECT_METHODS,
     METHODS,
     PREDICTION_SCENARIOS,
     SDK_SCENARIOS,
     core_role_limitation,
+    standalone_route,
 )
 from benchmarks.cross_binding.run_prediction_qualification import METHOD_IDS
 
@@ -115,9 +115,11 @@ def plan(args) -> int:
             limitation = core_role_limitation(method, recipe, manifest)
             if limitation:
                 causes["core_role_hosts"] = limitation
-        direct = scenario is not None and scenario.method in DIRECT_METHODS
+        direct = scenario is not None and standalone_route(scenario)
         if not direct:
-            causes["standalone_endpoint"] = "n4m_qualify_predict serves only " + ", ".join(sorted(DIRECT_METHODS))
+            causes["standalone_endpoint"] = (
+                "n4m_qualify_predict serves only the default-solver pls and pcr scenarios"
+            )
         rows.append({
             "method": method,
             "scenario": case["id"],
