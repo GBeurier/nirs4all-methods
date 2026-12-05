@@ -177,18 +177,11 @@ def _archive_name(run: dict) -> tuple[str, str]:
     return path_key(path.parts[0]), path_key(run["id"])
 
 
-def read_runs(directory: Path, method: str, case: dict, sdk: Path, node: str,
-              opened: Mapping[Path, dict] | None = None) -> tuple[dict, dict]:
-    """Return the receipt runs by ID and the Core-verified record of each sealed run.
-
-    ``opened`` holds records Core already verified, keyed by resolved archive path; the other
-    archives are read here in one Core process.
-    """
-    opened = opened or {}
+def sealed_runs(directory: Path, method: str, case: dict) -> tuple[dict, dict]:
+    """Admit the receipt runs before any archive is opened: the runs by ID and the path of each sealed run."""
     runs = {run["id"]: run for run in case["runs"]}
     if len(runs) != len(case["runs"]):
         raise ValueError(f"{method}/{case['id']}: duplicate run IDs")
-    records = {}
     folders = set()
     sealed = {}
     for identifier, run in runs.items():
@@ -203,6 +196,19 @@ def read_runs(directory: Path, method: str, case: dict, sdk: Path, node: str,
         sealed[identifier] = directory / run["archive"]
     if len(folders) != 1:
         raise ValueError(f"{method}/{case['id']}: sealed runs must share one case directory")
+    return runs, sealed
+
+
+def read_runs(directory: Path, method: str, case: dict, sdk: Path, node: str,
+              opened: Mapping[Path, dict] | None = None) -> tuple[dict, dict]:
+    """Return the receipt runs by ID and the Core-verified record of each sealed run.
+
+    ``opened`` holds records Core already verified, keyed by resolved archive path; the other
+    archives are read here in one Core process.
+    """
+    opened = opened or {}
+    runs, sealed = sealed_runs(directory, method, case)
+    records = {}
     unread = [identifier for identifier, path in sealed.items() if path.resolve() not in opened]
     fresh = dict(zip(unread, read_archives([sealed[identifier] for identifier in unread], sdk, node), strict=True))
     for identifier, path in sealed.items():

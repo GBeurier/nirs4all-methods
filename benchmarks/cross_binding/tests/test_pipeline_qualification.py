@@ -44,13 +44,16 @@ def test_staged_prediction_verdict_is_replayed_from_core_results(tmp_path, monke
                                     "values": [2.0 if native else 3.0]}]},
         }
 
-    monkeypatch.setattr("benchmarks.cross_binding.stage_spectral_sdk_preview.read_archive", read_prediction)
+    reads = []
+    monkeypatch.setattr("benchmarks.cross_binding.stage_spectral_sdk_preview.read_archives",
+                        lambda paths, *_: reads.append([path.name for path in paths]) or [read_prediction(path) for path in paths])
     case = {"id": "case", "native": "model/case/native.n4a", "reference": "model/case/reference.n4a",
             "tolerance": 0.1, "comparison": {"metric": "max_abs", "tolerance": 0.1,
                                               "value": 1.0, "max_absolute_difference": 1.0, "status": "fail"}}
     scenario = {"native": {"referenceCheck": "fail", "referenceDelta": {"value": 1.0, "tolerance": 0.1, "metric": "Wrong"}},
                 "reference": {"name": "Wrong"}}
     verify_prediction_pair(tmp_path, "model", case, scenario, tmp_path, "node")
+    assert reads == [["native.n4a", "reference.n4a"]]  # the pair is one Core process, not two
     assert scenario["reference"]["name"] == "scikit-learn"
     assert scenario["reference"]["version"] == "1.9.1"
     assert scenario["native"]["referenceDelta"]["metric"] == "Maximum absolute error"
@@ -241,7 +244,8 @@ def test_staged_variant_verdict_and_link_are_replayed_from_core_results(tmp_path
         auditor_sha256="1" * 64,
         backend_dispatch=[{"kind": "cblas", "symbol": "cblas_dgemm", "provider_sha256": "2" * 64}],
     )
-    monkeypatch.setattr("benchmarks.cross_binding.stage_spectral_sdk_preview.read_archive", lambda *_: candidate)
+    monkeypatch.setattr("benchmarks.cross_binding.stage_spectral_sdk_preview.read_archives",
+                        lambda paths, *_: [candidate for _ in paths])
     label = "BLAS + OpenMP build · BLAS observed · cblas_dgemm"
     case = {"variantArchives": [{"label": f"{label} SDK archive", "path": path.as_posix()}]}
     row = {

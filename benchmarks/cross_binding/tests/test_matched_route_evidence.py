@@ -329,3 +329,158 @@ def test_spectral_pair_keeps_its_elementwise_rule(archives, tmp_path):
     assert item["comparison"]["value"] == pytest.approx(1e-7)
     assert "elementwise" in scenario["basisNote"]
     assert stage_spectral_sdk_preview.MATCHED_PROTOCOLS["spectra"] == scenario["comparisonProtocol"]
+
+
+def test_open_archives_are_bounded_read_once_and_immutable(tmp_path, monkeypatch):
+    reads = []
+
+    def read(paths, sdk, node):
+        reads.append([path.name for path in paths])
+        return [{"archive": path.name} for path in paths]
+
+    monkeypatch.setattr(stage_spectral_sdk_preview, "read_archives", read)
+    chunk = stage_spectral_sdk_preview.ARCHIVE_CHUNK
+    names = [f"{index}.n4a" for index in range(2 * chunk + 1)]
+    listed = [tmp_path / name for name in names] + [tmp_path / names[0], tmp_path / "other" / ".." / names[1]]
+    opened = stage_spectral_sdk_preview.open_archives(listed, tmp_path, "node")
+    assert [len(paths) for paths in reads] == [chunk, chunk, 1]  # bounded; a path listed twice is read once
+    assert [path.name for path in opened] == names
+    assert opened[(tmp_path / names[chunk]).resolve()] == {"archive": names[chunk]}
+    with pytest.raises(TypeError):
+        opened[tmp_path] = {}
+    assert not stage_spectral_sdk_preview.open_archives([], tmp_path, "node") and len(reads) == 3  # no Core process
+
+
+def spectral_record(role, operator, values=((1.0, 2.0),)):
+    runtime = {"methods_version": "1.6.0", "sdk_version": "1.4.15", "python": "3.11.15", "scipy": "1.17.1"}
+    output = {"name": "spectra", "axis": [1.0, 2.0], "axis_unit": "index", "sample_ids": ["a"], "shape": [1, 2],
+              "values": [list(row) for row in values]}
+    return {"run": {"method": METHOD, "scenario": "case", "role": role, "runtime": runtime}, "datasetSha256": DATASET,
+            "recipe": {"language": "Python", "pipeline": [{"operator": operator}]}, "result": {"outputs": [output]}}
+
+
+def test_spectral_pair_projects_from_preopened_records_without_another_core_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(stage_spectral_sdk_preview, "read_archive",
+                        lambda path, *_: pytest.fail(f"{path.name} was read again"))
+    directory = tmp_path / METHOD
+    pair = {"binding": spectral_record("binding", "n4m.roles.SavitzkyGolay"),
+            "reference": spectral_record("reference", "scipy.signal.savgol_filter")}
+    opened = MappingProxyType({(directory / "case" / f"python-{role}.n4a").resolve(): record
+                               for role, record in pair.items()})
+    case = {"id": "case", "runs": [], "comparisons": [{"atol": 1e-9, "rtol": 0, "max_abs_error": 0.0}]}
+    scenario, item = stage_spectral_sdk_preview.spectral_pair(directory, METHOD, case, tmp_path, "node", opened)
+    assert item["native"] == f"{METHOD}/case/python-binding.n4a" and scenario["native"]["referenceCheck"] == "pass"
+    # An archive the batch did not hold is still read, one at a time, as before.
+    fresh = []
+    monkeypatch.setattr(stage_spectral_sdk_preview, "read_archive", lambda path, *_: fresh.append(path.name) or pair["reference"])
+    stage_spectral_sdk_preview.spectral_pair(directory, METHOD, case, tmp_path, "node", MappingProxyType(
+        {(directory / "case" / "python-binding.n4a").resolve(): pair["binding"]}))
+    assert fresh == ["python-reference.n4a"]
+
+
+CLAIM = f"{METHOD}/case"
+LIBRARY = [{"label": "lib", "path": f"{CLAIM}/lib-ref.n4a"}]
+
+
+def staged_spectral_claim(tmp_path, monkeypatch, *, folder=CLAIM, archive="grp/r-sdk.n4a", third="case/lib-ref.n4a",
+                          receipt_id="case", link=None):
+    """A staged claim with one sealed host replay and one third-party run; returns its verifier and Core's reads."""
+    (tmp_path / CLAIM).mkdir(parents=True, exist_ok=True)
+    host = {"id": "host", "runs": [{"id": "r-sdk", "mode": "in-n4a", "archive": archive},
+                                   {"id": "control", "mode": "out-n4a", "outputs": [{}]}]}
+    receipt = {"id": receipt_id, "runs": [{"id": "lib-ref", "role": "third_party", "mode": "in-n4a", "archive": third}]}
+    (tmp_path / METHOD / "comparison-index.json").write_text(json.dumps({"cases": [receipt]}))
+    (tmp_path / CLAIM / "spectral-hosts.json").write_text(json.dumps([[folder, host]]))
+    comparison = {"metric": "m", "value": 0.0, "status": "pass"}
+    case = {"id": receipt_id, "kind": "spectra", "language": "Python", "comparison": comparison,
+            "native": f"{CLAIM}/python-binding.n4a", "reference": f"{CLAIM}/python-reference.n4a",
+            "libraryArchives": [{"label": "lib", "path": link or LIBRARY[0]["path"]}],
+            "spectralHostReceipt": f"{CLAIM}/spectral-hosts.json", "variantArchives": [{"path": "p"}]}
+    scenario = {"id": receipt_id, "variants": [{"name": "row"}], "libraries": [],
+                "native": {"referenceDelta": {"value": 0.0}}}
+    reads, handed = [], []
+
+    def read(paths, sdk, node):
+        reads.append(list(paths))
+        return [{} for _ in paths]
+
+    def host_rows(stage, method, item, hosts, sdk, node, opened=None):
+        handed.append(opened)
+        return [{"name": "row"}], [{"path": "p"}]
+
+    def pair(directory, method, receipt, sdk, node, opened=None):
+        handed.append(opened)
+        return ({"native": {"referenceDelta": {"value": 0.0}}, "libraries": []},
+                {"comparison": comparison, "libraryArchives": LIBRARY})
+
+    monkeypatch.setattr(stage_spectral_sdk_preview, "read_archives", read)
+    monkeypatch.setattr(stage_spectral_sdk_preview, "spectral_host_rows", host_rows)
+    monkeypatch.setattr(stage_spectral_sdk_preview, "spectral_pair", pair)
+
+    def verify():
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            stage_spectral_sdk_preview.verify_preview_results(
+                tmp_path, {METHOD: {"cases": [case], "scenarios": [scenario]}}, tmp_path, "node", executor)
+
+    return verify, reads, handed
+
+
+def test_a_spectral_claim_is_opened_by_one_core_read_and_handed_to_both_checks(tmp_path, monkeypatch):
+    verify, reads, handed = staged_spectral_claim(tmp_path, monkeypatch)
+    verify()
+    assert reads == [[(tmp_path / path).resolve() for path in (
+        f"{CLAIM}/python-binding.n4a", f"{CLAIM}/grp/r-sdk.n4a", f"{CLAIM}/python-reference.n4a",
+        f"{CLAIM}/lib-ref.n4a")]]
+    assert handed[0] is handed[1] and list(handed[0]) == reads[0]
+
+
+@pytest.mark.parametrize(("unsafe", "refusal"), [
+    ({"folder": "/elsewhere"}, "invalid build archive directory"),
+    ({"folder": f"{CLAIM}/../../elsewhere"}, "invalid build archive directory"),
+    ({"archive": "../elsewhere/r-sdk.n4a"}, r"archive must be <case directory>/<run id>\.n4a"),
+    ({"archive": "/elsewhere/r-sdk.n4a"}, r"archive must be <case directory>/<run id>\.n4a"),
+    ({"archive": "grp/other.n4a"}, r"archive must be <case directory>/<run id>\.n4a"),
+    ({"third": "../elsewhere/lib-ref.n4a"}, "invalid third-party archive path"),
+    ({"receipt_id": "../elsewhere"}, "Invalid filesystem identifier"),
+])
+def test_an_unadmitted_spectral_path_is_refused_before_any_core_read(tmp_path, monkeypatch, unsafe, refusal):
+    verify, reads, handed = staged_spectral_claim(tmp_path, monkeypatch, **unsafe)
+    with pytest.raises(ValueError, match=refusal):
+        verify()
+    assert reads == [] and handed == []  # not even the claim's admitted archives are opened
+
+
+def test_a_spectral_claim_never_follows_a_catalog_link_outside_the_stage(tmp_path, monkeypatch):
+    verify, reads, _ = staged_spectral_claim(tmp_path, monkeypatch, link="../../elsewhere/lib.n4a")
+    with pytest.raises(ValueError, match="comparison rows differ from their archives"):
+        verify()
+    (opened,) = reads
+    assert opened and all(path.is_relative_to(tmp_path.resolve()) for path in opened)
+    assert not any(path.name == "lib.n4a" for path in opened)
+
+
+def test_wasm_replay_runtime_opens_bounded_chunks_and_names_the_failing_archive(tmp_path, monkeypatch):
+    assets = {"coreSdkModuleSha256": "core/src/index.js", "coreWasmModuleSha256": "core/native/nirs4all_core_wasm_native.js",
+              "coreWasmSha256": "core/native/nirs4all_core_wasm_native_bg.wasm", "methodsModuleSha256": "methods/index.js",
+              "methodsWasmSha256": "methods/n4m.wasm"}
+    expected = {}
+    for key, relative in assets.items():
+        (tmp_path / "runtime" / relative).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "runtime" / relative).write_bytes(key.encode())
+        expected[key] = hashlib.sha256(key.encode()).hexdigest()
+    chunk = stage_spectral_sdk_preview.ARCHIVE_CHUNK
+    cases = [{"id": f"c{index}", "language": "Python", "wasmReplay": f"{METHOD}/c{index}/core-wasm-sdk.n4a"}
+             for index in range(2 * chunk + 3)]
+    reads = []
+
+    def read(paths, sdk, node):
+        reads.append(len(paths))
+        return [{"run": {"runtime": dict(expected, **({"coreWasmSha256": "stale"} if path.parent.name == "c20" else {}))}}
+                for path in paths]
+
+    monkeypatch.setattr(stage_spectral_sdk_preview, "read_archives", read)
+    catalog = {METHOD: {"cases": cases}}
+    with ThreadPoolExecutor(max_workers=2) as executor, pytest.raises(
+            ValueError, match=r"pcr/c20/core-wasm-sdk\.n4a: packaged WASM replay runtime differs"):
+        stage_spectral_sdk_preview.verify_wasm_replay_runtime(tmp_path, catalog, tmp_path, "node", executor)
+    assert sorted(reads) == [3, chunk, chunk]

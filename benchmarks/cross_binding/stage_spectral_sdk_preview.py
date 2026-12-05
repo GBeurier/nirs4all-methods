@@ -40,6 +40,7 @@ from benchmarks.cross_binding.matched_route_evidence import (
     PRIMARY_KINDS,
     RECORDED_ONLY_KINDS,
     edge,
+    sealed_runs,
     verify_host_receipt,
     verify_matched_case,
 )
@@ -110,17 +111,23 @@ def library_rows_match(expected, published):
     return expected == observed
 
 
-def spectral_libraries(directory, method, identifier, case, reference, sdk, node):
+def third_party_archive(method, identifier, run):
+    """The route and method-relative path a third-party spectral run must keep."""
+    route = path_key(run["id"])
+    archive = f"{identifier}/{route}.n4a"
+    if run["mode"] != "in-n4a" or run["archive"] != archive:
+        raise ValueError(f"{method}/{identifier}: invalid third-party archive path")
+    return route, archive
+
+
+def spectral_libraries(directory, method, identifier, case, reference, sdk, node, opened=None):
     """Verify third-party spectral runs against the same external target."""
     libraries, links = [], []
     for run in case.get("runs", []):
         if run["role"] != "third_party":
             continue
-        route = path_key(run["id"])
-        archive = f"{identifier}/{route}.n4a"
-        if run["mode"] != "in-n4a" or run["archive"] != archive:
-            raise ValueError(f"{method}/{identifier}: invalid third-party archive path")
-        observed = read_archive(directory / archive, sdk, node)
+        route, archive = third_party_archive(method, identifier, run)
+        observed = _read_primary(directory / archive, sdk, node, opened)
         if (
             (observed["run"]["method"], observed["run"]["scenario"], observed["run"]["role"])
             != (method, identifier, "third_party")
@@ -160,17 +167,24 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
     return libraries, links
 
 
-def spectral_pair(directory, method, case, sdk, node):
+def pair_archives(directory, case):
+    """The case identifier, the archive of each pair role, and whether a WASM run replaces the binding."""
     identifier = path_key(case["id"])
     archives = {role: directory / identifier / f"python-{role}.n4a"
                 for role in ("reference", "binding")}
     wasm = any(run["id"] == "javascript-binding" for run in case["runs"])
     if wasm:
         archives["binding"] = directory / identifier / "javascript-binding.n4a"
+    return identifier, archives, wasm
+
+
+def spectral_pair(directory, method, case, sdk, node, opened=None):
+    """Project one spectral case; ``opened`` maps resolved archive paths to records Core already verified."""
+    identifier, archives, wasm = pair_archives(directory, case)
     operands = {}
     records = {}
     for role, archive in archives.items():
-        evidence = read_archive(archive, sdk, node)
+        evidence = _read_primary(archive, sdk, node, opened)
         if (evidence["run"]["method"], evidence["run"]["scenario"], evidence["run"]["role"]) != (method, identifier, role):
             raise ValueError(f"{method}/{identifier}: unmatched {role} archive")
         (output,) = evidence["result"]["outputs"]
@@ -311,7 +325,7 @@ def spectral_pair(directory, method, case, sdk, node):
         protocol = "core-wasm-sdk-spectra-v1"
     if exploratory:
         protocol += "-exploratory"
-    libraries, library_archives = spectral_libraries(directory, method, identifier, case, right_record, sdk, node)
+    libraries, library_archives = spectral_libraries(directory, method, identifier, case, right_record, sdk, node, opened)
     scenario = {"id": identifier, "label": identifier, "comparisonProtocol": protocol,
                 "status": check, "reference": operands["reference"], "native": operands["binding"],
                 "libraries": libraries, "variants": [],
@@ -670,7 +684,8 @@ def verify_prediction_pair(source, method, case, scenario, sdk, node):
     if (any(path.is_absolute() or path.suffix != ".n4a" or path.parts[0] != method
             or ".." in path.parts for path in paths) or paths[0].parent != paths[1].parent):
         raise ValueError(f"Invalid prediction archive paths for {label}")
-    native, reference = (read_archive(source / path, sdk, node) for path in paths)
+    opened = open_archives([source / path for path in paths], sdk, node)
+    native, reference = (opened[(source / path).resolve()] for path in paths)
     archive_scenario = case.get("archiveScenario", case["id"])
     if (any((record["run"]["method"], record["run"]["scenario"]) != (method, archive_scenario)
             for record in (native, reference)) or native["datasetSha256"] != reference["datasetSha256"]
@@ -739,13 +754,11 @@ def verify_prediction_variants(source, directory, portable, case, scenario, sdk,
         raise ValueError(f"{directory}: invalid portable build or variant tolerance")
     rows, links, conformance = [], [], []
     fingerprints = {runtime["native_library_sha256"]}
-    for build in BUILDS:
-        if build == PORTABLE:
-            continue
-        path = directory / f"python-{build}.n4a"
-        if not (source / path).is_file():
-            continue
-        candidate = read_archive(source / path, sdk, node)
+    present = [(build, directory / f"python-{build}.n4a") for build in BUILDS if build != PORTABLE]
+    present = [(build, path) for build, path in present if (source / path).is_file()]
+    opened = open_archives([source / path for _, path in present], sdk, node)
+    for build, path in present:
+        candidate = opened[(source / path).resolve()]
         run = candidate["run"]
         build_runtime = run["runtime"]
         require_build(build_runtime, build)
@@ -1009,6 +1022,7 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
 
     def verify(claim):
         method, case, scenario, receipt = claim
+        opened = None  # one Core process opens everything this claim reads, then the checks below run on its records
         if relative := case.get("predictionHostReceipt"):
             expected = (Path(case["native"]).parent / "prediction-hosts.json").as_posix()
             if relative != expected:
@@ -1024,7 +1038,8 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             if relative != expected:
                 raise ValueError(f"{method}/{case['id']}: invalid spectral host receipt path")
             hosts = json.loads((stage / relative).read_bytes())
-            rows, links = spectral_host_rows(stage, method, case, hosts, sdk, node)
+            opened = open_archives(spectral_archives(stage, method, case, receipt, hosts), sdk, node)
+            rows, links = spectral_host_rows(stage, method, case, hosts, sdk, node, opened)
             if scenario["variants"] != rows or case["variantArchives"] != links:
                 raise ValueError(f"{method}/{case['id']}: spectral host rows differ from their archives")
             (wasm,) = [link["path"] for row, link in zip(rows, links, strict=True)
@@ -1050,8 +1065,11 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
                 raise ValueError(f"{method}/{case['id']}: stack measurements differ from their archives")
             return
         if case.get("kind") != "diagnostics":
-            project = selection_pair if case.get("kind") == "selection" else spectral_pair
-            verified, verified_case = project(stage / method, method, receipt, sdk, node)
+            if case.get("kind") == "selection":
+                verified, verified_case = selection_pair(stage / method, method, receipt, sdk, node)
+            else:
+                opened = opened or open_archives(spectral_archives(stage, method, case, receipt), sdk, node)
+                verified, verified_case = spectral_pair(stage / method, method, receipt, sdk, node, opened)
             if (verified_case["comparison"] != case["comparison"]
                     or verified["native"]["referenceDelta"] != scenario["native"]["referenceDelta"]
                     or not library_rows_match(verified["libraries"], scenario["libraries"])
@@ -1095,12 +1113,14 @@ def verify_wasm_replay_runtime(stage, catalog, sdk, node, executor):
     expected = {key: sha256((stage / "runtime" / path).read_bytes()).hexdigest()
                 for key, path in assets.items()}
 
-    def verify(path):
-        runtime = read_archive(path, sdk, node)["run"]["runtime"]
-        if any(runtime.get(key) != value for key, value in expected.items()):
-            raise ValueError(f"{path.relative_to(stage)}: packaged WASM replay runtime differs from the measured runtime")
+    def verify(chunk):
+        opened = open_archives(chunk, sdk, node)
+        for path in chunk:
+            runtime = opened[path.resolve()]["run"]["runtime"]
+            if any(runtime.get(key) != value for key, value in expected.items()):
+                raise ValueError(f"{path.relative_to(stage)}: packaged WASM replay runtime differs from the measured runtime")
 
-    for _ in executor.map(verify, paths):
+    for _ in executor.map(verify, [paths[start:start + ARCHIVE_CHUNK] for start in range(0, len(paths), ARCHIVE_CHUNK)]):
         pass
 
 
@@ -1444,6 +1464,49 @@ def _archived_rust_spectra(method, item, native, archived, run, comparison):
         raise ValueError(f"{method}/{item['id']}: incompatible archived Rust spectral replay")
 
 
+ARCHIVE_CHUNK = 16  # archives per Core process: a staged case fits in one, a longer list stays bounded
+
+
+def open_archives(archives, sdk, node):
+    """Core-verify archives, at most ``ARCHIVE_CHUNK`` per process, and key the records by resolved path.
+
+    The mapping is immutable and scoped to one batch of the caller, never shared between passes: a later
+    pass reopens its own files. A path listed twice is read once. Core still verifies every archive and
+    names the one that fails.
+    """
+    paths = list(dict.fromkeys(Path(archive).resolve() for archive in archives))
+    opened = {}
+    for start in range(0, len(paths), ARCHIVE_CHUNK):
+        chunk = paths[start:start + ARCHIVE_CHUNK]
+        opened.update(zip(chunk, read_archives(chunk, sdk, node), strict=True))
+    return MappingProxyType(opened)
+
+
+def host_directory(method, item, folder):
+    """A host receipt folder, relative to the stage; anything else is refused."""
+    directory = Path(folder)
+    if directory.is_absolute() or ".." in directory.parts:
+        raise ValueError(f"{method}/{item['id']}: invalid build archive directory")
+    return directory
+
+
+def spectral_archives(stage, method, case, receipt, hosts=()):
+    """The archives one spectral claim will read, listed only through the checks that admit each of them.
+
+    Nothing is opened here: a host folder, a sealed run or a pair identifier the claim would refuse is
+    refused by the same check before the batch is read. Catalog links (``reference``, ``libraryArchives``)
+    are never followed; only a host claim's own ``native`` is listed, as the primary it already reads.
+    """
+    paths = [stage / case["native"]] if hosts else []  # the primary spectral_host_rows reads first
+    for folder, host in hosts:
+        paths += sealed_runs(stage / host_directory(method, case, folder), method, host)[1].values()
+    if receipt is not None:
+        identifier, pair, _ = pair_archives(stage / method, receipt)
+        paths += [*pair.values(), *(stage / method / third_party_archive(method, identifier, run)[1]
+                                    for run in receipt.get("runs", []) if run["role"] == "third_party")]
+    return paths
+
+
 def _read_primary(archive, sdk, node, opened):
     """The Core-verified record of an archive: the preopened one when given, else read here."""
     key = archive.resolve()
@@ -1462,9 +1525,7 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                "outputs": {route: native["result"]}}
     rows, links, identities = [], [], set()
     for folder, case in hosts:
-        directory = Path(folder)
-        if directory.is_absolute() or ".." in directory.parts:
-            raise ValueError(f"{method}/{item['id']}: invalid build archive directory")
+        directory = host_directory(method, item, folder)
         verified = verify_host_receipt(stage / directory, method, case, primary, sdk, node, opened)
         for comparison in verified["comparisons"]:
             run = verified["runs"][comparison["host_run"]]
@@ -1672,8 +1733,7 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
                     archives.append(target)
                 receipts.append([folder.as_posix(), host])
             # One Core process verifies the item's portable and newly attached archives for the verifier.
-            paths = [archive.resolve() for archive in archives]
-            opened = MappingProxyType(dict(zip(paths, read_archives(paths, sdk, node), strict=True)))
+            opened = open_archives(archives, sdk, node)
             rows, links = verify(stage, method, item, receipts, sdk, node, opened)
             temporary = (stage / receipt_path).with_suffix(".json.tmp")
             write_json(temporary, receipts)

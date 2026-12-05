@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from benchmarks.cross_binding import run_sdk_prediction_variants as variants
+from benchmarks.cross_binding import stage_spectral_sdk_preview
 from benchmarks.cross_binding.build_conformance import (
     FIELD,
     conformance_row,
@@ -66,10 +67,10 @@ def stager(tmp_path, monkeypatch):
     """Serve in-memory Core records for the archive files placed in the staged directory."""
     served = {}
 
-    def read(path, *_):
-        return served[Path(path).name]
+    def read(paths, *_):
+        return [served[Path(path).name] for path in paths]
 
-    monkeypatch.setattr("benchmarks.cross_binding.stage_spectral_sdk_preview.read_archive", read)
+    monkeypatch.setattr("benchmarks.cross_binding.stage_spectral_sdk_preview.read_archives", read)
     (tmp_path / DIRECTORY).mkdir(parents=True)
 
     def place(builds):
@@ -142,6 +143,19 @@ def test_unobserved_build_is_verified_without_a_variant_row(stager):
     assert case[FIELD][0]["comparison"]["status"] == "pass"
     assert variants.variant_display(omp["run"]["runtime"], variants.compare(
         omp["result"], portable["result"], 1e-8, "omp-on", "dev-release")) is None
+
+
+def test_every_present_build_is_opened_by_one_core_read(stager, monkeypatch):
+    place, verify = stager
+    portable = record("dev-release", digit="9")
+    blas, omp = record("blas-on", digit="4"), record("omp-on", digit="3")
+    place({"omp-on": omp, "blas-on": blas})
+    serve, reads = stage_spectral_sdk_preview.read_archives, []
+    monkeypatch.setattr(stage_spectral_sdk_preview, "read_archives",
+                        lambda paths, *rest: reads.append([path.name for path in paths]) or serve(paths, *rest))
+    case = {"variantArchives": [], FIELD: [claim("blas-on", blas, portable), claim("omp-on", omp, portable)]}
+    verify(portable, case, {"variants": []})
+    assert reads == [["python-blas-on.n4a", "python-omp-on.n4a"]]  # the builds' declared order, one Core process
 
 
 def test_observed_dispatch_keeps_its_display_row_beside_the_record(stager):
