@@ -106,8 +106,16 @@ def expose_proven_reference(row, root, method, case, runtime):
         return row
     identity = verify_receipt(root, method, case)
     recorded = " ".join(filter(None, (runtime.get("sdk"), runtime.get("sdk_version"))))
-    reproduced = (f"Reference output reproduced exactly by {identity['symbol']} {identity['version']} on the archived "
-                  f"input bits (identity proof {identity['proof']['sha256'][:12]})")
+    excluded = identity["proof"].get("excluded")
+    scope = "on every row it defines" if excluded else "on the archived input bits"
+    reproduced = (f"Reference output reproduced exactly by {identity['symbol']} {identity['version']} {scope} "
+                  f"(identity proof {identity['proof']['sha256'][:12]})")
+    if excluded:
+        # The divergence stays on the row: these rows are outside the callable's domain and are not compared with it.
+        rows = ", ".join(map(str, excluded["rows"]))
+        reproduced += (f"; {len(excluded['rows'])} of {excluded['of']} evaluation rows without spread (row {rows}) are "
+                       f"undefined for it: it returns NaN (0/0) where the archived reference and Methods give "
+                       f"{excluded['sealed']:g}")
     archived = f"Archived SDK run: {recorded} · Python {runtime.get('python')} · NumPy {runtime.get('numpy')}"
     row.update(name=identity["name"], language=identity["language"], symbol=identity["symbol"],
                version=identity["version"], note=f"{reproduced} · {archived}")

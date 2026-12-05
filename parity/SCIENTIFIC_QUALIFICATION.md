@@ -579,6 +579,35 @@ function whose third-party callable is only a primitive, a reference of another
 kind than the canonical one, or an output that differs (for example an epsilon
 floor the third-party callable does not apply). Nothing is adapted to pass.
 
+The claim table also holds the whole-method R functions `prospectr::msc` and
+`prospectr::standardNormalVariate`, executed by `Rscript --vanilla` on raw
+binary64 files so that R reads the archived bits and returns the bits it
+computed, and the same named callable at the pinned version for the sealed
+references that ran an older one (`numpy.gradient`, `scipy.signal.savgol_filter`,
+`scipy.ndimage.gaussian_filter1d`, `sklearn.preprocessing.normalize`). The R
+environment records the version and the digest of the installed code database
+and of its compiled library. `prospectr::standardNormalVariate` always centers
+and scales each row with the sample standard deviation: the claim maps only
+`with_mean`, `with_std` and `ddof=1`, and an option set it cannot express (ddof 0,
+centre-only, scale-only) is refused, not adapted. A row without spread is 0 / 0
+for it, so the function returns NaN where the SDK reference and Methods give an
+exact zero row. The claim declares that rule (`constant_rows`). The proof requires
+the callable to return no value on exactly those rows and the sealed output to
+hold the declared zero there, compares every other row element for element and
+records the excluded rows in the receipt (`reproduced_defined_rows`). The receipt
+verifier re-derives the rows from the archive and the published row note names
+them, so the difference stays visible.
+
+```sh
+python -I benchmarks/cross_binding/reference_identity_proof.py attach \
+  --preview "$MATCHED_PREVIEW_WITH_CPP" --proofs "$PROOFS" --out "$ATTACHED_PREVIEW"
+```
+
+`attach` adds the verified receipt to cases that already hold a native C++ row,
+without touching that row's archive or its comparison. It is used when the sealed
+reference ran an older package than the canonical measurement and the proof shows
+that the pinned callable reproduces the same output exactly.
+
 For matched Python regression, add `--kind prediction`. The SDK runs the
 recorded folds and final refit, and the estimator adapter forwards each
 prediction with the corresponding calibration to the C++ probe. It verifies

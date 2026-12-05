@@ -38,18 +38,18 @@ RUNTIME = {"python": "3.11.15", "numpy": "2.4.6", "sdk": "nirs4all", "sdk_versio
            "sdk_git_commit": "0" * 40, "sdk_source_dirty": False}
 
 
-def _seal(path, *, label="numpy.diff", params=PARAMS, values=None, evaluate=EVALUATE):
+def _seal(path, *, label="numpy.diff", params=PARAMS, values=None, evaluate=EVALUATE, fit=FIT, method=METHOD):
     """A minimal sealed archive with the members a reference archive carries."""
     if values is None:
         values = (np.diff(evaluate, n=params["order"], axis=1) / params["delta"] ** params["order"]).astype(np.float32)
     members = {
-        "dataset.json": {"fit": {"x": FIT.tolist()}, "evaluate": {"x": evaluate.tolist()}},
+        "dataset.json": {"fit": {"x": fit.tolist()}, "evaluate": {"x": evaluate.tolist()}},
         "recipe.json": {"language": "Python", "engine": "legacy", "pipeline": [
             {"operator": label, "params": params, "id": "transform"},
             {"id": "observer", "operator": "qualification_capture_spectra", "params": None}]},
         "result.json": {"outputs": [{"name": "spectra", "dtype": "float32", "shape": list(values.shape),
                                      "values": np.asarray(values, dtype=np.float32).astype(np.float64).tolist()}]},
-        "run.json": {"method": METHOD, "role": "reference", "mode": "in-n4a", "runtime": RUNTIME},
+        "run.json": {"method": method, "role": "reference", "mode": "in-n4a", "runtime": RUNTIME},
     }
     blobs = {name: json.dumps(value, sort_keys=True).encode() for name, value in members.items()}
     manifest = {"members": [{"path": name, "byte_length": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
@@ -61,48 +61,48 @@ def _seal(path, *, label="numpy.diff", params=PARAMS, values=None, evaluate=EVAL
             archive.writestr(name, blob)
 
 
-def _preview(tmp_path, **seal):
+def _preview(tmp_path, *, method=METHOD, **seal):
     root = tmp_path / "preview"
-    _seal(root / METHOD / "case" / "python-reference.n4a", **seal)
-    case = {"id": "case", "kind": "spectra", "native": f"{METHOD}/case/python-binding.n4a",
-            "reference": f"{METHOD}/case/python-reference.n4a"}
-    (root / "index.json").write_text(json.dumps({METHOD: {"cases": [case], "scenarios": []}}))
+    _seal(root / method / "case" / "python-reference.n4a", method=method, **seal)
+    case = {"id": "case", "kind": "spectra", "native": f"{method}/case/python-binding.n4a",
+            "reference": f"{method}/case/python-reference.n4a"}
+    (root / "index.json").write_text(json.dumps({method: {"cases": [case], "scenarios": []}}))
     return root
 
 
-def _composition(tmp_path, *, symbol="numpy.diff", version=NUMPY, kind="external", language="Python"):
+def _composition(tmp_path, *, symbol="numpy.diff", version=NUMPY, kind="external", language="Python", method=METHOD):
     path = tmp_path / "composition.json"
-    path.write_text(json.dumps({"methods": [{"id": METHOD, "canonicalReference": {"kind": kind, "measurement": {
+    path.write_text(json.dumps({"methods": [{"id": method, "canonicalReference": {"kind": kind, "measurement": {
         "name": symbol, "language": language, "symbol": symbol, "version": version}}}]}))
     return path
 
 
-def _lock(tmp_path, version=NUMPY):
+def _lock(tmp_path, version=NUMPY, extra=()):
     path = tmp_path / "spectral.lock"
-    path.write_text(f"numpy=={version}\n")
+    path.write_text("".join(f"{name}=={release}\n" for name, release in (("numpy", version), *extra)))
     return path
 
 
-def _prove(tmp_path, root, **composition):
+def _prove(tmp_path, root, *, method=METHOD, lock=None, **composition):
     out = tmp_path / "proofs"
-    summary, entries = prove(root, _composition(tmp_path, **composition), out, sys.executable,
-                             lock=_lock(tmp_path), methods=[METHOD])
+    summary, entries = prove(root, _composition(tmp_path, method=method, **composition), out, sys.executable,
+                             lock=lock or _lock(tmp_path), methods=[method])
     return out, summary, entries
 
 
-def _case(root):
-    return json.loads((root / "index.json").read_bytes())[METHOD]["cases"][0]
+def _case(root, method=METHOD):
+    return json.loads((root / "index.json").read_bytes())[method]["cases"][0]
 
 
-def _attach(root, out, *, edit=None, rehash=True):
+def _attach(root, out, *, edit=None, rehash=True, method=METHOD):
     """Copy the proof next to the archives as the campaign does and return the case that carries its receipt."""
-    document = json.loads((out / METHOD / PROOF_NAME).read_bytes())
+    document = json.loads((out / method / PROOF_NAME).read_bytes())
     if edit:
         edit(document["cases"]["case"])
-    target = root / METHOD / PROOF_NAME
+    target = root / method / PROOF_NAME
     target.write_text(json.dumps(document, sort_keys=True))
     sha256 = hashlib.sha256(target.read_bytes()).hexdigest() if rehash else "0" * 64
-    return {**_case(root), "referenceIdentity": {"proof": f"{METHOD}/{PROOF_NAME}", "sha256": sha256}}
+    return {**_case(root, method), "referenceIdentity": {"proof": f"{method}/{PROOF_NAME}", "sha256": sha256}}
 
 
 def test_stdlib_digests_equal_the_workers_numpy_digests():

@@ -23,7 +23,9 @@ import importlib.util
 import itertools
 import json
 import math
+import os
 import re
+import shutil
 import subprocess
 import sys
 from array import array
@@ -35,6 +37,9 @@ PROOF_NAME = "reference-identity.json"
 WORKER = Path(__file__).with_name("reference_identity_worker.py")
 DEFAULT_LOCK = Path(__file__).resolve().parents[2] / "parity/environments/spectral-live-python.lock"
 TRANSFORM = "transform"
+REPRODUCED = "reproduced"
+REPRODUCED_DEFINED_ROWS = "reproduced_defined_rows"
+EXECUTED = {REPRODUCED, REPRODUCED_DEFINED_ROWS}
 
 
 class ProofError(ValueError):
@@ -60,6 +65,15 @@ def read_sealed(path):
     return {"sha256": sha256_bytes(data), "dataset_sha256": sha256_bytes(members["dataset.json"]),
             "dataset": json.loads(members["dataset.json"]), "recipe": json.loads(members["recipe.json"]),
             "result": json.loads(members["result.json"]), "run": json.loads(members["run.json"])}
+
+
+def constant_rows(rows):
+    """Indices of the rows without spread, where a function that divides by the row standard deviation is 0 / 0."""
+    return [i for i, row in enumerate(rows) if all(value == row[0] for value in row)]
+
+
+# A claim may declare rows where its callable has no value by definition. Every rule is re-derived from the archive.
+UNDEFINED_RULES = {"constant_rows": constant_rows}
 
 
 def matrix_digest(rows):
@@ -138,8 +152,8 @@ def _environment_refusal(claim, environment, pins):
 
 def _judge(claim_id, claim, canonical, outcome, environment, pins):
     """Return ``(eligible, reason)`` for one executed case."""
-    if outcome["status"] != "reproduced":
-        return False, {"differs": "the callable's output differs from the sealed reference output",
+    if outcome["status"] not in EXECUTED:
+        return False, {"differs": outcome.get("detail") or "the callable's output differs from the sealed reference output",
                        "parameter_mapping_refused": outcome.get("detail"),
                        "execution_error": outcome.get("detail")}[outcome["status"]]
     if reason := _environment_refusal(claim, environment, pins):
@@ -253,7 +267,8 @@ def prove(preview, composition, out, python, *, lock=DEFAULT_LOCK, methods=None,
                                       results["environment"], pins)
             entry.update(status=outcome["status"], eligible=eligible, reason=reason, claim=outcome["claim"],
                          calls=outcome.get("calls"), trace=list(claim["trace"]), maxAbs=outcome.get("max_abs"), differing=outcome.get("differing"),
-                         directSha256=outcome.get("direct_sha256"), roundedSha256=outcome.get("rounded_sha256"))
+                         directSha256=outcome.get("direct_sha256"), roundedSha256=outcome.get("rounded_sha256"),
+                         excluded=outcome.get("excluded"))
             if outcome.get("input_sha256") not in (None, entry["inputSha256"]):
                 entry.update(eligible=False, reason="the worker received different input bits than the archive holds")
             if eligible:
@@ -268,6 +283,8 @@ def prove(preview, composition, out, python, *, lock=DEFAULT_LOCK, methods=None,
         row = summary.setdefault(method, {})
         key = "eligible" if entry["eligible"] else entry["status"]
         row[key] = row.get(key, 0) + 1
+        if entry["eligible"] and entry.get("excluded"):
+            row["eligible_defined_rows"] = row.get("eligible_defined_rows", 0) + 1
     (out / "summary.json").write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     return summary, entries
 
@@ -295,11 +312,19 @@ def verify_receipt(root, method, case, *, proof_path=None, proof_sha256=None, ar
     entry = proof.get("cases", {}).get(case["id"])
     if proof.get("schema") != SCHEMA or proof.get("method") != method or entry is None:
         raise ProofError(f"{method}/{case['id']}: the proof does not describe this case")
-    if not entry.get("eligible") or entry.get("status") != "reproduced" or not entry.get("identity"):
+    if not entry.get("eligible") or entry.get("status") not in EXECUTED or not entry.get("identity"):
         raise ProofError(f"{method}/{case['id']}: the proof does not attest an identity ({entry.get('reason')})")
     sealed = read_sealed(archive or root / case["reference"])
     node = transform_node(sealed["recipe"])
     output = sealed["result"]["outputs"][0]
+    excluded = entry.get("excluded")
+    undefined = None
+    if excluded:
+        rule = UNDEFINED_RULES.get(excluded.get("rule"))
+        evaluate = sealed["dataset"]["evaluate"]["x"]
+        rows = rule(evaluate) if rule else None
+        undefined = bool(rows) and excluded["rows"] == rows and excluded["of"] == len(evaluate) and all(
+            output["values"][i][j] == excluded["sealed"] for i in rows for j in range(len(output["values"][i])))
     checks = {
         "archive": entry["referenceArchiveSha256"] == sealed["sha256"],
         "dataset": entry["datasetSha256"] == sealed["dataset_sha256"],
@@ -311,13 +336,15 @@ def verify_receipt(root, method, case, *, proof_path=None, proof_sha256=None, ar
         == entry["roundedSha256"] and entry["dtype"] == output["dtype"],
         "execution": entry["maxAbs"] == 0.0 and entry["differing"] == 0 and set(entry["calls"]) == set(entry["trace"])
         and all(count >= 1 for count in entry["calls"].values()),
+        # Rows outside the callable's domain are listed, re-derived from the archive and never hidden.
+        "excluded": undefined if excluded else entry["status"] == REPRODUCED,
     }
     failed = [name for name, passed in checks.items() if not passed]
     if failed:
         raise ProofError(f"{method}/{case['id']}: the proof does not match its archive ({', '.join(failed)})")
     return {**entry["identity"], "proof": {"sha256": sha256_bytes(data), "maxAbs": entry["maxAbs"],
                                            "sdkRuntime": entry["sdkRuntime"], "claim": entry["claim"],
-                                           "interpreter": proof["worker"]["python"]}}
+                                           "interpreter": proof["worker"]["python"], "excluded": excluded}}
 
 
 def proven_cases(proof_dir, preview, method):
@@ -333,7 +360,53 @@ def proven_cases(proof_dir, preview, method):
             for case_id, entry in proof["cases"].items() if entry.get("eligible") and case_id in cases}
 
 
+def attach_receipts(preview, proofs, out, methods=None):
+    """Write ``out``, a hardlinked copy of ``preview``, whose cases that already hold a native C++ row carry the receipt.
+
+    The C++ archive and its comparison are untouched: the receipt only says that the sealed reference output they were
+    compared with is the output of the canonical third-party callable. Every receipt is verified against its archive
+    before it is written; a case without a C++ row, an ineligible case or one that already has a receipt is left alone.
+    """
+    preview, proofs, out = Path(preview).resolve(), Path(proofs).resolve(), Path(out)
+    if out.exists():
+        raise ProofError(f"{out} exists")
+    index = json.loads((preview / "index.json").read_bytes())
+    attached = {}
+    for method in sorted(index if methods is None else set(methods) & index.keys()):
+        document = proofs / method / PROOF_NAME
+        if not document.exists():
+            continue
+        verified = proven_cases(proofs, preview, method)
+        for case in index[method]["cases"]:
+            if case["id"] in verified and case.get("cppNative") and not case.get("referenceIdentity"):
+                case["referenceIdentity"] = {"proof": f"{method}/{PROOF_NAME}", "sha256": sha256_bytes(document.read_bytes())}
+                attached.setdefault(method, []).append(case["id"])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    link = os.link if preview.stat().st_dev == out.parent.stat().st_dev else shutil.copy2
+    shutil.copytree(preview, out, copy_function=link)
+    for method in attached:
+        shutil.copyfile(proofs / method / PROOF_NAME, out / method / PROOF_NAME)
+    (out / "index.json").unlink()
+    (out / "index.json").write_text(json.dumps(index, indent=1, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+    return attached
+
+
+def _attach_main(argv):
+    parser = argparse.ArgumentParser(prog="reference_identity_proof.py attach", description=attach_receipts.__doc__)
+    parser.add_argument("--preview", type=Path, required=True)
+    parser.add_argument("--proofs", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--method", action="append")
+    args = parser.parse_args(argv)
+    attached = attach_receipts(args.preview, args.proofs, args.out, args.method)
+    print(json.dumps({method: len(cases) for method, cases in attached.items()}, indent=1, sort_keys=True))
+    return 0
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["attach"]:
+        return _attach_main(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preview", type=Path, required=True)
     parser.add_argument("--composition", type=Path, required=True)

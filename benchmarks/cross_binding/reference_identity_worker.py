@@ -51,6 +51,39 @@ def _numpy_digitize(fit, evaluate, p):
     return numpy.digitize(evaluate, p["edges"], right=False).astype(np.float64)
 
 
+def _numpy_gradient(fit, evaluate, p):
+    import numpy
+
+    _require(set(p) == {"order", "delta", "edge_order"} and p["order"] in (1, 2) and p["delta"] > 0
+             and p["edge_order"] in (1, 2), "unexpected gradient options")
+    result = evaluate
+    # The second derivative is the gradient of the gradient: the archived order is the number of calls.
+    for _ in range(p["order"]):
+        result = numpy.gradient(result, p["delta"], axis=1, edge_order=p["edge_order"])
+    return result
+
+
+def _scipy_savgol(fit, evaluate, p):
+    from scipy.signal import savgol_filter
+
+    _require(set(p) == {"window_length", "polyorder", "deriv", "delta", "mode", "cval"}, "unexpected Savitzky-Golay options")
+    return savgol_filter(evaluate, axis=1, **p)
+
+
+def _scipy_gaussian(fit, evaluate, p):
+    from scipy.ndimage import gaussian_filter1d
+
+    _require(set(p) == {"sigma", "order", "mode", "cval", "truncate"}, "unexpected Gaussian filter options")
+    return gaussian_filter1d(evaluate, axis=1, **p)
+
+
+def _sklearn_normalize(fit, evaluate, p):
+    from sklearn.preprocessing import normalize
+
+    _require(set(p) == {"norm"} and p["norm"] == "l2", "unexpected row normalization options")
+    return normalize(evaluate, norm=p["norm"], axis=1)
+
+
 def _pywt_dwt(fit, evaluate, p):
     import numpy
     import pywt
@@ -121,8 +154,9 @@ cat(getRversion() |> as.character(), packageVersion("mdatools") |> as.character(
 write.table(y, row.names = FALSE, col.names = FALSE, sep = ",")
 """
 R_ATTEST_SCRIPT = (
-    'cat(as.character(getRversion()), as.character(packageVersion("mdatools")), '
-    'system.file("R", "mdatools.rdb", package = "mdatools"), R.home(), "\\n")'
+    'cat(as.character(getRversion()), as.character(packageVersion(commandArgs(TRUE)[1])), '
+    'system.file("R", paste0(commandArgs(TRUE)[1], ".rdb"), package = commandArgs(TRUE)[1]), '
+    'system.file("libs", paste0(commandArgs(TRUE)[1], ".so"), package = commandArgs(TRUE)[1]), R.home(), "\\n")'
 )
 
 
@@ -153,8 +187,58 @@ def _py(version, labels, dists, trace, call):
     return {"language": "Python", "version": version, "labels": labels, "dists": dists, "trace": trace, "call": call}
 
 
-def _r(version, labels, call):
-    return {"language": "R", "version": version, "labels": labels, "dists": ("R", "mdatools"), "trace": (), "call": call}
+# prospectr functions run on raw little-endian binary64 files, so that R reads exactly the archived bits and returns
+# exactly the bits it computed. The script is the whole-method call and nothing else.
+R_PROSPECTR_SCRIPT = """
+a <- commandArgs(trailingOnly = TRUE)
+read <- function(path, rows, cols) matrix(readBin(path, "double", rows * cols, size = 8, endian = "little"),
+                                          rows, cols, byrow = TRUE)
+fit <- read(a[2], as.integer(a[3]), as.integer(a[4]))
+evaluate <- read(a[5], as.integer(a[6]), as.integer(a[7]))
+y <- switch(a[1],
+    standardNormalVariate = prospectr::standardNormalVariate(evaluate),
+    msc = prospectr::msc(evaluate, ref_spectrum = colMeans(fit)))
+writeBin(as.double(t(y)), a[8], size = 8, endian = "little")
+cat(as.character(getRversion()), as.character(packageVersion("prospectr")), "\\n")
+"""
+
+
+def _r_prospectr(function, fit, evaluate):
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as work:
+        files = [Path(work, name) for name in ("fit.bin", "evaluate.bin", "y.bin")]
+        for path, matrix in zip(files, (fit, evaluate), strict=False):
+            path.write_bytes(np.ascontiguousarray(matrix, dtype="<f8").tobytes())
+        result = subprocess.run(
+            ["Rscript", "--vanilla", "-e", R_PROSPECTR_SCRIPT, function, str(files[0]), *map(str, fit.shape),
+             str(files[1]), *map(str, evaluate.shape), str(files[2])],
+            check=True, text=True, capture_output=True, timeout=300)
+        values = np.frombuffer(files[2].read_bytes(), dtype="<f8").reshape(evaluate.shape).copy()
+    return values, result.stdout.split()
+
+
+def _r_snv(fit, evaluate, p):
+    _require(p == {"with_mean": True, "with_std": True, "ddof": 1},
+             "prospectr::standardNormalVariate centers and scales each row with the sample standard deviation: "
+             "it has no ddof 0, centre-only or scale-only form")
+    return _r_prospectr("standardNormalVariate", fit, evaluate)[0]
+
+
+def _r_msc(fit, evaluate, p):
+    _require(p == {}, "prospectr::msc is called with the calibration mean as its reference spectrum and no option")
+    return _r_prospectr("msc", fit, evaluate)[0]
+
+
+def _constant_rows(fit, evaluate, p):
+    """Rows without spread: 0 / 0 for a function that divides by the row standard deviation."""
+    return (evaluate == evaluate[:, :1]).all(axis=1)
+
+
+def _r(version, labels, call, package="mdatools", **extra):
+    return {"language": "R", "version": version, "labels": labels, "dists": ("R", package), "trace": (), "call": call,
+            **extra}
 
 
 # Claim id = the canonical symbol the claim can stand for. ``version`` formats the identity from the measured
@@ -183,9 +267,23 @@ CLAIMS = {
     "sklearn.preprocessing.MinMaxScaler": _py(
         "scikit-learn {scikit-learn}", ("White/dark reflectance equation (NumPy)",), ("scikit-learn",),
         ("sklearn.preprocessing.MinMaxScaler.fit", "sklearn.preprocessing.MinMaxScaler.transform"), _min_max_scaler),
+    "numpy.gradient": _py("{numpy}", ("numpy.gradient",), ("numpy",), ("numpy.gradient",), _numpy_gradient),
+    "scipy.signal.savgol_filter": _py("{scipy}", ("scipy.signal.savgol_filter",), ("scipy", "numpy"),
+                                      ("scipy.signal.savgol_filter",), _scipy_savgol),
+    "scipy.ndimage.gaussian_filter1d": _py("{scipy}", ("scipy.ndimage.gaussian_filter1d",), ("scipy", "numpy"),
+                                           ("scipy.ndimage.gaussian_filter1d",), _scipy_gaussian),
+    "sklearn.preprocessing.normalize": _py(
+        "scikit-learn {scikit-learn}", ("sklearn.preprocessing.Normalizer",), ("scikit-learn", "numpy"),
+        ("sklearn.preprocessing.normalize",), _sklearn_normalize),
     "mdatools::prep.ref2km": _r("{mdatools}", ("Kubelka\u2013Munk equation (NumPy)",), _r_forward),
     "stats::uniroot over mdatools::prep.ref2km": _r(
         "{R}", ("Inverse Kubelka\u2013Munk equation (NumPy)",), _r_inverse),
+    # A constant row is outside the domain of prospectr's row standardization (0 / 0). The reference archive and
+    # Methods give an exact zero row there; the proof measures that difference and keeps it visible, never adjusts it.
+    "prospectr::standardNormalVariate": _r(
+        "{prospectr}", ("numpy.mean+numpy.std",), _r_snv, package="prospectr",
+        undefined=_constant_rows, undefined_rule="constant_rows", undefined_sealed=0.0),
+    "prospectr::msc": _r("{prospectr}", ("scipy.linalg.lstsq (gelsd, MSC)",), _r_msc, package="prospectr"),
 }
 
 
@@ -244,16 +342,19 @@ def _traced(path, counts):
         setattr(owner, leaf, original)
 
 
-def _r_environment():
+def _r_environment(package):
     import subprocess
 
-    text = subprocess.run(["Rscript", "--vanilla", "-e", R_ATTEST_SCRIPT], check=True, text=True,
+    text = subprocess.run(["Rscript", "--vanilla", "-e", R_ATTEST_SCRIPT, package], check=True, text=True,
                           capture_output=True, timeout=120).stdout.split()
-    r, mdatools, database, home = text
-    code = Path(database)
-    # R packages carry no RECORD file: the installed code database digest binds the version to the code that ran.
-    return {"R": {"version": r, "home": home},
-            "mdatools": {"version": mdatools, "file": database, "file_sha256": _sha256(code)}}
+    r, version, database, *rest = text
+    library, home = (rest[0], rest[1]) if len(rest) == 2 else (None, rest[0])
+    # R packages carry no RECORD file: the installed code database digest (and the compiled library, when the
+    # package has one) binds the version to the code that ran.
+    record = {"version": version, "file": database, "file_sha256": _sha256(Path(database))}
+    if library:
+        record.update(libs_file=library, libs_sha256=_sha256(Path(library)))
+    return {"R": {"version": r, "home": home}, package: record}
 
 
 def _digest(array):
@@ -288,19 +389,43 @@ def run(jobs):
             continue
         for dist in claim["dists"]:
             if dist not in out["environment"]:
-                out["environment"][dist] = _r_environment()[dist] if claim["language"] == "R" else _distribution(dist)
+                out["environment"][dist] = (_r_environment(claim["dists"][1])[dist] if claim["language"] == "R"
+                                            else _distribution(dist))
         dtype = np.dtype(job["dtype"])
         rounded = direct.astype(dtype)
         expected = np.asarray(job["expected"], dtype=np.float64).astype(dtype)
         same_shape = rounded.shape == expected.shape
-        difference = np.abs(rounded.astype(np.float64) - expected.astype(np.float64)) if same_shape else None
+        result.update(shape=list(direct.shape), dtype=str(dtype), calls=counts, direct_sha256=_digest(direct),
+                      rounded_sha256=_digest(rounded), expected_sha256=_digest(expected))
+        if not same_shape:
+            result.update(status="differs", max_abs=None, differing=None)
+            continue
+        # Rows where the callable has no value by definition (declared by the claim, measured here, never assumed): it must
+        # return no value exactly there and the sealed output must hold the declared value there. Everything else is
+        # compared element for element.
+        undefined = np.zeros(len(expected), dtype=bool)
+        if claim.get("undefined"):
+            undefined = np.asarray(claim["undefined"](fit, evaluate, job["params"]), dtype=bool)
+            silent = ~np.isfinite(rounded.astype(np.float64)).any(axis=1)
+            sealed = np.unique(expected[undefined].astype(np.float64))
+            if not (np.array_equal(silent, undefined) and np.array_equal(sealed, [claim["undefined_sealed"]] * len(sealed))):
+                result.update(status="differs", max_abs=None, differing=None,
+                              detail="the callable's undefined rows are not the rows the claim declares")
+                continue
+        defined = ~undefined
+        difference = np.abs(rounded[defined].astype(np.float64) - expected[defined].astype(np.float64))
+        differing = int(np.count_nonzero(difference != 0))
         result.update(
-            status="reproduced" if same_shape and np.array_equal(rounded, expected) else "differs",
-            shape=list(direct.shape), dtype=str(dtype), calls=counts,
-            direct_sha256=_digest(direct), rounded_sha256=_digest(rounded), expected_sha256=_digest(expected),
-            max_abs=None if difference is None else float(difference.max(initial=0.0)),
-            differing=None if difference is None else int(np.count_nonzero(difference)),
-        )
+            status=("differs" if differing else "reproduced_defined_rows" if undefined.any() else "reproduced"),
+            max_abs=None if not np.isfinite(difference).all() else float(difference.max(initial=0.0)), differing=differing)
+        if undefined.any():
+            # The digest of the callable's output with the declared undefined rows read from the sealed output: it equals
+            # the sealed digest exactly when every row the callable defines is equal.
+            merged = rounded.copy()
+            merged[undefined] = expected[undefined]
+            result["rounded_sha256"] = _digest(merged)
+            result["excluded"] = {"rule": claim["undefined_rule"], "rows": np.flatnonzero(undefined).tolist(),
+                                  "of": len(expected), "callable": "NaN", "sealed": claim["undefined_sealed"]}
     return out
 
 
