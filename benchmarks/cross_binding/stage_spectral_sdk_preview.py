@@ -33,6 +33,10 @@ from benchmarks.cross_binding.diagnostic_host_evidence import (
     require_same_diagnostic_experiment,
     stage_diagnostic_hosts,
 )
+from benchmarks.cross_binding.diagnostic_live_cases import (
+    SO_PLS_HOLDOUT_CONTROL,
+    SO_PLS_R_CALIBRATION,
+)
 from benchmarks.cross_binding.hosted_reference import (
     PROFILE,
     alternative_identity,
@@ -116,6 +120,13 @@ REFERENCE_PACKAGES = {
     "sklearn": ("scikit-learn", "scikit_learn"),
 }
 TIMING_FIELDS = {"milliseconds", "timingScope", "statistic", "samples", "timingComparable"}
+# (reference operator, observation) -> (symbol, version template over the run's recorded versions). The multiblock
+# observation driver runs these operators through the same live reference functions (diagnostic_live_cases), so the
+# sealed rows carry their identities: R calibration fitted values, and an analytical NumPy held-out control.
+OBSERVATION_REFERENCES = {
+    ("multiblock.sopls", "calibration_fitted"): (SO_PLS_R_CALIBRATION, "R {R}; multiblock {multiblock}"),
+    ("numpy.sopls_holdout", "heldout_predict"): (SO_PLS_HOLDOUT_CONTROL, "numpy {numpy}"),
+}
 
 
 def library_rows_match(expected, published):
@@ -267,6 +278,9 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
             f"nirs4all {runtime['sdk_version']} · Python {runtime['python']}",
         }
         if role == "reference" and not generated:
+            if observed := OBSERVATION_REFERENCES.get((operator, step.get("operation"))):
+                symbol, version = observed
+                operands[role].update(symbol=symbol, version=version.format(**runtime))
             # Name the SciPy callable behind the audited SDK wrapper only when this archive proves it.
             expose_wrapped_reference(operands[role], evidence["recipe"], runtime)
         records[role] = (evidence, output)

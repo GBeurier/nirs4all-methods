@@ -16,6 +16,9 @@
 //            sample_weight, groups, feature_groups, blocks, axis, X_target,
 //            fold_ids}, "eval": {"X", "Y"}, "roles": [...], "n4me_hex",
 //            "values", "baselines"}
+// Estimator roles: transform, predict, decision_function, predict_proba,
+// predict_labels, classes, selected_indices, apply_mask, and fit_result (every
+// named entry of n4m_estimator_fit_result, which needs no evaluation rows).
 // Matrices are {"rows", "cols", "data": [row-major values]}.
 // The selection pipeline takes the selector as method_id and a learner
 // object with its own method_id and params.
@@ -433,6 +436,11 @@ std::string estimator_roles(n4m_context_t* ctx, const n4m_estimator_t* est,
             std::vector<int64_t> values(static_cast<std::size_t>(count));
             check(call(est, values.data(), count, &count), "n4m_estimator_" + role);
             value = array(values.data(), count);
+        } else if (role == "fit_result") {
+            // The named entries the fitted estimator published (borrowed, owned by the estimator).
+            const n4m_method_result_t* result = nullptr;
+            check(n4m_estimator_fit_result(est, &result), "n4m_estimator_fit_result");
+            value = result_entries(result);
         } else if (role == "apply_mask") {
             std::vector<uint8_t> mask(static_cast<std::size_t>(x_eval.rows));
             check(n4m_estimator_apply_mask(ctx, est, &x_view, y_eval.data.empty() ? nullptr : &y_view,

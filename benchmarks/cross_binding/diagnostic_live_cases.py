@@ -19,6 +19,12 @@ RANKING = "model_selection.ranking"
 VARIANCE = "diagnostics.variance_components"
 RELATIVE_GAIN_REFERENCE_PACKAGES = {"numpy": "1.26.4", "statsmodels": "0.14.6"}
 SO_PLS = "models.multiblock.so_pls"
+# Labels of the two SO-PLS reference functions below. The SDK observation driver runs the same functions, so its
+# sealed reference rows carry these identities (stage_spectral_sdk_preview.OBSERVATION_REFERENCES).
+SO_PLS_R_CALIBRATION = "R multiblock::sopls fitted values at the full calibration component slice"
+SO_PLS_HOLDOUT_CONTROL = (
+    "Independent rank-one sequential block score projection through training-only orthogonalization"
+)
 MISSING_NIPALS = "models.specialized.missing_aware_nipals"
 
 REFERENCE_SOURCES = {
@@ -1239,7 +1245,7 @@ def cases(make_case):
             SO_PLS,
             f"R-calibration-{len(widths)}-blocks",
             train,
-            "R multiblock::sopls fitted values at the full calibration component slice",
+            SO_PLS_R_CALIBRATION,
             (),
             lambda train=train, y_train=y_train, widths=widths: sopls_r_calibration(
                 train, y_train, widths
@@ -1255,7 +1261,7 @@ def cases(make_case):
             SO_PLS,
             f"NumPy-holdout-{len(widths)}-blocks",
             train,
-            "Independent rank-one sequential block score projection through training-only orthogonalization",
+            SO_PLS_HOLDOUT_CONTROL,
             ("numpy",),
             lambda train=train, query=query, y_train=y_train, widths=widths: (
                 sopls_holdout(train, y_train, query, widths)

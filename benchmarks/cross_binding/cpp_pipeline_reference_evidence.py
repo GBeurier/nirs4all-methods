@@ -56,7 +56,7 @@ def spectral_node(recipe):
     pipeline = recipe["pipeline"]
     if len(pipeline) == 3 and pipeline[0].get("operator") in {"sample_augmentation", "qualification_mix_calibration"}:
         return "augmenter"
-    if len(pipeline) == 1 and pipeline[0].get("operation") == "block_reconstruction_0":
+    if len(pipeline) == 1 and pipeline[0].get("id") == "observer":
         return "observer"
     return "domain-transform" if pipeline[0].get("controller") in CPP_DOMAIN_CONTROLLERS else "transform"
 

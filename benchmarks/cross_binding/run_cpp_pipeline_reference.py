@@ -35,6 +35,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_DOMAIN_CONTROLLERS,
     CPP_FOLDS_OPERATOR,
     CPP_METHOD_BASIS,
+    CPP_MULTIBLOCK_OBSERVATIONS,
     CPP_PREDICTION_OPERATOR,
     CPP_REFERENCE_BASIS,
     CPP_RETENTION_OPERATOR,
@@ -94,8 +95,8 @@ def _eligible(case, archive, revision):
                 and pipeline[2].get("operator") == observer
                 and (case["partition"] == MIXED_CALIBRATION or archive["recipe"].get("compute_dtype") == "float64"))
     if spectral_node(archive["recipe"]) == "observer":
-        return (archive["run"]["method"] == "models.multiblock.on_pls"
-                and pipeline[0].get("operator") == "pls4all.on_pls_fit")
+        return (archive["run"]["method"], pipeline[0].get("operator"),
+                pipeline[0].get("operation")) in CPP_MULTIBLOCK_OBSERVATIONS
     if len(pipeline) != 2 or pipeline[1].get("operator") != "qualification_capture_spectra":
         return False
     step = pipeline[0]

@@ -55,6 +55,11 @@ OPERATIONS = {
     "heldout_predict": ("evaluate", "heldout_response_values", "target index"),
     "base_oof": ("fit", "oof_base_predictions", "base model index"),
 }
+# Observations a C++ run reads from the fitted generic estimator's published result
+# (role runner ``fit_result``), with the owner symbols it calls.
+FIT_RESULT_OBSERVATIONS = {
+    (SO_PLS, "calibration_fitted"): "n4m_estimator_create + n4m_estimator_fit + n4m_estimator_fit_result(predictions)",
+}
 
 
 @register_controller
@@ -110,6 +115,14 @@ def observe(
         return np.asarray(values).reshape(len(query), -1), {}
     if operator == "numpy.fixed_moment_stack":
         return moment_stack_control(x, y, query, params, config["operation"]), {}
+    observation = config.get("method"), config["operation"]
+    if operator == CPP_MULTIBLOCK_OPERATOR and observation not in {
+        *FIT_RESULT_OBSERVATIONS, (ONPLS, "block_reconstruction_0")
+    }:
+        raise ValueError(
+            "The C++ observation runner supports the ON-PLS block reconstruction and the SO-PLS calibration "
+            "predictions only"
+        )
 
     widths = config["blocks"]
     if (
@@ -119,8 +132,8 @@ def observe(
     ):
         raise ValueError("Block widths must partition the calibration features")
     if operator == CPP_MULTIBLOCK_OPERATOR:
-        if config["method"] != ONPLS or config["operation"] != "block_reconstruction_0":
-            raise ValueError("The C++ observation runner requires the ON-PLS block reconstruction")
+        if observation in FIT_RESULT_OBSERVATIONS:
+            return _fit_result_observation(x, y, widths, params, config), {}
         probe = config["native_probe"]
         values, _ = probe_transform(
             Path(probe["probe"]), Path(probe["library"]), probe["revision"], probe["version"],
@@ -163,6 +176,27 @@ def observe(
     raise ValueError(f"Unknown multiblock observation operator {operator!r}")
 
 
+def _fit_result_observation(x, y, widths, params, config) -> np.ndarray:
+    """Read the calibration predictions the C ABI estimator published when it fitted these rows."""
+    from benchmarks.cross_binding.run_standalone_originals import run_role_request
+
+    def matrix(values):
+        return {"rows": values.shape[0], "cols": values.shape[1], "data": values.ravel().tolist()}
+
+    request = {
+        "id": f"{config['method']}/{config['operation']}", "op": "fit", "method_id": config["method"],
+        "params": params, "inputs": {"X": matrix(x), "Y": matrix(y), "blocks": widths}, "roles": ["fit_result"],
+    }
+    entry = run_role_request(config["native_runner"], request)["fit_result"]["predictions"]
+    if entry["kind"] != "double_matrix":
+        raise ValueError("The fitted estimator published no prediction matrix")
+    value = entry["value"]
+    observed = np.asarray(value["data"], dtype=np.float64).reshape(value["rows"], value["cols"])
+    if observed.shape != y.shape:
+        raise ValueError("The published calibration predictions do not cover the calibration rows")
+    return observed
+
+
 def inputs_for(name: str, train: np.ndarray, y: np.ndarray, query: np.ndarray) -> dict:
     return {
         role: {
@@ -181,7 +215,7 @@ def inputs_for(name: str, train: np.ndarray, y: np.ndarray, query: np.ndarray) -
 
 
 def sdk_observe(
-    name: str, inputs: dict, recipe: dict, *, native_probe=None,
+    name: str, inputs: dict, recipe: dict, *, native_probe=None, native_runner=None,
 ) -> tuple[dict, dict, float, dict]:
     dataset = SpectroDataset(name)
     for part, role in (("train", "fit"), ("test", "evaluate")):
@@ -207,6 +241,8 @@ def sdk_observe(
     }
     if native_probe is not None:
         step["native_probe"] = native_probe
+    if native_runner is not None:
+        step["native_runner"] = native_runner
     MultiblockObservation.captured = None
     with (
         TemporaryDirectory() as work,

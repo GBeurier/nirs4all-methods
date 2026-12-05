@@ -417,7 +417,14 @@ data. Joint Mixup also checks both parents, their weights and the mixed
 target. Supply `--cpp-role-runner` to observe the native weights by mixing a
 calibration identity basis alongside the target. Only the actual target
 enters the SDK's dataset. The ON-PLS observer records the first block's
-reconstruction with the archived block widths.
+reconstruction with the archived block widths. The SO-PLS calibration
+observer needs `--cpp-role-runner`: the runner fits the generic estimator
+with the archived block widths and reads the `predictions` entry of
+`n4m_estimator_fit_result`, the matrix the SDK binding receives from
+`so_pls_fit`. Predicting the calibration rows instead differs in the last
+bits. SO-PLS held-out rows and the Moment Stack observations stay outside
+the C++ profile. The held-out reference is an analytical NumPy control, and
+Moment Stack runs several owner fits and a host meta solve.
 
 ## Calibration sample exclusion in the Python SDK
 
@@ -1563,7 +1570,11 @@ Each archived output identifies its calibration or evaluation partition.
 - SO-PLS compares calibration fitted responses with the full component
   slice of `multiblock::sopls` on two and three blocks. A separate
   held-out profile compares Methods predictions with independent NumPy
-  rank-one sequential projections. R's `predict.sopls` uses PKPLS.
+  rank-one sequential projections. R's `predict.sopls` uses PKPLS. The
+  same live functions produce the standalone SO-PLS references, so
+  `stage_spectral_sdk_preview` labels the sealed rows with their
+  identities: the canonical R calibration call, and an analytical held-out
+  control.
 - Pass `--moment-fixture parity/fixtures/moment_stack_fixed_roles_v1.json`
   to run the public Moment Stack wrapper on the named fixed-role data
   and folds. The SDK's binary32 inputs are shared by both recipes. NumPy
@@ -1788,7 +1799,8 @@ in the requested directory. Use a fresh directory for a new attempt.
 C++ executable over the public C ABI with no numerical code. It reads one JSON
 request per line. It can create, fit and query manifest estimators, import N4ME
 states, run manifest procedures with every typed result entry and fold, and
-call `n4m_component_normalize_loss_v1`. A non-OK ABI status is printed as a
+call `n4m_component_normalize_loss_v1`. The `fit_result` role prints every
+named entry of a fitted estimator's `n4m_estimator_fit_result`. A non-OK ABI status is printed as a
 refusal with its code and context message. The binding operand is Python. No
 Python process loads the library for the native operand.
 

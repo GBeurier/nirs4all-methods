@@ -187,11 +187,22 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
         return _spectral_observation(archive, recipe, output, route, elapsed, metadata, sdk_runtime,
                                      calls, as_reference=as_reference)
     if node == "observer":
-        from benchmarks.cross_binding.run_multiblock_observation_sdk import sdk_observe
+        from benchmarks.cross_binding.run_multiblock_observation_sdk import (
+            FIT_RESULT_OBSERVATIONS,
+            sdk_observe,
+        )
 
-        recipe["pipeline"][0].update(operator=CPP_MULTIBLOCK_OPERATOR, method=method,
-                                     library_version=metadata["library_version"])
-        output, route, elapsed, _ = sdk_observe(archive["run"]["scenario"], inputs, recipe, native_probe=probe)
+        step = recipe["pipeline"][0]
+        runner = None
+        if (method, step["operation"]) in FIT_RESULT_OBSERVATIONS:
+            if "role_runner" not in build:
+                raise ValueError(f"{method}: the fit-result observation requires --cpp-role-runner")
+            runner = build["role_runner"]
+            metadata = {**metadata, "native_probe_sha256": build["role_runner_sha256"],
+                        "symbol": FIT_RESULT_OBSERVATIONS[method, step["operation"]]}
+        step.update(operator=CPP_MULTIBLOCK_OPERATOR, method=method, library_version=metadata["library_version"])
+        output, route, elapsed, _ = sdk_observe(archive["run"]["scenario"], inputs, recipe, native_probe=probe,
+                                                native_runner=runner)
         calls = [{"call": "fit-observe", **_fingerprint(inputs["fit"]["x"])}]
         return _spectral_observation(archive, recipe, output, route, elapsed, metadata, sdk_runtime,
                                      calls, as_reference=as_reference)
