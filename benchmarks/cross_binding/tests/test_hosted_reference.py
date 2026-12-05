@@ -158,7 +158,8 @@ def test_an_alternative_identity_is_refused_without_every_proof(name, bad_recipe
 def test_the_variable_select_cells_declare_their_own_stock_callable():
     assert alternatives("selection.variable_select", "variable_select_sr")["plsvarsel"][1] == "plsVarSel::SR"
     assert alternatives("selection.variable_select", "variable_select_vip")["plsvarsel"][1] == "plsVarSel::VIP"
-    assert alternatives("selection.variable_select", "variable_select_coef") == {}
+    # plsVarSel::RC is the stock counterpart of the coefficient cell (an earlier note claimed there was none).
+    assert alternatives("selection.variable_select", "variable_select_coef")["plsvarsel"][1] == "plsVarSel::RC"
     assert alternatives("selection.variable_select") == {}
     assert set(declared_methods()) == {*ALTERNATIVES, *CELL_ALTERNATIVES}
 

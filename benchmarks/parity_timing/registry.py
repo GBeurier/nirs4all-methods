@@ -3623,13 +3623,16 @@ class _PlsVarSelRReference(_MaskReferenceAdapter):
         np.savetxt(y_path, Y2[:, 0], delimiter=",")
         body = self._r_call(n, p)
         script_path = tmp / "script.R"
+        scores_path = tmp / "scores.csv"
         # `pdf(NULL)` redirects R's default plot device to discard so
         # plsVarSel routines that call `plot()` (e.g. T2_pls) don't drop
-        # an `Rplots.pdf` into the worktree.
+        # an `Rplots.pdf` into the worktree. `scores_path` is the file a
+        # subclass that records its ranking scores writes (see `_read_scores`).
         script_text = (
             "pdf(NULL)\n"
             "suppressPackageStartupMessages({library(pls); "
             "library(plsVarSel)})\n"
+            f"scores_path <- '{scores_path}'\n"
             f"X <- as.matrix(read.csv('{x_path}', header=FALSE))\n"
             f"y <- as.numeric(scan('{y_path}', quiet=TRUE))\n"
             + body
@@ -3660,6 +3663,7 @@ class _PlsVarSelRReference(_MaskReferenceAdapter):
                     f"plsVarSel script failed (rc={proc.returncode}): "
                     f"{proc.stderr.strip()[-400:]}")
 
+        self._read_scores(scores_path)
         if not idx_path.exists():
             return np.empty(0, dtype=np.int64)
         try:
@@ -3669,6 +3673,76 @@ class _PlsVarSelRReference(_MaskReferenceAdapter):
         arr = np.atleast_1d(arr)
         # Convert from 1-based (R) to 0-based (numpy).
         return (arr - 1).astype(np.int64)
+
+    def _read_scores(self, scores_path: Path) -> None:
+        """Hook for a subclass that records the scores its selection ranks (the default records none)."""
+
+
+def _stable_descending_order(values) -> list[int]:
+    """Column indices by descending value, ties by column index: R's ``order(-values, seq_along(values))``."""
+    return [int(i) for i in sorted(range(len(values)), key=lambda i: (-values[i], i))]
+
+
+class _PlsRcRankReference(_PlsVarSelRReference):
+    """Stock ``plsVarSel::RC`` ranking on the very fit of the canonical coefficient ranking.
+
+    ``RC(pls.object, opt.comp)`` is ``abs(pls.object$coef[, 1, opt.comp])``: a filter *score*, not a selector. The fit is
+    the canonical's own R code (``_PlsCoefRankReference._r_selection`` is executed verbatim, so the matrix, the response, the
+    component count and ``pls::simpls.fit(center=TRUE, stripped=TRUE)`` are the canonical's), the score is the stock
+    function, and the columns are its top k with the canonical's tie-break (harness code). Because RC reads the first
+    response only, a multi-response fit is refused rather than ranked on a protocol nobody defined.
+    """
+
+    notes = ("R `plsVarSel::RC` (absolute regression coefficient of the first response) on the matched "
+             "`pls::simpls.fit` of the canonical coefficient ranking; top k and tie-break are shared harness code.")
+    CALLABLE = "plsVarSel::RC"
+    FIT = "pls::simpls.fit(center=TRUE, stripped=TRUE)"
+
+    def __init__(self, n_components: int, top_k: int) -> None:
+        super().__init__()
+        self._k = int(n_components)
+        self._top_k = int(top_k)
+        self._scores: np.ndarray | None = None
+
+    def _r_call(self, n, p):
+        canonical = _PlsCoefRankReference(self._k, self._top_k)
+        return (
+            "Y <- matrix(y, ncol=1)\n"
+            f"{canonical._r_selection()}"
+            "canonical <- magnitude\n"
+            f"score <- plsVarSel::RC(fit, opt.comp={self._k})\n"
+            f"selected <- head(order(-score, seq_along(score)), {self._top_k})\n"
+            "writeLines(sprintf('%.17g,%.17g', score, canonical), scores_path)\n"
+        )
+
+    def _compute_indices(self, X, Y, **kwargs):
+        if np.asarray(Y).reshape(len(X), -1).shape[1] != 1:
+            raise ValueError("plsVarSel::RC reads the first response only; it is not run on a multi-response fit")
+        self._scores = None
+        return super()._compute_indices(X, Y, **kwargs)
+
+    def _read_scores(self, scores_path: Path) -> None:
+        if not scores_path.exists():
+            raise RuntimeError("plsVarSel::RC did not record its scores")
+        self._scores = np.loadtxt(scores_path, delimiter=",", ndmin=2)
+
+    def score_receipt(self) -> dict:
+        """The stock scores, the canonical magnitudes of the same fit, and both rankings, as recorded by the run.
+
+        The rankings are recomputed here from the scores (stable, descending, ties by column index: R's
+        ``order(-score, seq_along(score))``) and the columns R selected must be the first ``top_k`` of the RC ranking.
+        """
+        if self._scores is None or self._indices is None:
+            raise RuntimeError("the adapter has not been fitted")
+        score, canonical = self._scores[:, 0], self._scores[:, 1]
+        ranking = _stable_descending_order(score)
+        if sorted(ranking[: self._top_k]) != sorted(int(i) for i in self._indices):
+            raise RuntimeError("the columns R selected are not the first top_k of the RC ranking")
+        return {
+            "callable": self.CALLABLE, "fit": self.FIT, "components": self._k, "responses": 1, "top_k": self._top_k,
+            "scores": [float(v) for v in score], "ranking": ranking,
+            "canonical_scores": [float(v) for v in canonical], "canonical_ranking": _stable_descending_order(canonical),
+        }
 
 
 class _PlsVipRankReference(_PlsVarSelRReference):
@@ -8986,6 +9060,9 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "top_k": 10},
         python_reference=None,
         r_reference=lambda **kw: _PlsCoefRankReference(kw["n_components"], kw["top_k"]),
+        extra_references=(("plsvarsel", lambda **kw: _PlsRcRankReference(
+            n_components=kw["n_components"], top_k=kw["top_k"])
+            if _R_HAS.get("plsVarSel", False) else None),),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),

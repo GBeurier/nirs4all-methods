@@ -781,6 +781,43 @@ python -m benchmarks.cross_binding.run_selector_qualification --core-sdk "$CORE_
 `--extend` replays the archives of the earlier run verbatim, checks that they re-seal byte for byte, and executes
 only the declared alternatives that run lacks. Start the module with `-m`.
 
+**Stock scores ranked by the harness (`plsVarSel::RC`, `VIP`, `SR`).** These plsVarSel functions return one score
+per column and define no selection, so a row that ranks them is an `adapted-primitive`: "Only the score is plsVarSel
+code, the top k and its tie-break are harness code". `plsVarSel::RC` is the stock counterpart of
+`variable_select_coef`. Its adapter runs the canonical coefficient ranking's own R text verbatim
+(`pls::simpls.fit(X, Y, ncomp, center=TRUE, stripped=TRUE)` on the same matrix, response and component count), calls
+`plsVarSel::RC(fit, opt.comp)` on that fit object and takes the top k with the canonical tie-break. RC reads the first
+response only, so a multi-response fit is refused instead of ranked on a protocol nobody defined. The archive's
+`runtime.reference_scores` records the stock scores, the canonical magnitudes of the same fit and both rankings. The
+gate recomputes both rankings from the scores (stable, descending, ties by column) and checks the callable, the fit, the
+component count and the top k against the recipe; staging then requires the top k of the stock ranking to be the archived
+selection and the top k of the canonical ranking of that fit to be the canonical archive's selection. The row adds
+`scoreDelta` (the maximum absolute score difference and whether the two rankings are identical) as a measurement of that
+fit, and keeps the declared difference, the external warning and `algorithmEquivalence: "not qualified"`. RC is a
+third-party alternative and does not replace the canonical reference: it is not a selector, it fixes no top-k rule, it
+reads one response and no CLI (direct C ABI) mode runs it.
+
+**VIP and biPLS stay alternatives.** The stock selector replaces the canonical only when the existing adapter and the
+receipt already specify the same recipe, settings and package versions and both the CLI and the n4a mode can run it.
+Neither does. biPLS: `mdatools::ipls` validates with three Venetian-blinds segments of its own, the canonical on the shared
+contiguous folds, so the two do not score the same subsets on the same samples. VIP: the stock score comes from a
+`pls::plsr` kernel-PLS fit and the canonical from `pls::kernelpls.fit`, a third-party receipt records the host and
+plsVarSel only (the package that did the fit is not on record), and the direct C ABI mode (`qualify_registry_selectors`)
+runs the canonical reference alone. A measured zero or an equal score vector on one fit is an observation of that fit and
+changes neither the warning nor `algorithmEquivalence`.
+
+**Shape refresh.** `--extend ... --refresh-shape --shape-report FILE` re-executes, live, the archived third-party runs
+whose recipe asserts a fit shape that is not the fitted one (the registry cell's 200 x 40) and replays everything else
+verbatim. A refreshed run keeps the case's dataset and parameters and records the true shape. It replaces the archive only
+when it selects exactly the archived output; otherwise (or when the live run fails) the archive is replayed unchanged and
+the report lists it as `isolated` with the parameters it asserted. A run that already records the true shape is never
+refreshed.
+
+**Interval transform scopes.** The `IntervalGenerator` scopes of `selection.interval` (profile
+`python-sdk-feature-output-v1`) slice ordered intervals without the response; `mdatools::ipls` and `pls` select intervals
+by cross-validated error. The selector gate refuses a transform archive as a selector alternative, and the runner only
+produces the two `interval_select` selector scopes, so no mdatools or pls run is attached to a transform scope.
+
 ### Matched regression through the R SDK
 
 Use the portable Python SDK archives from the matched regression cohort.

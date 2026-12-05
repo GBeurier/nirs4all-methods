@@ -18,6 +18,12 @@ The identity is published only when everything below holds, and a row that claim
 
 The adapter class stays in the row as the selection policy. It is never reported as the external callable.
 
+A stock *score* (``plsVarSel::RC``) is ranked by harness code, so its row is an adapted primitive and its archive must carry
+the scores themselves (``runtime.reference_scores``): the stock scores, the canonical coefficient magnitudes of the same
+fit, and both rankings. Nothing in that receipt is taken on trust: the rankings are recomputed from the scores, the receipt
+names the matched fit and the parameters of the recipe, and the staging compares the top k with the archived selections
+(``score_check``).
+
 Scope. The canonical reference is a harness *selection policy* written in R whose only external call is a fit primitive
 (``pls::simpls.fit``): the row says so (``implementationScope: "adapted-primitive"``, ``adaptedPolicy``) and its note states
 that the primitive is not a raw R implementation of the selector. An alternative is a stock function of its package
@@ -26,9 +32,11 @@ alternative reports ``algorithmEquivalence: "not qualified"`` and, when it selec
 agreement is recorded as an observation of that scenario and kept apart from the algorithm-level claim.
 """
 
+import math
 import re
 
 from benchmarks.cross_binding.selector_library_evidence import (
+    ADAPTED_PARTS,
     ADAPTED_PRIMITIVE,
     CANONICAL_CALLABLES,
     EXPECTED_VERSIONS,
@@ -98,6 +106,63 @@ def _python_provenance(package, runtime):
     return None
 
 
+# Stock scores whose receipt the archive must carry, with the fit they are computed on and the responses they read.
+SCORE_RECEIPTS = {"plsVarSel::RC": {"fit": "pls::simpls.fit(center=TRUE, stripped=TRUE)", "responses": 1}}
+RECEIPT_KEYS = {"callable", "fit", "components", "responses", "top_k", "scores", "ranking", "canonical_scores",
+                "canonical_ranking"}
+
+
+def _descending(values):
+    """Column indices by descending value, ties by column index (R's ``order(-values, seq_along(values))``)."""
+    return sorted(range(len(values)), key=lambda i: (-values[i], i))
+
+
+def _score_refusal(symbol, node, runtime):
+    """Why the score receipt of a stock score does not prove its ranking and the matched fit, or None."""
+    receipt, pinned = runtime.get("reference_scores"), SCORE_RECEIPTS[symbol]
+    if not isinstance(receipt, dict) or set(receipt) != RECEIPT_KEYS:
+        return f"the receipt records no score receipt with exactly {sorted(RECEIPT_KEYS)} for {symbol}"
+    params = node.get("params") or {}
+    if (receipt["callable"], receipt["fit"], receipt["responses"]) != (symbol, pinned["fit"], pinned["responses"]):
+        return f"the score receipt is not {symbol} on {pinned['fit']} of {pinned['responses']} response"
+    if (receipt["components"], receipt["top_k"]) != (params.get("n_components"), params.get("top_k")) or not all(
+            type(receipt[key]) is int and receipt[key] > 0 for key in ("components", "top_k")):
+        return "the score receipt's components and top k are not the recipe's"
+    for key in ("scores", "canonical_scores"):
+        values = receipt[key]
+        # Core's reader returns an integral float (1.0) as an integer, so a number is a float or an int, never a bool.
+        if not isinstance(values, list) or not values or any(
+                isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0
+                for value in values):
+            return f"the score receipt's {key} are not finite non-negative numbers"
+    if len(receipt["scores"]) != len(receipt["canonical_scores"]) or receipt["top_k"] > len(receipt["scores"]):
+        return "the score receipt's scores differ in length or fewer columns than the top k"
+    for scores, ranking in (("scores", "ranking"), ("canonical_scores", "canonical_ranking")):
+        if receipt[ranking] != _descending(receipt[scores]):
+            return f"the score receipt's {ranking} is not the stable descending order of its {scores}"
+    return None
+
+
+def score_check(receipt, selected, canonical):
+    """Compare the recorded score ranking with the archived selections, and say what the scores differ by.
+
+    ``selected`` is the third-party archive's selected columns, ``canonical`` the canonical reference archive's. The top k
+    of the stock ranking must be the former, and the top k of the matched fit's canonical ranking the latter: the receipt
+    then describes the very fit the canonical archive selected from, not an unrelated one.
+    """
+    top = sorted(receipt["ranking"][: receipt["top_k"]])
+    base = sorted(receipt["canonical_ranking"][: receipt["top_k"]])
+    if top != list(selected):
+        raise HostedReferenceError(f"the receipt's top {receipt['top_k']} ranking {top} is not the archived selection {list(selected)}")
+    if base != list(canonical):
+        raise HostedReferenceError(
+            f"the matched fit's canonical selection {base} is not the canonical archive's selection {list(canonical)}")
+    value = max(abs(a - b) for a, b in zip(receipt["scores"], receipt["canonical_scores"], strict=True))
+    return {"metric": "Maximum absolute score difference", "value": value,
+            "rankingEqual": receipt["ranking"] == receipt["canonical_ranking"], "selectedColumnsEqual": top == base,
+            "columns": len(receipt["scores"])}
+
+
 def refusal(recipe, runtime, operand="reference", method=None):
     """Why the hosted identity is not proven for this archive, or None when it is."""
     hosted = _hosted(recipe, runtime, operand)
@@ -125,6 +190,8 @@ def refusal(recipe, runtime, operand="reference", method=None):
         if versions["Python"] != runtime.get("python"):
             return f"the receipt's Python {versions['Python']} is not the interpreter that ran the SDK ({runtime.get('python')})"
         return _python_provenance(package, runtime)
+    if symbol in SCORE_RECEIPTS:
+        return _score_refusal(symbol, node, runtime)
     return None
 
 
@@ -170,16 +237,31 @@ def alternative_identity(method, recipe, runtime):
     if language == "Python":
         header += _source_note(package, runtime)
     if scope == ADAPTED_PRIMITIVE:
-        difference += (f" Only the optimizer is {package} code, the fitness and the selection policy are harness code, "
+        supplied, harness = ADAPTED_PARTS[method]
+        difference += (f" Only the {supplied} is {package} code, {harness} are harness code, "
                        f"so this row is not a raw {package} implementation of the selector.")
-    return {
+    identity = {
         "name": package, "language": language, "version": versions[package], "symbol": symbol,
         "implementationScope": scope, "algorithmEquivalence": "not qualified",
         "header": header, "difference": difference, "note": f"{header}. {difference}",
     }
+    if symbol in SCORE_RECEIPTS:
+        identity["scoreReceipt"] = runtime["reference_scores"]
+    return identity
 
 
-def alternative_row(identity, different_columns):
+def _score_sentence(check, receipt):
+    """What the score comparison measured, worded from the measured numbers only."""
+    base = f"Score level on the matched {receipt['fit']} (components {receipt['components']}): the stock {receipt['callable']} scores"
+    if check["value"] == 0 and check["rankingEqual"]:
+        return (f"{base} equal the canonical coefficient magnitudes of the same fit exactly (maximum absolute difference 0) "
+                f"and rank all {check['columns']} columns identically, so the top {receipt['top_k']} are the same columns.")
+    return (f"{base} differ from the canonical coefficient magnitudes of the same fit by at most {check['value']!r}; "
+            f"the ranking of all {check['columns']} columns is {'identical' if check['rankingEqual'] else 'not identical'} "
+            f"and the top {receipt['top_k']} columns are {'the same' if check['selectedColumnsEqual'] else 'not the same'}.")
+
+
+def alternative_row(identity, different_columns, check=None):
     """The staged third-party row of an alternative and the number of selected columns that differ from the canonical.
 
     The exact observation of this scenario (``referenceDelta``) stays separate from the algorithm-level claim
@@ -190,13 +272,20 @@ def alternative_row(identity, different_columns):
     if different_columns == 0:
         note = (f"{identity['header']}. Observed on this scenario: the same selected columns as the canonical procedure "
                 f"(0 differ). That observation does not qualify the algorithm as equivalent. {identity['difference']}")
-    return {
+    row = {
         "name": identity["name"], "symbol": identity["symbol"], "version": identity["version"],
         "language": identity["language"], "status": "measured", "referenceCheck": "informational",
         "externalWarning": True, "note": note,
         "implementationScope": identity["implementationScope"], "algorithmEquivalence": identity["algorithmEquivalence"],
         "referenceDelta": {"metric": "Different selected columns", "value": different_columns},
     }
+    if ("scoreReceipt" in identity) != (check is not None):
+        raise HostedReferenceError("a score-ranked alternative needs its score check, and no other alternative has one")
+    if check is not None:
+        # The score comparison is measured, not a verdict: the declared difference and the warning stay as for any alternative.
+        row["scoreDelta"] = check
+        row["note"] = f"{row['note']} {_score_sentence(check, identity['scoreReceipt'])}"
+    return row
 
 
 def expose_hosted_reference(row, recipe, runtime):

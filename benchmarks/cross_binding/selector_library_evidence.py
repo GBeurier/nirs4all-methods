@@ -214,9 +214,18 @@ ALTERNATIVES["selection.pso"] = {
 }
 
 # ``selection.variable_select`` has three registry cells with different stock callables, so its alternatives are
-# declared per registry cell (``variable_select_coef`` has no stock counterpart).
+# declared per registry cell. plsVarSel's VIP, SR and RC are filter *scores*: the stock package defines no top-k rule, so
+# each cell's selection around the score is harness code (see ``CELL_ALTERNATIVE_SCOPES``).
 CELL_ALTERNATIVES = {
     "selection.variable_select": {
+        "variable_select_coef": {
+            "plsvarsel": (
+                "plsVarSel",
+                "plsVarSel::RC",
+                "R",
+                "Stock plsVarSel::RC returns the absolute regression coefficient of the first response of a fitted model and defines no selection of its own. The canonical R pls procedure ranks the largest absolute coefficient over all response columns of the same pls::simpls.fit.",
+            ),
+        },
         "variable_select_sr": {
             "plsvarsel": (
                 "plsVarSel",
@@ -279,12 +288,27 @@ PYTHON_DEPENDENCIES = {"numpy": "1.26.4", "scikit-learn": "1.4.2", "scipy": "1.1
 ALTERNATIVE_SCOPES = {
     "selection.pso": {"pyswarms": ADAPTED_PRIMITIVE},
 }
+# The same, per registry cell: plsVarSel::VIP, SR and RC return one score per column, and the top k taken from it is harness
+# code (``plsVarSel`` offers no selection rule for them), so each row is an adapted primitive, not a stock selector.
+CELL_ALTERNATIVE_SCOPES = {
+    "selection.variable_select": {
+        cell: {"plsvarsel": ADAPTED_PRIMITIVE}
+        for cell in ("variable_select_coef", "variable_select_sr", "variable_select_vip")
+    },
+}
+# What the package supplies and what the harness supplies in an adapted primitive, as the row words it.
+ADAPTED_PARTS = {
+    "selection.pso": ("optimizer", "the fitness and the selection policy"),
+    "selection.variable_select": ("score", "the top k and its tie-break"),
+}
 
 
 def scope_of(method: str, alternative: str, registry_id: str | None = None) -> str:
     """``whole-method`` for a stock selector, ``adapted-primitive`` when harness code supplies the selection policy."""
     if alternative not in alternatives(method, registry_id):
         raise KeyError(f"{alternative!r} is not a declared alternative of {method}")
+    if method in CELL_ALTERNATIVE_SCOPES:
+        return CELL_ALTERNATIVE_SCOPES[method].get(registry_id, {}).get(alternative, WHOLE_METHOD)
     return ALTERNATIVE_SCOPES.get(method, {}).get(alternative, WHOLE_METHOD)
 
 # The external callable behind each canonical selector reference adapter of the registry. Every adapter is a Python

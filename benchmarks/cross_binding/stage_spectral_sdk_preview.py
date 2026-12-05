@@ -38,6 +38,7 @@ from benchmarks.cross_binding.hosted_reference import (
     alternative_identity,
     alternative_row,
     reference_identity,
+    score_check,
 )
 from benchmarks.cross_binding.hosted_reference import refusal as hosted_refusal
 from benchmarks.cross_binding.matched_route_evidence import (
@@ -483,7 +484,11 @@ def selection_libraries(directory, method, case, reference, sdk, node):
             raise ValueError(f"{context}: unmatched alternate selector archive")
         output = selection_output(record, context)
         difference = compare_selection(output, reference["result"]["outputs"][0])
-        rows.append(alternative_row(identity, difference["membership_differences"]))
+        # A stock score ranked by the harness carries its scores: the receipt must agree with both archived selections.
+        check = score_check(
+            identity["scoreReceipt"], output["selected_columns"], reference["result"]["outputs"][0]["selected_columns"]
+        ) if "scoreReceipt" in identity else None
+        rows.append(alternative_row(identity, difference["membership_differences"], check))
         links.append({
             "path": f"{method}/{identifier}/{filename}", "label": f"{identity['name']} SDK archive",
             "sha256": record["sha256"],

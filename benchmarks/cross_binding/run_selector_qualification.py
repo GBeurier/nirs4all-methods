@@ -140,6 +140,8 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
 
     fit_rows: tuple[np.ndarray, np.ndarray] | None = None
     selected_columns: np.ndarray | None = None
+    # The score receipt of an adapter that ranks stock scores (plsVarSel::RC); None for every other operand.
+    score_receipt: dict | None = None
 
     def __init__(
         self,
@@ -244,6 +246,8 @@ class MeasuredSelector(TransformerMixin, BaseEstimator):
             )
         self.columns_ = np.flatnonzero(support)
         type(self).selected_columns = self.columns_
+        recorder = getattr(getattr(self, "selector_", None), "score_receipt", None)
+        type(self).score_receipt = recorder() if self.role == "third_party" and callable(recorder) else None
         return self
 
     def transform(self, X: np.ndarray) -> np.ndarray:
@@ -297,7 +301,7 @@ def sdk_select(
         step.get("alternative"),
         native_probe=native_probe,
     )
-    MeasuredSelector.fit_rows = MeasuredSelector.selected_columns = (
+    MeasuredSelector.fit_rows = MeasuredSelector.selected_columns = MeasuredSelector.score_receipt = (
         CaptureSelection.captured
     ) = None
     with (
@@ -442,20 +446,47 @@ def reused_run(record: dict, role: str, inputs: dict, recipe: dict, route: dict)
     }
 
 
+def asserted_shape(recipe: dict) -> tuple | None:
+    """The fit-matrix shape a recipe asserts in its parameters, or None when it asserts none."""
+    params = recipe["pipeline"][0].get("params", {})
+    return (params["n_samples"], params["n_features"]) if {"n_samples", "n_features"} <= params.keys() else None
+
+
+def true_shape_recipe(recipe: dict, spec, case, shape: tuple[int, int]) -> tuple[dict, dict]:
+    """The recipe of a third-party run that records the real fit shape, and the parameters it runs with.
+
+    ``recipe`` is the legacy form (registry cell merged under the case parameters, so it asserts the cell's 200 x 40).
+    The case's own parameters win, the shape is the matrix actually fitted, and every registry default the case does not
+    set is named under ``ambient_parameters`` (see ``third_party_params``).
+    """
+    params, ambient = third_party_params(spec, case, shape)
+    step = {**recipe["pipeline"][0], "params": params}
+    if ambient:
+        step["ambient_parameters"] = ambient
+    return {**recipe, "pipeline": [step, *recipe["pipeline"][1:]]}, params
+
+
 def experiment(
     method: str,
     library: Path,
     third_party: bool = False,
     base: dict | None = None,
+    refresh_shape: bool = False,
 ) -> dict:
     """Run the operands of one method. With ``base``, every archived run is replayed verbatim and only the declared
-    alternatives the base lacks are executed, so the extension keeps the earlier archives byte for byte."""
+    alternatives the base lacks are executed, so the extension keeps the earlier archives byte for byte.
+
+    ``refresh_shape`` re-executes an archived third-party run live when its recipe asserts a fit-matrix shape that is not
+    the shape it was fitted on (the registry cell's 200 x 40). The refreshed run keeps the case's dataset and parameters
+    and records the true shape; it replaces the archived run only when it selects exactly the archived output, otherwise
+    the archived run is replayed unchanged and the report names it as isolated with the parameters it asserted."""
     native_runtime, sdk_runtime = runtime_versions(library)
     native_runtime["qualification_source_sha256"] = hashlib.sha256(
         Path(__file__).read_bytes()
     ).hexdigest()
     versions = registry.R_PACKAGE_VERSIONS
     rows = []
+    shape_report = []
     for case in column_filter_cases() if method in COLUMN_REFERENCES else cases():
         if case.method != method:
             continue
@@ -553,22 +584,25 @@ def experiment(
                 ],
             }
             route = {}
+            current = None
             if role == "third_party":
                 recipe["pipeline"][0]["alternative"] = alternative
                 route["id"] = f"python-third-party-{alternative}"
+                current, current_params = true_shape_recipe(recipe, spec, case, x.shape)
             archived = (base or {}).get((identifier, route.get("id", f"python-{role}")))
+            replayed = None
             if archived is not None:
-                runs.append(reused_run(archived, role, inputs, recipe, route))
-                continue
+                # An archive is the legacy form (the registry cell's shape) or, since the true-shape protocol, the current form.
+                is_current = current is not None and archived["recipe"] == current
+                replayed = reused_run(archived, role, inputs, current if is_current else recipe, route)
+                if is_current or not (refresh_shape and role == "third_party"):
+                    runs.append(replayed)
+                    continue
             if base is not None and role != "third_party":
                 raise ValueError(f"{identifier}: the base run has no {role} archive")
             if role == "third_party":
                 package, language = runtime
-                params, ambient = third_party_params(spec, case, x.shape)
-                step = recipe["pipeline"][0]
-                step["params"] = params
-                if ambient:
-                    step["ambient_parameters"] = ambient
+                recipe, params = current, current_params
                 adapter = dict(spec.extra_references)[alternative](**params)
                 if adapter is None:
                     raise RuntimeError(
@@ -580,7 +614,35 @@ def experiment(
                     "reference_versions": alternative_versions(package, language, adapter),
                     **({"reference_provenance": {package: source_proof(package)}} if language == "Python" else {}),
                 }
-            output, receipt, elapsed_ms = sdk_select(identifier, inputs, recipe)
+            try:
+                output, receipt, elapsed_ms = sdk_select(identifier, inputs, recipe)
+            except Exception as error:
+                if replayed is None:
+                    raise
+                output = None
+                reason = f"the live run with the true shape failed: {type(error).__name__}: {error}"
+            else:
+                reason = None
+            if replayed is not None and output is not None and output != replayed["outputs"][0]:
+                reason = "the live run with the true shape selected different columns than the archived run"
+            if replayed is not None:
+                shape_report.append(
+                    {
+                        "scope": identifier,
+                        "route": route["id"],
+                        "asserted_shape": list(asserted_shape(replayed["recipe"])),
+                        "true_shape": list(x.shape),
+                        "asserted_params": replayed["recipe"]["pipeline"][0]["params"],
+                        "archived_sha256": replayed["reused_archive_sha256"],
+                        "status": "refreshed" if reason is None else "isolated",
+                        "reason": reason or "the live run with the true shape reproduced the archived output exactly",
+                        "selected_columns": replayed["outputs"][0]["selected_columns"],
+                    }
+                )
+                if reason is not None:
+                    runs.append(replayed)
+                    continue
+            scores = MeasuredSelector.score_receipt
             runs.append(
                 {
                     **route,
@@ -590,6 +652,7 @@ def experiment(
                     "outputs": [output],
                     "runtime": {
                         **runtime,
+                        **({"reference_scores": scores} if scores is not None else {}),
                         "engine_receipt": receipt,
                         "elapsed_ms": elapsed_ms,
                         "timing_scope": "Full Python SDK selection and held-out projection capture",
@@ -616,7 +679,7 @@ def experiment(
                 "comparisons": comparisons,
             }
         )
-    return {"method_id": method, "cases": rows}
+    return {"method_id": method, "cases": rows, "shape_refresh": shape_report}
 
 
 def main() -> int:
@@ -634,6 +697,15 @@ def main() -> int:
         type=Path,
         help="Earlier run root: replay its archives verbatim and execute only the missing declared alternatives",
     )
+    parser.add_argument(
+        "--refresh-shape",
+        action="store_true",
+        help="With --extend: re-run archived third-party runs whose recipe asserts a false fit shape, keep the archive "
+        "unchanged where the live run does not select exactly the same columns",
+    )
+    parser.add_argument(
+        "--shape-report", type=Path, help="Write what --refresh-shape refreshed and what it isolated (must not exist)"
+    )
     parser.add_argument("--replay", type=Path, action="append")
     args = parser.parse_args()
     if args.replay:
@@ -649,7 +721,9 @@ def main() -> int:
             report.append(
                 {
                     "archive": str(archive),
-                    "exact_replay": [fresh] == archived["result"]["outputs"],
+                    # A run that recorded scores must reproduce them too; every other run records none.
+                    "exact_replay": [fresh] == archived["result"]["outputs"]
+                    and MeasuredSelector.score_receipt == archived["run"]["runtime"].get("reference_scores"),
                 }
             )
         print(json.dumps(report, indent=2))
@@ -660,13 +734,17 @@ def main() -> int:
         parser.error(f"--third-party supports: {', '.join(declared_methods())}")
     if args.extend and not args.third_party:
         parser.error("--extend adds declared third-party alternatives; pass --third-party")
+    if args.refresh_shape and not args.extend:
+        parser.error("--refresh-shape refreshes archives of an earlier run; pass --extend")
+    if args.shape_report is not None and (not args.refresh_shape or args.shape_report.exists()):
+        parser.error("--shape-report needs --refresh-shape and a path that does not exist")
     base = (
         load_base(args.extend / args.method, args.method)
         if args.extend
         else None
     )
     results = experiment(
-        args.method, Path(os.environ["N4M_LIB_PATH"]), args.third_party, base
+        args.method, Path(os.environ["N4M_LIB_PATH"]), args.third_party, base, args.refresh_shape
     )
     reused = {
         (case["id"], run.get("id", f"python-{run['role']}")): run.pop(
@@ -677,6 +755,10 @@ def main() -> int:
         if "reused_archive_sha256" in run
     }
     collect(results, "test", args.out, args.core_sdk, args.node)
+    if args.shape_report is not None:
+        with args.shape_report.open("x", encoding="utf-8") as file:
+            json.dump({"method": args.method, "refresh": results["shape_refresh"]}, file, indent=2, allow_nan=False)
+            file.write("\n")
     # Sealing is deterministic: every replayed run must come back as the very archive it was read from.
     for (scenario, route), digest in reused.items():
         sealed = hashlib.sha256((args.out / scenario / f"{route}.n4a").read_bytes()).hexdigest()
