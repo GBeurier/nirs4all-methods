@@ -62,15 +62,16 @@ PROBES = {
         "raw_x_chart": ("dag", "examples/adapters/r_methods_multimodal_adapter.R", r"terminal_procedures"),
         "reference_roles": ("dag", "examples/adapters/r_methods_multimodal_adapter.R", r"role_inputs"),
     },
-    "rust_linked": {
+    # One Core Rust crate hosts both linkages (`methods-linked` and `methods-dynamic`); the chart host refuses `role_inputs`
+    # (it binds none), so only a construct that reads one into the task counts as the reference-role capability.
+    **{route: {
         "raw_x_chart": ("core", "bindings/rust", r"terminal_procedure|procedure_chart|ProcedureChart|procedure_record"),
-    },
-    "rust_dynamic": {
-        "raw_x_chart": ("core", "bindings/rust", r"terminal_procedure|procedure_chart|ProcedureChart|procedure_record"),
-    },
+        "reference_roles": ("core", "bindings/rust", r"role_inputs\.(get|iter|contains_key)|for\s+\w+\s+in\s+&?\w*\.?role_inputs"),
+    } for route in ("rust_linked", "rust_dynamic")},
 }
 HOST_ROUTE_IDS = {"js_wasm": "core-wasm-dag-procedure-chart", "octave": "octave-dag-procedure-chart",
-                  "r": "r-dag-procedure-chart"}
+                  "r": "r-dag-procedure-chart", "rust_linked": "core-rust-linked-dag-procedure-chart",
+                  "rust_dynamic": "core-rust-dynamic-dag-procedure-chart"}
 
 
 def sha256(data: bytes) -> str:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""The DAG-ML procedure-chart routes of the Octave, R and Core WASM hosts (names only, no imports beyond the standard library)."""
+"""The DAG-ML procedure-chart routes of the Octave, R, Core WASM and Core Rust hosts (names only, no imports beyond the standard library)."""
 
 from dataclasses import dataclass
 
@@ -27,6 +27,11 @@ ROUTES = {
         Route("r", "r-dag-binding", "R", "Methods R binding (n4m)", "r_dag_chart"),
         Route("js_wasm", "core-wasm-dag-binding", "JavaScript", "Methods WASM binding (@nirs4all/methods)",
               "core_wasm_dag_chart"),
+        Route("rust_linked", "core-rust-linked-dag-binding", "Rust", "Core Rust SDK (linked)", "core_rust_linked_dag_chart"),
+        Route("rust_dynamic", "core-rust-dynamic-dag-binding", "Rust", "Core Rust SDK (dynamic)",
+              "core_rust_dynamic_dag_chart"),
     )
 }
 BY_BINDING = {route.binding: route for route in ROUTES.values()}
+# The Methods library linkage a Core Rust route runs (`methods_binding_linkage` of the counted run, as the strict matrix reads it).
+RUST_LINKAGE = {"rust_linked": "linked", "rust_dynamic": "dynamic"}

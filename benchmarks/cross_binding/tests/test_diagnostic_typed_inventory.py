@@ -99,22 +99,24 @@ def test_non_finite_matrix_entries_are_counted_not_dropped(tmp_path):
 
 
 PROBES = {host: {capability: {"present": present, "owner": "core", "searched": "src", "files_searched": 3}
-                 for capability, present in {"raw_x_chart": host != "rust_linked" and host != "rust_dynamic",
-                                             "reference_roles": False}.items()}
+                 for capability, present in {"raw_x_chart": True, "reference_roles": False}.items()}
           for host in ("r", "js_wasm", "octave", "rust_linked", "rust_dynamic")}
 
 
-def decision(route, klass, status="missing", reasons=(), r_sdk=None):
-    return inventory.route_decision(route, status, klass, list(reasons), PROBES, r_sdk)
+def decision(route, klass, status="missing", reasons=(), r_sdk=None, probes=PROBES):
+    return inventory.route_decision(route, status, klass, list(reasons), probes, r_sdk)
 
 
 def test_a_host_without_a_procedure_chart_is_blocked_whatever_the_scope(tmp_path):
-    cell = decision("rust_dynamic", "raw_x_procedure")
+    chartless = {**PROBES, "rust_dynamic": {**PROBES["rust_dynamic"], "raw_x_chart": {
+        **PROBES["rust_dynamic"]["raw_x_chart"], "present": False}}}
+    cell = decision("rust_dynamic", "raw_x_procedure", probes=chartless)
     assert (cell["decision"], cell["blocker"]) == ("blocked", "no_host_procedure_chart")
 
 
 def test_a_raw_x_scope_is_eligible_on_every_host_with_a_chart():
-    assert [decision(route, "raw_x_procedure")["decision"] for route in ("js_wasm", "octave", "r")] == ["eligible"] * 3
+    routes = ("js_wasm", "octave", "r", "rust_dynamic", "rust_linked")
+    assert [decision(route, "raw_x_procedure")["decision"] for route in routes] == ["eligible"] * 5
 
 
 def test_a_reference_role_scope_names_the_missing_host_capability():
