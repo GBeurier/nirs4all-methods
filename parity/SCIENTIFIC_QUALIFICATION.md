@@ -1794,6 +1794,96 @@ fixed point is a single unit entry, so that route cannot observe the row's
 weights. It would have to request `return_lineage` and read `partner_indices`
 and `primary_weights`, which the procedure already declares.
 
+### Staging the sealed diagnostic SDK cohort
+
+The Python SDK collector (`run_diagnostic_qualification`), the R SDK cohort
+(`run_r_diagnostic_cohort`) and the matched direct-binding cohort
+(`run_matched_diagnostic_hosts`) each seal their own evidence. `run_diagnostic_stage`
+joins what they measured into one staged preview that the aggregate and the
+release matrix can read. It reads sealed runs and calls the existing stager and
+C++ pipeline runner; it runs no SDK, builds no library and computes no number.
+The harness owns the collector. Methods owns every number, the SDKs own their
+controllers, and the DAG-ML, Core and host owners own the absent APIs listed below.
+
+```sh
+python -m benchmarks.cross_binding.run_diagnostic_stage plan \
+  --runs "$RUNS" --core-sdk "$CORE_SDK" --revision "$METHODS_REVISION" \
+  --sdk-revision "$SDK_REVISION" --library dev-release="$LIB_SHA" \
+  --library analysis-all="$ANALYSIS_SHA" --library cuda-on="$CUDA_SHA" \
+  --wasm-accounting "$WASM_DAG_ACCOUNTING" --out "$OUT/plan.json"
+python -m benchmarks.cross_binding.run_diagnostic_stage stage \
+  --plan "$OUT/plan.json" --core-sdk "$CORE_SDK" --out "$OUT/preview"
+python -m benchmarks.cross_binding.run_diagnostic_stage compose \
+  --preview "$OUT/preview" --site-composition "$SITE_COMPOSITION" \
+  --repo "$PWD" --out "$OUT/composition"
+python -m benchmarks.cross_binding.run_diagnostic_stage cpp \
+  --preview "$OUT/preview" --composition "$OUT/composition/comparison-predict.with-direct.json" \
+  --build-root "$CANDIDATE" --core-sdk "$CORE_SDK" --revision "$METHODS_REVISION" \
+  --append-site-packages "$SDK_SITE_PACKAGES" --out "$OUT/preview-cpp"
+python -m benchmarks.cross_binding.run_diagnostic_stage summary \
+  --plan "$OUT/plan.json" --preview "$OUT/preview-cpp" \
+  --composition-report "$OUT/composition/composition-report.json" --out "$OUT/summary.json"
+```
+
+`plan` reads both archives of every scope through Core and requires the
+candidate revision, the library digest of the scope's build (`dev-release`,
+`analysis-all` for fANOVA and mixed effects, `cuda-on` for the CUDA sweep),
+one SDK revision, clean sources and one dataset for the binding and the
+reference. A violation is a plan error and `stage` refuses to run. Run `cpp` in
+the interpreter that sealed the SDK runs: the runner compares the Python, SDK and
+libn4m identity of the sealed run with its own.
+
+Every role in the preview was executed in a sealed pipeline. The Python SDK
+binding is `native`, its live reference is `reference`, the R SDK controller
+adds `r-sdk-binding` (and `r-sdk-reference` where the R cohort ran the independent
+callable), and the portable C++ probe adds `cppNative` where the site selects the
+executed reference as the canonical operand of its method. `compose` projects the
+staged scenarios through the site's own `attach_canonical_reference`, with and
+without the published CLI scenarios, and classifies each method:
+
+- `cli_native_reference`: no external implementation names the operation in
+  either mode, so C++ is the reference.
+- `same_reference_executed_in_pipeline`: the CLI and n4a references are the same
+  callable and version.
+- `standalone_only_version_or_callable_split`: the CLI oracle and the executed
+  n4a reference differ (for example NumPy 2.5.5 against 1.26.4). The CLI oracle
+  is admissible standalone only. The n4a scopes do not become its canonical
+  operand and the matrix does not require a C++ comparison with them.
+- `canonical_set_by_pipeline_reference_only`: only the n4a pipeline executed an
+  external reference; the CLI evidence has none, so the canonical reference moves
+  to it. This is a ledger entry for the owner, not a patch.
+
+The plan also records, per scope, the matched direct-binding scenario that used
+the sealed operands. The match is exact: every sealed operand (`fit.x`, `fit.y`,
+`auxiliary.target`, `auxiliary.target_domain`, `evaluate.*`, baselines) must be
+a scenario input of the same binary64 bytes, every scenario input must be a
+sealed operand, and the parameters must be equal. A sealed operand with no
+scenario input (folds, groups, backgrounds) leaves the identity unproven. The
+archive members are read as stored, because Core's reader turns `-0.0` into
+`0`. A route is credited with the sealed binding output only when it is
+bit-identical to the standalone C++ output of those operands and the sealed
+fields concatenated in archive order are bit-identical to that output. Another
+layout is reported as `layout_unmapped`: a per-method adapter would be needed,
+and nothing is claimed. Direct routes are not staged as host rows. They have no
+archive, so the matrix would have to read a host without a sealed run.
+
+Hosts without a diagnostic in an `.n4a` stay gaps with the absent owner API:
+
+| host | cause |
+| --- | --- |
+| Core JS/WASM | role pipelines admit manifest estimators only. The DAG-ML terminal-procedure route (`wasm-dag-diagnostic-qualification`) runs a procedure on a model data port, and its accounting scores none of the 153 sealed scopes because each runs on raw X. |
+| Octave | the DAG typed route hosts `[transform, Ridge]` with the `x_transformed` port, and has no procedure node or result port. |
+| Rust linked and dynamic | Core Rust replays predictor archives and has no results-only procedure replay. |
+
+The C++ pipeline probe (`n4m_diagnostics_live_native`) has fixtures for the
+preflight, tree SHAP, nonlinear model-agnostic, fANOVA and mixed-effects
+profiles. Its fANOVA and mixed-effects scopes need the analysis build. Build
+that probe from the same source against the analysis library into the
+output directory, then pass that directory as `--build-root` with
+`--build analysis-all` and `N4M_LIB_PATH` set to the analysis library. Every
+other diagnostic scope has no pipeline fixture, and `summary` lists it as a gap
+with that cause.
+
 ### SDK release matrix
 
 A passing SDK scenario per method does not qualify the release. Each
