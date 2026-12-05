@@ -176,19 +176,37 @@ to its receipt only when extra runtimes are packaged.
 
 The documentation host loads Core and Methods for a case from `runtimes/ID/` when
 the case names one, and from `runtime/` otherwise. It also checks that the
-registry's digests equal those recorded by the saved WASM run. The page offers no
-replay for a named fit-input archive (`archived-python-sdk-named-fit-inputs-v1`):
-its operands (blocks, feature groups, sample weights, target domain) are derived
-by `named_fit_inputs.mjs`, which is Node-only, so the archived predictions are
-verified and the refit is replayed with `replay_named_fit_inputs.mjs`. A typed
-named-axis spectral archive is replayed through `sdkNamedAxisSpectra` and held
-to its saved run.
+registry's digests equal those recorded by the saved WASM run. A named fit-input
+archive (`archived-python-sdk-named-fit-inputs-v1`) is replayed through
+`named_fit_inputs.mjs`, the module that `replay_named_fit_inputs.mjs` runs in Node,
+staged next to `sdk_pipeline_prediction.mjs` and `pipeline_archive_evidence.mjs`.
+It derives the operands (blocks, feature groups, sample weights, target domain)
+from the sealed recipe and dataset and fingerprints them with Web Crypto. The page
+offers the replay only when the module is packaged, the recipe passes the Node
+checks and the archived operands reproduce the fingerprints that the saved run
+recorded; otherwise the archived predictions are verified and the page names the
+reason and points to `replay_named_fit_inputs.mjs`. The replay is held to the same
+saved-run and reference comparisons as any other prediction. A local dataset is
+admitted only if it materializes under the same recipe, so it carries the same
+names (a target-domain sidecar for `X_target`, block sizes and feature groups that
+fit its columns) with distinct sample identities; sample weights belong to the
+archived calibration rows, so a recipe with weights admits only those fit IDs in
+their archived order. As everywhere on the page, a run is offered only when it is
+paired with a measured run of the scientific reference. A typed named-axis
+spectral archive is replayed through `sdkNamedAxisSpectra` and held to its saved
+run.
 
 `check_wasm_replay_runtimes_browser.mjs` opens every WASM case of a staged
-preview in a fresh Chromium context, replays it through the real host and asserts
-which runtime files were requested. It also checks that the host refuses a
-registry that does not describe the saved run, an unsafe runtime id and a runtime
-that is not packaged.
+preview in a fresh Chromium context (or only those named by repeated `--only`),
+replays it through the real host and asserts which runtime files were requested.
+It reports a run that the host does not offer for want of a paired scientific
+reference run, and asserts that only a named fit-input archive fetches
+`named_fit_inputs.mjs`. For each named method it uploads the input template with
+one archived fact changed and requires the host's refusal, then a template with
+changed held-out spectra and requires the local replay. It also checks that the
+host refuses a registry that does not describe the saved run, an unsafe runtime
+id, a runtime that is not packaged, a preview without `named_fit_inputs.mjs` and
+operands that do not reproduce the saved run's fingerprints.
 
 ## Host archives sealed by another SDK in the browser
 

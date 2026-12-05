@@ -39,12 +39,40 @@ async function requireMeasuredRuntime(id, record, evidence) {
 }
 
 // The route fits role pipelines from X and y. A named fit-input archive also needs archived operands (blocks,
-// feature groups, sample weights, a target domain) that this page cannot derive, so it is verified but not replayed.
+// feature groups, sample weights, a target domain). They are materialized, checked and fingerprinted by
+// named_fit_inputs.mjs, the module the Node replay runs, staged next to the other qualification modules.
+// The archive is replayed only when that module is packaged, its recipe passes the same checks and its operands
+// reproduce the fingerprints that the saved run recorded; otherwise the archived predictions are only verified.
 const NAMED_FIT_INPUT_PROFILE = "archived-python-sdk-named-fit-inputs-v1";
-function replayBlocker(recipe) {
-  return recipe.inputProfile === NAMED_FIT_INPUT_PROFILE
-    ? "The archived predictions are verified. This run refits with named fit inputs, which this page cannot replay; use the Node named fit-input replay."
-    : undefined;
+const namedInputs = () => import(new URL("named_fit_inputs.mjs", root));
+async function replayBlocker(replay) {
+  if (replay.recipe.inputProfile !== NAMED_FIT_INPUT_PROFILE) return undefined;
+  const refusal = reason => `The archived predictions are verified. This run refits with named fit inputs, which this page cannot replay: ${reason} Use the Node named fit-input replay.`;
+  let named;
+  try {
+    named = await namedInputs();
+  } catch {
+    return refusal("this preview does not package the named fit-input operations.");
+  }
+  try {
+    const hashes = await named.fingerprint(named.materialize(replay.recipe, replay.dataset).operands);
+    if (!named.sameSealedInputs(hashes, replay.run.runtime)) {
+      return refusal("its archived operands do not reproduce the fit-input fingerprints of the saved run.");
+    }
+  } catch (error) {
+    return refusal(error.message);
+  }
+  return undefined;
+}
+
+// Fit with the named inputs and predict the held-out rows. The archived dataset must hand Core exactly the
+// operands that the saved run fingerprinted; a local dataset differs by design and was admitted on its names.
+async function namedPredictions(N4mRolePipeline, methods, replay, dataset, local, evidence) {
+  const named = await namedInputs();
+  const { values, planned } = await named.namedInputPredictions(N4mRolePipeline, methods, replay.recipe, dataset);
+  evidence.requireEvidence(local || named.sameSealedInputs(planned.hashes, replay.run.runtime),
+    "The named fit inputs differ from those that the saved run fingerprinted.");
+  return values;
 }
 
 function observedValues(partition) {
@@ -270,7 +298,7 @@ async function start(entry) {
       const referenceValues = evidence.predictionValues(
         partition.sample_ids, archivedPrediction(reference, stack),
       );
-      archive = { saved, reference, replay, referenceValues, scenario, blocker: replayBlocker(replay.recipe) };
+      archive = { saved, reference, replay, referenceValues, scenario, blocker: await replayBlocker(replay) };
       const check = wasm ? evidence.compare(
         partition.sample_ids, savedValues, archivedPrediction(reference, stack), scenario.tolerance,
       ) : undefined;
@@ -309,6 +337,10 @@ async function start(entry) {
         throw new Error("Use the input template with fit and evaluate partitions.");
       }
       observedValues({ ...dataset.evaluate, y: firstResponse(dataset.evaluate.y) });
+      // Named fit inputs are bound to archived names, columns and rows: the local data must carry the same.
+      if (archive.replay.recipe.inputProfile === NAMED_FIT_INPUT_PROFILE) {
+        (await namedInputs()).checkLocalDataset(archive.replay.recipe, archive.replay.dataset, dataset);
+      }
       local = { dataset, name: file.name };
       result = undefined;
       status = "Ready to fit and predict with local data.";
@@ -339,7 +371,9 @@ async function start(entry) {
       const [{ N4mRolePipeline }, methods, { sdkPredictions }, evidence] = await sdk(scenario);
       const dataset = local?.dataset ?? replay.dataset;
       const partition = { ...dataset.evaluate, y: firstResponse(dataset.evaluate.y) };
-      const predictions = await sdkPredictions(N4mRolePipeline, methods, replay.recipe, dataset);
+      const predictions = replay.recipe.inputProfile === NAMED_FIT_INPUT_PROFILE
+        ? await namedPredictions(N4mRolePipeline, methods, replay, dataset, Boolean(local), evidence)
+        : await sdkPredictions(N4mRolePipeline, methods, replay.recipe, dataset);
       const comparisons = local ? undefined : [["Saved WASM run", replay], [recordedComparatorLabel(entry, scenario), archivedPrediction(reference, scenario.kind === "stack")]].map(([label, record]) => {
         const check = evidence.compare(partition.sample_ids, predictions, record, scenario.tolerance);
         return { label: `Max |Δ| vs ${label}`, difference: check.maxAbsoluteDifference, passed: check.passed };

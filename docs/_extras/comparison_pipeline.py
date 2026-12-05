@@ -150,5 +150,5 @@ def stage_pipeline_preview(root, entries, repository, out, methods):
         if metadata.get("canonicalReference"):
             entry["canonicalReference"] = metadata["canonicalReference"]
     index.write_text(json.dumps(entries, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
-    for name in ("sdk_pipeline_prediction.mjs", "pipeline_archive_evidence.mjs"):
+    for name in ("sdk_pipeline_prediction.mjs", "pipeline_archive_evidence.mjs", "named_fit_inputs.mjs"):
         shutil.copyfile(repository / "benchmarks/cross_binding" / name, destination / name)

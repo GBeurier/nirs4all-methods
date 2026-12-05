@@ -2,12 +2,14 @@
  * Replay the WASM cases of a multi-runtime staged preview through the real documentation host in Chromium.
  *
  * Each case is opened in a fresh browser context. The check asserts that the page loads Core and Methods from the
- * runtime the case names (`runtimes/<id>/`, else the packaged default `runtime/`) and from no other, that a case a
- * host cannot replay exactly (named fit inputs) is verified but offers no replay, and that the host refuses a
- * registry that does not describe the saved run, an unsafe runtime id and a runtime that is not packaged.
+ * runtime the case names (`runtimes/<id>/`, else the packaged default `runtime/`) and from no other, that a named
+ * fit-input archive replays through the staged `named_fit_inputs.mjs` (and is verified with an explained refusal
+ * when that module is not packaged), that a local dataset is admitted only with the names and identities of the
+ * archived named inputs, and that the host refuses a registry that does not describe the saved run, an unsafe
+ * runtime id and a runtime that is not packaged.
  *
  *   node check_wasm_replay_runtimes_browser.mjs --preview DIR --ui ui.iife.js --playwright playwright/index.mjs
- *        --chrome /path/to/chrome [--receipt out.json]
+ *        --chrome /path/to/chrome [--only SCENARIO]... [--receipt out.json]
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -17,8 +19,10 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-const { values } = parseArgs({ options: Object.fromEntries(["preview", "ui", "playwright", "chrome", "receipt", "only"]
-  .map(flag => [flag, { type: "string" }])) });
+const { values } = parseArgs({ options: {
+  ...Object.fromEntries(["preview", "ui", "playwright", "chrome", "receipt"].map(flag => [flag, { type: "string" }])),
+  only: { type: "string", multiple: true },
+} });
 assert.ok(["preview", "ui", "playwright", "chrome"].every(flag => values[flag]),
   "Expected --preview, --ui, --playwright and --chrome");
 const { chromium } = await import(pathToFileURL(resolve(values.playwright)));
@@ -29,13 +33,14 @@ const files = new Map([
   ["/ui.js", resolve(values.ui)],
   ["/qualification/sdk_pipeline_prediction.mjs", join(here, "sdk_pipeline_prediction.mjs")],
   ["/qualification/pipeline_archive_evidence.mjs", join(here, "pipeline_archive_evidence.mjs")],
+  ["/qualification/named_fit_inputs.mjs", join(here, "named_fit_inputs.mjs")],
 ]);
 const types = { js: "text/javascript", mjs: "text/javascript", json: "application/json", wasm: "application/wasm" };
 const server = createServer(async (request, response) => {
   const { pathname } = new URL(request.url, "http://localhost");
   if (pathname === "/") {
     // The structure of docs/_templates/pipeline_replay.html, without the site chrome.
-    response.setHeader("Content-Type", "text/html");
+    response.setHeader("Content-Type", "text/html; charset=utf-8");
     response.end(`<!doctype html>
       <main id="pipeline-replay" data-root="/qualification/">
         <h1><p id="pipeline-method"></p></h1>
@@ -68,7 +73,7 @@ const catalog = JSON.parse(await readFile(join(preview, "index.json"), "utf8"));
 const registry = await readFile(join(preview, "runtimes/index.json"), "utf8").then(JSON.parse, () => undefined);
 const runtimeDirs = ["/qualification/runtime/", ...Object.keys(registry?.runtimes ?? {}).map(id => `/qualification/runtimes/${id}/`)];
 const replays = Object.entries(catalog).flatMap(([method, entry]) => entry.cases
-  .filter(item => (item.wasmReplay || item.language === "JavaScript") && (!values.only || item.id === values.only))
+  .filter(item => (item.wasmReplay || item.language === "JavaScript") && (!values.only || values.only.includes(item.id)))
   .map(item => ({ method, item })));
 assert.ok(replays.length > 0, "The preview has no WASM case");
 
@@ -100,6 +105,7 @@ async function waitFor(page, locator, what) {
   }
 }
 
+const NAMED_MODULE = "/qualification/named_fit_inputs.mjs";
 const names = {
   "run-prediction": "Run in WebAssembly",
   "run-transform": "Run archived transform",
@@ -119,13 +125,19 @@ async function replayCase({ method, item }) {
     const button = page.getByRole("button", { name: transform ? names["run-transform"] : names["run-prediction"], exact: true })
       .and(page.locator(":enabled"));
     const blocked = page.getByText(/named fit inputs, which this page cannot replay/);
-    await waitFor(page, button.or(blocked), "the replay control or its refusal");
-    const refused = await blocked.count() > 0;
+    // The page replays only runs paired with a measured run of the scientific reference and says so for the others.
+    const unpaired = page.locator("#pipeline-recorded-comparator:visible");
+    await waitFor(page, button.or(blocked).or(unpaired), "the replay control or its explanation");
+    if (await unpaired.count() > 0) {
+      const outcome = (await unpaired.innerText()).trim();
+      assert.match(outcome, /no paired measurement against the scientific reference/);
+      assert.equal(await button.count(), 0, "An unpaired run must not be replayed under another run's controls");
+      return { method, scenario: item.id, kind: item.kind ?? "prediction", wasmRuntime: id ?? null, runtime: base,
+        replay: "not offered: no paired scientific-reference run", namedInputs: false, outcome };
+    }
+    assert.equal(await blocked.count(), 0, `${method}/${item.id} was refused: ${await blocked.first().innerText().catch(() => "")}`);
     let outcome;
-    if (refused) {
-      assert.equal(await button.count(), 0, "A named fit-input archive must not offer a replay");
-      outcome = (await blocked.first().innerText()).trim();
-    } else if (transform) {
+    if (transform) {
       await button.click();
       const status = page.locator("#pipeline-status");
       await waitFor(page, status.getByText(/^Replayed .*(Both comparisons pass|The replay matches the saved run)\.$/), "the archived transform replay");
@@ -149,13 +161,12 @@ async function replayCase({ method, item }) {
     assert.deepEqual(requests.filter(path => path.startsWith("/qualification/runtime") && !path.startsWith(base)
       && path !== "/qualification/runtimes/index.json" && !path.startsWith("/qualification/runtime/yaml/")), [],
     "An asset of another runtime was requested");
-    if (!refused) {
-      assert.ok(loaded.methods.every(path => path === `${base}methods/index.js`) && loaded.methods.length > 0,
-        `Methods was not loaded from ${base}: ${loaded.methods}`);
-    }
+    assert.ok(loaded.methods.every(path => path === `${base}methods/index.js`) && loaded.methods.length > 0,
+      `Methods was not loaded from ${base}: ${loaded.methods}`);
     assert.deepEqual(errors, []);
+    // Only a named fit-input archive needs the named module; an ordinary or typed case must not fetch it.
     return { method, scenario: item.id, kind: item.kind ?? "prediction", wasmRuntime: id ?? null, runtime: base,
-      replay: refused ? "refused: named fit inputs" : "replayed", loaded, outcome };
+      replay: "replayed", namedInputs: requests.includes(NAMED_MODULE), loaded, outcome };
   } finally {
     await context.close();
   }
@@ -175,6 +186,56 @@ async function refusal(label, method, item, route, expected, { replay = true } =
     }
     assert.ok(await text.count() > 0, `${label}: expected the refusal ${expected}`);
     return { label, method, scenario: item.id, refusal: (await text.first().innerText()).trim() };
+  } finally {
+    await context.close();
+  }
+}
+
+// A local dataset stands in for the archived rows only with the names and identities that the archived named inputs
+// are bound to. Each entry changes one fact of the archived input template and names the refusal the page owes.
+const dropColumn = data => { for (const partition of ["fit", "evaluate"]) data[partition].x = data[partition].x.map(row => row.slice(0, -1)); };
+const BLOCKS = ["block sizes no longer partition the columns", dropColumn, /do not partition/];
+const OVERRIDES = {
+  "models.regularized.weighted_pls": ["sample weights name rows that are no longer the calibration rows",
+    data => { data.fit.sample_ids[0] = "intruder"; }, /belong to the archived calibration rows/],
+  "models.multiblock.mb_pls": BLOCKS,
+  "models.multiblock.mb_pls_standardized_simpls": BLOCKS,
+  "models.multiblock.rosa": BLOCKS,
+  "models.sparse.group_sparse_pls": ["feature groups no longer cover the columns", dropColumn, /feature_groups must be/],
+  "models.transfer.di_pls": ["the target-domain sidecar is missing", data => { delete data.target_domain; }, /calibration sidecar/],
+};
+
+async function override({ method, item }) {
+  const [fact, mutate, expected] = OVERRIDES[method];
+  const { context, page, errors } = await open(method, item.id);
+  try {
+    const run = page.getByRole("button", { name: names["run-prediction"], exact: true }).and(page.locator(":enabled"));
+    await waitFor(page, run, "the replay control");
+    const [download] = await Promise.all([page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download input template", exact: true }).click()]);
+    const template = JSON.parse(await readFile(await download.path(), "utf8"));
+    const upload = data => page.locator('input[type="file"]').setInputFiles(
+      { name: "local.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+    // The refused dataset is not kept: the next run still replays the archived rows.
+    const refused = structuredClone(template);
+    mutate(refused);
+    await upload(refused);
+    await waitFor(page, page.getByText(/Cannot read the local dataset/), `${fact}: the refusal`);
+    const refusal = (await page.getByText(/Cannot read the local dataset/).first().innerText()).trim();
+    assert.match(refusal, expected, `${method}: ${fact}`);
+    assert.equal(await page.getByText(/^Local data · /).count(), 0, "A refused dataset was kept as the local data");
+    // A dataset with the same names and identities and different held-out spectra is admitted and replayed.
+    const admitted = structuredClone(template);
+    admitted.evaluate.x[0] = admitted.evaluate.x[0].map(value => Math.fround(value * 1.25));
+    await upload(admitted);
+    await waitFor(page, page.getByText("Ready to fit and predict with local data."), "the admitted local dataset");
+    await run.click();
+    await waitFor(page, page.getByText("Local dataset predictions", { exact: true }), "the local dataset replay");
+    const source = await page.locator(".n4-replay-source").allInnerTexts();
+    assert.deepEqual(source, ["Local data · local.json"], `${method}: the admitted local data is not shown as the source`);
+    const outcome = (await page.getByText(/held-out predictions · n4m/).first().innerText()).trim();
+    assert.deepEqual(errors, []);
+    return { method, scenario: item.id, refused: fact, refusal, admitted: "same names and identities, held-out spectra changed", outcome };
   } finally {
     await context.close();
   }
@@ -204,10 +265,31 @@ try {
       await page.route("**/qualification/index.json", route => route.fulfill(json(index)));
     }, /Cannot load comparison runs|Cannot load archived spectra|Replay failed/),
   ];
+  // One local-dataset check per named method, and the explained refusals of a page that cannot trust the named module.
+  const named = receipts.filter(receipt => receipt.namedInputs);
+  const overrides = [];
+  for (const { method, item } of replays.filter(replay => named.some(receipt => receipt.scenario === replay.item.id))) {
+    if (OVERRIDES[method] && !overrides.some(done => done.method === method)) overrides.push(await override({ method, item }));
+  }
+  const namedSample = replays.find(({ item }) => named.some(receipt => receipt.scenario === item.id));
+  if (namedSample) {
+    const module = await readFile(join(here, "named_fit_inputs.mjs"), "utf8");
+    const digest = 'await crypto.subtle.digest("SHA-256", data)';
+    assert.ok(module.includes(digest), "named_fit_inputs.mjs no longer hashes through Web Crypto");
+    refusals.push(
+      await refusal("named module not packaged", namedSample.method, namedSample.item,
+        page => page.route("**" + NAMED_MODULE, route => route.fulfill({ status: 404 })),
+        /does not package the named fit-input operations/),
+      await refusal("operands do not reproduce the saved run's fingerprints", namedSample.method, namedSample.item,
+        page => page.route("**" + NAMED_MODULE, route => route.fulfill({ status: 200, contentType: "text/javascript",
+          body: module.replace(digest, 'await crypto.subtle.digest("SHA-256", new Uint8Array(8))') })),
+        /do not reproduce the fit-input fingerprints of the saved run/),
+    );
+  }
   const result = {
     browser: browser.version(), origin: "http://127.0.0.1:<ephemeral>", runtimeDirectories: runtimeDirs,
     ui: { sha256: createHash("sha256").update(await readFile(resolve(values.ui))).digest("hex") },
-    receipts, refusals,
+    receipts, overrides, refusals,
   };
   if (values.receipt) await writeFile(values.receipt, JSON.stringify(result, null, 2) + "\n");
   console.log(JSON.stringify(result, null, 2));

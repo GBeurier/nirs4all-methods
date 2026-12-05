@@ -1535,6 +1535,13 @@ python -m benchmarks.cross_binding.run_archived_wasm_named_predictions \
 node --test benchmarks/cross_binding/tests/named_fit_inputs.test.mjs
 ```
 
+The documentation page replays these archives in the browser through the same
+`named_fit_inputs.mjs` (see the cross-binding README): it fingerprints the operands
+with Web Crypto, replays only when they reproduce the fingerprints that the saved
+run recorded, and holds the replay to the saved run and the recorded reference at
+the case's tolerance. A local dataset must carry the archived names and, for sample
+weights, the archived calibration rows.
+
 `tests/test_named_fit_input_real_controls.py` changes one archived fact at a
 time on real archives and requires a refusal. It reads the preview named by
 `N4M_NAMED_INPUT_PREVIEW`, `N4M_NAMED_INPUT_REVISION`, `N4M_NAMED_INPUT_CORE`

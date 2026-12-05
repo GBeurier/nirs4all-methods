@@ -5,7 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { namedInputPredictions } from "./named_fit_inputs.mjs";
+import { namedInputPredictions, sameSealedInputs } from "./named_fit_inputs.mjs";
 import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
 import { compare, readEvidence } from "./pipeline_archive_evidence.mjs";
 
@@ -25,9 +25,7 @@ if (!values["core-sdk"] || !values["methods-sdk"] || !values.archive
 const { core, methods, runtime } = await nodePipelineSDK(resolve(values["core-sdk"]), resolve(values["methods-sdk"]));
 const archived = await readEvidence(core.openN4aContainer, await readFile(values.archive));
 const { values: predictions, planned } = await namedInputPredictions(core.N4mRolePipeline, methods, archived.recipe, archived.dataset);
-const sealed = archived.run.runtime;
-const sameInputs = JSON.stringify(planned.hashes.effective) === JSON.stringify(sealed.effective_input_raw_f64le_sha256)
-  && JSON.stringify(planned.hashes.fitInputs) === JSON.stringify(sealed.fit_input_raw_f64le_sha256);
+const sameInputs = sameSealedInputs(planned.hashes, archived.run.runtime);
 const check = compare(archived.dataset.evaluate.sample_ids, predictions, archived, tolerance);
 console.log(JSON.stringify({
   mode: "in-n4a",

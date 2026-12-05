@@ -11,8 +11,11 @@
  *                              (dataset.target_domain.x)                       -> fitInputs.XTarget
  *   na_policy "ignore"         archived JSON null spectra become binary64 NaN
  * Nothing is inferred: every value is read from the sealed recipe or dataset, checked, and hashed.
+ *
+ * This module has no Node-only dependency: the Node replay tools and the documentation page
+ * (staged next to sdk_pipeline_prediction.mjs) run the same validation and materialization, and
+ * fingerprint the operands with Web Crypto.
  */
-import { createHash } from "node:crypto";
 
 export const NAMED_FIT_INPUT_PROFILE = "archived-python-sdk-named-fit-inputs-v1";
 
@@ -24,10 +27,25 @@ export const FIT_INPUT_NAMES = {
   X_target: ["XTarget", "target_domain"],
 };
 
-export function hashBinary64(values) {
-  const data = Buffer.alloc(values.length * 8);
-  values.forEach((value, index) => data.writeDoubleLE(value, index * 8));
-  return createHash("sha256").update(data).digest("hex");
+/** SHA-256 of the values as little-endian binary64, whatever the platform byte order. */
+export async function hashBinary64(values) {
+  const data = new DataView(new ArrayBuffer(values.length * 8));
+  values.forEach((value, index) => data.setFloat64(index * 8, value, true));
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Fingerprint the operands that `materialize` returns, in the order the sealed run records them. */
+export async function fingerprint({ effective, fitInputs }) {
+  const digests = async group => Object.fromEntries(
+    await Promise.all(Object.entries(group).map(async ([name, values]) => [name, await hashBinary64(values)])));
+  return { effective: await digests(effective), fitInputs: await digests(fitInputs) };
+}
+
+/** True when the fingerprints equal those that a sealed run recorded (`run.runtime`). */
+export function sameSealedInputs(hashes, runtime) {
+  return JSON.stringify(hashes.effective) === JSON.stringify(runtime?.effective_input_raw_f64le_sha256)
+    && JSON.stringify(hashes.fitInputs) === JSON.stringify(runtime?.fit_input_raw_f64le_sha256);
 }
 
 function fail(message) {
@@ -133,7 +151,7 @@ export function materialize(recipe, dataset, manifestEntry) {
   }
   const y = fit.y.map(row => row.map(Math.fround));
   const fitInputs = {};
-  const fitInputHashes = {};
+  const operands = {};
   for (const [name, value] of Object.entries(named)) {
     const [key] = FIT_INPUT_NAMES[name];
     if (name === "blocks") {
@@ -142,12 +160,12 @@ export function materialize(recipe, dataset, manifestEntry) {
         fail(`block sizes ${JSON.stringify(sizes)} do not partition ${cols} columns.`);
       }
       fitInputs[key] = sizes;
-      fitInputHashes[name] = hashBinary64(sizes);
+      operands[name] = sizes;
     } else if (name === "feature_groups") {
       const groups = safeIntegers(value, "feature_groups", cols);
       if (groups.some(group => group < 0)) fail("feature groups must be nonnegative.");
       fitInputs[key] = groups;
-      fitInputHashes[name] = hashBinary64(groups);
+      operands[name] = groups;
     } else if (name === "sample_weight") {
       if (!Array.isArray(value) || value.length !== X.rows
           || !value.every(weight => typeof weight === "number" && Number.isFinite(weight) && weight >= 0)
@@ -155,7 +173,7 @@ export function materialize(recipe, dataset, manifestEntry) {
         fail("sample_weight must hold one finite nonnegative weight per fit row.");
       }
       fitInputs[key] = Float64Array.from(value);
-      fitInputHashes[name] = hashBinary64(value);
+      operands[name] = value;
     } else {
       const domain = dataset.target_domain;
       if (value !== "target_domain" || !domain || Object.keys(domain).some(k => !["sample_ids", "x"].includes(k))) {
@@ -166,7 +184,7 @@ export function materialize(recipe, dataset, manifestEntry) {
       const target = binary32Matrix(domain.x, cols, false, "target_domain.x");
       if (target.rows !== domain.sample_ids.length) fail("target-domain rows do not match their sample IDs.");
       fitInputs[key] = { data: target.data, rows: target.rows, cols };
-      fitInputHashes[name] = hashBinary64(target.data);
+      operands[name] = target.data;
     }
   }
   if (dataset.target_domain !== undefined && !("X_target" in named)) fail("the dataset carries an unused target domain.");
@@ -176,18 +194,35 @@ export function materialize(recipe, dataset, manifestEntry) {
     fit: { X: X.data, rows: X.rows, cols, featureNames, y, fitInputs },
     evaluation: { X: evaluation.data, rows: evaluation.rows, cols, featureNames },
     targets,
-    hashes: {
-      effective: { x_train: hashBinary64(X.data), y_train: hashBinary64(y.flat()), x_eval: hashBinary64(evaluation.data) },
-      fitInputs: fitInputHashes,
-    },
+    // The raw binary64 operands the sealed run fingerprints; `fingerprint` hashes them.
+    operands: { effective: { x_train: X.data, y_train: y.flat(), x_eval: evaluation.data }, fitInputs: operands },
     missingValues: { fit: X.missing, evaluate: evaluation.missing },
   };
 }
 
+/**
+ * Admit a local dataset in place of the archived one. It must materialize under the same recipe, so
+ * it carries the names the recipe's fit inputs need (a target-domain sidecar for `X_target`, block
+ * sizes or feature groups that fit its columns) with distinct sample identities. Sample weights are
+ * attached to the archived calibration rows, so a recipe with weights admits only those rows, in
+ * their archived order: new weights are never inferred for other samples.
+ */
+export function checkLocalDataset(recipe, archived, local, manifestEntry) {
+  const planned = materialize(recipe, local, manifestEntry);
+  if ("sample_weight" in namedRecipe(recipe).named
+      && JSON.stringify(local.fit.sample_ids) !== JSON.stringify(archived?.fit?.sample_ids)) {
+    fail("the archived sample weights belong to the archived calibration rows; the local fit sample IDs must be those IDs in that order.");
+  }
+  return planned;
+}
+
 /** Fit through the public Core route and predict the ordered held-out rows. */
 export async function namedInputPredictions(N4mRolePipeline, methods, recipe, dataset) {
+  // Core loads the module when it fits; the manifest that checks the named inputs needs it first.
+  if (typeof methods.loadModule === "function") await methods.loadModule();
   const entry = methods.manifest().methods.find(item => item.method_id === namedRecipe(recipe).methodId);
-  const planned = materialize(recipe, dataset, entry);
+  const materialized = materialize(recipe, dataset, entry);
+  const planned = { ...materialized, hashes: await fingerprint(materialized.operands) };
   const pipeline = await N4mRolePipeline.fit(planned.config, planned.fit, { methods });
   try {
     const output = pipeline.predict(planned.evaluation);

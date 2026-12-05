@@ -21,4 +21,4 @@ def test_named_fit_input_materialization_refusals():
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "# pass 8" in result.stdout or "ℹ pass 8" in result.stdout
+    assert "# pass 12" in result.stdout or "ℹ pass 12" in result.stdout

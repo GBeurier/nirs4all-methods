@@ -20,6 +20,7 @@ const files = new Map([
   ["/ui.js", resolve(values.ui)],
   ["/qualification/sdk_pipeline_prediction.mjs", join(here, "sdk_pipeline_prediction.mjs")],
   ["/qualification/pipeline_archive_evidence.mjs", join(here, "pipeline_archive_evidence.mjs")],
+  ["/qualification/named_fit_inputs.mjs", join(here, "named_fit_inputs.mjs")],
 ]);
 const roots = [
   ["/qualification/runtime/core/", core],
