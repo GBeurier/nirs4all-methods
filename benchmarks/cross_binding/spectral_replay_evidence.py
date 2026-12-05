@@ -9,6 +9,12 @@ WASM_TERMINAL = {
     "class": "n4m:models.regularized.ridge",
     "params": {"alpha": 0.125, "center_x": True, "center_y": True, "scale_x": False},
 }
+# Methods that declare the `axis` fit input, replayed on archived spectra with their declared axis and
+# unit. The host states the output axis and unit from its fitted Methods state.
+NAMED_AXIS_PROFILE = "archived-python-sdk-named-axis-spectra-v1"
+# The Python SDK publishes its output axis rounded to 12 significant digits beside the exact `raw_fitted_axis`.
+PUBLISHED_AXIS_DIGITS = 12
+AXIS_STEP_BASES = {"column_aligned", "owner_fit_result"}
 RUST_TRANSFORM_API = "nirs4all::N4mRolePipeline::fit_recipe/pipeline().transform"
 OCTAVE_ENGINE = "dag-ml-octave-role-pipeline"
 OCTAVE_ROUTE = "octave-dag-typed-transform-dev-release"
@@ -125,3 +131,73 @@ def verify_octave_typed_transform(method: str, native: dict, archived: dict, run
     }
     if failed := [name for name, passed in checks.items() if not passed]:
         raise ValueError(f"{method}: the Octave typed-transform receipt differs from its verified source: {failed}")
+
+
+def published_axis(raw: list[float]) -> list[float]:
+    """The archived Python SDK's published form of an exact fitted axis."""
+    return [float(f"{value:.{PUBLISHED_AXIS_DIGITS}g}") for value in raw]
+
+
+def named_axis_inputs(data: dict, output: dict | None = None) -> dict[str, np.ndarray]:
+    """The binary64 inputs of a strict archived named-axis case, with its axis.
+
+    One declared axis and unit shared by the fit and held-out rows, binary32 spectra, unique
+    disjoint sample IDs and no other partition. With the archived ``output``, also one spectra
+    output on the held-out IDs whose published axis is its ``raw_fitted_axis`` at 12 significant digits.
+    """
+    fit, evaluate = data["fit"], data["evaluate"]
+    inputs = archived_inputs(data, False)
+    axis = np.asarray(fit["axis"], dtype="<f8")
+    ids = [*fit["sample_ids"], *evaluate["sample_ids"]]
+    checks = {
+        "only fit and evaluate partitions": set(data) == {"fit", "evaluate"},
+        "one finite axis value per column, shared by the fit and held-out rows": (
+            axis.ndim == 1 and axis.size > 0 and bool(np.isfinite(axis).all()) and fit["axis"] == evaluate["axis"]
+            and inputs["x_train"].shape[1] == inputs["x_eval"].shape[1] == axis.size),
+        "one declared axis unit shared by the fit and held-out rows": (
+            isinstance(fit.get("axis_unit"), str) and bool(fit["axis_unit"])
+            and fit["axis_unit"] == evaluate.get("axis_unit")),
+        "binary32 spectra": all(
+            part.get("x_dtype", "float32") == "float32"
+            and np.array_equal(values.astype("<f4").astype("<f8"), values)
+            for part, values in ((fit, inputs["x_train"]), (evaluate, inputs["x_eval"]))),
+        "unique, disjoint sample IDs": len(set(ids)) == len(ids),
+    }
+    if output is not None:
+        raw = output.get("raw_fitted_axis")
+        checks["one spectra output on the held-out IDs and its axis"] = (
+            output["name"] == "spectra" and output["sample_ids"] == evaluate["sample_ids"]
+            and bool(output.get("axis_unit")) and len(output["axis"]) == output["shape"][1])
+        checks["a published axis equal to the raw fitted axis at 12 significant digits"] = (
+            raw is None or published_axis(raw) == output["axis"])
+    if failed := [name for name, passed in checks.items() if not passed]:
+        raise ValueError(f"not a strict archived named-axis case: {failed}")
+    return {**inputs, "axis": axis}
+
+
+def verify_named_axis_run(method: str, native: dict, archived: dict, comparison: dict, terminal: dict) -> None:
+    """Check a host run of the named-axis profile against its Core-verified source.
+
+    ``native`` is the Core record of the portable Python SDK archive and ``archived`` that of the
+    host's sealed run. The host must have fitted the same step and parameters on the archived
+    inputs and axis, and its output axis and unit are its own: the exact ``raw_fitted_axis`` when
+    the source attests one, else the archived axis.
+    """
+    runtime, recipe = archived["run"]["runtime"], archived["recipe"]
+    (stored,), (sealed,) = native["result"]["outputs"], archived["result"]["outputs"]
+    inputs = named_axis_inputs(native["dataset"], stored)
+    raw = stored.get("raw_fitted_axis")
+    steps = runtime.get("axis_steps")
+    checks = {
+        "the named-axis recipe": recipe.get("inputProfile") == NAMED_AXIS_PROFILE and recipe["pipeline"] == [
+            {"class": f"n4m:{method}", "params": native["recipe"]["pipeline"][0].get("params") or {}}, terminal],
+        "the archived binary64 inputs and axis": runtime.get("effective_input_raw_f64le_sha256") == {
+            key: digest(value) for key, value in inputs.items()},
+        "the owner-stated output axis and unit": (
+            sealed["axis"] == (stored["axis"] if raw is None else raw) and sealed["axis_unit"] == stored["axis_unit"]),
+        "the recorded axis basis": comparison.get("axis_basis") == ("archived_axis" if raw is None else "raw_fitted_axis"),
+        "owner-verified axis steps": bool(steps) and all(
+            step.get("basis") in AXIS_STEP_BASES and step.get("fitAxisVerified") is True for step in steps),
+    }
+    if failed := [name for name, passed in checks.items() if not passed]:
+        raise ValueError(f"{method}: the named-axis host run differs from its verified source: {failed}")

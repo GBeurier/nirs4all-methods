@@ -67,7 +67,7 @@ export function sdkInputPartitions(recipe, dataset) {
   };
 }
 
-async function fittedEvaluation(N4mRolePipeline, methods, recipe, dataset) {
+function recipeConfig(recipe) {
   const { language, inputProfile, ...config } = recipe;
   if (language !== "JavaScript") {
     throw new Error("This SDK route executes JavaScript recipes. Convert other languages explicitly.");
@@ -77,6 +77,11 @@ async function fittedEvaluation(N4mRolePipeline, methods, recipe, dataset) {
         || Object.keys(step).some(key => key !== "class" && key !== "params"))) {
     throw new Error("Expected a sequential JavaScript qualification recipe with class and params steps.");
   }
+  return { inputProfile, config };
+}
+
+async function fittedEvaluation(N4mRolePipeline, methods, recipe, dataset) {
+  const { inputProfile, config } = recipeConfig(recipe);
   const { fit, evaluate, fitInputs } = sdkInputPartitions({ inputProfile }, dataset);
   const fitInput = matrix(fit);
   const evaluation = matrix(evaluate);
@@ -140,6 +145,42 @@ export async function sdkSpectra(N4mRolePipeline, methods, recipe, dataset) {
       throw new Error("The transform must retain the held-out row and feature axes.");
     }
     return Array.from({ length: rows }, (_, i) => Array.from(output.data.slice(i * cols, (i + 1) * cols)));
+  } finally {
+    pipeline.dispose();
+  }
+}
+
+// Methods that declare the `axis` fit input, fitted on archived spectra with their declared axis and
+// unit. Core's typed fitSpectra/transformSpectra state the output axis and unit from the fitted
+// Methods state; nothing is labelled from the held-out partition.
+export const NAMED_AXIS_PROFILE = "archived-python-sdk-named-axis-spectra-v1";
+
+/** Returns the held-out spectra output record, with the owner's output axis and unit. */
+export async function sdkNamedAxisSpectra(N4mRolePipeline, methods, recipe, dataset) {
+  const { inputProfile, config } = recipeConfig(recipe);
+  const { fit, evaluate } = dataset;
+  const unit = fit?.axis_unit;
+  const binary32 = ({ x, x_dtype: dtype }) => [undefined, "float32"].includes(dtype)
+    && x.every(row => row.every(value => Math.fround(value) === value));
+  if (inputProfile !== NAMED_AXIS_PROFILE || typeof N4mRolePipeline.fitSpectra !== "function"
+      || Object.keys(dataset).length !== 2 || typeof unit !== "string" || !unit || evaluate.axis_unit !== unit
+      || fit.axis.length !== evaluate.axis.length || fit.axis.some((value, i) => value !== evaluate.axis[i])
+      || !binary32(fit) || !binary32(evaluate) || evaluate.sample_ids.some(id => fit.sample_ids.includes(id))) {
+    throw new Error("Expected a named-axis recipe, a Core with typed spectra and binary32 spectra on one declared axis and unit.");
+  }
+  const typed = ({ sample_ids: sampleIds, x: X }) => ({ sampleIds, X, axis: fit.axis, axisUnit: unit });
+  const y = fit.y === undefined ? fit.x.map((_, row) => [row])
+    : fit.y.map(value => (Array.isArray(value) ? value : [value]).map(Math.fround));
+  const pipeline = await N4mRolePipeline.fitSpectra(config, { ...typed(fit), y }, { methods });
+  try {
+    const out = pipeline.transformSpectra(typed(evaluate));
+    if (!out.X.every(Number.isFinite)) throw new Error("The transformed spectra must be finite.");
+    return {
+      name: "spectra", sample_ids: out.sampleIds, axis: Array.from(out.axis), axis_unit: out.axisUnit,
+      axis_provenance: "Methods fitted state (typed Core transformSpectra)", shape: [out.rows, out.cols],
+      values: Array.from({ length: out.rows }, (_, i) => Array.from(out.X.slice(i * out.cols, (i + 1) * out.cols))),
+      axis_steps: out.axisSteps,
+    };
   } finally {
     pipeline.dispose();
   }

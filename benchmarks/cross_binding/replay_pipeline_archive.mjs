@@ -3,7 +3,9 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
-import { sdkClassifications, sdkPredictions, sdkSpectra } from "./sdk_pipeline_prediction.mjs";
+import {
+  NAMED_AXIS_PROFILE, sdkClassifications, sdkNamedAxisSpectra, sdkPredictions, sdkSpectra,
+} from "./sdk_pipeline_prediction.mjs";
 import {
   compare, compareClassOutputs, compareSpectra, readEvidence, verifyReference,
 } from "./pipeline_archive_evidence.mjs";
@@ -38,14 +40,18 @@ const archived = await loadEvidence(values.archive);
 const references = await Promise.all(values.reference.map(loadEvidence));
 for (const reference of references) verifyReference(archived, reference);
 const { fit, evaluate } = archived.dataset;
-const execute = () => (classify ? sdkClassifications : transform ? sdkSpectra : sdkPredictions)(
+// A named-axis refit states its own output axis and unit: the stored spectra are compared with them.
+const named = transform && archived.recipe.inputProfile === NAMED_AXIS_PROFILE;
+const execute = () => (classify ? sdkClassifications : named ? sdkNamedAxisSpectra : transform ? sdkSpectra : sdkPredictions)(
   core.N4mRolePipeline, methods, archived.recipe, archived.dataset,
 );
 const check = (observations, evidence = archived) => classify
   ? compareClassOutputs(observations, evidence, tolerance)
-  : transform
-    ? compareSpectra(evaluate, observations, evidence, tolerance)
-    : compare(evaluate.sample_ids, observations, evidence, tolerance);
+  : named
+    ? compareSpectra(observations, observations.values, evidence, tolerance)
+    : transform
+      ? compareSpectra(evaluate, observations, evidence, tolerance)
+      : compare(evaluate.sample_ids, observations, evidence, tolerance);
 const observations = await execute();
 const comparisons = [archived, ...references].map(evidence => ({
   archiveSha256: evidence.sha256,
@@ -74,7 +80,7 @@ console.log(JSON.stringify({
   runtime,
   fitRows: fit.x.length,
   sampleIds: evaluate.sample_ids,
-  ...(classify ? { outputs: observations } : transform ? { spectra: observations } : { predictions: observations }),
+  ...(classify ? { outputs: observations } : transform ? { spectra: named ? observations.values : observations } : { predictions: observations }),
   tolerance,
   comparisons,
   ...(repeats ? { timingSamplesMs } : {}),

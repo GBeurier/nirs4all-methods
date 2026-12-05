@@ -1483,19 +1483,32 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                 row = {**details, "language": language, "implementationType": "binding", "bindingRoute": identity,
                        "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
             else:
+                from benchmarks.cross_binding.spectral_replay_evidence import (
+                    NAMED_AXIS_PROFILE,
+                    WASM_TERMINAL,
+                    verify_named_axis_run,
+                )
+
                 recipe = archived["recipe"]
+                named = recipe.get("inputProfile") == NAMED_AXIS_PROFILE
                 if (comparison["comparison_kind"] != "pipeline_binding_vs_portable" or run["role"] != "binding"
                         or recipe["language"] != "JavaScript" or runtime.get("engine") != "core-wasm-sdk"
                         or runtime.get("methods_revision") != baseline.get("library_revision")
                         or recipe["pipeline"][0]["class"] != f"n4m:{method}"
-                        or comparison["left"] != route or not comparison.get("right_rounded_to_binary32")):
+                        or comparison["left"] != route or not comparison.get("right_rounded_to_binary32")
+                        or named != ("axis_basis" in comparison)):
                     raise ValueError(f"{method}/{item['id']}: incompatible spectral WASM replay")
+                if named:
+                    verify_named_axis_run(method, native, archived, comparison, WASM_TERMINAL)
                 identity, details = _binding_route(run, archived)
                 raw = edge({route: native["result"], run["id"]: archived["result"]}, route, run["id"],
-                           comparison["comparison_kind"], {"atol": 0.0, "rtol": 0.0})
+                           comparison["comparison_kind"], {"atol": 0.0, "rtol": 0.0}, named_axis=named)
                 row = {**details, "language": "JavaScript", "implementationType": "binding", "bindingRoute": identity,
                        "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
                 row["note"] += f" · Rounded to the archived SDK storage precision (unrounded max |Δ| {raw['max_abs_error']:.3g})."
+                if named:
+                    row["note"] += (" · Output axis and unit stated by the fitted Methods state through Core typed spectra, "
+                                    f"equal to the archived {comparison['axis_basis'].replace('_', ' ')}.")
             if identity in identities:
                 raise ValueError(f"{method}/{item['id']}: duplicate spectral replay {identity}")
             identities.add(identity)

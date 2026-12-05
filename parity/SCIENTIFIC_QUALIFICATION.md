@@ -1001,6 +1001,21 @@ python -m benchmarks.cross_binding.run_archived_wasm_transforms \
   --node node --output /tmp/archived-wasm-transforms
 ```
 
+`--named-axis` adds the strict archived named-axis profile
+(`archived-python-sdk-named-axis-spectra-v1`) for methods whose only extra
+required fit input is `axis` (resampler, axis unit conversion, splice
+correction). It needs a Core with the typed `fitSpectra`/`transformSpectra`
+role API, and runs the archive's own calibration and held-out spectra, declared
+axis and unit through them, so the fitted Methods state states the output axis
+and unit. An archive is eligible only when it has two partitions with one
+declared unit and the same fit and evaluation axis, binary32 values, disjoint
+sample IDs and a single `n4m:<method>` role step; otherwise it is the gap
+`invalid_named_axis_input` and no recipe is made. The host output axis must
+equal the archived `raw_fitted_axis` exactly, or the published `axis` when the
+archive records no `raw_fitted_axis`; the published `axis` is that axis rounded
+to 12 significant digits. Without the flag these methods stay
+`unsupported_fit_input_profile`, and the other collectors keep that class.
+
 ### Archived Python SDK regressions through Core WASM
 
 `run_archived_wasm_predictions` replays the exact sealed `python-dev-release`

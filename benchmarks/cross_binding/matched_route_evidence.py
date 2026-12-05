@@ -28,6 +28,7 @@ from benchmarks.cross_binding.pipeline_qualification import path_key, read_archi
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     compare as compare_predictions,
 )
+from benchmarks.cross_binding.spectral_replay_evidence import published_axis
 from benchmarks.parity_timing._comparator import align_outputs
 
 PORTABLE = "dev-release"
@@ -60,17 +61,30 @@ OCTAVE_R_KINDS = {
 }
 
 
-def edge(runs: dict, left: str, right: str, kind: str, tolerance: dict, *, binary32_right: bool = False) -> dict:
-    """Compare two spectral outputs elementwise, as the matched transform runner records them."""
+def edge(runs: dict, left: str, right: str, kind: str, tolerance: dict, *, binary32_right: bool = False,
+         named_axis: bool = False) -> dict:
+    """Compare two spectral outputs elementwise, as the matched transform runner records them.
+
+    ``named_axis`` compares the right operand's own axis with the left operand's exact
+    ``raw_fitted_axis`` (else its archived axis) and records that basis; the published ``axis`` of
+    the left operand must be the raw one at 12 significant digits.
+    """
     (a,), (b,) = runs[left]["outputs"], runs[right]["outputs"]
     if kind == "sdk_build_replay_vs_portable":
         for key in ("partition", "input_partition", "origin_ids", "origin_sample_indices",
                     "parent_ids", "parent_weights", "y"):
             if a.get(key) != b.get(key):
                 raise ValueError(f"{left} vs {right}: different {key}")
-    for key in ("sample_ids", "axis", "axis_unit"):
+    for key in ("sample_ids", "axis_unit") if named_axis else ("sample_ids", "axis", "axis_unit"):
         if a[key] != b[key]:
             raise ValueError(f"{left} vs {right}: different {key}")
+    if named_axis:
+        raw = a.get("raw_fitted_axis")
+        axis_basis = "archived_axis" if raw is None else "raw_fitted_axis"
+        if b["axis"] != (a["axis"] if raw is None else raw):
+            raise ValueError(f"{left} vs {right}: the right axis differs from the {axis_basis}")
+        if raw is not None and published_axis(raw) != a["axis"]:
+            raise ValueError(f"{left}: the published axis is not the raw fitted axis at 12 significant digits")
     actual = np.asarray(a["values"], dtype=np.float64)
     expected = np.asarray(b["values"], dtype=np.float64)
     if binary32_right:
@@ -93,6 +107,7 @@ def edge(runs: dict, left: str, right: str, kind: str, tolerance: dict, *, binar
             if kind == "sdk_build_replay_vs_portable" and a.get("partition")
             else "calibration fit and ordered held-out spectra"
         ),
+        **({"axis_basis": axis_basis} if named_axis else {}),
     }
 
 
@@ -123,7 +138,7 @@ def recompute(comparison: dict, runs: dict) -> dict:
     if metric == "elementwise_allclose":
         tolerance = {key: comparison[key] for key in ("rtol", "atol")}
         return edge(runs, left, right, comparison["comparison_kind"], tolerance,
-                    binary32_right=comparison["right_rounded_to_binary32"])
+                    binary32_right=comparison["right_rounded_to_binary32"], named_axis="axis_basis" in comparison)
     if metric == "rmse_rel":
         actual = _single_target_columns(runs[left], runs[right])
         expected = _single_target_columns(runs[right], runs[left])

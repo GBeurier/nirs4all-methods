@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
 import {
-  CLASS_CODE_PROFILE, sdkClassifications, sdkInputPartitions, sdkPredictions, sdkSpectra,
+  CLASS_CODE_PROFILE, NAMED_AXIS_PROFILE, sdkClassifications, sdkInputPartitions, sdkNamedAxisSpectra,
+  sdkPredictions, sdkSpectra,
 } from "./sdk_pipeline_prediction.mjs";
 
 function hashBinary64(values) {
@@ -58,6 +59,23 @@ for (const { id, role, recipe } of recipes) {
     continue;
   }
   if (recipe.inputProfile === CLASS_CODE_PROFILE) throw new Error("Class-code recipes use the classify operation.");
+  if (recipe.inputProfile === NAMED_AXIS_PROFILE) {
+    if (!transform) throw new Error("Named-axis recipes use the transform operation.");
+    const { fit, evaluate } = inputs;
+    const output = await sdkNamedAxisSpectra(core.N4mRolePipeline, methods, recipe, inputs);
+    const { axis_steps: axisSteps, ...record } = output;
+    runs.push({
+      id, role, mode: "in-n4a", recipe, runtime: {
+        sdk: "N4mRolePipeline", entrypoint: "N4mRolePipeline.fitSpectra/transformSpectra", ...runtime, axis_steps: axisSteps,
+        effective_input_raw_f64le_sha256: {
+          x_train: hashBinary64(fit.x.flat()), y_train: hashBinary64((fit.y ?? fit.x.map((_, row) => [row])).flat().map(Math.fround)),
+          x_eval: hashBinary64(evaluate.x.flat()), axis: hashBinary64(fit.axis),
+        },
+      },
+      outputs: [record],
+    });
+    continue;
+  }
   const { fit, evaluate, fitInputs } = sdkInputPartitions(recipe, inputs);
   const result = await (transform ? sdkSpectra : sdkPredictions)(core.N4mRolePipeline, methods, recipe, inputs);
   const output = { name: transform ? "spectra" : "prediction", sample_ids: inputs.evaluate.sample_ids, values: result };

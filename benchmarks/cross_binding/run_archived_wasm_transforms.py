@@ -49,6 +49,10 @@ from benchmarks.cross_binding.run_matched_transform_routes import (
     WASM_TERMINAL,
     digest,
 )
+from benchmarks.cross_binding.spectral_replay_evidence import (
+    NAMED_AXIS_PROFILE,
+    named_axis_inputs,
+)
 
 HERE = Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[1]
@@ -72,10 +76,23 @@ GAPS = {
     "this transformer, so the pipeline step info cannot establish that output column j is input "
     "axis position j. The same-axis profile does not label the output with the evaluation axis.",
 }
+# Only reachable with --named-axis; kept apart so the collectors that share GAPS keep their gap classes.
+NAMED_AXIS_GAPS = {
+    "invalid_named_axis_input": "The archive requires only the axis fit input but is not a strict archived "
+    "named-axis case, so the typed Core route would not reproduce its meaning.",
+}
 
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+# Methods-backed SDK operators of the qualification harness (run_transform_qualification.py). Each
+# forwards the archived recipe's native invocation unchanged to the Methods role of its method.
+SDK_WRAPPERS = {
+    "MethodsSdkResampler": "preprocessing.resampling.resampler",
+    "MethodsSdkSplice": "preprocessing.signal_conversion.splice_correction",
+}
 
 
 def role_methods(revision: str) -> dict[str, str]:
@@ -127,9 +144,14 @@ def source_cases(args) -> list[tuple[str, dict, Path]]:
 
 
 def plan(
-    method: str, source: dict, manifest: dict, roles: dict
+    method: str, source: dict, manifest: dict, roles: dict, axis_profile: bool = False
 ) -> tuple[str | None, dict]:
-    """Return a gap name, or None, and the Core role recipe when one has the archived meaning."""
+    """Return a gap name, or None, and the Core role recipe when one has the archived meaning.
+
+    ``axis_profile`` admits a method whose only extra required input is ``axis``: its archived
+    declared axis and unit go to a typed fit and the host states the output axis (no
+    column-aligned premise). Other collectors keep it off and report the fit-input gap.
+    """
     (output,) = source["result"]["outputs"]
     if "partition" in output:
         return "generated_calibration_output", {}
@@ -142,6 +164,7 @@ def plan(
     required = sorted(name for name, need in entry["inputs"].items() if need == "required" and name != "y")
     paired = (required == ["target_domain"] and set(source["dataset"]) == {"fit", "evaluate", "target_domain"}
               and len(steps) == 1 and steps[0].get("controller") == "qualification_paired_calibration")
+    named = axis_profile and required == ["axis"]
     recipe = {}
     if (
         len(steps) == 1
@@ -156,16 +179,22 @@ def plan(
             )
         recipe = {
             "language": "JavaScript",
-            "inputProfile": PAIRED_PROFILE if paired else PROFILE,
+            "inputProfile": NAMED_AXIS_PROFILE if named else PAIRED_PROFILE if paired else PROFILE,
             "pipeline": [{"class": f"n4m:{method}", "params": params}, WASM_TERMINAL],
         }
-    if required and not paired:
+    if required and not (paired or named):
         return "unsupported_fit_input_profile", {"recipe": recipe, "inputs": required}
     if not recipe:
         return "no_owner_role_recipe", {
             "operators": [step.get("operator") for step in steps],
             "dataset_partitions": sorted(source["dataset"]),
         }
+    if named:
+        try:
+            named_axis_inputs(source["dataset"], source["result"]["outputs"][0])
+        except ValueError as error:
+            return "invalid_named_axis_input", {"reason": str(error)}
+        return None, {"recipe": recipe}
     aom_bank = (method == "aom_pop.aom_preprocessing"
                 and {key: params.get(key) for key in ("op_kinds", "param_offsets", "op_params")}
                 == {"op_kinds": [0, 15], "param_offsets": [0, 0, 1], "op_params": [1]}
@@ -225,6 +254,9 @@ def host_case(source: dict, run: dict, case_id: str, args) -> dict:
         dtype="<f4",
     ).astype("<f8")
     expected = {"x_train": digest(fit), "y_train": digest(y), "x_eval": digest(evaluate)}
+    named = run.get("recipe", {}).get("inputProfile") == NAMED_AXIS_PROFILE
+    if named:
+        expected = {key: digest(value) for key, value in named_axis_inputs(data, source["result"]["outputs"][0]).items()}
     if run.get("recipe", {}).get("inputProfile") == PAIRED_PROFILE:
         domain = data["target_domain"]
         rows = dict(zip(domain["source_sample_ids"], domain["x"], strict=True))
@@ -255,6 +287,7 @@ def host_case(source: dict, run: dict, case_id: str, args) -> dict:
         "pipeline_binding_vs_portable",
         EXACT,
         binary32_right=True,
+        named_axis=named,
     )
     (stored,), (fresh,) = source["result"]["outputs"], run["outputs"]
     check.update(
@@ -306,6 +339,8 @@ def replay(archive: Path, args, operation: str = "transform") -> dict:
 
 def campaign(args) -> int:
     roles = role_methods(args.revision)
+    if getattr(args, "named_axis", False):
+        roles = {**roles, **SDK_WRAPPERS}
     manifest = methods_manifest(args)
     selected = source_cases(args)
     measured, gaps, execution_errors, checks, replays, attached = {}, [], [], [], [], 0
@@ -334,7 +369,7 @@ def campaign(args) -> int:
                         f"{archive}: dataset or method differs from the Core record"
                     )
                 source["dataset"] = json.loads(data)
-                gap, detail = plan(method, source, manifest, roles)
+                gap, detail = plan(method, source, manifest, roles, getattr(args, "named_axis", False))
                 label = f"{method}/{case['id']}"
                 if gap is None:
                     run, error = execute(
@@ -404,6 +439,7 @@ def environment(args, collector: Path) -> dict:
         "methods_wasm_module": str(args.methods_sdk),
         "python": sys.version.split()[0],
         "core_sdk_module_sha256": sha(args.core_sdk.read_bytes()),
+        "named_axis_profile": NAMED_AXIS_PROFILE if getattr(args, "named_axis", False) else None,
         "methods_wasm_module_sha256": sha(args.methods_sdk.read_bytes()),
         "methods_wasm_sha256": sha(args.methods_sdk.with_name("n4m.wasm").read_bytes()),
         "collector_sha256": sha(collector.read_bytes()),
@@ -447,7 +483,7 @@ def summarize(args, selected, measured, gaps, execution_errors, checks, replays,
         },
         "failures": [check for check in checks if check["status"] != "pass"],
         "execution_errors": execution_errors,
-        "gap_reasons": GAPS,
+        "gap_reasons": {**GAPS, **NAMED_AXIS_GAPS},
         "not_run": gaps,
         "replays": replays,
     }
@@ -483,6 +519,11 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--method", action="append", help="Restrict to these catalog IDs"
+    )
+    parser.add_argument(
+        "--named-axis", action="store_true",
+        help="Also run methods that require only the axis fit input through Core typed fitSpectra "
+        "(--core-sdk must provide it); the host states the output axis and unit",
     )
     args = parser.parse_args()
     args.core_sdk, args.methods_sdk = (
