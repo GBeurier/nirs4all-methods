@@ -489,6 +489,38 @@ Python SDK. Pass the receipt root to
 `stage_spectral_sdk_preview --retention-recorded` to inspect both masks,
 keyed by stable calibration sample IDs.
 
+### The same retention through the other SDK pipelines
+
+`benchmarks.cross_binding.retention.run_retention_hosts` replays the archived
+`python-binding` retention cases (listed in a cases JSON: method, case and
+archive) through an actual pipeline fit of each host SDK, whose result is the
+typed `calibration-keep-mask` of that fit (Methods ABI 2.27 role-pipeline fit
+keep mask, mapped to the fit sample IDs by row):
+
+| Route | Pipeline and result |
+| --- | --- |
+| `wasm` | Core WASM `N4mRolePipeline.fitSpectra` + `calibrationRetention` |
+| `rust-dynamic`, `rust-linked` | Core Rust `N4mRolePipeline::fit_spectra` + `calibration_retention` (`rust_pls_qualification --retention`) |
+| `r` | R SDK `nirs4all_fit_role_recipe` + `nirs4all_calibration_retention` |
+| `octave` | DAG-ML REFIT of `[filter, terminal Ridge]` in the Octave Methods controller, typed data port `calibration_keep_mask` |
+
+The recipe is the archived filter alone (a retention recipe: no state, no
+prediction). Composite parameters `{mode, leverage{...}, quality{...}}` become
+the `filters.composite` role parameters `mode`, `with_<kernel>` and
+`<kernel>_<key>`; a `null` parameter is left unset. Filters take no axis fit
+input, so the column index is the axis (unit `index`). The Octave route needs a
+model node, so it adds a Ridge fitted on the kept rows; a kept row with a
+missing value is then refused by Ridge rather than reported as a mask.
+
+Every run is a fresh process, compared with the archive by sample ID. The
+`reversed` variant permutes the fit rows: it must match by ID and a positional
+comparison must be refused. The `heldout` variant adds the evaluate rows to the
+fit: the comparator must refuse it. The `with-model` control requires the mask
+of the filter in front of a Ridge to equal the filter-only mask. The run writes
+`results.json` and its digest; `--verify results.json` re-derives every
+comparison in a fresh process and requires identical linked and dynamic Rust
+results.
+
 ## Held-out classification in the Python SDK
 
 Run `benchmarks.cross_binding.run_classification_qualification` with the

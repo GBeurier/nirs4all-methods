@@ -23,6 +23,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 mod named_axis;
+mod retention;
 
 const CORE_REVISION: &str = env!("N4A_CORE_REVISION");
 // Core's role pipeline needs a terminal learner. It is fitted on the
@@ -568,6 +569,14 @@ fn main() -> Result<(), String> {
             return Err("usage: n4m-rust-pls-qualification --manifest LIBN4M REVISION".into());
         };
         return manifest_report(library_path, revision);
+    }
+    if args.first().map(String::as_str) == Some("--retention") {
+        let [_, case, library_path, revision] = args.as_slice() else {
+            return Err(
+                "usage: n4m-rust-pls-qualification --retention CASE_JSON LIBN4M REVISION".into(),
+            );
+        };
+        return retention::run(case, library_path, revision);
     }
     if args.first().map(String::as_str) == Some("--replay") {
         let [_, sealed, library_path, revision] = args.as_slice() else {
