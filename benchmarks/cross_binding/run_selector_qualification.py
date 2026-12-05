@@ -551,11 +551,11 @@ def experiment(
                 None,
             ),
         ]
-        spec = registry.get_method(case.registry_method)
         if third_party:
             # A registry cell without a stock counterpart (``variable_select_coef``) declares none and runs two operands.
             declared = alternatives(method, case.registry_method)
             for alternative, (package, operator, language, _) in declared.items():
+                spec = registry.get_method(case.registry_method)
                 # The earlier archives were recorded with the registry cell merged under the case parameters. Their
                 # recipe must stay as sealed to be replayed; a run that does not exist yet gets the true shape below.
                 legacy = {**spec.cell_params, **case.reference_parameters}

@@ -465,8 +465,10 @@ def plan_alternatives(reference, binding) -> list[dict]:
     )
 
 
-def starter_witnesses():
+def starter_witnesses(methods=()):
     for method, (symbol, params) in PROFILES.items():
+        if methods and method not in methods:
+            continue
         for seed, scenario in zip((107, 619, 719), SCENARIOS[:3], strict=True):
             case = f"{scenario.id}-augmentation-seed{seed}"
             inputs = augmentation_inputs(
@@ -549,7 +551,7 @@ def collect_profiles(
     observations = []
     # Inside ``attesting`` the reference runs of the declared labels record the callables the SDK run called.
     declared = ATTESTED_REFERENCES if attest else {}
-    for witness in shared_witnesses(methods) if shared else starter_witnesses():
+    for witness in shared_witnesses(methods) if shared else starter_witnesses(methods):
         report = {"method": witness.method, "scenario": witness.scenario}
         try:
             runs = []
@@ -623,7 +625,7 @@ def main() -> None:
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument("--shared-oracles", action="store_true")
-    parser.add_argument("--method", action="append", default=[])
+    parser.add_argument("--method", action="append", default=[], help="Run only the selected method IDs")
     parser.add_argument(
         "--attest",
         action="store_true",
@@ -631,8 +633,8 @@ def main() -> None:
         f"{sorted(ATTESTED_REFERENCES)}); run in the interpreter that holds the reference's pinned versions",
     )
     args = parser.parse_args()
-    if args.method and (not args.shared_oracles or args.replay):
-        parser.error("--method selects measurements from --shared-oracles")
+    if args.method and args.replay:
+        parser.error("--method selects new measurements and cannot be used with --replay")
     if args.attest and (not args.shared_oracles or args.replay):
         parser.error("--attest records new --shared-oracles measurements")
     if args.replay:
