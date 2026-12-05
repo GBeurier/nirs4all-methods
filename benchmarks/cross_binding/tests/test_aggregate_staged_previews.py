@@ -103,11 +103,16 @@ def test_a_richer_later_staging_extends_the_earlier_one(tmp_path):
     assert report["aggregate"]["cases_by_source"] == {"b": 1}
 
 
-def test_an_independent_prediction_host_receipt_can_extend_the_same_case(tmp_path):
-    receipt = f"{METHOD}/c1/prediction-hosts.json"
-    first = stage(tmp_path / "a", kind="prediction")
-    second = stage(tmp_path / "b", kind="prediction", runtime_dir=False, variants=1,
-                   predictionHostReceipt=receipt, extra={"prediction-hosts.json": '[["scope", {}]]'})
+@pytest.mark.parametrize(("kind", "field", "filename"), [
+    ("prediction", "predictionHostReceipt", "prediction-hosts.json"),
+    ("selection", "selectionHostReceipt", "selection-hosts.json"),
+    ("diagnostics", "diagnosticProcedureHostReceipt", "dag-procedure-diagnostic-receipt.json"),
+])
+def test_an_independent_host_receipt_can_extend_the_same_case(tmp_path, kind, field, filename):
+    receipt = f"{METHOD}/c1/{filename}"
+    first = stage(tmp_path / "a", kind=kind)
+    second = stage(tmp_path / "b", kind=kind, runtime_dir=False, variants=1,
+                   extra={filename: '[["scope", {}]]'}, **{field: receipt})
     report, lineage = run_merge(tmp_path, [("a", first), ("b", second)])
     assert report["overlaps"][0]["decision"] == "extension"
     assert (tmp_path / "out" / receipt).read_bytes() == (second / receipt).read_bytes()
