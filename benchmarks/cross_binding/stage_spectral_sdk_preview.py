@@ -45,6 +45,13 @@ from benchmarks.cross_binding.diagnostic_live_cases import (
     SO_PLS_HOLDOUT_CONTROL,
     SO_PLS_R_CALIBRATION,
 )
+from benchmarks.cross_binding.diagnostic_procedure_evidence import (
+    RECEIPT as PROCEDURE_HOST_RECEIPT,
+)
+from benchmarks.cross_binding.diagnostic_procedure_evidence import (
+    procedure_hosts,
+    stage_procedure_hosts,
+)
 from benchmarks.cross_binding.hosted_reference import (
     PROFILE,
     alternative_identity,
@@ -1150,12 +1157,27 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
                 raise ValueError(f"{method}/{case['id']}: invalid R diagnostic receipt path")
             recorded_host = json.loads((stage / host_path).read_bytes())
             rows, links = diagnostic_hosts(stage / method, stage, method, case, recorded_host, sdk, node)
-            if any(scenario.get(key) != value for key, value in rows.items()) or any(
-                case.get(key) != value for key, value in links.items()
-            ):
+            staged_rows, staged_links = scenario.get("variants", []), case.get("variantArchives", [])
+            if "diagnosticProcedureHostReceipt" in case:
+                # The procedure-chart hosts follow the R rows; the receipt below checks them.
+                staged_rows, staged_links = staged_rows[:len(rows["variants"])], staged_links[:len(rows["variants"])]
+            if (staged_rows != rows["variants"] or scenario.get("libraries") != rows["libraries"]
+                    or staged_links != links["variantArchives"]
+                    or any(case.get(key) != value for key, value in links.items() if key != "variantArchives")):
                 raise ValueError(f"{method}/{case['id']}: staged R diagnostics disagree with their receipt")
             verified_scenario.update(rows)
             verified_case.update(links)
+        if procedure_path := case.get("diagnosticProcedureHostReceipt"):
+            if procedure_path != f"{method}/{case['id']}/{PROCEDURE_HOST_RECEIPT}":
+                raise ValueError(f"{method}/{case['id']}: invalid procedure-chart receipt path")
+            recorded_procedure = json.loads((stage / procedure_path).read_bytes())
+            rows, links = procedure_hosts(stage / method, stage, method, case, recorded_procedure, sdk, node)
+            before = len(verified_scenario["variants"])
+            if (scenario["variants"][before:] != rows or scenario["variants"][:before] != verified_scenario["variants"]
+                    or case["variantArchives"][before:] != links):
+                raise ValueError(f"{method}/{case['id']}: staged procedure-chart hosts disagree with their receipt")
+            verified_scenario["variants"] = [*verified_scenario["variants"], *rows]
+            verified_case["variantArchives"] = [*verified_case.get("variantArchives", []), *links]
         scenario.update(verified_scenario)
         case.update(verified_case)
 
@@ -2346,6 +2368,8 @@ def main():
     parser.add_argument("--diagnostic-recorded", action="append", type=Path, default=[])
     parser.add_argument("--diagnostic-hosts", action="append", type=Path, default=[],
                         help="Attach matched R SDK diagnostics to their archived Python peers")
+    parser.add_argument("--diagnostic-procedure-hosts", action="append", type=Path, default=[],
+                        help="Attach sealed Octave, R and Core WASM DAG-ML procedure-chart runs to their Python SDK diagnostics")
     parser.add_argument("--stack-recorded", action="append", type=Path, default=[])
     parser.add_argument("--predictions", action="append", type=Path, default=[])
     parser.add_argument("--preview", type=Path, required=True)
@@ -2457,7 +2481,7 @@ def main():
                     identifier = item["id"]
                     source_dir, target_dir = path.parent / identifier, directory / identifier
                     if output_kind == "diagnostics" and identifier in existing:
-                        if "diagnosticHostReceipt" in existing[identifier]:
+                        if {"diagnosticHostReceipt", "diagnosticProcedureHostReceipt"} & existing[identifier].keys():
                             raise ValueError(f"{method}/{identifier}: cannot replace a paired diagnostic baseline")
                         require_same_diagnostic_experiment(target_dir, source_dir, args.core_sdk, args.node)
                         for records in (entry["scenarios"], entry["cases"], cases):
@@ -2471,6 +2495,8 @@ def main():
                 write_json(receipt_path, {"method_id": method, "cases": cases})
         for source in args.diagnostic_hosts:
             stage_diagnostic_hosts(source, stage, catalog, args.core_sdk, args.node)
+        for source in args.diagnostic_procedure_hosts:
+            stage_procedure_hosts(source, stage, catalog, args.core_sdk, args.node)
         verify_sdk_numerical_limits(stage, catalog, args.core_sdk, args.node)
         report_runtimes = verify_wasm_replay_runtime(stage, catalog, args.core_sdk, args.node, executor, assign=True)
         if set(report_runtimes) - {wasm_replay_runtimes.DEFAULT_ROOT}:

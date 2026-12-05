@@ -29,7 +29,8 @@ def _rule(case):
         return {"metric": case["kind"]}
     if case.get("selectionBuilds"):
         return {"metric": "selection", "prediction_atol": case.get("predictionTolerance")}
-    if case.get("kind") == "diagnostics" and (case.get("diagnosticBuilds") or case.get("diagnosticHostReceipt")):
+    if case.get("kind") == "diagnostics" and (case.get("diagnosticBuilds") or case.get("diagnosticHostReceipt")
+                                              or case.get("diagnosticProcedureHostReceipt")):
         return {"metric": "diagnostic_fields"}
     if "tolerance" not in case:
         return None
