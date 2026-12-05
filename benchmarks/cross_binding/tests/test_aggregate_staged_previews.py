@@ -500,10 +500,13 @@ def test_a_later_staging_may_add_direct_controls_but_not_change_the_ones_it_repl
 FIT = json.dumps({"fit": {"x": [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]}})
 
 
-def with_library(root: Path, *, shape=(2, 3), other="a", dataset=FIT, result="x1"):
+def with_library(root: Path, *, shape=(2, 3), other="a", dataset=FIT, result="x1", ambient=None):
     """A third-party library archive whose recipe states a fitted-matrix shape, registered like the selector stager does."""
     directory = root / METHOD / "c1"
-    recipe = json.dumps({"pipeline": [{"params": {"n_samples": shape[0], "n_features": shape[1], "other": other}}]})
+    step = {"params": {"n_samples": shape[0], "n_features": shape[1], "other": other}}
+    if ambient is not None:
+        step["ambient_parameters"] = ambient
+    recipe = json.dumps({"pipeline": [step]})
     archive(directory / "third-party.n4a", dataset=dataset, recipe=recipe, result=result)
     index = json.loads((root / "index.json").read_text())
     index[METHOD]["cases"][0]["libraryArchives"] = [{"path": f"{METHOD}/c1/third-party.n4a", "label": "third party",
@@ -524,8 +527,17 @@ def test_a_third_party_archive_that_asserted_a_false_shape_is_replaced_only_by_a
     assert refresh["recipe_shape"] == {"earlier": [("n_features", 40), ("n_samples", 200)], "later": [("n_features", 3), ("n_samples", 2)]}
 
 
+def test_a_library_refresh_may_add_ambient_parameters_that_only_restate_the_recipe_parameters(tmp_path):
+    first = with_library(stage(tmp_path / "a"), shape=(200, 40))
+    second = with_library(stage(tmp_path / "b", runtime_dir=False, scenario_fields={"libraries": ["true shape"]}), ambient={"other": "a"})
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)], supersede={f"{METHOD}/c1": "b"})
+    assert len(report["overlaps"][0]["refreshed_library_archives"]) == 1
+
+
 @pytest.mark.parametrize("change, message", [
     ({"other": "b"}, "differs beyond its shape parameters"),
+    ({"ambient": {"other": "z"}}, "differs beyond its shape parameters"),
+    ({"ambient": {"new": 1}}, "differs beyond its shape parameters"),
     ({"result": "x2"}, "result.json differs"),
     ({"shape": (5, 3)}, "does not state the shape of its fitted matrix"),
     ({"dataset": json.dumps({"fit": {"x": [[1.0, 2.0, 3.0]]}})}, "dataset.json differs"),

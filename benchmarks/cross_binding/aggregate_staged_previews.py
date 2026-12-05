@@ -158,9 +158,18 @@ def _members(path: Path) -> dict[str, bytes]:
         return {name: container.read(name) for name in ("dataset.json", "recipe.json", "result.json")}
 
 
+def _restates_params(step: dict) -> bool:
+    """``ambient_parameters`` of a recipe step that only repeats entries its own ``params`` already hold."""
+    ambient, params = step.get("ambient_parameters"), step.get("params")
+    return isinstance(ambient, dict) and isinstance(params, dict) and all(key in params and params[key] == value
+                                                                          for key, value in ambient.items())
+
+
 def _without_shape(recipe):
+    """The recipe without its shape parameters and without any ``ambient_parameters`` that only restate ``params``."""
     if isinstance(recipe, dict):
-        return {key: _without_shape(value) for key, value in recipe.items() if key not in SHAPE_PARAMS}
+        skipped = SHAPE_PARAMS + (("ambient_parameters",) if _restates_params(recipe) else ())
+        return {key: _without_shape(value) for key, value in recipe.items() if key not in skipped}
     if isinstance(recipe, list):
         return [_without_shape(item) for item in recipe]
     return recipe
@@ -177,7 +186,8 @@ def refreshed_library_archives(earlier: Choice, later: Choice) -> tuple[list[dic
     """Which library archives of ``earlier`` ``later`` replaced by a re-run, and what is wrong with each replacement.
 
     A replacement is admitted only when it keeps the archive's path and label, has the same dataset and result bytes, differs
-    in the recipe by nothing but its shape parameters, and states the shape of the fitted matrix of its dataset."""
+    in the recipe by nothing but its shape parameters (and an ``ambient_parameters`` block that restates ``params``), and states
+    the shape of the fitted matrix of its dataset."""
     kept = {json.dumps(item, sort_keys=True) for item in later.case.get("libraryArchives", [])}
     successors = {(item["path"], item.get("label")): item for item in later.case.get("libraryArchives", [])}
     refreshed, problems = [], []
