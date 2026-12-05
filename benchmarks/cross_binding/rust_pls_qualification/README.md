@@ -164,7 +164,8 @@ correction). The collector passes the flag to the shared `plan` and to the
 host. Without it, these methods keep their `unsupported_fit_input_profile`
 gap and the host keeps its named fit-input refusal.
 
-The host fits the archive's calibration spectra through Core's typed
+The host side of the profile is `src/named_axis.rs`. It fits the archive's
+calibration spectra through Core's typed
 `N4mRolePipeline::fit_spectra` with the declared axis and unit. It
 transforms the held-out spectra with `transform_spectra`, so the output axis
 and unit are the ones that the fitted Methods state publishes. The receipt
@@ -194,4 +195,5 @@ python -m benchmarks.cross_binding.rust_pls_qualification.collect_rust_transform
 
 Stage the receipts of both linkages with the Core WASM ones in one
 `stage_spectral_sdk_preview --spectral-host-replays` run. The stager checks
-a named Rust receipt with `verify_rust_named_axis_run`.
+a named Rust receipt with the shared `verify_named_axis_run`, then with the
+Rust runtime and linkage checks.
