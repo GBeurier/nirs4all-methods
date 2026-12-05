@@ -212,10 +212,13 @@ def _project(method, case, scenario, primary, reference, revision, related=None)
         raise ValueError(f"{method}/{case['id']}: C++ reference comparison differs from its archives")
     native = scenario["native"]
     previous_reference = case["reference"]
-    # A case staged with its C++ reference has no earlier SDK reference to keep as a scientific control.
+    previous_scenario = case.pop("referenceScenario", None)
     if previous_reference != case["cppReference"]["archive"]:
-        case["scientificControl"] = {"archive": previous_reference, "comparison": case["comparison"],
-                                     "measurement": scenario["reference"]}
+        control = {"archive": previous_reference, "comparison": case["comparison"], "measurement": scenario["reference"]}
+        if previous_scenario is not None:
+            control["referenceScenario"] = previous_scenario
+        case["scientificControl"] = control
+    # The verified C++ operand uses the primary run's scenario.
     case["reference"] = case["cppReference"]["archive"]
     case.pop("standaloneControl", None)
     case["tolerance"] = 0.0

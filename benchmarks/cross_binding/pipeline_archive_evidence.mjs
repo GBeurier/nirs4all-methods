@@ -321,11 +321,10 @@ export function classificationComparison(binding, reference, referenceScenario) 
     && ids.length > 0 && new Set(ids).size === ids.length && evaluate.y.length === ids.length
     && evaluate.y.every(code => Number.isSafeInteger(code) && code >= 0 && code < classes.length),
   "Invalid archived classifier class or evaluation identities.");
-  const output = (record, limit) => {
+  const output = record => {
     const [labels, ...fields] = record.result.outputs;
     const names = fields.map(row => row.name);
-    requireEvidence(record.result.outputs.length <= limit && labels.name === "prediction_labels"
-      && new Set(names).size === names.length
+    requireEvidence(labels?.name === "prediction_labels" && new Set(names).size === names.length
       && labels.values.every(value => classes.includes(value)), "Invalid archived predicted classes.");
     for (const row of record.result.outputs) {
       requireEvidence(row.sample_ids.length === ids.length && row.sample_ids.every((id, i) => id === ids[i])
@@ -345,26 +344,28 @@ export function classificationComparison(binding, reference, referenceScenario) 
     return { labels, fields };
   };
   const separate = referenceScenario !== undefined && referenceScenario !== binding.run.scenario;
-  const independent = output(reference, 2);
-  const all = output(binding, separate ? 3 : 2);
-  const field = independent.fields[0]?.name;
-  requireEvidence(separate || all.fields.length === independent.fields.length,
-    "The compared classifier result fields differ.");
-  const native = { labels: all.labels, numeric: field && all.fields.find(row => row.name === field) };
-  independent.numeric = independent.fields[0];
-  requireEvidence(!field || native.numeric, "The compared classifier result fields differ.");
-  let numericDelta = 0;
-  const fieldLabel = field === "decision_scores" ? "Decision score" : "Probability";
+  const independent = output(reference);
+  const native = output(binding);
+  const nativeFields = new Map(native.fields.map(row => [row.name, row]));
+  requireEvidence((separate || nativeFields.size === independent.fields.length)
+    && independent.fields.every(row => nativeFields.has(row.name)), "The compared classifier result fields differ.");
+  const pairs = independent.fields.map(row => ({
+    field: row.name,
+    label: row.name === "decision_scores" ? "Decision score" : "Probability",
+    native: nativeFields.get(row.name).values,
+    reference: row.values,
+    maximumAbsoluteDifference: 0,
+  }));
   const observations = ids.map((_, sample) => {
     const rows = [{
       id: "Predicted class", native: native.labels.values[sample], reference: independent.labels.values[sample],
     }];
-    if (field) {
+    for (const pair of pairs) {
       classes.forEach((name, column) => {
-        const a = native.numeric.values[sample][column];
-        const b = independent.numeric.values[sample][column];
-        numericDelta = Math.max(numericDelta, Math.abs(a - b));
-        rows.push({ id: `${fieldLabel} · ${name}`, native: a, reference: b });
+        const a = pair.native[sample][column];
+        const b = pair.reference[sample][column];
+        pair.maximumAbsoluteDifference = Math.max(pair.maximumAbsoluteDifference, Math.abs(a - b));
+        rows.push({ id: `${pair.label} · ${name}`, native: a, reference: b });
       });
     }
     return rows;
@@ -373,6 +374,6 @@ export function classificationComparison(binding, reference, referenceScenario) 
     observations, ids,
     expected: evaluate.y.map(code => classes[code]),
     membershipDifferences: ids.filter((_, i) => native.labels.values[i] !== independent.labels.values[i]).length,
-    numericDelta, field,
+    numericFields: pairs.map(({ field, maximumAbsoluteDifference }) => ({ field, maximumAbsoluteDifference })),
   };
 }

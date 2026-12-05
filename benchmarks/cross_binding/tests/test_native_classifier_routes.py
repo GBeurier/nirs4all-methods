@@ -6,6 +6,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from benchmarks.cross_binding import cpp_pipeline_reference_evidence as cpp_evidence
 from benchmarks.cross_binding import run_classification_qualification as qualification
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     external_comparisons,
@@ -98,6 +99,35 @@ def test_classification_pipeline_checks_compare_fields_by_name():
     assert measured["referenceComparison"]["status"] == "pass"
     assert measured["referenceComparison"]["tolerance"] == 1e-8
     assert measured["bindingComparison"]["status"] == "fail"
+
+
+def test_classification_projection_keeps_the_old_scenario_with_its_archive(monkeypatch):
+    labels = _blocks(["fir", "cedar"], None)
+    primary = {"result": labels}
+    cpp = {"result": labels}
+    case = {
+        "id": "held-out",
+        "kind": "classification",
+        "reference": "held-out-reference/python.n4a",
+        "referenceScenario": "held-out-reference",
+        "comparison": {"value": 0.0, "status": "pass"},
+    }
+    comparison, _, _ = native_comparison(case, labels, labels)
+    case["cppReference"] = {"archive": "held-out/cpp.n4a", "comparison": comparison}
+    old_measurement = {"name": "Python control"}
+    scenario = {"native": {}, "reference": old_measurement, "variants": [], "libraries": []}
+    monkeypatch.setattr(cpp_evidence, "_verify_cpp", lambda *args: {"name": "n4m", "language": "C++"})
+
+    cpp_evidence._project(METHOD, case, scenario, primary, cpp, "revision")
+
+    assert case["reference"] == "held-out/cpp.n4a"
+    assert "referenceScenario" not in case
+    assert case["scientificControl"] == {
+        "archive": "held-out-reference/python.n4a",
+        "referenceScenario": "held-out-reference",
+        "comparison": {"value": 0.0, "status": "pass"},
+        "measurement": old_measurement,
+    }
 
 
 @pytest.mark.parametrize("role, basis, recognized", [

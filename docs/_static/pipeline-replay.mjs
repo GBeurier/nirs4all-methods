@@ -1108,9 +1108,9 @@ async function startResultTable(entry, kind) {
         observations.input.replaceChildren(...outcome.ids.map((id, i) => new Option(id, i)));
       } else if (classification) {
         rows = outcome.observations;
-        const numeric = current.classOutputs[1];
-        evidence.requireEvidence(outcome.field === numeric?.field
-          && (!numeric || outcome.numericDelta === numeric.maximum_absolute_difference),
+        const recorded = new Map(current.classOutputs.slice(1).map(row => [row.field, row.maximum_absolute_difference]));
+        evidence.requireEvidence(outcome.numericFields.length === recorded.size
+          && outcome.numericFields.every(row => row.maximumAbsoluteDifference === recorded.get(row.field)),
         "Measured class output differences disagree with the catalog.");
         observations.input.replaceChildren(...outcome.ids.map((id, index) =>
           new Option(`${id} · observed ${outcome.expected[index]}`, index)));
@@ -1139,7 +1139,8 @@ async function startResultTable(entry, kind) {
       } else if (selections) {
         feedback.textContent = `${rows.length} held-out samples and ${outcome.membershipDifferences} different selected columns. Re-run these recipes through the Python SDK.`;
       } else if (classification) {
-        const numeric = outcome.field ? ` Maximum absolute ${outcome.field.replaceAll("_", " ")} difference ${outcome.numericDelta.toExponential(2)}.` : "";
+        const numeric = outcome.numericFields.map(row =>
+          ` Maximum absolute ${row.field.replaceAll("_", " ")} difference ${row.maximumAbsoluteDifference.toExponential(2)}.`).join("");
         feedback.textContent = `${rows.length} held-out samples and ${outcome.membershipDifferences} different predicted class labels.${numeric}`;
       } else if (retention) {
         feedback.textContent = `${rows[0].length} calibration samples and ${outcome.membershipDifferences} different retained sample assignments. Re-run these recipes through the Python SDK.`;
