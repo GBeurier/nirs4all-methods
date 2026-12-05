@@ -176,7 +176,12 @@ impl ExtraInputs {
             y_train: Dense::new(&fx["y_train"]),
         }
     }
-    fn add<'a>(&'a self, mut inputs: FitInputs<'a>, names: &Value) -> FitInputs<'a> {
+    fn add<'a>(
+        &'a self,
+        mut inputs: FitInputs<'a>,
+        names: &Value,
+        labels: Option<&'a [i64]>,
+    ) -> FitInputs<'a> {
         for name in names.as_array().unwrap() {
             inputs = match name.as_str().unwrap() {
                 "feature_groups" => inputs.feature_groups(&self.feature_groups),
@@ -185,6 +190,7 @@ impl ExtraInputs {
                 "X_target" => inputs.x_target(self.x_target.view()),
                 "y" => inputs.y(self.y_train.view()),
                 "groups" => inputs.groups(&self.groups),
+                "labels" => inputs.labels(labels.expect("fixture procedure labels")),
                 "fold_ids" => inputs.fold_ids(&self.fold_ids),
                 other => panic!("fixture input {other}"),
             };
@@ -750,7 +756,7 @@ fn replays_the_cross_language_fixture() {
             FitInputs::new(x_fit).y(y_train.view())
         };
         fitted
-            .fit(&ctx, &extra.add(base, &case["fit_inputs"]))
+            .fit(&ctx, &extra.add(base, &case["fit_inputs"], None))
             .unwrap_or_else(|e| panic!("{method_id} fit: {e}"));
         // Fresh MBPLS is the canonical scale_x = 0 configuration; the frozen `case["predict"]` is the
         // LEGACY (scale_x = 1) expectation and stays only for the old-packet replay below. The fresh
@@ -799,21 +805,17 @@ fn replays_the_cross_language_fixture() {
         imported += 1;
     }
 
-    let x_predictions = Dense::new(&fx["x_predictions"]);
     let (mut folds, mut augmented, mut runs) = (0, 0, 0);
     for case in procedures {
         let method_id = case["method_id"].as_str().unwrap();
-        let x = match case["x"].as_str().unwrap() {
-            "x_train" => xt,
-            "x_predictions" => x_predictions.view(),
-            other => panic!("fixture matrix {other}"),
-        };
+        let x = Dense::new(&fx[case["x"].as_str().unwrap()]);
+        let labels = case.get("labels").map(ints);
         let params = case.get("params").map(|p| params_for(&ctx, method_id, p));
         let result = roles::run_procedure(
             &ctx,
             method_id,
             params.as_ref(),
-            &extra.add(FitInputs::new(x), &case["inputs"]),
+            &extra.add(FitInputs::new(x.view()), &case["inputs"], labels.as_deref()),
         )
         .unwrap_or_else(|e| panic!("{method_id}: {e}"));
         if let Some(expected) = case.get("folds") {
@@ -834,7 +836,7 @@ fn replays_the_cross_language_fixture() {
         }
         if let Some(expected) = case.get("X") {
             let got = result.double_matrix("X").unwrap();
-            assert_eq!((got.rows, got.cols), (x.rows(), x.cols()));
+            assert_eq!((got.rows, got.cols), (x.rows, x.cols));
             close(&got.data, &floats(expected), REPLAY_TOL, method_id);
             augmented += 1;
         }

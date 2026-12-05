@@ -343,6 +343,8 @@ for (case in fx$procedures) {
         args <- list(spec, X, y)
         if ("X_target" %in% case$inputs) args$X_target <- fx$x_target
         if ("fold_ids" %in% case$inputs) args$fold_ids <- fx$fold_ids
+        if ("groups" %in% case$inputs) args$groups <- groups
+        if ("labels" %in% case$inputs) args$labels <- case$labels
         out <- do.call(n4m_run, args)
         testthat::expect_setequal(names(out), names(case$outputs))
         for (name in names(case$outputs)) {

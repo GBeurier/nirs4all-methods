@@ -111,6 +111,9 @@ function operands = compare_procedure(fixture, item)
     if any(strcmp(item.inputs, 'groups'))
         aux.groups = int64(fixture.groups);
     end
+    if any(strcmp(item.inputs, 'labels'))
+        aux.labels = int64(item.labels);
+    end
     if any(strcmp(item.inputs, 'fold_ids'))
         aux.fold_ids = int64(fixture.fold_ids);
     end

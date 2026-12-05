@@ -65,6 +65,8 @@ EXPLICIT_PARAMS = {
 DATA_INPUTS = {"feature_groups": 4, "blocks": 5, "axis": 6, "X_target": 7}
 AXIS = (1000.0 + 2.0 * np.arange(N_FEATURES)).tolist()
 CAP_SERIALIZABLE = 1 << 7
+# Unequal group sizes keep dispersion defined while leaving enough groups for stratified folds.
+N_GROUPS = 13
 # Procedure inputs -> fixture data; procedures reading another X.
 INPUT_DATA = {
     "y": "y_train",
@@ -73,7 +75,13 @@ INPUT_DATA = {
     "axis": "axis",
     "X_target": "x_target",
 }
-PROCEDURE_X = {"diagnostics.regression_metrics": "x_predictions"}
+PROCEDURE_X = {
+    "diagnostics.bh_adjust": "x_probabilities",
+    "diagnostics.correlation_test": "x_predictions",
+    "diagnostics.holm_adjust": "x_probabilities",
+    "diagnostics.regression_metrics": "x_predictions",
+    "diagnostics.regression_scores": "x_predictions",
+}
 
 
 def dataset():
@@ -151,6 +159,14 @@ def procedure_case(cls, data: dict) -> dict:
     params = qualification_params(cls)
     proc = cls(**params)
     case = {"method_id": method_id, "x": x_name, "inputs": names, "params": params}
+    if need["labels"] == "required":
+        labels = data["labels_train"] // 10 - 1
+        if cls is roles.FactorAssociationExact:
+            # One rare factor level keeps exact enumeration to one allocation per row.
+            labels = (np.arange(X.shape[0]) == 0).astype(np.int64)
+        names.append("labels")
+        kw["labels"] = labels
+        case["labels"] = labels.tolist()
     if issubclass(cls, roles.NativeSplitter):
         folds = proc.split(X, kw.get("y"), kw.get("groups"))
         case["folds"] = [[tr.tolist(), te.tolist()] for tr, te in folds]
@@ -175,6 +191,7 @@ def qualification_params(cls) -> dict:
         roles.SpliceCorrection: {"splices": [AXIS[4], AXIS[8]]},
         roles.FiniteColumnQuantiles: {"probabilities": [0.1, 0.5, 0.9]},
         roles.AomChainScores: {"cv": 3, "ridge_lambdas": [0.125, 1.0]},
+        roles.ClusterJaccardMatrix: {"n_clusters_a": 3, "n_clusters_b": N_GROUPS},
         roles.RaggedSummary: {"offsets": [0, 7, 18, 36]},
     }
     return {**params, **required.get(cls, {})}
@@ -192,12 +209,14 @@ def build_fixture() -> dict:
     data = {
         "x_train": X,
         "y_train": y,
-        "groups": np.arange(X.shape[0]) % 18,
+        "labels_train": labels,
+        "groups": np.arange(X.shape[0]) % N_GROUPS,
         "fold_ids": np.arange(X.shape[0]) % 3,
         "axis": AXIS,
         "x_target": X_target,
         # Regression metrics read a prediction column against y.
         "x_predictions": (y + 0.1 * np.sin(np.arange(y.size))).reshape(-1, 1),
+        "x_probabilities": np.linspace(0.01, 0.99, y.size).reshape(-1, 1),
     }
     procedures = [
         procedure_case(cls, data)
@@ -263,6 +282,7 @@ def build_fixture() -> dict:
         "groups": data["groups"].tolist(),
         "fold_ids": data["fold_ids"].tolist(),
         "x_predictions": data["x_predictions"].tolist(),
+        "x_probabilities": data["x_probabilities"].tolist(),
         "cases": cases,
         "procedures": procedures,
     }
@@ -322,6 +342,7 @@ def render_r(doc: dict) -> str:
         f"  groups = {r_vector(doc['groups'])},",
         f"  fold_ids = {r_int_vector(doc['fold_ids'])},",
         f"  x_predictions = {r_matrix(doc['x_predictions'])},",
+        f"  x_probabilities = {r_matrix(doc['x_probabilities'])},",
         f"  y_test = {r_vector(doc['y_test'])},",
         "  cases = list(",
     ]
@@ -368,6 +389,8 @@ def render_r(doc: dict) -> str:
             f"    inputs = c({inputs})",
             f"    params = list({params})",
         ]
+        if "labels" in case:
+            fields.append(f"    labels = {r_int_vector(case['labels'])}")
         if "folds" in case:
             folds = ", ".join(
                 f"list({r_int_vector(tr)}, {r_int_vector(te)})"

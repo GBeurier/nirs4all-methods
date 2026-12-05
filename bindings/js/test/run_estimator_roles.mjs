@@ -192,13 +192,10 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
 
 // Procedures: the same parameters give the Python run's folds, augmented rows
 // and named outputs.
-const data = {
-    x_train: xTrain, x_predictions: matrix(fixture.x_predictions),
-};
 for (const c of fixture.procedures) checkCase(c, "run", () => {
     const proc = new (n4m.methodClass(c.method_id))(c.params);
     assert.ok(proc instanceof n4m.NativeProcedure, c.method_id);
-    const X = data[c.x];
+    const X = c.x === "x_train" ? xTrain : matrix(fixture[c.x]);
     const y = c.inputs.includes("y") ? yTrain : undefined;
     if (c.folds) {
         const folds = proc.split(X, y, c.inputs.includes("groups") ? fixture.groups : undefined);
@@ -218,6 +215,8 @@ for (const c of fixture.procedures) checkCase(c, "run", () => {
         const inputs = {
             ...(c.inputs.includes("X_target") ? { XTarget: matrix(fixture.x_target) } : {}),
             ...(c.inputs.includes("fold_ids") ? { foldIds: fixture.fold_ids } : {}),
+            ...(c.inputs.includes("groups") ? { groups: fixture.groups } : {}),
+            ...(c.inputs.includes("labels") ? { labels: c.labels } : {}),
         };
         const out = proc.run(X, y, inputs);
         assert.deepEqual(Object.keys(out).sort(), Object.keys(c.outputs).sort(), c.method_id);
