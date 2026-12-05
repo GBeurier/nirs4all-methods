@@ -13,6 +13,7 @@ from benchmarks.cross_binding.reference_identity_proof import (
 from benchmarks.cross_binding.sdk_execution_attestation import (
     attestation_for,
     attesting,
+    canonical_declarations,
     is_declared,
     observe_sdk_run,
 )
@@ -144,3 +145,89 @@ def test_a_real_sdk_run_attests_its_callable_and_returns_the_same_bits(tmp_path)
     assert block["packages"]["scipy"]["version"] == metadata.version("scipy")
     assert block["packages"]["scipy"]["record_verified"] and block["packages"]["numpy"]["record_verified"]
     assert recorder.REFERENCE_FUNCTIONS[label] is recorder.savgol_filter                    # the table is restored
+
+
+def test_a_method_is_counted_on_its_class_and_an_inherited_one_is_restored_without_a_shadow():
+    from sklearn.preprocessing import KBinsDiscretizer, Normalizer
+
+    fit, transform = vars(KBinsDiscretizer)["fit"], vars(KBinsDiscretizer)["transform"]
+    assert "get_feature_names_out" in vars(KBinsDiscretizer) and "fit_transform" not in vars(KBinsDiscretizer)
+    declared = ("sklearn.preprocessing.KBinsDiscretizer.fit", "sklearn.preprocessing.KBinsDiscretizer.transform",
+                "sklearn.preprocessing.KBinsDiscretizer.fit_transform")
+    values = np.random.default_rng(3).normal(size=(30, 4))
+    with attesting({LABEL: declared}), observe_sdk_run(RECIPE) as observed:
+        assert vars(KBinsDiscretizer)["fit"] is not fit
+        counted = KBinsDiscretizer(n_bins=3, encode="ordinal", strategy="uniform").fit(values).transform(values)
+        KBinsDiscretizer(n_bins=3, encode="ordinal", strategy="uniform").fit_transform(values)
+    assert vars(KBinsDiscretizer)["fit"] is fit and vars(KBinsDiscretizer)["transform"] is transform
+    assert "fit_transform" not in vars(KBinsDiscretizer)                       # the inherited method leaves no shadow
+    assert np.array_equal(counted, KBinsDiscretizer(n_bins=3, encode="ordinal", strategy="uniform").fit(values).transform(values))
+    # fit_transform of the inherited TransformerMixin calls the class's own fit and transform again
+    assert observed.attestation["callables"] == {declared[0]: 2, declared[1]: 2, declared[2]: 1}
+    assert vars(Normalizer)["transform"] is Normalizer.transform
+
+
+def test_the_declarations_are_the_python_claims_of_the_identity_proof_and_nothing_else():
+    from benchmarks.cross_binding.reference_identity_worker import CLAIMS
+
+    declared = canonical_declarations()
+    assert declared["scipy.signal.savgol_filter"] == ("scipy.signal.savgol_filter",)
+    assert declared["numpy.gradient"] == ("numpy.gradient",) and declared["numpy.diff"] == ("numpy.diff",)
+    assert declared["sklearn.preprocessing.Normalizer"] == ("sklearn.preprocessing.normalize",)
+    assert declared["numpy.multiply"] == ("astropy.units.Quantity.to_value",)
+    labels = {label for claim in CLAIMS.values() if claim["language"] == "Python" for label in claim["labels"]}
+    assert set(declared) == labels
+    assert not {"Kubelka\u2013Munk equation (NumPy)", "Inverse Kubelka\u2013Munk equation (NumPy)"} & set(declared)   # R claims
+    assert "scipy.signal.correlate" not in declared                                                                  # no claim
+
+
+def test_only_the_selected_methods_are_recorded():
+    from benchmarks.cross_binding import run_transform_qualification as recorder
+
+    profiles = [recorder.TransformProfile(method, "r", {}, "b", {}, {}) for method in ("a", "b", "c")]
+    assert recorder.selected_profiles(profiles) == profiles
+    with recorder.selecting(["b", "c"]):
+        assert [profile.method for profile in recorder.selected_profiles(profiles)] == ["b", "c"]
+        with recorder.selecting(None):
+            assert recorder.selected_profiles(profiles) == profiles
+        assert [profile.method for profile in recorder.selected_profiles(profiles)] == ["b", "c"]
+    assert recorder.selected_profiles(profiles) == profiles
+
+
+def _real_run(recorder, label, params, rng):
+    inputs = {"fit": _inputs(rng, 20, "fit"), "evaluate": _inputs(rng, 5, "evaluate")}
+    recipe = {"language": "Python", "engine": "legacy", "compute_dtype": "float64", "pipeline": [
+        {"id": "transform", "operator": label, "params": params}, {"id": "observer", "operator": recorder.CAPTURE}]}
+    plain, _, _ = recorder.sdk_transform("attestation", inputs, recipe)
+    with attesting(canonical_declarations()):
+        attested, route, elapsed = recorder.sdk_transform("attestation", inputs, recipe)
+        runtime = recorder.sdk_run_runtime({"python": "x"}, route, elapsed)
+    assert attested["values"] == plain["values"]                                           # not a bit changed
+    return runtime.get(ATTESTATION)
+
+
+def test_real_sdk_runs_attest_class_and_function_callables_of_the_claim_table():
+    pytest.importorskip("nirs4all")
+    from benchmarks.cross_binding import run_transform_qualification as recorder
+
+    rng = np.random.default_rng(20261208)
+    binned = _real_run(recorder, "sklearn.preprocessing.KBinsDiscretizer",
+                       {"encode": "ordinal", "subsample": None, "n_bins": 4, "strategy": "uniform"}, rng)
+    assert set(binned["callables"]) == {"sklearn.preprocessing.KBinsDiscretizer.fit",
+                                        "sklearn.preprocessing.KBinsDiscretizer.transform"}
+    assert binned["packages"]["scikit-learn"]["record_verified"] and binned["packages"]["numpy"]["record_verified"]
+    normalized = _real_run(recorder, "sklearn.preprocessing.Normalizer", {"norm": "l2"}, rng)
+    assert set(normalized["callables"]) == {"sklearn.preprocessing.normalize"}
+    gradient = _real_run(recorder, "numpy.gradient", {"order": 2, "delta": 1.5, "edge_order": 2}, rng)
+    assert gradient["callables"]["numpy.gradient"] == 2                                  # the second derivative calls it twice
+
+
+def test_a_numpy_equation_standing_for_a_package_records_zero_calls_of_it():
+    """The harness function labelled numpy.multiply is a NumPy product: astropy is declared and never called."""
+    pytest.importorskip("nirs4all")
+    pytest.importorskip("astropy")
+    from benchmarks.cross_binding import run_transform_qualification as recorder
+
+    attested = _real_run(recorder, "numpy.multiply", {"multiplier": 100}, np.random.default_rng(5))
+    assert attested["callables"] == {}
+    assert attested["packages"]["astropy"]["record_verified"]

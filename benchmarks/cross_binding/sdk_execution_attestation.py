@@ -58,6 +58,23 @@ def _warning_text(item):
     return f"{item.category.__name__}: {' '.join(str(item.message).split())}"
 
 
+def canonical_declarations():
+    """Every Python claim of the reference identity proof as ``label -> callables the SDK run must call``.
+
+    The claim table is the single source: the label is the harness reference a sealed archive carries, the callables are
+    the ones the proof's standalone witness calls. A label whose run never reaches those callables (a NumPy equation
+    standing in for a package) records a call count of zero and the proof refuses it.
+    """
+    declared = {}
+    for symbol, claim in worker_module().CLAIMS.items():
+        if claim["language"] != "Python":
+            continue
+        for label in claim["labels"]:
+            if declared.setdefault(label, tuple(claim["trace"])) != tuple(claim["trace"]):
+                raise ValueError(f"{label} is claimed by {symbol} with another callable list")
+    return declared
+
+
 def _resolve(path):
     """The module (or class) that owns the dotted callable and its attribute name, as the proof worker resolves it."""
     parts = path.split(".")
@@ -72,12 +89,20 @@ def _resolve(path):
     raise ImportError(path)
 
 
+def _put(namespace, key, value):
+    """Bind ``key`` in a module, a class or a harness table."""
+    if isinstance(namespace, dict):
+        namespace[key] = value
+    else:
+        setattr(namespace, key, value)
+
+
 @contextmanager
 def _counting(path, counts, raised, tables):
-    """Count the calls of one dotted callable wherever it is found: its public module, its defining module (where the
-    SDK re-imports a function step by name) and any harness table that captured the function object before the run."""
+    """Count the calls of a module or class callable, including captured references in harness tables."""
     owner, leaf = _resolve(path)
-    original = vars(owner)[leaf] if leaf in vars(owner) else getattr(owner, leaf)
+    inherited = leaf not in vars(owner)
+    original = getattr(owner, leaf) if inherited else vars(owner)[leaf]
 
     @functools.wraps(original)
     def wrapper(*args, **kwargs):
@@ -95,18 +120,20 @@ def _counting(path, counts, raised, tables):
 
     defining = sys.modules.get(getattr(original, "__module__", None))
     name = getattr(original, "__name__", None)
-    sites = [(vars(owner), leaf)]
-    if defining is not None and name and vars(defining).get(name) is original:
-        sites.append((vars(defining), name))
+    sites = [(owner, leaf)]
+    if defining is not None and defining is not owner and name and vars(defining).get(name) is original:
+        sites.append((defining, name))
     sites += [(table, key) for table in tables for key, value in table.items() if value is original]
-    sites = [(namespace, key) for namespace, key in sites if namespace.get(key) is original]
     for namespace, key in sites:
-        namespace[key] = wrapper
+        _put(namespace, key, wrapper)
     try:
         yield
     finally:
         for namespace, key in sites:
-            namespace[key] = original
+            if inherited and namespace is owner:
+                delattr(owner, key)          # the class never defined it: remove the instance-level shadow
+            else:
+                _put(namespace, key, original)
 
 
 def _packages(paths):

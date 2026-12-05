@@ -13,7 +13,7 @@ import subprocess
 import sys
 import warnings
 from collections.abc import Callable
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from dataclasses import dataclass, replace
 from importlib.metadata import version
 from itertools import product
@@ -125,6 +125,7 @@ from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
 from benchmarks.cross_binding.sdk_execution_attestation import (
     attestation_for,
     attesting,
+    canonical_declarations,
     observe_sdk_run,
 )
 from benchmarks.cross_binding.spectral_estimator_probe import (
@@ -1467,6 +1468,27 @@ class TransformProfile:
         )
 
 
+_SELECTED_METHODS: frozenset | None = None
+
+
+@contextmanager
+def selecting(methods):
+    """Record only the profiles of these method ids (``None`` keeps every profile of the collector)."""
+    global _SELECTED_METHODS
+    previous, _SELECTED_METHODS = _SELECTED_METHODS, None if methods is None else frozenset(methods)
+    try:
+        yield
+    finally:
+        _SELECTED_METHODS = previous
+
+
+def selected_profiles(profiles: list) -> list:
+    """The profiles of the methods chosen with ``selecting``; unselected ones are neither run nor sealed."""
+    if _SELECTED_METHODS is None:
+        return profiles
+    return [profile for profile in profiles if profile.method in _SELECTED_METHODS]
+
+
 def sdk_run_runtime(runtime: dict, route: dict, elapsed_ms: float) -> dict:
     return {
         **runtime,
@@ -1492,7 +1514,7 @@ def collect_same_width(
     native, sdk = runtime_versions(Path(library_path()).resolve())
     output.mkdir(parents=True, exist_ok=False)
     cases_by_method = {}
-    for profile in profiles:
+    for profile in selected_profiles(profiles):
         alternatives = profile.alternatives()
         for scenario in SCENARIOS[:3]:
             if (
@@ -2830,7 +2852,20 @@ def main() -> None:
         "--core-sdk", type=Path, required=True, help="Local Core JS SDK entry module"
     )
     parser.add_argument("--node", default="node", help="Node.js executable")
+    parser.add_argument(
+        "--attest-canonical",
+        action="store_true",
+        help="Record, while nirs4all.run executes, the call counts and package versions of every callable the reference "
+        "identity proof claims for the reference label of a case (the labels and callables of its claim table).",
+    )
+    parser.add_argument(
+        "--method",
+        action="append",
+        help="Record only this method id (repeat for several); the other methods of the profile are not run.",
+    )
     args = parser.parse_args()
+    if args.replay and (args.attest_canonical or args.method):
+        parser.error("--replay verifies sealed archives; it takes neither --attest-canonical nor --method")
     if args.replay:
         replays = []
         for path in args.replay:
@@ -2874,7 +2909,10 @@ def main() -> None:
         "positional-features": collect_positional_features,
         "banks-intervals": collect_banks_intervals,
     }
-    collect_profile[args.profile](args.out, args.core_sdk, args.node)
+    with selecting(args.method), attesting(canonical_declarations() if args.attest_canonical else {}):
+        collect_profile[args.profile](args.out, args.core_sdk, args.node)
+    if missing := sorted(set(args.method or ()) - {path.name for path in args.out.iterdir()}):
+        raise SystemExit(f"the profile {args.profile} recorded no case of {', '.join(missing)}")
 
 
 if __name__ == "__main__":
