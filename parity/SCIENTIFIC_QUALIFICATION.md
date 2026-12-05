@@ -1855,3 +1855,36 @@ EPO with an evaluation target uses the dedicated C fit and transform calls.
 Those calls have no context-level thread control. Their receipt records the
 process thread settings and the C entry point. Use `--method` to select a catalog ID and
 `replay_evidence` to recompute a recorded comparison from the saved arrays.
+
+### Refreshing the broad spectral SDK cohorts on a new candidate
+
+A new numerical candidate reruns the named Python SDK cohorts instead of reusing
+their results. Run each `--profile` of `run_transform_qualification` from a clean
+checkout of the candidate revision, so that every archive records that revision,
+the library digest and the same SDK commit and reference package versions as
+the previous candidate. Profiles that another campaign owns, such as the
+declared-axis resampler and splice cases, stay out of the batch.
+
+```sh
+python -m benchmarks.cross_binding.run_transform_qualification --profile "$PROFILE" \
+  --core-sdk "$CORE_ENTRY" --out "$cohorts/$PROFILE"          # one run per profile
+python -m benchmarks.cross_binding.spectral_bulk_refresh sources \
+  --cohorts "$cohorts" --out "$stage_sources" --previous-cohorts "$PREVIOUS_COHORTS" \
+  --exclude-method "$OWNED_ELSEWHERE"
+python -m benchmarks.cross_binding.stage_spectral_sdk_preview --preview "$EMPTY_PREVIEW" \
+  --out "$primary" --core-sdk "$CORE_ENTRY" --recorded "$stage_sources/000" --recorded "$stage_sources/001"
+```
+
+`spectral_bulk_refresh sources` links each method's comparison index into
+numbered roots, because the stager takes one index per method and root, and
+fails when a method's synthetic design (its case identifiers per profile)
+differs from the previous candidate's cohorts. Replay `$primary` on the CPU
+builds (`replay_transform_builds`), through the R SDK
+(`run_archived_r_transforms`), Core Rust, Core WASM and Octave
+(`run_octave_preview_spectra`). Run the standalone C++ probe inside the same SDK
+pipelines with `run_cpp_pipeline_reference --kind spectra`, then stage every
+host root together with one `--spectral-host-replays` per root.
+`spectral_bulk_refresh audit` then opens the run record of every sealed archive
+and fails unless each one names the candidate revision, a declared build digest
+and the recorded SDK commit. Timings measured while several host runs share the
+machine are not performance evidence.
