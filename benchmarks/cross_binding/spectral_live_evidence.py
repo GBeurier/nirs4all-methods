@@ -672,6 +672,40 @@ def r_km(x, mode):
     return np.loadtxt(values, delimiter=",", ndmin=2), {"R": r, "mdatools": mdatools}
 
 
+_R_PROSPECTR = """
+args <- commandArgs(trailingOnly = TRUE)
+rows <- as.integer(args[2])
+x <- as.matrix(read.csv(file("stdin"), header = FALSE))
+fit <- x[seq_len(rows), , drop = FALSE]
+evaluation <- x[seq.int(rows + 1L, nrow(x)), , drop = FALSE]
+y <- if (args[1] == "snv") {
+    prospectr::standardNormalVariate(evaluation)
+} else {
+    prospectr::msc(evaluation, ref_spectrum = colMeans(fit))
+}
+cat(getRversion() |> as.character(), packageVersion("prospectr") |> as.character(), "\\n")
+cat(apply(y, 1, function(r) paste(sprintf("%.17g", r), collapse = ",")), sep = "\\n")
+"""
+
+
+def r_prospectr(mode, fit, evaluation):
+    """Run the whole-method prospectr function on the evaluation rows: SNV standardizes each row with the sample
+    standard deviation (ddof 1); MSC regresses each row on the calibration mean spectrum."""
+    rows = len(fit) if mode == "msc" else 0
+    stacked = np.vstack((fit, evaluation)) if mode == "msc" else evaluation
+    result = subprocess.run(
+        ["Rscript", "--vanilla", "-e", _R_PROSPECTR, mode, str(rows)],
+        input=csv_matrix(stacked),
+        check=True,
+        text=True,
+        capture_output=True,
+        timeout=60,
+    )
+    versions, *values = result.stdout.splitlines()
+    r, prospectr = versions.split()
+    return np.loadtxt(values, delimiter=",", ndmin=2), {"R": r, "prospectr": prospectr}
+
+
 def conversion_cases(x, rng):
     import astropy.units as u
     import pandas as pd
@@ -1548,6 +1582,7 @@ def scatter_cases(x, rng):
         params,
         query=evaluation,
         packages=("numpy",),
+        language="Python",
     ):
         return Case(
             f"preprocessing.scatter.{method}",
@@ -1560,6 +1595,7 @@ def scatter_cases(x, rng):
             evaluation=query,
             rtol=2e-11,
             atol=2e-12,
+            language=language,
         )
 
     def snv(center_row, scale_row, ddof):
@@ -1580,14 +1616,29 @@ def scatter_cases(x, rng):
         (True, False, 0),
         (False, True, 1),
     ):
+        variant = f"center-{center_row}-scale-{scale_row}-ddof-{ddof}"
+        params = {"with_mean": center_row, "with_std": scale_row, "ddof": ddof}
+        if (center_row, scale_row, ddof) == (True, True, 1):
+            # prospectr::standardNormalVariate centers and scales every row with the sample standard deviation.
+            # It has no ddof 0, centre-only or scale-only form, so the other option sets keep the NumPy control.
+            yield case(
+                "snv",
+                variant,
+                "prospectr::standardNormalVariate",
+                lambda: r_prospectr("snv", x, evaluation),
+                params,
+                packages=(),
+                language="R",
+            )
+            continue
         yield case(
             "snv",
-            f"center-{center_row}-scale-{scale_row}-ddof-{ddof}",
+            variant,
             "numpy.mean + numpy.std",
             lambda center_row=center_row, scale_row=scale_row, ddof=ddof: snv(
                 center_row, scale_row, ddof
             ),
-            {"with_mean": center_row, "with_std": scale_row, "ddof": ddof},
+            params,
         )
 
     weights = np.linspace(0, 1, evaluation.shape[1]) ** 2
@@ -1719,19 +1770,17 @@ def scatter_cases(x, rng):
         + np.array([2.0, -1.0, 3.0, 0.0])[:, None]
     )
 
-    def msc():
-        design = np.column_stack((np.ones(center.size), center))
-        offset, slope = lstsq(design, msc_query.T, lapack_driver="gelsd")[0]
-        return (msc_query - offset[:, None]) / slope[:, None]
-
+    # prospectr::msc fitted to the calibration mean spectrum is the whole method: regress each row on the reference
+    # with an intercept, subtract the offset and divide by the slope.
     yield case(
         "msc",
         "fitted-reference",
-        "scipy.linalg.lstsq (gelsd)",
-        msc,
+        "prospectr::msc",
+        lambda: r_prospectr("msc", x, msc_query),
         {},
         msc_query,
-        ("scipy",),
+        (),
+        language="R",
     )
 
     def windowed_msc(localized):

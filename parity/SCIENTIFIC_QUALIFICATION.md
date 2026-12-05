@@ -1813,6 +1813,10 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 
 The runner writes `live-spectral-v1.json` with runtime versions, the loaded
 library's revision and digest, and the inputs and outputs in `arrays/`.
+SNV with `ddof=1`, centre and scale is measured against R
+`prospectr::standardNormalVariate`, and MSC fitted to the calibration mean against
+`prospectr::msc` (R 4.3.3, prospectr 0.2.8). The other SNV option sets keep the
+NumPy control because prospectr has no such form.
 The probe measures fit and transform inside the native process. The receipt
 compares that output with the external reference and separately compares the
 Python binding with the direct C ABI output. Axis conversion records both
