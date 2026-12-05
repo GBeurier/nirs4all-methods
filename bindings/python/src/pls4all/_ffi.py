@@ -1,8 +1,14 @@
 """ctypes loader + raw symbol signatures.
 
-Loader search order (highest priority first):
+Explicit override: the first non-empty of ``$PLS4ALL_LIB_PATH`` then
+``$N4M_LIB_PATH`` is the *only* source of candidates. A file path loads exactly
+that file; a directory path tries only the libn4m files inside it. If that
+request cannot be loaded, import fails naming it — the loader never falls back
+to a bundled, development or system library (nor to the other variable).
 
-1.  $PLS4ALL_LIB_PATH                                  — explicit override.
+Loader search order when neither override is set (highest priority first):
+
+1.  (reserved: the explicit override described above).
 2.  <site-packages>/pls4all.libs/libn4m-*.so*          — auditwheel-grafted
     sibling directory (Linux wheels). delocate creates an equivalent
     layout on macOS, and delvewheel uses pls4all.libs/ as well on Windows
@@ -46,22 +52,33 @@ def _glob_libs(directory: Path) -> list[Path]:
     return found
 
 
-def _candidate_paths() -> list[Path]:
-    paths: list[Path] = []
+_OVERRIDE_ENVS = ("PLS4ALL_LIB_PATH", "N4M_LIB_PATH")
 
-    # (1) Explicit override always wins. PLS4ALL_LIB_PATH is the package-specific
-    #     knob; N4M_LIB_PATH is the shared libn4m override honoured by every
-    #     binding (pls4all and n4m load the same C library). Either may point at
-    #     a file or a directory to search.
-    for var in ("PLS4ALL_LIB_PATH", "N4M_LIB_PATH"):
+
+def _explicit_override() -> tuple[str, str] | None:
+    """``(variable, value)`` of the first non-empty override, else ``None``."""
+    for var in _OVERRIDE_ENVS:
         env = os.environ.get(var)
-        if not env:
-            continue
-        envp = Path(env)
-        if envp.is_file():
-            paths.append(envp)
-        else:
-            paths.extend(_glob_libs(envp))
+        if env:
+            return var, env
+    return None
+
+
+def _candidate_paths() -> list[Path]:
+    # (1) Explicit override. PLS4ALL_LIB_PATH is the package-specific knob;
+    #     N4M_LIB_PATH is the shared libn4m override honoured by every binding
+    #     (pls4all and n4m load the same C library). The first non-empty one is
+    #     the request and replaces discovery entirely: a file loads exactly that
+    #     file, a directory is searched for libn4m and nothing else is tried.
+    #     The path is made absolute so dlopen never searches for a bare name.
+    override = _explicit_override()
+    if override is not None:
+        requested = Path(os.path.abspath(override[1]))
+        if requested.is_file():
+            return [requested]
+        return _glob_libs(requested)
+
+    paths: list[Path] = []
 
     # (2) Auditwheel / delocate / delvewheel place the bundled library in a
     #     sibling `<package>.libs/` directory at install time. The library
@@ -96,13 +113,39 @@ def _load_library() -> ctypes.CDLL:
             return ctypes.CDLL(str(path))
         except OSError as exc:
             errors.append((path, exc))
-    msg = ["could not locate libn4m. Tried:"]
+    override = _explicit_override()
+    if override is not None:
+        var, value = override
+        requested = Path(os.path.abspath(value))
+        if not requested.exists():
+            reason = "the requested path does not exist"
+        elif not errors:
+            reason = "the requested path holds no file matching " + ", ".join(
+                _LIB_PATTERNS
+            )
+        else:
+            reason = "no requested candidate could be loaded"
+        msg = [
+            f"could not load libn4m from the explicit {var}={value!r} "
+            f"({requested}): {reason}. Tried:"
+        ]
+    else:
+        msg = ["could not locate libn4m. Tried:"]
     for p, e in errors:
         msg.append(f"  - {p}: {e}")
-    msg.append(
-        "Set PLS4ALL_LIB_PATH (or N4M_LIB_PATH) to the absolute path of "
-        "libn4m.so / libn4m.dylib / n4m.dll."
-    )
+    if not errors:
+        msg.append("  (no candidates found)")
+    if override is not None:
+        msg.append(
+            f"{override[0]} restricts loading to that file or directory; bundled, "
+            "development and system libraries are not considered while it is set. "
+            "Point it at a libn4m build, or unset it to use standard discovery."
+        )
+    else:
+        msg.append(
+            "Set PLS4ALL_LIB_PATH (or N4M_LIB_PATH) to the absolute path of "
+            "libn4m.so / libn4m.dylib / n4m.dll."
+        )
     raise ImportError("\n".join(msg))
 
 

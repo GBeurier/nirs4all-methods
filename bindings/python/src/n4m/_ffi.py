@@ -6,10 +6,19 @@ The module discovers the shared library on import and binds ``argtypes`` /
 generated declarations live in :mod:`._ffi_decls` and are produced by
 ``scripts/generate_ffi_decls.py``.
 
-Discovery order (highest priority first):
+Explicit override: when ``N4M_LIB_PATH`` is set to a non-empty value it is
+the *only* source of candidates. A file path loads exactly that file; a
+directory path tries the ``libn4m`` files inside that directory (in the
+deterministic order below) and nothing else. If the requested path is absent,
+contains no ``libn4m``, or every candidate is unloadable or ABI-incompatible,
+import fails with a diagnostic naming the request — the loader never falls back
+to a bundled, development or system library, so the runtime identity of a
+process is exactly what the caller asked for.
 
-  1. ``N4M_LIB_PATH`` environment variable (full path to the shared
-     library, or a directory to search).
+Discovery order when ``N4M_LIB_PATH`` is unset or empty (highest priority
+first), first ABI-compatible candidate wins:
+
+  1. (reserved: the explicit ``N4M_LIB_PATH`` override described above).
   2. ``<site-packages>/<dist>.libs/`` — the sibling directory that
      ``auditwheel`` (Linux), ``delocate`` (macOS) and ``delvewheel``
      (Windows) graft the repaired, content-addressed library into. The
@@ -84,17 +93,35 @@ def _sibling_libs_dirs() -> list[Path]:
     return dirs
 
 
-def _candidate_paths() -> list[Path]:
-    paths: list[Path] = []
+_OVERRIDE_ENV = "N4M_LIB_PATH"
 
-    # (1) Explicit override always wins. May be a file or a directory.
-    env = os.environ.get("N4M_LIB_PATH")
-    if env:
-        envp = Path(env)
-        if envp.is_file():
-            paths.append(envp)
-        else:
-            paths.extend(_glob_libs(envp))
+
+def _explicit_override() -> str | None:
+    """The non-empty ``N4M_LIB_PATH`` request, or ``None`` when discovery applies."""
+    env = os.environ.get(_OVERRIDE_ENV)
+    return env if env else None
+
+
+def _override_candidates(request: str) -> list[Path]:
+    """Candidates confined to an explicit request (file, or files in a directory).
+
+    The request is made absolute so ``dlopen`` treats it as a path and never
+    consults the system search path for a bare name such as ``libn4m.so``.
+    """
+    requested = Path(os.path.abspath(request))
+    if requested.is_file():
+        return [requested]
+    return _glob_libs(requested)
+
+
+def _candidate_paths() -> list[Path]:
+    # (1) Explicit override: a non-empty N4M_LIB_PATH replaces discovery
+    #     entirely. It is never mixed with bundled/dev/system candidates.
+    request = _explicit_override()
+    if request is not None:
+        return _override_candidates(request)
+
+    paths: list[Path] = []
 
     # (2) auditwheel/delocate/delvewheel sibling ``<dist>.libs/``.
     for libs_dir in _sibling_libs_dirs():
@@ -128,51 +155,94 @@ def _candidate_paths() -> list[Path]:
     return paths
 
 
+def _reported_abi(lib: ctypes.CDLL) -> str:
+    """ABI triple a loaded library reports about itself, for diagnostics."""
+    try:
+        parts = []
+        for name in ("major", "minor", "patch"):
+            fn = getattr(lib, f"n4m_get_abi_version_{name}")
+            fn.argtypes = []
+            fn.restype = ctypes.c_uint32
+            parts.append(str(int(fn())))
+        return ".".join(parts)
+    except (AttributeError, OSError):
+        return "unknown"
+
+
+def _try_candidate(path: Path) -> tuple[ctypes.CDLL | None, OSError | None]:
+    """Load ``path`` and accept it only if it is an ABI-compatible libn4m."""
+    try:
+        lib = ctypes.CDLL(str(path))
+    except OSError as exc:  # pragma: no cover - host-specific
+        return None, exc
+    # Verify ABI compatibility before binding the full declaration table: an
+    # older library lacks newer symbols, and reporting that as a missing symbol
+    # would hide the real reason. The loaded library must expose MAJOR == ours
+    # and MINOR >= ours; ``n4m_check_abi_compatibility`` returns N4M_OK (0).
+    try:
+        check_fn = lib.n4m_check_abi_compatibility
+    except AttributeError as exc:
+        # A globbed candidate may be some other shared object that loaded but
+        # is not libn4m. Treat that like a load failure.
+        return None, OSError(f"not a usable libn4m ({exc})")
+    check_fn.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+    check_fn.restype = ctypes.c_int
+    status = check_fn(ABI_VERSION_MAJOR, ABI_VERSION_MINOR)
+    if status != 0:
+        return None, OSError(
+            f"ABI mismatch: library reports ABI {_reported_abi(lib)} and rejected "
+            f"header v{ABI_VERSION_STRING} (status {status}); this binding requires "
+            f"ABI {ABI_VERSION_MAJOR}.x with minor >= {ABI_VERSION_MINOR}"
+        )
+    try:
+        _ffi_decls.apply_argtypes(lib)
+    except (AttributeError, OSError) as exc:
+        return None, OSError(f"not a usable libn4m ({exc})")
+    return lib, None
+
+
 def _load() -> ctypes.CDLL:
     global _loaded_path
     errors: list[tuple[Path, OSError]] = []
+    request = _explicit_override()
     candidates = _candidate_paths()
     for path in candidates:
-        try:
-            lib = ctypes.CDLL(str(path))
-        except OSError as exc:  # pragma: no cover - host-specific
-            errors.append((path, exc))
-            continue
-        # A globbed candidate may be some other shared object that loaded but
-        # is not libn4m (missing symbols -> AttributeError). Treat that like a
-        # load failure and continue rather than aborting import.
-        try:
-            _ffi_decls.apply_argtypes(lib)
-            # Verify ABI compatibility: the loaded library must expose MAJOR ==
-            # ours and MINOR >= ours. ``n4m_check_abi_compatibility`` returns
-            # N4M_OK (0) on success. A too-old library is skipped so a stale dev
-            # build cannot shadow a compatible one later in the list.
-            status = lib.n4m_check_abi_compatibility(
-                ABI_VERSION_MAJOR, ABI_VERSION_MINOR
-            )
-        except (AttributeError, OSError) as exc:
-            errors.append((path, OSError(f"not a usable libn4m ({exc})")))
-            continue
-        if status != 0:
-            errors.append(
-                (
-                    path,
-                    OSError(
-                        f"ABI mismatch: library rejected header v{ABI_VERSION_STRING} (status {status})"
-                    ),
-                )
-            )
+        lib, error = _try_candidate(path)
+        if lib is None:
+            errors.append((path, error))
             continue
         _loaded_path = path
         return lib
 
+    requirement = f"libn4m (ABI {ABI_VERSION_MAJOR}.x, >= {ABI_VERSION_STRING})"
     searched = (
         "\n".join(f"  - {p}: {e}" for p, e in errors) or "  (no candidates found)"
     )
+    if request is not None:
+        requested = Path(os.path.abspath(request))
+        if not requested.exists():
+            reason = "the requested path does not exist"
+        elif requested.is_dir() and not candidates:
+            reason = (
+                "the requested directory contains no file matching "
+                + ", ".join(_LIB_PATTERNS)
+            )
+        elif not candidates:
+            reason = "the requested path is neither a regular file nor a directory"
+        else:
+            reason = "no requested candidate is a loadable, ABI-compatible libn4m"
+        raise FileNotFoundError(
+            f"{requirement} could not be loaded from the explicit "
+            f"{_OVERRIDE_ENV}={request!r} ({requested}): {reason}.\n"
+            f"Tried:\n{searched}\n"
+            f"{_OVERRIDE_ENV} restricts loading to that file or directory; bundled, "
+            f"development and system libraries are not considered while it is set. "
+            f"Point it at a compatible libn4m, or unset it to use standard discovery."
+        )
     raise FileNotFoundError(
-        f"libn4m (ABI {ABI_VERSION_MAJOR}.x, >= {ABI_VERSION_STRING}) could not be loaded.\n"
+        f"{requirement} could not be loaded.\n"
         f"Tried:\n{searched}\n"
-        "Set N4M_LIB_PATH to the absolute path of libn4m.so / libn4m.dylib / n4m.dll."
+        f"Set {_OVERRIDE_ENV} to the absolute path of libn4m.so / libn4m.dylib / n4m.dll."
     )
 
 

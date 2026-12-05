@@ -212,14 +212,22 @@ locally from `finetune_estimator(...)` or `PLSRegression.predict(...)`.
 
 ## Loading `libn4m`
 
-The bundled wheel ships `libn4m` inside `pls4all/lib/`, found automatically. For
-development against a local build the loader searches, in order:
+The bundled wheel ships `libn4m` inside `pls4all/lib/`, found automatically.
 
-1. `$PLS4ALL_LIB_PATH` — explicit path to `libn4m` for this package,
-2. `$N4M_LIB_PATH` — shared `libn4m` override honoured by both `pls4all` and `n4m`,
-3. `pls4all/lib/libn4m*` next to the installed package (wheel layout),
-4. `<repo-root>/build/dev-release/cpp/src/libn4m*` (developer convenience),
-5. the standard system search path (`LD_LIBRARY_PATH`, macOS rpath, Windows `PATH`).
+To pin a specific library, set `$PLS4ALL_LIB_PATH` (package-specific) or
+`$N4M_LIB_PATH` (shared override honoured by both `pls4all` and `n4m`). The
+first non-empty one is an *exclusive* request: a file path loads exactly that
+file, and a directory path tries only the `libn4m*` files inside it. If the
+request cannot be loaded (missing, no `libn4m` inside, or — for `n4m` — an
+ABI-incompatible library), import fails with an error naming it; the loader
+never falls back to the bundled, development or system library. Check
+`n4m.library_path()` to record which file a process loaded.
+
+Without an override the loader searches, in order:
+
+1. `pls4all/lib/libn4m*` next to the installed package (wheel layout),
+2. `<repo-root>/build/dev-release/cpp/src/libn4m*` (developer convenience),
+3. the standard system search path (`LD_LIBRARY_PATH`, macOS rpath, Windows `PATH`).
 
 ## Building `libn4m` from source (developers)
 

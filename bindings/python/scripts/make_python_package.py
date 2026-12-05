@@ -60,8 +60,10 @@ Native hyperparameter studies can be checkpointed without Python pickles:
 `checkpoint = optimizer.save()` returns portable N4MOPT bytes and
 `Optimizer.load(checkpoint)` resumes the exact sequential ask/tell trajectory.
 
-Set `N4M_LIB_PATH` to point at a development `libn4m` build when overriding the
-bundled wheel library.
+Set `N4M_LIB_PATH` to a `libn4m` file (or a directory holding one) to override
+the bundled wheel library. The override is exclusive: if it is missing or
+ABI-incompatible, `import n4m` fails naming it instead of falling back to the
+bundled library. `n4m.library_path()` reports the file actually loaded.
 
 See <https://github.com/GBeurier/nirs4all-methods> for documentation.
 """,
@@ -97,8 +99,10 @@ pred = model.predict(X)
 `pls4all.sklearn` estimator layer. `scikit-learn` is optional; the core
 `import pls4all` works with NumPy alone.
 
-Set `PLS4ALL_LIB_PATH` or `N4M_LIB_PATH` to point at a development `libn4m`
-build when overriding the bundled wheel library.
+Set `PLS4ALL_LIB_PATH` or `N4M_LIB_PATH` to a `libn4m` file (or a directory
+holding one) to override the bundled wheel library. The first non-empty one is
+exclusive: if it cannot be loaded, `import pls4all` fails naming it instead of
+falling back to the bundled library.
 
 See <https://github.com/GBeurier/nirs4all-methods> for documentation.
 """,
