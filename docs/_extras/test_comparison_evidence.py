@@ -2724,3 +2724,112 @@ def test_a_direct_selector_receipt_is_refused_when_it_does_not_prove_its_claims(
     refused(lambda body, case, scenario: case["directControls"].update(sha256="0" * 64), "digest differs")
     refused(lambda body, case, scenario: scenario["reference"].pop("adaptedPolicy"),
             "no proven hosted R implementation")
+
+
+def _direct_folds_root(tmp_path, *, live=(1, -1, 2, 3, -2, 4), cpp=(1, -1, 2, 3, -2, 4), sealed=(1, -1, 2, 3, -2, 4)):
+    """A sealed splitter reference archive and the direct folds receipt recorded beside its case."""
+    import json
+    from zipfile import ZipFile
+
+    from comparison_matched_direct import DIRECT, FOLDS_SCHEMA, REFERENCE, _array_sha256, _fold_edge
+
+    ids = [f"s{i}" for i in range(6)]
+    dataset = {"fit": {"x": [[float(i + j) for j in range(3)] for i in range(6)], "y": [[float(i)] for i in range(6)],
+                       "sample_ids": ids}, "evaluate": {"x": [[1.0] * 3]}}
+    versions = {"numpy": "2.4.6", "scipy": "1.17.1", "scikit-learn": "1.9.1"}
+    node = {"id": "test", "kind": "splitter", "method": "kmeans", "params": {"test_size": 0.5, "seed": 1},
+            "operator": "sklearn KMeans Lloyd with shared starting centroids", "adapter": "y"}
+    method, case_id = "splitters.kmeans", "6x3-seed1"
+    directory = tmp_path / method / case_id
+    directory.mkdir(parents=True)
+    archive = directory / "python-sdk-reference.n4a"
+    output = {"name": "fold-0", "input_partition": "fit", "sample_ids": ids, "values": list(sealed)}
+    with ZipFile(archive, "w") as container:
+        container.writestr("dataset.json", json.dumps(dataset))
+        container.writestr("result.json", json.dumps({"outputs": [output]}))
+        container.writestr("run.json", json.dumps({"runtime": {"reference_versions": versions}}))
+        container.writestr("recipe.json", json.dumps({"pipeline": [node]}))
+    dataset_sha = hashlib.sha256(json.dumps(dataset).encode()).hexdigest()
+    shared = {"dataset_sha256": dataset_sha, "effective_input_sha256": {
+        "x_train": _array_sha256(dataset["fit"]["x"]), "y_train": _array_sha256(dataset["fit"]["y"])}}
+    runs = [
+        {"id": "reference-direct", "mode": "out-n4a", "role": "reference", "recipe": {"language": "Python", "pipeline": [node]},
+         "runtime": {**shared, "reference_versions": versions}, "values": list(live)},
+        {"id": "cli-cpp-dev-release", "mode": "out-n4a", "role": "direct",
+         "recipe": {"language": "C++", "pipeline": [{**node, "method": method, "operator": "n4m_procedure", "operand": "direct"}]},
+         "runtime": {**shared, "library": "Portable libn4m", "library_version": "1.6.0", "library_revision": SELECTION_REVISION,
+                     "build_profile": "dev-release"}, "values": list(cpp)},
+    ]
+    values = {"python-sdk-reference": list(sealed), "reference-direct": list(live), "cli-cpp-dev-release": list(cpp)}
+
+    def edge(kind, left, right):
+        pairs = list(zip(values[left], values[right], strict=True))
+        membership = sum((a > 0) != (b > 0) for a, b in pairs)
+        return {"comparison_kind": kind, "left": left, "right": right, "metric": "fold_membership", "tolerance": 0,
+                "membership_differences": membership, "order_differences": sum(a != b for a, b in pairs),
+                "status": "pass" if not membership else "fail"}
+
+    comparisons = [edge(REFERENCE, "python-sdk-reference", "reference-direct"), edge(DIRECT, "cli-cpp-dev-release", "reference-direct")]
+    assert [_fold_edge(row, values, row["left"], row["right"]) for row in comparisons] == comparisons
+    receipt = {"schema": FOLDS_SCHEMA, "cases": [{
+        "id": case_id, "method": method, "sealed_output": {"name": "fold-0", "values": list(sealed)},
+        "reference_archive": {"path": f"{method}/{case_id}/python-sdk-reference.n4a",
+                              "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(), "dataset_sha256": dataset_sha},
+        "runs": runs, "comparisons": comparisons}]}
+    path = directory / "native-cpp" / "direct-receipt.json"
+    path.parent.mkdir()
+    path.write_text(json.dumps(receipt), encoding="utf-8")
+    case = {"id": case_id, "label": case_id, "kind": "folds", "reference": f"{method}/{case_id}/python-sdk-reference.n4a",
+            "directControls": {"receipt": f"{method}/{case_id}/native-cpp/direct-receipt.json",
+                               "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}}
+    reference = {"name": "scikit-learn", "language": "Python", "version": "1.9.1",
+                 "symbol": "sklearn KMeans Lloyd with shared starting centroids"}
+    return tmp_path.resolve(), method, case, {"reference": reference}, path, receipt
+
+
+def test_a_direct_folds_receipt_publishes_the_portable_c_abi_row_beside_the_live_stock_splitter(tmp_path):
+    from comparison_matched_direct import project_matched_direct
+
+    root, method, case, scenario, _, _ = _direct_folds_root(tmp_path)
+    row = project_matched_direct(root, method, case, scenario, {}, {}, SELECTION_REVISION)
+    assert (row["status"], row["native"]["executionRoute"], row["native"]["referenceCheck"]) == ("pass", "native_c_abi", "pass")
+    assert row["native"]["referenceDelta"] == {"metric": "Different fold memberships", "value": 0, "tolerance": 0}
+    assert (row["reference"]["name"], row["reference"]["version"]) == ("scikit-learn", "1.9.1")
+    # The same membership with another within-fold order is reported, not required.
+    root, method, case, scenario, _, _ = _direct_folds_root(tmp_path / "order", cpp=(2, -1, 1, 3, -2, 4))
+    row = project_matched_direct(root, method, case, scenario, {}, {}, SELECTION_REVISION)
+    assert row["status"] == "pass" and row["native"]["note"] == "Reference order differences (not required): 2"
+    # Another membership is a failed check.
+    root, method, case, scenario, _, _ = _direct_folds_root(tmp_path / "member", cpp=(-1, 1, 2, 3, -2, 4))
+    row = project_matched_direct(root, method, case, scenario, {}, {}, SELECTION_REVISION)
+    assert (row["status"], row["native"]["referenceDelta"]["value"]) == ("fail", 2)
+
+
+def test_a_direct_folds_receipt_is_refused_when_it_does_not_prove_its_claims(tmp_path):
+    import json
+
+    from comparison_matched_direct import project_matched_direct
+
+    sandboxes = iter(range(100))
+
+    def refused(change, message, **kwargs):
+        root, method, case, scenario, path, receipt = _direct_folds_root(tmp_path / f"case-{next(sandboxes)}", **kwargs)
+        changed = change(receipt["cases"][0], case)
+        revision = changed if isinstance(changed, str) and len(changed) == 40 else SELECTION_REVISION
+        path.write_text(json.dumps(receipt), encoding="utf-8")
+        if message != "digest differs":
+            case["directControls"]["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        with pytest.raises(ValueError, match=message):
+            project_matched_direct(root, method, case, scenario, {}, {}, revision)
+
+    refused(lambda body, case: body["comparisons"][1].update(status="pass"), "differs from its fold ranks", cpp=(-1, 1, 2, 3, -2, 4))
+    refused(lambda body, case: None, "the live reference differs from the sealed SDK reference", live=(1, -1, 3, 2, -2, 4))
+    refused(lambda body, case: body["runs"][0]["runtime"]["reference_versions"].update(numpy="2.5.5"),
+            "other package versions or inputs")
+    refused(lambda body, case: body["runs"][1]["runtime"]["effective_input_sha256"].update(y_train="0" * 64),
+            "other package versions or inputs")
+    refused(lambda body, case: "0" * 40, "expected a live reference and the portable C\\+\\+ role")
+    refused(lambda body, case: body["runs"][1]["recipe"]["pipeline"][0]["params"].update(seed=2), "another method or parameters")
+    refused(lambda body, case: body["runs"][1].update(values=[1, 1, 2, 3, -2, 4]), "not a train and validation partition", cpp=(1, 1, 2, 3, -2, 4))
+    refused(lambda body, case: body["sealed_output"].update(name="fold-1"), "another case, reference archive or sealed output")
+    refused(lambda body, case: case["directControls"].update(sha256="0" * 64), "digest differs")

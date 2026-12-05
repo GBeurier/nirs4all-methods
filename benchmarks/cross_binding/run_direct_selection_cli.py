@@ -21,7 +21,11 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from benchmarks.cross_binding.hosted_reference import reference_identity, refusal
+from benchmarks.cross_binding.hosted_reference import (
+    parameters_agree,
+    reference_identity,
+    refusal,
+)
 from benchmarks.cross_binding.pipeline_qualification import write_json
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.run_selector_qualification import (
@@ -82,8 +86,8 @@ def _measure(method, case, root, build, revision, live_versions):
         return "installed R or package versions differ from the archived reference versions"
     node, native = _node(recipe, "reference"), _node(binding["recipe"], "binding")
     # The role also takes parameters its R policy has no use for (the fold count of the supervised C++ selectors).
-    if (native["method"], native["registry_id"]) != (method, node["registry_id"]) or any(
-            native["params"].get(key, object()) != value for key, value in node["params"].items()):
+    if (native["method"], native["registry_id"]) != (method, node["registry_id"]) or not parameters_agree(
+            node["params"], native["params"]):
         return "the sealed binding and reference run different methods or parameters"
     if binding["dataset"] != reference["dataset"]:
         return "the sealed binding and reference archives hold different datasets"

@@ -58,6 +58,15 @@ class HostedReferenceError(ValueError):
     """A row claims an R or Octave identity that the archive does not prove."""
 
 
+# The R policy names a parameter of the Methods role differently: IRIV's ``fold`` is the role's ``cv``.
+PARAMETER_ALIASES = {"fold": "cv"}
+
+
+def parameters_agree(reference, native):
+    """Whether the Methods role runs every parameter of its R reference policy (the role may take more, e.g. ``cv``)."""
+    return all(native.get(PARAMETER_ALIASES.get(key, key), object()) == value for key, value in reference.items())
+
+
 def _selector_node(recipe, operand):
     nodes = [node for node in recipe.get("pipeline", ()) if node.get("id") == "test"]
     node = nodes[0] if len(nodes) == 1 else None
