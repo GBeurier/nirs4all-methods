@@ -126,13 +126,15 @@ def test_a_matched_case_chain_with_derived_probabilities_is_verified_against_the
     chain["result"] = {"outputs": _with_probabilities(own)}
     chain["run"]["runtime"]["direct_outputs_sha256"] = outputs_sha256(own)
     primary = _record("binding", _with_probabilities(own), "n4m.roles.PLSLogistic")
-    previous = _record("reference", _with_probabilities(_outputs(1e-12)), "SIMPLS + scipy.optimize.root")
+    previous = _record("reference", _outputs(1e-12), "SIMPLS + scipy.optimize.root")  # staged: no probabilities
     cpp = _record("methods", _with_probabilities(own), "n4m_cpp.standalone_fit_classify")
     checks = adopt.verify_chain("m/s", CASE, primary, chain, previous, cpp)
     assert {name: check["status"] for name, check in checks.items()} == {"pipeline": "pass", "previous": "pass",
                                                                            "cpp": "pass"}
     assert [field["field"] for field in checks["pipeline"]["fields"]] == ["prediction_labels", "decision_scores",
                                                                           PROBABILITIES]
+    # The previous reference is compared on the fields it archived.
+    assert [field["field"] for field in checks["previous"]["fields"]] == ["prediction_labels", "decision_scores"]
     # The portable archive exposes probabilities but the chain archive does not: the pair would not open in the browser.
     with pytest.raises(ValueError, match="does not expose the fields of the portable archive"):
         adopt.verify_chain("m/s", CASE, primary, _chain(), previous, cpp)

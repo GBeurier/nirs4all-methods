@@ -58,6 +58,12 @@ RUN_ID = "r-reference"
 PROFILE = PROFILES_BY_RUN[(LOGISTIC, f"python-third-party-{MGCV_LOGISTIC}")]
 
 
+def shared_fields(result: dict, other: dict) -> dict:
+    """The output blocks of ``result`` whose field the ``other`` result also carries (all of them, in their own order)."""
+    names = {block["name"] for block in other["outputs"]}
+    return {"outputs": [block for block in result["outputs"] if block["name"] in names]}
+
+
 def declared_tolerance(case: dict) -> float:
     """The campaign tolerance of the declared per-class field of a staged case; labels are always exact."""
     return max((field["atol"] for field in case["classOutputs"] if "atol" in field), default=0.0)
@@ -113,7 +119,9 @@ def run_case(root: Path, method: str, case: dict, core_sdk: Path, node: str) -> 
     tested = {"outputs": blocks}
 
     def check(kind: str, other: dict, name: str, other_key: str) -> dict:
-        return {**classification_check(other["result"], tested, tolerance, name, RUN_ID), "comparison_kind": kind,
+        # The previous reference of a matched case archived no probabilities: it is compared on the fields it has.
+        return {**classification_check(other["result"], shared_fields(tested, other["result"]), tolerance, name, RUN_ID),
+                "comparison_kind": kind,
                 "dataset_sha256": primary["dataset_sha256"], "comparison_scope": SCOPE,
                 other_key: other["sha256"]}
 

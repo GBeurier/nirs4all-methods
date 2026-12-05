@@ -43,6 +43,7 @@ from benchmarks.cross_binding.run_classification_reference_chain import (
     PROFILE,
     RUN_ID,
     declared_tolerance,
+    shared_fields,
 )
 
 LABELS = "Different predicted class labels"
@@ -125,7 +126,8 @@ def verify_chain(label: str, case: dict, primary: dict, chain: dict, previous: d
     tolerance = declared_tolerance(case)
     checks = {
         "pipeline": classification_check(primary["result"], chain["result"], tolerance, "python-binding", RUN_ID),
-        "previous": classification_check(previous["result"], chain["result"], tolerance, "python-reference", RUN_ID),
+        "previous": classification_check(previous["result"], shared_fields(chain["result"], previous["result"]),
+                                         tolerance, "python-reference", RUN_ID),
         "cpp": classification_check(cpp["result"], chain["result"], tolerance, "n4m-cpp-pipeline", RUN_ID),
     }
     failed = [name for name, check in checks.items() if check["status"] != "pass"]
