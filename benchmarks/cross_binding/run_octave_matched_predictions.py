@@ -23,6 +23,11 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from dag_ml import _dag_ml as dag_native
 
+from benchmarks.cross_binding.archived_prediction_sources import (
+    PORTABLE_RUN,
+    archived_cases,
+    attest_effective_inputs,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     read_archive,
@@ -39,7 +44,6 @@ from benchmarks.cross_binding.run_octave_dag_prediction_qualification import (
 )
 from benchmarks.cross_binding.run_sdk_prediction_variants import compare
 
-PORTABLE_RUN = "python-dev-release"
 OCTAVE_RUN = "octave-dag-sdk-prediction"
 ARCHIVED_FIT_KEYS = {"x", "x_dtype", "y", "sample_ids"}
 # The owner's Python driver raises AssertionError from require(); Octave error frames
@@ -98,8 +102,9 @@ def plan_case(args, adapter, method, case):
               "x_eval": np.asarray(evaluate["x"], dtype="<f8")}
     effective = {key: sha(encode_array(values)) for key, values in arrays.items()}
     runtime = run["runtime"]
-    if runtime.get("effective_input_sha256") != effective or runtime.get("native_library_sha256") != args.native_sha:
-        raise ValueError(f"{case['id']}: the archive did not record the same model inputs or Methods library")
+    if runtime.get("native_library_sha256") != args.native_sha:
+        raise ValueError(f"{case['id']}: the archive used another Methods library")
+    refit = attest_effective_inputs(source, data, args.sdk_runtime, effective)
     weighted = bool(recipe.get("fit_influence"))
     extra = set(fit) - ARCHIVED_FIT_KEYS - ({"physical_sample_ids"} if weighted else set())
     if extra:
@@ -120,7 +125,9 @@ def plan_case(args, adapter, method, case):
                   if alias in params}
     weight_replay = None
     if weighted:
-        from benchmarks.cross_binding.run_prediction_qualification import archived_refit_sample_weight
+        from benchmarks.cross_binding.run_prediction_qualification import (
+            archived_refit_sample_weight,
+        )
 
         additional["sample_weight"], weight_replay = archived_refit_sample_weight(source, data)
     fit_recipe = dict(additional)
@@ -136,7 +143,7 @@ def plan_case(args, adapter, method, case):
     plan = {"method": method, "case": case, "source": source, "data": data, "arrays": arrays,
             "effective": effective, "params": params, "target_names": target_names,
             "fit_inputs": additional, "fit_recipe": fit_recipe, "allow_missing": allow_missing,
-            "weight_replay": weight_replay}
+            "weight_replay": weight_replay, "python_refit_replay": refit}
     return plan, None
 
 
@@ -190,6 +197,8 @@ def execute(args, adapter, plan):
         scope="DAG REFIT on the calibration rows, then target-free replay of the held-out rows "
               "in a separate Octave worker",
     )
+    if plan["python_refit_replay"]:
+        runtime["python_refit_replay"] = plan["python_refit_replay"]
     if weight_replay := plan["weight_replay"]:
         if runtime["fit_input_raw_f64le_sha256"]["sample_weight"] != weight_replay["sample_weight_sha256"]:
             raise ValueError(f"{identifier}: the Octave fit used different weights from the verified Python replay")
@@ -203,7 +212,7 @@ def execute(args, adapter, plan):
            "outputs": [{"name": "prediction", "sample_ids": sample_ids, "values": values}]}
     if plan["fit_recipe"]:
         run["recipe"]["fit_inputs"] = plan["fit_recipe"]
-    comparison = compare(run, source["result"], BINDING_TOLERANCE, OCTAVE_RUN, PORTABLE_RUN)
+    comparison = compare(run, source["result"], BINDING_TOLERANCE, OCTAVE_RUN, args.source_run)
     return {"id": f"{identifier}-octave-dag", "inputs": data, "runs": [run],
             "comparisons": [{**comparison, "right_archive_sha256": source["sha256"],
                              "dataset_sha256": source["datasetSha256"]}]}, None
@@ -230,6 +239,11 @@ def main():
     parser.add_argument("--allow-transient-training-rows", action="store_true",
                         help="Allow retained synthetic training rows in the in-memory replay state. The .n4a stores results only.")
     parser.add_argument("--node", default="node")
+    parser.add_argument("--source-run", default=PORTABLE_RUN, help="Run name of the archived Python operand (default python-dev-release)")
+    parser.add_argument("--unmatched", action="store_true", help="Also replay cases without a matched receipt")
+    parser.add_argument("--attest-python-refit", action="store_true",
+                        help="Replay the Python refit of archives that recorded no effective inputs (pinned SDK runtime)")
+    parser.add_argument("--case", action="append", metavar="METHOD/SCENARIO", help="Restrict to these cases")
     args = parser.parse_args()
     for key in ("native_library", "methods_octave", "octave", "dag_source", "core_sdk"):
         setattr(args, key, getattr(args, key).resolve(strict=True))
@@ -241,28 +255,33 @@ def main():
     library = ctypes.CDLL(str(args.native_library))
     library.n4m_get_git_revision.restype = ctypes.c_char_p
     args.methods_revision = library.n4m_get_git_revision().decode()
+    args.sdk_runtime = None
+    if args.attest_python_refit:
+        from benchmarks.cross_binding.run_transform_qualification import (
+            runtime_versions,
+        )
+
+        native_runtime, args.sdk_runtime = runtime_versions(args.native_library)
+        if native_runtime["native_library_sha256"] != args.native_sha or native_runtime["library_revision"] != args.methods_revision:
+            raise ValueError("The Python qualification environment loaded another Methods library")
     args.out.mkdir(parents=True)
     index = json.loads((args.preview / "index.json").read_bytes())
     cohorts, refusals, failures = defaultdict(list), [], []
-    for method, entry in index.items():
-        if args.method and method not in args.method:
+    for method, case in archived_cases(index, methods=args.method, cases=args.case, source_run=args.source_run,
+                                       matched=not args.unmatched):
+        plan, refused = plan_case(args, adapter, method, case)
+        if plan is not None:
+            result, refused = execute(args, adapter, plan)
+        if refused is not None:
+            refusals.append(refused)
+            print(f"{method}/{case['id']}: refused ({refused['stage']})", flush=True)
             continue
-        for case in entry["cases"]:
-            if case.get("kind") != "prediction" or Path(case["native"]).stem != PORTABLE_RUN:
-                continue
-            plan, refused = plan_case(args, adapter, method, case)
-            if plan is not None:
-                result, refused = execute(args, adapter, plan)
-            if refused is not None:
-                refusals.append(refused)
-                print(f"{method}/{case['id']}: refused ({refused['stage']})", flush=True)
-                continue
-            (check,) = result["comparisons"]
-            cohorts[method].append(result)
-            print(f"{method}/{case['id']}: {check['status']} max|Δ| {check['max_absolute_difference']:.3g}",
-                  flush=True)
-            if check["status"] != "pass":
-                failures.append({"method": method, "case": result["id"], "comparison": check})
+        (check,) = result["comparisons"]
+        cohorts[method].append(result)
+        print(f"{method}/{case['id']}: {check['status']} max|Δ| {check['max_absolute_difference']:.3g}",
+              flush=True)
+        if check["status"] != "pass":
+            failures.append({"method": method, "case": result["id"], "comparison": check})
     if file_sha256(args.native_library) != args.native_sha:
         raise ValueError("Methods runtime changed during qualification")
     receipt = args.out / "receipt"

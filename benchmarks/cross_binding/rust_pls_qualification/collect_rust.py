@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding.archived_prediction_sources import attest_effective_inputs
 from benchmarks.cross_binding.pipeline_qualification import (
     collect,
     compare_classification,
@@ -44,13 +45,22 @@ def verify_runtime_attestation(identity, native_library, library_sha, linkage):
         raise ValueError(f"Core's {linkage} route did not attest its single mapped Methods image")
 
 
-def prepare_case(source, source_path, rust, native_library, library_sha, executable_sha, weight_replay=None):
-    """Verify one Rust host result and prepare the portable comparison for sealing."""
+def prepare_case(source, source_path, rust, native_library, library_sha, executable_sha, weight_replay=None, *,
+                 sdk_runtime=None, source_run=None):
+    """Verify one Rust host result and prepare the portable comparison for sealing.
+
+    A source archive that recorded no build profile or effective inputs (a staged SDK archive)
+    is a portable ``dev-release`` operand: its library digest must be the one that ran, and the
+    exact Python refit of ``sdk_runtime`` proves the inputs. ``source_run`` names the archive in
+    the comparison and defaults to the matched cohort's ``python-<build>``.
+    """
     identity = rust["runtime"]
     recorded = source["run"]["runtime"]
     method = source["run"]["method"]
     scenario = f"{source['run']['scenario']}-rust-core"
-    build = recorded["build_profile"]
+    build = recorded.get("build_profile") or identity["build_profile"]
+    if "build_profile" not in recorded and build != "dev-release":
+        raise ValueError("A source archive without a build profile is the portable dev-release operand")
     expected_role = "binding" if build == "dev-release" else "variant"
     classification = source["recipe"].get("profile") == CLASSIFICATION_PROFILE
     entrypoint = CLASSIFICATION_API if classification else REGRESSION_API
@@ -137,10 +147,8 @@ def prepare_case(source, source_path, rust, native_library, library_sha, executa
             )
     else:
         effective = {key: sha(encode_array(value)) for key, value in arrays.items()}
-        if effective != recorded["effective_input_sha256"]:
-            raise ValueError(
-                "Reconstructed effective inputs differ from the actual Python refit"
-            )
+        if refit := attest_effective_inputs(source, data, sdk_runtime, effective):
+            identity["python_refit_replay"] = refit
     if identity["effective_input_raw_f64le_sha256"] != rust_hashes or identity[
         "effective_input_shapes"
     ] != {key: list(v.shape) for key, v in arrays.items()}:
@@ -160,14 +168,14 @@ def prepare_case(source, source_path, rust, native_library, library_sha, executa
         )
         comparison = {
             "left": rust["id"],
-            "right": f"python-{build}",
+            "right": source_run or f"python-{build}",
             "fields": fields,
             "tolerance": BINDING_TOLERANCE,
             "status": "pass" if all(field["passed"] for field in fields) else "fail",
         }
     else:
         comparison = compare(
-            rust, source["result"], BINDING_TOLERANCE, rust["id"], f"python-{build}"
+            rust, source["result"], BINDING_TOLERANCE, rust["id"], source_run or f"python-{build}"
         )
     check = {
         **comparison,

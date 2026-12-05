@@ -37,6 +37,10 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from benchmarks.cross_binding.archived_prediction_sources import (
+    archived_cases,
+    attest_effective_inputs,
+)
 from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.matched_route_evidence import (
     PORTABLE,
@@ -84,22 +88,17 @@ def source_cases(args) -> list[tuple[str, dict, Path]]:
     index = json.loads((preview / "index.json").read_bytes())
     requested = set(args.case or ())
     cases = []
-    for method in sorted(index):
-        if args.method and method not in args.method:
-            continue
-        for case in index[method]["cases"]:
-            archive = (preview / case["native"]).resolve(strict=True)
-            if not archive.is_relative_to(preview):
-                raise ValueError(
-                    f"{method}/{case['id']}: source archive leaves the preview"
-                )
-            if (
-                case.get("kind") == "prediction"
-                and case.get("matchedReceipt")
-                and archive.stem == SOURCE
-                and (not requested or f"{method}/{case['id']}" in requested)
-            ):
-                cases.append((method, case, archive))
+    for method, case in archived_cases(
+        index,
+        methods=args.method,
+        cases=args.case,
+        source_run=getattr(args, "source_run", SOURCE),
+        matched=not getattr(args, "unmatched", False),
+    ):
+        archive = (preview / case["native"]).resolve(strict=True)
+        if not archive.is_relative_to(preview):
+            raise ValueError(f"{method}/{case['id']}: source archive leaves the preview")
+        cases.append((method, case, archive))
     unknown = requested - {f"{method}/{case['id']}" for method, case, _ in cases}
     if unknown:
         raise ValueError(
@@ -201,8 +200,31 @@ def estimator_inputs(data: dict, runtime: dict) -> tuple[dict, dict]:
     return arrays, effective
 
 
+def attested_estimator_inputs(
+    source: dict, data: dict, sdk_runtime: dict | None
+) -> tuple[dict, dict, dict | None]:
+    """Return the arrays, their fingerprints and the Python refit receipt of an archive that recorded none.
+
+    An archive that recorded its fingerprints keeps the strict check; one that did not (a staged SDK
+    archive) is proven by the exact Python refit of the pinned SDK runtime.
+    """
+    runtime = prediction_runtime_identity(source["run"]["runtime"])
+    if runtime.get("effective_input_sha256") is not None:
+        return (*estimator_inputs(data, runtime), None)
+    fit, evaluate = data["fit"], data["evaluate"]
+    arrays = {
+        "x_train": np.asarray(fit["x"], dtype="<f8"),
+        "y_train": np.asarray(fit["y"], dtype="<f4").astype("<f8"),
+        "x_eval": np.asarray(evaluate["x"], dtype="<f8"),
+    }
+    effective = {key: digest(encode_array(values)) for key, values in arrays.items()}
+    if arrays["y_train"].ndim != 2:
+        raise ValueError("The archived calibration targets are not a response matrix")
+    return arrays, effective, attest_effective_inputs(source, data, sdk_runtime, effective)
+
+
 def plan(
-    method: str, source: dict, data: dict, manifest: dict, roles: dict, revision: str
+    method: str, source: dict, data: dict, manifest: dict, roles: dict, revision: str, sdk_runtime: dict | None = None
 ) -> tuple[str | None, dict]:
     """Return a gap name, or None, with the estimator inputs of one archived regression."""
     runtime = prediction_runtime_identity(source["run"]["runtime"])
@@ -216,12 +238,12 @@ def plan(
     }
     if unknown:
         raise ValueError(f"Parameters {sorted(unknown)} are not in the manifest")
-    arrays, effective = estimator_inputs(data, runtime)
-    return None, {"learner": learner, "arrays": arrays, "effective": effective}
+    arrays, effective, refit = attested_estimator_inputs(source, data, sdk_runtime)
+    return None, {"learner": learner, "arrays": arrays, "effective": effective, "refit": refit}
 
 
 def host_case(
-    source: dict, data: dict, run: dict, effective: dict, revision: str
+    source: dict, data: dict, run: dict, effective: dict, revision: str, source_run: str = SOURCE, refit: dict | None = None
 ) -> dict:
     """Verify one WASM run against its source identities and compare its predictions."""
     runtime, (output,) = run["runtime"], run["outputs"]
@@ -243,15 +265,17 @@ def host_case(
         effective_input_sha256=effective,
         scope=SCOPE,
     )
+    if refit:
+        runtime["python_refit_replay"] = refit
     run["id"] = HOST
     check = recompute(
         {
             "left": HOST,
-            "right": SOURCE,
+            "right": source_run,
             "metric": "rmse_rel",
             "tolerance": BINDING_TOLERANCE,
         },
-        {SOURCE: source["result"], HOST: run},
+        {source_run: source["result"], HOST: run},
     )
     check.update(
         right_archive_sha256=source["sha256"],
@@ -271,9 +295,10 @@ def controls(
     run: dict, case: dict, matched: dict, source: dict, reference: dict, args
 ) -> list[dict]:
     """Recompute the live reference and standalone C++ comparisons from archived outputs."""
-    runs = {HOST: run, SOURCE: source["result"], "reference": reference["result"]}
+    source_run = getattr(args, "source_run", SOURCE)
+    runs = {HOST: run, source_run: source["result"], "reference": reference["result"]}
     limits = {"reference": case["tolerance"]}
-    for direct in matched["case"]["runs"]:
+    for direct in matched["case"]["runs"] if matched else ():
         if direct["mode"] != "out-n4a":
             continue
         used = direct["runtime"]
@@ -314,7 +339,7 @@ def measure(method, case, archive, source, reference, manifest, roles, work, arg
     """Run one archived case; return a gap row, or the host case and its recomputed controls."""
     raw = source_dataset(method, archive, source, reference)
     data = json.loads(raw)
-    gap, detail = plan(method, source, data, manifest, roles, args.revision)
+    gap, detail = plan(method, source, data, manifest, roles, args.revision, args.sdk_runtime)
     if gap is not None:
         return {
             "method": method,
@@ -334,8 +359,12 @@ def measure(method, case, archive, source, reference, manifest, roles, work, arg
         detail["learner"],
         detail["arrays"],
     )
-    hosted = host_case(source, data, run, detail["effective"], args.revision)
-    matched = json.loads((args.preview / case["matchedReceipt"]).read_bytes())
+    hosted = host_case(source, data, run, detail["effective"], args.revision, args.source_run, detail["refit"])
+    matched = (
+        json.loads((args.preview / case["matchedReceipt"]).read_bytes())
+        if case.get("matchedReceipt")
+        else None
+    )
     return hosted, controls(run, case, matched, source, reference, args)
 
 
@@ -359,8 +388,8 @@ def attach_host(
     """Verify one sealed WASM run as an attachable host receipt of its source archive."""
     primary = {
         "dataset_sha256": source["datasetSha256"],
-        "records": {SOURCE: source},
-        "outputs": {SOURCE: {"outputs": source["result"]["outputs"]}},
+        "records": {getattr(args, "source_run", SOURCE): source},
+        "outputs": {getattr(args, "source_run", SOURCE): {"outputs": source["result"]["outputs"]}},
     }
     return verify_host_receipt(
         directory, method, indexed, primary, args.core_sdk, args.node
@@ -389,6 +418,13 @@ def execution_error(method: str, case: str, error: Exception) -> dict:
 
 
 def campaign(args) -> int:
+    args.sdk_runtime = None
+    if args.attest_python_refit:
+        from benchmarks.cross_binding.run_transform_qualification import (
+            runtime_versions,
+        )
+
+        args.sdk_runtime = runtime_versions(args.native_library.resolve(strict=True))[1]
     roles = role_methods(args.revision)
     manifest = methods_manifest(args)
     selected = source_cases(args)
@@ -535,7 +571,17 @@ def main() -> int:
         metavar="METHOD/SCENARIO",
         help="Restrict to these cases",
     )
+    parser.add_argument("--source-run", default=SOURCE, help="Run name of the archived Python operand")
+    parser.add_argument("--unmatched", action="store_true", help="Also replay cases without a matched receipt")
+    parser.add_argument(
+        "--attest-python-refit",
+        action="store_true",
+        help="Replay the Python refit of archives that recorded no effective inputs (pinned SDK runtime)",
+    )
+    parser.add_argument("--native-library", type=Path, help="Methods library of the pinned Python runtime")
     args = parser.parse_args()
+    if args.attest_python_refit and args.native_library is None:
+        parser.error("--attest-python-refit requires --native-library")
     args.core_sdk, args.methods_sdk = (
         args.core_sdk.resolve(),
         args.methods_sdk.resolve(),
