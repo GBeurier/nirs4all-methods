@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Join the missing diagnostic and utility binding cells of the strict release matrix with the archived typed cases.
 
-For every ``diagnostics.*`` and ``utilities.*`` scope of the strict SDK release matrix that still has a missing
-binding route, this module reads the sealed Python SDK archive of the scope from the raw preview, the DAG-ML owner's
+For every diagnostics scope of the strict SDK release matrix that still has a missing binding route and whose method
+is a generic procedure of the native Methods role manifest (any family, so the original ``aom_pop.*`` procedures are in
+range as much as ``diagnostics.*``) or a ``diagnostics.*`` / ``utilities.*`` method (whose lack of a role is then
+reported), this module reads the sealed Python SDK archive of the scope from the raw preview, the DAG-ML owner's
 admission of Methods generic procedures for raw X, and the public typed-operation capability of each host, and decides
 for every (scope, route) cell whether a host can run the same scientific scope or why it cannot:
 
@@ -41,6 +43,8 @@ from zipfile import ZipFile
 
 SCHEMA = "n4m-diagnostic-typed-inventory-v1"
 ADMISSION_SCHEMA = "n4m-diagnostic-admission-v1"
+# Families whose methods are planned even without a role manifest entry (such a method is reported as having no generic
+# procedure). Every other method is planned only when the native role manifest declares it a generic procedure.
 FAMILIES = ("diagnostics.", "utilities.")
 OPERATION = "diagnostics"
 # The routes the strict matrix reports for a scope. Python is the primary SDK host and is never missing here.
@@ -192,6 +196,13 @@ def classify(method: str, case: dict, admission: dict, expected_library: str | N
     return ("raw_x_procedure", []) if not problems else ("invalid_archive", problems)
 
 
+def in_range(method: str, admission: dict) -> bool:
+    """Whether a method is planned: a generic procedure of the native role manifest, whatever its family, or a
+    diagnostics/utilities method (reported as having no procedure when the manifest lacks it)."""
+    entry = admission["methods"].get(method)
+    return method.startswith(FAMILIES) or (entry is not None and entry["kind"] == "procedure")
+
+
 def route_decision(route: str, status: str, klass: str, reasons: list[str], capabilities: dict,
                    r_sdk: dict | None) -> dict:
     """Decide one cell: run it, or state exactly what it lacks."""
@@ -231,7 +242,7 @@ def build_inventory(matrix: dict, preview: Path, admission: dict, capabilities: 
                     expected_library: str | None) -> dict:
     rows, errors = [], []
     for method, entry in sorted(matrix["methods"].items()):
-        if not method.startswith(FAMILIES):
+        if not in_range(method, admission):
             continue
         for scope in entry["scopes"]:
             if scope["operation"] != OPERATION:

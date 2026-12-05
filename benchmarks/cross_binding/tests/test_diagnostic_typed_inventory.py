@@ -174,6 +174,45 @@ def test_a_family_outside_the_lane_is_not_planned(tmp_path):
     assert inventory.build_inventory(matrix, tmp_path, ADMISSION, PROBES, {}, LIBRARY)["rows"] == []
 
 
+AOM_ADMISSION = {
+    **ADMISSION, "admitted": [*ADMISSION["admitted"], "n4m:aom_pop.linear_ridge_grid"],
+    "methods": {
+        **ADMISSION["methods"],
+        "aom_pop.linear_ridge_grid": {"kind": "procedure", "roles": ["generic"], "required_inputs": [], "optional_inputs": []},
+        "aom_pop.aom_chain_scores": {"kind": "procedure", "roles": ["generic"], "required_inputs": ["fold_ids", "y"],
+                                     "optional_inputs": []},
+        "aom_pop.aom_pls": {"kind": "estimator", "roles": ["regressor"], "required_inputs": ["y"], "optional_inputs": []},
+    },
+}
+
+
+def test_the_range_is_the_native_role_manifest_not_a_family_prefix():
+    in_range = inventory.in_range
+    assert in_range("aom_pop.linear_ridge_grid", AOM_ADMISSION) and in_range("aom_pop.aom_chain_scores", AOM_ADMISSION)
+    assert in_range("diagnostics.hdbscan", AOM_ADMISSION) and in_range("utilities.unlisted", AOM_ADMISSION)
+    assert not in_range("aom_pop.aom_pls", AOM_ADMISSION) and not in_range("aom_pop.x", AOM_ADMISSION)
+
+
+def test_the_original_aom_procedures_are_planned_and_one_that_needs_operands_is_blocked(tmp_path):
+    scopes = []
+    for method, fit_extra in (("aom_pop.linear_ridge_grid", None), ("aom_pop.aom_chain_scores", {"y": {}, "fold_ids": {}}),
+                              ("aom_pop.aom_pls", None)):
+        container, dataset = archive(tmp_path / f"{method}/a/python-binding.n4a", method, fit_extra=fit_extra)
+        scopes.append((method, "a", container, dataset, {"js_wasm", "rust_dynamic"}))
+    result = inventory.build_inventory(matrix_for(tmp_path, scopes), tmp_path, AOM_ADMISSION, PROBES, {}, LIBRARY)
+    rows = {row["method"]: row for row in result["rows"]}
+    assert result["errors"] == [] and sorted(rows) == ["aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid"]
+    grid = rows["aom_pop.linear_ridge_grid"]
+    assert grid["class"] == "raw_x_procedure"
+    assert {route: grid["routes"][route]["decision"] for route in ("js_wasm", "rust_dynamic", "octave")} == {
+        "js_wasm": "eligible", "rust_dynamic": "eligible", "octave": "not_missing"}
+    chain = rows["aom_pop.aom_chain_scores"]
+    cell = chain["routes"]["rust_dynamic"]
+    assert (chain["class"], cell["decision"], cell["blocker"]) == ("named_role_required", "blocked", "named_role_required")
+    assert any("fold_ids, y" in reason for reason in chain["reasons"])
+    assert inventory.summarize(result["rows"])["eligible_scopes_by_method"] == {"aom_pop.linear_ridge_grid": 1}
+
+
 def test_a_probe_reports_each_match_so_the_claim_can_be_rechecked(tmp_path):
     (tmp_path / "bindings/rust").mkdir(parents=True)
     (tmp_path / "bindings/rust/lib.rs").write_text("fn a() {}\nfn run_terminal_procedure() {}\n")
