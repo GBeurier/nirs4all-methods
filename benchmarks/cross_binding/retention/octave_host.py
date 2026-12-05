@@ -1,21 +1,19 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Calibration retention through the DAG-ML Octave Methods controller.
 
-One case JSON written by ``run_retention_hosts.py`` is REFIT by DAG-ML as one
-``N4mRolePipeline`` model node ``[sample filter, terminal Ridge]`` in a GNU
-Octave worker. The node selects the reserved typed data port
-``calibration_keep_mask``: the owner adapter returns the Methods
-``RolePipeline.fitKeepMask`` (ABI 2.27) of that REFIT fit, labelled with the
-DAG fit sample IDs. Physical source and target rows arrive in reversed order;
-the adapter aligns them by sample ID.
+One case JSON written by ``run_retention_hosts.py`` is REFIT by DAG-ML (a
+packaged ``execute_phase_in_process`` REFIT) as one ``N4mRolePipeline`` model
+node holding exactly the recipe of the case. For a retention recipe (sample
+filters only) the owner adapter fits the filters, returns no prediction and
+publishes the Methods ``RolePipeline.fitKeepMask`` (ABI 2.27) of that fit on
+the DAG fit sample IDs through the typed data port ``calibration_keep_mask``;
+its lifecycle audit records the ordered retained IDs. Missing values reach
+Methods unchanged. The ``with-model`` control adds a Ridge in the case recipe;
+nothing is added here. Physical source and target rows arrive in reversed
+order; the adapter aligns them by sample ID.
 
-The terminal Ridge exists because the Octave DAG route runs a model node (the
-qualified transform-route precedent). It is fitted on the kept rows; it does
-not change the mask. A kept row with a missing value is refused by Ridge, so
-that case reports the owner refusal instead of a mask.
-
-usage (DAG worktree and dag_ml on PYTHONPATH, DAG_ML_OCTAVE and
-DAG_ML_OCTAVE_METHODS_PATH set)::
+usage (DAG worktree and dag_ml on PYTHONPATH, DAG_ML_OCTAVE,
+DAG_ML_OCTAVE_METHODS_PATH and DAG_ML_SOURCE set)::
 
     python octave_host.py CASE_JSON WORK_DIR
 """
@@ -31,7 +29,11 @@ import sys
 from pathlib import Path
 
 import dag_ml
-from scripts.qualify_multimodal_methods_hpo_octave import OctaveWorker, prepare_octave
+from scripts.qualify_multimodal_methods_hpo_octave import (
+    OctaveWorker,
+    audit,
+    prepare_octave,
+)
 
 
 def _dag_test_module():
@@ -50,7 +52,6 @@ dag_phase_inputs = _dag_test_module().dag_phase_inputs
 
 PORT = "calibration_keep_mask"
 NODE, SOURCE = "model:retention.v1", "sensor:retention.v1"
-TERMINAL = {"methodId": "models.regularized.ridge", "params": {"alpha": 0.125}}
 
 
 def finite_or_none(rows):
@@ -69,7 +70,7 @@ def main(case_path: str, work: str) -> None:
     names = [f"column:{i}" for i in range(len(fit_rows[0]))]
     steps = [{"methodId": token["class"].removeprefix("n4m:"), "params": token.get("params", {})}
              for token in case["steps"]]
-    operator = {"type": "N4mRolePipeline", "steps": [*steps, TERMINAL]}
+    operator = {"type": "N4mRolePipeline", "steps": steps}
     dsl, envelope, _ = dag_phase_inputs(
         dag_ml, NODE, SOURCE, names, fit_ids, finite_or_none(fit_rows), fit["y"],
         query_ids, finite_or_none(query_rows))
@@ -95,19 +96,34 @@ def main(case_path: str, work: str) -> None:
     if sorted(kept) != sorted(fit_ids) or not set(kept.values()) <= {0.0, 1.0}:
         raise AssertionError("the keep mask must hold one 0/1 flag per fit sample ID")
     values = [kept[sid] == 1.0 for sid in fit_ids]
-    adapter = Path(prepared["config"]).read_text()
+    retained = [s for s, k in zip(fit_ids, values, strict=True) if k]
+    (published,) = [row for row in audit(prepared) if row["operation"] == "data_output"]
+    if published["retained_sample_ids"] != [s for s in mask["sample_ids"] if kept[s] == 1.0]:
+        raise AssertionError("the audited retained IDs differ from the published keep mask")
+    package = result["initial_full_refit_package"]
+    node_results = result["node_results"]
+    node_results = node_results if isinstance(node_results, list) else list(node_results.values())
+    retention = all(step["methodId"].startswith("filters.") for step in steps)
+    if retention and any(entry.get("predictions") for entry in node_results):
+        raise AssertionError("a retention recipe returned predictions")
     print(json.dumps({
         "output": {"name": "calibration-keep-mask", "input_partition": "fit", "sample_ids": fit_ids,
-                   "values": values, "retained_ids": [s for s, k in zip(fit_ids, values) if k]},
+                   "values": values, "retained_ids": retained},
         "case_sha256": hashlib.sha256(raw).hexdigest(),
-        "api": "dag_ml.execute_phase_in_process REFIT, Octave N4mRolePipeline data port "
+        "api": "dag_ml.execute_phase_in_process packaged REFIT, Octave N4mRolePipeline data port "
                f"{PORT} (n4m.RolePipeline.fitKeepMask)",
-        "recipe": operator["steps"],
+        "recipe": steps,
         "physical_order": "source and target rows reversed; aligned by sample ID",
         "runtime": {"dag_ml": getattr(dag_ml, "__version__", None),
                     "octave": os.environ["DAG_ML_OCTAVE"],
                     "methods_octave": os.environ["DAG_ML_OCTAVE_METHODS_PATH"],
-                    "controller_config_sha256": hashlib.sha256(adapter.encode()).hexdigest()},
+                    "dag_source": os.environ["DAG_ML_SOURCE"],
+                    "missing_values_reach_methods": missing,
+                    "audited_retained_ids_in_dag_order": published["retained_sample_ids"],
+                    "package_fingerprint": package.get("package_fingerprint"),
+                    "package_artifacts": len(package.get("artifacts", [])),
+                    "controller_config_sha256": hashlib.sha256(
+                        Path(prepared["config"]).read_bytes()).hexdigest()},
     }))
 
 

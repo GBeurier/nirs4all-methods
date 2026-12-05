@@ -502,24 +502,37 @@ keep mask, mapped to the fit sample IDs by row):
 | `wasm` | Core WASM `N4mRolePipeline.fitSpectra` + `calibrationRetention` |
 | `rust-dynamic`, `rust-linked` | Core Rust `N4mRolePipeline::fit_spectra` + `calibration_retention` (`rust_pls_qualification --retention`) |
 | `r` | R SDK `nirs4all_fit_role_recipe` + `nirs4all_calibration_retention` |
-| `octave` | DAG-ML REFIT of `[filter, terminal Ridge]` in the Octave Methods controller, typed data port `calibration_keep_mask` |
+| `octave` | DAG-ML packaged REFIT of the retention recipe in the Octave Methods controller, typed data port `calibration_keep_mask` |
 
-The recipe is the archived filter alone (a retention recipe: no state, no
-prediction). Composite parameters `{mode, leverage{...}, quality{...}}` become
-the `filters.composite` role parameters `mode`, `with_<kernel>` and
-`<kernel>_<key>`; a `null` parameter is left unset. Filters take no axis fit
-input, so the column index is the axis (unit `index`). The Octave route needs a
-model node, so it adds a Ridge fitted on the kept rows; a kept row with a
-missing value is then refused by Ridge rather than reported as a mask.
+Every route fits the same recipe: the archived filter alone (a retention recipe:
+no state, no prediction, no estimator). Composite parameters
+`{mode, leverage{...}, quality{...}}` become the `filters.composite` role
+parameters `mode`, `with_<kernel>` and `<kernel>_<key>`; a `null` parameter is
+left unset. Filters take no axis fit input, so the column index is the axis
+(unit `index`). In the Octave controller a model node made of sample filters
+only runs as a retention recipe: REFIT in a package only, no prediction, a
+stateless package record that cannot be replayed, and the audited ordered
+retained IDs. Missing values reach Methods unchanged, so a NaN row keeps the
+flag the filter gives it.
 
 Every run is a fresh process, compared with the archive by sample ID. The
+archives are an old candidate (ABI 2.26), so each comparison is recorded as an
+`old-candidate-measured-comparison`, not a same-candidate identity. The
 `reversed` variant permutes the fit rows: it must match by ID and a positional
 comparison must be refused. The `heldout` variant adds the evaluate rows to the
-fit: the comparator must refuse it. The `with-model` control requires the mask
-of the filter in front of a Ridge to equal the filter-only mask. The run writes
-`results.json` and its digest; `--verify results.json` re-derives every
-comparison in a fresh process and requires identical linked and dynamic Rust
-results.
+fit: the comparator must refuse it. The `with-model` variant is a control only
+(never sealed): on cases whose kept rows are finite, the filter in front of a
+Ridge in the Octave controller must give the fit-only mask.
+
+Each measured run is sealed as a results-only Core archive (`collect` and the
+Methods qualification wire) with the exact library, SDK, DAG and host
+identities, then reopened with Core. `--seal-core` names the Core SDK build that
+writes and reads the containers; it needs the native container module.
+`results.json` and its digest are written next to `evidence/`. `--cold OUT`
+reopens every sealed archive in a fresh process, refits its case from the sealed
+dataset and recipe through the same route, requires the sealed result exactly
+and identical linked and dynamic Rust results, and writes `cold.json` and its
+digest.
 
 ## Held-out classification in the Python SDK
 
