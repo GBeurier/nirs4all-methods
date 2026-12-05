@@ -95,7 +95,8 @@ def compare_diagnostic_builds(candidate, portable, devices=None):
     actual, expected = diagnostic_fields(candidate), diagnostic_fields(portable)
     if actual.keys() != expected.keys():
         raise ValueError("Different diagnostic output fields")
-    split = candidate.get("operation") == SWEEP and devices is not None and None not in devices and devices[0] != devices[1]
+    split = (candidate.get("operation") == SWEEP and devices is not None and None not in devices
+             and devices[0] != devices[1])
     if split and not SWEEP_COUNTERS <= actual.keys():
         raise ValueError("A sweep without its dispatcher counters has no backend witness")
     fields = {}
@@ -122,7 +123,8 @@ def compare_diagnostic_builds(candidate, portable, devices=None):
     }
     if split:
         witness = counter_witness(actual, expected, "candidate" if devices[0] else "primary")
-        result.update(backend_counters=witness, status="pass" if result["status"] == "pass" and witness["passed"] else "fail")
+        passed = result["status"] == "pass" and witness["passed"]
+        result.update(backend_counters=witness, status="pass" if passed else "fail")
     return result
 
 
