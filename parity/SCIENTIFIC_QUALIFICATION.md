@@ -1603,6 +1603,27 @@ IDs. It verifies both original partitions, then compares the generated
 spectra, targets and parent weights with NumPy PCG64 and SciPy neighbor
 references. Each result archive can be replayed independently.
 
+A global Mixup draw is a full permutation of the calibration rows, so a row
+that the permutation maps to itself is mixed with itself. Its record keeps that
+row's own ID as both parents with the drawn weights, and its spectrum and
+target equal that row's own. The archive contract
+(`validate_mixed_calibration`, applied by `collect`, the staging step and the
+browser replay) accepts such a row only for a method in
+`FULL_PERMUTATION_MIXTURES`, which is global Mixup, and then requires every
+calibration row to be a second parent exactly once. LocalMixup takes its
+partner from the nearest neighbors other than the row itself, so a self-parent
+there stays refused. Every self-parent row is checked like any other row: both
+weights lie in (0, 1) and sum to 1, both parents are calibration rows, each
+calibration row anchors one generated row, and the stored spectrum and target
+equal the recorded convex combination within 5e-7. A caller that names no
+method keeps the strict distinct-parent contract. The older joint-recipe
+collector (`run_mixup_qualification.py`) is unchanged and still refuses a
+self-parent on every route. Its identity-coded native route
+(`joint-target-identity-basis-v1`) could not take part anyway: the lineage of a
+fixed point is a single unit entry, so that route cannot observe the row's
+weights. It would have to request `return_lineage` and read `partner_indices`
+and `primary_weights`, which the procedure already declares.
+
 ### SDK release matrix
 
 A passing SDK scenario per method does not qualify the release. Each

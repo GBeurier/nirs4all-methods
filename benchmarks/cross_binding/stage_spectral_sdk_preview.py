@@ -208,7 +208,7 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
             operator = step["operator"]
             symbol = step.get("reference_symbol", operator)
             if output["partition"] == MIXED_CALIBRATION:
-                validate_mixed_calibration(output, evidence["dataset"])
+                validate_mixed_calibration(output, evidence["dataset"], method_id=method)
             else:
                 fit = evidence["dataset"]["fit"]
                 fit_ids = fit["sample_ids"]

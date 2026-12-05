@@ -99,6 +99,42 @@ export function compareClassOutputs(outputs, evidence, tolerance) {
   return { maxAbsoluteDifference, differentLabels, passed: differentLabels === 0 && maxAbsoluteDifference <= tolerance };
 }
 
+// Methods whose owner draws every row's second parent from one full permutation of the batch, so
+// a row may be mixed with itself. Keep equal to FULL_PERMUTATION_MIXTURES in pipeline_qualification.py.
+export const FULL_PERMUTATION_MIXTURES = new Set(["augmentation.mixup.mixup"]);
+const MIXTURE_VALUE_TOLERANCE = 5e-7;
+
+/** Verify one archived mixed-calibration output against the calibration rows it was mixed from. */
+export function verifyMixedCalibration(output, dataset, method) {
+  const permutation = FULL_PERMUTATION_MIXTURES.has(method);
+  const inputs = dataset.fit;
+  const ids = output.sample_ids;
+  const fitIds = inputs.sample_ids;
+  const fitIndices = new Map(fitIds.map((id, i) => [id, i]));
+  requireEvidence(output.partition === "generated_calibration_mixture"
+    && ids.length === fitIds.length && output.parent_ids.length === ids.length
+    && new Set(output.parent_ids.map(pair => pair[0])).size === ids.length
+    && output.parent_weights.length === ids.length && output.y.length === ids.length
+    && output.y.every(Number.isFinite)
+    && ids.every(id => !fitIndices.has(id) && !dataset.evaluate.sample_ids.includes(id)),
+  "Invalid generated mixture partition or parent identities.");
+  output.parent_ids.forEach(([first, second], i) => {
+    const a = fitIndices.get(first), b = fitIndices.get(second);
+    const [wa, wb] = output.parent_weights[i];
+    requireEvidence(output.parent_ids[i].length === 2
+      && output.parent_weights[i].length === 2 && (permutation || first !== second)
+      && a !== undefined && b !== undefined && wa > 0 && wb > 0
+      && Math.abs(wa + wb - 1) <= 1e-14
+      && Math.abs(output.y[i] - (wa * inputs.y[a] + wb * inputs.y[b])) <= MIXTURE_VALUE_TOLERANCE
+      && output.values[i].every((value, j) =>
+        Math.abs(value - (wa * inputs.x[a][j] + wb * inputs.x[b][j])) <= MIXTURE_VALUE_TOLERANCE),
+    "Mixed spectra or target values disagree with the recorded calibration parents.");
+  });
+  // Every second parent is a calibration row here, so distinct ones are each calibration row once.
+  requireEvidence(!permutation || new Set(output.parent_ids.map(pair => pair[1])).size === ids.length,
+    "The second parents of a mixture drawn from a full permutation must be each calibration row exactly once.");
+}
+
 export function compareSpectra(partition, values, evidence, tolerance, relativeTolerance = 0) {
   const [output] = evidence.result.outputs;
   const { axis, axis_unit: axisUnit, sample_ids: ids } = partition;

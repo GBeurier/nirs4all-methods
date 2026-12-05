@@ -9,7 +9,7 @@ import json
 import math
 import re
 import subprocess
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -352,10 +352,25 @@ def output_coordinates(run: dict) -> dict:
 
 MIXED_CALIBRATION = "generated_calibration_mixture"
 MIXTURE_VALUE_TOLERANCE = 5e-7
+# Methods whose owner draws every row's second parent from one full permutation of the
+# batch (global Mixup: Fisher-Yates in cpp/src/core/augmentation/mixup/mixup.c). A
+# permutation has fixed points, so a row mixed with itself is legitimate output there.
+# LocalMixup takes its partner from the k nearest neighbours excluding the row itself, and
+# any other mixture is a pair of distinct rows. The browser verifier repeats this set as
+# ``FULL_PERMUTATION_MIXTURES`` in pipeline_archive_evidence.mjs; a test keeps them equal.
+FULL_PERMUTATION_MIXTURES = frozenset({"augmentation.mixup.mixup"})
 
 
-def validate_mixed_calibration(output: dict, inputs: dict) -> None:
-    """Verify that both parents of each mixed SDK record are calibration rows."""
+def validate_mixed_calibration(output: dict, inputs: dict, method_id: str | None = None) -> None:
+    """Verify that both parents of each mixed SDK record are calibration rows.
+
+    The two parents must be distinct rows, unless ``method_id`` names a method of
+    ``FULL_PERMUTATION_MIXTURES``. For those a row may be its own second parent, as a fixed
+    point of the owner's permutation, and the second parents must then be each calibration
+    row exactly once. Such a row is checked like any other: its own spectrum and target must
+    equal the convex combination of that single parent with itself.
+    """
+    permutation = method_id in FULL_PERMUTATION_MIXTURES
     fit, evaluate = inputs["fit"], inputs["evaluate"]
     fit_ids = set(fit["sample_ids"])
     ids = output["sample_ids"]
@@ -376,7 +391,8 @@ def validate_mixed_calibration(output: dict, inputs: dict) -> None:
     for pair, weights, target, spectrum, sid in zip(
         parents, output["parent_weights"], output["y"], output["values"], ids, strict=True
     ):
-        if (len(pair) != 2 or pair[0] == pair[1] or any(parent not in fit_ids for parent in pair)
+        if (len(pair) != 2 or (pair[0] == pair[1] and not permutation)
+                or any(parent not in fit_ids for parent in pair)
                 or len(weights) != 2 or not all(0 < weight < 1 for weight in weights)
                 or not math.isclose(sum(weights), 1, abs_tol=1e-14, rel_tol=0)):
             raise ValueError(f"{sid}: invalid mixture parents or convex weights")
@@ -386,10 +402,20 @@ def validate_mixed_calibration(output: dict, inputs: dict) -> None:
                 or any(not math.isclose(got, wanted, abs_tol=MIXTURE_VALUE_TOLERANCE, rel_tol=0)
                        for got, wanted in zip(spectrum, expected, strict=True))):
             raise ValueError(f"{sid}: mixed values disagree with the recorded parents and weights")
+    if permutation and Counter(pair[1] for pair in parents) != Counter(fit["sample_ids"]):
+        raise ValueError(
+            "The second parents of a mixture drawn from a full permutation must be each calibration row exactly once"
+        )
 
 
-def verify_case(case: dict, tested_node: str, language_nodes: dict[str, str] | None = None) -> None:
-    """Check that saved runs share inputs, output identities and graph scope."""
+def verify_case(
+    case: dict, tested_node: str, language_nodes: dict[str, str] | None = None,
+    method_id: str | None = None,
+) -> None:
+    """Check that saved runs share inputs, output identities and graph scope.
+
+    ``method_id`` is the method the case qualifies. Only the mixed-calibration contract reads it.
+    """
     expected = case["inputs"].get("evaluate", {}).get("sample_ids", [])
     fit_ids = case["inputs"]["fit"]["sample_ids"]
     typed = all(
@@ -423,7 +449,7 @@ def verify_case(case: dict, tested_node: str, language_nodes: dict[str, str] | N
                 continue
             name, ids, values = output["name"], output["sample_ids"], output["values"]
             if output.get("partition") == MIXED_CALIBRATION:
-                validate_mixed_calibration(output, case["inputs"])
+                validate_mixed_calibration(output, case["inputs"], method_id=method_id)
                 invalid_partition = False
             elif output.get("partition") == "generated_calibration":
                 origins = output["origin_ids"]
@@ -642,7 +668,7 @@ def collect(
         jobs = []
         index = []
         for case in cases:
-            verify_case(case, tested_node, language_nodes)
+            verify_case(case, tested_node, language_nodes, method_id=method)
             scenario = path_key(case["id"])
             routes = []
             identifiers = set()

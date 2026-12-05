@@ -332,27 +332,10 @@ async function startSpectra(entry) {
           && output.values.length === ids.length && output.values.every(row =>
             row.length === output.axis.length && row.every(Number.isFinite)), "Invalid archived spectral output.");
         if (mixture) {
-          const inputs = binding.dataset.fit;
-          const fitIndices = new Map(fitIds.map((id, i) => [id, i]));
-          evidence.requireEvidence(output.partition === "generated_calibration_mixture"
-            && ids.length === fitIds.length && output.parent_ids.length === ids.length
-            && new Set(output.parent_ids.map(pair => pair[0])).size === ids.length
-            && output.parent_weights.length === ids.length && output.y.length === ids.length
-            && output.y.every(Number.isFinite)
-            && ids.every(id => !fitIndices.has(id) && !binding.dataset.evaluate.sample_ids.includes(id)),
-          "Invalid generated mixture partition or parent identities.");
+          evidence.verifyMixedCalibration(output, binding.dataset, method);
           output.parent_ids.forEach(([first, second], i) => {
-            const a = fitIndices.get(first), b = fitIndices.get(second);
-            const [wa, wb] = output.parent_weights[i];
-            evidence.requireEvidence(output.parent_ids[i].length === 2
-              && output.parent_weights[i].length === 2 && first !== second
-              && a !== undefined && b !== undefined && wa > 0 && wb > 0
-              && Math.abs(wa + wb - 1) <= 1e-14
-              && first === bindingOutput.parent_ids[i][0] && second === bindingOutput.parent_ids[i][1]
-              && Math.abs(output.y[i] - (wa * inputs.y[a] + wb * inputs.y[b])) <= 5e-7
-              && output.values[i].every((value, j) =>
-                Math.abs(value - (wa * inputs.x[a][j] + wb * inputs.x[b][j])) <= 5e-7),
-            "Mixed spectra or target values disagree with the recorded calibration parents.");
+            evidence.requireEvidence(first === bindingOutput.parent_ids[i][0] && second === bindingOutput.parent_ids[i][1],
+              "Mixed spectra or target values disagree with the recorded calibration parents.");
           });
         } else if (generated) {
           evidence.requireEvidence(output.partition === "generated_calibration"
