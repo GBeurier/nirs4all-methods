@@ -20,7 +20,8 @@ from benchmarks.cross_binding.pipeline_qualification import collect, path_key, r
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.run_matched_transform_routes import PORTABLE, PRESETS
 from benchmarks.cross_binding.sdk_cpu_build_evidence import (
-    BUILDS, HOST, RECEIPT_KEYS, TESTED_NODES, compare_build_outputs, execution_route, library_identity,
+    BUILDS, HOST, RECEIPT_KEYS, SWEEP, TESTED_NODES, compare_build_outputs, cuda_capable, execution_route,
+    library_identity, typed_row,
 )
 
 
@@ -59,23 +60,58 @@ def worker(kind, plan, result):
     write_json(result, {"runtime": identity, "results": outputs})
 
 
+def sweep_portable(root, case, primary, core, node, digest):
+    """Recover the verified portable operand of a CUDA sweep and its remaining CPU builds."""
+    if not cuda_capable(primary["run"]["runtime"]):
+        return None
+    receipts = case.get(RECEIPT_KEYS["diagnostics"], [])
+    if not receipts:
+        return None
+    paths = [(root / receipt["archive"]).resolve() for receipt in receipts]
+    if any(not path.is_relative_to(root) for path in paths):
+        raise ValueError(f"{case['id']}: a diagnostic build archive is outside the preview")
+    portable, measured = None, set()
+    for receipt, archive in zip(receipts, read_archives(paths, core, node), strict=True):
+        runtime = archive["run"]["runtime"]
+        build = runtime.get("build_profile")
+        claim = typed_row(build, receipt["archive"], archive, primary, case)
+        comparison = {key: value for key, value in claim["comparison"].items() if key != "kind"}
+        if (build in measured or claim["sourceArchiveSha256"] != receipt["sourceArchiveSha256"]
+                or comparison != receipt["comparison"]):
+            raise ValueError(f"{case['id']}: a recorded diagnostic build check does not replay")
+        measured.add(build)
+        if build == PORTABLE and comparison["status"] == "pass" and library_identity(runtime)[1] == digest:
+            portable = archive
+    missing = tuple(build for build in BUILDS if build not in measured)
+    return (portable, missing) if portable is not None and missing else None
+
+
 def select(root, index, kind, core, node, digest, host):
     selected = [(method, case, root / case["native"]) for method, entry in sorted(index.items())
                 for case in entry["cases"] if case.get("kind") == kind and not case.get("exploratory")
-                and not case.get(RECEIPT_KEYS[kind])]
+                and (not case.get(RECEIPT_KEYS[kind]) or (kind == "diagnostics" and method == SWEEP))]
     records = read_archives([path for _, _, path in selected], core, node)
     batch = []
     for (method, case, path), record in zip(selected, records, strict=True):
         source = record["run"]["runtime"]
-        if (record["recipe"]["language"].casefold() != host or library_identity(source)[1] != digest
+        if (record["recipe"]["language"].casefold() != host
                 or (host == "python" and source.get("python") != platform.python_version())):
+            continue
+        if library_identity(source)[1] == digest and not case.get(RECEIPT_KEYS[kind]):
+            portable, needed = record, tuple(BUILDS)
+        elif kind == "diagnostics" and method == SWEEP:
+            extension = sweep_portable(root, case, record, core, node, digest)
+            if extension is None:
+                continue
+            portable, needed = extension
+        else:
             continue
         with ZipFile(path) as archive:
             data = archive.read("dataset.json")
         if hashlib.sha256(data).hexdigest() != record["datasetSha256"]:
             raise ValueError(f"{path}: dataset bytes differ from the verified archive")
         record["dataset"] = json.loads(data)
-        batch.append((method, case, record))
+        batch.append((method, case, record, portable, needed))
     return batch
 
 
@@ -95,7 +131,7 @@ def run_r_build(args, build, batch):
                              sdk_hash=source["sdk_source_sha256"])
 
     def run(item):
-        method, case, record = item
+        method, case, record, _, _ = item
         recipe = record["recipe"]
         (observed,) = run_r(driver, env, record["dataset"],
                            [{"id": "r-build-selection", "role": "methods", "recipe": recipe}], method, case["id"])
@@ -129,7 +165,7 @@ def campaign(args):
         directory = Path(temp)
         plan = directory / "recipes.json"
         write_json(plan, [{"id": case["id"], "inputs": record["dataset"], "recipe": record["recipe"]}
-                          for _, case, record in batch])
+                          for _, case, record, _, _ in batch])
         runs = {}
         for preset, build in builds.items():
             if host == "r":
@@ -145,17 +181,17 @@ def campaign(args):
             if (library_identity(runtime) != (args.revision, build["metadata"]["library_sha256"])
                     or len(runs[preset]["results"]) != len(batch)):
                 raise ValueError(f"{preset}: wrong library or incomplete execution batch")
-        for position, (method, case, record) in enumerate(batch):
+        for position, (method, case, record, baseline, needed) in enumerate(batch):
             source = record["run"]["runtime"]
             archived = record["result"]["outputs"]
             route = execution_route(source)
             portable = runs[PORTABLE]["results"][position]
-            if portable.get("outputs") != archived or portable.get("route") != route:
+            if portable.get("outputs") != baseline["result"]["outputs"] or portable.get("route") != route:
                 errors.append({"method": method, "case": case["id"], "build": PORTABLE,
                                "reason": portable.get("error", "Fresh portable run differs from the archive")})
                 continue
             measured = []
-            for preset in BUILDS:
+            for preset in needed:
                 observed = runs[preset]["results"][position]
                 runtime = runs[preset]["runtime"]
                 if any(runtime.get(key) != source.get(key) for key in HOST):
@@ -163,7 +199,8 @@ def campaign(args):
                 try:
                     if "error" in observed or observed["route"] != route:
                         raise ValueError(observed.get("error", "Different SDK execution route"))
-                    comparison = compare_build_outputs(kind, observed["outputs"], archived)
+                    devices = (False, True) if baseline is not record else None
+                    comparison = compare_build_outputs(kind, observed["outputs"], archived, devices)
                 except ValueError as error:
                     errors.append({"method": method, "case": case["id"], "build": preset, "reason": str(error)})
                     continue
@@ -193,7 +230,7 @@ def campaign(args):
                     shutil.copyfile(sealed / case["id"] / name, target)
                     receipts.append({"archive": relative.as_posix(), "sourceArchiveSha256": record["sha256"],
                                      "comparison": comparison})
-                case[RECEIPT_KEYS[kind]] = receipts
+                case.setdefault(RECEIPT_KEYS[kind], []).extend(receipts)
         # Replacing the index keeps the source tree unchanged when archives are hard-linked.
         write_json(stage / "index.tmp", index)
         (stage / "index.tmp").replace(stage / "index.json")
