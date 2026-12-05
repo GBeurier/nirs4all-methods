@@ -10,7 +10,12 @@ from benchmarks.cross_binding.build_conformance import (
     compare,
     conformance_row,
 )
-from scripts.sdk_release_matrix import build_matrix, gap_message, package_id
+from scripts.sdk_release_matrix import (
+    PRIVATE_PORTS,
+    build_matrix,
+    gap_message,
+    package_id,
+)
 
 METHOD = "models.pls.pls_regression"
 PORTABLE_SHA = "a" * 64
@@ -810,3 +815,51 @@ def test_a_chain_of_recordings_that_is_not_transitive_is_ambiguous_and_nothing_i
     assert matrix["summary"]["analysis_scopes"] == 3
     assert matrix["summary"]["gaps"] == matrix["summary"]["gaps_per_measured_scope"] == {
         "binding": 10, "compute": 2, "third_party": 2}
+
+
+def test_a_private_port_is_an_analytical_control_not_an_owed_third_party(evidence):
+    sdk, native, composition, catalog = evidence
+    scenario = composition["methods"][0]["scenarios"][0]
+    scenario["libraries"] += [
+        {"name": "iriv_numpy_port", "language": "Python", "version": "1.0.0", "status": "measured"},
+        {"name": "scars_numpy_port", "language": "Python", "version": "1.0.0", "status": "measured"},
+    ]
+    matrix = matrix_for((sdk, native, composition, catalog))
+    obligations = matrix["methods"][METHOD]["obligations"]
+    # Not an obligation and not a scope cell ...
+    assert set(obligations["third_parties"]) == {"python:scikit-learn", "r:pls"}
+    assert set(matrix["methods"][METHOD]["scopes"][0]["third_parties"]) == {"python:scikit-learn", "r:pls"}
+    assert "numpy_port" not in json.dumps(matrix["methods"][METHOD]["scopes"]) and matrix["release_ready"], gap_message(matrix)
+    # ... but the control and its provenance stay in the matrix.
+    assert obligations["private_ports"] == {
+        port: {"description": PRIVATE_PORTS[port], "native_scopes": 1} for port in sorted(PRIVATE_PORTS)}
+    assert matrix["summary"]["private_ports"] == dict.fromkeys(sorted(PRIVATE_PORTS), 1)
+    # Only the declared ports are set apart: another library of the same ecosystem is still an obligation.
+    scenario["libraries"].append({"name": "auswahl", "language": "Python", "version": "0.9.0", "status": "measured"})
+    assert "python:auswahl" in matrix_for((sdk, native, composition, catalog))["methods"][METHOD]["obligations"]["third_parties"]
+
+
+def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_package():
+    """The set-aside is confirmed from the code, not by name: the class and its algorithm live in the registry module,
+    the library version is a literal of that class, and no environment distribution or module carries the name."""
+    import importlib.metadata
+    import importlib.util
+
+    registry = pytest.importorskip("benchmarks.parity_timing.registry")
+    found = {}
+    for spec in registry.METHODS:
+        for _, factory in spec.extra_references:
+            adapter = factory(**{**spec.cell_params, "n_components": 2, "max_rounds": 2, "fold": 3, "seed": 11}) \
+                if spec.name in {"iriv_select", "scars_select"} else None
+            if adapter is not None and f"python:{adapter.library_name}" in PRIVATE_PORTS:
+                found[f"python:{adapter.library_name}"] = adapter
+    assert set(found) == set(PRIVATE_PORTS)
+    for port, adapter in found.items():
+        name = port.partition(":")[2]
+        assert type(adapter).__module__ == registry.__name__, port
+        algorithm = getattr(registry, f"_{name.removesuffix('_numpy_port')}_indices_numpy")
+        assert algorithm.__module__ == registry.__name__, port
+        assert importlib.util.find_spec(name) is None, port
+        with pytest.raises(importlib.metadata.PackageNotFoundError):
+            importlib.metadata.version(name)
+        assert (adapter.library_version, adapter.language) == ("1.0.0", "python")

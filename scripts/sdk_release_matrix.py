@@ -55,6 +55,15 @@ CONTROL_BASES = {
     "analytical-witness": "analytical_witness",
 }
 NATIVE_WITNESS_STATUSES = {"Executed witness"}
+# In-repository NumPy ports of a published algorithm (``benchmarks/parity_timing/registry.py``). The project wrote the
+# port and the C++ it is compared with; the port is no installable package and its version is a literal of the
+# registry class, so a matching result is not independent evidence and a missing one is not an owed third party.
+# A port stays in the composition as an analytical control with its provenance (``private_ports``); it is neither an
+# obligation nor a covered third party. Add a package here only after checking that it is defined in this repository.
+PRIVATE_PORTS = {
+    "python:iriv_numpy_port": "registry NumPy port of libPLS iriv.m (Yun 2014); libPLS iriv stays the independent counterpart",
+    "python:scars_numpy_port": "registry NumPy port of Stability CARS (Zheng 2014); no independent implementation is declared",
+}
 PYTHON_IMPORT_PACKAGES = {"sklearn": "scikit-learn", "pywt": "pywavelets"}
 NATIVE_BUILD_RECEIPTS = (
     "spectral-cpu-variants-evidence-v1.json",
@@ -257,6 +266,8 @@ def _third_party(row: dict) -> tuple[str, dict] | None:
     if not name or row.get("status") in NATIVE_WITNESS_STATUSES:
         return None
     identity = package_id(name, row.get("language"))
+    if identity in PRIVATE_PORTS:
+        return None
     return identity or f"unidentified:{_language(row.get('language'))}:{name}", {
         "name": name, "language": row.get("language"), "identified": identity is not None,
         "versions": [row["version"]] if row.get("version") else [],
@@ -278,12 +289,18 @@ def native_obligations(composition: dict, catalog: dict, measured_builds: dict, 
         routes = sorted({check["route"] for check in report.get("binding_checks", ())
                          if check.get("verified") and check.get("status") in {"pass", "baseline"}})
         parties: dict[str, dict] = {}
+        ports: dict[str, dict] = {}
         scopes = {}
         for scenario in by_method.get(method_id, {}).get("scenarios", ()):
             if scenario.get("executed") is False:
                 continue
             scopes[scenario["id"]] = scenario.get("status")
             for row in [scenario.get("reference") or {}, *scenario.get("libraries", ())]:
+                port = package_id((row.get("name") or "").strip(), row.get("language"))
+                if port in PRIVATE_PORTS:
+                    entry = ports.setdefault(port, {"description": PRIVATE_PORTS[port], "native_scopes": 0})
+                    entry["native_scopes"] += 1
+                    continue
                 found = _third_party(row)
                 if found is None:
                     continue
@@ -312,6 +329,7 @@ def native_obligations(composition: dict, catalog: dict, measured_builds: dict, 
             "third_parties": {key: value for key, value in sorted(parties.items()) if value["identified"]},
             "unidentified_third_parties": {key: value for key, value in sorted(parties.items())
                                            if not value["identified"]},
+            "private_ports": dict(sorted(ports.items())),
             "native_scopes": sorted(scopes),
             "native_scope_status": scopes,
         }
@@ -1008,6 +1026,8 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
                                      for scope in row["scopes"] + row["exploratory_scopes"]),
         "unidentified_native_third_parties": sum(len(row["obligations"]["unidentified_third_parties"])
                                                  for row in methods.values()),
+        "private_ports": dict(sorted(Counter(port for row in methods.values()
+                                             for port in row["obligations"]["private_ports"]).items())),
         "native_build_identities": {sha: identity for sha, identity in sorted(identities.items())},
         "non_portable_baselines": {method: row["obligations"]["baseline_build"] for method, row in methods.items()
                                    if row["obligations"]["baseline_build"] != PORTABLE},

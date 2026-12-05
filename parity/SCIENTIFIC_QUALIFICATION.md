@@ -689,6 +689,16 @@ all-donors audit pinned (`selector_library_evidence.PYTHON_SOURCES`), used throu
 pyswarms is an installed distribution whose files must match its `RECORD`. Both record the numpy, scipy and
 scikit-learn versions they were qualified with (`PYTHON_DEPENDENCIES`); a different version is refused.
 
+**Private ports are controls, not owed third parties.** `iriv_numpy_port` and `scars_numpy_port` are NumPy ports
+defined in `benchmarks/parity_timing/registry.py`: no installable package carries either name and their version is a
+literal of the registry class. The release matrix (`PRIVATE_PORTS` in `scripts/sdk_release_matrix.py`) therefore
+neither requires them nor credits them as a third party. Their rows stay in the composition and the matrix lists
+them under `private_ports` with their scope count. Only the ports named there are set apart, and a test confirms
+from the code that each is defined in this repository. The class docstrings say both sides of the parity gate call
+the same function; the code does not support that, and on the four SDK scopes the ports select different columns
+from the binding, the canonical policy and stock libPLS. The set-aside rests on the port being private, not on
+circular agreement.
+
 **Run parameters.** Archives written before this protocol carry the registry cell's `n_samples` and `n_features`
 (for example 200 and 40) in third-party recipes. No adapter reads them and the sealed bytes are replayed
 unchanged. A run that does not exist yet records the real fit-matrix shape, and every registry-cell default the case
