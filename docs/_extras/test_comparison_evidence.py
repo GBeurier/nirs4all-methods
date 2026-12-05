@@ -2081,3 +2081,51 @@ def test_the_protocol_names_the_binding_that_is_not_bit_identical_and_its_verdic
     html = "".join(sections["test.method"])
     assert "Direct binding spectral tests" in html and "run_matched_direct_spectral_hosts.py" in html
     assert "4 ulp" in html and "live-spectral/test.method/a/c" in html
+
+
+def test_latent_r_reference_is_an_adapted_primitive_and_the_canonical_reference_stays_cpp(tmp_path):
+    import json
+    from zipfile import ZipFile
+
+    from comparison_pipeline import _annotate_pipeline_references
+    from comparison_reference import attach_canonical_reference
+
+    from benchmarks.cross_binding.latent_reference_scope import SCOPES
+    from benchmarks.cross_binding.tests.test_latent_reference_scope import (
+        recipe,
+        runtime,
+    )
+
+    for method, category in (("models.multiblock.mir_pls", "original"), ("models.sparse.fused_sparse_pls", "original"),
+                             ("models.pls.kernel", "reproducible_reference")):
+        scope = SCOPES[method]
+        archive_runtime = runtime(method)
+        base_row = {"name": "n4m", "language": "C++", "symbol": method, "version": "1.6.0", "status": "measured",
+                    "executionRoute": "native_c_abi"}
+        # The matched twin's reference is the R program; a symbol without a plus would otherwise read as a named R callable.
+        twin_row = {"name": "pls", "language": "R", "symbol": "plsr", "version": "2.8.5", "status": "measured"}
+        native = {"name": "n4m (Python SDK)", "language": "Python", "version": "1.6.0", "status": "measured",
+                  "referenceCheck": "pass"}
+        base = {"id": "base", "reference": base_row, "native": dict(native), "variants": []}
+        twin = {"id": "twin", "reference": twin_row, "native": dict(native), "variants": []}
+        cases = []
+        for case, operator in (("base", "n4m_cpp.standalone_fit_predict"), ("twin", scope.adapter)):
+            path = f"{method}-{case}.n4a"
+            body = recipe(method)
+            body["pipeline"][-1]["operator"] = operator
+            with ZipFile(tmp_path / path, "w") as archive:
+                archive.writestr("run.json", json.dumps({"runtime": archive_runtime if case == "twin" else {"sdk": "nirs4all"}}))
+                archive.writestr("recipe.json", json.dumps(body))
+            cases.append({"id": case, "kind": "prediction", "language": "Python", "reference": path})
+        _annotate_pipeline_references(tmp_path, {method: {"cases": cases, "scenarios": [base, twin]}})
+
+        assert twin_row["externalWarning"] is True and twin_row["implementationScope"] == "adapted-primitive"
+        assert twin_row["adaptedPolicy"] == scope.adapter
+        assert not {"externalWarning", "implementationScope"} & base_row.keys()
+        described = {"id": method, "scenarios": [], "pipelineScenarios": [base, twin], "validation": {"category": category}}
+        attach_canonical_reference(described)
+        # Neither the warned R row nor its policy is ever published as the canonical reference.
+        canonical = described["canonicalReference"]
+        assert canonical["kind"] == "native" and (canonical["measurement"]["name"], canonical["measurement"]["language"]) == ("n4m", "C++")
+        assert "canonicalImplementation" not in twin_row
+        assert twin.get("canonicalReferenceOperand") != "reference"

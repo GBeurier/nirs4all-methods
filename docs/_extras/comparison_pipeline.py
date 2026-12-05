@@ -15,6 +15,7 @@ from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     apply_cpp_pipeline_runs,
 )
 from benchmarks.cross_binding.hosted_reference import expose_hosted_reference
+from benchmarks.cross_binding.latent_reference_scope import expose_latent_reference
 from benchmarks.cross_binding.pipeline_reference_checks import add_reference_checks
 from benchmarks.cross_binding.qualify_mb_pls_r import EQUAL_BLOCK_EXTERNAL_NOTE, EQUAL_BLOCK_METHOD
 from benchmarks.cross_binding.retime_matched_predictions import (
@@ -55,6 +56,8 @@ def _annotate_pipeline_references(root, entries, revision=None):
             expose_proven_reference(reference, root, method, case, runtime)
             # The R package behind a Python-hosted selector reference is published only when this archive proves it.
             expose_hosted_reference(reference, recipe, runtime)
+            # The R program behind MIR-PLS, fused sparse PLS and kernel PLS is an adapted primitive, never the canonical reference.
+            expose_latent_reference(reference, method, recipe, runtime)
             if case.get("kind") == "selection" and language == "R":
                 policy = next((step for node in recipe["pipeline"] for step in node.get("steps", ())
                                if step.get("call") == reference.get("symbol") and step.get("r_source")), None)
