@@ -356,9 +356,14 @@ def _with_proven_operand(scenario, identity):
     return {**scenario, "canonicalReferenceOperand": "reference"} if identity else scenario
 
 
-def _select(case, scenario, as_reference, kind):
+def _select(case, scenario, as_reference, kind, *, relabel=False):
+    """Whether the case still lacks the C++ operand its canonical reference needs.
+
+    ``relabel`` also takes a case that holds a ``cppNative`` operand while its method's canonical reference is the
+    C++ SDK itself: the operand is measured again as ``cppReference`` and replaces the old one.
+    """
     if (case.get("partition") and not (kind == "spectra" and case["partition"] in {"generated_calibration", MIXED_CALIBRATION})
-            or case.get("cppReference") or case.get("cppNative")):
+            or case.get("cppReference") or (case.get("cppNative") and not (relabel and as_reference))):
         return False
     if kind == "selection":
         return (not as_reference and case.get("kind") == kind and case["language"] in {"Python", "R"}
@@ -432,8 +437,9 @@ def campaign(args):
             proven = {case_id: receipt for case_id, receipt in witnessed.items() if receipt["attested"]}
             witness_only[method] += len(witnessed) - len(proven)
             candidates = [case for case in entry["cases"]
-                          if _select(case, _with_proven_operand(by_id.get(case["id"], {}), proven.get(case["id"])),
-                                     as_reference, args.kind)]
+                          if (not args.case or case["id"] in args.case)
+                          and _select(case, _with_proven_operand(by_id.get(case["id"], {}), proven.get(case["id"])),
+                                      as_reference, args.kind, relabel=args.relabel_native)]
             paths = [source / case["native"] for case in candidates]
             if not as_reference:
                 paths.extend(source / case["reference"] for case in candidates)
@@ -524,6 +530,9 @@ def campaign(args):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with path.open("rb") as source_archive, target.open("xb") as target_archive:
                     shutil.copyfileobj(source_archive, target_archive)
+                if as_reference and (stale := case.pop("cppNative", None)):
+                    # The method operand is superseded by the canonical reference operand measured now.
+                    (stage / stale["archive"]).unlink()
                 case["cppReference" if as_reference else "cppNative"] = {**receipt, "archive": relative.as_posix()}
                 if case["id"] in proven:
                     document = stage / method / PROOF_NAME
@@ -550,6 +559,9 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--node", default="node")
     parser.add_argument("--method", action="append")
+    parser.add_argument("--case", action="append", help="Restrict to these scope IDs (repeatable)")
+    parser.add_argument("--relabel-native", action="store_true",
+                        help="Replace a cppNative operand by the cppReference one when the method's canonical reference is native")
     parser.add_argument("--kind", choices=("spectra", "prediction", "selection", "folds", "retention", "diagnostics",
                                            "classification"), default="spectra")
     parser.add_argument("--diagnostic-build", choices=("dev-release", "analysis-all"), default="dev-release")
