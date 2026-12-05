@@ -123,6 +123,25 @@ def test_an_existing_prediction_host_receipt_cannot_disappear(tmp_path):
         run_merge(tmp_path, [("a", first), ("b", second)])
 
 
+def test_direct_comparisons_can_be_added_to_a_matched_case(tmp_path):
+    first = stage(tmp_path / "a", directControls={"operands": [], "comparisons": []})
+    results = {"operands": [{"id": "cpp"}], "comparisons": [{"value": 0.0001, "status": "pass"}]}
+    second = stage(tmp_path / "b", runtime_dir=False, directControls=results)
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)])
+    assert report["overlaps"][0]["decision"] == "extension"
+    [retained] = json.loads((tmp_path / "out" / "index.json").read_bytes())[METHOD]["cases"]
+    assert retained["directControls"] == results
+
+
+def test_a_direct_comparison_cannot_be_replaced_by_another_value(tmp_path):
+    a = {"operands": [{"id": "cpp"}], "comparisons": [{"value": 0.0001, "status": "pass"}]}
+    b = {"operands": [{"id": "cpp"}], "comparisons": [{"value": 0, "status": "pass"}]}
+    first = stage(tmp_path / "a", directControls=a)
+    second = stage(tmp_path / "b", runtime_dir=False, directControls=b)
+    with pytest.raises(aggregate.ConflictError, match="case field directControls is not preserved"):
+        run_merge(tmp_path, [("a", first), ("b", second)], supersede={f"{METHOD}/c1": "b"})
+
+
 def test_an_identical_case_is_not_a_conflict(tmp_path):
     first, second = stage(tmp_path / "a"), stage(tmp_path / "b")
     report, _ = run_merge(tmp_path, [("a", first), ("b", second)])

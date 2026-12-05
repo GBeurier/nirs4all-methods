@@ -178,6 +178,9 @@ def comparable(case: dict) -> dict:
 def _grows(earlier, later) -> bool:
     if isinstance(earlier, list) and isinstance(later, list):
         return all(item in later for item in earlier)
+    if isinstance(earlier, dict) and isinstance(later, dict) and set(earlier) == set(later) == {"operands", "comparisons"}:
+        return all(isinstance(earlier[key], list) and isinstance(later[key], list)
+                   and _grows(earlier[key], later[key]) for key in earlier)
     return earlier == later
 
 
