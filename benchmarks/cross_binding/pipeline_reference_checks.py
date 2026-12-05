@@ -4,11 +4,21 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import numpy as np
+
 from benchmarks.cross_binding.matched_route_evidence import recompute
 from benchmarks.cross_binding.pipeline_qualification import (
     compare_diagnostic_outputs, compare_fold_outputs, compare_retention, compare_selection, read_archives,
 )
 from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_selector_outputs, measurement
+from benchmarks.cross_binding.spectral_replay_evidence import (
+    AXIS_STEP_BASES, AXIS_STEP_VOCABULARY, NAMED_AXIS_PROFILE, _named_axis_recipe, digest, named_axis_inputs,
+    published_axis,
+)
+
+# The relative bound on the exact fitted axis that the stager and the C++ pipeline comparison already accept
+# between the Python SDK archive and the reference run.
+RAW_AXIS_RTOL = 2e-15
 
 
 def _rule(case):
@@ -58,6 +68,47 @@ def _at_archived_output_precision(case, path, candidate, reference_output):
                 and runtime.get("input_archive_sha256") == cpp["sourceArchiveSha256"])
     return (path == case.get("wasmReplay") and runtime.get("engine") == "core-wasm-sdk"
             and candidate["recipe"].get("inputProfile") == "archived-python-sdk-spectra-v1")
+
+
+def _named_axis_operand(case, candidate, reference, output, expected):
+    """Verify that a named-axis host stated the reference's axis, or return ``None``.
+
+    The Python SDK and the C++ pipeline store the output axis at 12 significant digits beside the exact
+    ``raw_fitted_axis``. A host that fitted the matched SDK archive's own inputs and declared axis states the
+    owner's exact axis in ``axis`` instead. Its output is comparable with the reference only when the host ran
+    the named-axis profile on the matched SDK archive, every axis step was verified by the owner, its axis agrees
+    with the reference's exact axis within ``RAW_AXIS_RTOL`` and, at the stored 12 significant digits, is the axis the
+    reference published. Values are rounded to binary32 only when the reference run stored binary32.
+    """
+    receipt = case.get("cppReference") or case.get("cppNative")
+    exact = expected.get("raw_fitted_axis")
+    if not receipt or not case.get("spectralHostReceipt") or exact is None:
+        return None
+    run, recipe = candidate["run"], candidate["recipe"]
+    runtime = run["runtime"]
+    if (run["role"] != "binding" or _named_axis_recipe(recipe)[0] != NAMED_AXIS_PROFILE
+            or runtime.get("source_archive_sha256") != receipt["sourceArchiveSha256"]
+            or runtime.get("input_archive_sha256") != receipt["sourceArchiveSha256"]):
+        return None
+    bases, verified = {"Octave": (AXIS_STEP_BASES, "fit_axis_verified"), **AXIS_STEP_VOCABULARY}.get(
+        recipe.get("language"), (set(), None))
+    steps = runtime.get("axis_steps")
+    if not steps or not all(step.get("basis") in bases and step.get(verified) is True for step in steps):
+        return None
+    try:
+        inputs = named_axis_inputs(reference["dataset"], expected)
+    except ValueError:
+        return None
+    if runtime.get("effective_input_raw_f64le_sha256") != {key: digest(value) for key, value in inputs.items()}:
+        return None
+    axis, raw = np.asarray(output.get("axis"), dtype=np.float64), np.asarray(exact, dtype=np.float64)
+    if axis.shape != raw.shape or not np.isfinite(axis).all():
+        return None
+    stored = published_axis(output["axis"])
+    if stored != expected["axis"] or not np.allclose(axis, raw, atol=0.0, rtol=RAW_AXIS_RTOL):
+        return None
+    return {"axis": stored, "binary32": expected.get("dtype") == "float32",
+            "raw_axis_error": float(np.max(np.abs(axis - raw)))}
 
 
 def _prediction_variant_rule(case, rule, row):
@@ -150,8 +201,10 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                         row["referenceDelta"] = {"metric": "Max absolute diagnostic difference",
                                                  "value": max(check["max_absolute_error"] for check in checks)}
                     continue
+                named = _named_axis_operand(case, candidate, reference, output, expected)
                 if any(output.get(key) != expected.get(key) for key in
-                       ("name", "sample_ids", "axis", "axis_unit", "partition", "origin_ids")):
+                       ("name", "sample_ids", "axis", "axis_unit", "partition", "origin_ids")
+                       if not (named and key == "axis")):
                     # A binding can correctly exercise a different output role,
                     # such as generated calibration rows instead of held-out rows.
                     row["note"] = " · ".join(filter(None, (row.get("note"),
@@ -160,7 +213,21 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                 effective_rule, variant_metric = _prediction_variant_rule(case, rule, row)
                 effective_rule = {**effective_rule, "left": "candidate", "right": "reference"}
                 runs = {"candidate": candidate["result"], "reference": reference["result"]}
-                if _at_archived_output_precision(case, path, candidate, expected):
+                if named:
+                    # The host states the owner's exact axis; the reference publishes it at 12 significant digits.
+                    # The comparison names the host's axis at that stored precision, verified above.
+                    runs["candidate"] = {**candidate["result"], "outputs": [{**output, "axis": named["axis"]}]}
+                    effective_rule.update(left="reference", right="candidate",
+                                          right_rounded_to_binary32=named["binary32"])
+                    note = (f"Comparison axis: the owner's exact axis is within {named['raw_axis_error']:.3g} of the "
+                            f"reference's exact axis (relative tolerance {RAW_AXIS_RTOL:g}) and equals its published "
+                            f"12 significant digits.")
+                    if named["binary32"]:
+                        raw = recompute({**effective_rule, "right_rounded_to_binary32": False}, runs)
+                        note += (f" Values use the reference's binary32 storage precision "
+                                 f"(before rounding, max |Δ| {raw['max_abs_error']:.3g}).")
+                    row["note"] = " · ".join(filter(None, (row.get("note"), note)))
+                elif _at_archived_output_precision(case, path, candidate, expected):
                     # The verified host output retains float64. The SDK capture stores binary32.
                     effective_rule.update(left="reference", right="candidate", right_rounded_to_binary32=True)
                     if candidate["recipe"].get("language") == "R":
