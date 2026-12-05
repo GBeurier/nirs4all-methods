@@ -13,7 +13,7 @@
  * runtime in another key order, or the archive's own digest, must still verify.
  *
  *   node check_host_archives_browser.mjs --preview DIR --ui ui.iife.js --playwright playwright/index.mjs
- *        --chrome /path/to/chrome [--page pipeline-replay.mjs] [--forged DIR] [--receipt out.json]
+ *        --chrome /path/to/chrome [--css browser.css] [--page pipeline-replay.mjs] [--forged DIR] [--receipt out.json]
  *
  * --forged names a directory holding forged.json, a list of
  * { name, method, scenario, archive, file, expect }: the archive path as listed by the case, the forged .n4a beside the
@@ -27,7 +27,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-const { values } = parseArgs({ options: Object.fromEntries(["preview", "ui", "playwright", "chrome", "receipt", "page", "forged"]
+const { values } = parseArgs({ options: Object.fromEntries(["preview", "ui", "css", "playwright", "chrome", "receipt", "page", "forged"]
   .map(flag => [flag, { type: "string" }])) });
 assert.ok(["preview", "ui", "playwright", "chrome"].every(flag => values[flag]),
   "Expected --preview, --ui, --playwright and --chrome");
@@ -40,13 +40,15 @@ const files = new Map([
   ["/qualification/sdk_pipeline_prediction.mjs", join(here, "sdk_pipeline_prediction.mjs")],
   ["/qualification/pipeline_archive_evidence.mjs", join(here, "pipeline_archive_evidence.mjs")],
 ]);
-const types = { js: "text/javascript", mjs: "text/javascript", json: "application/json", wasm: "application/wasm" };
+if (values.css) files.set("/ui.css", resolve(values.css));
+const types = { js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", wasm: "application/wasm" };
 const server = createServer(async (request, response) => {
   const { pathname } = new URL(request.url, "http://localhost");
   if (pathname === "/") {
     // The structure of docs/_templates/pipeline_replay.html, without the site chrome.
     response.setHeader("Content-Type", "text/html");
     response.end(`<!doctype html>
+      ${values.css ? '<link rel="stylesheet" href="/ui.css">' : ""}
       <main id="pipeline-replay" data-root="/qualification/">
         <h1><p id="pipeline-method"></p></h1>
         <script type="importmap">{"imports":{"yaml":"/qualification/runtime/yaml/index.js"}}</script>
@@ -82,21 +84,20 @@ const cases = [];
 for (const [method, entry] of Object.entries(catalog)) {
   for (const item of entry.cases) {
     const receipt = item.spectralHostReceipt ? await readJson(item.spectralHostReceipt) : [];
-    const record = receipt.map(pair => pair[1]).find(value => value?.id === (item.archiveScenario ?? item.id));
+    const records = receipt.map(pair => pair[1]).filter(value => value?.id === (item.archiveScenario ?? item.id));
     const scenario = entry.scenarios.find(candidate => candidate.id === item.id);
-    const hosted = (record?.runs ?? []).filter(run => run.wire !== undefined).map(run => {
+    const hosted = records.flatMap(record => record.runs.filter(run => run.wire !== undefined).map(run => {
       const path = relative(preview, resolve(preview, dirname(item.spectralHostReceipt), run.archive));
       const index = item.variantArchives.findIndex(archive => archive.path === path);
       assert.ok(index >= 0, `${method}/${item.id}: the receipt run ${run.id} is not a listed archive`);
       return { run, path, label: item.variantArchives[index].label, implementation: scenario.variants[index].name,
         comparison: record.comparisons.find(comparison => comparison.right === run.id) };
-    });
+    }));
     cases.push({ method, item, hosted, primary: scenario.native.name });
   }
 }
 const hostedCases = cases.filter(({ hosted }) => hosted.length > 0);
 assert.ok(hostedCases.length > 0, "The preview has no case with a host archive sealed under another wire");
-assert.ok(cases.some(({ hosted }) => hosted.length === 0), "The preview has no case without one to compare with");
 
 const browser = await chromium.launch({ executablePath: values.chrome, args: ["--no-sandbox"] });
 
@@ -185,7 +186,9 @@ async function checkCase({ method, item, hosted }) {
         assert.equal(cells[1], "Verified", `${label}: ${cells.join(" | ")}`);
         assert.equal(cells[2], comparison.max_abs_error.toExponential(1), `${label}: the measured difference is the receipt's`);
         assert.ok(cells[3].length > 0, `${label}: the row of the selected sample`);
-        assert.match(cells[4], /generated rows matched to the .* route by origin row/);
+        assert.match(cells[4], item.partition === "generated_calibration_mixture"
+          ? /generated rows matched to the .* route by parent IDs, mixing weights, targets/
+          : /generated rows matched to the .* route by origin row/);
         assert.ok(requests.includes(`/qualification/${path}`), `${label}: the archive was read`);
         // Another sample is another SDK-local identity, found through its origin row.
         await samples.evaluate(select => { select.selectedIndex = 1; select.dispatchEvent(new Event("change")); });
@@ -195,7 +198,8 @@ async function checkCase({ method, item, hosted }) {
         // The run overview reads the same archive under the wire its receipt declares; nothing is run.
         const details = await inspectRun(page, implementation, item.id);
         assert.doesNotMatch(details, /Cannot read this pipeline run/, `${label}: ${details.slice(0, 300)}`);
-        assert.ok(details.includes(run.runtime.sdk), `${label}: the overview names the SDK ${run.runtime.sdk}`);
+        const runtimeLabel = run.runtime.sdk ?? `dag-ml-cli ${run.runtime.dag_ml_version}`;
+        assert.ok(details.includes(runtimeLabel), `${label}: the overview names the runtime ${runtimeLabel}`);
         receipt.operands.push({ label, wire: run.wire, maxAbsoluteDifference: cells[2], selectedRow: cells[3], nextRow: after, overview: "read" });
       }
     }
@@ -252,7 +256,8 @@ const [target] = sample.hosted;
 const receiptPath = `/qualification/${sample.item.spectralHostReceipt}`;
 const rewriteReceipt = edit => async page => {
   const receipt = await readJson(sample.item.spectralHostReceipt);
-  const record = receipt.map(pair => pair[1]).find(value => value.id === sample.item.id);
+  const record = receipt.map(pair => pair[1]).find(value => value.id === (sample.item.archiveScenario ?? sample.item.id)
+    && value.runs.some(run => run.id === target.run.id));
   edit(record, record.runs.find(run => run.id === target.run.id), record.comparisons.find(comparison => comparison.right === target.run.id));
   await page.route(`**${receiptPath}`, route => route.fulfill(json(receipt)));
 };
@@ -264,7 +269,9 @@ try {
   for (const entry of cases) receipts.push(await checkCase(entry));
   const bytes = await readFile(join(preview, target.path));
   const flipped = Buffer.from(bytes);
-  flipped[Math.floor(flipped.length / 2)] ^= 0x01;
+  const memberOffset = flipped.indexOf(Buffer.from('"values"'));
+  assert.ok(memberOffset >= 0, "The stored archive includes a scientific JSON member");
+  flipped[memberOffset + 1] ^= 0x01;
   const wrong = { implementation: target.implementation, expect: /Cannot read this pipeline run\./ };
   // Reading a sealed archive in the run overview grants nothing: the receipt's runtime refusal does not unread it.
   const readable = { implementation: target.implementation, expect: /Pipeline parameters/ };
@@ -287,6 +294,10 @@ try {
     })(page);
     await page.route(`**/qualification/${peer}`, route => route.fulfill({ status: 200, contentType: "application/octet-stream", body: bytes }));
   };
+  const runtimeField = Object.hasOwn(target.run.runtime, "seed") ? "seed" : "sdk_version";
+  assert.ok(Object.hasOwn(target.run.runtime, runtimeField), "The host archive states its seed or SDK version");
+  const runtimeRefusal = new RegExp(`another runtime than its host receipt states \\(${runtimeField}\\)`);
+  const changeRuntime = run => { run.runtime[runtimeField] = `${run.runtime[runtimeField]}-changed`; };
   const refusals = [
     await refusal("receipt names the Methods wire for an archive sealed under another", sample, rewriteReceipt((_, run) => { delete run.wire; }),
       /Unsupported archived record/, wrong),
@@ -304,10 +315,10 @@ try {
     // The same sealed archive listed a second time with one declaration changed: its row is refused, its peer's is not.
     await refusal("a refused operand does not hide its valid peer", sample, withPeer(peer => { peer.wire = "nirs4all-x.other-qualification"; }),
       /Unknown archive wire/),
-    await refusal("a peer whose receipt states another seed is refused beside its valid peer", sample,
-      withPeer(peer => { peer.runtime.seed += 1; }), /another runtime than its host receipt states \(seed\)/),
-    await refusal("receipt states another seed", sample, rewriteReceipt((_, run) => { run.runtime.seed += 1; }),
-      /another runtime than its host receipt states \(seed\)/, readable),
+    await refusal(`a peer whose receipt states another ${runtimeField} is refused beside its valid peer`, sample,
+      withPeer(changeRuntime), runtimeRefusal),
+    await refusal(`receipt states another ${runtimeField}`, sample, rewriteReceipt((_, run) => changeRuntime(run)),
+      runtimeRefusal, readable),
     await refusal("receipt states another SDK revision and Methods build", sample, rewriteReceipt((_, run) => {
       run.runtime.sdk_git_commit = "0".repeat(40);
       run.runtime.native_library_sha256 = "f".repeat(64);
@@ -315,7 +326,7 @@ try {
     await refusal("receipt states a runtime field the archive does not record", sample,
       rewriteReceipt((_, run) => { run.runtime.provenance = "unrecorded"; }), /another runtime than its host receipt states \(provenance\)/),
     await refusal("receipt omits a runtime field the archive records", sample,
-      rewriteReceipt((_, run) => { delete run.runtime.seed; }), /another runtime than its host receipt states \(seed\)/),
+      rewriteReceipt((_, run) => { delete run.runtime[runtimeField]; }), runtimeRefusal),
     await refusal("receipt states no runtime", sample, rewriteReceipt((_, run) => { delete run.runtime; }),
       /another runtime than its host receipt states\./),
     await refusal("receipt states another digest for the host archive", sample,

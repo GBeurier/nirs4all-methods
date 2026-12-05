@@ -134,8 +134,8 @@ function hostRecord(item) {
   }
   return hostReceipts.get(path).then(receipt => {
     const records = matched ? (Array.isArray(receipt?.hosts) ? receipt.hosts : [])
-      : [(Array.isArray(receipt) ? receipt : []).map(entry => entry?.[1])
-        .find(value => value?.id === (item.archiveScenario ?? item.id))].filter(Boolean);
+      : (Array.isArray(receipt) ? receipt : []).map(entry => entry?.[1])
+        .filter(value => value?.id === (item.archiveScenario ?? item.id));
     if (!records.length) return none;
     const base = matched ? new URL("../", new URL(path, root)) : new URL(path, root);
     const runs = records.flatMap(record => (record.runs ?? []).map(run => {
@@ -204,25 +204,46 @@ function lineageOperand(evidence, primary, operand, run, comparison) {
   const { fit, evaluate } = primary.dataset;
   const rows = fit.sample_ids.length;
   const [left] = primary.result.outputs;
-  const [right] = operand.result.outputs;
+  const mixture = left.partition === "generated_calibration_mixture";
+  const [generated, ...extraGenerated] = operand.result.outputs.filter(output => output.partition === left.partition);
+  const heldout = operand.result.outputs.filter(output => output.partition !== left.partition);
+  need(generated !== undefined && extraGenerated.length === 0 && heldout.length <= 1
+    && (!mixture || heldout.length === 1)
+    && heldout.every(output => ["evaluate", "held_out"].includes(output.partition)
+      && sameJson(output.sample_ids, evaluate.sample_ids) && output.values.length === evaluate.sample_ids.length),
+  "The host archive has unexpected generated or held-out output roles.");
+  const right = mixture && generated.parent_weights === undefined
+    ? { ...generated, parent_weights: generated.primary_weights?.map(weight => [weight, 1 - weight]) }
+    : generated;
   const own = new Set([...fit.sample_ids, ...evaluate.sample_ids]);
-  need(operand.result.outputs.length === 1 && right.name === "spectra" && right.partition === "generated_calibration"
+  need(right.name === "spectra"
     && right.axis_unit === fit.axis_unit && right.axis.length === fit.axis.length
     && right.axis.every((value, i) => value === fit.axis[i])
-    && right.origin_ids.length === rows && right.origin_ids.every((id, i) => id === fit.sample_ids[i])
-    && right.origin_sample_indices.length === rows && right.origin_sample_indices.every((index, i) => index === i)
-    && right.y.length === rows && right.y.every((value, i) => value === fit.y[i])
     && right.sample_ids.length === rows && new Set(right.sample_ids).size === rows
     && right.sample_ids.every(id => !own.has(id))
     && right.values.length === rows && right.values.every(row => row.length === fit.axis.length && row.every(Number.isFinite)),
-  "The generated rows do not keep the calibration origins, inherited targets, axis and unit, or reuse dataset IDs.");
-  const byOrigin = new Map(right.origin_ids.map((id, i) => [id, i]));
+  "The generated rows have a different axis, unit or sample identity.");
+  let matchedRows;
+  if (mixture) {
+    need(Array.isArray(right.parent_ids) && Array.isArray(right.parent_weights) && Array.isArray(right.y)
+      && sameJson(right.parent_ids, left.parent_ids) && sameJson(right.parent_weights, left.parent_weights)
+      && sameJson(right.y, left.y), "The generated mixture has different parents, weights or targets.");
+    evidence.verifyMixedCalibration(right, primary.dataset, primary.run.method);
+    matchedRows = left.parent_ids.map((_, i) => i);
+  } else {
+    need(right.origin_ids.length === rows && right.origin_ids.every((id, i) => id === fit.sample_ids[i])
+      && right.origin_sample_indices.length === rows && right.origin_sample_indices.every((index, i) => index === i)
+      && right.y.length === rows && right.y.every((value, i) => value === fit.y[i]),
+    "The generated rows do not keep the calibration origins or inherited targets.");
+    const byOrigin = new Map(right.origin_ids.map((id, i) => [id, i]));
+    matchedRows = left.origin_ids.map(id => byOrigin.get(id));
+  }
   const store = comparison.right_rounded_to_binary32 ? Math.fround : value => value;
   let maxAbsoluteDifference = 0;
   let passed = true;
   left.values.forEach((row, i) => {
-    const matched = right.values[byOrigin.get(left.origin_ids[i])];
-    need(matched !== undefined, "A primary generated row has no row of the same origin in this archive.");
+    const matched = right.values[matchedRows[i]];
+    need(matched !== undefined, "A primary generated row has no matching row in this archive.");
     row.forEach((value, j) => {
       const other = store(matched[j]);
       maxAbsoluteDifference = Math.max(maxAbsoluteDifference, Math.abs(value - other));
@@ -232,7 +253,7 @@ function lineageOperand(evidence, primary, operand, run, comparison) {
   need(maxAbsoluteDifference === comparison.max_abs_error && (comparison.status === "pass") === passed,
     "The measured difference disagrees with the host receipt.");
   return { maxAbsoluteDifference, passed, rows, normalized: comparison.right_rounded_to_binary32,
-    rowFor: origin => right.sample_ids[byOrigin.get(origin)] };
+    rowAt: index => right.sample_ids[matchedRows[index]] };
 }
 
 // What a verified classification host archive states about its typed result, and the limit of that claim.
@@ -574,12 +595,14 @@ async function startSpectra(entry) {
         const checked = lineageOperand(evidence, binding, operand, declared.run, comparison);
         const rule = `|Δ| ≤ ${comparison.atol.toExponential(1)} + ${comparison.rtol.toExponential(1)}·|value|`;
         const storage = checked.normalized ? "; stored float64 rounded to binary32" : "";
-        const origins = binding.result.outputs[0].origin_ids;
-        rows.push({ rowAt: index => checked.rowFor(origins[index]), line: operandLine(label,
+        const lineageFields = mixture ? "parent IDs, mixing weights, targets, axis and unit" :
+          "origin row, inherited target, axis and unit";
+        const sdk = operand.run.runtime?.sdk_version ?? operand.run.runtime?.dag_ml_version;
+        const runtimeLabel = [operand.recipe.language, "SDK", sdk].filter(Boolean).join(" ");
+        rows.push({ rowAt: checked.rowAt, line: operandLine(label,
           checked.passed ? "Verified" : "Verified, outside the rule", checked.maxAbsoluteDifference.toExponential(1), "",
-          `${operand.recipe.language} SDK ${operand.run.runtime?.sdk_version ?? ""} result, ${checked.rows} generated rows matched `
-          + `to the ${routeLabel} route by origin row, inherited target, axis and unit (SDK-local row IDs${storage}); rule ${rule}. `
-          + "The archived result is not replayed in the browser.") });
+          `${runtimeLabel} result. ${checked.rows} generated rows matched to the ${routeLabel} route by ${lineageFields} `
+          + `(SDK-local row IDs${storage}). Rule ${rule}.`) });
       } catch (error) {
         const file = declared?.path.split("/").at(-1);
         rows.push({ line: operandLine(label, "Refused", "", "",
@@ -736,7 +759,9 @@ async function startSpectra(entry) {
       };
       sampleSelect.onchange();
       const pair = [
-        { label: archiveLabel[0], verdict: "Verified", ids, detail: "Primary archive: generated rows, origins, targets, axis and unit checked against the calibration rows." },
+        { label: archiveLabel[0], verdict: "Verified", ids, detail: mixture
+          ? "Primary archive. Both parents, their weights, mixed targets, axis and unit match the calibration data."
+          : "Primary archive. Origins, inherited targets, axis and unit match the calibration data." },
         { label: archiveLabel[1], verdict: within ? "Verified" : "Verified, outside tolerance", difference, ids,
           detail: `Compared with the primary archive row by row; ${relative ? `|Δ| ≤ ${current.tolerance.toExponential(1)} + ${relative.toExponential(1)}·|reference|` : `tolerance ${current.tolerance.toExponential(1)}`}.` },
       ];
@@ -1218,9 +1243,10 @@ function showRunOverview(entry) {
       const scope = hostRuntime.comparison_scope ?? hostRuntime.scope;
       const language = hostRuntime.implementation_language && hostRuntime.implementation_language !== current.recipe.language
         ? `${hostRuntime.implementation_language} · ${current.recipe.language} pipeline host` : current.recipe.language;
+      const dagVersion = hostRuntime.dag_ml_version ?? hostRuntime.dag_cli_version;
       details = { archive: run.archive, href: new URL(run.archive, root).href,
         runtime: [language, hostRuntime.sdk, hostRuntime.sdk_version, hostRuntime.entrypoint,
-          scope, ...(classified ? [hostRuntime.dag_cli_version, classificationHostSummary(classified)] : [])]
+          dagVersion && `dag-ml-cli ${dagVersion}`, scope, classified && classificationHostSummary(classified)]
           .filter(Boolean).join(" · "),
         recipe: current.recipe };
       status = undefined;

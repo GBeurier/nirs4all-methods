@@ -282,7 +282,7 @@ import { pathToFileURL } from "node:url";
 const [root, payload] = process.argv.slice(1);
 const { classificationComparison } = await import(pathToFileURL(`${root}/pipeline_archive_evidence.mjs`));
 const { binding, reference } = JSON.parse(payload);
-const attempt = f => { try { const { field, numericDelta, membershipDifferences } = f(); return { field, numericDelta, membershipDifferences }; } catch (error) { return `error: ${error.message}`; } };
+const attempt = f => { try { const { numericFields, membershipDifferences } = f(); return { numericFields, membershipDifferences }; } catch (error) { return `error: ${error.message}`; } };
 const scenario = reference.run.scenario;
 const sameScenario = { ...reference, run: { ...reference.run, scenario: binding.run.scenario } };
 console.log(JSON.stringify({
@@ -308,8 +308,10 @@ def test_browser_selects_the_reference_field_by_name_only_for_a_separate_referen
     observed = json.loads(subprocess.run(
         [NODE, "--input-type=module", "-e", BROWSER, str(ROOT), json.dumps(payload)],
         capture_output=True, text=True, check=True).stdout)
-    assert observed["separate"] == {"field": "prediction_probabilities", "numericDelta": 0.25,
-                                    "membershipDifferences": 0}
+    assert observed["separate"] == {
+        "numericFields": [{"field": "prediction_probabilities", "maximumAbsoluteDifference": 0.25}],
+        "membershipDifferences": 0,
+    }
     assert observed["noScenario"].startswith("error: Expected a reference archive")
     assert observed["wrongScenario"].startswith("error: Expected a reference archive")
     assert observed["sameScenarioExtraField"].startswith("error:")
