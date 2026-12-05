@@ -47,7 +47,9 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.run_archived_wasm_transforms import (
     GAPS,
+    NAMED_AXIS_GAPS,
     PAIRED_PROFILE,
+    SDK_WRAPPERS,
     plan,
     role_methods,
     source_cases,
@@ -68,9 +70,14 @@ from benchmarks.cross_binding.spectral_replay_evidence import (
     RUST_TRANSFORM_API as TRANSFORM_API,
 )
 from benchmarks.cross_binding.spectral_replay_evidence import (
+    AXIS_STEP_BASES,
+    NAMED_AXIS_PROFILE,
+    RUST_NAMED_AXIS_API,
+    RUST_NAMED_AXIS_FIT_INPUT,
     WASM_TERMINAL,
     archived_inputs,
     digest,
+    named_axis_inputs,
 )
 
 SOURCE = f"python-binding-{PORTABLE}"
@@ -83,7 +90,7 @@ AOM_METHOD = "aom_pop.aom_preprocessing"
 LIBRARY_SELECTORS = {"N4M_LIBRARY_PATH", "LD_PRELOAD", "LD_LIBRARY_PATH"}
 
 
-def run_rust(args, *arguments) -> subprocess.CompletedProcess:
+def run_rust(args, *arguments, executable: Path | None = None) -> subprocess.CompletedProcess:
     """Run the Rust host in a fresh process with its own temporary directory.
 
     A dynamic Core process keeps its private libn4m snapshot in TMPDIR, so the
@@ -92,7 +99,7 @@ def run_rust(args, *arguments) -> subprocess.CompletedProcess:
     with TemporaryDirectory(prefix="rust-transform-", dir=args.output.parent) as directory:
         environment = {key: value for key, value in os.environ.items() if key not in LIBRARY_SELECTORS}
         return subprocess.run(
-            [args.rust_executable, *map(str, arguments)],
+            [executable or args.rust_executable, *map(str, arguments)],
             capture_output=True,
             check=False,
             timeout=600,
@@ -276,7 +283,8 @@ def archived_rust_case(source: dict, raw: dict, detail: dict, manifest: dict, ca
         "library_revision": args.revision,
         "build_profile": PORTABLE,
         "methods_binding_linkage": args.linkage,
-        "execution_api": TRANSFORM_API,
+        "execution_api": RUST_NAMED_AXIS_API if detail["recipe"]["inputProfile"] == NAMED_AXIS_PROFILE
+        else TRANSFORM_API,
         "scope": SCOPE,
         "fitted_state_replay_exact": True,
     }
@@ -291,9 +299,29 @@ def archived_rust_case(source: dict, raw: dict, detail: dict, manifest: dict, ca
             or [step["id"] for step in steps] != ["transform", "terminal"]):
         raise ValueError(f"{case_id}: Rust ran another recipe than the planned Core role recipe")
     paired = planned["inputProfile"] == PAIRED_PROFILE
+    named = planned["inputProfile"] == NAMED_AXIS_PROFILE
     data = source["dataset"]
-    inputs = archived_inputs(data, paired)
-    if (
+    if named:
+        # The typed Core spectra route: the owner states the output axis and unit.
+        inputs = named_axis_inputs(data, source["result"]["outputs"][0])
+        steps_verified = bool(identity.get("axis_steps")) and all(
+            step.get("basis") in AXIS_STEP_BASES and step.get("fit_axis_verified") is True
+            and step.get("method_id") == method for step in identity["axis_steps"])
+        if (
+            raw["recipe"].get("input_profile") != NAMED_AXIS_PROFILE
+            or raw["recipe"].get("fit_inputs") != {"axis": RUST_NAMED_AXIS_FIT_INPUT}
+            or identity["effective_input_raw_f64le_sha256"] != {key: digest(value) for key, value in inputs.items()}
+            or identity["effective_input_shapes"] != {key: list(value.shape) for key, value in inputs.items()}
+            or identity.get("calibration_target") != ("archived_binary32" if "y" in data["fit"] else "row_ordinal")
+            or not steps_verified
+            or "spectra_axis_basis" in identity
+            or "fit_input_raw_f64le_sha256" in identity
+            or "fit_input_raw_i64le_sha256" in identity
+        ):
+            raise ValueError(f"{case_id}: Rust did not fit and transform the archived named-axis inputs")
+    else:
+        inputs = archived_inputs(data, paired)
+    if not named and (
         identity["effective_input_raw_f64le_sha256"] != {key: digest(value) for key, value in inputs.items()}
         or identity["effective_input_shapes"] != {key: list(value.shape) for key, value in inputs.items()}
         or identity.get("calibration_target") != ("archived_binary32" if "y" in data["fit"] else "row_ordinal")
@@ -311,7 +339,7 @@ def archived_rust_case(source: dict, raw: dict, detail: dict, manifest: dict, ca
     operands = {ARCHIVED_SOURCE: {"outputs": source["result"]["outputs"]}, run_id: raw}
     # The Python SDK stores its spectra in binary32; the Rust spectra are rounded to it.
     check = edge(operands, ARCHIVED_SOURCE, run_id, "pipeline_binding_vs_portable", EXACT,
-                 binary32_right=True)
+                 binary32_right=True, named_axis=named)
     (stored,), (fresh,) = source["result"]["outputs"], raw["outputs"]
     check.update(
         left_archive_sha256=source["sha256"],
@@ -325,12 +353,15 @@ def archived_rust_case(source: dict, raw: dict, detail: dict, manifest: dict, ca
 def archived_campaign(args) -> int:
     library_sha = sha(args.native_library.resolve().read_bytes())
     roles = role_methods(args.revision)
+    if args.named_axis:
+        roles = {**roles, **SDK_WRAPPERS}
+    host_flags = ["--named-axis"] if args.named_axis else []
     manifest, manifest_runtime = rust_manifest(args, library_sha)
     selected = source_cases(SimpleNamespace(evidence=args.preview, method=args.method))
     by_method: dict[str, list] = {}
     for method, case, archive in selected:
         by_method.setdefault(method, []).append((case, archive))
-    measured, sources, gaps, execution_errors, checks, reopened = {}, {}, [], [], [], []
+    measured, sources, gaps, execution_errors, checks, reopened, cold = {}, {}, [], [], [], [], []
     for method, items in by_method.items():
         records = read_archives([archive for _, archive in items], args.core_sdk, args.node)
         for (case, archive), source in zip(items, records, strict=True):
@@ -339,10 +370,10 @@ def archived_campaign(args) -> int:
             source["dataset"] = archived_dataset(archive, source)
             if source["run"]["method"] != method:
                 raise ValueError(f"{archive}: method differs from the Core record")
-            gap, detail = plan(method, source, manifest, roles)
+            gap, detail = plan(method, source, manifest, roles, args.named_axis)
             label = f"{method}/{case['id']}"
             if gap is None:
-                response = run_rust(args, archive, args.native_library, args.revision)
+                response = run_rust(args, *host_flags, archive, args.native_library, args.revision)
                 raw_path = args.output / "raw" / method / f"{path_key(case['id'])}.json"
                 raw_path.parent.mkdir(parents=True, exist_ok=True)
                 raw_path.write_bytes(response.stdout)
@@ -361,7 +392,7 @@ def archived_campaign(args) -> int:
             row = {"method": method, "case": case["id"], "status": gap,
                    "source_archive_sha256": source["sha256"], **detail}
             if detail.get("recipe"):
-                response = run_rust(args, archive, args.native_library, args.revision)
+                response = run_rust(args, *host_flags, archive, args.native_library, args.revision)
                 if not response.returncode:
                     raise ValueError(f"{label}: classified as {gap} but the Rust route ran")
                 row["observed_refusal"] = refusal(response)
@@ -388,8 +419,11 @@ def archived_campaign(args) -> int:
                 raise ValueError(f"{method}/{case['id']}: sealed Rust archive differs from the verified run")
             attached += len(verified["comparisons"])
             checks.extend(case["comparisons"])
-            reopened.append({"archive": str((directory / indexed["runs"][0]["archive"]).relative_to(args.output)),
+            sealed_path = directory / indexed["runs"][0]["archive"]
+            reopened.append({"archive": str(sealed_path.relative_to(args.output)),
                              "archive_sha256": sealed["sha256"], "dataset_sha256": sealed["datasetSha256"]})
+            if sealed["recipe"].get("input_profile") == NAMED_AXIS_PROFILE:
+                cold.extend(cold_verify(args, sealed_path, sealed, library_sha))
     summary = {
         "schema_version": 1,
         "profile": ARCHIVED_PROFILE,
@@ -420,19 +454,67 @@ def archived_campaign(args) -> int:
             "not_run": Counter(row["status"] for row in gaps),
             "observed_refusals": sum("observed_refusal" in row for row in gaps),
             "execution_errors": len(execution_errors),
+            "cold_verifications": Counter(row["status"] for row in cold),
         },
         "max_abs_error": max((check["max_abs_error"] for check in checks), default=None),
         "max_abs_error_unrounded": max((check["max_abs_error_unrounded"] for check in checks), default=None),
         "measured": {method: [case["id"] for case in cases] for method, cases in measured.items()},
         "failures": [check for check in checks if check["status"] != "pass"],
         "execution_errors": execution_errors,
-        "gap_reasons": GAPS,
+        "gap_reasons": {**GAPS, **NAMED_AXIS_GAPS} if args.named_axis else GAPS,
+        "named_axis_profile": NAMED_AXIS_PROFILE if args.named_axis else None,
         "not_run": gaps,
         "reopened_archives": reopened,
+        "cold_verifications": cold,
     }
     write_json(args.output / "summary.json", summary)
     print(json.dumps({"counts": summary["counts"], "max_abs_error": summary["max_abs_error"]}, indent=2))
-    return 1 if execution_errors or summary["failures"] else 0
+    failed_cold = any(row["status"] != "pass" for row in cold)
+    return 1 if execution_errors or summary["failures"] or failed_cold else 0
+
+
+def cold_verify(args, sealed_path: Path, sealed: dict, library_sha: str) -> list[dict]:
+    """Refit each sealed named-axis receipt from its stored recipe and dataset in fresh processes.
+
+    The archive holds the pipeline and its results only. Every given executable (this linkage, and
+    the other one when supplied) reruns the stored recipe on the stored dataset, declared axis and
+    unit with the recorded Methods library and revision, and must reproduce the sealed result
+    exactly. A standalone rerun is not a qualification receipt; it checks the sealed one.
+    """
+    rows = []
+    for linkage, executable in [(args.linkage, args.rust_executable), *args.cold_executable]:
+        response = run_rust(args, "--replay", sealed_path, args.native_library, args.revision,
+                            executable=executable)
+        row = {"archive": str(sealed_path.relative_to(args.output)), "archive_sha256": sealed["sha256"],
+               "replay_linkage": linkage, "executable_sha256": sha(executable.read_bytes()),
+               "exit": response.returncode}
+        try:
+            report = json.loads(response.stdout)
+        except json.JSONDecodeError:
+            rows.append({**row, "status": "error", "error": refusal(response)})
+            continue
+        runtime = sealed["run"]["runtime"]
+        attested = report["runtime_attestation"]
+        identity = (
+            report["sealed_archive_sha256"] == sealed["sha256"]
+            and report["dataset_sha256"] == sealed["datasetSha256"]
+            and report["replay_linkage"] == linkage
+            and report["recorded_linkage"] == args.linkage
+            and report["native_library_sha256"] == runtime["native_library_sha256"] == library_sha
+            and report["library_revision"] == runtime["library_revision"] == args.revision
+            and report["core_revision"] == runtime["core_revision"]
+            and attested["library_sha256"] == library_sha
+        )
+        try:
+            verify_runtime_attestation({**report, "methods_binding_linkage": report["replay_linkage"]},
+                                       args.native_library, library_sha, linkage)
+            attestation = True
+        except ValueError:
+            attestation = False
+        rows.append({**row, "status": "pass" if response.returncode == 0 and report["passed"] and identity
+                     and attestation else "fail", "identity_verified": identity,
+                     "attestation_verified": attestation, "pid": report["pid"], "checks": report["checks"]})
+    return rows
 
 
 def matched_campaign(args) -> int:
@@ -553,11 +635,21 @@ def main() -> int:
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", required=True)
     parser.add_argument("--linkage", choices=("linked", "dynamic"), default="dynamic")
+    parser.add_argument(
+        "--named-axis", action="store_true",
+        help="Also run methods that require only the axis fit input through Core's typed spectra API "
+        "(the profile of run_archived_wasm_transforms --named-axis) and cold-verify each sealed receipt",
+    )
+    parser.add_argument(
+        "--cold-executable", nargs=2, action="append", default=[], metavar=("LINKAGE", "EXECUTABLE"),
+        help="Another Rust host that also refits each sealed named-axis receipt (for example the other linkage)",
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--method", action="append", help="Restrict to these catalog IDs"
     )
     args = parser.parse_args()
+    args.cold_executable = [(linkage, Path(path)) for linkage, path in args.cold_executable]
     if args.preview is None:
         return matched_campaign(args)
     args.output.mkdir(parents=True)

@@ -16,14 +16,18 @@ NAMED_AXIS_PROFILE = "archived-python-sdk-named-axis-spectra-v1"
 PUBLISHED_AXIS_DIGITS = 12
 AXIS_STEP_BASES = {"column_aligned", "owner_fit_result"}
 # Each host reports the basis of every preprocessing step's output axis in its own SDK's terms:
-# (accepted bases, key of the owner's fit-axis verification). Core WASM `transformSpectra` says
-# "owner_fit_result"; the R SDK's `nirs4all_spectral_axis()` says "owner_axis" for the same n4m
-# fit-result entry. Both say "column_aligned" for the n4m step trait.
+# (accepted bases, key of the owner's fit-axis verification). Core WASM `transformSpectra` and Core
+# Rust `transform_spectra` say "owner_fit_result"; the R SDK's `nirs4all_spectral_axis()` says
+# "owner_axis" for the same n4m fit-result entry. All say "column_aligned" for the n4m step trait.
 AXIS_STEP_VOCABULARY = {
     "JavaScript": (AXIS_STEP_BASES, "fitAxisVerified"),
     "R": ({"column_aligned", "owner_axis"}, "fit_axis_verified"),
+    "Rust": (AXIS_STEP_BASES, "fit_axis_verified"),
 }
 RUST_TRANSFORM_API = "nirs4all::N4mRolePipeline::fit_recipe/pipeline().transform"
+# Core Rust named-axis receipts: the typed spectra API and the declared `axis` fit input.
+RUST_NAMED_AXIS_API = "nirs4all::N4mRolePipeline::fit_spectra/transform_spectra"
+RUST_NAMED_AXIS_FIT_INPUT = "dataset fit.axis, declared in fit.axis_unit"
 OCTAVE_ENGINE = "dag-ml-octave-role-pipeline"
 OCTAVE_ROUTE = "octave-dag-typed-transform-dev-release"
 OCTAVE_SOURCE_BUILD = "dev-release"
@@ -187,6 +191,18 @@ def named_axis_inputs(data: dict, output: dict | None = None) -> dict[str, np.nd
     return {**inputs, "axis": axis}
 
 
+def _named_axis_recipe(recipe: dict) -> tuple[str | None, list[dict]]:
+    """The profile and ``{class, params}`` steps of a host's named-axis recipe.
+
+    Core Rust records its profile as ``input_profile`` and names its steps ``{id, operator, params}``
+    (the step IDs are checked with its other runtime evidence); the other hosts use the shared form.
+    """
+    if recipe.get("language") == "Rust":
+        return recipe.get("input_profile"), [
+            {"class": step.get("operator"), "params": step.get("params")} for step in recipe["pipeline"]]
+    return recipe.get("inputProfile"), recipe["pipeline"]
+
+
 def verify_named_axis_run(method: str, native: dict, archived: dict, comparison: dict, terminal: dict) -> None:
     """Check a host run of the named-axis profile against its Core-verified source.
 
@@ -201,8 +217,9 @@ def verify_named_axis_run(method: str, native: dict, archived: dict, comparison:
     raw = stored.get("raw_fitted_axis")
     steps = runtime.get("axis_steps")
     bases, verified = AXIS_STEP_VOCABULARY.get(recipe.get("language"), (set(), None))
+    profile, pipeline = _named_axis_recipe(recipe)
     checks = {
-        "the named-axis recipe": recipe.get("inputProfile") == NAMED_AXIS_PROFILE and recipe["pipeline"] == [
+        "the named-axis recipe": profile == NAMED_AXIS_PROFILE and pipeline == [
             {"class": f"n4m:{method}", "params": native["recipe"]["pipeline"][0].get("params") or {}}, terminal],
         "the archived binary64 inputs and axis": runtime.get("effective_input_raw_f64le_sha256") == {
             key: digest(value) for key, value in inputs.items()},

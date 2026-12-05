@@ -153,3 +153,45 @@ Every Rust receipt records the `libn4m` files mapped in `/proc/self/maps`.
 The linked mode requires the requested image before and after the pipeline.
 The dynamic mode starts without a Methods mapping and loads the one
 byte-attested snapshot prepared by Core.
+
+## Archived named-axis spectra
+
+`--named-axis` adds the strict archived named-axis profile
+(`archived-python-sdk-named-axis-spectra-v1`) of `run_archived_wasm_transforms`
+to the archived Python SDK spectra route. It applies to methods whose only
+extra required fit input is `axis` (resampler, axis unit conversion, splice
+correction). The collector passes the flag to the shared `plan` and to the
+host. Without it, these methods keep their `unsupported_fit_input_profile`
+gap and the host keeps its named fit-input refusal.
+
+The host fits the archive's calibration spectra through Core's typed
+`N4mRolePipeline::fit_spectra` with the declared axis and unit. It
+transforms the held-out spectra with `transform_spectra`, so the output axis
+and unit are the ones that the fitted Methods state publishes. The receipt
+records `input_profile`, the `axis` fit input, the binary64 digests of the
+inputs and the axis, and Core's per-step `axis_steps`. Each step must carry
+`fit_axis_verified`. A restore of the fitted envelope must give the same
+spectra, axis and unit. The collector compares the Rust axis exactly with
+the archived `raw_fitted_axis`, or with the archived axis when the source
+records none, and seals the run as an attachable host receipt.
+
+The sealed archive holds the pipeline and its results only. The collector
+then cold-verifies it in fresh processes: `"$examiner" --replay SEALED_N4A
+LIBN4M REVISION` refits the stored recipe on the stored dataset. It uses the
+same declared axis and unit, and the library and revision that the receipt
+records. The spectra, axis, unit, axis provenance and fitted-envelope digest
+must equal the sealed result exactly. Pass `--cold-executable OTHER_LINKAGE
+OTHER_EXECUTABLE` so that the other linkage also refits every archive. This
+check verifies a sealed receipt. A standalone rerun is not a receipt.
+
+```bash
+python -m benchmarks.cross_binding.rust_pls_qualification.collect_rust_transforms \
+    --preview "$staged_preview_evidence_root" --rust-executable "$examiner" \
+    --native-library "$methods_library" --revision "$methods_revision" \
+    --core-sdk "$core_js" --node "$node" --linkage dynamic --named-axis \
+    --cold-executable linked "$linked_examiner" --output "$new_output_directory"
+```
+
+Stage the receipts of both linkages with the Core WASM ones in one
+`stage_spectral_sdk_preview --spectral-host-replays` run. The stager checks
+a named Rust receipt with `verify_rust_named_axis_run`.

@@ -1371,10 +1371,15 @@ def _build_row(record, comparison, language):
 def _archived_rust_spectra(method, item, native, archived, run, comparison):
     """Check the Rust route and its ordered calibration inputs after sealing."""
     from benchmarks.cross_binding.spectral_replay_evidence import (
+        NAMED_AXIS_PROFILE,
+        RUST_NAMED_AXIS_API,
+        RUST_NAMED_AXIS_FIT_INPUT,
         RUST_TRANSFORM_API,
         WASM_TERMINAL,
         archived_inputs,
         digest,
+        named_axis_inputs,
+        verify_named_axis_run,
     )
 
     baseline, runtime = native["run"]["runtime"], archived["run"]["runtime"]
@@ -1385,8 +1390,17 @@ def _archived_rust_spectra(method, item, native, archived, run, comparison):
     source = attestation.get("source_library_path")
     mapping = runtime.get("loaded_libn4m", {})
     paired = native["recipe"]["pipeline"][0].get("controller") == "qualification_paired_calibration"
-    fit_inputs = {"X_target": "target_domain rows in fit.sample_ids order by source_sample_ids"} if paired else {}
-    inputs = archived_inputs(native["dataset"], paired)
+    named = recipe.get("input_profile") == NAMED_AXIS_PROFILE
+    if named != ("axis_basis" in comparison):
+        raise ValueError(f"{method}/{item['id']}: incompatible archived Rust spectral replay")
+    if named:
+        # Typed Core spectra: the shared named-axis checks, then the Rust receipt's own evidence below.
+        verify_named_axis_run(method, native, archived, comparison, WASM_TERMINAL)
+        fit_inputs = {"axis": RUST_NAMED_AXIS_FIT_INPUT}
+        inputs = named_axis_inputs(native["dataset"], native["result"]["outputs"][0])
+    else:
+        fit_inputs = {"X_target": "target_domain rows in fit.sample_ids order by source_sample_ids"} if paired else {}
+        inputs = archived_inputs(native["dataset"], paired)
     expected_steps = [
         {"id": "transform", "operator": f"n4m:{method}", "params": native["recipe"]["pipeline"][0].get("params") or {}},
         {"id": "terminal", "operator": WASM_TERMINAL["class"], "params": WASM_TERMINAL["params"]},
@@ -1401,7 +1415,7 @@ def _archived_rust_spectra(method, item, native, archived, run, comparison):
         or run["role"] != "binding" or run["id"] != f"rust-core-{linkage}-dev-release"
         or linkage not in {"linked", "dynamic"}
         or runtime.get("core_feature") != f"methods-{linkage}"
-        or runtime.get("execution_api") != RUST_TRANSFORM_API
+        or runtime.get("execution_api") != (RUST_NAMED_AXIS_API if named else RUST_TRANSFORM_API)
         or runtime.get("library_revision") != baseline.get("library_revision")
         or runtime.get("build_profile") != "dev-release"
         or runtime.get("native_library_sha256") != baseline.get("native_library_sha256")
@@ -1417,6 +1431,8 @@ def _archived_rust_spectra(method, item, native, archived, run, comparison):
         or recipe.get("fit_inputs", {}) != fit_inputs
         or runtime.get("effective_input_raw_f64le_sha256") != {key: digest(value) for key, value in inputs.items()}
         or runtime.get("effective_input_shapes") != {key: list(value.shape) for key, value in inputs.items()}
+        or (named and runtime.get("calibration_target") != (
+            "archived_binary32" if "y" in native["dataset"]["fit"] else "row_ordinal"))
     ):
         raise ValueError(f"{method}/{item['id']}: incompatible archived Rust spectral replay")
 
@@ -1487,6 +1503,7 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                 language = archived["recipe"]["language"]
                 if language == "Rust":
                     _archived_rust_spectra(method, item, native, archived, run, comparison)
+                    named = "axis_basis" in comparison
                 else:
                     from benchmarks.cross_binding.spectral_replay_evidence import (
                         NAMED_AXIS_PROFILE,
@@ -1503,6 +1520,9 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                 identity, details = _binding_route(run, archived)
                 row = {**details, "language": language, "implementationType": "binding", "bindingRoute": identity,
                        "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
+                if language == "Rust" and named:
+                    row["note"] += (" · Output axis and unit stated by the fitted Methods state through Core typed spectra, "
+                                    f"equal to the archived {comparison['axis_basis'].removeprefix('archived_').replace('_', ' ')}.")
                 if language == "Octave" and named:
                     row["note"] += (" · Output axis and unit stated by the fitted Methods state through the DAG typed "
                                     f"output, equal to the archived {comparison['axis_basis'].replace('_', ' ')}; a cold "

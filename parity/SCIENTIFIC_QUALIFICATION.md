@@ -1033,6 +1033,17 @@ archive records no `raw_fitted_axis`; the published `axis` is that axis rounded
 to 12 significant digits. Without the flag these methods stay
 `unsupported_fit_input_profile`, and the other collectors keep that class.
 
+The [Rust probe](../benchmarks/cross_binding/rust_pls_qualification/README.md#archived-named-axis-spectra)
+takes the same `--named-axis` profile in `collect_rust_transforms --preview`,
+once per Core runtime feature (`methods-dynamic`, `methods-linked`). The host
+fits the archive through Core's typed `N4mRolePipeline::fit_spectra` with the
+declared axis and unit. `transform_spectra` then states the output axis and unit
+from the fitted Methods state and records Core's per-step `axis_steps`. Each
+sealed archive holds the pipeline and its results only. Fresh Rust processes of
+both linkages then refit its stored recipe on its stored dataset, and must
+return its spectra, axis, unit and axis provenance exactly. The stager applies
+the shared `verify_named_axis_run`, then the Rust runtime and linkage checks.
+
 ### Archived Python SDK regressions through Core WASM
 
 `run_archived_wasm_predictions` replays the exact sealed `python-dev-release`
