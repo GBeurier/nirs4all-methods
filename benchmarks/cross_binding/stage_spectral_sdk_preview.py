@@ -1791,7 +1791,6 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
             if previous and output == "prediction":
                 raise ValueError(f"{method}/{item['id']}: an archived prediction host receipt already exists")
             receipts = json.loads((stage / previous).read_bytes()) if previous else []
-            archives = [native]
             for source, host in attached:
                 host = deepcopy(host)
                 for run in host["runs"]:
@@ -1806,11 +1805,10 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
                     shutil.copyfile(source / archive_path, temporary)
                     temporary.replace(target)
                     run["archive"] = archive_path.as_posix()
-                    archives.append(target)
                 receipts.append([folder.as_posix(), host])
-            # One Core process verifies the item's portable and newly attached archives for the verifier.
+            # Read the primary and all attached receipts in the same bounded batch.
             wires = host_wires(stage, method, item, receipts) if output == "spectra" else None
-            opened = open_archives(archives, sdk, node, wires)
+            opened = open_archives(spectral_archives(stage, method, item, None, receipts), sdk, node, wires)
             rows, links = verify(stage, method, item, receipts, sdk, node, opened)
             temporary = (stage / receipt_path).with_suffix(".json.tmp")
             write_json(temporary, receipts)

@@ -273,7 +273,15 @@ def test_archived_host_stage_opens_each_case_in_one_core_read(tmp_path, monkeypa
         for name in ("r-sdk-role-pipeline", "js-wasm-role-pipeline"):
             (receipts / identifier / f"{name}.n4a").write_bytes(b"host")
             runs.append({"mode": "in-n4a", "id": name, "archive": f"{identifier}/{name}.n4a"})
-        cases.append({"id": identifier, "kind": "spectra", "native": native.relative_to(preview).as_posix()})
+        previous = folder / identifier / "octave-sdk.n4a"
+        previous.parent.mkdir()
+        previous.write_bytes(b"existing host")
+        receipt = folder / "spectral-hosts.json"
+        receipt.write_text(json.dumps([[folder.relative_to(preview).as_posix(), {
+            "id": identifier, "runs": [{"mode": "in-n4a", "id": previous.stem, "archive": f"{identifier}/{previous.name}"}],
+        }]]))
+        cases.append({"id": identifier, "kind": "spectra", "native": native.relative_to(preview).as_posix(),
+                      "spectralHostReceipt": receipt.relative_to(preview).as_posix()})
         scenarios.append({"id": identifier})
         hosts[digest] = [(receipts, METHOD, {"id": identifier, "runs": runs,
                                              "comparisons": [{"left_archive_sha256": digest}]})]
@@ -294,7 +302,8 @@ def test_archived_host_stage_opens_each_case_in_one_core_read(tmp_path, monkeypa
     assert stage_spectral_sdk_preview.stage_spectral_hosts(preview, methods, [receipts], tmp_path, "node") == 2
     for case, paths, opened in zip(cases, reads, handed, strict=True):
         root = preview / METHOD / case["id"]
-        assert paths == [root / "python-binding.n4a", root / case["id"] / "r-sdk-role-pipeline.n4a",
+        assert paths == [root / "python-binding.n4a", root / case["id"] / "octave-sdk.n4a",
+                         root / case["id"] / "r-sdk-role-pipeline.n4a",
                          root / case["id"] / "js-wasm-role-pipeline.n4a"]
         assert list(opened) == [path.resolve() for path in paths]
         assert [record["archive"] for record in opened.values()] == [path.name for path in paths]
