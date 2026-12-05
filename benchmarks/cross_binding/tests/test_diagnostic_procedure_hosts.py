@@ -415,3 +415,17 @@ def test_a_rust_request_case_carries_no_empty_python_reference():
     assert hosts.rust_case(case) == {"id": "m/s", "method": "m"}
     with_reference = {**case, "python_reference": {"result_fingerprint": "r"}}
     assert hosts.rust_case(with_reference)["python_reference"] == {"result_fingerprint": "r"}
+
+
+def test_a_replay_runs_the_core_revision_its_own_archives_name():
+    """Core Rust (d0a7400) and Core WASM (03b5391) are different revisions: one command-line value cannot label both."""
+    args = types.SimpleNamespace(work=Path("w"), node="node")
+
+    def record(revision):
+        return {"run": {"runtime": {"core_revision": revision}}}
+
+    assert hosts.archived_core_revision(args, "rust_dynamic", [record("d0a7400"), record("d0a7400")]).core_revision == "d0a7400"
+    assert hosts.archived_core_revision(args, "js_wasm", [record("03b5391")]).core_revision == "03b5391"
+    assert not hasattr(args, "core_revision")
+    with pytest.raises(SystemExit, match="different Core revisions"):
+        hosts.archived_core_revision(args, "rust_linked", [record("d0a7400"), record("03b5391")])

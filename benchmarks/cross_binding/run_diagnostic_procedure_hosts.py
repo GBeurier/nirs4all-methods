@@ -978,6 +978,18 @@ def replay(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def archived_core_revision(args: argparse.Namespace, route: str, records: list[dict]) -> argparse.Namespace:
+    """The replay arguments with the Core revision the archives of this route were produced by.
+
+    Core Rust and Core WASM come from different Core revisions, so one command-line revision cannot label both; a replay runs
+    the revision its own archives name, and archives of one route that name two revisions are refused.
+    """
+    revisions = {record["run"]["runtime"]["core_revision"] for record in records}
+    if len(revisions) != 1:
+        raise SystemExit(f"{route}: the sealed archives name different Core revisions {sorted(revisions)}")
+    return argparse.Namespace(**{**vars(args), "core_revision": revisions.pop()})
+
+
 def replay_wasm(args: argparse.Namespace, raw, wasm: dict, report: dict) -> None:
     """A fresh Node process re-executes the sealed WASM archives: the recipe is rebuilt from each sealed dataset."""
     records, views = {}, args.work / "view" / "js_wasm"
@@ -993,7 +1005,8 @@ def replay_wasm(args: argparse.Namespace, raw, wasm: dict, report: dict) -> None
     if not records:
         return
     directory = args.work / "wasm-replay"
-    driven = run_wasm(args, wasm_request(args, chart_cases(raw, records, views, directory, "js_wasm"), "run", directory / "sealed"),
+    pinned = archived_core_revision(args, "js_wasm", [record for _, record in wasm.values()])
+    driven = run_wasm(args, wasm_request(pinned, chart_cases(raw, records, views, directory, "js_wasm"), "run", directory / "sealed"),
                       directory)
     fresh = {case["id"]: case for case in driven["cases"]}
     for label, (_, record) in wasm.items():
@@ -1053,6 +1066,7 @@ def replay_rust(args: argparse.Namespace, raw, route: str, group: dict, report: 
     if len(python_runtimes) != 1:
         raise SystemExit(f"{route}: the sealed archives name different Python Methods runtimes")
     expected = rust_expectations(args, route, json.loads(python_runtimes.pop()))
+    args = archived_core_revision(args, route, [record for _, _, _, record in charts.values()])
     directory = args.work / f"{route}-replay"
     cases = chart_cases(raw, records, args.work / "view" / route, directory, route)
     fresh = run_rust(route, expected, rust_request(args, expected, cases, "run", directory / "sealed"), directory / "run")
@@ -1120,7 +1134,6 @@ def main(argv: list[str] | None = None) -> int:
     wasm = argparse.ArgumentParser(add_help=False)
     wasm.add_argument("--node", default="node")
     wasm.add_argument("--core-wasm-dir", type=Path, help="Consolidated Core bindings/wasm tree")
-    wasm.add_argument("--core-revision")
     wasm.add_argument("--node-version")
     wasm.add_argument("--expect-revision-full")
     rust = argparse.ArgumentParser(add_help=False)
@@ -1134,6 +1147,7 @@ def main(argv: list[str] | None = None) -> int:
     ref.set_defaults(run=reference)
     runner = commands.add_parser("host", parents=[common, owner, wasm, rust], help="run the scopes on one live host")
     runner.add_argument("--route", choices=HOST_ROUTES, required=True)
+    runner.add_argument("--core-revision", help="Core revision the host under test was built from (one route per run)")
     runner.add_argument("--reference", type=Path, required=True)
     runner.add_argument("--scope", action="append", help="method/scope to run (default every eligible one)")
     runner.set_defaults(run=lambda a: (host_wasm if a.route == "js_wasm" else host_rust if a.route in RUST_LINKAGE
