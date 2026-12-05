@@ -2392,7 +2392,10 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
     projected, indexed = project_matched(verified, method, case["id"], stored["hardware"])
     # C++ receipts, checked limits and local timing receipts are verified by
     # their own producers. Compare the matched receipt's scientific fields.
-    supplemental = {"cppNative", "cppReference", "referenceIdentity", "reviewedLimit", "selectionBuilds", "partitionBuilds"}
+    # The WASM replay runtime a case names is checked against its packaged copy and the archives by
+    # verify_wasm_replay_runtime, which also assigns it; a matched re-projection cannot reproduce it.
+    supplemental = {"cppNative", "cppReference", "referenceIdentity", "reviewedLimit", "selectionBuilds", "partitionBuilds",
+                    wasm_replay_runtimes.FIELD}
     direct = case.get("directControls") or {}
     if "directControls" not in indexed and direct.get("receipt"):
         # The standalone C++ receipt that run_matched_classification_cpp attaches afterwards is verified by that

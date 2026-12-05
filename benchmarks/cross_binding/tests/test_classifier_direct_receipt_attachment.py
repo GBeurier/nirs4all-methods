@@ -82,3 +82,8 @@ def test_only_the_attached_direct_receipt_is_exempt_from_the_staged_row_comparis
     # A case without the producer's receipt still carries no unexplained extra field.
     with pytest.raises(ValueError, match="staged matched rows differ"):
         verify(stage, {**case, "directControls": {"operands": [], "comparisons": []}}, scenario)
+
+
+def test_a_routed_wasm_runtime_is_left_to_its_own_verifier(staged):
+    stage, case, scenario, _ = staged
+    verify(stage, {**case, stager.wasm_replay_runtimes.FIELD: "core-0.5.0-sealing"}, scenario)
