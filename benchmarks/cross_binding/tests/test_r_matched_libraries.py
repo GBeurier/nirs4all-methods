@@ -240,3 +240,34 @@ def test_cold_replay_ignores_the_driver_digests_and_recomputes_the_estimator_inp
         "library_version": "2.8.5", "effective_input_sha256": {"x_train": "driver"}}}])
     assert runner.cold_replay(args) == 0
     assert json.loads(args.out.read_text())["exact"] == 1
+
+
+def test_the_direct_control_records_the_same_estimator_digests_as_the_sdk_run(monkeypatch):
+    from types import SimpleNamespace
+
+    from benchmarks.cross_binding import run_r_matched_libraries as runner
+
+    arrays = {"x_train": np.zeros((2, 2)), "y_train": np.zeros((2, 1)), "x_eval": np.zeros((1, 2))}
+    raw = {key: runner.sha(np.ascontiguousarray(values).tobytes()) for key, values in arrays.items()}
+    effective = {key: runner.sha(runner.encode_array(values)) for key, values in arrays.items()}
+    recipe = {"language": "R", "pipeline": [{"id": "learner"}]}
+    outputs = [{"name": "prediction", "sample_ids": ["a"], "values": [[1.0]]}]
+
+    def observe(mode):
+        runtime = {"library": "multiblock", "library_version": "0.8.10", "language_version": runner.R_VERSION,
+                   "native_sha256": "n", "sdk_source_sha256": "s", "sdk_revision": "r",
+                   "input_raw_f64le_sha256": raw, "response_pipelines": 1,
+                   # What the multiblock driver reports: raw row-major digests under the Methods name.
+                   "effective_input_sha256": {"x_train": "driver"}}
+        return {"id": "x", "role": "third_party", "mode": mode, "recipe": recipe, "outputs": outputs,
+                "runtime": runtime | ({"sdk_version": "0.8.0"} if mode == "in-n4a" else {})}
+
+    monkeypatch.setattr(runner, "run_r", lambda *_, **__: [observe("in-n4a"), observe("out-n4a")])
+    args = SimpleNamespace(rscript="Rscript", native_sha="n", sdk_hash="s", r_sdk_revision="r", r_sdk_version="0.8.0",
+                           driver_sha="d")
+    plan = {"library": runner.MULTIBLOCK, "method": EQUAL, "case": "case", "recipe": recipe, "r_inputs": {},
+            "arrays": arrays, "effective": effective, "reference_id": "reference", "reference_sha256": "a" * 64,
+            "reference": {"datasetSha256": "b" * 64, "result": {"outputs": outputs}}, "data": {}}
+    case = runner.measured_case(args, {}, plan)
+    sdk, direct = case["runs"]
+    assert sdk["runtime"]["effective_input_sha256"] == direct["runtime"]["effective_input_sha256"] == effective

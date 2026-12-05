@@ -283,6 +283,9 @@ def measured_case(args, env, plan: dict) -> dict:
         "driver_sha256": args.driver_sha, "scope": SCOPE,
     }
     direct = {**direct, "id": library.direct_id, "runtime": {**direct["runtime"], "dataset_sha256": plan["reference"]["datasetSha256"]}}
+    if "effective_input_sha256" in direct["runtime"]:
+        # The multiblock driver reports its raw row-major digests there; every route of a case records the same ones.
+        direct["runtime"]["effective_input_sha256"] = plan["effective"]
     outputs = {library.run_id: {"outputs": sdk["outputs"]}, library.direct_id: {"outputs": direct["outputs"]},
                plan["reference_id"]: {"outputs": plan["reference"]["result"]["outputs"]}}
     compared = recompute({"left": library.run_id, "right": plan["reference_id"], "metric": "rmse_rel",
