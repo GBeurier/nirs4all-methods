@@ -163,6 +163,29 @@ def _sdk_cpp_led(pipeline, canonical):
 
 
 
+def _row_reviewed_limit(case, row):
+    """The reviewed limit that excuses one failing SDK row of `case`, else None.
+
+    The scenario's limit is never inherited by its other rows. A variant, binding or build is excused only by the
+    `reviewedReferenceLimit` that `add_reference_checks` (or the C++ pipeline operand) writes onto that very row after its
+    own native conformance passed, and only when it equals the scenario's limit. The primary SDK run has no such row marker:
+    it is excused by the scenario limit, which the stager grants only to the exact archived scenario it replays."""
+    limit = case.get("reviewedLimit")
+    if limit and (row is case.get("native") or row.get("reviewedReferenceLimit") == limit):
+        return limit
+    return None
+
+
+def _with_reviewed_limit(led, results):
+    """Measured failures stay failures. A failing cell reads `partial` only when every failing row carries its own reviewed
+    limit and another comparison of the cell passes; any unreviewed failing row keeps the cell `fail`.
+    `results` holds one (case, row, check) per comparison."""
+    failing = [_row_reviewed_limit(case, row) for case, row, check in results if check == "fail"]
+    if led["state"] == "fail" and any(check == "pass" for *_, check in results) and all(failing):
+        return _led("partial", " · ".join(dict.fromkeys(failing)))
+    return led
+
+
 def _matrix_cells(method, report):
     native = method.get("scenarios", ())
     canonical = method.get("canonicalReference")
@@ -206,7 +229,7 @@ def _matrix_cells(method, report):
                 if row.get("implementationType") == "build":
                     check = _canonical_check(case, row, bool(prefix)) if canonical else row.get("nativeCheck")
                     if check not in {None, "unavailable"}:
-                        variants.append(check)
+                        variants.append((case, row, check))
         cells[f"{prefix}third_party"] = _measurement_led(tiers, f"{scope} third-party comparisons")
         if failures and "pass" in tiers and all(row.get("reviewedReferenceLimit") for row in failures):
             # The failures stay measured failures; each one points at the reviewed limit it matched.
@@ -216,8 +239,9 @@ def _matrix_cells(method, report):
             row.get("externalWarning") for case in scenarios for row in case.get("libraries", ())
         ):
             cells[f"{prefix}third_party"] = _led("caveat", f"{scope} external warning · different protocols")
-        cells[f"{prefix}variants"] = (_measurement_led(variants, f"{scope} compute variants") if variants
-                                      else _led("pending", f"{scope} · no compute variant result recorded"))
+        cells[f"{prefix}variants"] = (
+            _with_reviewed_limit(_measurement_led([check for *_, check in variants], f"{scope} compute variants"), variants)
+            if variants else _led("pending", f"{scope} · no compute variant result recorded"))
     sdk = [_canonical_check(case, case.get("native") or {}, True) if canonical else
            (case.get("native") or {}).get("referenceCheck") for case in pipeline if case.get("reference")]
     sdk = [check for check in sdk if check]
@@ -236,12 +260,13 @@ def _matrix_cells(method, report):
         cells["sdk_reference"] = _measurement_led(references, "n4m C++ reference in a pipeline")
     for route, language in (("sdk_python", "Python"), ("sdk_r", "R"), ("sdk_wasm", "JavaScript"),
                             ("sdk_octave", "Octave"), ("sdk_rust", "Rust")):
-        checks = [result for case in pipeline for row in (case.get("native") or {}, *case.get("variants", ()))
-                  if row.get("language") == language and row.get("implementationType") != "build"
-                  if (result := _canonical_check(case, row, True) if canonical else _binding_comparison(row, case.get("native"),
-                                                    independent and case.get("reference")
-                                                    and not case["reference"].get("standaloneControl"))) is not None]
-        cells[route] = _sdk_qualification_led(checks, f"{language} SDK binding conformance")
+        results = [(case, row, result) for case in pipeline for row in (case.get("native") or {}, *case.get("variants", ()))
+                   if row.get("language") == language and row.get("implementationType") != "build"
+                   if (result := _canonical_check(case, row, True) if canonical else _binding_comparison(row, case.get("native"),
+                                                     independent and case.get("reference")
+                                                     and not case["reference"].get("standaloneControl"))) is not None]
+        cells[route] = _with_reviewed_limit(
+            _sdk_qualification_led([check for *_, check in results], f"{language} SDK binding conformance"), results)
     return cells
 
 

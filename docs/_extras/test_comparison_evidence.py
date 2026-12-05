@@ -864,6 +864,74 @@ def test_validation_matrix_distinguishes_cpp_from_sdk_bindings():
     assert row()["sdk_failed_scenarios"] == 1
 
 
+def test_sdk_host_and_build_cells_are_partial_only_for_rows_that_carry_their_own_reviewed_limit():
+    from comparison_inventory import validation_inventory
+
+    reference = {"name": "BEADS toolbox", "language": "Octave", "version": "2014-10-29"}
+    limit = "The authored Octave solver amplifies rounding on uniform spectra. See the BEADS solver study."
+    hosts = (("R SDK", "R"), ("Core Rust SDK · dynamic", "Rust"), ("Core WASM SDK", "JavaScript"),
+             ("Python binding", "Python"))
+
+    def case(identifier, check, reviewed=None):
+        # `add_reference_checks` marks each variant row that fails the reference while matching the primary natively.
+        marker = {"reviewedReferenceLimit": reviewed} if reviewed else {}
+        rows = [{"name": name, "language": language, "implementationType": "binding", "nativeCheck": "pass",
+                 "referenceCheck": check, **marker} for name, language in hosts]
+        rows.append({"name": "BLAS build", "language": "Python", "implementationType": "build", "nativeCheck": "pass",
+                     "referenceCheck": check, **marker})
+        scenario = {"id": identifier, "canonicalReferenceOperand": "reference", "reference": reference,
+                    "native": {"language": "Python", "implementationType": "binding", "referenceCheck": check},
+                    "variants": rows}
+        if reviewed:
+            scenario["reviewedLimit"] = reviewed
+        return scenario
+
+    method = {"name": "BEADS", "id": "test.beads", "family": "Baselines", "scenarios": [],
+              "canonicalReference": {"kind": "external", "measurement": reference},
+              "validation": {"category": "reproducible_reference", "status": "partial", "reason": limit},
+              "pipelineScenarios": [case("gaussian", "pass"), case("uniform", "fail", limit)]}
+    host_cells = ("sdk_r", "sdk_rust", "sdk_wasm", "sdk_python", "sdk_variants")
+    uniform, gaussian = method["pipelineScenarios"][1], method["pipelineScenarios"][0]
+    variants = {row["name"]: row for row in uniform["variants"]}
+
+    def cells():
+        return validation_inventory({"methods": [method]})[1]["rows"][0]["cells"]
+
+    for cell in host_cells:
+        assert (cells()[cell]["state"], cells()[cell]["detail"]) == ("partial", limit), cell
+
+    # The scenario limit alone does not excuse a different row of the same scenario: that row failed on its own.
+    variants["Core WASM SDK"].pop("reviewedReferenceLimit")
+    variants["Core WASM SDK"]["nativeCheck"] = "fail"
+    assert cells()["sdk_wasm"]["state"] == "fail"
+    assert {cells()[cell]["state"] for cell in ("sdk_r", "sdk_rust", "sdk_python", "sdk_variants")} == {"partial"}
+    variants["Core WASM SDK"]["reviewedReferenceLimit"] = "Another limit that the scenario does not carry."
+    assert cells()["sdk_wasm"]["state"] == "fail"             # a marker must equal the scenario's own limit
+    variants["Core WASM SDK"]["reviewedReferenceLimit"] = limit
+    assert cells()["sdk_wasm"]["state"] == "partial"
+
+    variants["BLAS build"].pop("reviewedReferenceLimit")      # an unmarked failing build stays red, the hosts do not
+    assert cells()["sdk_variants"]["state"] == "fail" and cells()["sdk_r"]["state"] == "partial"
+    variants["BLAS build"]["reviewedReferenceLimit"] = limit
+
+    variants["Python binding"].pop("reviewedReferenceLimit")  # the primary does not excuse another Python row
+    assert cells()["sdk_python"]["state"] == "fail" and cells()["sdk_variants"]["state"] == "partial"
+    variants["Python binding"]["reviewedReferenceLimit"] = limit
+
+    uniform.pop("reviewedLimit")                              # markers without the scenario's limit excuse nothing
+    assert {cells()[cell]["state"] for cell in host_cells} == {"fail"}
+    uniform["reviewedLimit"] = limit
+
+    gaussian["variants"][0]["referenceCheck"] = "fail"        # an unreviewed failure in another scenario stays red
+    assert cells()["sdk_r"]["state"] == "fail" and cells()["sdk_wasm"]["state"] == "partial"
+    gaussian["variants"][0]["referenceCheck"] = "pass"
+
+    method["pipelineScenarios"] = [uniform]                   # no passing comparison: nothing to be partial about
+    for row in (uniform["native"], *uniform["variants"]):
+        row["referenceCheck"] = "fail"
+    assert cells()["sdk_wasm"]["state"] == "fail"
+
+
 def test_native_reference_matrix_ignores_checks_against_a_python_primary():
     from comparison_inventory import _canonical_check
 
