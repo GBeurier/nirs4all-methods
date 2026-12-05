@@ -91,7 +91,7 @@ The library is only as good as its agreement with the established references. We
 - **Python references**: scikit-learn `PLSRegression` / `PLSCanonical` / `PLSSVD` / `CCA`, and the 21 PLS variants under `nirs4all.operators.models.sklearn.*`.
 - **R references**: `pls` (PLSR, PCR, CPPLS, NIPALS-OS, SIMPLS, kernel PLS, wide-kernel PLS), `ropls` (PLS / OPLS / PLS-DA / OPLS-DA with diagnostics and permutation tests), `mixOmics` (sPLS, MB-sPLS, DIABLO-like), `plsVarSel` (BVE, GA, IPW, MCUVE, REP, SPA, ST, T2, WVC, …).
 - **Fixture format**: see [`parity/schema/fixture_schema_v1.json`](../parity/schema/fixture_schema_v1.json). Generators in `parity/python_generator/` and `parity/r_generator/` produce deterministic seeded synthetic data plus real datasets (BEER / CORN / ALPINE).
-- **Tolerances**: {doc}`Parity tolerance table <parity/tolerances>`. No two reference implementations agree at machine precision; the tolerance table is pair-specific because of legitimate algorithmic drift (e.g. `pls::plsr(method='kernelpls')` vs `sklearn.PLSRegression` NIPALS).
+- **Tolerances** are defined for each comparison and output field. See the {doc}`fixture tolerance table <parity/tolerances>` and the {doc}`qualification methodology <parity/methodology>`.
 
 ## Development workflow
 

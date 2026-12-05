@@ -44,7 +44,7 @@ Free-form object whose keys are field names (`coefficients`, `intercept`, `x_mea
 | `rel_tol` | Relative tolerance — applied as `\|a - b\| <= rel_tol * max(\|a\|, \|b\|, eps)`. |
 | `sign_invariant` | If true, the comparator first flips signs along the relevant axis so each component direction has its largest-magnitude element positive (handles the PLS `±w` ambiguity). |
 
-If a fixture omits one of the absolute tolerances or relative tolerances for a given field, the comparator looks them up by name in `parity/tolerances.md` using the `tolerance_table_row` key from `comparison_policy`.
+For an executable check, use the per-field thresholds recorded by the fixture or the defaults defined by its test harness. The tolerance table documents comparison policies by identifier.
 
 ## `comparison_policy`
 
@@ -52,7 +52,7 @@ If a fixture omits one of the absolute tolerances or relative tolerances for a g
 |---|---|
 | `components_alignment` | `first-k-prefix` (PLS / SIMPLS / NIPALS — components are taken in the order produced), `rotation-aware` (PLS canonical — rotations may need to be matched up), or `exact` (every component matches by index unconditionally). |
 | `sign_resolver` | `max_abs_element_positive` or `none`. Applied to every field tagged `sign_invariant: true`. |
-| `tolerance_table_row` | A `parity/tolerances.md` key like `sklearn/PLSRegression/nipals`. Used to resolve any tolerance not specified inline. |
+| `tolerance_table_row` | An identifier such as `sklearn/PLSRegression/nipals`. See [Parity tolerances](../tolerances.md) for documented comparison policies. |
 
 ## Determinism
 
