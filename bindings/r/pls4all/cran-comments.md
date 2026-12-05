@@ -67,14 +67,6 @@ is within the acceptable budget.
 * No reverse-dependency footprint — the package is a leaf in the CRAN
   dependency graph (only imports `stats`).
 
-## Tier-2 integrations parked outside CRAN
-
-The original draft of this package also shipped optional tidymodels
-(`parsnip`) and mlr3 (`R6`) integrations. Both are archived under
-`bindings/r/archive/parsnip-mlr3/` and are not part of this submission.
-The active R surface is PLS/chemometrics-first: base formula/S3, `pls`-style
-`plsr()` / `pcr()`, and `mdatools`-style matrix `pls(x, y, ...)`.
-
 ## Reviewer-facing notes
 
 * The vendored C/C++ sources are a textual copy of `cpp/include/`
