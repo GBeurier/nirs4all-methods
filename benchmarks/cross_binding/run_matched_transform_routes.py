@@ -341,6 +341,10 @@ def worker(job: Path) -> None:
                 from benchmarks.cross_binding.run_mixup_qualification import sdk_mixture
 
                 output, route, elapsed = sdk_mixture(scenario, inputs, recipe)
+            elif capture == "qualification_capture_retained_samples":
+                from benchmarks.cross_binding.run_filter_qualification import sdk_filter
+
+                output, route, elapsed = sdk_filter(scenario, inputs, recipe)
             else:
                 output, route, elapsed = sdk_transform(scenario, inputs, recipe)
             observed = Float64Transformer.input_digests

@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Record the CPU builds' conformance on archived Python SDK spectral recipes.
+"""Record the CPU builds' conformance on archived Python SDK transform recipes.
 
-``replay`` refits each archived ``python-binding`` spectral recipe, one SDK
-process per case and build, on the portable build and on every accelerated CPU
-build. The accelerated runs are repeated once under the SDK backend auditor
+``replay`` refits each archived ``python-binding`` recipe of a spectral transform
+(``spectra`` cases: spectra, paired or encoded outputs) or a calibration
+exclusion (``retention`` cases: the keep mask and its retained identities), one
+SDK process per case and build, on the portable build and on every accelerated
+CPU build. The accelerated runs are repeated once under the SDK backend auditor
 (``sdk_backend_audit.c``), which only observes calls from libn4m. Each build run
 is sealed in its own ``.n4a`` archive with the ``archive-replay-v1`` profile of
 ``build_conformance``.
@@ -56,11 +58,14 @@ from benchmarks.cross_binding.run_sdk_prediction_variants import (
     run_build,
     variant_display,
 )
+from benchmarks.cross_binding.sdk_cpu_build_evidence import execution_route
 
 WORKER = "benchmarks.cross_binding.run_matched_transform_routes"
 ACCELERATED = tuple(build for build in BUILDS if build in PRESETS.values() and build != PORTABLE)
 RUN_ROLE = "binding"
 INDEX = "index.json"
+# The case kinds an archive replay covers; each keeps its own output contract (typed spectra, or an exact keep mask).
+KINDS = ("spectra", "retention")
 
 
 def sha(path: Path) -> str:
@@ -121,7 +126,7 @@ def sealed_run(build: str, source: dict, design: dict, run: dict) -> dict:
 def replay(args) -> int:
     builds = {preset: {**identify_build(args.build_root, key, preset, args.revision), "preset": preset}
               for key, preset in PRESETS.items()}
-    members, records, designs, tested_nodes = plan(args, builds[PORTABLE]["metadata"]["library_sha256"])
+    members, records, designs, tested_nodes = plan(args, builds[PORTABLE]["metadata"]["library_sha256"], KINDS)
     args.out.mkdir(parents=True, exist_ok=False)
     logs = args.out / "logs"
     logs.mkdir()
@@ -131,7 +136,7 @@ def replay(args) -> int:
         (expected,) = source["result"]["outputs"]
         runs = measure(case, source, design, builds, args, logs)
         portable = runs[PORTABLE]["measured"]
-        if portable["output"] != expected or portable["route"] != source["run"]["runtime"].get("route"):
+        if portable["output"] != expected or portable["route"] != execution_route(source["run"]["runtime"]):
             failures.append({"method": method, "scenario": item["id"], "build": PORTABLE,
                              "error": "Portable SDK replay differs from the archived result"})
             continue
@@ -195,9 +200,9 @@ def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str) 
     if out.exists():
         raise FileExistsError(out)
     cases = [(method, case) for method, entry in index.items() for case in entry["cases"]
-             if case.get("kind") == "spectra" and Path(case["native"]).stem == RECORDED_BUILD]
+             if case.get("kind") in KINDS and Path(case["native"]).stem == RECORDED_BUILD]
     if {(method, case["id"]) for method, case in cases} != set(sealed):
-        raise ValueError("The sealed builds do not cover exactly the archived Python spectral scopes")
+        raise ValueError("The sealed builds do not cover exactly the archived Python transform scopes")
     primaries = dict(zip(((method, case["id"]) for method, case in cases),
                          read_archives([preview / case["native"] for _, case in cases], core, node), strict=True))
     with TemporaryDirectory(prefix="conformance-", dir=out.parent) as temp:

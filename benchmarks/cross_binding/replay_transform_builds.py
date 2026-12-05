@@ -27,20 +27,27 @@ def supports_capture(recipe):
             })
 
 
-def plan(args, baseline_sha):
+def supports_retention(recipe):
+    """A calibration exclusion recipe: one filter step observed by the retained-sample capture."""
+    steps = recipe["pipeline"]
+    return len(steps) == 2 and steps[-1].get("operator") == "qualification_capture_retained_samples"
+
+
+def plan(args, baseline_sha, kinds=("spectra",)):
+    """The archived Python SDK recipes of the given case kinds, read and checked against the portable library."""
     index = json.loads((args.preview / "index.json").read_bytes())
     members = [(method, case, args.preview / case["native"]) for method, entry in index.items()
                if not args.method or method in args.method
-               for case in entry["cases"] if case.get("kind") == "spectra" and Path(case["native"]).stem == RECORDED_BUILD]
+               for case in entry["cases"] if case.get("kind") in kinds and Path(case["native"]).stem == RECORDED_BUILD]
     if not members:
-        raise ValueError("No archived Python spectral recipes selected")
+        raise ValueError("No archived Python SDK recipes selected")
     records = read_archives([path for _, _, path in members], args.core_sdk, args.node)
     observations = []
     tested_nodes = {}
     for (method, item, path), record in zip(members, records, strict=True):
         run = record["run"]
         runtime = run["runtime"]
-        if (run["method"] != method or run["mode"] != "in-n4a" or record["recipe"]["language"] != "Python"
+        if (run["method"] != method or run["mode"] != "in-n4a" or record["recipe"]["language"].casefold() != "python"
                 or runtime["native_library_sha256"] != baseline_sha or runtime["library_revision"] != args.revision):
             raise ValueError(f"{method}/{item['id']}: different archive or portable Methods source")
         # Node's JSON round trip may omit the trailing .0 of integral doubles.
@@ -49,8 +56,8 @@ def plan(args, baseline_sha):
         if sha256(raw).hexdigest() != record["datasetSha256"]:
             raise ValueError(f"{path}: dataset bytes differ from the Core manifest")
         steps = record["recipe"]["pipeline"]
-        if not supports_capture(record["recipe"]):
-            raise ValueError(f"{method}/{item['id']}: unsupported Python spectral capture recipe")
+        if not (supports_retention if item["kind"] == "retention" else supports_capture)(record["recipe"]):
+            raise ValueError(f"{method}/{item['id']}: unsupported Python {item['kind']} capture recipe")
         node = steps[-2]["id"]
         if tested_nodes.setdefault(method, node) != node:
             raise ValueError(f"{method}/{item['id']}: different tested node within the method's archive cohort")

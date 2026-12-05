@@ -1689,16 +1689,26 @@ independent reference. The derived native recipe explicitly changes the
 solver parameter and uses that solver for every build. The scenario ID
 contains `svd-solver`.
 
-### Build conformance of archived spectral recipes
+### Build conformance of archived spectral and retention recipes
 
-A spectral scope already has a sealed Python SDK primary (`python-binding.n4a`)
-that records no prediction pins, so it cannot be refitted as a pair. The
+A spectral or calibration-exclusion scope already has a sealed Python SDK primary
+(`python-binding.n4a`) that records no prediction pins, so it cannot be refitted
+as a pair. The
 `archive-replay-v1` profile of `build_conformance` replays that archive instead.
 A build archive names the primary by `input_archive_sha256`, keeps the owner and
 SDK identity (owner revision, SDK commit, interpreter and NumPy), and its
 tolerance is the profile constant (`1e-10`), not a value either archive
 declares. Every typed output field (sample order, axis, raw fitted axis, unit,
 dtype and shape) must equal the primary's exactly before values are compared.
+
+Two case kinds are replayed, each against its own output contract. A `spectra`
+case (typed spectra, paired-domain corrections and encoder scores; the paired
+target spectra are named inputs of the archived dataset, not outputs) is
+compared on its typed spectra. A `retention` case (a filter's calibration
+exclusion) is compared on its keep mask: sample order, every keep decision and the
+ordered retained identities must equal the primary's, so one flipped decision is a
+failed record. The route receipt is read from the primary's `route` or
+`engine_receipt` key, whichever the archive records.
 
 ```bash
 python -m benchmarks.cross_binding.spectral_build_conformance replay \

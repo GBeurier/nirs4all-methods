@@ -1,7 +1,8 @@
-"""Build conformance of archived Python SDK spectral recipes: the archive-replay profile and its projection.
+"""Build conformance of archived Python SDK transform recipes: the archive-replay profile and its projection.
 
-The primary archive of a spectral scope is sealed earlier and records no prediction pins. A build archive replays it:
-it names the primary by SHA-256, keeps the owner and SDK identity, and agrees on every typed output field.
+The primary archive of a spectral or calibration-exclusion scope is sealed earlier and records no prediction pins.
+A build archive replays it: it names the primary by SHA-256, keeps the owner and SDK identity, and agrees on every
+typed output field (typed spectra, or the keep mask with its retained identities).
 """
 
 import hashlib
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from benchmarks.cross_binding import replay_transform_builds as transforms
 from benchmarks.cross_binding import spectral_build_conformance as spectral
 from benchmarks.cross_binding.build_conformance import (
     FIELD,
@@ -45,6 +47,22 @@ def primary():
         "recipe": {"language": "Python", "pipeline": [{"id": "transform"}, {"id": "observer"}]},
         "datasetSha256": "e" * 64, "sha256": "f" * 64, "result": {"outputs": [deepcopy(OUTPUT)]},
     }
+
+
+KEEP_MASK = {
+    "name": "calibration-keep-mask", "input_partition": "fit", "sample_ids": ["c1", "c2", "c3", "c4"],
+    "values": [True, False, True, True], "retained_ids": ["c1", "c3", "c4"],
+}
+
+
+def retained():
+    """The archived python-binding record of a calibration exclusion: the receipt is recorded as ``engine_receipt``."""
+    source = primary()
+    source["run"]["runtime"].pop("route", None)
+    source["run"]["runtime"]["engine_receipt"] = {"code": "nirs4all.explicit_legacy_engine", "engine": "legacy"}
+    source["recipe"] = {"language": "python", "pipeline": [{"id": "test"}, {"id": "observe"}]}
+    source["result"] = {"outputs": [deepcopy(KEEP_MASK)]}
+    return source
 
 
 def built(build, source=None, digit="4", calls=(), **runtime):
@@ -143,6 +161,30 @@ def test_a_rounding_inside_the_tolerance_passes_and_is_reported():
     assert row["comparison"]["status"] == "pass" and 0.0 < row["comparison"]["max_absolute_difference"] < 1e-11
 
 
+def test_a_keep_mask_conforms_only_when_every_decision_and_the_retained_identities_agree():
+    source = retained()
+    row = build_row("blas-on", "m/c/python-blas-on.n4a", built("blas-on", source), source)
+    assert row["comparison"]["status"] == "pass" and row["comparison"]["max_absolute_difference"] == 0.0
+    flipped = built("blas-on", source)
+    flipped["result"]["outputs"][0]["values"][1] = True  # one more row kept, same identities
+    assert build_row("blas-on", "m/c/python-blas-on.n4a", flipped, source)["comparison"]["status"] == "fail"
+    for change in ({"retained_ids": ["c1", "c4", "c3"]}, {"retained_ids": ["c1", "c3"]}, {"sample_ids": ["c1", "c2", "c3", "c5"]}):
+        other = built("blas-on", source)
+        other["result"]["outputs"][0].update(change)
+        with pytest.raises(ValueError, match="different output identities|different prediction identities"):
+            build_row("blas-on", "m/c/python-blas-on.n4a", other, source)
+
+
+def test_the_archived_route_is_read_from_either_receipt_key():
+    assert transforms.supports_retention({"pipeline": [{"id": "test"}, {"operator": "qualification_capture_retained_samples"}]})
+    for steps in ([{"id": "test"}], [{"id": "t"}, {"operator": "qualification_capture_spectra"}],
+                  [{"id": "t"}, {"id": "u"}, {"operator": "qualification_capture_retained_samples"}]):
+        assert not transforms.supports_retention({"pipeline": steps})
+    assert spectral.execution_route(retained()["run"]["runtime"]) == {
+        "code": "nirs4all.explicit_legacy_engine", "engine": "legacy"}
+    assert spectral.execution_route(primary()["run"]["runtime"]) is None
+
+
 def test_the_traced_run_must_return_the_exact_spectra_of_the_unmodified_run():
     one = {"results": [{"output": deepcopy(OUTPUT), "inputs": ["x"]}]}
     assert spectral.same_spectra(one, deepcopy(one)) == {"status": "pass", "max_absolute_difference": 0.0}
@@ -161,17 +203,17 @@ def test_the_traced_run_must_return_the_exact_spectra_of_the_unmodified_run():
 class Fixture:
     """A staged preview with one spectral scope and the replay root sealed beside it, read through fake Core."""
 
-    def __init__(self, tmp_path, monkeypatch, dispatch=None):
+    def __init__(self, tmp_path, monkeypatch, dispatch=None, kind="spectra"):
         self.preview, self.replay, self.served = tmp_path / "preview", tmp_path / "replay", {}
         monkeypatch.setattr(spectral, "read_archives", lambda paths, *_: [self.served[Path(path)] for path in paths])
         scope = self.preview / METHOD / SCENARIO
         scope.mkdir(parents=True)
-        self.source = primary()
+        self.source = primary() if kind == "spectra" else retained()
         (scope / "python-binding.n4a").write_bytes(b"primary")
         self.source["sha256"] = hashlib.sha256(b"primary").hexdigest()
         self.served[scope / "python-binding.n4a"] = self.source
         index = {METHOD: {"name": "m", "scenarios": [{"id": SCENARIO, "variants": [{"name": "Core WASM SDK"}]}],
-                          "cases": [{"id": SCENARIO, "kind": "spectra", "native": f"{METHOD}/{SCENARIO}/python-binding.n4a",
+                          "cases": [{"id": SCENARIO, "kind": kind, "native": f"{METHOD}/{SCENARIO}/python-binding.n4a",
                                      "variantArchives": []}]}}
         (self.preview / "index.json").write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n")
         self.place(dispatch or {})
@@ -273,3 +315,52 @@ def test_the_projection_refuses_a_missing_build_or_a_scope_without_a_replay(tmp_
     (other.replay / METHOD / "comparison-index.json").write_text(json.dumps({"method_id": METHOD, "cases": []}))
     with pytest.raises(ValueError, match="do not cover exactly"):
         other.project(tmp_path / "second")
+
+
+def test_a_retention_scope_is_projected_with_its_three_records_and_no_display_without_dispatch(tmp_path, monkeypatch):
+    fixture = Fixture(tmp_path, monkeypatch, {"omp-on": [call("openmp-team")]}, kind="retention")
+    receipt = fixture.project(tmp_path)
+    assert receipt == {"cases": 1, "conformance_records": 3, "displayed_variant_rows": 1}
+    out = json.loads((tmp_path / "out" / "index.json").read_text())
+    case = out[METHOD]["cases"][0]
+    assert case["kind"] == "retention" and [row["build"] for row in case[FIELD]] == ["blas-on", "omp-on", "blas-omp"]
+    assert [link["path"] for link in case["variantArchives"]] == [f"{METHOD}/{SCENARIO}/python-omp-on.n4a"]
+
+
+def test_a_failed_keep_mask_is_recorded_as_failed(tmp_path, monkeypatch):
+    fixture = Fixture(tmp_path, monkeypatch, kind="retention")
+    fixture.served[fixture.replay / METHOD / SCENARIO / "python-blas-on.n4a"]["result"]["outputs"][0]["values"][1] = True
+    fixture.project(tmp_path)
+    out = json.loads((tmp_path / "out" / "index.json").read_text())
+    assert [row["build"] for row in out[METHOD]["cases"][0][FIELD] if row["comparison"]["status"] == "fail"] == ["blas-on"]
+
+
+def test_the_plan_selects_the_requested_kinds_and_checks_each_kind_against_its_own_capture(tmp_path, monkeypatch):
+    from zipfile import ZipFile
+
+    preview = tmp_path / "preview"
+    index, served = {}, {}
+    for method, kind, recipe in (
+        ("a.spectra", "spectra", {"language": "Python", "pipeline": [{"id": "domain"}, {"operator": "qualification_capture_spectra"}]}),
+        ("b.keep", "retention", {"language": "python", "pipeline": [{"id": "test"}, {"operator": "qualification_capture_retained_samples"}]}),
+    ):
+        folder = preview / method / "s"
+        folder.mkdir(parents=True)
+        data = json.dumps({"fit": {}}).encode()
+        with ZipFile(folder / "python-binding.n4a", "w") as archive:
+            archive.writestr("dataset.json", data)
+        index[method] = {"cases": [{"id": "s", "kind": kind, "native": f"{method}/s/python-binding.n4a"}]}
+        runtime = {"native_library_sha256": "9" * 64, "library_revision": "r" * 40}
+        served[folder / "python-binding.n4a"] = {
+            "run": {"method": method, "mode": "in-n4a", "scenario": "s", "runtime": runtime}, "recipe": recipe,
+            "datasetSha256": hashlib.sha256(data).hexdigest()}
+    (preview / "index.json").write_text(json.dumps(index))
+    monkeypatch.setattr(transforms, "read_archives", lambda paths, *_: [served[Path(path)] for path in paths])
+    args = type("Args", (), {"preview": preview, "method": None, "revision": "r" * 40, "core_sdk": Path("core"), "node": "node"})
+    members, _, _, nodes = transforms.plan(args, "9" * 64)
+    assert [method for method, *_ in members] == ["a.spectra"] and nodes == {"a.spectra": "domain"}
+    members, _, _, nodes = transforms.plan(args, "9" * 64, spectral.KINDS)
+    assert [method for method, *_ in members] == ["a.spectra", "b.keep"] and nodes["b.keep"] == "test"
+    served[preview / "b.keep/s/python-binding.n4a"]["recipe"]["pipeline"][-1]["operator"] = "qualification_capture_spectra"
+    with pytest.raises(ValueError, match="unsupported Python retention capture recipe"):
+        transforms.plan(args, "9" * 64, spectral.KINDS)
