@@ -122,6 +122,11 @@ from benchmarks.cross_binding.pipeline_qualification import (
     recipe_alternatives,
 )
 from benchmarks.cross_binding.qualification_scenarios import SCENARIOS, generate
+from benchmarks.cross_binding.sdk_execution_attestation import (
+    attestation_for,
+    attesting,
+    observe_sdk_run,
+)
 from benchmarks.cross_binding.spectral_estimator_probe import (
     SYMBOL,
     TIMING_SCOPE,
@@ -1040,6 +1045,16 @@ def transform_estimator(symbol: str, params: dict):
 def sdk_transform(
     scenario: str, inputs: dict, recipe: dict, *, estimator_factory=transform_estimator,
 ) -> tuple[dict, dict, float]:
+    """Run the recipe through ``nirs4all.run``; inside ``attesting`` the run also records the callables it invoked."""
+    with observe_sdk_run(recipe, (REFERENCE_FUNCTIONS,)) as observed:
+        output, route, elapsed = _sdk_transform(scenario, inputs, recipe, estimator_factory=estimator_factory)
+    observed.attach(route)
+    return output, route, elapsed
+
+
+def _sdk_transform(
+    scenario: str, inputs: dict, recipe: dict, *, estimator_factory=transform_estimator,
+) -> tuple[dict, dict, float]:
     if "controller" in recipe["pipeline"][0]:
         # Paired-domain, external-parameter, axis-conversion and encoding
         # archives carry their SDK controller; replay them through its owner.
@@ -1461,6 +1476,7 @@ def sdk_run_runtime(runtime: dict, route: dict, elapsed_ms: float) -> dict:
             "One nirs4all.run call including SDK setup, fitting, transform, "
             "capture and report generation; excludes dataset construction and archive I/O"
         ),
+        **attestation_for(route),
     }
 
 
@@ -1618,8 +1634,8 @@ def collect_scaling(output: Path, core_sdk: Path, node: str) -> None:
     collect_same_width(profiles, output, core_sdk, node)
 
 
-def collect_spectral(output: Path, core_sdk: Path, node: str) -> None:
-    """Exercise smoothing and derivative recipes with independently matched boundary rules."""
+def spectral_profiles() -> list[TransformProfile]:
+    """Smoothing and derivative profiles with independently matched boundary rules."""
     profiles = []
     scipy_version = {"scipy": version("scipy")}
     for sigma, order, mode, truncate in (
@@ -1708,7 +1724,39 @@ def collect_spectral(output: Path, core_sdk: Path, node: str) -> None:
                 f"segment-{segment}",
             )
         )
-    collect_same_width(profiles, output, core_sdk, node)
+    return profiles
+
+
+def collect_spectral(output: Path, core_sdk: Path, node: str) -> None:
+    """Exercise smoothing and derivative recipes with independently matched boundary rules."""
+    collect_same_width(spectral_profiles(), output, core_sdk, node)
+
+
+# Reference operators whose SDK run is attested: label -> the third-party callables the pipeline must call. Each one is
+# the callable the claim table of the reference identity proof names for the same label.
+CANONICAL_PILOT_CALLABLES = {
+    "scipy.ndimage.gaussian_filter1d": ("scipy.ndimage.gaussian_filter1d",),
+    "scipy.signal.savgol_filter": ("scipy.signal.savgol_filter",),
+    "numpy.gradient": ("numpy.gradient",),
+}
+CANONICAL_PILOT_VARIANTS = {
+    ("preprocessing.smoothing.gaussian", "nearest"),
+    ("preprocessing.derivatives.savitzky_golay", "nearest"),
+    ("preprocessing.derivatives.first_derivative", "edge-2"),
+}
+
+
+def collect_canonical_execution_pilot(output: Path, core_sdk: Path, node: str) -> None:
+    """Re-run three bulk spectral profiles with the SDK run attesting the callables it invoked.
+
+    The profiles, inputs, options and sealing are the ``spectral`` profile's. Run it in the interpreter whose package
+    versions are the canonical reference's: the archived runtime then attests exactly those callables and versions.
+    """
+    profiles = [profile for profile in spectral_profiles() if (profile.method, profile.variant) in CANONICAL_PILOT_VARIANTS]
+    if len(profiles) != len(CANONICAL_PILOT_VARIANTS):
+        raise RuntimeError("the spectral profiles no longer contain the canonical execution pilot variants")
+    with attesting(CANONICAL_PILOT_CALLABLES):
+        collect_same_width(profiles, output, core_sdk, node)
 
 
 def scatter_witness(X):
@@ -2750,6 +2798,7 @@ def main() -> None:
             "resampler",
             "scaling",
             "spectral",
+            "canonical-execution-pilot",
             "scatter-signal",
             "simple-scale-constant",
             "baselines",
@@ -2807,6 +2856,7 @@ def main() -> None:
         "resampler": collect_resampler,
         "scaling": collect_scaling,
         "spectral": collect_spectral,
+        "canonical-execution-pilot": collect_canonical_execution_pilot,
         "scatter-signal": collect_scatter_signal,
         "simple-scale-constant": collect_simple_scale_constant,
         "baselines": collect_baselines,

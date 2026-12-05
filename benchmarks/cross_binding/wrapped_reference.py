@@ -97,10 +97,15 @@ def expose_wrapped_reference(row, recipe, runtime):
 
 
 def expose_proven_reference(row, root, method, case, runtime):
-    """Publish the canonical third-party identity a verified proof established for this case's sealed reference.
+    """Publish what a verified proof establishes for this case's sealed reference, and no more.
 
     The receipt is re-checked against the archive on every call. A case that carries a receipt the archive does not
     support is refused, never published; a case without a receipt keeps the identity its archive recorded.
+
+    The proof is a fresh standalone call. Only when the archive's own SDK execution receipt attests the same callables
+    and package versions does the row take the canonical identity, which is what makes it the canonical operand. Without
+    that attestation the row keeps the identity the archive recorded and the witness stays on it as visible provenance
+    (``identityWitness`` and the note), never as the reference.
     """
     if not case.get("referenceIdentity"):
         return row
@@ -108,8 +113,8 @@ def expose_proven_reference(row, root, method, case, runtime):
     recorded = " ".join(filter(None, (runtime.get("sdk"), runtime.get("sdk_version"))))
     excluded = identity["proof"].get("excluded")
     scope = "on every row it defines" if excluded else "on the archived input bits"
-    reproduced = (f"Reference output reproduced exactly by {identity['symbol']} {identity['version']} {scope} "
-                  f"(identity proof {identity['proof']['sha256'][:12]})")
+    witness = f"{identity['symbol']} {identity['version']} ({identity['language']}) {scope}"
+    reproduced = (f"Reference output reproduced exactly by {witness} (identity proof {identity['proof']['sha256'][:12]})")
     if excluded:
         # The divergence stays on the row: these rows are outside the callable's domain and are not compared with it.
         rows = ", ".join(map(str, excluded["rows"]))
@@ -117,6 +122,18 @@ def expose_proven_reference(row, root, method, case, runtime):
                        f"undefined for it: it returns NaN (0/0) where the archived reference and Methods give "
                        f"{excluded['sealed']:g}")
     archived = f"Archived SDK run: {recorded} · Python {runtime.get('python')} · NumPy {runtime.get('numpy')}"
-    row.update(name=identity["name"], language=identity["language"], symbol=identity["symbol"],
-               version=identity["version"], note=f"{reproduced} · {archived}")
+    if identity["attested"]:
+        executed = ", ".join(f"{name} ×{count}" for name, count in sorted(identity["proof"]["calls"].items()))
+        row.update(name=identity["name"], language=identity["language"], symbol=identity["symbol"],
+                   version=identity["version"], note=f"{reproduced} and executed by the archived run ({executed}) · {archived}")
+        row.pop("identityWitness", None)
+        return row
+    row["identityWitness"] = {
+        "name": identity["name"], "language": identity["language"], "symbol": identity["symbol"],
+        "version": identity["version"], "proofSha256": identity["proof"]["sha256"], "maxAbs": identity["proof"]["maxAbs"],
+        "executedByArchive": False, "reason": identity["attestationRefusal"],
+    }
+    standalone = f"Standalone witness, not executed by the archived run: {reproduced}; {identity['attestationRefusal']}"
+    if standalone not in (row.get("note") or ""):
+        row["note"] = " · ".join(filter(None, (row.get("note"), standalone)))
     return row

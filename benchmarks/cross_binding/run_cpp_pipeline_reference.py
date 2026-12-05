@@ -359,6 +359,7 @@ def campaign(args):
     methods_run = set()
     external_counts = Counter()
     outside_profile = Counter()
+    witness_only = Counter()
     execution_errors = []
     with TemporaryDirectory(dir=args.out.parent) as work_dir:
         work = Path(work_dir)
@@ -371,10 +372,14 @@ def campaign(args):
             as_reference = metadata["canonicalReference"]["kind"] == "native"
             measurements, published = [], []
             by_id = {scenario["id"]: scenario for scenario in metadata.get("pipelineScenarios", [])}
-            # A sealed reference whose canonical callable was reproduced by executable proof is the canonical operand
-            # although its archived label or interpreter versions differ. The proofs are re-verified against the archives.
-            proven = (proven_cases(args.reference_identity, source, method)
-                      if args.reference_identity and args.kind == "spectra" and not as_reference else {})
+            # A sealed reference is the canonical operand although its archived label differs only when its own SDK run
+            # attests the canonical callable and package versions that a fresh proof also reproduced exactly. A proof
+            # without that attestation is a standalone witness: the case keeps its control and is reported, not closed.
+            # The proofs are re-verified against the archives.
+            witnessed = (proven_cases(args.reference_identity, source, method)
+                         if args.reference_identity and args.kind == "spectra" and not as_reference else {})
+            proven = {case_id: receipt for case_id, receipt in witnessed.items() if receipt["attested"]}
+            witness_only[method] += len(witnessed) - len(proven)
             candidates = [case for case in entry["cases"]
                           if _select(case, _with_proven_operand(by_id.get(case["id"], {}), proven.get(case["id"])),
                                      as_reference, args.kind)]
@@ -473,7 +478,9 @@ def campaign(args):
         stage.rename(args.out)
     print(json.dumps({"methods": sorted(methods_run), "cpp_as_reference": dict(counts),
                       "cpp_vs_external_reference": dict(external_counts),
-                      "outside_supported_profile": dict(outside_profile), "execution_errors": execution_errors}, indent=2))
+                      "outside_supported_profile": dict(outside_profile),
+                      "standalone_witness_not_attested": {method: count for method, count in witness_only.items() if count},
+                      "execution_errors": execution_errors}, indent=2))
     return int(not methods_run or bool(counts["fail"] or external_counts["fail"] or execution_errors))
 
 
@@ -490,7 +497,8 @@ def main():
     parser.add_argument("--r-sdk-source", type=Path)
     parser.add_argument("--rscript", default="Rscript")
     parser.add_argument("--reference-identity", type=Path,
-                        help="directory of reference-identity proofs (reference_identity_proof) for --kind spectra")
+                        help="directory of reference-identity proofs (reference_identity_proof) for --kind spectra; a case is "
+                             "injected as the canonical operand only when its archive attests the execution")
     args = parser.parse_args()
     args.out = args.out.resolve()
     if args.out.exists() or args.out.is_relative_to(args.preview.resolve()):

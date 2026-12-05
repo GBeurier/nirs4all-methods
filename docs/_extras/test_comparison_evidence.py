@@ -1571,15 +1571,18 @@ def test_unproven_sdk_wrapper_keeps_its_sdk_identity_and_is_not_canonical(tmp_pa
     assert not pipeline["reference"].get("canonicalImplementation")
 
 
-def _proven_numpy_methods(tmp_path, *, receipt):
-    """A derivative whose direct runs call numpy.diff and whose SDK reference archive ran an older NumPy."""
+def _proven_numpy_methods(tmp_path, *, receipt, attested=False):
+    """A derivative whose direct runs call numpy.diff and whose SDK reference archive ran an older NumPy.
+
+    ``attested`` seals the archive with a run that recorded the numpy.diff call at the witness's NumPy.
+    """
     import json
 
     from comparison_pipeline import _annotate_pipeline_references
 
     from benchmarks.cross_binding.tests import test_reference_identity_proof as proof
 
-    root = proof._preview(tmp_path)
+    root = proof._preview(tmp_path, runtime=proof.attested_runtime() if attested else None)
     out, *_ = proof._prove(tmp_path, root)
     case = proof._attach(root, out)
     if not receipt:
@@ -1599,19 +1602,38 @@ def _proven_numpy_methods(tmp_path, *, receipt):
     return {"id": proof.METHOD, "scenarios": [direct(), direct()], "pipelineScenarios": entries[proof.METHOD]["scenarios"]}
 
 
-def test_sdk_reference_with_a_verified_identity_proof_is_the_canonical_operand_despite_its_archived_versions(tmp_path):
+def test_sdk_reference_whose_run_attests_the_proven_callable_is_the_canonical_operand(tmp_path):
     from comparison_reference import attach_canonical_reference
 
-    method = _proven_numpy_methods(tmp_path, receipt=True)
+    method = _proven_numpy_methods(tmp_path, receipt=True, attested=True)
     (pipeline,) = method["pipelineScenarios"]
     assert pipeline["reference"]["version"] != "0.0.1-archived"
     assert "reproduced exactly by numpy.diff" in pipeline["reference"]["note"]
+    assert "executed by the archived run (numpy.diff ×1)" in pipeline["reference"]["note"]
 
     attach_canonical_reference(method)
 
     assert method["canonicalReference"]["measurement"]["symbol"] == "numpy.diff"
     assert pipeline["canonicalReferenceOperand"] == "reference" and pipeline["reference"]["canonicalImplementation"]
-    assert not pipeline["reference"].get("referenceOtherVersion")
+    assert not pipeline["reference"].get("referenceOtherVersion") and "identityWitness" not in pipeline["reference"]
+
+
+def test_a_standalone_witness_without_an_attested_run_is_visible_but_not_the_canonical_operand(tmp_path):
+    """The fresh call reproduced the sealed output exactly. The archive did not run it, so no canonical label is granted."""
+    from comparison_reference import attach_canonical_reference
+
+    method = _proven_numpy_methods(tmp_path, receipt=True)
+    (pipeline,) = method["pipelineScenarios"]
+    reference = pipeline["reference"]
+    assert reference["version"] == "0.0.1-archived"
+    assert reference["identityWitness"]["executedByArchive"] is False and reference["identityWitness"]["maxAbs"] == 0.0
+    assert "Standalone witness, not executed by the archived run" in reference["note"]
+    assert "attests no callable or package execution" in reference["note"]
+
+    attach_canonical_reference(method)
+
+    assert "canonicalReferenceOperand" not in pipeline and not reference.get("canonicalImplementation")
+    assert reference["referenceOtherVersion"] and reference["identityWitness"]
 
 
 def test_sdk_reference_without_an_identity_proof_stays_at_its_archived_version_and_is_not_canonical(tmp_path):

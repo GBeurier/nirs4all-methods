@@ -527,8 +527,9 @@ for bit. The dataset axis is labelled from the axis the owner publishes, never
 from the recipe.
 
 The campaign only selects a scenario whose composition marks the C++ row as the
-canonical operand; the one other way in is a verified identity proof, described
-below, and there is no flag that widens the choice without one. For the audited
+canonical operand; the one other way in is a verified identity proof whose archive
+also attests the execution, described below, and there is no flag that widens the
+choice without one. For the audited
 `nirs4all.operators.transforms.Resampler` the stager and the pipeline annotation
 publish the callable it runs, `scipy.interpolate.interp1d`, at the SciPy version
 the archive records, and keep the wrapper in the row note. They do so only when
@@ -547,8 +548,10 @@ A sealed SDK reference archive records the label of the harness function that
 produced it and the versions of the SDK interpreter, which can differ from the
 canonical third-party reference (callable, language, package version) without
 the numbers being different. `benchmarks/cross_binding/reference_identity_proof.py`
-closes that gap only by execution, for every case that lacks a C++ row, in one
-batch:
+establishes by execution, for every case that lacks a C++ row, in one batch,
+whether a fresh call of the canonical callable reproduces the sealed output (a
+standalone witness; whether the archived run itself executed it is decided
+separately, see the attestation below):
 
 ```sh
 python -I benchmarks/cross_binding/reference_identity_proof.py \
@@ -604,9 +607,41 @@ python -I benchmarks/cross_binding/reference_identity_proof.py attach \
 ```
 
 `attach` adds the verified receipt to cases that already hold a native C++ row,
-without touching that row's archive or its comparison. It is used when the sealed
-reference ran an older package than the canonical measurement and the proof shows
-that the pinned callable reproduces the same output exactly.
+without touching that row's archive or its comparison.
+
+A proof is a standalone witness, not an execution of the archive. The worker runs
+in a separate pinned interpreter (or, for `prospectr`, in `Rscript`), so equality
+with the sealed output shows what the callable computes on the archived bits and
+not that the archived pipeline called it or at which version. A row therefore
+takes the canonical identity, and a C++ row becomes the canonical operand of an
+n4a pipeline, only when the archive's own SDK execution receipt also attests it
+(`reference_identity_proof.attestation_refusal`): the archive was recorded by
+`nirs4all.run` in the language of the callable, its `execution_attestation`
+lists exactly the claim's callables with at least one call each, and every package
+of the claim is recorded verified against its install record at the version the
+witness ran. A different package version, language or callable is refused, never
+mapped. Without the attestation the row keeps the identity the archive recorded,
+the witness stays on it as `identityWitness` and as a note ("Standalone witness,
+not executed by the archived run: …, with the reason"), the campaign does not
+inject the operand (`standalone_witness_not_attested` in its report) and the case
+keeps its canonical control. An R callable can never be attested by a Python SDK
+archive: the R reference needs an archive recorded by the R SDK controller.
+`wrapped_reference.py` is unaffected: it names the SciPy callable behind the
+audited SDK Resampler from the recipe, the route, a clean audited commit and the
+SciPy version the run recorded, and that path stands on its own.
+
+The Python SDK recorder writes the attestation while `nirs4all.run` executes
+(`sdk_execution_attestation.attesting`; opt-in, a run outside it records what it
+always did). The SDK restores a function step by importing its `module.name`, so the
+counting wrapper replaces the callable where the SDK, the public module and the
+harness table find it and calls the original with the original arguments.
+`run_transform_qualification --profile canonical-execution-pilot` re-runs the
+`spectral` profile's Gaussian, Savitzky-Golay and first-derivative recipes this
+way. Run it in the interpreter whose package versions are the canonical
+reference's (`spectral-live-python.lock`, with the SDK on `PYTHONPATH`): the
+archive then attests the canonical versions and `proven_cases(..., attested_only=True)`
+admits it. The `elapsed_ms` of such a run includes the counting wrapper and is not a
+timing result.
 
 For matched Python regression, add `--kind prediction`. The SDK runs the
 recorded folds and final refit, and the estimator adapter forwards each

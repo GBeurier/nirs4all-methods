@@ -15,9 +15,17 @@ on the archived input bits with the archived options, and the row inherits the c
 
 Anything else is reported with its reason (mismatch, missing claim, native canonical reference) and keeps the
 existing canonical control. Nothing here times a run, edits an archive or reads an external result file.
+
+Two different facts are kept apart. The proof is a *standalone witness*: a fresh call in a separate interpreter shows
+what the callable computes on the archived bits, not what the archived pipeline ran. A sealed row is labelled with the
+canonical identity (and may become the canonical operand of an n4a row) only when the archive's own SDK execution
+receipt also attests it: the run recorded, while it executed, the same callables with call counts and the same
+install-record-verified package versions. A witness without that attestation stays attached to the row as provenance
+and never relabels it, so a fresh prospectr, R or newer-SciPy call is never reported as what the archive executed.
 """
 
 import argparse
+import functools
 import hashlib
 import importlib.util
 import itertools
@@ -40,6 +48,11 @@ TRANSFORM = "transform"
 REPRODUCED = "reproduced"
 REPRODUCED_DEFINED_ROWS = "reproduced_defined_rows"
 EXECUTED = {REPRODUCED, REPRODUCED_DEFINED_ROWS}
+# What an archived run must say about itself to be the canonical operand: written by the recorder while nirs4all.run ran
+# (``sdk_execution_attestation``), under the run's runtime next to the SDK identity. Archives sealed without it attest nothing.
+ATTESTATION = "execution_attestation"
+ATTESTATION_SCHEMA = "nirs4all-methods.sdk-execution-attestation.v1"
+SDK_HOST = {"sdk": "nirs4all", "entrypoint": "nirs4all.run"}
 
 
 class ProofError(ValueError):
@@ -218,6 +231,54 @@ def _load_worker():
     return module
 
 
+@functools.cache
+def worker_module():
+    """The worker module, loaded once: its claim table, call tracing and install-record verification."""
+    return _load_worker()
+
+
+def _claims():
+    return worker_module().CLAIMS
+
+
+def attestation_refusal(recipe, runtime, entry, environment):
+    """Why the archive's own SDK execution receipt does not attest what the standalone witness proved, or None.
+
+    ``entry`` is the proof of one case and ``environment`` the packages the witness ran against. The archive attests the
+    identity only when it was recorded by a Python SDK run of the same language as the callable, and that run recorded the
+    callables it called (exactly the claim's, each at least once) and every package of the claim at the witness's version,
+    each verified against its install record. A different package version, language or callable is refused, never mapped.
+    """
+    identity = entry["identity"]
+    if recipe.get("language") != identity["language"]:
+        return (f"the proof called {identity['symbol']} ({identity['language']}) in a separate process; the archived run "
+                f"executed in the {recipe.get('language')} SDK and never called it")
+    if any(runtime.get(key) != value for key, value in SDK_HOST.items()):
+        return "the archive was not recorded by a nirs4all.run execution"
+    attested = runtime.get(ATTESTATION)
+    if not isinstance(attested, dict) or attested.get("schema") != ATTESTATION_SCHEMA:
+        recorded = ", ".join(f"{name} {runtime[key]}" for key, name in (
+            ("numpy", "numpy"), ("scipy", "scipy"), ("scikit_learn", "scikit-learn")) if key in runtime)
+        return ("the archived SDK execution receipt attests no callable or package execution"
+                + (f" (it records {recorded})" if recorded else "") + ": the proof is a standalone witness")
+    calls, packages = attested.get("callables"), attested.get("packages")
+    if (not isinstance(calls, dict) or set(calls) != set(entry["trace"])
+            or not all(type(count) is int and count >= 1 for count in calls.values())):
+        return f"the archived run called {sorted(calls) if isinstance(calls, dict) else calls}, not the proof's {sorted(entry['trace'])}"
+    claim = _claims()[entry["claim"]]
+    for dist in claim["dists"]:
+        record = (packages or {}).get(dist)
+        if not isinstance(record, dict) or record.get("record_verified") is not True:
+            return f"the archived run did not record {dist} verified against its install record"
+        if record.get("version") != environment[dist]["version"]:
+            return (f"the archived run executed {dist} {record.get('version')}; the standalone witness ran "
+                    f"{dist} {environment[dist]['version']}")
+    archived = _identity(entry["claim"], claim, packages)
+    if archived != identity:
+        return f"the archived run executed {archived}, not the proven {identity}"
+    return None
+
+
 def prove(preview, composition, out, python, *, lock=DEFAULT_LOCK, methods=None, only_missing=True, env=None,
           revision=None):
     """Run every claim in one worker process and write one proof file per method below ``out``."""
@@ -342,30 +403,40 @@ def verify_receipt(root, method, case, *, proof_path=None, proof_sha256=None, ar
     failed = [name for name, passed in checks.items() if not passed]
     if failed:
         raise ProofError(f"{method}/{case['id']}: the proof does not match its archive ({', '.join(failed)})")
-    return {**entry["identity"], "proof": {"sha256": sha256_bytes(data), "maxAbs": entry["maxAbs"],
-                                           "sdkRuntime": entry["sdkRuntime"], "claim": entry["claim"],
-                                           "interpreter": proof["worker"]["python"], "excluded": excluded}}
+    refusal = attestation_refusal(sealed["recipe"], sealed["run"]["runtime"], entry, proof["environment"])
+    # ``attested`` decides whether the archive may carry the identity. The witness above is always kept as provenance.
+    return {**entry["identity"], "attested": refusal is None, "attestationRefusal": refusal,
+            "proof": {"sha256": sha256_bytes(data), "maxAbs": entry["maxAbs"], "sdkRuntime": entry["sdkRuntime"],
+                      "claim": entry["claim"], "interpreter": proof["worker"]["python"], "excluded": excluded,
+                      "calls": entry["calls"]}}
 
 
-def proven_cases(proof_dir, preview, method):
-    """Verified receipts of every eligible case of ``method`` in ``proof_dir`` against the archives in ``preview``."""
+def proven_cases(proof_dir, preview, method, *, attested_only=False):
+    """Verified receipts of every eligible case of ``method`` in ``proof_dir`` against the archives in ``preview``.
+
+    With ``attested_only`` a case whose archive does not attest the identity is left out: its witness proves what the
+    callable computes, not what the archived run executed, so it cannot make the archive the canonical operand.
+    """
     document = Path(proof_dir) / method / PROOF_NAME
     if not document.exists():
         return {}
     proof = json.loads(document.read_bytes())
     index = json.loads((Path(preview) / "index.json").read_bytes())
     cases = {case["id"]: case for case in index[method]["cases"]}
-    return {case_id: verify_receipt(preview, method, cases[case_id], proof_path=document,
-                                    proof_sha256=sha256_bytes(document.read_bytes()))
-            for case_id, entry in proof["cases"].items() if entry.get("eligible") and case_id in cases}
+    receipts = {case_id: verify_receipt(preview, method, cases[case_id], proof_path=document,
+                                        proof_sha256=sha256_bytes(document.read_bytes()))
+                for case_id, entry in proof["cases"].items() if entry.get("eligible") and case_id in cases}
+    return {case_id: receipt for case_id, receipt in receipts.items() if receipt["attested"] or not attested_only}
 
 
 def attach_receipts(preview, proofs, out, methods=None):
     """Write ``out``, a hardlinked copy of ``preview``, whose cases that already hold a native C++ row carry the receipt.
 
-    The C++ archive and its comparison are untouched: the receipt only says that the sealed reference output they were
-    compared with is the output of the canonical third-party callable. Every receipt is verified against its archive
-    before it is written; a case without a C++ row, an ineligible case or one that already has a receipt is left alone.
+    The C++ archive and its comparison are untouched: the receipt only says that the canonical third-party callable,
+    called afresh, reproduces the sealed reference output the C++ run was compared with. It relabels the row only where
+    the archive also attests the execution (see ``attestation_refusal``); elsewhere it is a visible standalone witness.
+    Every receipt is verified against its archive before it is written; a case without a C++ row, an ineligible case or
+    one that already has a receipt is left alone.
     """
     preview, proofs, out = Path(preview).resolve(), Path(proofs).resolve(), Path(out)
     if out.exists():

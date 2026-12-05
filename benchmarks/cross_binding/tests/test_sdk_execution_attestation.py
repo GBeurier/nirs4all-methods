@@ -1,0 +1,102 @@
+"""The recorder attests which callables the SDK run called, at which versions, and changes nothing else."""
+
+from importlib import metadata
+
+import numpy as np
+import pytest
+
+from benchmarks.cross_binding.reference_identity_proof import (
+    ATTESTATION,
+    ATTESTATION_SCHEMA,
+)
+from benchmarks.cross_binding.sdk_execution_attestation import (
+    attestation_for,
+    attesting,
+    observe_sdk_run,
+)
+
+LABEL = "numpy.diff"
+RECIPE = {"pipeline": [{"id": "transform", "operator": LABEL, "params": {}}, {"id": "observer"}]}
+
+
+def test_the_declared_callable_is_counted_wherever_it_is_called_and_everything_is_restored():
+    original = np.diff
+    table = {"captured before the run": np.diff, "other": np.sum}
+    values = np.arange(6.0)
+    with attesting({LABEL: ("numpy.diff",)}), observe_sdk_run(RECIPE, (table,)) as observed:
+        assert table["captured before the run"] is not original and table["other"] is np.sum
+        table["captured before the run"](values)        # a function object the harness captured before the run
+        np.diff(values)                                  # a later module-attribute lookup
+        assert np.array_equal(table["captured before the run"](values), original(values))   # the value is unchanged
+    assert np.diff is original and table["captured before the run"] is original
+
+    attestation = observed.attestation
+    assert attestation["schema"] == ATTESTATION_SCHEMA and attestation["callables"] == {"numpy.diff": 3}
+    record = attestation["packages"]["numpy"]
+    assert record["version"] == metadata.version("numpy") and record["record_verified"] is True
+    assert record["file_sha256"] and "file" not in record                       # no machine path is stored
+
+
+def test_the_attestation_belongs_to_the_route_of_the_run_that_made_it():
+    route, other = {"code": "nirs4all.explicit_legacy_engine"}, {"code": "nirs4all.explicit_legacy_engine"}
+    with attesting({LABEL: ("numpy.diff",)}), observe_sdk_run(RECIPE) as observed:
+        np.diff(np.arange(4.0))
+    observed.attach(route)
+    assert attestation_for(route)[ATTESTATION]["callables"] == {"numpy.diff": 1}
+    assert attestation_for(other) == {} and attestation_for({}) == {}
+
+
+def test_a_run_whose_operator_is_not_declared_records_nothing():
+    with attesting({"another.label": ("numpy.diff",)}), observe_sdk_run(RECIPE) as observed:
+        np.diff(np.arange(4.0))
+    route = {}
+    observed.attach(route)
+    assert observed.attestation is None and attestation_for(route) == {}
+    with observe_sdk_run(RECIPE) as outside:                    # outside ``attesting`` nothing is declared at all
+        pass
+    assert outside.attestation is None
+
+
+def test_a_declared_callable_that_was_never_called_is_absent_so_the_proof_refuses_it():
+    with attesting({LABEL: ("numpy.diff", "numpy.gradient")}), observe_sdk_run(RECIPE) as observed:
+        np.diff(np.arange(4.0))
+    assert observed.attestation["callables"] == {"numpy.diff": 1}
+
+
+def test_a_failed_run_leaves_no_attestation_and_restores_the_callable():
+    original = np.diff
+    with pytest.raises(RuntimeError), attesting({LABEL: ("numpy.diff",)}), observe_sdk_run(RECIPE) as observed:
+        raise RuntimeError("the SDK run failed")
+    assert np.diff is original and observed.attestation is None
+
+
+def _inputs(rng, n, tag):
+    return {"sample_ids": [f"{tag}-{i}" for i in range(n)], "x": rng.normal(size=(n, 12)).astype(np.float32).tolist(),
+            "x_dtype": "float32", "axis": (4100.0 + np.arange(12)).tolist(), "axis_unit": "cm-1"}
+
+
+def test_a_real_sdk_run_attests_its_callable_and_returns_the_same_bits(tmp_path):
+    """Through ``nirs4all.run``: the savgol function the harness captured at import is the one counted."""
+    pytest.importorskip("nirs4all")
+    from benchmarks.cross_binding import run_transform_qualification as recorder
+
+    rng = np.random.default_rng(20261207)
+    inputs = {"fit": _inputs(rng, 6, "fit"), "evaluate": _inputs(rng, 4, "evaluate")}
+    params = {"window_length": 5, "polyorder": 2, "deriv": 1, "delta": 1.3, "mode": "nearest", "cval": -0.25}
+    label = "scipy.signal.savgol_filter"
+    recipe = {"language": "Python", "engine": "legacy", "compute_dtype": "float64", "pipeline": [
+        {"id": "transform", "operator": label, "params": params}, {"id": "observer", "operator": recorder.CAPTURE}]}
+
+    plain, route_plain, _ = recorder.sdk_transform("attestation", inputs, recipe)
+    with attesting({label: (label,)}):
+        attested, route, elapsed = recorder.sdk_transform("attestation", inputs, recipe)
+        runtime = recorder.sdk_run_runtime({"python": "x"}, route, elapsed)
+    unattested_runtime = recorder.sdk_run_runtime({"python": "x"}, route_plain, 1.0)
+
+    assert attested["values"] == plain["values"] and attested["shape"] == plain["shape"]    # not a bit changed
+    assert ATTESTATION not in unattested_runtime
+    block = runtime[ATTESTATION]
+    assert block["callables"][label] >= 1 and set(block["callables"]) == {label}
+    assert block["packages"]["scipy"]["version"] == metadata.version("scipy")
+    assert block["packages"]["scipy"]["record_verified"] and block["packages"]["numpy"]["record_verified"]
+    assert recorder.REFERENCE_FUNCTIONS[label] is recorder.savgol_filter                    # the table is restored

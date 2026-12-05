@@ -1,9 +1,12 @@
 """Whole-method claims of the reference identity proof: R prospectr, same-callable Python claims and receipt attachment."""
 
+import hashlib
 import json
+import os
 import shutil
 import subprocess
 from importlib import metadata
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -14,6 +17,7 @@ from benchmarks.cross_binding.reference_identity_proof import (
     ProofError,
     attach_receipts,
     constant_rows,
+    proven_cases,
     verify_receipt,
 )
 from benchmarks.cross_binding.tests import test_reference_identity_proof as base
@@ -265,3 +269,125 @@ def test_no_receipt_is_attached_to_a_case_without_a_cpp_row_or_whose_archive_cha
     with pytest.raises(ProofError):
         attach_receipts(root, out, tmp_path / "stale")
     assert not (tmp_path / "stale").exists()
+
+
+# --- the archive's own SDK execution receipt decides what the archive ran -------------------------------------------
+
+SAVGOL = PYTHON_CLAIMS["savgol"]
+
+
+def _scipy_package(version):
+    return {"version": version, "module": "scipy", "file_sha256": "3" * 64, "record_verified": True}
+
+
+def _savgol_runtime(scipy_version, numpy_version=None, **overrides):
+    numpy_version = numpy_version or base.NUMPY
+    packages = {"scipy": _scipy_package(scipy_version),
+                "numpy": {"version": numpy_version, "module": "numpy", "file_sha256": "1" * 64, "record_verified": True}}
+    return base.attested_runtime(callables={"scipy.signal.savgol_filter": 1}, packages=packages, scipy=scipy_version,
+                                 numpy=numpy_version, **overrides)
+
+
+def _savgol(tmp_path, runtime):
+    pytest.importorskip("scipy")
+    method, symbol, label, params = SAVGOL
+    values = _same_callable_output("savgol", EVALUATE, params).astype(np.float32)
+    installed = metadata.version("scipy")
+    root = base._preview(tmp_path, method=method, label=label, params=params, evaluate=EVALUATE, fit=FIT, values=values,
+                         runtime=runtime)
+    out, summary, _ = base._prove(tmp_path, root, method=method, symbol=symbol, version=installed,
+                                  lock=base._lock(tmp_path, extra=(("scipy", installed),)))
+    assert summary == {method: {"eligible": 1}}
+    return root, out, method, installed
+
+
+def test_a_scipy_callable_the_archived_run_attests_at_the_witness_version_is_the_canonical_reference(tmp_path):
+    installed = metadata.version("scipy")
+    runtime = _savgol_runtime(installed)
+    root, out, method, _ = _savgol(tmp_path, runtime)
+    case = base._attach(root, out, method=method)
+
+    identity = verify_receipt(root, method, case)
+    row = expose_proven_reference({"name": "SciPy", "symbol": "scipy.signal.savgol_filter", "version": "1.17.1"},
+                                  root, method, case, runtime)
+
+    assert identity["attested"] is True and identity["proof"]["calls"] == {"scipy.signal.savgol_filter": 1}
+    assert (row["language"], row["symbol"], row["version"]) == ("Python", "scipy.signal.savgol_filter", installed)
+    assert "executed by the archived run (scipy.signal.savgol_filter ×1)" in row["note"]
+
+
+@pytest.mark.parametrize("package", ["scipy", "numpy"])
+def test_a_package_version_change_between_the_archived_run_and_the_witness_is_refused(tmp_path, package):
+    """The same callable at another version is not the same reference, whatever the equal output suggests."""
+    installed = {"scipy": metadata.version("scipy"), "numpy": base.NUMPY}
+    other = {"scipy": "1.17.1" if installed["scipy"] != "1.17.1" else "1.18.1",
+             "numpy": "2.4.6" if installed["numpy"] != "2.4.6" else "2.5.5"}
+    archived = {**installed, package: other[package]}
+    runtime = _savgol_runtime(archived["scipy"], archived["numpy"])
+    root, out, method, _ = _savgol(tmp_path, runtime)
+
+    identity = verify_receipt(root, method, base._attach(root, out, method=method))
+
+    assert identity["proof"]["maxAbs"] == 0.0 and identity["attested"] is False       # the witness is unchanged and exact
+    assert identity["attestationRefusal"] == (f"the archived run executed {package} {other[package]}; the standalone "
+                                              f"witness ran {package} {installed[package]}")
+    row = expose_proven_reference({"name": "SciPy", "symbol": "scipy.signal.savgol_filter", "version": "1.17.1"},
+                                  root, method, base._attach(root, out, method=method), runtime)
+    assert row["version"] == "1.17.1" and row["identityWitness"]["version"] == installed["scipy"]
+
+
+@needs_prospectr
+def test_a_direct_r_proof_bound_to_a_python_sdk_archive_is_a_witness_even_when_the_archive_attests_python_calls(tmp_path):
+    """prospectr::msc ran in Rscript on the archived bits. The archive is the Python SDK's lstsq MSC; it never ran R."""
+    runtime = base.attested_runtime(callables={"scipy.linalg.lstsq": 1}, packages={"scipy": _scipy_package("1.17.1")})
+    root = base._preview(tmp_path, method=MSC, label="scipy.linalg.lstsq (gelsd, MSC)", params={}, evaluate=EVALUATE,
+                         fit=FIT, values=_harness_msc(FIT, EVALUATE), runtime=runtime)
+    out, summary, _ = _prove_r(tmp_path, root, MSC, "prospectr::msc")
+    assert summary == {MSC: {"eligible": 1}}                          # the standalone witness is exact
+    case = base._attach(root, out, method=MSC)
+
+    identity = verify_receipt(root, MSC, case)
+    row = expose_proven_reference({"name": "SciPy", "language": "Python", "symbol": "scipy.linalg.lstsq",
+                                   "version": "1.17.1"}, root, MSC, case, runtime)
+
+    assert (identity["language"], identity["symbol"], identity["proof"]["maxAbs"]) == ("R", "prospectr::msc", 0.0)
+    assert identity["attested"] is False and "in a separate process" in identity["attestationRefusal"]
+    assert "executed in the Python SDK and never called it" in identity["attestationRefusal"]
+    assert (row["language"], row["symbol"], row["version"]) == ("Python", "scipy.linalg.lstsq", "1.17.1")
+    assert row["identityWitness"]["language"] == "R" and row["identityWitness"]["executedByArchive"] is False
+    assert "Standalone witness, not executed by the archived run" in row["note"] and "prospectr::msc" in row["note"]
+    assert proven_cases(out, root, MSC, attested_only=True) == {}
+
+
+# --- the existing reports, as archived --------------------------------------------------------------------------------
+
+LANE = Path(os.environ.get("N4M_SPECTRAL_REAL_LANE", "/mnt/d/workspace/n4m-candidate-e1168a37.IRcSCz"))
+REAL_PREVIEW = LANE / "spectral-reference-identities/preview-all"
+REAL_PROOFS = {  # report -> eligible proofs it published
+    "spectral-reference-mainstream": 51,   # prospectr SNV/MSC (6) and same-callable SciPy/NumPy/scikit-learn (45)
+    "spectral-reference-identities": 54,   # third-party identities by fresh execution (R mdatools, Astropy, PyWavelets, ...)
+}
+
+
+@pytest.mark.skipif(not REAL_PREVIEW.is_dir(), reason="the real preview of the identity reports is not mounted")
+@pytest.mark.parametrize("report", sorted(REAL_PROOFS))
+def test_no_archived_sdk_reference_of_the_51_and_54_proofs_attests_the_callable_its_witness_ran(report):
+    """The reports stay valid as standalone witnesses; none of their archives recorded the execution of the callable."""
+    index = json.loads((REAL_PREVIEW / "index.json").read_bytes())
+    witnesses, attested = 0, []
+    for document in sorted((LANE / report / "proofs").glob("*/reference-identity.json")):
+        method = document.parent.name
+        proof = json.loads(document.read_bytes())
+        cases = {case["id"]: case for case in index[method]["cases"]}
+        for case_id, entry in proof["cases"].items():
+            if not entry.get("eligible"):
+                continue
+            identity = verify_receipt(REAL_PREVIEW, method, cases[case_id], proof_path=document,
+                                      proof_sha256=hashlib.sha256(document.read_bytes()).hexdigest())
+            witnesses += 1
+            assert identity["proof"]["maxAbs"] == 0.0
+            if identity["attested"]:
+                attested.append((method, case_id))
+            else:
+                assert identity["attestationRefusal"]
+    assert witnesses == REAL_PROOFS[report] and attested == []
