@@ -32,9 +32,9 @@ struct n4m_role_pipeline_s {
     // regressor or classifier, so no fitted state and no predict-time
     // operation; its result is the training keep mask.
     bool has_terminal = true;
-    // ABI 2.27: one entry per row given to the last successful fit, 1 when
-    // every sample filter kept the row. Empty after import (a fit fact, not
-    // a state fact).
+    // The row count of the last successful fit. Imported states have no fit facts.
+    std::int64_t fit_rows = 0;
+    // A nonempty mask describes a fit that dropped rows. Otherwise all fitted rows were kept.
     std::vector<std::uint8_t> fit_keep;
 
     const n4m_estimator_s& terminal() const { return *states.back(); }

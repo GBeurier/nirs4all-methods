@@ -318,6 +318,7 @@ void reset(n4m_role_pipeline_s& p) noexcept {
     p.states.clear();
     p.n_features = 0;
     p.fitted = false;
+    p.fit_rows = 0;
     p.fit_keep.clear();
 }
 
@@ -473,9 +474,8 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
 
     std::vector<std::unique_ptr<n4m_estimator_s>> states;
     bool original_columns = true;
-    // Fit row of each current training row, for the keep mask.
-    std::vector<std::int64_t> origin(static_cast<std::size_t>(rows.rows()));
-    for (std::size_t i = 0; i < origin.size(); ++i) origin[i] = static_cast<std::int64_t>(i);
+    // Map the remaining rows to the original fit rows after the first exclusion.
+    std::vector<std::int64_t> origin;
     for (std::size_t s = 0; s < p.steps.size(); ++s) {
         const auto& step = p.steps[s];
         const MethodSpec& spec = spec_of(step);
@@ -553,10 +553,14 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
             }
             if (static_cast<std::int64_t>(kept.size()) != rows.rows()) {
                 rows.keep(kept);
-                for (std::size_t i = 0; i < kept.size(); ++i) {
-                    origin[i] = origin[static_cast<std::size_t>(kept[i])];
+                if (origin.empty()) {
+                    origin = std::move(kept);
+                } else {
+                    for (std::size_t i = 0; i < kept.size(); ++i) {
+                        origin[i] = origin[static_cast<std::size_t>(kept[i])];
+                    }
+                    origin.resize(kept.size());
                 }
-                origin.resize(kept.size());
             }
             continue;
         }
@@ -576,8 +580,11 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
         }
         states.push_back(std::move(est));
     }
-    p.fit_keep.assign(static_cast<std::size_t>(n_rows), 0);
-    for (std::int64_t r : origin) p.fit_keep[static_cast<std::size_t>(r)] = 1;
+    if (!origin.empty()) {
+        p.fit_keep.assign(static_cast<std::size_t>(n_rows), 0);
+        for (std::int64_t row : origin) p.fit_keep[static_cast<std::size_t>(row)] = 1;
+    }
+    p.fit_rows = n_rows;
     p.states = std::move(states);
     p.n_features = n_features;
     p.fitted = true;
@@ -814,22 +821,26 @@ n4m_status_t pipeline_fit_keep_mask(n4m_context_t* ctx, const n4m_role_pipeline_
         set_error(ctx, "role pipeline is not fitted");
         return N4M_ERR_NOT_FITTED;
     }
-    if (p.fit_keep.empty()) {
+    if (p.fit_rows == 0) {
         set_error(ctx,
                   "the training keep mask is recorded by fit; a pipeline imported from states "
                   "has none");
         return N4M_ERR_UNSUPPORTED;
     }
-    if (n != static_cast<std::int64_t>(p.fit_keep.size())) {
+    if (n != p.fit_rows) {
         ctx->set_errorf("the mask holds %lld entries; the pipeline was fitted on %lld rows",
-                        static_cast<long long>(n), static_cast<long long>(p.fit_keep.size()));
+                        static_cast<long long>(n), static_cast<long long>(p.fit_rows));
         return N4M_ERR_SHAPE_MISMATCH;
     }
     if (mask == nullptr) {
         set_error(ctx, "mask is NULL");
         return N4M_ERR_NULL_POINTER;
     }
-    std::copy(p.fit_keep.begin(), p.fit_keep.end(), mask);
+    if (p.fit_keep.empty()) {
+        std::fill_n(mask, n, std::uint8_t{1});
+    } else {
+        std::copy(p.fit_keep.begin(), p.fit_keep.end(), mask);
+    }
     return N4M_OK;
 }
 
