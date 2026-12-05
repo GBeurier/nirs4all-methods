@@ -30,7 +30,7 @@ bindings:
     function: "n4m_splice_correction"
     legacy_aliases: []
 publications: []
-notes: "Detector splice (jump) correction of multi-detector spectra (ASD, Spectral Evolution, SVC) through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged. splices are the first wavelengths of each following detector; segments are corrected outward from reference_segment (0-based), each matched to its corrected neighbour by the ratio (multiplicative) or difference (additive) of the mean levels of the bands within window axis units of the splice on each side (window 0: the two adjacent bands). taper spreads the correction linearly from full at the splice to none at the far end of the segment. Additive with window 0 is the specdal jump_correct convention; multiplicative with taper is spectrolab match_sensors. A segment whose factor is not finite, and those beyond it, are NaN. The fitted state is the source axis."
+notes: "Detector splice (jump) correction of multi-detector spectra (ASD, Spectral Evolution, SVC) through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged. splices are the first wavelengths of each following detector; segments are corrected outward from reference_segment (0-based), each matched to its corrected neighbour by the ratio (multiplicative) or difference (additive) of the mean levels of the bands within window axis units of the splice on each side (window 0: the two adjacent bands). taper spreads the correction linearly from full at the splice to none at the far end of the segment. Additive with window 0 is the specdal jump_correct convention; multiplicative with taper is spectrolab match_sensors. A segment whose factor is not finite, and those beyond it, are NaN. The fitted state is the source axis. Optional axis_unit (ABI 2.26; nm, um, cm-1; unset means unspecified) declares the calibration unit of the axis fit input; when declared, the fit result publishes it as fit_axis_unit (also after an N4ME import), and when unspecified no unit is published. It does not change the values."
 c_surface: "none"
 estimator:
   kind: "estimator"
@@ -58,6 +58,11 @@ estimator:
     - name: "taper"
       type: "bool"
       default: false
+    - name: "axis_unit"
+      type: "enum"
+      choices: "[unspecified, nm, um, cm-1]"
+      default: "unspecified"
+      optional: true
 fq_name: "n4m.transform.signal_conversion.splice_correction"
 leaf: "splice_correction"
 legacy_ids:

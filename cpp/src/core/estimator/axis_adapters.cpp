@@ -7,7 +7,9 @@
 // "fit_axis_columns" (axis_result.hpp). AxisUnitConversion also publishes the
 // converted ascending axis "axis" with "source_columns" and the unit labels
 // "axis_unit" / "fit_axis_unit" of its target_unit / source_unit choices.
-// The fit result is rebuilt after an N4ME import.
+// SpliceCorrection publishes "fit_axis_unit" when the caller declares the
+// optional axis_unit parameter. The fit result is rebuilt after an N4ME
+// import, from the stored axis and the replayed parameters.
 
 #include <memory>
 #include <string>
@@ -199,8 +201,12 @@ struct SplicePolicy {
     apply(const Plan& plan, const n4m_matrix_view_t& X, n4m_matrix_view_t& out) {
         return n4m::core::apply_splice_correction(plan, X, out);
     }
-    // Column-aligned: the output keeps the fit axis, published by the adapter.
-    static void publish(const Plan&, const Params&, n4m_method_result_s&) {}
+    // Column-aligned: the output keeps the fit axis, published by the adapter,
+    // and its unit, published only when the caller declared it.
+    static void publish(const Plan&, const Params& p, n4m_method_result_s& result) {
+        if (const char* unit = declared_axis_unit(p))
+            result.set_string_vector(kResultFitAxisUnit, {unit});
+    }
 };
 
 }  // namespace

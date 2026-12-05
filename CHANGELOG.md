@@ -20,6 +20,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   columns), `axis` for each output column of the resampler and the
   conversion, and the conversion's `axis_unit` / `fit_axis_unit` labels.
   They are rebuilt after an N4ME import. ABI and N4ME bytes are unchanged.
+- `resampler` and `splice_correction` accept an optional enum parameter
+  `axis_unit` (`nm`, `um`, `cm-1`, the labels of `axis_unit_conversion`;
+  unset means `unspecified`). It declares the calibration unit of their
+  `axis` fit input. When it is declared, the fit result publishes it as
+  `fit_axis_unit`, and as `axis_unit` for the resampler's output grid, also
+  after an N4ME import. It is provenance only: values, coordinates and
+  refusals are unchanged.
+- When `axis_unit` is `unspecified`, no unit is published and none is
+  inferred. N4ME omits the parameter at that default, so those states keep
+  their exact bytes. States written before the parameter existed still
+  import, as `unspecified`.
+- Earlier libraries refuse a state that declares a unit (parameter count
+  mismatch). A role pipeline refuses a state whose unit differs from its
+  recipe's.
+
+### Changed
+
+- ABI 2.26.0, an additive minor, carries the `axis_unit` manifest parameter.
+  Symbols, layouts and the N4ME format are unchanged. The Python and
+  JavaScript loaders and the Rust `n4m` 0.6.0 candidate now require ABI 2.26
+  and refuse a 2.25 library, which does not know the parameter. A state without
+  a declared unit is byte-identical to one written at the same writer ABI, and
+  it stays readable across 2.25 and 2.26 in both directions.
 - Rust `n4m::roles::RolePipeline::export_state` exports one fitted state by
   index, with the same training-row opt-in as `export_states`.
 - MATLAB/Octave `n4m.RolePipeline.stepFitResult(step)` returns the named fit

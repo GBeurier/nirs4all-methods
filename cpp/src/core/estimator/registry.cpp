@@ -136,6 +136,13 @@ const char* Params::missing_required() const noexcept {
     return nullptr;
 }
 
+bool Params::elided(std::int32_t index) const noexcept {
+    const ParamSpec& p = spec_->params[index];
+    if (!p.optional || p.type != N4M_METHOD_PARAM_ENUM) return false;
+    const ParamValue& v = values_[static_cast<std::size_t>(index)];
+    return !v.set || (v.ints.size() == 1 && v.ints[0] == p.default_int[0]);
+}
+
 bool Params::resolved(std::int32_t index, std::vector<std::int64_t>* ints,
                       std::vector<double>* doubles) const {
     const ParamSpec& p = spec_->params[index];

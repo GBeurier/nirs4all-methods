@@ -213,7 +213,7 @@
               "choices": {"type": "string"},
               "optional": {
                 "type": "boolean",
-                "description": "The manifest publishes a null default: the caller may leave the parameter unset and the core then uses `default` (seeds: unset means 0)."
+                "description": "The manifest publishes a null default: the caller may leave the parameter unset and the core then uses `default` (seeds: unset means 0). N4ME omits an optional enum at its default, so states written before the parameter existed keep their bytes."
               },
               "recorded": {
                 "type": "boolean",

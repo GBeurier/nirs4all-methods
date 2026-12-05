@@ -84,6 +84,11 @@ estimator:
       type: "int"
       default: 0
       min: 0
+    - name: "axis_unit"
+      type: "enum"
+      choices: "[unspecified, nm, um, cm-1]"
+      default: "unspecified"
+      optional: true
 fq_name: "n4m.transform.resampling.resampler"
 leaf: "resampler"
 legacy_ids:

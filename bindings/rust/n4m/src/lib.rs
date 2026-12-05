@@ -31,7 +31,7 @@ compile_error!(
 );
 
 const ABI_MAJOR: u32 = 2;
-const ABI_MINOR: u32 = 25;
+const ABI_MINOR: u32 = 26;
 const OK: i32 = 0;
 const NOT_FITTED: i32 = 6;
 const DTYPE_I64: i32 = 4;
@@ -1756,7 +1756,7 @@ pub struct BuildIdentity {
     pub linkage: RuntimeLinkage,
     /// `n4m_get_abi_version_{major,minor,patch}`.
     pub abi_version: (u32, u32, u32),
-    /// `n4m_get_version_string`, for example `1.6.0+abi.2.25.0`.
+    /// `n4m_get_version_string`, for example `1.6.0+abi.2.26.0`.
     pub version: String,
     /// `n4m_get_git_revision`; empty when the library was built outside git.
     pub git_revision: String,

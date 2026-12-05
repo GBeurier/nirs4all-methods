@@ -73,11 +73,12 @@ struct FittedKernel {
     std::function<n4m_status_t(H*, n4m_state_reader_t*, std::int64_t n_features)> load;
 };
 
-// Fit result read from a fitted kernel (nullptr: none). The adapter rebuilds
-// it after every fit and every state load, so an imported state publishes the
-// same entries as the fit that wrote it.
+// Fit result read from a fitted kernel and the fit (or replayed) parameters
+// (nullptr: none). The adapter rebuilds it after every fit and every state
+// load, so an imported state publishes the same entries as the fit that
+// wrote it.
 template <typename H>
-using FittedResult = std::function<n4m_method_result_t*(const H*)>;
+using FittedResult = std::function<n4m_method_result_t*(const H*, const Params&)>;
 
 template <typename H>
 class FittedTransformAdapter final : public Adapter {
@@ -97,7 +98,7 @@ class FittedTransformAdapter final : public Adapter {
         reset();
         n4m_status_t st = create(ctx, params);
         if (st == N4M_OK) st = kernel_.fit(ctx, handle_.get(), in);
-        if (st == N4M_OK) st = finish(ctx, in.X->cols);
+        if (st == N4M_OK) st = finish(ctx, in.X->cols, params);
         if (st != N4M_OK) reset();
         return st;
     }
@@ -137,7 +138,7 @@ class FittedTransformAdapter final : public Adapter {
         n4m_status_t st = create(ctx, params);
         if (st == N4M_OK) st = kernel_.load(handle_.get(), &reader, width);
         if (st == N4M_OK && reader.remaining() != 0) st = N4M_ERR_CORRUPT_BUFFER;
-        if (st == N4M_OK) st = finish(ctx, width);
+        if (st == N4M_OK) st = finish(ctx, width, params);
         if (st != N4M_OK) {
             reset();
             set_error(ctx, "transformer state does not match the method");
@@ -164,7 +165,7 @@ class FittedTransformAdapter final : public Adapter {
         return N4M_OK;
     }
 
-    n4m_status_t finish(n4m_context_t* ctx, std::int64_t width) {
+    n4m_status_t finish(n4m_context_t* ctx, std::int64_t width, const Params& params) {
         std::int64_t cols = width;
         if (kernel_.output_cols) {
             const n4m_status_t st = kernel_.output_cols(handle_.get(), width, &cols);
@@ -175,7 +176,7 @@ class FittedTransformAdapter final : public Adapter {
         }
         n_features_ = width;
         out_cols_ = cols;
-        if (result_fn_) result_.reset(result_fn_(handle_.get()));
+        if (result_fn_) result_.reset(result_fn_(handle_.get(), params));
         return N4M_OK;
     }
 

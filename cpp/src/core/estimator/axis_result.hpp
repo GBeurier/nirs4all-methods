@@ -10,9 +10,17 @@
 #include <string>
 #include <vector>
 
+#include "core/estimator/spec.hpp"
 #include "core/method_result.hpp"
 
 namespace n4m::estimator {
+
+// Optional enum parameter of the resampler and splice correction: the unit
+// the caller declares for the `axis` fit input (nm, um, cm-1, the labels of
+// the axis unit conversion), or `unspecified` (the default when unset).
+// Provenance only: it does not change any value.
+inline constexpr const char* kParamAxisUnit = "axis_unit";
+inline constexpr const char* kUnspecifiedUnit = "unspecified";
 
 // The coordinate of each output column (1 x n_out double matrix).
 inline constexpr const char* kResultAxis = "axis";
@@ -33,6 +41,16 @@ inline void set_fit_axis(core::MethodResult& result, const double* axis,
     for (std::int64_t i = 0; i < n; ++i)
         index[static_cast<std::size_t>(i)] = columns != nullptr ? columns[i] : i;
     result.set_int64_vector(kResultFitAxisColumns, std::move(index));
+}
+
+// The label of the declared `axis_unit`, or nullptr when the method has no
+// such parameter or it is `unspecified`: the fit axis then has no unit
+// provenance and no unit entry is published (none is inferred).
+inline const char* declared_axis_unit(const Params& params) {
+    const std::int32_t i = param_index(params.spec(), kParamAxisUnit);
+    if (i < 0) return nullptr;
+    const char* unit = params.spec().params[i].choices[params.get_int(kParamAxisUnit)];
+    return std::string(unit) == kUnspecifiedUnit ? nullptr : unit;
 }
 
 inline void set_output_axis(core::MethodResult& result, const double* axis, std::int64_t n) {

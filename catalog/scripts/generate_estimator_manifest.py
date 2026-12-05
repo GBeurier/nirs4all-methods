@@ -130,7 +130,8 @@ def parse_param(method_id: str, raw: dict[str, Any]) -> dict[str, Any]:
         if (not math.isnan(lo) and v < lo) or (not math.isnan(hi) and v > hi):
             raise ManifestError(f"{method_id}.{name}: default {v} outside [{lo}, {hi}]")
     optional = flag(method_id, name, raw, "optional")
-    if optional and (default is None or ptype not in ("int", "double")):
+    # N4ME omits an optional enum at its default (core/estimator/n4me.cpp).
+    if optional and (default is None or ptype not in ("int", "double", "enum")):
         raise ManifestError(
             f"{method_id}.{name}: an optional param is a scalar with the default the core uses when unset"
         )

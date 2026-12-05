@@ -1,5 +1,57 @@
 # ABI — Changes Log
 
+## 2026-12-05 — ABI 2.26.0: declared calibration unit of the resampler and splice correction (unreleased)
+
+ABI 2.26.0 is an additive minor. It adds no symbol, signature, structure or
+enum, and does not change the N4ME layout or format version. The exported
+symbol snapshots are unchanged. The manifest changes: two methods gain a
+parameter, and a library or binding that predates it cannot accept or report
+that parameter. The Python and JavaScript loaders and the Rust crate therefore
+require ABI 2.26 through `n4m_check_abi_compatibility` and refuse a 2.25
+library. The project candidate stays 1.6.0, the next minor after the
+published 1.5.2, with the Rust `n4m` 0.6.0 candidate.
+
+- `preprocessing.resampling.resampler` and
+  `preprocessing.signal_conversion.splice_correction` declare a new optional
+  enum parameter `axis_unit`. Its choices are `unspecified`, `nm`, `um` and
+  `cm-1`; the last three are the labels of `axis_unit_conversion`. Like the
+  optional seeds, it has no published default: `n4m_param_info_v1_t` reports
+  `has_default = 1` and `default_length = 0`, and the manifest JSON publishes
+  `"required": false, "default": null`. Unset means `unspecified`, which
+  `n4m_params_get_int` returns as one value (choice index 0).
+- Fit results: when `axis_unit` is declared (`nm`, `um` or `cm-1`), both
+  methods publish it as `fit_axis_unit`. The resampler also publishes it as
+  `axis_unit`, because its output grid `axis` is in the unit of the fit axis.
+  `splice_correction` is column aligned and has no `axis` entry: output
+  column j keeps `fit_axis[j]` and `fit_axis_unit`. When it is `unspecified`,
+  neither entry is published, as before. The parameter does not change
+  values, coordinates, widths or refusals.
+- N4ME: parameters stay stored resolved, except an optional enum at its
+  default, which the writer omits. Import restores such a parameter to its
+  default and refuses any other omission (`N4M_ERR_CORRUPT_BUFFER`,
+  "N4ME payload omits parameter").
+- N4ME compatibility. The header records the writer's ABI version; readers
+  check only the format and the major, as before.
+  - A state without a declared unit has the same parameter section, state
+    blocks and values as one written by ABI 2.25.0. The payload is
+    byte-identical when the writer's header ABI is the same. Across the bump,
+    it differs only in the writer minor (25 → 26) and the checksum.
+  - Such states stay readable in both directions: 2.25 writer → 2.26 reader
+    (unit `unspecified`, re-export unchanged), and 2.26 writer → 2.25 reader.
+  - A state that declares a unit carries one more named parameter. Libraries
+    before ABI 2.26 (up to 2.25.0) refuse it with `N4M_ERR_CORRUPT_BUFFER`
+    ("N4ME parameter count does not match the method"), so they never drop
+    the unit silently.
+  - Historical N4ME fixtures are kept as written.
+- Bindings: the regenerated Python, R and JavaScript role constructors expose
+  `axis_unit` (unset by default). Bindings built against ABI ≤ 2.25 have no
+  such argument and cannot declare or read back the unit. Their libraries
+  also refuse a state that carries one. The 2.26 floors prevent a new binding
+  from loading a library that does not know the parameter.
+- Role pipelines compare the recipe's parameters with each imported state
+  (unchanged rule). A recipe that declares a unit refuses a state without
+  one, and the reverse. A recipe therefore cannot lend a unit to a bare state.
+
 ## 2026-12-04 — Spectral coordinates in fit results (metadata, unreleased)
 
 No symbol, signature, structure, enum or N4ME byte changes; the ABI version

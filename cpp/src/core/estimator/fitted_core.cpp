@@ -336,9 +336,11 @@ std::unique_ptr<Adapter> make_tr_range_discretizer(const MethodSpec&) {
 // i < tgt_n; neither selects the identity grid (the post-crop source axis).
 // The fit result publishes that grid as `axis`, in the unit of the fit axis,
 // and the source axis the state keeps as `fit_axis` / `fit_axis_columns`.
+// With a declared `axis_unit` it also publishes that label as
+// `fit_axis_unit` and `axis_unit`: the grid is in the unit of the fit axis.
 std::unique_ptr<Adapter> make_tr_resampler(const MethodSpec&) {
     using H = n4m_pp_resampler_handle_t;
-    FittedResult<H> coordinates = [](const H* h) -> n4m_method_result_t* {
+    FittedResult<H> coordinates = [](const H* h, const Params& params) -> n4m_method_result_t* {
         const double *output = nullptr, *source = nullptr;
         const std::int64_t* columns = nullptr;
         std::int64_t n_output = 0, n_source = 0;
@@ -347,6 +349,10 @@ std::unique_ptr<Adapter> make_tr_resampler(const MethodSpec&) {
         auto* result = new n4m_method_result_s();
         set_output_axis(*result, output, n_output);
         set_fit_axis(*result, source, columns, n_source);
+        if (const char* unit = declared_axis_unit(params)) {
+            result->set_string_vector(kResultFitAxisUnit, {unit});
+            result->set_string_vector(kResultAxisUnit, {unit});
+        }
         return result;
     };
     return with_traits(fitted<H>(with_core_state<H>(

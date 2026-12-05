@@ -376,7 +376,7 @@ n4m_crop(start = NULL, end = NULL)
 n4m_kbins_discretizer(n_bins = 5L, strategy = "uniform")
 n4m_range_discretizer(edges = NULL)
 n4m_resample_transformer(num_samples = NULL)
-n4m_resampler(target_wavelengths = c(), method = "linear", crop_min = 0.0, crop_max = 0.0, use_crop = FALSE, fill_value = 0.0, bounds_error = FALSE, extrapolate = FALSE, tgt_min = 0.0, tgt_step = 1.0, tgt_n = 0L)
+n4m_resampler(target_wavelengths = c(), method = "linear", crop_min = 0.0, crop_max = 0.0, use_crop = FALSE, fill_value = 0.0, bounds_error = FALSE, extrapolate = FALSE, tgt_min = 0.0, tgt_step = 1.0, tgt_n = 0L, axis_unit = NULL)
 n4m_baseline()
 n4m_block_rms()
 n4m_log_transform(base = 0.0, offset = 0.0, auto_offset = TRUE, min_value = 1e-08)
@@ -402,7 +402,7 @@ n4m_from_kubelka_munk(is_percent = FALSE)
 n4m_kubelka_munk(is_percent = FALSE, epsilon = 1e-10)
 n4m_percent_to_fraction()
 n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE)
-n4m_splice_correction(splices = NULL, reference_segment = 1L, method = "multiplicative", window = 0.0, taper = FALSE)
+n4m_splice_correction(splices = NULL, reference_segment = 1L, method = "multiplicative", window = 0.0, taper = FALSE, axis_unit = NULL)
 n4m_to_absorbance(is_percent = FALSE, epsilon = 1e-10, clip_negative = TRUE)
 n4m_gaussian(sigma = 1.0, order = 0L, mode = "reflect", cval = 0.0, truncate = 4.0)
 n4m_fck_static(kernel_size = NULL, alphas = NULL, sigmas = NULL)
@@ -484,6 +484,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{aw_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{aw_low}{Native parameter (double); defaults come from the n4m manifest.}
 \item{axis_basis}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{axis_unit}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{axis_values}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{b_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{b_low}{Native parameter (double); defaults come from the n4m manifest.}

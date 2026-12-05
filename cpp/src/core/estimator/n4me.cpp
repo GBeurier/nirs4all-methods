@@ -10,7 +10,11 @@
 //   u64 FNV-1a-64 of all preceding bytes
 //
 // All integers little-endian. Parameters are stored resolved (explicit or
-// default), so a payload does not depend on the reader's defaults.
+// default), so a payload does not depend on the reader's defaults, except
+// an optional enum at its default (Params::elided), which is omitted. Only
+// such a parameter may be missing at import, where it takes that default:
+// a payload written before the method declared it imports unchanged and
+// keeps its bytes on re-export.
 
 #include <cstring>
 #include <limits>
@@ -132,11 +136,14 @@ n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
     w.u32(N4M_ABI_VERSION_MINOR);
     w.u32(N4M_ABI_VERSION_PATCH);
     w.str(spec.method_id);
-    w.u32(static_cast<std::uint32_t>(spec.n_params));
+    std::uint32_t n_written = 0;
+    for (std::int32_t i = 0; i < spec.n_params; ++i) n_written += est.params.elided(i) ? 0u : 1u;
+    w.u32(n_written);
     std::vector<std::int64_t> ints;
     std::vector<double> doubles;
     for (std::int32_t i = 0; i < spec.n_params; ++i) {
         const ParamSpec& p = spec.params[i];
+        if (est.params.elided(i)) continue;
         if (!est.params.resolved(i, &ints, &doubles)) {
             set_error_named(ctx, "estimator has no value for required parameter", p.name);
             return N4M_ERR_INVALID_ARGUMENT;
@@ -197,7 +204,7 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
     const MethodSpec& spec = *method_at(index);
     Params params(spec);
     std::uint32_t n_params = 0;
-    if (!r.u32(n_params) || n_params != static_cast<std::uint32_t>(spec.n_params)) {
+    if (!r.u32(n_params) || n_params > static_cast<std::uint32_t>(spec.n_params)) {
         return corrupt(ctx, "N4ME parameter count does not match the method");
     }
     for (std::uint32_t k = 0; k < n_params; ++k) {
@@ -232,6 +239,14 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
         }
         if (st != N4M_OK) {
             set_error_named(ctx, "N4ME parameter value is invalid", name.c_str());
+            return N4M_ERR_CORRUPT_BUFFER;
+        }
+    }
+    // Only an optional enum may be missing (it then takes its default);
+    // every other parameter must be stored resolved.
+    for (std::int32_t i = 0; i < spec.n_params; ++i) {
+        if (!params.raw(i).set && !params.elided(i)) {
+            set_error_named(ctx, "N4ME payload omits parameter", spec.params[i].name);
             return N4M_ERR_CORRUPT_BUFFER;
         }
     }

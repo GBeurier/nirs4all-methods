@@ -191,7 +191,7 @@ only selects which ABI the consumer receives:
 | 1.3.15–1.3.17 | 2.22 | 0.4.2 (requires ABI ≥ 2.22) |
 | 1.3.18 | 2.23 | — |
 | 1.4.x–1.5.x | 2.24 | 0.5.0 (requires ABI ≥ 2.24) |
-| 1.6.0 | 2.25 | 0.6.0 coordinated candidate (requires ABI ≥ 2.25) |
+| 1.6.0 | 2.26 | 0.6.0 coordinated candidate (requires ABI ≥ 2.26) |
 
 Methods 1.x carries ABI major 2. Rows up to 1.3.18 predate this rule and
 released additive ABI minors in project patches. An ABI version change

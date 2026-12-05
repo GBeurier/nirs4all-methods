@@ -252,26 +252,57 @@ void put_le(std::vector<unsigned char>& b, size_t pos, uint64_t v) {
 // consistency, not corruption detection.
 void reseal(std::vector<unsigned char>& b) { put_le(b, b.size() - 8, fnv1a64(b.data(), b.size() - 8)); }
 
-// Byte offset of the first value and value count of each N4ME parameter.
+// Name, byte range of the whole entry, byte offset of the first value and
+// value count of each N4ME parameter, in payload order.
 struct ParamSlot {
+    std::string name;
+    size_t begin;
+    size_t end;
     size_t offset;
     uint64_t count;
 };
+// Offset of the u32 parameter count: magic, format, writer ABI, method id.
+size_t param_count_offset(const std::vector<unsigned char>& b) {
+    return 20 + 4 + static_cast<size_t>(get_le(b, 20, 4));
+}
 std::vector<ParamSlot> param_slots(const std::vector<unsigned char>& b) {
-    size_t pos = 20;  // magic, format, writer ABI
-    pos += 4 + get_le(b, pos, 4);
+    size_t pos = param_count_offset(b);
     const uint64_t n = get_le(b, pos, 4);
     pos += 4;
     std::vector<ParamSlot> slots;
     for (uint64_t k = 0; k < n; ++k) {
-        pos += 4 + get_le(b, pos, 4);  // name
-        pos += 4;                      // type
+        const size_t begin = pos;
+        const size_t name_len = get_le(b, pos, 4);
+        std::string name(reinterpret_cast<const char*>(b.data() + pos + 4), name_len);
+        pos += 4 + name_len;
+        pos += 4;  // type
         const uint64_t count = get_le(b, pos, 8);
         pos += 8;
-        slots.push_back({pos, count});
+        slots.push_back({name, begin, pos + 8 * count, pos, count});
         pos += 8 * count;
     }
     return slots;
+}
+
+const ParamSlot* find_slot(const std::vector<ParamSlot>& slots, const char* name) {
+    for (const ParamSlot& s : slots)
+        if (s.name == name) return &s;
+    return nullptr;
+}
+
+// The payload without parameter `name` (count decremented, checksum
+// recomputed): what a writer that never stored it produces.
+std::vector<unsigned char> without_param(const std::vector<unsigned char>& b, const char* name) {
+    const auto slots = param_slots(b);
+    const ParamSlot* s = find_slot(slots, name);
+    CHECK(s != nullptr);
+    std::vector<unsigned char> out(b.begin(), b.begin() + static_cast<std::ptrdiff_t>(s->begin));
+    out.insert(out.end(), b.begin() + static_cast<std::ptrdiff_t>(s->end), b.end());
+    const size_t at = param_count_offset(out);
+    const uint64_t n = get_le(out, at, 4) - 1;
+    for (int i = 0; i < 4; ++i) out[at + static_cast<size_t>(i)] = static_cast<unsigned char>(n >> (8 * i));
+    reseal(out);
+    return out;
 }
 
 bool in_bounds(const n4m_param_info_v1_t& pi, double v) {
@@ -326,13 +357,22 @@ void semantic_mutations(n4m_context_t* ctx, int32_t index, const n4m_method_info
     reseal(same);
     CHECK(same == bytes);
     const auto slots = param_slots(bytes);
-    CHECK(slots.size() == static_cast<size_t>(info.n_params));
+    CHECK(slots.size() <= static_cast<size_t>(info.n_params));
+    size_t matched = 0;
     for (int32_t p = 0; p < info.n_params; ++p) {
         n4m_param_info_v1_t pi{};
         pi.struct_size = sizeof(pi);
         CHECK(n4m_method_param_info_v1(index, p, &pi) == N4M_OK);
+        const ParamSlot* slot = find_slot(slots, pi.name);
+        if (slot == nullptr) {
+            // Only an optional enum at its default is omitted.
+            CHECK(pi.type == N4M_METHOD_PARAM_ENUM && pi.has_default == 1 &&
+                  pi.default_length == 0 && pi.recorded == 0);
+            continue;
+        }
+        ++matched;
         std::vector<unsigned char> mutated = bytes;
-        if (!mutate(mutated, slots[static_cast<size_t>(p)], pi)) {
+        if (!mutate(mutated, *slot, pi)) {
             CHECK(pi.recorded == 0);
             continue;
         }
@@ -353,6 +393,7 @@ void semantic_mutations(n4m_context_t* ctx, int32_t index, const n4m_method_info
             n4m_estimator_destroy(back);
         }
     }
+    CHECK(matched == slots.size());
 }
 
 // Classifiers: labels from the fitted classes, decision width, probabilities
@@ -2104,6 +2145,299 @@ bool column_aligned(const char* id) {
     return (info.capabilities & N4M_CAP_COLUMN_ALIGNED) != 0;
 }
 
+// Declared calibration unit of the resampler and splice correction. The
+// optional enum `axis_unit` (nm, um, cm-1, the labels of the axis unit
+// conversion; unset means unspecified) is provenance only. Declared, the fit
+// result names it as "fit_axis_unit" (and "axis_unit" for the resampler's
+// output grid) after fit and after N4ME import, with values and coordinates
+// unchanged. Unspecified, no unit is published (none is inferred) and N4ME
+// omits the parameter, so the payload is the one a writer without the
+// parameter produces: such bare states keep importing, as unspecified. A
+// role pipeline recipe and its state must agree on the unit.
+struct UnitCase {
+    const char* id;
+    std::vector<double> axis;
+    std::vector<double> X;
+    int64_t rows;
+    int64_t cols;
+    void (*setup)(n4m_params_t*);
+    bool output_axis;      // publishes "axis" (and then "axis_unit")
+    std::vector<double> fit_axis;
+    std::vector<int64_t> fit_columns;
+};
+
+int64_t transform_width(const n4m_estimator_t* est) {
+    int64_t cols = 0;
+    CHECK(n4m_estimator_transform_cols(est, &cols) == N4M_OK);
+    return cols;
+}
+
+std::vector<double> transform_rows(n4m_context_t* ctx, const n4m_estimator_t* est,
+                                   std::vector<double>& X, int64_t rows, int64_t cols) {
+    const int64_t width = transform_width(est);
+    std::vector<double> out(static_cast<size_t>(rows * width), -1.0);
+    auto V = view(X.data(), rows, cols);
+    auto O = view(out.data(), rows, width);
+    CHECK(n4m_estimator_transform(ctx, est, &V, &O) == N4M_OK);
+    return out;
+}
+
+bool same_bits(const std::vector<double>& a, const std::vector<double>& b) {
+    return a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(double)) == 0;
+}
+
+void no_unit(const n4m_method_result_t* r) {
+    CHECK(!has_string(r, "fit_axis_unit") && !has_string(r, "axis_unit"));
+}
+
+void declared_unit(const n4m_method_result_t* r, const UnitCase& c, const char* unit) {
+    CHECK(result_label(r, "fit_axis_unit") == unit);
+    if (c.output_axis) {
+        CHECK(result_label(r, "axis_unit") == unit);
+    } else {
+        CHECK(!has_string(r, "axis_unit"));
+    }
+}
+
+// Coordinates of a fit result: fit axis and its input columns as expected,
+// and the output axis (when published) equal to `reference`'s.
+void linked(const n4m_method_result_t* r, const UnitCase& c, const n4m_method_result_t* reference) {
+    CHECK(result_row(r, "fit_axis") == c.fit_axis);
+    CHECK(result_index(r, "fit_axis_columns") == c.fit_columns);
+    same_coordinates(reference, r, c.output_axis);
+    if (!c.output_axis) {
+        const double* none = nullptr;
+        int64_t rows = 0, cols = 0;
+        CHECK(n4m_method_result_get_double_matrix(r, "axis", &none, &rows, &cols) != N4M_OK);
+    }
+}
+
+EstimatorPtr imported(n4m_context_t* ctx, const std::vector<unsigned char>& bytes) {
+    n4m_estimator_t* back = nullptr;
+    CHECK(n4m_estimator_import_from_buffer(ctx, bytes.data(), bytes.size(), &back) == N4M_OK);
+    return EstimatorPtr(back, n4m_estimator_destroy);
+}
+
+ParamsPtr unit_params(n4m_context_t* ctx, const UnitCase& c, const char* unit) {
+    auto params = method_params(ctx, c.id);
+    c.setup(params.get());
+    if (unit != nullptr) CHECK(n4m_params_set_enum(params.get(), "axis_unit", unit) == N4M_OK);
+    return params;
+}
+
+// Role pipeline [c.id, ridge] whose recipe declares `recipe_unit` (nullptr:
+// unset) importing `state` for its first step; returns the import status.
+// The ridge state comes from fitting that recipe on the case's data.
+n4m_status_t pipeline_import(n4m_context_t* ctx, const UnitCase& c, const char* recipe_unit,
+                             const std::vector<unsigned char>& state) {
+    auto params = unit_params(ctx, c, recipe_unit);
+    auto ridge = method_params(ctx, "models.regularized.ridge");
+    CHECK(n4m_params_set_bool(ridge.get(), "scale_x", 0) == N4M_OK);
+    const char* ids[] = {c.id, "models.regularized.ridge"};
+    const n4m_params_t* step_params[] = {params.get(), ridge.get()};
+    n4m_role_pipeline_t* raw = nullptr;
+    CHECK(n4m_role_pipeline_create(ctx, 2, ids, step_params, &raw) == N4M_OK);
+    std::unique_ptr<n4m_role_pipeline_t, decltype(&n4m_role_pipeline_destroy)> pipeline(
+        raw, n4m_role_pipeline_destroy);
+    std::vector<double> X = c.X;
+    std::vector<double> y(static_cast<size_t>(c.rows));
+    for (size_t i = 0; i < y.size(); ++i) y[i] = static_cast<double>(i + 1);
+    auto V = view(X.data(), c.rows, c.cols);
+    auto Y = view(y.data(), c.rows, 1);
+    n4m_fit_inputs_v1_t fit{};
+    fit.struct_size = sizeof(fit);
+    fit.X = &V;
+    fit.Y = &Y;
+    fit.axis = c.axis.data();
+    fit.n_axis = static_cast<int64_t>(c.axis.size());
+    CHECK(n4m_role_pipeline_fit(ctx, pipeline.get(), &fit) == N4M_OK);
+    size_t size = 0, written = 0;
+    CHECK(n4m_role_pipeline_export_state_size(ctx, pipeline.get(), 1, 0, &size) == N4M_OK);
+    std::vector<unsigned char> terminal(size);
+    CHECK(n4m_role_pipeline_export_state_to_buffer(ctx, pipeline.get(), 1, 0, terminal.data(), size,
+                                                   &written) == N4M_OK);
+    const void* states[] = {state.data(), terminal.data()};
+    const size_t sizes[] = {state.size(), terminal.size()};
+    return n4m_role_pipeline_import_states(ctx, pipeline.get(), 2, states, sizes);
+}
+
+void test_declared_axis_unit(n4m_context_t* ctx) {
+    const std::vector<UnitCase> cases = {
+        {"preprocessing.resampling.resampler",
+         {4000.0, 4400.0, 5450.0, 6200.0},
+         {3.0, 1.0, 6.0, 8.0, 2.0, 5.0, 7.0, 1.0},
+         2, 4,
+         [](n4m_params_t* p) {
+             const double grid[] = {4050.0, 5000.0, 5900.0};
+             CHECK(n4m_params_set_double_array(p, "target_wavelengths", grid, 3) == N4M_OK);
+         },
+         true,
+         {4000.0, 4400.0, 5450.0, 6200.0},
+         {0, 1, 2, 3}},
+        // Crop: the state keeps input columns 1 and 2 only.
+        {"preprocessing.resampling.resampler",
+         {4000.0, 4400.0, 5450.0, 6200.0},
+         {3.0, 1.0, 6.0, 8.0, 2.0, 5.0, 7.0, 1.0},
+         2, 4,
+         [](n4m_params_t* p) {
+             const double grid[] = {4500.0, 5000.0};
+             CHECK(n4m_params_set_double_array(p, "target_wavelengths", grid, 2) == N4M_OK);
+             CHECK(n4m_params_set_bool(p, "use_crop", 1) == N4M_OK);
+             CHECK(n4m_params_set_double(p, "crop_min", 4300.0) == N4M_OK);
+             CHECK(n4m_params_set_double(p, "crop_max", 6000.0) == N4M_OK);
+         },
+         true,
+         {4400.0, 5450.0},
+         {1, 2}},
+        {"preprocessing.signal_conversion.splice_correction",
+         {1000.0, 1001.0, 1002.0, 1003.0, 1004.0, 1005.0, 1006.0, 1007.0, 1008.0},
+         {1, 1, 1, 2, 2, 2, 8, 8, 8, 1.5, 1.25, 1, 3, 2.5, 2, 9, 8, 7},
+         2, 9,
+         [](n4m_params_t* p) {
+             const double splices[] = {1003.0, 1006.0};
+             CHECK(n4m_params_set_double_array(p, "splices", splices, 2) == N4M_OK);
+             CHECK(n4m_params_set_bool(p, "taper", 1) == N4M_OK);
+         },
+         false,
+         {1000.0, 1001.0, 1002.0, 1003.0, 1004.0, 1005.0, 1006.0, 1007.0, 1008.0},
+         {0, 1, 2, 3, 4, 5, 6, 7, 8}},
+    };
+    for (const UnitCase& c : cases) {
+        current_ = std::string("declared_axis_unit/") + c.id;
+        int32_t index = -1;
+        CHECK(n4m_method_find(c.id, &index) == N4M_OK);
+        n4m_method_info_v1_t info{};
+        info.struct_size = sizeof(info);
+        CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
+
+        // Introspection: an optional enum with no published default, like seeds.
+        int32_t slot = -1;
+        for (int32_t k = 0; k < info.n_params; ++k) {
+            n4m_param_info_v1_t pi{};
+            pi.struct_size = sizeof(pi);
+            CHECK(n4m_method_param_info_v1(index, k, &pi) == N4M_OK);
+            if (std::strcmp(pi.name, "axis_unit") != 0) continue;
+            slot = k;
+            CHECK(pi.type == N4M_METHOD_PARAM_ENUM && pi.has_default == 1);
+            CHECK(pi.default_length == 0 && pi.recorded == 0 && pi.n_choices == 4);
+            CHECK(std::strcmp(pi.choices[0], "unspecified") == 0 &&
+                  std::strcmp(pi.choices[1], "nm") == 0 && std::strcmp(pi.choices[2], "um") == 0 &&
+                  std::strcmp(pi.choices[3], "cm-1") == 0);
+            int64_t count = -1;
+            CHECK(n4m_method_param_default_int(index, k, nullptr, 0, &count) == N4M_OK);
+            CHECK(count == 0);
+        }
+        CHECK(slot >= 0);
+
+        // Unset reads back as one value, `unspecified` (every binding reads
+        // scalars that way): no unit after fit or import; N4ME omits it.
+        auto bare_params = unit_params(ctx, c, nullptr);
+        int64_t count = -1, value = -1;
+        CHECK(n4m_params_get_int(bare_params.get(), "axis_unit", &value, 1, &count) == N4M_OK);
+        CHECK(count == 1 && value == 0);
+        std::vector<double> X = c.X;
+        std::vector<double> axis = c.axis;
+        auto bare = fit_with(ctx, c.id, bare_params.get(), X, c.rows, c.cols, &axis);
+        const n4m_method_result_t* r0 = fitted_result(bare.get());
+        no_unit(r0);
+        linked(r0, c, r0);
+        const std::vector<double> out0 = transform_rows(ctx, bare.get(), X, c.rows, c.cols);
+        const auto bare_bytes = export_bytes(ctx, bare.get());
+        const auto bare_slots = param_slots(bare_bytes);
+        CHECK(find_slot(bare_slots, "axis_unit") == nullptr);
+        CHECK(bare_slots.size() == static_cast<size_t>(info.n_params) - 1);
+        auto bare_back = imported(ctx, bare_bytes);
+        no_unit(fitted_result(bare_back.get()));
+        linked(fitted_result(bare_back.get()), c, r0);
+        CHECK(same_bits(transform_rows(ctx, bare_back.get(), X, c.rows, c.cols), out0));
+        CHECK(export_bytes(ctx, bare_back.get()) == bare_bytes);
+
+        // Labels outside the vocabulary, and other types, are refused.
+        for (const char* bad : {"NM", "cm^-1", "cm-1 ", "", "wavenumber"})
+            CHECK(n4m_params_set_enum(bare_params.get(), "axis_unit", bad) == N4M_ERR_INVALID_ARGUMENT);
+        CHECK(n4m_params_set_int(bare_params.get(), "axis_unit", 0) == N4M_ERR_INVALID_ARGUMENT);
+        CHECK(n4m_params_get_int(bare_params.get(), "axis_unit", &value, 1, &count) == N4M_OK);
+        CHECK(count == 1 && value == 0);
+
+        // An explicit `unspecified` is the unset state: same result, same bytes.
+        {
+            auto explicit_params = unit_params(ctx, c, "unspecified");
+            auto est = fit_with(ctx, c.id, explicit_params.get(), X, c.rows, c.cols, &axis);
+            no_unit(fitted_result(est.get()));
+            CHECK(export_bytes(ctx, est.get()) == bare_bytes);
+            CHECK(pipeline_import(ctx, c, "unspecified", bare_bytes) == N4M_OK);
+        }
+
+        for (const char* unit : {"cm-1", "nm", "um"}) {
+            current_ = std::string("declared_axis_unit/") + c.id + "/" + unit;
+            auto params = unit_params(ctx, c, unit);
+            auto est = fit_with(ctx, c.id, params.get(), X, c.rows, c.cols, &axis);
+            const n4m_method_result_t* r = fitted_result(est.get());
+            declared_unit(r, c, unit);
+            linked(r, c, r0);
+            // Provenance only: the transform is bit-identical to the unset fit.
+            CHECK(same_bits(transform_rows(ctx, est.get(), X, c.rows, c.cols), out0));
+
+            const auto bytes = export_bytes(ctx, est.get());
+            const auto slots = param_slots(bytes);
+            const ParamSlot* stored = find_slot(slots, "axis_unit");
+            CHECK(stored != nullptr && stored->count == 1);
+            const uint64_t choice = std::strcmp(unit, "nm") == 0 ? 1 : std::strcmp(unit, "um") == 0 ? 2 : 3;
+            CHECK(get_le(bytes, stored->offset, 8) == choice);
+            // Without the parameter, the payload is exactly the unset one.
+            CHECK(without_param(bytes, "axis_unit") == bare_bytes);
+
+            auto back = imported(ctx, bytes);
+            const n4m_method_result_t* replay = fitted_result(back.get());
+            declared_unit(replay, c, unit);
+            linked(replay, c, r0);
+            CHECK(same_bits(transform_rows(ctx, back.get(), X, c.rows, c.cols), out0));
+            CHECK(export_bytes(ctx, back.get()) == bytes);
+
+            // The recipe's unit and the state's must agree: a bare state
+            // gets no unit from a recipe, nor a declared one loses it.
+            CHECK(pipeline_import(ctx, c, unit, bytes) == N4M_OK);
+            CHECK(pipeline_import(ctx, c, unit, bare_bytes) == N4M_ERR_INVALID_ARGUMENT);
+            CHECK(std::strstr(n4m_context_last_error(ctx),
+                              "parameter 'axis_unit' is 'unspecified' in the state") != nullptr);
+            CHECK(pipeline_import(ctx, c, nullptr, bytes) == N4M_ERR_INVALID_ARGUMENT);
+            CHECK(std::strstr(n4m_context_last_error(ctx), "but 'unspecified' in the recipe") !=
+                  nullptr);
+            const char* other = std::strcmp(unit, "nm") == 0 ? "cm-1" : "nm";
+            CHECK(pipeline_import(ctx, c, other, bytes) == N4M_ERR_INVALID_ARGUMENT);
+        }
+        CHECK(pipeline_import(ctx, c, nullptr, bare_bytes) == N4M_OK);
+
+        // Only the absent optional parameter may be missing from a payload.
+        current_ = std::string("declared_axis_unit/") + c.id + "/omitted";
+        n4m_estimator_t* raw = nullptr;
+        const auto truncated = without_param(bare_bytes, "method");
+        CHECK(n4m_estimator_import_from_buffer(ctx, truncated.data(), truncated.size(), &raw) ==
+              N4M_ERR_CORRUPT_BUFFER);
+        CHECK(raw == nullptr);
+        CHECK(std::strstr(n4m_context_last_error(ctx), "N4ME payload omits parameter 'method'") !=
+              nullptr);
+    }
+
+    // The manifest publishes the optional enum with a null default.
+    current_ = "declared_axis_unit/manifest";
+    size_t size = 0;
+    CHECK(n4m_method_manifest_json(nullptr, 0, &size) == N4M_OK);
+    std::string json(size, '\0');
+    CHECK(n4m_method_manifest_json(json.data(), size, &size) == N4M_OK);
+    for (const char* id : {"\"preprocessing.resampling.resampler\"",
+                           "\"preprocessing.signal_conversion.splice_correction\""}) {
+        const size_t at = json.find(id);
+        CHECK(at != std::string::npos);
+        const size_t next = json.find("\"method_id\":", at + 1);
+        const std::string method = json.substr(at, next == std::string::npos ? std::string::npos : next - at);
+        CHECK(method.find("{\"name\":\"axis_unit\",\"type\":\"enum\",\"required\":false,"
+                          "\"default\":null") != std::string::npos);
+        CHECK(method.find("\"choices\":[\"unspecified\",\"nm\",\"um\",\"cm-1\"]") !=
+              std::string::npos);
+    }
+}
+
 void test_spectral_coordinates(n4m_context_t* ctx) {
     current_ = "spectral_coordinates/resampler";
     {
@@ -2343,6 +2677,7 @@ int main() {
         test_spectral_conversions(ctx);
         test_splice_correction(ctx);
         test_spectral_coordinates(ctx);
+        test_declared_axis_unit(ctx);
     });
     run([&] {
         test_snv_parameter_domain(ctx);

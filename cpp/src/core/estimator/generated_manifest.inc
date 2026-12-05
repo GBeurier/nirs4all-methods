@@ -1529,6 +1529,8 @@ const std::int64_t kDefault_preprocessing_resampling_resampler_extrapolate[] = {
 const double kDefault_preprocessing_resampling_resampler_tgt_min[] = {0.0};
 const double kDefault_preprocessing_resampling_resampler_tgt_step[] = {1.0};
 const std::int64_t kDefault_preprocessing_resampling_resampler_tgt_n[] = {0};
+const std::int64_t kDefault_preprocessing_resampling_resampler_axis_unit[] = {0};
+const char* const kChoices_preprocessing_resampling_resampler_axis_unit[] = {"unspecified", "nm", "um", "cm-1"};
 const ParamSpec kParams_preprocessing_resampling_resampler[] = {
     {"target_wavelengths", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_preprocessing_resampling_resampler_target_wavelengths, 0, kNaN, kNaN, nullptr, 0, false, false},
     {"method", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_resampling_resampler_method, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_resampling_resampler_method, 3, false, false},
@@ -1541,6 +1543,7 @@ const ParamSpec kParams_preprocessing_resampling_resampler[] = {
     {"tgt_min", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_resampling_resampler_tgt_min, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"tgt_step", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_resampling_resampler_tgt_step, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"tgt_n", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_resampling_resampler_tgt_n, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"axis_unit", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_resampling_resampler_axis_unit, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_resampling_resampler_axis_unit, 4, true, false},
 };
 const double kDefault_preprocessing_scaling_log_transform_base[] = {0.0};
 const double kDefault_preprocessing_scaling_log_transform_offset[] = {0.0};
@@ -1662,12 +1665,15 @@ const std::int64_t kDefault_preprocessing_signal_conversion_splice_correction_me
 const char* const kChoices_preprocessing_signal_conversion_splice_correction_method[] = {"multiplicative", "additive"};
 const double kDefault_preprocessing_signal_conversion_splice_correction_window[] = {0.0};
 const std::int64_t kDefault_preprocessing_signal_conversion_splice_correction_taper[] = {0};
+const std::int64_t kDefault_preprocessing_signal_conversion_splice_correction_axis_unit[] = {0};
+const char* const kChoices_preprocessing_signal_conversion_splice_correction_axis_unit[] = {"unspecified", "nm", "um", "cm-1"};
 const ParamSpec kParams_preprocessing_signal_conversion_splice_correction[] = {
     {"splices", N4M_METHOD_PARAM_DOUBLE_ARRAY, false, nullptr, nullptr, 0, kNaN, kNaN, nullptr, 0, false, false},
     {"reference_segment", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_signal_conversion_splice_correction_reference_segment, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"method", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_signal_conversion_splice_correction_method, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_signal_conversion_splice_correction_method, 2, false, false},
     {"window", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_signal_conversion_splice_correction_window, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"taper", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_signal_conversion_splice_correction_taper, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"axis_unit", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_signal_conversion_splice_correction_axis_unit, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_signal_conversion_splice_correction_axis_unit, 4, true, false},
 };
 const std::int64_t kDefault_preprocessing_signal_conversion_to_absorbance_is_percent[] = {0};
 const double kDefault_preprocessing_signal_conversion_to_absorbance_epsilon[] = {1e-10};
@@ -2349,7 +2355,7 @@ const MethodSpec kMethods[] = {
     {"preprocessing.resampling.kbins_discretizer", "n4m.transform.resampling.kbins_discretizer", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_resampling_kbins_discretizer, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "bin_edges", &make_tr_kbins_discretizer, nullptr},
     {"preprocessing.resampling.range_discretizer", "n4m.transform.resampling.range_discretizer", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_resampling_range_discretizer, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_range_discretizer, nullptr},
     {"preprocessing.resampling.resample_transformer", "n4m.transform.resampling.resample_transformer", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_resampling_resample_transformer, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_resample, nullptr},
-    {"preprocessing.resampling.resampler", "n4m.transform.resampling.resampler", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_resampling_resampler, 11, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE}, "source_axis", &make_tr_resampler, nullptr},
+    {"preprocessing.resampling.resampler", "n4m.transform.resampling.resampler", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_resampling_resampler, 12, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE}, "source_axis", &make_tr_resampler, nullptr},
     {"preprocessing.scaling.baseline", "n4m.transform.scaling.baseline_center", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "column_mean", &make_tr_baseline, nullptr},
     {"preprocessing.scaling.block_rms", "n4m.transform.scaling.block_rms", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "block_rms", &make_tr_block_rms, nullptr},
     {"preprocessing.scaling.log_transform", "n4m.transform.scaling.log_transform", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scaling_log_transform, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "offset", &make_tr_log_transform, nullptr},
@@ -2375,7 +2381,7 @@ const MethodSpec kMethods[] = {
     {"preprocessing.signal_conversion.kubelka_munk", "n4m.transform.signal_conversion.kubelka_munk", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_signal_conversion_kubelka_munk, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_kubelka_munk, nullptr},
     {"preprocessing.signal_conversion.percent_to_fraction", "n4m.transform.signal_conversion.percent_to_fraction", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_percent_to_fraction, nullptr},
     {"preprocessing.signal_conversion.reflectance_from_references", "n4m.transform.signal_conversion.reflectance_from_references", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_signal_conversion_reflectance_from_references, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_reflectance_from_references, nullptr},
-    {"preprocessing.signal_conversion.splice_correction", "n4m.transform.signal_conversion.splice_correction", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_signal_conversion_splice_correction, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE}, "source_axis", &make_tr_splice_correction, nullptr},
+    {"preprocessing.signal_conversion.splice_correction", "n4m.transform.signal_conversion.splice_correction", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_signal_conversion_splice_correction, 6, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE}, "source_axis", &make_tr_splice_correction, nullptr},
     {"preprocessing.signal_conversion.to_absorbance", "n4m.transform.signal_conversion.to_absorbance", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_signal_conversion_to_absorbance, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_to_absorbance, nullptr},
     {"preprocessing.smoothing.gaussian", "n4m.transform.smoothing.gaussian", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_smoothing_gaussian, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_gaussian, nullptr},
     {"preprocessing.specialized.fck_static", "n4m.transform.specialized.fck_static", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_specialized_fck_static, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_fck_static, nullptr},

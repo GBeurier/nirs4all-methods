@@ -36,7 +36,8 @@ struct ParamSpec {
     const char* const* choices;
     std::int32_t n_choices;
     // Optional value: the manifest publishes no default (null) and the core
-    // uses the default above when the caller leaves the parameter unset.
+    // uses the default above when the caller leaves the parameter unset. N4ME
+    // omits an optional enum at its default (Params::elided).
     bool optional;
     // The fitted state records this parameter (its value, or a dimension it
     // fixes): N4ME import refuses a payload whose value contradicts the state.
@@ -101,6 +102,12 @@ class Params {
     bool get_bool(const char* name) const { return get_int(name) != 0; }
     std::vector<std::int64_t> get_ints(const char* name) const;
     std::vector<double> get_doubles(const char* name) const;
+
+    // True when parameter `index` is an optional enum whose resolved value is
+    // its default: N4ME omits it, and import resolves a missing one to that
+    // default, so states written before the method declared it keep their
+    // bytes.
+    bool elided(std::int32_t index) const noexcept;
 
     // Resolved value by index (for serialization and copies).
     bool resolved(std::int32_t index, std::vector<std::int64_t>* ints,

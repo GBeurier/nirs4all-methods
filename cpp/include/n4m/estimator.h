@@ -134,7 +134,9 @@ typedef struct n4m_param_info_v1_t {
     int64_t default_length;       /* 1 for scalars, n for arrays; 0 for an
                                      optional scalar (has_default = 1): no
                                      published default, the caller may leave
-                                     it unset (seeds: unset means 0) */
+                                     it unset (seeds: unset means 0; the
+                                     resampler / splice_correction axis_unit:
+                                     unset means "unspecified") */
     double min_value;             /* NaN when unbounded */
     double max_value;             /* NaN when unbounded */
     const char* const* choices;   /* N4M_METHOD_PARAM_ENUM labels */
@@ -284,8 +286,19 @@ N4M_API n4m_status_t n4m_estimator_apply_mask(n4m_context_t* ctx, const n4m_esti
  * of each). A transformer whose output columns get new coordinates also
  * publishes "axis" (1 x n_out double matrix: the coordinate of each output
  * column), in the unit of its fit axis unless it publishes "axis_unit" (one
- * string). "fit_axis_unit" (one string) names the unit the method requires
- * of its fit axis, when it declares one. */
+ * string). "fit_axis_unit" (one string) names the unit of the fit axis when
+ * the method knows it: axis_unit_conversion always (its source_unit, with
+ * "axis_unit" its target_unit); the resampler and splice_correction (ABI
+ * 2.26) only when the caller declares their optional enum parameter
+ * "axis_unit" (nm,
+ * um or cm-1), the resampler then also publishing it as "axis_unit" (its
+ * grid is in the fit unit). splice_correction is column aligned: output
+ * column j keeps fit_axis[j] and fit_axis_unit. With "axis_unit" unset
+ * ("unspecified"), no unit entry is published: the unit of the fit axis is
+ * unknown (never inferred). The parameter is provenance only (values are
+ * unchanged) and is stored in N4ME, so an import publishes the same labels;
+ * an N4ME state without it (unspecified, or written before the parameter
+ * existed) imports as unspecified. */
 N4M_API n4m_status_t n4m_estimator_fit_result(const n4m_estimator_t* est,
                                               const n4m_method_result_t** out_borrowed);
 
@@ -417,7 +430,10 @@ N4M_API n4m_status_t n4m_estimator_contains_training_rows(const n4m_estimator_t*
  * 256 MiB), and payloads whose parameters contradict their state: a
  * parameter the state records (its value, or a dimension it fixes, such as
  * n_components against the stored loadings) must equal what the state
- * implies. */
+ * implies. Payloads store every parameter resolved, except an optional enum
+ * at its default, which they omit and import restores (ABI 2.26; such a
+ * payload is the one a writer of the same header ABI without that parameter
+ * produced); import refuses a payload that omits any other parameter. */
 N4M_API n4m_status_t n4m_context_set_max_state_bytes(n4m_context_t* ctx, uint64_t max_bytes);
 
 N4M_API n4m_status_t n4m_estimator_export_size(n4m_context_t* ctx, const n4m_estimator_t* est,
