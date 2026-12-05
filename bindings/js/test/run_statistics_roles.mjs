@@ -149,6 +149,13 @@ same(matrixOf(means.means), meansDedicated.means.data, "group_means.means");
 assert.deepEqual(means.counts, meansDedicated.counts);
 assert.deepEqual(means.group_ids, [10, 20, 30]);
 
+const exactGroups = [-(2n ** 63n), 2n ** 63n - 2n, 2n ** 63n - 1n];
+const exactIds = BigInt64Array.from(ids, (id) => exactGroups[id / 10 - 1]);
+const typedMeans = new n4m.GroupMeans().runTyped(values, undefined, {groups: exactIds});
+assert.deepEqual(typedMeans.find(({name}) => name === "group_ids").value, BigInt64Array.from(exactGroups));
+same(matrixOf(typedMeans.find(({name}) => name === "means").value), meansDedicated.means.data, "int64 group means");
+refuses(() => new n4m.GroupMeans().runTyped(values, undefined, {groups: Array.from(exactIds, Number)}), /safe numeric range/);
+
 const levels = Array.from({length: 12}, (_, i) => [-7, 2, 9, 40][Math.floor(i / 3)]);
 const design = grid(12, 3, 7);
 for (let i = 0; i < 12; ++i) for (let c = 0; c < 3; ++c) design.data[i * 3 + c] += 0.8 * (Math.floor(i / 3) % 2);

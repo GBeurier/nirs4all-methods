@@ -61,6 +61,8 @@ the exact decimal text of each int64 (R has no int64 type; use
 UTF-8 strings. Its parameters must have the R storage of their
 native type, without coercion: integer or double numbers, one logical
 for a boolean, one string for an enum.
+Integer role inputs such as \code{labels} and \code{groups} also accept
+a character vector of signed decimal integers for the full int64 range.
 }
 \description{
 Constructors such as \code{n4m_kennard_stone()}, \code{n4m_gaussian_noise()}

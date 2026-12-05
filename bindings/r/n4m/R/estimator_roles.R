@@ -128,7 +128,8 @@
   p <- ncol(X)
   rows <- "one per row of X"
   for (name in intersect(c("labels", "groups", "fold_ids"), names(inputs))) {
-    inputs[[name]] <- .n4m_integers(.n4m_vector(inputs[[name]], name, n, rows), name)
+    value <- .n4m_vector(inputs[[name]], name, n, rows)
+    inputs[[name]] <- if (is.character(value) && name != "fold_ids") value else .n4m_integers(value, name)
   }
   if (!is.null(inputs$sample_weight)) {
     inputs$sample_weight <- as.double(.n4m_vector(inputs$sample_weight, "sample_weight", n, rows))
@@ -435,6 +436,8 @@ print.n4m_method <- function(x, ...) {
 #'   UTF-8 strings. Its parameters must have the R storage of their
 #'   native type, without coercion: integer or double numbers, one logical
 #'   for a boolean, one string for an enum.
+#'   Integer role inputs such as \code{labels} and \code{groups} also accept
+#'   a character vector of signed decimal integers for the full int64 range.
 #' @name n4m_procedures
 NULL
 

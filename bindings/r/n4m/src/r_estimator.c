@@ -13,6 +13,7 @@
 #include <R.h>
 #include <Rinternals.h>
 #include <R_ext/Visibility.h>
+#include <errno.h>
 #include <inttypes.h>
 #include <limits.h>
 #include <math.h>
@@ -194,6 +195,24 @@ static n4m_status_t r_est_set_params(n4m_params_t* params, int32_t index, SEXP v
 
 static int64_t* r_est_int64(SEXP v, const char* name) {
     if (Rf_isNull(v)) return NULL;
+    if (TYPEOF(v) == STRSXP) {
+        int64_t* out = (int64_t*)R_alloc((size_t)XLENGTH(v), sizeof(int64_t));
+        for (R_xlen_t k = 0; k < XLENGTH(v); ++k) {
+            SEXP entry = STRING_ELT(v, k);
+            if (entry == NA_STRING) Rf_error("%s must contain signed decimal integers", name);
+            const char* text = CHAR(entry);
+            const char* digits = *text == '-' ? text + 1 : text;
+            char* end = NULL;
+            errno = 0;
+            const intmax_t value = strtoimax(text, &end, 10);
+            if (*digits < '0' || *digits > '9' || *end != '\0' || errno == ERANGE ||
+                value < INT64_MIN || value > INT64_MAX) {
+                Rf_error("%s must contain signed decimal integers in the int64 range", name);
+            }
+            out[k] = (int64_t)value;
+        }
+        return out;
+    }
     SEXP d = PROTECT(Rf_coerceVector(v, REALSXP));
     int64_t* out = (int64_t*)R_alloc((size_t)XLENGTH(d), sizeof(int64_t));
     for (R_xlen_t k = 0; k < XLENGTH(d); ++k) {

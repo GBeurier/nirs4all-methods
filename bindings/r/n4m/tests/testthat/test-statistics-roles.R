@@ -168,6 +168,16 @@ test_that("monitoring and group tests follow the dedicated functions", {
   means <- n4m_run(n4m_group_means(), table, groups = ids)
   dedicated <- n4m:::group_means(table, match(ids, c(10, 20, 30)) - 1, 3)
   same(means$means, dedicated$means)
+  exact_groups <- c("-9223372036854775808", "9223372036854775806", "9223372036854775807")
+  exact_ids <- exact_groups[match(ids, c(10, 20, 30))]
+  typed <- n4m_run_typed(n4m_group_means(), table, groups = exact_ids)
+  expect_identical(typed$group_ids$value, exact_groups)
+  same(typed$means$value, dedicated$means)
+  for (invalid in c("9223372036854775808", "-9223372036854775809", "2.5", " 1", NA_character_)) {
+    malformed <- exact_ids
+    malformed[1L] <- invalid
+    expect_error(n4m_run_typed(n4m_group_means(), table, groups = malformed), "signed decimal integers")
+  }
   same(means$counts, dedicated$counts)
   same(means$group_ids, c(10, 20, 30))
 })

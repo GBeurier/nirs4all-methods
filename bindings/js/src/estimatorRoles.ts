@@ -63,17 +63,20 @@ export interface Selector {
 /** Native parameter types, as published by the manifest. */
 export type ParamType = "int" | "double" | "bool" | "enum" | "int_array" | "double_array";
 export type ParamValue = number | boolean | string | number[];
+type CategoryCodes = number[] | BigInt64Array;
 
 /** Optional fit inputs; the native core refuses those a method does not use. */
 export interface FitInputs {
     /**
      * Integer category codes, one per row of X: the first categorical operand of
-     * a procedure that declares `labels` (a term, a factor, a partition). A
+     * a procedure that declares `labels` (a term, a factor, a partition).
+     * Use BigInt64Array for codes outside the safe integer range. A
      * classifier's class ids are the `y` of its fit, not this input.
      */
-    labels?: number[];
+    labels?: CategoryCodes;
     sampleWeight?: Float64Array | number[];
-    groups?: number[];
+    /** One category code per row. Use BigInt64Array for the full signed int64 range. */
+    groups?: CategoryCodes;
     featureGroups?: number[];
     blocks?: number[];
     axis?: Float64Array | number[];
@@ -124,7 +127,7 @@ function allocF64(values: Float64Array | number[]): Alloc {
     return { ptr, free: () => m._free(ptr) };
 }
 
-function allocI64(values: number[]): Alloc {
+function allocI64(values: CategoryCodes): Alloc {
     const m = getModule();
     const ptr = m._malloc(Math.max(1, values.length) * 8);
     values.forEach((v, i) => m.setValue(ptr + 8 * i, BigInt(v) as unknown as number, "i64"));
@@ -222,15 +225,16 @@ function checkMatrix(name: string, M: Matrix): void {
     }
 }
 
-function checkLength(name: string, values: ArrayLike<number>, length: number, what: string): void {
+function checkLength(name: string, values: ArrayLike<unknown>, length: number, what: string): void {
     if (values.length !== length) {
         throw new Error(`${name} must have length ${length} (${what}); got ${values.length}`);
     }
 }
 
-function checkIntegers(name: string, values: ArrayLike<number>): void {
+function checkIntegers(name: string, values: ArrayLike<number> | BigInt64Array): void {
+    if (values instanceof BigInt64Array) return;
     for (let i = 0; i < values.length; ++i) {
-        if (!Number.isSafeInteger(values[i])) throw new Error(`${name} must contain integers`);
+        if (!Number.isSafeInteger(values[i])) throw new Error(`${name} must contain integers in the safe numeric range`);
     }
 }
 
