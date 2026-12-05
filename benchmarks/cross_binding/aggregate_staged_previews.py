@@ -655,6 +655,30 @@ class _Serial:
         return map(function, iterable)
 
 
+DIRECT_RECEIPT_FIELDS = ("comparison_kind", "left", "right", "status")
+
+
+def direct_receipt_error(preview: Path, method: str, case_id: str, direct: dict) -> str | None:
+    """Check the receipt form of ``directControls`` (a classifier's direct C++ CLI rows), which the stager has no verifier for.
+
+    The case records the receipt's path and sha256 and the comparison rows of its ``cli-cpp-*`` runs; all three must be
+    exactly what the receipt beside the case holds. Returns the first disagreement, or ``None``."""
+    expected = f"{method}/{case_id}/native-cpp/direct-receipt.json"
+    if direct.get("receipt") != expected:
+        return f"directControls receipt is {direct.get('receipt')!r}, not {expected!r}"
+    path = preview / expected
+    if not path.is_file():
+        return f"directControls receipt {expected} is missing"
+    if sha256(path.read_bytes()).hexdigest() != direct.get("sha256"):
+        return f"directControls receipt {expected} does not match its recorded sha256"
+    (source,) = json.loads(path.read_bytes())["cases"]
+    rows = [{key: row[key] for key in DIRECT_RECEIPT_FIELDS} for row in source["comparisons"]
+            if row["left"].startswith("cli-cpp-")]
+    if not rows or rows != direct.get("comparisons"):
+        return "directControls comparisons differ from the rows of their receipt"
+    return None
+
+
 def stager_verify(preview: Path, core_sdk: Path, node: str, lineage: dict | None = None, workers: int = 6) -> dict:
     """Run the stager's own Core-based verifiers over the aggregate, one case at a time so that every failure is reported.
 
@@ -662,7 +686,10 @@ def stager_verify(preview: Path, core_sdk: Path, node: str, lineage: dict | None
     ``verify_sdk_numerical_limits``; then Core reads each WASM archive's recorded runtime and ``verify_wasm_replay_runtime``
     routes it to a packaged runtime (``assign`` is off: the aggregate must already name it). Nothing is relaxed: a case that
     the current stager refuses is a failure, whatever staging produced it. With ``lineage`` each failure names the source
-    that supplied the case's files."""
+    that supplied the case's files.
+
+    Two fields are the only ones kept out of the stager's comparison, each checked on its own: the derived ``wasmRuntime``
+    routing (by ``verify_wasm_replay_runtime``) and the receipt form of ``directControls`` (by ``direct_receipt_error``)."""
     from concurrent.futures import ThreadPoolExecutor
 
     from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
@@ -677,8 +704,16 @@ def stager_verify(preview: Path, core_sdk: Path, node: str, lineage: dict | None
     def one(job):
         method, case_id = job
         entry = catalog[method]
+        (case,) = [dict(c) for c in entry["cases"] if c["id"] == case_id]
+        for key in DERIVED_CASE_KEYS:
+            case.pop(key, None)
+        direct = case.get("directControls")
+        if isinstance(direct, dict) and "receipt" in direct:
+            case.pop("directControls")
+            if problem := direct_receipt_error(preview, method, case_id, direct):
+                return {"method": method, "case": case_id, "source": source_of.get((method, case_id)), "error": problem}
         subset = {method: {"name": entry["name"], "scenarios": [s for s in entry["scenarios"] if s["id"] == case_id],
-                           "cases": [c for c in entry["cases"] if c["id"] == case_id]}}
+                           "cases": [case]}}
         before = deepcopy(subset)
         try:
             stager.verify_preview_results(preview, subset, core_sdk, node, _Serial)

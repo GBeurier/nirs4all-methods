@@ -437,6 +437,53 @@ def test_stager_verify_reports_every_case_the_stager_refuses_and_names_its_sourc
     assert all("differ from their archives" in row["error"] for row in report["failures"])
 
 
+def direct_receipt_stage(tmp_path, *, tamper=None):
+    """A stage whose case records a classifier's direct C++ receipt (path, digest and the comparison rows of its cli-cpp runs)."""
+    receipt_rows = [{"comparison_kind": "cli_vs_reference", "left": "cli-cpp-dev-release", "right": "ref", "status": "pass", "tolerance": 1e-8},
+                    {"comparison_kind": "pipeline", "left": "py-sdk", "right": "ref", "status": "pass"}]
+    text = json.dumps({"cases": [{"comparisons": receipt_rows}]})
+    root = stage(tmp_path / "a")
+    (root / METHOD / "c1" / "native-cpp").mkdir()
+    (root / METHOD / "c1" / "native-cpp" / "direct-receipt.json").write_text(text)
+    controls = {"receipt": f"{METHOD}/c1/native-cpp/direct-receipt.json", "sha256": sha256(text.encode()).hexdigest(),
+                "comparisons": [{key: receipt_rows[0][key] for key in aggregate.DIRECT_RECEIPT_FIELDS}]}
+    index = json.loads((root / "index.json").read_text())
+    index[METHOD]["cases"][0]["directControls"] = {**controls, **(tamper or {})}
+    index[METHOD]["cases"][0]["wasmRuntime"] = "runtimes/core-0.5.0"
+    (root / "index.json").write_text(aggregate.dump(index))
+    return root
+
+
+def spy_on_the_stager(monkeypatch):
+    from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
+
+    seen = []
+    monkeypatch.setattr(stager, "verify_preview_results", lambda stage_root, catalog, sdk, node, executor: seen.append(catalog))
+    monkeypatch.setattr(stager, "verify_sdk_numerical_limits", lambda *args: None)
+    monkeypatch.setattr(stager, "verify_wasm_replay_runtime", lambda *args, **kwargs: {})
+    return seen
+
+
+def test_the_stager_sees_neither_the_routing_nor_a_checked_direct_receipt(tmp_path, monkeypatch):
+    seen = spy_on_the_stager(monkeypatch)
+    report = aggregate.stager_verify(direct_receipt_stage(tmp_path), Path("sdk.js"), "node", workers=1)
+    assert report["ok"], report
+    ((_, entry),) = seen[0].items()
+    (case,) = entry["cases"]
+    assert "wasmRuntime" not in case and "directControls" not in case
+
+
+@pytest.mark.parametrize("tamper, message", [
+    ({"sha256": "0" * 64}, "does not match its recorded sha256"),
+    ({"receipt": f"{METHOD}/c1/other.json"}, "not "),
+    ({"comparisons": []}, "differ from the rows of their receipt"),
+])
+def test_a_direct_receipt_that_disagrees_with_its_case_fails_before_the_stager_runs(tmp_path, monkeypatch, tamper, message):
+    seen = spy_on_the_stager(monkeypatch)
+    report = aggregate.stager_verify(direct_receipt_stage(tmp_path, tamper=tamper), Path("sdk.js"), "node", workers=1)
+    assert not report["ok"] and message in report["failures"][0]["error"] and not seen
+
+
 def test_a_later_staging_may_add_direct_controls_but_not_change_the_ones_it_replaces(tmp_path):
     first = stage(tmp_path / "a")
     controls = {"receipt": f"{METHOD}/c1/direct-receipt.json", "sha256": "1" * 64, "comparisons": []}
