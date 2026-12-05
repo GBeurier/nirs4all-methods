@@ -66,9 +66,15 @@ from benchmarks.cross_binding.qualify_portable_aom import (
 from benchmarks.cross_binding.qualify_portable_aom import (
     verify_report as verify_portable_aom,
 )
-from benchmarks.cross_binding.qualify_portable_stacks import ARTIFACT as PORTABLE_STACKS_ARTIFACT
-from benchmarks.cross_binding.qualify_portable_stacks import METHODS as PORTABLE_STACK_METHODS
-from benchmarks.cross_binding.qualify_portable_stacks import verify_report as verify_portable_stacks
+from benchmarks.cross_binding.qualify_portable_stacks import (
+    ARTIFACT as PORTABLE_STACKS_ARTIFACT,
+)
+from benchmarks.cross_binding.qualify_portable_stacks import (
+    METHODS as PORTABLE_STACK_METHODS,
+)
+from benchmarks.cross_binding.qualify_portable_stacks import (
+    verify_report as verify_portable_stacks,
+)
 from benchmarks.cross_binding.qualify_predict import (
     BINDING_TOLERANCE,
     CATALOG_IDS,
@@ -141,7 +147,10 @@ from benchmarks.cross_binding.spectral_live_evidence import (
 from benchmarks.cross_binding.synthetic_registry_campaign import (
     REPORT as SYNTHETIC_ARTIFACT,
 )
-from benchmarks.cross_binding.validation_limits import BEADS_INPUT_SHA256, native_numerical_limit
+from benchmarks.cross_binding.validation_limits import (
+    BEADS_INPUT_SHA256,
+    native_numerical_limit,
+)
 from benchmarks.parity_timing._comparator import reference_parity, rmse
 from benchmarks.parity_timing.registry import method_names
 from catalog.scripts.validation_status import reviewed_replay_id
@@ -480,6 +489,18 @@ def _live_spectral_receipts(
                 third_party.add("prospectr")
             elif "prospectr" in operands:
                 raise ValueError("Unexpected prospectr measurement for this spectral scenario")
+            raw_key = "mdatools_raw_default"
+            if (row["method"] == "preprocessing.signal_conversion.kubelka_munk"
+                    and case.endswith("-epsilon-clip")):
+                raw = operands.get(raw_key, {})
+                if (raw.get("status") != "measured" or raw.get("language") != "R"
+                        or raw.get("symbol") != "mdatools::prep.ref2km (raw default, no epsilon clip)"
+                        or raw.get("versions") != {"R": "4.3.3", "mdatools": "0.15.0"}
+                        or raw["output"]["shape"] != reference["output"]["shape"]):
+                    raise ValueError("Invalid versioned mdatools raw-default measurement")
+                third_party.add(raw_key)
+            elif raw_key in operands:
+                raise ValueError("Unexpected mdatools raw-default measurement for this spectral scenario")
             required.update((key, "spectral_reference", "output") for key in third_party)
             if Counter((edge["left"], edge["right"], edge["output"])
                        for edge in row["comparisons"]) != Counter(required):
@@ -496,8 +517,10 @@ def _live_spectral_receipts(
                         or ((row["method"] == BEADS or edge["right"] == "native_c_abi")
                             and (edge["rtol"], edge["atol"]) != expected_tolerance)):
                     raise ValueError("Invalid spectral comparison rule")
-                if edge["left"] == "prospectr" and any(edge[key] != native_comparison[key] for key in ("atol", "rtol")):
-                    raise ValueError("Prospectr comparison does not use the canonical tolerance")
+                if edge["left"] in {"prospectr", raw_key} and any(
+                    edge[key] != native_comparison[key] for key in ("atol", "rtol")
+                ):
+                    raise ValueError(f"{edge['left']} comparison does not use the canonical tolerance")
                 if row["method"] == Q_RESIDUALS and edge["right"] == "spectral_reference":
                     if (edge["rtol"], edge["atol"], edge.get("last_column_atol")) != (0, 1e-9, Q_RESIDUALS_LIMIT_ATOL):
                         raise ValueError("Invalid Q residual or control-limit tolerance")

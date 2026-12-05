@@ -175,6 +175,54 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
     assert "scenario ID does not match the declared method" in issues[0]
 
 
+def test_kubelka_munk_release_replays_the_raw_default_observation(tmp_path):
+    method = "preprocessing.signal_conversion.kubelka_munk"
+    case = f"live-spectral/{method}/gaussian/fraction-epsilon-clip"
+    inputs = {"X": store_array(tmp_path, np.array([[0.05, 0.80]]))}
+    canonical = store_array(tmp_path, np.array([[2.408333333333333, 0.025]]))
+    raw = store_array(tmp_path, np.array([[9.025, 0.025]]))
+    library = {"library_revision": REVISION, "library_sha256": BINARY,
+               "status": "measured", "output": canonical}
+    mdatools = {"language": "R", "versions": {"R": "4.3.3", "mdatools": "0.15.0"},
+                "status": "measured"}
+    row = {
+        "method": method, "canonical_reference": "spectral_reference",
+        "profile_id": f"live_spectral_v1/{method}", "status": "pass",
+        "scenario": {"id": case, "parameters": {"epsilon": 0.15}, "inputs": inputs},
+        "operands": {
+            "native_c_abi": {**library, "language": "C++",
+                             "symbol": gate.native_probe_transform_symbol(method, inputs)},
+            "python_roles": {**library, "language": "Python"},
+            "spectral_reference": {**mdatools, "symbol": "mdatools::prep.ref2km", "output": canonical},
+            "mdatools_raw_default": {**mdatools, "output": raw,
+                                     "symbol": "mdatools::prep.ref2km (raw default, no epsilon clip)"},
+        },
+        "comparisons": [],
+    }
+    for left, right in (("native_c_abi", "spectral_reference"), ("python_roles", "native_c_abi"),
+                        ("mdatools_raw_default", "spectral_reference")):
+        edge = {"left": left, "right": right, "output": "output", "metric": "elementwise_allclose",
+                "status": "unmeasured", "rtol": 0, "atol": 0}
+        observed = replay(tmp_path, row, edge)
+        row["comparisons"].append({**edge, "status": observed["status"],
+                                   "max_absolute_delta": observed["max_absolute_delta"]})
+    producer = gate.REPO / "benchmarks/cross_binding/spectral_live_evidence.py"
+    receipt = {"schema_version": 1, "release_sha": REVISION, "source_dirty": False,
+               "source_sha256": sha256(producer.read_bytes()).hexdigest(),
+               "native_probe_source_sha256": sha256(gate.NATIVE_PROBE_SOURCE.read_bytes()).hexdigest(),
+               "native_probe_sha256": "c" * 64, "native_library_revision": REVISION,
+               "native_library_sha256": BINARY, "cells": [row]}
+    path = tmp_path / "live-spectral-v1.json"
+    path.write_text(json.dumps(receipt))
+    assert gate._live_spectral_receipts(tmp_path, [row], REVISION, BINARY)[0] == [case]
+    assert row["comparisons"][-1]["status"] == "divergence"
+
+    row["comparisons"].pop()
+    path.write_text(json.dumps(receipt))
+    assert any("Missing or duplicate spectral output comparisons" in issue
+               for issue in gate._live_spectral_receipts(tmp_path, [row], REVISION, BINARY)[1])
+
+
 def test_reference_inventory_keeps_unavailable_roles_and_measures_secondary_directly(tmp_path):
     class Donor(ReferenceAdapter):
         library_name = "Example selection"
