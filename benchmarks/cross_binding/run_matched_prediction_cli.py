@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import shutil
+import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
@@ -43,6 +44,9 @@ DIRECT = "direct_vs_live_reference"
 LINK = "sdk_reference_vs_live_reference"
 VARIANT = "standalone_variant_vs_portable"
 INPUT_KEYS = {"x_train", "y_train", "x_eval"}
+# sdk_predictions counts the engine warnings of its own run inside warnings.catch_warnings, which swaps
+# process-wide state. Concurrent SDK replays steal each other's receipts, so one replay runs at a time.
+SDK_REPLAY = threading.Lock()
 
 
 def _prediction_run(identifier, role, language, learner, values, runtime, sample_ids):
@@ -62,9 +66,10 @@ def _sample_weight(native, reference):
         raise ValueError("The paired SDK recipes use different fit-influence policies")
     if influence is None:
         return None, {}
-    values, proof = archived_refit_sample_weight(native, native["dataset"])
-    replay = sdk_predictions(reference["run"]["scenario"], reference["dataset"], reference["recipe"],
-                             record_refit_inputs=True)
+    with SDK_REPLAY:
+        values, proof = archived_refit_sample_weight(native, native["dataset"])
+        replay = sdk_predictions(reference["run"]["scenario"], reference["dataset"], reference["recipe"],
+                                 record_refit_inputs=True)
     if (replay.get("effective_refit_sample_weight") != values
             or replay["effective_input_sha256"] != reference["run"]["runtime"]["effective_input_sha256"]
             or replay["outputs"] != reference["result"]["outputs"]):

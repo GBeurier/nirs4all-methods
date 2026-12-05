@@ -776,6 +776,50 @@ shard per method, runs a shard again once when its log shows the boot timeout,
 and resumes the shards that finished. Pass the shard directory to
 `--matched-hosts`.
 
+Explicit-solver witnesses (`PLS_SOLVER_WITNESSES`, `KERNEL_WITNESSES` and
+`ZERO_RIDGE_WITNESSES`) are one parameter of the same versioned method, not a
+separate method: the SDK scenario is the registry recipe with that parameter
+overridden. `run_prediction_qualification.apply_witness_parameters` applies the
+override and is the only place that does, so the SDK recorder and
+`run_matched_pls_routes` build the same recipes and the archived-recipe check
+keeps comparing equal settings. `n4m_qualify_predict` always fits SIMPLS for
+`pls`, so `standalone_route` refuses the solver witnesses instead of running a
+different algorithm under the same name.
+
+The primary direct prediction records use scikit-learn 1.4.2 and NumPy 1.26.4.
+To record the SDK side with the same reference, build an overlay of the SDK's
+dependencies next to the pinned interpreter and check it before any run:
+
+```sh
+python -m benchmarks.cross_binding.pinned_reference_runtime build \
+  --sdk-site-packages "$SDK_VENV/lib/python3.11/site-packages" --out "$overlay"
+python -m benchmarks.cross_binding.pinned_reference_runtime check \
+  --python "$PINNED_PYTHON" --overlay "$overlay" --lock "$ENV_LOCK"
+```
+
+`build` symlinks every distribution of the SDK environment except the pinned
+packages (NumPy, SciPy, scikit-learn, joblib, threadpoolctl), the installer
+tooling and the JAX stack, which needs NumPy 2. `check` fails when the overlay
+holds a pinned package, when the interpreter reports a version other than the
+lock or when an overlay path shadows a pinned module. Run the SDK recorder, the
+C++ pipeline runner and the matched routes of the affected scenarios with that
+interpreter and `PYTHONPATH` ending in the overlay. The C++ pipeline runner
+replays the SDK source and refuses a Python, NumPy, scikit-learn or SciPy other
+than the recorded one. Scenarios whose third-party route needs NumPy 2
+(`libraries`, which calls ikpls) stay on the SDK's own environment and keep
+their reference version split.
+
+Re-recording a scenario in a staged preview needs its old case out of the
+index, because the stager refuses duplicate case ids. `retire_preview_cases`
+copies a preview with hard links minus the named cases and rewrites
+`index.json`; stage the new roots over that copy and attach host roots only for
+digests it holds.
+
+`run_matched_prediction_cli` replays the SDK refit of the weighted route to read
+the archived effective weights. `sdk_predictions` counts engine warnings inside
+`warnings.catch_warnings`, which swaps process-wide state, so the replay holds a
+lock and runs one at a time even with `--workers` above one.
+
 ### Matched classifiers across Python SDK builds, Core WASM and Rust
 
 This cohort reuses the eight archived Python SDK classification cases: PLS-LDA,
