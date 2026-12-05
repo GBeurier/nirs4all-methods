@@ -408,3 +408,10 @@ def test_a_chart_package_id_leaves_room_for_the_predict_replay_id():
     assert hosts.chart_package_id("js_wasm", "m", "s") == "package:diagnostic-hosts.js_wasm.m.s"
     with pytest.raises(SystemExit, match="exceed 128 bytes"):
         hosts.chart_package_id("rust_linked", "m" * 60, "s" * 60)
+
+
+def test_a_rust_request_case_carries_no_empty_python_reference():
+    case = {"id": "m/s", "python_reference": None, "python_refusal": None, "method": "m"}
+    assert hosts.rust_case(case) == {"id": "m/s", "method": "m"}
+    with_reference = {**case, "python_reference": {"result_fingerprint": "r"}}
+    assert hosts.rust_case(with_reference)["python_reference"] == {"result_fingerprint": "r"}

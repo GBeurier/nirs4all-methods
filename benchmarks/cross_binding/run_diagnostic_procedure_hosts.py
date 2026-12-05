@@ -580,13 +580,19 @@ def rust_expectations(args: argparse.Namespace, route: str, runtime: dict) -> di
             "revision": runtime["revision"], "controller_version": runtime["controller_version"]}
 
 
+def rust_case(case: dict) -> dict:
+    """A request case without its empty Python reference: the driver counts a null ``python_reference`` as a reference that
+    is present, and then reports every comparison with it as false, so the key must be absent."""
+    return {key: value for key, value in case.items() if not (key.startswith("python_") and value is None)}
+
+
 def rust_request(args: argparse.Namespace, expected: dict, cases: list[dict], mode: str, seal_dir: Path | None) -> dict:
     refuse_colliding_ids([case["id"] for case in cases])
     request = {"schema": RUST_REQUEST_SCHEMA, "mode": mode,
                "runtime": {"methods_library": str(expected["library"].resolve()), "core_revision": args.core_revision,
                            "expect": {"library_sha256": expected["library_sha256"], "methods_revision": expected["revision"],
                                       "controller_version": expected["controller_version"]}},
-               "cases": cases}
+               "cases": [rust_case(case) for case in cases]}
     if seal_dir is not None:
         request["seal_dir"] = str(seal_dir)
     return request
