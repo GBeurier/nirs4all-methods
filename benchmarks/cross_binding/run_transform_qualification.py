@@ -845,14 +845,11 @@ def min_max_scaler_white_dark(X, *, axis, **options):
 # table of the proof worker owns the call (units, calibration pair, option checks): the proof's standalone witness and the
 # SDK run execute the same code, and the label of a node is the one its claim attests.
 CLAIMED_REFERENCES = {
-    label: function
-    for label, function in (
-        ("astropy.units dimensionless to percent", astropy_dimensionless_to_percent),
-        ("astropy.units percent to dimensionless", astropy_percent_to_dimensionless),
-        ("astropy.units dimensionless to dex", astropy_dimensionless_to_dex),
-        ("astropy.units dex to dimensionless", astropy_dex_to_dimensionless),
-        ("sklearn.preprocessing.MinMaxScaler (white and dark reference rows)", min_max_scaler_white_dark),
-    )
+    "astropy.units dimensionless to percent": astropy_dimensionless_to_percent,
+    "astropy.units percent to dimensionless": astropy_percent_to_dimensionless,
+    "astropy.units dimensionless to dex": astropy_dimensionless_to_dex,
+    "astropy.units dex to dimensionless": astropy_dex_to_dimensionless,
+    "sklearn.preprocessing.MinMaxScaler (white and dark reference rows)": min_max_scaler_white_dark,
 }
 
 
