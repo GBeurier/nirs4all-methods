@@ -1116,8 +1116,8 @@ Each run must report one partition of the cohort per fold. Fold splitters must
 validate each sample once, and grouped splitters must keep each group on one
 side of every fold. Methods routes must match the owner membership and order.
 References and the DAG fold contract, which stores sorted IDs, are compared on
-membership. Core seals every run. `--replay` reruns an archived route in a new
-process and requires the recorded order.
+membership. Core seals every SDK pipeline run. `--replay` reruns an
+archived pipeline route in a new process and requires the recorded order.
 
 ```sh
 python -m benchmarks.cross_binding.run_splitter_cohort --out /tmp/splitter-cohort \
@@ -1129,6 +1129,17 @@ python -m benchmarks.cross_binding.run_splitter_cohort --out /tmp/splitter-cohor
 `R_SDK_LIBS` must provide the nirs4all R SDK, the n4m R binding linked to the
 same library, and `dagml`. The Python process also needs `prospectr` and
 `twinning` for the references.
+
+Use `--host js-wasm`, `--host octave`, `--host rust-linked` or
+`--host rust-dynamic` to run a direct Methods binding on the same
+fixtures. `--host all` runs all four. Supply the corresponding
+Methods WASM distribution, Octave MEX package or Rust qualification
+executable as shown by `run_splitter_cohort --help`. Pin their library
+and WASM digests with `--expect-library-sha256` and
+`--expect-wasm-sha256`. The comparison index records these runs as
+`out-n4a` with membership, order and explicit refusals. Use
+`--replay-index` with the same hosts and a fresh output directory to
+repeat the direct calls on the sealed owner inputs.
 
 To qualify the R native split on the multiresponse cases in an existing
 preview, use `--preview "$MATCHED_PREVIEW"` with a new `--out` directory.
