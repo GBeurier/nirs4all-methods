@@ -1,4 +1,5 @@
 import json
+import os
 import zipfile
 from hashlib import sha256
 from pathlib import Path
@@ -6,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from benchmarks.cross_binding import aggregate_staged_previews as aggregate
+from benchmarks.cross_binding import wasm_replay_runtimes as runtimes
 
 REVISION = "e" * 40
 OLD_REVISION = "f" * 40
@@ -13,6 +15,19 @@ LIBRARY = "a" * 64
 METHOD = "preprocessing.example.method"
 WASM_RUNTIME = {"coreSdkModuleSha256": "1", "coreWasmModuleSha256": "2", "coreWasmSha256": "3",
                 "methodsModuleSha256": "4", "methodsWasmSha256": "5"}
+
+
+def package_runtime(root: Path, text: str) -> dict[str, str]:
+    """Write the five assets of a packaged WASM runtime under ``root`` and return the digests a run on it records."""
+    for asset in runtimes.ASSETS.values():
+        (root / asset).parent.mkdir(parents=True, exist_ok=True)
+        (root / asset).write_text(f"{text}:{asset}")
+    return runtimes.asset_digests(root, text)
+
+
+def wasm_stage(root: Path, case: str, measured: dict[str, str], **fields):
+    return stage(root, case=case, language="JavaScript", runtime_dir=False,
+                 binding={"run": {"runtime": {"library_revision": REVISION, **measured}}}, **fields)
 
 
 def archive(path: Path, *, dataset="d1", recipe="r1", result="x1", run=None):
@@ -58,7 +73,8 @@ def stage(root: Path, method=METHOD, case="c1", *, value=0.0, extra=None, bindin
 def run_merge(tmp_path, sources, **kwargs):
     loaded = [aggregate.Source(name, root) for name, root in sources]
     return aggregate.merge(loaded, kwargs.pop("runtime_from", sources[0][0]), tmp_path / "out", kwargs.pop("supersede", {}),
-                           kwargs.pop("sums", {}), kwargs.pop("retire", None), kwargs.pop("reasons", None))
+                           kwargs.pop("sums", {}), kwargs.pop("retire", None), kwargs.pop("reasons", None),
+                           kwargs.pop("wasm_runtimes", None), kwargs.pop("link", False))
 
 
 def test_disjoint_sources_are_unioned_byte_for_byte(tmp_path):
@@ -70,7 +86,7 @@ def test_disjoint_sources_are_unioned_byte_for_byte(tmp_path):
     out = tmp_path / "out"
     assert (out / METHOD / "c1" / "python-binding.n4a").read_bytes() == (first / METHOD / "c1" / "python-binding.n4a").read_bytes()
     assert (out / "runtime" / "core" / "marker.txt").read_text() == "a"
-    checked = aggregate.verify(out, REVISION, {"portable": LIBRARY}, {}, [OLD_REVISION], lineage)
+    checked = aggregate.verify(out, REVISION, {"portable": LIBRARY}, [OLD_REVISION], lineage)
     assert checked["ok"], checked["problems"]
     assert checked["archives"] == 4 and checked["lineage_files_checked"] == len(lineage)
 
@@ -147,7 +163,7 @@ def test_the_output_is_never_overwritten(tmp_path):
 def test_verify_reports_foreign_revisions_missing_files_and_forbidden_text(tmp_path):
     root = stage(tmp_path / "a", binding={"run": {"runtime": {"library_revision": OLD_REVISION}}})
     (root / METHOD / "c1" / "python-reference.n4a").unlink()
-    report = aggregate.verify(root, REVISION, {}, {}, [OLD_REVISION], None)
+    report = aggregate.verify(root, REVISION, {}, [OLD_REVISION], None)
     assert not report["ok"]
     joined = "\n".join(report["problems"])
     assert "is not the candidate" in joined and "missing" in joined and "forbidden text" in joined
@@ -156,30 +172,79 @@ def test_verify_reports_foreign_revisions_missing_files_and_forbidden_text(tmp_p
 
 def test_verify_reads_the_identity_each_host_records(tmp_path):
     root = stage(tmp_path / "a", binding={"run": {"runtime": {"methods_revision": OLD_REVISION, "methods_library_sha256": "b" * 64}}})
-    report = aggregate.verify(root, REVISION, {"portable": LIBRARY}, {}, [], None)
+    report = aggregate.verify(root, REVISION, {"portable": LIBRARY}, [], None)
     joined = "\n".join(report["problems"])
     assert "methods_revision" in joined and "methods_library_sha256" in joined and not report["ok"]
     quiet = stage(tmp_path / "b", binding={"run": {"runtime": {}}})
-    assert aggregate.verify(quiet, REVISION, {"portable": LIBRARY}, {}, [], None)["archives_recording_no_n4m_identity"] == {"in-n4a/binding/None": 1}
+    assert aggregate.verify(quiet, REVISION, {"portable": LIBRARY}, [], None)["archives_recording_no_n4m_identity"] == {"in-n4a/binding/None": 1}
 
 
-def test_verify_accepts_wasm_archives_of_either_packaged_runtime(tmp_path):
-    runtimes = {}
-    for name, offset in (("one", 0), ("two", 1)):
-        for asset in aggregate.WASM_RUNTIME_ASSETS.values():
-            path = tmp_path / name / asset
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(f"{name}:{asset}")
-        runtimes[name] = tmp_path / name
-    expected = aggregate.runtime_sets(runtimes)
+def shutil_move_runtime(source: Path, target: Path):
+    target.mkdir(exist_ok=True)
+    for name in ("core", "methods"):
+        os.replace(source / name, target / name)
+
+
+def two_runtimes(tmp_path):
+    """A source packaging a default runtime and one registered runtime ``second``, with a case measured on each."""
+    default, second = package_runtime(tmp_path / "default", "default"), package_runtime(tmp_path / "second", "second")
     root = tmp_path / "a"
-    for case, name in (("c1", "one"), ("c2", "two")):
-        stage(root, case=case, language="JavaScript", binding={"run": {"runtime": {"library_revision": REVISION, **expected[name]}}})
-    report = aggregate.verify(root, REVISION, {}, runtimes, [], None)
+    wasm_stage(root, "c1", default)
+    wasm_stage(root, "c2", second, wasmRuntime="second")
+    shutil_move_runtime(tmp_path / "default", root / "runtime")
+    runtimes.stage_runtimes(root, {"second": tmp_path / "second"})
+    return root
+
+
+def test_verify_routes_wasm_archives_with_the_owner_helper(tmp_path):
+    root = two_runtimes(tmp_path)
+    report = aggregate.verify(root, REVISION, {}, [], None)
     assert report["ok"], report["problems"]
-    assert report["wasm_archives_by_measured_runtime"] == {"one": 1, "two": 1}
-    stage(root, case="c3", language="JavaScript", binding={"run": {"runtime": {"library_revision": REVISION, **WASM_RUNTIME}}})
-    assert any("none of the packaged measured runtimes" in item for item in aggregate.verify(root, REVISION, {}, runtimes, [], None)["problems"])
+    assert report["wasm_cases_by_runtime"] == {"runtime": 1, "second": 1}
+    wasm_stage(root, "c3", WASM_RUNTIME)
+    assert any("packaged WASM replay runtime differs from the measured runtime" in item
+               for item in aggregate.verify(root, REVISION, {}, [], None)["problems"])
+
+
+def test_merge_packages_the_runtimes_of_its_base_and_routes_every_wasm_archive_again(tmp_path):
+    base = two_runtimes(tmp_path)
+    later = wasm_stage(tmp_path / "b", "c3", runtimes.asset_digests(base / "runtimes" / "second", "second"), method="other.method")
+    report, lineage = run_merge(tmp_path, [("a", base), ("b", later)])  # the later staging records no wasmRuntime
+    out = tmp_path / "out"
+    assert (out / "runtimes" / "second" / "core" / "src" / "index.js").is_file() and (out / "runtimes" / "index.json").is_file()
+    assert report["wasm_cases_by_runtime"] == {"runtime": 1, "second": 2}
+    cases = {case["id"]: case for entry in json.loads((out / "index.json").read_text()).values() for case in entry["cases"]}
+    assert "wasmRuntime" not in cases["c1"] and cases["c2"]["wasmRuntime"] == cases["c3"]["wasmRuntime"] == "second"
+    checked = aggregate.verify(out, REVISION, {}, [], lineage)
+    assert checked["ok"], checked["problems"]
+
+
+def test_a_wasm_archive_measured_on_an_unpackaged_runtime_refuses_the_merge_until_it_is_packaged(tmp_path):
+    base = two_runtimes(tmp_path)
+    third = package_runtime(tmp_path / "third", "third")
+    later = wasm_stage(tmp_path / "b", "c3", third, method="other.method")
+    with pytest.raises(aggregate.ConflictError, match="WASM replay runtimes"):
+        run_merge(tmp_path, [("a", base), ("b", later)])
+    assert not (tmp_path / "out").exists() and not (tmp_path / "out.partial").exists()
+    report, lineage = run_merge(tmp_path, [("a", base), ("b", later)], wasm_runtimes={"third": tmp_path / "third"})
+    assert report["wasm_cases_by_runtime"] == {"runtime": 1, "second": 1, "third": 1}
+    assert aggregate.verify(tmp_path / "out", REVISION, {}, [], lineage)["ok"]
+
+
+def test_the_derived_wasm_routing_is_not_a_conflict_between_two_stagings(tmp_path):
+    base = two_runtimes(tmp_path)
+    same = wasm_stage(tmp_path / "b", "c2", runtimes.asset_digests(base / "runtimes" / "second", "second"))  # routed by nobody
+    report, _ = run_merge(tmp_path, [("a", base), ("b", same)])
+    (overlap,) = report["overlaps"]
+    assert overlap["decision"] == "identical"
+
+
+def test_link_hardlinks_the_files_of_the_sources(tmp_path):
+    first = stage(tmp_path / "a", extra={"note.json": "{}"})
+    report, lineage = run_merge(tmp_path, [("a", first)], link=True)
+    source, target = first / METHOD / "c1" / "python-binding.n4a", tmp_path / "out" / METHOD / "c1" / "python-binding.n4a"
+    assert os.path.samefile(source, target) and report["files_placed"] == {"linked": 3, "copied": 0}
+    assert aggregate.verify(tmp_path / "out", REVISION, {"portable": LIBRARY}, [], lineage)["ok"]
 
 
 def result(*values, ids=("s1", "s2")):
@@ -302,10 +367,10 @@ def test_the_method_level_proof_a_case_pins_is_carried_byte_for_byte(tmp_path):
     assert (out / METHOD / "reference-identity.json").read_bytes() == (second / METHOD / "reference-identity.json").read_bytes()
     assert lineage[f"{METHOD}/reference-identity.json"]["source"] == "b"
     assert report["overlaps"][0]["decision"] == "extension"
-    checked = aggregate.verify(out, REVISION, {"portable": LIBRARY}, {}, [], lineage)
+    checked = aggregate.verify(out, REVISION, {"portable": LIBRARY}, [], lineage)
     assert checked["ok"], checked["problems"]
     (out / METHOD / "reference-identity.json").write_text("{}")
-    assert any("does not match its recorded sha256" in item for item in aggregate.verify(out, REVISION, {}, {}, [], None)["problems"])
+    assert any("does not match its recorded sha256" in item for item in aggregate.verify(out, REVISION, {}, [], None)["problems"])
 
 
 @pytest.mark.parametrize("damage, message", [("hash", "does not match its recorded sha256"), ("path", "not a file directly under")])

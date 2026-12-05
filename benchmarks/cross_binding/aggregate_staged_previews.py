@@ -13,21 +13,25 @@ checked by their own stager run, byte for byte, and refuses to guess:
   case tolerance (the difference is computed and recorded), the same comparison claim; the rows bound to archive digests may change.
   ``--decisions FILE`` carries every supersession and retirement with its written reason into the merge report.
 * Cases with different ids stay separate scopes, even when they describe the same scenario.
-* The packaged ``runtime/`` comes from one named source; ``verify`` accepts the measured runtimes of every WASM replay archive
-  that matches *one of* several packaged runtimes (the stager checks a single one).
+* The packaged ``runtime/`` and the registered ``runtimes/<id>/`` come from one named source (more can be added with
+  ``--wasm-runtime ID=DIR``). Which packaged runtime a WASM archive replays on is never copied from a source: ``wasmRuntime`` is
+  derived again after the merge by the owner's ``wasm_replay_runtimes.route`` from the five digests each archive recorded, and
+  ``verify`` re-checks it with the same helper (the stager's Core-based check is ``stager-verify``).
+* ``--link`` hardlinks the (immutable) files of the sources that share a volume with the output instead of copying them.
 
 ``verify`` needs only the standard library: archive manifests are re-hashed, every referenced file must exist, every ``run.json``
 that records a revision or library digest must match the candidate, and forbidden strings (an older candidate) must not occur.
 ``stager-verify`` additionally runs the stager's own Core-based verifiers once over the aggregate.
 
     merge  --source NAME=DIR ... --runtime-from NAME --out DIR --report FILE [--supersede METHOD/CASE=SOURCE ...]
-           [--retire METHOD/CASE=SOURCE ...] [--decisions FILE]
-    verify --preview DIR --revision SHA [--library-sha NAME=SHA ...] [--measured-runtime NAME=DIR ...] [--forbid TEXT ...]
+           [--retire METHOD/CASE=SOURCE ...] [--decisions FILE] [--wasm-runtime ID=DIR ...] [--link]
+    verify --preview DIR --revision SHA [--library-sha NAME=SHA ...] [--forbid TEXT ...]
     stager-verify --preview DIR --core-sdk index.js --node NODE
 """
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import zipfile
@@ -35,6 +39,8 @@ from collections import Counter
 from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
+
+from benchmarks.cross_binding import wasm_replay_runtimes
 
 RECEIPT = "comparison-index.json"
 IDENTITY_MEMBERS = ("dataset.json", "recipe.json", "result.json")
@@ -59,13 +65,9 @@ REWRITABLE_FILES = frozenset({"spectral-hosts.json", "prediction-hosts.json"})
 # methods_library_sha256 (see pipeline_qualification.prediction_runtime_identity), native C++ pipeline runs also library_sha256.
 REVISION_FIELDS = ("library_revision", "methods_revision")
 LIBRARY_FIELDS = ("native_library_sha256", "methods_library_sha256", "library_sha256")
-WASM_RUNTIME_ASSETS = {
-    "coreSdkModuleSha256": "core/src/index.js",
-    "coreWasmModuleSha256": "core/native/nirs4all_core_wasm_native.js",
-    "coreWasmSha256": "core/native/nirs4all_core_wasm_native_bg.wasm",
-    "methodsModuleSha256": "methods/index.js",
-    "methodsWasmSha256": "methods/n4m.wasm",
-}
+# Case fields derived from the archives and the packaged runtimes of the preview that holds the case: never compared between two
+# stagings, routed again for the aggregate (``route_runtimes``).
+DERIVED_CASE_KEYS = frozenset({wasm_replay_runtimes.FIELD})
 
 
 class ConflictError(ValueError):
@@ -136,6 +138,11 @@ class Choice:
         return self.source.root / self.method / self.case["id"]
 
 
+def comparable(case: dict) -> dict:
+    """The case row without the fields that are derived for the preview that holds it."""
+    return {key: value for key, value in case.items() if key not in DERIVED_CASE_KEYS}
+
+
 def _grows(earlier, later) -> bool:
     if isinstance(earlier, list) and isinstance(later, list):
         return all(item in later for item in earlier)
@@ -156,7 +163,7 @@ def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:
         if earlier.case.get(key) != later.case.get(key):
             problems.append(f"case field {key} differs")
     for key in sorted(set(earlier.case) | set(later.case)):
-        if key not in SCIENTIFIC_CASE_KEYS | ADDITIVE_CASE_KEYS and earlier.case.get(key) != later.case.get(key):
+        if key not in SCIENTIFIC_CASE_KEYS | ADDITIVE_CASE_KEYS | DERIVED_CASE_KEYS and earlier.case.get(key) != later.case.get(key):
             problems.append(f"case field {key} differs")
     for key in sorted(ADDITIVE_CASE_KEYS & set(earlier.case)):
         if not _grows(earlier.case[key], later.case.get(key)):
@@ -176,7 +183,8 @@ def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:
     record = {"method": earlier.method, "case": earlier.case["id"], "earlier": earlier.source.name, "later": later.source.name,
               "identity_sha256": {role: ids[role][0] for role in ids}, "files_changed": changed, "files_missing_in_later": missing,
               "files_added": sorted(name for name in after if name not in before), "scenario_fields_changed": scenario_changed,
-              "identical": before == after and earlier.case == later.case and earlier.scenario == later.scenario}
+              "identical": before == after and comparable(earlier.case) == comparable(later.case)
+                           and earlier.scenario == later.scenario}
     if record["identical"]:
         return {**record, "decision": "identical", "kept": later.source.name}
     if extension:
@@ -254,7 +262,7 @@ def retirement(earlier: Choice, later: Choice, reason: str | None) -> dict:
     if claims[0] != claims[1]:
         problems.append(f"the comparison claim differs ({claims[0]} vs {claims[1]})")
     for key in sorted(set(earlier.case) | set(later.case)):
-        if key not in SCIENTIFIC_CASE_KEYS | ADDITIVE_CASE_KEYS and earlier.case.get(key) != later.case.get(key):
+        if key not in SCIENTIFIC_CASE_KEYS | ADDITIVE_CASE_KEYS | DERIVED_CASE_KEYS and earlier.case.get(key) != later.case.get(key):
             problems.append(f"case field {key} differs")
     for key in sorted(ADDITIVE_CASE_KEYS & set(earlier.case)):
         before, after = earlier.case[key], later.case.get(key)
@@ -296,7 +304,7 @@ def retirement(earlier: Choice, later: Choice, reason: str | None) -> dict:
             raise ConflictError(f"{label}: the reference result moved by {reference['relative_to_scale']:.3e} of its scale, "
                                 f"outside the case tolerance {tolerance}")
     before, after = tree(earlier.directory), tree(later.directory)
-    if before == after and earlier.case == later.case and earlier.scenario == later.scenario:
+    if before == after and comparable(earlier.case) == comparable(later.case) and earlier.scenario == later.scenario:
         raise ConflictError(f"{label}: nothing to retire, the two stagings are identical")
     return {"method": earlier.method, "case": earlier.case["id"], "earlier": earlier.source.name, "later": later.source.name,
             "decision": "retired", "kept": later.source.name, "reason": reason,
@@ -328,9 +336,37 @@ def proof_file(choice: Choice) -> tuple[str, str] | None:
     return path, expected
 
 
+def route_runtimes(preview: Path, index: dict, *, assign: bool) -> dict[str, int]:
+    """Route every WASM archive of ``index`` to the packaged runtime that measured it, with the owner's helper.
+
+    ``assign`` records ``wasmRuntime`` for the cases measured on a registered ``runtimes/<id>/``; without it the existing
+    routing is only checked. Raises ``ValueError`` as ``wasm_replay_runtimes`` does. Returns the cases per runtime."""
+    paths = sorted({path for entry in index.values() for case in entry["cases"] for path in wasm_replay_runtimes.wasm_archives(case)})
+    packaged = wasm_replay_runtimes.load(preview, bool(paths))
+    recorded = {path: wasm_replay_runtimes.recorded_runtime(preview / path) for path in paths}
+    return wasm_replay_runtimes.route(index, packaged, recorded, assign=assign)
+
+
+class Linker:
+    """``copy_function`` for ``shutil.copytree``: hardlink an immutable file, copy it where the volume refuses a link."""
+
+    def __init__(self):
+        self.linked = self.copied = 0
+
+    def __call__(self, source, destination):
+        try:
+            os.link(source, destination)
+            self.linked += 1
+        except OSError:
+            shutil.copyfile(source, destination)
+            self.copied += 1
+        return destination
+
+
 def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[str, str],
           sums: dict[str, dict[str, str]], retire: dict[str, str] | None = None,
-          reasons: dict[str, str] | None = None) -> tuple[dict, dict]:
+          reasons: dict[str, str] | None = None, wasm_runtimes: dict[str, Path] | None = None,
+          link: bool = False) -> tuple[dict, dict]:
     if out.exists():
         raise FileExistsError(out)
     retire, reasons = retire or {}, reasons or {}
@@ -373,43 +409,60 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
                 mismatched.setdefault(source_name, []).append(relative)
     if mismatched:
         raise ConflictError(f"source files disagree with their recorded checksums: { {k: v[:5] for k, v in mismatched.items()} }")
-    runtime = by_name[runtime_from].root / "runtime"
+    runtime = by_name[runtime_from].root / wasm_replay_runtimes.DEFAULT_ROOT
     partial = out.with_name(out.name + ".partial")
     if partial.exists():
         raise FileExistsError(partial)
     partial.mkdir(parents=True)
-    index: dict[str, dict] = {}
-    lineage: dict[str, dict] = {}
-    proofs: dict[str, tuple[str, str]] = {}
-    for (method, identifier), choice in chosen.items():
-        entry = index.setdefault(method, {"name": names[method], "scenarios": [], "cases": []})
-        entry["scenarios"].append(choice.scenario)
-        entry["cases"].append(choice.case)
-        target = partial / method / identifier
-        shutil.copytree(choice.directory, target, copy_function=shutil.copyfile)
-        for relative, value in tree(target).items():
-            lineage[f"{method}/{identifier}/{relative}"] = {"sha256": value, "source": choice.source.name}
-        proof = proof_file(choice)
-        if proof:
-            previous = proofs.setdefault(proof[0], (choice.source.name, proof[1]))
-            if previous != (choice.source.name, proof[1]):
-                raise ConflictError(f"{proof[0]}: cases of one proof file come from {previous[0]} and {choice.source.name}")
-            if not (partial / proof[0]).exists():
-                shutil.copyfile(choice.source.root / proof[0], partial / proof[0])
-                lineage[proof[0]] = {"sha256": proof[1], "source": choice.source.name}
-    for method, entry in index.items():
-        receipts = [chosen[(method, case["id"])].receipt for case in entry["cases"]]
-        if any(receipts):
-            if not all(receipts):
-                raise ConflictError(f"{method}: some cases have a comparison receipt and some do not")
-            head = next(chosen[(method, case["id"])].source.receipts[method] for case in entry["cases"])
-            (partial / method / RECEIPT).write_text(dump({**head, "cases": receipts}), encoding="utf-8")
-    shutil.copytree(runtime, partial / "runtime", copy_function=shutil.copyfile)
-    (partial / "index.json").write_text(dump(index), encoding="utf-8")
-    lineage_files = {name: lineage[name] for name in sorted(lineage)}
-    for name, value in tree(partial).items():
-        if name not in lineage_files and not name.startswith("runtime/") and not name.endswith(RECEIPT) and name != "index.json":
-            raise ConflictError(f"{name}: not a file of any chosen case")
+    place = Linker() if link else shutil.copyfile
+    try:
+        index: dict[str, dict] = {}
+        lineage: dict[str, dict] = {}
+        proofs: dict[str, tuple[str, str]] = {}
+        for (method, identifier), choice in chosen.items():
+            entry = index.setdefault(method, {"name": names[method], "scenarios": [], "cases": []})
+            entry["scenarios"].append(choice.scenario)
+            entry["cases"].append(comparable(choice.case))
+            target = partial / method / identifier
+            shutil.copytree(choice.directory, target, copy_function=place)
+            for relative, value in tree(target).items():
+                lineage[f"{method}/{identifier}/{relative}"] = {"sha256": value, "source": choice.source.name}
+            proof = proof_file(choice)
+            if proof:
+                previous = proofs.setdefault(proof[0], (choice.source.name, proof[1]))
+                if previous != (choice.source.name, proof[1]):
+                    raise ConflictError(f"{proof[0]}: cases of one proof file come from {previous[0]} and {choice.source.name}")
+                if not (partial / proof[0]).exists():
+                    place(choice.source.root / proof[0], partial / proof[0])
+                    lineage[proof[0]] = {"sha256": proof[1], "source": choice.source.name}
+        for method, entry in index.items():
+            receipts = [chosen[(method, case["id"])].receipt for case in entry["cases"]]
+            if any(receipts):
+                if not all(receipts):
+                    raise ConflictError(f"{method}: some cases have a comparison receipt and some do not")
+                head = next(chosen[(method, case["id"])].source.receipts[method] for case in entry["cases"])
+                (partial / method / RECEIPT).write_text(dump({**head, "cases": receipts}), encoding="utf-8")
+        shutil.copytree(runtime, partial / wasm_replay_runtimes.DEFAULT_ROOT, copy_function=shutil.copyfile)
+        inherited = by_name[runtime_from].root / wasm_replay_runtimes.EXTRA_ROOT
+        if inherited.is_dir():
+            shutil.copytree(inherited, partial / wasm_replay_runtimes.EXTRA_ROOT, copy_function=shutil.copyfile)
+        try:
+            if wasm_runtimes:
+                wasm_replay_runtimes.stage_runtimes(partial, wasm_runtimes)
+            routed = route_runtimes(partial, index, assign=True)
+        except ValueError as error:
+            raise ConflictError(f"WASM replay runtimes: {error}") from error
+        (partial / "index.json").write_text(dump(index), encoding="utf-8")
+        lineage_files = {name: lineage[name] for name in sorted(lineage)}
+        packaged_roots = (wasm_replay_runtimes.DEFAULT_ROOT + "/", wasm_replay_runtimes.EXTRA_ROOT + "/")
+        for path in sorted(partial.rglob("*")):
+            name = path.relative_to(partial).as_posix()
+            if path.is_file() and name not in lineage_files and not name.startswith(packaged_roots) and not name.endswith(RECEIPT) \
+                    and name != "index.json":
+                raise ConflictError(f"{name}: not a file of any chosen case")
+    except BaseException:
+        shutil.rmtree(partial, ignore_errors=True)  # a refused merge leaves nothing that blocks the retry
+        raise
     partial.rename(out)
     totals = Counter(source.name for source in (choice.source for choice in chosen.values()))
     return {
@@ -423,6 +476,8 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
                       for kind in ("identical", "extension", "adjudicated", "retired")},
         "overlaps": decisions,
         "lineage_files": len(lineage_files),
+        "wasm_cases_by_runtime": routed,
+        "files_placed": {"linked": place.linked, "copied": place.copied} if link else "copied",
     }, lineage_files
 
 
@@ -438,25 +493,17 @@ def referenced_paths(value, method: str):
             yield from referenced_paths(item, method)
 
 
-def runtime_sets(measured: dict[str, Path]) -> dict[str, dict[str, str]]:
-    return {name: {key: digest(root / asset) for key, asset in WASM_RUNTIME_ASSETS.items()} for name, root in measured.items()}
-
-
-def verify(preview: Path, revision: str, library_shas: dict[str, str], measured: dict[str, Path], forbid: list[str],
-           lineage: dict | None) -> dict:
+def verify(preview: Path, revision: str, library_shas: dict[str, str], forbid: list[str], lineage: dict | None) -> dict:
     index = json.loads((preview / "index.json").read_bytes())
     problems: list[str] = []
     archives: Counter = Counter()
     revisions: Counter = Counter()
     libraries: Counter = Counter()
     forbidden: Counter = Counter()
-    wasm: Counter = Counter()
     unidentified: Counter = Counter()
-    runtimes = runtime_sets(measured)
     known_libraries = {value: name for name, value in library_shas.items()}
     scopes = Counter()
     wasm_paths: set[str] = set()
-    seen: set[str] = set()
     for method, entry in index.items():
         scenarios = {scenario["id"]: scenario for scenario in entry["scenarios"]}
         if set(scenarios) != {case["id"] for case in entry["cases"]} or len(scenarios) != len(entry["cases"]):
@@ -469,19 +516,15 @@ def verify(preview: Path, revision: str, library_shas: dict[str, str], measured:
             pinned = case.get("referenceIdentity")
             if pinned and (preview / str(pinned.get("proof"))).is_file() and digest(preview / pinned["proof"]) != pinned.get("sha256"):
                 problems.append(f"{method}/{case['id']}: the reference identity proof does not match its recorded sha256")
-            if case.get("language") == "JavaScript":
-                wasm_paths.add(case["native"])
-            if "wasmReplay" in case:
-                wasm_paths.add(case["wasmReplay"])
+            wasm_paths.update(wasm_replay_runtimes.wasm_archives(case))
         listed = {case["id"] for case in entry["cases"]}
         for child in sorted((preview / method).iterdir()):
             if child.is_dir() and child.name not in listed:
                 problems.append(f"{method}/{child.name}: directory of no indexed case")
     for path in sorted(preview.rglob("*.n4a")):
         relative = path.relative_to(preview).as_posix()
-        if relative.startswith("runtime/"):
+        if relative.startswith((wasm_replay_runtimes.DEFAULT_ROOT + "/", wasm_replay_runtimes.EXTRA_ROOT + "/")):
             continue
-        seen.add(relative)
         try:
             members = archive_members(path)
             with zipfile.ZipFile(path) as container:
@@ -508,13 +551,15 @@ def verify(preview: Path, revision: str, library_shas: dict[str, str], measured:
             if needle in text:
                 forbidden[needle] += 1
                 problems.append(f"{relative}: records forbidden text {needle[:12]}")
-        if relative in wasm_paths:
-            matches = [name for name, assets in runtimes.items() if all(runtime.get(key) == value for key, value in assets.items())]
-            if not matches:
-                problems.append(f"{relative}: matches none of the packaged measured runtimes")
-            wasm[matches[0] if matches else "none"] += 1
     missing_wasm = sorted(path for path in wasm_paths if not (preview / path).is_file())
     problems += [f"{path}: WASM archive missing" for path in missing_wasm]
+    # Which packaged runtime each WASM replay was measured on: the stager's and the publisher's own routing, read from run.json.
+    wasm_cases: dict[str, int] = {}
+    if not missing_wasm:
+        try:
+            wasm_cases = route_runtimes(preview, index, assign=False)
+        except (ValueError, zipfile.BadZipFile) as error:
+            problems.append(f"WASM replay runtimes: {error}")
     lineage_checked = 0
     if lineage is not None:
         actual = tree(preview)
@@ -527,13 +572,15 @@ def verify(preview: Path, revision: str, library_shas: dict[str, str], measured:
             "archives_by_mode_role": {f"{mode}/{role}": count for (mode, role), count in sorted(archives.items(), key=str)},
             "archives": sum(archives.values()), "archives_recording_revision": dict(revisions),
             "archives_recording_library": dict(libraries), "archives_recording_no_n4m_identity": dict(unidentified),
-            "wasm_archives_by_measured_runtime": dict(wasm),
+            "wasm_cases_by_runtime": wasm_cases,
             "forbidden_hits": dict(forbidden), "lineage_files_checked": lineage_checked, "problems": problems,
             "ok": not problems}
 
 
 def stager_verify(preview: Path, core_sdk: Path, node: str) -> dict:
-    """Run the stager's own Core-based verifiers once over the aggregate (single measured runtime check excluded)."""
+    """Run the stager's own Core-based verifiers once over the aggregate: every claim, the reviewed numerical limits and,
+    with Core reading each WASM archive's recorded runtime, the routing to the packaged runtimes (``assign`` is off: the
+    aggregate must already name them)."""
     from concurrent.futures import ThreadPoolExecutor
 
     from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
@@ -542,8 +589,10 @@ def stager_verify(preview: Path, core_sdk: Path, node: str) -> dict:
     before = deepcopy(catalog)
     with ThreadPoolExecutor(max_workers=4) as executor:
         stager.verify_preview_results(preview, catalog, core_sdk, node, executor)
-    stager.verify_sdk_numerical_limits(preview, catalog, core_sdk, node)
-    return {"cases": sum(len(e["cases"]) for e in catalog.values()), "index_unchanged_by_verifiers": catalog == before}
+        stager.verify_sdk_numerical_limits(preview, catalog, core_sdk, node)
+        runtimes = stager.verify_wasm_replay_runtime(preview, catalog, core_sdk, node, executor, assign=False)
+    return {"cases": sum(len(e["cases"]) for e in catalog.values()), "wasm_cases_by_runtime": runtimes,
+            "index_unchanged_by_verifiers": catalog == before}
 
 
 def _pairs(values: list[str], what: str) -> dict[str, str]:
@@ -580,6 +629,8 @@ def main(argv=None) -> int:
     merging.add_argument("--retire", action="append", default=[], help="METHOD/CASE=SOURCE (re-recording of the same scenario)")
     merging.add_argument("--decisions", type=Path, help="JSON list of {kind: supersede|retire, method, case, source, reason}")
     merging.add_argument("--sums", action="append", default=[], help="NAME=FILE:PREFIX recorded sha256sum lines of a source preview")
+    merging.add_argument("--wasm-runtime", action="append", default=[], help="ID=DIR measured runtime (core/ and methods/) to package")
+    merging.add_argument("--link", action="store_true", help="hardlink the files of the sources instead of copying them")
     merging.add_argument("--out", type=Path, required=True)
     merging.add_argument("--report", type=Path, required=True)
     merging.add_argument("--lineage", type=Path, required=True)
@@ -587,7 +638,6 @@ def main(argv=None) -> int:
     checking.add_argument("--preview", type=Path, required=True)
     checking.add_argument("--revision", required=True)
     checking.add_argument("--library-sha", action="append", default=[], help="NAME=SHA256 of a declared libn4m build")
-    checking.add_argument("--measured-runtime", action="append", default=[], help="NAME=DIR holding core/ and methods/")
     checking.add_argument("--forbid", action="append", default=[])
     checking.add_argument("--lineage", type=Path)
     checking.add_argument("--report", type=Path, required=True)
@@ -612,16 +662,15 @@ def main(argv=None) -> int:
             if name in supersede or name in retire:
                 raise SystemExit(f"decision {name} given twice")
             target[name], reasons[name] = item["source"], item["reason"]
-        report, lineage = merge(sources, args.runtime_from, args.out, supersede, sums, retire, reasons)
+        runtimes = {name: Path(path) for name, path in _pairs(args.wasm_runtime, "--wasm-runtime").items()}
+        report, lineage = merge(sources, args.runtime_from, args.out, supersede, sums, retire, reasons, runtimes, args.link)
         args.report.write_text(dump(report), encoding="utf-8")
         args.lineage.write_text(dump(lineage), encoding="utf-8")
         print(json.dumps({k: report[k] for k in ("aggregate", "decisions")}, indent=1))
         return 0
     if args.command == "verify":
         lineage = json.loads(args.lineage.read_bytes()) if args.lineage else None
-        report = verify(args.preview, args.revision, _pairs(args.library_sha, "--library-sha"),
-                        {name: Path(path) for name, path in _pairs(args.measured_runtime, "--measured-runtime").items()},
-                        args.forbid, lineage)
+        report = verify(args.preview, args.revision, _pairs(args.library_sha, "--library-sha"), args.forbid, lineage)
     else:
         report = stager_verify(args.preview, args.core_sdk, args.node)
     args.report.write_text(dump(report), encoding="utf-8")
