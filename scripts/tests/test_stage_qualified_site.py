@@ -86,3 +86,37 @@ def test_release_site_accepts_a_binding_compared_to_the_independent_reference(tm
     index.write_text(json.dumps(entries))
     with pytest.raises(ValueError, match="outside tolerance or unchecked"):
         sdk_site_receipt(tmp_path, "a" * 40, {"method"})
+
+
+def test_release_site_packages_every_build_conformance_archive_and_refuses_failures(tmp_path, replay_assets):
+    from benchmarks.cross_binding.build_conformance import FIELD
+
+    for path in ("native.n4a", "reference.n4a", "omp-on.n4a"):
+        (tmp_path / path).touch()
+    record = {"archive": "omp-on.n4a", "comparison": {"status": "pass"}}
+    scenario = {"id": "test", "status": "pass", "native": {"referenceCheck": "pass"}, "variants": []}
+    case = {"id": "test", "native": "native.n4a", "reference": "reference.n4a", "variantArchives": [],
+            "comparison": {"status": "pass"}, FIELD: [record]}
+    index = tmp_path / "index.json"
+    entries = {"method": {"cases": [case], "scenarios": [scenario]}}
+    index.write_text(json.dumps(entries))
+    assert sdk_site_receipt(tmp_path, "a" * 40, {"method"})["scenario_counts"]["pass"] == 1
+
+    record["comparison"]["status"] = "fail"
+    index.write_text(json.dumps(entries))
+    with pytest.raises(ValueError, match="build conformance check is outside tolerance"):
+        sdk_site_receipt(tmp_path, "a" * 40, {"method"})
+    record["comparison"]["status"] = "pass"
+    case[FIELD] = [record, dict(record)]
+    index.write_text(json.dumps(entries))
+    with pytest.raises(ValueError, match="build conformance archive paths must be distinct"):
+        sdk_site_receipt(tmp_path, "a" * 40, {"method"})
+    case[FIELD] = [record]
+    index.write_text(json.dumps(entries))
+    (tmp_path / "omp-on.n4a").unlink()
+    with pytest.raises(ValueError, match="missing or invalid SDK archive"):
+        sdk_site_receipt(tmp_path, "a" * 40, {"method"})
+    case[FIELD] = [{"comparison": {"status": "pass"}}]
+    index.write_text(json.dumps(entries))
+    with pytest.raises(ValueError, match="malformed build conformance record"):
+        sdk_site_receipt(tmp_path, "a" * 40, {"method"})

@@ -22,6 +22,12 @@ from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
+from benchmarks.cross_binding.build_conformance import FIELD as CONFORMANCE
+from benchmarks.cross_binding.build_conformance import (
+    build_row,
+    rows_agree,
+    well_formed,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     is_cpp_pipeline_method,
     is_cpp_pipeline_reference,
@@ -77,6 +83,14 @@ POLICY = {
               "The portable baseline is dev-release unless every unaccelerated native "
               "measurement of the method used one other build, such as analysis-all for "
               "optional backends. Each identified accelerated CPU build is required.",
+    "build_conformance": "A build is covered by a displayed variant row or by a build conformance "
+                         "record of the same scope. A record names the build archive and the "
+                         "portable archive of the scope by SHA-256. The audit recomputes its "
+                         "comparison from both archives' digest-verified predictions, and the "
+                         "inputs, recipe, owner revision and build identity must match. The "
+                         "record proves numerical agreement only; it makes no claim that the "
+                         "build's backend was dispatched. A failed or unreplayable record is not "
+                         "coverage and an absent archive stays missing.",
     "third_parties": "Third-party obligations come from the native composition's comparators, "
                      "keyed by package: the R package of `pkg::fn`, the Python import root of a "
                      "dotted symbol, or a single package name. Descriptions and composite "
@@ -267,6 +281,22 @@ class Archives:
         self.wasm_sha256 = wasm_sha256
         self.records: dict[str, dict] = {}
         self.errors: list[str] = []
+        self._members: dict[str, dict[str, str]] = {}
+
+    def evidence(self, value: str) -> dict | None:
+        """Return run, recipe and result of an archive read earlier, re-checked against its manifest."""
+        record = self.records.get(value)
+        if record is None:
+            return None
+        members = self._members[value]
+        found = {"datasetSha256": record["dataset_member_sha256"], "sha256": record["sha256"]}
+        with ZipFile(self.root / PurePosixPath(value)) as archive:
+            for name in ("run", "recipe", "result"):
+                data = archive.read(f"{name}.json")
+                if _sha256(data) != members[f"{name}.json"]:
+                    raise ValueError(f"{value}: member {name}.json differs from its manifest digest")
+                found[name] = json.loads(data)
+        return found
 
     def read(self, value: str, method: str) -> dict | None:
         if value in self.records:
@@ -315,6 +345,7 @@ class Archives:
             "build": self._build(value, runtime),
         }
         self.records[value] = record
+        self._members[value] = members
         return record
 
     @staticmethod
@@ -379,6 +410,59 @@ def _cell(archive: dict | None, verdict: str | None, reviewed: bool, dataset: st
     else:
         cell["status"] = "covered"
     return cell
+
+
+def _build_conformance(method: str, case: dict, primary: dict | None, dataset: str | None,
+                       archives: Archives) -> tuple[dict, list]:
+    """Cells for a case's build conformance records, each replayed from digest-verified archives.
+
+    A record covers its build only when both archives read intact, match the
+    recorded digests, hold the same scope and are identified by native receipts
+    as the recorded build, and the comparison recomputed from their predictions
+    equals the record. Dispatch is not consulted: a build can conform without it.
+    """
+    claims, cells, unmapped = case.get(CONFORMANCE), {}, []
+    if claims is None:
+        return cells, unmapped
+    where = f"{method}/{case['id']}"
+    if not isinstance(claims, list):
+        archives.errors.append(f"{where}: build conformance records are not a list")
+        return cells, unmapped
+    for claim in claims:
+        if not well_formed(claim) or claim["build"] not in ACCELERATED or claim["build"] in cells:
+            archives.errors.append(f"{where}: invalid or duplicate build conformance record")
+            continue
+        build, archive = claim["build"], archives.read(claim["archive"], method)
+        problems, verdict = [], None
+        if archive is not None:
+            computed = archive["build"]["computed"]
+            if primary is None or primary["sha256"] != claim["sourceArchiveSha256"]:
+                problems.append("it does not name the scope's primary archive")
+            if archive["sha256"] != claim["archiveSha256"]:
+                problems.append("the build archive differs from its recorded digest")
+            if computed is not None and computed != build:
+                problems.append(f"the archive was run on {computed}")
+            if not problems and computed is not None:
+                try:
+                    row = build_row(build, claim["archive"], archives.evidence(claim["archive"]),
+                                    archives.evidence(case["native"]))
+                except (KeyError, TypeError, ValueError, BadZipFile) as error:
+                    problems.append(f"it cannot be replayed ({error})")
+                else:
+                    if rows_agree([row], [claim]):
+                        verdict = row["comparison"]["status"]
+                    else:
+                        problems.append("its comparison does not replay from the archives")
+        cell = _cell(archive, verdict, False, dataset, axis="build conformance", label=f"{build} build conformance")
+        if problems:
+            cell.update(status="build_conformance_mismatch", reason="; ".join(problems))
+            archives.errors.append(f"{claim['archive']}: build conformance record rejected: {cell['reason']}")
+        elif archive is not None and archive["build"]["computed"] is None:
+            cell["status"] = "unidentified_build"
+            unmapped.append({"archive": claim["archive"], "label": cell["label"],
+                             "reason": "build conformance without an identified build", "build": archive["build"]})
+        cells[build] = cell
+    return cells, unmapped
 
 
 def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: Archives) -> dict:
@@ -490,6 +574,15 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
             scope["unmapped"].append({"archive": link["path"], "label": row.get("name"),
                                       "reason": "variant without a verified binding route or identified build",
                                       "build": archive["build"] if archive else None})
+    conformance, unmapped = _build_conformance(method, case, primary, dataset, archives)
+    scope["unmapped"].extend(unmapped)
+    for build, cell in conformance.items():
+        shown = compute.get(build)
+        if shown is None:
+            compute[build] = cell
+        elif shown["archive"] == cell["archive"] and shown["status"] != cell["status"]:
+            archives.errors.append(f"{method}/{case['id']}: variant row and build conformance disagree for {build}")
+            compute[build] = {**cell, "status": "build_conformance_mismatch"}
     if scope["portable"]["status"] != "covered" and compute.get(baseline, {}).get("status") == "covered":
         scope["portable"] = {**compute[baseline], "axis": "matched build check", "baseline": baseline,
                              "primary_status": scope["portable"]["status"]}

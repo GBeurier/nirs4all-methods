@@ -16,6 +16,14 @@ from types import MappingProxyType
 
 import numpy as np
 
+from benchmarks.cross_binding.build_conformance import (
+    FIELD as CONFORMANCE,
+)
+from benchmarks.cross_binding.build_conformance import (
+    conformance_row,
+    require_same_scope,
+    rows_agree,
+)
 from benchmarks.cross_binding.diagnostic_host_evidence import (
     RECEIPT as DIAGNOSTIC_HOST_RECEIPT,
 )
@@ -723,16 +731,13 @@ def verify_prediction_pair(source, method, case, scenario, sdk, node):
 def verify_prediction_variants(source, directory, portable, case, scenario, sdk, node):
     runtime = portable["run"]["runtime"]
     tolerance = runtime.get("variant_tolerance")
-    if tolerance is None and not (case.get("variantArchives") or scenario.get("variants")):
+    if tolerance is None and not (case.get("variantArchives") or scenario.get("variants") or CONFORMANCE in case):
         return
     require_build(runtime, PORTABLE)
-    if runtime["build_profile"] != PORTABLE or not math.isfinite(tolerance) or tolerance < 0:
+    if (runtime["build_profile"] != PORTABLE or not isinstance(tolerance, (int, float))
+            or not math.isfinite(tolerance) or tolerance < 0):
         raise ValueError(f"{directory}: invalid portable build or variant tolerance")
-    fields = ("library_revision", "qualification_source_sha256", "input_archive_sha256",
-              "methods_version", "abi_version", "sdk_version", "variant_tolerance")
-    rows, links = [], []
-    starting_run = portable["run"]
-    (baseline,) = portable["result"]["outputs"]
+    rows, links, conformance = [], [], []
     fingerprints = {runtime["native_library_sha256"]}
     for build in BUILDS:
         if build == PORTABLE:
@@ -752,14 +757,11 @@ def verify_prediction_variants(source, directory, portable, case, scenario, sdk,
         ):
             raise ValueError(f"{path}: invalid CUDA device identity")
         fingerprint = build_runtime["native_library_sha256"]
-        if (
-            any(run[key] != starting_run[key] for key in ("method", "role", "scenario"))
-            or candidate["recipe"] != portable["recipe"]
-            or candidate["datasetSha256"] != portable["datasetSha256"]
-            or any(build_runtime[key] != runtime[key] for key in fields)
-            or build_runtime["build_profile"] != build
-            or fingerprint in fingerprints or not re.fullmatch(r"[a-f0-9]{64}", fingerprint)
-        ):
+        try:
+            require_same_scope(build, candidate, portable)
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from None
+        if fingerprint in fingerprints or not re.fullmatch(r"[a-f0-9]{64}", fingerprint):
             raise ValueError(f"{path}: build archive differs in its input, recipe or runtime")
         fingerprints.add(fingerprint)
         calls = build_runtime["backend_dispatch"]
@@ -768,19 +770,20 @@ def verify_prediction_variants(source, directory, portable, case, scenario, sdk,
             or any(not re.fullmatch(r"[a-f0-9]{64}", call["provider_sha256"]) for call in calls)
         ):
             raise ValueError(f"{path}: dispatch receipt lacks a provider or witness fingerprint")
-        (output,) = candidate["result"]["outputs"]
-        if {key: value for key, value in output.items() if key != "values"} != {
-            key: value for key, value in baseline.items() if key != "values"
-        }:
-            raise ValueError(f"{path}: variant output identities differ")
-        align_outputs(output["values"], baseline["values"])
-        check = compare_build_outputs(candidate["result"], portable["result"], tolerance, build, PORTABLE)
+        try:
+            check = compare_build_outputs(candidate["result"], portable["result"], tolerance, build, PORTABLE)
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from None
+        # Every present build archive is verified; only observed dispatch or a failure is displayed.
+        conformance.append(conformance_row(build, path.as_posix(), candidate["sha256"], portable["sha256"], check))
         row = variant_display(build_runtime, check)
         if row:
             rows.append(row)
             links.append({"label": f"{row['name']} SDK archive", "path": path.as_posix()})
     if rows != scenario.get("variants", []) or links != case.get("variantArchives", []):
         raise ValueError(f"{directory}: variant rows or archive links disagree with the recorded runs")
+    if CONFORMANCE in case and not rows_agree(conformance, case[CONFORMANCE]):
+        raise ValueError(f"{directory}: build conformance records disagree with the archived builds")
 
 
 CLASSIFICATION_NAMES = {

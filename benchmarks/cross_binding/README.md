@@ -1507,13 +1507,28 @@ from the numerical comparison. It forwards calls from libn4m, records
 successful LAPACKE and cuBLAS returns, and reports an OpenMP team only
 when a thread sees more than one worker inside the owner region.
 
-A case enters the preview when a relevant backend call was observed.
-Unwitnessed builds retain their numerical results in the raw comparison
-receipt. The command records the library, witness and provider hashes.
+A case enters the preview with every scope it measured. A build appears as a
+variant row only when a relevant backend call was observed, or when its
+comparison failed. Every other build keeps its sealed archive and a
+`buildConformance` record on the case. The record names the build archive and
+the portable archive by SHA-256 and carries the relative RMSE against the
+portable run. It proves numerical agreement on the same inputs, recipe and
+owner revision and makes no claim about dispatch. The release matrix credits a
+build from a displayed row or from such a record. It recomputes the record from
+both archives' predictions and rejects a mismatch, an absent or altered
+archive, or another scope. A failed record is a gap and an absent archive stays
+missing. The command records the library, witness and provider hashes.
 Use `--replay` with the recorded native library to re-execute an
 archive and compare the complete output. Use `stage_spectral_sdk_preview
 --predictions` to stage the resulting archive pairs and dispatch
-witnesses locally.
+witnesses locally. The stager verifies the records beside the variant rows
+and copies every archive of the case.
+
+`--reproject SOURCE --out OUT --core-sdk ENTRY` projects a finished run again
+without refitting any build. Core reads every sealed archive, each recorded
+comparison must replay from its predictions, and the visible rows of the stored
+`index.json` must come out unchanged. `OUT` receives the archives byte for byte
+beside the new index and a `reprojection.json` count report. `SOURCE` is not written.
 
 For an archived PLSRegression case, `--pls-svd` measures a separately
 named SVD-solver profile on exactly the archived inputs with the original

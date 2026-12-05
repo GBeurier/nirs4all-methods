@@ -1266,7 +1266,14 @@ the audit requires an archive-backed SDK pipeline for every route below:
   run uses a different build, coverage requires a direct comparison with
   the baseline before counting a binding. Native verification is reported
   alongside the two SDK axes;
-- every accelerated CPU build identified by a native receipt digest;
+- every accelerated CPU build identified by a native receipt digest. A
+  displayed variant row covers a build that dispatched its backend. A build
+  without observed dispatch is covered by the case's `buildConformance` record
+  (see `build_conformance.py`), which names the build archive and the scope's
+  portable archive by SHA-256. The audit recomputes its comparison from both
+  archives' digest-verified predictions and requires the same inputs, recipe and
+  owner revision. The record makes no dispatch claim. A failed or unreplayable
+  record is not coverage, and a build with no archive stays missing;
 - each third-party package among the native comparators, keyed by the R
   package of `pkg::fn`, the Python import root or a single package name.
 

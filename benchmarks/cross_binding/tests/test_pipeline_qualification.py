@@ -229,9 +229,11 @@ def test_staged_variant_verdict_and_link_are_replayed_from_core_results(tmp_path
         "run": {"method": "model", "role": "binding", "scenario": "case", "runtime": runtime},
         "recipe": {},
         "datasetSha256": "e" * 64,
+        "sha256": "9" * 64,
         "result": {"outputs": [{"name": "prediction", "sample_ids": ["one"], "values": [2.0]}]},
     }
     candidate = deepcopy(portable)
+    candidate["sha256"] = "8" * 64
     candidate["run"]["runtime"].update(
         build_profile="blas-omp",
         build_capabilities={"schema_version": 1, "blas": True, "openmp": True, "cuda": False},

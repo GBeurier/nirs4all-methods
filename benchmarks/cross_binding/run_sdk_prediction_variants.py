@@ -7,8 +7,10 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections import defaultdict
@@ -18,8 +20,15 @@ from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import numpy as np
-
+from benchmarks.cross_binding.build_conformance import (
+    FIELD as CONFORMANCE,
+)
+from benchmarks.cross_binding.build_conformance import (
+    PORTABLE,
+    compare,
+    conformance_row,
+    require_same_scope,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_PREDICTION_OPERATOR,
     collect,
@@ -27,11 +36,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
     is_cpp_pipeline_reference,
     path_key,
     read_archive,
+    read_archives,
     write_json,
 )
-from benchmarks.parity_timing._comparator import reference_parity
 
-PORTABLE = "dev-release"
 BUILDS = {
     PORTABLE: ("Portable", 1, set()),
     "blas-on": ("BLAS", 1, {"cblas", "lapacke"}),
@@ -261,25 +269,6 @@ def require_build(runtime: dict, build: str) -> None:
         )
 
 
-def compare(
-    left: dict, right: dict, tolerance: float, left_id: str, right_id: str
-) -> dict:
-    (output,), (expected,) = left["outputs"], right["outputs"]
-    if output["sample_ids"] != expected["sample_ids"]:
-        raise ValueError("Builds returned different prediction identities")
-    actual, reference = (np.asarray(row["values"]) for row in (output, expected))
-    parity = reference_parity(actual, reference, tolerance)
-    return {
-        "left": left_id,
-        "right": right_id,
-        "metric": "rmse_rel",
-        "value": parity.rmse_rel,
-        "tolerance": tolerance,
-        "max_absolute_difference": float(np.max(np.abs(actual - reference))),
-        "status": "pass" if parity.ok else "fail",
-    }
-
-
 def get_case(index: dict, selection: str, root: Path, core: Path, node: str) -> tuple:
     method, scenario = map(path_key, selection.split(":", 1))
     (case,) = (row for row in index[method]["cases"] if row["id"] == scenario)
@@ -432,8 +421,38 @@ def variant_display(runtime: dict, check: dict) -> dict | None:
     }
 
 
-def project(cases_by_method: dict) -> dict:
-    """Verify every live pair and expose only runtime-observed backend dispatch."""
+def build_conformance(method: str, case: dict, root: Path) -> list[dict]:
+    """Record every non-portable build run of a case, observed or not.
+
+    The records follow ``case["runs"][2:]`` and ``case["comparisons"][1:]``. The
+    archives are read from ``root``, where `collect` sealed them, so each record
+    names the exact bytes it was computed from. A record states agreement with
+    the portable run only; it makes no claim about backend dispatch.
+    """
+    _, baseline, *variants = case["runs"]
+    directory = root / method / case["id"]
+    source = sha(directory / f"{baseline['id']}.n4a")
+    return [
+        conformance_row(
+            run["runtime"]["build_profile"],
+            f"{method}/{case['id']}/{run['id']}.n4a",
+            sha(directory / f"{run['id']}.n4a"),
+            source,
+            check,
+        )
+        for run, check in zip(variants, case["comparisons"][1:], strict=True)
+    ]
+
+
+def project(cases_by_method: dict, root: Path) -> dict:
+    """Verify every live pair, show observed backend dispatch and keep all conformance.
+
+    Variant rows and archive links are display claims and keep only builds whose
+    dispatch was observed or whose comparison failed. Each case keeps its build
+    conformance regardless, so a build that was not dispatched stays verified
+    and a method with no dispatch anywhere keeps its scopes. ``root`` holds the
+    sealed archives of every case.
+    """
     from benchmarks.cross_binding.run_prediction_qualification import preview_index
 
     catalog = {}
@@ -460,13 +479,16 @@ def project(cases_by_method: dict) -> dict:
             cases, entry["scenarios"], entry["cases"], strict=True
         ):
             linked["variantArchives"] = []
+            linked[CONFORMANCE] = build_conformance(method, case, root)
             if "-svd-solver-" in case["id"]:
                 view["basisNote"] += (
                     " The native recipes select the SVD solver on the archived PLS inputs."
                 )
             view["basisNote"] += (
                 " The portable build and candidate builds independently rerun the same archived SDK recipes. "
-                "Variant rows require a relevant call from libn4m in this SDK run."
+                "Variant rows require a relevant call from libn4m in this SDK run. "
+                "Each candidate build is also compared with the portable run in a separate "
+                "conformance record that makes no claim about backend dispatch."
             )
             for run, check in zip(
                 case["runs"][2:], case["comparisons"][1:], strict=True
@@ -481,14 +503,137 @@ def project(cases_by_method: dict) -> dict:
                         "path": f"{method}/{case['id']}/{run['id']}.n4a",
                     }
                 )
-        visible = {case["id"] for case in entry["cases"] if case["variantArchives"]}
-        entry["cases"] = [case for case in entry["cases"] if case["id"] in visible]
-        entry["scenarios"] = [
-            scenario for scenario in entry["scenarios"] if scenario["id"] in visible
-        ]
-        if not visible:
-            del catalog[method]
     return catalog
+
+
+def comparison_replays(check: dict, recorded: dict) -> bool:
+    """Compare a recomputed check with its recorded one; floats differ only by rounding."""
+    keys = ("left", "right", "metric", "tolerance", "max_absolute_difference", "status")
+    return all(check[key] == recorded.get(key) for key in keys) and math.isclose(
+        check["value"], recorded["value"], rel_tol=1e-12, abs_tol=0
+    )
+
+
+def load_case(source: Path, method: str, item: dict, core: Path, node: str) -> dict:
+    """Rebuild a measured case from its sealed archives without refitting anything.
+
+    Core verifies and reads every archive of the case. The recorded runtime of
+    each route must equal the archived one, each candidate build must be the
+    portable run's exact scope, and each recorded comparison must replay from
+    the archived predictions. A status is recomputed, never copied.
+    """
+    routes = item["runs"]
+    expected = ["python-reference", "python-binding"]
+    expected += [f"python-{build}" for build in BUILDS if build != PORTABLE]
+    ids = [route["id"] for route in routes]
+    if (
+        len(set(ids)) != len(ids) or ids[:2] != expected[:2]
+        or any(identifier not in expected for identifier in ids)
+        or ids != [identifier for identifier in expected if identifier in ids]
+        or any(route.get("mode") != "in-n4a" for route in routes)
+    ):
+        raise ValueError(f"{method}/{item['id']}: unexpected routes {ids}")
+    records = read_archives(
+        [source / method / item["id"] / f"{route['id']}.n4a" for route in routes], core, node
+    )
+    runs = []
+    for route, record in zip(routes, records, strict=True):
+        run = record["run"]
+        if (run["method"], run["scenario"], run["mode"], run["role"], run["runtime"]) != (
+            method, item["id"], "in-n4a", route["role"], route["runtime"],
+        ) or route["archive"] != f"{item['id']}/{route['id']}.n4a":
+            raise ValueError(f"{method}/{item['id']}/{route['id']}: archive differs from its receipt")
+        runs.append(
+            {
+                "id": route["id"], "role": route["role"], "mode": "in-n4a",
+                "recipe": record["recipe"], "runtime": run["runtime"], **record["result"],
+            }
+        )
+    reference, baseline, *variants = runs
+    _, portable, *candidates = records
+    for run, record in zip(variants, candidates, strict=True):
+        require_same_scope(run["runtime"]["build_profile"], record, portable)
+    recorded = item["comparisons"]
+    checks = [
+        compare(baseline, reference, recorded[0]["tolerance"], baseline["id"], reference["id"]),
+        *(
+            compare(run, baseline, run["runtime"]["variant_tolerance"], run["id"], baseline["id"])
+            for run in variants
+        ),
+    ]
+    if len(recorded) != len(checks) or not all(
+        comparison_replays(check, claim) for check, claim in zip(checks, recorded, strict=True)
+    ):
+        raise ValueError(f"{method}/{item['id']}: recorded comparisons do not replay from the archives")
+    return {"id": item["id"], "runs": runs, "comparisons": checks}
+
+
+def reproject(source: Path, out: Path, core: Path, node: str, revision: str | None = None) -> dict:
+    """Project a stored, sealed variants run again without rerunning any build.
+
+    ``source`` is a finished output directory. Its archives are copied byte for
+    byte beside a new ``index.json`` so the record digests stay valid, and
+    ``source`` itself is never written. Every visible row of the stored index
+    must come out unchanged. ``out`` appears only when everything verified.
+    """
+    receipts = sorted(source.glob("*/comparison-index.json"))
+    if not receipts:
+        raise ValueError(f"{source}: no comparison receipts")
+    if out.exists():
+        raise FileExistsError(out)
+    grouped = {}
+    with TemporaryDirectory(dir=out.parent) as temp, ThreadPoolExecutor(max_workers=4) as executor:
+        stage = Path(temp) / "reprojected"
+        stage.mkdir()
+        for path in receipts:
+            receipt = json.loads(path.read_bytes())
+            method = path_key(receipt["method_id"])
+            if path.parent.name != method:
+                raise ValueError(f"{path}: receipt describes {method}")
+            jobs = [executor.submit(load_case, source, method, item, core, node) for item in receipt["cases"]]
+            grouped[method] = [job.result() for job in jobs]
+            shutil.copytree(path.parent, stage / method)
+        revisions = {
+            case["runs"][1]["runtime"]["library_revision"] for cases in grouped.values() for case in cases
+        }
+        if len(revisions) != 1 or (revision is not None and revisions != {revision}):
+            raise ValueError(f"{source}: owner revisions recorded by the archives are {sorted(revisions)}")
+        index = project(grouped, stage)
+        stored = source / "index.json"
+        if stored.is_file():
+            for method, entry in json.loads(stored.read_bytes()).items():
+                scenarios = {row["id"]: row for row in index[method]["scenarios"]}
+                cases = {row["id"]: row for row in index[method]["cases"]}
+                for scenario, case in zip(entry["scenarios"], entry["cases"], strict=True):
+                    now = {key: value for key, value in cases[case["id"]].items() if key != CONFORMANCE}
+                    shown = {key: value for key, value in scenarios[scenario["id"]].items() if key != "basisNote"}
+                    if now != case or shown != {k: v for k, v in scenario.items() if k != "basisNote"}:
+                        raise ValueError(f"{method}/{case['id']}: reprojection changes a stored visible row")
+        write_json(stage / "index.json", index)
+        report = {
+            "source": str(source),
+            "source_index_sha256": sha(stored) if stored.is_file() else None,
+            "library_revision": revisions.pop(),
+            "methods": {},
+        }
+        for method, entry in index.items():
+            rows = [row for case in entry["cases"] for row in case[CONFORMANCE]]
+            report["methods"][method] = {
+                "scopes": len(entry["cases"]),
+                "scopes_with_variant_rows": sum(bool(case["variantArchives"]) for case in entry["cases"]),
+                "variant_rows": sum(len(case["variantArchives"]) for case in entry["cases"]),
+                "conformance_records": len(rows),
+                "conformance_by_build": {
+                    build: {
+                        status: sum(row["build"] == build and row["comparison"]["status"] == status for row in rows)
+                        for status in ("pass", "fail")
+                    }
+                    for build in sorted({row["build"] for row in rows})
+                },
+            }
+        write_json(stage / "reprojection.json", report)
+        stage.rename(out)
+    return report
 
 
 def replay(archives: list[Path], args, builds: dict[str, Path]) -> int:
@@ -546,6 +691,13 @@ def main() -> int:
         help="Select the native SVD solver on the archived PLS inputs",
     )
     parser.add_argument("--replay", type=Path, action="append")
+    parser.add_argument(
+        "--reproject",
+        type=Path,
+        metavar="SOURCE",
+        help="Project the sealed archives of a finished run again into --out, "
+        "without refitting any build; --revision, when given, must equal the archived one",
+    )
     parser.add_argument("--library", action="append", default=[], metavar="BUILD=PATH")
     parser.add_argument("--revision")
     parser.add_argument("--auditor", type=Path)
@@ -561,6 +713,11 @@ def main() -> int:
     args = parser.parse_args()
     if args.worker:
         worker(args.worker)
+        return 0
+    if args.reproject:
+        if not (args.out and args.core_sdk):
+            parser.error("Reprojection requires --out and the Core SDK")
+        print(json.dumps(reproject(args.reproject, args.out, args.core_sdk, args.node, args.revision), indent=2))
         return 0
     parsed = {
         build: Path(path).resolve(strict=True)
@@ -638,7 +795,7 @@ def main() -> int:
             args.node,
         )
     os.environ["N4M_LIB_PATH"] = str(builds[PORTABLE])
-    write_json(args.out / "index.json", project(grouped))
+    write_json(args.out / "index.json", project(grouped, args.out))
     return int(
         bool(failures)
         or any(

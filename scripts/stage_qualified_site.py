@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from benchmarks.cross_binding.build_conformance import FIELD as CONFORMANCE
 from scripts.sdk_release_matrix import MATRIX_RECEIPT, gap_message, site_matrix
 
 TIMED_RECEIPTS = (
@@ -80,7 +81,15 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
                 raise ValueError(f"{where}: WASM replay must identify one of the recorded archives")
             if len(set(paths)) != len(paths):
                 raise ValueError(f"{where}: comparison archive paths must be distinct")
-            for value in paths:
+            # Conformance archives may also be displayed variants. Each must be packaged and conform.
+            records = case.get(CONFORMANCE, ())
+            if any(not isinstance(row, dict) or not isinstance(row.get("archive"), str) for row in records):
+                raise ValueError(f"{where}: malformed build conformance record")
+            if len({row["archive"] for row in records}) != len(records):
+                raise ValueError(f"{where}: build conformance archive paths must be distinct")
+            if any((row.get("comparison") or {}).get("status") != "pass" for row in records):
+                raise ValueError(f"{where}: a build conformance check is outside tolerance or unchecked")
+            for value in [*paths, *(row["archive"] for row in records)]:
                 path = PurePosixPath(value)
                 if (not re.fullmatch(r"[a-zA-Z0-9_./-]+", value)
                         or path.is_absolute() or ".." in path.parts or path.suffix != ".n4a"

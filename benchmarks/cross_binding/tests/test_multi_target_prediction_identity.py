@@ -121,7 +121,9 @@ def test_python_route_comparison_rejects_a_broadcast_single_target():
         "outputs": [{"sample_ids": ids, "values": [[2.0, 1.0], [4.0, 3.0], [6.0, 5.0]]}]
     }
     assert compare(two, two, 1e-12, "left", "right")["status"] == "pass"
-    assert compare(one, two, 1e-12, "left", "right")["status"] == "fail"
+    # A different array shape has no elementwise difference to record, so it is refused outright.
+    with pytest.raises(ValueError, match="different output shapes"):
+        compare(one, two, 1e-12, "left", "right")
     assert compare(swapped, two, 1e-12, "left", "right")["status"] == "fail"
     reordered = {"outputs": [{**two["outputs"][0], "sample_ids": ids[::-1]}]}
     with pytest.raises(ValueError, match="prediction identities"):

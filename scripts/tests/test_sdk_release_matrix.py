@@ -4,6 +4,12 @@ import zipfile
 
 import pytest
 
+from benchmarks.cross_binding.build_conformance import (
+    FIELD,
+    PORTABLE,
+    compare,
+    conformance_row,
+)
 from scripts.sdk_release_matrix import build_matrix, gap_message, package_id
 
 METHOD = "models.pls.pls_regression"
@@ -23,13 +29,13 @@ MATCHED_ROUTES = {
 DATASET = json.dumps({"fit": [1, 2], "evaluate": [3]}).encode()
 
 
-def write_archive(path, role, runtime, dataset=DATASET, language="Python", pipeline=()):
+def write_archive(path, role, runtime, dataset=DATASET, language="Python", pipeline=(), result=b"{}"):
     members = {
         "dataset.json": dataset,
         "recipe.json": json.dumps({"language": language, "pipeline": pipeline}).encode(),
         "run.json": json.dumps({"method": METHOD, "scenario": "tall", "mode": "in-n4a",
                                 "role": role, "runtime": runtime}).encode(),
-        "result.json": b"{}",
+        "result.json": result,
     }
     manifest = {"container_id": path.stem, "members": [
         {"path": name, "sha256": hashlib.sha256(data).hexdigest()} for name, data in members.items()]}
@@ -356,3 +362,157 @@ def test_package_identity_does_not_use_descriptions():
     assert package_id("mixOmics", "R") == "r:mixOmics"
     assert package_id("kernlab+pls", "R") is None
     assert package_id("NumPy and SciPy", "Python") is None
+
+
+PINS = {"library_revision": "a" * 40, "qualification_source_sha256": "c" * 64, "input_archive_sha256": "d" * 64,
+        "methods_version": "1.6.0", "abi_version": [2, 26, 0], "sdk_version": "2.0.0", "variant_tolerance": 1e-8}
+
+
+def predictions(values):
+    output = {"name": "prediction", "sample_ids": ["a", "b"], "values": list(values)}
+    return output, json.dumps({"outputs": [output], "metrics": {}}).encode()
+
+
+def sealed(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def conformed(evidence, build="blas-on", sha=BLAS_SHA, values=(1.0, 2.0), show=False, **pins):
+    """Turn the BLAS display row into a conformance record of the same sealed build archive."""
+    sdk = evidence[0]
+    primary, path = sdk / "m/tall/python-binding.n4a", sdk / f"m/tall/python-{build}.n4a"
+    base = {**SDK, **PINS}
+    expected, expected_bytes = predictions((1.0, 2.0))
+    actual, actual_bytes = predictions(values)
+    write_archive(primary, "binding", {**base, "native_library_sha256": PORTABLE_SHA, "build_profile": "dev-release"},
+                  result=expected_bytes)
+    write_archive(path, "binding", {**base, "native_library_sha256": sha, "build_profile": build, **pins},
+                  result=actual_bytes)
+    check = compare({"outputs": [actual]}, {"outputs": [expected]}, 1e-8, build, PORTABLE)
+    claim = conformance_row(build, f"m/tall/python-{build}.n4a", sealed(path), sealed(primary), check)
+
+    def attach(case, scenario):
+        if not show:
+            case["variantArchives"] = [link for link in case["variantArchives"] if link["label"] != "BLAS"]
+            scenario["variants"] = [row for row in scenario["variants"] if row["name"] != "BLAS"]
+        case[FIELD] = [claim]
+
+    edit_index(sdk, attach)
+    return claim, path
+
+
+def compute_cell(evidence, build="blas-on"):
+    matrix = matrix_for(evidence)
+    return matrix, matrix["methods"][METHOD]["scopes"][0]["compute"][build]
+
+
+def test_unobserved_build_conformance_covers_its_build_without_a_variant_row(evidence):
+    conformed(evidence)
+    index = json.loads((evidence[0] / "index.json").read_bytes())[METHOD]
+    assert all(row["name"] != "BLAS" for row in index["scenarios"][0]["variants"])
+    matrix, cell = compute_cell(evidence)
+    assert matrix["errors"] == [] and matrix["release_ready"], gap_message(matrix)
+    assert cell["status"] == "covered" and cell["axis"] == "build conformance"
+    assert cell["archive"] == "m/tall/python-blas-on.n4a" and cell["verdict"] == "pass"
+    assert matrix["summary"]["cells"]["compute:blas-on"] == {"covered": 1}
+    assert "dispatch" not in json.dumps(cell)
+
+
+def test_displayed_variant_row_stays_the_credit_when_its_record_agrees(evidence):
+    conformed(evidence, show=True)
+    matrix, cell = compute_cell(evidence)
+    assert matrix["errors"] == [] and matrix["release_ready"], gap_message(matrix)
+    assert cell["status"] == "covered" and cell["label"] == "BLAS"
+
+
+def test_absent_record_or_archive_stays_missing(evidence):
+    claim, path = conformed(evidence)
+    path.unlink()
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "missing" and cell["archive"] is None and cell["verdict"] is None
+    assert any(claim["archive"] in error and "missing or invalid SDK archive" in error for error in matrix["errors"])
+    assert not matrix["release_ready"]
+    edit_index(evidence[0], lambda case, scenario: case.pop(FIELD))
+    matrix, cell = compute_cell(evidence)
+    assert cell == {"archive": None, "verdict": None, "status": "missing", "native_measured": True}
+    assert matrix["errors"] == [] and matrix["summary"]["gaps"] == {"compute": 1}
+
+
+def test_failed_build_conformance_is_an_explicit_failure(evidence):
+    claim, _ = conformed(evidence, values=(1.0, 2.5))
+    assert claim["comparison"]["status"] == "fail"
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "comparison_not_accepted" and cell["verdict"] == "fail"
+    assert matrix["errors"] == [] and matrix["summary"]["gaps"] == {"compute": 1}
+    assert not matrix["release_ready"]
+
+
+def test_unreplayable_record_is_rejected_not_credited(evidence):
+    _, path = conformed(evidence, values=(1.0, 2.5))
+
+    def forge(case, scenario):
+        case[FIELD][0]["comparison"]["status"] = "pass"
+
+    edit_index(evidence[0], forge)
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "build_conformance_mismatch" and "does not replay" in cell["reason"]
+    assert any("build conformance record rejected" in error for error in matrix["errors"])
+    assert not matrix["release_ready"]
+    # Honest values in the archive no longer match a record that was computed from other bytes.
+    _, honest = predictions((1.0, 2.0))
+    write_archive(path, "binding", {**SDK, **PINS, "native_library_sha256": BLAS_SHA, "build_profile": "blas-on"},
+                  result=honest)
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "build_conformance_mismatch" and "recorded digest" in cell["reason"]
+
+
+def test_corrupted_archive_bytes_are_not_credited(evidence):
+    _, path = conformed(evidence)
+    _, tampered = predictions((1.0, 2.0 + 1e-6))
+    with zipfile.ZipFile(path, "a") as archive, pytest.warns(UserWarning, match="Duplicate name"):
+        archive.writestr("result.json", tampered)
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "build_conformance_mismatch"
+    assert any("result.json differs from its manifest" in error for error in matrix["errors"])
+    assert not matrix["release_ready"]
+
+
+@pytest.mark.parametrize("pins", [{"library_revision": "f" * 40}, {"input_archive_sha256": "0" * 64},
+                                  {"variant_tolerance": 1e-3}, {"qualification_source_sha256": "0" * 64}])
+def test_a_build_of_another_revision_or_input_is_not_the_scope(evidence, pins):
+    conformed(evidence, **pins)
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "build_conformance_mismatch" and "differs in its input" in cell["reason"]
+    assert not matrix["release_ready"]
+
+
+def test_record_must_name_the_scope_primary_and_identified_build(evidence):
+    conformed(evidence)
+
+    def other_source(case, scenario):
+        case[FIELD][0]["sourceArchiveSha256"] = sealed(evidence[0] / "m/tall/python-reference.n4a")
+
+    edit_index(evidence[0], other_source)
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "build_conformance_mismatch" and "primary archive" in cell["reason"]
+
+    conformed(evidence, sha=PORTABLE_SHA)
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "build_conformance_mismatch" and "run on dev-release" in cell["reason"]
+    assert not matrix["release_ready"]
+
+    conformed(evidence, sha="c" * 64)
+    matrix, cell = compute_cell(evidence)
+    (scope,) = matrix["methods"][METHOD]["scopes"]
+    assert cell["status"] == "unidentified_build" and matrix["errors"] == []
+    assert scope["unmapped"][0]["reason"] == "build conformance without an identified build"
+
+
+def test_malformed_conformance_field_is_an_integrity_error(evidence):
+    conformed(evidence)
+    edit_index(evidence[0], lambda case, scenario: case[FIELD].append({"build": "blas-on"}))
+    matrix, cell = compute_cell(evidence)
+    assert cell["status"] == "covered"
+    assert any("invalid or duplicate build conformance record" in error for error in matrix["errors"])
+    edit_index(evidence[0], lambda case, scenario: case.update({FIELD: "blas-on"}))
+    assert any("not a list" in error for error in matrix_for(evidence)["errors"])
