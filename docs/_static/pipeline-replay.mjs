@@ -790,7 +790,7 @@ async function startSpectra(entry) {
           replay.disabled = true;
           feedback.textContent = "Executing the archived transform…";
           try {
-            const [methods, { ARCHIVED_SPECTRA_PROFILE, NAMED_AXIS_PROFILE, sdkNamedAxisSpectra, sdkSpectra }, replayBinding] = await Promise.all([
+            const [methods, sdk, replayBinding] = await Promise.all([
               loadMethods(current.wasmRuntime),
               import(new URL("sdk_pipeline_prediction.mjs", root)),
               replayPath === current.native ? binding :
@@ -801,16 +801,25 @@ async function startSpectra(entry) {
             evidence.requireEvidence(replayBinding.recipe.language === "JavaScript"
               && replayBinding.run.role === "binding", "Expected a stored Core WASM binding run.");
             await requireMeasuredRuntime(current.wasmRuntime, replayBinding, evidence);
+            const profile = replayBinding.recipe.inputProfile;
+            if (sdk.POSITIONAL_PROFILE && profile === sdk.POSITIONAL_PROFILE) {
+              const output = await sdk.sdkPositionalOutput(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset);
+              const saved = evidence.compareSpectra(output, output.values, replayBinding, 0);
+              if (request === loadRequest) {
+                feedback.textContent = `Replayed ${ids.length} held-out samples · ${output.ownerOutputWidth} ${featureLabel} per sample · maximum |Δ| ${saved.maxAbsoluteDifference.toExponential(1)} vs saved WASM run. ${saved.passed ? "The replay matches the saved run." : "The replay differs from the saved run."}`;
+              }
+              return;
+            }
             // A named-axis refit states its own output axis and unit through Core's typed spectra: the stored
             // spectra are compared with them, as the Node replay does.
-            const typed = replayBinding.recipe.inputProfile === NAMED_AXIS_PROFILE
-              ? await sdkNamedAxisSpectra(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset) : undefined;
+            const typed = profile === sdk.NAMED_AXIS_PROFILE
+              ? await sdk.sdkNamedAxisSpectra(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset) : undefined;
             const values = typed?.values
-              ?? await sdkSpectra(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset);
+              ?? await sdk.sdkSpectra(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset);
             const evaluation = typed ?? replayBinding.dataset.evaluate;
             const saved = evidence.compareSpectra(evaluation, values, replayBinding, 0);
             const compareAtStoragePrecision = current.cppReference && current.spectralHostReceipt
-              && current.wasmReplay === replayPath && replayBinding.recipe.inputProfile === ARCHIVED_SPECTRA_PROFILE
+              && current.wasmReplay === replayPath && profile === sdk.ARCHIVED_SPECTRA_PROFILE
               && replayBinding.run.runtime.engine === "core-wasm-sdk"
               && replayBinding.run.runtime.source_archive_sha256 === current.cppReference.sourceArchiveSha256;
             if (typed) {

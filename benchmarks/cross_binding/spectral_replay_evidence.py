@@ -15,6 +15,19 @@ NAMED_AXIS_PROFILE = "archived-python-sdk-named-axis-spectra-v1"
 # Methods that declare the paired `target_domain` fit input: the archived target-domain spectra of the
 # calibration rows (joined by source sample ID) are fitted beside them as `X_target`.
 PAIRED_PROFILE = "archived-python-sdk-paired-spectra-v1"
+# Archived outputs that state no physical axis: the held-out rows of a width-changing transform, wavelet
+# coefficients, filter-bank features or component scores, numbered from one in the owner's output order. A host
+# reproduces them from the Methods role pipeline's own transform and states only that order; nothing is labelled
+# from the evaluation axis. The units are the Python SDK's (run_transform_qualification.POSITIONAL_OUTPUT_UNITS).
+POSITIONAL_PROFILE = "archived-python-sdk-positional-v1"
+POSITIONAL_PROVENANCE = "One-based output order"
+POSITIONAL_OUTPUT_UNITS = {
+    "component_scores": "component index",
+    "wavelet_coefficients": "coefficient index",
+    "wavelet_features": "feature index",
+    "filter_bank_features": "feature index",
+    "positional_features": "feature index",
+}
 # The Python SDK publishes its output axis rounded to 12 significant digits beside the exact `raw_fitted_axis`.
 PUBLISHED_AXIS_DIGITS = 12
 AXIS_STEP_BASES = {"column_aligned", "owner_fit_result"}
@@ -155,6 +168,30 @@ def verify_octave_typed_transform(method: str, native: dict, archived: dict, run
         raise ValueError(f"{method}: the Octave typed-transform receipt differs from its verified source: {failed}")
 
 
+def verify_octave_positional(method: str, native: dict, archived: dict, comparison: dict) -> None:
+    """Check the positional-profile evidence of a sealed Octave archive against its Core-verified source.
+
+    Complements ``verify_octave_typed_transform``: the DAG typed output must carry the archived kind, rows and
+    one-based positions at the width the owner states, the run claims no axis, and the archived binary64 inputs
+    are those of ``positional_inputs``.
+    """
+    runtime, recipe = archived["run"]["runtime"], archived["recipe"]
+    (stored,), (sealed,) = native["result"]["outputs"], archived["result"]["outputs"]
+    inputs = positional_inputs(native["dataset"], stored)
+    checks = {
+        "the positional recipe": recipe.get("inputProfile") == POSITIONAL_PROFILE and recipe.get("outputKind") == stored["name"],
+        "the archived binary64 inputs": runtime.get("effective_input_raw_f64le_sha256") == {
+            key: digest(value) for key, value in inputs.items()},
+        "the owner-stated output width": runtime.get("owner_output_width") == stored["shape"][1]
+        == runtime.get("typed_output", {}).get("replay", {}).get("shape", [None, None])[1],
+        "the archived output kind, rows and one-based positions": all(
+            sealed.get(key) == stored.get(key) for key in ("name", "sample_ids", "axis", "axis_unit", "axis_provenance", "shape")),
+        "no axis claim": "axis_basis" not in comparison and "named_axis" not in runtime and "raw_fitted_axis" not in sealed,
+    }
+    if failed := [name for name, passed in checks.items() if not passed]:
+        raise ValueError(f"{method}: the Octave positional receipt differs from its verified source: {failed}")
+
+
 def published_axis(raw: list[float]) -> list[float]:
     """The archived Python SDK's published form of an exact fitted axis."""
     return [float(f"{value:.{PUBLISHED_AXIS_DIGITS}g}") for value in raw]
@@ -277,3 +314,86 @@ def verify_octave_named_axis(method: str, native: dict, archived: dict, comparis
     }
     if failed := [name for name, passed in checks.items() if not passed]:
         raise ValueError(f"{method}: the Octave named-axis receipt differs from its verified source: {failed}")
+
+
+def positional_kind(output: dict) -> str | None:
+    """The kind of an archived positional output, or None when the output states anything else.
+
+    The output must be one of the Python SDK's positional kinds with its unit, the one-based output order
+    provenance and the axis ``1..width`` of its own shape.
+    """
+    name, unit = output.get("name"), POSITIONAL_OUTPUT_UNITS.get(output.get("name"))
+    shape = output.get("shape")
+    if (unit is None or output.get("axis_unit") != unit or output.get("axis_provenance") != POSITIONAL_PROVENANCE
+            or not (isinstance(shape, list) and len(shape) == 2 and isinstance(shape[1], int) and shape[1] > 0)):
+        return None
+    axis = output.get("axis")
+    if not isinstance(axis, list) or len(axis) != shape[1]:
+        return None
+    return name if all(coordinate == position for position, coordinate in enumerate(axis, 1)) else None
+
+
+def positional_output(kind: str, sample_ids: list[str], values) -> dict:
+    """The record of a host's positional output, laid out as the Python SDK records its own."""
+    values = np.asarray(values)
+    if kind not in POSITIONAL_OUTPUT_UNITS or values.ndim != 2 or values.shape[0] != len(sample_ids) or not np.isfinite(values).all():
+        raise ValueError("A positional output has one finite row per held-out sample and one of the SDK's kinds")
+    return {
+        "name": kind, "sample_ids": sample_ids, "axis": list(range(1, values.shape[1] + 1)),
+        "axis_unit": POSITIONAL_OUTPUT_UNITS[kind], "axis_provenance": POSITIONAL_PROVENANCE,
+        "dtype": str(values.dtype), "shape": list(values.shape), "values": values.tolist(),
+    }
+
+
+def positional_inputs(data: dict, output: dict | None = None) -> dict[str, np.ndarray]:
+    """The binary64 inputs of a strict archived positional case.
+
+    Fit and held-out partitions only, binary32 spectra and unique, disjoint sample IDs. With the archived
+    ``output``, also one positional output on the held-out IDs.
+    """
+    fit, evaluate = data["fit"], data["evaluate"]
+    inputs = archived_inputs(data, False)
+    ids = [*fit["sample_ids"], *evaluate["sample_ids"]]
+    checks = {
+        "only fit and evaluate partitions": set(data) == {"fit", "evaluate"},
+        "one feature width shared by the fit and held-out rows": inputs["x_train"].shape[1] == inputs["x_eval"].shape[1],
+        "binary32 spectra": all(
+            part.get("x_dtype", "float32") == "float32" and np.array_equal(values.astype("<f4").astype("<f8"), values)
+            for part, values in ((fit, inputs["x_train"]), (evaluate, inputs["x_eval"]))),
+        "unique, disjoint sample IDs": len(set(ids)) == len(ids),
+    }
+    if output is not None:
+        checks["one positional output on the held-out IDs"] = (
+            positional_kind(output) is not None and output["sample_ids"] == evaluate["sample_ids"]
+            and output["shape"][0] == len(evaluate["sample_ids"]))
+    if failed := [name for name, passed in checks.items() if not passed]:
+        raise ValueError(f"not a strict archived positional case: {failed}")
+    return inputs
+
+
+def verify_positional_run(method: str, native: dict, archived: dict, comparison: dict, terminal: dict) -> None:
+    """Check a host run of the positional profile against its Core-verified source.
+
+    ``native`` is the Core record of the portable Python SDK archive and ``archived`` that of the host's sealed
+    run. The host must have fitted the same step and parameters on the archived inputs, its owner must have stated
+    the archived output width, and its output must carry the archived kind, rows and one-based positions.
+    """
+    runtime, recipe = archived["run"]["runtime"], archived["recipe"]
+    (stored,), (sealed,) = native["result"]["outputs"], archived["result"]["outputs"]
+    inputs = positional_inputs(native["dataset"], stored)
+    if recipe.get("language") == "Rust":
+        profile, kind, pipeline = recipe.get("input_profile"), recipe.get("output_kind"), _named_axis_recipe(recipe)[1]
+    else:
+        profile, kind, pipeline = recipe.get("inputProfile"), recipe.get("outputKind"), recipe["pipeline"]
+    checks = {
+        "the positional recipe": profile == POSITIONAL_PROFILE and kind == stored["name"] and pipeline == [
+            {"class": f"n4m:{method}", "params": native["recipe"]["pipeline"][0].get("params") or {}}, terminal],
+        "the archived binary64 inputs": runtime.get("effective_input_raw_f64le_sha256") == {
+            key: digest(value) for key, value in inputs.items()},
+        "the owner-stated output width": runtime.get("owner_output_width") == stored["shape"][1],
+        "the archived output kind, rows and one-based positions": all(
+            sealed.get(key) == stored.get(key) for key in ("name", "sample_ids", "axis", "axis_unit", "axis_provenance", "shape")),
+        "no axis claim": "axis_basis" not in comparison and "raw_fitted_axis" not in sealed,
+    }
+    if failed := [name for name, passed in checks.items() if not passed]:
+        raise ValueError(f"{method}: the positional host run differs from its verified source: {failed}")

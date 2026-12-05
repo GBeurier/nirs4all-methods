@@ -107,10 +107,14 @@ from benchmarks.cross_binding.rust_pls_qualification.collect_rust_transforms imp
 )
 from benchmarks.cross_binding.spectral_replay_evidence import (
     NAMED_AXIS_PROFILE,
+    POSITIONAL_PROFILE,
     archived_inputs,
     digest,
     named_axis_inputs,
+    positional_inputs,
+    positional_output,
     verify_octave_named_axis,
+    verify_octave_positional,
     verify_octave_typed_transform,
 )
 from benchmarks.cross_binding.spectral_replay_evidence import (
@@ -160,6 +164,9 @@ OBSERVED = "observed"
 # ``"fit_input_profiles": ["axis"]`` a recipe whose only required fit input is the named
 # spectral axis runs with the archived axis and its declared unit as that fit input.
 FIT_INPUT_PROFILES = {"axis"}
+# Second optional opt-in: ``"output_profiles": ["positional"]`` also runs an archived positional output (component
+# scores, coefficients, features) at the width the owner states, labelled only by kind and one-based position.
+OUTPUT_PROFILES = {"positional"}
 NAMED_AXIS_PROVENANCE = "Methods fitted state (Octave DAG typed data output)"
 
 
@@ -174,13 +181,17 @@ def load_manifest(path: Path) -> dict:
     if (
         manifest.get("schema_version") != MANIFEST_SCHEMA
         or manifest.get("profile") != PROFILE
-        or not required <= set(manifest) <= required | {"fit_input_profiles"}
+        or not required <= set(manifest) <= required | {"fit_input_profiles", "output_profiles"}
     ):
         raise ValueError(f"{path}: not a {PROFILE} manifest of schema {MANIFEST_SCHEMA}")
     profiles = manifest.get("fit_input_profiles", [])
     if (not isinstance(profiles, list) or len(set(profiles)) != len(profiles)
             or not set(profiles) <= FIT_INPUT_PROFILES or ("fit_input_profiles" in manifest and not profiles)):
         raise ValueError(f"{path}: fit_input_profiles must list some of {sorted(FIT_INPUT_PROFILES)}")
+    outputs = manifest.get("output_profiles", [])
+    if (not isinstance(outputs, list) or len(set(outputs)) != len(outputs)
+            or not set(outputs) <= OUTPUT_PROFILES or ("output_profiles" in manifest and not outputs)):
+        raise ValueError(f"{path}: output_profiles must list some of {sorted(OUTPUT_PROFILES)}")
     if set(manifest["environment"]) != ENVIRONMENT_KEYS or set(manifest["pins"]) != PIN_KEYS:
         raise ValueError(f"{path}: environment or pins keys differ from the profile")
     if set(manifest["source"]) != {"preview", "index_sha256", "methods_revision"}:
@@ -496,6 +507,17 @@ def held_out_spectra(applied: dict, evaluate: dict, data: dict) -> dict:
             "shape": [len(ids), len(axis)], "values": values}
 
 
+def positional_spectra(applied: dict, evaluate: dict, kind: str, width: int) -> dict:
+    """The typed held-out matrix in archive order, labelled only by the archived kind and one-based position."""
+    rows = dict(zip(applied["sample_ids"], applied["values"], strict=True))
+    ids = evaluate["sample_ids"]
+    if set(rows) != set(ids) or len(rows) != len(ids):
+        raise ValueError("The typed output does not hold exactly the held-out sample IDs")
+    if applied["shape"] != [len(ids), width]:
+        raise ValueError(f"The typed output is {applied['shape']}, not one row per held-out sample at the archived width {width}")
+    return positional_output(kind, ids, [rows[sample] for sample in ids])
+
+
 def named_axis_spectra(applied: dict, evaluate: dict) -> dict:
     """The typed held-out matrix in archive order, on the axis and unit that Methods states for it."""
     rows = dict(zip(applied["sample_ids"], applied["values"], strict=True))
@@ -563,7 +585,11 @@ def measure(route: Route, case: dict, source: dict, manifest_entry: dict) -> dic
     check_typed_outputs(case, refit, replay)
     attested = attested_inputs(route, case, refit, replay)
     named = None
-    if case.get("named_axis") is None:
+    positional = case["input_profile"] == POSITIONAL_PROFILE
+    if positional:
+        output = positional_spectra(replay["applied"], case["evaluate"], case["output_kind"], case["output_width"])
+        basis = None
+    elif case.get("named_axis") is None:
         output = held_out_spectra(replay["applied"], case["evaluate"], data)
         basis = axis_basis(method, case["steps"][0]["params"], manifest_entry, "x_target" in case["inputs"])
     else:
@@ -607,6 +633,7 @@ def measure(route: Route, case: dict, source: dict, manifest_entry: dict) -> dic
         "effective_input_shapes": shapes,
         "calibration_target": "archived_binary32" if "y" in data["fit"] else "row_ordinal",
         **({"spectra_axis_basis": basis} if basis else {}),
+        **({"owner_output_width": applied["shape"][1]} if positional else {}),
         "typed_output": {
             "port": case["port"], "representation": TABLE, "node_id": NODE,
             "output_id": refit["typed"]["output"]["output_id"],
@@ -634,6 +661,7 @@ def measure(route: Route, case: dict, source: dict, manifest_entry: dict) -> dic
         "recipe": {
             "language": "Octave",
             **({"inputProfile": NAMED_AXIS_PROFILE} if named is not None else
+               {"inputProfile": POSITIONAL_PROFILE, "outputKind": case["output_kind"]} if positional else
                {"inputProfile": PAIRED_PROFILE} if case["input_profile"] == PAIRED_PROFILE else {}),
             "pipeline": [{
                 "id": "transform", "kind": "model", "inputs": [], "operator": "n4m.RolePipeline",
@@ -712,8 +740,9 @@ def classify(args, manifest: dict, roles: dict, only: set | None) -> list[tuple]
     for entry in manifest["cases"]:
         if only is None or f"{entry['method']}/{entry['case']}" in only:
             wanted[entry["method"]].append(entry)
+    positional = "positional" in manifest.get("output_profiles", [])
     available = {(method, case["id"]): archive for method, case, archive in source_cases(
-        SimpleNamespace(evidence=args.preview, method=sorted(wanted)))}
+        SimpleNamespace(evidence=args.preview, method=sorted(wanted), positional=positional))}
     selected = []
     for method, entries in wanted.items():
         missing = [entry["case"] for entry in entries if (method, entry["case"]) not in available]
@@ -731,7 +760,8 @@ def classify(args, manifest: dict, roles: dict, only: set | None) -> list[tuple]
                 or recorded["library_revision"] != args.revision
             ):
                 raise ValueError(f"{method}/{entry['case']}: not the portable Python SDK operand of the pinned library")
-            gap, detail = plan(method, source, args.methods, roles, "axis" in manifest.get("fit_input_profiles", []))
+            gap, detail = plan(method, source, args.methods, roles, "axis" in manifest.get("fit_input_profiles", []),
+                               positional)
             selected.append((entry, source, gap, detail))
     order = {(e["method"], e["case"]): i for i, e in enumerate(manifest["cases"])}
     return sorted(selected, key=lambda row: order[row[0]["method"], row[0]["case"]])
@@ -743,6 +773,8 @@ def case_state(entry: dict, source: dict, detail: dict, port: str) -> dict:
     profile = detail["recipe"].get("inputProfile", "")
     if profile == NAMED_AXIS_PROFILE:
         inputs = named_axis_inputs(data, source["result"]["outputs"][0])
+    elif profile == POSITIONAL_PROFILE:
+        inputs = positional_inputs(data, source["result"]["outputs"][0])
     else:
         inputs = archived_inputs(data, profile.endswith("paired-spectra-v1"))
     steps = role_steps(detail["recipe"])
@@ -752,6 +784,8 @@ def case_state(entry: dict, source: dict, detail: dict, port: str) -> dict:
              "operator": {"type": "N4mRolePipeline", "steps": steps}, "fit": fit, "evaluate": evaluate,
              "label": label, "named_axis": None, "input_profile": profile,
              "fit_inputs": {"X_target": inputs["x_target"].tolist()} if "x_target" in inputs else None}
+    if profile == POSITIONAL_PROFILE:
+        state |= {"output_kind": detail["recipe"]["outputKind"], "output_width": source["result"]["outputs"][0]["shape"][1]}
     if profile == NAMED_AXIS_PROFILE:
         # The archived axis and declared unit: the fit input of REFIT, then the held-out axis of
         # the target-free replay. The negative control declares the same values in another unit.
@@ -787,6 +821,8 @@ def seal(args, out: Path, measured: dict[str, list], sources: dict) -> tuple[lis
             verify_octave_typed_transform(method, source, sealed, verified["runs"][run["id"]], comparison)
             if "named_axis" in sealed["run"]["runtime"]:
                 verify_octave_named_axis(method, source, sealed, comparison)
+            if sealed["recipe"].get("inputProfile") == POSITIONAL_PROFILE:
+                verify_octave_positional(method, source, sealed, comparison)
             checks.extend(case["comparisons"])
             reopened.append({"method": method, "case": case["id"],
                              "archive": str((directory / indexed["runs"][0]["archive"]).relative_to(out)),
@@ -870,6 +906,7 @@ def campaign(manifest_path: Path, out: Path, only: set | None) -> int:
         "and unit. A named-axis case labels them with the axis and unit Methods states, equal bit for bit to the "
         "archived raw fitted axis (else axis); its cold replay in another unit must be refused by the owner.",
         "fit_input_profiles": manifest.get("fit_input_profiles", []),
+        "output_profiles": manifest.get("output_profiles", []),
         "counts": {
             "cases": len(outcomes),
             "measured": sum(row["status"] == "measured" for row in outcomes),

@@ -173,6 +173,11 @@ def _matched_receipt(method: str, case: dict, scope: dict) -> str | None:
     return None
 
 
+def _positional(args) -> bool:
+    """Whether the campaign also takes the Python SDK's positional outputs (component scores, wavelet coefficients, ...)."""
+    return bool(getattr(args, "positional_outputs", False))
+
+
 def _argv(module: str, *pairs) -> list[str]:
     argv = ["-m", f"{PACKAGE}.{module}"]
     for flag, value in pairs:
@@ -186,7 +191,16 @@ def _argv(module: str, *pairs) -> list[str]:
 def _wasm(a, view, result, shard):
     return _argv("run_archived_wasm_transforms", ("--evidence", view), ("--revision", a.revision),
                  ("--core-sdk", a.core_sdk), ("--methods-sdk", a.methods_sdk), ("--node", a.node),
-                 ("--output", result), ("--method", shard["method"])), {}
+                 ("--positional-outputs", _positional(a)), ("--output", result),
+                 ("--method", shard["method"])), {}
+
+
+def _r_spectra(a, view, result, shard):
+    return _argv("run_archived_r_transforms", ("--preview", view), ("--methods-sdk", a.methods_sdk),
+                 ("--native-library", a.native_library), ("--r-sdk-source", a.r_sdk_source),
+                 ("--core-sdk", a.core_sdk), ("--out", result), ("--revision", a.revision),
+                 ("--r-sdk-revision", a.r_sdk_revision), ("--rscript", a.rscript), ("--node", a.node),
+                 ("--positional-outputs", _positional(a)), ("--method", shard["method"])), {}
 
 
 def _cpu(a, view, result, shard):
@@ -252,6 +266,7 @@ def _octave_inputs(a, view, shard) -> dict:
     profile = _octave_profile(a)
     write_json(view.parent / "manifest.json", {
         **profile,
+        **({"output_profiles": ["positional"]} if _positional(a) else {}),
         "source": {"preview": str(view), "index_sha256": sha256_file(view / "index.json"),
                    "methods_revision": profile["source"]["methods_revision"]},
         "cases": [{"method": shard["method"], "case": folder, "expect": OBSERVED} for folder in shard["cases"]]})
@@ -280,7 +295,8 @@ def _rust_spectra(a, view, result, shard, source="--preview"):
     return _argv("rust_pls_qualification.collect_rust_transforms", (source, view),
                  ("--rust-executable", executable), ("--native-library", a.native_library),
                  ("--revision", a.revision), ("--core-sdk", a.core_sdk), ("--node", a.node),
-                 ("--linkage", linkage), ("--output", result), ("--method", shard["method"])), {}
+                 ("--linkage", linkage), ("--positional-outputs", _positional(a) and source == "--preview"),
+                 ("--output", result), ("--method", shard["method"])), {}
 
 
 def _rust_matched_spectra(a, view, result, shard):
@@ -325,7 +341,7 @@ def case_profile(case: dict) -> str:
 
 
 FAMILIES = {family.name: family for family in (
-    Family("wasm_transforms", (("binding", "js_wasm"),), ("core_sdk", "methods_sdk"), _spectral_python, _wasm,
+    Family("wasm_transforms", (("binding", "js_wasm"),), ("core_sdk", "methods_sdk"), _cpu_spectral, _wasm,
            "--spectral-host-replays", "Core WASM N4mRolePipeline over archived Python SDK spectra"),
     Family("cpu_transforms", tuple(("compute", build) for build in CPU_BUILDS), ("core_sdk", "build_root"),
            _cpu_spectral, _cpu, "--spectral-host-replays",
@@ -333,6 +349,10 @@ FAMILIES = {family.name: family for family in (
     Family("r_predictions", (("binding", "r"),),
            ("core_sdk", "native_library", "r_sdk_source", "r_sdk_revision"), _portable_prediction,
            _r_predictions, "--matched-hosts", "nirs4all R SDK role refit of archived portable regressions"),
+    Family("r_spectra", (("binding", "r"),),
+           ("core_sdk", "methods_sdk", "native_library", "r_sdk_source", "r_sdk_revision"), _cpu_spectral,
+           _r_spectra, "--spectral-host-replays",
+           "nirs4all R SDK role pipeline over archived Python SDK spectra", "spectra"),
     Family("octave_predictions", (("binding", "octave"),),
            ("core_sdk", "native_library", "octave", "methods_octave", "dag_source", "dag_python",
             "dag_adapter_revision"), _portable_prediction, _octave, "--matched-hosts",
@@ -377,9 +397,9 @@ FAMILIES = {family.name: family for family in (
 ANSWERS = {route: tuple(family for family in FAMILIES.values() if route in family.routes)
            for route in sorted({route for family in FAMILIES.values() for route in family.routes})}
 # Families whose runner reads archived Python SDK spectra through ``run_archived_wasm_transforms.source_cases``,
-# which takes only cases with the single output ``spectra``.
-SPECTRA_RUNNERS = {"wasm_transforms": "WASM", "rust_linked_spectra": "Rust", "rust_dynamic_spectra": "Rust",
-                   OCTAVE_SPECTRA: "Octave"}
+# which takes the single output ``spectra`` and, with --positional-outputs, one positional output of the SDK's kinds.
+SPECTRA_RUNNERS = {"wasm_transforms": "WASM", "r_spectra": "R", "rust_linked_spectra": "Rust",
+                   "rust_dynamic_spectra": "Rust", OCTAVE_SPECTRA: "Octave"}
 # Families that run the collector's --evidence mode on a cohort view built from the matched receipts.
 MATCHED_RUNNERS = {"rust_linked_matched_spectra", "rust_dynamic_matched_spectra"}
 
@@ -452,6 +472,21 @@ def matched_refusal(evidence: Path, method: str, case: dict, digest: str) -> str
     return None
 
 
+def _runner_outputs(outputs: list[dict], args) -> bool:
+    """Whether the spectra runners can compare the archived outputs.
+
+    The single output ``spectra``, or with ``--positional-outputs`` one output of the Python SDK's positional
+    kinds that states its unit, one-based order provenance and axis ``1..width``.
+    """
+    if [output.get("name") for output in outputs] == ["spectra"]:
+        return True
+    if not _positional(args) or len(outputs) != 1:
+        return False
+    from benchmarks.cross_binding.spectral_replay_evidence import positional_kind
+
+    return positional_kind(outputs[0]) is not None
+
+
 def build_plan(matrix: dict, index: dict, evidence: Path, identity: dict, args) -> dict:
     jobs, shards, groups, hashed = [], {}, defaultdict(lambda: defaultdict(list)), {}
 
@@ -498,10 +533,11 @@ def build_plan(matrix: dict, index: dict, evidence: Path, identity: dict, args) 
                         continue
                 if family.name in SPECTRA_RUNNERS:
                     with ZipFile(evidence / source) as archive:
-                        names = [output["name"] for output in json.loads(archive.read("result.json"))["outputs"]]
-                    if names != ["spectra"]:
+                        outputs = json.loads(archive.read("result.json"))["outputs"]
+                    if not _runner_outputs(outputs, args):
                         unanswered(kind, route, f"the {SPECTRA_RUNNERS[family.name]} spectra runner "
-                                   f"cannot compare outputs {names}", method, scope_id)
+                                   f"cannot compare outputs {[output['name'] for output in outputs]}",
+                                   method, scope_id)
                         continue
                 sources = [source] + ([scope["reference"]["archive"]] if kind == "third_party"
                                       and scope["reference"]["archive"] else [])
@@ -622,7 +658,7 @@ def runtime_digests(args, family: str) -> dict:
     if family == "cpu_transforms":
         paths.update({preset: args.build_root / preset / "cpp/src/libn4m.so"
                       for preset in ("dev-release", *CPU_BUILDS)})
-    if family in {"r_predictions", "r_libraries", "r_mixomics_libraries"}:
+    if family in {"r_predictions", "r_libraries", "r_mixomics_libraries", "r_spectra"}:
         paths.update({str(path.relative_to(args.r_sdk_source)): path
                       for path in (args.r_sdk_source / "R").glob("*.R")})
         paths.update({name: args.r_sdk_source / name for name in ("DESCRIPTION", "NAMESPACE")})
@@ -970,6 +1006,9 @@ def parser() -> argparse.ArgumentParser:
     for option in ("r_sdk_revision", "r_sdk_version", "dag_adapter_revision"):
         cli.add_argument(f"--{option.replace('_', '-')}")
     cli.add_argument("--allow-transient-training-rows", action="store_true")
+    cli.add_argument("--positional-outputs", action="store_true",
+                     help="also plan the Python SDK's positional outputs (component scores, wavelet coefficients, "
+                     "filter-bank and positional features) on the spectra hosts, compared by one-based position")
     cli.add_argument("--stage-root", type=Path, help="separate root for the staged preview (default: <out>/stage)")
     cli.add_argument("--composition", type=Path, help="comparison-predict.json for the post-stage audit")
     cli.add_argument("--native-evidence", type=Path, help="native receipts directory for the post-stage audit")

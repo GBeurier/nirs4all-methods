@@ -312,6 +312,7 @@ pub(crate) fn run(
         scope: TRANSFORM_SCOPE,
         runtime_extra,
         input_profile: Some(NAMED_AXIS_PROFILE),
+        output_kind: None,
     })
 }
 

@@ -23,6 +23,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 mod named_axis;
+mod positional;
 mod retention;
 mod row_inputs;
 
@@ -81,6 +82,9 @@ enum AxisBasis {
     AomIdentityDifference,
     /// A paired transfer fitted on target-domain rows on the archived axis.
     PairedTargetDomain,
+    /// An archived positional output (component scores, coefficients, features): the owner states
+    /// the output width, and nothing here ties an output column to an input axis position.
+    PositionalOutput,
 }
 
 impl AxisBasis {
@@ -89,6 +93,7 @@ impl AxisBasis {
             Self::ColumnAligned => "manifest_column_aligned",
             Self::AomIdentityDifference => "aom_identity_first_difference_bank",
             Self::PairedTargetDomain => "paired_target_domain",
+            Self::PositionalOutput => "owner_stated_output_width",
         }
     }
 }
@@ -140,7 +145,13 @@ fn step_params(step: &Value) -> Result<serde_json::Map<String, Value>, String> {
 /// Core WASM archived-spectra plan does: the loaded manifest declares the
 /// method a transformer with every archived parameter, the archive holds only
 /// the fit inputs the method requires, and the output keeps the input axis.
-fn transform_profile(method: &str, step: &Value, dataset: &Value) -> Result<AxisBasis, String> {
+/// With `positional` the archived output is a positional one, which keeps no input axis.
+fn transform_profile(
+    method: &str,
+    step: &Value,
+    dataset: &Value,
+    positional: bool,
+) -> Result<AxisBasis, String> {
     let entry = manifest_entry(method)?;
     if !step["operator"]
         .as_str()
@@ -198,7 +209,9 @@ fn transform_profile(method: &str, step: &Value, dataset: &Value) -> Result<Axis
             params.get("gating_mode").and_then(Value::as_str),
             Some("hard" | "soft")
         );
-    if aom_bank {
+    if positional {
+        Ok(AxisBasis::PositionalOutput)
+    } else if aom_bank {
         Ok(AxisBasis::AomIdentityDifference)
     } else if listed(&entry, "capabilities", "column_aligned") {
         Ok(AxisBasis::ColumnAligned)
@@ -464,14 +477,28 @@ fn transform(
     width: usize,
     names: &[&str],
 ) -> Result<Vec<f64>, String> {
+    transform_rows(pipeline, x_eval, eval_rows, width, width, names)
+}
+
+/// The pipeline's own transform of the held-out rows: `width` input columns, `out_width` output columns.
+fn transform_rows(
+    pipeline: &N4mRolePipeline,
+    x_eval: &[f64],
+    eval_rows: usize,
+    width: usize,
+    out_width: usize,
+    names: &[&str],
+) -> Result<Vec<f64>, String> {
     let ctx = Context::new().map_err(|e| e.to_string())?;
     let x = MatrixRef::row_major(x_eval, eval_rows, width).map_err(|e| e.to_string())?;
     let out = pipeline
         .pipeline()
         .transform(&ctx, x, Some(names))
         .map_err(|e| e.to_string())?;
-    if out.rows != eval_rows || out.cols != width || !out.data.iter().all(|v| v.is_finite()) {
-        return Err("the transform must retain the held-out rows and feature axis".into());
+    if out.rows != eval_rows || out.cols != out_width || !out.data.iter().all(|v| v.is_finite()) {
+        return Err(
+            "the transform must retain the held-out rows and state the output width".into(),
+        );
     }
     Ok(out.data)
 }
@@ -566,6 +593,24 @@ fn manifest_report(library_path: &str, revision: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Cold verification of a sealed named-axis or positional Rust receipt, by the profile its recipe names.
+fn replay(sealed: &str, library_path: &str, revision: &str) -> Result<(), String> {
+    let bytes = fs::read(sealed).map_err(|e| e.to_string())?;
+    let package = open_n4a_bytes(&bytes, N4aMemoryBudget::default()).map_err(|e| e.to_string())?;
+    let recipe: Value = serde_json::from_slice(
+        package
+            .member("recipe.json")
+            .map(|view| view.bytes)
+            .ok_or("missing qualification member")?,
+    )
+    .map_err(|e| e.to_string())?;
+    if recipe["input_profile"] == positional::PROFILE {
+        positional::replay(sealed, library_path, revision)
+    } else {
+        named_axis::replay(sealed, library_path, revision)
+    }
+}
+
 fn main() -> Result<(), String> {
     let mut args: Vec<_> = env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("--manifest") {
@@ -596,18 +641,24 @@ fn main() -> Result<(), String> {
                 "usage: n4m-rust-pls-qualification --replay SEALED_N4A LIBN4M REVISION".into(),
             );
         };
-        return named_axis::replay(sealed, library_path, revision);
+        return replay(sealed, library_path, revision);
     }
-    // The named-axis profile is opt-in: without the flag, a method that
-    // requires the axis fit input keeps its named fit-input refusal.
-    let named_axis = args.first().map(String::as_str) == Some("--named-axis");
-    if named_axis {
+    // The named-axis and positional-output profiles are opt-in: without the flag, a method that
+    // requires the axis fit input keeps its named fit-input refusal and a transform whose output
+    // is not column aligned keeps its refusal.
+    let (mut named_axis, mut positional) = (false, false);
+    loop {
+        match args.first().map(String::as_str) {
+            Some("--named-axis") => named_axis = true,
+            Some("--positional-outputs") => positional = true,
+            _ => break,
+        }
         args.remove(0);
     }
     let [input, library_path, revision, remaining @ ..] = args.as_slice() else {
         return Err(
-            "usage: n4m-rust-pls-qualification [--named-axis] SOURCE_N4A LIBN4M REVISION \
-            [WEIGHT_REPLAY]"
+            "usage: n4m-rust-pls-qualification [--named-axis] [--positional-outputs] SOURCE_N4A \
+            LIBN4M REVISION [WEIGHT_REPLAY]"
                 .into(),
         );
     };
@@ -709,9 +760,21 @@ fn main() -> Result<(), String> {
         .as_array()
         .ok_or("missing source pipeline")?;
     // An operand that captures spectra after one step tests that step's transform.
+    let stored_result: Value =
+        serde_json::from_slice(member("result.json")?).map_err(|e| e.to_string())?;
+    let positional_kind = if positional {
+        positional::stored_kind(&stored_result, &dataset["evaluate"]["sample_ids"])
+    } else {
+        None
+    };
     let profile = if source_steps.len() == 2 && source_steps[1]["operator"] == SPECTRA_OBSERVER {
         Profile::Transform {
-            basis: transform_profile(method, &source_steps[0], &dataset)?,
+            basis: transform_profile(
+                method,
+                &source_steps[0],
+                &dataset,
+                positional_kind.is_some(),
+            )?,
         }
     } else {
         regression_profile(method)?
@@ -787,7 +850,9 @@ fn main() -> Result<(), String> {
         Profile::Transform { basis } => {
             let (y_fit, targets, origin) = spectra_targets(fit.get("y"), fit_ids.len())?;
             runtime_extra.insert("calibration_target".into(), json!(origin));
-            runtime_extra.insert("spectra_axis_basis".into(), json!(basis.as_str()));
+            if basis != AxisBasis::PositionalOutput {
+                runtime_extra.insert("spectra_axis_basis".into(), json!(basis.as_str()));
+            }
             (y_fit, targets)
         }
     };
@@ -937,6 +1002,34 @@ fn main() -> Result<(), String> {
                 json!({"name":"prediction","sample_ids":eval_ids,"values":values}),
             )
         }
+        Profile::Transform {
+            basis: AxisBasis::PositionalOutput,
+        } => {
+            let kind = positional_kind
+                .as_deref()
+                .ok_or("the positional profile needs one archived positional output")?;
+            let held_out = positional::transform(&fitted, method, &x_eval, rows, width, &names)?;
+            let stored = &stored_result["outputs"][0];
+            if stored["shape"] != json!([rows, held_out.width]) {
+                return Err("the owner states another output width than the archive".into());
+            }
+            // Methods marks a fitted step whose state embeds calibration rows;
+            // only those export them, in memory.
+            let retains = fitted
+                .pipeline()
+                .steps()
+                .map_err(|e| e.to_string())?
+                .iter()
+                .any(|step| step.contains_training_rows);
+            let restored = N4mRolePipeline::from_json(&fitted.to_json(retains)?)?;
+            if positional::transform(&restored, method, &x_eval, rows, width, &names)?.values
+                != held_out.values
+            {
+                return Err("Core restored state changed the ordered rows".into());
+            }
+            runtime_extra.insert("owner_output_width".into(), json!(held_out.width));
+            (retains, positional::output(kind, &eval_ids, &held_out))
+        }
         Profile::Transform { .. } => {
             let steps = fitted.pipeline().steps().map_err(|e| e.to_string())?;
             let aligned = |step: &roles::RoleStepInfo| {
@@ -1022,7 +1115,8 @@ fn main() -> Result<(), String> {
             execution_api,
             scope,
             runtime_extra,
-            input_profile: None,
+            input_profile: positional_kind.as_ref().map(|_| positional::PROFILE),
+            output_kind: positional_kind,
         },
         build,
         role,
@@ -1051,6 +1145,8 @@ struct Measured {
     runtime_extra: serde_json::Map<String, Value>,
     /// The recipe's input profile when it is not the default of its route.
     input_profile: Option<&'static str>,
+    /// The kind of the archived positional output that the run reproduces.
+    output_kind: Option<String>,
 }
 
 /// A measurement with the identities of its source archive and Methods library.
@@ -1108,6 +1204,9 @@ fn report(receipt: Receipt) -> Result<(), String> {
     });
     if let Some(profile) = measured.input_profile {
         raw["recipe"]["input_profile"] = json!(profile);
+    }
+    if let Some(kind) = measured.output_kind {
+        raw["recipe"]["output_kind"] = json!(kind);
     }
     if !measured.fit_inputs.is_empty() {
         raw["recipe"]["fit_inputs"] = json!(measured.fit_inputs);
@@ -1318,6 +1417,7 @@ fn selection_run(
         scope: "calibration fit, selected columns and ordered held-out spectra and predictions",
         runtime_extra,
         input_profile: None,
+            output_kind: None,
     })
 }
 
@@ -1440,5 +1540,6 @@ fn classification_run(
         scope: "full calibration fit and ordered held-out classification",
         runtime_extra: Default::default(),
         input_profile: None,
+            output_kind: None,
     })
 }

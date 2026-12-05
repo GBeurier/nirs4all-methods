@@ -49,7 +49,11 @@ from benchmarks.cross_binding.run_r_prediction_qualification import (
     source_sha256,
 )
 from benchmarks.cross_binding.run_transform_qualification import spectra
-from benchmarks.cross_binding.spectral_replay_evidence import NAMED_AXIS_PROFILE
+from benchmarks.cross_binding.spectral_replay_evidence import (
+    NAMED_AXIS_PROFILE,
+    POSITIONAL_PROFILE,
+    positional_output,
+)
 
 SOURCE = f"python-binding-{PORTABLE}"
 WASM = "javascript-binding"
@@ -275,13 +279,15 @@ def host_run(host: str, case: dict, result: dict, runtime: dict, args) -> dict:
     """Verify one host result against the archived case and type its spectra.
 
     A case of the named-axis profile (``input_profile``) keeps the output axis and
-    unit that the host states from its fitted Methods state; other cases are
-    labelled with the archived evaluation axis.
+    unit that the host states from its fitted Methods state; a case of the positional
+    profile has the width its owner states and only the one-based output order; other
+    cases are labelled with the archived evaluation axis.
     """
     evaluate = case["dataset"]["evaluate"]
     ids = evaluate["sample_ids"]
     named = case.get("input_profile") == NAMED_AXIS_PROFILE
-    width = len(result["axis"]) if named else len(evaluate["axis"])
+    positional = case.get("input_profile") == POSITIONAL_PROFILE
+    width = len(result["axis"]) if named else case["output_width"] if positional else len(evaluate["axis"])
     if named and (
         not result.get("axis_steps")
         or any(step.get("fit_axis_verified") is not True for step in result["axis_steps"])
@@ -301,6 +307,8 @@ def host_run(host: str, case: dict, result: dict, runtime: dict, args) -> dict:
         raise ValueError(
             f"{host} {case['method']}/{case['id']}: host inputs or state differ"
         )
+    if positional and result["steps"][0]["n_features_out"] != width:
+        raise ValueError(f"{host} {case['method']}/{case['id']}: the owner did not state the archived output width")
     echoes = result.get("numeric_parameters", [{}] * len(case["steps"]))
     for echoed, step in zip(echoes, case["steps"], strict=True):
         if any(float(value) != step["params"][name] for name, value in echoed.items()):
@@ -321,7 +329,10 @@ def host_run(host: str, case: dict, result: dict, runtime: dict, args) -> dict:
     }
     if "fitted_envelope_sha256" in result:
         identity["fitted_envelope_sha256"] = result["fitted_envelope_sha256"]
-    if named:
+    if positional:
+        identity["owner_output_width"] = result["steps"][0]["n_features_out"]
+        output = positional_output(case["output_kind"], ids, values)
+    elif named:
         identity |= {key: result[key] for key in ("axis_steps", "axis_unit_basis", "axis_defined_by")}
         output = spectra(ids, [float(value) for value in result["axis"]], values,
                          "Methods fitted state (R SDK nirs4all_spectral_axis)")
@@ -331,6 +342,8 @@ def host_run(host: str, case: dict, result: dict, runtime: dict, args) -> dict:
     recipe = {"language": HOSTS[host]["language"], "pipeline": case["steps"]}
     if named:
         recipe["inputProfile"] = NAMED_AXIS_PROFILE
+    if positional:
+        recipe |= {"inputProfile": POSITIONAL_PROFILE, "outputKind": case["output_kind"]}
     return {
         "id": HOSTS[host]["id"],
         "role": "binding",

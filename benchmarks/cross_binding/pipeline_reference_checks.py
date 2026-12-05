@@ -14,8 +14,8 @@ from benchmarks.cross_binding.pipeline_qualification import (
 from benchmarks.cross_binding.r_external_transform_evidence import is_adopted_reference
 from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_selector_outputs, measurement
 from benchmarks.cross_binding.spectral_replay_evidence import (
-    AXIS_STEP_BASES, AXIS_STEP_VOCABULARY, NAMED_AXIS_PROFILE, _named_axis_recipe, digest, named_axis_inputs,
-    published_axis,
+    AXIS_STEP_BASES, AXIS_STEP_VOCABULARY, NAMED_AXIS_PROFILE, POSITIONAL_PROFILE, _named_axis_recipe, digest,
+    named_axis_inputs, published_axis,
 )
 
 # The relative bound on the exact fitted axis that the stager and the C++ pipeline comparison already accept
@@ -87,7 +87,7 @@ def _at_archived_output_precision(case, path, candidate, row, reference, output,
         return False
     recipe = candidate["recipe"]
     profile, _ = _named_axis_recipe(recipe)
-    if profile == "archived-python-sdk-positional-v1":
+    if profile == POSITIONAL_PROFILE:
         # The stager verified this route's exact dataset, owner-reported width and output positions.
         # The canonical edge uses the same storage precision and retains the unrounded difference.
         return (runtime.get("input_archive_sha256") == cpp["sourceArchiveSha256"]

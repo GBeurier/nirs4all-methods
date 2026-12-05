@@ -52,7 +52,9 @@ from benchmarks.cross_binding.run_matched_transform_routes import (
 from benchmarks.cross_binding.spectral_replay_evidence import (
     NAMED_AXIS_PROFILE,
     PAIRED_PROFILE,
+    POSITIONAL_PROFILE,
     named_axis_inputs,
+    positional_kind,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -124,7 +126,12 @@ def methods_manifest(args) -> dict[str, dict]:
 
 
 def source_cases(args) -> list[tuple[str, dict, Path]]:
-    """List every archived Python SDK case whose single output is spectra."""
+    """List every archived Python SDK case whose single output is spectra.
+
+    With ``args.positional`` a single positional output of the SDK (component scores, wavelet coefficients,
+    filter-bank or positional features) is listed too: it states no axis, only the one-based output order.
+    """
+    positional = getattr(args, "positional", False)
     cases = []
     for receipt in sorted(args.evidence.glob("*/comparison-index.json")):
         index = json.loads(receipt.read_bytes())
@@ -138,23 +145,30 @@ def source_cases(args) -> list[tuple[str, dict, Path]]:
             archive = receipt.parent / run["archive"]
             with zipfile.ZipFile(archive) as package:
                 outputs = json.loads(package.read("result.json"))["outputs"]
-            if [output["name"] for output in outputs] == ["spectra"]:
+            if [output["name"] for output in outputs] == ["spectra"] or (
+                positional and len(outputs) == 1 and positional_kind(outputs[0]) is not None
+            ):
                 cases.append((method, case, archive))
     return cases
 
 
 def plan(
-    method: str, source: dict, manifest: dict, roles: dict, axis_profile: bool = False
+    method: str, source: dict, manifest: dict, roles: dict, axis_profile: bool = False, positional: bool = False
 ) -> tuple[str | None, dict]:
     """Return a gap name, or None, and the Core role recipe when one has the archived meaning.
 
     ``axis_profile`` admits a method whose only extra required input is ``axis``: its archived
     declared axis and unit go to a typed fit and the host states the output axis (no
     column-aligned premise). Other collectors keep it off and report the fit-input gap.
+
+    ``positional`` admits an archived positional output (see ``positional_kind``): the host compares the
+    owner role pipeline's transform by row and one-based output position and claims no axis, so the
+    column-aligned premise does not apply. A method that does not state the archived width is refused later.
     """
     (output,) = source["result"]["outputs"]
     if "partition" in output:
         return "generated_calibration_output", {}
+    kind = positional_kind(output) if positional else None
     entry = manifest[method]
     steps = [
         step
@@ -179,9 +193,11 @@ def plan(
             )
         recipe = {
             "language": "JavaScript",
-            "inputProfile": NAMED_AXIS_PROFILE if named else PAIRED_PROFILE if paired else PROFILE,
+            "inputProfile": NAMED_AXIS_PROFILE if named else PAIRED_PROFILE if paired else POSITIONAL_PROFILE if kind else PROFILE,
             "pipeline": [{"class": f"n4m:{method}", "params": params}, WASM_TERMINAL],
         }
+        if kind:
+            recipe["outputKind"] = kind
     if required and not (paired or named):
         return "unsupported_fit_input_profile", {"recipe": recipe, "inputs": required}
     if not recipe:
@@ -199,7 +215,7 @@ def plan(
                 and {key: params.get(key) for key in ("op_kinds", "param_offsets", "op_params")}
                 == {"op_kinds": [0, 15], "param_offsets": [0, 0, 1], "op_params": [1]}
                 and params.get("gating_mode") in {"hard", "soft"})
-    if not (paired or aom_bank or "column_aligned" in entry["capabilities"]):
+    if not (paired or aom_bank or kind or "column_aligned" in entry["capabilities"]):
         return "owner_not_column_aligned", {"recipe": recipe}
     return None, {"recipe": recipe}
 
@@ -269,6 +285,10 @@ def host_case(source: dict, run: dict, case_id: str, args) -> dict:
         raise ValueError(
             f"{case_id}: Core WASM did not fit the archived inputs on the frozen build"
         )
+    if run.get("recipe", {}).get("inputProfile") == POSITIONAL_PROFILE and runtime.get(
+        "owner_output_width"
+    ) != source["result"]["outputs"][0]["shape"][1]:
+        raise ValueError(f"{case_id}: the Methods role pipeline did not state the archived output width")
     runtime.update(
         engine="core-wasm-sdk",
         semantic_role="core_wasm_sdk",
@@ -379,7 +399,10 @@ def campaign(args) -> int:
                         f"{archive}: dataset or method differs from the Core record"
                     )
                 source["dataset"] = json.loads(data)
-                gap, detail = plan(method, source, manifest, roles, getattr(args, "named_axis", False))
+                gap, detail = plan(
+                    method, source, manifest, roles, getattr(args, "named_axis", False),
+                    getattr(args, "positional", False),
+                )
                 label = f"{method}/{case['id']}"
                 if gap is None:
                     run, error = execute(
@@ -450,6 +473,7 @@ def environment(args, collector: Path) -> dict:
         "python": sys.version.split()[0],
         "core_sdk_module_sha256": sha(args.core_sdk.read_bytes()),
         "named_axis_profile": NAMED_AXIS_PROFILE if getattr(args, "named_axis", False) else None,
+        "positional_profile": POSITIONAL_PROFILE if getattr(args, "positional", False) else None,
         "methods_wasm_module_sha256": sha(args.methods_sdk.read_bytes()),
         "methods_wasm_sha256": sha(args.methods_sdk.with_name("n4m.wasm").read_bytes()),
         "collector_sha256": sha(collector.read_bytes()),
@@ -534,6 +558,12 @@ def main() -> int:
         "--named-axis", action="store_true",
         help="Also run methods that require only the axis fit input through Core typed fitSpectra "
         "(--core-sdk must provide it); the host states the output axis and unit",
+    )
+    parser.add_argument(
+        "--positional-outputs", dest="positional", action="store_true",
+        help="Also run archived positional outputs (component scores, wavelet coefficients, filter-bank and "
+        "positional features) through the Methods role pipeline's own transform; the host states only the "
+        "one-based output order and the width its owner reports",
     )
     args = parser.parse_args()
     args.core_sdk, args.methods_sdk = (

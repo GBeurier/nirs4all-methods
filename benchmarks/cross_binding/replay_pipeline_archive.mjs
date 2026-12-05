@@ -4,7 +4,8 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { nodePipelineSDK } from "./node_pipeline_sdk.mjs";
 import {
-  NAMED_AXIS_PROFILE, sdkClassifications, sdkNamedAxisSpectra, sdkPredictions, sdkSpectra,
+  NAMED_AXIS_PROFILE, POSITIONAL_PROFILE, sdkClassifications, sdkNamedAxisSpectra, sdkPositionalOutput, sdkPredictions,
+  sdkSpectra,
 } from "./sdk_pipeline_prediction.mjs";
 import {
   compare, compareClassOutputs, compareSpectra, readEvidence, verifyReference,
@@ -42,12 +43,15 @@ for (const reference of references) verifyReference(archived, reference);
 const { fit, evaluate } = archived.dataset;
 // A named-axis refit states its own output axis and unit: the stored spectra are compared with them.
 const named = transform && archived.recipe.inputProfile === NAMED_AXIS_PROFILE;
-const execute = () => (classify ? sdkClassifications : named ? sdkNamedAxisSpectra : transform ? sdkSpectra : sdkPredictions)(
+// A positional refit states only the archived kind and the one-based output order, which the stored output must carry.
+const positional = transform && archived.recipe.inputProfile === POSITIONAL_PROFILE;
+const execute = () => (classify ? sdkClassifications : named ? sdkNamedAxisSpectra : positional ? sdkPositionalOutput
+  : transform ? sdkSpectra : sdkPredictions)(
   core.N4mRolePipeline, methods, archived.recipe, archived.dataset,
 );
 const check = (observations, evidence = archived) => classify
   ? compareClassOutputs(observations, evidence, tolerance)
-  : named
+  : named || positional
     ? compareSpectra(observations, observations.values, evidence, tolerance)
     : transform
       ? compareSpectra(evaluate, observations, evidence, tolerance)
@@ -80,7 +84,7 @@ console.log(JSON.stringify({
   runtime,
   fitRows: fit.x.length,
   sampleIds: evaluate.sample_ids,
-  ...(classify ? { outputs: observations } : transform ? { spectra: named ? observations.values : observations } : { predictions: observations }),
+  ...(classify ? { outputs: observations } : transform ? { spectra: named || positional ? observations.values : observations } : { predictions: observations }),
   tolerance,
   comparisons,
   ...(repeats ? { timingSamplesMs } : {}),

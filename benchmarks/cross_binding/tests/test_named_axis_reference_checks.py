@@ -113,7 +113,7 @@ def test_positional_outputs_use_the_verified_cpp_reference_storage(monkeypatch, 
     del expected["raw_fitted_axis"]
     output = {**host_output(), **position}
     profile_key = "input_profile" if language == "Rust" else "inputProfile"
-    recipe = {"language": language, "pipeline": [], profile_key: "archived-python-sdk-positional-v1"}
+    recipe = {"language": language, "pipeline": [], profile_key: pipeline_reference_checks.POSITIONAL_PROFILE}
     host = record("binding", output, recipe=recipe)
     host["run"]["runtime"].update(source_archive_sha256=SOURCE, input_archive_sha256=SOURCE, owner_output_width=3)
     reference = record("reference", expected)

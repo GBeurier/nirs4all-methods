@@ -122,6 +122,7 @@ from benchmarks.cross_binding.run_sdk_prediction_variants import (
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     compare as compare_build_outputs,
 )
+from benchmarks.cross_binding.spectral_replay_evidence import POSITIONAL_PROFILE
 from benchmarks.cross_binding.stack_sdk_evidence import (
     METHOD_NAMES as STACK_METHOD_NAMES,
 )
@@ -1574,6 +1575,7 @@ def _archived_rust_spectra(method, item, native, archived, run, comparison):
     """Check the Rust route and its ordered calibration inputs after sealing."""
     from benchmarks.cross_binding.spectral_replay_evidence import (
         NAMED_AXIS_PROFILE,
+        POSITIONAL_PROFILE,
         RUST_NAMED_AXIS_API,
         RUST_NAMED_AXIS_FIT_INPUT,
         RUST_TRANSFORM_API,
@@ -1581,7 +1583,9 @@ def _archived_rust_spectra(method, item, native, archived, run, comparison):
         archived_inputs,
         digest,
         named_axis_inputs,
+        positional_inputs,
         verify_named_axis_run,
+        verify_positional_run,
     )
 
     baseline, runtime = native["run"]["runtime"], archived["run"]["runtime"]
@@ -1593,9 +1597,15 @@ def _archived_rust_spectra(method, item, native, archived, run, comparison):
     mapping = runtime.get("loaded_libn4m", {})
     paired = native["recipe"]["pipeline"][0].get("controller") == "qualification_paired_calibration"
     named = recipe.get("input_profile") == NAMED_AXIS_PROFILE
-    if named != ("axis_basis" in comparison):
+    positional = recipe.get("input_profile") == POSITIONAL_PROFILE
+    if named != ("axis_basis" in comparison) or (positional and "spectra_axis_basis" in runtime):
         raise ValueError(f"{method}/{item['id']}: incompatible archived Rust spectral replay")
-    if named:
+    if positional:
+        # Held-out rows of the owner role pipeline's own transform at the width the owner states, no axis claim.
+        verify_positional_run(method, native, archived, comparison, WASM_TERMINAL)
+        fit_inputs = {}
+        inputs = positional_inputs(native["dataset"], native["result"]["outputs"][0])
+    elif named:
         # Typed Core spectra: the shared named-axis checks, then the Rust receipt's own evidence below.
         verify_named_axis_run(method, native, archived, comparison, WASM_TERMINAL)
         fit_inputs = {"axis": RUST_NAMED_AXIS_FIT_INPUT}
@@ -1633,7 +1643,7 @@ def _archived_rust_spectra(method, item, native, archived, run, comparison):
         or recipe.get("fit_inputs", {}) != fit_inputs
         or runtime.get("effective_input_raw_f64le_sha256") != {key: digest(value) for key, value in inputs.items()}
         or runtime.get("effective_input_shapes") != {key: list(value.shape) for key, value in inputs.items()}
-        or (named and runtime.get("calibration_target") != (
+        or ((named or positional) and runtime.get("calibration_target") != (
             "archived_binary32" if "y" in native["dataset"]["fit"] else "row_ordinal"))
     ):
         raise ValueError(f"{method}/{item['id']}: incompatible archived Rust spectral replay")
@@ -1712,6 +1722,10 @@ def _read_primary(archive, sdk, node, opened):
     return opened[key] if opened and key in opened else read_archive(archive, sdk, node)
 
 
+POSITIONAL_NOTE = (" · Held-out rows of {through} at the output width the owner states, labelled by the archived kind "
+                   "and one-based output order only (no axis claim).")
+
+
 def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
     """Verify spectral replay archives against the exact portable SDK archive.
 
@@ -1751,10 +1765,12 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                     NAMED_AXIS_PROFILE,
                     WASM_TERMINAL,
                     verify_named_axis_run,
+                    verify_positional_run,
                 )
 
                 recipe = archived["recipe"]
                 named = recipe.get("inputProfile") == NAMED_AXIS_PROFILE
+                positional = recipe.get("inputProfile") == POSITIONAL_PROFILE
                 if (comparison["comparison_kind"] != "pipeline_binding_vs_portable" or run["role"] != "binding"
                         or runtime.get("engine") != "nirs4all-r-sdk"
                         or runtime.get("library_revision") != baseline.get("library_revision")
@@ -1766,9 +1782,13 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                     raise ValueError(f"{method}/{item['id']}: incompatible R SDK spectral replay")
                 if named:
                     verify_named_axis_run(method, native, archived, comparison, WASM_TERMINAL)
+                if positional:
+                    verify_positional_run(method, native, archived, comparison, WASM_TERMINAL)
                 identity, details = _binding_route(run, archived)
                 row = {**details, "language": "R", "implementationType": "binding", "bindingRoute": identity,
                        "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
+                if positional:
+                    row["note"] += POSITIONAL_NOTE.format(through="the R SDK nirs4all_preprocess")
                 if named:
                     basis = comparison["axis_basis"].removeprefix("archived_").replace("_", " ")
                     row["note"] += (" · Output axis and unit stated by the fitted Methods state through the R SDK "
@@ -1778,25 +1798,33 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                 if language == "Rust":
                     _archived_rust_spectra(method, item, native, archived, run, comparison)
                     named = "axis_basis" in comparison
+                    positional = archived["recipe"].get("input_profile") == POSITIONAL_PROFILE
                 else:
                     from benchmarks.cross_binding.spectral_replay_evidence import (
                         NAMED_AXIS_PROFILE,
                         verify_octave_named_axis,
+                        verify_octave_positional,
                         verify_octave_typed_transform,
                     )
 
                     named = archived["recipe"].get("inputProfile") == NAMED_AXIS_PROFILE
+                    positional = archived["recipe"].get("inputProfile") == POSITIONAL_PROFILE
                     if named != ("axis_basis" in comparison) or named != ("named_axis" in runtime):
                         raise ValueError(f"{method}/{item['id']}: incompatible Octave spectral replay")
                     verify_octave_typed_transform(method, native, archived, run, comparison)
                     if named:
                         verify_octave_named_axis(method, native, archived, comparison)
+                    if positional:
+                        verify_octave_positional(method, native, archived, comparison)
                 identity, details = _binding_route(run, archived)
                 row = {**details, "language": language, "implementationType": "binding", "bindingRoute": identity,
                        "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
                 if language == "Rust" and named:
                     row["note"] += (" · Output axis and unit stated by the fitted Methods state through Core typed spectra, "
                                     f"equal to the archived {comparison['axis_basis'].removeprefix('archived_').replace('_', ' ')}.")
+                if positional:
+                    row["note"] += POSITIONAL_NOTE.format(
+                        through="Core's role pipeline transform" if language == "Rust" else "the DAG typed data output")
                 if language == "Octave" and named:
                     row["note"] += (" · Output axis and unit stated by the fitted Methods state through the DAG typed "
                                     f"output, equal to the archived {comparison['axis_basis'].replace('_', ' ')}; a cold "
@@ -1806,10 +1834,12 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                     NAMED_AXIS_PROFILE,
                     WASM_TERMINAL,
                     verify_named_axis_run,
+                    verify_positional_run,
                 )
 
                 recipe = archived["recipe"]
                 named = recipe.get("inputProfile") == NAMED_AXIS_PROFILE
+                positional = recipe.get("inputProfile") == POSITIONAL_PROFILE
                 if (comparison["comparison_kind"] != "pipeline_binding_vs_portable" or run["role"] != "binding"
                         or recipe["language"] != "JavaScript" or runtime.get("engine") != "core-wasm-sdk"
                         or runtime.get("methods_revision") != baseline.get("library_revision")
@@ -1819,6 +1849,8 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                     raise ValueError(f"{method}/{item['id']}: incompatible spectral WASM replay")
                 if named:
                     verify_named_axis_run(method, native, archived, comparison, WASM_TERMINAL)
+                if positional:
+                    verify_positional_run(method, native, archived, comparison, WASM_TERMINAL)
                 identity, details = _binding_route(run, archived)
                 raw = edge({route: native["result"], run["id"]: archived["result"]}, route, run["id"],
                            comparison["comparison_kind"], {"atol": 0.0, "rtol": 0.0}, named_axis=named)
@@ -1828,6 +1860,8 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                 if named:
                     row["note"] += (" · Output axis and unit stated by the fitted Methods state through Core typed spectra, "
                                     f"equal to the archived {comparison['axis_basis'].replace('_', ' ')}.")
+                if positional:
+                    row["note"] += POSITIONAL_NOTE.format(through="the Core WASM role pipeline transform")
             if identity in identities:
                 raise ValueError(f"{method}/{item['id']}: duplicate spectral replay {identity}")
             identities.add(identity)

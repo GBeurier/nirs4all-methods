@@ -49,6 +49,7 @@ from benchmarks.cross_binding.run_matched_transform_routes import EXACT, digest
 from benchmarks.cross_binding.run_r_prediction_qualification import source_sha256
 from benchmarks.cross_binding.spectral_replay_evidence import (
     NAMED_AXIS_PROFILE,
+    POSITIONAL_PROFILE,
     named_axis_inputs,
 )
 
@@ -87,7 +88,7 @@ def preview_sources(args, withheld):
         raise ValueError("A preview selection needs the full 40-hex Methods revision")
     index = json.loads((args.preview / "index.json").read_bytes())
     listed = {(method, case["id"]): archive for method, case, archive in source_cases(
-        SimpleNamespace(evidence=args.preview, method=args.method))}
+        SimpleNamespace(evidence=args.preview, method=args.method, positional=getattr(args, "positional", False)))}
     for method, entry in sorted(index.items()):
         if args.method and method not in args.method:
             continue
@@ -125,6 +126,8 @@ def describe(method, case, source, raw, detail):
         arrays = named_axis_inputs(data, source["result"]["outputs"][0])
     observation = {"method": method, "id": case["id"], "source": source, "dataset": data,
                    "dataset_bytes": raw, "steps": route["pipeline"], "input_profile": route["inputProfile"],
+                   **({"output_kind": route["outputKind"], "output_width": source["result"]["outputs"][0]["shape"][1]}
+                      if route["inputProfile"] == POSITIONAL_PROFILE else {}),
                    "terminal_row_targets": "y" not in fit,
                    "inputs": {"sha256": {key: digest(value) for key, value in arrays.items()},
                               "shapes": {key: list(value.shape) for key, value in arrays.items()}}}
@@ -149,7 +152,7 @@ def measure(case, result, runtime, args):
     original, = source["result"]["outputs"]
     output, = binding["outputs"]
     named = case["input_profile"] == NAMED_AXIS_PROFILE
-    if not named:
+    if not named and case["input_profile"] != POSITIONAL_PROFILE:
         output["axis_unit"] = case["dataset"]["evaluate"]["axis_unit"]
     route = source["run"].get("id", "python-binding")
     rounded = original["dtype"] == "float32"
@@ -167,6 +170,8 @@ def plan_options(case):
         options.update(paired_target=True, fit_inputs={"X_target": "paired_target_domain"})
     if case["input_profile"] == NAMED_AXIS_PROFILE:
         options["axis_profile"] = True
+    if case["input_profile"] == POSITIONAL_PROFILE:
+        options["positional_profile"] = True
     return options
 
 
@@ -250,12 +255,13 @@ def campaign(args):
             elif case.get("matchedReceipt"):
                 reason = "handled by the matched-route host collector"
             else:
-                reason, detail = plan(method, source, manifest, roles, args.named_axis)
+                reason, detail = plan(method, source, manifest, roles, args.named_axis, args.positional)
                 if reason is None:
                     output, = source["result"]["outputs"]
                     evaluate = source["dataset"]["evaluate"]
-                    # A named-axis output is on the axis its fitted state states, checked later.
-                    same_axis = (detail["recipe"]["inputProfile"] == NAMED_AXIS_PROFILE
+                    # A named-axis output is on the axis its fitted state states, checked later; a positional
+                    # output states no axis (its kind and one-based positions are checked by ``plan``).
+                    same_axis = (detail["recipe"]["inputProfile"] in {NAMED_AXIS_PROFILE, POSITIONAL_PROFILE}
                                  or (output["axis"], output["axis_unit"]) == (evaluate["axis"], evaluate["axis_unit"]))
                     if not same_axis or output.get("dtype") not in {"float32", "float64"}:
                         reason = "source output uses a different spectral axis or storage profile"
@@ -316,6 +322,7 @@ def campaign(args):
             "index_sha256": sha((args.preview / "index.json").read_bytes()),
             "r_sdk_revision": args.r_sdk_revision, "r_sdk_source_sha256": source_sha256(args.r_sdk_source),
             "named_axis_profile": NAMED_AXIS_PROFILE if args.named_axis else None,
+            "positional_profile": POSITIONAL_PROFILE if args.positional else None,
             "gap_reasons": {key: reasons[key] for key in sorted({row["reason"] for row in withheld} & reasons.keys())},
         }}
     write_json(args.out / "summary.json", summary)
@@ -339,6 +346,11 @@ def main():
         "--named-axis", action="store_true",
         help="Also fit methods that require only the axis fit input through the typed R SDK route "
         "(nirs4all_fit_role_recipe with axis_unit, nirs4all_spectral_axis); the fitted state states the output axis and unit",
+    )
+    parser.add_argument(
+        "--positional-outputs", dest="positional", action="store_true",
+        help="Also fit archived positional outputs (component scores, wavelet coefficients, filter-bank and positional "
+        "features) and compare nirs4all_preprocess rows by sample ID and one-based position, at the width the owner states",
     )
     args = parser.parse_args()
     args.preview = args.preview.resolve(strict=True)

@@ -72,12 +72,16 @@ from benchmarks.cross_binding.spectral_replay_evidence import (
 from benchmarks.cross_binding.spectral_replay_evidence import (
     AXIS_STEP_BASES,
     NAMED_AXIS_PROFILE,
+    POSITIONAL_PROFILE,
     RUST_NAMED_AXIS_API,
     RUST_NAMED_AXIS_FIT_INPUT,
     WASM_TERMINAL,
     archived_inputs,
     digest,
     named_axis_inputs,
+    positional_inputs,
+    positional_output,
+    verify_positional_run,
 )
 
 SOURCE = f"python-binding-{PORTABLE}"
@@ -300,8 +304,28 @@ def archived_rust_case(source: dict, raw: dict, detail: dict, manifest: dict, ca
         raise ValueError(f"{case_id}: Rust ran another recipe than the planned Core role recipe")
     paired = planned["inputProfile"] == PAIRED_PROFILE
     named = planned["inputProfile"] == NAMED_AXIS_PROFILE
+    positional = planned["inputProfile"] == POSITIONAL_PROFILE
     data = source["dataset"]
-    if named:
+    if positional:
+        # The host returns the owner role pipeline's own held-out rows with their kind and width; the labels
+        # are the archived kind's (one-based output order, no axis), checked later by ``verify_positional_run``.
+        inputs = positional_inputs(data, source["result"]["outputs"][0])
+        (output,) = raw["outputs"]
+        if (
+            raw["recipe"].get("input_profile") != POSITIONAL_PROFILE
+            or raw["recipe"].get("output_kind") != planned["outputKind"]
+            or output.get("name") != planned["outputKind"]
+            or raw["recipe"].get("fit_inputs")
+            or set(identity) & {"spectra_axis_basis", "axis_steps", "fit_input_raw_f64le_sha256",
+                                "fit_input_raw_i64le_sha256"}
+            or identity.get("calibration_target") != ("archived_binary32" if "y" in data["fit"] else "row_ordinal")
+            or identity["effective_input_raw_f64le_sha256"] != {key: digest(value) for key, value in inputs.items()}
+            or identity["effective_input_shapes"] != {key: list(value.shape) for key, value in inputs.items()}
+            or identity.get("owner_output_width") != output["shape"][1]
+        ):
+            raise ValueError(f"{case_id}: Rust did not fit and transform the archived positional inputs")
+        raw["outputs"] = [positional_output(planned["outputKind"], output["sample_ids"], output["values"])]
+    elif named:
         # The typed Core spectra route: the owner states the output axis and unit.
         inputs = named_axis_inputs(data, source["result"]["outputs"][0])
         steps_verified = bool(identity.get("axis_steps")) and all(
@@ -321,7 +345,7 @@ def archived_rust_case(source: dict, raw: dict, detail: dict, manifest: dict, ca
             raise ValueError(f"{case_id}: Rust did not fit and transform the archived named-axis inputs")
     else:
         inputs = archived_inputs(data, paired)
-    if not named and (
+    if not named and not positional and (
         identity["effective_input_raw_f64le_sha256"] != {key: digest(value) for key, value in inputs.items()}
         or identity["effective_input_shapes"] != {key: list(value.shape) for key, value in inputs.items()}
         or identity.get("calibration_target") != ("archived_binary32" if "y" in data["fit"] else "row_ordinal")
@@ -355,9 +379,9 @@ def archived_campaign(args) -> int:
     roles = role_methods(args.revision)
     if args.named_axis:
         roles = {**roles, **SDK_WRAPPERS}
-    host_flags = ["--named-axis"] if args.named_axis else []
+    host_flags = (["--named-axis"] if args.named_axis else []) + (["--positional-outputs"] if args.positional else [])
     manifest, manifest_runtime = rust_manifest(args, library_sha)
-    selected = source_cases(SimpleNamespace(evidence=args.preview, method=args.method))
+    selected = source_cases(SimpleNamespace(evidence=args.preview, method=args.method, positional=args.positional))
     by_method: dict[str, list] = {}
     for method, case, archive in selected:
         by_method.setdefault(method, []).append((case, archive))
@@ -370,7 +394,7 @@ def archived_campaign(args) -> int:
             source["dataset"] = archived_dataset(archive, source)
             if source["run"]["method"] != method:
                 raise ValueError(f"{archive}: method differs from the Core record")
-            gap, detail = plan(method, source, manifest, roles, args.named_axis)
+            gap, detail = plan(method, source, manifest, roles, args.named_axis, args.positional)
             label = f"{method}/{case['id']}"
             if gap is None:
                 response = run_rust(args, *host_flags, archive, args.native_library, args.revision)
@@ -422,7 +446,9 @@ def archived_campaign(args) -> int:
             sealed_path = directory / indexed["runs"][0]["archive"]
             reopened.append({"archive": str(sealed_path.relative_to(args.output)),
                              "archive_sha256": sealed["sha256"], "dataset_sha256": sealed["datasetSha256"]})
-            if sealed["recipe"].get("input_profile") == NAMED_AXIS_PROFILE:
+            if sealed["recipe"].get("input_profile") == POSITIONAL_PROFILE:
+                verify_positional_run(method, source, sealed, case["comparisons"][0], WASM_TERMINAL)
+            if sealed["recipe"].get("input_profile") in {NAMED_AXIS_PROFILE, POSITIONAL_PROFILE}:
                 cold.extend(cold_verify(args, sealed_path, sealed, library_sha))
     summary = {
         "schema_version": 1,
@@ -463,6 +489,7 @@ def archived_campaign(args) -> int:
         "execution_errors": execution_errors,
         "gap_reasons": {**GAPS, **NAMED_AXIS_GAPS} if args.named_axis else GAPS,
         "named_axis_profile": NAMED_AXIS_PROFILE if args.named_axis else None,
+        "positional_profile": POSITIONAL_PROFILE if args.positional else None,
         "not_run": gaps,
         "reopened_archives": reopened,
         "cold_verifications": cold,
@@ -639,6 +666,12 @@ def main() -> int:
         "--named-axis", action="store_true",
         help="Also run methods that require only the axis fit input through Core's typed spectra API "
         "(the profile of run_archived_wasm_transforms --named-axis) and cold-verify each sealed receipt",
+    )
+    parser.add_argument(
+        "--positional-outputs", dest="positional", action="store_true",
+        help="Also run archived positional outputs (component scores, wavelet coefficients, filter-bank and "
+        "positional features) through the owner role pipeline's own transform at the width the owner states, "
+        "and cold-verify each sealed receipt",
     )
     parser.add_argument(
         "--cold-executable", nargs=2, action="append", default=[], metavar=("LINKAGE", "EXECUTABLE"),

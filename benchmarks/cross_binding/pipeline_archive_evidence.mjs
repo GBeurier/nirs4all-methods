@@ -174,7 +174,8 @@ export function verifyMixedCalibration(output, dataset, method) {
 export function compareSpectra(partition, values, evidence, tolerance, relativeTolerance = 0) {
   const [output] = evidence.result.outputs;
   const { axis, axis_unit: axisUnit, sample_ids: ids } = partition;
-  requireEvidence(evidence.result.outputs.length === 1 && output.name === "spectra"
+  // A dataset partition has no name and is compared with spectra; a host observation of a positional output names its kind.
+  requireEvidence(evidence.result.outputs.length === 1 && output.name === (partition.name ?? "spectra")
     && output.axis_unit === axisUnit && output.axis.length === axis.length
     && output.axis.every((coordinate, i) => coordinate === axis[i])
     && output.sample_ids.length === ids.length && output.sample_ids.every((id, i) => id === ids[i])

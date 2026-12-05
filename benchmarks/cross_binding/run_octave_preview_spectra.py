@@ -96,11 +96,18 @@ def git(root: Path, *argv: str) -> str:
 # --- plan ------------------------------------------------------------------------------------
 
 
-def select_cases(preview: Path, revision: str, methods: list[str] | None) -> tuple[dict[str, list[str]], list[dict]]:
-    """The preview's admitted spectra cases by method, in index order, and the withheld indexed cases."""
+def select_cases(preview: Path, revision: str, methods: list[str] | None,
+                 positional: bool = False) -> tuple[dict[str, list[str]], list[dict]]:
+    """The preview's admitted spectra cases by method, in index order, and the withheld indexed cases.
+
+    With ``positional`` the archived positional outputs of the Python SDK (component scores, coefficients,
+    features) are admitted beside the spectra.
+    """
     withheld: list[dict] = []
     selected: dict[str, list[str]] = {}
-    for method, case, _ in preview_sources(SimpleNamespace(preview=preview, revision=revision, method=methods), withheld):
+    for method, case, _ in preview_sources(
+        SimpleNamespace(preview=preview, revision=revision, method=methods, positional=positional), withheld
+    ):
         selected.setdefault(method, []).append(case["id"])
     return selected, withheld
 
@@ -127,8 +134,8 @@ def pins_of(environment: dict, revision: str) -> dict:
 
 
 def manifest_of(preview: Path, index_sha256: str, revision: str, environment: dict, pins: dict,
-                method: str, cases: list[str]) -> dict:
-    return {
+                method: str, cases: list[str], positional: bool = False) -> dict:
+    return {**({"output_profiles": ["positional"]} if positional else {}),
         "schema_version": MANIFEST_SCHEMA, "profile": PROFILE,
         "source": {"preview": str(preview), "index_sha256": index_sha256, "methods_revision": revision},
         "environment": environment, "pins": pins,
@@ -154,8 +161,9 @@ def build_plan(args) -> tuple[dict, dict[str, dict]]:
         name, _, value = item.partition("=")
         if pins.get(name) != value:
             raise ValueError(f"pin {name} is {pins.get(name)!r}, not the expected {value!r}")
-    selected, withheld = select_cases(preview, args.revision, args.method)
-    manifests = {method: manifest_of(preview, sha256_bytes(index_bytes), args.revision, environment, pins, method, cases)
+    selected, withheld = select_cases(preview, args.revision, args.method, args.positional_outputs)
+    manifests = {method: manifest_of(preview, sha256_bytes(index_bytes), args.revision, environment, pins, method, cases,
+                                     args.positional_outputs)
                  for method, cases in selected.items()}
     body = {
         "revision": args.revision,
@@ -163,6 +171,7 @@ def build_plan(args) -> tuple[dict, dict[str, dict]]:
                     "indexed_methods": len(index), "indexed_cases": sum(len(entry["cases"]) for entry in index.values()),
                     "selected_cases": sum(map(len, selected.values()))},
         "environment": environment, "pins": pins,
+        **({"output_profiles": ["positional"]} if args.positional_outputs else {}),
         "withheld": withheld,
         "shards": [{"id": f"octave_spectra/{method}", "method": method, "cases": cases}
                    for method, cases in sorted(selected.items())],
@@ -339,6 +348,8 @@ def parser() -> argparse.ArgumentParser:
         cli.add_argument(f"--{key.replace('_', '-')}", type=Path, help="plan: pinned environment path")
     cli.add_argument("--method", action="append", help="plan: restrict to a method")
     cli.add_argument("--expect", action="append", metavar="PIN=SHA", help="plan: refuse unless the computed pin equals it")
+    cli.add_argument("--positional-outputs", action="store_true",
+                     help="plan: also admit archived positional outputs (component scores, coefficients, features)")
     cli.add_argument("--shard", action="append", help="run: restrict to a method or shard id")
     cli.add_argument("--jobs", type=int, default=2, help="run: shards executed concurrently")
     cli.add_argument("--timeout", type=int, default=7200, help="run: seconds allowed per shard")

@@ -15,6 +15,17 @@ function matrix(partition) {
 // or the row-ordinal bookkeeping target it uses when the dataset has none.
 export const ARCHIVED_SPECTRA_PROFILE = "archived-python-sdk-spectra-v1";
 export const PAIRED_SPECTRA_PROFILE = "archived-python-sdk-paired-spectra-v1";
+// Archived outputs that state no axis: the held-out rows of a width-changing transform, or component scores,
+// numbered from one in the owner's output order. Units as the Python SDK states them
+// (spectral_replay_evidence.POSITIONAL_OUTPUT_UNITS).
+export const POSITIONAL_PROFILE = "archived-python-sdk-positional-v1";
+export const POSITIONAL_OUTPUT_UNITS = {
+  component_scores: "component index",
+  wavelet_coefficients: "coefficient index",
+  wavelet_features: "feature index",
+  filter_bank_features: "feature index",
+  positional_features: "feature index",
+};
 
 function pairedTarget(fit, evaluate, domain) {
   if (!domain || ![domain.source_sample_ids, domain.sample_ids, domain.x, domain.axis].every(Array.isArray)) {
@@ -38,7 +49,7 @@ function pairedTarget(fit, evaluate, domain) {
 export function sdkInputPartitions(recipe, dataset) {
   if (recipe.inputProfile === undefined) return dataset;
   const paired = recipe.inputProfile === PAIRED_SPECTRA_PROFILE;
-  const archived = recipe.inputProfile === ARCHIVED_SPECTRA_PROFILE || paired;
+  const archived = recipe.inputProfile === ARCHIVED_SPECTRA_PROFILE || recipe.inputProfile === POSITIONAL_PROFILE || paired;
   if (!archived && recipe.inputProfile !== "matched-float32-storage-v1") throw new Error("Unsupported SDK input profile.");
   const { fit, evaluate } = dataset;
   const materialize = (partition) => {
@@ -68,7 +79,7 @@ export function sdkInputPartitions(recipe, dataset) {
 }
 
 function recipeConfig(recipe) {
-  const { language, inputProfile, ...config } = recipe;
+  const { language, inputProfile, outputKind, ...config } = recipe;
   if (language !== "JavaScript") {
     throw new Error("This SDK route executes JavaScript recipes. Convert other languages explicitly.");
   }
@@ -76,6 +87,9 @@ function recipeConfig(recipe) {
       || config.pipeline.some(step => !step || typeof step !== "object" || typeof step.class !== "string"
         || Object.keys(step).some(key => key !== "class" && key !== "params"))) {
     throw new Error("Expected a sequential JavaScript qualification recipe with class and params steps.");
+  }
+  if ((outputKind !== undefined) !== (inputProfile === POSITIONAL_PROFILE)) {
+    throw new Error("A positional recipe names its output kind, and no other recipe does.");
   }
   return { inputProfile, config };
 }
@@ -145,6 +159,40 @@ export async function sdkSpectra(N4mRolePipeline, methods, recipe, dataset) {
       throw new Error("The transform must retain the held-out row and feature axes.");
     }
     return Array.from({ length: rows }, (_, i) => Array.from(output.data.slice(i * cols, (i + 1) * cols)));
+  } finally {
+    pipeline.dispose();
+  }
+}
+
+/**
+ * Returns the held-out positional output of a one-transformer recipe, with the width its owner states.
+ *
+ * The owner's own pipeline transform is the result; nothing is labelled from the evaluation axis. The output
+ * carries the archived kind and the one-based output order, and no axis claim.
+ */
+export async function sdkPositionalOutput(N4mRolePipeline, methods, recipe, dataset) {
+  const kind = recipe.outputKind;
+  if (recipe.inputProfile !== POSITIONAL_PROFILE || !Object.hasOwn(POSITIONAL_OUTPUT_UNITS, kind)) {
+    throw new Error("Expected a positional recipe naming one of the SDK's positional output kinds.");
+  }
+  const { pipeline, evaluation } = await fittedEvaluation(N4mRolePipeline, methods, recipe, dataset);
+  try {
+    const { X, rows, cols, featureNames } = evaluation;
+    const steps = pipeline.pipeline.stepsInfo();
+    if (steps.length !== 2 || steps[0].role !== "transformer" || steps[1].role !== "regressor") {
+      throw new Error("The positional profile requires one transformer before the terminal learner.");
+    }
+    const width = steps[0].nFeaturesOut;
+    const output = pipeline.pipeline.transform({ data: Float64Array.from(X.flat()), rows, cols }, featureNames);
+    if (output.rows !== rows || output.cols !== width || !output.data.every(Number.isFinite)) {
+      throw new Error("The transform must give one finite row per held-out sample and the width its owner states.");
+    }
+    return {
+      name: kind, sample_ids: dataset.evaluate.sample_ids, axis: Array.from({ length: width }, (_, i) => i + 1),
+      axis_unit: POSITIONAL_OUTPUT_UNITS[kind], axis_provenance: "One-based output order", shape: [rows, width],
+      values: Array.from({ length: rows }, (_, i) => Array.from(output.data.slice(i * width, (i + 1) * width))),
+      ownerOutputWidth: width,
+    };
   } finally {
     pipeline.dispose();
   }

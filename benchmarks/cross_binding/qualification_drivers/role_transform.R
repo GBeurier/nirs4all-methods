@@ -13,6 +13,10 @@
 # the held-out axis and unit against the fitted n4m states and states the
 # coordinates and unit of the nirs4all_preprocess() columns; the driver labels
 # nothing itself. The imported envelope must state the same output axis.
+#
+# A plan item with `positional_profile` compares the held-out rows of a width-changing transform or of component
+# scores: the output has the width the owner reports for the transformer step (`n_features_out`) and no axis, and
+# the driver labels nothing.
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 1L) stop("Usage: Rscript role_transform.R PLAN", call. = FALSE)
 sdk_source <- Sys.getenv("N4M_QUALIFICATION_R_SDK_SOURCE")
@@ -146,6 +150,11 @@ measure <- function(item) {
   if (!prediction_only) {
     output <- nirs4all::nirs4all_preprocess(fitted, evaluate$x)
     width <- ncol(evaluate$x)
+    if (isTRUE(item$positional_profile)) {
+      if (named || nrow(steps) != 2L || steps$role[[1L]] != "transformer" || steps$role[[2L]] != "regressor")
+        stop("The positional profile requires one transformer before the terminal learner.", call. = FALSE)
+      width <- as.integer(steps$n_features_out[[1L]])
+    }
     if (named) {
       # The held-out rows' declared axis and unit, checked by the owner against the fitted states.
       typed <- nirs4all::nirs4all_spectral_axis(fitted, axes$evaluate$values, axes$evaluate$unit)
@@ -157,6 +166,7 @@ measure <- function(item) {
     }
     if (!identical(dim(output), c(nrow(evaluate$x), width)) || !all(is.finite(output))) {
       stop(if (named) "Expected finite held-out spectra on the stated axis." else
+        if (isTRUE(item$positional_profile)) "Expected finite held-out rows of the width the owner states." else
         "Expected finite same-axis held-out spectra.", call. = FALSE)
     }
     exact <- exact && identical(nirs4all::nirs4all_preprocess(restored, evaluate$x), output)

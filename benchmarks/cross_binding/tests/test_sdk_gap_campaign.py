@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 from zipfile import ZipFile
@@ -334,6 +335,8 @@ REQUIRED_FLAGS = {  # the required options of each runner's own argument parser
     "wasm_transforms": {"--evidence", "--revision", "--core-sdk", "--methods-sdk", "--output"},
     "cpu_transforms": {"--preview", "--build-root", "--core-sdk", "--out", "--revision"},
     "r_predictions": {"--preview", "--r-sdk-source", "--r-sdk-revision", "--native-library", "--core-sdk", "--out"},
+    "r_spectra": {"--preview", "--methods-sdk", "--r-sdk-source", "--r-sdk-revision", "--native-library",
+                  "--core-sdk", "--out", "--revision"},
     "octave_predictions": {"--preview", "--dag-source", "--dag-adapter-revision", "--octave", "--methods-octave",
                            "--native-library", "--core-sdk", "--out"},
     "octave_spectra": {"--manifest", "--out"},
@@ -355,7 +358,8 @@ REQUIRED_FLAGS = {  # the required options of each runner's own argument parser
                                      "--revision", "--node", "--linkage"},
 }
 MODULES = {"wasm_transforms": "run_archived_wasm_transforms", "cpu_transforms": "replay_transform_builds",
-           "r_predictions": "run_r_matched_predictions", "octave_predictions": "run_octave_matched_predictions",
+           "r_predictions": "run_r_matched_predictions", "r_spectra": "run_archived_r_transforms",
+           "octave_predictions": "run_octave_matched_predictions",
            "octave_spectra": "run_octave_dag_transform_cohort",
            "r_libraries": "run_r_matched_libraries", "r_mixomics_libraries": "run_r_matched_libraries",
            "rust_linked_predictions": "rust_pls_qualification.replay_preview",
@@ -1065,3 +1069,125 @@ def test_octave_shards_stay_pending_without_a_profile(octave_runs, counted):
     report = json.loads((octave_runs / "out" / "report.json").read_text())
     assert report["jobs"] == {"pending": 9, "not_selected": 0} and counted() == 0
     assert report["groups"][0]["reason"] == "--octave-spectral-manifest not supplied"
+
+
+# --- positional outputs of the Python SDK: planned on every spectra host, never by output name alone ---------------
+
+POSITIONAL_ROUTES = ("r", "js_wasm", "octave", "rust_linked", "rust_dynamic")
+POSITIONAL_FAMILIES = ("wasm_transforms", "r_spectra", campaign.OCTAVE_SPECTRA, "rust_linked_spectra",
+                       "rust_dynamic_spectra")
+
+
+def positional_output(name="component_scores", width=3, **changes):
+    """An archived output as the Python SDK records a positional output: its unit, provenance and axis 1..width."""
+    from benchmarks.cross_binding.spectral_replay_evidence import (
+        POSITIONAL_OUTPUT_UNITS,
+        POSITIONAL_PROVENANCE,
+    )
+
+    return {"name": name, "axis": list(range(1, width + 1)), "shape": [4, width],
+            "axis_unit": POSITIONAL_OUTPUT_UNITS.get(name, "feature index"),
+            "axis_provenance": POSITIONAL_PROVENANCE, **changes}
+
+
+def zipped_outputs(*outputs):
+    buffer = io.BytesIO()
+    with ZipFile(buffer, "w") as package:
+        package.writestr("result.json", json.dumps({"outputs": list(outputs)}))
+    return buffer.getvalue()
+
+
+STAGED_HOSTS = {"kind": "spectra", "variantArchives": HOSTS, "spectralHostReceipt": f"{METHOD}/staged/spectral-hosts.json"}
+POSITIONAL_CASES = (  # case id, index fields, archived outputs
+    ("scores", {"kind": "spectra"}, [positional_output()]),
+    ("coefficients", {"kind": "spectra"}, [positional_output("wavelet_coefficients", 8)]),
+    ("staged_scores", STAGED_HOSTS, [positional_output("wavelet_features", 5)]),
+    ("staged_spectra", STAGED_HOSTS, [{"name": "spectra"}]),
+    ("shifted_axis", {"kind": "spectra"}, [positional_output(axis=[0, 1, 2])]),
+    ("other_unit", {"kind": "spectra"}, [positional_output(axis_unit="nm")]),
+    ("unknown_kind", {"kind": "spectra"}, [positional_output("scores")]),
+    ("with_spectra", {"kind": "spectra"}, [{"name": "spectra"}, positional_output()]),
+)
+
+
+@pytest.fixture
+def positional_world(tmp_path):
+    """One method whose archived outputs are positional, staged, malformed or mixed, with a gap on each binding route."""
+    evidence, cases, scopes, receipts, gaps = tmp_path / "evidence", [], [], [], []
+    for name, fields, outputs in POSITIONAL_CASES:
+        archive = f"{METHOD}/{name}/python-binding.n4a"
+        (evidence / METHOD / name).mkdir(parents=True)
+        (evidence / archive).write_bytes(zipped_outputs(*outputs))
+        cases.append({"id": name, "language": "Python", "native": archive, **fields})
+        row = scope(name, archive)
+        row["primary"]["sha256"], row["bindings"] = digest(evidence / archive), {}
+        scopes.append(row)
+        receipts.append({"id": name, "runs": [
+            {"id": "python-binding", "mode": "in-n4a", "role": "binding", "archive": f"{name}/python-binding.n4a"}]})
+        gaps += [{"kind": "binding", "scope": name, "route": route, "status": "missing"} for route in POSITIONAL_ROUTES]
+    write_profile(tmp_path)
+    return write_inputs(tmp_path, cases, scopes, gaps, receipts)
+
+
+def planned(plan):
+    taken = {}
+    for job in plan["jobs"]:
+        taken.setdefault(job["family"], set()).add(job["scope"])
+    return taken
+
+
+def refused(plan):
+    scopes = {}
+    for group in plan["unanswered"]:
+        scopes.setdefault(group["route"], set()).update(group["by_method"][METHOD])
+    return scopes
+
+
+def test_positional_outputs_are_planned_only_when_asked_on_every_spectra_host(positional_world):
+    extra = octave_options(positional_world)
+    plan = plan_of(positional_world, *extra)
+    # Cases that already carry other hosts' receipts are enumerated, and so are the same-axis spectra.
+    assert planned(plan) == {family: {"staged_spectra"} for family in POSITIONAL_FAMILIES}
+    assert all(refused(plan)[route] == {name for name, *_ in POSITIONAL_CASES} - {"staged_spectra"}
+               for route in POSITIONAL_ROUTES)
+    shutil.rmtree(positional_world / "out")  # the campaign root records the identity of its plan
+    again = plan_of(positional_world, *extra, "--positional-outputs")
+    assert planned(again) == {family: {"scores", "coefficients", "staged_scores", "staged_spectra"}
+                              for family in POSITIONAL_FAMILIES}
+    # An output that does not state the SDK's own kind, unit, provenance and axis 1..width is never taken.
+    assert all(refused(again)[route] == {"shifted_axis", "other_unit", "unknown_kind", "with_spectra"}
+               for route in POSITIONAL_ROUTES)
+    assert {job["route"] for job in again["jobs"]} == set(POSITIONAL_ROUTES)
+
+
+def test_positional_option_reaches_every_spectra_runner():
+    args = command_args()
+    shard = {"family": "x", "method": METHOD, "cases": ["c1"]}
+    for positional in (False, True):
+        args.positional_outputs = positional
+        for name in ("wasm_transforms", "r_spectra", "rust_linked_spectra", "rust_dynamic_spectra"):
+            argv, _ = campaign.FAMILIES[name].command(args, Path("/v"), Path("/r"), shard)
+            assert ("--positional-outputs" in argv) is positional, name
+        # The matched cohort collector measures the cohort's own archives and takes no positional option.
+        argv, _ = campaign.FAMILIES["rust_linked_matched_spectra"].command(args, Path("/v"), Path("/r"), shard)
+        assert "--positional-outputs" not in argv
+
+
+def test_octave_manifest_names_the_positional_profile_only_when_asked(octave_world):
+    plan = plan_of(octave_world, *octave_options(octave_world))
+    shard = next(shard for shard in plan["shards"] if shard["family"] == campaign.OCTAVE_SPECTRA)
+    evidence, runner = octave_world / "evidence", None
+    index = json.loads((evidence / "index.json").read_text())
+    try:
+        from benchmarks.cross_binding import run_octave_dag_transform_cohort as runner
+    except ImportError:  # the typed controller needs nirs4all and dag_ml
+        pass
+    for at, (extra, expected) in enumerate((((), None), (("--positional-outputs",), ["positional"]))):
+        view = campaign.make_view(octave_world / f"shard{at}" / "view", evidence, index, shard)
+        args = campaign.parser().parse_args(["run", "--matrix", "m", "--evidence", "e", "--out", "o",
+                                             *octave_options(octave_world), *extra])
+        campaign.FAMILIES[campaign.OCTAVE_SPECTRA].prepare(args, view, shard)
+        manifest = json.loads((view.parent / "manifest.json").read_text())
+        assert manifest.get("output_profiles") == expected
+        if runner is not None:
+            assert runner.load_manifest(view.parent / "manifest.json")["cases"]
