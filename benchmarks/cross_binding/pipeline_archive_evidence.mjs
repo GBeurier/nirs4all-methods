@@ -1,10 +1,15 @@
 /** Read a Methods qualification receipt through Core and compare it by sample ID. */
 // A qualification wire is the content-type family an owner seals its records under. Methods seals
-// every pipeline run; the R SDK seals its own sample-augmentation runs. A reader names the wire it
+// every pipeline run; each host SDK seals its own sample-augmentation runs. A reader names the wire it
 // expects (the Methods one by default) and refuses an archive sealed under another.
 export const METHODS_WIRE = "nirs4all-methods.pipeline-qualification";
 export const R_AUGMENTATION_WIRE = "nirs4all-r.sample-augmentation-qualification";
-const WIRE_OWNERS = { [METHODS_WIRE]: "nirs4all-methods", [R_AUGMENTATION_WIRE]: "nirs4all-r" };
+export const WASM_AUGMENTATION_WIRE = "nirs4all.wasm-sample-augmentation-qualification";
+const WIRE_OWNERS = {
+  [METHODS_WIRE]: "nirs4all-methods",
+  [R_AUGMENTATION_WIRE]: "nirs4all-r",
+  [WASM_AUGMENTATION_WIRE]: "nirs4all",
+};
 
 export function requireEvidence(condition, message) {
   if (!condition) throw new Error(message);

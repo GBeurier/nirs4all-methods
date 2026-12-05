@@ -127,6 +127,8 @@ def read_archive(archive: Path, core_sdk: Path, node: str) -> dict:
 
 METHODS_WIRE = "nirs4all-methods.pipeline-qualification"
 R_AUGMENTATION_WIRE = "nirs4all-r.sample-augmentation-qualification"
+WASM_AUGMENTATION_WIRE = "nirs4all.wasm-sample-augmentation-qualification"
+QUALIFICATION_WIRES = frozenset({METHODS_WIRE, R_AUGMENTATION_WIRE, WASM_AUGMENTATION_WIRE})
 
 
 def read_archives(archives: list[Path], core_sdk: Path, node: str, *, packaged_yaml: Path | None = None,
@@ -139,7 +141,7 @@ def read_archives(archives: list[Path], core_sdk: Path, node: str, *, packaged_y
     if not archives:
         return []
     wires = list(wires) if wires is not None else [METHODS_WIRE] * len(archives)
-    if len(wires) != len(archives) or not {METHODS_WIRE, R_AUGMENTATION_WIRE} >= set(wires):
+    if len(wires) != len(archives) or not QUALIFICATION_WIRES >= set(wires):
         raise ValueError("Every archive needs one known qualification wire")
     reader = r"""
         import { readFile } from "node:fs/promises";

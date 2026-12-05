@@ -81,9 +81,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
     validate_mixed_calibration,
     write_json,
 )
-from benchmarks.cross_binding.r_augmentation_evidence import (
-    r_augmentation_row,
-    verify_r_augmentation_run,
+from benchmarks.cross_binding.augmentation_host_evidence import (
+    HOSTS_BY_WIRE,
+    augmentation_host_row,
+    verify_augmentation_host_run,
 )
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     BUILDS,
@@ -1052,13 +1053,12 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
             if relative != expected:
                 raise ValueError(f"{method}/{case['id']}: invalid spectral host receipt path")
             hosts = json.loads((stage / relative).read_bytes())
-            opened = open_archives(spectral_archives(stage, method, case, receipt, hosts), sdk, node,
-                                   host_wires(stage, method, case, hosts))
+            wires = host_wires(stage, method, case, hosts)
+            opened = open_archives(spectral_archives(stage, method, case, receipt, hosts), sdk, node, wires)
             rows, links = spectral_host_rows(stage, method, case, hosts, sdk, node, opened)
             if scenario["variants"] != rows or case["variantArchives"] != links:
                 raise ValueError(f"{method}/{case['id']}: spectral host rows differ from their archives")
-            (wasm,) = [link["path"] for row, link in zip(rows, links, strict=True)
-                       if row.get("bindingRoute") == "js_wasm"] or [None]
+            (wasm,) = _wasm_replay_links(stage, rows, links, wires) or [None]
             if wasm != case.get("wasmReplay"):
                 raise ValueError(f"{method}/{case['id']}: mismatched WASM replay archive")
         if "matchedReceipt" in case:
@@ -1507,6 +1507,16 @@ def host_wires(stage, method, item, hosts):
     return wires
 
 
+def _wasm_replay_links(stage, rows, links, wires):
+    """The archives of a claim that the page replays in WebAssembly: Methods-wire Core WASM runs.
+
+    A sample-augmentation run that Core JS sealed under its own wire is a host SDK row, not a replay of a
+    Methods pipeline record, so the page's reader never opens it.
+    """
+    return [link["path"] for row, link in zip(rows, links, strict=True)
+            if row.get("bindingRoute") == "js_wasm" and (stage / link["path"]).resolve() not in wires]
+
+
 def host_directory(method, item, folder):
     """A host receipt folder, relative to the stage; anything else is refused."""
     directory = Path(folder)
@@ -1566,11 +1576,12 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                 require_build(runtime, build)
                 identity, row = build, _build_row(archived, comparison, "Python")
             elif comparison["comparison_kind"] == GENERATED_ROWS_KIND:
-                # Generated rows of the R SDK's own sample-augmentation run, sealed under its own wire.
-                if run["role"] != "binding" or comparison["left"] != route:
-                    raise ValueError(f"{method}/{item['id']}: incompatible R SDK augmentation run")
-                facts = verify_r_augmentation_run(method, native, archived, comparison, route)
-                identity, row = r_augmentation_row(archived, facts, comparison, _delta(comparison))
+                # Generated rows of a host SDK's own sample-augmentation run, sealed under its owner's wire.
+                host = HOSTS_BY_WIRE.get(archived.get("wire"))
+                if host is None or run["role"] != "binding" or comparison["left"] != route:
+                    raise ValueError(f"{method}/{item['id']}: incompatible host SDK augmentation run")
+                facts = verify_augmentation_host_run(host, method, native, archived, comparison, route)
+                identity, row = augmentation_host_row(archived, facts, comparison, _delta(comparison))
             elif archived["recipe"]["language"] == "R":
                 from benchmarks.cross_binding.spectral_replay_evidence import (
                     NAMED_AXIS_PROFILE,
@@ -1764,8 +1775,8 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
                     archives.append(target)
                 receipts.append([folder.as_posix(), host])
             # One Core process verifies the item's portable and newly attached archives for the verifier.
-            opened = open_archives(archives, sdk, node, host_wires(stage, method, item, receipts)
-                                   if output == "spectra" else None)
+            wires = host_wires(stage, method, item, receipts) if output == "spectra" else None
+            opened = open_archives(archives, sdk, node, wires)
             rows, links = verify(stage, method, item, receipts, sdk, node, opened)
             temporary = (stage / receipt_path).with_suffix(".json.tmp")
             write_json(temporary, receipts)
@@ -1777,8 +1788,7 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
                 scenario["variants"] = rows
                 item["variantArchives"] = links
             item[field] = receipt_path
-            wasm = [link["path"] for row, link in zip(rows, links, strict=True) if row.get("bindingRoute") == "js_wasm"]
-            if wasm:
+            if wasm := _wasm_replay_links(stage, rows, links, wires or {}):
                 (item["wasmReplay"],) = wasm
                 item.pop(wasm_replay_runtimes.FIELD, None)  # routed again from the new archive's recorded runtime
             remaining.discard(archive_id)

@@ -283,8 +283,20 @@ def _check(label: str, recorded: dict, observed: dict) -> None:
             raise ValueError(f"{label}: recorded {key} {expected!r} differs from the archived outputs ({value!r})")
 
 
+def comparable_outputs(record: dict) -> list[dict]:
+    """The outputs a host comparison reads from a sealed run.
+
+    A sample-augmentation run sealed under its owner's wire may also seal the held-out predictions its terminal
+    step made: the comparison reads only its generated rows, and the other outputs stay with the host's own checks.
+    """
+    outputs = record["result"]["outputs"]
+    if record.get("wire", METHODS_WIRE) == METHODS_WIRE:
+        return outputs
+    return [output for output in outputs if output.get("partition") == "generated_calibration"]
+
+
 def _outputs(runs: dict, records: dict) -> dict:
-    return {identifier: {"outputs": records[identifier]["result"]["outputs"] if identifier in records
+    return {identifier: {"outputs": comparable_outputs(records[identifier]) if identifier in records
                          else run["outputs"]} for identifier, run in runs.items()}
 
 

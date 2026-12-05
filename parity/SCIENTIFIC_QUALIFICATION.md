@@ -1713,43 +1713,61 @@ python -m benchmarks.cross_binding.run_augmentation_cohort \
   --native-library "$N4M_LIB_PATH" --dag-cli "$DAG_ML_CLI"
 ```
 
-### R SDK sample augmentation on the Python SDK scopes
+### Host SDK sample augmentation on the Python SDK scopes
 
-The R SDK's `nirs4all_sample_augmentation` appends one generated row per
-calibration row, as the Python SDK's `sample_augmentation` controller does, and
-seals each run itself (owner `nirs4all-r`, content types
-`nirs4all-r.sample-augmentation-qualification.*`). `collect_r_augmentation_hosts`
-pairs each sealed run with the Python SDK binding archive of the same method and
-scenario in a staged preview, opens both through Core under their own wire,
-and writes one host receipt per scope. `stage_spectral_sdk_preview
---spectral-host-replays` then verifies and attaches it as an `R SDK` binding row.
-Nothing is sealed again or computed again.
+A host SDK's sample augmentation appends one generated row per calibration row, as the
+Python SDK's `sample_augmentation` controller does, and the host seals each run itself
+under its owner's wire: the R SDK's `nirs4all_sample_augmentation` (owner `nirs4all-r`,
+content types `nirs4all-r.sample-augmentation-qualification.*`) and the Core JS/WASM
+`sample_augmentation` role step (owner `nirs4all`,
+`nirs4all.wasm-sample-augmentation-qualification.*`). `collect_augmentation_hosts --host
+<route>` pairs each sealed run with the Python SDK binding archive of the same method
+and scenario in a staged preview, opens both through Core under their own wire, and
+writes one host receipt per scope. `stage_spectral_sdk_preview --spectral-host-replays`
+then verifies and attaches it as that host's binding row. Nothing is sealed again or
+computed again, and a scope that already holds other hosts keeps their rows and receipts
+as they were.
 
-The receipt names the R wire on its run (`"wire"`), and a reader refuses an archive
-sealed under any other wire. `r_augmentation_evidence` then requires, for each run:
-the Python recipe's method, parameters, explicit integer seed and control step
-(`count 1`, `selection all`, `variation_scope batch`, no derived `random_state`),
-linked to that recipe by the digest of its archived member; the exact dataset, Methods
-revision and library of the Python archive and a clean R SDK commit; one generated row
-per calibration row in calibration order under SDK-local IDs that are none of the
-dataset's IDs, each with its origin row, inherited target and the dataset axis; and the
-R SDK's own observations, bound to the sealed rows by digest.
+The receipt names the wire on its run (`"wire"`), and a reader refuses an archive sealed
+under any other wire. `augmentation_host_evidence` holds one structural contract for
+every host and a small profile per host for what the owners seal differently (wire,
+runtime identity, recipe shape, the SDK's own observations, the displayed row). It
+requires, for each run: the Python recipe's method, parameters, explicit integer seed and
+control step (`count 1`, `selection all`, `variation_scope batch`, no derived
+`random_state`), linked to that recipe by the digest of its archived member; the exact
+dataset and Methods revision of the Python archive and an SDK source recorded as exact;
+one generated row per calibration row in calibration order under SDK-local IDs that are
+none of the dataset's IDs, each with its origin row, inherited target and the dataset
+axis; and the SDK's own observations, bound to the sealed rows by digest. The collector
+holds each run to the same contract before it writes a receipt, and also requires the
+exact SDK commit, Methods library and Methods revision it was told to expect. A host
+whose build is not named in full is refused: the Core WASM host needs the published Core
+version, the Core native and Methods WebAssembly and JavaScript hashes, and the Methods
+version, each given as `--expect KEY=VALUE`.
 
 The comparison is `sdk_generated_rows_vs_portable`. The generated IDs differ by design
 (`sample:<index>` against `<origin>::augmentation:<n>`), so rows are matched by origin
-row, origin index, inherited target, axis and unit, never by ID. Values are the R
+row, origin index, inherited target, axis and unit, never by ID. Values are the host's
 float64 rows rounded to the Python SDK's binary32 storage, with no tolerance. The
 collector also requires the same rows to equal the independent reference within the
-scope's tolerance and the C++ pipeline reference exactly when the scope has one.
+scope's tolerance and the C++ pipeline reference exactly when the scope has one. A host
+run that also seals other outputs (the Core WASM held-out predictions) is compared on its
+generated rows only; its other outputs stay with the host's own checks. The binary64
+rows of two hosts can differ by a unit in the last place (a different libm) while being
+identical at binary32 storage: the collector records that difference per scope in its
+report and never hides it, and it is not a failure.
 
-This is an R SDK host route, not native DAG-ML parity. The generated rows live inside
-the R SDK. Its DAG-ML cross-validation check (out-of-fold predictions equal a
-fold-local R SDK refit) is recorded in the archive and is not compared with a native
-DAG-ML augmentation, which does not append rows. The Python scopes cover
-`variation_scope batch` only. Mixup and LocalMixup are not covered.
+These are host SDK routes, not native DAG-ML parity. The generated rows live inside the
+SDK. The R SDK's DAG-ML cross-validation check (out-of-fold predictions equal a
+fold-local R SDK refit) is recorded in its archive and is not compared with a native
+DAG-ML augmentation, which does not append rows. The Core WASM run records that its
+held-out prediction equals the owner fit on the SDK training view and differs from the
+unaugmented one. The Python scopes cover `variation_scope batch` only. Mixup and
+LocalMixup are not covered. The Core JS step is unreleased. The row names the Core package version and the
+source commit used for the run.
 
 The site build's `add_reference_checks` reads Methods pipeline records only. It leaves
-an archive that the case's host receipt declares under another wire unread, so the R SDK
+an archive that the case's host receipt declares under another wire unread, so a host
 row keeps its route check and gains no `referenceCheck` there; the collector already
 compared those rows with the reference by origin.
 
@@ -1776,13 +1794,20 @@ loads such a staged preview in Chromium, forces each refusal and, with `--forged
 resealed forgeries of the archive.
 
 ```sh
-python -m benchmarks.cross_binding.collect_r_augmentation_hosts \
-  --preview "$PYTHON_SCOPES_PREVIEW" --r-runs "$R_RUN_DIR" ... --out /tmp/r-hosts \
+python -m benchmarks.cross_binding.collect_augmentation_hosts --host r \
+  --preview "$PYTHON_SCOPES_PREVIEW" --runs "$R_RUN_DIR" ... --out /tmp/r-hosts \
   --core-sdk "$NIRS4ALL_SDK_MODULE" --sdk-commit "$R_SDK_COMMIT" \
   --library-sha256 "$N4M_LIB_SHA256" --revision "$METHODS_REVISION" --report /tmp/r-hosts.json
+python -m benchmarks.cross_binding.collect_augmentation_hosts --host js_wasm \
+  --preview "$PREVIEW_WITH_R" --runs "$WASM_RUN_DIR" --out /tmp/wasm-hosts \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --sdk-commit "$CORE_COMMIT" \
+  --library-sha256 "$N4M_LIB_SHA256" --revision "$METHODS_REVISION" \
+  --expect sdk_version=0.7.0 --expect core_native_wasm_sha256="$CORE_WASM_SHA256" \
+  --expect methods_wasm_sha256="$METHODS_WASM_SHA256" --expect methods_js_sha256="$METHODS_JS_SHA256" \
+  --expect methods_version="$METHODS_VERSION" --report /tmp/wasm-hosts.json
 python -m benchmarks.cross_binding.stage_spectral_sdk_preview \
-  --preview "$PYTHON_SCOPES_PREVIEW" --out /tmp/preview-with-r \
-  --core-sdk "$NIRS4ALL_SDK_MODULE" --spectral-host-replays /tmp/r-hosts
+  --preview "$PREVIEW_WITH_R" --out /tmp/preview-with-r-and-wasm \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --spectral-host-replays /tmp/wasm-hosts
 ```
 
 ### Joint spectra and targets in Mixup recipes
