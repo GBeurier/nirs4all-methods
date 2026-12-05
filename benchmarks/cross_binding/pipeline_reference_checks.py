@@ -11,6 +11,7 @@ from benchmarks.cross_binding.matched_route_evidence import recompute
 from benchmarks.cross_binding.pipeline_qualification import (
     METHODS_WIRE, compare_diagnostic_outputs, compare_fold_outputs, compare_retention, compare_selection, read_archives,
 )
+from benchmarks.cross_binding.r_external_transform_evidence import is_adopted_reference
 from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_selector_outputs, measurement
 from benchmarks.cross_binding.spectral_replay_evidence import (
     AXIS_STEP_BASES, AXIS_STEP_VOCABULARY, NAMED_AXIS_PROFILE, _named_axis_recipe, digest, named_axis_inputs,
@@ -275,6 +276,15 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                         note += (f" Values use the reference's binary32 storage precision "
                                  f"(before rounding, max |Δ| {raw['max_abs_error']:.3g}).")
                     row["note"] = " · ".join(filter(None, (row.get("note"), note)))
+                elif is_adopted_reference(reference) and (output.get("dtype"), expected.get("dtype")) == ("float32", "float64"):
+                    # A stock R SDK run adopted as the reference keeps its binary64 rows, while this candidate stores the
+                    # binary32 SDK capture: as in the staged comparison of the portable operand, the reference is compared
+                    # at the candidate's storage precision. The delta before rounding stays on the row.
+                    effective_rule.update(right_rounded_to_binary32=True)
+                    raw = recompute({**effective_rule, "right_rounded_to_binary32": False}, runs)
+                    stored = (f"Comparison uses the binary32 storage precision of this archive "
+                              f"(before rounding the stock rows, max |Δ| {raw['max_abs_error']:.3g}).")
+                    row["note"] = " · ".join(filter(None, (row.get("note"), stored)))
                 elif _at_archived_output_precision(case, path, candidate, row, expected):
                     # The verified host output retains float64. The SDK capture stores binary32, as the reference
                     # and the C++ archive of this scope do. The delta before rounding stays on the row.

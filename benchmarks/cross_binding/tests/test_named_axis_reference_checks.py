@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from benchmarks.cross_binding import pipeline_reference_checks
+from benchmarks.cross_binding.r_external_transform_evidence import ADOPTION_SCHEMA
 from benchmarks.cross_binding.spectral_replay_evidence import (
     NAMED_AXIS_PROFILE,
     digest,
@@ -220,3 +221,40 @@ def test_a_misaligned_real_octave_archive_loses_only_its_own_check(monkeypatch):
     assert sum(values.count(None) for values in checks.values()) == 1
     assert checks["nm-to-cm-1-density-false"].count(None) == 1
     assert all(value in {None, "pass"} for values in checks.values() for value in values)
+
+
+def adopted_reference():
+    """An adopted stock R SDK run: binary64 rows on the shared axis, with the derivation record that makes it a reference."""
+    output = reference_output(dtype="float64", values=[[ROWS[0][0] + OFFSET, *ROWS[0][1:]], list(ROWS[1])])
+    del output["raw_fitted_axis"]
+    reference = record("reference", output, recipe={"language": "R", "pipeline": []})
+    reference["run"]["runtime"]["derived_from"] = {"schema": ADOPTION_SCHEMA}
+    return reference
+
+
+def build_variant():
+    """A CPU build archive of the Python SDK: the binary32 capture of the portable rows on the reference's axis."""
+    output = reference_output(dtype="float32")
+    del output["raw_fitted_axis"]
+    return record("variant", output)
+
+
+def test_an_adopted_binary64_reference_is_compared_at_the_binary32_storage_of_the_candidate(monkeypatch, tmp_path):
+    row = check(monkeypatch, tmp_path, build_variant(), reference=adopted_reference(), tolerance=1e-12)
+    assert row["referenceCheck"] == "pass" and row["referenceDelta"]["value"] == 0.0
+    assert f"before rounding the stock rows, max |Δ| {OFFSET:.3g}" in row["note"]
+
+
+def test_a_binary64_reference_that_was_not_adopted_is_never_rounded(monkeypatch, tmp_path):
+    plain = adopted_reference()
+    del plain["run"]["runtime"]["derived_from"]
+    row = check(monkeypatch, tmp_path, build_variant(), reference=plain, tolerance=1e-12)
+    assert row["referenceCheck"] == "fail" and row["referenceDelta"]["value"] == OFFSET
+    assert "binary32" not in row["note"]
+
+
+def test_an_adopted_reference_does_not_hide_a_real_difference(monkeypatch, tmp_path):
+    candidate = build_variant()
+    candidate["result"]["outputs"][0]["values"][1][2] += 1e-5
+    row = check(monkeypatch, tmp_path, candidate, reference=adopted_reference())
+    assert row["referenceCheck"] == "fail" and row["referenceDelta"]["value"] > TOLERANCE

@@ -1248,3 +1248,156 @@ def test_the_profiles_name_one_route_and_one_pin_set_per_family():
     assert ev.pins_for(MSC) is ev.PINS and ev.pins_for(KM) is ev.pins_for(KM_INVERSE) is ev.KM_PINS
     assert ev.KM_PINS.sdk_commit.startswith("7926d8e") and ev.PINS.sdk_commit.startswith("1075574")
     assert set(ev.BY_METHOD) == {spec["method"] for spec in ev.PROFILES.values()}
+
+
+# --- Adopting the stock R SDK run as the scope's reference ---------------------------------------------------------------
+
+SOURCE_SHA = "9" * 64
+
+
+def promoted(tmp_path, profile=KM, options=FORWARD_OPTIONS, data=None, protocol=None):
+    """(adopted record, control record, source record) of one scope: the sealed R SDK run, promoted, and the NumPy reference."""
+    data = data or km_dataset()
+    third, control, run = km_third_party(profile, options, data, tmp_path, protocol)
+    control["run"] = {"method": KM_METHODS[profile], "scenario": "scope", "role": "reference", "mode": "in-n4a",
+                      "runtime": {"numpy": "2.4.6", "python": "3.11", "sdk_version": "1.4.15"}}
+    third["run"]["mode"] = "in-n4a"
+    members = {"run.json": third["run"], "recipe.json": third["recipe"], "result.json": {"outputs": run["outputs"], "metrics": run["metrics"]}}
+    minted = ev.adopted_run(members, "scope/r-mdatools-sdk.n4a", SOURCE_SHA)
+    adopted = {"wire": pq.METHODS_WIRE, "datasetSha256": "5" * 64, "dataset": data, "recipe": minted["recipe"],
+               "result": {"outputs": minted["outputs"], "metrics": minted["metrics"]},
+               "run": {"method": KM_METHODS[profile], "scenario": "scope", "mode": "in-n4a", "role": "reference",
+                       "runtime": minted["runtime"]}}
+    return adopted, control, third, minted
+
+
+class TestAdoptedReference:
+    def test_the_minted_run_is_the_source_under_the_reference_role(self, tmp_path):
+        adopted, control, third, minted = promoted(tmp_path)
+        assert (minted["id"], minted["role"], minted["mode"]) == (ev.ADOPTED_ROUTE, "reference", "in-n4a")
+        assert minted["recipe"] == third["recipe"] and minted["outputs"] == third["result"]["outputs"]
+        assert {key: value for key, value in minted["runtime"].items() if key != "derived_from"} == third["run"]["runtime"]
+        assert minted["runtime"]["derived_from"] == ev.derivation("scope/r-mdatools-sdk.n4a", SOURCE_SHA)
+        assert ev.is_adopted_reference(adopted) and not ev.is_adopted_reference(control)
+        assert ev.verify_adopted_reference(adopted, control)["source_archive_sha256"] == SOURCE_SHA
+
+    @pytest.mark.parametrize(("profile", "options", "shape"), KM_CASES)
+    def test_every_scope_profile_can_be_promoted(self, tmp_path, profile, options, shape):
+        adopted, control, _, _ = promoted(tmp_path, profile, options, km_dataset(**shape))
+        ev.verify_adopted_reference(adopted, control)
+        row = ev.reference_operand(adopted)
+        assert (row["name"], row["symbol"], row["version"], row["language"]) == (
+            ("mdatools", "mdatools::prep.ref2km", "0.15.0", "R") if profile == KM
+            else ("stats", "stats::uniroot over mdatools::prep.ref2km", "4.3.3", "R"))
+        assert row["status"] == "measured" and "referenceDelta" not in row and "referenceCheck" not in row
+
+    def test_the_raw_stock_default_is_never_promoted(self, tmp_path):
+        data = km_dataset(scale=100.0, low=0.05)
+        third, _, run = km_third_party(KM, PERCENT_OPTIONS, data, tmp_path, ev.PROTOCOL_RAW)
+        third["run"]["mode"] = "in-n4a"
+        members = {"run.json": third["run"], "recipe.json": third["recipe"], "result.json": {"outputs": run["outputs"], "metrics": run["metrics"]}}
+        with pytest.raises(ValueError, match="external behaviour variant"):
+            ev.adopted_run(members, "scope/x.n4a", SOURCE_SHA)
+
+    def test_only_a_sealed_third_party_run_can_be_promoted(self, tmp_path):
+        adopted, _, third, _ = promoted(tmp_path)
+        members = {"run.json": {**third["run"], "role": "binding"}, "recipe.json": third["recipe"],
+                   "result.json": third["result"]}
+        with pytest.raises(ValueError, match="sealed R SDK third-party run"):
+            ev.adopted_run(members, "scope/x.n4a", SOURCE_SHA)
+        again = {"run.json": adopted["run"], "recipe.json": adopted["recipe"], "result.json": adopted["result"]}
+        with pytest.raises(ValueError, match="sealed R SDK third-party run"):
+            ev.adopted_run(again, "scope/x.n4a", SOURCE_SHA)
+
+    @pytest.mark.parametrize(("path", "value", "message"), [
+        (("run", "runtime", "derived_from", "source_role"), "binding", "derivation record"),
+        (("run", "runtime", "derived_from", "operation"), "edit", "derivation record"),
+        (("run", "role"), "third_party", "not a promoted stock reference"),
+        (("datasetSha256",), "6" * 64, "not the same scope"),
+        (("run", "scenario"), "elsewhere", "not the same scope"),
+        (("recipe", "protocol"), ev.PROTOCOL_RAW, "raw stock default"),
+        (("run", "runtime", "mdatools"), "0.14.0", "runtime record"),
+        (("recipe", "methods_params"), {"is_percent": False, "epsilon": 1e-9}, "declared options"),
+    ])
+    def test_a_forged_promotion_is_refused(self, tmp_path, path, value, message):
+        adopted, control, _, _ = promoted(tmp_path)
+        with pytest.raises(ValueError, match=message):
+            ev.verify_adopted_reference(forged(adopted, *path, value=value), control)
+
+    def test_the_rows_must_share_the_controls_coordinates(self, tmp_path):
+        adopted, control, _, _ = promoted(tmp_path)
+        control["result"]["outputs"][0]["sample_ids"] = ["other"] * len(control["result"]["outputs"][0]["sample_ids"])
+        with pytest.raises(ValueError, match="differ in coordinates"):
+            ev.verify_adopted_reference(adopted, control)
+
+    def test_the_comparison_rounds_the_stock_rows_to_the_operand_storage_and_keeps_the_scope_tolerance(self):
+        operand = np.array([[1.0, 2.0], [3.0, 4.0]], dtype=np.float32).astype(np.float64)
+        stock = operand + np.array([[3e-8, -2e-8], [1e-8, 0.0]])
+        comparison = ev.reference_comparison(operand, stock, atol=5e-7, symbol="mdatools::prep.ref2km")
+        assert comparison["status"] == "pass" and comparison["atol"] == 5e-7 and comparison["rtol"] == 0.0
+        assert (comparison["left"], comparison["right"]) == ("python-binding", ev.ADOPTED_ROUTE)
+        assert comparison["right_rounded_to_binary32"] is True
+        assert comparison["max_abs_error"] < comparison["max_abs_error_binary64"] or comparison["max_abs_error"] == 0.0
+        assert comparison["signed_error"]["elements"] == 4 and comparison["signed_error"]["elements_beyond_atol"] == 0
+        assert ev.reference_comparison(operand, stock + 1e-6, atol=5e-7, symbol="s")["status"] == "fail"
+        with pytest.raises(ValueError, match="shape"):
+            ev.reference_comparison(operand, stock[:1], atol=5e-7, symbol="s")
+
+
+def adopted_case(tmp_path, adopted, control, third, binding, comparison_overrides=None):
+    """A case of the staged pair with the adopted reference, its control and the sealed third-party run, and Core's records."""
+    from benchmarks.cross_binding.stage_spectral_sdk_preview import spectral_pair
+
+    method = adopted["run"]["method"]
+    rows_a = adopted["result"]["outputs"][0]["values"]
+    pair = {"left": "python-binding", "right": "python-reference", "atol": 5e-7, "rtol": 0.0,
+            "max_abs_error": 0.0, "status": "pass"}
+    stock = ev.reference_comparison(binding["result"]["outputs"][0]["values"], rows_a, atol=5e-7, symbol="mdatools::prep.ref2km")
+    promoted_row = ev.scope_comparison(KM, rows_a, control["result"]["outputs"][0], atol=5e-7, label="NumPy",
+                                       protocol=third["recipe"]["protocol"]) | {"left": ev.ADOPTED_ROUTE, "right": "python-reference"}
+    third_row = {**promoted_row, "left": "r-mdatools-sdk"}
+    routes = [("python-reference", "reference"), ("python-binding", "binding"), ("r-mdatools-sdk", "third_party"),
+              (ev.ADOPTED_ROUTE, "reference")]
+    case = {"id": "scope", "runs": [{"id": route, "mode": "in-n4a", "role": role, "archive": f"scope/{route}.n4a"}
+                                    for route, role in routes],
+            "comparisons": [pair, third_row, {**stock, **(comparison_overrides or {})}, promoted_row]}
+    names = {"python-reference": control, "python-binding": binding, "r-mdatools-sdk": third, ev.ADOPTED_ROUTE: adopted}
+    opened = {(tmp_path / method / "scope" / f"{route}.n4a").resolve(): record for route, record in names.items()}
+    return lambda: spectral_pair(tmp_path / method, method, case, None, "node", opened)
+
+
+def binding_of(control, third):
+    rows = np.asarray(control["result"]["outputs"][0]["values"], dtype=np.float64)
+    output = {**control["result"]["outputs"][0], "values": rows.tolist()}
+    return {**control, "run": {**control["run"], "role": "binding", "runtime": {
+        "methods_version": "1.6.0", "sdk_version": "1.4.15", "python": "3.11"}},
+            "recipe": {"language": "Python", "compute_dtype": "float64", "pipeline": [
+                {"operator": "n4m.roles.KubelkaMunk", "id": "transform", "params": FORWARD_OPTIONS},
+                {"id": "observer", "operator": "qualification_capture_spectra"}]},
+            "result": {"outputs": [output]}}
+
+
+class TestStagedAdoptedPair:
+    def staged(self, tmp_path, overrides=None):
+        adopted, control, third, _ = promoted(tmp_path)
+        control["run"]["runtime"]["numpy"] = "2.4.6"
+        control["recipe"]["pipeline"][0]["operator"] = "Kubelka–Munk equation (NumPy)"
+        return adopted_case(tmp_path, adopted, control, third, binding_of(control, third), overrides)
+
+    def test_the_reference_is_the_stock_run_and_the_numpy_run_is_kept_as_the_control(self, tmp_path):
+        scenario, item = self.staged(tmp_path)()
+        assert (scenario["reference"]["name"], scenario["reference"]["language"]) == ("mdatools", "R")
+        assert item["reference"].endswith("/scope/r-mdatools-reference.n4a")
+        control, stock = scenario["libraries"][0], scenario["libraries"][1]
+        assert (control["name"], control["analyticalControl"], control["referenceCheck"]) == ("NumPy", True, "pass")
+        assert stock["name"] == "mdatools" and stock["referenceCheck"] == "pass"
+        assert scenario["native"]["referenceCheck"] == "pass" and scenario["status"] == "pass"
+        assert item["libraryArchives"][0]["label"] == "NumPy control archive"
+
+    def test_the_stock_rows_must_be_compared_at_the_operand_storage(self, tmp_path):
+        with pytest.raises(ValueError, match="binary32 storage"):
+            self.staged(tmp_path, {"right_rounded_to_binary32": False})()
+
+    def test_a_recorded_difference_that_disagrees_with_the_archives_is_refused(self, tmp_path):
+        with pytest.raises(ValueError, match="recorded difference disagrees"):
+            self.staged(tmp_path, {"max_abs_error": 1e-7})()

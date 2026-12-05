@@ -25,6 +25,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     prediction_runtime_identity,
     read_archives,
 )
+from benchmarks.cross_binding.r_external_transform_evidence import is_adopted_reference
 from benchmarks.cross_binding.reference_identity_proof import verify_receipt
 from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_build_outputs
 
@@ -62,8 +63,8 @@ def spectral_node(recipe):
     return "domain-transform" if pipeline[0].get("controller") in CPP_DOMAIN_CONTROLLERS else "transform"
 
 
-def spectral_comparison(results, left, right, kind, tolerance, *, axis_rtol=0.0):
-    check = edge(results, left, right, kind, tolerance)
+def spectral_comparison(results, left, right, kind, tolerance, *, axis_rtol=0.0, binary32_right=False):
+    check = edge(results, left, right, kind, tolerance, binary32_right=binary32_right)
     a_output, b_output = (results[name]["outputs"][0] for name in (left, right))
     mixed = a_output.get("partition") == MIXED_CALIBRATION
     fields = ("partition", "input_partition", "origin_ids", "origin_sample_indices", "parent_ids")
@@ -294,12 +295,16 @@ def external_comparisons(case, primary, cpp, reference):
     r_selection = selection and primary["recipe"]["language"] == "R"
     node = ("model" if r_selection else "test" if selection or folds or retention or _classification(case)
             else "learner" if prediction else "diagnostic" if diagnostics else spectral_node(primary["recipe"]))
+    # A stock R SDK run adopted as the reference is an R-native graph: its structure was verified against the scope's graph when
+    # it was staged, so only a graph of the same language is compared by shape. Its binary64 rows are compared at the
+    # binary32 storage of the C++ operand, as the staged comparison of the Methods operand declares.
+    adopted = is_adopted_reference(reference)
     if (
         reference["run"]["role"] != "reference" or reference["run"]["mode"] != "in-n4a"
         or reference["run"]["method"] != primary["run"]["method"]
         or reference["run"]["scenario"] != primary["run"]["scenario"]
         or reference["datasetSha256"] != primary["datasetSha256"]
-        or graph_shape(primary["recipe"], node) != graph_shape(reference["recipe"], node)
+        or (not adopted and graph_shape(primary["recipe"], node) != graph_shape(reference["recipe"], node))
         or (node == "observer" and any(primary["recipe"]["pipeline"][0][key] != reference["recipe"]["pipeline"][0][key]
                                        for key in ("operation", "blocks")))
         or (prediction and primary["run"]["runtime"].get("effective_input_sha256")
@@ -394,7 +399,7 @@ def external_comparisons(case, primary, cpp, reference):
     rule = {"atol": case["tolerance"], "rtol": case.get("relativeTolerance", 0.0)}
     return {
         "referenceComparison": spectral_comparison(results, "cpp", "reference", "cpp_pipeline_vs_reference",
-                                                   rule, axis_rtol=2e-15),
+                                                   rule, axis_rtol=2e-15, binary32_right=adopted),
         "bindingComparison": spectral_comparison(results, "cpp", "binding", "cpp_pipeline_vs_binding",
                                                  {"atol": 0.0, "rtol": 0.0}),
     }

@@ -101,7 +101,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
     write_json,
 )
 from benchmarks.cross_binding.r_external_transform_evidence import (
+    ADOPTED_ROUTE,
     library_row,
+    reference_operand,
+    verify_adopted_reference,
     verify_third_party_archive,
 )
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
@@ -218,6 +221,21 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
     return libraries, links
 
 
+def control_library(operand, control, stock_values, case, label):
+    """The analytical control that an adopted stock reference leaves beside it, compared with the stock rows it was replaced by."""
+    (promoted,) = (row for row in case["comparisons"]
+                   if (row.get("left"), row.get("right")) == (ADOPTED_ROUTE, "python-reference"))
+    difference = float(np.max(np.abs(np.asarray(stock_values, dtype=np.float64)
+                                     - np.asarray(control["values"], dtype=np.float64))))
+    if difference != promoted["max_abs_error"] or promoted["rtol"] != 0:
+        raise ValueError(f"{case['id']}: the recorded stock-versus-control difference disagrees with the archives")
+    passed = difference <= promoted["atol"]
+    return {**operand, "referenceCheck": "pass" if passed else "fail", "analyticalControl": True, "externalWarning": False,
+            "referenceDelta": {"metric": label, "value": difference, "tolerance": promoted["atol"]},
+            "note": "Analytical control kept beside the stock reference: the closed-form equation in NumPy, whose sealed rows the "
+                    "stock R run was measured against before it became the case's reference."}
+
+
 def pair_archives(directory, case):
     """The case identifier, the archive of each pair role, and whether a WASM run replaces the binding."""
     identifier = path_key(case["id"])
@@ -230,6 +248,10 @@ def pair_archives(directory, case):
     # same SDK recipe, its canonical native reference, sealed next to the binding run.
     if any(run["id"] == CPP_SDK_REFERENCE and run["mode"] == "in-n4a" for run in case["runs"]):
         archives["reference"] = directory / identifier / f"{CPP_SDK_REFERENCE}.n4a"
+    # An adopted stock reference (a sealed R SDK execution promoted to the reference role) is the case's reference
+    # operand; the Python run stays beside it as the analytical control.
+    if any(run["id"] == ADOPTED_ROUTE and run["mode"] == "in-n4a" and run["role"] == "reference" for run in case["runs"]):
+        archives = {"control": archives["reference"], **archives, "reference": directory / identifier / f"{ADOPTED_ROUTE}.n4a"}
     return identifier, archives, wasm
 
 
@@ -238,7 +260,10 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
     identifier, archives, wasm = pair_archives(directory, case)
     operands = {}
     records = {}
-    for role, archive in archives.items():
+    adopted = "control" in archives
+    for operand, archive in archives.items():
+        # The control is the Python reference run sealed under its own role.
+        role = "reference" if operand == "control" else operand
         evidence = _read_primary(archive, sdk, node, opened)
         if (evidence["run"]["method"], evidence["run"]["scenario"], evidence["run"]["role"]) != (method, identifier, role):
             raise ValueError(f"{method}/{identifier}: unmatched {role} archive")
@@ -253,6 +278,9 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
         if partition is not None and (partition not in {"fit", "evaluate"}
                 or output["sample_ids"] != evidence["dataset"][partition]["sample_ids"]):
             raise ValueError(f"{method}/{identifier}: invalid observation partition")
+        if adopted and operand == "reference":
+            records[operand] = (evidence, output)  # verified against the control below
+            continue
         generated = output.get("partition") in {"generated_calibration", MIXED_CALIBRATION}
         if generated:
             (step,) = (node for node in evidence["recipe"]["pipeline"] if node["id"] == "augmenter")
@@ -277,17 +305,17 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
         if role == "reference" and archive.name == f"{CPP_SDK_REFERENCE}.n4a":
             if output.get("partition") != MIXED_CALIBRATION:
                 raise ValueError(f"{method}/{identifier}: only supervised mixtures stage a C++ SDK reference")
-            records[role] = (evidence, output)  # its operand is verified against the binding run below
+            records[operand] = (evidence, output)  # its operand is verified against the binding run below
             continue
         if wasm and role == "binding":
             if evidence["recipe"]["language"] != "JavaScript" or runtime.get("entrypoint") != "N4mRolePipeline.fit":
                 raise ValueError(f"{method}/{identifier}: invalid WASM binding route")
-            operands[role] = {
+            operands[operand] = {
                 "name": "n4m (Core WASM SDK)", "symbol": symbol, "version": runtime["methods_version"],
                 "language": "JavaScript", "status": "measured",
                 "note": f"Core {runtime['sdk_version']} · N4mRolePipeline",
             }
-            records[role] = (evidence, output)
+            records[operand] = (evidence, output)
             continue
         if (generated and operator.startswith("numpy_reference.")) or operator.startswith("NumPy "):
             module = "numpy"
@@ -308,7 +336,7 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
             package = "NumPy and SciPy"
             version = f"{runtime['numpy']} / {version}"
         language = {"octave": "Octave", "multiblock": "R"}.get(module, "Python")
-        operands[role] = {
+        operands[operand] = {
             "name": package, "symbol": symbol,
             "version": version, "language": language, "status": "measured",
             "note": "Independent scientific reference" if wasm else
@@ -317,13 +345,18 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
         if role == "reference" and not generated:
             if observed := OBSERVATION_REFERENCES.get((operator, step.get("operation"))):
                 symbol, version = observed
-                operands[role].update(symbol=symbol, version=version.format(**runtime))
+                operands[operand].update(symbol=symbol, version=version.format(**runtime))
             # Name the SciPy callable behind the audited SDK wrapper only when this archive proves it.
-            expose_wrapped_reference(operands[role], evidence["recipe"], runtime)
-        records[role] = (evidence, output)
+            expose_wrapped_reference(operands[operand], evidence["recipe"], runtime)
+        records[operand] = (evidence, output)
     left_record, left = records["binding"]
     right_record, right = records["reference"]
     cpp_reference = None
+    control_record = None
+    if adopted:
+        control_record, _ = records["control"]
+        verify_adopted_reference(right_record, control_record)
+        operands["reference"] = reference_operand(right_record)
     if "reference" not in operands:
         operands["reference"], cpp_reference = staged_cpp_reference(
             method, {"id": identifier, "kind": "spectra"}, left_record, right_record)
@@ -337,7 +370,7 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
     if len(comparisons) == 1:
         (comparison,) = comparisons
     else:
-        right_id = CPP_SDK_REFERENCE if cpp_reference else "python-reference"
+        right_id = CPP_SDK_REFERENCE if cpp_reference else ADOPTED_ROUTE if adopted else "python-reference"
         (comparison,) = (
             item for item in comparisons
             if (item.get("left"), item.get("right")) == ("python-binding", right_id)
@@ -360,7 +393,13 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
             raise ValueError(f"{method}/{identifier}: invalid fitted-axis comparison")
     if comparison["rtol"] != 0:
         raise ValueError(f"{method}/{identifier}: unsupported absolute comparison profile")
-    difference = max(abs(a - b) for row_a, row_b in zip(left["values"], right["values"], strict=True)
+    right_values = right["values"]
+    if adopted:
+        # The promoted stock rows are binary64 and the Methods operand stores binary32: they are rounded to that storage.
+        if comparison.get("right_rounded_to_binary32") is not True or (left["dtype"], right["dtype"]) != ("float32", "float64"):
+            raise ValueError(f"{method}/{identifier}: stock rows must be compared at the binary32 storage of the Methods operand")
+        right_values = np.asarray(right_values, dtype=np.float64).astype(np.float32).astype(np.float64).tolist()
+    difference = max(abs(a - b) for row_a, row_b in zip(left["values"], right_values, strict=True)
                      for a, b in zip(row_a, row_b, strict=True))
     tolerance = comparison["atol"]
     if not math.isclose(difference, comparison["max_abs_error"], rel_tol=0, abs_tol=0):
@@ -393,7 +432,11 @@ def spectral_pair(directory, method, case, sdk, node, opened=None):
         protocol = "core-wasm-sdk-spectra-v1"
     if exploratory:
         protocol += "-exploratory"
-    libraries, library_archives = spectral_libraries(directory, method, identifier, case, right_record, sdk, node, opened)
+    libraries, library_archives = spectral_libraries(
+        directory, method, identifier, case, control_record or right_record, sdk, node, opened)
+    if adopted:
+        libraries.insert(0, control_library(operands["control"], records["control"][1], right_values, case, label))
+        library_archives.insert(0, {"label": "NumPy control archive", "path": f"{method}/{identifier}/{archives['control'].name}"})
     scenario = {"id": identifier, "label": identifier, "comparisonProtocol": protocol,
                 "status": check, "reference": operands["reference"], "native": operands["binding"],
                 "libraries": libraries, "variants": [],

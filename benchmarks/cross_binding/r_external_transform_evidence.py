@@ -882,6 +882,120 @@ def verify_third_party_archive(observed: dict, reference: dict, pins: Pins | Non
     _require(heldout_disjoint(observed["dataset"])["disjoint"], "The held-out rows are not disjoint from the calibration rows")
 
 
+def _clip_note(observed: dict) -> str:
+    """The sentence that states what the named epsilon adapter did on the rows of an adapted run."""
+    record = next(node["params"] for node in observed["recipe"]["pipeline"] if node["id"] == ADAPTER)
+    clipped = sum(record[part]["below"] + record[part]["above"] for part in ("calibration", "heldout"))
+    total = sum(record[part]["elements"] for part in ("calibration", "heldout"))
+    return (f" The named Methods step {ADAPTER} ran first: it divides by the declared scale and clips the reflectance "
+            f"fraction to [{record['lower']:g}, {record['upper']:g}], the clamp of the n4m role, on {clipped} of "
+            f"{total} elements (held-out {record['heldout']['below'] + record['heldout']['above']}); the stock "
+            "callable then received that fraction unchanged.")
+
+
+ADOPTED_ROUTE = "r-mdatools-reference"
+ADOPTION_SCHEMA = "nirs4all-methods.reference-adoption.v1"
+# What a promotion may change. The members below are the source archive's, byte for byte.
+ADOPTION_UNCHANGED = ("dataset.json", "recipe.json", "result.json")
+
+
+def derivation(source_archive: str, source_sha256: str) -> dict:
+    """What a promoted archive records of the sealed third-party archive it was minted from."""
+    return {"schema": ADOPTION_SCHEMA, "source_archive": source_archive, "source_archive_sha256": source_sha256,
+            "source_route": KM_ROUTE, "source_role": "third_party", "operation": "role promotion",
+            "unchanged_members": list(ADOPTION_UNCHANGED)}
+
+
+def adopted_run(members: dict, source_archive: str, source_sha256: str) -> dict:
+    """The ``reference`` run minted from the members of one sealed R SDK ``third_party`` archive.
+
+    Only the role, the run id and the ``derived_from`` record differ from the source: the dataset, the R-native recipe
+    and the held-out rows are the source's own, so the promoted archive is the very execution of the stock callable.
+    """
+    run = members["run.json"]
+    _require(run["role"] == "third_party" and run["mode"] == "in-n4a" and run["method"] in BY_METHOD
+             and members["recipe.json"]["language"] == "R" and "derived_from" not in run["runtime"],
+             "Only a sealed R SDK third-party run of an external-transform method can be promoted")
+    _require(members["recipe.json"].get("protocol") != PROTOCOL_RAW,
+             "The raw stock default is an external behaviour variant and is never promoted")
+    return {"id": ADOPTED_ROUTE, "mode": "in-n4a", "role": "reference",
+            "runtime": {**run["runtime"], "derived_from": derivation(source_archive, source_sha256)},
+            "recipe": members["recipe.json"], "outputs": members["result.json"]["outputs"],
+            "metrics": members["result.json"]["metrics"]}
+
+
+def is_adopted_reference(observed: dict) -> bool:
+    """Whether a Core-verified record is a stock R SDK run promoted to the scope's reference."""
+    run = observed.get("run") or {}
+    derived = (run.get("runtime") or {}).get("derived_from")
+    return (run.get("role") == "reference" and (observed.get("recipe") or {}).get("language") == "R"
+            and isinstance(derived, dict) and derived.get("schema") == ADOPTION_SCHEMA)
+
+
+def adopted_view(observed: dict) -> dict:
+    """The record as the third-party run it was promoted from: the role and the derivation record removed."""
+    runtime = {key: value for key, value in observed["run"]["runtime"].items() if key != "derived_from"}
+    return {**observed, "run": {**observed["run"], "role": "third_party", "runtime": runtime}}
+
+
+def verify_adopted_reference(observed: dict, control: dict, pins: Pins | None = None) -> dict:
+    """Check a promoted reference against the scope's analytical control and return its derivation record.
+
+    It must be a ``reference`` run of an R SDK execution that passes every check of the third-party run it was
+    promoted from (the graph structure and options of the scope, the exact clip of the dataset, the pinned runtime),
+    on the control's own dataset, held-out identities and axis.
+    """
+    _require(is_adopted_reference(observed) and observed["run"]["mode"] == "in-n4a"
+             and observed["wire"] == "nirs4all-methods.pipeline-qualification", "The record is not a promoted stock reference")
+    derived = observed["run"]["runtime"]["derived_from"]
+    _require(derived == derivation(derived["source_archive"], derived["source_archive_sha256"]),
+             "The derivation record is not the promotion of a sealed third-party archive")
+    _require(control["run"]["role"] == "reference" and observed["datasetSha256"] == control["datasetSha256"]
+             and (observed["run"]["method"], observed["run"]["scenario"]) == (control["run"]["method"], control["run"]["scenario"]),
+             "The promoted reference and the control are not the same scope")
+    view = adopted_view(observed)
+    protocol = view["recipe"].get("protocol")
+    _require(protocol != PROTOCOL_RAW, "The raw stock default cannot be the scope's reference")
+    verify_third_party_archive(view, control, pins=pins, route=KM_ROUTE)
+    (left,), (right,) = (record["result"]["outputs"] for record in (observed, control))
+    _require(all(left.get(key) == right.get(key) for key in ("name", "axis", "axis_unit", "sample_ids", "shape")),
+             "The promoted reference and the control differ in coordinates")
+    return derived
+
+
+def reference_operand(observed: dict) -> dict:
+    """The reference row a promoted stock R SDK run publishes: the same callable and version as the direct call."""
+    row = library_row(adopted_view(observed), 0.0, 0.0, True, None)
+    protocol = observed["recipe"].get("protocol")
+    note = (f"R SDK {observed['run']['runtime']['sdk_version']} · R {observed['run']['runtime']['R']} · the stock callable "
+            "runs in an R-native graph on the scope's rows and is compared after rounding to the binary32 storage of the "
+            "Methods operand. The same callable and package version run directly in the matched CLI call.")
+    return {key: row[key] for key in ("name", "symbol", "version", "language", "status")} | {
+        "note": note + (_clip_note(observed) if protocol == PROTOCOL_CLIP else "")}
+
+
+def reference_comparison(binding_rows, reference_rows, *, atol: float, symbol: str) -> dict:
+    """The Methods operand against the promoted stock R rows: the binary64 rows are rounded to the binary32 storage of the
+    operand, the signed difference (rounded stock minus Methods) and the unrounded one are kept, ``atol`` is the scope's."""
+    left = np.asarray(binding_rows, dtype=np.float64)
+    right = np.asarray(reference_rows, dtype=np.float64)
+    _require(left.shape == right.shape and np.all(np.isfinite(left)) and np.all(np.isfinite(right)),
+             "The compared rows differ in shape or are not finite")
+    _require(math.isfinite(atol) and atol >= 0, "The scope tolerance is invalid")
+    signed = right.astype(np.float32).astype(np.float64) - left
+    worst = np.unravel_index(int(np.argmax(np.abs(signed))), signed.shape)
+    rounded = float(np.max(np.abs(signed)))
+    return {
+        "left": "python-binding", "right": ADOPTED_ROUTE, "comparison": f"SDK-hosted Methods vs stock {symbol} (R SDK)",
+        "atol": atol, "rtol": 0.0, "max_abs_error": rounded, "status": "pass" if rounded <= atol else "fail",
+        "axis_equal": True, "sample_ids_equal": True, "shape_equal": True,
+        "right_rounded_to_binary32": True, "max_abs_error_binary64": float(np.max(np.abs(right - left))),
+        "signed_error": {"min": float(signed.min()), "max": float(signed.max()), "elements": int(signed.size),
+                         "elements_beyond_atol": int(np.sum(np.abs(signed) > atol)),
+                         "worst": {"row": int(worst[0]), "column": int(worst[1]), "signed": float(signed[worst])}},
+    }
+
+
 def library_row(observed: dict, difference: float, tolerance: float, passed: bool, note: str | None) -> dict:
     """The comparison row published for an R SDK third-party run.
 
@@ -902,13 +1016,7 @@ def library_row(observed: dict, difference: float, tolerance: float, passed: boo
     base = ("Compared against the external reference after the R SDK's binary64 rows are rounded to the binary32 storage "
             "of the reference. The stock callable ran in the R-native SDK graph on the same rows.")
     if protocol == PROTOCOL_CLIP:
-        record = next(node["params"] for node in observed["recipe"]["pipeline"] if node["id"] == ADAPTER)
-        clipped = sum(record[part]["below"] + record[part]["above"] for part in ("calibration", "heldout"))
-        total = sum(record[part]["elements"] for part in ("calibration", "heldout"))
-        base += (f" The named Methods step {ADAPTER} ran first: it divides by the declared scale and clips the reflectance "
-                 f"fraction to [{record['lower']:g}, {record['upper']:g}], the clamp of the n4m role, on {clipped} of "
-                 f"{total} elements (held-out {record['heldout']['below'] + record['heldout']['above']}); the stock "
-                 "callable then received that fraction unchanged.")
+        base += _clip_note(observed)
     elif protocol == PROTOCOL_RAW:
         note = ("External behaviour variant, the raw stock default (no epsilon clip): " + note)
     return {
