@@ -13,6 +13,7 @@ import tempfile
 from collections import Counter
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
+from functools import partial
 from importlib.metadata import version
 from io import BytesIO
 from pathlib import Path
@@ -104,6 +105,36 @@ def spectra():
             0.25 + 0.4 * t + 0.13 * t**2 + peaks + 0.04 * noise(size=(rows, cols))
         )
         yield name, x, rng
+
+
+def intervals_reference(X, *, interval_size, step, axis):
+    """Concatenate ordered bands, retaining a truncated final band."""
+    stride = step or interval_size
+    return np.concatenate(
+        [X[:, start : start + interval_size] for start in range(0, X.shape[axis], stride)],
+        axis=axis,
+    )
+
+
+def interval_cases(x, profile):
+    """Exercise disjoint, overlapping and gapped bands on distinct matrix shapes."""
+    if profile == "laplace":
+        x = x.T.copy()
+    elif profile == "uniform":
+        x = x[:, :len(x)].copy()
+    for width, step in ((4, 0), (7, 3), (5, 8)):
+        params = {"interval_size": width, "step": step}
+        yield Case(
+            "selection.interval",
+            f"width{width}-step{step}",
+            x,
+            "numpy.concatenate (ordered interval slices)",
+            ("numpy",),
+            partial(intervals_reference, x, axis=1, **params),
+            params,
+            rtol=0.0,
+            atol=0.0,
+        )
 
 
 def beads_input(profile: str) -> np.ndarray:
@@ -3212,6 +3243,7 @@ def live_spectral_results(
                     resampling_cases(x, rng),
                     conversion_cases(x, rng),
                     fitted_preprocessing_cases(x),
+                    interval_cases(x, name),
                 )
             )
         for cases in groups:

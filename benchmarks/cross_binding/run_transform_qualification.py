@@ -141,6 +141,7 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     alignment_cases,
     exhaustive_cow,
     exhaustive_dtw,
+    intervals_reference,
     octave_beads,
     verify_declared_unit,
 )
@@ -698,17 +699,6 @@ def gate_reference(X, *, gating_mode, axis):
     padded = np.pad(X, ((0, 0), (1, 1)))
     centered = (padded[:, 2:] - padded[:, :-2]) / 2
     return (X + centered) / 2
-
-
-def intervals_reference(X, *, interval_size, step, axis):
-    stride = step or interval_size
-    return np.concatenate(
-        [
-            X[:, start : start + interval_size]
-            for start in range(0, X.shape[axis], stride)
-        ],
-        axis=axis,
-    )
 
 
 def finite_difference_reference(X, *, order, delta, axis):
