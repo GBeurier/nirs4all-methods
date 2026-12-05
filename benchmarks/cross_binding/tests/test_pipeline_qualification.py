@@ -636,10 +636,12 @@ def test_original_prediction_variant_keeps_its_verified_backend_tolerance():
 def test_r_spectral_rounding_requires_the_same_binary32_capture():
     from benchmarks.cross_binding.pipeline_reference_checks import _at_archived_output_precision
 
-    case = {"cppReference": {"sourceArchiveSha256": "source"}, "spectralHostReceipt": "hosts.json"}
+    stored = {"status": "pass", "right_rounded_to_binary32": False}
+    case = {"cppReference": {"sourceArchiveSha256": "source", "comparison": stored}, "spectralHostReceipt": "hosts.json"}
     runtime = {"engine": "nirs4all-r-sdk", "source_archive_sha256": "source", "input_archive_sha256": "source"}
     candidate = {"recipe": {"language": "R"}, "run": {"role": "binding", "runtime": runtime}}
-    assert _at_archived_output_precision(case, "r.n4a", candidate, {"dtype": "float32"})
-    assert not _at_archived_output_precision(case, "r.n4a", candidate, {"dtype": "float64"})
+    row = {"nativeCheck": "pass"}
+    assert _at_archived_output_precision(case, "r.n4a", candidate, row, {"dtype": "float32"})
+    assert not _at_archived_output_precision(case, "r.n4a", candidate, row, {"dtype": "float64"})
     runtime["input_archive_sha256"] = "other"
-    assert not _at_archived_output_precision(case, "r.n4a", candidate, {"dtype": "float32"})
+    assert not _at_archived_output_precision(case, "r.n4a", candidate, row, {"dtype": "float32"})

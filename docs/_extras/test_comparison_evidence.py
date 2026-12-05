@@ -399,7 +399,8 @@ def test_cpp_pipeline_reference_respects_the_verified_wasm_output_precision(tmp_
             "recipe": {"inputProfile": "archived-python-sdk-spectra-v1"},
             "datasetSha256": "matched",
             "result": {"outputs": [{"name": "spectra", "sample_ids": ["one"], "axis": [400],
-                                    "axis_unit": "nm", "values": [[value]]}]},
+                                    "axis_unit": "nm", "dtype": "float32" if role == "reference" else None,
+                                    "values": [[value]]}]},
         }
 
     archives = {
@@ -411,7 +412,9 @@ def test_cpp_pipeline_reference_respects_the_verified_wasm_output_precision(tmp_
                         lambda paths, *_, **__: [archives[path.name] for path in paths])
     case = {"id": "test-transform", "kind": "spectra", "reference": "reference.n4a", "tolerance": 0.0,
             "comparison": {"metric": "Max absolute spectral difference"}, "spectralHostReceipt": "hosts.json",
-            "wasmReplay": "wasm.n4a", "cppReference": {"sourceArchiveSha256": "source"},
+            "wasmReplay": "wasm.n4a",
+            "cppReference": {"sourceArchiveSha256": "source",
+                             "comparison": {"status": "pass", "right_rounded_to_binary32": False}},
             "variantArchives": [{"path": "wasm.n4a"}, {"path": "unlinked.n4a"}]}
     scenario = {"id": case["id"], "reference": {}, "canonicalReferenceOperand": "reference",
                 "native": {"referenceDelta": {"metric": case["comparison"]["metric"], "tolerance": 0.0}},

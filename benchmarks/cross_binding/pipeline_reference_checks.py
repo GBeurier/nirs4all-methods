@@ -45,10 +45,32 @@ def _rule(case):
     return None
 
 
-def _at_archived_output_precision(case, path, candidate, reference_output):
-    """Verify that a host and the C++ reference replay the binary32 SDK capture."""
-    cpp = case.get("cppReference")
-    if not cpp or not case.get("spectralHostReceipt"):
+def _qualified_cpp_receipt(case):
+    """The case's verified C++ pipeline receipt, only when that run agrees exactly as stored.
+
+    The role label (``cppReference`` when the C++ run is the canonical operand, ``cppNative`` when it is checked
+    against an external reference) says what the run is compared with, not at which precision. The run qualifies the
+    binary32 SDK capture only if every recorded comparison passed on the stored values, without rounding either side.
+    A C++ run that disagrees with its reference or with the primary SDK run qualifies nothing, so its discrepancy
+    stays visible on every host row.
+    """
+    receipt = case.get("cppReference") or case.get("cppNative") or {}
+    checks = [receipt[key] for key in ("comparison", "referenceComparison", "bindingComparison") if receipt.get(key)]
+    qualified = checks and all(check.get("status") == "pass" and check.get("right_rounded_to_binary32") is False
+                               for check in checks)
+    return receipt if qualified else None
+
+
+def _at_archived_output_precision(case, path, candidate, row, reference_output):
+    """Verify that a host replays the binary32 SDK capture that the actual C++ run of this scope reproduces.
+
+    The host must also have matched the portable SDK operand exactly at that precision (its own route check), so the
+    precision is a stored fact of the compared archives and never a rounding chosen to make a comparison pass.
+    """
+    if not case.get("spectralHostReceipt") or row.get("nativeCheck") != "pass":
+        return False
+    cpp = _qualified_cpp_receipt(case)
+    if not cpp:
         return False
     run = candidate["run"]
     runtime = run["runtime"]
@@ -67,7 +89,8 @@ def _at_archived_output_precision(case, path, candidate, reference_output):
                 and runtime.get("engine") == "dag-ml-octave-role-pipeline"
                 and runtime.get("spectra_axis_basis") and runtime.get("typed_output", {}).get("replay", {}).get("sha256")
                 and runtime.get("input_archive_sha256") == cpp["sourceArchiveSha256"])
-    return (path == case.get("wasmReplay") and runtime.get("engine") == "core-wasm-sdk"
+    return (reference_output.get("dtype") == "float32" and path == case.get("wasmReplay")
+            and runtime.get("engine") == "core-wasm-sdk"
             and candidate["recipe"].get("inputProfile") == "archived-python-sdk-spectra-v1")
 
 
@@ -246,13 +269,14 @@ def add_reference_checks(root: Path, entries: dict, node: str = "node") -> None:
                         note += (f" Values use the reference's binary32 storage precision "
                                  f"(before rounding, max |Δ| {raw['max_abs_error']:.3g}).")
                     row["note"] = " · ".join(filter(None, (row.get("note"), note)))
-                elif _at_archived_output_precision(case, path, candidate, expected):
-                    # The verified host output retains float64. The SDK capture stores binary32.
+                elif _at_archived_output_precision(case, path, candidate, row, expected):
+                    # The verified host output retains float64. The SDK capture stores binary32, as the reference
+                    # and the C++ archive of this scope do. The delta before rounding stays on the row.
                     effective_rule.update(left="reference", right="candidate", right_rounded_to_binary32=True)
-                    if candidate["recipe"].get("language") == "R":
-                        raw = recompute({**effective_rule, "right_rounded_to_binary32": False}, runs)
-                        row["note"] += (f" · Comparison uses the C++ archive's binary32 storage precision "
-                                        f"(before rounding, max |Δ| {raw['max_abs_error']:.3g}).")
+                    raw = recompute({**effective_rule, "right_rounded_to_binary32": False}, runs)
+                    stored = (f"Comparison uses the binary32 storage precision of the reference and the C++ archive "
+                              f"(before rounding, max |Δ| {raw['max_abs_error']:.3g}).")
+                    row["note"] = " · ".join(filter(None, (row.get("note"), stored)))
                 comparison = recompute(effective_rule, runs)
                 primary = scenario["native"]["referenceDelta"]
                 value = comparison.get("max_abs_error", comparison.get("value"))

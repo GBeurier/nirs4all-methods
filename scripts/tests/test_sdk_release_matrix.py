@@ -233,6 +233,33 @@ def test_canonical_divergence_is_cleared_only_by_a_matching_reviewed_limit_on_ea
     assert len(_divergence_gaps(evidence)) == 2
 
 
+def test_n4a_binding_divergence_is_cleared_only_by_a_pass_or_the_matching_limit_on_each_row(evidence):
+    """Binding rows are judged one by one: a pass clears itself, a reviewed limit only the rows it was proven on."""
+    sdk, _, composition, _ = evidence
+    method = composition["methods"][0]
+    identity = {"kind": "external", "measurement": method["scenarios"][0]["reference"]}
+    method["canonicalReference"] = identity
+    limit = "The authored Octave solver amplifies rounding on uniform spectra."
+    index = json.loads((sdk / "index.json").read_bytes())
+    index[METHOD]["canonicalReference"] = identity
+    [scenario] = index[METHOD]["scenarios"]
+    scenario.update(canonicalReferenceOperand="reference", reviewedLimit=limit,
+                    native={"name": "n4m", "referenceCheck": "fail"})
+    rows = {row["name"]: row for row in scenario["variants"]}
+    rows["r"]["referenceCheck"] = "pass"                                    # agrees with the reference
+    rows["js_wasm"]["referenceCheck"] = "fail"                              # fails the reference, no proof
+    rows["octave"].update(referenceCheck="fail", reviewedReferenceLimit=limit)
+    rows["rust_linked"].update(referenceCheck="fail", reviewedReferenceLimit="A different reviewed limit.")
+    (sdk / "index.json").write_text(json.dumps(index))
+    assert _divergence_gaps(evidence) == ["js_wasm exceeds the canonical tolerance without a reviewed limit",
+                                          "rust_linked exceeds the canonical tolerance without a reviewed limit"]
+    # The scenario's reviewed limit never rescues the primary run's rows without it, and nothing erases a failure.
+    del scenario["reviewedLimit"]
+    (sdk / "index.json").write_text(json.dumps(index))
+    assert len(_divergence_gaps(evidence)) == 4
+    assert rows["octave"]["referenceCheck"] == rows["rust_linked"]["referenceCheck"] == "fail"
+
+
 def test_native_scope_names_are_diagnostic_and_declared_scopes_are_required(evidence):
     _, _, composition, catalog = evidence
     composition["methods"][0]["scenarios"].append({"id": "standalone-witness-v1", "status": "pass"})
