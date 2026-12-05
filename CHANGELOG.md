@@ -42,19 +42,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   leverage and one quality kernel combined natively), with constructors in
   every binding.
 - Qualification: stock R `mdatools::prep.ref2km` and the `stats::uniroot` inverse
-  over it are measured as third-party comparators through the public R SDK on the
-  exact datasets of the twelve Kubelka-Munk scopes (forward and inverse, three
-  scenarios, fraction and percent), sealed as Methods `third_party` archives of an
-  `r_native_sdk` graph beside the unchanged NumPy reference. The same entry point
-  runs in a fresh process with and without the SDK (bit-identical rows, same
-  function bodies, one whole-matrix call for the forward and one `uniroot` solve
-  per value for the inverse). The two percent scopes where the declared `epsilon`
-  clamps a reflectance (35 elements, 29 fit and 6 held-out; 202 elements, 164 fit and 38
-  held-out) stay a deliberately
-  different external path: the comparison keeps its failing verdict against the
-  unchanged tolerance, with signed errors and the reason, and the matrix reads it as a
-  documented external difference. The canonical references, tolerances and numerical
-  kernels are unchanged.
+  over it are the one reference callable of the Kubelka-Munk pair in both modes: the
+  public R SDK pipeline on the exact datasets of the twelve scopes (forward and inverse,
+  three scenarios, fraction and percent; sealed as Methods `third_party` archives of an
+  `r_native_sdk` graph, cells `r:mdatools` and `r:stats`) and the standalone stock
+  `Rscript` of the CLI mode next to the native probe, with the same R 4.3.3, mdatools
+  0.15.0 and stats 4.3.3. The declared `epsilon` is the physical-domain precondition
+  of the observed formula: it is applied as one named step `epsilon_clip`
+  (`qualification_drivers/km_epsilon_clip.R`, sourced by both modes, digest recorded in
+  both) before the unchanged stock call, with the clipped elements and the held-out mask
+  recorded and recomputed, while the n4m role receives the raw input and the epsilon.
+  All twelve scopes pass the unchanged tolerance, including the two percent scopes that
+  clip (35 elements, 29 fit and 6 held-out; 202 elements, 164 fit and 38 held-out); the
+  standalone native probe agrees with the stock rows with a p95 absolute error of at
+  most 1.4e-14. The raw stock default on those two scopes stays a separate, failing
+  external-behaviour variant with its previous signed errors (0.7196 and 0.01280) and
+  the warning that `mdatools::prep.ref2km` has no clamp. The NumPy equation remains the
+  scope's analytical control, not the canonical reference of either mode, and the matrix
+  still reports the n4a canonical-reference gap. The tolerances and numerical kernels are
+  unchanged.
 - JS `NativeProcedure.runTyped(X, y?, inputs?)` returns every output of a
   procedure in native order as `{ name, kind, value }`, read through the same
   generic result C API and readers as `run()`: a double matrix is a row-major

@@ -45,7 +45,7 @@ Only the infinite-layer two-flux model is inverted; its physical assumptions are
 
 ### Implementation
 
-The native `preprocessing.signal_conversion.from_kubelka_munk` transformer is exposed as FromKubelkaMunk through the generated Python and JS roles and as n4m_from_kubelka_munk in R, with width-only WTD1 state and no dedicated C symbols (project 1.5.2, ABI 2.24.0 unchanged). External-reference parity: a bracketing `stats::uniroot` solve over `mdatools::prep.ref2km` agrees within 4e-16 relative (parity/spectral_conversions, replayed by bindings/python/tests/test_spectral_conversions.py). The qualification repeats that solve through the R SDK, one `uniroot` call per value, on each scope's exact dataset.
+The native `preprocessing.signal_conversion.from_kubelka_munk` transformer is exposed as FromKubelkaMunk through the generated Python and JS roles and as n4m_from_kubelka_munk in R, with width-only WTD1 state and no dedicated C symbols (project 1.5.2, ABI 2.24.0 unchanged). External-reference parity: a bracketing `stats::uniroot` solve over `mdatools::prep.ref2km` agrees within 4e-16 relative (parity/spectral_conversions, replayed by bindings/python/tests/test_spectral_conversions.py). The qualification repeats that solve through the R SDK, one `uniroot` call per value, on each scope's exact dataset, and through a standalone stock R call in the CLI mode.
 
 ### Sources and provenance
 

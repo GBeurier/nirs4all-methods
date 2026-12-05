@@ -792,9 +792,14 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "evaluates the equivalent 0.5/R - 1 + 0.5R, whose relative error grows as R "
         "approaches 1 (about 3e-12 near F = 1e-4; absolute error stays below 1e-14), "
         "while other targets such as WASM evaluate the literal form. The qualification "
-        "also runs the stock `mdatools::prep.ref2km` through the R SDK on each scope's "
-        "exact dataset; it has no `epsilon` clamp, so a scope whose declared epsilon "
-        "clamps a reflectance is a documented external difference, not a match.",
+        "also runs the stock `mdatools::prep.ref2km` in both modes (the R SDK on each "
+        "scope's exact dataset, and a standalone stock R call next to the native probe). "
+        "It has no `epsilon` form, so the declared epsilon is applied as the named "
+        "physical-domain step `epsilon_clip` (reflectance clipped to "
+        "$[\\epsilon,1-\\epsilon]$) before the unchanged stock call, the same adapter "
+        "file in both modes, while the n4m role receives the raw input and the epsilon. "
+        "The raw stock default on a scope whose epsilon clips stays a separate, "
+        "failing external-behaviour variant.",
         "https://doi.org/10.1002/col.5080010404; "
         + _REPO
         + "cpp/src/core/preprocessing/signal_conversion/kubelka_munk.c",
@@ -822,7 +827,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "(parity/spectral_conversions, replayed by "
         "bindings/python/tests/test_spectral_conversions.py). The qualification repeats "
         "that solve through the R SDK, one `uniroot` call per value, on each scope's "
-        "exact dataset.",
+        "exact dataset, and through a standalone stock R call in the CLI mode.",
         "https://doi.org/10.1002/col.5080010404; "
         + _REPO
         + "cpp/src/core/preprocessing/signal_conversion/reference_conversions.cpp; "
