@@ -876,7 +876,10 @@ The R SDK runs a closed set of stock package callables as pipeline steps
   `nirs4all_fit`, `nirs4all_predict` and `nirs4all_preprocess` with traced call
   counts, and the equivalent n4m C++ role under the rule
   `|a - b| <= 2e-12 + 2e-11 |b|`. It ran the owner's own scenarios, so it is read
-  under its wire and never joined to a Methods scope.
+  under its wire. It is linked to a Methods scope only when its blocks equal the
+  scope's bit for bit and its recorded source names the scope's dataset member and
+  Python reference archive (never for the prospectr scopes, always for the twelve
+  Kubelka-Munk ones). Even then it is a link, not a comparison.
 - The **Methods run** is a new `third_party` archive sealed under the Methods wire
   after the original R SDK entry point ran on the exact `dataset.json` of one
   scope. Only it enters a scope's comparison.
@@ -938,6 +941,78 @@ scope qualifies today and no attestation of an R SDK call exists. Attaching the
 sealed runs makes the matrix cells `r:prospectr` for the three MSC scopes
 `covered_not_declared`: they become obligations only when the direct preview
 declares the package for the same scopes.
+
+### Stock R Kubelka-Munk through the R SDK
+
+The same two records exist for the Kubelka-Munk pair, with the R SDK owner's
+profiles `mdatools.prep.ref2km` (the forward: `callable(X / scale)`, domain
+`(0, scale]`, no clamp and no epsilon) and `mdatools.prep.ref2km.uniroot_inverse`
+(the inverse: one `stats::uniroot(function(r) km(r) - F, c(sqrt(.Machine$double.xmin), 1), tol = 1e-16)`
+per value, scaled back; a negative `F` is refused). The runtime is pinned to the SDK
+commit `7926d8e8`, R 4.3.3, mdatools 0.15.0 and stats 4.3.3.
+
+```sh
+python -m benchmarks.cross_binding.run_r_external_transforms owner --family kubelka ...
+python -m benchmarks.cross_binding.run_r_external_transforms measure --family kubelka ...
+python -m benchmarks.cross_binding.run_r_external_transforms stage --family kubelka ... --attach
+```
+
+Unlike prospectr, the owner's own datasets are the Methods scope datasets: all
+twelve scope blocks (`pcr-heavy-square-v1`, `pls-normal-tall-v1` and
+`pls-reflectance-wide-v1`, each as `fraction` and `percent`, forward and inverse) are
+equal bit for bit to an owner dataset whose source names the scope's dataset member
+and Python reference archive, so the owner archive is linked from each scope's run.
+The owner's three domain archives (a reflectance of 0, a percent reflectance of
+100.5, a negative Kubelka-Munk value in the held-out block) are refusals: the SDK
+stops before the callable runs (no traced predict call) and they are never read as numbers. The Methods run is still its own record:
+the original R SDK entry point is rerun on the scope's exact `dataset.json`, once as the
+stock callable in a fresh `--vanilla` process (SDK not loaded) and once through
+`nirs4all_fit` / `nirs4all_predict` / `nirs4all_preprocess`. The rows must be
+bit-identical, the function bodies must have the same digest in both processes,
+and the traced calls must be one whole-matrix `prep.ref2km` call per matrix for the
+forward and one `uniroot` solve per value for the inverse. The held-out block must
+share no sample id or row with the fitted block, and the n4m role is checked under
+the owner rule.
+
+The scope's reference stores binary32 rows, so the R binary64 rows are rounded to
+that storage for the comparison (`left_rounded_to_binary32`) and the unrounded
+difference is kept beside it. The tolerance (`atol 5e-7`, `rtol 0`) is unchanged.
+
+**The reference stays as it was.** The n4a-mode reference is the NumPy Kubelka-Munk
+equation and the CLI-mode reference is the live mdatools / `uniroot` call. They are
+the same mathematics only where the declared `epsilon` does not clamp. The scope
+options are `{is_percent, epsilon}`; the NumPy reference and the n4m role clip the
+reflectance to `[epsilon, 1 - epsilon]` (`1e-10` for fraction, `0.15` for percent
+scopes) and `mdatools::prep.ref2km` has none, so replacing the canonical reference by
+the stock call would change what the scope tests. It is therefore a third party in
+both modes (route `r-mdatools-sdk`, graph `r_native_sdk`), and the existing canonical
+comparisons are not touched.
+
+| scope | clamped elements | R SDK vs reference (after binary32 rounding) | reading |
+| --- | --- | --- | --- |
+| 10 scopes: the 6 inverse scopes, the 3 forward `fraction` scopes and forward `percent` `pls-reflectance-wide-v1` | none | 0.0, all elements | pass |
+| forward `percent` `pls-normal-tall-v1` | 35 of 6250 (29 fit, 6 held-out) | max abs 0.7196 (held-out), 6 of 1250 elements beyond `atol` | documented difference |
+| forward `percent` `pcr-heavy-square-v1` | 202 of 720 (164 fit, 38 held-out) | max abs 0.01280 (held-out), 38 of 144 elements beyond `atol` | documented difference |
+
+The two clamped scopes are a deliberately different external path, not a failure to
+hide and not a match: the comparison keeps its failing verdict against the unchanged
+tolerance with the signed errors and the reason (`external_note`), the library row is
+informational with an external warning, and the matrix cell reads
+`documented_external_difference`. The n4m role leaves the owner rule on exactly the
+clamped elements (29 and 6, 164 and 38) and nowhere else, and the elements beyond
+the tolerance in the compared held-out block (6 and 38) are the clamped held-out
+elements. A difference is documented only when the declared epsilon clamps a
+reflectance of the compared (held-out) block (`scope_difference`); a clamp that only
+touches calibration rows is no difference of the comparison, and a scope that fails
+without such a clamp stays a plain failure.
+
+On the current scopes ten measured third-party rows and two documented differences
+exist (`r:mdatools` for the forward and `r:stats` for the inverse, with the
+inverse's library row named `stats`). A clean SNV scope for the stock
+`prospectr::standardNormalVariate` is not added: it needs a new Python SDK scope
+(centre and scale at `ddof=1` without a constant row) in both execution modes and
+many new unfilled matrix obligations, and every current SNV scope carries a constant
+row 0 (see the previous section).
 
 ### MIR-PLS, fused sparse PLS and kernel PLS references
 

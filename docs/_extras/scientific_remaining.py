@@ -791,7 +791,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "mdatools `prep.ref2km` within 4e-14 absolute. The SSE2 (x86-64) path "
         "evaluates the equivalent 0.5/R - 1 + 0.5R, whose relative error grows as R "
         "approaches 1 (about 3e-12 near F = 1e-4; absolute error stays below 1e-14), "
-        "while other targets such as WASM evaluate the literal form.",
+        "while other targets such as WASM evaluate the literal form. The qualification "
+        "also runs the stock `mdatools::prep.ref2km` through the R SDK on each scope's "
+        "exact dataset; it has no `epsilon` clamp, so a scope whose declared epsilon "
+        "clamps a reflectance is a documented external difference, not a match.",
         "https://doi.org/10.1002/col.5080010404; "
         + _REPO
         + "cpp/src/core/preprocessing/signal_conversion/kubelka_munk.c",
@@ -817,7 +820,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "(project 1.5.2, ABI 2.24.0 unchanged). External-reference parity: a bracketing "
         "`stats::uniroot` solve over `mdatools::prep.ref2km` agrees within 4e-16 relative "
         "(parity/spectral_conversions, replayed by "
-        "bindings/python/tests/test_spectral_conversions.py).",
+        "bindings/python/tests/test_spectral_conversions.py). The qualification repeats "
+        "that solve through the R SDK, one `uniroot` call per value, on each scope's "
+        "exact dataset.",
         "https://doi.org/10.1002/col.5080010404; "
         + _REPO
         + "cpp/src/core/preprocessing/signal_conversion/reference_conversions.cpp; "

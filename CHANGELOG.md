@@ -41,6 +41,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   none. `filters.composite` gains the `sample_filter` estimator role (one
   leverage and one quality kernel combined natively), with constructors in
   every binding.
+- Qualification: stock R `mdatools::prep.ref2km` and the `stats::uniroot` inverse
+  over it are measured as third-party comparators through the public R SDK on the
+  exact datasets of the twelve Kubelka-Munk scopes (forward and inverse, three
+  scenarios, fraction and percent), sealed as Methods `third_party` archives of an
+  `r_native_sdk` graph beside the unchanged NumPy reference. The same entry point
+  runs in a fresh process with and without the SDK (bit-identical rows, same
+  function bodies, one whole-matrix call for the forward and one `uniroot` solve
+  per value for the inverse). The two percent scopes where the declared `epsilon`
+  clamps a reflectance (35 elements, 29 fit and 6 held-out; 202 elements, 164 fit and 38
+  held-out) stay a deliberately
+  different external path: the comparison keeps its failing verdict against the
+  unchanged tolerance, with signed errors and the reason, and the matrix reads it as a
+  documented external difference. The canonical references, tolerances and numerical
+  kernels are unchanged.
 - JS `NativeProcedure.runTyped(X, y?, inputs?)` returns every output of a
   procedure in native order as `{ name, kind, value }`, read through the same
   generic result C API and readers as `run()`: a double matrix is a row-major
