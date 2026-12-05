@@ -100,6 +100,7 @@ def _selector_body(reference, x_path: Path, y_path: Path,
             "local({\n"
             "pdf(NULL)\n"
             "suppressPackageStartupMessages({library(pls); library(plsVarSel)})\n"
+            f"scores_path <- {_r_quote(idx_path.with_suffix('.scores.csv'))}\n"
             f"X <- as.matrix(read.csv({xq}, header=FALSE))\n"
             f"y <- as.numeric(scan({yq}, quiet=TRUE))\n"
             f"{reference._r_call(n, p)}\n"
