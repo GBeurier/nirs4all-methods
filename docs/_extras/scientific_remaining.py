@@ -985,7 +985,15 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "offset and scale.",
         "MSC assumes a linear relation to a representative reference and becomes unstable when "
         "the fitted slope is near zero. Training-reference estimation must stay within folds, "
-        "and chemical variation correlated with scatter can be altered.",
+        "and chemical variation correlated with scatter can be altered. The selected "
+        "validation reference is NumPy's training mean with SciPy `lstsq` (LAPACK `gelsd`) "
+        "and an intercept, in the CLI and in SDK pipelines. R `prospectr::msc` (0.2.8) with "
+        "`ref_spectrum` set to the calibration mean is measured beside it as a third party: "
+        "its compiled `get_msc_coeff` regresses each row on the reference, then R subtracts "
+        "the offset and divides by the slope. Under a large offset (+500, reference "
+        "SD 0.19) it differs from a centred two-pass least-squares solve and from QR by "
+        "6.1e-8, where n4m differs by 2.3e-13 and 8.1e-11, so it is not the reference. "
+        "n4m refuses a row with a numerically zero slope.",
         "`n4m.transform.scatter.MSC` uses `n4m_transform_msc_*`; reference fitting and row-wise "
         "OLS correction are in `preprocessing/scatter/msc.c`.",
         "https://doi.org/10.1366/0003702854248656; "
@@ -1405,7 +1413,13 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "denominator is refused before output or bound writes, even for constant or non-finite "
         "rows. A valid constant row keeps the zero-standard-deviation fallback. With "
         "`with_std=False`, variance is unused and any nonnegative C-int `ddof` remains valid. "
-        "With centering disabled but scaling enabled, SD is still computed about the row mean.",
+        "With centering disabled but scaling enabled, SD is still computed about the row mean. "
+        "The validation reference is the NumPy row formula with the chosen `ddof`, in the CLI "
+        "and in SDK pipelines. R `prospectr::standardNormalVariate` (0.2.8) is measured beside "
+        "it as a third party for the single option set it has: centre and scale with the "
+        "sample standard deviation (`ddof=1`). It has no `ddof=0`, centre-only or scale-only "
+        "form, so those option sets never carry a prospectr claim, and on an exactly "
+        "constant row it is NaN (0 / 0) where n4m returns an exact zero row.",
         "`n4m.transform.scatter.SNV` wraps `n4m_transform_snv_*`; row mean/variance and flags "
         "are in `preprocessing/scatter/snv.c`.",
         "https://doi.org/10.1366/0003702894202201; "

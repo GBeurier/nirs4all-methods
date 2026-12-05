@@ -54,6 +54,8 @@ class ThirdParty:
     symbol: str
     packages: tuple[str, ...]
     call: Callable
+    # An interpreter other than Python returns ``(values, versions)`` and records that interpreter's versions.
+    language: str = "Python"
 
 
 @dataclass(frozen=True)
@@ -706,6 +708,52 @@ def r_prospectr(mode, fit, evaluation):
     return np.loadtxt(values, delimiter=",", ndmin=2), {"R": r, "prospectr": prospectr}
 
 
+PROSPECTR_SNV_OPTIONS = (True, True, 1)
+PROSPECTR_SNV_DESCRIPTION = (
+    "prospectr::standardNormalVariate is a third-party comparator, not the reference: it centres each row on its mean "
+    "and divides by the sample standard deviation (ddof 1), has no ddof 0, centre-only or scale-only form, and returns "
+    "NaN (0 / 0) on an exactly constant row where Methods returns an exact zero row."
+)
+PROSPECTR_MSC_DESCRIPTION = (
+    "prospectr::msc (ref_spectrum = calibration column means) is a third-party comparator, not the reference: its "
+    "compiled get_msc_coeff routine regresses each row on the reference, then R subtracts the offset and divides by "
+    "the slope. With a reference whose mean is far above its spread (offset +500: kappa about 1.4e6) it loses precision "
+    "against a centred two-pass least-squares solve and QR (6.1e-8 against 2.3e-13 for n4m), so it is not the reference."
+)
+
+
+def prospectr_snv_refusal(params, rows):
+    """Why prospectr::standardNormalVariate cannot stand for these SNV options on these rows, or None.
+
+    It only has the form (centre, scale, ddof 1), and 0 / 0 on an exactly constant row is NaN, not the exact zero row
+    Methods returns. Anything else is refused here, so a claim for another ddof or a degenerate row cannot be made.
+    """
+    options = (params.get("with_mean"), params.get("with_std"), params.get("ddof"))
+    if options != PROSPECTR_SNV_OPTIONS:
+        return (
+            f"prospectr::standardNormalVariate has no form for with_mean, with_std, ddof = {options}; "
+            "it always centres and scales with the sample standard deviation (ddof 1)"
+        )
+    constant = [int(i) for i, row in enumerate(np.asarray(rows)) if np.all(row == row[0])]
+    if constant:
+        return f"rows {constant} are exactly constant, where prospectr::standardNormalVariate is NaN (0 / 0)"
+    return None
+
+
+def prospectr_snv_third_party(params, rows):
+    """The prospectr third-party comparator of one SNV case, or None when it cannot stand for the case."""
+    if prospectr_snv_refusal(params, rows) is not None:
+        return None
+
+    def call():
+        # The domain is checked again at measurement time, so a changed input can never publish a NaN row as a result.
+        if reason := prospectr_snv_refusal(params, rows):
+            raise ValueError(reason)
+        return r_prospectr("snv", rows, rows)
+
+    return ThirdParty("prospectr", "prospectr::standardNormalVariate", (), call, language="R")
+
+
 def conversion_cases(x, rng):
     import astropy.units as u
     import pandas as pd
@@ -1079,12 +1127,19 @@ def measure(out, name, case, native_metadata, probe, library):
     ]
     if third := case.third_party:
         routes.append(
-            (third.key, third.call, "Python", third.packages, {"symbol": third.symbol})
+            (
+                third.key,
+                third.call,
+                third.language,
+                third.packages,
+                {"symbol": third.symbol},
+            )
         )
     for key, call, language, packages, metadata in routes:
-        external_process = key == "spectral_reference" and (
-            language != "Python" or case.external_reference
-        )
+        external_process = (
+            key == "spectral_reference"
+            and (language != "Python" or case.external_reference)
+        ) or (case.third_party is not None and key == case.third_party.key and language != "Python")
         in_process_clock = case.method == BEADS and key == "spectral_reference"
         if in_process_clock:
             metadata["source_sha256"] = BEADS_TOOLBOX_SHA256
@@ -1583,6 +1638,8 @@ def scatter_cases(x, rng):
         query=evaluation,
         packages=("numpy",),
         language="Python",
+        third_party=None,
+        description=None,
     ):
         return Case(
             f"preprocessing.scatter.{method}",
@@ -1596,6 +1653,8 @@ def scatter_cases(x, rng):
             rtol=2e-11,
             atol=2e-12,
             language=language,
+            third_party=third_party,
+            description=description,
         )
 
     def snv(center_row, scale_row, ddof):
@@ -1618,19 +1677,9 @@ def scatter_cases(x, rng):
     ):
         variant = f"center-{center_row}-scale-{scale_row}-ddof-{ddof}"
         params = {"with_mean": center_row, "with_std": scale_row, "ddof": ddof}
-        if (center_row, scale_row, ddof) == (True, True, 1):
-            # prospectr::standardNormalVariate centers and scales every row with the sample standard deviation.
-            # It has no ddof 0, centre-only or scale-only form, so the other option sets keep the NumPy control.
-            yield case(
-                "snv",
-                variant,
-                "prospectr::standardNormalVariate",
-                lambda: r_prospectr("snv", x, evaluation),
-                params,
-                packages=(),
-                language="R",
-            )
-            continue
+        # The reference of every option set is the NumPy row formula (theory); prospectr::standardNormalVariate only
+        # exists for centre + scale with ddof 1 and rows with spread, and is measured beside it as a third party.
+        comparator = prospectr_snv_third_party(params, evaluation)
         yield case(
             "snv",
             variant,
@@ -1639,6 +1688,8 @@ def scatter_cases(x, rng):
                 center_row, scale_row, ddof
             ),
             params,
+            third_party=comparator,
+            description=PROSPECTR_SNV_DESCRIPTION if comparator else None,
         )
 
     weights = np.linspace(0, 1, evaluation.shape[1]) ** 2
@@ -1770,17 +1821,29 @@ def scatter_cases(x, rng):
         + np.array([2.0, -1.0, 3.0, 0.0])[:, None]
     )
 
-    # prospectr::msc fitted to the calibration mean spectrum is the whole method: regress each row on the reference
-    # with an intercept, subtract the offset and divide by the slope.
+    def msc():
+        design = np.column_stack((np.ones(center.size), center))
+        offset, slope = lstsq(design, msc_query.T, lapack_driver="gelsd")[0]
+        return (msc_query - offset[:, None]) / slope[:, None]
+
+    # The reference is the stable composition: the calibration column means and a LAPACK gelsd least-squares fit of
+    # each row on them with an intercept. prospectr::msc is measured beside it as a third party.
     yield case(
         "msc",
         "fitted-reference",
-        "prospectr::msc",
-        lambda: r_prospectr("msc", x, msc_query),
+        "scipy.linalg.lstsq (gelsd)",
+        msc,
         {},
         msc_query,
-        (),
-        language="R",
+        ("scipy",),
+        third_party=ThirdParty(
+            "prospectr",
+            "prospectr::msc",
+            (),
+            lambda: r_prospectr("msc", x, msc_query),
+            language="R",
+        ),
+        description=PROSPECTR_MSC_DESCRIPTION,
     )
 
     def windowed_msc(localized):

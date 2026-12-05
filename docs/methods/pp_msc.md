@@ -59,7 +59,7 @@ Diffuse-reflectance calibration where particle size or path length mainly change
 
 ### Limits and validation
 
-MSC assumes a linear relation to a representative reference and becomes unstable when the fitted slope is near zero. Training-reference estimation must stay within folds, and chemical variation correlated with scatter can be altered.
+MSC assumes a linear relation to a representative reference and becomes unstable when the fitted slope is near zero. Training-reference estimation must stay within folds, and chemical variation correlated with scatter can be altered. The selected validation reference is NumPy's training mean with SciPy `lstsq` (LAPACK `gelsd`) and an intercept, in the CLI and in SDK pipelines. R `prospectr::msc` (0.2.8) with `ref_spectrum` set to the calibration mean is measured beside it as a third party: its compiled `get_msc_coeff` regresses each row on the reference, then R subtracts the offset and divides by the slope. Under a large offset (+500, reference SD 0.19) it differs from a centred two-pass least-squares solve and from QR by 6.1e-8, where n4m differs by 2.3e-13 and 8.1e-11, so it is not the reference. n4m refuses a row with a numerically zero slope.
 
 ### Implementation
 

@@ -56,7 +56,7 @@ Reducing additive and multiplicative scatter caused by particle size or optical 
 
 ### Limits and validation
 
-Near-constant spectra have unstable scale, and SNV removes absolute row amplitude that may contain analyte information. It does not remove wavelength-dependent baselines. For nonempty input, scaling requires `0 <= ddof < n_features`; an invalid denominator is refused before output or bound writes, even for constant or non-finite rows. A valid constant row keeps the zero-standard-deviation fallback. With `with_std=False`, variance is unused and any nonnegative C-int `ddof` remains valid. With centering disabled but scaling enabled, SD is still computed about the row mean.
+Near-constant spectra have unstable scale, and SNV removes absolute row amplitude that may contain analyte information. It does not remove wavelength-dependent baselines. For nonempty input, scaling requires `0 <= ddof < n_features`; an invalid denominator is refused before output or bound writes, even for constant or non-finite rows. A valid constant row keeps the zero-standard-deviation fallback. With `with_std=False`, variance is unused and any nonnegative C-int `ddof` remains valid. With centering disabled but scaling enabled, SD is still computed about the row mean. The validation reference is the NumPy row formula with the chosen `ddof`, in the CLI and in SDK pipelines. R `prospectr::standardNormalVariate` (0.2.8) is measured beside it as a third party for the single option set it has: centre and scale with the sample standard deviation (`ddof=1`). It has no `ddof=0`, centre-only or scale-only form, so those option sets never carry a prospectr claim, and on an exactly constant row it is NaN (0 / 0) where n4m returns an exact zero row.
 
 ### Implementation
 
