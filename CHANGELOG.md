@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+- Qualification: stock R `prospectr::msc` is measured as a third-party comparator
+  through the public R SDK on the exact datasets of the MSC scopes, sealed as
+  Methods `third_party` archives of an `r_native_sdk` graph beside the unchanged
+  SciPy `gelsd` reference, and linked to the R SDK owner's own proof under its
+  wire `nirs4all-r.external-transform-qualification`. `prospectr::standardNormalVariate`
+  is refused, with its evidence, for every SNV option set it has no form for and
+  for scopes with an exactly constant row. The selected references, the
+  tolerances and the numerical kernels are unchanged.
 - JS `NativeProcedure.runTyped(X, y?, inputs?)` returns every output of a
   procedure in native order as `{ name, kind, value }`, read through the same
   generic result C API and readers as `run()`: a double matrix is a row-major

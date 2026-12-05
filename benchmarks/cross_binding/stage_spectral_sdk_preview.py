@@ -93,6 +93,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
     validate_mixed_calibration,
     write_json,
 )
+from benchmarks.cross_binding.r_external_transform_evidence import (
+    library_row,
+    verify_third_party_archive,
+)
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     BUILDS,
     PORTABLE,
@@ -155,22 +159,31 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
             continue
         route, archive = third_party_archive(method, identifier, run)
         observed = _read_primary(directory / archive, sdk, node, opened)
+        r_sdk = observed["recipe"]["language"] == "R"
         if (
             (observed["run"]["method"], observed["run"]["scenario"], observed["run"]["role"])
             != (method, identifier, "third_party")
             or observed["datasetSha256"] != reference["datasetSha256"]
-            or graph_shape(observed["recipe"], "transform") != graph_shape(reference["recipe"], "transform")
+            or (not r_sdk and graph_shape(observed["recipe"], "transform") != graph_shape(reference["recipe"], "transform"))
         ):
             raise ValueError(f"{method}/{identifier}: unrelated third-party run")
+        if r_sdk:
+            # An R SDK run is another language's graph: its structure and identity are checked, not equated to Python's.
+            verify_third_party_archive(observed, reference)
         (left,), (right,) = (record["result"]["outputs"] for record in (observed, reference))
         if any(left.get(key) != right.get(key) for key in ("name", "axis", "axis_unit", "sample_ids", "shape")):
             raise ValueError(f"{method}/{identifier}: third-party coordinates differ")
         left_values, right_values = align_outputs(left["values"], right["values"])
-        difference = float(np.max(np.abs(left_values - right_values)))
         (comparison,) = (
             row for row in case["comparisons"]
             if (row.get("left"), row.get("right")) == (route, "python-reference")
         )
+        if r_sdk:
+            # The reference stores binary32 rows: the binary64 R rows are rounded to that storage, as the record declares.
+            if comparison.get("left_rounded_to_binary32") is not True or (left["dtype"], right["dtype"]) != ("float64", "float32"):
+                raise ValueError(f"{method}/{identifier}: R rows must be compared at the binary32 storage of the reference")
+            left_values = left_values.astype(np.float32).astype(np.float64)
+        difference = float(np.max(np.abs(left_values - right_values)))
         tolerance = comparison["atol"]
         passed = difference <= tolerance
         if (comparison["rtol"] != 0 or difference != comparison["max_abs_error"]
@@ -179,9 +192,13 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
             raise ValueError(f"{method}/{identifier}: third-party verdict disagrees with archive outputs")
         node_spec = observed["recipe"]["pipeline"][0]
         symbol = node_spec["operator"]
+        warning = comparison.get("external_note") if not passed else None
+        if r_sdk:
+            libraries.append(library_row(observed, difference, tolerance, passed, warning))
+            links.append({"label": f"{libraries[-1]['name']} R SDK archive", "path": f"{method}/{archive}"})
+            continue
         package, version_key = REFERENCE_PACKAGES[symbol.split(".", 1)[0]]
         runtime = observed["run"]["runtime"]
-        warning = comparison.get("external_note") if not passed else None
         libraries.append({
             "name": package, "symbol": symbol, "version": runtime[version_key],
             "language": observed["recipe"]["language"], "status": "measured",

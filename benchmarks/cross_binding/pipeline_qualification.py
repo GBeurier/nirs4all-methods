@@ -143,9 +143,11 @@ OCTAVE_AUGMENTATION_WIRE = "dag-ml.octave-sample-augmentation-qualification"
 CORE_MIXTURE_WIRE = "nirs4all-core.sample-mixture-qualification"
 R_MIXTURE_WIRE = "nirs4all-r.supervised-mixture-qualification"
 OCTAVE_MIXTURE_WIRE = "dag-ml.octave-supervised-mixture-qualification"
+R_EXTERNAL_TRANSFORM_WIRE = "nirs4all-r.external-transform-qualification"
 QUALIFICATION_WIRES = frozenset({
     METHODS_WIRE, R_AUGMENTATION_WIRE, WASM_AUGMENTATION_WIRE, DAG_CLASSIFICATION_WIRE,
     RUST_AUGMENTATION_WIRE, OCTAVE_AUGMENTATION_WIRE, CORE_MIXTURE_WIRE, R_MIXTURE_WIRE, OCTAVE_MIXTURE_WIRE,
+    R_EXTERNAL_TRANSFORM_WIRE,
 })
 
 

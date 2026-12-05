@@ -770,6 +770,80 @@ held-out sample IDs and reproduce the predictions within a maximum absolute
 difference of `1e-8`. Comparisons with independent references follow the
 published rule for each recipe.
 
+### Stock R package transforms through the R SDK
+
+The R SDK runs a closed set of stock package callables as pipeline steps
+(`nirs4all_external_transform("prospectr.msc")` and
+`"prospectr.standardNormalVariate"`). Two records of this stay apart:
+
+- The **owner proof** is the R SDK owner's sealed archive under the wire
+  `nirs4all-r.external-transform-qualification`. It holds the stock callable in
+  a fresh process that never loads the SDK, the same callable through
+  `nirs4all_fit`, `nirs4all_predict` and `nirs4all_preprocess` with traced call
+  counts, and the equivalent n4m C++ role under the rule
+  `|a - b| <= 2e-12 + 2e-11 |b|`. It ran the owner's own scenarios, so it is read
+  under its wire and never joined to a Methods scope.
+- The **Methods run** is a new `third_party` archive sealed under the Methods wire
+  after the original R SDK entry point ran on the exact `dataset.json` of one
+  scope. Only it enters a scope's comparison.
+
+```sh
+python -m benchmarks.cross_binding.run_r_external_transforms owner \
+  --preview "$PREVIEW" --lane "$OWNER_LANE" --out "$OUT/owner-verification.json"
+python -m benchmarks.cross_binding.run_r_external_transforms measure \
+  --preview "$PREVIEW" --lane "$OWNER_LANE" --owner-report "$OUT/owner-verification.json" \
+  --rscript "$RSCRIPT" --direct-libraries "$PACKAGE_ONLY_LIBS" --sdk-libraries "$SDK_FIRST_LIBS" \
+  --native-library "$LIBN4M" --scratch "$SCRATCH" --out "$OUT/measure"
+python -m benchmarks.cross_binding.run_r_external_transforms stage \
+  --preview "$PREVIEW" --sealed "$OUT/measure/sealed" --attach --out "$OUT/mini-after"
+```
+
+`owner` checks every archive against the owner's checksum list, reads it through
+Core under its wire, checks the pinned SDK commit, library and package versions,
+the call counts, the digest of every archived output against the direct-process
+record, and the n4m comparison. It then reports which Methods scope datasets each
+owner dataset equals (none does: the rows differ even where the identifiers, axis
+and shape agree). The one owner case outside the rule is MSC with a +500 offset:
+the reference mean is 500 with a spread of 0.19 (condition number about 1.4e6), so
+stock `msc` differs from the centred two-pass solve by 6.1e-8 and n4m by 2.3e-13.
+It is recorded as a difference and cannot be turned into a match.
+
+`measure` decides, from each scope's own options and rows, whether the stock
+callable can stand for it. A scope it can stand for runs twice in fresh processes
+on the exact dataset member (checked against the scope's digest): the callable on
+its own, and the R SDK entry point on the R-native recipe exported with
+`scope = "r_native"` and read back. The SDK rows must equal the stock rows bit for
+bit, each routed once through the callable, with row identities kept, a fitted
+reference equal to the calibration column means, and the n4m role inside the
+rule above. The archive keeps the SDK's binary64 held-out rows, the recipe as an
+`r_native_sdk` graph (not the Python SDK graph), the R-SDK commit and tarball
+digest, the installed package's code digests, and the link to the owner proof.
+The scope's reference stores binary32 rows, so the comparison rounds the R rows to
+that storage and says so (`left_rounded_to_binary32`); the unrounded difference is
+kept beside it. The scope tolerance is used as it is.
+
+Applicability is an evidence rule, not a label:
+
+| callable | scope | outcome |
+| --- | --- | --- |
+| `prospectr::msc` | no option, no constant row | measured third party |
+| `prospectr::standardNormalVariate` | centre and scale, `ddof=1`, no constant row | measured third party |
+| `prospectr::standardNormalVariate` | any other option set | refused: the callable's only formal is `X`; no numeric cell |
+| `prospectr::standardNormalVariate` | a row without spread | refused: the SDK stops before the call, the callable returns NaN (0 / 0) where n4m returns a zero row; no numeric cell |
+
+On the current scopes this gives three measured MSC scopes (the R rows rounded to
+binary32 equal the SciPy reference rows exactly; the n4m role through the same
+SDK stays within 1.1e-14) and twelve SNV refusals: nine option sets and the three
+`ddof=1` scopes, whose row 0 is exactly constant in both blocks. The selected
+references do not change. Replacing the SNV reference by stock R is proposed for
+both execution modes together only when a scope is centre and scale at `ddof=1`
+with no constant row, was run by the R SDK on those rows, and the stock call
+inside the SDK is attested; `snv_adoption_blockers` lists what is missing. No
+scope qualifies today and no attestation of an R SDK call exists. Attaching the
+sealed runs makes the matrix cells `r:prospectr` for the three MSC scopes
+`covered_not_declared`: they become obligations only when the direct preview
+declares the package for the same scopes.
+
 ### MIR-PLS, fused sparse PLS and kernel PLS references
 
 These three operations are the only matched twin scopes that differ from their
@@ -2473,10 +2547,13 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 
 The runner writes `live-spectral-v1.json` with runtime versions, the loaded
 library's revision and digest, and the inputs and outputs in `arrays/`.
-SNV with `ddof=1`, centre and scale is measured against R
-`prospectr::standardNormalVariate`, and MSC fitted to the calibration mean against
-`prospectr::msc` (R 4.3.3, prospectr 0.2.8). The other SNV option sets keep the
-NumPy control because prospectr has no such form.
+SNV is measured against the NumPy row formula with the chosen `ddof` for every
+option set, and MSC fitted to the calibration mean against the SciPy `gelsd`
+least-squares composition: these are the selected references, the same ones the
+SDK pipeline cases use. R `prospectr::standardNormalVariate` (centre and scale,
+`ddof=1`, rows with spread only) and `prospectr::msc` (R 4.3.3, prospectr 0.2.8)
+are measured beside them as third-party comparators; any other SNV option set and
+any exactly constant row is refused before the call and again when it runs.
 The probe measures fit and transform inside the native process. The receipt
 compares that output with the external reference and separately compares the
 Python binding with the direct C ABI output. Axis conversion records both
