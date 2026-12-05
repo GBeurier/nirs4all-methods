@@ -57,10 +57,20 @@ REPLAY_CASE = re.compile(r"^(?P<scenario>.+)-builds-[0-9a-f]{8}-device-\d+$")
 
 
 def staged_scenarios(preview: Path, cases=None) -> list[tuple[str, dict]]:
-    """Return (method, case) for every case of the staged SDK index, or only the named ones, in index order."""
+    """Return the staged prediction cases in index order, optionally restricted to named cases."""
     index = json.loads((preview / "index.json").read_bytes())
     return [(method, case) for method, entry in index.items() for case in entry["cases"]
-            if not cases or case["id"] in cases]
+            if case.get("kind") in {None, "prediction"} and (not cases or case["id"] in cases)]
+
+
+def open_scenarios(args, scenarios):
+    """Verify bounded groups in one Core process, preserving index order."""
+    batch_size = 12
+    for start in range(0, len(scenarios), batch_size):
+        batch = scenarios[start : start + batch_size]
+        paths = [args.preview / case["native"] for _, case in batch]
+        archives = read_archives(paths, args.core_sdk, args.node)
+        yield from zip(batch, archives, strict=True)
 
 
 def scenario_table(profiles=None, replays=()) -> dict:
@@ -106,13 +116,13 @@ def group_key(method: str, recipe: dict, manifest_entry: dict, targets: int) -> 
 def plan(args) -> int:
     from n4m import roles
 
+    if not re.fullmatch(r"[a-f0-9]{64}", args.library_sha256):
+        raise ValueError("--library-sha256 requires the 64-character lowercase SHA-256 of libn4m")
     manifest = {entry["method_id"]: entry for entry in roles.manifest()["methods"]}
     scenarios = staged_scenarios(args.preview, set(args.case or ()))
     table = scenario_table(args.profile, [case["id"] for _, case in scenarios])
     rows = []
-    for method, case in scenarios:
-        archive = args.preview / case["native"]
-        (source,) = read_archives([archive], args.core_sdk, args.node)
+    for (method, case), source in open_scenarios(args, scenarios):
         recipe, run = source["recipe"], source["run"]
         fit = source["dataset"]["fit"]
         targets = len(fit["y"][0]) if fit["y"] and isinstance(fit["y"][0], list) else 1

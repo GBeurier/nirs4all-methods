@@ -73,9 +73,14 @@ def test_replay_cases_get_a_derived_scenario_with_their_own_id():
 
 
 def test_plan_reads_only_the_named_cases(tmp_path):
-    (tmp_path / "index.json").write_text(json.dumps({"m.a": {"cases": [{"id": "x"}, {"id": "y"}]}, "m.b": {"cases": [{"id": "z"}]}}))
+    (tmp_path / "index.json").write_text(json.dumps({
+        "m.a": {"cases": [{"id": "x"}, {"id": "y"}, {"id": "spectra", "kind": "spectra"}]},
+        "m.b": {"cases": [{"id": "z", "kind": "prediction"}]},
+    }))
     assert [case["id"] for _, case in driver.staged_scenarios(tmp_path)] == ["x", "y", "z"]
-    assert [(method, case["id"]) for method, case in driver.staged_scenarios(tmp_path, {"y", "z"})] == [("m.a", "y"), ("m.b", "z")]
+    assert [(method, case["id"]) for method, case in driver.staged_scenarios(tmp_path, {"y", "z", "spectra"})] == [
+        ("m.a", "y"), ("m.b", "z"),
+    ]
 
 
 def test_matched_replay_rows_run_through_run_one_with_the_replay_flag(tmp_path, monkeypatch):
