@@ -213,8 +213,10 @@ fields used for interactive analysis.
 native step `step`, decoded as by `n4m.procedure`: double matrices, int32 and
 int64 column vectors, scalars and cell columns of strings. Native code reads
 them from the step's own N4ME state, so a fitted and an imported pipeline
-report the same entries; the state bytes never reach the host. The state is
-exported without training rows. A method that publishes no fit result returns
+report the same entries; the state bytes never reach the host. A selector
+publishes `selected_indices` as a zero-based int64 column vector from its
+native state. The state is exported without training rows. A method that
+publishes no fit result returns
 a struct without fields. A sample filter, the terminal regressor or classifier
 and a state that retains training rows are refused. For example, the transformers that take the `axis` fit input
 publish their spectral coordinates (`fit_axis`, `fit_axis_columns` and, when

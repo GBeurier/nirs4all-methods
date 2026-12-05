@@ -539,9 +539,25 @@ mxArray* step_fit_result(Entry& entry, const mxArray* step) {
     std::unique_ptr<n4m_estimator_t, EstimatorDeleter> estimator(imported);
     const n4m_method_result_t* result = nullptr;
     const auto status = n4m_estimator_fit_result(estimator.get(), &result);
-    if (status == N4M_ERR_UNSUPPORTED) return mxCreateStructMatrix(1, 1, 0, nullptr);
-    check(status, entry.context, "estimator_fit_result");
-    return result_struct(result, entry.context);
+    if (status != N4M_ERR_UNSUPPORTED) {
+        check(status, entry.context, "estimator_fit_result");
+        return result_struct(result, entry.context);
+    }
+    if (info.role != N4M_ROLE_SELECTOR) return mxCreateStructMatrix(1, 1, 0, nullptr);
+
+    // Selected columns are part of the estimator state restored by N4ME.
+    int64_t selected_count = 0;
+    check(n4m_estimator_selected_indices(estimator.get(), nullptr, 0, &selected_count),
+          entry.context, "estimator_selected_indices");
+    MxOwner indices(mxCreateNumericMatrix(static_cast<mwSize>(selected_count), 1,
+                                          mxINT64_CLASS, mxREAL));
+    check(n4m_estimator_selected_indices(estimator.get(),
+          static_cast<int64_t*>(mxGetData(indices.get())), selected_count, &selected_count),
+          entry.context, "estimator_selected_indices");
+    const char* fields[] = {"selected_indices"};
+    MxOwner output(mxCreateStructMatrix(1, 1, 1, fields));
+    mxSetFieldByNumber(output.get(), 0, 0, indices.release());
+    return output.release();
 }
 mxArray* feature_names(Entry& entry) {
     int64_t count = 0;

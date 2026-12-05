@@ -237,6 +237,7 @@ expect_refusal(@() n4m.RolePipeline(steps, {}, struct('unknown_option', 1)), 'un
 expect_refusal(@() n4m.RolePipeline(steps, {}, struct('num_threads', 0)), 'positive');
 
 spectral_coordinates();
+selected_columns();
 
 % The internal entry point never interprets a user-supplied pointer as a model.
 expect_refusal(@() mex_result('is_fitted', double(1)), 'uint64');
@@ -397,6 +398,23 @@ info = filtered.stepsInfo();
 assert(info(1).column_aligned);
 expect_refusal(@() filtered.stepFitResult(0), 'sample filter');
 filtered.close();
+end
+
+function selected_columns()
+X = [1 0 2; 0 1 -1; -1 0 1; 0 -1 1; 1 1 1; -1 -1 -2];
+Y = [2; 3; -2; -3; 5; -5];
+selector = step('selection.spa', struct('top_k', 2, 'n_components', 1));
+steps = {selector, step('models.regularized.ridge', struct('alpha', 0.1))};
+model = n4m.RolePipeline(steps);
+model.fit(X, Y);
+result = model.stepFitResult(0);
+assert(isa(result.selected_indices, 'int64') && isequal(size(result.selected_indices), [2 1]));
+assert(isequal(model.transform(X), X(:, sort(result.selected_indices) + 1)));
+replay = n4m.RolePipeline(steps);
+replay.importStates(model.exportStates());
+assert(isequal(result, replay.stepFitResult(0)));
+replay.close();
+model.close();
 end
 
 function test_fixture(fixturePath)
