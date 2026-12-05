@@ -180,7 +180,7 @@ for (const steps of [["models.regularized.ridge"], ["preprocessing.scatter.snv",
     const y = Array.from(fx.y_train);
     y[3] += 500;
     y[11] -= 500;
-    const lev = { method_id: "filters.high_leverage", params: { threshold_multiplier: 1.2 } };
+    const lev = { methodId: "filters.high_leverage", params: { threshold_multiplier: 1.2 } };
     const withModel = n4m.RolePipeline.fromSteps(["filters.y_outlier", lev, "models.regularized.ridge"]);
     assert.throws(() => withModel.fitKeepMask(xTrain.rows), /not fitted/i);
     withModel.fit(xTrain, y);

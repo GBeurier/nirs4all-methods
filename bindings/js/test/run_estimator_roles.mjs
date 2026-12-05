@@ -69,7 +69,10 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "models.multiblock.mb_pls_standardized_simpls",
     "preprocessing.scaling.row_l2_normalize", "preprocessing.scaling.block_rms", "models.neural.multibranch_regressor",
     "preprocessing.signal_conversion.reflectance_from_references", "preprocessing.signal_conversion.from_kubelka_munk", "preprocessing.resampling.axis_unit_conversion",
-    "preprocessing.signal_conversion.splice_correction"];
+    "preprocessing.signal_conversion.splice_correction",
+    // The composite filter role (ABI 2.27) postdates the fixture; the native
+    // test_role_pipeline.cpp::test_composite_filter proves it equals the handle API.
+    "filters.composite"];
 const newProcedures = ["aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",
     "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
     "diagnostics.spectral_population_events_qc",
