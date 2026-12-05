@@ -74,8 +74,9 @@ def _classification_direct(root, method, case, scenario, revision):
     runs = {run["id"]: run for run in source["runs"]}
     edges = {(row["comparison_kind"], row["left"]): row for row in source["comparisons"]}
     direct = edges[(DIRECT, "cli-cpp-dev-release")]
-    pairing = edges[(REFERENCE, "python-reference-direct")]
     cpp, live = runs[direct["left"]], runs[direct["right"]]
+    # The live reference is the run that the sealed SDK reference must reproduce: whichever reference the case declares.
+    pairing = edges[(REFERENCE, live["id"])]
     declared = max((field["atol"] for field in case["classOutputs"] if "atol" in field), default=0.0)
     label = f"{method}/{case['id']}"
 
@@ -128,7 +129,9 @@ def _classification_direct(root, method, case, scenario, revision):
                        nativeDelta={"metric": "Maximum per-class output difference vs portable",
                                     "value": build["max_absolute_difference"], "tolerance": build["tolerance"]})
         variants.append(variant)
-    identity = {key: scenario["reference"][key] for key in ("name", "language", "version")}
+    # A declared composite reference carries its explicit composition into the direct scenario unchanged.
+    identity = {key: scenario["reference"][key] for key in ("name", "language", "version", "composition", "displaySymbol")
+                if key in scenario["reference"]}
     node, = live["recipe"]["pipeline"]
     return {
         "id": f"cli/{case['id']}", "label": case["label"], "status": observed["status"],

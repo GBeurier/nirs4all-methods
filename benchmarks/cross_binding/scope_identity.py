@@ -58,7 +58,7 @@ SAME, DISTINCT, UNPROVEN = "same", "distinct", "unproven"
 # Scores, notes and timings describe one measurement and are not identity.
 REFERENCE_IDENTITY = (
     "name", "language", "symbol", "version", "executionRoute", "executionHost", "standaloneControl",
-    "analyticalControl", "canonicalImplementation", "referenceOtherVersion",
+    "analyticalControl", "canonicalImplementation", "referenceOtherVersion", "composition",
 )
 # Runtime fields that pin a version of the reference. A runner records the pins of its own
 # callable, so one archive may hold a superset of the other: only pins both archives record

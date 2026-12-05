@@ -38,6 +38,7 @@ from pathlib import Path
 import numpy as np
 from threadpoolctl import threadpool_limits
 
+from benchmarks.cross_binding.classification_third_party import direct_blocks
 from benchmarks.cross_binding.pipeline_qualification import (
     CPP_CLASSIFICATION_OPERATOR,
     CPP_METHOD_BASIS,
@@ -121,6 +122,13 @@ def run_reference(method: str, case, inputs: dict, matrices: dict, declared: str
                         inputs["classes"], inputs["evaluate"]["sample_ids"], fields)
 
 
+def run_chain(inputs: dict, params: dict, declared: str) -> list[dict]:
+    """The declared output of the independent reference chain, run directly outside the SDK graph."""
+    from benchmarks.cross_binding.run_classification_reference_chain import PROFILE
+
+    return direct_blocks(PROFILE, inputs, params, declared)
+
+
 def run_pipeline(scenario: str, inputs: dict, recipe: dict, fields, runner: dict) -> tuple[list[dict], dict, dict]:
     outputs, receipt, _ = sdk_classify(scenario, inputs, recipe, tuple(fields), native_runner=runner)
     effective = {key: raw_sha256(value) for key, value in QualifiedClassifier.effective_inputs.items()}
@@ -140,7 +148,16 @@ def measure_case(args, case_dir: Path, runners: dict) -> dict:
     evidence = case_dir / "evidence" / f"{scenario}-matched-routes"
     builds = [build for build in routes["builds"] if build in runners]
     paths = [evidence / f"python-{build}.n4a" for build in builds]
-    paths.append(case_dir / "reference-evidence" / f"{scenario}-reference" / "python-reference.n4a")
+    chain = args.reference_chain
+    if chain:
+        from benchmarks.cross_binding.run_classification_reference_chain import RUN_ID
+
+        # The reference of the scope is the sealed independent chain of the matched case, not the cohort's live reference.
+        paths.append(chain / method / f"{scenario}-matched-routes" / f"{RUN_ID}.n4a")
+        reference_id = "r-reference"
+    else:
+        paths.append(case_dir / "reference-evidence" / f"{scenario}-reference" / "python-reference.n4a")
+        reference_id = "python-reference"
     *sdk_records, reference = read_archives(paths, args.core_sdk, args.node)
     sdk = dict(zip(builds, sdk_records, strict=True))
     portable = sdk[PORTABLE]
@@ -155,7 +172,9 @@ def measure_case(args, case_dir: Path, runners: dict) -> dict:
     if (any(record["datasetSha256"] != fingerprint for record in (*sdk_records, reference))
             or portable["recipe"] != recipe or list(fields) != [f for f in CLASS_FIELDS if f in fields]
             or tolerance != case.tolerance
-            or reference["run"]["runtime"]["reference_versions"] != reference_versions(case)):
+            or (reference["run"]["runtime"]["reference_versions"] != reference_versions(case) and not chain)
+            or (chain and (reference["run"]["role"] != "reference" or reference["run"]["scenario"]
+                           != f"{scenario}-matched-routes"))):
         raise ValueError(f"{method}/{scenario}: archives, recipe, fields or tolerance differ from the case")
     matrices = {"x_train": np.asarray(inputs["fit"]["x"], dtype=np.float64),
                 "y_train": np.asarray(inputs["fit"]["y"], dtype=np.float64),
@@ -181,21 +200,30 @@ def measure_case(args, case_dir: Path, runners: dict) -> dict:
                         "symbols": symbols},
         })
     direct = {run["runtime"]["build_profile"]: run for run in runs}
-    live = run_reference(method, case, inputs, matrices, declared)
+    if chain:
+        live = run_chain(inputs, case.params, declared)
+        # The chain is an R chain driven from Python: its own process receipt names the languages and packages.
+        live_run = {"id": "r-reference-direct", "language": "R",
+                    "runtime": {**shared, "reference_versions": reference["run"]["runtime"]["reference_versions"],
+                                "direct_outputs_sha256": reference["run"]["runtime"]["direct_outputs_sha256"]}}
+    else:
+        live = run_reference(method, case, inputs, matrices, declared)
+        live_run = {"id": "python-reference-direct", "language": "Python",
+                    "runtime": {**shared, "reference_versions": reference_versions(case)}}
     runs.append({
-        "id": "python-reference-direct", "role": "reference", "mode": "out-n4a",
-        "recipe": {"language": "Python", "pipeline": [dict(reference["recipe"]["pipeline"][-1])]},
-        "outputs": live, "runtime": {**shared, "reference_versions": reference_versions(case)},
+        "id": live_run["id"], "role": "reference", "mode": "out-n4a",
+        "recipe": {"language": live_run["language"], "pipeline": [dict(reference["recipe"]["pipeline"][-1])]},
+        "outputs": live, "runtime": live_run["runtime"],
     })
 
     def record(check: dict, kind: str) -> None:
         checks.append({**check, "comparison_kind": kind, "dataset_sha256": fingerprint,
                        "comparison_scope": SCOPE})
 
-    record(classification_check({"outputs": live}, reference["result"], 0.0, "python-reference-direct",
-                                "python-reference"), "sdk_reference_vs_live_reference")
+    record(classification_check({"outputs": live}, reference["result"], 0.0, live_run["id"],
+                                reference_id), "sdk_reference_vs_live_reference")
     record(classification_check(direct[PORTABLE], {"outputs": live}, tolerance, f"cli-cpp-{PORTABLE}",
-                                "python-reference-direct"), "direct_vs_live_reference")
+                                live_run["id"]), "direct_vs_live_reference")
     for build, run in direct.items():
         record(classification_check(run, sdk[build]["result"], BINDING_TOLERANCE, run["id"],
                                     f"python-{build}"), "direct_vs_same_build_sdk")
@@ -228,7 +256,7 @@ def measure_case(args, case_dir: Path, runners: dict) -> dict:
     }
     record(classification_check(pipeline, portable["result"], 0.0, "cpp-sdk-method", f"python-{PORTABLE}"),
            "cpp_pipeline_vs_sdk_pipeline")
-    record(classification_check(pipeline, reference["result"], tolerance, "cpp-sdk-method", "python-reference"),
+    record(classification_check(pipeline, reference["result"], tolerance, "cpp-sdk-method", reference_id),
            "cpp_pipeline_vs_reference")
     runs.insert(0, pipeline)
 
@@ -249,7 +277,9 @@ def measure_case(args, case_dir: Path, runners: dict) -> dict:
     summary = {
         "method_id": method, "scenario": scenario, "dataset_sha256": fingerprint,
         "class_order": inputs["classes"], "declared_field": declared, "fields": ["prediction_labels", *fields],
-        "reference_tolerance": tolerance, "reference_versions": reference_versions(case),
+        "reference_tolerance": tolerance, "reference_versions": reference["run"]["runtime"]["reference_versions"]
+        if chain else reference_versions(case), "reference_run": reference_id,
+        "reference_archive_sha256": reference["sha256"],
         "effective_input_raw_f64le_sha256": effective, "builds": builds,
         "native_probe_sha256": pipeline["runtime"]["native_probe_sha256"],
         "native_library_sha256": {build: run["runtime"]["native_library_sha256"] for build, run in direct.items()},
@@ -305,9 +335,13 @@ def main() -> int:
     parser.add_argument("--revision")
     parser.add_argument("--case", action="append", help="Case directory name (default: every case)")
     parser.add_argument("--build", nargs=2, action="append", metavar=("PROFILE", "LIBRARY"))
+    parser.add_argument("--reference-chain", type=Path,
+                        help="--out of run_classification_reference_chain: use its sealed R chain as the reference")
     parser.add_argument("--attach-preview", type=Path, help="Staged preview to copy with the direct receipts")
     parser.add_argument("--measured", type=Path, help="--out of an earlier measurement, for --attach-preview")
     args = parser.parse_args()
+    if args.reference_chain:
+        args.reference_chain = args.reference_chain.resolve(strict=True)
     if args.out.exists():
         parser.error("--out must be a new directory")
     if args.attach_preview:

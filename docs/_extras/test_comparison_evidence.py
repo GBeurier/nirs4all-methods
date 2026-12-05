@@ -137,6 +137,129 @@ def test_catalog_uses_the_same_implementation_and_version_in_both_modes():
     assert "referenceOtherVersion" not in other["reference"]
 
 
+_CHAIN_SCOPE = "PLS-logistic on the two evaluated multiclass hold-out scopes; not a universal R/scikit-learn equivalence"
+
+
+def _chain_row(**changes):
+    """A reference row that declares its chain of stock packages (parent evidence tools emit this shape)."""
+    row = {
+        "name": "R pls and mgcv", "language": "R", "version": "pls 2.8-5 / mgcv 1.9-3", "status": "measured",
+        "symbol": "pls::simpls.fit(X, one_hot) + mgcv::gam(multinom, sp=1e-4) composition of the score equations",
+        "composition": {"scope": _CHAIN_SCOPE, "components": [
+            {"language": "R", "package": "pls", "version": "2.8-5", "callable": "pls::simpls.fit"},
+            {"language": "R", "package": "mgcv", "version": "1.9-3", "callable": "mgcv::gam"}]},
+    }
+    row.update(changes)
+    return row
+
+
+def _chain_method(cli_reference, n4a_reference, category=None):
+    direct = {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi", "referenceCheck": "pass"}
+    binding = {"name": "n4m (Python SDK)", "language": "Python", "referenceCheck": "pass"}
+    cli = {"libraries": [], "variants": [], "reference": cli_reference, "native": direct}
+    n4a = {"libraries": [], "variants": [], "reference": n4a_reference, "native": binding}
+    method = {"id": "models.classification.pls_logistic", "scenarios": [cli], "pipelineScenarios": [n4a]}
+    if category:
+        method["validation"] = {"category": category}
+    return method, cli, n4a
+
+
+def test_declared_composition_is_the_canonical_reference_in_both_modes():
+    from comparison_reference import attach_canonical_reference
+
+    cli_row = _chain_row()
+    n4a_row = _chain_row(displaySymbol="pls::simpls.fit then mgcv::gam")
+    method, cli, n4a = _chain_method(cli_row, n4a_row)
+
+    attach_canonical_reference(method)
+
+    canonical = method["canonicalReference"]
+    assert canonical["kind"] == "external"
+    measurement = canonical["measurement"]
+    assert measurement["name"] == "R pls and mgcv" and measurement["language"] == "R"
+    assert measurement["version"] == "pls 2.8-5 / mgcv 1.9-3"
+    assert measurement["composition"] == cli_row["composition"] and measurement["composition"] is not cli_row["composition"]
+    assert measurement["symbol"] == "pls::simpls.fit then mgcv::gam"
+    assert _CHAIN_SCOPE in measurement["note"] and "pls 2.8-5 → mgcv 1.9-3" in measurement["note"]
+    assert "Selection policy" not in measurement["note"]
+    assert cli["canonicalReferenceOperand"] == n4a["canonicalReferenceOperand"] == "reference"
+    assert cli_row["canonicalImplementation"] and n4a_row["canonicalImplementation"]
+    assert "analyticalControl" not in cli_row and "analyticalControl" not in n4a_row
+    # A second pass over the published rows is stable.
+    attach_canonical_reference(method)
+    assert method["canonicalReference"] == canonical and cli["canonicalReferenceOperand"] == "reference"
+
+
+def test_chain_symbol_without_a_declared_composition_stays_analytical():
+    from comparison_reference import attach_canonical_reference
+
+    undeclared = _chain_row()
+    del undeclared["composition"]
+    method, cli, n4a = _chain_method(undeclared, dict(undeclared), category="reproducible_reference")
+
+    attach_canonical_reference(method)
+
+    assert method["canonicalReference"]["kind"] == "native"
+    assert undeclared["analyticalControl"] and n4a["reference"]["analyticalControl"]
+    assert "canonicalImplementation" not in undeclared and "canonicalImplementation" not in n4a["reference"]
+    assert cli["canonicalReferenceOperand"] == "native" and "canonicalReferenceOperand" not in n4a
+
+
+@pytest.mark.parametrize("change", [
+    {"components": [{"language": "R", "package": "pls", "version": "2.8-5", "callable": "pls::simpls.fit"}]},
+    {"components": [{"language": "R", "package": "pls", "version": "2.8-5", "callable": "pls::simpls.fit"},
+                    {"language": "R", "package": "mgcv", "version": "", "callable": "mgcv::gam"}]},
+    {"components": [{"language": "R", "package": "pls", "version": "2.8-5", "callable": "pls::simpls.fit"},
+                    {"language": "Python", "package": "n4m", "version": "1.6.0", "callable": "n4m.roles.PLSLogistic"}]},
+    {"components": [{"language": "R", "package": "pls", "version": "2.8-5", "callable": "pls::simpls.fit"},
+                    {"language": "R", "package": "mgcv", "version": "1.9-3", "callable": "pls4all::fit"}]},
+    {"scope": "  "},
+    {"scope": None},
+    {"components": "pls, mgcv"},
+])
+def test_incomplete_or_owner_compositions_are_never_named_implementations(change):
+    from comparison_reference import _named_implementation, attach_canonical_reference
+
+    row = _chain_row()
+    row["composition"] = {**row["composition"], **change}
+    assert not _named_implementation(row)
+    for malformed in (row, _chain_row(composition="pls and mgcv"), _chain_row(composition=None)):
+        assert not _named_implementation(malformed)
+    method, cli, _ = _chain_method(row, dict(row), category="reproducible_reference")
+
+    attach_canonical_reference(method)
+
+    assert method["canonicalReference"]["kind"] == "native"
+    assert row["analyticalControl"] and "canonicalImplementation" not in row
+    assert cli["canonicalReferenceOperand"] == "native"
+
+
+def test_declared_composition_matches_only_the_same_chain_and_versions():
+    from comparison_reference import attach_canonical_reference
+
+    newer = _chain_row(version="pls 2.8-5 / mgcv 1.9-4")
+    newer["composition"] = {**newer["composition"], "components": [
+        newer["composition"]["components"][0], {**newer["composition"]["components"][1], "version": "1.9-4"}]}
+    other_callable = _chain_row()
+    other_callable["composition"] = {**other_callable["composition"], "components": [
+        other_callable["composition"]["components"][0],
+        {**other_callable["composition"]["components"][1], "callable": "mgcv::bam"}]}
+    plain = {"name": "R pls and mgcv", "language": "R", "version": "pls 2.8-5 / mgcv 1.9-3", "status": "measured",
+             "symbol": "pls::simpls.fit"}
+    method, cli, n4a = _chain_method(_chain_row(), _chain_row())
+    scenarios = [dict(n4a, reference=row) for row in (newer, other_callable, plain)]
+    method["pipelineScenarios"].extend(scenarios)
+
+    attach_canonical_reference(method)
+
+    assert method["canonicalReference"]["measurement"]["version"] == "pls 2.8-5 / mgcv 1.9-3"
+    assert cli["canonicalReferenceOperand"] == n4a["canonicalReferenceOperand"] == "reference"
+    assert "canonicalImplementation" not in newer and newer["referenceOtherVersion"]
+    assert "canonicalImplementation" not in other_callable and "referenceOtherVersion" not in other_callable
+    assert "canonicalImplementation" not in plain and "referenceOtherVersion" not in plain
+    assert all("canonicalReferenceOperand" not in scenario for scenario in scenarios)
+
+
 def test_missing_cpp_run_keeps_the_identified_external_reference():
     from comparison_reference import attach_canonical_reference
 

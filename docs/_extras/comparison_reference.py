@@ -34,11 +34,50 @@ def _package_version(row, package, language):
     return version
 
 
+_COMPONENT_FIELDS = ("language", "package", "version", "callable")
+
+
+def _composition(row):
+    """The explicitly declared composite identity of a reference row, or None when absent or incomplete.
+
+    A chain of stock packages is a named reference only when its row declares every component (language, package,
+    version and callable, none of them a Methods implementation) and the evaluated scope it is canonical for. Nothing
+    is inferred from a symbol that merely looks like a chain.
+    """
+    declared = row.get("composition") if isinstance(row, dict) else None
+    if not isinstance(declared, dict):
+        return None
+    scope, components = declared.get("scope"), declared.get("components")
+    if not isinstance(scope, str) or not scope.strip() or not isinstance(components, list) or len(components) < 2:
+        return None
+    for component in components:
+        if not isinstance(component, dict) or not all(
+            isinstance(component.get(field), str) and component[field].strip() for field in _COMPONENT_FIELDS
+        ):
+            return None
+        if is_owner_reference(component["package"], component["callable"]):
+            return None
+    return declared
+
+
+def _composition_key(row, *, versions=True):
+    return tuple((c["language"].casefold(), c["package"].casefold(), c["version"] if versions else None, c["callable"])
+                 for c in row["composition"]["components"])
+
+
+def _row_name(row):
+    return row.get("implementationName") or row["name"]
+
+
 def _identity(row):
     """Normalize display labels while preserving callable, language and version."""
     name = row.get("implementationName") or row["name"]
     symbol = row.get("symbol") or ""
     language = row["language"].casefold()
+    if _composition(row):
+        # The identity of a declared chain is its label, version string and every component, never its recorded text.
+        chain = " > ".join(f"{package} {version} {call}" for _, package, version, call in _composition_key(row))
+        return language, name.casefold(), row.get("version") or "", chain
     if symbol.startswith("BEADS toolbox.") or name == "Authors’ BEADS toolbox":
         name = "BEADS toolbox"
     elif symbol.startswith("sklearn.") or name.casefold() == "sklearn":
@@ -66,12 +105,16 @@ def _named_implementation(row):
         return False
     symbol = row.get("symbol") or ""
     name = row.get("implementationName") or row["name"]
+    # A declared composition replaces only the analytical-text test: an incomplete one is never a named implementation.
+    declared = "composition" in row
+    if declared and not _composition(row):
+        return False
     # An external warning publishes a measured divergence; ``canonicalEligible: false`` says only that the row is not a
     # whole implementation and cannot replace the canonical reference. Neither implies the other.
     return (not row.get("implementationType") and not row.get("analyticalControl") and not row.get("externalWarning")
             and row.get("canonicalEligible") is not False
-            and not _ANALYTICAL.search(symbol)
-            and not _ANALYTICAL.search(name)
+            and (declared or not _ANALYTICAL.search(symbol))
+            and (declared or not _ANALYTICAL.search(name))
             and not is_owner_reference(name, symbol)
             and (bool(symbol) or bool(re.fullmatch(r"[a-z0-9][a-z0-9 _-]*", name, re.IGNORECASE))))
 
@@ -104,6 +147,15 @@ def _external_reference(direct, pipelines):
 def _same_reference(left, right, known_symbols, *, exact_version=True):
     if not left:
         return False
+    if _composition(left) or _composition(right):
+        # A declared chain matches only the same chain; a version-insensitive match keeps every package and callable.
+        return bool(
+            _composition(left) and _composition(right)
+            and left["language"].casefold() == right["language"].casefold()
+            and _row_name(left).casefold() == _row_name(right).casefold()
+            and (not exact_version or left.get("version") == right.get("version"))
+            and _composition_key(left, versions=exact_version) == _composition_key(right, versions=exact_version)
+        )
     one, two = _identity(left), _identity(right)
     if one[:2] == two[:2] and one[3] and one[3] == two[3] and (not exact_version or one[2] == two[2]):
         a, b = sorted((_callable(left), _callable(right)), key=len)
@@ -158,6 +210,9 @@ def attach_canonical_reference(method):
     if reference:
         language, package, version, leaf = _identity(reference)
         name = "BEADS toolbox" if package == "beads toolbox" else package
+        composition = _composition(reference)
+        if composition:
+            name = _row_name(reference)
         measurement = dict(reference, implementationName=name)
         symbols = known_symbols.get((language, package, version), {})
         if not leaf and len(symbols) == 1:
@@ -171,12 +226,20 @@ def attach_canonical_reference(method):
                    and row.get("sourceSha256") and _identity(row)[:3] == (language, package, version)}
         if len(digests) == 1:
             display["sourceSha256"] = digests.pop()
+        if composition:
+            # The scope travels with the chain so that no surface presents it as a universal substitute.
+            display["composition"] = {"scope": composition["scope"],
+                                      "components": [dict(component) for component in composition["components"]]}
+            chain = " → ".join(f"{c['package']} {c['version']}" for c in composition["components"])
+            display["note"] = " · ".join(filter(None, (
+                f"Declared chain {chain}; canonical only for: {composition['scope']}", display.get("note"))))
         calls = {row["displaySymbol"] for scenario in scenarios if (row := scenario.get("reference"))
                  and row.get("displaySymbol") and _same_reference(row, measurement, known_symbols)}
         if len(calls) == 1:
             display["symbol"] = calls.pop()
-            policy = f"Selection policy {measurement['symbol']}"
-            display["note"] = " · ".join(filter(None, (policy, display.get("note"))))
+            if not composition:
+                policy = f"Selection policy {measurement['symbol']}"
+                display["note"] = " · ".join(filter(None, (policy, display.get("note"))))
         if (method["id"] == "models.regularized.weighted_pls" and (language, package, leaf)
                 == ("python", "scikit-learn", "WeightedPLS")):
             display.update(symbol="sklearn.cross_decomposition.PLSRegression",
@@ -204,7 +267,7 @@ def attach_canonical_reference(method):
     for scenario in scenarios:
         scenario.pop("canonicalReferenceOperand", None)
         row = scenario.get("reference")
-        if row and not row.get("analyticalControl") and (
+        if row and not row.get("analyticalControl") and not _composition(row) and (
             _ANALYTICAL.search(row.get("symbol") or "") or _ANALYTICAL.search(row["name"])
         ):
             row["analyticalControl"] = True

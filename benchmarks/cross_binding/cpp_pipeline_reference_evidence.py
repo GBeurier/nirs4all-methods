@@ -206,7 +206,7 @@ def staged_cpp_reference(method, case, primary, cpp):
     return operand, {**receipt, "comparison": comparison}
 
 
-def _rebase_third_party(method, case, row, record, cpp, tolerance):
+def _rebase_third_party(method, case, row, record, cpp, tolerance, against="the n4m C++ pipeline", operand="n4m-cpp-pipeline"):
     """Recompute a third-party classifier row against the C++ run that becomes the canonical reference.
 
     The matched projection compared the package with the portable pipeline, which this case proves identical to the
@@ -216,12 +216,11 @@ def _rebase_third_party(method, case, row, record, cpp, tolerance):
     if (record["run"]["method"] != method or record["run"]["role"] != "third_party"
             or record["datasetSha256"] != cpp["datasetSha256"]):
         raise ValueError(f"{method}/{case['id']}: the third-party archive is not a run of the C++ scope's dataset")
-    check = classification_check(cpp["result"], record["result"], tolerance, "n4m-cpp-pipeline",
-                                 record["run"]["scenario"])
+    check = classification_check(cpp["result"], record["result"], tolerance, operand, record["run"]["scenario"])
     if len(check["fields"]) == 1:
-        delta = {"metric": f"{CLASS_LABELS} vs the n4m C++ pipeline", "value": check["fields"][0]["different_labels"]}
+        delta = {"metric": f"{CLASS_LABELS} vs {against}", "value": check["fields"][0]["different_labels"]}
     else:
-        delta = {"metric": "Maximum per-class output difference vs the n4m C++ pipeline",
+        delta = {"metric": f"Maximum per-class output difference vs {against}",
                  "value": check["max_absolute_difference"]}
     if check["status"] == "pass":
         row.update(referenceCheck="pass", externalWarning=False)
@@ -230,7 +229,7 @@ def _rebase_third_party(method, case, row, record, cpp, tolerance):
     # A documented external difference keeps its numeric row and the tolerance the field was measured against.
     delta["tolerance"] = tolerance
     row["referenceDelta"] = delta
-    row["note"] = f"{row['note']} · Compared with the n4m C++ pipeline run: {describe_classification(check)}"
+    row["note"] = f"{row['note']} · Compared with {against} run: {describe_classification(check)}"
 
 
 def _project(method, case, scenario, primary, reference, revision, related=None, libraries=()):
