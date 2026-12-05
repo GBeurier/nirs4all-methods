@@ -239,6 +239,26 @@ def test_the_derived_wasm_routing_is_not_a_conflict_between_two_stagings(tmp_pat
     assert overlap["decision"] == "identical"
 
 
+def with_receipt(root: Path, *cases: str):
+    (root / METHOD / "comparison-index.json").write_text(json.dumps({"method_id": METHOD, "cases": [{"id": case} for case in cases]}))
+    return root
+
+
+def test_a_case_with_a_matched_receipt_needs_no_comparison_receipt_beside_those_that_have_one(tmp_path):
+    first = stage(tmp_path / "a", case="c1", extra={"matched-receipt.json": "{}"}, matchedReceipt=f"{METHOD}/c1/matched-receipt.json")
+    with_receipt(stage(first, case="c2"), "c2")
+    _, lineage = run_merge(tmp_path, [("a", first)])
+    assert [case["id"] for case in json.loads((tmp_path / "out" / METHOD / "comparison-index.json").read_text())["cases"]] == ["c2"]
+    assert aggregate.verify(tmp_path / "out", REVISION, {"portable": LIBRARY}, [], lineage)["ok"]
+
+
+def test_a_case_with_neither_receipt_beside_one_that_has_a_receipt_is_refused_before_anything_is_written(tmp_path):
+    first = with_receipt(stage(stage(tmp_path / "a", case="c1"), case="c2"), "c1")
+    with pytest.raises(aggregate.ConflictError, match="neither one nor a matched receipt"):
+        run_merge(tmp_path, [("a", first)])
+    assert not (tmp_path / "out.partial").exists()
+
+
 def test_link_hardlinks_the_files_of_the_sources(tmp_path):
     first = stage(tmp_path / "a", extra={"note.json": "{}"})
     report, lineage = run_merge(tmp_path, [("a", first)], link=True)

@@ -400,6 +400,12 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
     unused = set(retire) - {f"{d['method']}/{d['case']}" for d in decisions if d["decision"] == "retired"}
     if unused:
         raise ConflictError(f"--retire names pairs that were not retired: {sorted(unused)}")
+    with_receipt = {method for (method, _), choice in chosen.items() if choice.receipt}
+    for (method, identifier), choice in chosen.items():
+        # A case is read either from its comparison receipt or, when it carries one, from its matched receipt.
+        if method in with_receipt and not choice.receipt and "matchedReceipt" not in choice.case:
+            raise ConflictError(f"{method}/{identifier}: the method has comparison receipts but this case has neither one nor a "
+                                f"matched receipt")
     by_name = {source.name: source for source in sources}
     mismatched = {}
     for source_name, listing in sums.items():
@@ -438,10 +444,8 @@ def merge(sources: list[Source], runtime_from: str, out: Path, supersede: dict[s
         for method, entry in index.items():
             receipts = [chosen[(method, case["id"])].receipt for case in entry["cases"]]
             if any(receipts):
-                if not all(receipts):
-                    raise ConflictError(f"{method}: some cases have a comparison receipt and some do not")
                 head = next(chosen[(method, case["id"])].source.receipts[method] for case in entry["cases"])
-                (partial / method / RECEIPT).write_text(dump({**head, "cases": receipts}), encoding="utf-8")
+                (partial / method / RECEIPT).write_text(dump({**head, "cases": [item for item in receipts if item]}), encoding="utf-8")
         shutil.copytree(runtime, partial / wasm_replay_runtimes.DEFAULT_ROOT, copy_function=shutil.copyfile)
         inherited = by_name[runtime_from].root / wasm_replay_runtimes.EXTRA_ROOT
         if inherited.is_dir():
