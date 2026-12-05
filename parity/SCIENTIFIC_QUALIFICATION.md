@@ -1036,19 +1036,15 @@ has no clamp, so its rows differ there by definition; they are not matches and n
 tolerance is relaxed. The variant is staged next to the adapted run, it is not a
 `r:mdatools` cell of its own, and the CLI keeps it out of the row status.
 
-On the current scopes twelve measured third-party rows exist, `r:mdatools` for the
-forward and `r:stats` for the inverse (the inverse's library row named `stats`), all
-covered, with no documented difference left.
-
-**Adoption of the stock run as the scope reference (derived stage).** The maintainer
-authorized adopting the stock comparator as the reference of both methods, the same
-exact callable in both modes. The sealed R SDK run is an additive archive and an
-in-place swap is refused, so a *new derived stage* does it
+**Stock reference for both execution modes.** The staged R SDK rows use `r:mdatools`
+for the forward transform and `r:stats` for the inverse. The scope reference in both
+modes is the same stock callable with the declared adapter. The sealer creates a
+derived stage and preserves the original measurements
 (`benchmarks/cross_binding/adopt_stock_reference.py`, `adopt` then `verify`):
 
-* per scope, a NEW archive `r-mdatools-reference.n4a` (role `reference`) whose
-  `dataset.json`, `recipe.json` and `result.json` are the sealed `r-mdatools-sdk.n4a`
-  members byte for byte; its run record differs only by the role and a `derived_from`
+* each scope adds `r-mdatools-reference.n4a` under the `reference` role. The archive
+  preserves `dataset.json`, `recipe.json` and `result.json` from `r-mdatools-sdk.n4a`
+  byte for byte. Its run record changes the role and adds a `derived_from`
   record naming the source archive and its digest. No sealed archive is edited, and the
   source archive and the NumPy `python-reference.n4a` stay in the case unchanged;
 * `reference-adoption.json` binds, by digest, the previous reference (archive, identity
@@ -1067,15 +1063,10 @@ in-place swap is refused, so a *new derived stage* does it
   its outputs bit for bit; the two clip-active percent forward scopes have one for the
   first time, with the raw input and the epsilon option.
 
-Matrix, both methods, the same composition before (B4 unchanged) and after: before, six
-`third_party` gaps and the n4a `canonical_reference` gap each, `cpp_native` missing on
-two forward scopes; after, `complete: true` with no gap, `reference` and `cpp_native`
-covered on twelve of twelve and the twelve `r:mdatools` / `r:stats` cells covered. The
-aggregator merges this stage under the contract below (`reference_adoption.py`, read by
-the producer, the stager-side verification and `aggregate_staged_previews.py merge
---adopt`); the three reasons it first refused it (the `referenceAdoption` case field, the
-`referenceIdentity` of the superseded NumPy witness, the spectral `tolerance` its adoption
-check did not read) are answered by the contract, not waived.
+The scoped matrix covers the reference and native C++ on all twelve cases, including
+the two forward cases with clipping. All twelve `r:mdatools` and `r:stats` cells are
+covered. The matrix keeps the two measured differences against the raw stock default
+visible as external warnings.
 
 **Aggregate contract of an adoption.** A case adopted through `--adopt` that pins
 `reference-adoption.json` by digest is accepted only when all of this holds, and refused
@@ -1104,19 +1095,15 @@ with the failing point named otherwise:
   for the float32/float64 pair, and any other dtype pair is refused;
 * the comparison states a pass only when its value gives it.
 
+`aggregate_staged_previews.py merge --adopt` records the decision for each scope.
 The aggregate `verify` re-checks the same contract on its own files, and
-`stager-verify` runs it beside the production stager's verification of each case.
-Merging the raw B4 entries of the two methods with this stage under twelve written
-`--adopt` decisions gives a twelve-case aggregate byte-identical to the stage (411
-files) that passes `verify` (158 archives, no problem) and `stager-verify` (12 of 12
-cases), and the published composition gives the same two method matrices as the stage:
-before, seven gaps each; after, `complete: true` and none.
+`stager-verify` runs it alongside the production verification of each case. The
+twelve-case qualification verified 158 archives and reproduced the same matrix
+from the staged and aggregated inputs.
 
-A clean SNV scope for the stock
-`prospectr::standardNormalVariate` is not added: it needs a new Python SDK scope
-(centre and scale at `ddof=1` without a constant row) in both execution modes and
-many new unfilled matrix obligations, and every current SNV scope carries a constant
-row 0 (see the previous section).
+The SNV scope uses a constant row to test the method's zero-variance behavior.
+The stock `prospectr::standardNormalVariate` comparison requires rows with nonzero
+variance, centered and scaled with `ddof=1`.
 
 ### MIR-PLS, fused sparse PLS and kernel PLS references
 
