@@ -56,12 +56,12 @@ def primary(runtime=None, name="python-binding"):
 
 def built(build, source, calls=(), **runtime):
     """The sealed replay of ``source`` on ``build``, as the replay driver records it."""
-    blas, openmp = CAPABILITIES[build]
+    blas, openmp = (False, False) if build == "cuda-on" else CAPABILITIES[build]
     record = deepcopy(source)
     record["sha256"] = hashlib.sha256(f"sealed {build}".encode()).hexdigest()
     record["run"]["runtime"] = {
         **MODERN, "native_library_sha256": LIBRARY if build == "dev-release" else record["sha256"], "build_profile": build,
-        "build_capabilities": {"schema_version": 1, "blas": blas, "openmp": openmp, "cuda": False},
+        "build_capabilities": {"schema_version": 1, "blas": blas, "openmp": openmp, "cuda": build == "cuda-on"},
         "backend_dispatch": list(calls), "auditor_sha256": "1" * 64, "scikit_learn": "1.9.1",
         PROFILE: REPLAY, "input_archive_sha256": source["sha256"], "variant_tolerance": REPLAY_TOLERANCE, **runtime,
     }
@@ -166,7 +166,7 @@ class Preview:
 
     def attach(self, selectors=None):
         args = type("Args", (), {"cases": None, "case": selectors or self.selectors, "preview": self.preview, "replay": [self.replay],
-                                 "out": self.tmp / "out", "core_sdk": Path("core"), "node": "node"})
+                                 "out": self.tmp / "out", "core_sdk": Path("core"), "node": "node", "include_cuda": False})
         return prediction.attach(args)
 
     def staged(self):
@@ -304,6 +304,19 @@ def test_the_stager_refuses_a_replay_record_that_does_not_replay_from_its_archiv
     row["comparison"]["max_absolute_difference"] = 1.0
     with pytest.raises(ValueError, match="disagree with the archived builds"):
         verify({"variantArchives": [], FIELD: [row]}, {"variants": []})
+
+
+def test_cuda_replay_verifies_its_device_on_the_original_scenario(staged):
+    source, place, verify = staged
+    device = {"index": "0", "uuid": "GPU-device", "compute_capability": "8.9"}
+    record = built("cuda-on", source, cuda_device=device, cuda_visible_devices=device["uuid"])
+    builds = {"cuda-on": record}
+    place(builds)
+    case = {FIELD: claims(source, builds)}
+    verify(case, {"variants": []})
+    del record["run"]["runtime"]["cuda_device"]
+    with pytest.raises(ValueError, match="requires a physical device identity"):
+        verify(case, {"variants": []})
 
 
 def test_the_stager_refuses_a_replay_of_another_primary_or_sdk(staged):

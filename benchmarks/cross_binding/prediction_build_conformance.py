@@ -51,7 +51,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
 )
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.run_matched_transform_routes import PORTABLE, PRESETS
-from benchmarks.cross_binding.run_sdk_prediction_variants import run_build
+from benchmarks.cross_binding.run_sdk_prediction_variants import (
+    describe_cuda_device,
+    run_build,
+)
 from benchmarks.cross_binding.spectral_build_conformance import (
     ACCELERATED,
     RUN_ROLE,
@@ -116,13 +119,18 @@ def measure(member: dict, builds: dict, args, logs: Path) -> dict:
     method, case, source = member["method"], member["case"], member["source"]
     name = f"{method}-{case['id']}"
     runs = {}
+    cpu_mask = "" if args.cuda_device else args.device
     for build, identified in builds.items():
         library = identified["library_path"]
         job = logs / f"{name}-{build}.json"
         write_json(job, {"case": source["run"]["scenario"], "inputs": member["inputs"], "recipe": source["recipe"],
                          **({"record_refit_inputs": True} if member["effective"] is not None else {})})
-        run = run_build(job, build, library, None if build == PORTABLE else args.auditor, args.device)
+        device = args.cuda_device if build == "cuda-on" else None
+        run = run_build(job, build, library, None if build == PORTABLE else args.auditor,
+                        device["uuid"] if device else cpu_mask)
         runtime = run["runtime"]
+        if device:
+            runtime["cuda_device"] = device
         if runtime["library_revision"] != args.revision or runtime["native_library_sha256"] != sha(library):
             raise ValueError(f"{method}/{case['id']}/{build}: unexpected Methods revision or library bytes")
         runs[build] = sealed_run(build, member, run)
@@ -156,6 +164,9 @@ def run_scope(member: dict, builds: dict, args, logs: Path) -> dict:
 def replay(args) -> int:
     builds = {preset: {**identify_build(args.build_root, key, preset, args.revision), "preset": preset}
               for key, preset in PRESETS.items()}
+    args.cuda_device = describe_cuda_device(args.device or "0") if args.cuda_library else None
+    if args.cuda_library:
+        builds["cuda-on"] = {"library_path": args.cuda_library.resolve(strict=True)}
     index = json.loads((args.preview / "index.json").read_bytes())
     scopes = selected_scopes(index, read_selectors(args.cases, args.case))
     members = plan(args, scopes, builds[PORTABLE]["metadata"]["library_sha256"])
@@ -199,7 +210,7 @@ def replay(args) -> int:
         collect({"method_id": method, "cases": cases}, node, args.out / method, args.core_sdk, args.node)
     summary = {"selected_cases": len(members), "sealed_cases": sum(len(cases) for cases in by_method.values()),
                "builds": observed, "failures": failures,
-               "auditor_sha256": {build: sha(args.auditor / f"{build}.so") for build in ACCELERATED}}
+               "auditor_sha256": {build: sha(args.auditor / f"{build}.so") for build in builds if build != PORTABLE}}
     write_json(args.out / "summary.json", summary)
     print(json.dumps({key: value for key, value in summary.items() if key not in {"failures", "builds"}}, indent=2))
     return 1 if failures else 0
@@ -217,8 +228,10 @@ def same_prediction(method: str, case: dict, primary: dict, portable: dict) -> N
 
 def attach(args) -> dict:
     selectors = read_selectors(args.cases, args.case)
+    accelerated = (*ACCELERATED, "cuda-on") if args.include_cuda else ACCELERATED
     return project(args.preview, args.replay, args.out, args.core_sdk, args.node,
-                   scopes=lambda index: selected_scopes(index, selectors), portable_matches=same_prediction)
+                   scopes=lambda index: selected_scopes(index, selectors), portable_matches=same_prediction,
+                   accelerated=accelerated)
 
 
 def main() -> int:
@@ -233,11 +246,13 @@ def main() -> int:
         command.add_argument("--cases", type=Path, help="Manifest of METHOD:SCENARIO scopes, one per line")
         command.add_argument("--case", action="append", default=[], help="One METHOD:SCENARIO scope (repeatable)")
     run.add_argument("--revision", required=True)
-    run.add_argument("--device", default="", help="CUDA_VISIBLE_DEVICES of the CPU runs (empty hides every device)")
+    run.add_argument("--device", default="", help="CUDA device selector with --cuda-library (default 0); otherwise CUDA_VISIBLE_DEVICES")
+    run.add_argument("--cuda-library", type=Path, help="Also replay on this CUDA libn4m build using the selected adapter")
     run.add_argument("--jobs", type=int, default=3)
     run.add_argument("--sdk-root", action="append", default=[], metavar="COMMIT=PATH",
                      help="SDK checkout of the commit that sealed some primaries, put first on PYTHONPATH for them")
     attached.add_argument("--replay", type=Path, action="append", required=True)
+    attached.add_argument("--include-cuda", action="store_true", help="Require the device replay in addition to the CPU builds")
     args = parser.parse_args()
     if not (args.cases or args.case):
         parser.error("Provide --cases or --case")

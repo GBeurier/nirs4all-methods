@@ -174,14 +174,14 @@ def replay(args) -> int:
 # ---------------------------------------------------------------------------------------------- attach
 
 
-def read_sealed(root: Path, core: Path, node: str) -> dict:
+def read_sealed(root: Path, core: Path, node: str, accelerated=ACCELERATED) -> dict:
     """The sealed build archives of a replay root, read and verified by Core, keyed by method and scenario."""
     sealed = {}
     for receipt in sorted(root.glob("*/comparison-index.json")):
         index = json.loads(receipt.read_bytes())
         for case in index["cases"]:
             paths = {run["id"]: receipt.parent / run["archive"] for run in case["runs"]}
-            if set(paths) != {f"python-{build}" for build in BUILDS if build in PRESETS.values()}:
+            if set(paths) != {f"python-{build}" for build in (PORTABLE, *accelerated)}:
                 raise ValueError(f"{index['method_id']}/{case['id']}: unexpected sealed builds {sorted(paths)}")
             records = dict(zip(paths, read_archives(list(paths.values()), core, node), strict=True))
             sealed[index["method_id"], case["id"]] = {"root": root, "paths": paths, "records": records}
@@ -201,7 +201,7 @@ def same_outputs(method: str, case: dict, primary: dict, portable: dict) -> None
 
 
 def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str,
-            scopes=transform_scopes, portable_matches=same_outputs) -> dict:
+            scopes=transform_scopes, portable_matches=same_outputs, accelerated=ACCELERATED) -> dict:
     """Copy ``preview`` and add every verified build conformance record and the observed variant rows.
 
     ``scopes(index)`` lists the (method, case) scopes the replay roots must cover exactly. A case that already
@@ -210,7 +210,7 @@ def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str,
     """
     sealed = {}
     for root in roots:
-        for key, value in read_sealed(root, core, node).items():
+        for key, value in read_sealed(root, core, node, accelerated).items():
             if key in sealed:
                 raise ValueError(f"{key[0]}/{key[1]}: sealed by two replay roots")
             sealed[key] = value
@@ -236,7 +236,7 @@ def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str,
             portable = member["records"][f"python-{PORTABLE}"]
             require_same_scope(PORTABLE, portable, primary)
             portable_matches(method, case, primary, portable)
-            for build in ACCELERATED:
+            for build in accelerated:
                 name = f"python-{build}"
                 path = f"{Path(case['native']).parent.as_posix()}/{name}.n4a"
                 target = staged / path

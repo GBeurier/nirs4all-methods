@@ -757,6 +757,16 @@ uses this route for numerical qualification. Replay a sealed C++ prediction with
 using the same SDK environment, probe and native library. The replay verifies
 the recorded inputs, fit weights and predictions.
 
+Use `prediction_build_conformance replay` to rerun an existing Python SDK
+prediction on the CPU builds. Select the archived cases with `--case`, or pass
+a list in `--cases`. Add `--cuda-library` with the CUDA library and `--device`
+with an adapter index or UUID to verify the GPU on those same cases. Then use
+`prediction_build_conformance attach --include-cuda` to attach the measured
+builds to the original cases. The portable refit must reproduce the archived
+outputs and metrics exactly. Each build receipt records the primary archive
+digest, and the CUDA receipt also records the adapter and witnessed dispatch.
+The recorded reference and the scenario ID stay the same for every build.
+
 For typed diagnostics, add `--kind diagnostics`. Build
 `n4m_diagnostics_live_native` in the same preset as the archived SDK binding.
 Run `--diagnostic-build dev-release` for TreeSHAP, the nonlinear SHAP
@@ -819,6 +829,12 @@ three build comparisons are published. Each result records the input archive
 digest and the comparison of every field. This protocol measures agreement
 between builds. Backend dispatch measurements use the separate runtime
 witness protocols.
+
+Run the same command after recording the portable operand of a CUDA sweep to
+complete its remaining CPU builds. The portable refit must reproduce that
+operand exactly. Each accelerated CPU result is compared with the original
+CUDA primary using the counter protocol below and appended to the existing
+build receipts.
 
 When the site is projected, `apply_sdk_cpu_builds` re-reads each sealed build
 archive once and recomputes its receipt with the same checks as the matrix

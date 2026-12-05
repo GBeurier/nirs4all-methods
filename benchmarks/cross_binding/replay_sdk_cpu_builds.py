@@ -16,12 +16,25 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from zipfile import ZipFile
 
-from benchmarks.cross_binding.pipeline_qualification import collect, path_key, read_archives, write_json
+from benchmarks.cross_binding.pipeline_qualification import (
+    collect,
+    path_key,
+    read_archives,
+    write_json,
+)
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
 from benchmarks.cross_binding.run_matched_transform_routes import PORTABLE, PRESETS
 from benchmarks.cross_binding.sdk_cpu_build_evidence import (
-    BUILDS, HOST, RECEIPT_KEYS, SWEEP, TESTED_NODES, compare_build_outputs, cuda_capable, execution_route,
-    library_identity, typed_row,
+    BUILDS,
+    HOST,
+    RECEIPT_KEYS,
+    SWEEP,
+    TESTED_NODES,
+    compare_build_outputs,
+    cuda_capable,
+    execution_route,
+    library_identity,
+    typed_row,
 )
 
 
@@ -29,22 +42,33 @@ def worker(kind, plan, result):
     from threadpoolctl import threadpool_limits
 
     if kind == "diagnostics":
-        from benchmarks.cross_binding.run_diagnostic_qualification import runtime, sdk_run
+        from benchmarks.cross_binding.run_diagnostic_qualification import (
+            runtime,
+            sdk_run,
+        )
 
         identity = runtime()
     else:
         from n4m._ffi import library_path
 
-        from benchmarks.cross_binding.run_transform_qualification import runtime_versions
+        from benchmarks.cross_binding.run_transform_qualification import (
+            runtime_versions,
+        )
 
         native, sdk = runtime_versions(Path(library_path()).resolve())
         identity = {**native, **sdk}
         if kind == "folds":
-            from benchmarks.cross_binding.run_splitter_qualification import sdk_split as sdk_run
+            from benchmarks.cross_binding.run_splitter_qualification import (
+                sdk_split as sdk_run,
+            )
         elif kind == "selection":
-            from benchmarks.cross_binding.run_selector_qualification import sdk_select as sdk_run
+            from benchmarks.cross_binding.run_selector_qualification import (
+                sdk_select as sdk_run,
+            )
         else:
-            from benchmarks.cross_binding.run_filter_qualification import sdk_filter as sdk_run
+            from benchmarks.cross_binding.run_filter_qualification import (
+                sdk_filter as sdk_run,
+            )
     outputs = []
     with threadpool_limits(limits=1):
         for design in json.loads(plan.read_bytes()):
@@ -117,7 +141,10 @@ def select(root, index, kind, core, node, digest, host):
 
 def run_r_build(args, build, batch):
     """Replay the recorded R selection recipe with the same SDK and a different library build."""
-    from benchmarks.cross_binding.run_selection_pipeline_qualification import r_environment, run_r
+    from benchmarks.cross_binding.run_selection_pipeline_qualification import (
+        r_environment,
+        run_r,
+    )
 
     source = batch[0][2]["run"]["runtime"]
     metadata = build["metadata"]
