@@ -73,6 +73,9 @@ def _measurement(key, operand, build, hardware):
     row = {"name": "n4m" if owner else package or symbol or language,
            "language": language, "version": version, "symbol": symbol,
            "status": operand["status"]}
+    if source := operand.get("source_sha256"):
+        # The digest of the external source that the verifier pinned and the run executed, not a label.
+        row["sourceSha256"] = source
     if key == "native_c_abi":
         row["executionRoute"] = "native_c_abi"
     if key == "python_roles":

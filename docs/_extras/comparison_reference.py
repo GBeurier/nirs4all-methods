@@ -133,6 +133,12 @@ def attach_canonical_reference(method):
         # Implementation metadata is shared. Timing and transport belong to a run.
         fields = ("name", "implementationName", "language", "symbol", "version", "note")
         display = {field: measurement[field] for field in fields if field in measurement}
+        # Both modes publish this one record. A source digest is shown only when every run of the same
+        # implementation that recorded one recorded the same digest.
+        digests = {row["sourceSha256"] for scenario in scenarios if (row := scenario.get("reference"))
+                   and row.get("sourceSha256") and _identity(row)[:3] == (language, package, version)}
+        if len(digests) == 1:
+            display["sourceSha256"] = digests.pop()
         calls = {row["displaySymbol"] for scenario in scenarios if (row := scenario.get("reference"))
                  and row.get("displaySymbol") and _same_reference(row, measurement, known_symbols)}
         if len(calls) == 1:

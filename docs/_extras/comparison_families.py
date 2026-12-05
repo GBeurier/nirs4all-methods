@@ -64,6 +64,8 @@ def _replay(cell):
     if reference.get("source_sha256") and reference.get("version"):
         reference_row["symbol"] = reference["symbol"]
         reference_row["note"] += f" · GNU Octave {reference['version']}"
+    if reference.get("source_sha256"):
+        reference_row["sourceSha256"] = reference["source_sha256"]   # the digest the verifier pinned and the run executed
     scenario = {
         "id": case["id"], "label": f"{case['id']} · {shape} · {cell['status']}",
         "reference": reference_row, "variants": [], "libraries": [],

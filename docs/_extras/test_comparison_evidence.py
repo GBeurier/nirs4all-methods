@@ -985,6 +985,57 @@ def test_direct_binding_cells_use_the_binding_measured_against_cpp_on_the_exact_
     assert cells()["python"]["state"] == "fail"
 
 
+def test_both_modes_publish_the_source_digest_that_the_runs_recorded_and_never_infer_one():
+    from comparison_families import add_family_evidence
+    from comparison_reference import attach_canonical_reference
+
+    digest = "e4536acb5586e9874e17ad3254c4a5d278725669db4f8da84775ff83609cf8f5"
+    versions = {"Octave": "10.3.0", "BEADS toolbox": "2014-10-29"}
+
+    def direct(source=digest):
+        operand = {"symbol": "BEADS toolbox.beads", "language": "Octave", "status": "measured", "version": "10.3.0",
+                   "versions": versions, **({"source_sha256": source} if source else {})}
+        cell = {"method": "test.beads", "scenario": {"id": "live/uniform", "inputs": {"X": {"shape": [2, 5]}}},
+                "canonical_reference": "spectral_reference", "status": "pass",
+                "operands": {"spectral_reference": operand, "python_roles": {"version": "1.6.0"}},
+                "comparisons": [{"left": "python_roles", "right": "spectral_reference", "rtol": 0, "atol": 1e-6,
+                                 "max_absolute_delta": 0.0, "status": "pass"}]}
+        view = {"methods": [{"id": "test.beads", "scenarios": []}], "scenarioCount": 0}
+        add_family_evidence(view, {"schema_version": 1, "cells": [cell]})
+        return view["methods"][0]
+
+    sdk_reference = {"name": "Authors’ BEADS toolbox", "symbol": "BEADS toolbox.beads", "version": "2014-10-29",
+                     "language": "Octave", "status": "measured"}
+    sdk = {"reference": dict(sdk_reference), "native": {"name": "n4m (Python SDK)", "language": "Python",
+                                                         "referenceCheck": "pass"}, "libraries": [], "variants": []}
+
+    def measurement(method):
+        attach_canonical_reference(method)
+        return method["canonicalReference"]["measurement"]
+
+    method = direct()
+    method["pipelineScenarios"] = [sdk]
+    shown = measurement(method)
+    assert shown["sourceSha256"] == digest and shown["version"] == "2014-10-29" and shown["language"] == "Octave"
+    assert "GNU Octave 10.3.0" in shown["note"]
+    assert "sourceSha256" not in sdk["reference"]                 # an SDK archive that recorded no digest gains none
+
+    assert "sourceSha256" not in measurement(dict(direct(source=None), pipelineScenarios=[dict(sdk)]))
+    conflicting = direct()
+    conflicting["scenarios"].append(dict(direct("0" * 64)["scenarios"][0], id="live/other"))
+    assert "sourceSha256" not in measurement(dict(conflicting, pipelineScenarios=[dict(sdk)]))
+
+
+def test_direct_reference_row_carries_the_source_digest_of_its_operand():
+    from comparison_direct import _measurement
+
+    operand = {"symbol": "BEADS toolbox.beads", "language": "Octave", "status": "measured",
+               "versions": {"Octave": "10.3.0", "BEADS toolbox": "2014-10-29"}, "source_sha256": "ab" * 32}
+    hardware = {"source": "unmeasured"}
+    assert _measurement("spectral_reference", operand, {}, hardware)["sourceSha256"] == "ab" * 32
+    assert "sourceSha256" not in _measurement("spectral_reference", {**operand, "source_sha256": None}, {}, hardware)
+
+
 def test_native_reference_matrix_ignores_checks_against_a_python_primary():
     from comparison_inventory import _canonical_check
 
