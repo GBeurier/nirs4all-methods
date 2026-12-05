@@ -518,6 +518,27 @@ targets delivered by the SDK. The legacy SDK stores numeric regression targets
 in binary32. The runner checks the actual values passed to C++ against that
 representation. Its report counts the cases outside that profile by method. Pipelines with named axes, target domains or
 other controller-specific inputs require their paired execution profile.
+The SDK resampler is the exception for named axes. Its recipe archives every
+native option (`target_wavelengths`, `method`, `bounds_error`, `axis_unit`) and
+the controller hands over its stored binary32 matrices, which the run checks bit
+for bit. The dataset axis is labelled from the axis the owner publishes, never
+from the recipe.
+
+The campaign only selects a scenario whose composition marks the C++ row as the
+canonical operand; there is no flag that widens that choice. For the audited
+`nirs4all.operators.transforms.Resampler` the stager and the pipeline annotation
+publish the callable it runs, `scipy.interpolate.interp1d`, at the SciPy version
+the archive records, and keep the wrapper in the row note. They do so only when
+`benchmarks/cross_binding/wrapped_reference.py` is satisfied by the recipe
+operator and options (a target grid is declared, since the wrapper is a
+pass-through without one), the explicit legacy-engine route, a clean audited SDK
+commit and a recorded SciPy version. A row that names the callable without that
+proof is refused. The canonical reference matches on callable and exact version in
+both modes, so the direct live evidence and the SDK archives must run the same
+SciPy. The release gate pins the live spectral environment
+(`parity/environments/spectral-live-python.lock`) and rejects direct cells
+measured at another version. An SDK archive recorded at a different SciPy is
+marked as another version and its C++ row is not counted as the canonical operand.
 
 For matched Python regression, add `--kind prediction`. The SDK runs the
 recorded folds and final refit, and the estimator adapter forwards each
