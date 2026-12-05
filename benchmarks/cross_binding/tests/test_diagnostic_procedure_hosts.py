@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from benchmarks.cross_binding import diagnostic_procedure_evidence as evidence
+from benchmarks.cross_binding import procedure_chart_attestation as attestation
 from benchmarks.cross_binding import run_diagnostic_procedure_hosts as hosts
 from benchmarks.cross_binding.diagnostic_procedure_routes import (
     BY_BINDING,
@@ -141,7 +142,7 @@ def test_only_missing_cells_of_the_requested_routes_are_eligible():
 
 
 def test_routes_are_one_per_binding_and_named_consistently():
-    assert set(BY_BINDING) == set(hosts.HOST_ROUTES) and len(ROUTES) == 3
+    assert set(BY_BINDING) == set(hosts.HOST_ROUTES) and len(ROUTES) == 5
     assert all(route.run_id.endswith("-dag-binding") for route in ROUTES.values())
 
 
@@ -198,6 +199,7 @@ def test_procedure_hosts_refuses_unmatched_native_binary(monkeypatch):
         return [baseline, reference, archive]
 
     monkeypatch.setattr(evidence, "read_archives", read_batch)
+    monkeypatch.setattr(evidence, "primary_dataset", lambda path, sha256: {})
     case = {"kind": "diagnostics", "id": "s", "native": "native", "reference": "reference"}
     with pytest.raises(ValueError, match="ran another Methods library"):
         evidence.procedure_hosts(Path("."), Path("."), "m", case, {"id": "s", "runs": [run_record(archive)]}, None, "node")
@@ -282,3 +284,117 @@ def test_host_description_names_the_exact_host_version():
     assert hosts.host_description("r", {"r": "R version 4.3.3 (2024-02-29)"}) == "R version 4.3.3 (2024-02-29)"
     wasm = {"node_version": "v24.16.0", "core_revision": "ccad3b957a40b540dabf35175ffde705ecfc44eb"}
     assert hosts.host_description("js_wasm", wasm) == "Node v24.16.0 · Core JS/WASM ccad3b95"
+
+
+# ---- Core Rust hosts -----------------------------------------------------------------------------------------
+
+LIBRARY = "1" * 64
+REVISION = "f5b17490b264e53e963db040f0a6e0c3d5937d4a"
+SIGNED = f"n4m-abi-2.28.0+methods-1.6.0+abi.2.28.0+rev.{REVISION}+lib-sha256.{LIBRARY}"
+
+
+def rust_runtime(route="rust_dynamic", **changes):
+    methods = {"linkage": hosts.RUST_LINKAGE[route], "library_sha256": LIBRARY, "abi": "2.28.0", "revision": REVISION,
+               "version": "1.6.0+abi.2.28.0", "controller_version": SIGNED, "source_library_path": "/lib/libn4m.so"}
+    return {"linkage": hosts.RUST_LINKAGE[route], "methods": methods, "controller_version": SIGNED,
+            "controller_id": attestation.CONTROLLER_ID, "driver": {"path": "/bin/driver", "sha256": "d" * 64},
+            "core_crate_version": "0.7.0", "core_revision": "d0a7400", **changes}
+
+
+def rust_pins(route="rust_dynamic"):
+    return {"driver": Path("/bin/driver"), "driver_sha256": "d" * 64, "library": Path("/lib/libn4m.so"),
+            "library_sha256": LIBRARY, "revision": REVISION, "controller_version": SIGNED}
+
+
+def test_the_runtime_a_rust_driver_attests_must_be_the_pinned_one():
+    hosts.check_rust_runtime("rust_dynamic", rust_pins(), rust_runtime())
+    hosts.check_rust_runtime("rust_linked", rust_pins(), rust_runtime("rust_linked"))
+
+
+@pytest.mark.parametrize("route, changes", [
+    ("rust_linked", {}),  # a dynamic driver run for the linked route
+    ("rust_dynamic", {"driver": {"path": "/bin/driver", "sha256": "e" * 64}}),
+    ("rust_dynamic", {"driver": {"path": "/bin/other", "sha256": "d" * 64}}),
+    ("rust_dynamic", {"controller_version": "n4m-abi-2.26.0"}),
+    ("rust_dynamic", {"controller_id": "controller:other"}),
+])
+def test_a_rust_runtime_that_differs_from_the_pins_is_refused(route, changes):
+    with pytest.raises(SystemExit, match="differs from the pins"):
+        hosts.check_rust_runtime(route, rust_pins(), rust_runtime(**changes))
+
+
+def test_a_rust_library_other_than_the_pinned_one_is_refused():
+    runtime = rust_runtime()
+    runtime["methods"] = {**runtime["methods"], "library_sha256": "2" * 64}
+    with pytest.raises(SystemExit, match="library digest"):
+        hosts.check_rust_runtime("rust_dynamic", rust_pins(), runtime)
+
+
+def test_rust_options_take_one_value_per_rust_route():
+    assert hosts.route_map(["rust_dynamic=a", "rust_linked=b"], "--x") == {"rust_dynamic": "a", "rust_linked": "b"}
+    for bad in (["octave=a"], ["rust_dynamic="], ["rust_dynamic=a", "rust_dynamic=b"]):
+        with pytest.raises(SystemExit):
+            hosts.route_map(bad, "--x")
+
+
+def test_driver_and_library_binaries_are_pinned_by_digest(tmp_path):
+    driver, library = tmp_path / "driver", tmp_path / "libn4m.so"
+    driver.write_bytes(b"driver"), library.write_bytes(b"library")
+    args = types.SimpleNamespace(rust_driver=[f"rust_dynamic={driver}"], methods_library=library,
+                                 expect_driver_sha256=[f"rust_dynamic={hosts.sha256_bytes(b'driver')}"])
+    runtime = {"library_sha256": hosts.sha256_bytes(b"library"), "revision": REVISION, "controller_version": SIGNED}
+    assert hosts.rust_expectations(args, "rust_dynamic", runtime)["driver"] == driver
+    with pytest.raises(SystemExit, match="required"):
+        hosts.rust_expectations(args, "rust_linked", runtime)
+    with pytest.raises(SystemExit, match="Methods library"):
+        hosts.rust_expectations(args, "rust_dynamic", {**runtime, "library_sha256": "2" * 64})
+    args.expect_driver_sha256 = [f"rust_dynamic={'3' * 64}"]
+    with pytest.raises(SystemExit, match="driver"):
+        hosts.rust_expectations(args, "rust_dynamic", runtime)
+
+
+def test_case_ids_sharing_a_sealed_chart_name_are_refused_before_any_run():
+    assert hosts.sealed_name("m.a/b c") == "m.a_b_c"
+    hosts.refuse_colliding_ids(["m.a/one", "m.a/two"])
+    with pytest.raises(SystemExit, match="same sealed chart"):
+        hosts.refuse_colliding_ids(["m.a/b c", "m.a/b_c"])
+
+
+def test_the_changed_input_of_a_chart_replay_differs_by_one_bit(tmp_path):
+    source, target = tmp_path / "x.f64le", tmp_path / "y.f64le"
+    source.write_bytes(bytes(range(16)))
+    digest = hosts.flip_one_bit(source, target)
+    assert digest == hosts.sha256_bytes(target.read_bytes()) and target.read_bytes() == bytes([1, *range(1, 16)])
+
+
+def test_rust_host_description_names_core_and_linkage():
+    runtime = rust_runtime()
+    assert hosts.host_description("rust_dynamic", runtime) == "Core Rust 0.7.0 (d0a7400) · dynamic libn4m 2.28.0"
+
+
+def rust_counted(route="rust_dynamic", **changes):
+    return {"methods_binding_linkage": hosts.RUST_LINKAGE[route], "native_library_sha256": LIBRARY,
+            "methods_library_sha256": LIBRARY, "controller_id": attestation.CONTROLLER_ID,
+            "host_runtime": rust_runtime(route), "procedure": {"controller_version": SIGNED},
+            "effective_input": attestation.archived_effective_input(DATASET), **changes}
+
+
+DATASET = {"fit": {"sample_ids": ["a", "b"], "x": {"dtype": "float64", "shape": [2, 2], "values": [1.0, 2.0, 3.0, 4.0]}}}
+EXPECTED = {"methods_library_sha256": LIBRARY, "methods_revision": REVISION}
+
+
+def test_a_rust_archive_must_attest_what_it_ran_from_its_own_sealed_dataset():
+    route = BY_BINDING["rust_dynamic"]
+    evidence.rust_archive("m", "s", route, rust_counted(), EXPECTED, DATASET)
+    for changes in ({"methods_binding_linkage": "linked"}, {"native_library_sha256": "2" * 64},
+                    {"effective_input": "0" * 64}, {"controller_id": "controller:other"},
+                    {"procedure": {"controller_version": "n4m-abi-2.26.0"}}):
+        with pytest.raises(ValueError, match="does not attest"):
+            evidence.rust_archive("m", "s", route, rust_counted(**changes), EXPECTED, DATASET)
+
+
+def test_a_rust_archive_of_a_case_with_other_operands_is_refused():
+    route = BY_BINDING["rust_dynamic"]
+    for other in ({"fit": {**DATASET["fit"], "y": {}}}, {**DATASET, "auxiliary": {"target_domain": {}}}):
+        with pytest.raises(ValueError, match="does not attest"):
+            evidence.rust_archive("m", "s", route, rust_counted(), EXPECTED, {**DATASET, **other})

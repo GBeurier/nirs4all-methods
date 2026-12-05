@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Replay archived raw-X diagnostic SDK cases through the DAG-ML procedure charts of the Octave, R and Core WASM hosts.
+"""Replay archived raw-X diagnostic SDK cases through the DAG-ML procedure charts of the Octave, R, Core WASM and Core Rust hosts.
 
 The planner (``diagnostic_typed_inventory``) selects the scopes the owners admit as X-only generic procedures and whose
 archived case holds nothing but the input matrix and its sample IDs. This tool runs exactly the cells the matrix still
@@ -11,15 +11,19 @@ Subcommands, each in the interpreter its owner needs:
 ``reference`` (DAG-ML Python wheel + Methods Python binding)
     Runs each scope through the owner's Python chart host (the oracle of the typed result) and derives, per archived SDK
     field, the one native output it is bit-equal to. An unnamed or ambiguous field is refused, never guessed.
-``host --route octave|r|js_wasm`` (the same interpreter; the live Octave/R adapters and the Core WASM driver)
+``host --route octave|r|js_wasm|rust_dynamic|rust_linked`` (the same interpreter; the live Octave/R adapters, the Core WASM
+driver and the Core Rust qualification example of each Methods linkage)
     Runs the scopes on one live host and requires the typed result, the input identities and the fit-free PREDICT replay to
-    equal the reference and a direct Methods call.
+    equal the reference and a direct Methods call. A Rust run also has the Rust-sealed results-only chart read back with the
+    standard library: the signed Methods runtime, the dataset identity and the effective-input digest of the rows it sent to
+    Methods must equal what this harness recomputes from the archived dataset.
 ``seal`` (nirs4all SDK interpreter, Core JS)
     Seals one counted ``in-n4a`` archive per scope and host: the archived dataset member byte for byte, the Python SDK
     fields projected from the host's own native outputs, the DAG-ML recipe and the host runtime.
 ``replay`` (the DAG-ML interpreter)
     Reopens every sealed archive in a fresh process, rebuilds the recipe from the sealed dataset alone, re-executes it on
-    a new host process and requires the archived fields and result fingerprint again.
+    a new host process and requires the archived fields and result fingerprint again. A Rust archive is also cold-reproduced
+    from its sealed chart against the matching rows, and the same chart must refuse rows with one bit changed.
 """
 
 from __future__ import annotations
@@ -39,23 +43,27 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from benchmarks.cross_binding import procedure_chart_attestation as attestation
 from benchmarks.cross_binding.diagnostic_procedure_routes import (
     BY_BINDING,
     ENGINE,
     EXECUTION_API,
     PROFILE,
     ROUTES,
+    RUST_LINKAGE,
 )
 
 REFERENCE_SCHEMA = "n4m-diagnostic-procedure-reference-v1"
 HOST_SCHEMA = "n4m-diagnostic-procedure-host-result-v1"
-HOST_ROUTES = ("js_wasm", "octave", "r")
+HOST_ROUTES = ("js_wasm", "octave", "r", "rust_dynamic", "rust_linked")
 OWNER_MODULES = ("qualify_raw_procedures_python", "qualify_terminal_procedures_python",
                  "qualify_procedure_hosts_r_octave")
 ADAPTERS = ("octave_methods_roles_adapter.m", "r_methods_multimodal_adapter.R", "methods_procedure_python_controller.py")
 TOKENS = {"NaN": math.nan, "Infinity": math.inf, "-Infinity": -math.inf}
 WASM_REQUEST_SCHEMA = "n4m.core-wasm-procedure-charts-request.v1"
 WASM_DRIVER = Path(__file__).with_name("qualification_drivers") / "core_wasm_procedure_charts.mjs"
+RUST_REQUEST_SCHEMA = "n4m.core-rust-procedure-charts-request.v1"
+RUST_RESULT_SCHEMA = "n4m.core-rust-procedure-charts-result.v1"
 WASM_MODULES = {
     "core_index": "src/index.js", "core_n4a": "src/n4a.js", "core_archive_v2": "src/archive-v2.js",
     "core_procedure_charts": "src/procedure-charts.js", "core_native_wasm": "native/nirs4all_core_wasm_native_bg.wasm",
@@ -437,8 +445,9 @@ def run_wasm(args: argparse.Namespace, request: dict, directory: Path) -> dict:
     return json.loads(result_path.read_text())
 
 
-def wasm_cases(raw, records: dict[str, dict], view: Path, directory: Path) -> list[dict]:
-    """The driver's request cases of the reference scopes: exact DSL and envelope texts and a binary64 input sidecar."""
+def chart_cases(raw, records: dict[str, dict], view: Path, directory: Path, route: str) -> list[dict]:
+    """The request cases of the reference scopes, for the Core WASM and Core Rust drivers (one form): exact DSL and envelope
+    texts and a binary64 input sidecar."""
     import numpy as np
 
     cases = []
@@ -451,7 +460,7 @@ def wasm_cases(raw, records: dict[str, dict], view: Path, directory: Path) -> li
             "id": key, "method": record["method"], "params": record["params"], "sample_ids": record["sample_ids"],
             "x": {"shape": list(scope.x.shape), "f64le_file": str(sidecar), "sha256": sha256_file(sidecar)},
             "dsl_text": json.dumps(record["dsl"]), "envelope_text": json.dumps(record["envelope"]),
-            "package_id": f"package:diagnostic-hosts.js_wasm.{record['method']}.{record['scope']}",
+            "package_id": f"package:diagnostic-hosts.{route}.{record['method']}.{record['scope']}",
             "dataset_identity": record["dataset_identity"],
             "python_reference": ({"result_fingerprint": record["result_fingerprint"],
                                   "record_fingerprint": record["record_fingerprint"],
@@ -504,7 +513,7 @@ def host_wasm(args: argparse.Namespace) -> int:
             results["scopes"][key_of(row)] = {"status": "refused", "basis": "python reference",
                                               "refusal": record["refusal"]}
     if measured:
-        cases = wasm_cases(raw, measured, view, directory)
+        cases = chart_cases(raw, measured, view, directory, "js_wasm")
         sidecars = {case["id"]: case["x"]["sha256"] for case in cases}
         driven = run_wasm(args, wasm_request(args, cases, "run", directory / "sealed"), directory)
         results["controller_version"] = driven["runtime"]["controller_version"]
@@ -519,12 +528,191 @@ def host_wasm(args: argparse.Namespace) -> int:
     return summarise("js_wasm", results)
 
 
+# ---- Core Rust hosts ------------------------------------------------------------------------------------------
+
+
+def route_map(items: list[str] | None, option: str) -> dict[str, str]:
+    """``ROUTE=VALUE`` options of the Rust routes; any other route or a repeated one is refused."""
+    mapped = {}
+    for item in items or ():
+        route, _, value = item.partition("=")
+        if route not in RUST_LINKAGE or not value or route in mapped:
+            raise SystemExit(f"{option}: expected one ROUTE=VALUE per Rust route ({sorted(RUST_LINKAGE)}), got {item!r}")
+        mapped[route] = value
+    return mapped
+
+
+def sealed_name(case_id: str) -> str:
+    """The file name the Rust driver seals a case id under: every character outside ``[A-Za-z0-9._-]`` becomes ``_``."""
+    return "".join(c if c.isascii() and (c.isalnum() or c in "._-") else "_" for c in case_id)
+
+
+def refuse_colliding_ids(ids: list[str]) -> None:
+    """Two case ids that share one sealed chart name would overwrite each other's chart: refuse before any run."""
+    seen: dict[str, str] = {}
+    for case_id in ids:
+        if (other := seen.setdefault(sealed_name(case_id), case_id)) != case_id:
+            raise SystemExit(f"case ids {other!r} and {case_id!r} map to the same sealed chart {sealed_name(case_id)!r}")
+
+
+def rust_expectations(args: argparse.Namespace, route: str, runtime: dict) -> dict:
+    """The exact binaries a Rust run must use, from the Python reference's Methods runtime and the pinned driver digest.
+
+    A library or driver whose digest differs from the pin is refused here, before the driver is started.
+    """
+    drivers, digests = route_map(args.rust_driver, "--rust-driver"), route_map(args.expect_driver_sha256, "--expect-driver-sha256")
+    if route not in drivers or route not in digests:
+        raise SystemExit(f"{route}: --rust-driver and --expect-driver-sha256 are required")
+    driver, library = Path(drivers[route]), args.methods_library
+    for label, path, digest in (("driver", driver, digests[route]), ("Methods library", library, runtime["library_sha256"])):
+        if sha256_file(path) != digest:
+            raise SystemExit(f"the {label} {path} is not the expected {digest}")
+    return {"driver": driver, "driver_sha256": digests[route], "library": library, "library_sha256": runtime["library_sha256"],
+            "revision": runtime["revision"], "controller_version": runtime["controller_version"]}
+
+
+def rust_request(args: argparse.Namespace, expected: dict, cases: list[dict], mode: str, seal_dir: Path | None) -> dict:
+    refuse_colliding_ids([case["id"] for case in cases])
+    request = {"schema": RUST_REQUEST_SCHEMA, "mode": mode,
+               "runtime": {"methods_library": str(expected["library"].resolve()), "core_revision": args.core_revision,
+                           "expect": {"library_sha256": expected["library_sha256"], "methods_revision": expected["revision"],
+                                      "controller_version": expected["controller_version"]}},
+               "cases": cases}
+    if seal_dir is not None:
+        request["seal_dir"] = str(seal_dir)
+    return request
+
+
+def run_rust(route: str, expected: dict, request: dict, directory: Path) -> dict:
+    """One driver process runs the whole request; a refusal of the runtime or of the request is fatal, never a measurement."""
+    directory.mkdir(parents=True, exist_ok=True)
+    request_path, result_path = directory / "request.json", directory / "result.json"
+    request_path.write_text(json.dumps(request, allow_nan=False) + "\n")
+    result_path.unlink(missing_ok=True)
+    completed = subprocess.run([str(expected["driver"]), "--request", str(request_path), "--out", str(result_path)],
+                               capture_output=True, text=True, check=False)
+    (directory / "driver.log").write_text(completed.stdout + completed.stderr)
+    if completed.returncode:
+        raise SystemExit(f"the Core Rust driver ({route}) exited {completed.returncode}: {completed.stderr[-1500:]}")
+    result = json.loads(result_path.read_text())
+    if result.get("schema") != RUST_RESULT_SCHEMA or result.get("mode") != request["mode"]:
+        raise SystemExit(f"the Core Rust driver ({route}) answered another schema or mode")
+    check_rust_runtime(route, expected, result["runtime"])
+    return result
+
+
+def check_rust_runtime(route: str, expected: dict, runtime: dict) -> None:
+    """The runtime the driver attests must be the pinned library, in this route's linkage, signed by the pinned driver."""
+    methods = runtime["methods"]
+    signed = (f"n4m-abi-{methods['abi']}+methods-{methods['version']}+rev.{methods['revision']}"
+              f"+lib-sha256.{methods['library_sha256']}")
+    problems = [name for name, ok in {
+        "linkage": runtime["linkage"] == methods["linkage"] == RUST_LINKAGE[route],
+        "library digest": methods["library_sha256"] == expected["library_sha256"],
+        "library file": Path(methods["source_library_path"]).resolve() == expected["library"].resolve(),
+        "revision": methods["revision"] == expected["revision"],
+        "signed controller version": signed == methods["controller_version"] == runtime["controller_version"]
+                                     == expected["controller_version"],
+        "controller id": runtime["controller_id"] == attestation.CONTROLLER_ID,
+        "driver": runtime["driver"]["sha256"] == expected["driver_sha256"]
+                  and Path(runtime["driver"]["path"]).resolve() == expected["driver"].resolve(),
+    }.items() if not ok]
+    if problems:
+        raise SystemExit(f"{route}: the attested Rust runtime differs from the pins ({', '.join(problems)}): {runtime}")
+
+
+def chart_attestation(case: dict, result: dict, runtime: dict, expected: dict, effective_input: str, dataset_sha256: str,
+                      sample_ids: list[str], package_id: str) -> dict[str, bool]:
+    """Read the sealed chart of one measured case back and compare it with independent expectations."""
+    sealed = case["sealed_chart"]
+    try:
+        chart = attestation.read_chart(Path(sealed["path"]), sealed["sha256"])
+        checks = attestation.attest(
+            chart, controller_version=expected["controller_version"], controller_id=runtime["controller_id"],
+            effective_input=effective_input, dataset_sha256=dataset_sha256, sample_ids=sample_ids, package_id=package_id,
+            result_fingerprint=result["result_fingerprint"], record_fingerprint=result["record_fingerprint"])
+    except (OSError, ValueError, KeyError) as error:
+        return {"sealed_chart_readable": False, "sealed_chart_error": brief(error)}
+    return {"sealed_chart_readable": True, **checks}
+
+
+def rust_scope_result(route: str, case: dict, record: dict, runtime: dict, expected: dict, scope, sidecar_sha256: str,
+                      dataset_sha256: str, package_id: str) -> dict:
+    """The driver's case in the host-result schema. Equality checks are recomputed here, never taken on trust."""
+    checks = case["checks"]
+    effective = attestation.effective_input_digest(scope.ids, scope.x)
+    return {
+        "schema": HOST_SCHEMA, "route": route, "status": "measured", "method": record["method"], "scope": record["scope"],
+        "runtime": runtime, "outputs": case["outputs"], "result_fingerprint": case["result_fingerprint"],
+        "record_fingerprint": case["record_fingerprint"], "package_fingerprint": case["package_fingerprint"],
+        "input_data_identity_fingerprints": case["input_data_identity_fingerprints"], "input_f64le_sha256": sidecar_sha256,
+        "effective_input": case["effective_input"], "elapsed_ms": case["elapsed_ms"], "sealed_chart": case["sealed_chart"],
+        "checks": {
+            "result_fingerprint_equals_python_reference":
+                checks["python_result_fingerprint_equal"] and case["result_fingerprint"] == record["result_fingerprint"],
+            "outputs_equal_python_reference":
+                checks["python_reference_outputs_equal"] and wire_equal(case["outputs"], record["outputs"]),
+            "input_identities_equal_python_reference":
+                checks["python_input_identities_equal"]
+                and case["input_data_identity_fingerprints"] == record["input_data_identity_fingerprints"],
+            "fit_free": checks["fit_free"],
+            "predict_replay_equals_direct_methods": checks["predict_replay_in_cohort_order_equal_direct"],
+            "direct_methods_equal": checks["direct_methods_equal"],
+            "sealed_record_equals_run_record": checks["sealed_record_equals_run_record"],
+            "effective_input_equals_archived_rows": case["effective_input"] == effective,
+            **chart_attestation(case, case, runtime, expected, effective, dataset_sha256, scope.ids, package_id),
+        },
+    }
+
+
+def host_rust(args: argparse.Namespace) -> int:
+    raw = load_owner(args.dag_scripts)[0]
+    references = json.loads(args.reference.read_bytes())
+    route, rows = args.route, selected_rows(args, args.route)
+    expected = rust_expectations(args, route, references["methods_runtime"])
+    view = make_view(rows, args.preview, args.work / "view")
+    directory = args.work / route
+    results = {"schema": HOST_SCHEMA, "route": route, "provenance": references["provenance"], "scopes": {}}
+    measured = {}
+    for row in rows:
+        record = references["scopes"][key_of(row)]
+        if (beyond := attestation.operands_beyond_x(json.loads(read_members(args.preview / row["archive"])["dataset_bytes"]))):
+            results["scopes"][key_of(row)] = {"status": "refused", "basis": "named role",
+                                              "refusal": f"the archived case carries operands a chart does not bind: {beyond}"}
+        elif record["status"] == "measured":
+            measured[key_of(row)] = record
+        else:
+            results["scopes"][key_of(row)] = {"status": "refused", "basis": "python reference", "refusal": record["refusal"]}
+    if measured:
+        cases = chart_cases(raw, measured, view, directory, route)
+        sidecars = {case["id"]: case["x"]["sha256"] for case in cases}
+        packages = {case["id"]: case["package_id"] for case in cases}
+        driven = run_rust(route, expected, rust_request(args, expected, cases, "run", directory / "sealed"), directory)
+        results["runtime"], results["controller_version"] = driven["runtime"], driven["runtime"]["controller_version"]
+        rows_by_key = {key_of(row): row for row in rows}
+        for case in driven["cases"]:
+            record = measured[case["id"]]
+            if case["status"] != "measured":
+                results["scopes"][case["id"]] = {"status": "refused", "refusal": case["refusal"],
+                                                 "refusal_source": case["refusal_source"]}
+                continue
+            scope = raw.Scope(view, "preview", record["method"], record["scope"])
+            results["scopes"][case["id"]] = rust_scope_result(
+                route, case, record, driven["runtime"], expected, scope, sidecars[case["id"]],
+                rows_by_key[case["id"]]["dataset_sha256"], packages[case["id"]])
+    write_report(args.out, results)
+    return summarise(route, results)
+
+
 # ---- seal -----------------------------------------------------------------------------------------------------
 
 
 def host_description(route: str, runtime: dict) -> str:
     if route == "js_wasm":
         return f"Node {runtime['node_version']} · Core JS/WASM {runtime['core_revision'][:8]}"
+    if route in RUST_LINKAGE:
+        return (f"Core Rust {runtime['core_crate_version']} ({runtime['core_revision']}) · {runtime['linkage']} libn4m "
+                f"{runtime['methods']['abi']}")
     if route == "octave":
         return f"GNU Octave {runtime['octave']}"
     return str(runtime["r"])  # the host's own banner, e.g. "R version 4.3.3 (2024-02-29)"
@@ -539,12 +727,14 @@ def counted_runtime(route: str, ref: dict, host: dict, primary: dict, reference_
         "route_id": BY_BINDING[route].run_id,
         "sdk": "dag-ml", "sdk_version": base["dag_ml_version"], "execution_api": EXECUTION_API,
         "entrypoint": ("Core runProcedureCharts + reproduceProcedureChartResults" if route == "js_wasm"
+                       else "Core run_procedure_charts + replay_procedure_charts + reproduce_procedure_chart_results"
+                       if route in RUST_LINKAGE
                        else "dag_ml.execute_phase_in_process(REFIT) + replay_initial_full_refit_in_process(PREDICT)"),
         "dag_version": base["dag_ml_version"], "dag_source_commit": base["dag_source_commit"],
         "dag_source_dirty": base["dag_source_dirty"], "dag_wheel_sha256": base["dag_wheel_sha256"],
         "dag_extension_sha256": base["dag_extension_sha256"], "dag_files_sha256": base["dag_files_sha256"],
         "methods_revision": p_runtime["methods_revision"],
-        "methods_version": (host_runtime["methods"]["version"] if route == "js_wasm"
+        "methods_version": (host_runtime["methods"]["version"] if route == "js_wasm" or route in RUST_LINKAGE
                             else host_runtime.get("methods_version") or methods["version"]),
         "dataset_sha256": primary["dataset_member_sha256"],
         "effective_input_raw_f64le_sha256": {"x": input_sha256},
@@ -576,6 +766,14 @@ def counted_runtime(route: str, ref: dict, host: dict, primary: dict, reference_
                        coreSdkModuleSha256=host_runtime["modules"]["core_index"]["sha256"],
                        methodsModuleSha256=host_runtime["modules"]["methods_dist_index"]["sha256"],
                        node=host_runtime["node_version"], core_revision=host_runtime["core_revision"],
+                       sealed_chart_sha256=host["sealed_chart"]["sha256"])
+    elif route in RUST_LINKAGE:
+        native = host_runtime["methods"]
+        runtime.update(methods_binding_linkage=RUST_LINKAGE[route], native_library_sha256=native["library_sha256"],
+                       methods_library_sha256=native["library_sha256"], native_library=native["source_library_path"],
+                       build_profile="dev-release", controller_id=host_runtime["controller_id"],
+                       core_version=host_runtime["core_crate_version"], core_revision=host_runtime["core_revision"],
+                       driver_sha256=host_runtime["driver"]["sha256"], effective_input=host["effective_input"],
                        sealed_chart_sha256=host["sealed_chart"]["sha256"])
     else:
         runtime.update(native_library_sha256=host_runtime["library_sha256"],
@@ -633,6 +831,14 @@ def counted_case(row: dict, ref: dict, hosts: dict[str, dict], preview: Path, ev
     return {"id": ref["scope"], "inputs": inputs, "runs": runs, "comparisons": comparisons}
 
 
+def keep_chart(host: dict, archive: Path) -> None:
+    """Keep the Rust-sealed results-only chart of a counted archive beside it (``.chart``) for the cold replay."""
+    chart = host["sealed_chart"]
+    shutil.copyfile(chart["path"], target := archive.with_suffix(".chart"))
+    if sha256_file(target) != chart["sha256"]:
+        raise SystemExit(f"{chart['path']} is not the sealed chart of the host evidence")
+
+
 def seal(args: argparse.Namespace) -> int:
     from benchmarks.cross_binding.diagnostic_procedure_evidence import procedure_hosts
     from benchmarks.cross_binding.pipeline_qualification import collect, read_archive
@@ -673,6 +879,8 @@ def seal(args: argparse.Namespace) -> int:
             procedure_hosts(args.out / method, args.preview, method, minimal, indexed, args.core_sdk, args.node)
             for run in indexed["runs"]:
                 sealed = read_archive(args.out / method / run["archive"], args.core_sdk, args.node)
+                if (binding := ROUTES[run["id"]].binding) in RUST_LINKAGE:
+                    keep_chart(results[binding]["scopes"][f"{method}/{case['id']}"], args.out / method / run["archive"])
                 report["sealed"][f"{method}/{case['id']}/{run['id']}"] = {
                     "archive": f"{method}/{run['archive']}", "archive_sha256": sealed["sha256"],
                     "dataset_sha256": sealed["datasetSha256"],
@@ -722,6 +930,7 @@ def replay(args: argparse.Namespace) -> int:
     owner = load_owner(args.dag_scripts)
     report = {"schema": "n4m-diagnostic-procedure-replay-v1", "archives": {}}
     wasm: dict[str, tuple[Path, dict]] = {}
+    rust: dict[str, dict[str, tuple[Path, dict]]] = {}
     for path in sorted(args.sealed.glob("*/*/*.n4a")):
         route, record = ROUTES[path.stem], read_members(path)
         label = f"{path.parent.parent.name}/{path.parent.name}/{path.stem}"
@@ -730,6 +939,9 @@ def replay(args: argparse.Namespace) -> int:
             raise SystemExit(f"{label}: the archive does not belong to its route")
         if route.binding == "js_wasm":
             wasm[label] = (path, record)
+            continue
+        if route.binding in RUST_LINKAGE:
+            rust.setdefault(route.binding, {})[label] = (path, record)
             continue
         try:
             fresh = replay_python_host(owner, route, record, path, args.work)
@@ -743,6 +955,8 @@ def replay(args: argparse.Namespace) -> int:
             report["archives"][label] = {"reproduced": False, "refusal": brief(error)}
     if wasm:
         replay_wasm(args, owner[0], wasm, report)
+    for route, group in rust.items():
+        replay_rust(args, owner[0], route, group, report)
     failed = [label for label, item in report["archives"].items() if not item["reproduced"]]
     write_report(args.out, report)
     print(json.dumps({"archives": len(report["archives"]), "failed": failed}))
@@ -764,7 +978,7 @@ def replay_wasm(args: argparse.Namespace, raw, wasm: dict, report: dict) -> None
     if not records:
         return
     directory = args.work / "wasm-replay"
-    driven = run_wasm(args, wasm_request(args, wasm_cases(raw, records, views, directory), "run", directory / "sealed"),
+    driven = run_wasm(args, wasm_request(args, chart_cases(raw, records, views, directory, "js_wasm"), "run", directory / "sealed"),
                       directory)
     fresh = {case["id"]: case for case in driven["cases"]}
     for label, (_, record) in wasm.items():
@@ -792,6 +1006,89 @@ def replay_wasm(args: argparse.Namespace, raw, wasm: dict, report: dict) -> None
             "archived_result_fingerprint": runtime["procedure"]["result_fingerprint"], "checks": checks}
 
 
+def flip_one_bit(source: Path, target: Path) -> str:
+    """Write ``source`` to ``target`` with the lowest bit of its first binary64 changed; return the new sha256."""
+    data = bytearray(source.read_bytes())
+    data[0] ^= 1
+    target.write_bytes(data)
+    return sha256_bytes(bytes(data))
+
+
+def replay_rust(args: argparse.Namespace, raw, route: str, group: dict, report: dict) -> None:
+    """A fresh driver process re-executes the sealed Core Rust archives of one linkage from their sealed datasets alone.
+
+    Each sealed chart is also cold-reproduced against the matching rows, and must refuse the same rows with one bit changed
+    (the effective-input digest then differs, whatever the outputs would be).
+    """
+    records, charts = {}, {}
+    for label, (path, record) in group.items():
+        try:
+            scope, params, envelope, dsl = archived_recipe(raw, ROUTES[path.stem], record, path, args.work)
+        except Refused as refusal:
+            report["archives"][label] = {"reproduced": False, "refusal": str(refusal)}
+            continue
+        key = f"{scope.method}/{scope.case}"
+        records[key] = {"method": scope.method, "scope": scope.case, "params": params, "dsl": dsl, "envelope": envelope,
+                        "sample_ids": scope.ids, "dataset_identity": scope.dataset_identity}
+        charts[key] = (label, scope, path.with_suffix(".chart"), record)
+    if not records:
+        return
+    python_runtimes = {json.dumps(record["run"]["runtime"]["python_dag_reference"]["methods_runtime"], sort_keys=True)
+                       for _, _, _, record in charts.values()}
+    if len(python_runtimes) != 1:
+        raise SystemExit(f"{route}: the sealed archives name different Python Methods runtimes")
+    expected = rust_expectations(args, route, json.loads(python_runtimes.pop()))
+    directory = args.work / f"{route}-replay"
+    cases = chart_cases(raw, records, args.work / "view" / route, directory, route)
+    fresh = run_rust(route, expected, rust_request(args, expected, cases, "run", directory / "sealed"), directory / "run")
+    sealed = [dict(case, sealed_chart=str(charts[case["id"]][2]),
+                   sealed_chart_sha256=charts[case["id"]][3]["run"]["runtime"]["sealed_chart_sha256"]) for case in cases]
+    cold = run_rust(route, expected, rust_request(args, expected, sealed, "replay", None), directory / "cold")
+    (directory / "mutated").mkdir(exist_ok=True)
+    changed = [dict(case, x=dict(case["x"], f64le_file=str(directory / "mutated" / Path(case["x"]["f64le_file"]).name),
+                                 sha256=flip_one_bit(Path(case["x"]["f64le_file"]),
+                                                     directory / "mutated" / Path(case["x"]["f64le_file"]).name)))
+               for case in sealed]
+    mutated = run_rust(route, expected, rust_request(args, expected, changed, "replay", None), directory / "mutated")
+    results = {mode: {case["id"]: case for case in driven["cases"]} for mode, driven in
+               (("fresh", fresh), ("cold", cold), ("mutated", mutated))}
+    for key, (label, scope, chart, record) in charts.items():
+        runtime, procedure = record["run"]["runtime"], record["run"]["runtime"]["procedure"]
+        again, reproduced, refused = (results[mode][key] for mode in ("fresh", "cold", "mutated"))
+        if again["status"] != "measured" or reproduced["status"] != "measured":
+            report["archives"][label] = {"reproduced": False, "refusal": (
+                again["refusal"] if again["status"] != "measured" else reproduced["refusal"])}
+            continue
+        (output,) = record["result"]["outputs"]
+        try:
+            projected = project_output(output, runtime["field_projection"], again["outputs"])
+        except Refused as refusal:
+            report["archives"][label] = {"reproduced": False, "refusal": str(refusal)}
+            continue
+        # The driver gets no Python reference here (the archive is the reference), so its Python checks are not evaluated.
+        checks = {name: value for name, value in again["checks"].items() if value is not None}
+        checks.update(
+            result_fingerprint_equals_archive=again["result_fingerprint"] == procedure["result_fingerprint"],
+            input_identities_equal_archive=(
+                again["input_data_identity_fingerprints"] == procedure["input_data_identity_fingerprints"]),
+            fields_equal_archive=wire_equal(projected["fields"], output["fields"]),
+            effective_input_equals_archive=again["effective_input"] == runtime["effective_input"],
+            sealed_chart_reproduces_archive=(
+                all(value for value in reproduced["checks"].values() if value is not None)
+                and reproduced["result_fingerprint"] == procedure["result_fingerprint"]
+                and reproduced["effective_input"] == runtime["effective_input"]
+                and reproduced["sealed_chart"]["sha256"] == runtime["sealed_chart_sha256"]),
+            sealed_chart_refuses_changed_input=(
+                refused["status"] == "refused" and refused["refusal_source"] == "input_contract"),
+            **chart_attestation(
+                {"sealed_chart": {"path": chart, "sha256": runtime["sealed_chart_sha256"]}}, procedure,
+                runtime["host_runtime"], expected, attestation.effective_input_digest(scope.ids, scope.x),
+                scope.dataset_identity["fingerprint"], scope.ids, f"package:diagnostic-hosts.{route}.{key.replace('/', '.')}"))
+        report["archives"][label] = {
+            "reproduced": all(checks.values()), "result_fingerprint": again["result_fingerprint"],
+            "archived_result_fingerprint": procedure["result_fingerprint"], "checks": checks}
+
+
 # ---- command line ---------------------------------------------------------------------------------------------
 
 
@@ -811,23 +1108,28 @@ def main(argv: list[str] | None = None) -> int:
     wasm.add_argument("--core-revision")
     wasm.add_argument("--node-version")
     wasm.add_argument("--expect-revision-full")
+    rust = argparse.ArgumentParser(add_help=False)
+    rust.add_argument("--rust-driver", action="append", metavar="ROUTE=PATH", help="Core Rust qualification example per linkage")
+    rust.add_argument("--expect-driver-sha256", action="append", metavar="ROUTE=SHA256")
+    rust.add_argument("--methods-library", type=Path, help="the libn4m the Rust drivers must load")
     ref = commands.add_parser("reference", parents=[common, owner], help="Python DAG-ML reference and field projection")
     ref.add_argument("--expect-revision", required=True)
     ref.add_argument("--dag-commit", required=True)
     ref.add_argument("--dag-wheel", type=Path, required=True)
     ref.set_defaults(run=reference)
-    runner = commands.add_parser("host", parents=[common, owner, wasm], help="run the scopes on one live host")
-    runner.add_argument("--route", choices=("octave", "r", "js_wasm"), required=True)
+    runner = commands.add_parser("host", parents=[common, owner, wasm, rust], help="run the scopes on one live host")
+    runner.add_argument("--route", choices=HOST_ROUTES, required=True)
     runner.add_argument("--reference", type=Path, required=True)
     runner.add_argument("--scope", action="append", help="method/scope to run (default every eligible one)")
-    runner.set_defaults(run=lambda a: host_wasm(a) if a.route == "js_wasm" else host_python(a))
+    runner.set_defaults(run=lambda a: (host_wasm if a.route == "js_wasm" else host_rust if a.route in RUST_LINKAGE
+                                       else host_python)(a))
     sealer = commands.add_parser("seal", parents=[common], help="seal one counted archive per scope and host")
     sealer.add_argument("--reference", type=Path, required=True)
     sealer.add_argument("--host", action="append", required=True, metavar="ROUTE=RESULT.json")
     sealer.add_argument("--core-sdk", type=Path, required=True)
     sealer.add_argument("--node", default="node")
     sealer.set_defaults(run=seal)
-    replayer = commands.add_parser("replay", parents=[owner, wasm], help="re-execute sealed archives in a fresh process")
+    replayer = commands.add_parser("replay", parents=[owner, wasm, rust], help="re-execute sealed archives in a fresh process")
     replayer.add_argument("--sealed", type=Path, required=True)
     replayer.add_argument("--out", type=Path, required=True)
     replayer.set_defaults(run=replay)

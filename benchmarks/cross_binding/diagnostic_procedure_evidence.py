@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Verify and attach the DAG-ML procedure-chart runs of the Octave, R and Core WASM hosts to their Python SDK diagnostics.
+"""Verify and attach the DAG-ML procedure-chart runs of the Octave, R, Core WASM and Core Rust hosts to their Python SDK
+diagnostics.
 
 ``run_diagnostic_procedure_hosts`` replays an archived raw-X diagnostic case of the Python SDK through the terminal
 procedure chart of one host and seals the run as a counted ``in-n4a`` archive. The sealed archive holds the archived
@@ -9,15 +10,19 @@ comparison and projects the matching binding rows onto the staged case. It never
 a row another route already attached.
 """
 
+import hashlib
 import json
 import shutil
+import zipfile
 
+from benchmarks.cross_binding import procedure_chart_attestation as attestation
 from benchmarks.cross_binding.diagnostic_procedure_routes import (
     ENGINE,
     EXECUTION_API,
     PROFILE,
     RECEIPT,
     ROUTES,
+    RUST_LINKAGE,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     path_key,
@@ -44,6 +49,37 @@ def host_archive(method, identifier, run, anchored, archive):
     ):
         raise ValueError(f"{method}/{identifier}: {route.binding} archive disagrees with the matched diagnostic case")
     return output
+
+
+def primary_dataset(path, sha256):
+    """The archived dataset of a Python SDK case, read as stored and refused if it is not the sealed one."""
+    with zipfile.ZipFile(path) as container:
+        data = container.read("dataset.json")
+    if hashlib.sha256(data).hexdigest() != sha256:
+        raise ValueError(f"{path}: the dataset member differs from its sealed digest")
+    return json.loads(data)
+
+
+def rust_archive(method, identifier, route, runtime, expected, dataset):
+    """A Core Rust archive must name the linkage, library, signed controller and effective input it actually ran.
+
+    The effective-input digest is recomputed here from the sealed dataset; nothing the driver reported is trusted.
+    """
+    host = runtime["host_runtime"]
+    methods = host["methods"]
+    signed = (f"n4m-abi-{methods['abi']}+methods-{methods['version']}+rev.{methods['revision']}"
+              f"+lib-sha256.{methods['library_sha256']}")
+    if not (
+        runtime.get("methods_binding_linkage") == RUST_LINKAGE[route.binding] == host["linkage"] == methods["linkage"]
+        and runtime["native_library_sha256"] == runtime["methods_library_sha256"] == methods["library_sha256"]
+        == expected["methods_library_sha256"]
+        and methods["revision"].startswith(expected["methods_revision"])
+        and signed == methods["controller_version"] == host["controller_version"] == runtime["procedure"]["controller_version"]
+        and runtime["controller_id"] == host["controller_id"] == attestation.CONTROLLER_ID
+        and runtime["effective_input"] == attestation.archived_effective_input(dataset)
+        and not attestation.operands_beyond_x(dataset)
+    ):
+        raise ValueError(f"{method}/{identifier}: {route.binding} does not attest the Methods runtime and effective input it ran")
 
 
 def measurement(archive, edges):
@@ -79,6 +115,7 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
     )
     (left,) = baseline["result"]["outputs"]
     (right,) = reference["result"]["outputs"]
+    dataset = primary_dataset(root / case["native"], baseline["datasetSha256"])
     expected = {
         "binding_archive_sha256": baseline["sha256"], "reference_archive_sha256": reference["sha256"],
         "methods_revision": baseline["run"]["runtime"]["methods_revision"],
@@ -94,8 +131,11 @@ def procedure_hosts(directory, root, method, case, receipt, sdk, node):
             raise ValueError(f"{method}/{identifier}: {route.binding} uses a different Python receipt")
         if runtime["methods_revision"] != expected["methods_revision"]:
             raise ValueError(f"{method}/{identifier}: {route.binding} ran another Methods revision")
-        if route.binding in {"octave", "r"} and runtime.get("native_library_sha256") != expected["methods_library_sha256"]:
+        if route.binding in {"octave", "r", *RUST_LINKAGE} and (
+                runtime.get("native_library_sha256") != expected["methods_library_sha256"]):
             raise ValueError(f"{method}/{identifier}: {route.binding} ran another Methods library")
+        if route.binding in RUST_LINKAGE:
+            rust_archive(method, identifier, route, runtime, expected, dataset)
         compared = comparison(output, left, f"{route.kind}_vs_python_sdk_binding", run["id"], "python-sdk-binding")
         against = comparison(output, right, f"{route.kind}_vs_python_sdk_reference", run["id"], "python-sdk-reference")
         comparisons += [dict(edge, right_archive_sha256=baseline["sha256"]) for edge in compared]
