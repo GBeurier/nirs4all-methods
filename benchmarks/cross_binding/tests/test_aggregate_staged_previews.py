@@ -1,0 +1,180 @@
+import json
+import zipfile
+from hashlib import sha256
+from pathlib import Path
+
+import pytest
+
+from benchmarks.cross_binding import aggregate_staged_previews as aggregate
+
+REVISION = "e" * 40
+OLD_REVISION = "f" * 40
+LIBRARY = "a" * 64
+METHOD = "preprocessing.example.method"
+WASM_RUNTIME = {"coreSdkModuleSha256": "1", "coreWasmModuleSha256": "2", "coreWasmSha256": "3",
+                "methodsModuleSha256": "4", "methodsWasmSha256": "5"}
+
+
+def archive(path: Path, *, dataset="d1", recipe="r1", result="x1", run=None):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    run = {"mode": "in-n4a", "role": "binding", "runtime": {"library_revision": REVISION, "native_library_sha256": LIBRARY},
+           **(run or {})}
+    members = {"dataset.json": dataset, "recipe.json": recipe, "result.json": result, "run.json": json.dumps(run)}
+    manifest = {"members": [{"path": name, "byte_length": len(text.encode()), "sha256": sha256(text.encode()).hexdigest()}
+                            for name, text in members.items()]}
+    with zipfile.ZipFile(path, "w") as container:
+        container.writestr("manifest.json", json.dumps(manifest))
+        for name, text in members.items():
+            container.writestr(name, text)
+
+
+def stage(root: Path, method=METHOD, case="c1", *, value=0.0, extra=None, binding=None, runtime_dir=True, variants=0, **fields):
+    directory = root / method / case
+    archive(directory / "python-binding.n4a", **(binding or {}))
+    archive(directory / "python-reference.n4a", run={"role": "reference"})
+    case_row = {"id": case, "label": case, "kind": "spectra", "language": "Python", "native": f"{method}/{case}/python-binding.n4a",
+                "reference": f"{method}/{case}/python-reference.n4a", "tolerance": 0.0,
+                "comparison": {"metric": "m", "value": value, "status": "pass"}, **fields}
+    scenario = {"id": case, "comparisonProtocol": "p-v1", "variants": [], "native": {"name": "n"}, "reference": {"name": "r"}}
+    for number in range(variants):
+        archive(directory / f"host{number}.n4a", run={"role": "variant"})
+        case_row.setdefault("variantArchives", []).append({"label": f"host{number}", "path": f"{method}/{case}/host{number}.n4a"})
+        scenario["variants"].append({"name": f"host{number}"})
+    for name, text in (extra or {}).items():
+        (directory / name).write_text(text)
+    index = json.loads((root / "index.json").read_text()) if (root / "index.json").exists() else {}
+    entry = index.setdefault(method, {"name": method, "scenarios": [], "cases": []})
+    entry["cases"].append(case_row)
+    entry["scenarios"].append(scenario)
+    (root / "index.json").write_text(aggregate.dump(index))
+    if runtime_dir and not (root / "runtime").exists():
+        (root / "runtime" / "core").mkdir(parents=True)
+        (root / "runtime" / "core" / "marker.txt").write_text(root.name)
+    return root
+
+
+def run_merge(tmp_path, sources, **kwargs):
+    loaded = [aggregate.Source(name, root) for name, root in sources]
+    return aggregate.merge(loaded, kwargs.pop("runtime_from", sources[0][0]), tmp_path / "out", kwargs.pop("supersede", {}),
+                           kwargs.pop("sums", {}))
+
+
+def test_disjoint_sources_are_unioned_byte_for_byte(tmp_path):
+    first = stage(tmp_path / "a", case="c1")
+    second = stage(tmp_path / "b", method="other.method", case="c2")
+    report, lineage = run_merge(tmp_path, [("a", first), ("b", second)])
+    assert report["aggregate"]["cases"] == 2 and report["aggregate"]["cases_by_source"] == {"a": 1, "b": 1}
+    assert report["overlaps"] == [] and report["decisions"] == {"identical": 0, "extension": 0, "adjudicated": 0}
+    out = tmp_path / "out"
+    assert (out / METHOD / "c1" / "python-binding.n4a").read_bytes() == (first / METHOD / "c1" / "python-binding.n4a").read_bytes()
+    assert (out / "runtime" / "core" / "marker.txt").read_text() == "a"
+    checked = aggregate.verify(out, REVISION, {"portable": LIBRARY}, {}, [OLD_REVISION], lineage)
+    assert checked["ok"], checked["problems"]
+    assert checked["archives"] == 4 and checked["lineage_files_checked"] == len(lineage)
+
+
+def test_a_richer_later_staging_extends_the_earlier_one(tmp_path):
+    first = stage(tmp_path / "a", extra={"spectral-hosts.json": "{}"})
+    second = stage(tmp_path / "b", variants=2, extra={"spectral-hosts.json": '{"hosts": 2}'}, runtime_dir=False)
+    second_case = json.loads((second / "index.json").read_text())[METHOD]["cases"][0]
+    second_case["cppNative"] = {"archive": "x"}
+    (second / "index.json").write_text(aggregate.dump({METHOD: {"name": METHOD, "scenarios": json.loads((second / "index.json").read_text())[METHOD]["scenarios"], "cases": [second_case]}}))
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)])
+    (overlap,) = report["overlaps"]
+    assert overlap["decision"] == "extension" and overlap["kept"] == "b" and "host0.n4a" in overlap["files_added"]
+    assert json.loads((tmp_path / "out" / "index.json").read_text())[METHOD]["cases"][0]["cppNative"] == {"archive": "x"}
+    assert report["aggregate"]["cases_by_source"] == {"b": 1}
+
+
+def test_an_identical_case_is_not_a_conflict(tmp_path):
+    first, second = stage(tmp_path / "a"), stage(tmp_path / "b")
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)])
+    assert [item["decision"] for item in report["overlaps"]] == ["identical"]
+
+
+def test_competing_provenance_needs_an_explicit_adjudication(tmp_path):
+    first = stage(tmp_path / "a", binding={"run": {"runtime": {"python": "3.11", "library_revision": REVISION}}})
+    second = stage(tmp_path / "b", binding={"run": {"runtime": {"python": "3.14", "library_revision": REVISION}}})
+    with pytest.raises(aggregate.ConflictError, match="--supersede"):
+        run_merge(tmp_path, [("a", first), ("b", second)])
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)], supersede={f"{METHOD}/c1": "b"})
+    (overlap,) = report["overlaps"]
+    assert overlap["decision"] == "adjudicated" and overlap["kept"] == "b"
+    assert overlap["differences"]["binding_files"] == ["python-binding.n4a"]
+
+
+def test_adjudication_cannot_name_a_third_source_or_an_absent_pair(tmp_path):
+    first = stage(tmp_path / "a", binding={"run": {"runtime": {"python": "3.11"}}})
+    second = stage(tmp_path / "b", binding={"run": {"runtime": {"python": "3.14"}}})
+    with pytest.raises(aggregate.ConflictError, match="neither"):
+        run_merge(tmp_path, [("a", first), ("b", second)], supersede={f"{METHOD}/c1": "c"})
+    separate = stage(tmp_path / "c", case="other")
+    with pytest.raises(aggregate.ConflictError, match="not adjudicated"):
+        run_merge(tmp_path, [("a", first), ("c", separate)], supersede={f"{METHOD}/other": "c"})
+
+
+@pytest.mark.parametrize("changes", [{"dataset": "d2"}, {"recipe": "r2"}, {"result": "x2"}])
+def test_a_different_dataset_recipe_or_result_is_never_adjudicated_away(tmp_path, changes):
+    first = stage(tmp_path / "a")
+    second = stage(tmp_path / "b", binding=changes)
+    with pytest.raises(aggregate.ConflictError, match="disagree on dataset, recipe or result"):
+        run_merge(tmp_path, [("a", first), ("b", second)], supersede={f"{METHOD}/c1": "b"})
+
+
+def test_a_changed_scientific_claim_is_never_adjudicated_away(tmp_path):
+    first = stage(tmp_path / "a", value=0.0)
+    second = stage(tmp_path / "b", value=1e-3)
+    with pytest.raises(aggregate.ConflictError, match="case field comparison differs"):
+        run_merge(tmp_path, [("a", first), ("b", second)], supersede={f"{METHOD}/c1": "b"})
+
+
+def test_recorded_source_checksums_are_enforced_before_anything_is_written(tmp_path):
+    first = stage(tmp_path / "a")
+    with pytest.raises(aggregate.ConflictError, match="recorded checksums"):
+        run_merge(tmp_path, [("a", first)], sums={"a": {f"{METHOD}/c1/python-binding.n4a": "0" * 64}})
+    assert not (tmp_path / "out").exists() and not (tmp_path / "out.partial").exists()
+
+
+def test_the_output_is_never_overwritten(tmp_path):
+    first = stage(tmp_path / "a")
+    (tmp_path / "out").mkdir()
+    with pytest.raises(FileExistsError):
+        run_merge(tmp_path, [("a", first)])
+
+
+def test_verify_reports_foreign_revisions_missing_files_and_forbidden_text(tmp_path):
+    root = stage(tmp_path / "a", binding={"run": {"runtime": {"library_revision": OLD_REVISION}}})
+    (root / METHOD / "c1" / "python-reference.n4a").unlink()
+    report = aggregate.verify(root, REVISION, {}, {}, [OLD_REVISION], None)
+    assert not report["ok"]
+    joined = "\n".join(report["problems"])
+    assert "is not the candidate" in joined and "missing" in joined and "forbidden text" in joined
+    assert report["forbidden_hits"] == {OLD_REVISION: 1}
+
+
+def test_verify_reads_the_identity_each_host_records(tmp_path):
+    root = stage(tmp_path / "a", binding={"run": {"runtime": {"methods_revision": OLD_REVISION, "methods_library_sha256": "b" * 64}}})
+    report = aggregate.verify(root, REVISION, {"portable": LIBRARY}, {}, [], None)
+    joined = "\n".join(report["problems"])
+    assert "methods_revision" in joined and "methods_library_sha256" in joined and not report["ok"]
+    quiet = stage(tmp_path / "b", binding={"run": {"runtime": {}}})
+    assert aggregate.verify(quiet, REVISION, {"portable": LIBRARY}, {}, [], None)["archives_recording_no_n4m_identity"] == {"in-n4a/binding/None": 1}
+
+
+def test_verify_accepts_wasm_archives_of_either_packaged_runtime(tmp_path):
+    runtimes = {}
+    for name, offset in (("one", 0), ("two", 1)):
+        for asset in aggregate.WASM_RUNTIME_ASSETS.values():
+            path = tmp_path / name / asset
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"{name}:{asset}")
+        runtimes[name] = tmp_path / name
+    expected = aggregate.runtime_sets(runtimes)
+    root = tmp_path / "a"
+    for case, name in (("c1", "one"), ("c2", "two")):
+        stage(root, case=case, language="JavaScript", binding={"run": {"runtime": {"library_revision": REVISION, **expected[name]}}})
+    report = aggregate.verify(root, REVISION, {}, runtimes, [], None)
+    assert report["ok"], report["problems"]
+    assert report["wasm_archives_by_measured_runtime"] == {"one": 1, "two": 1}
+    stage(root, case="c3", language="JavaScript", binding={"run": {"runtime": {"library_revision": REVISION, **WASM_RUNTIME}}})
+    assert any("none of the packaged measured runtimes" in item for item in aggregate.verify(root, REVISION, {}, runtimes, [], None)["problems"])
