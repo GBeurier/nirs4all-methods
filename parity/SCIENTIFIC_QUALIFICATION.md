@@ -445,7 +445,9 @@ methods skip that comparison. Core 0.5.0 role pipelines pass only X and y to
 Methods. The Core WASM and Rust routes therefore run a method only when the
 native manifest declares no other required fit input, such as `blocks`,
 `feature_groups` or `target_domain`. The recipe must also have no SDK row
-weights or missing spectra. Each output directory has a `routes.json` that
+weights or missing spectra. The Core WASM fits of the excluded cases run
+separately, with [named fit inputs](#archived-regressions-with-named-fit-inputs).
+Each output directory has a `routes.json` that
 lists the comparisons by kind, the reference versions and any excluded routes
 with the reason. The dispatch witness may observe no BLAS or OpenMP call for a
 variant. In that case the variant only shows that the compiled profile gives
@@ -1198,6 +1200,65 @@ python -m benchmarks.cross_binding.run_archived_wasm_predictions \
 ```
 
 Use `--method` or `--case METHOD/SCENARIO` to restrict the cohort.
+
+#### Archived regressions with named fit inputs
+
+`run_archived_wasm_named_predictions` takes only the `core_role_limitation`
+cases of the route above and never runs one that the route carries. It fits
+them through the public `N4mRolePipeline.fit` route with `dataset.fitInputs`.
+The default route and its summary are unchanged. Seven families need it:
+`mb_pls`, `mb_pls_standardized_simpls`, `rosa` (block sizes),
+`group_sparse_pls` (column groups), `weighted_pls` (row weights), `di_pls`
+(target-domain rows) and `missing_aware_nipals` (missing spectra).
+
+Every operand comes from the archive and none is inferred:
+
+- `blocks` and `feature_groups` move from the archived learner params to the
+  fit inputs only where the executing Methods manifest consumes them as fit
+  inputs and does not declare them as params.
+- `sample_weight` is what the archived final estimator received. The clean
+  pinned Python SDK and library rerun the case and must reproduce its archived
+  effective inputs and predictions (`archived_refit_sample_weight`). The
+  attestation is sealed as `weight_refit_replay` and checked by the host-receipt
+  verifier. The weights are not recomputed from sample or physical IDs.
+- `X_target` is the archived `target_domain` calibration sidecar: finite
+  binary32 rows with identities disjoint from the fit and held-out rows.
+- JSON null spectra become NaN only under the archived `na_policy: ignore`, and
+  must occur exactly then.
+
+Spectra must be archived binary32 values, targets are binary32 held as
+binary64, and the archived `effective_input_sha256` and the ordered held-out
+IDs must match. Any other param, fit influence, missing-value policy, sidecar or
+required fit input is reported as `named_input_capability_gap` with its reason,
+and is not run. The route cannot fall back to the plain X and y fit.
+
+Each sealed run is a results-only Core archive with one Methods step and the
+`archived-python-sdk-named-fit-inputs-v1` recipe. `summary.json` records for
+each case that the sealed recipe is the one the archive alone yields, that the
+operand fingerprints and held-out IDs match, that the archive holds only its
+dataset, recipe, run and result members, and that a fresh Core process rebuilds
+the operands from the recipe and dataset alone and reproduces the predictions
+exactly. Stage the output with `--matched-hosts` and `--refresh-hosts`, on a
+preview whose WASM runtime is the Core that sealed it.
+
+`--import-from RUN` does not execute. It rederives every operand from the
+preview, verifies the receipts and the fresh replay with the pinned Core and
+Methods modules, and copies the sealed archive bytes of an earlier clean run
+into the new evidence root. It refuses a run of another profile, candidate
+build, Core revision or driver.
+
+```sh
+python -m benchmarks.cross_binding.run_archived_wasm_named_predictions \
+  --preview "$MATCHED_PREVIEW" --revision "$N4M_REVISION" \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --core-revision "$NIRS4ALL_REVISION" \
+  --methods-sdk "$N4M_WASM_MODULE" --node node --output /tmp/named-fit-inputs
+node --test benchmarks/cross_binding/tests/named_fit_inputs.test.mjs
+```
+
+`tests/test_named_fit_input_real_controls.py` changes one archived fact at a
+time on real archives and requires a refusal. It reads the preview named by
+`N4M_NAMED_INPUT_PREVIEW`, `N4M_NAMED_INPUT_REVISION`, `N4M_NAMED_INPUT_CORE`
+and `N4M_NAMED_INPUT_METHODS`.
 
 ### Matched splitter fold membership across SDK hosts
 
