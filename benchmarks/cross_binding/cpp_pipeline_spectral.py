@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from n4m import roles
 from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
+from nirs4all.operators.transforms import Resampler
 from sklearn.base import BaseEstimator, TransformerMixin
 
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import spectral_node
@@ -19,12 +20,26 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_REFERENCE_OPERATOR,
 )
 from benchmarks.cross_binding.run_transform_qualification import (
+    UNIT as RESAMPLER_UNIT,
+)
+from benchmarks.cross_binding.run_transform_qualification import (
     Float64Transformer,
+    declared_unit,
     missing_splice_options,
     sdk_run_runtime,
     sdk_transform,
 )
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
+
+# Every option of the native resampler the qualification invokes. Archives record
+# all of them, so the C++ run never depends on a native default.
+RESAMPLER_OPERATOR = "MethodsSdkResampler"
+RESAMPLER_OPTIONS = ("target_wavelengths", "method", "bounds_error", "axis_unit")
+
+
+def missing_resampler_options(params: dict) -> list[str]:
+    """Name the resampler options an archived recipe leaves implicit."""
+    return [name for name in RESAMPLER_OPTIONS if name not in params]
 
 
 class CppProbeTransformer(TransformerMixin, BaseEstimator):
@@ -96,6 +111,44 @@ class CppProbeSplice(SpectraTransformerMixin):
         return self.transformer.transform(X)
 
 
+class CppProbeResampler(Resampler):
+    """Run the native resampler through the C ABI probe under the SDK resampler controller.
+
+    The controller labels the resampled dataset from ``interpolator_params_``. That
+    attribute is filled only from the axis the owner publishes in its fit result,
+    never from the recipe, so an owner axis that differs from the request reaches
+    the comparison. ``cpp`` carries the probe invocation; the recipe options keep
+    the ``MethodsSdkResampler`` signature, and ``axis_unit`` is forwarded as
+    declared (the SDK supplies cm-1 wavelengths) and never inferred.
+    """
+
+    def __init__(self, target_wavelengths=None, method="linear", bounds_error=False, axis_unit=None, cpp=None):
+        super().__init__(target_wavelengths=target_wavelengths, method=method, bounds_error=bounds_error)
+        self.axis_unit = axis_unit
+        self.cpp = cpp
+
+    def fit(self, X, y=None, wavelengths=None):
+        if wavelengths is None:
+            raise ValueError("The SDK resampler controller supplied no fit wavelengths")
+        params = {
+            "target_wavelengths": np.asarray(self.target_wavelengths, dtype=np.float64),
+            "method": self.method,
+            "bounds_error": self.bounds_error,
+            **declared_unit(self.axis_unit, RESAMPLER_UNIT),
+        }
+        self.transformer_ = CppProbeTransformer(
+            params=params, output_axis=True, record_inputs=True, **self.cpp,
+        ).fit(X, axis=wavelengths)
+        return self
+
+    def transform(self, X):
+        values = self.transformer_.transform(X)
+        axis = np.asarray(self.transformer_.fit_result_["axis"], dtype=np.float64)
+        Float64Transformer._record("fit-result-axis", axis)
+        self.interpolator_params_ = {"target_wavelengths": axis}
+        return values
+
+
 def _target_matrix(values):
     array = np.asarray(values, dtype=np.float64)
     return array[:, None] if array.ndim == 1 else array
@@ -148,7 +201,11 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
     if splice and (missing := missing_splice_options(tested["params"])):
         raise ValueError(f"{method}/{archive['run']['scenario']}: the archived splice recipe omits {missing}; "
                          "the C++ run will not infer native defaults")
-    role = None if domain or splice else getattr(roles, tested["operator"].rsplit(".", 1)[-1])
+    resampler = tested["operator"] == RESAMPLER_OPERATOR
+    if resampler and (missing := missing_resampler_options(tested["params"])):
+        raise ValueError(f"{method}/{archive['run']['scenario']}: the archived resampler recipe omits {missing}; "
+                         "the C++ run will not infer native defaults")
+    role = None if domain or splice or resampler else getattr(roles, tested["operator"].rsplit(".", 1)[-1])
     with_target = role is not None and role.input_requirements()["y"] == "required"
     target = inputs["fit"].get("y") if with_target else None
     if with_target and target is None:
@@ -169,6 +226,9 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
         elif splice:
             output, route, elapsed = sdk_transform(label, inputs, recipe, estimator_factory=lambda _, params:
                 CppProbeSplice(CppProbeTransformer(method, params, **probe, record_inputs=True)))
+        elif resampler:
+            output, route, elapsed = sdk_transform(label, inputs, recipe, estimator_factory=lambda _, params:
+                CppProbeResampler(**params, cpp={"method": method, **probe}))
         else:
             output, route, elapsed = sdk_transform(label, inputs, recipe, estimator_factory=lambda _, params:
                 CppProbeTransformer(method, params, **probe, with_target=with_target))
@@ -187,10 +247,15 @@ def run_spectral_pipeline(method, archive, inputs, build, sdk_runtime, *, as_ref
             {"call": "target-domain", **_fingerprint(paired)}
         ]:
             raise ValueError(f"{method}/{label}: SDK passed unexpected target calibration pairs")
-    if (splice or domain == "qualification_axis_conversion") and [
+    if (splice or resampler or domain == "qualification_axis_conversion") and [
         item for item in recorded_calls if item["call"] == "fit-axis"
     ] != [{"call": "fit-axis", **_fingerprint(inputs["fit"]["axis"])}]:
         raise ValueError(f"{method}/{label}: SDK passed unexpected fitted wavelengths")
+    if resampler and [item for item in recorded_calls if item["call"] == "fit-result-axis"] != [
+        {"call": "fit-result-axis", **_fingerprint(np.asarray(tested["params"]["target_wavelengths"]))}
+    ]:
+        # The owner publishes the resampled grid; the recipe only requests it.
+        raise ValueError(f"{method}/{label}: the owner published a different resampled axis than the request")
     if target is not None:
         # The legacy SDK stores the numeric regression target in binary32
         # before delivering it to the float64 transformer.
@@ -226,4 +291,4 @@ def uses_specialized_spectral_adapter(archive):
         return False
     step = archive["recipe"]["pipeline"][0]
     return (spectral_node(archive["recipe"]) in {"augmenter", "domain-transform", "observer"}
-            or step.get("operator") == "MethodsSdkSplice")
+            or step.get("operator") in {"MethodsSdkSplice", RESAMPLER_OPERATOR})

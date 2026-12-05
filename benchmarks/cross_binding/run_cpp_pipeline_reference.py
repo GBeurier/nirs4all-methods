@@ -25,6 +25,8 @@ from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
     spectral_node,
 )
 from benchmarks.cross_binding.cpp_pipeline_spectral import (
+    RESAMPLER_OPERATOR,
+    missing_resampler_options,
     run_spectral_pipeline,
     uses_specialized_spectral_adapter,
 )
@@ -101,9 +103,12 @@ def _eligible(case, archive, revision):
     # A splice archive that leaves native options implicit cannot attest what the
     # SDK ran, so it stays outside the profile instead of inheriting defaults.
     explicit_splice = operator == "MethodsSdkSplice" and not missing_splice_options(step.get("params", {}))
+    # The SDK resampler controller hands over its stored binary32 matrices instead of
+    # a float64 view; the run checks that those bits equal the archived inputs.
+    explicit_resampler = operator == RESAMPLER_OPERATOR and not missing_resampler_options(step.get("params", {}))
     return (step.get("id") == "transform" and "controller" not in step
-            and (operator.startswith("n4m.roles.") or explicit_splice)
-            and archive["recipe"].get("compute_dtype") == "float64")
+            and (operator.startswith("n4m.roles.") or explicit_splice or explicit_resampler)
+            and (archive["recipe"].get("compute_dtype") == "float64" or explicit_resampler))
 
 
 def _measure_case(method, case, primary, reference, inputs, build, sdk_runtime):
