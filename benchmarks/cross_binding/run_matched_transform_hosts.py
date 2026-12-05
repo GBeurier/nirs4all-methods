@@ -49,6 +49,7 @@ from benchmarks.cross_binding.run_r_prediction_qualification import (
     source_sha256,
 )
 from benchmarks.cross_binding.run_transform_qualification import spectra
+from benchmarks.cross_binding.spectral_replay_evidence import NAMED_AXIS_PROFILE
 
 SOURCE = f"python-binding-{PORTABLE}"
 WASM = "javascript-binding"
@@ -271,10 +272,22 @@ def stage(
 
 
 def host_run(host: str, case: dict, result: dict, runtime: dict, args) -> dict:
-    """Verify one host result against the archived case and type its spectra."""
+    """Verify one host result against the archived case and type its spectra.
+
+    A case of the named-axis profile (``input_profile``) keeps the output axis and
+    unit that the host states from its fitted Methods state; other cases are
+    labelled with the archived evaluation axis.
+    """
     evaluate = case["dataset"]["evaluate"]
     ids = evaluate["sample_ids"]
-    width = len(evaluate["axis"])
+    named = case.get("input_profile") == NAMED_AXIS_PROFILE
+    width = len(result["axis"]) if named else len(evaluate["axis"])
+    if named and (
+        not result.get("axis_steps")
+        or any(step.get("fit_axis_verified") is not True for step in result["axis_steps"])
+        or not isinstance(result.get("axis_unit"), str) or not result["axis_unit"]
+    ):
+        raise ValueError(f"{host} {case['method']}/{case['id']}: the host did not state a verified output axis")
     if (
         result["effective_input_raw_f64le_sha256"] != case["inputs"]["sha256"]
         or result["effective_input_shapes"] != case["inputs"]["shapes"]
@@ -308,11 +321,21 @@ def host_run(host: str, case: dict, result: dict, runtime: dict, args) -> dict:
     }
     if "fitted_envelope_sha256" in result:
         identity["fitted_envelope_sha256"] = result["fitted_envelope_sha256"]
+    if named:
+        identity |= {key: result[key] for key in ("axis_steps", "axis_unit_basis", "axis_defined_by")}
+        output = spectra(ids, [float(value) for value in result["axis"]], values,
+                         "Methods fitted state (R SDK nirs4all_spectral_axis)")
+        output["axis_unit"] = result["axis_unit"]
+    else:
+        output = spectra(ids, evaluate["axis"], values, "Evaluation axis of the archived input")
+    recipe = {"language": HOSTS[host]["language"], "pipeline": case["steps"]}
+    if named:
+        recipe["inputProfile"] = NAMED_AXIS_PROFILE
     return {
         "id": HOSTS[host]["id"],
         "role": "binding",
         "mode": "in-n4a",
-        "recipe": {"language": HOSTS[host]["language"], "pipeline": case["steps"]},
+        "recipe": recipe,
         "runtime": {
             **runtime,
             **identity,
@@ -328,11 +351,7 @@ def host_run(host: str, case: dict, result: dict, runtime: dict, args) -> dict:
             "source_dataset_sha256": case["source"]["datasetSha256"],
             "scope": SCOPE,
         },
-        "outputs": [
-            spectra(
-                ids, evaluate["axis"], values, "Evaluation axis of the archived input"
-            )
-        ],
+        "outputs": [output],
     }
 
 

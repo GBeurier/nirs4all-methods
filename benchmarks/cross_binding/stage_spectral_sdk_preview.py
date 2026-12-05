@@ -1457,18 +1457,32 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                 require_build(runtime, build)
                 identity, row = build, _build_row(archived, comparison, "Python")
             elif archived["recipe"]["language"] == "R":
+                from benchmarks.cross_binding.spectral_replay_evidence import (
+                    NAMED_AXIS_PROFILE,
+                    WASM_TERMINAL,
+                    verify_named_axis_run,
+                )
+
                 recipe = archived["recipe"]
+                named = recipe.get("inputProfile") == NAMED_AXIS_PROFILE
                 if (comparison["comparison_kind"] != "pipeline_binding_vs_portable" or run["role"] != "binding"
                         or runtime.get("engine") != "nirs4all-r-sdk"
                         or runtime.get("library_revision") != baseline.get("library_revision")
                         or runtime.get("native_library_sha256") != baseline.get("native_library_sha256")
                         or recipe["pipeline"][0] != {
                             "class": f"n4m:{method}", "params": native["recipe"]["pipeline"][0]["params"]}
-                        or comparison["left"] != route or not runtime.get("fitted_state_replay_exact")):
+                        or comparison["left"] != route or not runtime.get("fitted_state_replay_exact")
+                        or named != ("axis_basis" in comparison)):
                     raise ValueError(f"{method}/{item['id']}: incompatible R SDK spectral replay")
+                if named:
+                    verify_named_axis_run(method, native, archived, comparison, WASM_TERMINAL)
                 identity, details = _binding_route(run, archived)
                 row = {**details, "language": "R", "implementationType": "binding", "bindingRoute": identity,
                        "status": "measured", "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
+                if named:
+                    basis = comparison["axis_basis"].removeprefix("archived_").replace("_", " ")
+                    row["note"] += (" · Output axis and unit stated by the fitted Methods state through the R SDK "
+                                    f"nirs4all_spectral_axis, equal to the archived {basis}.")
             elif archived["recipe"]["language"] in {"Rust", "Octave"}:
                 language = archived["recipe"]["language"]
                 if language == "Rust":

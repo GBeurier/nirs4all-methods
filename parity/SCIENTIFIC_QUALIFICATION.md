@@ -864,6 +864,23 @@ The R process runs twice, and both runs must produce identical results before
 Core seals the new binding archive. Comparisons with binary32 SDK spectra
 round the R output to the archived storage precision.
 
+`--named-axis` adds the strict archived named-axis profile
+(`archived-python-sdk-named-axis-spectra-v1`, the same gate as the Core WASM
+route below) to this collector. The R SDK fits the archive's calibration rows
+with `nirs4all_fit_role_recipe(fit_inputs = list(axis = <archived axis>),
+axis_unit = <declared unit>)`. `nirs4all_spectral_axis()` then checks the
+held-out axis and unit against the fitted n4m states and states the
+coordinates and unit of the `nirs4all_preprocess()` columns; the driver labels
+nothing. The sealed archive records those steps in the R SDK's own terms
+(`owner_axis` or `column_aligned`, `fit_axis_verified`), the axis fingerprint
+beside the other inputs, and the digest of the trained envelope, not the
+envelope itself. The imported envelope must state the same output axis and
+reproduce the spectra. After Core seals the archives, a third, fresh R process
+replays each sealed archive's own recipe and dataset and must return its
+spectra, axis, unit and input fingerprints exactly. The stager attaches such an
+archive only with an `axis_basis` comparison and the shared named-axis
+verifier. Without the flag these methods stay `unsupported_fit_input_profile`.
+
 Each host must load only the requested `libn4m`. Its input fingerprints must
 equal those of the archived operands, and an in-memory fitted-state round trip
 must reproduce its spectra. The spectra must equal portable C++, Core WASM and

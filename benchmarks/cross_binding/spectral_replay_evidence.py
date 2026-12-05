@@ -15,6 +15,14 @@ NAMED_AXIS_PROFILE = "archived-python-sdk-named-axis-spectra-v1"
 # The Python SDK publishes its output axis rounded to 12 significant digits beside the exact `raw_fitted_axis`.
 PUBLISHED_AXIS_DIGITS = 12
 AXIS_STEP_BASES = {"column_aligned", "owner_fit_result"}
+# Each host reports the basis of every preprocessing step's output axis in its own SDK's terms:
+# (accepted bases, key of the owner's fit-axis verification). Core WASM `transformSpectra` says
+# "owner_fit_result"; the R SDK's `nirs4all_spectral_axis()` says "owner_axis" for the same n4m
+# fit-result entry. Both say "column_aligned" for the n4m step trait.
+AXIS_STEP_VOCABULARY = {
+    "JavaScript": (AXIS_STEP_BASES, "fitAxisVerified"),
+    "R": ({"column_aligned", "owner_axis"}, "fit_axis_verified"),
+}
 RUST_TRANSFORM_API = "nirs4all::N4mRolePipeline::fit_recipe/pipeline().transform"
 OCTAVE_ENGINE = "dag-ml-octave-role-pipeline"
 OCTAVE_ROUTE = "octave-dag-typed-transform-dev-release"
@@ -192,6 +200,7 @@ def verify_named_axis_run(method: str, native: dict, archived: dict, comparison:
     inputs = named_axis_inputs(native["dataset"], stored)
     raw = stored.get("raw_fitted_axis")
     steps = runtime.get("axis_steps")
+    bases, verified = AXIS_STEP_VOCABULARY.get(recipe.get("language"), (set(), None))
     checks = {
         "the named-axis recipe": recipe.get("inputProfile") == NAMED_AXIS_PROFILE and recipe["pipeline"] == [
             {"class": f"n4m:{method}", "params": native["recipe"]["pipeline"][0].get("params") or {}}, terminal],
@@ -201,7 +210,7 @@ def verify_named_axis_run(method: str, native: dict, archived: dict, comparison:
             sealed["axis"] == (stored["axis"] if raw is None else raw) and sealed["axis_unit"] == stored["axis_unit"]),
         "the recorded axis basis": comparison.get("axis_basis") == ("archived_axis" if raw is None else "raw_fitted_axis"),
         "owner-verified axis steps": bool(steps) and all(
-            step.get("basis") in AXIS_STEP_BASES and step.get("fitAxisVerified") is True for step in steps),
+            step.get("basis") in bases and step.get(verified) is True for step in steps),
     }
     if failed := [name for name, passed in checks.items() if not passed]:
         raise ValueError(f"{method}: the named-axis host run differs from its verified source: {failed}")
