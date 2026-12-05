@@ -398,3 +398,13 @@ def test_a_rust_archive_of_a_case_with_other_operands_is_refused():
     for other in ({"fit": {**DATASET["fit"], "y": {}}}, {**DATASET, "auxiliary": {"target_domain": {}}}):
         with pytest.raises(ValueError, match="does not attest"):
             evidence.rust_archive("m", "s", route, rust_counted(), EXPECTED, {**DATASET, **other})
+
+
+def test_a_chart_package_id_leaves_room_for_the_predict_replay_id():
+    longest = "diagnostics.spectral_population_events_qc", "spectral_population_events_qc-physical"
+    short = hosts.chart_package_id("rust_dynamic", *longest)
+    assert short == "package:dh.rust_dynamic.diagnostics.spectral_population_events_qc.spectral_population_events_qc-physical"
+    assert len(f"run:{short}.predict".encode()) <= 128
+    assert hosts.chart_package_id("js_wasm", "m", "s") == "package:diagnostic-hosts.js_wasm.m.s"
+    with pytest.raises(SystemExit, match="exceed 128 bytes"):
+        hosts.chart_package_id("rust_linked", "m" * 60, "s" * 60)

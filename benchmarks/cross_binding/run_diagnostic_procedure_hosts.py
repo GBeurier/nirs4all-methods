@@ -445,6 +445,15 @@ def run_wasm(args: argparse.Namespace, request: dict, directory: Path) -> dict:
     return json.loads(result_path.read_text())
 
 
+def chart_package_id(route: str, method: str, scope: str) -> str:
+    """The package id of a chart case. DAG-ML identifiers hold 128 bytes and its PREDICT replay id adds 12 (``run:`` and
+    ``.predict``), so a Rust id takes the short prefix; any longer id is refused before a run."""
+    identifier = f"{'package:dh' if route in RUST_LINKAGE else 'package:diagnostic-hosts'}.{route}.{method}.{scope}"
+    if len(identifier.encode()) > 116:
+        raise SystemExit(f"{identifier}: the PREDICT replay id of this package would exceed 128 bytes")
+    return identifier
+
+
 def chart_cases(raw, records: dict[str, dict], view: Path, directory: Path, route: str) -> list[dict]:
     """The request cases of the reference scopes, for the Core WASM and Core Rust drivers (one form): exact DSL and envelope
     texts and a binary64 input sidecar."""
@@ -460,7 +469,7 @@ def chart_cases(raw, records: dict[str, dict], view: Path, directory: Path, rout
             "id": key, "method": record["method"], "params": record["params"], "sample_ids": record["sample_ids"],
             "x": {"shape": list(scope.x.shape), "f64le_file": str(sidecar), "sha256": sha256_file(sidecar)},
             "dsl_text": json.dumps(record["dsl"]), "envelope_text": json.dumps(record["envelope"]),
-            "package_id": f"package:diagnostic-hosts.{route}.{record['method']}.{record['scope']}",
+            "package_id": chart_package_id(route, record["method"], record["scope"]),
             "dataset_identity": record["dataset_identity"],
             "python_reference": ({"result_fingerprint": record["result_fingerprint"],
                                   "record_fingerprint": record["record_fingerprint"],
@@ -1083,7 +1092,7 @@ def replay_rust(args: argparse.Namespace, raw, route: str, group: dict, report: 
             **chart_attestation(
                 {"sealed_chart": {"path": chart, "sha256": runtime["sealed_chart_sha256"]}}, procedure,
                 runtime["host_runtime"], expected, attestation.effective_input_digest(scope.ids, scope.x),
-                scope.dataset_identity["fingerprint"], scope.ids, f"package:diagnostic-hosts.{route}.{key.replace('/', '.')}"))
+                scope.dataset_identity["fingerprint"], scope.ids, chart_package_id(route, scope.method, scope.case)))
         report["archives"][label] = {
             "reproduced": all(checks.values()), "result_fingerprint": again["result_fingerprint"],
             "archived_result_fingerprint": procedure["result_fingerprint"], "checks": checks}
