@@ -123,6 +123,7 @@ from benchmarks.cross_binding.r_external_transform_evidence import (
     verify_third_party_archive,
 )
 from benchmarks.cross_binding.retention import publication as retention_publication
+from benchmarks.cross_binding.row_inputs import run_row_input_hosts as row_input_hosts
 from benchmarks.cross_binding.sdk_recipes import RECIPES
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     BUILDS,
@@ -1743,7 +1744,8 @@ def _wasm_replay_links(stage, rows, links, wires):
     Methods pipeline record, so the page's reader never opens it.
     """
     return [link["path"] for row, link in zip(rows, links, strict=True)
-            if row.get("bindingRoute") == "js_wasm" and (stage / link["path"]).resolve() not in wires]
+            if row.get("bindingRoute") == "js_wasm" and row.get("browserReplay", True)
+            and (stage / link["path"]).resolve() not in wires]
 
 
 def host_directory(method, item, folder):
@@ -1815,6 +1817,10 @@ def spectral_host_rows(stage, method, item, hosts, sdk, node, opened=None):
                     raise ValueError(f"{method}/{item['id']}: incompatible host SDK augmentation run")
                 facts = verify_augmentation_host_run(host, method, native, archived, comparison, route)
                 identity, row = augmentation_host_row(archived, facts, comparison, _delta(comparison))
+            elif archived["recipe"].get("profile") == row_input_hosts.PROFILE:
+                identity, details = row_input_hosts.stage_binding(method, run["id"], native, archived, comparison)
+                row = {**details, "implementationType": "binding", "bindingRoute": identity, "status": "measured",
+                       "nativeCheck": comparison["status"], "nativeDelta": _delta(comparison)}
             elif archived["recipe"]["language"] == "R":
                 from benchmarks.cross_binding.spectral_replay_evidence import (
                     NAMED_AXIS_PROFILE,

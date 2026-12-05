@@ -72,6 +72,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
+from benchmarks.cross_binding.matched_route_evidence import edge
 from benchmarks.cross_binding.pipeline_qualification import collect, read_archives
 
 PROFILE = "sdk-row-inputs-and-component-scores-v1"
@@ -84,11 +85,15 @@ ENCODERS = {"n4m.decomposition.LVSE": "lvse", "n4m.decomposition.GCU": "gcu"}
 TESTED = "test"
 HERE = Path(__file__).resolve().parent
 ROUTES = {
-    "wasm": {"run_id": "core-wasm-sdk", "language": "js-wasm"},
-    "rust-dynamic": {"run_id": "core-rust-dynamic-sdk", "language": "rust"},
-    "rust-linked": {"run_id": "core-rust-linked-sdk", "language": "rust"},
-    "r": {"run_id": "r-sdk", "language": "r"},
-    "octave": {"run_id": "octave-dag-sdk", "language": "octave"},
+    "wasm": {"run_id": "core-wasm-sdk", "language": "js-wasm",
+             "binding": ("js_wasm", "Core WASM SDK", "JavaScript")},
+    "rust-dynamic": {"run_id": "core-rust-dynamic-sdk", "language": "rust",
+                     "binding": ("rust_dynamic", "Core Rust SDK · dynamic", "Rust")},
+    "rust-linked": {"run_id": "core-rust-linked-sdk", "language": "rust",
+                    "binding": ("rust_linked", "Core Rust SDK · linked", "Rust")},
+    "r": {"run_id": "r-sdk", "language": "r", "binding": ("r", "R SDK", "R")},
+    "octave": {"run_id": "octave-dag-sdk", "language": "octave",
+               "binding": ("octave", "Octave MEX via DAG-ML", "Octave")},
 }
 VARIANTS = {"archived": (EPO, ENCODING), "reversed": (EPO, ENCODING), "missing-d": (EPO,),
             "invalid-rank": (ENCODING,)}
@@ -100,7 +105,6 @@ REFUSALS = {
 }
 TERMINAL = {"class": "n4m:models.regularized.ridge", "params": {"alpha": 0.125}}
 BOOKKEEPING = "bookkeeping-fit-index"
-OLD_CANDIDATE = "old-candidate-measured-comparison"
 
 
 def sha(data: bytes) -> str:
@@ -356,20 +360,65 @@ def sealed_run(route: str, case: dict, params: dict, measured: dict, static: dic
         output["axis_provenance"] = measured["output"]["axis_provenance"]
     output.update(input_partition="evaluate", dtype="float64",
                   shape=[len(output["values"]), len(output["values"][0])])
+    host = measured["runtime"]
+    runtime = {**route_identity(route, static), "execution_api": measured["api"], "host": host,
+               "input_archive_sha256": case["container_sha256"], "dataset_sha256": case["dataset_sha256"]}
+    if route == "wasm":
+        runtime["methodsWasmSha256"] = host["methods_wasm_sha256"]
+    elif route.startswith("rust-"):
+        runtime.update(core_version=host["core_version"], methods_binding_linkage=host["methods_binding_linkage"])
+    elif route == "r":
+        runtime.update(sdk_version=host["nirs4all"], sdk_git_commit=runtime["r_sdk_revision"])
+    else:
+        runtime.update(dag_version=host["dag_ml"], dag_git_commit=runtime["dag_octave_revision"])
     return {
         "id": ROUTES[route]["run_id"], "role": "binding", "mode": "in-n4a",
         "recipe": sealed_recipe(route, case, params),
-        "runtime": {**route_identity(route, static), "api": measured["api"], "host": measured["runtime"],
+        "runtime": {**runtime,
                     "scope": "fit on the fit partition, then transform of the evaluate partition",
                     "target": f"{BOOKKEEPING}: the Ridge target is each fit sample's archived index; "
                               "no prediction is compared",
-                    "source_archive_sha256": case["container_sha256"],
-                    "source_dataset_sha256": case["dataset_sha256"],
                     "source_candidate": {k: case["source_runtime"].get(k) for k in
                                          ("library_revision", "native_library_sha256", "abi_version",
                                           "methods_version", "sdk_version")}},
         "outputs": [output],
     }
+
+
+def stage_binding(method: str, run_id: str, source: dict, record: dict, verdict: dict) -> tuple[str, dict]:
+    """Check the typed-row recipe, actual runtime and held-out result of a sealed SDK binding."""
+    run, recipe = record["run"], record["recipe"]
+    route, = (name for name, spec in ROUTES.items() if spec["run_id"] == run_id)
+    runtime, baseline = run["runtime"], source["run"]["runtime"]
+    step, = (step for step in source["recipe"]["pipeline"] if step.get("id") == "domain-transform")
+    expected, = source["result"]["outputs"]
+    actual, = record["result"]["outputs"]
+    if (method not in {EPO, ENCODING} or step["method"] != method or run["role"] != "binding"
+            or runtime["library_revision"] != baseline["library_revision"]
+            or not runtime.get("execution_api") or not verdict.get("right_rounded_to_binary32")
+            or recipe != sealed_recipe(route, {"method": method, "reference": expected},
+                                       role_params(method, step["operator"], step["params"]))):
+        raise ValueError(f"{method}/{run['scenario']}: invalid SDK row-input receipt")
+    host = runtime["host"]
+    if route == "wasm":
+        if (runtime["methodsWasmSha256"] != host["methods_wasm_sha256"]
+                or host["methods_revision"] != runtime["library_revision"]):
+            raise ValueError(f"{method}: the row-input receipt identifies a different WASM Methods build")
+    elif runtime["native_library_sha256"] != baseline["native_library_sha256"]:
+        raise ValueError(f"{method}: the row-input receipt identifies a different native Methods build")
+    if route.startswith("rust-"):
+        linkage = route.removeprefix("rust-")
+        if (runtime["methods_binding_linkage"] != linkage or host["methods_binding_linkage"] != linkage
+                or host["runtime_attestation"]["library_sha256"] != runtime["native_library_sha256"]):
+            raise ValueError(f"{method}: invalid Rust linkage in row-input receipt")
+    checked = compare(expected, actual)
+    if checked["passed"] != (verdict["status"] == "pass"):
+        raise ValueError(f"{method}/{run['scenario']}: wrong SDK row-input comparison")
+    identity, label, language = ROUTES[route]["binding"]
+    return identity, {"name": label, "language": language, "symbol": runtime["execution_api"],
+                      "version": baseline["methods_version"], "browserReplay": False,
+                      "note": ("Compared at archived binary32 precision. Unrounded maximum absolute difference "
+                               f"{checked['max_abs_binary64_minus_archived']:.3g}.")}
 
 
 def seal(args, out: Path, cases: dict, runs: dict, comparisons: dict) -> list[dict]:
@@ -424,13 +473,11 @@ def measure(args) -> int:
         record["comparison"] = judge(cases[key]["reference"], variant, route, result)
         record["status"] = "matched" if record["comparison"]["passed"] else "differs"
         if variant == "archived" and result["status"] == "ran":
-            runs[key][route] = sealed_run(route, cases[key], params, result, static)
-            comparisons[key].append({
-                "left": "python-binding", "right": ROUTES[route]["run_id"], "basis": OLD_CANDIDATE,
-                "left_archive_sha256": cases[key]["container_sha256"],
-                "left_library_revision": cases[key]["source_runtime"].get("library_revision"),
-                "status": "pass" if record["comparison"]["passed"] else "fail",
-                "binary32_differences": record["comparison"].get("binary32_differences")})
+            run = runs[key][route] = sealed_run(route, cases[key], params, result, static)
+            operands = {"python-binding": {"outputs": [cases[key]["reference"]]}, run["id"]: run}
+            comparison = edge(operands, "python-binding", run["id"], "pipeline_binding_vs_portable",
+                              {"atol": 0.0, "rtol": 0.0}, binary32_right=True)
+            comparisons[key].append({**comparison, "left_archive_sha256": cases[key]["container_sha256"]})
         records.append(record)
     reopened = seal(args, args.out, cases, runs, comparisons)
     results = {
