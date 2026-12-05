@@ -58,6 +58,9 @@ COMPARISON_CLAIM = ("left", "right", "metric", "tolerance", "status")
 # Scenario fields that are read off the re-recorded archives (the reference's version and score, the measured delta, the notes that
 # quote them). A retirement records their change; every other field of the scenario, the reference's name and symbol included, must stay.
 RETIRABLE_SCENARIO_FIELDS = {"reference": frozenset({"version", "score", "note"}), "native": frozenset({"referenceDelta", "note"})}
+# The recipe parameters that state the shape of the fitted matrix. A third-party archive that asserted a wrong shape may be replaced
+# by its re-run with the true one (``refreshed_library_archives``); no other recipe field may move.
+SHAPE_PARAMS = ("n_samples", "n_features")
 # Run-environment fields that record a measurement of time, never a version: left out of the recorded environment changes.
 TIMING_MARKERS = ("elapsed", "timing")
 # Files a later staging may legitimately rewrite when it adds host rows (they list archives, they are not evidence themselves).
@@ -150,6 +153,59 @@ def _grows(earlier, later) -> bool:
     return earlier == later
 
 
+def _members(path: Path) -> dict[str, bytes]:
+    with zipfile.ZipFile(path) as container:
+        return {name: container.read(name) for name in ("dataset.json", "recipe.json", "result.json")}
+
+
+def _without_shape(recipe):
+    if isinstance(recipe, dict):
+        return {key: _without_shape(value) for key, value in recipe.items() if key not in SHAPE_PARAMS}
+    if isinstance(recipe, list):
+        return [_without_shape(item) for item in recipe]
+    return recipe
+
+
+def _shape_params(recipe) -> list:
+    if isinstance(recipe, dict):
+        return [(key, value) for key, value in sorted(recipe.items()) if key in SHAPE_PARAMS] + [
+            item for value in recipe.values() for item in _shape_params(value)]
+    return [item for value in recipe for item in _shape_params(value)] if isinstance(recipe, list) else []
+
+
+def refreshed_library_archives(earlier: Choice, later: Choice) -> tuple[list[dict], list[str]]:
+    """Which library archives of ``earlier`` ``later`` replaced by a re-run, and what is wrong with each replacement.
+
+    A replacement is admitted only when it keeps the archive's path and label, has the same dataset and result bytes, differs
+    in the recipe by nothing but its shape parameters, and states the shape of the fitted matrix of its dataset."""
+    kept = {json.dumps(item, sort_keys=True) for item in later.case.get("libraryArchives", [])}
+    successors = {(item["path"], item.get("label")): item for item in later.case.get("libraryArchives", [])}
+    refreshed, problems = [], []
+    for old in earlier.case.get("libraryArchives", []):
+        if json.dumps(old, sort_keys=True) in kept:
+            continue
+        new = successors.get((old["path"], old.get("label")))
+        if new is None:
+            problems.append(f"library archive {old['path']} is lost")
+            continue
+        before, after = _members(earlier.source.root / old["path"]), _members(later.source.root / new["path"])
+        for member in ("dataset.json", "result.json"):
+            if before[member] != after[member]:
+                problems.append(f"library archive {old['path']}: {member} differs")
+        old_recipe, new_recipe = json.loads(before["recipe.json"]), json.loads(after["recipe.json"])
+        if _without_shape(old_recipe) != _without_shape(new_recipe):
+            problems.append(f"library archive {old['path']}: the recipe differs beyond its shape parameters")
+        fit = json.loads(after["dataset.json"]).get("fit", {}).get("x")
+        true_shape = {"n_samples": len(fit), "n_features": len(fit[0])} if fit and isinstance(fit[0], list) else None
+        stated = _shape_params(new_recipe)
+        if true_shape is None or not stated or any(true_shape[key] != value for key, value in stated):
+            problems.append(f"library archive {old['path']}: the recipe does not state the shape of its fitted matrix {true_shape}")
+        refreshed.append({"path": old["path"], "label": old.get("label"), "earlier_sha256": old.get("sha256"),
+                          "later_sha256": new.get("sha256"), "recipe_shape": {"earlier": _shape_params(old_recipe),
+                                                                              "later": stated}})
+    return refreshed, problems
+
+
 def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:
     """Decide between two stagings of one (method, case). Returns the decision record, or raises ConflictError."""
     label = f"{earlier.method}/{earlier.case['id']}"
@@ -166,8 +222,14 @@ def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:
     for key in sorted(set(earlier.case) | set(later.case)):
         if key not in SCIENTIFIC_CASE_KEYS | ADDITIVE_CASE_KEYS | DERIVED_CASE_KEYS and earlier.case.get(key) != later.case.get(key):
             problems.append(f"case field {key} differs")
+    refreshed: list[dict] = []
     for key in sorted(ADDITIVE_CASE_KEYS & set(earlier.case)):
-        if not _grows(earlier.case[key], later.case.get(key)):
+        if _grows(earlier.case[key], later.case.get(key)):
+            continue
+        if key == "libraryArchives" and winner == later.source.name:  # only an explicit decision replaces an archive by its re-run
+            refreshed, refresh_problems = refreshed_library_archives(earlier, later)
+            problems += refresh_problems
+        else:
             problems.append(f"case field {key} is not preserved")
     if earlier.scenario.get("comparisonProtocol") != later.scenario.get("comparisonProtocol"):
         problems.append("comparison protocol differs")
@@ -196,7 +258,10 @@ def adjudicate(earlier: Choice, later: Choice, winner: str | None) -> dict:
                             f"decide explicitly with --supersede {earlier.method}/{earlier.case['id']}=SOURCE")
     if winner not in (earlier.source.name, later.source.name):
         raise ConflictError(f"{label}: --supersede names {winner}, which is neither {earlier.source.name} nor {later.source.name}")
-    return {**record, "decision": "adjudicated", "kept": winner, "differences": {"binding_files": binding_changed}}
+    record = {**record, "decision": "adjudicated", "kept": winner, "differences": {"binding_files": binding_changed}}
+    if refreshed:
+        record["refreshed_library_archives"] = refreshed
+    return record
 
 
 def _flatten(value, path=""):

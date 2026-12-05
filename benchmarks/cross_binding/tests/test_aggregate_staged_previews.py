@@ -448,3 +448,43 @@ def test_a_later_staging_may_add_direct_controls_but_not_change_the_ones_it_repl
     (tmp_path / "out").rename(tmp_path / "out-first")
     with pytest.raises(aggregate.ConflictError, match="directControls is not preserved"):
         run_merge(tmp_path, [("b", second), ("c", changed)])
+
+
+FIT = json.dumps({"fit": {"x": [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]}})
+
+
+def with_library(root: Path, *, shape=(2, 3), other="a", dataset=FIT, result="x1"):
+    """A third-party library archive whose recipe states a fitted-matrix shape, registered like the selector stager does."""
+    directory = root / METHOD / "c1"
+    recipe = json.dumps({"pipeline": [{"params": {"n_samples": shape[0], "n_features": shape[1], "other": other}}]})
+    archive(directory / "third-party.n4a", dataset=dataset, recipe=recipe, result=result)
+    index = json.loads((root / "index.json").read_text())
+    index[METHOD]["cases"][0]["libraryArchives"] = [{"path": f"{METHOD}/c1/third-party.n4a", "label": "third party",
+                                                       "sha256": sha256((directory / "third-party.n4a").read_bytes()).hexdigest()}]
+    (root / "index.json").write_text(aggregate.dump(index))
+    return root
+
+
+def test_a_third_party_archive_that_asserted_a_false_shape_is_replaced_only_by_an_explicit_refresh(tmp_path):
+    first = with_library(stage(tmp_path / "a"), shape=(200, 40))
+    second = with_library(stage(tmp_path / "b", runtime_dir=False, scenario_fields={"libraries": ["true shape"]}))
+    with pytest.raises(aggregate.ConflictError, match="libraryArchives is not preserved"):
+        run_merge(tmp_path, [("a", first), ("b", second)], supersede={f"{METHOD}/c1": "a"})
+    report, _ = run_merge(tmp_path, [("a", first), ("b", second)], supersede={f"{METHOD}/c1": "b"})
+    (overlap,) = report["overlaps"]
+    assert overlap["decision"] == "adjudicated" and overlap["kept"] == "b"
+    (refresh,) = overlap["refreshed_library_archives"]
+    assert refresh["recipe_shape"] == {"earlier": [("n_features", 40), ("n_samples", 200)], "later": [("n_features", 3), ("n_samples", 2)]}
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"other": "b"}, "differs beyond its shape parameters"),
+    ({"result": "x2"}, "result.json differs"),
+    ({"shape": (5, 3)}, "does not state the shape of its fitted matrix"),
+    ({"dataset": json.dumps({"fit": {"x": [[1.0, 2.0, 3.0]]}})}, "dataset.json differs"),
+])
+def test_a_library_refresh_changes_nothing_but_the_stated_shape(tmp_path, change, message):
+    first = with_library(stage(tmp_path / "a"), shape=(200, 40))
+    second = with_library(stage(tmp_path / "b", runtime_dir=False, scenario_fields={"libraries": ["x"]}), **change)
+    with pytest.raises(aggregate.ConflictError, match=message):
+        run_merge(tmp_path, [("a", first), ("b", second)], supersede={f"{METHOD}/c1": "b"})
