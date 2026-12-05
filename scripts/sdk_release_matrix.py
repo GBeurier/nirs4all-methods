@@ -53,6 +53,8 @@ RUST_LINKAGE = {"rust_linked": "linked", "rust_dynamic": "dynamic"}
 # A sealed Core Rust sample-augmentation run records its Methods library linkage as `methods_runtime_linkage`, not as the
 # matched-route field `methods_binding_linkage`; this is the run record that carries it.
 RUST_AUGMENTATION_RUN = "nirs4all-core.rust-sample-augmentation-qualification.run"
+# A sealed Octave DAG-ML augmentation run names its engine `dag_ml_version` and `dag_source_commit`, not `dag_version`.
+OCTAVE_AUGMENTATION_RUN = "dag-ml.octave-sample-augmentation-qualification.run"
 CAPABILITY_BUILDS = {
     (False, False, False): PORTABLE,
     (True, False, False): "blas-on",
@@ -437,7 +439,7 @@ class Archives:
             return None
         if run.get("method") != method:
             self.errors.append(f"{value}: archive records method {run.get('method')}, indexed under {method}")
-        runtime = run.get("runtime") or {}
+        runtime = _engine_runtime(manifest, run.get("runtime") or {})
         record = {
             "path": value,
             "method": run.get("method"),
@@ -448,7 +450,7 @@ class Archives:
             "mode": run.get("mode"),
             "language": recipe.get("language"),
             "methods_binding_linkage": _binding_linkage(manifest, runtime, recipe),
-            "execution": self._execution(run),
+            "execution": self._execution({**run, "runtime": runtime}),
             "engine": self._engine(runtime),
             "cpp_pipeline_reference": is_cpp_pipeline_reference(recipe, run),
             "cpp_pipeline_method": is_cpp_pipeline_method(recipe, run),
@@ -510,6 +512,26 @@ class Archives:
         return {"computed": None, "recorded": recorded, "basis": "no Methods library fingerprint"}
 
 
+def _sealed_run(manifest: dict, content_type: str) -> bool:
+    """Whether the archive's run record is sealed under the given content type."""
+    return any(item.get("kind") == "run" and (item.get("content_type") or {}).get("id") == content_type
+               for item in manifest.get("artifacts") or ())
+
+
+def _engine_runtime(manifest: dict, runtime: dict) -> dict:
+    """The runtime with the DAG-ML engine of a sealed Octave augmentation run under the keys the matrix reads.
+
+    Added only when that run record is sealed under the Octave augmentation wire and names the DAG-ML version and a clean,
+    exact source commit; any other archive keeps the engine fields it recorded.
+    """
+    version, commit = runtime.get("dag_ml_version"), runtime.get("dag_source_commit")
+    if (_sealed_run(manifest, OCTAVE_AUGMENTATION_RUN) and isinstance(version, str) and version
+            and isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40}", commit) and runtime.get("dag_source_dirty") is False):
+        return {**runtime, "dag_version": runtime.get("dag_version", version),
+                "dag_git_commit": runtime.get("dag_git_commit", commit)}
+    return runtime
+
+
 def _binding_linkage(manifest: dict, runtime: dict, recipe: dict) -> str | None:
     """The Methods library linkage an archive declares for its binding route.
 
@@ -519,11 +541,9 @@ def _binding_linkage(manifest: dict, runtime: dict, recipe: dict) -> str | None:
     """
     if (declared := runtime.get("methods_binding_linkage")) is not None:
         return declared
-    sealed = any(item.get("kind") == "run" and (item.get("content_type") or {}).get("id") == RUST_AUGMENTATION_RUN
-                 for item in manifest.get("artifacts") or ())
     mode = runtime.get("methods_runtime_linkage")
     attestation = runtime.get("attestation")
-    if (sealed and mode in RUST_LINKAGE.values() and recipe.get("methods_runtime_linkage") == mode
+    if (_sealed_run(manifest, RUST_AUGMENTATION_RUN) and mode in RUST_LINKAGE.values() and recipe.get("methods_runtime_linkage") == mode
             and isinstance(attestation, dict) and attestation.get("linkage") == mode):
         return mode
     return None

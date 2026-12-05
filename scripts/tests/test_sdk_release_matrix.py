@@ -461,6 +461,41 @@ def test_runtime_linkage_without_a_full_proof_maps_nothing(evidence, change):
     assert any("linkage disagrees with binding rust_linked" in error for error in matrix["errors"])
 
 
+OCTAVE_AUGMENTATION = "dag-ml.octave-sample-augmentation-qualification"
+OCTAVE_COMMIT = "3" * 40
+
+
+def sealed_octave_run(sdk, wire=OCTAVE_AUGMENTATION, **runtime):
+    """An Octave DAG-ML augmentation run: it names its engine `dag_ml_version` and `dag_source_commit`."""
+    record = {"dag_ml_version": "0.7.1", "dag_source_commit": OCTAVE_COMMIT, "dag_source_dirty": False,
+              "native_library_sha256": PORTABLE_SHA, **runtime}
+    write_archive(sdk / "m/tall/octave.n4a", "binding", record, language="Octave", wire=wire)
+
+
+def test_sealed_octave_augmentation_run_names_its_dag_engine(evidence):
+    sealed_octave_run(evidence[0])
+    matrix = matrix_for(evidence)
+    assert matrix["errors"] == []
+    (scope,) = matrix["methods"][METHOD]["scopes"]
+    assert scope["bindings"]["octave"]["status"] == "covered_by_matched_check"
+    assert matrix["summary"]["archives_by_execution"] == {"sdk_pipeline": matrix["summary"]["archives_read"]}
+
+
+@pytest.mark.parametrize("change", [
+    {"dag_source_dirty": True},                         # the engine's source is not exactly the committed one
+    {"dag_source_dirty": None},                         # not recorded
+    {"dag_source_commit": "3" * 12},                    # not an exact commit
+    {"dag_ml_version": ""},                             # no version
+    {"wire": "nirs4all-r.sample-augmentation-qualification"},   # sealed under another owner's wire
+    {"wire": None},                                     # not a sealed qualification run at all
+])
+def test_dag_engine_names_without_a_full_proof_leave_the_engine_unrecorded(evidence, change):
+    sealed_octave_run(evidence[0], **change)
+    (scope,) = matrix_for(evidence)["methods"][METHOD]["scopes"]
+    assert scope["bindings"]["octave"]["status"] == "missing"
+    assert scope["bindings"]["octave"]["matched_binding_check"]["status"] == "unrecorded_engine"
+
+
 def test_analysis_build_is_a_baseline_only_where_native_evidence_requires_it(evidence):
     sdk, native, _, _ = evidence
     write_archive(sdk / "m/tall/python-binding.n4a", "binding",
