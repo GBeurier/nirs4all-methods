@@ -97,6 +97,7 @@ from benchmarks.cross_binding.matched_typed_evidence import (
 from benchmarks.cross_binding.matched_typed_evidence import (
     is_generated_control,
 )
+from benchmarks.cross_binding.method_operations import OPERATIONS
 from benchmarks.cross_binding.pipeline_qualification import (
     METHODS_WIRE,
     MIXED_CALIBRATION,
@@ -2773,7 +2774,9 @@ def main():
                     "name": STACK_METHOD_NAMES.get(method, FOLD_METHOD_NAMES.get(method, CLASSIFICATION_NAMES.get(method, DIAGNOSTIC_METHOD_NAMES.get(method, method)))),
                     "scenarios": [], "cases": [],
                 })
-                if output_kind != "stack" and any(item.get("kind") != output_kind for item in entry["cases"]):
+                kinds = {output_kind, *(item.get("kind") for item in entry["cases"])}
+                declared_kinds = {operation["output_kind"] for operation in OPERATIONS.get(method, {}).values()}
+                if output_kind != "stack" and len(kinds) > 1 and not kinds <= declared_kinds:
                     raise ValueError(f"Preview already contains a different output type for {method}")
                 jobs = [executor.submit(pair, path.parent, method, case, args.core_sdk, args.node)
                         for case in receipt["cases"]]

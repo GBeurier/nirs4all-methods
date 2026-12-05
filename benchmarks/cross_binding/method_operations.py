@@ -53,6 +53,7 @@ OPERATIONS = {
                         "columns, the last band truncated, concatenated in order. It reads no response, scores no "
                         "interval and selects none."),
             "protocol": FEATURE_PROTOCOL,
+            "output_kind": "spectra",
             "step": {"id": "transform", "operator": "n4m.roles.IntervalGenerator"},
             "profile": None,
             "reference": "numpy.concatenate (ordered interval slices)",
@@ -63,6 +64,7 @@ OPERATIONS = {
             "summary": ("Supervised selector: fixed-width windows scored by the pooled cross-validated PLS error "
                         "against the response; the band of lowest error is returned."),
             "protocol": SELECTION_PROTOCOL,
+            "output_kind": "selection",
             "step": {"id": "test", "kind": "selector", "method": "selection.interval", "registry_id": "interval_select",
                      "operator": "n4m.feature_selection.Selector(interval_select)", "operand": "binding"},
             "profile": SELECTION_PROTOCOL,
