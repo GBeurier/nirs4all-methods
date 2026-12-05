@@ -594,6 +594,28 @@ fn replays_the_cross_language_fixture() {
         // native test (test_role_pipeline.cpp::test_spectral_encoder_role) proves it equals the
         // standalone encoder.
         assert!(listed.insert("preprocessing.feature_selection.spectral_encoding"));
+        // The statistics, clustering and assignment procedure roles postdate the frozen fixture;
+        // tests/statistics_roles.rs compares them with the dedicated functions of the same
+        // kernels and the native test_statistics_procedures.cpp proves them equal to the C API.
+        for id in [
+            "diagnostics.adjusted_rand_index",
+            "diagnostics.bh_adjust",
+            "diagnostics.cluster_jaccard_matrix",
+            "diagnostics.correlation_test",
+            "diagnostics.energy_distance",
+            "diagnostics.factor_association_exact",
+            "diagnostics.group_means",
+            "diagnostics.hdbscan",
+            "diagnostics.holm_adjust",
+            "diagnostics.linear_sum_assignment",
+            "diagnostics.pca_monitor",
+            "diagnostics.permanova",
+            "diagnostics.permdisp",
+            "diagnostics.regression_scores",
+            "diagnostics.variance_components",
+        ] {
+            assert!(listed.insert(id));
+        }
         let intrinsic_cases = intrinsic["cases"].as_array().unwrap();
         assert_eq!(intrinsic_cases.len(), 6);
         for case in intrinsic_cases {

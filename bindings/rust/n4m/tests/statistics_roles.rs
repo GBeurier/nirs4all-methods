@@ -1,0 +1,263 @@
+//! Statistics, clustering and assignment procedure roles through the Rust host: each role gives,
+//! bit for bit, the outputs of the dedicated function of the same kernel, and refuses unused or
+//! missing inputs and kernel-domain violations.
+
+use n4m::diagnostics::{self, PermanovaAdjustment};
+use n4m::roles::{self, FitInputs, MethodResult, ParamValue, Params};
+use n4m::{Context, ErrorKind, MatrixRef};
+
+fn grid(rows: usize, cols: usize, salt: usize) -> Vec<f64> {
+    let mut data = Vec::with_capacity(rows * cols);
+    for r in 0..rows {
+        for c in 0..cols {
+            let (a, b) = (r + salt, c + 3 * salt);
+            data.push(0.5 + ((a * 7919 + b * 104729 + 13 + a * b * 31) % 1000) as f64 / 1000.0);
+        }
+    }
+    data
+}
+
+fn run(
+    ctx: &Context,
+    id: &str,
+    set: &[(&str, ParamValue)],
+    inputs: &FitInputs,
+) -> Result<MethodResult, n4m::Error> {
+    let mut params = Params::new(ctx, id)?;
+    for (name, value) in set {
+        params.set(name, value)?;
+    }
+    roles::run_procedure(ctx, id, Some(&params), inputs)
+}
+
+fn ints(result: &MethodResult, name: &str) -> Vec<i64> {
+    result.int64_vector(name).unwrap_or_else(|_| {
+        result
+            .int_vector(name)
+            .unwrap()
+            .into_iter()
+            .map(i64::from)
+            .collect()
+    })
+}
+
+#[test]
+fn adjustments_follow_the_dedicated_functions() {
+    let ctx = Context::new().unwrap();
+    let p = [0.01, 0.04, 0.03, 0.2, 0.0, 1.0, 0.5, 0.04];
+    let x = MatrixRef::row_major(&p, 8, 1).unwrap();
+    let bh = run(&ctx, "diagnostics.bh_adjust", &[], &FitInputs::new(x)).unwrap();
+    assert_eq!(
+        bh.double_matrix("adjusted").unwrap().data,
+        diagnostics::bh_adjust(&ctx, &p).unwrap()
+    );
+    let holm = run(&ctx, "diagnostics.holm_adjust", &[], &FitInputs::new(x)).unwrap();
+    assert_eq!(
+        holm.double_matrix("adjusted").unwrap().data,
+        diagnostics::holm_adjust(&ctx, &p).unwrap()
+    );
+    for bad in [1.5, -0.1, f64::NAN, 1e-310] {
+        let mut q = p;
+        q[2] = bad;
+        let view = MatrixRef::row_major(&q, 8, 1).unwrap();
+        assert!(
+            run(&ctx, "diagnostics.bh_adjust", &[], &FitInputs::new(view)).is_err(),
+            "{bad}"
+        );
+    }
+    let unused = run(&ctx, "diagnostics.bh_adjust", &[], &FitInputs::new(x).y(x))
+        .err()
+        .unwrap();
+    assert_eq!(unused.kind, ErrorKind::InvalidArgument);
+    assert!(unused.message.contains("not used"), "{unused}");
+    let wide = grid(8, 2, 0);
+    let view = MatrixRef::row_major(&wide, 8, 2).unwrap();
+    assert!(run(&ctx, "diagnostics.holm_adjust", &[], &FitInputs::new(view)).is_err());
+}
+
+#[test]
+fn scores_partitions_and_assignment_follow_the_dedicated_functions() {
+    let ctx = Context::new().unwrap();
+    let (actual, forecast) = (grid(17, 1, 2), grid(17, 1, 5));
+    let x = MatrixRef::row_major(&forecast, 17, 1).unwrap();
+    let y = MatrixRef::row_major(&actual, 17, 1).unwrap();
+    let scores = run(
+        &ctx,
+        "diagnostics.regression_scores",
+        &[],
+        &FitInputs::new(x).y(y),
+    )
+    .unwrap();
+    let dedicated = diagnostics::regression_scores(&ctx, &actual, &forecast).unwrap();
+    assert_eq!(scores.scalar("rmse").unwrap(), dedicated.rmse);
+    assert_eq!(scores.scalar("mae").unwrap(), dedicated.mae);
+    assert_eq!(
+        scores.scalar("r2_significand").unwrap(),
+        dedicated.r2_significand
+    );
+    assert_eq!(
+        scores.scalar("r2_exponent").unwrap(),
+        f64::from(dedicated.r2_exponent)
+    );
+    assert!(run(
+        &ctx,
+        "diagnostics.regression_scores",
+        &[],
+        &FitInputs::new(x)
+    )
+    .is_err());
+
+    let a = [0i64, 0, 1, 1, 2, 2, -1, 0, 1];
+    let b = [0i64, 1, 1, 1, 0, -1, 0, 0, 1];
+    let table = grid(9, 1, 0);
+    let view = MatrixRef::row_major(&table, 9, 1).unwrap();
+    let ari = run(
+        &ctx,
+        "diagnostics.adjusted_rand_index",
+        &[],
+        &FitInputs::new(view).labels(&a).groups(&b),
+    )
+    .unwrap();
+    assert_eq!(
+        ari.scalar("ari").unwrap(),
+        diagnostics::adjusted_rand_index(&ctx, &a, &b).unwrap()
+    );
+    let missing = run(
+        &ctx,
+        "diagnostics.adjusted_rand_index",
+        &[],
+        &FitInputs::new(view).labels(&a),
+    )
+    .err()
+    .unwrap();
+    assert!(missing.message.contains("groups"), "{missing}");
+
+    let cost = [
+        4.0,
+        1.0,
+        3.0,
+        2.0,
+        0.0,
+        5.0,
+        3.0,
+        2.0,
+        2.0,
+        f64::INFINITY,
+        7.0,
+        1.0,
+    ];
+    let cost_view = MatrixRef::row_major(&cost, 4, 3).unwrap();
+    let assigned = run(
+        &ctx,
+        "diagnostics.linear_sum_assignment",
+        &[],
+        &FitInputs::new(cost_view),
+    )
+    .unwrap();
+    let (rows, cols) = diagnostics::linear_sum_assignment(&ctx, cost_view, false).unwrap();
+    assert_eq!(ints(&assigned, "row_ind"), rows);
+    assert_eq!(ints(&assigned, "col_ind"), cols);
+    let mut bad = cost;
+    bad[5] = f64::NAN;
+    let bad_view = MatrixRef::row_major(&bad, 4, 3).unwrap();
+    assert!(run(
+        &ctx,
+        "diagnostics.linear_sum_assignment",
+        &[],
+        &FitInputs::new(bad_view)
+    )
+    .is_err());
+}
+
+#[test]
+fn group_tests_follow_the_dedicated_functions() {
+    let ctx = Context::new().unwrap();
+    let n = 24;
+    let mut table = grid(n, 3, 2);
+    for (i, value) in table.iter_mut().enumerate() {
+        *value += 0.3 * ((i / 3) % 3) as f64;
+    }
+    let x = MatrixRef::row_major(&table, n, 3).unwrap();
+    let term: Vec<i64> = (0..n).map(|i| [-9, 7, 1_000_007][i % 3]).collect();
+    let strata: Vec<i64> = (0..n).map(|i| [-5, 40, 41, 1000][i / 6]).collect();
+    let dense: Vec<i64> = (0..n).map(|i| (i % 3) as i64).collect();
+    let dense_strata: Vec<i64> = (0..n).map(|i| (i / 6) as i64).collect();
+    let settings = |scheme: &str| {
+        vec![
+            ("scheme", ParamValue::Enum(scheme.to_string())),
+            ("n_permutations", ParamValue::Int(99)),
+            ("seed", ParamValue::Int(5)),
+        ]
+    };
+
+    let free = run(
+        &ctx,
+        "diagnostics.permanova",
+        &settings("unrestricted"),
+        &FitInputs::new(x).labels(&term),
+    )
+    .unwrap();
+    let dedicated =
+        diagnostics::permanova(&ctx, x, &dense, PermanovaAdjustment::Unrestricted, 99, 5).unwrap();
+    assert_eq!(free.scalar("pseudo_f").unwrap(), dedicated.pseudo_f);
+    assert_eq!(free.scalar("p_value").unwrap(), dedicated.p_value);
+    assert_eq!(free.scalar("ss_term").unwrap(), dedicated.ss_term);
+    assert_eq!(
+        free.scalar("exceedances").unwrap(),
+        dedicated.exceedances as f64
+    );
+
+    let within = run(
+        &ctx,
+        "diagnostics.permanova",
+        &settings("stratified"),
+        &FitInputs::new(x).labels(&term).groups(&strata),
+    )
+    .unwrap();
+    let dedicated = diagnostics::permanova(
+        &ctx,
+        x,
+        &dense,
+        PermanovaAdjustment::Strata(&dense_strata),
+        99,
+        5,
+    )
+    .unwrap();
+    assert_eq!(within.scalar("pseudo_f").unwrap(), dedicated.pseudo_f);
+    assert_eq!(within.scalar("p_value").unwrap(), dedicated.p_value);
+
+    let refused = run(
+        &ctx,
+        "diagnostics.permanova",
+        &settings("unrestricted"),
+        &FitInputs::new(x).labels(&term).groups(&strata),
+    )
+    .err()
+    .unwrap();
+    assert!(refused.message.contains("groups"), "{refused}");
+    let refused = run(
+        &ctx,
+        "diagnostics.permanova",
+        &settings("stratified"),
+        &FitInputs::new(x).labels(&term),
+    )
+    .err()
+    .unwrap();
+    assert!(refused.message.contains("groups"), "{refused}");
+
+    let ids = [30i64, 10, 30, 20, 10, 20, 30, 10, 20, 30, 10, 20];
+    let dense_ids: Vec<i64> = ids.iter().map(|id| id / 10 - 1).collect();
+    let values = grid(12, 3, 5);
+    let view = MatrixRef::row_major(&values, 12, 3).unwrap();
+    let means = run(
+        &ctx,
+        "diagnostics.group_means",
+        &[],
+        &FitInputs::new(view).groups(&ids),
+    )
+    .unwrap();
+    let (matrix, counts) = diagnostics::group_means(&ctx, view, &dense_ids, 3).unwrap();
+    assert_eq!(means.double_matrix("means").unwrap().data, matrix.data);
+    assert_eq!(ints(&means, "counts"), counts);
+    assert_eq!(ints(&means, "group_ids"), vec![10, 20, 30]);
+}

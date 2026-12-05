@@ -2065,6 +2065,19 @@ class WavelengthStretch(NativeAugmenter):
         self.seed = seed
 
 
+class AdjustedRandIndex(NativeProcedure):
+    """Native ``diagnostics.adjusted_rand_index`` (generic).
+
+    Required fit inputs: labels, groups.
+    """
+
+    _method_id = "diagnostics.adjusted_rand_index"
+    _param_types: ClassVar[dict[str, str]] = {}
+
+    def __init__(self) -> None:
+        pass
+
+
 class ApproximatePress(NativeProcedure):
     """Native ``diagnostics.approximate_press`` (generic)."""
 
@@ -2079,6 +2092,180 @@ class ApproximatePress(NativeProcedure):
         max_components=10,
     ) -> None:
         self.max_components = max_components
+
+
+class BhAdjust(NativeProcedure):
+    """Native ``diagnostics.bh_adjust`` (generic)."""
+
+    _method_id = "diagnostics.bh_adjust"
+    _param_types: ClassVar[dict[str, str]] = {}
+
+    def __init__(self) -> None:
+        pass
+
+
+class ClusterJaccardMatrix(NativeProcedure):
+    """Native ``diagnostics.cluster_jaccard_matrix`` (generic).
+
+    Required fit inputs: labels, groups.
+    """
+
+    _method_id = "diagnostics.cluster_jaccard_matrix"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_clusters_a": "int",
+        "n_clusters_b": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        n_clusters_a=None,
+        n_clusters_b=None,
+    ) -> None:
+        self.n_clusters_a = n_clusters_a
+        self.n_clusters_b = n_clusters_b
+
+
+class CorrelationTest(NativeProcedure):
+    """Native ``diagnostics.correlation_test`` (generic)."""
+
+    _method_id = "diagnostics.correlation_test"
+    _param_types: ClassVar[dict[str, str]] = {
+        "method": "enum",
+        "n_permutations": "int",
+        "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "method": (
+            "pearson",
+            "spearman",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        method="pearson",
+        n_permutations=999,
+        seed=None,
+    ) -> None:
+        self.method = method
+        self.n_permutations = n_permutations
+        self.seed = seed
+
+
+class EnergyDistance(NativeProcedure):
+    """Native ``diagnostics.energy_distance`` (generic).
+
+    Required fit inputs: groups.
+    """
+
+    _method_id = "diagnostics.energy_distance"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_permutations": "int",
+        "seed": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        n_permutations=999,
+        seed=None,
+    ) -> None:
+        self.n_permutations = n_permutations
+        self.seed = seed
+
+
+class FactorAssociationExact(NativeProcedure):
+    """Native ``diagnostics.factor_association_exact`` (generic).
+
+    Required fit inputs: labels.
+    """
+
+    _method_id = "diagnostics.factor_association_exact"
+    _param_types: ClassVar[dict[str, str]] = {
+        "categorical": "bool",
+        "max_arrangements": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        categorical=False,
+        max_arrangements=1000000,
+    ) -> None:
+        self.categorical = categorical
+        self.max_arrangements = max_arrangements
+
+
+class GroupMeans(NativeProcedure):
+    """Native ``diagnostics.group_means`` (generic).
+
+    Required fit inputs: groups.
+    """
+
+    _method_id = "diagnostics.group_means"
+    _param_types: ClassVar[dict[str, str]] = {}
+
+    def __init__(self) -> None:
+        pass
+
+
+class Hdbscan(NativeProcedure):
+    """Native ``diagnostics.hdbscan`` (generic)."""
+
+    _method_id = "diagnostics.hdbscan"
+    _param_types: ClassVar[dict[str, str]] = {
+        "min_cluster_size": "int",
+        "min_samples": "int",
+        "selection_method": "enum",
+        "allow_single_cluster": "bool",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "selection_method": (
+            "eom",
+            "leaf",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        min_cluster_size=5,
+        min_samples=None,
+        selection_method="eom",
+        allow_single_cluster=False,
+    ) -> None:
+        self.min_cluster_size = min_cluster_size
+        self.min_samples = min_samples
+        self.selection_method = selection_method
+        self.allow_single_cluster = allow_single_cluster
+
+
+class HolmAdjust(NativeProcedure):
+    """Native ``diagnostics.holm_adjust`` (generic)."""
+
+    _method_id = "diagnostics.holm_adjust"
+    _param_types: ClassVar[dict[str, str]] = {}
+
+    def __init__(self) -> None:
+        pass
+
+
+class LinearSumAssignment(NativeProcedure):
+    """Native ``diagnostics.linear_sum_assignment`` (generic)."""
+
+    _method_id = "diagnostics.linear_sum_assignment"
+    _param_types: ClassVar[dict[str, str]] = {
+        "maximize": "bool",
+    }
+
+    def __init__(
+        self,
+        *,
+        maximize=False,
+    ) -> None:
+        self.maximize = maximize
 
 
 class LocalDensity(NativeProcedure):
@@ -2119,6 +2306,31 @@ class ModelSelection(NativeProcedure):
         pass
 
 
+class PCAMonitor(NativeProcedure):
+    """Native ``diagnostics.pca_monitor`` (generic).
+
+    Required fit inputs: target_domain.
+    """
+
+    _method_id = "diagnostics.pca_monitor"
+    _param_types: ClassVar[dict[str, str]] = {
+        "max_components": "int",
+        "n_folds": "int",
+        "alpha": "double",
+    }
+
+    def __init__(
+        self,
+        *,
+        max_components=5,
+        n_folds=5,
+        alpha=0.05,
+    ) -> None:
+        self.max_components = max_components
+        self.n_folds = n_folds
+        self.alpha = alpha
+
+
 class PCAReferenceQc(NativeProcedure):
     """Native ``diagnostics.pca_reference_qc`` (generic).
 
@@ -2139,6 +2351,60 @@ class PCAReferenceQc(NativeProcedure):
     ) -> None:
         self.valid_mask = valid_mask
         self.n_components = n_components
+
+
+class Permanova(NativeProcedure):
+    """Native ``diagnostics.permanova`` (generic).
+
+    Required fit inputs: labels.
+    """
+
+    _method_id = "diagnostics.permanova"
+    _param_types: ClassVar[dict[str, str]] = {
+        "scheme": "enum",
+        "n_permutations": "int",
+        "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "scheme": (
+            "unrestricted",
+            "stratified",
+            "freedman_lane",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        scheme="unrestricted",
+        n_permutations=999,
+        seed=None,
+    ) -> None:
+        self.scheme = scheme
+        self.n_permutations = n_permutations
+        self.seed = seed
+
+
+class Permdisp(NativeProcedure):
+    """Native ``diagnostics.permdisp`` (generic).
+
+    Required fit inputs: groups.
+    """
+
+    _method_id = "diagnostics.permdisp"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_permutations": "int",
+        "seed": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        n_permutations=999,
+        seed=None,
+    ) -> None:
+        self.n_permutations = n_permutations
+        self.seed = seed
 
 
 class PLSDiagnostics(NativeProcedure):
@@ -2207,6 +2473,16 @@ class RegressionMetrics(NativeProcedure):
     """Native ``diagnostics.regression_metrics`` (generic)."""
 
     _method_id = "diagnostics.regression_metrics"
+    _param_types: ClassVar[dict[str, str]] = {}
+
+    def __init__(self) -> None:
+        pass
+
+
+class RegressionScores(NativeProcedure):
+    """Native ``diagnostics.regression_scores`` (generic)."""
+
+    _method_id = "diagnostics.regression_scores"
     _param_types: ClassVar[dict[str, str]] = {}
 
     def __init__(self) -> None:
@@ -2329,6 +2605,25 @@ class SpectralReferenceQc(NativeProcedure):
         self.valid_mask = valid_mask
         self.reference_mode = reference_mode
         self.reference_valid_mask = reference_valid_mask
+
+
+class VarianceComponents(NativeProcedure):
+    """Native ``diagnostics.variance_components`` (generic).
+
+    Required fit inputs: groups.
+    """
+
+    _method_id = "diagnostics.variance_components"
+    _param_types: ClassVar[dict[str, str]] = {
+        "valid_mask": "int_array",
+    }
+
+    def __init__(
+        self,
+        *,
+        valid_mask=(),
+    ) -> None:
+        self.valid_mask = valid_mask
 
 
 class Composite(NativeSampleFilter):
@@ -6309,6 +6604,7 @@ __all__ = [
     "AOMRidgeSuperblock",
     "AOMRobustHPO",
     "AOMSweep",
+    "AdjustedRandIndex",
     "AirPLS",
     "AomChainScores",
     "ApproximatePress",
@@ -6321,15 +6617,18 @@ __all__ = [
     "BandPerturb",
     "BaselineCenter",
     "BatchEffect",
+    "BhAdjust",
     "BiPLS",
     "BinnedStratifiedGroupKFold",
     "BlockRms",
     "BoostingPLS",
     "ChannelDropout",
+    "ClusterJaccardMatrix",
     "Composite",
     "ContinuumRegression",
     "CorrelationFilter",
     "CorrelationOptimizedWarping",
+    "CorrelationTest",
     "CropTransformer",
     "CrossCorrelationAlignment",
     "DeadBand",
@@ -6341,7 +6640,9 @@ __all__ = [
     "EMSCDistort",
     "EdgeArtifacts",
     "EdgeCurvature",
+    "EnergyDistance",
     "FCKStaticTransformer",
+    "FactorAssociationExact",
     "FiniteColumnQuantiles",
     "FirstDerivative",
     "FlexiblePCA",
@@ -6353,10 +6654,13 @@ __all__ = [
     "GaussJitter",
     "Gaussian",
     "GaussianNoise",
+    "GroupMeans",
     "GroupSparsePLS",
     "Haar",
+    "Hdbscan",
     "HeteroNoise",
     "HighLeverageFilter",
+    "HolmAdjust",
     "HotellingT2",
     "IAsLS",
     "IModPoly",
@@ -6372,6 +6676,7 @@ __all__ = [
     "LinearDrift",
     "LinearRidgeGrid",
     "LinearStackCompress",
+    "LinearSumAssignment",
     "LocalCentering",
     "LocalClip",
     "LocalDensity",
@@ -6392,6 +6697,7 @@ __all__ = [
     "Normalize",
     "NorrisWilliams",
     "OnPLS",
+    "PCAMonitor",
     "PCAReferenceQc",
     "PLSCox",
     "PLSDiagnostics",
@@ -6401,6 +6707,8 @@ __all__ = [
     "ParticleSize",
     "PathLength",
     "PercentToFraction",
+    "Permanova",
+    "Permdisp",
     "PiecewiseDirectStandardization",
     "PiecewiseMSC",
     "PiecewiseSNV",
@@ -6415,6 +6723,7 @@ __all__ = [
     "RecursivePLS",
     "ReflectanceFromReferences",
     "RegressionMetrics",
+    "RegressionScores",
     "ResampleTransformer",
     "Resampler",
     "Ridge",
@@ -6464,6 +6773,7 @@ __all__ = [
     "UnsharpMask",
     "VariableSelect",
     "VariableSortingNormalization",
+    "VarianceComponents",
     "VarianceFilter",
     "WVCThreshold",
     "WavelengthShift",

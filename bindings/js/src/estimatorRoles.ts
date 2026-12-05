@@ -66,6 +66,12 @@ export type ParamValue = number | boolean | string | number[];
 
 /** Optional fit inputs; the native core refuses those a method does not use. */
 export interface FitInputs {
+    /**
+     * Integer category codes, one per row of X: the first categorical operand of
+     * a procedure that declares `labels` (a term, a factor, a partition). A
+     * classifier's class ids are the `y` of its fit, not this input.
+     */
+    labels?: number[];
     sampleWeight?: Float64Array | number[];
     groups?: number[];
     featureGroups?: number[];
@@ -262,6 +268,13 @@ export function withFitInputs<T>(X: Matrix, y: Matrix | Float64Array | ArrayLike
         checkMatrix("X", X);
         const rows = "one per row of X";
         const cols = "one per column of X";
+        if (inputs.labels) {
+            if (labels && y !== undefined) {
+                throw new Error("labels are given twice: as the y of a labelled role and as inputs.labels");
+            }
+            checkLength("labels", inputs.labels, X.rows, rows);
+            checkIntegers("labels", inputs.labels);
+        }
         if (inputs.sampleWeight) checkLength("sampleWeight", inputs.sampleWeight, X.rows, rows);
         if (inputs.externalParameter) checkLength("externalParameter", inputs.externalParameter, X.rows, rows);
         for (const [name, values] of [["groups", inputs.groups], ["foldIds", inputs.foldIds]] as const) {
@@ -295,6 +308,7 @@ export function withFitInputs<T>(X: Matrix, y: Matrix | Float64Array | ArrayLike
             allocs.push({ ptr: yv.viewPtr, free: yv.free });
             m.setValue(struct + OFF.Y, yv.viewPtr, "i32");
         }
+        if (inputs.labels) setArray(OFF.labels, OFF.nLabels, allocI64(inputs.labels), inputs.labels.length);
         if (inputs.sampleWeight) setArray(OFF.sampleWeight, OFF.nSampleWeight, allocF64(inputs.sampleWeight), inputs.sampleWeight.length);
         if (inputs.groups) setArray(OFF.groups, OFF.nGroups, allocI64(inputs.groups), inputs.groups.length);
         if (inputs.featureGroups) setArray(OFF.featureGroups, OFF.nFeatureGroups, allocI64(inputs.featureGroups), inputs.featureGroups.length);

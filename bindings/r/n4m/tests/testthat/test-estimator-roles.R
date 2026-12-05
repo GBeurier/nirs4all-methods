@@ -117,6 +117,18 @@ testthat::test_that("every manifest estimator has a generated R constructor", {
                               "diagnostics.spectral_population_events_qc",
                               "diagnostics.spectral_noise_proxy", "diagnostics.local_density",
                               "diagnostics.pca_reference_qc",
+                              # The statistics, clustering and assignment procedure roles
+                              # postdate the frozen fixture; test-statistics-roles.R compares
+                              # each with its dedicated R function and the native
+                              # test_statistics_procedures.cpp with the C entry point.
+                              "diagnostics.adjusted_rand_index", "diagnostics.bh_adjust",
+                              "diagnostics.cluster_jaccard_matrix", "diagnostics.correlation_test",
+                              "diagnostics.energy_distance", "diagnostics.factor_association_exact",
+                              "diagnostics.group_means", "diagnostics.hdbscan",
+                              "diagnostics.holm_adjust", "diagnostics.linear_sum_assignment",
+                              "diagnostics.pca_monitor", "diagnostics.permanova",
+                              "diagnostics.permdisp", "diagnostics.regression_scores",
+                              "diagnostics.variance_components",
                               # The composite filter role (ABI 2.27) postdates the frozen
                               # fixture; its parity with the CompositeFilter handle API is
                               # the native test_role_pipeline.cpp::test_composite_filter.

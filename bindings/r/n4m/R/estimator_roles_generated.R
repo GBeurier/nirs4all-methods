@@ -62,17 +62,32 @@
   "augmentation.wavelength.local_warp" = c("augmenter"),
   "augmentation.wavelength.wavelength_shift" = c("augmenter"),
   "augmentation.wavelength.wavelength_stretch" = c("augmenter"),
+  "diagnostics.adjusted_rand_index" = c("generic"),
   "diagnostics.approximate_press" = c("generic"),
+  "diagnostics.bh_adjust" = c("generic"),
+  "diagnostics.cluster_jaccard_matrix" = c("generic"),
+  "diagnostics.correlation_test" = c("generic"),
+  "diagnostics.energy_distance" = c("generic"),
+  "diagnostics.factor_association_exact" = c("generic"),
+  "diagnostics.group_means" = c("generic"),
+  "diagnostics.hdbscan" = c("generic"),
+  "diagnostics.holm_adjust" = c("generic"),
+  "diagnostics.linear_sum_assignment" = c("generic"),
   "diagnostics.local_density" = c("generic"),
   "diagnostics.model_selection" = c("generic"),
+  "diagnostics.pca_monitor" = c("generic"),
   "diagnostics.pca_reference_qc" = c("generic"),
+  "diagnostics.permanova" = c("generic"),
+  "diagnostics.permdisp" = c("generic"),
   "diagnostics.pls_diagnostics" = c("generic"),
   "diagnostics.pls_monitoring" = c("generic"),
   "diagnostics.regression_metrics" = c("generic"),
+  "diagnostics.regression_scores" = c("generic"),
   "diagnostics.spectral_events_qc" = c("generic"),
   "diagnostics.spectral_noise_proxy" = c("generic"),
   "diagnostics.spectral_population_events_qc" = c("generic"),
   "diagnostics.spectral_reference_qc" = c("generic"),
+  "diagnostics.variance_components" = c("generic"),
   "filters.composite" = c("sample_filter"),
   "filters.correlation" = c("selector"),
   "filters.high_leverage" = c("sample_filter"),
@@ -295,17 +310,32 @@
   "augmentation.wavelength.local_warp" = "n4m_local_warp",
   "augmentation.wavelength.wavelength_shift" = "n4m_wavelength_shift",
   "augmentation.wavelength.wavelength_stretch" = "n4m_wavelength_stretch",
+  "diagnostics.adjusted_rand_index" = "n4m_adjusted_rand_index",
   "diagnostics.approximate_press" = "n4m_approximate_press",
+  "diagnostics.bh_adjust" = "n4m_bh_adjust",
+  "diagnostics.cluster_jaccard_matrix" = "n4m_cluster_jaccard_matrix",
+  "diagnostics.correlation_test" = "n4m_correlation_test",
+  "diagnostics.energy_distance" = "n4m_energy_distance",
+  "diagnostics.factor_association_exact" = "n4m_factor_association_exact",
+  "diagnostics.group_means" = "n4m_group_means",
+  "diagnostics.hdbscan" = "n4m_hdbscan",
+  "diagnostics.holm_adjust" = "n4m_holm_adjust",
+  "diagnostics.linear_sum_assignment" = "n4m_linear_sum_assignment",
   "diagnostics.local_density" = "n4m_local_density",
   "diagnostics.model_selection" = "n4m_model_selection",
+  "diagnostics.pca_monitor" = "n4m_pca_monitor",
   "diagnostics.pca_reference_qc" = "n4m_pca_reference_qc",
+  "diagnostics.permanova" = "n4m_permanova",
+  "diagnostics.permdisp" = "n4m_permdisp",
   "diagnostics.pls_diagnostics" = "n4m_pls_diagnostics",
   "diagnostics.pls_monitoring" = "n4m_pls_monitoring",
   "diagnostics.regression_metrics" = "n4m_regression_metrics",
+  "diagnostics.regression_scores" = "n4m_regression_scores",
   "diagnostics.spectral_events_qc" = "n4m_spectral_events_qc",
   "diagnostics.spectral_noise_proxy" = "n4m_spectral_noise_proxy",
   "diagnostics.spectral_population_events_qc" = "n4m_spectral_population_events_qc",
   "diagnostics.spectral_reference_qc" = "n4m_spectral_reference_qc",
+  "diagnostics.variance_components" = "n4m_variance_components",
   "filters.composite" = "n4m_composite",
   "filters.correlation" = "n4m_correlation",
   "filters.high_leverage" = "n4m_high_leverage",
@@ -824,8 +854,68 @@ n4m_wavelength_stretch <- function(stretch_lo = 0.99, stretch_hi = 1.01, seed = 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
+n4m_adjusted_rand_index <- function() {
+  .n4m_estimator("diagnostics.adjusted_rand_index", c("generic"), list())
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
 n4m_approximate_press <- function(max_components = 10L) {
   .n4m_estimator("diagnostics.approximate_press", c("generic"), list(max_components = max_components))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_bh_adjust <- function() {
+  .n4m_estimator("diagnostics.bh_adjust", c("generic"), list())
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_cluster_jaccard_matrix <- function(n_clusters_a = NULL, n_clusters_b = NULL) {
+  .n4m_estimator("diagnostics.cluster_jaccard_matrix", c("generic"), list(n_clusters_a = n_clusters_a, n_clusters_b = n_clusters_b))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_correlation_test <- function(method = "pearson", n_permutations = 999L, seed = NULL) {
+  .n4m_estimator("diagnostics.correlation_test", c("generic"), list(method = method, n_permutations = n_permutations, seed = seed))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_energy_distance <- function(n_permutations = 999L, seed = NULL) {
+  .n4m_estimator("diagnostics.energy_distance", c("generic"), list(n_permutations = n_permutations, seed = seed))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_factor_association_exact <- function(categorical = FALSE, max_arrangements = 1000000L) {
+  .n4m_estimator("diagnostics.factor_association_exact", c("generic"), list(categorical = categorical, max_arrangements = max_arrangements))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_group_means <- function() {
+  .n4m_estimator("diagnostics.group_means", c("generic"), list())
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_hdbscan <- function(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE) {
+  .n4m_estimator("diagnostics.hdbscan", c("generic"), list(min_cluster_size = min_cluster_size, min_samples = min_samples, selection_method = selection_method, allow_single_cluster = allow_single_cluster))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_holm_adjust <- function() {
+  .n4m_estimator("diagnostics.holm_adjust", c("generic"), list())
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_linear_sum_assignment <- function(maximize = FALSE) {
+  .n4m_estimator("diagnostics.linear_sum_assignment", c("generic"), list(maximize = maximize))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -842,8 +932,26 @@ n4m_model_selection <- function() {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
+n4m_pca_monitor <- function(max_components = 5L, n_folds = 5L, alpha = 0.05) {
+  .n4m_estimator("diagnostics.pca_monitor", c("generic"), list(max_components = max_components, n_folds = n_folds, alpha = alpha))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
 n4m_pca_reference_qc <- function(valid_mask = c(), n_components = 5L) {
   .n4m_estimator("diagnostics.pca_reference_qc", c("generic"), list(valid_mask = valid_mask, n_components = n_components))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_permanova <- function(scheme = "unrestricted", n_permutations = 999L, seed = NULL) {
+  .n4m_estimator("diagnostics.permanova", c("generic"), list(scheme = scheme, n_permutations = n_permutations, seed = seed))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_permdisp <- function(n_permutations = 999L, seed = NULL) {
+  .n4m_estimator("diagnostics.permdisp", c("generic"), list(n_permutations = n_permutations, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -862,6 +970,12 @@ n4m_pls_monitoring <- function(n_components = 2L, center_x = TRUE, scale_x = TRU
 #' @export
 n4m_regression_metrics <- function() {
   .n4m_estimator("diagnostics.regression_metrics", c("generic"), list())
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_regression_scores <- function() {
+  .n4m_estimator("diagnostics.regression_scores", c("generic"), list())
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -886,6 +1000,12 @@ n4m_spectral_population_events_qc <- function(valid_mask = c(), axis_basis = "in
 #' @export
 n4m_spectral_reference_qc <- function(valid_mask = c(), reference_mode = "dataset_mean", reference_valid_mask = c()) {
   .n4m_estimator("diagnostics.spectral_reference_qc", c("generic"), list(valid_mask = valid_mask, reference_mode = reference_mode, reference_valid_mask = reference_valid_mask))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_variance_components <- function(valid_mask = c()) {
+  .n4m_estimator("diagnostics.variance_components", c("generic"), list(valid_mask = valid_mask))
 }
 
 #' @rdname n4m_estimator_role_constructors

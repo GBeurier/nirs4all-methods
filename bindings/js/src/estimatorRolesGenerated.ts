@@ -2321,6 +2321,27 @@ export class WavelengthStretch extends NativeProcedure implements Augmenter {
 }
 NativeMethod.register("augmentation.wavelength.wavelength_stretch", WavelengthStretch);
 
+/** Parameters of AdjustedRandIndex; unset values take the native defaults. */
+export interface AdjustedRandIndexParams {
+}
+
+/** Native `diagnostics.adjusted_rand_index` (generic). Required inputs: labels, groups. */
+export class AdjustedRandIndex extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.adjusted_rand_index";
+    readonly paramTypes = {
+    } as const;
+
+    constructor(params: AdjustedRandIndexParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.adjusted_rand_index", AdjustedRandIndex);
+
 /** Parameters of ApproximatePress; unset values take the native defaults. */
 export interface ApproximatePressParams {
     /** Default 10. */
@@ -2344,6 +2365,237 @@ export class ApproximatePress extends NativeProcedure implements Procedure {
     }
 }
 NativeMethod.register("diagnostics.approximate_press", ApproximatePress);
+
+/** Parameters of BhAdjust; unset values take the native defaults. */
+export interface BhAdjustParams {
+}
+
+/** Native `diagnostics.bh_adjust` (generic). */
+export class BhAdjust extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.bh_adjust";
+    readonly paramTypes = {
+    } as const;
+
+    constructor(params: BhAdjustParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.bh_adjust", BhAdjust);
+
+/** Parameters of ClusterJaccardMatrix; unset values take the native defaults. */
+export interface ClusterJaccardMatrixParams {
+    /** Required. */
+    n_clusters_a?: number;
+    /** Required. */
+    n_clusters_b?: number;
+}
+
+/** Native `diagnostics.cluster_jaccard_matrix` (generic). Required inputs: labels, groups. */
+export class ClusterJaccardMatrix extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.cluster_jaccard_matrix";
+    readonly paramTypes = {
+        n_clusters_a: "int",
+        n_clusters_b: "int",
+    } as const;
+
+    constructor(params: ClusterJaccardMatrixParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.cluster_jaccard_matrix", ClusterJaccardMatrix);
+
+/** Parameters of CorrelationTest; unset values take the native defaults. */
+export interface CorrelationTestParams {
+    /** Default "pearson". */
+    method?: "pearson" | "spearman";
+    /** Default 999. */
+    n_permutations?: number;
+    /** Optional: unset by default. */
+    seed?: number;
+}
+
+/** Native `diagnostics.correlation_test` (generic). Required inputs: y. */
+export class CorrelationTest extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.correlation_test";
+    readonly paramTypes = {
+        method: "enum",
+        n_permutations: "int",
+        seed: "int",
+    } as const;
+
+    constructor(params: CorrelationTestParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.correlation_test", CorrelationTest);
+
+/** Parameters of EnergyDistance; unset values take the native defaults. */
+export interface EnergyDistanceParams {
+    /** Default 999. */
+    n_permutations?: number;
+    /** Optional: unset by default. */
+    seed?: number;
+}
+
+/** Native `diagnostics.energy_distance` (generic). Required inputs: groups. */
+export class EnergyDistance extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.energy_distance";
+    readonly paramTypes = {
+        n_permutations: "int",
+        seed: "int",
+    } as const;
+
+    constructor(params: EnergyDistanceParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.energy_distance", EnergyDistance);
+
+/** Parameters of FactorAssociationExact; unset values take the native defaults. */
+export interface FactorAssociationExactParams {
+    /** Default false. */
+    categorical?: boolean;
+    /** Default 1000000. */
+    max_arrangements?: number;
+}
+
+/** Native `diagnostics.factor_association_exact` (generic). Required inputs: y, labels. */
+export class FactorAssociationExact extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.factor_association_exact";
+    readonly paramTypes = {
+        categorical: "bool",
+        max_arrangements: "int",
+    } as const;
+
+    constructor(params: FactorAssociationExactParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.factor_association_exact", FactorAssociationExact);
+
+/** Parameters of GroupMeans; unset values take the native defaults. */
+export interface GroupMeansParams {
+}
+
+/** Native `diagnostics.group_means` (generic). Required inputs: groups. */
+export class GroupMeans extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.group_means";
+    readonly paramTypes = {
+    } as const;
+
+    constructor(params: GroupMeansParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.group_means", GroupMeans);
+
+/** Parameters of Hdbscan; unset values take the native defaults. */
+export interface HdbscanParams {
+    /** Default 5. */
+    min_cluster_size?: number;
+    /** Optional: unset by default. */
+    min_samples?: number;
+    /** Default "eom". */
+    selection_method?: "eom" | "leaf";
+    /** Default false. */
+    allow_single_cluster?: boolean;
+}
+
+/** Native `diagnostics.hdbscan` (generic). */
+export class Hdbscan extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.hdbscan";
+    readonly paramTypes = {
+        min_cluster_size: "int",
+        min_samples: "int",
+        selection_method: "enum",
+        allow_single_cluster: "bool",
+    } as const;
+
+    constructor(params: HdbscanParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.hdbscan", Hdbscan);
+
+/** Parameters of HolmAdjust; unset values take the native defaults. */
+export interface HolmAdjustParams {
+}
+
+/** Native `diagnostics.holm_adjust` (generic). */
+export class HolmAdjust extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.holm_adjust";
+    readonly paramTypes = {
+    } as const;
+
+    constructor(params: HolmAdjustParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.holm_adjust", HolmAdjust);
+
+/** Parameters of LinearSumAssignment; unset values take the native defaults. */
+export interface LinearSumAssignmentParams {
+    /** Default false. */
+    maximize?: boolean;
+}
+
+/** Native `diagnostics.linear_sum_assignment` (generic). */
+export class LinearSumAssignment extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.linear_sum_assignment";
+    readonly paramTypes = {
+        maximize: "bool",
+    } as const;
+
+    constructor(params: LinearSumAssignmentParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.linear_sum_assignment", LinearSumAssignment);
 
 /** Parameters of LocalDensity; unset values take the native defaults. */
 export interface LocalDensityParams {
@@ -2396,6 +2648,36 @@ export class ModelSelection extends NativeProcedure implements Procedure {
 }
 NativeMethod.register("diagnostics.model_selection", ModelSelection);
 
+/** Parameters of PCAMonitor; unset values take the native defaults. */
+export interface PCAMonitorParams {
+    /** Default 5. */
+    max_components?: number;
+    /** Default 5. */
+    n_folds?: number;
+    /** Default 0.05. */
+    alpha?: number;
+}
+
+/** Native `diagnostics.pca_monitor` (generic). Required inputs: target_domain. */
+export class PCAMonitor extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.pca_monitor";
+    readonly paramTypes = {
+        max_components: "int",
+        n_folds: "int",
+        alpha: "double",
+    } as const;
+
+    constructor(params: PCAMonitorParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.pca_monitor", PCAMonitor);
+
 /** Parameters of PCAReferenceQc; unset values take the native defaults. */
 export interface PCAReferenceQcParams {
     /** Default []. */
@@ -2422,6 +2704,63 @@ export class PCAReferenceQc extends NativeProcedure implements Procedure {
     }
 }
 NativeMethod.register("diagnostics.pca_reference_qc", PCAReferenceQc);
+
+/** Parameters of Permanova; unset values take the native defaults. */
+export interface PermanovaParams {
+    /** Default "unrestricted". */
+    scheme?: "unrestricted" | "stratified" | "freedman_lane";
+    /** Default 999. */
+    n_permutations?: number;
+    /** Optional: unset by default. */
+    seed?: number;
+}
+
+/** Native `diagnostics.permanova` (generic). Required inputs: labels. */
+export class Permanova extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.permanova";
+    readonly paramTypes = {
+        scheme: "enum",
+        n_permutations: "int",
+        seed: "int",
+    } as const;
+
+    constructor(params: PermanovaParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.permanova", Permanova);
+
+/** Parameters of Permdisp; unset values take the native defaults. */
+export interface PermdispParams {
+    /** Default 999. */
+    n_permutations?: number;
+    /** Optional: unset by default. */
+    seed?: number;
+}
+
+/** Native `diagnostics.permdisp` (generic). Required inputs: groups. */
+export class Permdisp extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.permdisp";
+    readonly paramTypes = {
+        n_permutations: "int",
+        seed: "int",
+    } as const;
+
+    constructor(params: PermdispParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.permdisp", Permdisp);
 
 /** Parameters of PLSDiagnostics; unset values take the native defaults. */
 export interface PLSDiagnosticsParams {
@@ -2518,6 +2857,27 @@ export class RegressionMetrics extends NativeProcedure implements Procedure {
     }
 }
 NativeMethod.register("diagnostics.regression_metrics", RegressionMetrics);
+
+/** Parameters of RegressionScores; unset values take the native defaults. */
+export interface RegressionScoresParams {
+}
+
+/** Native `diagnostics.regression_scores` (generic). Required inputs: y. */
+export class RegressionScores extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.regression_scores";
+    readonly paramTypes = {
+    } as const;
+
+    constructor(params: RegressionScoresParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.regression_scores", RegressionScores);
 
 /** Parameters of SpectralEventsQc; unset values take the native defaults. */
 export interface SpectralEventsQcParams {
@@ -2650,6 +3010,30 @@ export class SpectralReferenceQc extends NativeProcedure implements Procedure {
     }
 }
 NativeMethod.register("diagnostics.spectral_reference_qc", SpectralReferenceQc);
+
+/** Parameters of VarianceComponents; unset values take the native defaults. */
+export interface VarianceComponentsParams {
+    /** Default []. */
+    valid_mask?: number[];
+}
+
+/** Native `diagnostics.variance_components` (generic). Required inputs: groups. */
+export class VarianceComponents extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.variance_components";
+    readonly paramTypes = {
+        valid_mask: "int_array",
+    } as const;
+
+    constructor(params: VarianceComponentsParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.variance_components", VarianceComponents);
 
 /** Parameters of Composite; unset values take the native defaults. */
 export interface CompositeParams {

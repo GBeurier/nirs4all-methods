@@ -60,17 +60,32 @@
 \alias{n4m_local_warp}
 \alias{n4m_wavelength_shift}
 \alias{n4m_wavelength_stretch}
+\alias{n4m_adjusted_rand_index}
 \alias{n4m_approximate_press}
+\alias{n4m_bh_adjust}
+\alias{n4m_cluster_jaccard_matrix}
+\alias{n4m_correlation_test}
+\alias{n4m_energy_distance}
+\alias{n4m_factor_association_exact}
+\alias{n4m_group_means}
+\alias{n4m_hdbscan}
+\alias{n4m_holm_adjust}
+\alias{n4m_linear_sum_assignment}
 \alias{n4m_local_density}
 \alias{n4m_model_selection}
+\alias{n4m_pca_monitor}
 \alias{n4m_pca_reference_qc}
+\alias{n4m_permanova}
+\alias{n4m_permdisp}
 \alias{n4m_pls_diagnostics}
 \alias{n4m_pls_monitoring}
 \alias{n4m_regression_metrics}
+\alias{n4m_regression_scores}
 \alias{n4m_spectral_events_qc}
 \alias{n4m_spectral_noise_proxy}
 \alias{n4m_spectral_population_events_qc}
 \alias{n4m_spectral_reference_qc}
+\alias{n4m_variance_components}
 \alias{n4m_composite}
 \alias{n4m_correlation}
 \alias{n4m_high_leverage}
@@ -292,17 +307,32 @@ n4m_spline_y_perturbations(spline_points = -1L, perturbation_intensity = 0.005, 
 n4m_local_warp(n_control_points = 5L, max_shift = 1.0, seed = NULL)
 n4m_wavelength_shift(shift_lo = -1.0, shift_hi = 1.0, seed = NULL)
 n4m_wavelength_stretch(stretch_lo = 0.99, stretch_hi = 1.01, seed = NULL)
+n4m_adjusted_rand_index()
 n4m_approximate_press(max_components = 10L)
+n4m_bh_adjust()
+n4m_cluster_jaccard_matrix(n_clusters_a = NULL, n_clusters_b = NULL)
+n4m_correlation_test(method = "pearson", n_permutations = 999L, seed = NULL)
+n4m_energy_distance(n_permutations = 999L, seed = NULL)
+n4m_factor_association_exact(categorical = FALSE, max_arrangements = 1000000L)
+n4m_group_means()
+n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE)
+n4m_holm_adjust()
+n4m_linear_sum_assignment(maximize = FALSE)
 n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L)
 n4m_model_selection()
+n4m_pca_monitor(max_components = 5L, n_folds = 5L, alpha = 0.05)
 n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)
+n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)
+n4m_permdisp(n_permutations = 999L, seed = NULL)
 n4m_pls_diagnostics(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_pls_monitoring(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05)
 n4m_regression_metrics()
+n4m_regression_scores()
 n4m_spectral_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, clip_lower = NULL, clip_upper = NULL, clip_tolerance = 0.0)
 n4m_spectral_noise_proxy(valid_mask = c())
 n4m_spectral_population_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, min_spectra = 5L)
 n4m_spectral_reference_qc(valid_mask = c(), reference_mode = "dataset_mean", reference_valid_mask = c())
+n4m_variance_components(valid_mask = c())
 n4m_composite(mode = "any", with_leverage = TRUE, leverage_method = "hat", leverage_threshold_multiplier = 2.0, leverage_absolute_threshold = NULL, leverage_n_components = 0L, leverage_center = TRUE, with_quality = TRUE, quality_max_nan_ratio = 0.1, quality_max_zero_ratio = 0.5, quality_min_variance = 1e-08, quality_max_value = NULL, quality_min_value = NULL, quality_check_inf = TRUE)
 n4m_correlation(threshold = 0.0, top_k = -1L)
 n4m_high_leverage(method = "hat", threshold_multiplier = 2.0, absolute_threshold = NULL, n_components = 0L, center = TRUE)
@@ -475,6 +505,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{add_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{add_low}{Native parameter (double); defaults come from the n4m manifest.}
 \item{aggregation}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{allow_single_cluster}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{alpha}{Native parameter (double); defaults come from the n4m manifest.}
 \item{alpha_thresholds}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{alphas}{Native parameter (double_array); defaults come from the n4m manifest.}
@@ -505,6 +536,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{bw_lo}{Native parameter (int); defaults come from the n4m manifest.}
 \item{c1}{Native parameter (double); defaults come from the n4m manifest.}
 \item{c2}{Native parameter (double); defaults come from the n4m manifest.}
+\item{categorical}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{center}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{center_x}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{center_y}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -616,6 +648,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{leverage_n_components}{Native parameter (int); defaults come from the n4m manifest.}
 \item{leverage_threshold_multiplier}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lower_percentile}{Native parameter (double); defaults come from the n4m manifest.}
+\item{max_arrangements}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_components}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_depth}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_features}{Native parameter (int); defaults come from the n4m manifest.}
@@ -630,13 +663,16 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{max_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_value}{Native parameter (double); defaults come from the n4m manifest.}
 \item{max_zero_ratio}{Native parameter (double); defaults come from the n4m manifest.}
+\item{maximize}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{mean_size_um}{Native parameter (double); defaults come from the n4m manifest.}
 \item{meta_intercept}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{meta_weights}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{method}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{min_cluster_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_features}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_intervals}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_path_length}{Native parameter (double); defaults come from the n4m manifest.}
+\item{min_samples}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_selected}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_spectra}{Native parameter (int); defaults come from the n4m manifest.}
@@ -656,11 +692,14 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{n_bands_hi}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_bands_lo}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_bins}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_clusters_a}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_clusters_b}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_components}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_components_per_block}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{n_control_points}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_ensembles}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_estimators}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_folds}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_generations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_iterations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_joint}{Native parameter (int); defaults come from the n4m manifest.}
@@ -755,10 +794,12 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{scale}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{scale_x}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{scale_y}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{scheme}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{score_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{score_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{seed}{Native parameter (int); defaults come from the n4m manifest.}
 \item{segment}{Native parameter (int); defaults come from the n4m manifest.}
+\item{selection_method}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{shave_fraction}{Native parameter (double); defaults come from the n4m manifest.}
 \item{shift_hi}{Native parameter (double); defaults come from the n4m manifest.}
 \item{shift_lo}{Native parameter (double); defaults come from the n4m manifest.}
@@ -918,17 +959,32 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_local_warp}: \code{augmentation.wavelength.local_warp} (augmenter)
 \item \code{n4m_wavelength_shift}: \code{augmentation.wavelength.wavelength_shift} (augmenter)
 \item \code{n4m_wavelength_stretch}: \code{augmentation.wavelength.wavelength_stretch} (augmenter)
+\item \code{n4m_adjusted_rand_index}: \code{diagnostics.adjusted_rand_index} (generic)
 \item \code{n4m_approximate_press}: \code{diagnostics.approximate_press} (generic)
+\item \code{n4m_bh_adjust}: \code{diagnostics.bh_adjust} (generic)
+\item \code{n4m_cluster_jaccard_matrix}: \code{diagnostics.cluster_jaccard_matrix} (generic)
+\item \code{n4m_correlation_test}: \code{diagnostics.correlation_test} (generic)
+\item \code{n4m_energy_distance}: \code{diagnostics.energy_distance} (generic)
+\item \code{n4m_factor_association_exact}: \code{diagnostics.factor_association_exact} (generic)
+\item \code{n4m_group_means}: \code{diagnostics.group_means} (generic)
+\item \code{n4m_hdbscan}: \code{diagnostics.hdbscan} (generic)
+\item \code{n4m_holm_adjust}: \code{diagnostics.holm_adjust} (generic)
+\item \code{n4m_linear_sum_assignment}: \code{diagnostics.linear_sum_assignment} (generic)
 \item \code{n4m_local_density}: \code{diagnostics.local_density} (generic)
 \item \code{n4m_model_selection}: \code{diagnostics.model_selection} (generic)
+\item \code{n4m_pca_monitor}: \code{diagnostics.pca_monitor} (generic)
 \item \code{n4m_pca_reference_qc}: \code{diagnostics.pca_reference_qc} (generic)
+\item \code{n4m_permanova}: \code{diagnostics.permanova} (generic)
+\item \code{n4m_permdisp}: \code{diagnostics.permdisp} (generic)
 \item \code{n4m_pls_diagnostics}: \code{diagnostics.pls_diagnostics} (generic)
 \item \code{n4m_pls_monitoring}: \code{diagnostics.pls_monitoring} (generic)
 \item \code{n4m_regression_metrics}: \code{diagnostics.regression_metrics} (generic)
+\item \code{n4m_regression_scores}: \code{diagnostics.regression_scores} (generic)
 \item \code{n4m_spectral_events_qc}: \code{diagnostics.spectral_events_qc} (generic)
 \item \code{n4m_spectral_noise_proxy}: \code{diagnostics.spectral_noise_proxy} (generic)
 \item \code{n4m_spectral_population_events_qc}: \code{diagnostics.spectral_population_events_qc} (generic)
 \item \code{n4m_spectral_reference_qc}: \code{diagnostics.spectral_reference_qc} (generic)
+\item \code{n4m_variance_components}: \code{diagnostics.variance_components} (generic)
 \item \code{n4m_composite}: \code{filters.composite} (sample_filter)
 \item \code{n4m_correlation}: \code{filters.correlation} (selector)
 \item \code{n4m_high_leverage}: \code{filters.high_leverage} (sample_filter)

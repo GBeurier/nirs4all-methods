@@ -79,7 +79,18 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
 const newProcedures = ["aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",
     "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
     "diagnostics.spectral_population_events_qc",
-    "diagnostics.spectral_noise_proxy", "diagnostics.local_density", "diagnostics.pca_reference_qc"];
+    "diagnostics.spectral_noise_proxy", "diagnostics.local_density", "diagnostics.pca_reference_qc",
+    // The statistics, clustering and assignment procedure roles postdate the fixture;
+    // run_statistics_roles.mjs compares each with the C entry point's results and the
+    // native test_statistics_procedures.cpp proves them equal to it.
+    "diagnostics.adjusted_rand_index", "diagnostics.bh_adjust",
+    "diagnostics.cluster_jaccard_matrix", "diagnostics.correlation_test",
+    "diagnostics.energy_distance", "diagnostics.factor_association_exact",
+    "diagnostics.group_means", "diagnostics.hdbscan",
+    "diagnostics.holm_adjust", "diagnostics.linear_sum_assignment",
+    "diagnostics.pca_monitor", "diagnostics.permanova",
+    "diagnostics.permdisp", "diagnostics.regression_scores",
+    "diagnostics.variance_components"];
 const legacyMethods = fixture.cases.map((c) => c.method_id);
 if (!freshFixture) assert.ok(newMethods.every((id) => !legacyMethods.includes(id)));
 assert.deepEqual([...byMethod.keys()].sort(), [...new Set([...legacyMethods, ...newMethods])].sort());
