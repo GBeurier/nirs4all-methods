@@ -1834,6 +1834,51 @@ python -m benchmarks.cross_binding.replay_witness_bindings \
   --verify "$evidence/witness-binding-replay"
 ```
 
+### Direct spectral binding comparisons
+
+Run the generic fit and transform role of the R, npm/WASM, GNU Octave and Rust
+(linked and dynamic) bindings on the exact arrays of the direct spectral
+scenarios of a frozen live-spectral archive. The driver reuses the archive's
+own arrays and parameters and reruns the standalone C ABI probe on them. For
+each scenario it compares every binding output with the fresh C++ output bit
+for bit (NaN equals NaN, signed zero and one ulp differ) and with the
+independent reference by the comparator the archive recorded for the C++ output.
+The two verdicts stay separate. Reference identity, bound and the C++ verdict
+are carried unchanged, so a recorded divergence stays a divergence. Scenarios
+outside the generic role (augmenters, masks, diagnostics, other operations,
+published output axes) are listed in the receipt with a reason and never
+counted. Binding execution time is outside this protocol.
+
+```sh
+python -m benchmarks.cross_binding.run_matched_direct_spectral_hosts \
+  --out "$evidence/matched-direct-spectral-hosts" --archive "$NATIVE_EVIDENCE" \
+  --library "$METHODS_SO" --methods-source "$METHODS" \
+  --revision "$METHODS_REVISION" --library-sha256 "$METHODS_SO_SHA256" \
+  --node "$NODE" --wasm-package "$METHODS/bindings/js/dist" \
+  --octave-home "$OCTAVE_ENV" --octave-package "$OCTAVE_PACKAGE" \
+  --r-library "$R_BINDING_LIBRARY" \
+  --rust-linked "$DIRECT_SPECTRAL_LINKED" --rust-dynamic "$DIRECT_SPECTRAL_DYNAMIC" \
+  --all-admitted
+python -m benchmarks.cross_binding.run_matched_direct_spectral_hosts \
+  --verify "$evidence/matched-direct-spectral-hosts"
+```
+
+`--method`, `--family` and `--negative-control` narrow the run or prove that the
+check fails when a request is altered. The verification recomputes every
+comparison from the stored arrays and refuses a run whose reference digest, input,
+parameter or layout differs from the archived scenario.
+
+The site reads the verified receipt from
+`<native root>/matched-direct-spectral-hosts/` in the predict composition only.
+A row appears on a scenario only when the frozen family evidence of the same
+digest lists that scenario. Each row shows the binding's own difference from the
+reference and its bit identity with C++ at the exact tolerance of zero, so a
+binding that is not bit-identical (the npm/WASM `exp`, `log` and `pow` kernels)
+reads as outside the native tolerance and as agreeing with the reference at the
+same time. A recorded external limit (BEADS on uniform spectra) is attached to a
+binding only when its output is bit-identical to the C++ run that the limit
+documents.
+
 ### Generic binding conformance
 
 The role campaign fits or runs each generic method in a fresh portable build,
