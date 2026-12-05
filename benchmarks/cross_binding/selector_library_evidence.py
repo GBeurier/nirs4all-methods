@@ -49,7 +49,7 @@ ALTERNATIVES = {
             "auswahl",
             "auswahl::RandomFrog",
             "Python",
-            "Stock auswahl RandomFrog draws its initial subset, proposal sizes and acceptance from a NumPy RandomState seeded with the case seed, scores candidates with three internal cross-validation folds and returns the features of highest selection frequency. The canonical R pls procedure uses a bounded proposal size, fixed components and a SplitMix64 stream.",
+            "Stock auswahl RandomFrog draws its initial subset, proposal sizes and acceptance from a NumPy RandomState seeded with the case seed, scores candidates with three internal cross-validation folds and returns the features of highest selection frequency. The canonical R pls procedure proposes coefficient-ranked subsets scored by validation loss on common SplitMix64 draws.",
         ),
     },
     "selection.irf": {
@@ -193,7 +193,7 @@ ALTERNATIVES["selection.vip_spa"] = {
         "auswahl",
         "auswahl::VIP_SPA",
         "Python",
-        "Stock auswahl VIP_SPA masks the columns whose VIP score is not above a hard-coded 0.3 and runs its own successive-projections search over the rest, choosing the projection start by three-fold cross-validation. The canonical R pls procedure starts at the largest VIP score inside the mask.",
+        "Stock auswahl VIP_SPA masks the columns whose VIP score is not above a hard-coded 0.3 and runs its own successive-projections search over the rest, running its projection chain from every start column and keeping the chain with the best three-fold cross-validation score. The canonical R pls procedure starts only at the maximum VIP score and takes the largest raw residual projection norm.",
     ),
 }
 ALTERNATIVES["selection.vissa"] = {
@@ -201,7 +201,7 @@ ALTERNATIVES["selection.vissa"] = {
         "auswahl",
         "auswahl::VISSA",
         "Python",
-        "Stock auswahl VISSA fixes the number of returned columns, weights binary submodel sampling by selection frequency of the best submodel fraction and stops when its cross-validation score stalls, with NumPy RandomState draws. The canonical R pls procedure keeps columns above a probability floor and threshold on SplitMix64 draws.",
+        "Stock auswahl VISSA fixes the number of returned columns, weights binary submodel sampling by selection frequency of the best submodel fraction and stops when its cross-validation score stalls, with NumPy RandomState draws. The canonical R pls procedure uses common Bernoulli uniforms, contiguous folds, a fixed iteration count and a final probability cutoff.",
     ),
 }
 ALTERNATIVES["selection.pso"] = {
@@ -209,7 +209,7 @@ ALTERNATIVES["selection.pso"] = {
         "pyswarms",
         "pyswarms::BinaryPSO",
         "Python",
-        "Stock pyswarms BinaryPSO is only the particle optimizer: its ring neighbourhood and velocity update draw from NumPy's global generator seeded with the case seed, and the fitness is harness code (contiguous three-fold PLS RMSE). The canonical R pls procedure runs its own swarm update on common SplitMix64 draws, so draw sequences and swarm topology differ.",
+        "Stock pyswarms BinaryPSO is only the particle optimizer: its ring neighbourhood and velocity update draw from NumPy's global generator seeded with the case seed, and the fitness is harness code (contiguous three-fold PLS RMSE). The canonical R pls procedure runs a global-best binary swarm on common SplitMix64 draws and updates and evaluates one particle before the next, so neighbourhood topology, update order and draw sequence differ.",
     ),
 }
 
