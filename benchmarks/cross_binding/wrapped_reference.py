@@ -16,6 +16,8 @@ The SDK wrapper stays in the row's note. It is never reported as the external re
 
 import re
 
+from benchmarks.cross_binding.reference_identity_proof import verify_receipt
+
 WRAPPER = "nirs4all.operators.transforms.Resampler"
 CALLABLE = "scipy.interpolate.interp1d"
 # Audited by reading the module at each commit: ``Resampler.transform`` builds
@@ -91,4 +93,22 @@ def expose_wrapped_reference(row, recipe, runtime):
             f"reference row {(row.get('name'), row.get('language'), row.get('version'))} disagrees with the "
             f"archive's SciPy {identity['version']}")
     row.update(symbol=identity["symbol"], note=identity["note"])
+    return row
+
+
+def expose_proven_reference(row, root, method, case, runtime):
+    """Publish the canonical third-party identity a verified proof established for this case's sealed reference.
+
+    The receipt is re-checked against the archive on every call. A case that carries a receipt the archive does not
+    support is refused, never published; a case without a receipt keeps the identity its archive recorded.
+    """
+    if not case.get("referenceIdentity"):
+        return row
+    identity = verify_receipt(root, method, case)
+    recorded = " ".join(filter(None, (runtime.get("sdk"), runtime.get("sdk_version"))))
+    reproduced = (f"Reference output reproduced exactly by {identity['symbol']} {identity['version']} on the archived "
+                  f"input bits (identity proof {identity['proof']['sha256'][:12]})")
+    archived = f"Archived SDK run: {recorded} · Python {runtime.get('python')} · NumPy {runtime.get('numpy')}"
+    row.update(name=identity["name"], language=identity["language"], symbol=identity["symbol"],
+               version=identity["version"], note=f"{reproduced} · {archived}")
     return row

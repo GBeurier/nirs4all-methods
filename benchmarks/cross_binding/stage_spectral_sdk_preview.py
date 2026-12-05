@@ -2215,7 +2215,7 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
     projected, indexed = project_matched(verified, method, case["id"], stored["hardware"])
     # C++ receipts, checked limits and local timing receipts are verified by
     # their own producers. Compare the matched receipt's scientific fields.
-    supplemental = {"cppNative", "cppReference", "reviewedLimit", "selectionBuilds", "partitionBuilds"}
+    supplemental = {"cppNative", "cppReference", "referenceIdentity", "reviewedLimit", "selectionBuilds", "partitionBuilds"}
     case_fields = {key: value for key, value in case.items() if key not in supplemental}
 
     def scientific_fields(row):

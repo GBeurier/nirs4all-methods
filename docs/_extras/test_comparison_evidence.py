@@ -1521,3 +1521,58 @@ def test_unproven_sdk_wrapper_keeps_its_sdk_identity_and_is_not_canonical(tmp_pa
 
     assert pipeline["reference"]["symbol"] == WRAPPER and "canonicalReferenceOperand" not in pipeline
     assert not pipeline["reference"].get("canonicalImplementation")
+
+
+def _proven_numpy_methods(tmp_path, *, receipt):
+    """A derivative whose direct runs call numpy.diff and whose SDK reference archive ran an older NumPy."""
+    import json
+
+    from comparison_pipeline import _annotate_pipeline_references
+
+    from benchmarks.cross_binding.tests import test_reference_identity_proof as proof
+
+    root = proof._preview(tmp_path)
+    out, *_ = proof._prove(tmp_path, root)
+    case = proof._attach(root, out)
+    if not receipt:
+        case.pop("referenceIdentity")
+    scenario = {"id": "case", "reference": {"name": "NumPy", "symbol": "numpy.diff", "version": "0.0.1-archived",
+                                            "language": "Python", "status": "measured"},
+                "variants": [], "libraries": [], "native": {"language": "C++", "executionRoute": "native_c_abi",
+                                                            "referenceCheck": "pass"}}
+    entries = {proof.METHOD: {"cases": [case], "scenarios": [scenario]}}
+    _annotate_pipeline_references(root.resolve(), entries)
+
+    def direct():
+        reference = {"name": "numpy.diff", "language": "Python", "version": proof.NUMPY, "symbol": "numpy.diff"}
+        return {"native": dict(scenario["native"]), "reference": reference, "variants": [], "libraries": []}
+
+    json.dumps(entries)
+    return {"id": proof.METHOD, "scenarios": [direct(), direct()], "pipelineScenarios": entries[proof.METHOD]["scenarios"]}
+
+
+def test_sdk_reference_with_a_verified_identity_proof_is_the_canonical_operand_despite_its_archived_versions(tmp_path):
+    from comparison_reference import attach_canonical_reference
+
+    method = _proven_numpy_methods(tmp_path, receipt=True)
+    (pipeline,) = method["pipelineScenarios"]
+    assert pipeline["reference"]["version"] != "0.0.1-archived"
+    assert "reproduced exactly by numpy.diff" in pipeline["reference"]["note"]
+
+    attach_canonical_reference(method)
+
+    assert method["canonicalReference"]["measurement"]["symbol"] == "numpy.diff"
+    assert pipeline["canonicalReferenceOperand"] == "reference" and pipeline["reference"]["canonicalImplementation"]
+    assert not pipeline["reference"].get("referenceOtherVersion")
+
+
+def test_sdk_reference_without_an_identity_proof_stays_at_its_archived_version_and_is_not_canonical(tmp_path):
+    from comparison_reference import attach_canonical_reference
+
+    method = _proven_numpy_methods(tmp_path, receipt=False)
+    (pipeline,) = method["pipelineScenarios"]
+
+    attach_canonical_reference(method)
+
+    assert pipeline["reference"]["version"] == "0.0.1-archived" and pipeline["reference"]["referenceOtherVersion"]
+    assert "canonicalReferenceOperand" not in pipeline and not pipeline["reference"].get("canonicalImplementation")

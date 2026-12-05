@@ -1,0 +1,365 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Prove which third-party callable a sealed SDK reference archive stands for, or report that none can be proven.
+
+The composition names one canonical third-party reference per method (callable, language, package version). A sealed
+SDK reference archive carries only the label of the harness function that produced it and the versions of the SDK
+interpreter, so its own row can differ from the canonical identity in version or label without the numbers being
+different. This module closes that gap only by execution: the pinned interpreter calls exactly the canonical callable
+on the archived input bits with the archived options, and the row inherits the canonical identity when, and only when,
+
+* the archive is intact and its sealed dataset, recipe options and reference output are the ones the proof names,
+* the options map onto the callable without glue beyond a declared scalar, a tuple concatenation or a unit,
+* every package behind the callable is installed at the pinned version and its loaded file matches its install record,
+* the callable computed the sealed output exactly after rounding to the archive precision, and
+* the identity so established equals the method's canonical measurement, field for field.
+
+Anything else is reported with its reason (mismatch, missing claim, native canonical reference) and keeps the
+existing canonical control. Nothing here times a run, edits an archive or reads an external result file.
+"""
+
+import argparse
+import hashlib
+import importlib.util
+import itertools
+import json
+import math
+import re
+import subprocess
+import sys
+from array import array
+from pathlib import Path
+from zipfile import ZipFile
+
+SCHEMA = "nirs4all-methods.reference-identity-proof.v1"
+PROOF_NAME = "reference-identity.json"
+WORKER = Path(__file__).with_name("reference_identity_worker.py")
+DEFAULT_LOCK = Path(__file__).resolve().parents[2] / "parity/environments/spectral-live-python.lock"
+TRANSFORM = "transform"
+
+
+class ProofError(ValueError):
+    """A reference identity receipt does not match its archive or its proof."""
+
+
+def sha256_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def read_sealed(path):
+    """Read one sealed archive after checking every member against its manifest."""
+    path = Path(path)
+    data = path.read_bytes()
+    with ZipFile(path) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        members = {}
+        for member in manifest["members"]:
+            payload = archive.read(member["path"])
+            if len(payload) != member["byte_length"] or sha256_bytes(payload) != member["sha256"]:
+                raise ProofError(f"{path.name}: member {member['path']} differs from its manifest")
+            members[member["path"]] = payload
+    return {"sha256": sha256_bytes(data), "dataset_sha256": sha256_bytes(members["dataset.json"]),
+            "dataset": json.loads(members["dataset.json"]), "recipe": json.loads(members["recipe.json"]),
+            "result": json.loads(members["result.json"]), "run": json.loads(members["run.json"])}
+
+
+def matrix_digest(rows):
+    """Digest of a rectangular matrix as little-endian binary64. The worker computes the same value with NumPy."""
+    flat = array("d", itertools.chain.from_iterable(rows))
+    if sys.byteorder == "big":
+        flat.byteswap()
+    shape = [len(rows), len(rows[0]) if rows else 0]
+    return sha256_bytes(json.dumps(shape).encode() + b"\0" + flat.tobytes())
+
+
+def rounded_digest(rows, dtype):
+    """Digest of the matrix after storage at ``dtype`` (binary32 archives hold float32 values)."""
+    if dtype == "float64":
+        return matrix_digest(rows)
+    if dtype != "float32":
+        raise ProofError(f"unsupported archive dtype {dtype}")
+    stored = array("f", itertools.chain.from_iterable(rows))
+    if not all(math.isfinite(value) for value in stored):
+        raise ProofError("archived output does not hold finite binary32 values")
+    width = len(rows[0]) if rows else 0
+    return matrix_digest([list(stored[i * width:(i + 1) * width]) for i in range(len(rows))])
+
+
+def transform_node(recipe):
+    nodes = [node for node in recipe.get("pipeline", ()) if node.get("id") == TRANSFORM]
+    return nodes[0] if len(nodes) == 1 else None
+
+
+def _normalize(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def read_lock(path):
+    pins = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if "==" in line and not line.startswith("#"):
+            name, _, version = line.partition("==")
+            pins[_normalize(name.strip())] = version.strip()
+    return pins
+
+
+def canonical_measurements(composition):
+    """Canonical reference per method from the composition: ``(kind, name, language, symbol, version)``."""
+    result = {}
+    for method in composition["methods"]:
+        reference = method.get("canonicalReference")
+        if reference:
+            measurement = reference["measurement"]
+            result[method["id"]] = {"kind": reference["kind"], **{
+                key: measurement.get(key) for key in ("name", "language", "symbol", "version")}}
+    return result
+
+
+def _identity(claim_id, claim, environment):
+    versions = {dist: environment[dist]["version"] for dist in claim["dists"]}
+    return {"name": claim_id, "language": claim["language"], "symbol": claim_id,
+            "version": claim["version"].format(**versions)}
+
+
+def _environment_refusal(claim, environment, pins):
+    for dist in claim["dists"]:
+        record = environment.get(dist)
+        if record is None:
+            return f"{dist} was not measured"
+        if claim["language"] == "Python":
+            if not record.get("record_verified"):
+                return f"the loaded {dist} files do not match its install record"
+            pinned = pins.get(_normalize(dist))
+            if pinned is None or pinned != record["version"]:
+                return f"{dist} {record['version']} is not the pinned {pinned}"
+        elif not record.get("file_sha256") and dist != "R":
+            return f"{dist} has no digest of its installed code"
+    return None
+
+
+def _judge(claim_id, claim, canonical, outcome, environment, pins):
+    """Return ``(eligible, reason)`` for one executed case."""
+    if outcome["status"] != "reproduced":
+        return False, {"differs": "the callable's output differs from the sealed reference output",
+                       "parameter_mapping_refused": outcome.get("detail"),
+                       "execution_error": outcome.get("detail")}[outcome["status"]]
+    if reason := _environment_refusal(claim, environment, pins):
+        return False, reason
+    if set(outcome["calls"]) != set(claim["trace"]) or any(count < 1 for count in outcome["calls"].values()):
+        return False, "the declared callables were not the ones called"
+    identity = _identity(claim_id, claim, environment)
+    expected = {key: canonical.get(key) for key in ("name", "language", "symbol", "version")}
+    if identity != expected:
+        return False, f"the proven identity {identity} is not the canonical reference {expected}"
+    return True, None
+
+
+def plan_cases(index, methods=None, *, only_missing=True):
+    """Yield ``(method, case)`` for the cases to examine: those without a C++ row unless told otherwise."""
+    for method in sorted(index if methods is None else set(methods) & index.keys()):
+        for case in index[method]["cases"]:
+            if only_missing and (case.get("cppNative") or case.get("cppReference")):
+                continue
+            yield method, case
+
+
+def _source_case(preview, method, case, canonical, claims):
+    """The sealed reference facts and either a job for the worker or the reason there is none."""
+    sealed = read_sealed(preview / case["reference"])
+    node = transform_node(sealed["recipe"])
+    output = sealed["result"]["outputs"][0]
+    entry = {"referenceArchiveSha256": sealed["sha256"], "datasetSha256": sealed["dataset_sha256"],
+             "label": node and node.get("operator"), "params": node and node.get("params"),
+             "dtype": output["dtype"], "shape": output["shape"],
+             "expectedSha256": rounded_digest(output["values"], output["dtype"]),
+             "sdkRuntime": {key: sealed["run"]["runtime"].get(key) for key in (
+                 "python", "numpy", "scipy", "sdk", "sdk_version", "sdk_git_commit", "sdk_source_dirty")}}
+    entry["inputSha256"] = {"fit": matrix_digest(sealed["dataset"]["fit"]["x"]),
+                            "evaluate": matrix_digest(sealed["dataset"]["evaluate"]["x"])}
+    canon = canonical.get(method)
+    if canon is None:
+        return entry, None, "native_reference", "the method has no canonical reference in the composition"
+    if canon["kind"] == "native":
+        return entry, None, "native_reference", "the canonical reference is the native C++ implementation"
+    claim = claims.get(canon["symbol"])
+    if node is None:
+        return entry, None, "no_claim", "the sealed recipe has no single transform node"
+    if claim is None:
+        return entry, None, "no_claim", (
+            f"no single-call executable claim for {canon['symbol']}: the sealed reference ran the harness "
+            f"function labelled {node['operator']}")
+    if node["operator"] not in claim["labels"]:
+        return entry, None, "label_not_claimed", (
+            f"{canon['symbol']} does not attest the sealed reference labelled {node['operator']}")
+    job = {"id": f"{method}/{case['id']}", "claim": canon["symbol"], "params": node["params"],
+           "fit": sealed["dataset"]["fit"]["x"], "evaluate": sealed["dataset"]["evaluate"]["x"],
+           "dtype": output["dtype"], "expected": output["values"]}
+    return entry, job, None, None
+
+
+def _load_worker():
+    """The claim table, loaded from its file so that it is the very source the pinned interpreter runs."""
+    spec = importlib.util.spec_from_file_location("reference_identity_worker", WORKER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def prove(preview, composition, out, python, *, lock=DEFAULT_LOCK, methods=None, only_missing=True, env=None,
+          revision=None):
+    """Run every claim in one worker process and write one proof file per method below ``out``."""
+    worker = _load_worker()
+    preview, out = Path(preview).resolve(), Path(out)
+    index = json.loads((preview / "index.json").read_bytes())
+    canonical = canonical_measurements(json.loads(Path(composition).read_bytes()))
+    pins = read_lock(lock)
+    entries, jobs = {}, []
+    for method, case in plan_cases(index, methods, only_missing=only_missing):
+        entry, job, status, reason = _source_case(preview, method, case, canonical, worker.CLAIMS)
+        entries[(method, case["id"])] = entry
+        entry["canonical"] = canonical.get(method)
+        if job is None:
+            entry.update(status=status, eligible=False, reason=reason)
+        else:
+            jobs.append(job)
+    results = {"results": {}, "environment": {}}
+    if jobs:
+        work = out.parent / f".{out.name}.work"
+        work.mkdir(parents=True, exist_ok=False)
+        (work / "jobs.json").write_text(json.dumps(jobs, allow_nan=False), encoding="utf-8")
+        process = subprocess.run([str(python), "-I", str(WORKER), str(work / "jobs.json"), str(work / "results.json")],
+                                 check=True, env=env, capture_output=True, text=True)
+        results = json.loads((work / "results.json").read_bytes())
+        for name in ("jobs.json", "results.json"):
+            (work / name).unlink()
+        work.rmdir()
+        if process.stderr.strip():
+            results["stderr"] = process.stderr.strip()[-2000:]
+    executable = Path(results.get("executable", sys.executable)).resolve()
+    header = {
+        "schema": SCHEMA, "revision": revision,
+        "worker": {"sha256": sha256_bytes(WORKER.read_bytes()), "python": results.get("python"),
+                   "interpreter": str(Path(results["executable"])) if "executable" in results else None,
+                   "interpreter_sha256": sha256_bytes(executable.read_bytes()) if "executable" in results else None},
+        "lock": {"path": str(Path(lock)), "sha256": sha256_bytes(Path(lock).read_bytes())},
+        "composition_sha256": sha256_bytes(Path(composition).read_bytes()),
+        "preview_index_sha256": sha256_bytes((preview / "index.json").read_bytes()),
+        "environment": results["environment"],
+    }
+    for (method, case_id), entry in entries.items():
+        outcome = results["results"].get(f"{method}/{case_id}")
+        if outcome is not None:
+            claim = worker.CLAIMS[entry["canonical"]["symbol"]]
+            eligible, reason = _judge(entry["canonical"]["symbol"], claim, entry["canonical"], outcome,
+                                      results["environment"], pins)
+            entry.update(status=outcome["status"], eligible=eligible, reason=reason, claim=outcome["claim"],
+                         calls=outcome.get("calls"), trace=list(claim["trace"]), maxAbs=outcome.get("max_abs"), differing=outcome.get("differing"),
+                         directSha256=outcome.get("direct_sha256"), roundedSha256=outcome.get("rounded_sha256"))
+            if outcome.get("input_sha256") not in (None, entry["inputSha256"]):
+                entry.update(eligible=False, reason="the worker received different input bits than the archive holds")
+            if eligible:
+                entry["identity"] = _identity(entry["claim"], claim, results["environment"])
+    summary = {}
+    for (method, case_id), entry in sorted(entries.items()):
+        document = out / method / PROOF_NAME
+        proof = json.loads(document.read_bytes()) if document.exists() else {**header, "method": method, "cases": {}}
+        proof["cases"][case_id] = entry
+        document.parent.mkdir(parents=True, exist_ok=True)
+        document.write_text(json.dumps(proof, indent=1, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+        row = summary.setdefault(method, {})
+        key = "eligible" if entry["eligible"] else entry["status"]
+        row[key] = row.get(key, 0) + 1
+    (out / "summary.json").write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return summary, entries
+
+
+# --- verification ------------------------------------------------------------------------------------------------
+
+def verify_receipt(root, method, case, *, proof_path=None, proof_sha256=None, archive=None):
+    """Return the proven identity of one case after re-reading its archive. Raise ProofError otherwise.
+
+    ``root`` is the preview that holds the case's archives. The receipt names the proof by path and digest.
+    """
+    root = Path(root).resolve()
+    receipt = case.get("referenceIdentity")
+    if proof_path is None:
+        if not receipt:
+            raise ProofError(f"{method}/{case['id']}: no reference identity receipt")
+        proof_path = (root / receipt["proof"]).resolve()
+        proof_sha256 = receipt["sha256"]
+        if not proof_path.is_relative_to(root):
+            raise ProofError(f"{method}/{case['id']}: proof leaves the evidence directory")
+    data = Path(proof_path).read_bytes()
+    if proof_sha256 and sha256_bytes(data) != proof_sha256:
+        raise ProofError(f"{method}/{case['id']}: the proof file changed after it was recorded")
+    proof = json.loads(data)
+    entry = proof.get("cases", {}).get(case["id"])
+    if proof.get("schema") != SCHEMA or proof.get("method") != method or entry is None:
+        raise ProofError(f"{method}/{case['id']}: the proof does not describe this case")
+    if not entry.get("eligible") or entry.get("status") != "reproduced" or not entry.get("identity"):
+        raise ProofError(f"{method}/{case['id']}: the proof does not attest an identity ({entry.get('reason')})")
+    sealed = read_sealed(archive or root / case["reference"])
+    node = transform_node(sealed["recipe"])
+    output = sealed["result"]["outputs"][0]
+    checks = {
+        "archive": entry["referenceArchiveSha256"] == sealed["sha256"],
+        "dataset": entry["datasetSha256"] == sealed["dataset_sha256"],
+        "label": node is not None and entry["label"] == node["operator"],
+        "options": node is not None and entry["params"] == node["params"],
+        "inputs": entry["inputSha256"] == {"fit": matrix_digest(sealed["dataset"]["fit"]["x"]),
+                                           "evaluate": matrix_digest(sealed["dataset"]["evaluate"]["x"])},
+        "output": entry["expectedSha256"] == rounded_digest(output["values"], output["dtype"])
+        == entry["roundedSha256"] and entry["dtype"] == output["dtype"],
+        "execution": entry["maxAbs"] == 0.0 and entry["differing"] == 0 and set(entry["calls"]) == set(entry["trace"])
+        and all(count >= 1 for count in entry["calls"].values()),
+    }
+    failed = [name for name, passed in checks.items() if not passed]
+    if failed:
+        raise ProofError(f"{method}/{case['id']}: the proof does not match its archive ({', '.join(failed)})")
+    return {**entry["identity"], "proof": {"sha256": sha256_bytes(data), "maxAbs": entry["maxAbs"],
+                                           "sdkRuntime": entry["sdkRuntime"], "claim": entry["claim"],
+                                           "interpreter": proof["worker"]["python"]}}
+
+
+def proven_cases(proof_dir, preview, method):
+    """Verified receipts of every eligible case of ``method`` in ``proof_dir`` against the archives in ``preview``."""
+    document = Path(proof_dir) / method / PROOF_NAME
+    if not document.exists():
+        return {}
+    proof = json.loads(document.read_bytes())
+    index = json.loads((Path(preview) / "index.json").read_bytes())
+    cases = {case["id"]: case for case in index[method]["cases"]}
+    return {case_id: verify_receipt(preview, method, cases[case_id], proof_path=document,
+                                    proof_sha256=sha256_bytes(document.read_bytes()))
+            for case_id, entry in proof["cases"].items() if entry.get("eligible") and case_id in cases}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preview", type=Path, required=True)
+    parser.add_argument("--composition", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--spectral-python", type=Path, required=True, help="interpreter of the pinned live environment")
+    parser.add_argument("--lock", type=Path, default=DEFAULT_LOCK)
+    parser.add_argument("--r-env", type=Path, help="prefix of the R installation that runs the R claims")
+    parser.add_argument("--revision")
+    parser.add_argument("--method", action="append")
+    parser.add_argument("--all-cases", action="store_true", help="also prove cases that already hold a C++ row")
+    args = parser.parse_args(argv)
+    if args.out.exists():
+        parser.error("--out must be a new directory")
+    env = {"PATH": "/usr/bin:/bin", "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
+    if args.r_env:
+        env.update(PATH=f"{args.r_env}/bin:{env['PATH']}", LD_LIBRARY_PATH=f"{args.r_env}/lib")
+    args.out.mkdir(parents=True)
+    summary, _ = prove(args.preview, args.composition, args.out, args.spectral_python, lock=args.lock,
+                       methods=args.method, only_missing=not args.all_cases, env=env, revision=args.revision)
+    totals = {}
+    for row in summary.values():
+        for key, value in row.items():
+            totals[key] = totals.get(key, 0) + value
+    print(json.dumps({"methods": len(summary), "cases": totals}, indent=1, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

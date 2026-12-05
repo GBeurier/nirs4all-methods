@@ -47,6 +47,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     write_json,
 )
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
+from benchmarks.cross_binding.reference_identity_proof import PROOF_NAME, proven_cases
 from benchmarks.cross_binding.run_r_prediction_qualification import (
     MBPLS_PROFILES,
 )
@@ -298,6 +299,11 @@ def _replay_selection(args, record, build, route):
 
 
 
+def _with_proven_operand(scenario, identity):
+    """The scenario with the canonical operand a verified identity proof establishes for its sealed reference."""
+    return {**scenario, "canonicalReferenceOperand": "reference"} if identity else scenario
+
+
 def _select(case, scenario, as_reference, kind):
     if (case.get("partition") and not (kind == "spectra" and case["partition"] in {"generated_calibration", MIXED_CALIBRATION})
             or case.get("cppReference") or case.get("cppNative")):
@@ -365,8 +371,13 @@ def campaign(args):
             as_reference = metadata["canonicalReference"]["kind"] == "native"
             measurements, published = [], []
             by_id = {scenario["id"]: scenario for scenario in metadata.get("pipelineScenarios", [])}
+            # A sealed reference whose canonical callable was reproduced by executable proof is the canonical operand
+            # although its archived label or interpreter versions differ. The proofs are re-verified against the archives.
+            proven = (proven_cases(args.reference_identity, source, method)
+                      if args.reference_identity and args.kind == "spectra" and not as_reference else {})
             candidates = [case for case in entry["cases"]
-                          if _select(case, by_id.get(case["id"], {}), as_reference, args.kind)]
+                          if _select(case, _with_proven_operand(by_id.get(case["id"], {}), proven.get(case["id"])),
+                                     as_reference, args.kind)]
             paths = [source / case["native"] for case in candidates]
             if not as_reference:
                 paths.extend(source / case["reference"] for case in candidates)
@@ -450,6 +461,12 @@ def campaign(args):
                 with path.open("rb") as source_archive, target.open("xb") as target_archive:
                     shutil.copyfileobj(source_archive, target_archive)
                 case["cppReference" if as_reference else "cppNative"] = {**receipt, "archive": relative.as_posix()}
+                if case["id"] in proven:
+                    document = stage / method / PROOF_NAME
+                    if not document.exists():
+                        shutil.copyfile(args.reference_identity / method / PROOF_NAME, document)
+                    case["referenceIdentity"] = {"proof": f"{method}/{PROOF_NAME}",
+                                                 "sha256": hashlib.sha256(document.read_bytes()).hexdigest()}
         temporary_index = stage / "index.tmp"
         write_json(temporary_index, index)
         temporary_index.replace(stage / "index.json")
@@ -472,10 +489,16 @@ def main():
     parser.add_argument("--cpp-role-runner", type=Path)
     parser.add_argument("--r-sdk-source", type=Path)
     parser.add_argument("--rscript", default="Rscript")
+    parser.add_argument("--reference-identity", type=Path,
+                        help="directory of reference-identity proofs (reference_identity_proof) for --kind spectra")
     args = parser.parse_args()
     args.out = args.out.resolve()
     if args.out.exists() or args.out.is_relative_to(args.preview.resolve()):
         parser.error("--out must be a new directory outside the matched preview")
+    if args.reference_identity:
+        if args.kind != "spectra":
+            parser.error("--reference-identity applies to --kind spectra")
+        args.reference_identity = args.reference_identity.resolve(strict=True)
     if args.r_sdk_source:
         args.r_sdk_source = args.r_sdk_source.resolve(strict=True)
     if args.kind == "folds" and not args.cpp_role_runner:

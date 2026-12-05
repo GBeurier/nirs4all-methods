@@ -22,6 +22,7 @@ from benchmarks.cross_binding.pipeline_qualification import (
     prediction_runtime_identity,
     read_archives,
 )
+from benchmarks.cross_binding.reference_identity_proof import verify_receipt
 from benchmarks.cross_binding.sdk_cpu_build_evidence import compare_build_outputs
 
 PYTHON_SDK_IDENTITY = ("sdk", "sdk_version", "sdk_git_commit", "python", "numpy")
@@ -389,6 +390,8 @@ def apply_cpp_pipeline_runs(root, entries, revision):
             if case.get("cppReference") and case.get("cppNative"):
                 raise ValueError(f"{method}/{case['id']}: conflicting C++ operand roles")
             if case.get("cppReference") or case.get("cppNative"):
+                if case.get("referenceIdentity"):
+                    verify_receipt(root, method, case)
                 jobs.append((method, case, scenarios[case["id"]]))
     pending = iter(jobs)
     while batch := list(islice(pending, 8)):

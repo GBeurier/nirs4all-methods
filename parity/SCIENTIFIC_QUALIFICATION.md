@@ -527,7 +527,8 @@ for bit. The dataset axis is labelled from the axis the owner publishes, never
 from the recipe.
 
 The campaign only selects a scenario whose composition marks the C++ row as the
-canonical operand; there is no flag that widens that choice. For the audited
+canonical operand; the one other way in is a verified identity proof, described
+below, and there is no flag that widens the choice without one. For the audited
 `nirs4all.operators.transforms.Resampler` the stager and the pipeline annotation
 publish the callable it runs, `scipy.interpolate.interp1d`, at the SciPy version
 the archive records, and keep the wrapper in the row note. They do so only when
@@ -541,6 +542,42 @@ SciPy. The release gate pins the live spectral environment
 (`parity/environments/spectral-live-python.lock`) and rejects direct cells
 measured at another version. An SDK archive recorded at a different SciPy is
 marked as another version and its C++ row is not counted as the canonical operand.
+
+A sealed SDK reference archive records the label of the harness function that
+produced it and the versions of the SDK interpreter, which can differ from the
+canonical third-party reference (callable, language, package version) without
+the numbers being different. `benchmarks/cross_binding/reference_identity_proof.py`
+closes that gap only by execution, for every case that lacks a C++ row, in one
+batch:
+
+```sh
+python -I benchmarks/cross_binding/reference_identity_proof.py \
+  --preview "$MATCHED_PREVIEW" --composition "$COMPARISON_JSON" --out "$PROOFS" \
+  --spectral-python "$SPECTRAL_PY" --r-env "$R_PREFIX" --revision "$N4M_REVISION"
+python -m benchmarks.cross_binding.run_cpp_pipeline_reference --kind spectra \
+  --preview "$MATCHED_PREVIEW" --composition "$COMPARISON_JSON" --reference-identity "$PROOFS" ...
+```
+
+The pinned interpreter (`reference_identity_worker.py`, run with `python -I`)
+calls exactly the canonical callable on the archived input bits with the
+archived options. The claim table maps one canonical symbol to the harness
+labels it can attest, the distributions behind it and its call, and allows no
+glue beyond a declared scalar, a tuple concatenation or a unit. A case becomes
+the canonical operand only when the archive is intact, the options map without
+adjustment, each distribution is at the pinned version and its loaded file
+matches its install record (PyWavelets reports `__version__` 1.8.0 for 1.9.0 and
+1.10.0, so the installed metadata decides), the traced callable ran, its output
+equals the sealed output after rounding to the archive precision, and the
+identity so formed equals the method's canonical measurement field for field.
+The proof file records the input, output and archive digests, the worker,
+interpreter and lock digests and the measured packages; it records no timing.
+The campaign and the site re-verify each receipt against its archive, and a
+receipt the archive does not support is refused. A method whose canonical
+reference is native keeps C++ as the reference. Everything else keeps its
+canonical control and is reported with its reason: a composite harness
+function whose third-party callable is only a primitive, a reference of another
+kind than the canonical one, or an output that differs (for example an epsilon
+floor the third-party callable does not apply). Nothing is adapted to pass.
 
 For matched Python regression, add `--kind prediction`. The SDK runs the
 recorded folds and final refit, and the estimator adapter forwards each
