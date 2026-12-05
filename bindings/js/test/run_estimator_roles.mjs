@@ -75,7 +75,9 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "filters.composite",
     // The spectral encoding transformer role (ABI 2.28) postdates the fixture; the native
     // test_role_pipeline.cpp::test_spectral_encoder_role proves it equals the encoder handle.
-    "preprocessing.feature_selection.spectral_encoding"];
+    "preprocessing.feature_selection.spectral_encoding",
+    // The fixed-window selector role (ABI 2.28) uses the existing interval scan.
+    "selection.interval_select"];
 const newProcedures = ["aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",
     "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
     "diagnostics.spectral_population_events_qc",
