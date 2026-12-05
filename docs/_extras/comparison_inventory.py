@@ -72,11 +72,41 @@ def _canonical_check(case, row, sdk=False):
         return row.get("nativeCheck")
 
 
+def _matched_cpp_results(route, cases):
+    """(case, check) for each binding row of `route` measured against the n4m C++ run of its own scenario.
+
+    Only an exactly matched profile counts: the scenario compared that C++ run with the canonical reference on the
+    inputs and parameters the binding also ran, and the binding row records the measured difference from the C++ run.
+    A shared fixture has no reference operand, so its bindings never qualify as a run on the method's own data."""
+    results = []
+    for case in cases:
+        native = case.get("native") or {}
+        if not (case.get("canonicalReferenceOperand") == "reference" and case.get("reference")
+                and native.get("executionRoute") == "native_c_abi" and native.get("language") == "C++"
+                and native.get("referenceCheck") in {"pass", "fail", "informational"}):
+            continue
+        results.extend((case, row["nativeCheck"]) for row in case.get("variants", ())
+                       if row.get("bindingRoute") == route and row.get("implementationType") == "binding"
+                       and row.get("nativeCheck") in {"pass", "fail"} and row.get("nativeDelta") is not None)
+    return results
+
+
+def _matched_cpp_led(results):
+    led = _measurement_led([check for _, check in results], "Binding versus n4m C++ on the exact matched inputs")
+    differing = sum(case["native"]["referenceCheck"] == "fail" for case, _ in results)
+    if led["state"] == "pass" and differing:
+        led["detail"] += (f" · n4m C++ differs from the canonical reference in {differing} of {len(results)} "
+                          "matched scenarios, see the reference column")
+    return led
+
+
 def _binding_led(route, report, cases, direct_cases, independent, canonical=None):
     if canonical:
         compared = [check for case in cases for row in (case.get("native") or {}, *case.get("variants", ()))
                     if row.get("bindingRoute") == route and row.get("executionRoute") != "native_c_abi"
                     if (check := _canonical_check(case, row))]
+        if not compared and (matched := _matched_cpp_results(route, cases)):
+            return _matched_cpp_led(matched)
         return _measurement_led(compared, "Binding versus the canonical reference")
     checks = [check for check in report.get("binding_checks", ()) if check["route"] == route and check["verified"]]
     failed = [check for check in checks if check["status"] in {"fail", "failed", "failure"}]

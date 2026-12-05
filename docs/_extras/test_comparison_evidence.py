@@ -932,6 +932,59 @@ def test_sdk_host_and_build_cells_are_partial_only_for_rows_that_carry_their_own
     assert cells()["sdk_wasm"]["state"] == "fail"
 
 
+def test_direct_binding_cells_use_the_binding_measured_against_cpp_on_the_exact_matched_scenario():
+    from comparison_inventory import BINDING_VALIDATION_ROUTES, validation_inventory
+
+    reference = {"name": "BEADS toolbox", "language": "Octave", "version": "2014-10-29"}
+    routes = [route for route, _, _ in BINDING_VALIDATION_ROUTES]
+
+    def binding(route, check="pass"):
+        return {"name": route, "language": "Python", "implementationType": "binding", "bindingRoute": route,
+                "nativeCheck": check, "nativeDelta": {"value": 0.0, "metric": "max. absolute error"}}
+
+    def matched(identifier, cpp_check):
+        return {"id": f"live-spectral/test/{identifier}", "canonicalReferenceOperand": "reference", "reference": reference,
+                "native": {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi", "referenceCheck": cpp_check},
+                "variants": [binding("python")], "libraries": []}
+
+    # A shared fixture has no reference operand: its bindings never ran on this method's own data.
+    fixture = {"id": "generic-binding-conformance-v1", "libraries": [],
+               "native": {"name": "n4m", "language": "C++", "executionRoute": "native_c_abi"},
+               "variants": [binding(route) for route in routes]}
+    method = {"name": "BEADS", "id": "test.beads", "family": "Baselines",
+              "canonicalReference": {"kind": "external", "measurement": reference},
+              "validation": {"category": "reproducible_reference", "status": "partial", "reason": "Reviewed."},
+              "scenarios": [matched("gaussian", "pass"), matched("uniform", "fail"), fixture]}
+
+    def cells():
+        return validation_inventory({"methods": [method]})[1]["rows"][0]["cells"]
+
+    python = cells()["python"]
+    assert python["state"] == "pass" and python["detail"].startswith("Binding versus n4m C++ on the exact matched inputs")
+    assert "differs from the canonical reference in 1 of 2 matched scenarios" in python["detail"]
+    assert {cells()[route]["state"] for route in routes if route != "python"} == {"pending"}   # the fixture does not count
+
+    method["scenarios"][0]["variants"][0]["nativeCheck"] = "fail"          # a measured difference from C++ stays a failure
+    assert cells()["python"]["state"] == "fail"
+    method["scenarios"][0]["variants"][0]["nativeCheck"] = "pass"
+    del method["scenarios"][0]["variants"][0]["nativeDelta"]               # a label without its measured delta is not evidence
+    method["scenarios"][1]["variants"][0].pop("nativeDelta")
+    assert cells()["python"]["state"] == "pending"
+    for scenario in method["scenarios"][:2]:
+        scenario["variants"][0]["nativeDelta"] = {"value": 0.0, "metric": "max. absolute error"}
+    del method["scenarios"][0]["canonicalReferenceOperand"]                # C++ not compared with the reference here
+    assert cells()["python"]["state"] == "pass"                            # the other exact scenario still qualifies
+    del method["scenarios"][1]["canonicalReferenceOperand"]
+    assert cells()["python"]["state"] == "pending"
+    method["scenarios"][0]["canonicalReferenceOperand"] = method["scenarios"][1]["canonicalReferenceOperand"] = "reference"
+
+    # A binding compared with the canonical reference itself keeps that stronger comparison.
+    method["scenarios"][0]["variants"][0]["referenceCheck"] = "fail"
+    method["scenarios"][1]["variants"][0]["referenceCheck"] = "pass"
+    assert cells()["python"]["detail"].startswith("Binding versus the canonical reference")
+    assert cells()["python"]["state"] == "fail"
+
+
 def test_native_reference_matrix_ignores_checks_against_a_python_primary():
     from comparison_inventory import _canonical_check
 
