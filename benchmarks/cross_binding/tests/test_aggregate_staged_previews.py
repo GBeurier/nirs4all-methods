@@ -641,10 +641,10 @@ FIELDS = [{"field": "prediction", "atol": 1e-8, "rtol": 1e-8, "passed": True}]
 
 
 def adopting(tmp_path, *, later_reference=None, later_binding=None, later_fields=None, later_scenario=None, variants=0,
-             later_variants=None, first_binding=None):
+             later_variants=None, first_binding=None, first_reference=None):
     """An earlier staging with its reference, and a later one whose reference is another, independent measurement of the same data."""
     first = stage(tmp_path / "a", binding={"result": result(1.0, 2.0), **(first_binding or {})}, variants=variants,
-                  reference={"result": result(1.0, 2.0), "recipe": "scipy"}, classOutputs=FIELDS,
+                  reference={"result": result(1.0, 2.0), "recipe": "scipy", **(first_reference or {})}, classOutputs=FIELDS,
                   scenario_fields={"native": {"name": "n", "referenceCheck": "pass", "referenceDelta": 0}, "reference": {"name": "SciPy"}})
     second = stage(tmp_path / "b", binding={"result": result(1.0, 2.0), **(later_binding or first_binding or {})},
                    variants=variants if later_variants is None else later_variants, runtime_dir=False,
@@ -746,3 +746,39 @@ def test_an_adoption_may_name_the_cpp_operand_cppnative_once_the_new_reference_i
     later[METHOD]["cases"][0]["directControls"] = [{"archive": "e"}]
     (second / "index.json").write_text(aggregate.dump(later))
     assert adopt(tmp_path, first, second)[0]["decisions"]["adopted"] == 1
+
+
+def diagnostic(fields, controls=None):
+    """A result whose output is a set of named diagnostic fields (the form of the fANOVA and other diagnostic archives)."""
+    output = {"name": "diagnostic", "kind": "diagnostic_fields", "fields": {name: {"dtype": "float64", "shape": [len(values)], "values": values}
+                                                                           for name, values in fields.items()}}
+    if controls:
+        output["controls"] = controls
+    return json.dumps({"outputs": [output], "metrics": {}})
+
+
+def test_an_adoption_compares_the_named_fields_of_a_diagnostic_result_and_ignores_its_controls(tmp_path):
+    earlier = {"result": diagnostic({"main": [0.5, 0.25], "trees": [16.0]})}
+    later = {"result": diagnostic({"main": [0.5 + 1e-13, 0.25], "trees": [16.0], "extra": [3.0]}, controls={"design": {"cells": 12}})}
+    first, second = adopting(tmp_path, first_reference=earlier, later_reference=later)
+    report, _ = adopt(tmp_path, first, second)
+    assert report["overlaps"][0]["earlier_reference_result"]["values_compared"] == 3
+
+
+@pytest.mark.parametrize("later,message", [
+    ({"main": [0.5 + 1e-3, 0.25], "trees": [16.0]}, "outside the declared tolerance"),
+    ({"main": [0.5, 0.25]}, "output shape"),
+    ({"main": [0.5, 0.25, 0.1], "trees": [16.0]}, "output shape"),
+])
+def test_an_adoption_that_moves_a_diagnostic_field_is_refused(tmp_path, later, message):
+    first, second = adopting(tmp_path, first_reference={"result": diagnostic({"main": [0.5, 0.25], "trees": [16.0]})},
+                             later_reference={"result": diagnostic(later)})
+    with pytest.raises(aggregate.ConflictError, match=message):
+        adopt(tmp_path, first, second)
+
+
+def test_an_adoption_that_compares_no_number_is_refused(tmp_path):
+    empty = {"result": json.dumps({"outputs": [{"name": "diagnostic", "fields": {}}], "metrics": {}})}
+    first, second = adopting(tmp_path, first_reference=empty, later_reference=empty)
+    with pytest.raises(aggregate.ConflictError, match="no numeric value to compare"):
+        adopt(tmp_path, first, second)

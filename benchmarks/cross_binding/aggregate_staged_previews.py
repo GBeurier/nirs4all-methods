@@ -333,6 +333,18 @@ def _flatten(value, path=""):
         yield path, value
 
 
+def _output_values(output: dict) -> dict[str, list]:
+    """The (path, value) leaves of one result output by part: ``""`` for its ``values`` and one entry per named field of a diagnostic
+    output (``controls`` and every other key are not part of the compared result)."""
+    parts = {"": list(_flatten(output["values"]))} if "values" in output else {}
+    fields = output.get("fields")
+    if isinstance(fields, dict):
+        for name in sorted(fields):
+            field = fields[name]
+            parts[name] = list(_flatten(field.get("values") if isinstance(field, dict) else field))
+    return parts
+
+
 def result_difference(earlier: Choice, later: Choice, role: str, *, superset: bool = False) -> dict:
     """Largest absolute difference between the outputs of two result.json files of one role, relative to the earlier output's scale.
 
@@ -350,14 +362,18 @@ def result_difference(earlier: Choice, later: Choice, role: str, *, superset: bo
     for before, after in ((output, later_outputs[output.get("name")]) for output in results[0]["outputs"]):
         if before.get("sample_ids") != after.get("sample_ids"):
             raise ConflictError(f"{earlier.method}/{earlier.case['id']}: the {role} sample identities of {before.get('name')} differ")
-        old, new = list(_flatten(before.get("values"))), list(_flatten(after.get("values")))
-        if [path for path, _ in old] != [path for path, _ in new]:
+        old, new = _output_values(before), _output_values(after)
+        if (not set(old) <= set(new) if superset else set(old) != set(new)) or any(
+                [path for path, _ in leaves] != [path for path, _ in new[part]] for part, leaves in old.items()):
             raise ConflictError(f"{earlier.method}/{earlier.case['id']}: the {role} output shape of {before.get('name')} differs")
-        for (_, x), (_, y) in zip(old, new):
-            if isinstance(x, (int, float)) and isinstance(y, (int, float)) and not isinstance(x, bool) and not isinstance(y, bool):
-                largest, scale, compared = max(largest, abs(x - y)), max(scale, abs(x)), compared + 1
-            elif x != y:
-                raise ConflictError(f"{earlier.method}/{earlier.case['id']}: a non-numeric {role} output value differs")
+        for part, leaves in old.items():
+            for (_, x), (_, y) in zip(leaves, new[part]):
+                if isinstance(x, (int, float)) and isinstance(y, (int, float)) and not isinstance(x, bool) and not isinstance(y, bool):
+                    largest, scale, compared = max(largest, abs(x - y)), max(scale, abs(x)), compared + 1
+                elif x != y:
+                    raise ConflictError(f"{earlier.method}/{earlier.case['id']}: a non-numeric {role} output value differs")
+    if not compared:
+        raise ConflictError(f"{earlier.method}/{earlier.case['id']}: the {role} result holds no numeric value to compare")
     return {"outputs": len(names[0]), "values_compared": compared, "max_abs_difference": largest,
             "earlier_scale": scale, "relative_to_scale": largest / scale if scale else (0.0 if largest == 0 else float("inf"))}
 
