@@ -28,6 +28,12 @@ from benchmarks.cross_binding.build_conformance import (
     rows_agree,
     well_formed,
 )
+from benchmarks.cross_binding.method_operations import (
+    OPERATIONS,
+    describe,
+    excused,
+    proven_operation,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     is_cpp_pipeline_method,
     is_cpp_pipeline_reference,
@@ -122,6 +128,19 @@ POLICY = {
                      "keyed by package: the R package of `pkg::fn`, the Python import root of a "
                      "dotted symbol, or a single package name. Descriptions and composite "
                      "comparators are listed as unidentified and are not required.",
+    "operations": "A public Method id can group separate C ABI operations. `selection.interval` holds the "
+                  "`interval_generator` transform (`n4m_feature_selection_interval_generator_*`, "
+                  "`n4m.roles.IntervalGenerator`: ordered interval slicing, no response, no scoring, independent "
+                  "reference NumPy concatenation) and the `interval_select` selector "
+                  "(`n4m_feature_selection_interval_select`: cross-validated PLS window scan against the response). "
+                  "`mdatools::ipls` and `pls::simpls.fit` are cross-validated interval selectors and support "
+                  "`interval_select` only. A scope's operation is proven by its primary archive alone: a live SDK "
+                  "pipeline run of the Methods binding whose digest-verified recipe holds the operation's exact "
+                  "pipeline step, under the operation's own comparison protocol. A declared comparator that does not "
+                  "support the proven operation is `missing_not_applicable` on that scope: no archive is owed and "
+                  "none is credited, an archive that exists keeps its raw status, and no gap is raised. A scope whose "
+                  "operation is not proven, a comparator the declaration does not name and an operation the "
+                  "comparator supports stay required. The declaration is published as `operation_boundaries`.",
     "native_scopes": "Native scenario identifiers equal to SDK scope identifiers are reported as "
                      "a diagnostic only. Equal names do not prove an equivalent design, and "
                      "differently named designs can be equivalent.",
@@ -346,6 +365,8 @@ class Archives:
         self.records: dict[str, dict] = {}
         self.errors: list[str] = []
         self._members: dict[str, dict[str, str]] = {}
+        # Only a Method id that groups several operations needs its recipe to prove which one a scope ran.
+        self._recipes: dict[str, dict] = {}
 
     def evidence(self, value: str) -> dict | None:
         """Return run, recipe and result of an archive read earlier, re-checked against its manifest."""
@@ -370,6 +391,10 @@ class Archives:
             return self.evidence(value)
         except (BadZipFile, KeyError, OSError, ValueError):
             return None
+
+    def recipe(self, value: str) -> dict | None:
+        """The digest-verified recipe of an archive read earlier, kept only for a Method id with several operations."""
+        return self._recipes.get(value)
 
     def read(self, value: str, method: str) -> dict | None:
         if value in self.records:
@@ -419,6 +444,8 @@ class Archives:
         }
         self.records[value] = record
         self._members[value] = members
+        if method in OPERATIONS:
+            self._recipes[value] = recipe
         return record
 
     @staticmethod
@@ -590,6 +617,10 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
                    and reference["execution"] == "sdk_pipeline" and reference["dataset_member_sha256"] == dataset
                    and reference["role"] in {"reference", "third_party"})
 
+    operation = proven_operation(method, scenario.get("comparisonProtocol"), primary, archives.recipe(case["native"]))
+    if operation is not None:
+        scope["method_operation"] = operation
+
     bindings = {route: {"native_verified": route in obligation["natively_verified_binding_routes"],
                         "primary_sdk_run": None, "matched_binding_check": None} for route in BINDING_ROUTES}
     if host_route := HOST_ROUTES.get(host):
@@ -734,8 +765,13 @@ def _scope(method: str, case: dict, scenario: dict, obligation: dict, archives: 
             cell = {**cell, "status": f"{cell['status']}_unidentified"}
         elif declared is None:
             cell = {**cell, "status": f"{cell['status']}_not_declared"}
-        elif cell.get("version") and not set(cell["version"]) & set(declared["versions"]):
-            cell = {**cell, "native_versions": declared["versions"], "version_differs": True}
+        else:
+            if cell.get("version") and not set(cell["version"]) & set(declared["versions"]):
+                cell = {**cell, "native_versions": declared["versions"], "version_differs": True}
+            if reason := excused(method, key, operation):
+                # The raw cell is kept. Only an absent one stops being owed; an archive that exists stays visible as it is.
+                cell = {**cell, "applicability": reason,
+                        **({"status": "missing_not_applicable"} if cell["status"] == "missing" else {})}
         scope["third_parties"][key] = cell
     return scope
 
@@ -759,7 +795,7 @@ def _scope_gaps(scope: dict) -> list[dict]:
         if not cell["status"].endswith(("_not_required", "_applicability_unproven")) and cell["status"] != "covered":
             add("compute", build, cell)
     for key, cell in scope["third_parties"].items():
-        if (not cell["status"].endswith(("_not_declared", "_unidentified"))
+        if (not cell["status"].endswith(("_not_declared", "_unidentified", "_not_applicable"))
                 and cell["status"] not in {"covered", "documented_external_difference"}):
             add("third_party", key, cell)
     return gaps
@@ -1028,6 +1064,10 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
                                                  for row in methods.values()),
         "private_ports": dict(sorted(Counter(port for row in methods.values()
                                              for port in row["obligations"]["private_ports"]).items())),
+        "method_operations": {
+            method: dict(sorted(Counter((scope["method_operation"]["name"] or "unproven")
+                                        for scope in row["scopes"]).items()))
+            for method, row in methods.items() if method in OPERATIONS},
         "native_build_identities": {sha: identity for sha, identity in sorted(identities.items())},
         "non_portable_baselines": {method: row["obligations"]["baseline_build"] for method, row in methods.items()
                                    if row["obligations"]["baseline_build"] != PORTABLE},
@@ -1039,6 +1079,7 @@ def build_matrix(sdk_root: Path, composition: dict, native_dir: Path | None,
         "source_dirty": bool(source_dirty),
         "sdk_index_sha256": _sha256((sdk_root / "index.json").read_bytes()),
         "policy": POLICY,
+        "operation_boundaries": describe(),
         "release_ready": not errors and not gap_counts,
         "errors": errors,
         "summary": summary,

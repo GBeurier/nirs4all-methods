@@ -816,7 +816,9 @@ refreshed.
 **Interval transform scopes.** The `IntervalGenerator` scopes of `selection.interval` (profile
 `python-sdk-feature-output-v1`) slice ordered intervals without the response; `mdatools::ipls` and `pls` select intervals
 by cross-validated error. The selector gate refuses a transform archive as a selector alternative, and the runner only
-produces the two `interval_select` selector scopes, so no mdatools or pls run is attached to a transform scope.
+produces the two `interval_select` selector scopes, so no mdatools or pls run is attached to a transform scope. The
+release matrix therefore does not owe either package on a proven transform scope (`missing_not_applicable`, see
+*Operations of one Method id*); the two `interval_select` scopes keep their obligations.
 
 ### Matched regression through the R SDK
 
@@ -1751,6 +1753,41 @@ The documentation build writes `sdk-release-matrix-v1.json` beside the SDK
 preview. A development preview can publish an incomplete matrix, but a release
 site build and `scripts/stage_qualified_site.py` refuse any gap or integrity
 error.
+
+#### Operations of one Method id
+
+A catalog Method id can group separate, established C ABI operations under one public name.
+`catalog/methods/selection.interval.yaml` holds two, which keep their symbols and their Method id.
+They compute different things, so a stock package that supports one says nothing about the other:
+
+| Operation | C ABI | Python recipe step | Comparison protocol | What it does | Independent comparator |
+| --- | --- | --- | --- | --- | --- |
+| `interval_generator` | `n4m_feature_selection_interval_generator_*` | `n4m.roles.IntervalGenerator` | `python-sdk-feature-output-v1` | Transform. Cuts the spectrum into half-open bands of `interval_size` columns every `step` columns, truncates the last band and concatenates the bands in order. It reads no response, scores no interval and selects none. | NumPy concatenation of the ordered slices |
+| `interval_select` | `n4m_feature_selection_interval_select` | `n4m.feature_selection.Selector(interval_select)` | `python-sdk-supervised-selection-v1` | Supervised selector. Scans fixed-width windows, scores each by the pooled cross-validated PLS error against the response and returns the band of lowest error. | `mdatools::ipls`, `pls::simpls.fit` |
+
+`mdatools::ipls` (cross-validated forward iPLS on Venetian-blinds segments, which can return a union of windows) and
+`pls::simpls.fit` (independent SIMPLS fits per window on identical contiguous folds, the first minimum of pooled
+held-out error selecting one band) both need the response and a cross-validated error. Each supports `interval_select`
+only. Neither slices intervals in order, and the transform has no stock supervised-selection comparator.
+
+The native composition declares both packages for the method as a whole, so every scope of the method would owe them.
+`benchmarks/cross_binding/method_operations.py` declares the table above, and the matrix applies it to a scope only
+when the scope's operation is proven by its primary archive alone: a live SDK pipeline run of the Methods binding
+(`in-n4a`, an SDK engine recorded, role `binding`) whose digest-verified `recipe.json` holds exactly one pipeline step
+equal to the operation's declared step (`id`, and for the selector `kind`, `method`, `registry_id`, `operator` and
+`operand`), under the operation's own comparison protocol, and for the selector under its recipe `profile`. Every
+comparison is an equality of a typed value. A scope name, an archive path, a substring of an operator, a label or the
+absence of another archive proves nothing, and a recipe whose steps equal those of two operations, or repeat one, proves
+neither.
+
+A declared comparator that does not support the proven operation is `missing_not_applicable` on that scope. The raw
+cell is kept (no archive, nothing credited), the cell carries its `applicability` (operation, comparator, supported
+operations and the proof: archive, SHA-256, step and protocol) and no `third_party` gap is raised. An archive that exists
+for such a cell keeps its raw status and is annotated, never hidden. A scope whose operation is not proven, a
+comparator the table does not name and an operation the comparator supports stay required, so `interval_select` scopes
+keep every obligation they had. The matrix publishes the table as `operation_boundaries`, each scope's operation as
+`method_operation` and the count per operation under `summary.method_operations`. The selector gate is unchanged: it still
+refuses a transform archive as a selector reference or alternative, and no `mdatools` or `pls` run is made on a transform.
 
 ### Closing matrix gaps in batches
 

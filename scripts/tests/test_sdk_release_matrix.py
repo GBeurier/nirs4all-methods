@@ -10,6 +10,13 @@ from benchmarks.cross_binding.build_conformance import (
     compare,
     conformance_row,
 )
+from benchmarks.cross_binding.method_operations import (
+    FEATURE_PROTOCOL,
+    SELECTION_PROTOCOL,
+    describe,
+    excused,
+    proven_operation,
+)
 from scripts.sdk_release_matrix import (
     PRIVATE_PORTS,
     build_matrix,
@@ -34,11 +41,12 @@ MATCHED_ROUTES = {
 DATASET = json.dumps({"fit": [1, 2], "evaluate": [3]}).encode()
 
 
-def write_archive(path, role, runtime, dataset=DATASET, language="Python", pipeline=(), result=b"{}"):
+def write_archive(path, role, runtime, dataset=DATASET, language="Python", pipeline=(), result=b"{}",
+                  method=METHOD, mode="in-n4a", recipe_extra=None):
     members = {
         "dataset.json": dataset,
-        "recipe.json": json.dumps({"language": language, "pipeline": pipeline}).encode(),
-        "run.json": json.dumps({"method": METHOD, "scenario": "tall", "mode": "in-n4a",
+        "recipe.json": json.dumps({"language": language, **(recipe_extra or {}), "pipeline": pipeline}).encode(),
+        "run.json": json.dumps({"method": method, "scenario": "tall", "mode": mode,
                                 "role": role, "runtime": runtime}).encode(),
         "result.json": result,
     }
@@ -863,3 +871,188 @@ def test_every_private_port_is_defined_in_this_repository_and_is_no_installable_
         with pytest.raises(importlib.metadata.PackageNotFoundError):
             importlib.metadata.version(name)
         assert (adapter.library_version, adapter.language) == ("1.0.0", "python")
+
+
+# --- one Method id, two C ABI operations: selection.interval ---------------------------------------------------------------
+
+INTERVAL = "selection.interval"
+GENERATOR_STEP = {"operator": "n4m.roles.IntervalGenerator", "params": {"interval_size": 7, "step": 0}, "id": "transform"}
+OBSERVER_STEP = {"id": "observer", "operator": "qualification_capture_spectra", "params": {"output": "positional_features"}}
+SELECTOR_STEP = {"id": "test", "kind": "selector", "method": INTERVAL, "registry_id": "interval_select",
+                 "operator": "n4m.feature_selection.Selector(interval_select)", "operand": "binding",
+                 "params": {"n_components": 2, "interval_width": 4, "interval_step": 2}}
+SELECTION_OBSERVER = {"id": "observe", "kind": "selection_observer", "operator": "qualification_capture_selection"}
+
+
+def interval_evidence(tmp_path, *, generator=None, generator_protocol=FEATURE_PROTOCOL, generator_role="binding",
+                      generator_mode="in-n4a", generator_runtime=None, generator_library=False):
+    """A selector scope and an interval-generator scope of one Method id, both owing the two stock R comparators."""
+    sdk, native = tmp_path / "sdk", tmp_path / "native"
+    native.mkdir()
+    runtime = {**SDK, "native_library_sha256": PORTABLE_SHA, "build_profile": "dev-release"}
+    pipeline = generator if generator is not None else [GENERATOR_STEP, OBSERVER_STEP]
+
+    def archive(scope, name, role, steps, runtime_, **extra):
+        write_archive(sdk / INTERVAL / scope / f"{name}.n4a", role, runtime_, pipeline=steps, method=INTERVAL, **extra)
+
+    archive("gen", "python-binding", generator_role, pipeline, generator_runtime or runtime, mode=generator_mode)
+    archive("gen", "python-reference", "reference",
+            [{"id": "transform", "operator": "numpy.concatenate (ordered interval slices)"}, OBSERVER_STEP], dict(SDK))
+    archive("sel", "python-binding", "binding", [SELECTOR_STEP, SELECTION_OBSERVER], runtime,
+            language="python", recipe_extra={"profile": SELECTION_PROTOCOL})
+    archive("sel", "python-reference", "reference", [{**SELECTOR_STEP, "operator": "_FixedWindowPlsReference",
+                                                       "operand": "reference"}, SELECTION_OBSERVER], dict(SDK),
+            language="python", recipe_extra={"profile": SELECTION_PROTOCOL})
+    cases = [
+        {"id": "gen", "kind": "spectra", "language": "Python", "comparison": {"status": "pass"},
+         "native": f"{INTERVAL}/gen/python-binding.n4a", "reference": f"{INTERVAL}/gen/python-reference.n4a"},
+        {"id": "sel", "kind": "selection", "language": "Python", "comparison": {"status": "pass"},
+         "native": f"{INTERVAL}/sel/python-binding.n4a", "reference": f"{INTERVAL}/sel/python-reference.n4a"},
+    ]
+    scenarios = [
+        {"id": "gen", "comparisonProtocol": generator_protocol, "status": "pass", "native": {"referenceCheck": "pass"},
+         "reference": {"name": "NumPy", "symbol": "numpy.concatenate (ordered interval slices)", "language": "Python",
+                       "version": "2.4.6"}, "libraries": [], "variants": []},
+        {"id": "sel", "comparisonProtocol": SELECTION_PROTOCOL, "status": "pass", "native": {"referenceCheck": "pass"},
+         "reference": {"name": "pls", "symbol": "_FixedWindowPlsReference", "language": "R", "version": "2.8-5"},
+         "libraries": [], "variants": []},
+    ]
+    if generator_library:
+        archive("gen", "r-mdatools", "third_party", [GENERATOR_STEP], dict(SDK))
+        cases[0]["libraryArchives"] = [{"label": "mdatools", "path": f"{INTERVAL}/gen/r-mdatools.n4a"}]
+        scenarios[0]["libraries"] = [{"name": "mdatools", "language": "R", "version": "0.15.0", "referenceCheck": "pass"}]
+    (sdk / "index.json").write_text(json.dumps({INTERVAL: {"cases": cases, "scenarios": scenarios}}))
+    (native / "native-variant-registry-diagnostics-v1.json").write_text(json.dumps({"builds": {"dev-release": PORTABLE_SHA}}))
+    composition = {"methods": [{"id": INTERVAL, "scenarios": [{
+        "id": "interval_select/registry/200x40/1234567890",
+        "reference": {"name": "pls", "language": "R", "version": "2.8-5", "status": "measured"},
+        "libraries": [{"name": "mdatools", "language": "R", "version": "0.15.0", "status": "measured"}],
+    }]}]}
+    catalog = {INTERVAL: {"validation": {"category": "reproducible_reference"}, "binding_checks": []}}
+    return build_matrix(sdk, composition, native, catalog, "f" * 40)
+
+
+def interval_scopes(matrix):
+    return {scope["id"]: scope for scope in matrix["methods"][INTERVAL]["scopes"]}
+
+
+def third_party_gaps(matrix):
+    return sorted((gap["scope"], gap["route"], gap["status"]) for gap in matrix["methods"][INTERVAL]["gaps"]
+                  if gap["kind"] == "third_party")
+
+
+def test_a_proven_interval_generator_scope_does_not_owe_the_supervised_selection_comparators(tmp_path):
+    matrix = interval_evidence(tmp_path)
+    assert matrix["errors"] == []
+    scopes = interval_scopes(matrix)
+    generator = scopes["gen"]
+    assert generator["method_operation"]["name"] == "interval_generator"
+    proof = generator["method_operation"]["proof"]
+    assert proof["step"] == {"id": "transform", "operator": "n4m.roles.IntervalGenerator"}
+    assert proof["protocol"] == FEATURE_PROTOCOL and proof["archive"] == f"{INTERVAL}/gen/python-binding.n4a"
+    assert proof["archive_sha256"] == generator["primary"]["sha256"]
+    for party, callable_ in (("r:mdatools", "mdatools::ipls"), ("r:pls", "pls::simpls.fit")):
+        cell = generator["third_parties"][party]
+        # The raw cell is kept (no archive, nothing credited); only the obligation is lifted.
+        assert (cell["status"], cell["archive"], cell["verdict"]) == ("missing_not_applicable", None, None)
+        assert cell["applicability"]["reason"] == "not_applicable"
+        assert (cell["applicability"]["operation"], cell["applicability"]["comparator"]) == ("interval_generator", callable_)
+        assert cell["applicability"]["supported_operations"] == ["interval_select"]
+        assert cell["applicability"]["proof"] == proof
+    # The selector scope of the same Method id keeps everything it owed: pls is its covered reference, mdatools stays missing.
+    selector = scopes["sel"]
+    assert selector["method_operation"]["name"] == "interval_select"
+    assert selector["method_operation"]["proof"]["recipe_profile"] == SELECTION_PROTOCOL
+    assert selector["third_parties"]["r:pls"]["status"] == "covered"
+    assert selector["third_parties"]["r:mdatools"]["status"] == "missing"
+    assert "applicability" not in selector["third_parties"]["r:mdatools"]
+    assert third_party_gaps(matrix) == [("sel", "r:mdatools", "missing")]
+    assert matrix["summary"]["method_operations"] == {INTERVAL: {"interval_generator": 1, "interval_select": 1}}
+    # NumPy is the generator's own reference: covered but never declared natively, so it was never an obligation.
+    assert matrix["summary"]["cells"]["third_party"] == {
+        "covered": 1, "covered_not_declared": 1, "missing": 1, "missing_not_applicable": 2}
+
+
+WRONG_OR_UNPROVEN = {
+    "operator is a longer name": {"generator": [{**GENERATOR_STEP, "operator": "n4m.roles.IntervalGenerator2"}, OBSERVER_STEP]},
+    "operator only contains the name": {
+        "generator": [{**GENERATOR_STEP, "operator": "numpy ~ n4m.roles.IntervalGenerator"}, OBSERVER_STEP]},
+    "step id is not the transform": {"generator": [{**GENERATOR_STEP, "id": "observer"}, OBSERVER_STEP]},
+    "recipe holds no step": {"generator": []},
+    "step is repeated": {"generator": [GENERATOR_STEP, GENERATOR_STEP]},
+    "recipe holds both operations": {"generator": [GENERATOR_STEP, SELECTOR_STEP]},
+    "protocol is the other operation's": {"generator_protocol": SELECTION_PROTOCOL},
+    "protocol is absent": {"generator_protocol": None},
+    "protocol is an exploratory variant": {"generator_protocol": FEATURE_PROTOCOL + "-exploratory"},
+    "primary is the reference role": {"generator_role": "reference"},
+    "primary is not a live run": {"generator_mode": "archive-only"},
+    "primary records no SDK engine": {
+        "generator_runtime": {"native_library_sha256": PORTABLE_SHA, "build_profile": "dev-release"}},
+}
+
+
+@pytest.mark.parametrize("variant", WRONG_OR_UNPROVEN)
+def test_an_unproven_or_wrong_scope_keeps_the_comparators_required(tmp_path, variant):
+    matrix = interval_evidence(tmp_path, **WRONG_OR_UNPROVEN[variant])
+    scope = interval_scopes(matrix)["gen"]
+    assert scope["method_operation"]["name"] is None and scope["method_operation"]["unproven"], variant
+    for party in ("r:mdatools", "r:pls"):
+        assert scope["third_parties"][party]["status"] == "missing" and "applicability" not in scope["third_parties"][party]
+    assert third_party_gaps(matrix) == [("gen", "r:mdatools", "missing"), ("gen", "r:pls", "missing"),
+                                        ("sel", "r:mdatools", "missing")]
+    assert matrix["summary"]["method_operations"] == {INTERVAL: {"interval_select": 1, "unproven": 1}}
+
+
+def test_a_scope_is_never_classified_by_its_name_or_path(tmp_path):
+    """A scope id and archive path that say 'interval' and 'transform' prove nothing when the recipe does not."""
+    matrix = interval_evidence(tmp_path, generator=[{"id": "interval7-step0", "operator": "interval_transform"}])
+    scope = interval_scopes(matrix)["gen"]
+    assert scope["method_operation"]["name"] is None
+    assert third_party_gaps(matrix)[:2] == [("gen", "r:mdatools", "missing"), ("gen", "r:pls", "missing")]
+
+
+def test_an_existing_archive_of_a_not_applicable_comparator_keeps_its_raw_result(tmp_path):
+    matrix = interval_evidence(tmp_path, generator_library=True)
+    cell = interval_scopes(matrix)["gen"]["third_parties"]["r:mdatools"]
+    assert cell["status"] == "covered" and cell["archive"] == f"{INTERVAL}/gen/r-mdatools.n4a" and cell["verdict"] == "pass"
+    assert cell["applicability"]["reason"] == "not_applicable"
+    # r:pls has no archive: only that absent cell stops being owed.
+    assert interval_scopes(matrix)["gen"]["third_parties"]["r:pls"]["status"] == "missing_not_applicable"
+    assert third_party_gaps(matrix) == [("sel", "r:mdatools", "missing")]
+
+
+def test_a_comparator_the_declaration_does_not_name_stays_required_on_every_operation():
+    generator = proven_operation_stub("interval_generator")
+    assert excused(INTERVAL, "r:mdatools", generator) and excused(INTERVAL, "r:pls", generator)
+    assert excused(INTERVAL, "python:numpy", generator) is None
+    assert excused(INTERVAL, "r:somepackage", generator) is None
+    assert excused("models.pls.pls_regression", "r:pls", generator) is None
+    assert excused(INTERVAL, "r:pls", proven_operation_stub("interval_select")) is None
+    assert excused(INTERVAL, "r:pls", {"name": None, "unproven": "x"}) is None
+    assert excused(INTERVAL, "r:pls", None) is None
+
+
+def proven_operation_stub(name):
+    return {"name": name, "proof": {"archive": "a.n4a"}}
+
+
+def test_a_method_with_a_single_operation_is_untouched(evidence):
+    matrix = matrix_for(evidence)
+    (scope,) = matrix["methods"][METHOD]["scopes"]
+    assert "method_operation" not in scope and matrix["summary"]["method_operations"] == {}
+    assert proven_operation(METHOD, "python-sdk-prediction-v1", scope["primary"], {"pipeline": []}) is None
+    assert set(matrix["operation_boundaries"]) == {INTERVAL}
+
+
+def test_the_matrix_publishes_the_two_operations_and_what_each_comparator_supports():
+    boundary = describe()[INTERVAL]
+    generator, selector = boundary["operations"]["interval_generator"], boundary["operations"]["interval_select"]
+    assert generator["comparators"] == [] and selector["comparators"] == ["r:mdatools", "r:pls"]
+    assert generator["abi"] and selector["abi"] == ["n4m_feature_selection_interval_select"]
+    assert not set(generator["abi"]) & set(selector["abi"])
+    assert generator["protocol"] == FEATURE_PROTOCOL and selector["protocol"] == SELECTION_PROTOCOL
+    assert generator["independent_reference"] == "numpy.concatenate (ordered interval slices)"
+    assert {key: row["callable"] for key, row in boundary["comparators"].items()} == {
+        "r:mdatools": "mdatools::ipls", "r:pls": "pls::simpls.fit"}
+    assert all(row["operations"] == ["interval_select"] and "interval_select only" in row["supports"]
+               for row in boundary["comparators"].values())

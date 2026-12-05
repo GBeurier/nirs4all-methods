@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Operations of one public Method id, the comparators that support each, and the proof of what a scope ran.
+
+A catalog Method id can group separate, established C ABI operations. ``selection.interval``
+(``catalog/methods/selection.interval.yaml``) holds two of them. They keep their symbols and their Method id; they
+compute different things, so a stock package that supports one says nothing about the other:
+
+``interval_generator``
+    ``n4m_feature_selection_interval_generator_*`` (Python ``n4m.roles.IntervalGenerator``). A transform: it cuts the
+    spectrum into half-open bands of ``interval_size`` columns every ``step`` columns, truncates the last band and
+    concatenates every band in order. It reads no response, scores nothing and selects nothing. Its independent
+    reference is NumPy concatenation of the ordered slices.
+
+``interval_select``
+    ``n4m_feature_selection_interval_select`` (registry cell ``interval_select``). A supervised selector: it scans
+    fixed-width windows, fits PLS on each with cross-validation on the response and returns the band of lowest pooled
+    held-out error. Its comparators are the cross-validated interval selectors ``mdatools::ipls`` and ``pls::simpls.fit``.
+
+``proven_operation`` decides which one a scope ran, from its primary archive only: a live SDK pipeline run of the Methods
+binding whose digest-verified recipe holds the operation's exact pipeline step, under the operation's own comparison
+protocol. A label, a scope name, an archive path, a substring or the absence of another archive proves nothing. Whatever
+is not proven stays required.
+
+``COMPARATORS`` declares which operations each third-party package supports. The release matrix excuses a declared
+comparator only on a scope whose proven operation it does not support.
+"""
+
+from __future__ import annotations
+
+SELECTION_PROTOCOL = "python-sdk-supervised-selection-v1"
+FEATURE_PROTOCOL = "python-sdk-feature-output-v1"
+
+OPERATIONS = {
+    "selection.interval": {
+        "interval_generator": {
+            "abi": (
+                "n4m_feature_selection_interval_generator_create",
+                "n4m_feature_selection_interval_generator_destroy",
+                "n4m_feature_selection_interval_generator_fit",
+                "n4m_feature_selection_interval_generator_is_fitted",
+                "n4m_feature_selection_interval_generator_output_cols",
+                "n4m_feature_selection_interval_generator_transform",
+            ),
+            "summary": ("Transform: ordered interval slicing. Half-open bands of interval_size columns every step "
+                        "columns, the last band truncated, concatenated in order. It reads no response, scores no "
+                        "interval and selects none."),
+            "protocol": FEATURE_PROTOCOL,
+            "step": {"id": "transform", "operator": "n4m.roles.IntervalGenerator"},
+            "profile": None,
+            "reference": "numpy.concatenate (ordered interval slices)",
+        },
+        "interval_select": {
+            "abi": ("n4m_feature_selection_interval_select",),
+            "summary": ("Supervised selector: fixed-width windows scored by the pooled cross-validated PLS error "
+                        "against the response; the band of lowest error is returned."),
+            "protocol": SELECTION_PROTOCOL,
+            "step": {"id": "test", "kind": "selector", "method": "selection.interval", "registry_id": "interval_select",
+                     "operator": "n4m.feature_selection.Selector(interval_select)", "operand": "binding"},
+            "profile": SELECTION_PROTOCOL,
+            "reference": "pls::simpls.fit",
+        },
+    },
+}
+
+COMPARATORS = {
+    "selection.interval": {
+        "r:mdatools": {
+            "callable": "mdatools::ipls",
+            "operations": ("interval_select",),
+            "supports": ("Cross-validated forward iPLS on Venetian-blinds segments against the response; it can "
+                         "return a union of windows. It supports interval_select only: it neither slices intervals "
+                         "in order nor runs without a response."),
+        },
+        "r:pls": {
+            "callable": "pls::simpls.fit",
+            "operations": ("interval_select",),
+            "supports": ("Independent SIMPLS fits per window on identical contiguous folds against the response; the "
+                         "first minimum of pooled held-out error selects one band. It supports interval_select only: "
+                         "it neither slices intervals in order nor runs without a response."),
+        },
+    },
+}
+
+
+def describe() -> dict:
+    """The operation boundary of every declared Method id, as published in the release matrix."""
+    return {
+        method: {
+            "operations": {
+                name: {
+                    "abi": list(operation["abi"]),
+                    "summary": operation["summary"],
+                    "protocol": operation["protocol"],
+                    "recipe_step": dict(operation["step"]),
+                    "recipe_profile": operation["profile"],
+                    "independent_reference": operation["reference"],
+                    "comparators": sorted(key for key, row in COMPARATORS.get(method, {}).items()
+                                          if name in row["operations"]),
+                }
+                for name, operation in operations.items()
+            },
+            "comparators": {
+                key: {"callable": row["callable"], "operations": list(row["operations"]), "supports": row["supports"]}
+                for key, row in COMPARATORS.get(method, {}).items()
+            },
+        }
+        for method, operations in OPERATIONS.items()
+    }
+
+
+def _unproven(reason: str) -> dict:
+    return {"name": None, "unproven": reason}
+
+
+def proven_operation(method: str, protocol: str | None, primary: dict | None, recipe: dict | None) -> dict | None:
+    """What a scope is proven to run, ``{"name": ..., "proof": ...}``, or ``{"name": None, "unproven": reason}``.
+
+    ``primary`` is the matrix's record of the scope's primary archive (already read with its manifest digests verified)
+    and ``recipe`` that archive's own ``recipe.json``. ``protocol`` is the comparison protocol the scope declares. Every
+    comparison is an equality of a typed value. None is returned for a Method id that groups a single operation.
+    """
+    operations = OPERATIONS.get(method)
+    if operations is None:
+        return None
+    if primary is None or not isinstance(recipe, dict):
+        return _unproven("the primary archive is missing or unreadable")
+    if primary.get("execution") != "sdk_pipeline" or primary.get("role") != "binding" or primary.get("method") != method:
+        return _unproven("the primary archive is not a live SDK pipeline run of the Methods binding of this method")
+    pipeline = recipe.get("pipeline")
+    if not isinstance(pipeline, list):
+        return _unproven("the archived recipe holds no pipeline")
+    # An operation is a candidate when exactly one pipeline step equals its declared step. A recipe whose steps equal
+    # those of several operations, or repeat one, is ambiguous and proves none.
+    steps = {name: [step for step in pipeline if isinstance(step, dict)
+                    and all(step.get(key) == value for key, value in operation["step"].items())]
+             for name, operation in operations.items()}
+    candidates = [name for name, found in steps.items() if found]
+    if len(candidates) != 1 or len(steps[candidates[0]]) != 1:
+        return _unproven("the archived recipe holds the exact pipeline step of "
+                         + (f"{len(candidates)} operations, or repeats it" if candidates else "no declared operation"))
+    (name,), (step,) = candidates, steps[candidates[0]]
+    if operations[name]["profile"] is not None and recipe.get("profile") != operations[name]["profile"]:
+        return _unproven(f"the archived recipe does not carry the {name} profile {operations[name]['profile']!r}")
+    if protocol != operations[name]["protocol"]:
+        return _unproven(f"the scope's comparison protocol {protocol!r} is not the {name} protocol "
+                         f"{operations[name]['protocol']!r}")
+    return {"name": name, "proof": {
+        "archive": primary["path"], "archive_sha256": primary["sha256"], "protocol": protocol,
+        "step": {key: step[key] for key in operations[name]["step"]},
+        **({"recipe_profile": recipe["profile"]} if operations[name]["profile"] else {}),
+    }}
+
+
+def excused(method: str, party: str, operation: dict | None) -> dict | None:
+    """Why a declared comparator is not applicable to the proven operation of a scope, or None when it stays required.
+
+    A comparator the table does not declare, an operation that is not proven and an operation the comparator supports
+    all stay required.
+    """
+    row = COMPARATORS.get(method, {}).get(party)
+    if row is None or not operation or operation.get("name") is None or operation["name"] in row["operations"]:
+        return None
+    return {
+        "reason": "not_applicable", "operation": operation["name"], "comparator": row["callable"],
+        "supported_operations": list(row["operations"]),
+        "detail": f"{row['callable']} supports {', '.join(row['operations'])}; this scope ran {operation['name']}.",
+        "proof": operation["proof"],
+    }

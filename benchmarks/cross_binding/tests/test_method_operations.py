@@ -1,0 +1,161 @@
+"""The operation declarations of ``selection.interval`` agree with the catalog, the role generator, the selector runner,
+the stager and the real executed archives."""
+
+import os
+import re
+from pathlib import Path
+
+import pytest
+
+from benchmarks.cross_binding.method_operations import (
+    COMPARATORS,
+    FEATURE_PROTOCOL,
+    OPERATIONS,
+    SELECTION_PROTOCOL,
+    describe,
+    excused,
+    proven_operation,
+)
+
+REPO = Path(__file__).resolve().parents[3]
+METHOD = "selection.interval"
+GENERATOR, SELECT = OPERATIONS[METHOD]["interval_generator"], OPERATIONS[METHOD]["interval_select"]
+PRIMARY = {"execution": "sdk_pipeline", "role": "binding", "method": METHOD, "path": "p.n4a", "sha256": "0" * 64}
+ARCHIVE_ROOT = os.environ.get("N4M_INTERVAL_ARCHIVES")
+ARCHIVES = Path(ARCHIVE_ROOT) if ARCHIVE_ROOT else None
+
+
+def test_the_two_operations_partition_the_catalog_abi_of_the_method():
+    yaml = pytest.importorskip("yaml")
+    catalog = yaml.safe_load((REPO / "catalog" / "methods" / "selection.interval.yaml").read_text())
+    declared = set(GENERATOR["abi"]) | set(SELECT["abi"])
+    assert catalog["method_id"] == METHOD
+    assert declared == set(catalog["abi_symbols"]) == set(catalog["c_surface"])
+    assert len(declared) == len(GENERATOR["abi"]) + len(SELECT["abi"])  # disjoint
+    assert all(symbol.startswith("n4m_feature_selection_interval_generator_") for symbol in GENERATOR["abi"])
+    assert SELECT["abi"] == ("n4m_feature_selection_interval_select",)
+
+
+def test_the_generator_recipe_step_is_the_python_role_the_catalog_method_generates():
+    from scripts.generate_python_roles import CLASS_NAMES
+
+    assert GENERATOR["step"]["operator"] == f"n4m.roles.{CLASS_NAMES[METHOD]}"
+    roles = (REPO / "bindings" / "python" / "src" / "n4m" / "roles" / "_generated.py").read_text()
+    assert re.search(rf"^class {CLASS_NAMES[METHOD]}\b", roles, re.MULTILINE)
+
+
+def test_the_select_recipe_step_and_profile_are_the_selector_runners():
+    runner = pytest.importorskip("benchmarks.cross_binding.run_selector_qualification")
+    hosted = pytest.importorskip("benchmarks.cross_binding.hosted_reference")
+    assert SELECT["step"]["operator"] == runner.INTERVAL_OPERATOR
+    assert SELECT["step"]["method"] == runner.INTERVAL_METHOD == METHOD
+    assert SELECT["profile"] == SELECT["protocol"] == runner.PROFILE == hosted.PROFILE == SELECTION_PROTOCOL
+
+
+def test_the_feature_output_protocol_is_the_one_the_stager_gives_a_feature_output_scope():
+    source = (REPO / "benchmarks" / "cross_binding" / "stage_spectral_sdk_preview.py").read_text()
+    assert f'protocol = "{FEATURE_PROTOCOL}"' in source
+
+
+def test_each_comparator_is_a_native_obligation_of_the_method_and_names_a_declared_operation():
+    from scripts.sdk_release_matrix import package_id
+
+    selector = pytest.importorskip("benchmarks.cross_binding.selector_library_evidence")
+    _, stock_callable, host, _ = selector.ALTERNATIVES[METHOD]["mdatools"]
+    assert (package_id(stock_callable, host), stock_callable) == ("r:mdatools", COMPARATORS[METHOD]["r:mdatools"]["callable"])
+    assert package_id(COMPARATORS[METHOD]["r:pls"]["callable"], "R") == "r:pls"
+    for key, row in COMPARATORS[METHOD].items():
+        assert package_id(row["callable"], "R") == key
+        assert set(row["operations"]) <= set(OPERATIONS[METHOD])
+    # No stock supervised-selection package supports the transform.
+    assert not any("interval_generator" in row["operations"] for row in COMPARATORS[METHOD].values())
+
+
+def test_the_generator_scope_is_proven_by_its_exact_step_and_its_own_protocol_only():
+    step = {"id": "transform", "operator": "n4m.roles.IntervalGenerator", "params": {"interval_size": 7, "step": 0}}
+    proven = proven_operation(METHOD, FEATURE_PROTOCOL, PRIMARY, {"pipeline": [step]})
+    assert proven["name"] == "interval_generator" and proven["proof"]["step"] == GENERATOR["step"]
+    assert excused(METHOD, "r:mdatools", proven)["supported_operations"] == ["interval_select"]
+    for recipe, protocol in (({"pipeline": [{**step, "operator": "n4m.roles.IntervalGenerator "}]}, FEATURE_PROTOCOL),
+                             ({"pipeline": [{**step, "id": "x"}]}, FEATURE_PROTOCOL),
+                             ({"pipeline": "transform"}, FEATURE_PROTOCOL),
+                             ({"pipeline": [step]}, SELECTION_PROTOCOL),
+                             ({"pipeline": [step]}, None),
+                             ({}, FEATURE_PROTOCOL), (None, FEATURE_PROTOCOL)):
+        assert proven_operation(METHOD, protocol, PRIMARY, recipe)["name"] is None, (recipe, protocol)
+    assert proven_operation(METHOD, FEATURE_PROTOCOL, None, {"pipeline": [step]})["name"] is None
+    for change in ({"execution": "archive_only"}, {"role": "reference"}, {"method": "selection.bipls"}):
+        assert proven_operation(METHOD, FEATURE_PROTOCOL, {**PRIMARY, **change}, {"pipeline": [step]})["name"] is None
+
+
+def test_the_select_scope_needs_its_profile_beside_the_exact_step():
+    recipe = {"language": "python", "profile": SELECTION_PROTOCOL, "pipeline": [dict(SELECT["step"])]}
+    assert proven_operation(METHOD, SELECTION_PROTOCOL, PRIMARY, recipe)["name"] == "interval_select"
+    assert proven_operation(METHOD, SELECTION_PROTOCOL, PRIMARY, {**recipe, "profile": None})["name"] is None
+    assert proven_operation(METHOD, SELECTION_PROTOCOL, PRIMARY, {"pipeline": recipe["pipeline"]})["name"] is None
+    assert proven_operation(METHOD, FEATURE_PROTOCOL, PRIMARY, recipe)["name"] is None
+    both = {**recipe, "pipeline": [*recipe["pipeline"], dict(GENERATOR["step"])]}
+    assert proven_operation(METHOD, SELECTION_PROTOCOL, PRIMARY, both)["name"] is None
+    # The selector keeps every comparator it owes.
+    assert all(excused(METHOD, key, proven_operation(METHOD, SELECTION_PROTOCOL, PRIMARY, recipe)) is None
+               for key in COMPARATORS[METHOD])
+
+
+def test_the_published_boundary_and_the_protocol_document_describe_both_operations_and_each_comparator():
+    boundary = describe()[METHOD]
+    document = (REPO / "parity" / "SCIENTIFIC_QUALIFICATION.md").read_text()
+    section = document[document.index("#### Operations of one Method id"):]
+    section = section[:section.index("\n### ")] if "\n### " in section else section
+    for name, operation in boundary["operations"].items():
+        assert f"`{name}`" in section and operation["protocol"] in section
+    for row in boundary["comparators"].values():
+        assert f"`{row['callable']}`" in section
+    assert "n4m_feature_selection_interval_select" in section and "n4m_feature_selection_interval_generator_*" in section
+    assert "n4m.roles.IntervalGenerator" in section and "missing_not_applicable" in section
+
+
+def read_real(scope, role):
+    """Read a real executed archive through the matrix's own reader, with its manifest digests verified."""
+    from scripts.sdk_release_matrix import Archives
+
+    assert ARCHIVES is not None and ARCHIVES.is_dir()
+    archives = Archives(ARCHIVES.parent, {}, None)
+    path = f"{METHOD}/{scope}/{role}.n4a"
+    record = archives.read(path, METHOD)
+    assert archives.errors == [] and record is not None
+    return record, archives.recipe(path)
+
+
+TRANSFORM_SCOPES = [f"{base}-v1-{variant}" for variant in ("interval7-step0", "interval9-step5")
+                    for base in ("pls-normal-tall", "pls-reflectance-wide", "pcr-heavy-square")]
+SELECTOR_SCOPES = ["interval_select-48x16-1089", "interval_select-58x20-1193"]
+
+
+@pytest.mark.skipif(ARCHIVES is None, reason="N4M_INTERVAL_ARCHIVES is unset")
+def test_the_six_real_transform_scopes_prove_the_generator_and_the_two_selector_scopes_prove_the_selector():
+    for scope in TRANSFORM_SCOPES:
+        record, recipe = read_real(scope, "python-binding")
+        proven = proven_operation(METHOD, FEATURE_PROTOCOL, record, recipe)
+        assert proven["name"] == "interval_generator", (scope, proven)
+        assert proven["proof"]["archive_sha256"] == record["sha256"]
+        assert all(excused(METHOD, key, proven) for key in COMPARATORS[METHOD]), scope
+    for scope in SELECTOR_SCOPES:
+        record, recipe = read_real(scope, "python-binding")
+        proven = proven_operation(METHOD, SELECTION_PROTOCOL, record, recipe)
+        assert proven["name"] == "interval_select", (scope, proven)
+        assert not any(excused(METHOD, key, proven) for key in COMPARATORS[METHOD]), scope
+
+
+@pytest.mark.skipif(ARCHIVES is None, reason="N4M_INTERVAL_ARCHIVES is unset")
+def test_a_real_archive_is_not_taken_for_the_other_operation_or_for_a_comparator_archive():
+    """The same real archives under the other operation's protocol, and the reference archives, prove nothing."""
+    for scope in TRANSFORM_SCOPES:
+        record, recipe = read_real(scope, "python-binding")
+        assert proven_operation(METHOD, SELECTION_PROTOCOL, record, recipe)["name"] is None
+        reference, reference_recipe = read_real(scope, "python-reference")
+        assert proven_operation(METHOD, FEATURE_PROTOCOL, reference, reference_recipe)["name"] is None
+    for scope in SELECTOR_SCOPES:
+        record, recipe = read_real(scope, "python-binding")
+        assert proven_operation(METHOD, FEATURE_PROTOCOL, record, recipe)["name"] is None
+        reference, reference_recipe = read_real(scope, "python-reference")
+        assert proven_operation(METHOD, SELECTION_PROTOCOL, reference, reference_recipe)["name"] is None
