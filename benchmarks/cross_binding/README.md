@@ -1870,6 +1870,35 @@ archives, one `buildConformance` record per accelerated build, and a variant row
 only for a build whose dispatch was observed or whose comparison failed. `PREVIEW`
 is never written, and nothing is produced if any scope is missing or unfaithful.
 
+### Build conformance replayed on an archived prediction primary
+
+A prediction scope's primary (`python-binding.n4a`, or the matched `python-dev-release.n4a`)
+can be replayed on the CPU builds whatever its paired reference is: a third-party callable, a
+C++ control or an analytical witness. `prediction_build_conformance` refits only the primary's
+recipe, so it creates no case ID and joins the scope by its sealed archive and `METHOD:SCENARIO`.
+The paired `run_sdk_prediction_variants` run needs two Python SDK recipes and a case ID of its own.
+
+```bash
+python -m benchmarks.cross_binding.prediction_build_conformance replay \
+  --preview PREVIEW --build-root BUILDS --auditor DIR --core-sdk ENTRY \
+  --revision SHA --cases CASES.txt --out REPLAY [--sdk-root COMMIT=CHECKOUT ...] [--jobs 3]
+python -m benchmarks.cross_binding.prediction_build_conformance attach \
+  --preview PREVIEW --replay REPLAY [--replay REPLAY2 ...] --cases CASES.txt --core-sdk ENTRY --out OUT
+```
+
+`CASES.txt` lists one `METHOD:SCENARIO` per line. The portable refit must return exactly the
+archived held-out predictions and metrics, and the effective estimator inputs when the primary
+recorded them. Each accelerated build is repeated under the backend auditor. Every run is sealed
+with the `archive-replay-v1` profile: the Methods revision, ABI, SDK version and commit, engine,
+interpreter and NumPy must equal the primary's, read with `replay_identity` whichever SDK receipt
+shape (`sdk: nirs4all.run` with `methods_*` revisions, or the pinned names) sealed it, and the
+tolerance is the profile constant. The SDK commit is part of that identity: primaries sealed by
+different commits need `--sdk-root` for each commit. A scope whose identity differs fails; it is
+never relabeled. `attach` requires the same `--cases`, so a scope without a replay is refused. It
+adds the records and observed variant rows to a copy of `PREVIEW`, never rewrites a scope that
+already records build conformance, and `stage_spectral_sdk_preview` verifies them beside the
+primary (a matched case compares its receipt without them).
+
 ## Named portable AOM campaigns
 
 The collector runs six named profiles through the DAG C ABI (a C++

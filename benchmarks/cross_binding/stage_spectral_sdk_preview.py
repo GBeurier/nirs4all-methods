@@ -20,8 +20,10 @@ import numpy as np
 from benchmarks.cross_binding import wasm_replay_runtimes
 from benchmarks.cross_binding.adopt_reference_chain import (
     LOGISTIC,
-    RUN_ID as CHAIN_RUN_ID,
     verified_reference_chain,
+)
+from benchmarks.cross_binding.adopt_reference_chain import (
+    RUN_ID as CHAIN_RUN_ID,
 )
 from benchmarks.cross_binding.augmentation_host_evidence import (
     HOSTS_BY_RUN,
@@ -32,7 +34,13 @@ from benchmarks.cross_binding.build_conformance import (
     FIELD as CONFORMANCE,
 )
 from benchmarks.cross_binding.build_conformance import (
+    PROFILE as CONFORMANCE_PROFILE,
+)
+from benchmarks.cross_binding.build_conformance import (
+    REPLAY,
+    build_row,
     conformance_row,
+    replay_identity,
     require_same_scope,
     rows_agree,
 )
@@ -876,20 +884,30 @@ def _build_variants(case, scenario):
 
 
 def verify_prediction_variants(source, directory, portable, case, scenario, sdk, node):
+    """Verify every build archive beside a prediction primary against it.
+
+    A build archive of a prediction pair pins the portable archive's build and variant tolerance. An
+    archive replay (``archive-replay-v1``) replays a primary sealed earlier: it names the primary by
+    SHA-256, keeps its owner and SDK identity (read with `replay_identity`) and compares at the
+    profile's tolerance, so the primary pins nothing.
+    """
     runtime = portable["run"]["runtime"]
     tolerance = runtime.get("variant_tolerance")
     recorded_rows, recorded_links = _build_variants(case, scenario)
     if tolerance is None and not (recorded_links or recorded_rows or CONFORMANCE in case):
         return
-    require_build(runtime, PORTABLE)
-    if (runtime["build_profile"] != PORTABLE or not isinstance(tolerance, (int, float))
-            or not math.isfinite(tolerance) or tolerance < 0):
-        raise ValueError(f"{directory}: invalid portable build or variant tolerance")
-    rows, links, conformance = [], [], []
-    fingerprints = {runtime["native_library_sha256"]}
     present = [(build, directory / f"python-{build}.n4a") for build in BUILDS if build != PORTABLE]
     present = [(build, path) for build, path in present if (source / path).is_file()]
     opened = open_archives([source / path for _, path in present], sdk, node)
+    replays = {build: opened[(source / path).resolve()]["run"]["runtime"].get(CONFORMANCE_PROFILE) == REPLAY
+               for build, path in present}
+    if not (present and all(replays.values())):
+        require_build(runtime, PORTABLE)
+        if (runtime["build_profile"] != PORTABLE or not isinstance(tolerance, (int, float))
+                or not math.isfinite(tolerance) or tolerance < 0):
+            raise ValueError(f"{directory}: invalid portable build or variant tolerance")
+    rows, links, conformance = [], [], []
+    fingerprints = {replay_identity(runtime)["native_library_sha256"]}
     for build, path in present:
         candidate = opened[(source / path).resolve()]
         run = candidate["run"]
@@ -917,15 +935,19 @@ def verify_prediction_variants(source, directory, portable, case, scenario, sdk,
         ):
             raise ValueError(f"{path}: dispatch receipt lacks a provider or witness fingerprint")
         try:
-            check = compare_build_outputs(candidate["result"], portable["result"], tolerance, build, PORTABLE)
+            if replays[build]:
+                row = build_row(build, path.as_posix(), candidate, portable)
+            else:
+                check = compare_build_outputs(candidate["result"], portable["result"], tolerance, build, PORTABLE)
+                row = conformance_row(build, path.as_posix(), candidate["sha256"], portable["sha256"], check)
         except ValueError as error:
             raise ValueError(f"{path}: {error}") from None
         # Every present build archive is verified; only observed dispatch or a failure is displayed.
-        conformance.append(conformance_row(build, path.as_posix(), candidate["sha256"], portable["sha256"], check))
-        row = variant_display(build_runtime, check)
-        if row:
-            rows.append(row)
-            links.append({"label": f"{row['name']} SDK archive", "path": path.as_posix()})
+        conformance.append(row)
+        shown = variant_display(build_runtime, row["comparison"])
+        if shown:
+            rows.append(shown)
+            links.append({"label": f"{shown['name']} SDK archive", "path": path.as_posix()})
     if rows != recorded_rows or links != recorded_links:
         raise ValueError(f"{directory}: variant rows or archive links disagree with the recorded runs")
     if CONFORMANCE in case and not rows_agree(conformance, case[CONFORMANCE]):
@@ -2549,8 +2571,25 @@ def scientific_fields(row):
     }
 
 
+def _without_attached_builds(case, scenario):
+    """The case and scenario as the matched receipt states them, without the CPU build archives replayed from its primary."""
+    built = {claim["archive"] for claim in case[CONFORMANCE]}
+    rows, links = scenario.get("variants", []), case.get("variantArchives", [])
+    if len(rows) != len(links):
+        return case, scenario  # unpaired: the comparison below refuses them as recorded
+    kept = [(row, link) for row, link in zip(rows, links, strict=True) if link["path"] not in built]
+    view = {key: value for key, value in case.items() if key != "variantArchives"}
+    if kept:
+        view["variantArchives"] = [link for _, link in kept]
+    return view, {**scenario, "variants": [row for row, _ in kept]}
+
+
 def verify_staged_matched(stage, method, case, scenario, sdk, node):
-    """Re-project a staged matched case from its stored receipt and sealed archives."""
+    """Re-project a staged matched case from its stored receipt and sealed archives.
+
+    Build conformance replayed from the case's primary archive is not part of the matched receipt: it is
+    verified against that archive by `verify_prediction_variants`, and left out of the receipt comparison.
+    """
     stored = json.loads((stage / case["matchedReceipt"]).read_bytes())
     if stored["schema"] != MATCHED_SCHEMA or case["matchedReceipt"] != f"{method}/{case['id']}/{MATCHED_RECEIPT}":
         raise ValueError(f"{method}/{case['id']}: invalid matched receipt")
@@ -2577,6 +2616,12 @@ def verify_staged_matched(stage, method, case, scenario, sdk, node):
         if sha256((stage / direct["receipt"]).read_bytes()).hexdigest() != direct.get("sha256"):
             raise ValueError(f"{method}/{case['id']}: the attached direct C++ receipt changed")
         supplemental = supplemental | {"directControls"}
+    if CONFORMANCE in case:
+        primary = Path(case["native"])
+        (record,) = open_archives([stage / primary], sdk, node).values()
+        verify_prediction_variants(stage, primary.parent, record, case, scenario, sdk, node)
+        case, scenario = _without_attached_builds(case, scenario)
+        supplemental = supplemental | {CONFORMANCE}
     case_fields = {key: value for key, value in case.items() if key not in supplemental}
 
     if indexed != case_fields or scientific_fields(projected) != scientific_fields(scenario):

@@ -101,6 +101,30 @@ def compare(left: dict, right: dict, tolerance: float, left_id: str, right_id: s
     }
 
 
+def replay_identity(runtime: dict) -> dict:
+    """The owner and SDK identity an archive records, whichever SDK receipt shape wrote it.
+
+    An earlier Python SDK prediction receipt records the interpreter entry as ``sdk``
+    (``nirs4all.run``) and the revisions as ``methods_revision``, ``methods_library_sha256``
+    and ``sdk_source_revision``. `prediction_runtime_identity` renames those to the pinned
+    names. The ABI is the ``+abi.X.Y.Z`` suffix of the recorded ``methods_version``, the
+    entrypoint the recorded ``sdk`` value and the engine the SDK's own engine receipt. Every
+    value is one the archive recorded; a field it never recorded stays absent and is refused.
+    """
+    from benchmarks.cross_binding.pipeline_qualification import (
+        prediction_runtime_identity,
+    )
+
+    identity = prediction_runtime_identity(runtime)
+    if runtime.get("sdk") != "nirs4all.run":
+        return identity
+    derived = {"entrypoint": runtime["sdk"], "engine": (runtime.get("engine_receipt") or {}).get("engine")}
+    abi = re.search(r"\+abi\.(\d+)\.(\d+)\.(\d+)$", str(runtime.get("methods_version")))
+    if abi:
+        derived["abi_version"] = [int(part) for part in abi.groups()]
+    return {**{key: value for key, value in derived.items() if value is not None}, **identity}
+
+
 def require_same_scope(build: str, candidate: dict, portable: dict) -> None:
     """Accept a build archive only for the exact scope of its portable archive.
 
@@ -109,7 +133,8 @@ def require_same_scope(build: str, candidate: dict, portable: dict) -> None:
     input digest and every pinned runtime field must agree, and the run must
     record the requested build. A prediction archive pins the owner revision,
     qualification source, input archive, versions and tolerance. An archive
-    replay pins the owner and SDK identity, and names the portable archive.
+    replay pins the owner and SDK identity, read with `replay_identity`, and
+    names the portable archive.
     """
     run, base = candidate["run"], portable["run"]
     runtime, base_runtime = run["runtime"], base["runtime"]
@@ -118,6 +143,7 @@ def require_same_scope(build: str, candidate: dict, portable: dict) -> None:
         pinned, bound = PINNED_RUNTIME, True
     elif profile == REPLAY:
         pinned = REPLAY_PINNED_RUNTIME
+        runtime, base_runtime = replay_identity(runtime), replay_identity(base_runtime)
         bound = (
             runtime.get("input_archive_sha256") == portable.get("sha256")
             and runtime.get("variant_tolerance") == REPLAY_TOLERANCE

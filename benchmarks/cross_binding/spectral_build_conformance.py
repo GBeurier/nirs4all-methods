@@ -188,8 +188,26 @@ def read_sealed(root: Path, core: Path, node: str) -> dict:
     return sealed
 
 
-def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str) -> dict:
-    """Copy ``preview`` and add every verified build conformance record and the observed variant rows."""
+def transform_scopes(index: dict) -> list[tuple[str, dict]]:
+    """The archived Python transform scopes (spectra and calibration exclusions) of a preview index."""
+    return [(method, case) for method, entry in index.items() for case in entry["cases"]
+            if case.get("kind") in KINDS and Path(case["native"]).stem == RECORDED_BUILD]
+
+
+def same_outputs(method: str, case: dict, primary: dict, portable: dict) -> None:
+    """The portable replay must return exactly the outputs its primary archived."""
+    if portable["result"]["outputs"] != primary["result"]["outputs"]:
+        raise ValueError(f"{method}/{case['id']}: the portable replay differs from the archived result")
+
+
+def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str,
+            scopes=transform_scopes, portable_matches=same_outputs) -> dict:
+    """Copy ``preview`` and add every verified build conformance record and the observed variant rows.
+
+    ``scopes(index)`` lists the (method, case) scopes the replay roots must cover exactly. A case that already
+    records build conformance is refused: earlier receipts are never rewritten. ``portable_matches`` raises when
+    a portable replay is not its primary reproduced.
+    """
     sealed = {}
     for root in roots:
         for key, value in read_sealed(root, core, node).items():
@@ -199,10 +217,9 @@ def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str) 
     index = json.loads((preview / INDEX).read_bytes())
     if out.exists():
         raise FileExistsError(out)
-    cases = [(method, case) for method, entry in index.items() for case in entry["cases"]
-             if case.get("kind") in KINDS and Path(case["native"]).stem == RECORDED_BUILD]
+    cases = scopes(index)
     if {(method, case["id"]) for method, case in cases} != set(sealed):
-        raise ValueError("The sealed builds do not cover exactly the archived Python transform scopes")
+        raise ValueError("The sealed builds do not cover exactly the archived Python scopes")
     primaries = dict(zip(((method, case["id"]) for method, case in cases),
                          read_archives([preview / case["native"] for _, case in cases], core, node), strict=True))
     with TemporaryDirectory(prefix="conformance-", dir=out.parent) as temp:
@@ -213,14 +230,15 @@ def project(preview: Path, roots: list[Path], out: Path, core: Path, node: str) 
             key = (method, case["id"])
             primary, member = primaries[key], sealed[key]
             scenario = next(row for row in index[method]["scenarios"] if row["id"] == case["id"])
+            if FIELD in case:
+                raise ValueError(f"{method}/{case['id']}: the scope already records build conformance")
             rows, links, claims = [], list(case.get("variantArchives", [])), []
             portable = member["records"][f"python-{PORTABLE}"]
             require_same_scope(PORTABLE, portable, primary)
-            if portable["result"]["outputs"] != primary["result"]["outputs"]:
-                raise ValueError(f"{method}/{case['id']}: the portable replay differs from the archived result")
+            portable_matches(method, case, primary, portable)
             for build in ACCELERATED:
                 name = f"python-{build}"
-                path = f"{method}/{case['id']}/{name}.n4a"
+                path = f"{Path(case['native']).parent.as_posix()}/{name}.n4a"
                 target = staged / path
                 if target.exists():
                     raise FileExistsError(target)
