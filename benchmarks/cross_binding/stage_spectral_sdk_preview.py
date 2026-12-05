@@ -1542,8 +1542,9 @@ def _library_row(record, comparison):
         note += f" · final {window} calibration rows in archived order"
     if responses > 1:
         note += f" · one SDK pipeline per response ({responses}); the PCR scores depend on X only"
-    variant = learner["params"].get("method", learner["params"].get("mode"))  # pls: algorithm; mixOmics: deflation mode
-    return {"name": runtime["library"], "symbol": f"{learner['call']} ({variant})",
+    # pls: algorithm; mixOmics: deflation mode; ade4: block inertia option
+    variant = next((learner["params"][key] for key in ("method", "mode", "option") if key in learner["params"]), None)
+    return {"name": runtime["library"], "symbol": learner["call"] + (f" ({variant})" if variant else ""),
             "version": runtime["library_version"], "language": recipe["language"], "status": "measured",
             "referenceDelta": delta, "referenceCheck": "informational" if warning else comparison["status"],
             "externalWarning": bool(warning), "note": warning or note}

@@ -3,7 +3,7 @@
 
 Each matched case pairs the portable Python SDK pipeline with a canonical
 reference archive. When that reference has an exact counterpart in the selected stock R
-package (``pls`` or ``mixOmics``, ``--library``), the external learner runs inside the
+package (``pls``, ``mixOmics``, ``multiblock``, ``MBAnalysis`` or ``ade4``, ``--library``), the external learner runs inside the
 public nirs4all R SDK pipeline (a ``nirs4all_controller`` learner fitted by
 ``nirs4all_fit``) on the reference archive's calibration rows and predicts its
 ordered held-out rows. The run is sealed by Core as a host receipt naming the
@@ -69,7 +69,33 @@ class Library(NamedTuple):
 
 PLS = Library("pls", "2.8.5", "r-sdk-pls-library", "-r-pls-library", "r-pls-live-call")
 MIXOMICS = Library("mixOmics", "6.26.0", "r-sdk-mixomics-library", "-r-mixomics-library", "r-mixomics-live-call")
-LIBRARIES = {library.package: library for library in (PLS, MIXOMICS)}
+MULTIBLOCK = Library("multiblock", "0.8.10", "r-sdk-multiblock-library", "-r-multiblock-library", "r-multiblock-live-call")
+MBANALYSIS = Library("MBAnalysis", "2.1.1", "r-sdk-mbanalysis-library", "-r-mbanalysis-library", "r-mbanalysis-live-call")
+ADE4 = Library("ade4", "1.7.24", "r-sdk-ade4-library", "-r-ade4-library", "r-ade4-live-call")
+LIBRARIES = {library.package: library for library in (PLS, MIXOMICS, MULTIBLOCK, MBANALYSIS, ADE4)}
+MBPLS_LIBRARIES = (MULTIBLOCK, MBANALYSIS, ADE4)
+
+# method -> (archived reference learner, SDK learner carrying the declared block widths, standardized profile)
+MBPLS_PROFILES = {
+    "models.multiblock.mb_pls": ("numpy_reference.EqualBlockMBPLS", "n4m.roles.MBPLS", False),
+    "models.multiblock.mb_pls_standardized_simpls": (
+        "r_reference.StandardizedMBPLS", "n4m.roles.MBPLSStandardizedSIMPLS", True),
+}
+# The equal-block-score operation has no demonstrated independent exact implementation: the stock MB-PLS packages
+# below solve other algorithms, so their rows are measured variants with their exact deltas, never a pass bound.
+EQUAL_BLOCK_VARIANTS = {
+    "multiblock": ("R multiblock::mbpls (unscaled SIMPLS) derives its block weights by regression on the response, "
+                   "so with one response it fits the PLS of the concatenated blocks instead of averaging the "
+                   "normalized per-block weights of the equal-block-score operation. Its delta is a measured "
+                   "external variant, not a defect of either implementation."),
+    "MBAnalysis": ("R MBAnalysis::MBPLS (covariance superposition, no scaling) superposes regression-derived block "
+                   "weights, so with one response it fits the PLS of the concatenated blocks instead of averaging the "
+                   "normalized per-block weights of the equal-block-score operation. Its delta is a measured "
+                   "external variant, not a defect of either implementation."),
+    "ade4": ("R ade4::mbpls (uniform block inertia, covariance-weighted block scores) is another multiblock "
+             "algorithm than the equal-block-score operation. Its delta is a measured external variant, not a "
+             "defect of either implementation."),
+}
 RUN_ID = PLS.run_id
 SCOPE = "final calibration refit and held-out predictions"
 EXECUTION_API = ("nirs4all::nirs4all_pipeline(nirs4all::nirs4all_controller) / "
@@ -80,12 +106,65 @@ def sha(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
-def r_learner(method: str, recipe: dict, responses: int, library: Library = PLS) -> tuple[str, dict]:
+def effective_digests(data: dict) -> dict:
+    """Digests of the estimator inputs of an archived dataset: float64 spectra and binary32-stored targets."""
+    arrays = {"x_train": np.asarray(data["fit"]["x"], dtype="<f8"),
+              "y_train": np.asarray(data["fit"]["y"], dtype="<f4").astype("<f8"),
+              "x_eval": np.asarray(data["evaluate"]["x"], dtype="<f8")}
+    return {key: sha(encode_array(values)) for key, values in arrays.items()}
+
+
+def refit_exact(sealed_runtime: dict, sealed_outputs: list, fresh: dict, data: dict) -> bool:
+    """Whether a fresh-process refit reproduced the sealed predictions, pinned runtime and estimator inputs.
+
+    The multiblock driver reports its own raw row-major digests under ``effective_input_sha256``; the runner records
+    the Methods estimator digests there, so those are recomputed from the dataset instead of compared with the driver's.
+    """
+    fresh_runtime = {key: value for key, value in fresh["runtime"].items() if key != "effective_input_sha256"}
+    stable = {key: value for key, value in sealed_runtime.items() if key in fresh_runtime}
+    return (fresh["outputs"] == sealed_outputs and fresh_runtime == stable
+            and sealed_runtime["effective_input_sha256"] == effective_digests(data))
+
+
+def mbpls_learner(method: str, recipe: dict, native: dict | None, responses: int, library: Library) -> tuple[str, dict]:
+    """Return the stock R MB-PLS call of ``library`` with the block widths declared by the SDK baseline recipe."""
+    if method not in MBPLS_PROFILES or library not in MBPLS_LIBRARIES:
+        raise ValueError(f"no declared {library.package} counterpart for {method}")
+    reference_operator, native_operator, standardized = MBPLS_PROFILES[method]
+    reference, params = recipe["pipeline"][-1]["operator"], recipe["pipeline"][-1]["params"]
+    expected = {"n_components", "n_blocks", *(("standardized",) if standardized else ())}
+    if (reference != reference_operator or set(params) != expected or (standardized and params["standardized"] is not True)
+            or not all(type(params[key]) is int for key in ("n_components", "n_blocks"))):
+        raise ValueError(f"no exact {library.package} counterpart for {reference} {params}")
+    if responses != 1:
+        raise ValueError("the R SDK fits one response per pipeline; MB-PLS scores depend on all responses")
+    if native is None or native["pipeline"][-1].get("operator") != native_operator:
+        raise ValueError("the SDK baseline recipe must declare the block widths of the qualified MB-PLS operation")
+    declared = native["pipeline"][-1]["params"]
+    blocks = declared.get("blocks")
+    if (set(declared) != {"n_components", "blocks"} or declared["n_components"] != params["n_components"]
+            or not isinstance(blocks, list) or len(blocks) != params["n_blocks"]
+            or not all(type(width) is int and width > 0 for width in blocks)):
+        raise ValueError(f"the SDK baseline declares other block widths than the reference: {declared}")
+    components = params["n_components"]
+    if library is MULTIBLOCK:
+        return "multiblock::mbpls", {"ncomp": components, "blocks": blocks, "scale": standardized,
+                                     "blockScale": "sqrtnvar" if standardized else "none", "method": "simpls"}
+    if library is MBANALYSIS:
+        return "MBAnalysis::MBPLS", {"ncomp": components, "blocks": blocks, "scale": standardized,
+                                     "scale_block": standardized, "scale_y": False}
+    return "ade4::mbpls", {"ncomp": components, "blocks": blocks, "scale": standardized, "option": "uniform"}
+
+
+def r_learner(method: str, recipe: dict, responses: int, library: Library = PLS,
+              native: dict | None = None) -> tuple[str, dict]:
     """Return the exact R call of ``library`` for a canonical reference recipe, or refuse it."""
     pipeline = recipe["pipeline"]
     if (recipe.get("language") != "Python" or recipe.get("engine") != "legacy" or len(pipeline) != 2
             or pipeline[0].get("operator") != "sklearn.model_selection.KFold" or pipeline[-1].get("id") != "learner"):
         raise ValueError("expected a fold-selected Python SDK final refit of one reference learner")
+    if library in MBPLS_LIBRARIES:
+        return mbpls_learner(method, recipe, native, responses, library)
     operator, params = pipeline[-1]["operator"], pipeline[-1]["params"]
     if library is MIXOMICS:
         # mixOmics regression mode deflates Y by regression on the X scores, as scikit-learn's PLSRegression does.
@@ -165,7 +244,7 @@ def plan_case(args, method: str, folder: Path) -> dict:
     for record in (native, reference):
         if record["run"]["runtime"].get("effective_input_sha256") != effective:
             raise ValueError(f"{record['run']['role']}: recorded estimator inputs differ from the archived rows")
-    call, params = r_learner(method, reference["recipe"], targets.shape[1], args.library)
+    call, params = r_learner(method, reference["recipe"], targets.shape[1], args.library, native["recipe"])
     recipe = {"language": "R", "preprocessing": "legacy", "pipeline": [
         {"id": "input", "kind": "input", "inputs": []},
         {"id": "learner", "kind": "model", "inputs": ["input"], "call": call,
@@ -215,6 +294,9 @@ def measured_case(args, env, plan: dict) -> dict:
          "dataset_sha256": plan["reference"]["datasetSha256"], "comparison_scope": SCOPE},
         {**control, "comparison_kind": CONTROL_KIND, "comparison_scope": SCOPE},
     ]
+    if library in MBPLS_LIBRARIES and not MBPLS_PROFILES[method][2] and compared["status"] != "pass":
+        # A known external variant of the equal-block-score operation: recorded with its exact delta, not a failure.
+        comparisons[0]["external_warning"] = EQUAL_BLOCK_VARIANTS[library.package]
     return {"id": label, "inputs": plan["data"], "runs": [sdk, direct], "comparisons": comparisons}
 
 
@@ -228,8 +310,7 @@ def replay(args, env, plan: dict, case: dict, record: dict) -> dict:
         raise ValueError(f"{case['id']}: sealed archive differs from the measured run")
     (fresh,) = run_r(args.rscript, env, plan["r_inputs"], [{"id": plan["library"].run_id, "role": "third_party",
                                                             "recipe": record["recipe"]}], plan["method"], case["id"])
-    stable = {key: value for key, value in sdk["runtime"].items() if key in fresh["runtime"]}
-    exact = fresh["outputs"] == record["result"]["outputs"] and fresh["runtime"] == stable
+    exact = refit_exact(sdk["runtime"], record["result"]["outputs"], fresh, plan["data"])
     return {"case": case["id"], "archive_sha256": record["sha256"], "replay_exact": exact}
 
 
@@ -260,10 +341,9 @@ def cold_replay(args) -> int:
         (fresh,) = run_r(args.rscript, env, {**data, "fit": fit}, [{"id": args.library.run_id,
                                                                     "role": "third_party", "recipe": record["recipe"]}],
                          run["method"], run["scenario"])
-        stable = {key: value for key, value in run["runtime"].items() if key in fresh["runtime"]}
         rows.append({"method": run["method"], "case": run["scenario"], "archive_sha256": record["sha256"],
                      "outputs_exact": fresh["outputs"] == record["result"]["outputs"],
-                     "runtime_exact": fresh["runtime"] == stable})
+                     "runtime_exact": refit_exact(run["runtime"], fresh["outputs"], fresh, data)})
     bad = [row for row in rows if not (row["outputs_exact"] and row["runtime_exact"])]
     write_json(args.out, {"r_sdk_revision": args.r_sdk_revision, "native_sha256": sha(args.native_library.read_bytes()),
                           "archives": len(rows), "exact": len(rows) - len(bad), "inexact": bad, "rows": rows})
@@ -379,7 +459,7 @@ def measure(args) -> int:
     args.driver_sha = sha(DRIVER.read_bytes())
     args.out.mkdir(parents=True)
     env = r_environment(args.native_library, source, args.r_sdk_revision)
-    rejected, failures, replays, summary = [], [], [], {}
+    rejected, failures, variants, replays, summary = [], [], [], [], {}
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         for method in args.method:
             plans = []
@@ -400,7 +480,10 @@ def measure(args) -> int:
             replays += list(pool.map(lambda job: replay(args, env, *job), zip(plans, cases, records, strict=True)))
             for case in cases:
                 failures += [{"method": method, "case": case["id"], "comparison": row}
-                             for row in case["comparisons"] if row["status"] != "pass"]
+                             for row in case["comparisons"] if row["status"] != "pass" and "external_warning" not in row]
+                variants += [{"method": method, "case": case["id"], "library": args.library.package,
+                              "metric": row["metric"], "value": row["value"]}
+                             for row in case["comparisons"] if "external_warning" in row]
             summary[method] = {"cases": len(cases), "library_pass": sum(
                 case["comparisons"][0]["status"] == "pass" for case in cases)}
     if source_sha256(source) != args.sdk_hash or sha(args.native_library.read_bytes()) != args.native_sha:
@@ -408,7 +491,7 @@ def measure(args) -> int:
     inexact = [row for row in replays if not row["replay_exact"]]
     result = {"r_sdk_revision": args.r_sdk_revision, "r_sdk_version": args.r_sdk_version,
               "r_sdk_source_sha256": args.sdk_hash, "native_sha256": args.native_sha, "driver_sha256": args.driver_sha,
-              "methods": summary, "rejected": rejected, "failures": failures,
+              "methods": summary, "rejected": rejected, "failures": failures, "external_variants": variants,
               "replays": {"exact": len(replays) - len(inexact), "inexact": inexact}}
     write_json(args.out / "summary.json", result)
     print(json.dumps({key: value for key, value in result.items() if key != "replays"} | {

@@ -197,12 +197,81 @@ cpp_mbpls_operations <- function(params, sizes) {
   )
 }
 
-mbpls_operations <- function(params, native, cpp = FALSE) {
+# Stock MBAnalysis::MBPLS (covariance superposition) as a measured MB-PLS variant. The library is one scaling
+# profile per method: unscaled for the equal-block-score operation, column and block standardized (response
+# unscaled) for the standardized SIMPLS profile.
+mbanalysis_call <- "MBAnalysis::MBPLS"
+mbanalysis_operations <- function(params, sizes) {
+  if (!setequal(names(params), c("ncomp", "blocks", "scale", "scale_block", "scale_y")) ||
+      !identical(params$scale, profile$scale) || !identical(params$scale_block, profile$scale) ||
+      !identical(params$scale_y, FALSE)) {
+    stop("Expected the declared MBAnalysis MB-PLS reference profile.", call. = FALSE)
+  }
+  # MBAnalysis matches the held-out variables to the calibration variables by name.
+  named <- function(x) {
+    dimnames(x) <- list(paste0("r", seq_len(nrow(x))), paste0("x", seq_len(ncol(x))))
+    as.data.frame(x)
+  }
+  list(
+    fit = function(x, y) {
+      MBAnalysis::MBPLS(X = named(x), Y = named(matrix(y, ncol = 1L))[, 1L, drop = FALSE], block = sizes,
+                        name.block = paste0("block", seq_along(sizes)), ncomp = params$ncomp,
+                        scale = params$scale, scale.block = params$scale_block, scale.Y = params$scale_y)
+    },
+    predict = function(state, x) as.numeric(predict(state, newdata = named(x), ncomp = params$ncomp)),
+    name = "MBAnalysis:MBPLS"
+  )
+}
+
+# Stock ade4::mbpls (uniform block inertia, covariance weights) as a measured MB-PLS variant. Its fitted
+# coefficients act on the calibration-transformed blocks, so the held-out rows are transformed with the
+# calibration moments and the per-block inertia that ade4 applies.
+ade4_call <- "ade4::mbpls"
+ade4_operations <- function(params, sizes) {
+  if (!setequal(names(params), c("ncomp", "blocks", "scale", "option")) ||
+      !identical(params$option, "uniform") || !identical(params$scale, profile$scale)) {
+    stop("Expected the declared ade4 MB-PLS reference profile.", call. = FALSE)
+  }
+  columns <- split(seq_len(sum(sizes)), rep(seq_along(sizes), sizes))
+  list(
+    fit = function(x, y) {
+      y <- matrix(y, ncol = 1L, dimnames = list(paste0("r", seq_len(nrow(x))), "y"))
+      rownames(x) <- rownames(y)
+      # ade4 resolves the analysis function of a dudi object by its attached name.
+      suppressPackageStartupMessages(library(ade4))
+      response <- dudi.pca(as.data.frame(y), center = TRUE, scale = FALSE, scannf = FALSE, nf = 1L)
+      tables <- ade4::ktab.list.df(lapply(columns, function(i) as.data.frame(x[, i, drop = FALSE])))
+      model <- ade4::mbpls(response, tables, scale = params$scale, option = params$option,
+                           scannf = FALSE, nf = params$ncomp)
+      if (model$nf < params$ncomp) stop("ade4::mbpls returned fewer components than requested.", call. = FALSE)
+      list(model = model, response = response, y_mean = colMeans(y),
+           calibration = lapply(columns, function(i) x[, i, drop = FALSE]))
+    },
+    predict = function(state, x) {
+      rows <- nrow(state$calibration[[1L]])
+      transformed <- Map(function(training, indices) {
+        centers <- colMeans(training)
+        centered <- sweep(training, 2L, centers)
+        scales <- if (params$scale) sqrt(colMeans(centered^2)) else rep(1, ncol(training))
+        inertia <- length(columns) / rows * sum(sweep(centered, 2L, scales, "/")^2)
+        sweep(sweep(x[, indices, drop = FALSE], 2L, centers), 2L, scales, "/") / sqrt(inertia)
+      }, state$calibration, columns)
+      coefficients <- as.matrix(state$model$XYcoef[[1L]][, params$ncomp])
+      sweep((do.call(cbind, transformed) %*% coefficients) * sqrt(sum(state$response$eig)),
+            2L, state$y_mean, "+")
+    },
+    name = "ade4:mbpls"
+  )
+}
+
+mbpls_operations <- function(params, native, cpp = FALSE, call = NULL) {
   sizes <- unlist(params$blocks, use.names = FALSE)
   if (!length(sizes) || !is.numeric(sizes) || any(!is.finite(sizes)) ||
       any(sizes <= 0L | sizes != trunc(sizes)) || sum(sizes) != ncol(fit$x)) {
     stop("Expected positive block widths covering the feature layout.", call. = FALSE)
   }
+  if (!native && identical(call, mbanalysis_call)) return(mbanalysis_operations(params, sizes))
+  if (!native && identical(call, ade4_call)) return(ade4_operations(params, sizes))
   if (native) {
     if (!setequal(names(params), c("n_components", "blocks"))) {
       stop("Expected explicit MB-PLS component count and blocks.", call. = FALSE)
@@ -288,15 +357,18 @@ measure <- function(alternative) {
   native_call <- if (multiblock) profile$native else "nirs4all_pls"
   native <- cpp || identical(model$call, native_call)
   mixomics <- identical(model$call, mixomics_call) && identical(args[[3L]], "models.pls.pls_regression")
+  mb_libraries <- c("MBAnalysis::MBPLS" = "MBAnalysis", "ade4::mbpls" = "ade4")
   library <- if (native) "n4m" else if (mixomics) "mixOmics" else if (identical(model$call, profile$call)) {
     if (multiblock) "multiblock" else "pls"
+  } else if (multiblock && model$call %in% names(mb_libraries)) {
+    mb_libraries[[model$call]]
   }
   if (is.null(library) || !identical(library, model$library) ||
       !identical(model$library_version, versions(library))) {
     stop("The installed R libraries differ from the saved recipe versions.", call. = FALSE)
   }
   if (multiblock) {
-    operations <- mbpls_operations(model$params, native, cpp)
+    operations <- mbpls_operations(model$params, native, cpp, model$call)
     learner <- nirs4all::nirs4all_controller(
       function(x, y) {
         if (!identical(rownames(x), fit$ids) || raw_sha256(t(x)) != input_digests$x_train ||
