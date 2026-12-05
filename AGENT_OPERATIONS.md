@@ -21,13 +21,12 @@ Use this guide to take a contribution from a fresh clone to a pull request.
 
 Set one reference per C++ method for both CLI tests and n4a pipelines.
 Choose the most credible independent implementation of the same method and
-record its language, callable and package version. Use the same identity and
-version in both modes. Keep alternative implementations as third parties.
+record the runtime language and version, the library and version, and the callable. Keep
+alternative implementations as third parties.
 For an original or theory-based method with no independent implementation,
-use portable n4m C++ as the reference and keep equation tests as scientific
-controls. Compare C++, bindings, compute variants and third parties against
-the selected reference on matched inputs. Report the card's C++ delta only
-when that comparison actually ran in the selected mode.
+use portable n4m C++ as the reference. Cite the original specification or owner
+source. State a known result or invariant and name an incorrect result it would
+detect. Keep these scientific controls separate from the reference comparisons.
 
 - For a new operation, add one `catalog/methods/<method_id>.yaml` file with the
   declared role or standalone C surface. Update the implementation and relevant
@@ -40,19 +39,14 @@ when that comparison actually ran in the selected mode.
   `[[3000., 4000.]]` divides both values by the training scalar
   `sqrt(25 / 2)`. Transforming `[[1., 2., 3.]]` with that fitted estimator
   raises `n4m.N4MError` with `status_name == "SHAPE_MISMATCH"`.
-- Record the operation and parameterization, exact reference and license,
-  data/fixture lineage, fit and evaluation scope, output shape and meaning,
-  metric/tolerance and executable test. Use one reference callable, package
-  and version in both CLI and nirs4all runs. Record direct C++ versus that
-  reference for the card's delta. Compare bindings, builds and third-party
-  implementations with the same reference on the same inputs. Add focused
-  binding conformance, a registered CTest case where appropriate, and
-  an expected refusal for invalid input.
-  For an original or theory-based method without an independent implementation,
-  use portable n4m C++ as the reference. Keep scientific controls separately.
-  Specify a known result or invariant and name an incorrect
-  result that it would detect. Link the original specification or owner source
-  from the scientific entry so the reference index can resolve its provenance.
+- Compare portable C++, bindings, compute variants and third parties against
+  that reference on matched inputs. Exercise contrasting synthetic distributions,
+  matrix shapes and parameter settings that change the algorithm. Record the
+  configuration, reference license, input lineage, random seed when applicable,
+  fit and evaluation scope, output shape, metric and tolerance. Show the measured
+  C++ delta for each execution mode with an external reference. Include binding
+  conformance, a registered CTest case where appropriate, and an expected refusal
+  for invalid input.
   See the [parity guide](parity/README.md) and
   [ABI ownership and compatibility policy](docs/abi/stability_policy.md).
 - For a runnable SDK operation, add a scenario to the appropriate qualification
