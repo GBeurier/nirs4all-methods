@@ -174,21 +174,23 @@ def test_declared_differences_say_what_differs_and_never_claim_equivalence():
                 assert "identical" not in difference.casefold() and "equivalent" not in difference.casefold()
 
 
-def registry_inventory():
+def registry_inventory(directory):
     """Every selector reference adapter of the registry, with the packages its generated R script uses."""
     registry = pytest.importorskip("benchmarks.parity_timing.registry")
     qualify = pytest.importorskip("benchmarks.cross_binding.qualify_registry_selectors")
     found = {}
     for case in qualify.cases():
         reference = registry.get_method(case.registry_method).r_reference(**case.reference_parameters)
-        script = reference._r_script(Path("X.csv"), Path("Y.csv"), Path("P.csv"), Path("XP.csv"), 40, 16, 1)
+        script = reference._r_script(
+            directory / "X.csv", directory / "Y.csv", directory / "P.csv", directory / "XP.csv", 40, 16, 1
+        )
         calls = {f"{package}::{name}" for package, name in re.findall(r"\b([A-Za-z][A-Za-z0-9.]*)::([A-Za-z][A-Za-z0-9._]*)", script)}
         found[type(reference).__name__] = (reference.language, reference.library_name, calls, script)
     return found
 
 
-def test_the_audited_reference_table_is_the_registry_inventory():
-    inventory = registry_inventory()
+def test_the_audited_reference_table_is_the_registry_inventory(tmp_path):
+    inventory = registry_inventory(tmp_path)
     assert set(inventory) == set(CANONICAL_CALLABLES)
     for adapter, (language, library, calls, script) in inventory.items():
         # The script calls exactly one non-base callable, it loads no other package, and that is the declared one.
