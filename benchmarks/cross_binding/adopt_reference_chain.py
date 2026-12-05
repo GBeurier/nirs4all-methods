@@ -205,10 +205,11 @@ def convert_case(root: Path, out: Path, method: str, case: dict, scenario: dict,
                                               f" · Compared with the previous live reference ({old_reference['name']}):")
             _rebase_third_party(method, case, row, record, chain, declared_tolerance(case), against=AGAINST,
                                 operand=RUN_ID)
-        scenario["libraries"].append(scipy)
-        case["libraryArchives"].append({"label": "SciPy SDK archive (previous reference)",
-                                        "path": (folder / "python-reference.n4a").as_posix(),
-                                        "sha256": previous["sha256"]})
+    # The previous live reference stays attached to every converted case, plain or matched, as a measured third-party row.
+    scenario["libraries"].append(scipy)
+    case.setdefault("libraryArchives", []).append({"label": "SciPy SDK archive (previous reference)",
+                                                   "path": (folder / "python-reference.n4a").as_posix(),
+                                                   "sha256": previous["sha256"]})
     scenario["basisNote"] = (f"{scenario['basisNote']} The reference of this scope is the {CHAIN_NAME} chain declared in "
                              "its reference row, run on the same dataset, folds, rows and graph as the portable pipeline. "
                              f"The previous {old_reference['name']} reference is kept as a measured third-party row; the "
