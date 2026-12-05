@@ -9,7 +9,9 @@ parameter, and a library or binding that predates it cannot accept or report
 that parameter. The Python and JavaScript loaders and the Rust crate therefore
 require ABI 2.26 through `n4m_check_abi_compatibility` and refuse a 2.25
 library. The project candidate stays 1.6.0, the next minor after the
-published 1.5.2, with the Rust `n4m` 0.6.0 candidate.
+published 1.5.2, with the Rust `n4m` 0.6.0 candidate. Methods 1.6.0 is therefore
+the first release to carry ABI 2.25.0 (UTF-8 string result vectors, below) and
+ABI 2.26.0 together; its release ABI is 2.26.0.
 
 - `preprocessing.resampling.resampler` and
   `preprocessing.signal_conversion.splice_correction` declare a new optional

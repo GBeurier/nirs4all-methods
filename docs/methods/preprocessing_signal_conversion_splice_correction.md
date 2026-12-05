@@ -8,9 +8,9 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **Python (verified public re-export):** `from n4m.roles import SpliceCorrection`
 
-**Signature:** [`SpliceCorrection(*, splices = None, reference_segment = 1, method = 'multiplicative', window = 0, taper = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4577)
+**Signature:** [`SpliceCorrection(*, splices = None, reference_segment = 1, method = 'multiplicative', window = 0, taper = False, axis_unit = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4592)
 
-**R (source-verified):** [`n4m_splice_correction(splices = NULL, reference_segment = 1L, method = "multiplicative", window = 0.0, taper = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+**R (source-verified):** [`n4m_splice_correction(splices = NULL, reference_segment = 1L, method = "multiplicative", window = 0.0, taper = FALSE, axis_unit = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
 ```r
 library(n4m)
@@ -28,6 +28,7 @@ result <- n4m_splice_correction()
 | `method` | `—` | `'multiplicative'` |
 | `window` | `—` | `0` |
 | `taper` | `—` | `False` |
+| `axis_unit` | `—` | `None` |
 
 ## Explanations
 
@@ -57,7 +58,7 @@ https://doi.org/10.1109/JSTARS.2016.2625043; https://github.com/GBeurier/nirs4al
 
 ## Catalog note
 
-Detector splice (jump) correction of multi-detector spectra (ASD, Spectral Evolution, SVC) through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged. splices are the first wavelengths of each following detector; segments are corrected outward from reference_segment (0-based), each matched to its corrected neighbour by the ratio (multiplicative) or difference (additive) of the mean levels of the bands within window axis units of the splice on each side (window 0: the two adjacent bands). taper spreads the correction linearly from full at the splice to none at the far end of the segment. Additive with window 0 is the specdal jump_correct convention; multiplicative with taper is spectrolab match_sensors. A segment whose factor is not finite, and those beyond it, are NaN. The fitted state is the source axis.
+Detector splice (jump) correction of multi-detector spectra (ASD, Spectral Evolution, SVC) through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged. splices are the first wavelengths of each following detector; segments are corrected outward from reference_segment (0-based), each matched to its corrected neighbour by the ratio (multiplicative) or difference (additive) of the mean levels of the bands within window axis units of the splice on each side (window 0: the two adjacent bands). taper spreads the correction linearly from full at the splice to none at the far end of the segment. Additive with window 0 is the specdal jump_correct convention; multiplicative with taper is spectrolab match_sensors. A segment whose factor is not finite, and those beyond it, are NaN. The fitted state is the source axis. Optional axis_unit (ABI 2.26; nm, um, cm-1; unset means unspecified) declares the calibration unit of the axis fit input; when declared, the fit result publishes it as fit_axis_unit (also after an N4ME import), and when unspecified no unit is published. It does not change the values.
 
 
 _See also_: [methods index](index.md).

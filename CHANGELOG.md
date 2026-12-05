@@ -88,7 +88,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [1.6.0] - 2026-12-04
 
-ABI 2.25.0 adds generic UTF-8 string result vectors. AOM calibration, AOM/POP-PLS
+ABI 2.26.0 is the release ABI. This minor series is additive over the ABI 2.24.0
+of 1.5.2: ABI 2.25.0 adds generic UTF-8 string result vectors, and ABI 2.26.0 adds
+the optional `axis_unit` manifest parameter of `resampler` and `splice_correction`
+([ABI changes](docs/abi/changes_log.md)). The Python and JavaScript loaders and the
+Rust `n4m` 0.6.0 binding require ABI 2.26. AOM calibration, AOM/POP-PLS
 and the native AOM sweep and fixed-fit routes return owner-defined operator and
 chain names aligned with their existing numeric descriptors and scores. The fitted
 state formats retain their existing layouts. The independently released Rust
