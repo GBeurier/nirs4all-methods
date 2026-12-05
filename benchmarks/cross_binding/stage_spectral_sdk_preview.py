@@ -123,6 +123,7 @@ from benchmarks.cross_binding.r_external_transform_evidence import (
     verify_third_party_archive,
 )
 from benchmarks.cross_binding.retention import publication as retention_publication
+from benchmarks.cross_binding.sdk_recipes import RECIPES
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     BUILDS,
     PORTABLE,
@@ -2783,6 +2784,7 @@ def main():
                 })
                 kinds = {output_kind, *(item.get("kind") for item in entry["cases"])}
                 declared_kinds = {operation["output_kind"] for operation in OPERATIONS.get(method, {}).values()}
+                declared_kinds.update(scope["kind"] for scope in RECIPES.get(method, {}).get("scopes", {}).values())
                 if output_kind != "stack" and len(kinds) > 1 and not kinds <= declared_kinds:
                     raise ValueError(f"Preview already contains a different output type for {method}")
                 jobs = [executor.submit(pair, path.parent, method, case, args.core_sdk, args.node)
