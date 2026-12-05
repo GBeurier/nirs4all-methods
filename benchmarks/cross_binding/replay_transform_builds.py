@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 from benchmarks.cross_binding.matched_route_evidence import edge
 from benchmarks.cross_binding.pipeline_qualification import (
+    MIXED_CALIBRATION,
     SDK_MIXTURE_CAPTURE,
     collect,
     read_archives,
@@ -39,12 +40,28 @@ def supports_retention(recipe):
     return len(steps) == 2 and steps[-1].get("operator") == "qualification_capture_retained_samples"
 
 
-def plan(args, baseline_sha, kinds=("spectra",)):
+def transform_scopes(index: dict, kinds: tuple[str, ...], methods=(), *, matched_generated=False):
+    """Select the portable archives for a spectral build replay."""
+    for method, entry in index.items():
+        if methods and method not in methods:
+            continue
+        for case in entry["cases"]:
+            if case.get("kind") not in kinds:
+                continue
+            native = Path(case["native"]).stem
+            if matched_generated:
+                if (case.get("partition") in {"generated_calibration", MIXED_CALIBRATION} and case.get("matchedReceipt")
+                        and native == "python-sdk-methods"):
+                    yield method, case
+            elif native == RECORDED_BUILD:
+                yield method, case
+
+
+def plan(args, baseline_sha, kinds=("spectra",), *, matched_generated=False):
     """The archived Python SDK recipes of the given case kinds, read and checked against the portable library."""
     index = json.loads((args.preview / "index.json").read_bytes())
-    members = [(method, case, args.preview / case["native"]) for method, entry in index.items()
-               if not args.method or method in args.method
-               for case in entry["cases"] if case.get("kind") in kinds and Path(case["native"]).stem == RECORDED_BUILD]
+    members = [(method, case, args.preview / case["native"]) for method, case in
+               transform_scopes(index, kinds, args.method, matched_generated=matched_generated)]
     if not members:
         raise ValueError("No archived Python SDK recipes selected")
     records = read_archives([path for _, _, path in members], args.core_sdk, args.node)

@@ -343,15 +343,20 @@ def test_the_plan_selects_the_requested_kinds_and_checks_each_kind_against_its_o
     for method, kind, recipe in (
         ("a.spectra", "spectra", {"language": "Python", "pipeline": [{"id": "domain"}, {"operator": "qualification_capture_spectra"}]}),
         ("b.keep", "retention", {"language": "python", "pipeline": [{"id": "test"}, {"operator": "qualification_capture_retained_samples"}]}),
+        ("c.augment", "spectra", sdk_recipe("qualification_capture_augmented_calibration")),
     ):
         folder = preview / method / "s"
         folder.mkdir(parents=True)
         data = json.dumps({"fit": {}}).encode()
-        with ZipFile(folder / "python-binding.n4a", "w") as archive:
+        archive_name = "python-sdk-methods.n4a" if method == "c.augment" else "python-binding.n4a"
+        with ZipFile(folder / archive_name, "w") as archive:
             archive.writestr("dataset.json", data)
-        index[method] = {"cases": [{"id": "s", "kind": kind, "native": f"{method}/s/python-binding.n4a"}]}
+        case = {"id": "s", "kind": kind, "native": f"{method}/s/{archive_name}"}
+        if method == "c.augment":
+            case.update(partition="generated_calibration", matchedReceipt=f"{method}/s/matched-routes.json")
+        index[method] = {"cases": [case]}
         runtime = {"native_library_sha256": "9" * 64, "library_revision": "r" * 40}
-        served[folder / "python-binding.n4a"] = {
+        served[folder / archive_name] = {
             "run": {"method": method, "mode": "in-n4a", "scenario": "s", "runtime": runtime}, "recipe": recipe,
             "datasetSha256": hashlib.sha256(data).hexdigest()}
     (preview / "index.json").write_text(json.dumps(index))
@@ -361,6 +366,9 @@ def test_the_plan_selects_the_requested_kinds_and_checks_each_kind_against_its_o
     assert [method for method, *_ in members] == ["a.spectra"] and nodes == {"a.spectra": "domain"}
     members, _, _, nodes = transforms.plan(args, "9" * 64, spectral.KINDS)
     assert [method for method, *_ in members] == ["a.spectra", "b.keep"] and nodes["b.keep"] == "test"
+    members, _, _, nodes = transforms.plan(args, "9" * 64, spectral.KINDS, matched_generated=True)
+    assert [method for method, *_ in members] == ["c.augment"] and nodes == {"c.augment": "augmenter"}
+    assert spectral.transform_scopes(index, matched_generated=True) == [("c.augment", index["c.augment"]["cases"][0])]
     served[preview / "b.keep/s/python-binding.n4a"]["recipe"]["pipeline"][-1]["operator"] = "qualification_capture_spectra"
     with pytest.raises(ValueError, match="unsupported Python retention capture recipe"):
         transforms.plan(args, "9" * 64, spectral.KINDS)

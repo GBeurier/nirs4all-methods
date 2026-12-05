@@ -47,11 +47,8 @@ from benchmarks.cross_binding.pipeline_qualification import (
     write_json,
 )
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
-from benchmarks.cross_binding.replay_transform_builds import (
-    RECORDED_BUILD,
-    SDK_IDENTITY,
-    plan,
-)
+from benchmarks.cross_binding.replay_transform_builds import SDK_IDENTITY, plan
+from benchmarks.cross_binding.replay_transform_builds import transform_scopes as archived_transform_scopes
 from benchmarks.cross_binding.run_matched_transform_routes import PORTABLE, PRESETS
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     BUILDS,
@@ -126,7 +123,9 @@ def sealed_run(build: str, source: dict, design: dict, run: dict) -> dict:
 def replay(args) -> int:
     builds = {preset: {**identify_build(args.build_root, key, preset, args.revision), "preset": preset}
               for key, preset in PRESETS.items()}
-    members, records, designs, tested_nodes = plan(args, builds[PORTABLE]["metadata"]["library_sha256"], KINDS)
+    members, records, designs, tested_nodes = plan(
+        args, builds[PORTABLE]["metadata"]["library_sha256"], KINDS, matched_generated=args.matched_generated,
+    )
     args.out.mkdir(parents=True, exist_ok=False)
     logs = args.out / "logs"
     logs.mkdir()
@@ -191,10 +190,9 @@ def read_sealed(root: Path, core: Path, node: str, accelerated=ACCELERATED) -> d
     return sealed
 
 
-def transform_scopes(index: dict) -> list[tuple[str, dict]]:
+def transform_scopes(index: dict, methods=(), *, matched_generated=False) -> list[tuple[str, dict]]:
     """The archived Python transform scopes (spectra and calibration exclusions) of a preview index."""
-    return [(method, case) for method, entry in index.items() for case in entry["cases"]
-            if case.get("kind") in KINDS and Path(case["native"]).stem == RECORDED_BUILD]
+    return list(archived_transform_scopes(index, KINDS, methods, matched_generated=matched_generated))
 
 
 def same_outputs(method: str, case: dict, primary: dict, portable: dict) -> None:
@@ -283,17 +281,22 @@ def main() -> int:
     run.add_argument("--revision", required=True)
     run.add_argument("--node", default="node")
     run.add_argument("--device", default="", help="CUDA_VISIBLE_DEVICES of the CPU runs (empty hides every device)")
-    run.add_argument("--method", action="append", help="Restrict to these method IDs (repeatable)")
     attach = commands.add_parser("attach", help="Verify sealed builds against the primaries and project a preview copy")
     for key in ("preview", "core-sdk", "out"):
         attach.add_argument(f"--{key}", type=Path, required=True)
     attach.add_argument("--replay", type=Path, action="append", required=True)
     attach.add_argument("--node", default="node")
+    for command in (run, attach):
+        command.add_argument("--method", action="append", help="Restrict to these method IDs (repeatable)")
+        command.add_argument("--matched-generated", action="store_true", help="Use matched training augmentation archives")
     args = parser.parse_args()
     if args.command == "replay":
         args.auditor = args.auditor.resolve(strict=True)
         return replay(args)
-    print(json.dumps(project(args.preview, args.replay, args.out, args.core_sdk, args.node), indent=2))
+    def scopes(index):
+        return transform_scopes(index, args.method, matched_generated=args.matched_generated)
+
+    print(json.dumps(project(args.preview, args.replay, args.out, args.core_sdk, args.node, scopes=scopes), indent=2))
     return 0
 
 
