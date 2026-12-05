@@ -146,6 +146,50 @@ Methods modules, Playwright, Chromium and the shared UI bundle. It exercises
 the documentation replay controls and checks the archived and independent
 outputs. No fitted state is stored in these recipe/result archives.
 
+## WASM replays measured on different runtimes
+
+A preview packages one default replay runtime at `runtime/`, and every WASM
+archive that names no other runtime must have been measured on it. A preview
+that merges replays measured on different Core or Methods builds (for example
+Core 0.5.0 role pipelines and Core 0.7.0 typed or named-input runs) packages the
+other builds beside it with `stage_spectral_sdk_preview --wasm-runtime ID=DIR`,
+where `DIR` holds `core/` and `methods/`. Each copy is stored at
+`runtimes/ID/` and listed, in sorted order, in `runtimes/index.json` with the
+five asset digests every Core WASM run records in its own `run.json`
+(`coreSdkModuleSha256`, `coreWasmModuleSha256`, `coreWasmSha256`,
+`methodsModuleSha256`, `methodsWasmSha256`).
+
+Staging reads each WASM archive through Core and gives a case `wasmRuntime: ID`
+only when the archive's five recorded digests equal that packaged runtime's. The
+id is a stable directory name and is never inferred from the host, the case id or
+the time. A case measured on the default runtime gets no field, so a single-runtime
+index and its report are unchanged. Two builds with identical assets are one
+runtime and share one id, so a typed run and a named-input run that were measured
+on the same Core build route together. The stager refuses an unsafe or repeated
+id, a symbolic link or missing asset, a registry that is unsorted, has a repeated
+key or differs from the files, two runtimes with the same assets, a case that names
+a runtime other than the one that measured its archives, archives of one case
+measured on different runtimes, and a packaged runtime no case replays on. The
+site publisher (`scripts/stage_qualified_site.py`) applies the same validation
+without Core, reading each archive's `run.json`, and adds `extra_runtime_sha256`
+to its receipt only when extra runtimes are packaged.
+
+The documentation host loads Core and Methods for a case from `runtimes/ID/` when
+the case names one, and from `runtime/` otherwise. It also checks that the
+registry's digests equal those recorded by the saved WASM run. The page offers no
+replay for a named fit-input archive (`archived-python-sdk-named-fit-inputs-v1`):
+its operands (blocks, feature groups, sample weights, target domain) are derived
+by `named_fit_inputs.mjs`, which is Node-only, so the archived predictions are
+verified and the refit is replayed with `replay_named_fit_inputs.mjs`. A typed
+named-axis spectral archive is replayed through `sdkNamedAxisSpectra` and held
+to its saved run.
+
+`check_wasm_replay_runtimes_browser.mjs` opens every WASM case of a staged
+preview in a fresh Chromium context, replays it through the real host and asserts
+which runtime files were requested. It also checks that the host refuses a
+registry that does not describe the saved run, an unsafe runtime id and a runtime
+that is not packaged.
+
 ## Archived R and Core WASM SDK timings
 
 `python -m benchmarks.cross_binding.collect_sdk_replay_timings` reads a

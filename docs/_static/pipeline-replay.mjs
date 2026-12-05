@@ -14,6 +14,39 @@ async function fetchFile(path) {
   return response;
 }
 
+// A case replays on the runtime that measured its WASM archive: the packaged default (runtime/) unless it names
+// a registered one (wasmRuntime, packaged at runtimes/<id>/ and listed in runtimes/index.json).
+const RUNTIME_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const RUNTIME_DIGESTS = ["coreSdkModuleSha256", "coreWasmModuleSha256", "coreWasmSha256", "methodsModuleSha256", "methodsWasmSha256"];
+let runtimeRegistry;
+
+function runtimeUrl(id, path) {
+  if (id !== undefined && !(typeof id === "string" && RUNTIME_ID.test(id))) throw new Error("Invalid WASM replay runtime id.");
+  return new URL(`${id === undefined ? "runtime" : `runtimes/${id}`}/${path}`, root);
+}
+const loadCore = id => import(runtimeUrl(id, "core/src/index.js"));
+const loadMethods = id => import(runtimeUrl(id, "methods/index.js"));
+
+// The packaged runtime must be the build the saved run recorded, not merely a directory with the right name.
+async function requireMeasuredRuntime(id, record, evidence) {
+  if (id === undefined) return;
+  runtimeRegistry ??= fetchFile("runtimes/index.json").then(response => response.json())
+    .catch(error => { runtimeRegistry = undefined; throw error; });
+  const { runtimes } = await runtimeRegistry;
+  const registered = runtimes && Object.hasOwn(runtimes, id) ? runtimes[id].assets : undefined;
+  evidence.requireEvidence(registered && RUNTIME_DIGESTS.every(key => registered[key] === record.run.runtime?.[key]),
+    "The saved WASM run was not measured on the runtime packaged for this scenario.");
+}
+
+// The route fits role pipelines from X and y. A named fit-input archive also needs archived operands (blocks,
+// feature groups, sample weights, a target domain) that this page cannot derive, so it is verified but not replayed.
+const NAMED_FIT_INPUT_PROFILE = "archived-python-sdk-named-fit-inputs-v1";
+function replayBlocker(recipe) {
+  return recipe.inputProfile === NAMED_FIT_INPUT_PROFILE
+    ? "The archived predictions are verified. This run refits with named fit inputs, which this page cannot replay; use the Node named fit-input replay."
+    : undefined;
+}
+
 function observedValues(partition) {
   if (partition.y === undefined) return undefined;
   if (!Array.isArray(partition.y) || partition.y.length !== partition.sample_ids.length || !partition.y.every(Number.isFinite)) {
@@ -70,14 +103,13 @@ async function start(entry) {
   let busy = true;
   let archive, local, result, ui;
   const scenarios = entry.cases.map(({ id, label }) => ({ id, label }));
-  let runtime;
-  const sdk = () => runtime ??= Promise.all([
-    import(new URL("runtime/core/src/index.js", root)), import(new URL("runtime/methods/index.js", root)),
+  const sdk = scenario => Promise.all([
+    loadCore(scenario.wasmRuntime), loadMethods(scenario.wasmRuntime),
     import(new URL("sdk_pipeline_prediction.mjs", root)), import(new URL("pipeline_archive_evidence.mjs", root)),
   ]);
   const render = () => {
     const scenario = entry.cases.find(item => item.id === selected);
-    const canRun = archive?.replay.recipe.language === "JavaScript";
+    const canRun = archive?.replay.recipe.language === "JavaScript" && !archive.blocker;
     const bindingLabel = { Python: "Python SDK archive", R: "R SDK archive" }[scenario.language] ?? "WASM archive";
     const props = { scenarios, selected, status, busy, canRun, result, sourceName: local?.name,
       archives: [[bindingLabel, scenario.native], [`${recordedComparatorLabel(entry, scenario)} archive`, scenario.reference],
@@ -96,8 +128,8 @@ async function start(entry) {
     status = "Loading archived pipeline runs…";
     render();
     try {
-      const [{ openN4aContainer }, , , evidence] = await sdk();
       const scenario = entry.cases.find(item => item.id === id);
+      const [{ openN4aContainer }, , , evidence] = await sdk(scenario);
       const [saved, reference] = await Promise.all([scenario.native, scenario.reference].map(async path =>
         evidence.readEvidence(openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
       evidence.requireEvidence(saved.run.method === method && saved.run.scenario === (scenario.archiveScenario ?? id),
@@ -106,10 +138,14 @@ async function start(entry) {
       const replay = scenario.wasmReplay
         ? await evidence.readEvidence(openN4aContainer, await (await fetchFile(scenario.wasmReplay)).arrayBuffer())
         : saved;
+      // A replay belongs to the recorded run by its scenario or by the digest of the exact archive it refit
+      // (a named fit-input run records `input_archive_sha256`), and always by the same dataset.
       evidence.requireEvidence(replay === saved || (replay.recipe.language === "JavaScript"
         && replay.run.role === "binding" && replay.run.method === saved.run.method
-        && replay.run.scenario === saved.run.scenario && replay.datasetSha256 === saved.datasetSha256),
+        && (replay.run.scenario === saved.run.scenario || replay.run.runtime?.input_archive_sha256 === saved.sha256)
+        && replay.datasetSha256 === saved.datasetSha256),
       "The WASM binding archive does not match the recorded method, scenario and inputs.");
+      await requireMeasuredRuntime(scenario.wasmRuntime, replay, evidence);
       const stack = scenario.kind === "stack";
       if (stack) evidence.requireEvidence(saved.sha256 === scenario.archiveSha256.native
         && reference.sha256 === scenario.archiveSha256.reference, "Stack archive fingerprint differs from the verified comparison.");
@@ -120,7 +156,7 @@ async function start(entry) {
       const referenceValues = evidence.predictionValues(
         partition.sample_ids, archivedPrediction(reference, stack),
       );
-      archive = { saved, reference, replay, referenceValues, scenario };
+      archive = { saved, reference, replay, referenceValues, scenario, blocker: replayBlocker(replay.recipe) };
       const check = wasm ? evidence.compare(
         partition.sample_ids, savedValues, archivedPrediction(reference, stack), scenario.tolerance,
       ) : undefined;
@@ -139,7 +175,7 @@ async function start(entry) {
       const label = width > 1 ? `Archived predictions · response 1 of ${width}` : "Archived predictions";
       result = diagnostics(label, wasm ? "WASM" : `${saved.recipe.language} SDK`,
         partition, firstResponse(savedValues), firstResponse(referenceValues), comparisons);
-      status = replay.recipe.language === "JavaScript" ? "Ready to replay the saved WASM pipeline."
+      status = replay.recipe.language === "JavaScript" ? archive.blocker ?? "Ready to replay the saved WASM pipeline."
         : `Archived ${saved.recipe.language} SDK predictions verified. Use the ${saved.recipe.language} SDK command to replay these recipes.`;
     } catch (error) {
       status = `Cannot load comparison runs. ${error.message}`;
@@ -180,12 +216,13 @@ async function start(entry) {
   }
 
   async function run() {
+    if (!archive || archive.blocker) return;
     busy = true;
     status = "Executing the saved pipeline…";
     render();
     try {
-      const [{ N4mRolePipeline }, methods, { sdkPredictions }, evidence] = await sdk();
       const { reference, replay, referenceValues, scenario } = archive;
+      const [{ N4mRolePipeline }, methods, { sdkPredictions }, evidence] = await sdk(scenario);
       const dataset = local?.dataset ?? replay.dataset;
       const partition = { ...dataset.evaluate, y: firstResponse(dataset.evaluate.y) };
       const predictions = await sdkPredictions(N4mRolePipeline, methods, replay.recipe, dataset);
@@ -197,7 +234,7 @@ async function start(entry) {
       const title = local ? "Local dataset predictions" : "Replayed predictions";
       result = diagnostics(width > 1 ? `${title} · response 1 of ${width}` : title, "WASM",
         partition, firstResponse(predictions), local ? undefined : firstResponse(referenceValues), comparisons);
-      status = `${partition.sample_ids.length} held-out predictions · n4m ${methods.version()}${local ? "" : ` · tolerance ${scenario.tolerance}`}.`;
+      status = `${partition.sample_ids.length} held-out predictions · n4m ${methods.version()}${scenario.wasmRuntime ? ` · runtime ${scenario.wasmRuntime}` : ""}${local ? "" : ` · tolerance ${scenario.tolerance}`}.`;
     } catch (error) {
       status = `Replay failed. ${error.message}`;
     } finally {
@@ -243,10 +280,7 @@ async function startSpectra(entry) {
     generated ? "Generated row and calibration origin" : observations ? "Sample" : "Held-out sample");
   scenarioSelect.replaceChildren(...entry.cases.map(item => new Option(item.label, item.id)));
   if (entry.cases.some(item => item.id === initialScenario)) scenarioSelect.value = initialScenario;
-  const [core, evidence] = await Promise.all([
-    import(new URL("runtime/core/src/index.js", root)),
-    import(new URL("pipeline_archive_evidence.mjs", root)),
-  ]);
+  const evidence = await import(new URL("pipeline_archive_evidence.mjs", root));
   let plot, loadRequest = 0;
 
   async function load() {
@@ -261,6 +295,7 @@ async function startSpectra(entry) {
     feedback.textContent = "Verifying archived spectra…";
     try {
       const current = entry.cases[scenarioSelect.selectedIndex];
+      const core = await loadCore(current.wasmRuntime);
       const paths = [current.native, current.reference];
       const [binding, reference] = await Promise.all(paths.map(async path =>
         evidence.readEvidence(core.openN4aContainer, await (await fetchFile(path)).arrayBuffer())));
@@ -419,8 +454,8 @@ async function startSpectra(entry) {
           replay.disabled = true;
           feedback.textContent = "Executing the archived transform…";
           try {
-            const [methods, { ARCHIVED_SPECTRA_PROFILE, sdkSpectra }, replayBinding] = await Promise.all([
-              import(new URL("runtime/methods/index.js", root)),
+            const [methods, { ARCHIVED_SPECTRA_PROFILE, NAMED_AXIS_PROFILE, sdkNamedAxisSpectra, sdkSpectra }, replayBinding] = await Promise.all([
+              loadMethods(current.wasmRuntime),
               import(new URL("sdk_pipeline_prediction.mjs", root)),
               replayPath === current.native ? binding :
                 fetchFile(replayPath).then(response => response.arrayBuffer())
@@ -429,13 +464,28 @@ async function startSpectra(entry) {
             evidence.verifyReference(replayBinding, reference);
             evidence.requireEvidence(replayBinding.recipe.language === "JavaScript"
               && replayBinding.run.role === "binding", "Expected a stored Core WASM binding run.");
-            const values = await sdkSpectra(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset);
-            const evaluation = replayBinding.dataset.evaluate;
+            await requireMeasuredRuntime(current.wasmRuntime, replayBinding, evidence);
+            // A named-axis refit states its own output axis and unit through Core's typed spectra: the stored
+            // spectra are compared with them, as the Node replay does.
+            const typed = replayBinding.recipe.inputProfile === NAMED_AXIS_PROFILE
+              ? await sdkNamedAxisSpectra(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset) : undefined;
+            const values = typed?.values
+              ?? await sdkSpectra(core.N4mRolePipeline, methods, replayBinding.recipe, replayBinding.dataset);
+            const evaluation = typed ?? replayBinding.dataset.evaluate;
             const saved = evidence.compareSpectra(evaluation, values, replayBinding, 0);
             const compareAtStoragePrecision = current.cppReference && current.spectralHostReceipt
               && current.wasmReplay === replayPath && replayBinding.recipe.inputProfile === ARCHIVED_SPECTRA_PROFILE
               && replayBinding.run.runtime.engine === "core-wasm-sdk"
               && replayBinding.run.runtime.source_archive_sha256 === current.cppReference.sourceArchiveSha256;
+            if (typed) {
+              // The reference archive stores its axis rounded, so the exact axis rule of compareSpectra cannot judge it
+              // against Core's binary64 typed axis: the replay is held to the saved run, and the archived comparison
+              // above already pairs the recorded binding with the reference.
+              if (request === loadRequest) {
+                feedback.textContent = `Replayed ${ids.length} held-out spectra on the typed ${typed.axis_unit} axis · maximum |Δ| ${saved.maxAbsoluteDifference.toExponential(1)} vs saved WASM run. ${saved.passed ? "The replay matches the saved run." : "The replay differs from the saved run."}`;
+              }
+              return;
+            }
             const referenceValues = compareAtStoragePrecision ? values.map(row => row.map(Math.fround)) : values;
             const independent = evidence.compareSpectra(evaluation, referenceValues, reference, current.tolerance, relative);
             if (request === loadRequest) {
@@ -755,7 +805,7 @@ function showRunOverview(entry) {
   const runs = ui.projectPipelineRuns(entry.cases, entry.scenarios, entry.category, entry.canonicalReference);
   if (!runs.length) return;
   const cases = new Map(entry.cases.map(item => [item.id, item]));
-  let selected, details, status, runtime, request = 0;
+  let selected, details, status, request = 0;
   const props = () => ({ runs, selected, details, status, onSelect: inspect });
   const mounted = ui.mountPipelineRunOverview(overview, props());
 
@@ -766,10 +816,10 @@ function showRunOverview(entry) {
     status = "Loading the archived recipe…";
     mounted.update(props());
     try {
-      const [{ openN4aContainer }, evidence] = await (runtime ??= Promise.all([
-        import(new URL("runtime/core/src/index.js", root)),
+      const [{ openN4aContainer }, evidence] = await Promise.all([
+        loadCore(cases.get(run.scenario)?.wasmRuntime),
         import(new URL("pipeline_archive_evidence.mjs", root)),
-      ]));
+      ]);
       const baselinePath = cases.get(run.scenario).native;
       const read = async path => evidence.readEvidence(openN4aContainer, await (await fetchFile(path)).arrayBuffer());
       const current = await read(run.archive);

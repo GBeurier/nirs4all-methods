@@ -120,3 +120,54 @@ def test_release_site_packages_every_build_conformance_archive_and_refuses_failu
     index.write_text(json.dumps(entries))
     with pytest.raises(ValueError, match="malformed build conformance record"):
         sdk_site_receipt(tmp_path, "a" * 40, {"method"})
+
+
+def test_release_site_packages_measured_runtimes_next_to_the_default_and_routes_each_case(tmp_path, replay_assets):
+    import zipfile
+
+    from benchmarks.cross_binding.wasm_replay_runtimes import (
+        ASSETS,
+        FIELD,
+        REGISTRY,
+        SCHEMA,
+        asset_digests,
+    )
+
+    def write(path, runtime):
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("run.json", json.dumps({"runtime": runtime}))
+
+    for index, relative in enumerate(ASSETS.values()):  # distinct bytes: the fixture's empty assets would all collide
+        (tmp_path / "runtime" / relative).write_bytes(f"typed:{index}".encode())
+        (tmp_path / "runtimes/core-0.5" / relative).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "runtimes/core-0.5" / relative).write_bytes(f"sealing:{index}".encode())
+    default, extra = asset_digests(tmp_path / "runtime", "runtime"), asset_digests(tmp_path / "runtimes/core-0.5", "extra")
+    (tmp_path / REGISTRY).write_text(json.dumps({"schema": SCHEMA, "runtimes": {"core-0.5": {"assets": extra}}}))
+    (tmp_path / "method").mkdir()
+    cases, scenarios = [], []
+    for name, runtime in (("typed", default), ("old", extra)):
+        for kind in ("native", "reference", "wasm"):
+            write(tmp_path / "method" / f"{name}-{kind}.n4a", runtime if kind == "wasm" else {})
+        cases.append({"id": name, "native": f"method/{name}-native.n4a", "reference": f"method/{name}-reference.n4a",
+                      "variantArchives": [{"path": f"method/{name}-wasm.n4a"}], "wasmReplay": f"method/{name}-wasm.n4a",
+                      "comparison": {"status": "pass"}})
+        scenarios.append({"id": name, "native": {"referenceCheck": "pass"}, "status": "pass"})
+    cases[1][FIELD] = "core-0.5"
+    (tmp_path / "index.json").write_text(json.dumps({"method": {"cases": cases, "scenarios": scenarios}}))
+
+    receipt = sdk_site_receipt(tmp_path, "a" * 40, {"method"})
+    assert receipt["extra_runtime_sha256"] == {"core-0.5": {ASSETS[key]: value for key, value in extra.items()}}
+    assert receipt["runtime_sha256"]["methods/n4m.wasm"] == default["methodsWasmSha256"]
+
+    cases[1].pop(FIELD)  # the site never guesses: a case measured on a packaged runtime must name it
+    (tmp_path / "index.json").write_text(json.dumps({"method": {"cases": cases, "scenarios": scenarios}}))
+    with pytest.raises(ValueError, match="does not name"):
+        sdk_site_receipt(tmp_path, "a" * 40, {"method"})
+    cases[1][FIELD] = "core-0.5"
+    (tmp_path / "index.json").write_text(json.dumps({"method": {"cases": cases[:1], "scenarios": scenarios[:1]}}))
+    with pytest.raises(ValueError, match="no case replays on"):
+        sdk_site_receipt(tmp_path, "a" * 40, {"method"})
+    (tmp_path / "index.json").write_text(json.dumps({"method": {"cases": cases, "scenarios": scenarios}}))
+    (tmp_path / "runtimes/core-0.5/methods/n4m.wasm").write_bytes(b"swapped after registration")
+    with pytest.raises(ValueError, match="differs from its registered digest"):
+        sdk_site_receipt(tmp_path, "a" * 40, {"method"})

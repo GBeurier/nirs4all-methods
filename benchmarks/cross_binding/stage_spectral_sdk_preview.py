@@ -16,6 +16,7 @@ from types import MappingProxyType
 
 import numpy as np
 
+from benchmarks.cross_binding import wasm_replay_runtimes
 from benchmarks.cross_binding.build_conformance import (
     FIELD as CONFORMANCE,
 )
@@ -1099,31 +1100,27 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
         pass
 
 
-def verify_wasm_replay_runtime(stage, catalog, sdk, node, executor):
-    paths = [stage / path for entry in catalog.values() for case in entry["cases"]
-             for path in ([case["native"]] if case.get("language") == "JavaScript" else [])
-             + ([case["wasmReplay"]] if "wasmReplay" in case else [])]
-    if not paths:
-        return
-    assets = {
-        "coreSdkModuleSha256": "core/src/index.js",
-        "coreWasmModuleSha256": "core/native/nirs4all_core_wasm_native.js",
-        "coreWasmSha256": "core/native/nirs4all_core_wasm_native_bg.wasm",
-        "methodsModuleSha256": "methods/index.js",
-        "methodsWasmSha256": "methods/n4m.wasm",
-    }
-    expected = {key: sha256((stage / "runtime" / path).read_bytes()).hexdigest()
-                for key, path in assets.items()}
+def verify_wasm_replay_runtime(stage, catalog, sdk, node, executor, assign=False):
+    """Check every WASM replay archive against the runtime packaged for it, as measured and recorded by Core.
 
-    def verify(chunk):
-        opened = open_archives(chunk, sdk, node)
-        for path in chunk:
-            runtime = opened[path.resolve()]["run"]["runtime"]
-            if any(runtime.get(key) != value for key, value in expected.items()):
-                raise ValueError(f"{path.relative_to(stage)}: packaged WASM replay runtime differs from the measured runtime")
+    A case that names no runtime replays on ``runtime/``, as before. Registered ``runtimes/<id>/`` copies are
+    checked against their registry and files, and with ``assign`` a case measured on one of them is given its
+    ``wasmRuntime`` (see ``wasm_replay_runtimes``). Returns the number of cases per runtime.
+    """
+    paths = list(dict.fromkeys(path for entry in catalog.values() for case in entry["cases"]
+                               for path in wasm_replay_runtimes.wasm_archives(case)))
+    packaged = wasm_replay_runtimes.load(stage, bool(paths))
+    if not paths and not packaged.extras:
+        return {}
+    recorded = {}
 
-    for _ in executor.map(verify, [paths[start:start + ARCHIVE_CHUNK] for start in range(0, len(paths), ARCHIVE_CHUNK)]):
-        pass
+    def read(chunk):
+        opened = open_archives([stage / path for path in chunk], sdk, node)
+        return {path: opened[(stage / path).resolve()]["run"]["runtime"] for path in chunk}
+
+    for found in executor.map(read, [paths[start:start + ARCHIVE_CHUNK] for start in range(0, len(paths), ARCHIVE_CHUNK)]):
+        recorded.update(found)
+    return wasm_replay_runtimes.route(catalog, packaged, recorded, assign=assign)
 
 
 def verify_sdk_numerical_limits(stage, catalog, sdk, node):
@@ -1750,6 +1747,7 @@ def stage_spectral_hosts(stage, catalog, roots, sdk, node, *, output="spectra"):
             wasm = [link["path"] for row, link in zip(rows, links, strict=True) if row.get("bindingRoute") == "js_wasm"]
             if wasm:
                 (item["wasmReplay"],) = wasm
+                item.pop(wasm_replay_runtimes.FIELD, None)  # routed again from the new archive's recorded runtime
             remaining.discard(archive_id)
             count += len(rows)
     if remaining:
@@ -2084,7 +2082,7 @@ def refresh_matched_hosts(preview, stage, catalog, hosts, sdk, node, executor):
         temporary.replace(target / MATCHED_RECEIPT)
         (existing,) = (row for row in catalog[method]["scenarios"] if row["id"] == identifier)
         existing["variants"] = scenario["variants"]
-        for key in ("variantArchives", "hostChecks", "wasmReplay"):
+        for key in ("variantArchives", "hostChecks", "wasmReplay", wasm_replay_runtimes.FIELD):
             if key in projection:
                 item[key] = projection[key]
             else:
@@ -2248,6 +2246,9 @@ def main():
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--methods-sdk", type=Path, help="Use the measured Methods WASM index.js and its package assets for browser replay")
     parser.add_argument("--node", default="node")
+    parser.add_argument("--wasm-runtime", action="append", default=[], metavar="ID=DIR",
+                        help="Package a measured Core and Methods runtime (core/ and methods/) at runtimes/ID for the "
+                             "WASM replays recorded on exactly that build; the default stays runtime/")
     parser.add_argument("--timing-receipt", action="append", type=Path, default=[])
     parser.add_argument("--timing-machine", help="Host CPU name for SDK timings measured on the local machine")
     parser.add_argument("--matched-recorded", action="append", type=Path, default=[],
@@ -2273,6 +2274,14 @@ def main():
     args = parser.parse_args()
     if args.out.exists():
         raise FileExistsError(args.out)
+    wasm_runtimes = {}
+    for pair in args.wasm_runtime:
+        identifier, separator, directory = pair.partition("=")
+        if not separator or not directory:
+            parser.error(f"--wasm-runtime expects ID=DIR, got {pair!r}")
+        if identifier in wasm_runtimes:
+            parser.error(f"--wasm-runtime {identifier} is given twice")
+        wasm_runtimes[identifier] = Path(directory)
     with TemporaryDirectory(dir=args.out.parent) as temp, ThreadPoolExecutor(max_workers=4) as executor:
         stage = Path(temp) / "preview"
         shutil.copytree(args.preview, stage)
@@ -2281,6 +2290,8 @@ def main():
             if entry.name != "index.js" or not entry.with_name("n4m.wasm").is_file():
                 parser.error("--methods-sdk requires a built index.js beside n4m.wasm")
             shutil.copytree(entry.parent, stage / "runtime" / "methods", dirs_exist_ok=True)
+        if wasm_runtimes:
+            wasm_replay_runtimes.stage_runtimes(stage, wasm_runtimes)
         index = stage / "index.json"
         catalog = json.loads(index.read_bytes())
         typed = [("folds", root) for root in args.matched_folds]
@@ -2354,7 +2365,9 @@ def main():
         for source in args.diagnostic_hosts:
             stage_diagnostic_hosts(source, stage, catalog, args.core_sdk, args.node)
         verify_sdk_numerical_limits(stage, catalog, args.core_sdk, args.node)
-        verify_wasm_replay_runtime(stage, catalog, args.core_sdk, args.node, executor)
+        report_runtimes = verify_wasm_replay_runtime(stage, catalog, args.core_sdk, args.node, executor, assign=True)
+        if set(report_runtimes) - {wasm_replay_runtimes.DEFAULT_ROOT}:
+            report["wasm_replay_runtimes"] = report_runtimes
         for source in args.timing_receipt:
             stage_replay_timings(stage, catalog, source, args.core_sdk, args.node, executor)
         if args.timing_machine:

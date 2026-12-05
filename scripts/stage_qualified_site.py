@@ -13,6 +13,9 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from benchmarks.cross_binding.build_conformance import FIELD as CONFORMANCE
+from benchmarks.cross_binding.wasm_replay_runtimes import (
+    verify_preview as verify_wasm_replay_runtimes,
+)
 from scripts.sdk_release_matrix import MATRIX_RECEIPT, gap_message, site_matrix
 
 TIMED_RECEIPTS = (
@@ -95,6 +98,8 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
                         or path.is_absolute() or ".." in path.parts or path.suffix != ".n4a"
                         or not (root / path).is_file()):
                     raise ValueError(f"{where}: missing or invalid SDK archive {value}")
+    # Extra measured runtimes are packaged only when a case names one; the receipt of a single-runtime site is unchanged.
+    extra_runtimes = verify_wasm_replay_runtimes(root, entries)
     return {
         "release_sha": revision,
         "catalog_method_count": len(methods),
@@ -102,6 +107,7 @@ def sdk_site_receipt(root: Path, revision: str, methods: set[str]) -> dict:
         "standalone_control_count": standalone_controls,
         "index_sha256": sha256(index),
         "runtime_sha256": runtimes,
+        **({"extra_runtime_sha256": extra_runtimes} if extra_runtimes else {}),
     }
 
 
