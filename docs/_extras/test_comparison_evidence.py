@@ -2592,3 +2592,135 @@ def test_role_fixture_refit_is_a_direct_cpp_scenario_only_for_a_method_without_a
 ])
 def test_role_fixture_cells_that_did_not_pass_or_did_not_refit_stay_out_of_the_catalog(cell):
     assert _standalone_view(cell)[1]["m.a"] == []
+
+
+SELECTION_REVISION = "e1168a37a8b0132348b8abed5f3d3f75b1e36663"
+
+
+def _direct_selection_root(tmp_path, *, live=(0, 1, 4, 7), cpp=(0, 1, 4, 7), sealed=(0, 1, 4, 7)):
+    """A sealed hosted-selector reference archive and the direct selection receipt recorded beside its case."""
+    import json
+    from zipfile import ZipFile
+
+    from comparison_matched_direct import (
+        DIRECT,
+        REFERENCE,
+        SELECTION_SCHEMA,
+        _selection_edge,
+        _selection_inputs,
+    )
+
+    dataset = {"fit": {"x": [[0.5 * (i + j) for j in range(8)] for i in range(6)], "y": [[float(i)] for i in range(6)],
+                       "fold_ids": [0, 1, 2, 0, 1, 2]}, "evaluate": {"x": [[1.0] * 8]}}
+    versions = {"R": "4.3.3", "pls": "2.8-5"}
+    node = {"id": "test", "kind": "selector", "method": "selection.t2", "registry_id": "t2_select",
+            "operator": "_T2WeightPlsReference", "operand": "reference", "params": {"n_components": 2}}
+    method, case_id = "selection.t2", "t2_select-6x8"
+    directory = tmp_path / method / case_id
+    directory.mkdir(parents=True)
+    archive = directory / "python-reference.n4a"
+    with ZipFile(archive, "w") as container:
+        container.writestr("dataset.json", json.dumps(dataset))
+        container.writestr("result.json", json.dumps({"outputs": [{"selected_columns": list(sealed)}]}))
+        container.writestr("run.json", json.dumps({"runtime": {"reference_versions": versions}}))
+        container.writestr("recipe.json", json.dumps({"pipeline": [node]}))
+    dataset_sha = hashlib.sha256(json.dumps(dataset).encode()).hexdigest()
+    inputs = _selection_inputs(dataset)
+    shared = {"dataset_sha256": dataset_sha, "effective_input_sha256": inputs}
+    runs = [
+        {"id": "r-reference-direct", "mode": "out-n4a", "role": "reference",
+         "recipe": {"language": "R", "pipeline": [node]}, "runtime": {**shared, "reference_versions": versions},
+         "selected_columns": list(live)},
+        {"id": "cli-cpp-dev-release", "mode": "out-n4a", "role": "direct",
+         "recipe": {"language": "C++", "pipeline": [{**node, "operator": "n4m_estimator_fit", "operand": "direct",
+                                                     "params": {"n_components": 2, "cv": 3}}]},
+         "runtime": {**shared, "library": "Portable libn4m", "library_version": "1.6.0", "library_revision": SELECTION_REVISION,
+                     "build_profile": "dev-release"}, "selected_columns": list(cpp)},
+    ]
+    columns = {"python-reference": list(sealed), "r-reference-direct": list(live), "cli-cpp-dev-release": list(cpp)}
+    comparisons = [
+        _selection_edge({"comparison_kind": REFERENCE, "left": "python-reference", "right": "r-reference-direct",
+                         "metric": "selected_columns", "tolerance": 0,
+                         "different_columns": sorted(set(sealed) ^ set(live)),
+                         "membership_differences": len(set(sealed) ^ set(live)),
+                         "status": "pass" if set(sealed) == set(live) else "fail"},
+                        columns, "python-reference", "r-reference-direct"),
+        _selection_edge({"comparison_kind": DIRECT, "left": "cli-cpp-dev-release", "right": "r-reference-direct",
+                         "metric": "selected_columns", "tolerance": 0,
+                         "different_columns": sorted(set(cpp) ^ set(live)),
+                         "membership_differences": len(set(cpp) ^ set(live)),
+                         "status": "pass" if set(cpp) == set(live) else "fail"},
+                        columns, "cli-cpp-dev-release", "r-reference-direct"),
+    ]
+    receipt = {"schema": SELECTION_SCHEMA, "cases": [{
+        "id": case_id, "method": method,
+        "reference_archive": {"path": f"{method}/{case_id}/python-reference.n4a",
+                              "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(), "dataset_sha256": dataset_sha},
+        "runs": runs, "comparisons": comparisons}]}
+    path = directory / "native-cpp" / "direct-receipt.json"
+    path.parent.mkdir()
+    path.write_text(json.dumps(receipt), encoding="utf-8")
+    case = {"id": case_id, "label": case_id, "kind": "selection", "reference": f"{method}/{case_id}/python-reference.n4a",
+            "directControls": {"receipt": f"{method}/{case_id}/native-cpp/direct-receipt.json",
+                               "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}}
+    reference = {"name": "pls", "language": "R", "version": "2.8-5", "symbol": "_T2WeightPlsReference",
+                 "displaySymbol": "pls::simpls.fit", "implementationScope": "adapted-primitive",
+                 "adaptedPolicy": "_T2WeightPlsReference", "note": "sealed"}
+    return tmp_path.resolve(), method, case, {"reference": reference}, path, receipt
+
+
+def test_a_direct_selector_receipt_publishes_the_portable_c_abi_row_beside_the_live_r_reference(tmp_path):
+    from comparison_matched_direct import project_matched_direct
+
+    root, method, case, scenario, _, _ = _direct_selection_root(tmp_path)
+    row = project_matched_direct(root, method, case, scenario, {}, {}, SELECTION_REVISION)
+    assert (row["status"], row["native"]["executionRoute"], row["native"]["referenceCheck"]) == ("pass", "native_c_abi", "pass")
+    assert row["native"]["referenceDelta"] == {"metric": "Different selected columns", "value": 0, "tolerance": 0}
+    assert (row["reference"]["name"], row["reference"]["displaySymbol"], row["reference"]["implementationScope"]) == (
+        "pls", "pls::simpls.fit", "adapted-primitive")
+    assert "not a raw R implementation" in row["reference"]["note"] and "R 4.3.3 · pls 2.8-5" in row["reference"]["note"]
+    assert "4 of 8 columns selected" in row["native"]["note"]
+
+
+def test_a_direct_selector_that_selects_other_columns_is_published_as_a_failed_check(tmp_path):
+    from comparison_matched_direct import project_matched_direct
+
+    root, method, case, scenario, _, _ = _direct_selection_root(tmp_path, cpp=(0, 1, 4, 6))
+    row = project_matched_direct(root, method, case, scenario, {}, {}, SELECTION_REVISION)
+    assert (row["status"], row["native"]["referenceCheck"], row["native"]["referenceDelta"]["value"]) == ("fail", "fail", 2)
+
+
+def test_a_direct_selector_receipt_is_refused_when_it_does_not_prove_its_claims(tmp_path):
+    import json
+    import shutil
+
+    from comparison_matched_direct import project_matched_direct
+
+    def refused(change, message, **kwargs):
+        sandbox = tmp_path / message.replace(" ", "-")[:30]
+        root, method, case, scenario, path, receipt = _direct_selection_root(sandbox, **kwargs)
+        body = receipt["cases"][0]
+        changed = change(body, case, scenario)
+        revision = changed if isinstance(changed, str) and len(changed) == 40 else SELECTION_REVISION
+        path.write_text(json.dumps(receipt), encoding="utf-8")
+        if message != "digest differs":
+            case["directControls"]["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        with pytest.raises(ValueError, match=message):
+            project_matched_direct(root, method, case, scenario, {}, {}, revision)
+        shutil.rmtree(sandbox)
+
+    refused(lambda body, case, scenario: body["comparisons"][1].update(status="pass") or None,
+            "differs from its selected columns", cpp=(0, 1, 4, 6))
+    refused(lambda body, case, scenario: None, "the live reference differs from the sealed SDK reference", live=(0, 1, 4, 6))
+    refused(lambda body, case, scenario: body["runs"][0]["runtime"]["reference_versions"].update(pls="2.8-4"),
+            "other package versions or inputs")
+    refused(lambda body, case, scenario: body["runs"][1]["runtime"]["effective_input_sha256"].update(x_train="0" * 64),
+            "other package versions or inputs")
+    refused(lambda body, case, scenario: body["runs"][1]["runtime"].update(build_profile="blas-on"),
+            "expected a live R reference and the portable C\\+\\+ role")
+    refused(lambda body, case, scenario: "0" * 40, "expected a live R reference and the portable C\\+\\+ role")
+    refused(lambda body, case, scenario: body["runs"][1]["recipe"]["pipeline"][0]["params"].pop("n_components"),
+            "another method or parameters")
+    refused(lambda body, case, scenario: case["directControls"].update(sha256="0" * 64), "digest differs")
+    refused(lambda body, case, scenario: scenario["reference"].pop("adaptedPolicy"),
+            "no proven hosted R implementation")
