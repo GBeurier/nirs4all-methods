@@ -547,9 +547,10 @@ stateless package record that cannot be replayed, and the audited ordered
 retained IDs. Missing values reach Methods unchanged, so a NaN row keeps the
 flag the filter gives it.
 
-Every run is a fresh process, compared with the archive by sample ID. The
-archives are an old candidate (ABI 2.26), so each comparison is recorded as an
-`old-candidate-measured-comparison`, not a same-candidate identity. The
+Every run is a fresh process, compared with the archive by sample ID. When the
+source revision and native library digest match the replay candidate, its
+comparison is recorded as `matched-sdk-comparison`. A different source build
+is recorded as `old-candidate-measured-comparison`. The
 `reversed` variant permutes the fit rows: it must match by ID and a positional
 comparison must be refused. The `heldout` variant adds the evaluate rows to the
 fit: the comparator must refuse it. The `with-model` variant is a control only
@@ -565,6 +566,14 @@ reopens every sealed archive in a fresh process, refits its case from the sealed
 dataset and recipe through the same route, requires the sealed result exactly
 and identical linked and dynamic Rust results, and writes `cold.json` and its
 digest.
+
+Pass the primary evidence root to `stage_spectral_sdk_preview --retention-recorded`
+and the host results directory to `--retention-hosts` to publish the cohort in
+the local SDK matrix. The stager requires a cold refit for each host archive,
+matches its dataset, recipe parameters and Methods build to the Python case,
+and recomputes the number of different retained sample assignments. This step
+adds binding rows. External-reference and direct C++ comparisons have their
+own receipts.
 
 ### EPO external D and spectral-encoding scores through the SDK pipelines
 

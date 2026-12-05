@@ -2931,8 +2931,10 @@ def main() -> None:
     }
     with selecting(args.method), attesting(canonical_declarations() if args.attest_canonical else {}):
         collect_profile[args.profile](args.out, args.core_sdk, args.node)
-    if missing := sorted(set(args.method or ()) - {path.name for path in args.out.iterdir()}):
-        raise SystemExit(f"the profile {args.profile} recorded no case of {', '.join(missing)}")
+    if args.method:
+        recorded = {path.parent.name for path in args.out.rglob("comparison-index.json")}
+        if missing := sorted(set(args.method) - recorded):
+            raise SystemExit(f"the profile {args.profile} recorded no case of {', '.join(missing)}")
 
 
 if __name__ == "__main__":

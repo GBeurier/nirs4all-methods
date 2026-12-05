@@ -69,16 +69,17 @@ RESULT = "calibration-keep-mask"
 TESTED = "test"
 HERE = Path(__file__).resolve().parent
 ROUTES = {
-    "wasm": {"run_id": "core-wasm-sdk", "language": "js-wasm"},
-    "rust-dynamic": {"run_id": "core-rust-dynamic-sdk", "language": "rust"},
-    "rust-linked": {"run_id": "core-rust-linked-sdk", "language": "rust"},
-    "r": {"run_id": "r-sdk", "language": "r"},
-    "octave": {"run_id": "octave-dag-sdk", "language": "octave"},
+    "wasm": {"run_id": "core-wasm-sdk", "language": "JavaScript"},
+    "rust-dynamic": {"run_id": "core-rust-dynamic-sdk", "language": "Rust"},
+    "rust-linked": {"run_id": "core-rust-linked-sdk", "language": "Rust"},
+    "r": {"run_id": "r-sdk", "language": "R"},
+    "octave": {"run_id": "octave-dag-sdk", "language": "Octave"},
 }
 VARIANTS = {"archived": tuple(ROUTES), "reversed": tuple(ROUTES),
             "heldout": ("wasm", "rust-dynamic"), "with-model": ("octave",)}
 TERMINAL = {"class": "n4m:models.regularized.ridge", "params": {"alpha": 0.125}}
 OLD_CANDIDATE = "old-candidate-measured-comparison"
+MATCHED_CANDIDATE = "matched-sdk-comparison"
 
 
 def sha(data: bytes) -> str:
@@ -274,7 +275,7 @@ def route_identity(route: str, static: dict) -> dict:
     methods = {k: static["methods"][k] for k in ("library_revision", "native_library_sha256")}
     if route == "wasm":
         return {"library_revision": static["methods"]["library_revision"],
-                "methods_wasm_sha256": static["methods"]["methods_wasm_sha256"],
+                "methodsWasmSha256": static["methods"]["methods_wasm_sha256"],
                 "core_revision": static["core"]["revision"]}
     if route.startswith("rust-"):
         kind = route.split("-")[1]
@@ -289,14 +290,29 @@ def route_identity(route: str, static: dict) -> dict:
             "octave_role_pipeline_mex_sha256": static["methods"]["octave_role_pipeline_mex_sha256"]}
 
 
+def comparison_basis(source: dict, methods: dict) -> str:
+    keys = ("library_revision", "native_library_sha256")
+    matches = all(methods[key] and source.get(key) == methods[key] for key in keys)
+    return MATCHED_CANDIDATE if matches else OLD_CANDIDATE
+
+
 def sealed_run(route: str, case: dict, params: dict, measured: dict, static: dict) -> dict:
     """One measured route run in the common qualification record (Methods wire)."""
+    identity, reported = route_identity(route, static), measured["runtime"]
+    if route == "wasm" and reported["methods_wasm_sha256"] != identity["methodsWasmSha256"]:
+        raise ValueError(f"{case['method']}/{case['case']}: WASM reported a different Methods binary")
+    if route.startswith("rust-"):
+        linkage = route.removeprefix("rust-")
+        if (reported["methods_binding_linkage"] != linkage
+                or reported["native_library_sha256"] != identity["native_library_sha256"]):
+            raise ValueError(f"{case['method']}/{case['case']}: Rust reported a different Methods runtime")
+        identity["methods_binding_linkage"] = linkage
     return {
         "id": ROUTES[route]["run_id"], "role": "binding", "mode": "in-n4a",
         "recipe": {"language": ROUTES[route]["language"], "profile": PROFILE,
                    "pipeline": [{"id": TESTED, "kind": "exclude", "method": case["method"],
                                  "operator": f"n4m:{case['method']}", "params": params}]},
-        "runtime": {**route_identity(route, static), "api": measured["api"], "host": measured["runtime"],
+        "runtime": {**identity, "execution_api": measured["api"], "host": reported,
                     "scope": "fit-only retention recipe; calibration keep mask of the fit partition",
                     "source_archive_sha256": case["container_sha256"],
                     "source_dataset_sha256": case["dataset_sha256"],
@@ -366,7 +382,8 @@ def measure(args) -> int:
             if variant == "archived":
                 runs[key][route] = sealed_run(route, cases[key], params, result, static)
                 comparisons[key].append({
-                    "left": "python-binding", "right": ROUTES[route]["run_id"], "basis": OLD_CANDIDATE,
+                    "left": "python-binding", "right": ROUTES[route]["run_id"],
+                    "basis": comparison_basis(cases[key]["source_runtime"], static["methods"]),
                     "left_archive_sha256": cases[key]["container_sha256"],
                     "left_library_revision": cases[key]["source_runtime"].get("library_revision"),
                     "status": "pass" if record["comparison"]["passed"] else "fail",
@@ -441,9 +458,10 @@ def cold(args) -> int:
         expected = {k: sealed_output[k] for k in keys}
         same = result["status"] == "ran" and {k: result["output"][k] for k in keys} == expected
         source = sources[entry["method"], entry["case"]]
-        old = compare_retention(source["reference"], result["output"]) if same else None
+        basis = comparison_basis(source["source_runtime"], results["provenance"]["methods"])
+        comparison = compare_retention(source["reference"], result["output"]) if same else None
         rows.append({**entry, "refit_exit": result["exit"], "equals_sealed": same,
-                     OLD_CANDIDATE: old})
+                     basis: comparison})
         if not same:
             failures.append(f"{entry['archive']}: cold refit differs from the sealed result")
         outputs[entry["method"], entry["case"], entry["run_id"]] = result.get("output")

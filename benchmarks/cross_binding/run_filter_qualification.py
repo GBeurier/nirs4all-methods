@@ -523,6 +523,7 @@ def main() -> int:
     if args.out is None or args.method is None:
         parser.error("--method and --out are required for new experiments")
     results = experiment(args.method, Path(os.environ["N4M_LIB_PATH"]))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     collect(results, "test", args.out, args.core_sdk, args.node)
     return int(any(not row["comparisons"][0]["passed"] for row in results["cases"]))
 

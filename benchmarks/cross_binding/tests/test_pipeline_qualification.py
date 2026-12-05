@@ -667,9 +667,10 @@ def test_r_spectral_rounding_requires_the_same_binary32_capture():
     stored = {"status": "pass", "right_rounded_to_binary32": False}
     case = {"cppReference": {"sourceArchiveSha256": "source", "comparison": stored}, "spectralHostReceipt": "hosts.json"}
     runtime = {"engine": "nirs4all-r-sdk", "source_archive_sha256": "source", "input_archive_sha256": "source"}
-    candidate = {"recipe": {"language": "R"}, "run": {"role": "binding", "runtime": runtime}}
+    candidate = {"recipe": {"language": "R", "pipeline": []}, "run": {"role": "binding", "runtime": runtime}}
     row = {"nativeCheck": "pass"}
-    assert _at_archived_output_precision(case, "r.n4a", candidate, row, {"dtype": "float32"})
-    assert not _at_archived_output_precision(case, "r.n4a", candidate, row, {"dtype": "float64"})
+    reference, output = {}, {}
+    assert _at_archived_output_precision(case, "r.n4a", candidate, row, reference, output, {"dtype": "float32"})
+    assert not _at_archived_output_precision(case, "r.n4a", candidate, row, reference, output, {"dtype": "float64"})
     runtime["input_archive_sha256"] = "other"
-    assert not _at_archived_output_precision(case, "r.n4a", candidate, row, {"dtype": "float32"})
+    assert not _at_archived_output_precision(case, "r.n4a", candidate, row, reference, output, {"dtype": "float32"})

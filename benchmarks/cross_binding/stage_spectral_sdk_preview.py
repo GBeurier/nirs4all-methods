@@ -121,6 +121,7 @@ from benchmarks.cross_binding.r_external_transform_evidence import (
     verify_adopted_reference,
     verify_third_party_archive,
 )
+from benchmarks.cross_binding.retention import publication as retention_publication
 from benchmarks.cross_binding.run_sdk_prediction_variants import (
     BUILDS,
     PORTABLE,
@@ -1190,6 +1191,7 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
                 receipts = {case["id"]: case for case in receipt["cases"]}
             for case in entry["cases"]:
                 if ("matchedReceipt" in case or "spectralHostReceipt" in case or "selectionHostReceipt" in case
+                        or retention_publication.FIELD in case
                         or case.get("kind") in {None, "prediction"} or needs_receipt(case)
                         or has_observation_builds(case)):
                     yield method, case, indexed[case["id"]], receipts.get(case["id"])
@@ -1211,6 +1213,13 @@ def verify_preview_results(stage, catalog, sdk, node, executor):
                 link not in case["variantArchives"] for link in links
             ):
                 raise ValueError(f"{method}/{case['id']}: archived prediction host rows differ from their archives")
+        if retention_publication.FIELD in case:
+            rows, links = retention_publication.retention_host_rows(stage, case, sdk, node)
+            if any(row not in scenario["variants"] for row in rows) or any(
+                link not in case["variantArchives"] for link in links
+            ):
+                raise ValueError(f"{method}/{case['id']}: retention host rows differ from their archives")
+            return
         if relative := case.get("selectionHostReceipt"):
             expected = (Path(case["native"]).parent / "selection-hosts.json").as_posix()
             if relative != expected:
@@ -2654,6 +2663,8 @@ def main():
     parser.add_argument("--fold-recorded", action="append", type=Path, default=[])
     parser.add_argument("--selection-recorded", action="append", type=Path, default=[])
     parser.add_argument("--retention-recorded", action="append", type=Path, default=[])
+    parser.add_argument("--retention-hosts", action="append", type=Path, default=[],
+                        help="Attach cold-replayed calibration retention SDK host receipts to their exact Python cases")
     parser.add_argument("--classification-recorded", action="append", type=Path, default=[])
     parser.add_argument("--diagnostic-recorded", action="append", type=Path, default=[])
     parser.add_argument("--diagnostic-hosts", action="append", type=Path, default=[],
@@ -2790,6 +2801,10 @@ def main():
                 write_json(receipt_path, {"method_id": method, "cases": cases})
         for source in args.diagnostic_hosts:
             stage_diagnostic_hosts(source, stage, catalog, args.core_sdk, args.node)
+        for source in args.retention_hosts:
+            report["retention_hosts"] = report.get("retention_hosts", 0) + retention_publication.stage_retention_hosts(
+                source, stage, catalog, args.core_sdk, args.node,
+            )
         for source in args.diagnostic_procedure_hosts:
             stage_procedure_hosts(source, stage, catalog, args.core_sdk, args.node)
         verify_sdk_numerical_limits(stage, catalog, args.core_sdk, args.node)
