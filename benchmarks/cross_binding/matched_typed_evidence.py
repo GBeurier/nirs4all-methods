@@ -14,6 +14,8 @@ from collections import Counter
 
 import numpy as np
 
+from benchmarks.cross_binding.fold_host_evidence import HOSTS as FOLD_SDK_HOSTS
+from benchmarks.cross_binding.fold_host_evidence import verify_fold_host
 from benchmarks.cross_binding.matched_classification_evidence import (
     project_classification_case,
     verify_classification_case,
@@ -25,8 +27,16 @@ FOLD_PROFILE = "sdk-fold-membership-v1"
 GENERATED = "generated_calibration"
 FOLD_PROTOCOL = "matched-sdk-fold-routes-v1"
 GENERATED_PROTOCOL = "matched-sdk-generated-calibration-routes-v1"
-# The DAG-ML fold contract stores sorted IDs, so only its fold membership is compared.
+# The R SDK's DAG-ML fold contract stores sorted IDs, so only its fold membership is compared. The exception belongs to
+# the R SDK alone: the Octave DAG-ML route signs the Methods folds in native order under the same workflow name and is
+# compared in order, like every other Methods route.
 MEMBERSHIP_ONLY_WORKFLOWS = {"dag_cv_refit_predict"}
+
+
+def membership_only(record: dict) -> bool:
+    """Whether a sealed fold run stores sorted IDs and is therefore compared by membership only."""
+    recipe = record["recipe"]
+    return recipe["language"].lower() == "r" and recipe["pipeline"][0].get("workflow") in MEMBERSHIP_ONLY_WORKFLOWS
 
 
 def compare(
@@ -69,6 +79,10 @@ def fold_comparison(route: dict, owner: dict, other: dict) -> dict:
         # Core JS/WASM SDK pipelines (execution mode in-n4a): Methods folds signed by DAG-ML.
         "core-wasm-dag-cv": "Owner Methods vs Core JS/WASM SDK DAG-ML CV fold set",
         "core-wasm-dag-holdout": "Owner Methods vs Core JS/WASM SDK DAG-ML holdout",
+        # Core Rust and GNU Octave SDK pipelines (execution mode in-n4a): Methods folds signed by DAG-ML, compared in order.
+        "rust-core-linked-fold-sdk": "Owner Methods vs Core Rust SDK DAG-ML fold set, linked runtime",
+        "rust-core-dynamic-fold-sdk": "Owner Methods vs Core Rust SDK DAG-ML fold set, dynamic runtime",
+        "octave-dag-fold-sdk": "Owner Methods vs GNU Octave DAG-ML SDK fold set",
     }.get(route["id"])
     if route["role"] == "reference":
         runtime = other["runtime"]
@@ -223,6 +237,18 @@ def _js_note(runtime: dict) -> str:
             f"Methods WASM sha256 {runtime['methodsWasmSha256'][:12]}")
 
 
+def _rust_note(runtime: dict) -> str:
+    return (f"nirs4all-core-rust @ {runtime['core_git_commit'][:12]} · Methods {runtime['methods_version']}, "
+            f"{runtime['methods_runtime_linkage']} library sha256 {runtime['native_library_sha256'][:12]} · "
+            f"harness sha256 {runtime['harness_source_sha256'][:12]}")
+
+
+def _octave_note(runtime: dict) -> str:
+    return (f"{runtime['octave_version'].replace(', version', '')} · {runtime['dag_cli_version']} · DAG-ML source "
+            f"{runtime['dag_source_commit'][:12]} · Methods {runtime['methods_version']}, library sha256 "
+            f"{runtime['native_library_sha256'][:12]} · procedure MEX {runtime['procedure_mex_sha256'][:12]}")
+
+
 def _owner_operand(record: dict, symbol: str, dataset: str) -> dict:
     runtime = record["run"]["runtime"]
     return {"name": "n4m (Python SDK)", "symbol": symbol, "version": runtime["methods_version"],
@@ -271,9 +297,33 @@ FOLD_HOSTS = {
          "without a fit. The signed train and validation IDs are compared in order. Its held-out statistics are "
          "recorded, not compared."),
     ),
+    ("rust", "core_rust_methods_split_pipeline"): (
+        "Core Rust SDK DAG-ML fold set ({linkage})",
+        ("nirs4all::methods_split::run computes the folds with the Methods splitter through n4m::roles and DAG-ML signs "
+         "them as a precomputed fold set. One fold scores one fixed candidate on the single holdout bank and refits on "
+         "the training rows; several folds run CV, out-of-fold selection and refit. The signed train and validation IDs "
+         "are compared in order, and the fit scopes, leakage audit and held-out evidence are checked. Its learner "
+         "statistics and held-out predictions are recorded, not compared."),
+    ),
+    ("octave", "dag_cv_refit_predict"): (
+        "GNU Octave DAG-ML SDK CV fold set",
+        ("octave_methods_fold_set computes the folds with Methods n4m.procedure and DAG-ML signs them as a precomputed "
+         "fold set, then dag-ml-cli runs FIT_CV, SELECT over one fixed candidate and REFIT, and a fresh target-free "
+         "worker predicts the held-out rows. Unlike the R SDK DAG-ML route, the signed train and validation IDs keep the "
+         "native order and are compared in order. Its learner statistics and held-out predictions are recorded, "
+         "not compared."),
+    ),
+    ("octave", "dag_single_holdout_refit_predict"): (
+        "GNU Octave DAG-ML SDK holdout",
+        ("octave_methods_fold_set computes the single split with Methods n4m.procedure and DAG-ML signs it as a "
+         "precomputed fold set. dag-ml-cli runs FIT_CV on that one fold with one fixed candidate, REFIT on the training "
+         "rows only, and a fresh target-free worker predicts the held-out rows. The signed train and validation IDs are "
+         "compared in order. Its held-out statistics and predictions are recorded, not compared."),
+    ),
 }
-# Display language and release-matrix binding route of each host language.
-FOLD_BINDINGS = {"r": ("R", "r"), "python": ("Python", "python"), "javascript": ("JavaScript", "js_wasm")}
+# Display language and release-matrix binding route of each host language; a Core Rust run names its linkage.
+FOLD_BINDINGS = {"r": ("R", "r"), "python": ("Python", "python"), "javascript": ("JavaScript", "js_wasm"),
+                 "rust": ("Rust", None), "octave": ("Octave", "octave")}
 FOLD_REFERENCE_PACKAGES = {"prospectr": "prospectr", "twinning": "twinning", "scikit-learn": "scikit-learn",
                            "scipy": "SciPy", "numpy": "NumPy"}
 
@@ -302,9 +352,18 @@ def verify_fold_case(directory, method: str, case: dict, sdk, node, controls=(),
     for row in case["comparisons"]:
         run = runs[row["route"]]
         record = records[row["route"]]
-        workflow = record["recipe"]["pipeline"][0].get("workflow")
-        _require((run["id"] == "r-sdk-dag-cv") == (workflow in MEMBERSHIP_ONLY_WORKFLOWS),
-                 f"{label}: the membership-only DAG route must be the archived DAG-ML CV workflow")
+        # The DAG-ML CV workflow name belongs to the R SDK (membership only) and to the GNU Octave SDK (in order).
+        language = record["recipe"]["language"].lower()
+        _require((run["id"] == "r-sdk-dag-cv") == membership_only(record)
+                 and (record["recipe"]["pipeline"][0].get("workflow") not in MEMBERSHIP_ONLY_WORKFLOWS
+                      or language in {"r", "octave"}),
+                 f"{label}: the membership-only DAG route must be the R SDK's archived DAG-ML CV workflow")
+        # A Core Rust or GNU Octave SDK run is one of the registered host routes, audited against the owner run.
+        sdk_host = FOLD_SDK_HOSTS.get(row["route"])
+        _require((sdk_host is not None) == (record["recipe"]["language"].lower() in {"rust", "octave"}),
+                 f"{label}/{row['route']}: a Rust or Octave fold route must be a registered SDK host route")
+        if sdk_host is not None:
+            verify_fold_host(label, sdk_host, run, record, owner_record, method)
         observed = fold_comparison(run, {"outputs": owner_record["result"]["outputs"]},
                                    {"outputs": record["result"]["outputs"], "runtime": record["run"]["runtime"]})
         _require(observed == row, f"{label}/{row['route']}: recorded fold comparison differs from the archives")
@@ -337,25 +396,30 @@ def project_fold_case(verified: dict, method: str, identifier: str, hardware=Non
     variants, links = [], []
     # The table and the release matrix present the first row of a binding route. The membership-only
     # DAG-ML fold set therefore comes after the routes that also reproduce the owner order.
-    for row in sorted(case["comparisons"], key=lambda row: (
-            records[row["route"]]["recipe"]["pipeline"][0].get("workflow") in MEMBERSHIP_ONLY_WORKFLOWS)):
+    for row in sorted(case["comparisons"], key=lambda row: not row["order_required"]):
         if row["route"] == reference_id:
             continue
         record = records[row["route"]]
         step, run_runtime = record["recipe"]["pipeline"][0], record["run"]["runtime"]
         language = record["recipe"]["language"].lower()
         name, scope = FOLD_HOSTS[(language, step["workflow"])]
+        linkage = step.get("methods_runtime_linkage", "")
+        name = name.replace("{linkage}", linkage)
         ordered = row["order_required"]
         delta = ({"metric": "Different fold ranks vs Python SDK", "value": row["order_differences"], "tolerance": 0}
                  if ordered else
                  {"metric": "Different fold memberships vs Python SDK", "value": row["membership_differences"],
                   "tolerance": 0})
         display, binding_route = FOLD_BINDINGS[language]
-        host = {"r": _r_note, "javascript": _js_note}.get(language, lambda runtime: (
-            f"{_python_note(runtime)} · Methods library sha256 {runtime['native_library_sha256'][:12]}"))(run_runtime)
+        binding_route = binding_route or f"{language}_{linkage}"
+        host = {"r": _r_note, "javascript": _js_note, "rust": _rust_note, "octave": _octave_note}.get(
+            language, lambda runtime: (
+                f"{_python_note(runtime)} · Methods library sha256 {runtime['native_library_sha256'][:12]}"))(run_runtime)
         observed = run_runtime.get("observations", {})
         if isinstance(observed, dict) and observed.get("split_kind"):
             scope += f" Recorded DAG fold set {observed['fold_set_id']} ({observed['split_kind']})."
+        elif language == "rust":
+            scope += f" Recorded DAG fold set {observed['fold_set_id']} ({observed['partition_mode']})."
         variants.append({
             "name": name, "symbol": step["operator"],
             "version": run_runtime.get("n4m_r_version", run_runtime.get("methods_version")),

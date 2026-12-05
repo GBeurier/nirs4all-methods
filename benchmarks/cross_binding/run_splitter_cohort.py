@@ -55,8 +55,11 @@ from zipfile import ZipFile
 import numpy as np
 
 from benchmarks.cross_binding import splitter_host_routes as direct
+from benchmarks.cross_binding.fold_host_evidence import FOLD_METHODS, leakage_audit
 from benchmarks.cross_binding.matched_typed_evidence import (
     fold_comparison as comparison,
+)
+from benchmarks.cross_binding.matched_typed_evidence import (
     project_fold_case,
     verify_fold_case,
 )
@@ -82,7 +85,6 @@ from benchmarks.cross_binding.run_splitter_qualification import (
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
 
 PROFILE = "sdk-fold-membership-v1"
-FOLD_METHODS = {"spxy_fold", "spxy_g_fold", "binned_strat_group_kfold"}
 R_KINDS = {
     "kennard_stone": "kennard_stone",
     "spxy": "spxy",
@@ -346,37 +348,6 @@ def run_r(r: dict, inputs: dict, routes: list[dict]) -> dict:
     return result
 
 
-def leakage_audit(method: str, inputs: dict, outputs: list[dict]) -> dict:
-    """Check that every fold partitions the cohort and no group crosses it."""
-    fit = inputs["fit"]
-    ids = fit["sample_ids"]
-    group_of = dict(zip(ids, fit.get("groups", ids), strict=True))
-    validated = dict.fromkeys(ids, 0)
-    sample_leaks = group_leaks = 0
-    for output in outputs:
-        if output["sample_ids"] != ids or len(output["values"]) != len(ids):
-            raise ValueError("A fold does not report the ordered fit cohort")
-        train = {s for s, rank in zip(ids, output["values"], strict=True) if rank > 0}
-        test = {s for s, rank in zip(ids, output["values"], strict=True) if rank < 0}
-        sample_leaks += len(ids) - len(train) - len(test) + len(train & test)
-        group_leaks += len({group_of[s] for s in train} & {group_of[s] for s in test})
-        for sample in test:
-            validated[sample] += 1
-    coverage = (
-        all(count == 1 for count in validated.values())
-        if method in FOLD_METHODS
-        else len(outputs) == 1 and all(count <= 1 for count in validated.values())
-    )
-    return {
-        "folds": len(outputs),
-        "sample_leaks": sample_leaks,
-        "group_leaks": group_leaks,
-        "grouped": "groups" in fit,
-        "validation_coverage": coverage,
-        "passed": sample_leaks == 0 and group_leaks == 0 and coverage,
-    }
-
-
 def execute(route: dict, scenario: str, inputs: dict) -> tuple[list[dict], dict, float]:
     """Run one Python-hosted route; return fold outputs, observations and time."""
     node = route["recipe"]["pipeline"][0]
@@ -597,17 +568,37 @@ def attach_fold_run(stage: Path, identifier: str, case: dict, scenario: dict, ru
     collect({"method_id": identifier, "cases": [{"id": case_id, "inputs": inputs, "runs": [run]}]},
             "test", sealed, sdk, node)
     filename = f"{run['id']}.n4a"
+    row = {"id": run["id"], "mode": run["mode"], "role": run["role"], "runtime": run["runtime"],
+           "archive": f"{case_id}/{filename}"}
+    attach_fold_rows(stage, identifier, case, scenario, [(row, check, sealed / case_id / filename)], sdk, node)
+    shutil.rmtree(sealed)
+
+
+def attach_fold_rows(stage: Path, identifier: str, case: dict, scenario: dict,
+                     additions: list[tuple[dict, dict, Path]], sdk: Path, node: str) -> None:
+    """Attach sealed SDK routes to a staged fold case, keeping each archive byte for byte.
+
+    Each addition is the receipt's run row of the route, its recorded comparison with the owner and the sealed
+    archive. Only the receipt, the scenario's variants and the case's archive links change; ``verify_fold_case``
+    reopens every archive of the case and recomputes every comparison and host audit before the receipt is written.
+    """
+    case_id = path_key(case["id"])
     receipt_path = stage / case["matchedReceipt"]
     receipt = json.loads(receipt_path.read_bytes())
     original = receipt["case"]
     if original["id"] != case_id or receipt["type"] != "folds":
         raise ValueError(f"{identifier}/{case_id}: expected the matched fold receipt")
-    if any(row["id"] == run["id"] for row in original["runs"]):
-        raise ValueError(f"{identifier}/{case_id}: route {run['id']} is already attached")
-    shutil.copyfile(sealed / case_id / filename, receipt_path.parent / filename)
-    original["runs"].append({"id": run["id"], "mode": run["mode"], "role": run["role"],
-                             "runtime": run["runtime"], "archive": f"{case_id}/{filename}"})
-    original["comparisons"].append(check)
+    attached = {row["id"] for row in original["runs"]}
+    for row, _, _ in additions:
+        if row["id"] in attached:
+            raise ValueError(f"{identifier}/{case_id}: route {row['id']} is already attached")
+        if row["archive"] != f"{case_id}/{row['id']}.n4a":
+            raise ValueError(f"{identifier}/{case_id}: {row['id']} must be sealed as <case>/<route>.n4a")
+        attached.add(row["id"])
+    for row, check, archive in additions:
+        shutil.copyfile(archive, receipt_path.parent / f"{row['id']}.n4a")
+        original["runs"].append(row)
+        original["comparisons"].append(check)
     verified = verify_fold_case(stage / identifier, identifier, original, sdk, node)
     projected_scenario, projected = project_fold_case(verified, identifier, case_id)
     scenario["variants"] = projected_scenario["variants"]
@@ -615,7 +606,6 @@ def attach_fold_run(stage: Path, identifier: str, case: dict, scenario: dict, ru
     temporary = receipt_path.with_suffix(".tmp")
     write_json(temporary, receipt)
     temporary.replace(receipt_path)
-    shutil.rmtree(sealed)
 
 
 def extend_multiresponse(args):

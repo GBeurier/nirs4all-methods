@@ -144,10 +144,14 @@ CORE_MIXTURE_WIRE = "nirs4all-core.sample-mixture-qualification"
 R_MIXTURE_WIRE = "nirs4all-r.supervised-mixture-qualification"
 OCTAVE_MIXTURE_WIRE = "dag-ml.octave-supervised-mixture-qualification"
 R_EXTERNAL_TRANSFORM_WIRE = "nirs4all-r.external-transform-qualification"
+# The Core Rust and GNU Octave DAG-ML SDK fold routes (Methods splitter folds signed by DAG-ML) seal their runs under the
+# wire of their own owner; both linkage modes of the Rust host share one.
+CORE_FOLD_WIRE = "nirs4all-core.sdk-fold-qualification"
+DAG_FOLD_WIRE = "dag-ml.host-fold-qualification"
 QUALIFICATION_WIRES = frozenset({
     METHODS_WIRE, R_AUGMENTATION_WIRE, WASM_AUGMENTATION_WIRE, DAG_CLASSIFICATION_WIRE,
     RUST_AUGMENTATION_WIRE, OCTAVE_AUGMENTATION_WIRE, CORE_MIXTURE_WIRE, R_MIXTURE_WIRE, OCTAVE_MIXTURE_WIRE,
-    R_EXTERNAL_TRANSFORM_WIRE,
+    R_EXTERNAL_TRANSFORM_WIRE, CORE_FOLD_WIRE, DAG_FOLD_WIRE,
 })
 
 

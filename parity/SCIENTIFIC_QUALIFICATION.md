@@ -2064,6 +2064,68 @@ after the move counts as not reproducing the owner's folds. The two-target holdo
 report profile. A runtime without it refuses before any fit. The pinned DAG-ML
 0.5.0 peer of Core refuses those cases.
 
+#### Core Rust and GNU Octave SDK routes on the staged fold cases
+
+Two owner lanes ran the Methods splitter inside their own SDK pipelines on the
+owner's sealed inputs and sealed one results-only archive per route and case
+under their own wire. `run_sdk_fold_hosts attach` adds the three routes to the
+staged `splitters.*` cases and takes each archive unchanged:
+
+| Route ID | Host | Wire | Matrix route |
+| --- | --- | --- | --- |
+| `rust-core-linked-fold-sdk` | Core Rust `nirs4all::methods_split::run`, libn4m linked | `nirs4all-core.sdk-fold-qualification` | `rust_linked` |
+| `rust-core-dynamic-fold-sdk` | the same entry point, libn4m loaded after start | `nirs4all-core.sdk-fold-qualification` | `rust_dynamic` |
+| `octave-dag-fold-sdk` | GNU Octave `octave_methods_fold_set` through `dag-ml-cli` | `dag-ml.host-fold-qualification` | `octave` |
+
+A holdout case runs the single holdout bank and refits on the training rows.
+A case with several folds runs CV, out-of-fold selection and refit. DAG-ML
+signs the Methods folds as a precomputed fold set in both. Core opens every
+archive under the wire its receipt row declares, and `verify_fold_host`
+requires, before the folds are compared:
+
+- the lane's own digest for the archive and its recorded exact cold replay,
+  and the owner archive and dataset that the lane ran on;
+- the exact Methods library, revision, ABI and the portable build
+  (`blas=0;openmp=0;cuda=0`), the exact clean Core or DAG-ML commit and the
+  sha256 of each executable;
+- for Rust, the linkage named by the recipe, the runtime and the attestation,
+  and a libn4m mapping that matches it: mapped before the first call when
+  linked, not mapped when dynamic;
+- the same sample IDs and dataset as the owner, ordered outputs that rank every
+  fit sample, the fold set and DAG scopes the run recorded, a leakage audit
+  recomputed from the folds, and held-out scores and predictions that cover
+  each fold's own validation rows (one report per target for a two-target
+  holdout).
+
+Rust and Octave are compared with the owner in order. Only the R SDK's
+`r-sdk-dag-cv` stores sorted IDs and keeps the membership-only comparison. The
+Octave DAG-ML route uses the same workflow name and is not covered by that
+exception. Learner statistics and predictions are recorded and not compared:
+equal folds do not show equal predictions. Group-leakage refusals are
+unchanged.
+
+`attach_fold_rows` copies the archive, appends the receipt rows and
+comparisons, and re-projects the case with the official `verify_fold_case`
+and `project_fold_case`. `strict_difference` then proves against the preview
+the cases came from that only the three archives, three receipt runs and
+comparisons, three variants and three archive links were added.
+`negatives` mutates real attached archives and requires the official
+per-case gate to refuse each one: a wrong linkage, another host's archive,
+another case's archive, a changed order, group leakage, a forged audit, a
+missing fold, a missing held-out record and a wrong source or wire.
+
+```sh
+python -m benchmarks.cross_binding.run_sdk_fold_hosts attach --out "$OUT" \
+  --preview "$MATCHED_PREVIEW" --lane "$SDK_FOLD_LANE" --revision "$METHODS_REVISION" \
+  --core-sdk "$NIRS4ALL_SDK_MODULE" --node "$NODE"
+python -m benchmarks.cross_binding.run_sdk_fold_hosts negatives --stage "$OUT/preview" \
+  --out "$OUT/negatives.json" --core-sdk "$NIRS4ALL_SDK_MODULE" --node "$NODE"
+```
+
+The release matrix reads the linkage of a Core Rust fold archive from its
+single pipeline step, only when the archive is sealed under the Core fold
+wire.
+
 ### Matched training-only augmentation across SDK hosts
 
 The R SDK accepts the 22 augmentations that `n4m_augmentation_run`

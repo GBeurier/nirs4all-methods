@@ -11,6 +11,8 @@ export const CORE_MIXTURE_WIRE = "nirs4all-core.sample-mixture-qualification";
 export const R_MIXTURE_WIRE = "nirs4all-r.supervised-mixture-qualification";
 export const OCTAVE_MIXTURE_WIRE = "dag-ml.octave-supervised-mixture-qualification";
 export const R_EXTERNAL_TRANSFORM_WIRE = "nirs4all-r.external-transform-qualification";
+export const CORE_FOLD_WIRE = "nirs4all-core.sdk-fold-qualification";
+export const DAG_FOLD_WIRE = "dag-ml.host-fold-qualification";
 const WIRE_OWNERS = {
   [METHODS_WIRE]: "nirs4all-methods",
   [R_AUGMENTATION_WIRE]: "nirs4all-r",
@@ -22,6 +24,8 @@ const WIRE_OWNERS = {
   [R_MIXTURE_WIRE]: "nirs4all-r",
   [OCTAVE_MIXTURE_WIRE]: "dag-ml",
   [R_EXTERNAL_TRANSFORM_WIRE]: "nirs4all-r",
+  [CORE_FOLD_WIRE]: "nirs4all-core",
+  [DAG_FOLD_WIRE]: "dag-ml",
 };
 
 export function requireEvidence(condition, message) {

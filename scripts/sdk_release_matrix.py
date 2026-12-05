@@ -55,9 +55,12 @@ BINDING_LANGUAGES = {route: language for language, route in HOST_ROUTES.items()}
 RUST_LINKAGE = {"rust_linked": "linked", "rust_dynamic": "dynamic"}
 # A sealed Core Rust sample-augmentation run records its Methods library linkage as `methods_runtime_linkage`, not as the
 # matched-route field `methods_binding_linkage`; these are the run records that carry it (the single-parent augmentation wire
-# and the supervised-mixture wire that the Core JS/WASM and Core Rust hosts share).
+# and the supervised-mixture wire that the Core JS/WASM and Core Rust hosts share). A Core Rust SDK fold run (the Methods
+# splitter inside the DAG-ML holdout or CV pipeline) names it the same way on its runtime and attestation, and on the one
+# recipe step that calls the Methods library.
 RUST_AUGMENTATION_RUN = frozenset({"nirs4all-core.rust-sample-augmentation-qualification.run",
                                    "nirs4all-core.sample-mixture-qualification.run"})
+RUST_FOLD_RUN = frozenset({"nirs4all-core.sdk-fold-qualification.run"})
 # A sealed Octave DAG-ML augmentation run names its engine `dag_ml_version` and `dag_source_commit`, not `dag_version`; the
 # single-parent augmentation wire and the supervised-mixture wire both do.
 OCTAVE_AUGMENTATION_RUN = frozenset({"dag-ml.octave-sample-augmentation-qualification.run",
@@ -544,16 +547,22 @@ def _engine_runtime(manifest: dict, runtime: dict) -> dict:
 def _binding_linkage(manifest: dict, runtime: dict, recipe: dict) -> str | None:
     """The Methods library linkage an archive declares for its binding route.
 
-    Matched route archives record it as `methods_binding_linkage`. A Core Rust sample-augmentation run records it as
-    `methods_runtime_linkage`; it counts only when that run record is the sealed Rust augmentation wire's and the runtime,
-    the recipe and the library attestation all name the same mode. Anything else keeps the field it recorded (or none).
+    Matched route archives record it as `methods_binding_linkage`. A Core Rust sample-augmentation or SDK fold run records
+    it as `methods_runtime_linkage`; it counts only when that run record is the sealed Rust wire's and the runtime, the
+    recipe (on itself, or for a fold run on its one Methods step) and the library attestation all name the same mode.
+    Anything else keeps the field it recorded (or none).
     """
     if (declared := runtime.get("methods_binding_linkage")) is not None:
         return declared
     mode = runtime.get("methods_runtime_linkage")
     attestation = runtime.get("attestation")
-    if (_sealed_run(manifest, RUST_AUGMENTATION_RUN) and mode in RUST_LINKAGE.values() and recipe.get("methods_runtime_linkage") == mode
-            and isinstance(attestation, dict) and attestation.get("linkage") == mode):
+    recipe_mode = recipe.get("methods_runtime_linkage")
+    if recipe_mode is None and _sealed_run(manifest, RUST_FOLD_RUN):
+        steps = [step["methods_runtime_linkage"] for step in recipe.get("pipeline") or ()
+                 if isinstance(step, dict) and "methods_runtime_linkage" in step]
+        recipe_mode = steps[0] if len(steps) == 1 else None
+    if (_sealed_run(manifest, RUST_AUGMENTATION_RUN | RUST_FOLD_RUN) and mode in RUST_LINKAGE.values()
+            and recipe_mode == mode and isinstance(attestation, dict) and attestation.get("linkage") == mode):
         return mode
     return None
 

@@ -6,7 +6,11 @@ from struct import pack
 
 import pytest
 
-from benchmarks.cross_binding import matched_route_evidence, stage_spectral_sdk_preview
+from benchmarks.cross_binding import (
+    matched_route_evidence,
+    matched_typed_evidence,
+    stage_spectral_sdk_preview,
+)
 from benchmarks.cross_binding.matched_typed_evidence import (
     FOLD_PROFILE,
     compare,
@@ -51,7 +55,7 @@ def test_weight_attestation_detects_a_changed_weight_order():
 def archives(monkeypatch):
     stored = {}
 
-    def read(paths, sdk, node):
+    def read(paths, sdk, node, wires=None):
         return [deepcopy(stored[path.stem]) for path in paths]
 
     monkeypatch.setattr(matched_route_evidence, "read_archives", read)
@@ -279,4 +283,102 @@ def test_core_wasm_route_cannot_claim_the_membership_only_dag_workflow(tmp_path,
     case["comparisons"].append(fold_comparison({"id": "core-wasm-dag-cv", "role": "binding"}, {"outputs": OWNER_FOLD},
                                                {"outputs": OWNER_FOLD, "runtime": wasm}))
     with pytest.raises(ValueError, match="membership-only DAG route"):
+        verify_fold_case(tmp_path, FOLD_METHOD, case, "sdk", "node")
+
+
+# Core Rust and GNU Octave DAG-ML SDK fold routes (owner-wire archives audited by fold_host_evidence)
+
+
+RUST_RUNTIME = {"sdk": "nirs4all-core-rust", "language": "Rust", "core_git_commit": "4" * 40, "methods_version": "1.6.0+abi.2.26.0",
+                "native_library_sha256": "e" * 64, "harness_source_sha256": "f" * 64,
+                "observations": {"fold_set_id": f"folds:n4m:{FOLD_METHOD}", "partition_mode": "partition"}}
+OCTAVE_RUNTIME = {"sdk": "dag-ml-octave", "language": "GNU Octave", "octave_version": "GNU Octave, version 10.3.0",
+                  "dag_cli_version": "dag-ml-cli 0.7.1", "dag_source_commit": "5" * 40, "methods_version": "1.6.0+abi.2.26.0",
+                  "native_library_sha256": "e" * 64, "procedure_mex_sha256": "9" * 64,
+                  "observations": {"fold_set_id": f"folds:n4m:{FOLD_METHOD}", "split_kind": "precomputed"}}
+SDK_ROUTES = (("rust-core-linked-fold-sdk", "Rust", "core_rust_methods_split_pipeline", "linked", "nirs4all-core.sdk-fold-qualification"),
+              ("rust-core-dynamic-fold-sdk", "Rust", "core_rust_methods_split_pipeline", "dynamic", "nirs4all-core.sdk-fold-qualification"),
+              ("octave-dag-fold-sdk", "Octave", "dag_cv_refit_predict", None, "dag-ml.host-fold-qualification"))
+
+
+def add_sdk_routes(stored, case, outputs=None, only=None):
+    """Seal the three SDK fold routes under their owner wires and add them, with their recorded comparisons, to a case."""
+    audit = {"leakage_audit": {"passed": True}}
+    for route, language, workflow, linkage, wire in SDK_ROUTES:
+        if only and route not in only:
+            continue
+        base = OCTAVE_RUNTIME if language == "Octave" else RUST_RUNTIME
+        runtime = {**base, **audit, **({"methods_runtime_linkage": linkage} if linkage else {})}
+        node = {"operator": "dagml octave_methods_fold_set -> n4m.procedure" if linkage is None
+                else "nirs4all::methods_split::run", "workflow": workflow,
+                **({"methods_runtime_linkage": linkage} if linkage else {})}
+        row = sealed(stored, FOLD_METHOD, FOLD_CASE, route, "binding", language, [node], runtime, outputs or OWNER_FOLD,
+                     {"fit": {"sample_ids": IDS}}, profile=FOLD_PROFILE, comparison_scope="matched")
+        stored[route]["wire"] = row["wire"] = wire
+        case["runs"].append(row)
+        case["comparisons"].append(fold_comparison({"id": route, "role": "binding"}, {"outputs": OWNER_FOLD},
+                                                   {"outputs": outputs or OWNER_FOLD, "runtime": runtime}))
+
+
+@pytest.fixture
+def audited(monkeypatch):
+    """The host audit itself is covered by test_fold_host_evidence; here the case-level wiring is under test."""
+    seen = []
+    monkeypatch.setattr(matched_typed_evidence, "verify_fold_host",
+                        lambda label, host, run, record, owner, method: seen.append(host.route))
+    return seen
+
+
+def test_core_rust_and_octave_sdk_routes_are_audited_compared_in_order_and_projected_by_binding(tmp_path, archives, audited):
+    case = fold_case(archives)
+    add_sdk_routes(archives, case)
+    assert all(row["order_required"] and row["passed"] for row in case["comparisons"] if row["route"].endswith("-fold-sdk"))
+    scenario, item = project_fold_case(verify_fold_case(tmp_path, FOLD_METHOD, case, "sdk", "node"), FOLD_METHOD, FOLD_CASE)
+
+    assert audited == [route[0] for route in SDK_ROUTES]
+    names = {row["bindingRoute"]: row for row in scenario["variants"]}
+    assert set(names) == {"r", "js_wasm", "rust_linked", "rust_dynamic", "octave"} - {"js_wasm"}
+    assert names["rust_linked"]["name"] == "Core Rust SDK DAG-ML fold set (linked)"
+    assert names["rust_dynamic"]["name"] == "Core Rust SDK DAG-ML fold set (dynamic)"
+    assert names["octave"]["name"] == "GNU Octave DAG-ML SDK CV fold set"
+    for route in ("rust_linked", "rust_dynamic", "octave"):
+        assert names[route]["nativeCheck"] == "pass"
+        assert names[route]["nativeDelta"] == {"metric": "Different fold ranks vs Python SDK", "value": 0, "tolerance": 0}
+        assert f"folds:n4m:{FOLD_METHOD}" in names[route]["note"]
+    assert "Core Rust" not in names["octave"]["note"] and "GNU Octave" in names["octave"]["note"]
+    # The membership-only R DAG-ML contract stays last; the ordered routes keep the receipt order before it.
+    assert [link["path"].rsplit("/", 1)[1] for link in item["variantArchives"]] == [
+        "r-sdk-native-split.n4a", "rust-core-linked-fold-sdk.n4a", "rust-core-dynamic-fold-sdk.n4a",
+        "octave-dag-fold-sdk.n4a", "r-sdk-dag-cv.n4a"]
+
+
+def test_octave_dag_cv_is_compared_in_order_and_only_the_r_route_is_membership_only(tmp_path, archives, audited):
+    reordered = [{**OWNER_FOLD[0], "values": [2, -2, 1, -1]}]
+    case = fold_case(archives)
+    add_sdk_routes(archives, case, outputs=reordered, only={"octave-dag-fold-sdk"})
+    octave = case["comparisons"][-1]
+    assert octave["order_required"] and octave["membership_differences"] == 0 and octave["order_differences"] == 4
+    assert not octave["passed"]
+    # The R DAG-ML CV route with the same workflow name keeps its membership-only comparison.
+    (r_dag,) = (row for row in case["comparisons"] if row["route"] == "r-sdk-dag-cv")
+    assert not r_dag["order_required"] and r_dag["passed"]
+    assert verify_fold_case(tmp_path, FOLD_METHOD, case, "sdk", "node")
+
+
+def test_a_non_r_route_cannot_use_the_membership_only_dag_workflow_and_unregistered_sdk_routes_are_refused(
+        tmp_path, archives, audited):
+    case = fold_case(archives)
+    add_sdk_routes(archives, case, only={"rust-core-linked-fold-sdk"})
+    archives["rust-core-linked-fold-sdk"]["recipe"]["pipeline"][0]["workflow"] = "dag_cv_refit_predict"
+    with pytest.raises(ValueError, match="membership-only DAG route"):
+        verify_fold_case(tmp_path, FOLD_METHOD, case, "sdk", "node")
+
+    case = fold_case(archives)
+    add_sdk_routes(archives, case, only={"rust-core-linked-fold-sdk"})
+    archives["rust-core-linked-fold-sdk"]["recipe"]["pipeline"][0]["workflow"] = "core_rust_methods_split_pipeline"
+    other = next(run for run in case["runs"] if run["id"] == "rust-core-linked-fold-sdk")
+    other["id"], other["archive"] = "rust-unregistered", f"{FOLD_CASE}/rust-unregistered.n4a"
+    case["comparisons"][-1]["route"] = "rust-unregistered"
+    archives["rust-unregistered"] = archives.pop("rust-core-linked-fold-sdk")
+    with pytest.raises(ValueError, match="registered SDK host route"):
         verify_fold_case(tmp_path, FOLD_METHOD, case, "sdk", "node")
